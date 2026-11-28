@@ -59,10 +59,10 @@ The archive backfill ran its daily catch-up at 00:20–00:27 UTC (`verified=1909
 deduplicated) in the first half-hour of the UTC day. It hit only a *minutely* 429 and read timeouts, never
 the daily limit, so the log cannot show whether the archive shares the forecast APIs' allowance.
 
-**Decision: count archive calls** (the conservative reading). If they share the allowance they explain the
-~1,200 the forecast-side tally is short of 10,000; if they do not, counting them only makes the reserve more
-cautious at 00:20, when three cycles are still due (7,500 reserved, ~2,500 free, and the backfill's ~2,000
-fits).
+~~Decision: count archive calls.~~ **Reversed by the Phase 2 review:** the daily limit fell at 21:14 with
+~8,640 forecast-family calls logged and ~1,360 left for the unlogged ones (air quality, inversion,
+pressure-level, aurora); the archive's ~2,100 would not fit too. The archive most likely has its own
+allowance, so Phase 2 does not count it.
 
 ## Phase 1 — the briefing reuses the cycle's forecast (PR 1)
 
@@ -160,63 +160,71 @@ object the cycle fetched, with the same variables, at most ~15 minutes old.
 - `changelog.d/20261128-briefing-reuses-cycle-forecast.md`, `### Changed — The briefing reuses the cycle's
   weather instead of fetching it again`.
 
-## Phase 2 — count the day's calls and keep a reserve (PR 2, after PR 1 merges)
+## Phase 2 — measure every call, then decide on a reserve (PR 2, after PR 1 merges)
 
-So that a day that still runs over loses low-priority work, not briefing locations.
+**Rewritten after the 2026-11-28 adversarial review.** The first draft (a time-aware reserve that refuses
+snow, wildlife and the archive backfill) did not survive it:
 
-### Changes
+- **It would not have saved 2026-11-28.** Before Phase 1 the day reached ≈6,600 by 14:30, so the 14:30
+  snow check (6,600 + 281 + one 2,500 cycle reserve = 9,381) would have been *allowed*. The draft also
+  ignored the ungated 15:30 astro fire (~660) and under-reserved the evening cycle (~3,000 before Phase 1).
+- **After Phase 1 it almost never fires** (≈8,650 a day including unlogged calls).
+- **The archive probably has its own allowance.** The limit fell at 21:14 with ~8,640 forecast-family
+  calls logged; adding the archive's ~2,100 would not fit under 10,000. Counting it would refuse every snow
+  and wildlife run every day, silently. **This reverses the Phase 0 decision: archive calls are not counted.**
+- **It could not count what it needs to.** Calls leave through paths outside `OpenMeteoClient`'s batch
+  loops: `AuroraWeatherEnricher:55-68` (its own `RestClient`, one request per location, and it ignores the
+  cool-off), `LocationEnrichmentService` elevation lookups (snow's 198 height lookups,
+  `lookupSurfaceHeights`, `valleyFloorCandidates`), `fetchGridCell`, `MarineClient:83,88`, and the single
+  `fetchForecast` / `fetchAirQuality`.
+- **A refusal would still look like a failure.** The Runs Day view reads `job_run`, and `RunDeepStatus` has no
+  SKIPPED; gating after `startRun` shows FAILED / "N requests errored" exactly as at 21:30.
 
-1. **New `service/OpenMeteoDailyBudget`** (`@Component`, injected `Clock`): an in-memory weighted-call
-   counter for the current UTC day (resets when the UTC date changes). `record(int coords, int variables,
-   int days)` adds `coords × max(1, variables/10) × max(1, days/14)`; `used()`; and
-   `allowsLowPriority(double expectedCost)`, true when
-   `used() + expectedCost + CYCLE_RESERVE × cyclesStillDue() ≤ DAILY_LIMIT`.
-   - `DAILY_LIMIT` = `OpenMeteoClient.OPEN_METEO_DAILY_LIMIT` (10,000).
-   - `CYCLE_RESERVE` = `2_500` weighted calls, kept for each forecast cycle (and the briefing it chains)
-     still due before 00:00 UTC. Javadoc carries the arithmetic: the evening cycle plus briefing used
-     ~3,000 on 2026-11-28 before Phase 1 (~500 prefetch + ~1,040 cloud + AQ + inversion + pressure-level,
-     then ~670 briefing), ~2,500 after.
-   - `cyclesStillDue()` counts the three cycle jobs' fires between now and the next 00:00 UTC, using the
-     scheduler's own arithmetic (`DynamicSchedulerService#firesBetween`, as `ScheduledFiresLister` does).
-     A disabled cycle job counts zero.
-   - **Why time-aware, not a fixed ceiling:** on 2026-11-28 every low-priority run (snow 06:30 and 14:30,
-     wildlife, the archive backfill) happened while the count was low; it was the evening cycle that ran
-     out. A fixed 9,000 ceiling would have refused nothing that day. Reserving for the cycles still due
-     refuses the 14:30 snow run when the evening cycle would not fit after it.
-   Restarts reset the count (an undercount, so the reserve errs towards running low-priority work;
-   documented). `OpenMeteoClient.snowStatePointCost` is re-expressed through the same weight function.
-2. **Count every request when it is sent**, at the chunk level, in `OpenMeteoClient` (forecast, briefing,
-   cloud-only, pressure-level, inversion profile, snow state, air quality, elevation) and the marine
-   client, and the archive client (Phase 0 result).
-3. **Low-priority jobs check before they start**, passing their expected cost (snow: points × its point
-   cost, plus elevation lookups; wildlife: its cells × 2.4; backfill: its call budget, only when archive
-   calls are counted), and, when refused, end **SKIPPED** (not FAILED) with
-   `Open-Meteo daily reserve: <used> of 10,000 used, <n> cycle(s) still due today`:
-   `SnowStateRefreshJob`, `WildlifeComfortRefreshJob`, and `CloudVerificationBackfillRunner`'s scheduled
-   tick (its manual `start()` is not gated). Owner decision below.
-4. **One log line per job end**, from the budget: `Open-Meteo today: ~<used> of 10,000 weighted calls`.
+So Phase 2 is split. **2a is built now; 2b only if 2a's numbers show a need.**
 
-### Tests
+### Phase 2a — count every Open-Meteo forecast-family call, and respect the cool-off everywhere (PR 2)
 
-- `OpenMeteoDailyBudgetTest`: weights (24 vars → 2.4, 6 vars × 14 days → 1, 22 vars × 2 days → 2.2);
-  day rollover at 00:00 UTC with a fixed `Clock`; `allowsLowPriority` exactly at and one call over the
-  limit, with 0, 1 and 3 cycles still due; a disabled cycle job is not reserved for.
-- `OpenMeteoClientTest`: each fetch kind records its weight once per chunk actually sent (not for chunks
-  skipped by the cool-off).
-- Each gated job: refused → no client call, SKIPPED status and message; allowed → unchanged.
+1. **`service/OpenMeteoUsage`** (`@Component`, injected `Clock`, no other dependencies): weighted calls
+   for the current **UTC** date (explicitly `LocalDate.now(clock.withZone(UTC))`, *not* `ForecastHorizon`:
+   Open-Meteo resets at 00:00 UTC, and in BST the UK date differs for an hour; say so in the Javadoc).
+   `record(int coords, int variables, int days)` adds `coords × max(1, variables/10 × max(1, days/14))`
+   (the existing `snowStatePointCost` form, which it replaces); `used()`. Rollover and add are atomic
+   (`synchronized`, or an `AtomicReference` of `(date, tenths)`); no bare `DoubleAdder`.
+2. **Record at the choke points, once per HTTP request actually sent** (after `requireNoCoolOff`):
+   `OpenMeteoClient.fetchForecastChunk` (`~:1161`, which also catches the in-method and `@Retry` retries),
+   `fetchAirQualityChunk` (`~:1029`), `fetchForecast`, `fetchAirQuality`, `fetchGridCell`; the elevation calls
+   in `LocationEnrichmentService`; `MarineClient`; `AuroraWeatherEnricher`. Days = `forecast_days`
+   (default 7) + `past_days`.
+3. **`AuroraWeatherEnricher` respects the client-wide cool-off** (it bypasses it today): while
+   `OpenMeteoClient.isCoolingOff()`, it sends nothing and returns its existing "no weather" result.
+4. **One INFO line at the end of each Open-Meteo-using job and each cycle phase that fetches**:
+   `Open-Meteo today (UTC): ~<used> of 10,000 weighted calls`. That gives the owner real per-day numbers
+   instead of this plan's estimates.
 
-### Docs and changelog
+Tests: `OpenMeteoUsageTest` (weights: 24 vars × 7 days → 2.4, 6 vars × 14 days → 1, 22 vars × 8 days → 2.2,
+3 vars → 1; UTC rollover with a fixed `Clock` at 23:59:59 / 00:00:00 UTC, including a BST date where the UK
+date differs; concurrent adds across a rollover); each choke point records once per request sent and not for
+a request skipped by the cool-off; a retried chunk records twice; the aurora enricher sends nothing while
+cooling off. Docs: `reference/pipeline.md` (usage line, aurora cool-off), `reference/aurora.md`. Changelog
+entry.
 
-`reference/pipeline.md` and `reference/conditions.md` (snow, wildlife), `cloud-verification-quota-plan.md`
-cross-reference, and a `changelog.d/` entry.
+### Phase 2b — a reserve, only if 2a shows days above ~9,000 (not scheduled)
+
+If a week of 2a's lines shows the day still nearing 10,000 after Phase 1, the reserve must, per the review:
+reserve for **every** non-low-priority fire still due before 00:00 UTC, each at its own measured cost (from
+2a's lines), treating a cycle as due until its fire time + 30 minutes; split `OpenMeteoReserve`
+(`SchedulerJobConfigRepository` + `DynamicSchedulerService.firesBetween` + `OpenMeteoUsage`) from the counter;
+gate **before** `startRun` and report through `SchedulerFireOutcome` (visible on the Scheduler screen; showing
+it on the Runs Day view needs a new status and a frontend change, an owner call); state whether manual runs
+bypass it. The cheaper alternative to weigh first is moving a low-priority run (for example the 21:30 snow
+run) away from the evening cycle.
 
 ## Owner decisions
 
-1. **Which jobs are low priority** (Phase 2 §3). Proposed: snow state, wildlife comfort, cloud
-   verification backfill. Astro conditions (15:30, ~630 calls) is left normal because it feeds night ratings.
-2. **The per-cycle reserve**: 2,500 weighted calls per cycle still due. Raise it if the Phase 2 log line
-   shows a cycle using more.
-3. **Paid plan.** Not needed while the owner is the only user (non-commercial terms). Revisit before paying
+1. **Whether to build Phase 2b** (the reserve), decided from a week of Phase 2a's usage lines after Phase 1
+   ships. If built: which jobs are low priority (proposed: snow state, wildlife comfort), and whether a
+   refusal should show on the Runs Day view (needs a new status and a frontend change).
+2. **Paid plan.** Not needed while the owner is the only user (non-commercial terms). Revisit before paying
    users; every new location adds ~30 weighted calls a day.
 
 ## Out of scope
