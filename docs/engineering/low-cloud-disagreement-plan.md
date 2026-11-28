@@ -37,8 +37,27 @@ Open-Meteo's historical-forecast archive for that sunset (owner, 2026-11-28; 16:
   six models (`md_probe.py`, 2026-11-28); what those runs contain is unverified (§2).
 - **n = 1**, and frontal: 19 Nov also had an 86–88% mid deck, so GFS's "low" (whose band reaches ~640 hPa)
   may partly be that mid deck.
-- **A free signal already existed:** production's own earlier-afternoon trend showed 69% low. Any paid
-  signal must beat the stored ones (§3 baselines).
+- **A free signal already existed on 19 Nov** (production's earlier-afternoon trend showed 69% low), but it
+  has no skill in general (below).
+
+**The free baseline, measured (production, 2026-11-28, all verified T+0 slots, latest run before the event).**
+P = stored cone low < 20 and overhead low < 30; Y = ERA5 max(observer, cone) low ≥ 60; free flag =
+`solar_trend_earliest_low_cloud ≥ 60` or `upwind_current_low_cloud ≥ 60`.
+
+| | Sunrise | Sunset |
+|---|---|---|
+| P (clear-low calls) | 2,396 | 1,660 |
+| Y (decked by ERA5) | 202 (8.4%) | 71 (4.3%) |
+| Y forecast ≥ 4★ | 46 | 21 |
+| Distinct Y dates | 28 | 12 |
+| Free flag precision (vs base rate) | 7.9% (8.4%) | 6.0% (4.3%) |
+| Free flag recall / flag rate | 21% / 23% | 39% / 28% |
+
+- **The problem is real:** about 1 in 12 clear sunrise calls and 1 in 23 clear sunset calls were decked.
+- **The stored fields have no skill**: the free flag's precision is at the base rate. A disagreement signal is
+  the remaining candidate, and criterion 6 (§3) is kept so this stays true on the sample.
+- **Y is concentrated on about 40 dates** (fronts deck many locations at once), so the effective n is dates,
+  and a random sample of units would spend most of the budget on non-Y dates (§3 sampling).
 
 ---
 
@@ -123,13 +142,23 @@ calendar day, 2,000 draws, blocks resampled within month (`stats.py`); the flag 
 **Minimum counts, else inconclusive:** ≥ 30 units in each of SL2 and ¬SL2, ≥ **20 distinct dates** in SL2,
 ≥ 20 Y units, ≥ 15 Y units rated ≥ 4★. Inconclusive is its own outcome.
 
-**Power, before fetching.** `ml_sample.py` simulates the bounds with **day-level clustering** (whole dates
-resampled) at true precision 0.6, 0.7 and 0.8 for the chosen n, and prints the expected fetch days from
-Phase 0's measured cost. It stops for the owner's `--go`. Rough guide: ~16 weighted calls per unit (UK 2 km
-and three voters at 4 points; ECMWF at 1) by P1's formula, little saved by grouping (each unit's run depends
-on its own collection time), so 300 units ≈ 8 days and 1,000 ≈ 27; P(Y) around 5–10% means the minimum
-counts may need the larger figure. If the power table shows criteria 2–4 unreachable at an n the owner
-accepts, **stop there** and record "not powered" rather than fetch.
+**Sampling by date (amended 2026-11-28 after the free baseline, §1).** Dates are the sampling unit:
+- **Stratum Y-dates:** every date with at least one Y unit in P, all its P units at the owner's three home
+  locations plus up to **8** other P units drawn by fixed seed (Y and non-Y alike, as they fall).
+- **Stratum clear-dates:** a fixed-seed random sample of the other dates, **2 for every Y-date**, matched on
+  event and month, with the same per-date draw.
+- Every metric is **weighted back** by the inverse of each stratum's sampling fraction (dates) and each
+  date's within-date fraction (units), so precision, separation, recall and flag rate estimate P's values.
+  The block bootstrap resamples dates within stratum. Weighted counts never reach `stats.wilson`.
+- Minimum counts are on **unweighted** sampled units and dates.
+
+**Power, before fetching.** `ml_sample.py` simulates the weighted bounds with date-level resampling at true
+precision 0.6, 0.7 and 0.8 for the drawn sample, and prints the expected fetch days from Phase 0's measured
+cost. It stops for the owner's `--go`. Rough guide: ~40 Y-dates and ~80 clear-dates at up to ~10 units each,
+about 1,000 units at ~16 weighted calls (UK 2 km and three voters at 4 points, ECMWF at 1), less after
+grid-cell sharing (units on one date share runs and many cells): roughly two to four weeks on the free tier,
+or a commercial key. If the power table shows criteria 2–4 unreachable, **stop there** and record "not
+powered" rather than fetch.
 
 **Descriptive only, never able to turn a fail into a pass:** `SL2+E` (ECMWF observer as a fourth voter,
 optimistic: ERA5 is ECMWF's reanalysis); `Y80`; lead bands (< 6 h, 6–12 h, > 12 h); per-model tables;
@@ -138,8 +167,8 @@ readouts split by ERA5 mid ≥ 60 vs < 60 (is SL2 detecting low cloud or a front
 rate within stored ≥ 4★; owner outcome ratings inside SL2 ∩ ≥ 4★ with their n; the reverse error (stored
 overhead ≥ 60, ERA5 < 30; 20 Nov's shape).
 
-**One extension at most:** if inconclusive, the owner may extend once by a sample size fixed now as
-**the original n again**, and the decision is evaluated once more. No threshold is retuned.
+**One extension at most:** if inconclusive, the owner may extend once, by sampling further clear-dates at
+the same ratio and the new Y-dates verified since, and the decision is evaluated once more. No threshold is retuned.
 
 **Outcomes.** Pass → a capture plan (record the voters' low cloud at runtime as data only, with its
 Open-Meteo cost; then a separate plan for any use). Fail or not powered → record here and in
@@ -148,6 +177,9 @@ Open-Meteo cost; then a separate plan for any use). Fail or not powered → reco
 ---
 
 ## 4. Build (Sonnet writes; the owner runs the network steps)
+
+**Two PRs.** Phase 0 first: `ml_common.py`, `ml_probe.py`, their tests and the README section. The Phase 1
+scripts are built only after Phase 0 passes, from this plan as then amended.
 
 In `scripts/model-disagreement/`, Python 3 standard library only. `md_*.py`, `md_common.py` and
 `scripts/far-cloud-p1/` are **not edited**.
@@ -162,8 +194,8 @@ In `scripts/model-disagreement/`, Python 3 standard library only. `md_*.py`, `md
   `md_common.row_to_unit` drops.
 - **`ml_probe.py`** (Phase 0): retention and candidate-run probes, latency metadata if present, the
   alignment gate with its one diagnosis, measured cost, the 19 Nov worked example.
-- **`ml_sample.py`**: dedup to units, population P, month-proportional sample with fixed seed, clustered
-  power table and day estimate; stops for `--go`.
+- **`ml_sample.py`**: dedup to units, population P, the date-stratified sample with its weights and fixed
+  seed, the date-level power table and day estimate; stops for `--go`.
 - **`ml_fetch.py`**: one request per (model, run) chunk, resumable from the shared cache; an unserved
   (model, run) is recorded in `out/ml_unserved.json` and skipped on resume (error nodes are never cached).
   **Never on the same UTC day as a P1 or `md_fetch.py` fetch.**
@@ -172,7 +204,8 @@ In `scripts/model-disagreement/`, Python 3 standard library only. `md_*.py`, `md
   existing `helpers.py`, `model_fake.py`, `fixture_tools.py`): lead-fair choice (latency, a run that ends
   before the slot is skipped, none qualifies); `ml_probe` and `ml_fetch` build byte-identical cache URLs;
   `L_m` floor mean and max; not voting on a null point; SL2 needs three voters; baselines and criterion 6;
-  each criterion passing, failing and falling to inconclusive on each minimum; the unserved-skip file; the
+  each criterion passing, failing and falling to inconclusive on each minimum; the date-stratified weights
+  recover a known population rate on a synthetic export; the unserved-skip file; the
   pinned parent helper signatures.
 - **Gates (local):** `python3 -m unittest discover -s tests` here and in `scripts/far-cloud-p1`. Changelog
   entry. README section (runbook).
@@ -210,5 +243,7 @@ open-meteo.com, so every API claim stays unverified until Phase 0. Changes from 
   rate within ≥ 4★; ≥ 20 distinct dates; a clustered power table and a "not powered" stop.
 - **Descriptive guards** for GFS's mid contamination, layer matching, verification hour, forking paths
   (descriptive outputs can never flip a fail) and one pre-sized extension.
+- **Free baseline measured** (§1): no skill (precision at the base rate); Y on ~40 dates, so Phase 1 samples
+  by date with weights instead of by unit.
 - **Tooling**: `SingleRunsClient` in `ml_common.py` (the shared client cannot send `run=` or reach the Single
   Runs host), the unserved-skip file, the raw-row lookup, `ml_`-prefixed test helpers, byte-identical URLs.
