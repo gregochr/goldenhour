@@ -169,7 +169,8 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
                 org.mockito.Mockito.mock(com.gregochr.goldenhour.service.EvaluationViewService.class),
                 realForecastService, stabilityClassifier, modelSelectionService,
                 openMeteoService, solarService, freshnessResolver, stabilitySnapshotProvider,
-                travelDayService, 0.5, 0, CLOCK, BLUEBELL_SEASON);
+                travelDayService, 0.5, 0, CLOCK, BLUEBELL_SEASON,
+                new com.gregochr.goldenhour.service.RecentForecastCache());
 
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(java.time.Duration.ofHours(6));
         lenient().when(freshnessResolver.maxAgeFor(anyInt(), any()))

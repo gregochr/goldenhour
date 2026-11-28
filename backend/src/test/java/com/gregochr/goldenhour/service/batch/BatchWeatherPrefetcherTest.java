@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoService;
+import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -56,11 +57,12 @@ class BatchWeatherPrefetcherTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-06-21T12:00:00Z"), ZoneOffset.UTC);
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 6, 21, 12, 0);
 
+    private final RecentForecastCache cache = new RecentForecastCache();
     private BatchWeatherPrefetcher prefetcher;
 
     @BeforeEach
     void setUp() {
-        prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock);
+        prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, cache);
     }
 
     @Test
@@ -237,6 +239,53 @@ class BatchWeatherPrefetcherTest {
         assertThat(result.get(OpenMeteoService.coordKey(54.0, -2.0))).isSameAs(cellC);
         assertThat(result.get(OpenMeteoService.coordKey(53.0, -3.0))).isSameAs(own);
         assertThat(result).doesNotContainKey(OpenMeteoService.coordKey(53.5, -3.5));
+    }
+
+    @Test
+    @DisplayName("prefetchBatchWeather caches each group's forecast under its cell key, and nothing for a failed group")
+    void prefetchBatchWeather_cachesEachFetchedGroup() {
+        LocalDate date = LocalDate.of(2026, 6, 21);
+        LocationEntity a = located(1L, 55.0, -1.5, 55.01, -1.51);
+        LocationEntity b = located(2L, 55.004, -1.502, 55.01, -1.51);
+        LocationEntity d = located(4L, 53.0, -3.0, null, null);
+        LocationEntity e = located(5L, 53.5, -3.5, null, null);
+        List<ForecastCandidate> candidates = List.of(
+                new ForecastCandidate(a, date, TargetType.SUNSET),
+                new ForecastCandidate(b, date, TargetType.SUNSET),
+                new ForecastCandidate(d, date, TargetType.SUNSET),
+                new ForecastCandidate(e, date, TargetType.SUNSET));
+        WeatherExtractionResult cellA = windyResult();
+        WeatherExtractionResult own = windyResult();
+        Map<String, WeatherExtractionResult> fetched = new java.util.LinkedHashMap<>();
+        fetched.put(OpenMeteoService.coordKey(55.0, -1.5), cellA);
+        fetched.put(OpenMeteoService.coordKey(53.0, -3.0), own);
+        // location e's fetch came back null: it is absent from the map
+        Consumer<PrefetchCall> sink = call -> { };
+        when(openMeteoService.prefetchWeatherBatchResilient(
+                argThat(coords -> coords.size() == 3), eq(sink))).thenReturn(fetched);
+
+        prefetcher.prefetchBatchWeather(candidates, sink);
+
+        assertThat(cache.get(RecentForecastCache.cellKey(a))).containsSame(cellA.forecastResponse());
+        assertThat(cache.get("cell:55.0100,-1.5100")).containsSame(cellA.forecastResponse());
+        assertThat(cache.get(RecentForecastCache.cellKey(d))).containsSame(own.forecastResponse());
+        assertThat(cache.get("coord:" + OpenMeteoService.coordKey(53.0, -3.0)))
+                .containsSame(own.forecastResponse());
+        assertThat(cache.get(RecentForecastCache.cellKey(e))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("prefetchBatchWeather caches nothing when the fetch returns nothing")
+    void prefetchBatchWeather_emptyFetch_cachesNothing() {
+        LocationEntity a = located(1L, 55.0, -1.5, 55.01, -1.51);
+        Consumer<PrefetchCall> sink = call -> { };
+        when(openMeteoService.prefetchWeatherBatchResilient(
+                argThat(BatchWeatherPrefetcherTest::isSingleCoord), eq(sink))).thenReturn(Map.of());
+
+        prefetcher.prefetchBatchWeather(List.of(
+                new ForecastCandidate(a, LocalDate.of(2026, 6, 21), TargetType.SUNSET)), sink);
+
+        assertThat(cache.get(RecentForecastCache.cellKey(a))).isEmpty();
     }
 
     @Test

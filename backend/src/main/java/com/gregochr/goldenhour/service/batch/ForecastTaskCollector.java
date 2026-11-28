@@ -157,6 +157,7 @@ public class ForecastTaskCollector {
      * @param bluebellSeason               the configured bluebell season window, tested
      *                                     directly so the woodland/bluebell fork does not
      *                                     hang off an augmentor side effect
+     * @param recentForecastCache       handed to the weather prefetcher so the briefing can reuse its fetch
      */
     public ForecastTaskCollector(LocationService locationService,
             BriefingService briefingService,
@@ -175,7 +176,8 @@ public class ForecastTaskCollector {
             @Value("${photocast.batch.force-eval-cap:6}")
             int forceEvalCap,
             java.time.Clock clock,
-            SeasonalWindow bluebellSeason) {
+            SeasonalWindow bluebellSeason,
+            com.gregochr.goldenhour.service.RecentForecastCache recentForecastCache) {
         this.locationService = locationService;
         this.briefingService = briefingService;
         this.briefingEvaluationService = briefingEvaluationService;
@@ -197,7 +199,7 @@ public class ForecastTaskCollector {
         // fields so they share the exact collaborator instances (important for the
         // interaction-based tests that verify on the injected mocks).
         this.batchWeatherPrefetcher =
-                new BatchWeatherPrefetcher(openMeteoService, solarService, clock);
+                new BatchWeatherPrefetcher(openMeteoService, solarService, clock, recentForecastCache);
         this.forceEvalHeadlineSelector =
                 new ForceEvalHeadlineSelector(forceEvalCap, clock);
         this.briefingCandidateCollector = new BriefingCandidateCollector(

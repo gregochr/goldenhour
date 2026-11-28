@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Fetches Open-Meteo weather for a briefing cycle: the per-location forecast batch and the
@@ -49,6 +50,7 @@ public class BriefingWeatherLoader {
     private final JobRunService jobRunService;
     private final ServedBriefingEpoch servedEpoch;
     private final SolarService solarService;
+    private final RecentForecastCache recentForecastCache;
 
     /**
      * Constructs a {@code BriefingWeatherLoader}.
@@ -58,10 +60,13 @@ public class BriefingWeatherLoader {
      * @param jobRunService      service for job run and API-call metrics tracking
      * @param servedEpoch        bumped after each grid-cell write
      * @param solarService       supplies the real sunrise and sunset azimuths for the horizon points
+     * @param recentForecastCache the forecasts the cycle's batch prefetch already fetched, reused here
      */
     public BriefingWeatherLoader(OpenMeteoClient openMeteoClient,
             LocationRepository locationRepository, JobRunService jobRunService,
-            ServedBriefingEpoch servedEpoch, SolarService solarService) {
+            ServedBriefingEpoch servedEpoch, SolarService solarService,
+            RecentForecastCache recentForecastCache) {
+        this.recentForecastCache = recentForecastCache;
         this.openMeteoClient = openMeteoClient;
         this.locationRepository = locationRepository;
         this.jobRunService = jobRunService;
@@ -70,13 +75,18 @@ public class BriefingWeatherLoader {
     }
 
     /**
-     * Fetches Open-Meteo forecast data for all locations sequentially, deduplicating by grid cell.
+     * Fetches Open-Meteo forecast data for all locations sequentially, deduplicating by grid cell and
+     * reusing what the cycle's batch prefetch already fetched.
      *
      * <p>Open-Meteo snaps coordinates to the nearest ~2 km grid point, so locations sharing
-     * a grid cell get identical weather data. This method groups locations by their known grid
-     * cell (or treats ungrouped locations individually), fetches once per distinct group, and
-     * fans the result out to all members. Grid coordinates discovered from the response are
-     * persisted back to the location entity for future deduplication.
+     * a grid cell get identical weather data. This method groups locations by
+     * {@link RecentForecastCache#cellKey} (their stored grid cell, else their exact coordinates),
+     * takes each group's forecast from the {@link RecentForecastCache} when the cycle fetched that
+     * cell in the last 30 minutes, fetches the remaining groups in one batch, and fans each result
+     * out to all members. When every group is reused there is no Open-Meteo call and no API-call
+     * row. Fresh results are not written back to the cache. Grid coordinates discovered from a
+     * response (reused or fetched) are persisted back to the location entity for future
+     * deduplication.
      *
      * <p>Sequential fetching lets the {@code @RateLimiter} on
      * {@link OpenMeteoClient#fetchForecast} throttle calls naturally at 8/s with no
@@ -89,61 +99,76 @@ public class BriefingWeatherLoader {
     List<BriefingSlotBuilder.LocationWeather> fetchWeatherSequential(
             List<LocationEntity> locations, JobRunEntity jobRun) {
 
-        // Group locations by grid cell key — ungrouped locations get a unique key
+        // Group locations by cell key (grid cell, else exact coordinates)
         Map<String, List<LocationEntity>> groups = new LinkedHashMap<>();
         for (LocationEntity loc : locations) {
-            String key = loc.hasGridCell()
-                    ? loc.gridCellKey()
-                    : "ungrouped-" + loc.getId();
-            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(loc);
+            groups.computeIfAbsent(RecentForecastCache.cellKey(loc), k -> new ArrayList<>()).add(loc);
         }
 
         LOG.info("Briefing weather fetch: {} locations → {} grid cells",
                 locations.size(), groups.size());
 
-        // Collect one representative coordinate per grid cell group
-        List<String> groupKeys = new ArrayList<>(groups.keySet());
+        // Reuse the cycle's forecast where it has one; one representative coordinate per miss
+        Map<String, OpenMeteoForecastResponse> forecasts = new HashMap<>();
+        List<String> missKeys = new ArrayList<>();
         List<double[]> coords = new ArrayList<>();
-        for (String key : groupKeys) {
-            LocationEntity rep = groups.get(key).getFirst();
-            coords.add(new double[]{rep.getLat(), rep.getLon()});
+        for (Map.Entry<String, List<LocationEntity>> group : groups.entrySet()) {
+            Optional<OpenMeteoForecastResponse> reused = recentForecastCache.get(group.getKey());
+            if (reused.isPresent()) {
+                forecasts.put(group.getKey(), reused.get());
+            } else {
+                LocationEntity rep = group.getValue().getFirst();
+                missKeys.add(group.getKey());
+                coords.add(new double[]{rep.getLat(), rep.getLon()});
+            }
+        }
+        LOG.info("Briefing weather: {} of {} grid cells reused from the cycle's fetch, {} fetched",
+                forecasts.size(), groups.size(), missKeys.size());
+
+        if (!coords.isEmpty()) {
+            long startMs = System.currentTimeMillis();
+            try {
+                List<OpenMeteoForecastResponse> responses =
+                        openMeteoClient.fetchForecastBriefingBatch(coords);
+                long durationMs = System.currentTimeMillis() - startMs;
+                int populated = (int) responses.stream().filter(r -> r != null).count();
+                LOG.info("Briefing weather fetch complete: {}/{} forecasts returned ({}ms)",
+                        populated, coords.size(), durationMs);
+                boolean complete = populated == coords.size();
+                jobRunService.logApiCall(jobRun.getId(),
+                        ServiceName.OPEN_METEO_FORECAST,
+                        "GET", "briefing-forecast-batch(" + coords.size() + ")", null,
+                        durationMs, populated > 0 ? 200 : null, null, complete,
+                        complete ? null
+                                : (coords.size() - populated) + " of " + coords.size()
+                                        + " cells not fetched");
+                for (int i = 0; i < missKeys.size(); i++) {
+                    forecasts.put(missKeys.get(i), responses.get(i));
+                }
+            } catch (Exception e) {
+                long durationMs = System.currentTimeMillis() - startMs;
+                LOG.warn("Briefing weather batch fetch failed: {}", e.getMessage());
+                jobRunService.logApiCall(jobRun.getId(),
+                        ServiceName.OPEN_METEO_FORECAST,
+                        "GET", "briefing-forecast-batch(" + coords.size() + ")", null,
+                        durationMs, null, null, false, e.getMessage());
+                List<BriefingSlotBuilder.LocationWeather> failed = new ArrayList<>();
+                for (LocationEntity loc : locations) {
+                    failed.add(new BriefingSlotBuilder.LocationWeather(
+                            loc, forecasts.get(RecentForecastCache.cellKey(loc))));
+                }
+                return failed;
+            }
         }
 
         List<BriefingSlotBuilder.LocationWeather> results = new ArrayList<>();
-        long startMs = System.currentTimeMillis();
-        try {
-            List<OpenMeteoForecastResponse> responses =
-                    openMeteoClient.fetchForecastBriefingBatch(coords);
-            long durationMs = System.currentTimeMillis() - startMs;
-            long populated = responses.stream().filter(r -> r != null).count();
-            LOG.info("Briefing weather fetch complete: {}/{} forecasts returned ({}ms)",
-                    populated, coords.size(), durationMs);
-            jobRunService.logApiCall(jobRun.getId(),
-                    ServiceName.OPEN_METEO_FORECAST,
-                    "GET", "briefing-forecast-batch(" + coords.size() + ")", null,
-                    durationMs, 200, null, true, null);
-
-            for (int i = 0; i < groupKeys.size(); i++) {
-                List<LocationEntity> group = groups.get(groupKeys.get(i));
-                OpenMeteoForecastResponse forecast = responses.get(i);
-
-                if (forecast != null) {
-                    captureGridCoordinates(forecast, group);
-                }
-
-                for (LocationEntity loc : group) {
-                    results.add(new BriefingSlotBuilder.LocationWeather(loc, forecast));
-                }
+        for (Map.Entry<String, List<LocationEntity>> group : groups.entrySet()) {
+            OpenMeteoForecastResponse forecast = forecasts.get(group.getKey());
+            if (forecast != null) {
+                captureGridCoordinates(forecast, group.getValue());
             }
-        } catch (Exception e) {
-            long durationMs = System.currentTimeMillis() - startMs;
-            LOG.warn("Briefing weather batch fetch failed: {}", e.getMessage());
-            jobRunService.logApiCall(jobRun.getId(),
-                    ServiceName.OPEN_METEO_FORECAST,
-                    "GET", "briefing-forecast-batch(" + coords.size() + ")", null,
-                    durationMs, null, null, false, e.getMessage());
-            for (LocationEntity loc : locations) {
-                results.add(new BriefingSlotBuilder.LocationWeather(loc, null));
+            for (LocationEntity loc : group.getValue()) {
+                results.add(new BriefingSlotBuilder.LocationWeather(loc, forecast));
             }
         }
         return results;
