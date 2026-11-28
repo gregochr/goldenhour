@@ -95,6 +95,18 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     return <div data-testid="mock-callout">{props.location?.name ?? ''}</div>;
   },
 }));
+// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
+// desktop cases below keep seeing the props MapView hands the place card.
+vi.mock('../components/map/MapPlacePanel.jsx', () => ({
+  default: function MockCallout(props) {
+    calloutCalls.push(props);
+    React.useEffect(() => {
+      calloutLifecycle.push('mount');
+      return () => { calloutLifecycle.push('unmount'); };
+    }, []);
+    return <div data-testid="mock-callout">{props.location?.name ?? ''}</div>;
+  },
+}));
 // Only its return address is read here (the real one is the Regions list; its own tests are its own).
 const regionsJumpCalls = [];
 vi.mock('../components/map/RegionsJump.jsx', () => ({

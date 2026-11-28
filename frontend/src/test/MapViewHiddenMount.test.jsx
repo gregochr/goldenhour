@@ -79,6 +79,9 @@ vi.mock('../components/MapHeatLayer.jsx', () => ({
 }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
+// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
+// desktop cases below keep seeing the props MapView hands the place card.
+vi.mock('../components/map/MapPlacePanel.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/FiltersPopover.jsx', () => ({
   default: () => null,
   DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],

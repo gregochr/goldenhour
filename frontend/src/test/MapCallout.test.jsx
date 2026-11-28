@@ -1304,7 +1304,8 @@ describe('MapCallout — the tide strip is a band floor too (tide-window-plan.md
     });
     await mount();
     const card = screen.getByTestId('map-callout');
-    expect(card.style.maxHeight).toBe('484px');
+    // 500 - 8 (the frame's own margin) - the phone peek sheet's 74px resting height (`--psh`'s fallback) - 8.
+    expect(card.style.maxHeight).toBe('410px');
   });
 });
 
@@ -1353,7 +1354,8 @@ describe('MapCallout — the four-day hot-topics strip is a band bar too (hot-to
     narrowStrip();
     // x = 850: the card spans 706..992, clear of the strip's 8..448.
     await mount({ location: { ...LOCATION, lon: 5.5 } });
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('484px');
+    // The frame's own floor: the phone sheet's resting 74px band, not the strip.
+    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('410px');
   });
 
   it('re-measures the anchor when topicStripHeight changes (the strip opening or collapsing under the card)', async () => {
@@ -1372,10 +1374,11 @@ describe('MapCallout — phone width (map-tab-v2-plan.md §3 P12, README §7: "2
   beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
   afterEach(() => restore());
 
-  it('renders at 286px on desktop/tablet', async () => {
+  it('is the phone card at every width: the docked panel (MapPlacePanel) owns the laptop, so there is no 286px form', async () => {
     mockIsMobile = false;
     await mount();
-    expect(screen.getByTestId('map-callout').style.width).toBe('286px');
+    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
+    expect(screen.getByTestId('map-callout').getAttribute('data-variant')).toBe('card');
   });
 
   it('renders at 266px on the phone — the same card, narrower, not a second component', async () => {
@@ -1994,5 +1997,36 @@ describe('MapCallout — Your places (find-and-favourites-plan.md F4)', () => {
     await mount({}, (node) => withFavourites(node, { status: 'locked' }));
     fireEvent.click(screen.getByTestId('map-callout-favourite-locked'));
     expect(within(screen.getByTestId('map-callout')).getByTestId('favourite-upsell-panel')).toBeInTheDocument();
+  });
+});
+
+describe('MapCallout, the phone card keeps its own layout state (map-place-panel-plan.md section 6 #2)', () => {
+  let restore;
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  afterEach(() => restore());
+
+  it('re-anchors when the every-event strip opens, through the state it shares with the docked panel', async () => {
+    await mount({ evRows: [SUNSET_EVENT] });
+    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
+    const callsBefore = paintSpy.mock.calls.length;
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
+    });
+    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
+    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBefore);
+  });
+
+  it('keeps the card form: a labelled bookmark space, the verdict row with its kind chip and time, a pill topic row', async () => {
+    await mount({ evRows: [SUNSET_EVENT] });
+    const card = screen.getByTestId('map-callout');
+    expect(card.getAttribute('data-variant')).toBe('card');
+    const verdict = screen.getByTestId('map-callout-verdict');
+    expect(verdict).toHaveClass('wf-callout-verdict');
+    expect(verdict).toHaveTextContent('Sunset');
+    expect(verdict).toHaveTextContent('21:10');
+    // Topics stay pills on the card (the panel's one-line form is its own).
+    const topics = screen.getByTestId('map-callout-topics');
+    expect(topics.querySelectorAll('span')).toHaveLength(2);
+    expect(topics).not.toHaveTextContent('Topics here');
   });
 });

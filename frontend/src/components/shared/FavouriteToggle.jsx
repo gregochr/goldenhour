@@ -168,9 +168,13 @@ FavouriteUpsell.propTypes = {
  * @param {string[]} [props.matchedKeys] {@code kind="date"} only: the stored watches that are this entry
  * @param {function(): void} [props.onChange] called synchronously after a press that changed the reader's list (the
  *        ready branch only: a Lite door never calls it)
+ * @param {boolean} [props.icon] the docked place panel's header form (map-place-panel-plan.md K3, section 6 #4): the
+ *        mark alone, on every viewport, with the state words in {@code sr-only} ("Bookmark Bamburgh" / "Remove
+ *        bookmark Bamburgh"). Still no {@code aria-pressed}: the words carry the state. A Lite reader's icon keeps its
+ *        "Pro" pill and the upsell trigger. {@code kind="place"} only
  */
 export default function FavouriteToggle({
-  kind, id, name, upsell, testId = 'favourite-toggle', matchedKeys = NO_KEYS, onChange = undefined,
+  kind, id, name, upsell, testId = 'favourite-toggle', matchedKeys = NO_KEYS, onChange = undefined, icon = false,
 }) {
   const favourites = useFavourites();
   const isMobile = useIsMobile();
@@ -178,7 +182,8 @@ export default function FavouriteToggle({
   if (id == null) return null;
   const isDate = kind === 'date';
   // A date reads its words on every viewport; a place's collapse to the mark on a phone.
-  const wordsClass = isMobile && !isDate ? 'sr-only' : `wf-fav-t${isDate ? ' wf-fav-t-date' : ''}`;
+  const wordsClass = (isMobile || icon) && !isDate ? 'sr-only' : `wf-fav-t${isDate ? ' wf-fav-t-date' : ''}`;
+  const favClass = `wf-fav${icon ? ' wf-fav--icon' : ''}`;
 
   if (favourites.status === 'locked') {
     return (
@@ -186,7 +191,7 @@ export default function FavouriteToggle({
         <button
           type="button"
           ref={setTrigger}
-          className="wf-fav wf-fav-locked"
+          className={`${favClass} wf-fav-locked`}
           data-testid={`${testId}-locked`}
           aria-expanded={upsell.open}
           aria-controls={upsell.open ? upsell.id : undefined}
@@ -194,7 +199,7 @@ export default function FavouriteToggle({
           onKeyDown={upsellEscape(upsell)}
         >
           <span className="wf-fav-g"><BookmarkMark outline /></span>
-          <span className={wordsClass}>{isDate ? WATCH_LABEL : BOOKMARK_LABEL}</span>
+          <span className={wordsClass}>{isDate ? WATCH_LABEL : (icon ? `${BOOKMARK_LABEL} ${name}` : BOOKMARK_LABEL)}</span>
           {' '}
           <span className="wf-lens-pro">Pro</span>
         </button>
@@ -206,9 +211,10 @@ export default function FavouriteToggle({
   const bookmarked = isDate
     ? matchedKeys.some((key) => favourites.isDateWatched(key))
     : (kind === 'area' ? favourites.isAreaStarred(id) : favourites.isPlaceStarred(id));
-  const label = isDate
+  let label = isDate
     ? (bookmarked ? WATCHING_LABEL : WATCH_LABEL)
     : (bookmarked ? BOOKMARKED_LABEL : BOOKMARK_LABEL);
+  if (icon && !isDate) label = bookmarked ? `Remove bookmark ${name}` : `${BOOKMARK_LABEL} ${name}`;
   const press = () => {
     // Void presses: nothing waits on the request, the toast and the revert report it.
     if (isDate && bookmarked) {
@@ -225,7 +231,7 @@ export default function FavouriteToggle({
     <span className="wf-fav-wrap">
       <button
         type="button"
-        className="wf-fav"
+        className={favClass}
         data-testid={testId}
         data-starred={bookmarked ? 'true' : 'false'}
         onClick={press}
@@ -251,6 +257,7 @@ FavouriteToggle.propTypes = {
   testId: PropTypes.string,
   matchedKeys: PropTypes.arrayOf(PropTypes.string),
   onChange: PropTypes.func,
+  icon: PropTypes.bool,
 };
 
 /**

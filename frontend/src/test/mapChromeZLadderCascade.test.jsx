@@ -93,7 +93,8 @@ const CHROME_CLASSES = [
   'wf-map-chrome-tl', 'wf-map-chrome-tr', 'wf-map-chrome-bl', 'wf-map-counts-footer',
   'wf-map-tide-strip', 'wf-topic-strip',
 ];
-const CALLOUT_CLASSES = ['wf-selmk', 'wf-callout'];
+// `wf-place-panel` joined with the docked place panel (map-place-panel-plan.md K1): the same 1350 rung as the card.
+const CALLOUT_CLASSES = ['wf-selmk', 'wf-callout', 'wf-place-panel'];
 // `wf-legend-panel` joined at P10 (map-tab-v2-plan.md §3 P10) — the Legend popover must beat chrome
 // and the callout exactly like the window/filters menus do; it is the same popover-exclusivity
 // group (`openMapMenu`), just opening from the bottom-left chip rather than the top row.
@@ -191,6 +192,11 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
 
   it('the callout card sits above its own selection ring', () => {
     expect(zIndexOf('wf-callout')).toBeGreaterThan(zIndexOf('wf-selmk'));
+  });
+
+  it('the docked place panel sits on the card\'s own rung, above its ring and the drilldown panels', () => {
+    expect(zIndexOf('wf-place-panel')).toBe(zIndexOf('wf-callout'));
+    expect(zIndexOf('wf-place-panel')).toBeGreaterThan(zIndexOf('wf-selmk'));
   });
 
   // ── The tooltip tier, joined at P12 (map-tab-v2-plan.md §3 P12's "menus > tooltip > callout >

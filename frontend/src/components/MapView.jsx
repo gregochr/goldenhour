@@ -55,6 +55,7 @@ import {
 } from '../utils/bigSeasChips.js';
 import FiltersPopover, { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapCallout from './map/MapCallout.jsx';
+import MapPlacePanel from './map/MapPlacePanel.jsx';
 import MapLegendPanel from './map/MapLegendPanel.jsx';
 import RegionsJump from './map/RegionsJump.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
@@ -95,7 +96,9 @@ import {
   buildJumpRows, regionBestRatingFor, buildNightRegionBest, sortBestFirst,
 } from '../utils/regionsJump.js';
 import { landingRows, landingHeader, betterNextWindow } from '../utils/mapLanding.js';
-import { NIGHT_RETRY_LINE, isCoastalTidalLocation } from '../utils/mapCallout.js';
+import {
+  NIGHT_RETRY_LINE, isCoastalTidalLocation, panelFitPadding, placePanelWidth,
+} from '../utils/mapCallout.js';
 import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
 import {
   tierOf, stripModel, siblingEventTime, coastalInView, tideViewSignature,
@@ -238,6 +241,20 @@ const MapLabels = lazy(() => import('./map/MapLabels.jsx'));
  * here would only add a Suspense flash the instant a reader selects a location.
  */
 
+/**
+ * How much of the map's right edge the docked place panel covers while it is open, for the camera fits to pad by
+ * (map-place-panel-plan.md section 6 #8): the panel's width on this map, or 0 with none open.
+ *
+ * @param {object} map the Leaflet map
+ * @param {boolean} open whether the panel is open
+ * @returns {number} px
+ */
+function panelPx(map, open) {
+  if (!open) return 0;
+  const size = map?.getSize?.();
+  return size?.x > 0 ? placePanelWidth(size.x) : 0;
+}
+
 /** Baseline marker: the map was constructed inside a hidden (0x0) pane, so its opening fit is not trusted. */
 const OPENED_UNSIZED = Symbol('opened-unsized');
 
@@ -261,6 +278,7 @@ const OPENED_UNSIZED = Symbol('opened-unsized');
  */
 function HeatBoundsController({
   bounds, nonce, padding = [28, 28], onProgrammaticMove = undefined, active = true, fallbackBounds = null,
+  placePanelOpen = false,
 }) {
   const map = useMap();
   /**
@@ -318,7 +336,7 @@ function HeatBoundsController({
       if (wasUnsized && fallbackBounds) {
         onProgrammaticMove?.();
         map.invalidateSize?.({ animate: false });
-        map.fitBounds(fallbackBounds, { padding: [60, 60], animate: false });
+        map.fitBounds(fallbackBounds, { ...panelFitPadding([60, 60], panelPx(map, placePanelOpen)), animate: false });
       }
       return undefined;
     }
@@ -326,7 +344,7 @@ function HeatBoundsController({
     onProgrammaticMove?.();
     // Re-measure first (see `FitBoundsController`); the optional call keeps size-less test maps working.
     map.invalidateSize?.({ animate: false });
-    map.fitBounds(bounds, { padding, animate: false });
+    map.fitBounds(bounds, { ...panelFitPadding(padding, panelPx(map, placePanelOpen)), animate: false });
     return undefined;
     // Keyed on the composed value, not on the bounds ARRAY identity, which is rebuilt on every poll.
     // `padding` is deliberately NOT a dependency either: it always changes in lockstep with `bounds`
@@ -342,6 +360,7 @@ HeatBoundsController.propTypes = {
   nonce: PropTypes.number,
   padding: PropTypes.arrayOf(PropTypes.number),
   onProgrammaticMove: PropTypes.func,
+  placePanelOpen: PropTypes.bool,
   active: PropTypes.bool,
   fallbackBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
 };
@@ -964,7 +983,9 @@ FlyToController.propTypes = {
  * Fits the map to a region's locations when handed off from a Plan-tab bet card.
  * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps.
  */
-function FitBoundsController({ target, active = true, onProgrammaticMove = undefined }) {
+function FitBoundsController({
+  target, active = true, onProgrammaticMove = undefined, placePanelOpen = false,
+}) {
   const map = useMap();
   const appliedKey = useRef(null);
   // Bumped by Leaflet's own `resize` while a fit is held at 0x0 (see `HeatBoundsController`'s `sizeTick`).
@@ -989,14 +1010,15 @@ function FitBoundsController({ target, active = true, onProgrammaticMove = undef
     map.invalidateSize?.({ animate: false });
     // A door that frames two points (home and its best place) brings its own insets and a lower zoom cap, so two
     // close points do not crop in and neither sits under the callout, the header or the phone's peek sheet.
+    const rightInset = panelPx(map, placePanelOpen);
     const options = target.paddingTopLeft
       ? {
         paddingTopLeft: target.paddingTopLeft,
-        paddingBottomRight: target.paddingBottomRight,
+        paddingBottomRight: [target.paddingBottomRight[0] + rightInset, target.paddingBottomRight[1]],
         maxZoom: target.maxZoom,
         animate: true,
       }
-      : { padding: [60, 60], maxZoom: 12, animate: true };
+      : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate: true };
     map.fitBounds(L.latLngBounds(target.points), options);
     return undefined;
     // Only re-fit when the handoff key changes (or the pane shows), not on every render.
@@ -1006,6 +1028,7 @@ function FitBoundsController({ target, active = true, onProgrammaticMove = undef
 }
 
 FitBoundsController.propTypes = {
+  placePanelOpen: PropTypes.bool,
   target: PropTypes.shape({
     points: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
     key: PropTypes.string,
@@ -1474,6 +1497,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // The bottom-left stack's height, on EVERY render it exists (hot-topics-by-day-plan §3 M2): the counts
   // footer lifts by it while the four-day strip is mounted, and its nonce joins the label repaint key.
   const [chromeBlRef, chromeBlNonce] = useChromeBlHeight();
+  // Moves when the right-hand controls finish sliding clear of the docked place panel (a `right` transition ends), so
+  // the label placer re-reads their rects where they now rest, not mid-slide (map-place-panel-plan.md section 6 #9).
+  const [placeShiftNonce, setPlaceShiftNonce] = useState(0);
   const [activeTypeFilters, setActiveTypeFilters] = useState(new Set());
   // Minimum-quality threshold (1–5). It's a true "this and above" control, so it
   // always holds a value; persisted to localStorage as 'mapFilterMinStars', and
@@ -6113,6 +6139,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const noSolarEvent = !mapEvents.some((row) => row.kind === EVENT_KIND.SOLAR);
   const hideDayCard = noSolarEvent && selectedLoc != null
     && isWildlifeOnly(selectedLoc.locationType);
+  /**
+   * The docked place panel is up (map-place-panel-plan.md): every width but the phone, with a place selected and a
+   * card to show for it. It publishes itself on the pane (`data-place-panel`) so the right-hand controls, the label
+   * placer and the camera fits clear it.
+   */
+  const placePanelOpen = !isMobile && selectedLoc != null && Boolean(activeMapEvent || hideDayCard);
+  /** The place card: the phone's floating card, or the docked panel on every other width. */
+  const PlaceCard = isMobile ? MapCallout : MapPlacePanel;
   const hidesOnlyForecast = noSolarEvent && locations.some((loc) => (
     isWildlifeOnly(loc.locationType)
     && Array.from(loc.forecastsByDate.values()).some((entry) => entry?.hourly?.length > 0)
@@ -6689,6 +6723,15 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * ✕ was not the focused control.
    */
   function closeCallout() {
+    returnFocusToSelection();
+    setSelectedLocationName(null);
+  }
+
+  /**
+   * Moves focus to the visible selected chip, label or pin, else the pane's own node. Shared by the callout's ✕ and
+   * by Escape, so both leave focus on the marker the panel was about (map-place-panel-plan.md section 6 #11).
+   */
+  function returnFocusToSelection() {
     // Only a VISIBLE match: a label the placer has hidden (`display: none`, or still off-screen
     // measuring) is not focusable, and focusing it would drop focus to <body>.
     const origin = [...(mapPaneRef.current?.querySelectorAll(
@@ -6696,7 +6739,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     ) ?? [])].find((el) => el.style.display !== 'none' && el.style.visibility !== 'hidden');
     const target = origin instanceof HTMLElement && origin.isConnected ? origin : mapPaneRef.current;
     target?.focus({ preventScroll: true });
-    setSelectedLocationName(null);
   }
 
   /**
@@ -7194,6 +7236,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       return true;
     }
     if (selectedLocationName != null) {
+      // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
+      // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
+      if (mapPaneRef.current?.contains(document.activeElement)) returnFocusToSelection();
       setSelectedLocationName(null);
       return true;
     }
@@ -7227,6 +7272,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       className="flex flex-col flex-1 min-h-0 wf-map-tab"
       // While a hot topic is selected the ordinary name chips and pin labels step back (index.css).
       data-topic-selected={topicRingsDrawn ? 'true' : undefined}
+      // The docked place panel is open: index.css moves the right-hand controls by `--wf-place-w` while it is.
+      data-place-panel={placePanelOpen ? 'open' : undefined}
+      onTransitionEnd={(transition) => {
+        if (transition.propertyName === 'right') setPlaceShiftNonce((n) => n + 1);
+      }}
       // It exists so a test can pin that `MAP_PANE_SELECTOR`'s class sits on THIS element, the one
       // carrying `mapPaneRef` and the pane's key handler, rather than merely existing somewhere in
       // the tree.
@@ -7385,7 +7435,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 rampHex={isAuroraMode ? AURORA_RAMP.hex : rampHex}
                 omitUnrated={isAuroraMode}
                 bigSeasChips={bigSeasChips}
-                chromeKey={`${chromeTlNonce}.${chromeBlNonce}`}
+                chromeKey={`${chromeTlNonce}.${chromeBlNonce}.${placePanelOpen ? 'p' : 'n'}${placeShiftNonce}`}
                 // A shaped body only (S5a-2): the region labels' third line, from the served picks.
                 regionPicks={regionPickCounts}
                 // The phone's peek sheet is an obstacle while an answer's picks are on the map (F4),
@@ -7422,6 +7472,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             onProgrammaticMove={stampOwnCameraMove}
             active={panelShown}
             fallbackBounds={bounds}
+            placePanelOpen={placePanelOpen}
           />
           {/* CARTO's basemaps.cartocdn.com dark_all tiles now require a registered API key
               (https://carto.com/basemaps/apikey) — anonymous requests render an
@@ -7519,7 +7570,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               load-bearing: when several held moves release in the same commit their effects run in this
               order (heat bounds, fly, fit), so the door's fit lands last and wins. */}
           <FlyToController target={flyTarget} active={panelShown} onProgrammaticMove={stampOwnCameraMove} />
-          <FitBoundsController target={fitBoundsTarget} active={panelShown} onProgrammaticMove={stampOwnCameraMove} />
+          <FitBoundsController
+            target={fitBoundsTarget}
+            active={panelShown}
+            onProgrammaticMove={stampOwnCameraMove}
+            placePanelOpen={placePanelOpen}
+          />
           {/* Ask PhotoCast's camera (F3): fits the picks once per answer and flies to a chosen one.
               `active` is the pane's own "is this on screen with nothing modal over it"
               (`paneVisible`), which is what holds the fit while the tablet's Ask sheet stands over
@@ -7579,7 +7635,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               whether or not the heat kernel is currently painting anything, and the callout is the
               tab's ONLY selection surface now (no Leaflet popup left to fall back to). */}
           {selectedLoc && (activeMapEvent || hideDayCard) && (
-            <MapCallout
+            <PlaceCard
               chipAlertNight={auroraAlertNight}
               chipAlertLevel={auroraAlertLevel}
               location={selectedLoc}
@@ -7642,6 +7698,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               onOpenSheet={() => handleOpenLocationSheet(false)}
               onOpenInPlan={() => handleOpenLocationSheet(true)}
               onClose={closeCallout}
+              // The docked panel moves the camera on open when it must; the phone card pans with `panInside`.
+              onProgrammaticMove={stampOwnCameraMove}
             />
           )}
         </MapContainer>
@@ -8374,7 +8432,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                   // ever lands on the PHONE mount: `toastGone` starts false and the effect that
                   // flips it true returns before starting a timer whenever `!isMobile`, so a
                   // desktop/tablet render's class list is exactly what it was before this phase.
-                  className={`absolute bottom-2 right-[54px] z-[1100] bg-plex-surface/80 backdrop-blur-sm
+                  className={`absolute bottom-2 z-[1100] bg-plex-surface/80 backdrop-blur-sm
                     text-plex-text-secondary rounded-full px-3 py-1 border border-plex-border/30 wf-map-scored-legend
                     ${isMobile && toastGone ? 'wf-map-scored-legend-gone' : ''}`}
                   style={{ fontSize: '11px' }}

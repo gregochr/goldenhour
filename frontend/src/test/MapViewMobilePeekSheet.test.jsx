@@ -90,6 +90,11 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: ({ location }) => (location ? <div data-testid="mock-callout">{location.name}</div> : null),
 }));
+// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
+// desktop cases below keep seeing the props MapView hands the place card.
+vi.mock('../components/map/MapPlacePanel.jsx', () => ({
+  default: ({ location }) => (location ? <div data-testid="mock-callout">{location.name}</div> : null),
+}));
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 // The REAL `BottomSheet` is deliberately not mocked here — the Layers section's Regions/Filters

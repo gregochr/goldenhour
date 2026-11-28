@@ -83,6 +83,13 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     <button type="button" data-testid="map-callout-close" onClick={props.onClose}>close</button>
   ),
 }));
+// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
+// desktop cases below keep seeing the props MapView hands the place card.
+vi.mock('../components/map/MapPlacePanel.jsx', () => ({
+  default: (props) => (
+    <button type="button" data-testid="map-callout-close" onClick={props.onClose}>close</button>
+  ),
+}));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';

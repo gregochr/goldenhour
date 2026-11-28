@@ -3832,18 +3832,22 @@ div.wf-hc:where([data-control]).also:hover {
 
    */
 .wf-map-tab .wf-map-chrome-tl {
-  max-width: calc(100% - 308px);
+  /* Less the docked place panel's width while it is open (`--wf-place-w`, set on the pane), never under 240px. */
+  max-width: max(calc(100% - 308px - var(--wf-place-w, 0px)), 240px);
 }
 .wf-map-chrome-tr {
   position: absolute;
   top: 8px;
-  right: 8px;
+  /* Beside the docked place panel while it is open: `--wf-place-w` is set on the pane (`data-place-panel`), 0 when no
+     panel is up (map-place-panel-plan.md K1, section 6 #10). The phone never sets it. */
+  right: calc(8px + var(--wf-place-w, 0px));
+  transition: right 350ms ease;
   z-index: 1100;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: calc(100% - 68px);
+  max-width: calc(100% - 68px - var(--wf-place-w, 0px));
 }
 /* The ramp key (and the unscored line), nested inside `.wf-map-chrome-tr` rather than positioning
    itself - this cluster's parent already owns the absolute placement. */
@@ -4904,7 +4908,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-counts-footer {
   position: absolute;
   bottom: 8px;
-  left: 50%;
+  /* Centred in the map the docked place panel leaves clear (`--wf-place-w`, 0 with no panel). */
+  left: calc(50% - var(--wf-place-w, 0px) / 2);
+  transition: left 350ms ease;
   transform: translateX(-50%);
   z-index: 1100;
   display: flex;
@@ -4921,7 +4927,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-family: var(--font-mono);
   font-size: 10px;
   text-align: center;
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - 16px - var(--wf-place-w, 0px));
   pointer-events: none;
 }
 @media (forced-colors: active) and (min-width: 640px) {
@@ -6444,7 +6450,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   /* The control's own box, so the panel and the dropdown it replaces share both edges — including
      the right-hand bound that clears the Regions / Filters cluster. */
   width: 504px;
-  max-width: calc(100% - 308px);
+  max-width: max(calc(100% - 308px - var(--wf-place-w, 0px)), 280px);
   /* 102 = this panel's own `top: 50` + the bottom band (`bottom: 8` + a ~44px Legend chip).
      A percentage of the FRAME, which is the point. */
   max-height: calc(100% - var(--wf-chrome-tl-h, 36px) - 66px);
@@ -6466,7 +6472,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   left: 60px;
   z-index: 1150;
   width: 504px;
-  max-width: calc(100% - 308px);
+  max-width: max(calc(100% - 308px - var(--wf-place-w, 0px)), 280px);
   max-height: min(55%, 420px);
   overflow: hidden auto;
   padding: 10px 12px 12px;
@@ -7466,6 +7472,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-empty {
   position: absolute;
   inset: 0;
+  /* Centred in the map the docked place panel leaves clear (`--wf-place-w`, 0 with no panel). */
+  right: var(--wf-place-w, 0px);
+  transition: right 350ms ease;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8756,6 +8765,26 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 999px;
   background: var(--color-home);
 }
+/* The docked panel's ring (map-place-panel-plan.md K1, section 6 #6): 2px in bone ink, same diameter, no gold halo or
+   centre dot, pulsing twice when a place is selected (the element is keyed per place, so the pulse restarts). Static
+   under reduced motion. The phone's `.wf-selmk` above is unchanged. */
+.wf-selmk--panel {
+  box-shadow: 0 0 0 2px var(--color-plex-text);
+  animation: wf-selmk-pulse 600ms ease-out 2;
+}
+.wf-selmk--panel::after {
+  display: none;
+}
+@keyframes wf-selmk-pulse {
+  0% { transform: scale(0.7); opacity: 0.25; }
+  60% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-selmk--panel {
+    animation: none;
+  }
+}
 
 .wf-callout {
   position: absolute;
@@ -9755,6 +9784,276 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-callout-actions button:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 1px;
+}
+
+/* ── The docked place panel (map-place-panel-plan.md K1 to K4, K6's scale) ─────────────────────────────────────────────
+   On every width that is not the phone, the place card is a panel docked to the map's right edge: full height, 384px and
+   never more than half the map, a fixed head (name, bookmark, ✕), a scrolling body and fixed actions. It is NOT modal.
+   The phone keeps the floating `.wf-callout` above; this block is the panel's alone, so the phone is visibly unchanged.
+
+   · z-index 1350, the card's own rung: above the chrome (1100) and the drilldown panels (1150), below the tooltip (1400)
+     and the menus (1500). The tooltip may paint over the panel's edge: accepted.
+   · `--wf-place-w` is `min(384px, 50%)` on the pane while the panel is open (`data-place-panel`, set by `MapView`), so the
+     right-hand controls and the centred chrome read one route to "the panel's width". A percentage in it resolves against
+     each reader's own containing block, which is the map frame for all of them.
+   · The scale below is K6's, defined on the panel (P3 gives the Ask dock the same properties): mono labels 10px, mono
+     values 11px, sans rows 13px, prose 14px / 1.5, title 16px. Targets are 44px by default and 34px only for a reader
+     with a fine pointer and no coarse one anywhere (a touchscreen laptop keeps finger targets). */
+.wf-map-tab[data-place-panel="open"] {
+  --wf-place-w: min(384px, 50%);
+}
+.wf-place-panel {
+  --side-k: 10px;
+  --side-val: 11px;
+  --side-row: 13px;
+  --side-row-h: 44px;
+  --side-prose: 14px;
+  --side-title: 16px;
+  --side-ctl-h: 44px;
+  --side-radius: 9px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1350;
+  box-sizing: border-box;
+  width: min(384px, 50%);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-plex-border-light);
+  background: rgba(20, 15, 12, 0.985);
+  backdrop-filter: blur(7px);
+  box-shadow: -14px 0 36px rgba(0, 0, 0, 0.45);
+  color: var(--color-plex-text);
+  font-family: var(--font-sans);
+}
+@media (pointer: fine) and (not (any-pointer: coarse)) {
+  .wf-place-panel {
+    --side-row-h: 36px;
+    --side-ctl-h: 34px;
+  }
+}
+.wf-place-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 10px 8px 16px;
+}
+.wf-place-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.wf-place-title b {
+  font-size: var(--side-title);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.wf-place-sub {
+  font-family: var(--font-mono);
+  font-size: var(--side-val);
+  color: var(--color-plex-text-secondary);
+}
+.wf-place-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.wf-place-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--side-ctl-h);
+  height: var(--side-ctl-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--side-radius);
+  background: none;
+  color: var(--color-plex-text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.wf-place-close:hover,
+.wf-place-close:focus-visible {
+  color: var(--color-plex-text);
+}
+.wf-place-close:focus-visible {
+  outline: 2px solid var(--color-plex-gold);
+  outline-offset: -2px;
+}
+/* The one scroller. `overscroll-behavior` keeps a scroll that runs out from panning the map underneath. */
+.wf-place-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 16px 16px;
+}
+.wf-place-scroll > * {
+  flex: none;
+}
+.wf-place-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--color-plex-border);
+}
+.wf-place-actions button {
+  flex: 1;
+  min-height: var(--side-ctl-h);
+  border: 1px solid var(--color-plex-border-light);
+  border-radius: var(--side-radius);
+  background: var(--color-plex-surface);
+  color: var(--color-plex-text);
+  font-size: var(--side-row);
+  font-weight: 500;
+  cursor: pointer;
+}
+.wf-place-actions button:hover {
+  border-color: var(--color-plex-text-muted);
+}
+.wf-place-actions button:focus-visible {
+  outline: 2px solid var(--color-plex-gold);
+  outline-offset: 1px;
+}
+
+/* The verdict line (K3): the rating badge, or the state that replaces it, then a quiet mono word for the window. */
+.wf-place-verdict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.wf-place-verdict .wf-callout-verdict-score {
+  margin-left: 0;
+}
+.wf-place-when {
+  font-family: var(--font-mono);
+  font-size: var(--side-val);
+  color: var(--color-plex-text-secondary);
+}
+.wf-place-kind[data-kind="aurora"] {
+  color: var(--color-plex-aurora-bright);
+}
+.wf-place-kind[data-kind="aurora"][data-aurora-level="strong"] {
+  color: var(--color-plex-aurora-strong-bright);
+}
+
+/* K2: the whole write-up, in Plex Sans at the prose size, never clamped. The phone card keeps its serif clamp. */
+.wf-place-panel .wf-callout-reason {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: var(--side-prose);
+  line-height: 1.5;
+  color: var(--color-plex-text);
+}
+.wf-place-panel .wf-callout-reason-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+.wf-place-panel .wf-callout-reason-more {
+  margin-top: 6px;
+  font-size: var(--side-row);
+}
+.wf-place-panel .wf-callout-hide,
+.wf-place-panel .wf-callout-note {
+  font-family: var(--font-sans);
+  font-size: var(--side-prose);
+  line-height: 1.5;
+}
+.wf-place-panel .wf-callout-comfort {
+  font-family: var(--font-sans);
+  font-size: var(--side-prose);
+  line-height: 1.5;
+  color: var(--color-plex-text);
+}
+.wf-place-panel .wf-callout-comfort-k {
+  font-family: var(--font-mono);
+  font-size: var(--side-k);
+}
+/* The labels (DRIVE, LEAVE BY, DARK SKY) and the values on the K6 scale. */
+.wf-place-panel .wf-callout-facts {
+  font-size: var(--side-val);
+}
+.wf-place-panel .wf-callout-facts i {
+  font-size: var(--side-k);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+/* K4: the topics are one line of text, not pills, so they do not look pressable. */
+.wf-callout-topics-line {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--side-val);
+  line-height: 1.5;
+  color: var(--color-plex-text-secondary);
+}
+.wf-place-panel .wf-callout-strip-toggle {
+  font-size: var(--side-val);
+}
+
+/* The bookmark's icon form (K3): the mark alone, lilac only when set; the words are `sr-only`. */
+.wf-fav.wf-fav--icon {
+  min-width: var(--side-ctl-h, 34px);
+  min-height: var(--side-ctl-h, 34px);
+  justify-content: center;
+  padding: 0 6px;
+  border-color: transparent;
+  border-radius: var(--side-radius, 9px);
+}
+.wf-fav.wf-fav--icon[data-starred='true'] {
+  border-color: transparent;
+}
+.wf-fav--icon .wf-bookmark {
+  width: 14px;
+  height: 18px;
+  color: var(--color-plex-text-secondary);
+}
+.wf-fav--icon[data-starred='true'] .wf-bookmark {
+  color: var(--wf-yours);
+}
+
+/* The right-hand controls and the centred chrome slide clear of the panel (`--wf-place-w`, above) and back. Leaflet's
+   own bottom-right corner (zoom, home, attribution) reads it too; the scored-locations toast is a named class so this can
+   reach it. None of it moves under reduced motion. */
+.wf-map-tab .leaflet-right {
+  right: var(--wf-place-w, 0px);
+  transition: right 350ms ease;
+}
+.wf-map-tab[data-place-panel="open"] .leaflet-control-attribution {
+  max-width: 360px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wf-map-scored-legend {
+  right: calc(54px + var(--wf-place-w, 0px));
+  transition: right 350ms ease;
+}
+.wf-map-tab[data-place-panel="open"] .wf-map-chrome-bl {
+  max-width: calc(100% - var(--wf-place-w) - 76px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-map-chrome-tr,
+  .wf-map-tab .leaflet-right,
+  .wf-map-scored-legend,
+  .wf-map-counts-footer,
+  .wf-map-empty {
+    transition: none;
+  }
 }
 
 /* The design's `.stick.tmp`. Amber because the state it names is temporary, matching the MAYBE

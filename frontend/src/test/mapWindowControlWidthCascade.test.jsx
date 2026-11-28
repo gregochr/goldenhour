@@ -277,7 +277,10 @@ describe('the window control is one width per frame, whatever the event says', (
     const style = computedStyleFor(
       extractRules(['.wf-map-chrome-tl'], 'desktop'), 'wf-map-chrome-tl', TAB,
     );
-    expect(style.maxWidth).toBe('calc(100% - 308px)');
+    // Less the docked place panel's width while it is open, never under 240px. jsdom resolves the custom property's
+    // 0px fallback (no panel is open here), so the computed form is the plain bound; `mapPlacePanelCascade.test.jsx`
+    // pins the written `var(--wf-place-w, 0px)`.
+    expect(style.maxWidth).toBe('max(100% - 308px, 240px)');
     expect(style.right).toBe('auto');
   });
 

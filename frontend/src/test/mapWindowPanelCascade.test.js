@@ -142,7 +142,12 @@ describe('the window panel sits in the frame, not in the chrome box', () => {
     const body = ruleFor('.wf-win-panel');
 
     expect(decl(body, 'width')).toBe('504px');
-    expect(decl(body, 'max-width')).toBe(decl(ruleFor('.wf-map-tab .wf-map-chrome-tl'), 'max-width'));
+    // The same bound as the control, which subtracts the docked place panel while it is open. The only difference is
+    // the floor: the control never narrows under 240px, the panel under 280px (below which the place panel, z 1350,
+    // overlaps the drilldown: accepted, map-place-panel-plan.md section 6 #10).
+    expect(decl(body, 'max-width')).toBe(
+      decl(ruleFor('.wf-map-tab .wf-map-chrome-tl'), 'max-width').replace('240px', '280px'),
+    );
     // 36px fallback + 14px = the old 50px; `bigSeasCascade.test.js` evaluates it both ways.
     expect(decl(body, 'top')).toBe('calc(var(--wf-chrome-tl-h, 36px) + 14px)');
     expect(decl(body, 'left')).toBe(decl(ruleFor('.wf-map-chrome-tl'), 'left'));

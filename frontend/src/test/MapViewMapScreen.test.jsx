@@ -58,7 +58,8 @@ vi.mock('react-leaflet', () => ({
     once: () => {},
     off: () => {},
     flyTo: (...args) => { flyToCalls.push(args); },
-    fitBounds: (bounds) => { fitBoundsCalls.push(bounds); },
+    fitBounds: (bounds, options) => { fitBoundsCalls.push(bounds); fitBoundsOptions.push(options); },
+    getSize: () => ({ x: 1000, y: 600 }),
     addControl: () => {},
     _corner: cornerEl,
   }),
@@ -69,6 +70,9 @@ const flyToCalls = [];
 
 /** Every `map.fitBounds` call - what the `focusPoints` door's camera does, read off the map. */
 const fitBoundsCalls = [];
+
+/** The options each `fitBounds` call carried (padding), parallel to `fitBoundsCalls`. */
+const fitBoundsOptions = [];
 
 /** The field, recording the points it is handed - the lens is asserted on what the kernel gets. */
 const heatLayerCalls = [];
@@ -86,6 +90,15 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
 /** The selection callout, mocked to a probe — proves a location the carried floor filters OUT of
  *  the visible pool still gets its callout, because the effect is a direct state write. */
 vi.mock('../components/map/MapCallout.jsx', () => ({
+  default: (props) => (
+    <div data-testid="probe-callout">
+      <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
+    </div>
+  ),
+}));
+// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
+// desktop cases below keep seeing the props MapView hands the place card.
+vi.mock('../components/map/MapPlacePanel.jsx', () => ({
   default: (props) => (
     <div data-testid="probe-callout">
       <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
@@ -218,6 +231,7 @@ beforeEach(() => {
   filtersPopoverCalls.length = 0;
   heatLayerCalls.length = 0;
   fitBoundsCalls.length = 0;
+  fitBoundsOptions.length = 0;
   flyToCalls.length = 0;
   header.mockClear();
   route.mockClear();
@@ -537,5 +551,88 @@ describe('MapView inside the map view: review round 1', () => {
     await mount({ olderDayLoading: '2026-01-14' });
     await act(async () => { fireEvent.keyDown(screen.getByTestId('map-screen-title'), { key: 'ArrowLeft' }); });
     expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunset/i);
+  });
+});
+
+describe('MapView and the docked place panel (map-place-panel-plan.md K1, section 6 #7 to #11)', () => {
+  /** A focusable stand-in for the selected marker's label, as `MapLabels` draws one. */
+  function addSelectedChip() {
+    const chip = document.createElement('button');
+    chip.setAttribute('data-testid', 'map-label-chip');
+    chip.setAttribute('data-selected', 'true');
+    screen.getByTestId('wf-map-pane').appendChild(chip);
+    return chip;
+  }
+
+  it('publishes the open panel on the pane while a place is selected, and takes it down when it closes', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const pane = screen.getByTestId('wf-map-pane');
+    expect(pane).toHaveAttribute('data-place-panel', 'open');
+    const ladder = escapeRegistered.mock.calls.at(-1)[0];
+    await act(async () => { ladder(); });
+    expect(pane).not.toHaveAttribute('data-place-panel');
+  });
+
+  it('publishes no open panel with nothing selected', async () => {
+    await renderTab();
+    expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-place-panel');
+  });
+
+  it('re-keys the label layer when the panel opens and when a right-hand slide ends', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const keyOf = () => mapLabelsCalls.at(-1).chromeKey;
+    expect(keyOf()).toMatch(/\.p0$/);
+    await act(async () => {
+      fireEvent.transitionEnd(screen.getByTestId('wf-map-pane'), { propertyName: 'right' });
+    });
+    expect(keyOf()).toMatch(/\.p1$/);
+    // Another property finishing is not a slide.
+    await act(async () => {
+      fireEvent.transitionEnd(screen.getByTestId('wf-map-pane'), { propertyName: 'opacity' });
+    });
+    expect(keyOf()).toMatch(/\.p1$/);
+    await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
+    expect(keyOf()).toMatch(/\.n1$/);
+  });
+
+  it('Escape with focus inside the pane closes the card and returns focus to the selected marker', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const chip = addSelectedChip();
+    const pane = screen.getByTestId('wf-map-pane');
+    pane.focus();
+    expect(document.activeElement).toBe(pane);
+    await act(async () => { fireEvent.keyDown(pane, { key: 'Escape' }); });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it('an Escape routed from the view\'s own header closes the card but keeps the focus it has', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const chip = addSelectedChip();
+    const headerButton = document.createElement('button');
+    document.body.appendChild(headerButton);
+    headerButton.focus();
+    await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(document.activeElement).toBe(headerButton);
+    expect(document.activeElement).not.toBe(chip);
+    headerButton.remove();
+  });
+
+  it('pads the camera\'s right edge by the panel while it is open (a region fit frames the clear part)', async () => {
+    await renderTab({
+      planHandoff: door({ locationName: 'Near', focusPoints: [[55.61, -1.71], [55.62, -1.72]] }),
+    });
+    // 1000px map: the panel is 384px, and the door's own padding is the controller's default [60, 60].
+    const options = fitBoundsOptions.at(-1);
+    expect(options.paddingTopLeft).toEqual([60, 60]);
+    expect(options.paddingBottomRight).toEqual([444, 60]);
+  });
+
+  it('pads the camera symmetrically with no panel open', async () => {
+    await renderTab({ planHandoff: door({ focusPoints: [[55.61, -1.71], [55.62, -1.72]] }) });
+    const options = fitBoundsOptions.at(-1);
+    expect(options.padding).toEqual([60, 60]);
+    expect(options.paddingBottomRight).toBeUndefined();
   });
 });
