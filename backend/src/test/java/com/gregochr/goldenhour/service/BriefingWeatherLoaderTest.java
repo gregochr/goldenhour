@@ -21,7 +21,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -149,6 +148,15 @@ class BriefingWeatherLoaderTest {
         verifyNoInteractions(servedEpoch);
     }
 
+    /** Verifies the briefing batch's one api-call row, capturing (not matching) its measured duration. */
+    private void verifyBriefingRow(String url, Integer status, boolean succeeded, String error) {
+        ArgumentCaptor<Long> duration = ArgumentCaptor.forClass(Long.class);
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
+                eq(url), isNull(), duration.capture(), status == null ? isNull() : eq(status), isNull(),
+                eq(succeeded), error == null ? isNull() : eq(error));
+        assertThat(duration.getValue()).isGreaterThanOrEqualTo(0L);
+    }
+
     @Test
     @DisplayName("every cell cached: no Open-Meteo call, no api-call row, each location gets its group's response")
     void allCellsCached_noFetchAndNoApiCallRow() {
@@ -193,8 +201,7 @@ class BriefingWeatherLoaderTest {
         assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::location).containsExactly(a, d, b, c);
         assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
                 .containsExactly(fetchedA, fetchedA, cachedB, fetchedC);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("briefing-forecast-batch(2)"), isNull(), anyLong(), eq(200), isNull(), eq(true), isNull());
+        verifyBriefingRow("briefing-forecast-batch(2)", 200, true, null);
         // fresh results are not written back to the cache
         assertThat(cache.get(RecentForecastCache.cellKey(a))).isEmpty();
         assertThat(cache.get(RecentForecastCache.cellKey(c))).isEmpty();
@@ -228,8 +235,7 @@ class BriefingWeatherLoaderTest {
         List<BriefingSlotBuilder.LocationWeather> result = loader.fetchWeatherSequential(List.of(a, b), jobRun);
 
         assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast).containsExactly(fa, fb);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("briefing-forecast-batch(2)"), isNull(), anyLong(), eq(200), isNull(), eq(true), isNull());
+        verifyBriefingRow("briefing-forecast-batch(2)", 200, true, null);
     }
 
     @Test
@@ -246,9 +252,7 @@ class BriefingWeatherLoaderTest {
 
         assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
                 .containsExactly(fa, null);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("briefing-forecast-batch(2)"), isNull(), anyLong(), eq(200), isNull(), eq(false),
-                eq("1 of 2 cells not fetched"));
+        verifyBriefingRow("briefing-forecast-batch(2)", 200, false, "1 of 2 cells not fetched");
     }
 
     @Test
@@ -264,9 +268,7 @@ class BriefingWeatherLoaderTest {
 
         assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
                 .containsExactly(null, null);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("briefing-forecast-batch(2)"), isNull(), anyLong(), isNull(), isNull(), eq(false),
-                eq("2 of 2 cells not fetched"));
+        verifyBriefingRow("briefing-forecast-batch(2)", null, false, "2 of 2 cells not fetched");
     }
 
     @Test
@@ -283,9 +285,7 @@ class BriefingWeatherLoaderTest {
 
         assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
                 .containsExactly(null, cachedB);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("briefing-forecast-batch(1)"), isNull(), anyLong(), isNull(), isNull(), eq(false),
-                eq("boom"));
+        verifyBriefingRow("briefing-forecast-batch(1)", null, false, "boom");
     }
 
     @Test
