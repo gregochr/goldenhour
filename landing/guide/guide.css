@@ -34,6 +34,7 @@
 .shot.tall .ph{aspect-ratio:9/14;max-width:320px}
 .shot.wide .ph{aspect-ratio:21/9}
 .shot .ph span{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--ink-soft);background:var(--ground);border:1px solid var(--rule);border-radius:6px;padding:6px 10px;max-width:420px}
+.shot:has(> .ph){display:none} /* placeholders stay in the markup (ids pinned by guideShotPlaceholders.test.js, list in docs/engineering/landing-screenshots-to-replace.md); hidden until a real capture replaces them */
 .shot img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:var(--r)}
 .shot figcaption{font-size:13.5px;color:var(--ink-dim);margin-top:8px;max-width:620px}
 /* Pro line, in the FAQ's voice */
