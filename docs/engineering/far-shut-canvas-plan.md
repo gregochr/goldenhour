@@ -1,6 +1,11 @@
 # Far-shut canvas: is a clear horizon under a canvas, with the far corridor shut, over-rated?
 
-**Status:** revised after adversarial review, 2026-11-19 (§9). **Measurement only.** Nothing in production
+**Status: CLOSED 2026-11-28.** The A0 case check failed (§5 A0 result): on 19 Nov ERA5 had a solid low deck
+overhead and at the 113 km horizon, so the trigger is explained by a low-cloud forecast miss, not a shut far
+corridor. Per A3.1 no rule is drafted and the A3 decision point is not run. The FS and FO classes stay in
+`bl_today.sql`'s CASE (they cost nothing and keep OL's ordering), but their ratings decide nothing.
+
+*Previous status:* revised after adversarial review, 2026-11-19 (§9). **Measurement only.** Nothing in production
 changes. The draft's candidate prompt rule is withdrawn: the mechanism was overstated, the trigger evening does
 not fit it, and the regression suite holds an owner-observed counter-example. Phase A (a free sizing query, a
 case check of 19 Nov, and blind protocol classes assigned from stored values) decides whether a rule is ever worth
@@ -81,6 +86,21 @@ Clear horizon, canvas, rated 3★+, **counted by run** (to be replaced by A1's p
 dark-hour far readings, and a Meteosat look. Was the near horizon really clear, and did the deck run past
 226 km? Recorded here before anything else.
 
+**A0 result (2026-11-28, `cloud_verification`, the latest T+0 run before the sunset):**
+
+| 19 Nov sunset | Forecast (13:33 UTC) | ERA5 |
+|---|---|---|
+| Copt Hill overhead low / mid | 5 / 88 | **100** / 86 |
+| Copt Hill horizon low (cone min–max) | 8 | **82** (60–95) |
+| Penshaw horizon low | 8 | 77 (46–95) |
+| Angel horizon low | 28 | 73 (41–95) |
+| Far 226 km low, event hour / dark hour | 93 | 100 / 100 |
+
+**Failed.** The near horizon was not clear: a low deck covered the observer, the cone and the far point. The
+forecast's "clearing" low band (69 → 8) did not clear. The owner's flat grey lid was that deck. The trigger is a
+T+0 low-cloud **input** miss, which no prompt rule could correct; the far-shut mechanism is untested by it.
+No Meteosat look was needed: ERA5's 100% overhead and 60–95% across the cone leave no clear sky to argue for.
+
 **A1. Sizing.** `docs/engineering/cost-queries/far-shut-canvas-sizing.sql` (tested on PostgreSQL 16):
 one slot per (location, date, event) chosen before any class filter; classes **FS** (far low ≥ 80), **FM**
 (50–79), **FO** (< 50, the control); per class, event and canvas type: slots, evenings, 4★+ share, fiery,
@@ -115,7 +135,7 @@ strata would drop it). Proceed to drafting a rule only if all hold:
    stars ≥ **1★** point estimate with a 5-day block-bootstrap lower bound **> 0**; and within FS, ERA5-shut
    evenings are no better than ERA5-open ones (the dose-response has the right sign).
 
-Otherwise: record the result here and in the ledger, and close.
+Otherwise: record the result here and in the ledger, and close. (Closed 2026-11-28 on criterion 1.)
 
 ---
 
