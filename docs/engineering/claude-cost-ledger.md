@@ -55,6 +55,14 @@ To get today's figures, run `measured-costs.sql`, or open Operations → Run Con
 
 Read these before re-proposing any of them.
 
+- **Far-shut canvas rule (demote a clear horizon under a canvas when the 226 km corridor is shut). CLOSED
+  2026-11-28 before drafting** (`far-shut-canvas-plan.md`). Its one trigger, 19 Nov at Copt Hill (4★, owner
+  1★), failed the plan's own first check: ERA5 had 100% low cloud overhead and 73–82% at the 113 km horizon,
+  where the T+0 forecast had 5–9 and 8–28. The miss was in the low-cloud **inputs**, not in how the far
+  reading is used, so the ledger's rule against giving the far reading escalatory force stands untested and
+  unchanged. 20 Nov's under-forecast was also an input miss in the other direction (forecast 81% overhead
+  low, ERA5 2%). No spend was involved.
+
 - **Phase 2: the nightly run reuses the evening T+0 sunrise rating when inputs have not changed. SHELVED.**
   Measured on identical inputs (`noise-floor.sql`), the model moves 1★ in about 8.5% of repeats (Sonnet).
   Real re-ratings move about 45–50% of the time, so most moves are real signal. The inputs also almost

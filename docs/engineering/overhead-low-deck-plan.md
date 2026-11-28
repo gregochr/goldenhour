@@ -23,6 +23,24 @@ Hill's own 13:32 UTC T+0 run.
 
 Two sunsets, one place, opposite signs. A trigger, not evidence.
 
+**ERA5 case check (2026-11-28, `cloud_verification` on the latest T+0 run before each sunset):**
+
+| | Overhead low / mid / high (forecast → ERA5) | Horizon low (forecast → ERA5) | Far low (forecast → ERA5) |
+|---|---|---|---|
+| 16 Nov, Copt Hill's own run (4★) | 88 / 0 / 0 → **99** / 2 / 25 | 0 → 0 (cone 0–0), horizon high 98 → 96 | 0 → 0 |
+| 20 Nov, Copt Hill (2★) | 81 / 5 / 0 → **2** / 2 / 0 | 0 → 0 | 9 → 4 |
+
+- **16 Nov is confirmed as an OL-canvas case with correct inputs.** Copt Hill's own run matches the Angel's
+  (88 overhead low, 98 horizon high, 4★); ERA5 had a near-solid deck (97–99 at all three places) under a clear
+  horizon carrying high cloud. The 4★ came from the reasoning: nothing in the prompt says a solid deck
+  overhead hides a canvas near the horizon (the occlusion in §2).
+- **20 Nov is not confirmed as a deck.** ERA5 had 2% low cloud overhead at Copt Hill and Penshaw (13% at the
+  Angel) at the hour before sunset. Either the forecast deck broke up, or the broken low cloud the owner saw
+  lit was below what a ~31 km cell average registers (ERA5 under-reads scattered low cloud). It is closer to
+  `broken-low-canvas-plan.md`'s question than to arm B's. Arm B and its ERA5 gate (≥ 40 in half the slots) stay
+  as pre-registered; this result is a reason to expect that gate to bind.
+- Both triggers predate the protocol start and count for nothing in §4.
+
 ## 2. Why it matters, and the physics
 
 - The prompt grades low cloud only as a blocker at the horizon (`PromptBuilder` ~l.119–125); fiery needs
