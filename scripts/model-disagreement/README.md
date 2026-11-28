@@ -112,3 +112,58 @@ model-switching fake, so `md_size.py` can be exercised end to end without the ne
 A **pass** means "write the capture plan" and is an upper bound (the comparators run at a short stitched lead,
 plan section 3). A **fail** is recorded in the plan and `architecture-decisions.md`. **Inconclusive** is its
 own outcome: it comes with the power table, and you decide whether to extend the sample.
+
+## 10. Low-cloud disagreement, Phase 0 (owner)
+
+Plan: [docs/engineering/low-cloud-disagreement-plan.md](../../docs/engineering/low-cloud-disagreement-plan.md)
+section 2. Phase 0 asks only whether a lead-fair replay (Open-Meteo's Single Runs API, pinned component
+models) reproduces what production stored. It is a feasibility gate, not a test of the idea. About **200
+weighted calls** in all. ⚠️ **Never run these on the same UTC day as a P1 or `md_fetch.py` fetch** (one shared
+cache and one budget counter, but the free daily limit is Open-Meteo's, not ours). Read Open-Meteo's usage before
+and after each step: the weighted-call count the scripts print is P1's assumed formula, not the real cost.
+Run from this directory; outputs go to `out/` (gitignored). No Claude spend.
+
+1. **Export** (reuse P1's, read-only; run on the MacBook from this directory, it reaches the production host
+   over SSH, as in section 1):
+   ```
+   ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' \
+     < ../far-cloud-p1/export_forecasts.sql > ml_forecasts.csv
+   head -1 ml_forecasts.csv
+   ```
+2. **Fill and verify `ml_models.json`** from each model's page on Open-Meteo: run hours, latency (hours from run
+   initialisation to availability), forecast length (`max_forecast_h`), and the exact model id. Every value
+   ships as `"verified": false` and the ids are best guesses. Edit, then set `verified` to `true`.
+   Add `fallback_ids` for a voter whose first id is unserved (for example `icon_eu` for `icon_d2`).
+3. **Latency metadata** (free; run it a few times over two days and take the median gap; it is unverified that
+   the file exists, "not available" is a valid answer):
+   ```
+   python3 ml_probe.py meta
+   ```
+4. **Retention** (one point; per model one run per month since 2026-02, plus the runs around 13:33 on 19 Nov):
+   ```
+   python3 ml_probe.py retention --lat 54.8381965 --lon -1.4466344
+   ```
+   Writes `out/ml_retention.json`. Months a model does not serve are excluded from Phase 1.
+5. **Alignment gate** (10 T+0 units over at least 4 months, chosen by seed 20261128; UK 2 km lead-fair run
+   against the stored `low_cloud` and cone; MAE <= 15 on each and >= 8 of 10 within 20 on both; on a miss the
+   one-shot diagnosis runs and the gate is re-evaluated once):
+   ```
+   python3 ml_probe.py align ml_forecasts.csv
+   ```
+   Prints PASS or FAIL and writes `out/ml_align.md`. Add `--dry-run` first to see the weighted calls.
+6. **Worked example, 19 Nov Copt Hill** (descriptive only; it can neither pass nor fail the idea):
+   ```
+   python3 ml_probe.py case --lat 54.8381965 --lon -1.4466344 --az 236 --date 2026-11-19 \
+     --event-time 15:58:01 --collection 13:33
+   ```
+
+Every path you pass (`--models`, `--out`, `--cache`, the export CSV) must resolve inside `scripts/` (symlinks and
+`..` are resolved first); anything else is refused with exit 2 before anything is read or written. `--models` must
+be an existing `.json` file and the export an existing `.csv` file.
+
+Every subcommand takes `--dry-run`, `--no-wait`, `--budget` (default 600) and `--cache` (default the shared P1
+cache). A spent budget or a rate limit stops it cleanly with exit 2; re-run to resume from the cache.
+
+**Paste back:** the terminal output of steps 3 to 6, `out/ml_align.md` and `out/ml_retention.json`, the filled
+`ml_models.json`, and Open-Meteo's measured usage before and after each step (the real weighted cost).
+Tests: `python3 -m unittest discover -s tests` (the `test_ml_*` files are Phase 0's, all offline).
