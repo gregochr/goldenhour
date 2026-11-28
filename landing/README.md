@@ -15,6 +15,9 @@ favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the 
 Dockerfile              docker-compose.yml   nginx.conf
 ```
 
+**Before changing any copy here, read `docs/engineering/website-editorial-guide.md`.** Screenshots awaiting
+production captures are listed in `docs/engineering/landing-screenshots-to-replace.md`.
+
 `app.photocast.online` (the React app) is a **different** site, in `frontend/`, deployed a
 completely different way. Nothing here is involved in that.
 

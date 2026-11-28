@@ -49,10 +49,17 @@ describe('weather warnings placeholders', () => {
     expect(m[1]).not.toMatch(/all[- ]clear|no warnings/i);
   });
 
-  it('links from the overview to shots that exist', () => {
-    const links = [...source('weather-warnings').matchAll(/href="([a-z-]+)\.html#(shot-warn-[^"]+)"/g)];
-    expect(links.length).toBeGreaterThanOrEqual(4);
-    links.forEach(([, page, id]) => expect(shotIds(source(page))).toContain(id));
+  it('links from the overview only to captured shots, and to every captured warning shot', () => {
+    const links = [...source('weather-warnings').matchAll(/href="([a-z-]+)\.html#(shot-warn-[^"]+)"/g)].map(
+      ([, page, id]) => [page, id],
+    );
+    links.forEach(([page, id]) => {
+      expect(REAL_IMAGES[page]?.[id], `${page}.html#${id} is not a captured image (placeholders are hidden)`).toBeDefined();
+      expect(shotIds(source(page))).toContain(id);
+    });
+    const linked = new Set(links.map(([page, id]) => `${page}#${id}`));
+    const unlinked = REAL_CASES.filter(([page, id]) => id.startsWith('shot-warn-') && !linked.has(`${page}#${id}`));
+    expect(unlinked.map(([page, id]) => `${page}#${id}`), 'captured warning shots the overview does not link').toEqual([]);
   });
 
   it('adds image files only for the captured shots', () => {
