@@ -123,10 +123,12 @@ cache and one budget counter, but the free daily limit is Open-Meteo's, not ours
 and after each step: the weighted-call count the scripts print is P1's assumed formula, not the real cost.
 Run from this directory; outputs go to `out/` (gitignored). No Claude spend.
 
-1. **Export** (reuse P1's, read-only; see section 1 and `../far-cloud-p1/README.md`):
+1. **Export** (reuse P1's, read-only; run on the MacBook from this directory, it reaches the production host
+   over SSH, as in section 1):
    ```
-   docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f - \
+   ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' \
      < ../far-cloud-p1/export_forecasts.sql > ml_forecasts.csv
+   head -1 ml_forecasts.csv
    ```
 2. **Fill and verify `ml_models.json`** from each model's page on Open-Meteo: run hours, latency (hours from run
    initialisation to availability), forecast length (`max_forecast_h`), and the exact model id. Every value
