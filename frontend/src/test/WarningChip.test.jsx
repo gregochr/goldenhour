@@ -119,6 +119,16 @@ describe('WarningFooter', () => {
     expect(screen.queryByTestId('warning-stale')).toBeNull();
   });
 
+  it('is a quiet caption: muted text, a link underlined only on hover or focus, and a compact ?', () => {
+    render(<WarningFooter {...base} showAttribution />);
+    const link = screen.getByTestId('warning-source-link');
+    expect(link.className.split(' ')).not.toContain('underline');
+    expect(link.className).toContain('hover:underline');
+    expect(link.className).toContain('focus-visible:underline');
+    expect(screen.getByTestId('warning-footer').className).toContain('text-plex-text-muted');
+    expect(screen.getByTestId('warning-guide-link')).toHaveClass('wf-guide-link--compact');
+  });
+
   it('no longer prints "Read it on the Met Office site" or "check the Met Office"', () => {
     render(<WarningFooter {...base} showAttribution stale />);
     expect(screen.queryByText(/Read it on the Met Office site/)).toBeNull();

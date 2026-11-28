@@ -2196,12 +2196,11 @@ button.wf-wlane:focus-visible {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* The source line under the warning lanes spans the whole lane grid. */
+/* The source line is a quiet caption under the warning lanes, in the warnings' own columns (`--ls` / `--le` set by
+   `WindowGlanceLanes`; a stale-only line spans the grid). 1px tighter to the warning above, 7px before the next lane. */
 .wf-warnfoot {
   min-width: 0;
-}
-.wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-warnfoot {
-  grid-column: 1 / -1;
+  margin: -1px 0 7px;
 }
 /* The text marker on a Plan window card (never a glyph). One line in the top row, clipped with an ellipsis rather than
    wrapping, so the card's rows keep their baselines; the title carries the full phrase and the sentence names every
@@ -14822,12 +14821,11 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-tide-strip-header .wf-guide-link { margin: 0 4px; }
 .wf-tl-head-row,
 .wf-ask-guide-row { gap: 12px; }
-/* The ? that ends a Met Office warning source line (WarningFooter): inline with the 10px text, 14px clear of the Met
-   Office link, and given its own 4px of vertical margin (no negative margins) so the line grows to hold it. Its hit
-   area is trimmed to 4px proud above and below, which is exactly that margin, so it never reaches the warning lanes or
-   a wrapped Met Office link line above or below it. */
-.wf-warning-guide { display: inline-flex; vertical-align: middle; margin: 4px 0 4px 14px; }
-.wf-warning-guide::after { inset: -4px -10px; }
+/* A compact ?: 16px drawn, with a hit area 4px proud on every side (24px). */
+.wf-guide-link--compact { width: 16px; height: 16px; font-size: 9px; }
+.wf-guide-link--compact::after { inset: -4px; }
+/* The ? that ends a Met Office warning source line (WarningFooter): inline with the 10px text, 8px clear of the link. */
+.wf-warning-guide { display: inline-flex; vertical-align: middle; margin-left: 8px; }
 /* On a phone the lens bar's ? ends the count line. */
 .wf-lens-count .wf-guide-link { display: inline-flex; vertical-align: middle; margin-left: 12px; }
 /* The drive-time lock: segments (and the Pro pill) on one line, the guide link on its own beneath. */

@@ -142,6 +142,31 @@ describe('warning lanes on the desktop grid', () => {
   });
 });
 
+describe('the source line sits in the warnings\' own columns', () => {
+  const span = (warningLanes, warningFooter = footer(), lanes = []) => {
+    render(<WindowGlanceLanes lanes={lanes} onTap={() => {}} warningLanes={warningLanes} warningFooter={warningFooter} />);
+    const li = screen.getByTestId('wf-warning-lane-footer');
+    return [li.style.getPropertyValue('--ls'), li.style.getPropertyValue('--le'), li.style.getPropertyValue('--lr')];
+  };
+
+  it('spans one warning exactly', () => {
+    expect(span([wLane({ startCol: 2, endCol: 3 })])).toEqual(['2', '4', '2']);
+  });
+
+  it('spans two adjacent warnings', () => {
+    expect(span([wLane(), wLane({ key: 'w2', row: 2, startCol: 3, endCol: 3 })])).toEqual(['1', '4', '3']);
+  });
+
+  it('spans two warnings that are apart, from the first start to the last end', () => {
+    expect(span([wLane({ startCol: 1, endCol: 1 }), wLane({ key: 'w2', startCol: 3, endCol: 3 })])).toEqual(['1', '4', '2']);
+  });
+
+  it('keeps the full width for a stale-only line, and the lanes below keep their rows', () => {
+    expect(span([], footer({ showAttribution: false, stale: true }), [topicLane])).toEqual(['1', '-1', '1']);
+    expect(screen.getByTestId('wf-glance-lane').closest('li').style.getPropertyValue('--lr')).toBe('2');
+  });
+});
+
 describe('warning lanes on the phone', () => {
   it('draws only the lanes that cover the day, first in the cell, with no inline grid placement', () => {
     render(
