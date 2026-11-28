@@ -1,14 +1,14 @@
 # Low-cloud disagreement: would "the other models see a low deck" have caught the forecast's false clears?
 
-**Status:** draft, 2026-11-28. **Measurement only.** Nothing in production changes; no migration, no prompt
-change, no Claude spend (Open-Meteo calls only). Phase 0 is one case on the free tier; Phase 1 is a sizing
-study that runs only if Phase 0 passes. A pass here leads to a separate capture plan, never straight to a
-prompt or rating change.
-**Reuses:** `scripts/model-disagreement/` (`md_common.py`, the six-model list, the shared cache and budget)
-and `scripts/far-cloud-p1/` (`openmeteo.py`, `geometry.py`, `slots.py`, `stats.py`, `export_forecasts.sql`).
+**Status:** revised after adversarial review, 2026-11-28 (§7). **Measurement only.** Nothing in production
+changes; no migration, no prompt change, no Claude spend (Open-Meteo calls only, run by the owner: this
+session cannot reach open-meteo.com). Phase 0 is a **feasibility** check; Phase 1, the sizing study, runs
+only if Phase 0 shows the replay reproduces production. A pass leads to a separate capture plan, never
+straight to a prompt or rating change.
+**Reuses:** `scripts/model-disagreement/` (`md_common.py`, shared cache and budget) and
+`scripts/far-cloud-p1/` (`openmeteo.py`, `geometry.py`, `slots.py`, `stats.py`, `export_forecasts.sql`).
 Neither is edited.
-**Sibling:** `model-disagreement-sizing-plan.md` (the same question for mid/high cloud; it put low cloud
-out of scope).
+**Sibling:** `model-disagreement-sizing-plan.md` (mid/high cloud; it put low cloud out of scope).
 
 ---
 
@@ -16,155 +16,199 @@ out of scope).
 
 **19 Nov 2026 sunset, Copt Hill** (and Penshaw, Angel): forecast 4★ BEST BET; the owner saw a flat grey lid
 (1★). Production's T+0 run (collected 13:33 UTC; `forecast_run_at` is the weather collection time,
-`ForecastService.buildEntity`) stored overhead low 5 and 113 km cone low 8, a "clearing" trend 69 → 8.
-ERA5 (`cloud_verification`) had **100** overhead and **82** at the cone (60–95). Recorded in
-`far-shut-canvas-plan.md` §5 A0.
+`ForecastService.buildEntity`) stored overhead low 5 and 113 km cone low 8, after a forecast low trend of
+69 → 8. ERA5 (`cloud_verification`) had **100** overhead and **82** at the cone (60–95)
+(`far-shut-canvas-plan.md` §5 A0).
 
-Open-Meteo's historical-forecast archive for the same sunset (owner, 2026-11-28, `md_probe.py` plus a
-cache read; 16:00 UTC slot, low cloud):
+Open-Meteo's historical-forecast archive for that sunset (owner, 2026-11-28; 16:00 UTC, low cloud):
 
 | Model | Observer | Cone (az−15, az, az+15) |
 |---|---|---|
-| `ukmo_seamless` = `best_match` | 73 | 49 / 2 / 73 |
+| `ukmo_seamless` = `best_match` (this cell) | 73 | 49 / 2 / 73 |
 | `icon_seamless` | 100 | 14 / 42 / 83 |
 | `gfs_seamless` | 98 | 100 / 100 / 100 |
 | `meteofrance_seamless` | 100 | 100 / 100 / 100 |
 | `ecmwf_ifs025` | 100 | 87 / 36 / 52 |
 
-**What this does and does not show.**
-- The four non-UKMO models all had a deck overhead; three of four had most of the cone decked.
-- **It is not lead-fair.** The archive stitches each model's latest runs, so its 16:00 values come from
-  runs made after 13:33. Even UKMO's archive (73 overhead) disagrees with what production stored (5) from
-  an earlier UKMO run. The fair question is what each model said **in the runs available at 13:33**.
-  Open-Meteo's Single Runs API serves `cloud_cover_low/mid/high` for all six models (`md_probe.py`,
-  2026-11-28), so a lead-fair replay is possible.
-- **n = 1.** The opposite error also occurred: 20 Nov, forecast 81% overhead low, ERA5 2%
-  (`overhead-low-deck-plan.md` §1).
+**Limits of this evidence.**
+- **Not lead-fair.** The archive stitches each model's latest runs, so it partly reflects runs made after
+  13:33; even UKMO's archive (73) differs from what production stored (5). The fair question is what each
+  model said in the runs available at 13:33. Open-Meteo's Single Runs API answered `run=` requests for all
+  six models (`md_probe.py`, 2026-11-28); what those runs contain is unverified (§2).
+- **n = 1**, and frontal: 19 Nov also had an 86–88% mid deck, so GFS's "low" (whose band reaches ~640 hPa)
+  may partly be that mid deck.
+- **A free signal already existed:** production's own earlier-afternoon trend showed 69% low. Any paid
+  signal must beat the stored ones (§3 baselines).
 
 ---
 
-## 2. Phase 0: lead-fair replay of the trigger (owner runs; a few dozen calls)
+## 2. Phase 0: feasibility (owner runs; about 200 weighted calls, measured, one UTC day)
 
-A new script `scripts/model-disagreement/ml_probe.py`:
-1. **Run discovery.** For each model, request the Single Runs API for candidate run times on the event day
-   and the day before (every hour 00–23 for UKMO and ICON, 00/06/12/18 for the rest) at one point, and
-   record which `run=` values are served. Cache results; print the served run hours per model.
-2. **Lead-fair run per model.** The latest served run whose initialisation time + the model's
-   **pre-registered availability latency** is ≤ production's `forecast_run_at`. Latencies are read from
-   Open-Meteo's model documentation pages at the start of Phase 0 and written into this plan **before the
-   replay values are printed**. A sensitivity run adds +3 h to every latency.
-3. **Values.** Low/mid/high at the observer and the three 113 km cone points (`geometry.cone_points`), at
-   the production slot hour (`slots.find_best_index`), for 16, 19 and 20 Nov sunsets at Copt Hill.
+Phase 0 decides only whether a lead-fair replay **reproduces production**. It is not a test of the
+hypothesis: 19 Nov is reported as a worked example and cannot pass or fail the idea.
 
-**Alignment check (read first).** UKMO's lead-fair Single Run must reproduce production's stored values:
-for 19 Nov, overhead low within 15 points of 5 and cone floor-mean low within 15 points of 8. If it does
-not, the replay is not reproducing what production saw; Phase 0 stops and records the mismatch (the
-latency guess or the run choice is wrong).
+**Models.** Replay pinned component models, not `*_seamless` blends (a seamless model stitches domain
+models with different run cycles, so "its run" is ill-defined) and never `best_match` (a blend, not a run).
+Candidate set, each confirmed or replaced in step 1: UKMO UK 2 km (`ukmo_uk_deterministic_2km`, the
+alignment model), ICON-D2 or ICON-EU, AROME France, GFS global, ECMWF IFS 0.25°. Seamless values are kept
+only as a cross-check.
 
-**Phase 0 passes** if the alignment check holds and, on 19 Nov, at least two of ICON, GFS and Météo-France
-have `L_m ≥ 60` in their lead-fair runs (§3 definition). It fails if fewer than two do (the disagreement
-existed only in later runs, and a runtime check at 13:33 could not have seen it). Record either way. 16 and
-20 Nov are worked examples, not criteria.
+1. **Run cycles and retention.** Copy each model's stated run hours from its Open-Meteo model page into this
+   plan. Probe only the 2–3 candidate runs around 13:33 on 19 Nov, plus **one run per month back to
+   2026-02-01** for each model (retention). Months a model does not serve are excluded from Phase 1's
+   population (stated in the report).
+2. **Latency.** If Open-Meteo's per-model metadata (`/data/<model>/static/meta.json`,
+   `last_run_initialisation_time` and `last_run_availability_time`) exists, poll it a few times over two
+   days and take the median gap; otherwise use the documented delay. The **conservative latency = that
+   figure + 1 h** is the primary and is written here before any replay value is printed. The +3 h
+   sensitivity is reported.
+3. **Lead-fair run per (model, unit):** the latest run with init + conservative latency ≤ `forecast_run_at`
+   **whose hours include the production slot hour** (short-range runs that end early are skipped, not
+   counted as abstentions).
+4. **Alignment (the gate).** For **10 dated T+0 units across at least 4 months** (owner's locations and
+   others, chosen by fixed seed from the export, any stored values), the UK 2 km lead-fair run against
+   production's stored `low_cloud` and floor-mean cone low: **mean absolute error ≤ 15 points on each, and
+   at least 8 of 10 within 20 points on both.** On a miss, a pre-registered diagnosis runs once (the
+   adjacent run each side, and the slot hour ± 1 h) and is reported; the gate is then re-evaluated once
+   with the best-fitting rule, which Phase 1 must then use.
+5. **Real cost.** Record Open-Meteo's measured usage before and after; Phase 1's day estimate uses that
+   factor, not P1's formula (P1 met the free limit near 600 weighted calls/day).
+6. **Worked example, descriptive:** each model's lead-fair low cloud for 19 Nov at Copt Hill.
+
+**Phase 0 passes** when step 4 holds and at least three of the four non-UKMO models serve lead-fair runs for
+most sampled months. Otherwise record what failed and close: no fair replay exists.
 
 ---
 
 ## 3. Phase 1: sizing (only if Phase 0 passes). Pre-registered before any data is pulled
 
-**Unit.** One row per (location_id, target_date, target_type) at T+0: the run with the greatest
-`forecast_run_at` before `solar_event_time` (ties by id), `batch_state` NULL or SCORED, triaged rows kept,
-from `export_forecasts.sql` (unchanged). Requires a `cloud_verification` row with non-null
-`cv_observer_low_cloud` and `cv_horizon_low_cloud`.
+**Unit.** One row per (location_id, target_date, target_type) at T+0: the latest run before
+`solar_event_time` (ties by id), `batch_state` NULL or SCORED, from `export_forecasts.sql` (unchanged), with
+`cv_observer_low_cloud` and `cv_horizon_low_cloud` non-null, in a month every voter serves.
 
-**Population P (a forecast "clear low" call).** Stored `solar_low_cloud < 20` **and** stored
-`low_cloud < 30`. Excluded and shown as worked examples: 16, 19 and 20 Nov at the three home locations.
+**Population P (a forecast "clear low" call):** stored `solar_low_cloud < 20` and `low_cloud < 30`. 19 Nov at
+the three home locations is excluded (worked example). (16 and 20 Nov are not in P: stored overhead 88 and
+81.)
 
-**Outcome Y (a deck happened).** `max(cv_observer_low_cloud, cv_horizon_low_cloud) ≥ 60`.
-Descriptive: Y split by stored rating (≤ 3 vs ≥ 4); `Y80` (≥ 80); owner outcome ratings with their n.
+**Outcome Y (a deck happened):** `max(cv_observer_low_cloud, cv_horizon_low_cloud) ≥ 60`. ERA5's
+verification hour is checked against the production slot hour; units where they differ by more than an
+hour are reported and excluded.
 
-**Model value.** For model m's lead-fair run at the production slot hour:
-`L_m = max(obs_low, sum(cone_low) // 3)`, integer floor mean as in production's cone. m **votes only if
-the observer and all three cone points are non-null**; otherwise not voting, never 0.
+**Model value.** For model m's lead-fair run at the slot hour: `L_m = max(obs_low, sum(cone_low) // 3)`;
+m votes only if the observer and all three cone points are non-null. ECMWF is fetched at the **observer
+only** (descriptive, below), to save budget.
 
-**Signal.** `SL2` = at least two of **ICON, GFS, Météo-France** have `L_m ≥ 60`, all three voting. Units
-with fewer than three voters are reported separately and never decide.
-- **ECMWF is excluded from the decision** for the sibling plan's reason: ERA5 is ECMWF's reanalysis, so IFS
-  agrees with it partly for reasons that are not skill. It is reported alone and as a fourth voter
-  (`SL2+E`), labelled optimistic. (A production flag could still use ECMWF; this is about evaluating it.)
-- **Null comparator:** UKMO's own lead-fair run with `L ≥ 60` (it should be near-silent in P; if it fires on
-  ≥ 30 units, the replay is misaligned and the study is inconclusive).
+**Signal.** `SL2` = at least two of **ICON, AROME, GFS** with `L_m ≥ 60`, all three voting. The three share
+inputs and physics, so 2-of-3 is not independent confirmation.
 
-**Alignment gate over the sample.** Across P, UKMO's lead-fair overhead low is within 15 points of the
-stored `low_cloud` in ≥ 70% of units. Below that, the replay does not reproduce production and the result
-is **inconclusive**, whatever the metrics say.
+**Baselines (pre-registered, free, from stored columns):**
+- `B_trend`: `solar_trend_earliest_low_cloud ≥ 60` (19 Nov's shape: a deck forecast earlier that afternoon).
+- `B_upwind`: `upwind_current_low_cloud ≥ 60`.
+- `B_any` = either.
 
-**Decision (pooled sunrise + sunset, T+0).** 5-day moving-block bootstrap by calendar day, 2,000 draws,
-blocks resampled within month (`stats.py`); one-sided 95% bounds. **Pass needs all of:**
-1. **It matters:** P(Y) in P ≥ **5%**, and ≥ **15** Y units rated ≥ 4★ (false clears that sent the reader
-   to a 4★ or better forecast).
+**Decision (pooled sunrise + sunset, T+0).** Bounds are one-sided 95% from a 5-day moving-block bootstrap by
+calendar day, 2,000 draws, blocks resampled within month (`stats.py`); the flag rate is a point estimate.
+**Pass needs all of:**
+1. **It matters:** P(Y | P, stored rating ≥ 4★), lower bound ≥ **5%** (false clears under a forecast that
+   would send the reader out).
 2. **Precision** P(Y | SL2), lower bound ≥ **50%**.
 3. **Separation** P(Y | SL2) − P(Y | ¬SL2), lower bound ≥ **+20 pp**.
 4. **Recall** P(SL2 | Y), lower bound ≥ **30%**.
-5. **Flag rate** P(SL2) ≤ **20%** (a flag that fires on one in five clear calls is noise, whatever it
-   catches).
-6. Separation holds within month (Mantel–Haenszel, lower bound > 0).
+5. **Flag rate** P(SL2) ≤ **20%**.
+6. **Beats the free baselines:** among units `B_any` does not flag, separation of SL2 has a lower bound
+   **> 0** (SL2 catches decks the stored fields miss).
+7. Separation holds within month (Mantel–Haenszel over months with ≥ 5 SL2 units, adjacent months pooled to
+   reach 5), lower bound > 0.
 
-**Minimum counts**, else **inconclusive**: ≥ 30 units in each of SL2 and ¬SL2, ≥ 10 distinct dates in
-SL2, ≥ 20 Y units. Inconclusive is its own outcome.
+**Minimum counts, else inconclusive:** ≥ 30 units in each of SL2 and ¬SL2, ≥ **20 distinct dates** in SL2,
+≥ 20 Y units, ≥ 15 Y units rated ≥ 4★. Inconclusive is its own outcome.
 
-**Lead bands** (descriptive): lead = `solar_event_time − forecast_run_at` in < 6 h, 6–12 h, > 12 h. A signal
-that works only at < 6 h is reported as such; production's T+0 sunrise runs are mostly the overnight run.
+**Power, before fetching.** `ml_sample.py` simulates the bounds with **day-level clustering** (whole dates
+resampled) at true precision 0.6, 0.7 and 0.8 for the chosen n, and prints the expected fetch days from
+Phase 0's measured cost. It stops for the owner's `--go`. Rough guide: ~16 weighted calls per unit (UK 2 km
+and three voters at 4 points; ECMWF at 1) by P1's formula, little saved by grouping (each unit's run depends
+on its own collection time), so 300 units ≈ 8 days and 1,000 ≈ 27; P(Y) around 5–10% means the minimum
+counts may need the larger figure. If the power table shows criteria 2–4 unreachable at an n the owner
+accepts, **stop there** and record "not powered" rather than fetch.
 
-**Secondary (descriptive, no decision):** the reverse error (stored `low_cloud ≥ 60`, ERA5 overhead < 30;
-20 Nov's shape) with `SL2_clear` = at least two of the three have `L_m < 20`; and the per-model tables.
+**Descriptive only, never able to turn a fail into a pass:** `SL2+E` (ECMWF observer as a fourth voter,
+optimistic: ERA5 is ECMWF's reanalysis); `Y80`; lead bands (< 6 h, 6–12 h, > 12 h); per-model tables;
+observer-vs-observer and cone-vs-cone tables (an overhead lid and a blocked horizon are different failures);
+readouts split by ERA5 mid ≥ 60 vs < 60 (is SL2 detecting low cloud or a frontal regime?); precision and flag
+rate within stored ≥ 4★; owner outcome ratings inside SL2 ∩ ≥ 4★ with their n; the reverse error (stored
+overhead ≥ 60, ERA5 < 30; 20 Nov's shape).
 
-**No threshold is retuned after the data is seen.**
+**One extension at most:** if inconclusive, the owner may extend once by a sample size fixed now as
+**the original n again**, and the decision is evaluated once more. No threshold is retuned.
 
-**Outcomes.**
-- **Pass** → a capture plan: record the three models' low cloud at runtime as data only (extra Open-Meteo
-  calls per location per run, sized and costed there), then a separate plan for using it (a prompt label,
-  a confidence marker or a star cap), each with its own review.
-- **Fail** → record here and in `claude-cost-ledger.md`; close.
-- **Inconclusive** → record with the power table; the owner decides whether to extend.
+**Outcomes.** Pass → a capture plan (record the voters' low cloud at runtime as data only, with its
+Open-Meteo cost; then a separate plan for any use). Fail or not powered → record here and in
+`claude-cost-ledger.md`; close. Inconclusive → record with the power table.
 
 ---
 
 ## 4. Build (Sonnet writes; the owner runs the network steps)
 
-In `scripts/model-disagreement/`, Python 3 standard library only, new scripts prefixed `ml_` (no collision
-with `md_*` or P1's names). `md_common.py`, `md_*.py` and `scripts/far-cloud-p1/` are **not edited**;
-imports by unique module names, `sys.path.append` only.
+In `scripts/model-disagreement/`, Python 3 standard library only. `md_*.py`, `md_common.py` and
+`scripts/far-cloud-p1/` are **not edited**.
 
-- **`ml_probe.py`** (Phase 0): run discovery, the lead-fair choice, the three worked cases, the alignment
-  check and the Phase 0 verdict. Latencies come from a small table in the script, copied from this plan.
-- **`ml_sample.py`** (Phase 1): dedup to units, filter to P, T+0 only, stratified proportional to month
-  within event, fixed seed; prints the funnel, the expected fetch days against the observed ~600 weighted
-  calls/day, and a simulated power table; stops for the owner's `--go` before writing a fetch list.
-- **`ml_fetch.py`**: one Single Runs request per (model, run), many coordinates per request, deduplicated
-  by `geometry.grid_key`; resumable from the shared cache; stops cleanly at the budget. **Never run on the
-  same UTC day as a P1 or `md_fetch.py` fetch.**
-- **`ml_size.py`**: the alignment gate first, then §3, writing `out/ml_report.md`.
-- **Tests** (`tests/`, no network, a fake provider that switches on `models=` and `run=`): lead-fair run
-  choice (latest run with init + latency ≤ collection time, none when no run qualifies); `L_m` floor mean
-  and the max; not voting on a null point; SL2 needs three voters and excludes ECMWF; the alignment gate;
-  each decision criterion passing, failing and falling to inconclusive on each minimum count; the
-  worked-example exclusion.
-- **Gates (local):** `python3 -m unittest discover -s tests` in this directory and in
-  `scripts/far-cloud-p1`. Changelog entry. README section 10 (runbook: probe, then the sizing steps).
+- **`ml_common.py`**: imports `md_common` (which appends P1 to `sys.path`; never `insert(0)`). Defines
+  `SingleRunsClient(om.Client)`: a `get(model, run, coords, hourly, forecast_days)` that builds
+  **single-coordinate cache URLs with `run=`** on the Single Runs host, chunks up to 20 coordinates per live
+  request, and reuses the parent's cache read/write, live-call, budget and node-cacheable helpers. Those
+  helpers are private, so a test pins their signatures. (Rejected: patching `om.HOSTS` at runtime, or
+  smuggling `&run=` inside `models=`.) Also the lead-fair run rule, the model table (run hours, latency) and
+  the raw-row lookup that carries `low_cloud`, `cv_observer_low_cloud` and the baseline columns, which
+  `md_common.row_to_unit` drops.
+- **`ml_probe.py`** (Phase 0): retention and candidate-run probes, latency metadata if present, the
+  alignment gate with its one diagnosis, measured cost, the 19 Nov worked example.
+- **`ml_sample.py`**: dedup to units, population P, month-proportional sample with fixed seed, clustered
+  power table and day estimate; stops for `--go`.
+- **`ml_fetch.py`**: one request per (model, run) chunk, resumable from the shared cache; an unserved
+  (model, run) is recorded in `out/ml_unserved.json` and skipped on resume (error nodes are never cached).
+  **Never on the same UTC day as a P1 or `md_fetch.py` fetch.**
+- **`ml_size.py`**: verification-hour check, then §3, writing `out/ml_report.md`.
+- **Tests** (`tests/`, no network; new helpers `ml_`-prefixed, e.g. `ml_fake.py`, so they do not shadow the
+  existing `helpers.py`, `model_fake.py`, `fixture_tools.py`): lead-fair choice (latency, a run that ends
+  before the slot is skipped, none qualifies); `ml_probe` and `ml_fetch` build byte-identical cache URLs;
+  `L_m` floor mean and max; not voting on a null point; SL2 needs three voters; baselines and criterion 6;
+  each criterion passing, failing and falling to inconclusive on each minimum; the unserved-skip file; the
+  pinned parent helper signatures.
+- **Gates (local):** `python3 -m unittest discover -s tests` here and in `scripts/far-cloud-p1`. Changelog
+  entry. README section (runbook).
 
 ---
 
 ## 5. Limits
 
-- **ERA5 is not observation**, and it under-reads scattered low cloud (20 Nov). "Deck" at ≥ 60 on a ~31 km
-  cell is a proxy for a lid, not for colour.
-- **Latency is assumed**, not observed; the alignment checks are the guard, and the +3 h sensitivity shows
-  how much it matters.
-- **Layer bands differ by model** (GFS low reaches higher), so `L_m ≥ 60` means different things per model.
-- **Production runtime ≠ replay**: a capture plan must re-size the signal prospectively before any use.
-- **Cost of a flag is not measured here**: false alarms would demote good evenings; the flag-rate cap and
-  separation bound it, the capture plan must measure it.
+- **ERA5 is not observation**: a ~31 km reanalysis that under-reads scattered low cloud (20 Nov), with a low
+  band topping near 800 hPa while some models' low bands reach higher. "Deck" ≥ 60 is a proxy for a lid,
+  not for colour.
+- **Latency is estimated**; the conservative primary and the alignment gate are the guards.
+- **The voters are correlated** and can share a regime error.
+- **Replay ≠ runtime**: a capture plan must re-size the signal prospectively before any use.
+- **False alarms are not costed here**: a flag would demote some good evenings; the flag-rate cap bounds it.
 
 ## 6. Out of scope
 
 Any production code, prompt or rating change; switching `best_match`; T+1 and later; the far 226 km point;
 mid/high cloud (the sibling plan).
+
+---
+
+## 7. Review record (2026-11-28)
+
+Two read-only reviewers (study design; tooling and data source). The tooling reviewer could not reach
+open-meteo.com, so every API claim stays unverified until Phase 0. Changes from the draft:
+- **Phase 0 relabelled feasibility**: a single case could not gate the hypothesis. Alignment over 10 units
+  across months with an MAE floor (the in-P "within 15 points" check passed almost automatically), a
+  pre-registered one-shot diagnosis, measured cost, retention per month, ~200 calls stated.
+- **Pinned component models**, not seamless blends; `best_match` never replayed; the lead-fair run must
+  cover the slot hour; conservative latency as the primary.
+- **Free baselines added** (stored trend and upwind low cloud) with a criterion that SL2 must beat them.
+- **Counts moved to the minimums** (a thin sample is inconclusive, not a fail); "it matters" is a bounded
+  rate within ≥ 4★; ≥ 20 distinct dates; a clustered power table and a "not powered" stop.
+- **Descriptive guards** for GFS's mid contamination, layer matching, verification hour, forking paths
+  (descriptive outputs can never flip a fail) and one pre-sized extension.
+- **Tooling**: `SingleRunsClient` in `ml_common.py` (the shared client cannot send `run=` or reach the Single
+  Runs host), the unserved-skip file, the raw-row lookup, `ml_`-prefixed test helpers, byte-identical URLs.
