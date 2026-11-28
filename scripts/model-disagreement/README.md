@@ -157,6 +157,10 @@ Run from this directory; outputs go to `out/` (gitignored). No Claude spend.
      --event-time 15:58:01 --collection 13:33
    ```
 
+Every path you pass (`--models`, `--out`, `--cache`, the export CSV) must resolve inside `scripts/` (symlinks and
+`..` are resolved first); anything else is refused with exit 2 before anything is read or written. `--models` must
+be an existing `.json` file and the export an existing `.csv` file.
+
 Every subcommand takes `--dry-run`, `--no-wait`, `--budget` (default 600) and `--cache` (default the shared P1
 cache). A spent budget or a rate limit stops it cleanly with exit 2; re-run to resume from the cache.
 

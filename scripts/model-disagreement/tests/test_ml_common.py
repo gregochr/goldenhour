@@ -195,7 +195,7 @@ class LoadModelsTest(unittest.TestCase):
         self.assertIn("icon_eu", models["icon_d2"]["fallback_ids"])
 
     def test_valid(self):
-        m = ml.load_models(self.write(self.good()))
+        m = ml.load_models(self.write(self.good()), base="/")
         self.assertEqual(m["a"]["run_hours"], [0, 3])
         self.assertEqual(ml.model_ids(m["b"]), ["b", "b2"])
 
@@ -204,7 +204,7 @@ class LoadModelsTest(unittest.TestCase):
             doc = self.good()
             mutate(doc["models"])
             with self.assertRaises(ValueError):
-                ml.load_models(self.write(doc))
+                ml.load_models(self.write(doc), base="/")
         bad(lambda m: m["a"].update(role="boss"))
         bad(lambda m: m["a"].update(run_hours=[]))
         bad(lambda m: m["a"].update(run_hours=[24]))
@@ -216,9 +216,9 @@ class LoadModelsTest(unittest.TestCase):
         bad(lambda m: m["b"].update(role="align"))       # two align models
         bad(lambda m: m["a"].update(role="voter"))       # no align model
         with self.assertRaises(ValueError):
-            ml.load_models(self.write({"models": {}}))
+            ml.load_models(self.write({"models": {}}), base="/")
         with self.assertRaises(ValueError):
-            ml.load_models(self.write([]))
+            ml.load_models(self.write([]), base="/")
 
 
 class RawIndexTest(unittest.TestCase):

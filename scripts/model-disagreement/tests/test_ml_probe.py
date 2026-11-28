@@ -206,7 +206,7 @@ class RetentionTest(unittest.TestCase):
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = pr.main(["retention", "--lat", "54.8", "--lon", "-1.4", "--out", out], client=client,
-                           now=D("2026-03-20T00:00"))
+                           now=D("2026-03-20T00:00"), base="/")
         self.assertEqual(code, 0)
         with open(os.path.join(out, "ml_retention.json")) as f:
             data = json.load(f)
@@ -217,7 +217,7 @@ class RetentionTest(unittest.TestCase):
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = pr.main(["retention", "--lat", "54.8", "--lon", "-1.4", "--out", out], client=broke,
-                           now=D("2026-11-20T00:00"))
+                           now=D("2026-11-20T00:00"), base="/")
         self.assertEqual(code, 2)
         self.assertIn("STOPPED", buf.getvalue())
 
@@ -236,7 +236,7 @@ class AlignEndToEndTest(unittest.TestCase):
         client = make_client(self.tmp.name + "/cache", fake, budget=budget, dry_run=dry)
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = pr.main(["align", self.csv, "--out", self.out] + list(extra), client=client)
+            code = pr.main(["align", self.csv, "--out", self.out] + list(extra), client=client, base="/")
         return code, buf.getvalue(), fake, client
 
     def test_pass(self):
@@ -308,6 +308,78 @@ class CaseTest(unittest.TestCase):
             fake = MlFake(lambda model, var, la, lo, hour, url: None)
             lines = pr.case(make_client(d, fake), MODELS, 54.8, -1.4, 236, "2026-11-19", "15:58:01", "13:33")
         self.assertTrue(all("not served" in x for x in lines[3:]))
+
+
+class PathConfinementTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = os.path.realpath(self.tmp.name)
+        self.models = os.path.join(self.base, "m.json")
+        with open(ml.DEFAULT_MODELS_PATH) as f, open(self.models, "w") as g:
+            g.write(f.read())
+        self.csv = os.path.join(self.base, "e.csv")
+        write_export(self.csv, export_rows(["2026-03-02"]))
+        self.fake = MlFake(lambda *a: 10)
+
+    def run_main(self, argv, base=None):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = pr.main(argv, client=make_client(os.path.join(self.base, "c"), self.fake), base=base or self.base)
+        return code, buf.getvalue()
+
+    def args(self, **over):
+        d = {"--models": self.models, "--out": os.path.join(self.base, "out"), "--cache": os.path.join(self.base, "c")}
+        d.update(over)
+        return ["meta"] + [x for kv in d.items() for x in kv]
+
+    def test_inside_base_is_accepted(self):
+        code, _ = self.run_main(self.args())
+        self.assertEqual(code, 0)
+
+    def test_defaults_are_accepted(self):
+        for p in (ml.DEFAULT_MODELS_PATH, mc.DEFAULT_CACHE, os.path.join(pr.HERE, "out")):
+            self.assertEqual(ml.safe_path(p, ml.SCRIPTS_BASE), os.path.realpath(p))
+        code, text = self.run_main(["meta", "--dry-run"], base=ml.SCRIPTS_BASE)
+        self.assertEqual(code, 0, text)
+
+    def test_outside_base_refused_for_each_path(self):
+        outside = tempfile.mkdtemp()
+        self.addCleanup(os.rmdir, outside)
+        for opt in ("--models", "--out", "--cache"):
+            code, text = self.run_main(self.args(**{opt: os.path.join(outside, "x.json")}))
+            self.assertEqual(code, 2, opt)
+            self.assertIn("REFUSING PATH", text)
+        code, text = self.run_main(["align", os.path.join(outside, "e.csv")])
+        self.assertEqual(code, 2)
+        self.assertEqual(self.fake.urls, [])
+
+    def test_symlink_escape_refused(self):
+        outside = tempfile.mkdtemp()
+        self.addCleanup(os.rmdir, outside)
+        link = os.path.join(self.base, "link")
+        os.symlink(outside, link)
+        self.addCleanup(os.unlink, link)
+        code, text = self.run_main(self.args(**{"--out": os.path.join(link, "o")}))
+        self.assertEqual(code, 2)
+        self.assertIn("REFUSING PATH", text)
+        with self.assertRaises(ValueError):
+            ml.load_models(os.path.join(link, "m.json"), self.base)
+
+    def test_wrong_suffix_and_missing_file_refused(self):
+        txt = os.path.join(self.base, "m.txt")
+        open(txt, "w").close()
+        self.assertEqual(self.run_main(self.args(**{"--models": txt}))[0], 2)
+        self.assertEqual(self.run_main(self.args(**{"--models": os.path.join(self.base, "none.json")}))[0], 2)
+        self.assertEqual(self.run_main(["align", os.path.join(self.base, "none.csv")])[0], 2)
+        self.assertEqual(self.run_main(["align", self.models])[0], 2)           # a .json where .csv is required
+        with self.assertRaises(ValueError):
+            ml.load_models(txt, self.base)
+
+    def test_write_rechecks_final_path(self):
+        with self.assertRaises(ValueError):
+            pr._write(os.path.join(self.base, "out"), "../escape.md", "x")
+        self.assertTrue(os.path.isfile(pr._write(os.path.join(self.base, "out"), "ok.md", "x")))
 
 
 if __name__ == "__main__":

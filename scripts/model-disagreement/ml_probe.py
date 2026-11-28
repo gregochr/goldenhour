@@ -379,9 +379,13 @@ def case(client: ml.SingleRunsClient, models: Dict[str, dict], lat: float, lon: 
 
 
 # ------------------------------------------------------------------------------ CLI
-def _write(path: str, text: str) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+def _write(out_dir: str, name: str, text: str) -> str:
+    """Write ``name`` under ``out_dir``, re-checking that the final path is under the resolved out dir."""
+    root = os.path.realpath(out_dir)
+    path = ml.safe_path(os.path.join(root, name), root)
+    os.makedirs(root, exist_ok=True)
     om.atomic_write(path, text)
+    return path
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -420,11 +424,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None, client: Optional[ml.SingleRunsClient] = None,
-         now: Optional[datetime] = None) -> int:
-    """CLI entry point. Exit 0 ok (align: PASS), 1 align FAIL or bad input, 2 stopped early."""
+         now: Optional[datetime] = None, base: str = ml.SCRIPTS_BASE) -> int:
+    """CLI entry point. Exit 0 ok (align: PASS), 1 align FAIL or bad input, 2 stopped early or a path refused.
+    Every CLI path (models, export, out, cache) must lie inside ``base`` (default: the ``scripts/`` directory)."""
     a = build_parser().parse_args(argv)
     try:
-        models = ml.load_models(a.models)
+        a.models = ml.safe_path(a.models, base, must_exist_file=True, suffix=".json")
+        a.out = ml.safe_path(a.out, base)
+        a.cache = ml.safe_path(a.cache, base)
+        if a.cmd == "align":
+            a.export = ml.safe_path(a.export, base, must_exist_file=True, suffix=".csv")
+    except ValueError as e:
+        print("REFUSING PATH: %s" % e)
+        return 2
+    try:
+        models = ml.load_models(a.models, base)
     except (OSError, ValueError) as e:
         print("BAD MODELS FILE: %s" % e)
         return 1
@@ -453,8 +467,7 @@ def _dispatch(a, client: ml.SingleRunsClient, models: Dict[str, dict], now: date
         res = retention(client, models, a.lat, a.lon, a.date, a.collection, a.event_time, now)
         print("\n".join(render_retention(res)))
         if not client.dry_run:
-            _write(os.path.join(a.out, "ml_retention.json"), json.dumps(res, indent=2))
-            print("\nwrote %s" % os.path.join(a.out, "ml_retention.json"))
+            print("\nwrote %s" % _write(a.out, "ml_retention.json", json.dumps(res, indent=2)))
         return 0
     if a.cmd == "case":
         print("\n".join(case(client, models, a.lat, a.lon, a.az, a.date, a.event_time, a.collection, a.type)))
@@ -480,8 +493,7 @@ def _align(a, client: ml.SingleRunsClient, models: Dict[str, dict], verified: bo
         return 0
     out = run_align(lambda rule: evaluate_rule(client, cfg, picks, rule))
     text = render_align(out, verified)
-    path = os.path.join(a.out, "ml_align.md")
-    _write(path, text)
+    path = _write(a.out, "ml_align.md", text)
     print(text)
     print("wrote %s" % path)
     print("ALIGNMENT %s" % out["verdict"])

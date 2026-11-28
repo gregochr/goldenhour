@@ -23,6 +23,7 @@ import md_common as mc
 om = mc.om
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS_BASE = os.path.realpath(os.path.join(HERE, ".."))     # every CLI path must lie inside scripts/
 DEFAULT_MODELS_PATH = os.path.join(HERE, "ml_models.json")
 SINGLE_RUNS_HOST = "https://single-runs-api.open-meteo.com/v1/forecast"
 RUN_FORMAT = "%Y-%m-%dT%H:%M"
@@ -32,9 +33,27 @@ CONSERVATIVE_EXTRA_H = 1           # plan section 2 step 2: measured/documented 
 CONE_LOW = ["cloud_cover_low"]
 
 
+# ------------------------------------------------------------------------------ paths
+def safe_path(p: str, base: str, *, must_exist_file: bool = False, suffix: Optional[str] = None) -> str:
+    """Resolve ``p`` (symlinks and ``..`` included) and require it to lie inside ``base``. Optionally require an
+    existing regular file and a case-insensitive suffix. Returns the resolved path; ValueError otherwise.
+    (Same rule as far-cloud-p1/bl_size.py's helper, copied so this module does not import it.)"""
+    resolved = os.path.realpath(p)
+    root = os.path.realpath(base)
+    if os.path.commonpath([root, resolved]) != root:
+        raise ValueError('refusing path outside %s: %s' % (root, p))
+    if must_exist_file and not os.path.isfile(resolved):
+        raise ValueError('not an existing file: %s' % p)
+    if suffix and not resolved.lower().endswith(suffix):
+        raise ValueError('expected a %s file: %s' % (suffix, p))
+    return resolved
+
+
 # ------------------------------------------------------------------------------ models
-def load_models(path: str = DEFAULT_MODELS_PATH) -> Dict[str, dict]:
-    """The pinned models keyed by id, each validated and carrying ``id``. ValueError names the problem."""
+def load_models(path: str = DEFAULT_MODELS_PATH, base: str = SCRIPTS_BASE) -> Dict[str, dict]:
+    """The pinned models keyed by id, each validated and carrying ``id``. ValueError names the problem.
+    ``path`` must be an existing .json file inside ``base``."""
+    path = safe_path(path, base, must_exist_file=True, suffix=".json")
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     models = doc.get("models") if isinstance(doc, dict) else None
