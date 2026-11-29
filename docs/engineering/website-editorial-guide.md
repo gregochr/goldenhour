@@ -1,8 +1,19 @@
 # Website editorial guide
 
 Applies to the public site in `landing/`: the home page, the FAQ and the user guide. Legal pages
-(`privacy.html`, `terms.html`) and the two engineering pages (`how-its-built.html`,
-`engineering.html`) follow their own needs, but should not contradict anything here.
+(`privacy.html`, `terms.html`) and the two reference pages follow their own needs, but should not
+contradict anything here.
+
+Each public page has one job:
+
+- **The home page** explains what PhotoCast can do for photographers.
+- **Behind the forecast** (`how-its-built.html`; the URL is kept for inbound links) is about forecast
+  confidence: how the forecasts are checked against what the sky did, how changes are checked before
+  release, and how personal data is protected, in plain English, for photographers. It never claims
+  an accuracy the evidence does not support.
+- **The engineering behind PhotoCast** (`engineering.html`) is about engineering confidence: the
+  technical disciplines, gates and limitations, in full, for engineers. Detail that a photographer
+  does not need (thresholds, tool names, workflow mechanics) lives here, not on Behind the forecast.
 
 ## The voice is part of the product
 

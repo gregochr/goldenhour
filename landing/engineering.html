@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The engineering behind PhotoCast — PhotoCast</title>
-<meta name="description" content="The stack, CI/CD pipeline, enforced test and coverage gates, OWASP-aligned security checks and AI engineering behind PhotoCast.">
+<meta name="description" content="The engineering behind PhotoCast: the AI-assisted development process, the stack, the CI/CD pipeline, the enforced test, coverage and security gates, and where it still falls short.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -27,10 +27,13 @@
 </div>
 </header>
 <main>
-<div class="phead"><div class="wrap"><div class="eyebrow">Reference</div><h1>The engineering<br>behind PhotoCast.</h1><p>PhotoCast is a full-stack forecasting service that I design, build and run on my own, drawing on more than 25 years of software engineering. This page is for engineers: the stack, the pipeline every change goes through, the gates it has to pass, and where it still falls short. The figures are the ones enforced in the build today.</p><p>Last checked: 7 November 2026. For the plain-English version, see <a href="how-its-built.html">How PhotoCast is built</a>.</p></div></div>
-<div class="doc"><div class="wrap">
-<nav aria-label="Sections">
-<ul>
+<div class="phead"><div class="wrap"><div class="eyebrow">Reference</div><h1>The engineering<br>behind PhotoCast.</h1><p>PhotoCast is an independently developed product, built with the engineering disciplines I'd expect of a much larger software project. I design, build and run it on my own, drawing on more than 25 years of software engineering.</p><p>Automated testing, security analysis, continuous delivery and production monitoring are integral to how it is developed. AI plays a significant role in writing the software, but it doesn't replace engineering judgement.</p><p>This page explains how PhotoCast is built, how changes are checked before reaching production, and where there is still room for improvement. It's written for engineers. How the forecasts themselves are checked against the sky is covered in <a href="how-its-built.html">Behind the forecast</a>.</p><p>Last checked: 28 November 2026. The figures are the ones in the build on that date.</p></div></div>
+<div class="doc eng"><div class="wrap eng-wrap"><div class="eng-grid">
+<nav class="eng-toc" aria-labelledby="eng-toc-label">
+<span class="lab" id="eng-toc-label">On this page</span>
+<ol>
+<li><a href="#glance">At a glance</a></li>
+<li><a href="#process">How the code gets written</a></li>
 <li><a href="#stack">The stack</a></li>
 <li><a href="#ci">Continuous integration</a></li>
 <li><a href="#gates">The gates</a></li>
@@ -38,18 +41,35 @@
 <li><a href="#delivery">Continuous delivery</a></li>
 <li><a href="#testing">Testing beyond coverage</a></li>
 <li><a href="#ai">AI inside the product</a></li>
-<li><a href="#process">How the code gets written</a></li>
 <li><a href="#falls-short">Where it falls short</a></li>
-</ul>
+</ol>
 </nav>
+<article class="eng-body">
+<section class="eng-sec" aria-labelledby="glance">
 <h2 id="glance">At a glance</h2>
 <ul>
 <li>Java 25 and Spring Boot 4 on the server, React 19 in the browser, PostgreSQL underneath.</li>
-<li>Four required checks on every pull request, including per-class coverage, static analysis and dependency scanning.</li>
-<li>A tagged release builds, backs up, deploys and health-checks itself.</li>
-<li>Claude rates the sky and answers questions, and the model is tested every week against real outcomes.</li>
-<li>I own the design, the plans, every review decision and every release.</li>
+<li>AI-assisted development, with human ownership of design, review decisions and releases.</li>
+<li>Five required checks on every pull request that changes code, including per-class coverage, a real-browser smoke test, static analysis and dependency scanning.</li>
+<li>A tagged release re-runs the checks, builds, backs up, deploys and then checks the live service.</li>
+<li>Claude rates the sky and answers questions, and a weekly evaluation re-rates a fixed set of sunrises and sunsets, mostly real days whose outcome is known.</li>
 </ul>
+</section>
+<section class="eng-sec" aria-labelledby="process">
+<h2 id="process">How the code gets written</h2>
+<p>AI has changed how I write software, but not what I expect from it. The same questions still need answering: does the implementation solve the right problem, is it maintainable, is it secure, and how do I know it works?</p>
+<p>I own the design, the plans, every review decision and every release. AI models do most of the typing, under a fixed process:</p>
+<ul>
+<li><b>Plan first.</b> I decide what gets built. One model reads the code and writes the plan, and I settle the open questions in it; work that spans several changes gets a written plan in the repository (more than 170 so far). The plan is challenged before any code exists, by reviewing agents sized to the risk: one or two for a one-file fix, about six with different briefs, plus agents whose job is to refute their findings, for a cross-cutting or UI change.</li>
+<li><b>A different model writes the code.</b> It works in its own isolated copy of the repository, from a brief that carries the plan, the files, the tests to write and the local checks, and it has to get those checks green before I see the change. The planning model then reviews the diff without editing it and sends any fixes back.</li>
+<li><b>The repository carries the rules.</b> A short instructions file, loaded into every session, holds what must be known before touching anything: the cross-cutting invariants, the commands and the safety rules. It points to a reference document for each area, so work on the map starts from the map's rules.</li>
+<li><b>The gates don't know who wrote the code.</b> Every change goes through the same required checks as any other. Per-class and changed-lines coverage mean new code can't lean on the rest of the codebase for its coverage.</li>
+<li><b>Independent review.</b> Every pull request from me or the AI tools is reviewed again by OpenAI's Codex, and by rule it merges only when the checks are green and Codex has given a clean review of the exact commit. Dependabot's minor and patch updates are the exception: they merge on the required checks alone. Changes to the screens are checked in a browser where possible, and the agent reports separately what it saw working and what was only tested.</li>
+<li><b>Some things stay with me.</b> The AI tools never tag or cut a release, never push directly to the main branch, and never change the expected results in the prompt regression tests.</li>
+</ul>
+<p><a href="how-its-built.html">Behind the forecast</a> covers how the forecasts are checked, in plain English.</p>
+</section>
+<section class="eng-sec" aria-labelledby="stack">
 <h2 id="stack">The stack</h2>
 <ul>
 <li><b>Backend:</b> Java 25 and Spring Boot 4: a REST API with Spring Security and JWT authentication, Spring Data JPA, Flyway migrations (more than 200 so far) and PostgreSQL in production. Virtual threads for the I/O-heavy forecast runs, and declarative HTTP clients for the weather service.</li>
@@ -58,40 +78,71 @@
 <li><b>Data sources:</b> Open-Meteo weather and air quality, WorldTides, space-weather feeds, and postcode, routing and light-pollution services.</li>
 <li><b>Delivery:</b> GitHub Actions, and Docker images built from each tagged release.</li>
 </ul>
+</section>
+<section class="eng-sec" aria-labelledby="ci">
 <h2 id="ci">Continuous integration</h2>
-<p>Every pull request goes through the same checks, whoever or whatever wrote it. Four are required by branch protection on <code>main</code>, so a change can't be merged while one is failing:</p>
+<p>A change goes from a pull request to production like this. Checks within the same step run at the same time.</p>
+<figure class="flow" aria-labelledby="flow-cap">
+<ol class="flow-steps">
+<li class="flow-step"><span class="flow-t">Pull request</span><span class="flow-d">Written in an isolated copy of the repository, with the local checks green first.</span></li>
+<li class="flow-step flow-par"><span class="flow-t">Checks, in parallel: five required, plus review</span>
+<ul class="flow-lanes">
+<li class="flow-lane"><span class="flow-t">Build and test</span><span class="flow-d">Required: backend build, tests and coverage · frontend lint, tests and build · Playwright smoke in a real browser.</span></li>
+<li class="flow-lane"><span class="flow-t">Security analysis</span><span class="flow-d">Required: CodeQL · OWASP Dependency-Check.</span></li>
+<li class="flow-lane"><span class="flow-t">Independent review</span><span class="flow-d">OpenAI's Codex. A rule of my process, not enforced by branch protection.</span></li>
+</ul>
+<span class="flow-note">Also reported, never blocking a merge: ShellCheck and the shell tests, an accessibility scan, and a paid prompt check once the review is clean.</span></li>
+<li class="flow-step flow-gate"><span class="flow-t">Merge</span><span class="flow-d">Only when all five required checks pass and, by rule, the review is clean on the exact commit; Dependabot's minor and patch updates merge on the required checks alone. A failing required check blocks it.</span></li>
+<li class="flow-step"><span class="flow-t">Release</span><span class="flow-d">I tag a version. The build-and-test checks re-run in full, shell checks included, and the images are built and published.</span></li>
+<li class="flow-step"><span class="flow-t">Deploy</span><span class="flow-d">The database is backed up, the new images are started, and the deploy waits for the service to report healthy.</span></li>
+<li class="flow-step"><span class="flow-t">Verify</span><span class="flow-d">Health check and smoke test against the live service. A failure fails the deploy and opens an issue.</span></li>
+<li class="flow-step"><span class="flow-t">Watch</span><span class="flow-d">Daily health, backup-restore and dependency checks run; so do weekly security scans, mutation tests and a model evaluation.</span></li>
+</ol>
+<p class="flow-loop">A failed deploy, health check, backup restore or scheduled scan opens an issue for me; the weekly model evaluation is charted for me to review. Either way, the fix starts again as a pull request.</p>
+<figcaption id="flow-cap">The path of a change from pull request to production, as the CI and deploy workflows run it on the date above.</figcaption>
+</figure>
+<p>Every pull request goes through the same checks, whoever or whatever wrote it. Five are required by branch protection on <code>main</code>, so a change can't be merged while one is failing:</p>
 <ul>
 <li><b>Backend: build, test and coverage.</b> <code>mvn clean verify</code>, which compiles, runs Checkstyle, the unit tests and the integration tests, then enforces the coverage gate and SpotBugs. On pull requests it also checks that the lines the change touches are covered. The integration tests use Testcontainers to start a real PostgreSQL, so every database migration is proven on the same engine as production before it's merged.</li>
 <li><b>Frontend: lint, test and build.</b> ESLint (including accessibility rules), Vitest with overall, per-file and changed-lines coverage floors, <code>npm audit</code> at high severity, the production build, a check that the map library stays out of the first page load, and <code>nginx -t</code> on the web server's config, because nothing else would catch a broken config before production.</li>
+<li><b>Playwright smoke.</b> A short suite in a real Chromium, described under <a href="#testing">Testing beyond coverage</a>.</li>
 <li><b>CodeQL</b> static analysis, for Java and JavaScript.</li>
 <li><b>OWASP Dependency-Check</b> on the server's libraries. It scans when a change touches them, and otherwise reports a pass so the requirement can always be met.</li>
 </ul>
-<p>Shell scripts are checked with ShellCheck as well. A pull request that only changes documentation skips the expensive steps, but every required check still reports, so nothing merges unchecked.</p>
+<p>Shell scripts are checked with ShellCheck and their own tests on every code change too, though those checks aren't required. A pull request that only changes documentation skips the expensive steps, but every required check still reports, so nothing merges unchecked.</p>
+</section>
+<section class="eng-sec" aria-labelledby="gates">
 <h2 id="gates">The gates</h2>
-<p>These are the values in the build as of the date above. The frontend floor only ever ratchets up, and I don't lower any of them without a stated reason.</p>
-<div class="tw" tabindex="0" role="region" aria-label="Quality gates, scrollable"><table><thead><tr><th scope="col">Gate</th><th scope="col">Where it runs</th><th scope="col">Threshold</th><th scope="col">If it fails</th></tr></thead><tbody>
-<tr><td>Backend coverage (JaCoCo)</td><td>Every PR</td><td>At least 95% of lines and 90% of branches <b>per class</b>, with seven classes held at measured, documented lower figures, and an overall floor behind them</td><td>The build fails</td></tr>
-<tr><td>Frontend coverage (Vitest)</td><td>Every PR</td><td>Lines 99%, statements 98%, functions 98%, branches 95% overall, and <b>per file</b> at least 95% of lines and 90% of branches, with two files held at measured, documented lower branch figures</td><td>The build fails</td></tr>
-<tr><td>Changed-lines coverage (diff-cover)</td><td>Every PR</td><td>90% of the server and app lines a change adds or alters</td><td>The build fails</td></tr>
-<tr><td>SpotBugs with FindSecBugs</td><td>Every PR</td><td>Any High-priority finding</td><td>The build fails</td></tr>
-<tr><td>Checkstyle</td><td>Every PR</td><td>Javadoc on every public type and method, indentation, line length, unused imports</td><td>The build fails</td></tr>
-<tr><td>ESLint, including <code>jsx-a11y</code></td><td>Every PR</td><td>Any error or warning</td><td>The build fails</td></tr>
-<tr><td>Playwright smoke (Chromium)</td><td>Every PR and every release</td><td>Signing in and out, the main screens, the map and the drill-downs, against the real server with a small seeded set of rated places and a fake AI key; any console error, failed request or unexpected third-party request</td><td>The build fails</td></tr>
-<tr><td><code>npm audit</code></td><td>Every PR</td><td>Any high or critical advisory</td><td>The build fails</td></tr>
-<tr><td>CodeQL</td><td>Every PR (new alerts) and weekly (whole codebase)</td><td>New alerts a change introduces</td><td>The check fails</td></tr>
-<tr><td>OWASP Dependency-Check</td><td>PRs that change server dependencies, and daily</td><td>CVSS 7.0 or above, unless investigated and recorded as not applicable</td><td>The check fails</td></tr>
-<tr><td>OWASP ZAP</td><td>Weekly</td><td>Any alert of Low risk or above without a written exception, or a scan that didn't run properly</td><td>An issue is opened for me</td></tr>
-<tr><td>PIT mutation testing</td><td>Weekly</td><td>60% of mutants killed in the service and utility layers</td><td>An issue is opened for me</td></tr>
-<tr><td>Stryker mutation testing</td><td>Weekly</td><td>94–97% of mutants killed per shard in the app's client logic (96% overall at the last full run)</td><td>An issue is opened for me if the run fails</td></tr>
+<p>These are the values in the build as of the date above. The frontend floor only ever ratchets up, and I don't lower any of them without a stated reason. <b>Required</b> means a failure blocks the merge. <b>Not required</b> means it can fail on a pull request without blocking the merge, but the release re-runs it, so a failure there stops the release. <b>Required at release</b> means a failure fails the deploy. <b>Scheduled</b> checks run on a timer, and a failed run opens an issue for me; CodeQL's weekly findings go to code scanning instead. <b>Advisory</b> and <b>on request</b> checks report but never block. A <b>code PR</b> is one that changes more than documentation: a pull request touching only Markdown, <code>docs/</code> or most of this website skips the expensive steps, and the required checks still report.</p>
+<div class="tw" tabindex="0" role="region" aria-label="Quality gates, scrollable"><table><thead><tr><th scope="col">Gate</th><th scope="col">Kind</th><th scope="col">When it runs</th><th scope="col">Threshold</th><th scope="col">If it fails</th></tr></thead><tbody>
+<tr><td>Backend coverage (JaCoCo)</td><td>Required</td><td>Every code PR</td><td>At least 95% of lines and 90% of branches <b>per class</b>, with seven classes held at measured, documented lower figures, and an overall floor behind them</td><td>The build fails</td></tr>
+<tr><td>Frontend coverage (Vitest)</td><td>Required</td><td>Every code PR</td><td>Lines 99%, statements 98%, functions 98%, branches 95% overall, and <b>per file</b> at least 95% of lines and 90% of branches, with two files held at measured, documented lower figures</td><td>The build fails</td></tr>
+<tr><td>Changed-lines coverage (diff-cover)</td><td>Required</td><td>Every code PR</td><td>90% of the server and app lines a change adds or alters</td><td>The build fails</td></tr>
+<tr><td>SpotBugs with FindSecBugs</td><td>Required</td><td>Every code PR</td><td>Any High-priority finding</td><td>The build fails</td></tr>
+<tr><td>Checkstyle</td><td>Required</td><td>Every code PR</td><td>Javadoc on every public type, method and constructor, indentation, line length, unused imports</td><td>The build fails</td></tr>
+<tr><td>ESLint, including <code>jsx-a11y</code></td><td>Required</td><td>Every code PR</td><td>Any error or warning</td><td>The build fails</td></tr>
+<tr><td><code>npm audit</code></td><td>Required</td><td>Every code PR</td><td>Any high or critical advisory</td><td>The build fails</td></tr>
+<tr><td>Playwright smoke (Chromium)</td><td>Required</td><td>Every code PR and every release</td><td>Signing in and out, the main screens, the map and the drill-downs, against the real server with a small seeded set of rated places and a fake AI key; any console error, failed request or unexpected third-party request</td><td>The build fails</td></tr>
+<tr><td>CodeQL</td><td>Required, and scheduled</td><td>Every code PR (new alerts) and weekly (whole codebase)</td><td>New alerts a change introduces</td><td>The check fails; the weekly run's findings appear in code scanning, and an issue is opened only if the scan itself fails</td></tr>
+<tr><td>OWASP Dependency-Check</td><td>Required, and scheduled</td><td>PRs that change server dependencies, and daily</td><td>CVSS 7.0 or above, unless investigated and recorded as not applicable</td><td>The check fails; on the daily run an issue is opened for me</td></tr>
+<tr><td>ShellCheck and shell tests</td><td>Not required</td><td>Every code PR and every release</td><td>Any ShellCheck finding or failing script test</td><td>The check fails; at release, the deploy stops</td></tr>
+<tr><td>Accessibility scan (axe, Chromium)</td><td>Advisory</td><td>Every PR except documentation-only</td><td>Accessibility violations on the main screens</td><td>Reported on the PR; never blocks</td></tr>
+<tr><td>Prompt regression</td><td>On request</td><td>A smoke run when its label is added, the last step before merge; the full suite when I start it</td><td>Real model output against fixed expectations: observed outcomes for the sky ratings, agreed answers for Ask</td><td>Reported on the PR; never blocks</td></tr>
+<tr><td>OWASP ZAP</td><td>Scheduled</td><td>Weekly</td><td>Any alert of Low risk or above without a written exception, or a scan that didn't run properly</td><td>An issue is opened for me</td></tr>
+<tr><td>PIT mutation testing</td><td>Scheduled</td><td>Weekly</td><td>60% of mutants killed in the service and utility layers</td><td>An issue is opened for me</td></tr>
+<tr><td>Stryker mutation testing</td><td>Scheduled</td><td>Weekly</td><td>94–97% of mutants killed per shard in the app's client logic</td><td>An issue is opened for me</td></tr>
+<tr><td>Post-deploy health and smoke</td><td>Required at release</td><td>Every release</td><td>The live service reports healthy, serves the app, enforces sign-in and runs the new version</td><td>The deploy fails and an issue is opened for me</td></tr>
 </tbody></table></div>
 <p>Per-class coverage is the one I'd defend hardest. An overall average lets a well-tested utility package hide an untested service; per class, a new class can't lean on the rest of the codebase for its number. The lines a change touches must be covered too, on the server and in the app, and every app file has its own floor.</p>
+</section>
+<section class="eng-sec" aria-labelledby="security">
 <h2 id="security">Security and the OWASP Top 10</h2>
-<p>I use the OWASP Top 10 (2025) as a checklist rather than a badge. Where the checks above fit it:</p>
+<p>I use the OWASP Top 10 (2025) as a checklist rather than a badge. The list below is where the checks above meet four of its ten categories. Meeting a checklist isn't the same as being secure.</p>
 <ul>
 <li><b>Software Supply Chain Failures.</b> OWASP Dependency-Check on the server's libraries and <code>npm audit</code> on the app's, both blocking on serious findings. Dependabot proposes updates weekly; minor and patch updates merge once the required checks pass, larger ones are reviewed by hand, and either way they reach the live service only with the next release, which I make by hand.</li>
-<li><b>Injection.</b> CodeQL and FindSecBugs on every change, and CodeQL again weekly so new rules also look at code that hasn't changed. Database access goes through JPA and parameterised queries; there's no SQL built from strings.</li>
+<li><b>Injection.</b> CodeQL and FindSecBugs on every code change, and CodeQL again weekly so new rules also look at code that hasn't changed. Database access goes through JPA and parameterised queries; there's no SQL built from strings.</li>
 <li><b>Broken Access Control.</b> Every admin-only endpoint carries a server-side role check, and everything under the admin API is also refused by Spring Security's filter chain before a controller sees it. Pro features are enforced by a 403 on the server; hiding a button is never the control.</li>
-<li><b>Security Misconfiguration.</b> The app sets a Content Security Policy that disallows inline styles, and the web server's config is syntax-checked on every change.</li>
+<li><b>Security Misconfiguration.</b> The app sets a Content Security Policy that disallows inline styles, and the web server's config is syntax-checked on every code change.</li>
 </ul>
 <h3>Beyond the checklist</h3>
 <ul>
@@ -99,46 +150,60 @@
 <li><b>Personal data stays out of shared caches.</b> Nothing personal rides a response that's shared through HTTP caching, and a test lists the personal paths that caching must never touch.</li>
 <li><b>Secrets stay out of logs.</b> Links carrying one-time codes are kept out of the web server's logs, and a check confirms it.</li>
 </ul>
-<p>None of this is a substitute for a professional penetration test, and I don't claim one.</p>
+<p>Automated scanning finds known kinds of problem. None of this is a substitute for a professional penetration test or a specialist's manual review, and I don't claim either.</p>
+</section>
+<section class="eng-sec" aria-labelledby="delivery">
 <h2 id="delivery">Continuous delivery</h2>
 <ul>
-<li><b>A tag is a release.</b> I run the release script, which folds the pending changelog entries into the changelog and tags the version. The tag starts the deploy workflow: it re-runs the full CI suite, builds the backend and frontend Docker images, publishes them to a container registry, backs up the database, deploys and checks the service came up healthy. Any failure stops the deployment and tells me.</li>
-<li><b>Traceable.</b> Both images are tagged with the release version, the running server reports it and the app displays it. Every change arrives as a pull request, and larger ones link to a written plan. The changelog is built from one file per change, so open pull requests don't fight over the same line.</li>
-<li><b>Watched.</b> A daily health check runs from inside the server and from outside it, a daily test restores the latest backup into a scratch database and counts the rows, and a daily smoke test sends a real request through the AI rating path.</li>
-<li><b>Reversible.</b> There's a scripted rollback to the previous release, including the database. Fixing forward is usually better; rollback is the last resort.</li>
+<li><b>A tag is a release.</b> I run the release script, which folds the pending changelog entries into the changelog and tags the version. The tag starts the deploy workflow: it re-runs the build-and-test checks in full, builds the backend and frontend Docker images, publishes them to a container registry, backs up the database, deploys, waits for the service to report healthy, and then runs a health check and a smoke test against the live service. A failure before the new images start stops the deployment; a failure after it fails the deploy and opens an issue for me. The deploy has an automatic image rollback behind a switch I control; it is currently off, so I roll back by hand. It never rolls back the database by itself.</li>
+<li><b>Traceable.</b> Both images are tagged with the release version, the running server reports it and the app displays it. Each deployment takes its configuration from the same tagged version, apart from secrets held on the server. Every change arrives as a pull request, and larger ones link to a written plan. The changelog is built from one file per change, so open pull requests don't fight over the same line.</li>
+<li><b>Watched.</b> A daily health check runs from inside the server and from outside it, and a daily test restores the latest backup into a scratch database and counts the rows. Separately, a daily CI job sends a real batch through the AI rating code against the model provider's API.</li>
+<li><b>Reversible.</b> There's a scripted rollback to the previous release, including the database, which I run by hand. Fixing forward is usually better; rollback is the last resort.</li>
 </ul>
+</section>
+<section class="eng-sec" aria-labelledby="testing">
 <h2 id="testing">Testing beyond coverage</h2>
 <p>Coverage says what the tests ran, not whether they'd notice a bug. So:</p>
 <ul>
 <li><b>Mutation testing.</b> PIT runs weekly over the service and utility layers, planting small faults and checking the tests fail. The threshold is 60% of mutants killed. Stryker does the same each week for the app's client logic, with a floor of 94–97% of mutants killed for each part of the run, set from the first full measurement; the app's screens aren't mutation-tested yet.</li>
-<li><b>A real browser.</b> A short Playwright suite drives Chromium against the real server and a fresh database seeded with a small, made-up set of rated places, signs in and out, visits the main screens and fails on any console error, failed request or unexpected third-party request. It is a required check on every pull request and every release. Its data is a fixture, not a real forecast run.</li>
-<li><b>Testing the model, not just the code.</b> A weekly evaluation re-rates a fixed set of past sunrises and sunsets whose outcome is known, eight times each, and charts the spread over time. That catches drift when a model changes, and it decides which model runs which job: a newer model was taken off a production job after a day, when the evaluation showed it under-rating a clear-horizon morning.</li>
-<li><b>Prompt regression tests.</b> A larger suite checks real model output against ground truth from what was actually observed. Only I change those expectations; the AI tools that write the code are forbidden to.</li>
+<li><b>A real browser.</b> A short Playwright suite drives Chromium against the real server and a fresh database seeded with a small, made-up set of rated places, signs in and out, visits the main screens and fails on any console error, failed request or unexpected third-party request. It is a required check on every code pull request and every release. Its data is a fixture, not a real forecast run. A separate accessibility scan also runs in a real browser, as advice rather than a gate.</li>
+<li><b>Testing the model, not just the code.</b> A weekly evaluation re-rates a fixed set of sunrises and sunsets, eight of them real days whose outcome is known and two constructed cases, eight times each, and charts the spread over time. That catches drift when a model changes, and it decides which model runs which job: a newer model was taken off a production job after a day, when the evaluation showed it under-rating a clear-horizon morning. A change to the sky prompt waits for this evaluation on the model that runs the longer-range forecasts before it merges, because the automated rating checks in CI run only on the other model.</li>
+<li><b>Prompt regression tests.</b> A larger suite checks real model output against fixed expectations: what was actually observed, for the sky ratings, and agreed answers to a fixed set of forecasts, for Ask PhotoCast. Only I change those expectations; the AI tools that write the code are forbidden to.</li>
 <li><b>Recorded contracts.</b> Saved real responses from the weather, space-weather, postcode, routing and light-pollution services pin how PhotoCast parses them, and a contract test pins the JSON date format the API puts on the wire.</li>
 <li><b>Time is injected.</b> "Today" in the UK is derived from an injected clock everywhere, so the tests cover midnight, daylight-saving changes and a server running on UTC.</li>
 </ul>
-<p>In all, more than 33,000 automated tests across the server and the app.</p>
+<p>In all, more than 32,000 automated tests across the server and the app (test declarations, counted on the date above; parameterised tests run more cases).</p>
+</section>
+<section class="eng-sec" aria-labelledby="ai">
 <h2 id="ai">AI inside the product</h2>
+<p>This is separate from the AI that helps write the code. Inside PhotoCast, a model is one step in the forecast and the engine behind Ask PhotoCast.</p>
 <ul>
+<li><b>What the model decides, and what it doesn't.</b> The weather, air-quality, tide and space-weather figures come from their providers, not the model. Code decides first: a free triage step stands down sunrises and sunsets that are clearly unpromising, such as heavy low cloud towards the sun or rain, without asking the model. For the rest, Claude reads the forecast cloud along the direction of the sun and returns the star rating, the Red Sky and Golden Hour scores and the written explanation. On the coast, code then combines that rating with the tide: a badly timed tide costs at most a star, and a big tide at the right time can lift a good sky by one. Tide, mist and inversion signals and the aurora alert level are worked out in code; Claude also rates aurora locations and writes the short summaries. A rating is a judgement on a forecast, so it is only as good as the forecast.</li>
 <li><b>Ask PhotoCast uses tool calling rather than document retrieval.</b> It's retrieval-augmented generation (RAG), but instead of searching a pile of documents, the model queries PhotoCast's own served forecasts through tools, in a loop of at most four turns, and replies through a structured tool call rather than free text. A validator checks every pick against the live forecast before it's shown. Common questions are matched to precomputed answers by keyword rules rather than embeddings, deliberately, so behaviour is predictable and testable.</li>
 <li><b>Prompt caching.</b> The static part of the prompt and the tool definitions are cached across questions; only the per-question tail changes.</li>
 <li><b>Batch processing.</b> Scheduled forecast runs go through the Message Batches API, and which model runs which job is a database setting, so a model can be swapped or rolled back without a deploy.</li>
-<li><b>Spend is visible.</b> Every production model call is logged with its input, output and cache token counts, so a change in cost is something I can see, not guess.</li>
+<li><b>Spend is visible.</b> Every forecast and Ask model call is logged with its input, output and cache token counts, so a change in cost is something I can see, not guess.</li>
 </ul>
-<h2 id="process">How the code gets written</h2>
-<p>I own the design, the plans, every review decision and every release. AI models do most of the typing, under a fixed process: one model plans and reviews, and a different one writes the code in an isolated copy of the repository and has to get the full local build green before I see the change. Every pull request is then reviewed again by an AI reviewer from a different company. The plans are written down (more than 120 of them) and challenged before any code exists. <a href="how-its-built.html">How PhotoCast is built</a> covers this in plain English.</p>
+</section>
+<section class="eng-sec" aria-labelledby="falls-short">
 <h2 id="falls-short">Where it falls short</h2>
 <ul>
-<li>Most of the app's tests run in a simulated browser. A real-browser smoke test now runs on every change and must pass, but its data is a small made-up fixture, so the map and planning screens with real forecasts are still checked in a real browser by hand.</li>
-<li>Mutation testing covers the server and the app's client logic, but not the app's screens, and runs weekly rather than on every change.</li>
-<li>The prompt regression suite runs by hand, because every run spends real money; the weekly evaluation fills the gap in between.</li>
-<li>PhotoCast runs as Docker containers on a single Linux host, with no separate staging copy of the live service. Backups, health checks and rollback reduce the risk; they don't remove it.</li>
+<li>Most of the app's tests run in a simulated browser. A real-browser smoke test runs on every code change and must pass, but its data is a small made-up fixture, so the map and planning screens with real forecasts are still checked in a real browser by hand.</li>
+<li>Mutation testing covers the server's service and utility layers and the app's client logic, but not the app's screens, and runs weekly rather than on every change.</li>
+<li>The full prompt regression suite runs only when I start it, because every run spends real money. A smaller paid check runs when its label is added as the last step before merge, and the weekly evaluation fills the gap in between.</li>
+<li>PhotoCast runs as Docker containers on a single Linux host, with one PostgreSQL database and no separate staging copy of the live service. Tested nightly backups, health checks and rollback reduce the risk; they don't remove it.</li>
+<li>Branch protection doesn't apply to administrators and doesn't require a branch to be up to date with <code>main</code>, and the independent AI review is a rule of my process rather than an enforced check.</li>
+<li>Dependabot watches the server's and the app's libraries, but not the CI actions or the base container images.</li>
 <li>The security checks are automated, not a professional penetration test.</li>
 </ul>
+</section>
+<section class="eng-sec eng-end" aria-label="Contact">
 <p>If you'd like to talk through any of this, the code or the process, I'm happy to: <a href="mailto:chris@photocast.online">chris@photocast.online</a>.</p>
-<p>Read <a href="how-its-built.html">How PhotoCast is built</a> or the <a href="faq.html">FAQ</a>.</p>
+<p>Read <a href="how-its-built.html">Behind the forecast</a> or the <a href="faq.html">FAQ</a>.</p>
 <p class="mt-26"><a class="btn" href="https://app.photocast.online/register">Explore PhotoCast for free</a></p>
-</div></div>
+</section>
+</article>
+</div></div></div>
 
 </main>
 
@@ -151,7 +216,7 @@
 <a href="acknowledgements.html">Acknowledgements</a>
 <a href="guide/index.html">Guide</a>
 <a href="faq.html">FAQ</a>
-<a href="how-its-built.html">How it's built</a>
+<a href="how-its-built.html">Behind the forecast</a>
 <a href="engineering.html">Engineering</a>
 </div>
 <div class="foot-right">
@@ -163,5 +228,6 @@
 </div>
 </div>
 </footer>
+<script src="engineering.js" defer></script>
 </body>
 </html>

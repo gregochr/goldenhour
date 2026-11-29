@@ -1,7 +1,15 @@
 # landing — the marketing site at photocast.online
 
-Plain static HTML, one stylesheet and two small scripts. **No build step, no bundler, no tests.** Open
+Plain static HTML, one stylesheet and three small scripts. **No build step and no bundler.** Open
 `index.html` in a browser and what you see is what ships.
+
+The site has no test suite of its own, but the repository checks it: Vitest tests under
+`frontend/src/test/` (`landing*.test.js`, `guide*.test.js`) read these pages from disk and pin the
+pricing against the guide's Lite/Pro table, links and anchors, the serif allow-list, the guide's
+section ids and screenshots, and the engineering page's contents, figure, script and published gate
+numbers. Run them with `cd frontend && npx vitest run src/test/landing*.test.js src/test/guide*.test.js`.
+They run in CI's frontend job whenever a change counts as code (see below); a change only to the
+pages at this directory's top level skips that job, so run them locally first.
 
 ```
 index.html              the marketing page
@@ -11,6 +19,7 @@ photocast.css           the shared skin for all five pages
 home.css                rules for index.html only (kept apart: they style bare elements like section)
 viewer.js               the screenshot viewer (index.html only; plain JS, no dependencies)
 home.js                 phone-only enhancements for index.html (plain JS, no dependencies)
+engineering.js          marks the current section in engineering.html's contents list (plain JS, no dependencies)
 favicon.svg  favicon.png  apple-touch-icon.png   shot-*.webp  field-*.webp (the page screenshots)
 Dockerfile              docker-compose.yml   nginx.conf
 ```
