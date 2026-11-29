@@ -31,6 +31,10 @@ import java.util.Set;
  * @param upgradedAt    when the upgrading version was received, else null
  * @param locationIds   ids of the enabled locations inside the warning's area
  * @param simulated     true only on the admin surface for an admin-simulated warning
+ * @param regions       the enabled PhotoCast regions holding at least one covered place, most places first, then
+ *                      by name then id; places with no region count in none
+ * @param affectedAreaNames the Met Office region names, in the same order as {@code affectedAreas} (an unknown
+ *                      code is passed through unchanged)
  */
 public record WarningDto(
         String warningId,
@@ -54,5 +58,23 @@ public record WarningDto(
         String upgradedFrom,
         Instant upgradedAt,
         Set<Long> locationIds,
-        boolean simulated) {
+        boolean simulated,
+        List<Region> regions,
+        List<String> affectedAreaNames) {
+
+    /**
+     * A PhotoCast region a warning covers.
+     *
+     * @param id         the region id
+     * @param name       the region name
+     * @param placeCount how many enabled places in the region the warning covers
+     */
+    public record Region(long id, String name, int placeCount) {
+    }
+
+    /** Normalises the two serve-time lists: null becomes empty, and both are immutable copies. */
+    public WarningDto {
+        regions = regions == null ? List.of() : List.copyOf(regions);
+        affectedAreaNames = affectedAreaNames == null ? List.of() : List.copyOf(affectedAreaNames);
+    }
 }

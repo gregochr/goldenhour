@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -166,8 +167,9 @@ public class WarningService {
         row.setReceivedAt(now);
         WeatherWarningVersionEntity saved = repository.save(row);
         epoch.bump();
+        List<LocationEntity> enabled = enabledLocations();
         return toDto(new WarningTimeline.ActiveWarning(saved, null, null),
-                coverage.locationsByWarning(List.of(saved), enabledLocations()).get(saved.getWarningId()));
+                coverage.locationsByWarning(List.of(saved), enabled).get(saved.getWarningId()), byId(enabled));
     }
 
     private List<WarningDto> activeDtos(boolean includeSimulated) {
@@ -178,12 +180,22 @@ public class WarningService {
         for (WarningTimeline.ActiveWarning a : active) {
             versions.add(a.version());
         }
-        Map<String, Set<Long>> covered = coverage.locationsByWarning(versions, enabledLocations());
+        List<LocationEntity> enabled = enabledLocations();
+        Map<String, Set<Long>> covered = coverage.locationsByWarning(versions, enabled);
+        Map<Long, LocationEntity> byId = byId(enabled);
         List<WarningDto> out = new ArrayList<>();
         for (WarningTimeline.ActiveWarning a : active) {
-            out.add(toDto(a, covered.get(a.version().getWarningId())));
+            out.add(toDto(a, covered.get(a.version().getWarningId()), byId));
         }
         return out;
+    }
+
+    private static Map<Long, LocationEntity> byId(List<LocationEntity> enabled) {
+        Map<Long, LocationEntity> byId = new HashMap<>();
+        for (LocationEntity l : enabled) {
+            byId.put(l.getId(), l);
+        }
+        return byId;
     }
 
     private List<LocationEntity> enabledLocations() {
@@ -207,15 +219,17 @@ public class WarningService {
         };
     }
 
-    private static WarningDto toDto(WarningTimeline.ActiveWarning active, Set<Long> locationIds) {
+    private static WarningDto toDto(WarningTimeline.ActiveWarning active, Set<Long> locationIds,
+                                    Map<Long, LocationEntity> byId) {
         WeatherWarningVersionEntity v = active.version();
+        List<String> areas = WarningFeedParser.stringList(v.getAffectedAreas());
         return new WarningDto(v.getWarningId(), formatVersion(v.getWarningVersion()), v.getWarningLevel(),
                 WarningFeedParser.stringList(v.getWeatherTypes()), v.getLikelihood(), v.getImpact(),
                 v.getValidFrom(), v.getValidTo(), v.getIssuedAt(), v.getModifiedAt(), v.getHeadline(),
                 WarningFeedParser.stringList(v.getWhatToExpect()), v.getFurtherDetails(), v.getUpdateDescription(),
-                v.getWhatShouldIDo(), active.updated(), WarningFeedParser.stringList(v.getAffectedAreas()),
+                v.getWhatShouldIDo(), active.updated(), areas,
                 WarningGeometry.toMap(v.getSimplifiedGeometry()), active.upgradedFrom(), active.upgradedAt(),
-                locationIds, v.isSimulated());
+                locationIds, v.isSimulated(), WarningRegions.of(locationIds, byId), WarningRegions.names(areas));
     }
 
     /** The version as the feed writes it: "3.0", "10.0", or "2.25" when a second decimal is significant. */

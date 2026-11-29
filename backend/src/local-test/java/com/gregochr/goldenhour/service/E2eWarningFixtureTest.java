@@ -159,7 +159,7 @@ class E2eWarningFixtureTest {
 
     private WarningDto warning(String id, Set<Long> ids) {
         return new WarningDto(id, "1.0", "YELLOW", List.of("RAIN"), 2, 2, NOW, NOW, NOW, NOW, "h", List.of(), null,
-                null, null, false, List.of(), null, null, null, ids, false);
+                null, null, false, List.of(), null, null, null, ids, false, null, null);
     }
 
     private Set<Long> lakeIds() {
