@@ -9928,6 +9928,77 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   outline-offset: 1px;
 }
 
+/* Stacked over Ask (K5): the panel fills Ask's slot instead of docking at the map's edge. The slot is its own box, so the
+   edge rules above (absolute to the map, 384px, the map-side shadow) give way to filling it. */
+.wf-place-host { display: contents; }
+.wf-ask-dock-slot .wf-place-panel {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+  width: auto;
+  border-left: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  background: var(--color-plex-bg);
+}
+/* The stacked panel's bar: "‹ Back to Ask" at the left, "Pick n of N ‹ ›" at the right (side by side, only the picker). */
+.wf-place-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--side-row-h);
+  padding: 0 10px 0 8px;
+  border-bottom: 1px solid var(--color-plex-border);
+  font-family: var(--font-sans);
+  font-size: var(--side-row);
+}
+.wf-place-back,
+.wf-place-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--side-ctl-h);
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--side-radius);
+  background: none;
+  color: var(--color-plex-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.wf-place-back:hover,
+.wf-place-step:hover:not(:disabled) {
+  color: var(--color-plex-text);
+}
+.wf-place-back:focus-visible,
+.wf-place-step:focus-visible {
+  outline: 2px solid var(--color-plex-gold);
+  outline-offset: -2px;
+}
+.wf-place-step {
+  min-width: var(--side-ctl-h);
+  justify-content: center;
+  padding: 0;
+}
+.wf-place-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wf-place-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--side-val);
+  color: var(--color-plex-text-secondary);
+}
+.wf-place-pick-n {
+  padding: 0 4px;
+}
+
 /* The verdict line (K3): the rating badge, or the state that replaces it, then a quiet mono word for the window. */
 .wf-place-verdict {
   display: flex;
@@ -14474,6 +14545,31 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--color-plex-border-light);
+}
+/* The dock's stage: the body (suggestions, conversation, input row) and, over it, the slot the Map's place panel stacks
+   in (map-place-panel-plan.md K5). The slot starts below the header, so Ask's own ✕ stays live while a place is up. It is
+   a layer that takes no press while empty. The aside is already `position: sticky`, a containing block of its own. */
+.wf-ask-dock-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wf-ask-dock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wf-ask-dock-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.wf-ask-dock-slot > * {
+  pointer-events: auto;
 }
 .wf-ask-dock-head {
   flex: none;

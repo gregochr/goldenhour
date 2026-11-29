@@ -450,7 +450,7 @@ export default function MapPlaceBody({
               className="wf-callout-comfort"
               data-testid="map-callout-comfort"
               aria-haspopup="dialog"
-              onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(); }}
+              onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(pressEvent.currentTarget); }}
             >
               <span className="wf-callout-comfort-k" data-testid="map-callout-comfort-caption">{comfortCaption}</span>
               {/* The explicit `{' '}` text nodes keep a space between the blocks in the button's
@@ -482,7 +482,7 @@ export default function MapPlaceBody({
             className="wf-callout-comfort"
             data-testid="map-callout-comfort-night"
             aria-haspopup="dialog"
-            onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(); }}
+            onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(pressEvent.currentTarget); }}
           >
             <span className="wf-callout-comfort-line">Comfort forecast covers daylight hours.</span>
             <span className="wf-callout-reason-more" aria-hidden="true">Hour by hour ›</span>
@@ -498,7 +498,7 @@ export default function MapPlaceBody({
             className="wf-callout-reason"
             data-testid="map-callout-four-days"
             aria-haspopup="dialog"
-            onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(); }}
+            onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(pressEvent.currentTarget); }}
           >
             <span className="wf-callout-reason-more" aria-hidden="true">Four days here ›</span>
             {' '}
@@ -521,7 +521,7 @@ export default function MapPlaceBody({
             // unless Full Keyboard Access is on (the same engine fact `Modal`'s own `onPointerDown`
             // note records), so without this the capture reads `<body>` and the reader is returned
             // to the top of the document instead of to the place they were reading about.
-            onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(); }}
+            onClick={(pressEvent) => { pressEvent.currentTarget.focus(); onOpenSheet?.(pressEvent.currentTarget); }}
           >
             <span className="wf-callout-reason-text">
               {reasonRegion && (
