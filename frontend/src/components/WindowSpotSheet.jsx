@@ -102,6 +102,20 @@ function persistenceNote({ rating, type, reach }) {
 }
 
 /**
+ * The footer's sort claim. Under the warning lens the list is two sections, so the claim says so: the order inside
+ * each is still {@link spotOrderStatement}'s.
+ *
+ * @param {Array<object>} spots the spots as rendered
+ * @param {boolean} split whether the list is split into "In this warning" and "Others"
+ * @returns {string}
+ */
+function orderClaim(spots, split) {
+  const base = spotOrderStatement(spots);
+  if (!split) return base;
+  return `In this warning first, then the others, each ${base.charAt(0).toLowerCase()}${base.slice(1)}`;
+}
+
+/**
  * The drill-down — one window's whole spot list, with the filters that only matter while browsing.
  *
  * <h2>⚠️ The rating floor moved to the bar; this one inherits it</h2>
@@ -157,10 +171,12 @@ function persistenceNote({ rating, type, reach }) {
  * @param {Function} props.onClose      dismisses the sheet
  * @param {Function} [props.onOpenSpot] opens the map centred on a spot
  * @param {'modal'|'sheet'} [props.presentation] {@code 'sheet'} hosts the card in a bottom sheet (the Map's phone list)
+ * @param {?Set<number>} [props.warnIds] the places inside the warning the Map has picked out (the warning lens, plan
+ *        section 16.6): the list then shows "In this warning" first and "Others" after, each in the usual order
  */
 export default function WindowSpotSheet({
   card, barTierId, barFloorId, reachLocked = false, typesByName, onClose, onOpenSpot, escapeEnabled = true,
-  presentation = 'modal',
+  presentation = 'modal', warnIds = null,
 }) {
   const spots = card.allSpots || [];
   // Inherited from the bar, exactly as the tier below is, and local from there on. Type is the one
@@ -182,6 +198,23 @@ export default function WindowSpotSheet({
   };
   const visible = browseSpots(browseArgs);
   const visibleMine = placesOf(visible);
+  // The warning lens (plan section 16.6): the same list in the same order, split in two under headings. A partition of
+  // `visible`, so the count below and the order within each section are the ones the sheet has always had.
+  const inWarning = warnIds ? visible.filter((spot) => warnIds.has(Number(spot.locationId))) : null;
+  const others = warnIds ? visible.filter((spot) => !warnIds.has(Number(spot.locationId))) : null;
+  const renderSpot = (spot) => (
+    <WindowSpotCard
+      key={spot.key}
+      spot={spot}
+      // Words rather than icons, and only where the control that uses them is on screen:
+      // the chip says "Seascape" and so does the card, which is the whole reason the type
+      // is stated here at all.
+      typeLabels={typeOptions.length > 0
+        ? spotTypes(spot, typesByName).map(locationTypeLabel)
+        : undefined}
+      onOpen={() => onOpenSpot?.(spot)}
+    />
+  );
 
   const chooseRating = (id) => {
     if (!ratingFloorById(id)) return;
@@ -301,19 +334,18 @@ export default function WindowSpotSheet({
             viewport (a landscape phone, a 400% zoom) with a header, three rows of controls and a
             footer inside `overflow: hidden` and nothing able to scroll. */}
         <div data-testid="window-spot-sheet-list" className="wf-sheet-list">
-          {visible.length > 0 ? visible.map((spot) => (
-            <WindowSpotCard
-              key={spot.key}
-              spot={spot}
-              // Words rather than icons, and only where the control that uses them is on screen:
-              // the chip says "Seascape" and so does the card, which is the whole reason the type
-              // is stated here at all.
-              typeLabels={typeOptions.length > 0
-                ? spotTypes(spot, typesByName).map(locationTypeLabel)
-                : undefined}
-              onOpen={() => onOpenSpot?.(spot)}
-            />
-          )) : (
+          {visible.length > 0 ? (warnIds ? (
+            <>
+              {inWarning.length > 0 && (
+                <h3 data-testid="window-spot-sheet-in-warning" className="wf-sheet-sec">In this warning</h3>
+              )}
+              {inWarning.map(renderSpot)}
+              {others.length > 0 && (
+                <h3 data-testid="window-spot-sheet-others" className="wf-sheet-sec">Others</h3>
+              )}
+              {others.map(renderSpot)}
+            </>
+          ) : visible.map(renderSpot)) : (
             <p data-testid="window-spot-sheet-empty" className="wf-sheet-none font-mono">
               {/* The same arguments the list was built from, so the sentence is derived from the
                   very call that produced nothing rather than from a parallel reading of the state. */}
@@ -336,7 +368,7 @@ export default function WindowSpotSheet({
             {[browseCountLine(visibleMine.length, placesOf(spots).length)
               // The places outside the reader's sub-regions (S5b-1) are in neither half of the count: named after it.
               + (visible.length > visibleMine.length ? ` · ${visible.length - visibleMine.length} outside` : ''),
-            visibleMine.length > 0 ? spotOrderStatement(visibleMine) : null].filter(Boolean).join(' · ')}
+            visibleMine.length > 0 ? orderClaim(visibleMine, warnIds != null) : null].filter(Boolean).join(' · ')}
           </span>
           {note && <span data-testid="window-spot-sheet-note">{note}</span>}
         </div>
@@ -400,4 +432,5 @@ WindowSpotSheet.propTypes = {
   onOpenSpot: PropTypes.func,
   /** {@code 'sheet'}: hosted in a bottom sheet (the Map's phone list); the default is the centred dialog. */
   presentation: PropTypes.oneOf(['modal', 'sheet']),
+  warnIds: PropTypes.instanceOf(Set),
 };

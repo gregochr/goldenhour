@@ -847,6 +847,8 @@ function AppInner() {
       ...(door.focusPoints?.length ? { focusPoints: door.focusPoints } : {}),
       ...(door.filterAction ? { filterAction: door.filterAction } : {}),
       ...(door.darkSky ? { darkSky: true } : {}),
+      // A warning's places picked out on the Map (the warning lens, weather-warnings-plan.md section 16.6).
+      ...(door.warnFilter ? { warnFilter: door.warnFilter } : {}),
       // The hot-topic chip the Map selects on arrival (a Coming up weather chip's door); ABSENT otherwise.
       ...(door.topicType ? { topicType: door.topicType } : {}),
       nonce: handoffNonce.current++,

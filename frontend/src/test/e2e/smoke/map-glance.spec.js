@@ -184,4 +184,45 @@ test.describe('Glance to Map', () => {
     await expect(chips).toBeVisible();
     await expect(page.getByTestId('warning-stale')).toHaveCount(0);
   });
+
+  test('the warning row picks out its places: the strip, the fade, and ✕ puts it back', async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAndWaitForForecast(page);
+    await openMapView(page);
+
+    const target = `solar:${nextUkDay()}:SUNSET`;
+    await page.getByTestId('wf-win-pill').click();
+    await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
+    await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+    await expect(page.getByTestId('map-warning-row')).toHaveCount(1);
+    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+
+    await page.getByTestId('map-warning-row').click();
+    const door = page.getByTestId('window-warning-places-door');
+    await expect(door).toHaveText(/^Pick out these \d+ places$/);
+    await door.click();
+
+    // The row closes, focus goes to the strip, and the strip says how many places are inside.
+    const strip = page.getByTestId('map-warn-lens');
+    await expect(strip).toBeVisible();
+    await expect(strip).toBeFocused();
+    await expect(page.getByTestId('map-warning-region')).toHaveCount(0);
+    await expect(page.getByTestId('map-warn-lens-text')).toHaveText(/^\d+ places inside/);
+    expect(await activeWindowId(page), 'the lens kept the window the warning applies to').toBe(target);
+    await expect(page.getByTestId('wf-map-pane')).toHaveAttribute('data-warn-lens', 'true');
+
+    // Every chip says which side it is on; the places inside the warning are never faded and say nothing about it.
+    const inside = page.locator('[data-testid="map-label-chip"][data-warn="in"]');
+    const outside = page.locator('[data-testid="map-label-chip"][data-warn="out"]');
+    await expect.poll(() => inside.count()).toBeGreaterThan(0);
+    await expect(outside.first()).toHaveAttribute('aria-label', /, not in this warning$/);
+    await expect(inside.first()).not.toHaveAttribute('aria-label', /not in this warning/);
+    // Nothing is drawn for the warning's area.
+    await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0);
+
+    await page.getByTestId('map-warn-lens-clear').click();
+    await expect(strip).toHaveCount(0);
+    await expect(page.getByTestId('wf-map-pane')).not.toHaveAttribute('data-warn-lens', /.*/);
+    await expect(page.locator('[data-testid="map-label-chip"][data-warn]')).toHaveCount(0);
+  });
 });

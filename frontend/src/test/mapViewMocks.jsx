@@ -13,10 +13,16 @@
 import { vi } from 'vitest';
 
 const kit = vi.hoisted(() => {
-  const state = { role: 'PRO_USER', isMobile: false, realSheets: false };
+  // `labelProps` is the latest props the mocked `MapLabels` was drawn with; `fits` the `fitBounds` calls the camera made;
+  // `inView` what the viewport's `contains` answers (the warning lens fits only when no covered place is in view).
+  const state = {
+    role: 'PRO_USER', isMobile: false, realSheets: false, labelProps: null, fits: [], inView: true,
+    // Every Leaflet geometry layer created by hand (`L.polygon` ...) or added to the map, so a test can prove none was.
+    geometryCalls: [], addedLayers: [],
+  };
   const settled = (value) => vi.fn().mockResolvedValue(value);
   const nothing = () => ({ default: () => null });
-  const viewport = { pad: () => ({ contains: () => true }) };
+  const viewport = { pad: () => ({ contains: () => true }), contains: () => state.inView };
   const noop = () => {};
   const geometryNode = (h) => () => h('div', { 'data-testid': 'leaflet-geometry' });
   return {
@@ -26,7 +32,12 @@ const kit = vi.hoisted(() => {
         icon: () => ({}),
         divIcon: (options) => ({ options }),
         point: (x, y) => ({ x, y }),
+        latLngBounds: (points) => ({ points }),
       };
+      // Any geometry layer made by hand is recorded, so a test can assert the warning lens made none.
+      for (const name of ['polygon', 'rectangle', 'geoJSON', 'circle', 'circleMarker', 'polyline']) {
+        stubs[name] = (...args) => { state.geometryCalls.push({ name, args }); return { addTo: () => ({}) }; };
+      }
       return { default: stubs, ...stubs };
     },
     reactLeaflet: async () => {
@@ -36,28 +47,41 @@ const kit = vi.hoisted(() => {
         MapContainer: ({ children }) => h('div', null, children),
         TileLayer: () => null,
         Popup: ({ children }) => h('div', null, children),
-        Polyline: () => null,
         // Any geometry layer drawn through react-leaflet shows up as a node, so a test can assert none is.
+        Polyline: geometry,
         Polygon: geometry,
         GeoJSON: geometry,
         Rectangle: geometry,
         Circle: geometry,
+        CircleMarker: geometry,
+        SVGOverlay: geometry,
         useMapEvents: () => null,
         useMap: () => ({
           eachLayer: noop,
+          addLayer: (layer) => { state.addedLayers.push(layer); },
           getContainer: () => ({ clientHeight: 500 }),
           getZoom: () => 9,
           getBounds: () => viewport,
           once: noop,
           off: noop,
           flyTo: noop,
-          fitBounds: noop,
+          fitBounds: (bounds, options) => { state.fits.push({ bounds, options }); },
         }),
       };
     },
     blankComponent: async () => {
       const { createElement: h } = await import('react');
       return { default: () => h('div') };
+    },
+    // Draws nothing but remembers what it was handed, so a test can read the lens's `warnCovered` and the chip spots.
+    labelsProbe: async () => {
+      const { createElement: h } = await import('react');
+      return {
+        default: (props) => {
+          state.labelProps = props;
+          return h('div', { 'data-testid': 'mock-map-labels' });
+        },
+      };
     },
     passThrough: async () => {
       const { createElement: h } = await import('react');
@@ -87,7 +111,7 @@ vi.mock('leaflet', kit.leaflet);
 vi.mock('leaflet/dist/leaflet.css', () => ({}));
 vi.mock('react-leaflet', kit.reactLeaflet);
 vi.mock('../components/MapHeatLayer.jsx', kit.blankComponent);
-vi.mock('../components/map/MapLabels.jsx', kit.blankComponent);
+vi.mock('../components/map/MapLabels.jsx', kit.labelsProbe);
 // `realSheets` is read when `BottomSheet` is first imported: a test that wants the real sheet sets it before it
 // dynamically imports `MapView` (see `MapViewRealSheets.test.jsx`). Every other test gets the passthrough.
 vi.mock('../components/BottomSheet.jsx', async (importOriginal) => (kit.state.realSheets ? importOriginal() : kit.passThrough()));

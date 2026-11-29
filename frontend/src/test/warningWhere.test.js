@@ -30,9 +30,9 @@ const sentence = (args) => segmentsText(includesSegments(includesParts({ warning
 describe('regionRows', () => {
   it('keeps the served order and pluralises the count', () => {
     expect(regionRows({ regions: REGIONS })).toEqual([
-      { key: '1', name: 'Northumberland', count: '14 places' },
-      { key: '2', name: 'Tyne & Wear', count: '1 place' },
-      { key: '3', name: 'Durham', count: '3 places' },
+      { key: '1', id: 1, name: 'Northumberland', count: '14 places' },
+      { key: '2', id: 2, name: 'Tyne & Wear', count: '1 place' },
+      { key: '3', id: 3, name: 'Durham', count: '3 places' },
     ]);
   });
 
@@ -44,12 +44,12 @@ describe('regionRows', () => {
 
   it('prints the name without a count when the count is not a number', () => {
     expect(regionRows({ regions: [{ id: 1, name: 'Lakes' }, { id: 2, name: 'Dales', placeCount: Number.NaN }] }))
-      .toEqual([{ key: '1', name: 'Lakes', count: null }, { key: '2', name: 'Dales', count: null }]);
+      .toEqual([{ key: '1', id: 1, name: 'Lakes', count: null }, { key: '2', id: 2, name: 'Dales', count: null }]);
   });
 
   it('skips a region with no name and keys on the name when there is no id', () => {
     expect(regionRows({ regions: [null, { name: ' ', placeCount: 1 }, { name: 'Lakes', placeCount: 2 }] }))
-      .toEqual([{ key: 'Lakes', name: 'Lakes', count: '2 places' }]);
+      .toEqual([{ key: 'Lakes', id: null, name: 'Lakes', count: '2 places' }]);
   });
 });
 

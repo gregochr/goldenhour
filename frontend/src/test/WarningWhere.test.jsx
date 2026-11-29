@@ -6,7 +6,7 @@
  * a place the warning does not cover, the Met Office area names go missing, or the section lands after the update text.
  */
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { WindowWarningsBody } from '../components/WindowWarningsBody.jsx';
 
@@ -146,5 +146,51 @@ describe('WarningWhere', () => {
   it('leaves the Includes line out when no bookmark is covered', () => {
     draw(<WarningDetail warning={W} locations={LOCATIONS} />, { places: [77] });
     expect(screen.queryByTestId('window-warning-includes')).toBeNull();
+  });
+});
+
+
+describe('WarningWhere: the doors onto the Map (weather-warnings-plan.md section 16.6, WW3)', () => {
+  const doorRows = () => screen.getAllByTestId('window-warning-region-door');
+
+  it('in place: region rows and "Pick out these N places" are quiet buttons with no mark, after the Met Office areas', () => {
+    const onShow = vi.fn();
+    draw(<WarningDetail warning={W} locations={LOCATIONS} placesDoor={{ view: false, onShow }} />);
+    expect(doorRows().map((r) => r.textContent.replace(/, places on the map$/, ''))).toEqual([
+      'Northumberland 2 places', 'Tyne & Wear 1 place',
+    ]);
+    doorRows().forEach((row) => expect(row.textContent).not.toContain('›'));
+    const door = screen.getByTestId('window-warning-places-door');
+    expect(door).toHaveTextContent('Pick out these 3 places');
+    expect(door.textContent).not.toContain('›');
+    const areas = screen.getByTestId('window-warning-areas');
+    expect(areas.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(doorRows()[1]);
+    expect(onShow).toHaveBeenLastCalledWith(2);
+    fireEvent.click(door);
+    expect(onShow).toHaveBeenLastCalledWith(null);
+  });
+
+  it('through the map door: the rows carry a trailing ›, and the closing button reads "These N places on the map ›"', () => {
+    draw(<WarningDetail warning={W} locations={LOCATIONS} placesDoor={{ view: true, onShow: vi.fn() }} />);
+    doorRows().forEach((row) => expect(row.textContent).toContain('›'));
+    expect(screen.getByTestId('window-warning-places-door')).toHaveTextContent('These 3 places on the map ›');
+  });
+
+  it('says one place, singular', () => {
+    draw(<WarningDetail warning={{ ...W, locationIds: [1] }} placesDoor={{ view: false, onShow: vi.fn() }} />);
+    expect(screen.getByTestId('window-warning-places-door')).toHaveTextContent('Pick out these 1 place');
+  });
+
+  it('draws no door for a warning with nothing of ours inside, and none without a door given', () => {
+    draw(<WarningDetail warning={{ ...W, locationIds: [] }} placesDoor={{ view: false, onShow: vi.fn() }} />);
+    expect(screen.queryByTestId('window-warning-places-door')).toBeNull();
+    expect(screen.queryAllByTestId('window-warning-region-door')).toHaveLength(0);
+  });
+
+  it('a region door\'s accessible name carries its visible words first, then says where it goes', () => {
+    draw(<WarningDetail warning={W} locations={LOCATIONS} placesDoor={{ view: false, onShow: vi.fn() }} />);
+    expect(doorRows()[0]).toHaveAccessibleName('Northumberland 2 places, places on the map');
   });
 });

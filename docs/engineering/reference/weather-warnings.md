@@ -405,6 +405,64 @@ it is the same code path on every size (not phone-only), so desktop and tablet g
 
 Tests: `warningsMapWindow.test.js`, `MapWarningChips.test.jsx`, `MapViewWarnings.test.jsx`.
 
+### The places inside a warning, on the Map (WW3, plan section 16.6)
+
+**No area is ever drawn and readers are never sent to the Met Office to see it.** Instead the Map fades every place outside one warning so the
+ones inside stand out (the warning lens). The level colour stays on the text chip alone; covered markers get no new mark.
+
+| Piece | Role |
+|---|---|
+| `utils/warningLens.js` | Pure helpers: `lensCoverage` (served `locationIds` joined to the roster by id and name, narrowed to a served region by its name), `lensRegion`, `entryWindow` (keep the window the warning applies to, else step to the first one it applies to, else `none`), `warningOverlapsHorizon` / `warningDoorWindow` (today to T+3, UK dates), `hiddenByFilters` and `lensStripModel` (the strip's words and the announcement). |
+| `components/map/MapWarningLens.jsx` | The strip: one `--h-row` (36 px) row after `MapWarningChips` in `.wf-map-chrome-tl`: `[chip] 23 places inside · ✕`. |
+| `MapView` `warnFilter` | The lens's own state `{warningId, regionId, pending, targetId?, doorNonce?}`; the chips' `data-warn` and the pane's `data-warn-lens` come from it. |
+| `index.css` "The warning lens" | The fade, beside the topic dim and the Ask fade. |
+
+**Doors.** On the Map's own warning row, the Where section's region rows become quiet buttons with **no mark** (they act in place) and a quiet
+button "Pick out these N places" follows the Met Office areas line (`WarningWhere`'s `placesDoor`, `{view: false}`); pressing either closes the
+open warning row and moves focus to the strip. In Further ahead (`WindowComingUpWarning`) the region rows carry a trailing › and a link-style
+"These N places on the map ›" goes through the map door as `{kind: 'warning', date, eventType, warningId, regionId}` (`normalizeMapTrigger` ->
+`doorFromTrigger` -> `planHandoff.warnFilter`; `openMap({focus: {kind: 'warning', warningId, regionId}})` builds the same trigger). It is offered only
+while the warning's validity overlaps today to T+3 and the pane has a forecast to map. N is the served `locationIds.length`; the region row's count
+is the served `placeCount`.
+
+**State: a lens, not a dialog.** No Back layer, no url form (`mapRoute.js`, `MAX_LAYER_DEPTH`, `closeShellLayers`, `dialogHistory.js` are
+untouched), and never `focusLensNames` (that lens narrows the heat field and is Find's). One Back closes the map and the lens together. It ends on
+the strip's ✕, on Escape (the last rung of `closeInnerLayer`, after the topic), when the view closes, when the handoff is withdrawn
+(`clearDoorLens`), when the warning leaves the polled list (an id the loaded list no longer holds clears silently), and on a window step to a window
+the warning does not apply to (a step to one it does apply to keeps it). The covered set and every count are read from the live polled warning on
+every render, never captured at entry.
+
+**Window on entry.** Keep the window when the warning applies to it (the same `warningsForMapWindow` test the row uses); else step to the first
+window of the Map's list it applies to through `followWindowRow` (never `selectEvRow`, whose light-type reset would clear the reader's star floor
+and toggles); a night-only warning keeps the window and the strip says "Not in force at this sunrise or sunset". The entry is `pending` until the
+window has landed, so the steps on the way never clear it.
+
+**Camera.** Once on entry, and only when no covered place is in view: the covered places the reader's filters leave drawn (else every covered
+place), through `FitBoundsController` with the door variant's zoom cap (11) and insets (the chrome group's height; on a phone the peek sheet's).
+Skipped when the open place is covered or a region panel or jump holds the camera.
+
+**The fade** (`MapLabels` writes `data-warn="in"|"out"` on every chip kind while the lens is on, nothing otherwise; the pane carries
+`data-warn-lens`). It is on the chip's **parts** (ring, ramp swatch, tide glyph, bookmark mark to .3) with the name and star text set to the muted
+ink, because axe counts opacity in contrast; the order with the other fades is Ask .25 < warning .3 < topic .5 < tide miss .72 (the topic dim now
+excludes `[data-warn='out']`; a miss outside the warning reads 1). A faded chip stays tappable and focusable, and its accessible name ends ", not in
+this warning". A gated chip inside the warning stays gated and unfaded. Covered in-view places carry `warnIn` and are offered outside the label
+budget (`chipCandidates`, `stoodPlaceCandidates`). The heat field, bookmarks, selection, window, filters and every other control are unchanged.
+Pinned by `warningLensCascade.test.jsx`.
+
+**The strip.** `N places inside` is served; with a region ` · 14 in Northumberland & Tyneside` (served `placeCount`); ` · M hidden by your
+filters` counts only covered places the reader's own filters hide (star floor, drive, dark sky, Find area, subject chips), never a place held back
+for the role or not rated, and never calls those filters. Announced politely in the tab's one status region ("Showing 23 places inside the Yellow
+warning of rain"). When the warning rows' own box is not on screen the strip carries the attribution footer itself. Screen-spec section 4: the
+strip is one 36 px row added to the top-left chrome group (it displaces the label obstacle by that height and nothing else; the group's width bound
+is untouched because the row takes the warning rows' own width).
+
+**The ☰ List.** While the lens is on the list opens as two sections, "In this warning" then "Others", each in the usual `compareSpots` order, and the
+footer's sort claim says so (`warnIds` rides the `onOpenList` payload through `sheetScope`).
+
+Tests: `warningLens.test.js`, `MapViewWarningLens.test.jsx`, `MapWarningLens.test.jsx`, `MapLabelsWarningLens.test.jsx`, `warningLensCascade.test.jsx`,
+`WarningWhere.test.jsx`, `FurtherAheadWarnings.test.jsx`, `WindowSpotSheet.test.jsx`, `mapDoor.test.js`; E2E smoke `map-glance.spec.js` and the a11y
+scan `map-warning-lens`.
+
 ## W5: guides, landing pages and the guide doors
 
 Phase W5 is documentation and help links only; no warning behaviour changed. The guide is a new static page `landing/guide/weather-warnings.html`

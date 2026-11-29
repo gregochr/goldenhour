@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import BoltIcon from './BoltIcon.jsx';
 import { bigSeasChipAriaLabel, bigSeasChipTipLines } from '../../utils/bigSeasChips.js';
+import { NOT_IN_WARNING_WORDS } from '../../utils/warningLens.js';
 
 /**
  * One big-seas chip (big-seas plan F2; handoff "Big-seas chip"): the bolt, the structure's short
@@ -18,6 +19,7 @@ import { bigSeasChipAriaLabel, bigSeasChipTipLines } from '../../utils/bigSeasCh
  * @param {object} props.style the placer's {@code left/top} (or the off-screen measuring box)
  * @param {boolean} props.selected whether this place is the selection
  * @param {boolean} props.fade whether Ask's picks are on the map
+ * @param {?('in'|'out')} [props.warn] a picked-out warning's lens: whether this place is inside it (absent: no lens)
  * @param {Function} props.refCallback {@code (node) => void}, for the measuring pass
  * @param {?Function} [props.onSelect] called with the location name on press
  * @param {?Function} [props.onTipEnter] pointer-enter handler
@@ -26,7 +28,7 @@ import { bigSeasChipAriaLabel, bigSeasChipTipLines } from '../../utils/bigSeasCh
  */
 export default function BigSeasChip({
   item, style, selected, fade, refCallback, onSelect = null, onTipEnter = null, onTipMove = null,
-  onTipLeave = null,
+  onTipLeave = null, warn = undefined,
 }) {
   return (
     <button
@@ -38,8 +40,10 @@ export default function BigSeasChip({
       data-aligned={item.ringed ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
       data-ask={fade ? 'fade' : undefined}
+      data-warn={warn}
       style={style}
-      aria-label={bigSeasChipAriaLabel(item)}
+      aria-label={warn === 'out'
+        ? `${bigSeasChipAriaLabel(item)}, ${NOT_IN_WARNING_WORDS}` : bigSeasChipAriaLabel(item)}
       onClick={(pressEvent) => {
         // Focuses itself first (macOS and iOS Safari do not focus a tapped button), as a pick chip
         // does: the selected chip stays mounted, so focus stays on it and Escape still reaches the pane.
@@ -73,6 +77,7 @@ BigSeasChip.propTypes = {
   onTipEnter: PropTypes.func,
   onTipMove: PropTypes.func,
   onTipLeave: PropTypes.func,
+  warn: PropTypes.oneOf(['in', 'out']),
 };
 
 /**

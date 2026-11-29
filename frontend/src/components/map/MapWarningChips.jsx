@@ -60,9 +60,13 @@ RowChevron.propTypes = { open: PropTypes.bool.isRequired };
 
 /** One warning opened in place: the full validity, then the warning's text, then the two Met Office doors. */
 function WarningRegion({
-  id, warning, metOfficeUrl, locations = undefined, openPlaceId = undefined,
+  id, warning, metOfficeUrl, locations = undefined, openPlaceId = undefined, onPickPlaces = undefined,
 }) {
   const full = validityText(warning);
+  // In place (no mark): the doors act on this very map, so they are quiet buttons, never a ›.
+  const placesDoor = onPickPlaces
+    ? { view: false, onShow: (regionId) => onPickPlaces(warning.warningId, regionId) }
+    : undefined;
   return (
     <div
       id={id}
@@ -76,6 +80,7 @@ function WarningRegion({
         warning={warning}
         locations={locations}
         openPlaceId={openPlaceId}
+        placesDoor={placesDoor}
         showChip={false}
         bare
         showValidity={false}
@@ -114,6 +119,7 @@ WarningRegion.propTypes = {
   metOfficeUrl: PropTypes.string,
   locations: PropTypes.arrayOf(PropTypes.object),
   openPlaceId: PropTypes.number,
+  onPickPlaces: PropTypes.func,
 };
 
 /**
@@ -155,9 +161,12 @@ WarningRegion.propTypes = {
  * @param {?number} [props.openPlaceId] the place open on the map (the warning's Includes line names it)
  * @param {?Function} [props.onToggle] opens or closes one warning, given the warning id and the pressed row (so focus
  *        can return to it)
+ * @param {?Function} [props.onPickPlaces] picks out a warning's places on this map (the warning lens, section 16.6),
+ *        given the warning id and a served region id or null; absent leaves the Where section's rows plain text
  */
 export default function MapWarningChips({
   event = null, locations = [], slotIndex = null, scoreIndex = null, openId = null, onToggle = null, openPlaceId = undefined,
+  onPickPlaces = undefined,
 }) {
   const { served, warnings, applies } = useMapWarnings({
     event, locations, slotIndex, scoreIndex,
@@ -232,6 +241,7 @@ export default function MapWarningChips({
                   metOfficeUrl={served.metOfficeUrl}
                   locations={locations}
                   openPlaceId={openPlaceId}
+                  onPickPlaces={onPickPlaces}
                 />}
             </div>
           );
@@ -270,4 +280,5 @@ MapWarningChips.propTypes = {
   openId: PropTypes.string,
   onToggle: PropTypes.func,
   openPlaceId: PropTypes.number,
+  onPickPlaces: PropTypes.func,
 };

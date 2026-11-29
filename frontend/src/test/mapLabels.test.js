@@ -808,3 +808,80 @@ describe('stood-down place labels (stood-down-place-labels-plan.md)', () => {
     expect(stoodPlaceCandidates({ stoodPlaces: [place('#1', 'A')], zoom: 12, budgetLeft: 3 })).toHaveLength(1);
   });
 });
+
+describe('mapLabels — the places inside a picked-out warning (weather-warnings-plan.md section 16.6)', () => {
+  const warnSpot = (name, rid, rating) => ({ ...spot(name, rid, rating), warnIn: true });
+
+  it('offers every in-view covered place outside the budget, as ringed places are', () => {
+    const crowd = Array.from({ length: 30 }, (_, i) => spot(`Crowd ${i}`, `R${i}`, 5));
+    const covered = Array.from({ length: 40 }, (_, i) => warnSpot(`Cover ${i}`, 'Wet region', 1));
+    const spots = [...crowd, ...covered];
+    const inViewNames = new Set(spots.map((s) => s.name));
+    const names = chipCandidates({ spots, inViewNames, zoom: 8 }).map((s) => s.name);
+    expect(covered.every((s) => names.includes(s.name))).toBe(true);
+    // The region bests still lead, and the covered block follows them.
+    const firstCover = names.findIndex((n) => n.startsWith('Cover '));
+    expect(names.slice(0, firstCover).every((n) => n.startsWith('Crowd '))).toBe(true);
+  });
+
+  it('does not spend the ordinary budget on a covered place: the ordinary slice is still full', () => {
+    const ordinary = Array.from({ length: 10 }, (_, i) => spot(`O${i}`, 'A', 5 - i * 0.1));
+    const covered = warnSpot('Covered', 'A', null);
+    const names = chipCandidates({ spots: [...ordinary, covered], zoom: 8 }).map((s) => s.name);
+    expect(['O0', 'O1', 'O2', 'O3', 'O4', 'O5'].every((n) => names.includes(n))).toBe(true);
+    expect(names.indexOf('Covered')).toBeLessThan(names.indexOf('O1'));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('does not offer an out-of-view covered place', () => {
+    const names = chipCandidates({
+      spots: [spot('Inside', 'A', 4), warnSpot('Elsewhere', 'B', 1), spot('B best', 'B', 5)],
+      inViewNames: new Set(['Inside']),
+      zoom: 13,
+    }).map((s) => s.name);
+    expect(names).not.toContain('Elsewhere');
+  });
+
+  it('keeps Ask picks first and the selection before the covered places', () => {
+    const pick = { ...spot('Pick', 'A', 2), askPick: { rank: 1, selected: false } };
+    const names = chipCandidates({
+      spots: [warnSpot('Covered', 'C', 4), spot('Sel', 'B', 1), pick], zoom: 13, selectedName: 'Sel',
+    }).map((s) => s.name);
+    expect(names.slice(0, 3)).toEqual(['Pick', 'Sel', 'Covered']);
+  });
+
+  describe('stood places', () => {
+    const stood = (key, name, over = {}) => ({
+      key, name, lat: 55, lng: -1.5, reason: 'HIGH_CLOUD', driveMinutes: null, ...over,
+    });
+    const IN_VIEW = { contains: () => true };
+
+    it('offers the covered ones outside the budget, ahead of the budgeted rest', () => {
+      const result = stoodPlaceCandidates({
+        stoodPlaces: [stood('#1', 'A'), stood('#2', 'B'), stood('#3', 'Wet'), stood('#4', 'Wet too')],
+        zoom: 12,
+        bounds: IN_VIEW,
+        budgetLeft: 1,
+        warnNames: new Set(['Wet', 'Wet too']),
+      });
+      expect(result.map((p) => p.name)).toEqual(['Wet', 'Wet too', 'A']);
+    });
+
+    it('still holds the zoom gate and the in-view test for a covered one', () => {
+      const wet = stood('#3', 'Wet');
+      expect(stoodPlaceCandidates({
+        stoodPlaces: [wet], zoom: 11.19, bounds: IN_VIEW, budgetLeft: 0, warnNames: new Set(['Wet']),
+      })).toEqual([]);
+      expect(stoodPlaceCandidates({
+        stoodPlaces: [wet], zoom: 12, bounds: { contains: () => false }, budgetLeft: 0, warnNames: new Set(['Wet']),
+      })).toEqual([]);
+    });
+
+    it('is the same as ever with no lens', () => {
+      const result = stoodPlaceCandidates({
+        stoodPlaces: [stood('#1', 'A'), stood('#2', 'B')], zoom: 12, bounds: IN_VIEW, budgetLeft: 1,
+      });
+      expect(result.map((p) => p.name)).toEqual(['A']);
+    });
+  });
+});

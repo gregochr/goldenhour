@@ -304,6 +304,19 @@ describe('App — openMapTabFromPlan with a normalised trigger (overlay converge
     });
   });
 
+  it('a kind:\'warning\' trigger carries the lens request and no spot set, camera or filter', async () => {
+    const handoff = await press({
+      kind: 'warning', date: TOMORROW, eventType: 'SUNSET', warningId: 'w1', regionId: 3,
+    });
+    expect(handoff).toMatchObject({
+      source: 'plan', eventType: 'SUNSET', date: TOMORROW, warnFilter: { warningId: 'w1', regionId: 3 },
+    });
+    for (const key of ['focusNames', 'focusPoints', 'filterAction', 'darkSky', 'night']) {
+      expect(handoff).not.toHaveProperty(key);
+    }
+    expect(MapPaneStub.lastProps.selectedDate).toBe(TOMORROW);
+  });
+
   it('a kind:\'location\' trigger resolves to the same door the location sheet sends', async () => {
     const handoff = await press({
       kind: 'location', locationName: 'Bamburgh', date: TOMORROW, eventType: 'SUNSET',

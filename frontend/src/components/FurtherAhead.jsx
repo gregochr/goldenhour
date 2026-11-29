@@ -20,6 +20,7 @@ import { useFavourites } from '../context/FavouritesContext.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import { WarningFooter } from './WarningChip.jsx';
 import useListedFeed from '../hooks/useListedFeed.js';
+import { warningDoorWindow } from '../utils/warningLens.js';
 
 /** Served counts default to zero, matching a payload that has not arrived yet or a degraded
  * legacy shape ({@code {entries: []}}, which carries no {@code counts} key at all). */
@@ -191,6 +192,16 @@ export default function FurtherAhead({
   // The remembered chip (D7), read once; a chip press writes it back (and the reset a deep link makes below does not).
   const favourites = useFavourites();
   const [activeFilter, setActiveFilter] = useState(readFurtherAheadFilter);
+  // A warning's "These N places on the map ›" (weather-warnings-plan.md section 16.6): through the Map door, withheld with
+  // every other map door when the pane knows there is no forecast to map (`forecastDates` known empty).
+  const warningMapDoor = (forecastDates == null || forecastDates.length > 0) && onShowOnMap
+    ? (warning, regionId) => onShowOnMap({
+      kind: 'warning',
+      ...warningDoorWindow(warning, todayStr),
+      warningId: warning.warningId,
+      regionId: regionId ?? null,
+    })
+    : undefined;
   const chooseFilter = (filterId) => {
     setActiveFilter(filterId);
     writeFurtherAheadFilter(filterId);
@@ -424,6 +435,8 @@ export default function FurtherAhead({
         onGoToPlan={onGoToPlan}
         onShowOnMap={onShowOnMap}
         locations={locations}
+        onShowWarningOnMap={warningMapDoor}
+        todayStr={todayStr}
         outsideLine={outside?.text ?? null}
         outsideDoor={outside && entry.id === outsideByEntry.doorId ? {
           subject: outside.subject,

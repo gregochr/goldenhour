@@ -271,7 +271,7 @@ describe('Coming up warning entries', () => {
     });
     await mount(response([served]), FEED, { locations: [{ id: 7, name: 'Tynemouth' }, { id: 8, name: 'Bamburgh' }] });
     const entry = card();
-    expect(within(entry).getByTestId('window-warning-regions')).toHaveTextContent('Northumberland2 places');
+    expect(within(entry).getByTestId('window-warning-regions')).toHaveTextContent(/Northumberland\s*2 places/);
     expect(within(entry).getByTestId('window-warning-areas')).toHaveTextContent('Met Office areas: North East England.');
     // No open place on this surface.
     expect(within(entry).queryByTestId('window-warning-includes')).toBeNull();
@@ -305,5 +305,81 @@ describe('Coming up warning entries', () => {
     ));
     await act(async () => {});
     expect(within(card()).getByTestId('window-warning-includes')).toHaveTextContent('Includes your place Bamburgh.');
+  });
+});
+
+
+describe('Coming up warning: the places on the map (weather-warnings-plan.md section 16.6, WW3)', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    getWarnings.mockReset();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-08-14T13:00:00Z'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const WITH_REGIONS = {
+    ...POLLED,
+    locationIds: [1, 2, 3],
+    regions: [{ id: 5, name: 'Northumberland', placeCount: 2 }, { id: 6, name: 'Lake District', placeCount: 1 }],
+  };
+  const card = () => screen.getByText('Met Office warning').closest('[data-testid="coming-up-entry"]');
+
+  it('offers "These N places on the map ›" and ›-marked region rows, through the map door', async () => {
+    const onShowOnMap = vi.fn();
+    await mount(response([WITH_REGIONS]), FEED, { onShowOnMap });
+    const door = within(card()).getByTestId('window-warning-places-door');
+    expect(door).toHaveTextContent('These 3 places on the map ›');
+    const rows = within(card()).getAllByTestId('window-warning-region-door');
+    expect(rows).toHaveLength(2);
+    // They go to another view, so each carries the ›.
+    rows.forEach((row) => expect(row.textContent).toContain('›'));
+
+    fireEvent.click(door);
+    expect(onShowOnMap).toHaveBeenCalledWith({
+      kind: 'warning',
+      date: '2026-08-15',
+      eventType: 'SUNSET',
+      warningId: 'w-yellow-wind',
+      regionId: null,
+    });
+  });
+
+  it('a region row opens the map on that region only', async () => {
+    const onShowOnMap = vi.fn();
+    await mount(response([WITH_REGIONS]), FEED, { onShowOnMap });
+    fireEvent.click(within(card()).getAllByTestId('window-warning-region-door')[1]);
+    expect(onShowOnMap).toHaveBeenCalledWith(expect.objectContaining({ kind: 'warning', regionId: 6 }));
+  });
+
+  it('is absent when the warning is wholly beyond the map\'s windows (today to T+3)', async () => {
+    const later = {
+      ...WITH_REGIONS, validFrom: '2026-08-25T06:00:00Z', validTo: '2026-08-26T18:00:00Z',
+    };
+    await mount(response([later]));
+    expect(within(card()).queryByTestId('window-warning-places-door')).toBeNull();
+    expect(within(card()).queryAllByTestId('window-warning-region-door')).toHaveLength(0);
+  });
+
+  it('counts the map\'s horizon from the pane\'s own today, not a second reading of the clock', async () => {
+    // The pane says it is the 25th (T+3 is the 28th), so a warning running 15th to 20th is behind it.
+    await mount(response([WITH_REGIONS]), FEED, { todayStr: '2026-08-25' });
+    expect(within(card()).queryByTestId('window-warning-places-door')).toBeNull();
+  });
+
+  it('is absent when the pane knows there is no forecast to map (every map door is withheld)', async () => {
+    await mount(response([WITH_REGIONS]), FEED, { forecastDates: [] });
+    expect(within(card()).queryByTestId('window-warning-places-door')).toBeNull();
+  });
+
+  it('is offered when the pane has no opinion on the forecast dates', async () => {
+    await mount(response([WITH_REGIONS]), FEED, { forecastDates: null });
+    expect(within(card()).getByTestId('window-warning-places-door')).toBeInTheDocument();
+  });
+
+  it('is absent for a warning that covers no place of ours', async () => {
+    await mount(response([{ ...WITH_REGIONS, locationIds: [] }]));
+    expect(within(card()).queryByTestId('window-warning-places-door')).toBeNull();
   });
 });

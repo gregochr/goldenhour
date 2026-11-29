@@ -31,6 +31,15 @@ vi.mock('../components/FurtherAhead.jsx', () => ({
       </button>
       <button
         type="button"
+        data-testid="coming-up-warning"
+        onClick={() => onShowOnMap({
+          kind: 'warning', date: '2026-08-10', eventType: 'SUNSET', warningId: 'w1', regionId: 4,
+        })}
+      >
+        warning
+      </button>
+      <button
+        type="button"
         data-testid="coming-up-dark-sky"
         onClick={() => onShowOnMap({
           kind: 'further-ahead', darkSky: true, label: 'Meteor shower', date: '2026-08-11',
@@ -131,6 +140,16 @@ describe('WindowFirstShell — the Plan tab\'s map producers share one structure
     expect(onOpenMapTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       kind: 'further-ahead', darkSky: true, filterAction: null, date: '2026-08-11',
       minRating: 4, limitMinutes: 60,
+    }));
+  });
+
+  it('a Coming up warning\'s places door sends the normalised warning trigger, with the live lens', async () => {
+    const { onOpenMapTab } = await renderShell();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('coming-up-warning')); });
+
+    expect(onOpenMapTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: 'warning', date: '2026-08-10', eventType: 'SUNSET', warningId: 'w1', regionId: 4, inPlace: false,
     }));
   });
 

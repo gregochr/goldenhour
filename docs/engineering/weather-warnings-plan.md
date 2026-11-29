@@ -353,7 +353,7 @@ after the headline, so every surface that shows a warning in full shows it throu
   topic dim is. The heat field, bookmarks, selection, window and every other control are unchanged.
 - **Strip** under the event bar (after `MapWarningChips`): `[chip] N places inside · ✕` (CloseButton, "Stop showing
   the warning's places"); with a region, "· 14 in Northumberland & Tyneside"; when the reader's filters hide some,
-  "· M hidden by your filters". The map fits the covered places' bounds once, on entry. The attribution footer stays.
+  "· M hidden by filters". The map fits the covered places' bounds once, on entry. The attribution footer stays.
 - **State**: a filter, not a dialog. The `#map` route gains an optional `?warn=<id>[&region=<id>]` and the filter is
   its own Back layer (so Back clears it, not the map). ✕ clears it; stepping to a window outside the validity clears
   it; inside keeps it. A warning that disappears from the poll clears it.
@@ -412,7 +412,7 @@ phone); skipped when the selected place is covered or a region panel or jump is 
 open warning row and moves focus to the strip.
 
 **Counts are served.** "N places inside" is the served `locationIds.length`; the region form uses the served
-`regions[].placeCount`. "· M hidden by your filters" counts only covered places hidden by the reader's own filters
+`regions[].placeCount`. "· M hidden by filters" counts only covered places hidden by the reader's own filters
 (star floor, drive, dark-sky, Find area); places held back for the role or not rated are not counted there and never
 named as filters. Gated (outside a Lite reader's picks) covered chips stay gated and simply don't fade.
 
@@ -453,3 +453,5 @@ and the strip, chip and attribution stay the most prominent warning elements.
 
 **E2E seed and shots.** The seed has one warning (Lake District, 6 places, area NW). WW2 may add a second fixture
 warning spanning two regions for the guide shots, only if the E2E smoke and `E2eWarningFixtureTest` stay green.
+
+**WW3 as built.** The fade is applied to the chip's parts (swatch, glyphs, ring and plate) with the text in the secondary ink, so faded chips pass AA, rather than as opacity on the whole chip. The ✕ is labelled "Dismiss the warning's places" (C1). The strip wraps under the chip when the words do not fit on one 36px row. The lens waits only until the first warnings reply, then clears if its warning does not resolve (an `enabled: false` reply included). The Further ahead door opens on the warning's first day inside the map's days, and the map's entry step corrects the window. The hidden count reads "hidden by filters". With a topic selected, the topic dim leaves the lens's chips alone. "Not in force" shows only the strip: nothing fades and the List does not split.

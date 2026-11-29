@@ -989,6 +989,11 @@ WindowFirstMapPane.propTypes = {
     night: PropTypes.shape({ kind: PropTypes.oneOf(['aurora', 'astro']), date: PropTypes.string }),
     focusNames: PropTypes.arrayOf(PropTypes.string),
     focusPoints: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
+    // A warning's places picked out on arrival (the warning lens); see `MapView`'s `planHandoff`.
+    warnFilter: PropTypes.shape({
+      warningId: PropTypes.string.isRequired,
+      regionId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    }),
     title: PropTypes.string,
     caption: PropTypes.string,
     nonce: PropTypes.number,
