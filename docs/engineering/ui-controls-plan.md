@@ -298,3 +298,91 @@ Lenses run: a11y, dialog stacking/Escape, phone-only, Ask peek, test churn/guard
   when the count fell. `CURRENT_PHASE` is bumped in each phase's PR.
 - **Coverage:** the allowlist is under `src/test/**` (excluded). The three primitives count at 95/90 per file;
   the label validator's error branch gets a test.
+
+---
+
+## 11. U5 — the component layer onto the scale (added 2026-11-29, after U4 #2007)
+
+U4 put every **stylesheet** radius and font size on the scale. The components still carry their own: on
+`main` after #2007, `src/**/*.{js,jsx}` (excluding `src/test`) holds ~330 Tailwind arbitrary font sizes
+(`text-[13px]` 93, `text-[11px]` 91, `text-[12.5px]` 73, `text-[10px]` 67, `text-[12px]` 34, `text-[11.5px]` 33,
+`text-[10.5px]` 7, `text-[9.5px]` 6, `text-[15px]` 6, `text-[13.5px]` 4, `text-[9px]` 3, `text-[14px]` 3, and
+display sizes 18–34 px), 20 arbitrary radii (`rounded-[10px]` 6, `rounded-[2px]` 6, `rounded-[3px]` 3, 5 px ×3,
+4 px, `inherit`), Tailwind's named sizes (`text-xs` 424 = 12 px, `text-sm` 183 = 14 px; `rounded` 106 and
+`rounded-sm` 23 = 4 px, `rounded-md` 11 = 6 px, `rounded-lg` 46 = 8 px, `rounded-xl` 33 = 12 px, `rounded-t-2xl`
+1 = 16 px), and inline `fontSize`/`borderRadius` styles in `HealthIndicator.jsx` and `WindowSpotCard.jsx`
+(which also breaks the "Tailwind only, no inline styles" code standard). Stylesheets have two off-scale font
+sizes left (12 px ×2, 15 px ×1) and 48 `9px` sizes, which C7 allows only for uppercase mono badges.
+
+**Approach: name the scale in Tailwind, then use the names.**
+
+1. **`@theme` utilities for the scale** (in `index.css`'s first `@theme`): `--text-kicker: var(--fs-kicker)`,
+   `--text-meta`, `--text-row`, `--text-ctl`, `--text-read`, `--text-title` (each with a `--line-height` that
+   keeps today's computed line height where the site relied on Tailwind's default), and `--radius-badge:
+   var(--r-badge)`, `--radius-ctl`, `--radius-panel`. Utilities: `text-meta`, `rounded-ctl` … Check first that
+   no `--color-<name>` collides with a new `text-<name>`.
+2. **Remap Tailwind's named sizes onto the scale** in the same `@theme`, so the ~700 named call sites need no
+   edit: `--text-xs: 12.5px` (from 12), with `--text-xs--line-height` pinned to today's 16 px so rows do not grow, `--radius-md` and
+   `--radius-lg: var(--r-ctl)` (6 / 8 → 9), `--radius-xl` and `--radius-2xl: var(--r-panel)` (12 / 16 → 12).
+   `text-sm` (14), `text-base` (16), `rounded`/`rounded-sm` (4), `rounded-full` are already on the scale.
+   `text-lg`/`xl`/`3xl` are display (Newsreader headings) and stay. `rounded-xs` (2 px) is not used.
+3. **Every arbitrary call site moves to a name**, C7 mapping: 9 stays 9 only for uppercase mono badges
+   (`text-[9px]` is then allowlisted as "uppercase badge"), otherwise 10; 9.5 and 10 → `text-kicker` (the
+   scale's 10, whatever the label's case); 10.5 and 11 → `text-meta`; 11.5, 12 and 12.5 → `text-row`; 13 →
+   `text-ctl`; 13.5–15 → `text-read`; 15.5–17 → `text-title`; 18 px and above are display and stay arbitrary.
+   Radii: 4 → `rounded-badge`; 5 and 10 → `rounded-ctl`; 2–3 px on drawn data marks (bars, swatches, ticks)
+   stay and are allowlisted with a reason; `inherit` stays.
+4. **Inline sizes → classes**: `HealthIndicator.jsx` and `WindowSpotCard.jsx` move `fontSize`/`borderRadius`
+   (and the rest of each static style object) to Tailwind classes or a `.wf-*` rule; dynamic values only may
+   stay inline.
+5. **Stylesheets' last off-scale sizes**: 12 → 12.5, 15 → 14; each `9px` that is not an uppercase mono badge →
+   10 px (the 48 are judged one by one; Leaflet's attribution control is third-party chrome and may stay 9 px as a
+   principled entry if 10 crowds the map footer).
+6. **Guard rules** (new, strict at once, `CURRENT_PHASE = 'U5'`):
+   - `jsx-font-off-scale`: a `text-[Npx]` literal whose N is under 18 (sizes ≥18 are display).
+   - `jsx-radius-off-token`: a `rounded(-side)?-[Npx]` literal (`inherit` and `var(--r-*)` pass).
+   - `jsx-inline-size`: an object-literal `fontSize` or `borderRadius` property in a JSX `style` with a literal
+     value (string or number).
+   - `css-font-off-scale`: a px `font-size` in CSS not in {9, 10, 11, 12.5, 13, 14, 16} and under 18. `9px` is
+     on the scale here; the uppercase-badge judgement is the reviewer's, not the guard's.
+   - Each rule's scan unit-tests in `controlsStandard.scan.test.js` (hit, miss, and the display/`inherit`
+     exemptions).
+7. **Order and checks**: surface by surface as U4 (map, This week, sheets, Ask, then Operations — Operations
+   holds most of the `text-xs`/arbitrary sites and its tables are the tightest). Before/after screenshots for
+   each surface on desktop and phone; Operations at 1280 and 1024 wide on every tab (Runs, Model Config,
+   Scheduler, Travel Days, Locations, Regions, Areas, Tides, Users, Waitlist, Sky Eval, Hot Topics, Warnings,
+   Rewind), because +0.5 px on every `text-xs` can wrap a table cell or a button label.
+
+Out of scope: heights in components (`h-8`, `py-1` …) — the controls that matter took `--h-ctl` in U4; a sweep
+of component heights is a separate question. The public site (`landing/`) has its own type and is untouched.
+
+### 11.1 Review round (2026-11-29): amendments that override §11
+
+- **Two PRs.** **U5** is every surface except Operations: the `@theme` scale utilities, arbitrary and inline
+  sizes onto them, the stylesheets' last off-scale sizes, and the four guard rules (strict at once, with the
+  Operations files' hits allowlisted as `U6:` entries; a `U5b:` prefix would read as principled, since the phase
+  test is `/^U(\d+):/`). **U6** is Operations (`components/{runs,skyeval,scheduler,data,locations,users,
+  subregions,traveldays,regions,tides}` and the Operations shell) plus the named-size remap of step 2, because
+  most of the 424 `text-xs` sites are there; U6 empties every `U6:` entry and sets `CURRENT_PHASE = 'U6'`.
+- **No line heights on the new utilities.** Tailwind sets `line-height` only when a `--text-X--line-height`
+  key exists; today's `text-[11px]` sites inherit leading, so `text-meta` etc. get no key. Only the `text-xs`
+  remap pins `--text-xs--line-height: 16px` (Tailwind's default is unitless `calc(1 / 0.75)`, 16.67 px at 12.5).
+- **Utility names follow the tokens** (`text-kicker` is the scale's 10 px for any label, caps or not; the name
+  is the token's, kept so `--fs-*` and `text-*` read as one list). Non-uppercase `text-[9px]` sites
+  (`MastheadTickLine.jsx` ~459, `RunsLiveStrip.jsx` ~72) go to 10.
+- **Inline sizes are wider than two files:** also `ScoreBar.jsx`, `RunProgressRow.jsx`, `WindowFirstShell.jsx`,
+  `MapView.jsx`, `ProPill.jsx`, `InfoTip.jsx` (module-level style constants) and `ProvisionalMark.jsx`.
+  `jsx-inline-size` scans every `fontSize`/`borderRadius` property of any object literal in a `.jsx` file whose
+  value is a literal, and passes on-scale values (`'50%'`, `'999px'`, `var(--r-*)`, scale px). SVG `<text
+  fontSize=…>` attributes are exempt (charts, ~30 sites, all on the scale).
+- **`css-font-off-scale` skips `var()` fallbacks** or the fallbacks are put on the scale (`var(--side-val,
+  10.5px)` ~13533); `--side-*` definitions (~9709–9748) are checked by eye in U5.
+- **`rounded-xs` (2 px) is used 6 times** (RunsCostView, CostChangeTable ×3, PromptTestRuns, Chips): data marks,
+  left alone; judged in U6.
+- **Tests that change** (named so the builder does not delete intent): `HealthIndicator.test.jsx` ~269 (its
+  "matches the cog and Sign out" premise is gone; re-derive), `Pagination.test.jsx` ~121, `PostcodeCapture.test.jsx`
+  ~177, `MapWarningChips.test.jsx` ~85, `travelDaysEdges.test.js` ~102/110 (the class string in
+  `utils/travelDays.js` ~346 — utils are in scope), `mapPhoneChromeCascade.test.jsx` ~552/793.
+- **Screenshots also cover** RegisterPage, ChangePasswordPage, UserSettingsModal, PostcodeCapture,
+  AuroraSimulateModal and a BottomSheet (`rounded-t-2xl` 16 → 12 lands in U6 with the remap).
+- **Docs:** `screen-spec.md` §3 C8 names the rules and the phases (U1–U6); changelog entry per PR.
