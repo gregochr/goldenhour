@@ -33,10 +33,10 @@ const PRO = { username: 'pro', password: 'E2ePro#Pass1' };
  *   body; `replace` maps a path to a function that supplies the whole body (no backend call).
  * @returns {Promise<{page:import('@playwright/test').Page, context:import('@playwright/test').BrowserContext}>}
  */
-export async function openSession(browser, { width, height, now, patch = {}, replace = {}, role = PRO }) {
+export async function openSession(browser, { width, height, scale = 2, now, patch = {}, replace = {}, role = PRO }) {
   const context = await browser.newContext({
     viewport: { width, height },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: scale,
     serviceWorkers: 'block',
     baseURL: ORIGIN,
     reducedMotion: 'reduce',

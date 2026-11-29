@@ -3,10 +3,10 @@ import { hotTopics, WINDOWS, monday30Tide } from './mock-topics.mjs';
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
 /** A signed-in page with a home postcode, light, bookmarks and (optionally) illustrative briefing content. */
-async function std(ctx, { now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {} } = {}) {
+async function std(ctx, { scale = 2, now = null, w = 840, h = 900, hint = false, briefing = {}, favDates = [], extra = {}, extraReplace = {} } = {}) {
   const { M } = ctx;
   const { page } = await ctx.openSession(ctx.browser, {
-    width: w, height: h, now: now || M.NOW,
+    width: w, height: h, scale, now: now || M.NOW,
     patch: {
       '/user/settings': (s) => M.settingsWithHome(s, { hint }),
       '/briefing': (b) => M.patchBriefing(b, briefing),
@@ -99,40 +99,26 @@ export const SHOTS = {
     await ctx.save(page, 'open-map', { x: 0, y: 0, width: 1600, height: 376 }, { size: [1600, 376] });
   },
   async 'map-window'(ctx) {
-    // 700 wide: the header's window control sits on one row with the topic chips below it, as the figure frames them.
-    const page = await std(ctx, { now: DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries } });
+    // A 1600-wide window, where the Best bet pill shows its words and Find follows the next arrow on the same row.
+    // The crop is the header bar plus the hot topic chips under it, with padding above and below for the pins.
+    const page = await std(ctx, { now: DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries } });
     await openCard(page, /(Tonight|Today) sunset/);
     await page.waitForTimeout(3500);
-    await page.setViewportSize({ width: 700, height: 615 });
-    await page.waitForTimeout(1500);
-    const slot = page.getByTestId('map-screen-window-slot');
-    const centre = async (loc) => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
-    const prev = await centre(page.getByTestId('wf-win-prev'));
-    const next = await centre(page.getByTestId('wf-win-next'));
-    const pill = await page.getByTestId('wf-win-pill').boundingBox();
-    const kind = await centre(slot.getByText('Sunset', { exact: true }).first());
-    const when = await centre(slot.getByText(/^(Tonight|Today)$/).first());
-    const bb = await page.getByTestId('wf-win-pick-words').boundingBox();
-    const best = { x: bb.x + 4, y: bb.y + 1 };
-    const region = await centre(page.getByTestId('wf-win-verdict-region'));
-    const chip = await page.getByTestId('wf-topics').getByText('Supermoon', { exact: true }).first().boundingBox();
-    const clip = { x: prev.b.x - 14, y: prev.b.y - 4, width: 560, height: chip.y + chip.height + 14 - (prev.b.y - 4) };
-    const pct = (p) => [((p.x - clip.x) / clip.width) * 100, ((p.y - clip.y) / clip.height) * 100];
-    // Verdict word and the menu arrow share the pill's right end; the region name sits under the word.
-    const verdict = { x: region.x, y: region.y - 12 };
-    const menu = { x: pill.x + pill.width - 14, y: region.y };
-    const chipC = { x: chip.x + 14, y: chip.y + chip.height / 2 };
-    const pins = [prev, kind, when, best, verdict, region, menu, next, chipC].map(pct);
-    console.log(`map-window crop ${clip.width}x${Math.round(clip.height)} css`);
-    console.log(pins.map(([x, y], i) => `${i + 1}: xy-${x.toFixed(1).replace('.', '_')}-${y.toFixed(1).replace('.', '_')}`).join('\n'));
-    await ctx.save(page, 'map-window', clip);
-  },
-  async 'shot-ahead'(ctx) {
-    // The home page's Further ahead picture: the section from its heading, cut at the original's 1080 x 980.
-    const page = await std(ctx, { w: 800, h: 900 });
-    const h = await pageBox(page.getByText('dates known in advance').first());
-    await ctx.save(page, 'shot-ahead', { x: 0, y: h.y - 22, width: 800, height: 726 },
-      { file: 'shot-ahead.webp', size: [1080, 980] });
+    const bx = async (loc) => loc.boundingBox();
+    const find = await bx(page.getByTestId('map-screen-find'));
+    const chip = await bx(page.getByTestId('wf-topics').getByText('Supermoon', { exact: true }).first());
+    const clip = { x: 8, y: 0, width: find.x + find.width + 10 - 8, height: chip.y + chip.height + 14 };
+    const pad = { top: 50, bottom: 70 };
+    const names = { prev: 'wf-win-prev', next: 'wf-win-next', pill: 'wf-win-pill', region: 'wf-win-verdict-region', pick: 'wf-win-pick-words' };
+    const out = { crop: `${clip.width}x${clip.height} css, pad top ${pad.top} bottom ${pad.bottom}`, clipX: clip.x };
+    for (const [k, t] of Object.entries(names)) out[k] = await bx(page.getByTestId(t));
+    out.kind = await bx(page.getByTestId('wf-win-pill').getByText('Sunset', { exact: true }).first());
+    out.when = await bx(page.getByTestId('wf-win-pill').getByText(/^(Tonight|Today)$/).first());
+    out.verdict = await bx(page.getByTestId('wf-win-pill').getByText('Worth it').first());
+    out.chip = chip;
+    out.chipKing = await bx(page.getByTestId('wf-topics').getByText('King tide').first());
+    console.log(JSON.stringify(out));
+    await ctx.save(page, 'map-window', clip, { pad });
   },
   async 'map-tide'(ctx) {
     const page = await std(ctx, { w: 1000, h: 615, briefing: { windows: { '2026-11-30:SUNSET': { tide: monday30Tide() } } } });
@@ -141,14 +127,16 @@ export const SHOTS = {
     await page.getByTestId('wf-tide-strip-toggle').first().click();
     await page.waitForTimeout(1200);
     const g = await page.getByTestId('wf-tide-strip').boundingBox();
-    await ctx.save(page, 'map-tide', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 });
+    // Padded on three sides so the numbered pins can sit in the margin beside their labels.
+    await ctx.save(page, 'map-tide', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 }, { pad: { top: 30, left: 30, right: 30 } });
   },
   async 'further-ahead-tide'(ctx) {
     const page = await std(ctx, { w: 880, h: 900, extra: { '/almanac': bigTideRun } });
     const r = await box(page, 'coming-up-rail');
     const end = await pageBox(page.getByText('no forecast for these days yet').first());
     const height = Math.ceil(end.y + end.height + 14 - (r.y - 7.5));
-    await ctx.save(page, 'further-ahead-tide', { x: r.x - 2, y: r.y - 7.5, width: 800, height });
+    // Padded above so the first two pins sit in the margin, clear of the tags and the prose.
+    await ctx.save(page, 'further-ahead-tide', { x: r.x - 2, y: r.y - 7.5, width: 800, height }, { pad: { top: 50 } });
   },
   async 'this-week-warning'(ctx) {
     const page = await std(ctx, { w: 800, h: 900 });

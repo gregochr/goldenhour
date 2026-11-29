@@ -29,16 +29,39 @@ const browser = await launch();
 const ctx = { browser, openSession, M, LANDING, TMP, save };
 
 /** Screenshots `clip` (CSS px) of the page and writes it as a webp at the original's pixel size. */
-async function save(page, name, clip, { file, size, quality = 80 } = {}) {
+async function save(page, name, clip, { file, size, quality = 80, pad = null } = {}) {
   const png = path.join(TMP, `${name}.png`);
   // A map view is a fixed overlay: a full-page capture would stretch it, so clip the viewport instead.
   const overlay = (await page.getByTestId('map-screen').count()) > 0;
   await page.screenshot({ path: png, clip, fullPage: !overlay });
+  // A pad (CSS px per side) adds guide-crop background around the capture, so annotation pins can sit beside content.
+  if (pad) await padPng(png, await page.evaluate(() => window.devicePixelRatio), pad);
   const out = path.join(LANDING, file || `guide/shots/${name}.webp`);
   const args = ['-quiet', '-q', String(quality), '-m', '6'];
   if (size) args.push('-resize', String(size[0]), String(size[1]));
   execFileSync('cwebp', [...args, png, '-o', out]);
   console.log(`${name}: ${fs.statSync(out).size} bytes`);
+}
+
+/** Draws the PNG onto a larger canvas of the figure's own background colour and writes it back. */
+async function padPng(png, dpr, { top = 0, right = 0, bottom = 0, left = 0 }) {
+  const page = await browser.newPage();
+  const b64 = fs.readFileSync(png).toString('base64');
+  const out = await page.evaluate(async ({ b64: data, dpr: r, top: t, right: rt, bottom: bt, left: lf }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width + Math.round((lf + rt) * r);
+    canvas.height = img.height + Math.round((t + bt) * r);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#140f0c';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(img, Math.round(lf * r), Math.round(t * r));
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, { b64, dpr, top, right, bottom, left });
+  fs.writeFileSync(png, Buffer.from(out, 'base64'));
+  await page.close();
 }
 
 for (const [name, fn] of Object.entries(SHOTS)) {
