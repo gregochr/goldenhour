@@ -8,6 +8,7 @@ import WarningStrip from '../WarningStrip.jsx';
 import WarningChip, { ServedWarningFooter } from '../WarningChip.jsx';
 import { WarningDetail, WHAT_SHOULD_I_DO_URL } from '../WindowWarningsBody.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import { regionsSpoken, regionsSummary } from '../../utils/warningWhere.js';
 
 /** The Map's active window row, as far as the warnings read it. */
 const EVENT_SHAPE = PropTypes.shape({
@@ -58,7 +59,9 @@ function RowChevron({ open }) {
 RowChevron.propTypes = { open: PropTypes.bool.isRequired };
 
 /** One warning opened in place: the full validity, then the warning's text, then the two Met Office doors. */
-function WarningRegion({ id, warning, metOfficeUrl }) {
+function WarningRegion({
+  id, warning, metOfficeUrl, locations = undefined, openPlaceId = undefined,
+}) {
   const full = validityText(warning);
   return (
     <div
@@ -69,7 +72,14 @@ function WarningRegion({ id, warning, metOfficeUrl }) {
       className="wf-warning-region flex max-h-[300px] flex-col gap-2 overflow-y-auto border-t border-plex-border bg-plex-surface px-2.5 pb-2.5 pt-2 max-sm:max-h-[44vh]"
     >
       {full && <p data-testid="map-warning-full-validity" className="font-mono text-meta text-plex-text-secondary">{full}</p>}
-      <WarningDetail warning={warning} showChip={false} bare showValidity={false} />
+      <WarningDetail
+        warning={warning}
+        locations={locations}
+        openPlaceId={openPlaceId}
+        showChip={false}
+        bare
+        showValidity={false}
+      />
       <div className="flex flex-col gap-1 text-row">
         <a
           data-testid="map-warning-source-link"
@@ -102,6 +112,8 @@ WarningRegion.propTypes = {
   id: PropTypes.string.isRequired,
   warning: PropTypes.object.isRequired,
   metOfficeUrl: PropTypes.string,
+  locations: PropTypes.arrayOf(PropTypes.object),
+  openPlaceId: PropTypes.number,
 };
 
 /**
@@ -140,11 +152,12 @@ WarningRegion.propTypes = {
  * @param {?object} [props.slotIndex] the callout's briefing-slot index (a place's own instant when it has no row)
  * @param {?object} [props.scoreIndex] the callout's score-row index (the last instant source)
  * @param {?string} [props.openId] the warning whose full text is open under its row
+ * @param {?number} [props.openPlaceId] the place open on the map (the warning's Includes line names it)
  * @param {?Function} [props.onToggle] opens or closes one warning, given the warning id and the pressed row (so focus
  *        can return to it)
  */
 export default function MapWarningChips({
-  event = null, locations = [], slotIndex = null, scoreIndex = null, openId = null, onToggle = null,
+  event = null, locations = [], slotIndex = null, scoreIndex = null, openId = null, onToggle = null, openPlaceId = undefined,
 }) {
   const { served, warnings, applies } = useMapWarnings({
     event, locations, slotIndex, scoreIndex,
@@ -170,6 +183,8 @@ export default function MapWarningChips({
           const open = openId === warning.warningId;
           const regionId = `wf-mw-${uid}-${warning.warningId}`.replace(/\s/g, '_');
           const validity = validityCompact(warning);
+          const regions = regionsSummary(warning);
+          const spoken = regionsSpoken(warning);
           return (
             <div key={warning.warningId}>
               <button
@@ -180,24 +195,44 @@ export default function MapWarningChips({
                 aria-controls={open ? regionId : undefined}
                 onClick={(click) => onToggle?.(warning.warningId, click.currentTarget)}
               >
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                  <WarningChip warning={warning} />
-                  {validity && (
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                    <WarningChip warning={warning} />
+                    {validity && (
+                      <>
+                        <span
+                          data-testid="map-warning-validity"
+                          aria-hidden="true"
+                          className="whitespace-nowrap font-mono text-meta text-plex-text"
+                        >
+                          {validity}
+                        </span>
+                        <span className="sr-only">{`, valid ${validity} UK time`}</span>
+                      </>
+                    )}
+                  </span>
+                  {regions && (
                     <>
                       <span
-                        data-testid="map-warning-validity"
+                        data-testid="map-warning-regions"
                         aria-hidden="true"
-                        className="whitespace-nowrap font-mono text-meta text-plex-text"
+                        className="min-w-0 truncate font-mono text-meta text-plex-text-secondary"
                       >
-                        {validity}
+                        {regions}
                       </span>
-                      <span className="sr-only">{`, valid ${validity} UK time`}</span>
+                      <span className="sr-only">{spoken}</span>
                     </>
                   )}
                 </span>
                 <RowChevron open={open} />
               </button>
-              {open && <WarningRegion id={regionId} warning={warning} metOfficeUrl={served.metOfficeUrl} />}
+              {open && <WarningRegion
+                  id={regionId}
+                  warning={warning}
+                  metOfficeUrl={served.metOfficeUrl}
+                  locations={locations}
+                  openPlaceId={openPlaceId}
+                />}
             </div>
           );
         })}
@@ -234,4 +269,5 @@ MapWarningChips.propTypes = {
   scoreIndex: PropTypes.object,
   openId: PropTypes.string,
   onToggle: PropTypes.func,
+  openPlaceId: PropTypes.number,
 };

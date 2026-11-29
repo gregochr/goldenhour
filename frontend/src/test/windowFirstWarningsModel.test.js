@@ -28,18 +28,15 @@ const build = (window, regs = regions) => buildWindowCards(
 
 describe('the card carries the warning fields', () => {
   it('copies the served overlay verbatim and the window\'s event instant', () => {
-    const [counts] = [[{ warningId: 'a', regionName: 'Coast', covered: 1, total: 2 }]];
-    const card = build({ eventTime: `${TODAY}T19:40:00`, warningIds: ['a'], warningPlaceCounts: counts });
+    const card = build({ eventTime: `${TODAY}T19:40:00`, warningIds: ['a'] });
     expect(card.eventIso).toBe(`${TODAY}T19:40:00`);
     expect(card.warningIds).toEqual(['a']);
-    expect(card.warningPlaceCounts).toEqual(counts);
   });
 
   it('falls back to a slot\'s solar event time, and to empty lists with no overlay', () => {
     const card = build({});
     expect(card.eventIso).toBe(`${TODAY}T19:41:00`);
     expect(card.warningIds).toEqual([]);
-    expect(card.warningPlaceCounts).toEqual([]);
   });
 
   it('has a null instant when the window has no time anywhere', () => {

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
-  MATRIX_COLOURS, MATRIX_GRID, buildWarningLanes, cardMarker, matrixCell, matrixText, matrixValue, placeCountLines,
+  MATRIX_COLOURS, MATRIX_GRID, buildWarningLanes, cardMarker, matrixCell, matrixText, matrixValue,
   validityShort, validityText, warningsForCard,
 } from '../utils/warnings.js';
 import { warning } from './warningsFixture.js';
@@ -237,19 +237,6 @@ describe('text built from served values', () => {
     expect(validityShort({ validFrom: '2026-08-15T07:30:00Z', validTo: undefined })).toBeNull();
     expect(validityShort({ validFrom: 'x', validTo: 'y' })).toBeNull();
     expect(validityShort(null)).toBeNull();
-  });
-
-  it('lists only the places counts of the named warning, and only where something is covered', () => {
-    const counts = [
-      { warningId: 'a', regionName: 'Northumberland', covered: 4, total: 12 },
-      { warningId: 'a', regionName: 'Lakes', covered: 0, total: 9 },
-      { warningId: 'b', regionName: 'Lakes', covered: 3, total: 9 },
-      { warningId: 'a', regionName: 'Bad', covered: 'x', total: 9 },
-    ];
-    expect(placeCountLines(counts, 'a')).toEqual([
-      { region: 'Northumberland', text: '4 of 12 places in this area' },
-    ]);
-    expect(placeCountLines(null, 'a')).toEqual([]);
   });
 
   it('builds the card marker from the most severe warning, with a count and every name', () => {

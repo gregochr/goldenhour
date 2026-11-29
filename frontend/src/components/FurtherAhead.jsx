@@ -423,6 +423,7 @@ export default function FurtherAhead({
         onWatchChange={() => markMoved(entry.id)}
         onGoToPlan={onGoToPlan}
         onShowOnMap={onShowOnMap}
+        locations={locations}
         outsideLine={outside?.text ?? null}
         outsideDoor={outside && entry.id === outsideByEntry.doorId ? {
           subject: outside.subject,

@@ -1063,7 +1063,6 @@ export function buildWindowCards(
       // briefing fetches (the client place route and the served ids then agree).
       placeIds: windowSpots.map((spot) => spot.locationId).filter((id) => id != null),
       warningIds: Array.isArray(win?.warningIds) ? win.warningIds : [],
-      warningPlaceCounts: Array.isArray(win?.warningPlaceCounts) ? win.warningPlaceCounts : [],
       /**
        * Whether the reach axis COULD act on this window — is there a drive time anywhere in scope.
        *
