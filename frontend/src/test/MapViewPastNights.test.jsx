@@ -78,17 +78,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     </ul>
   ),
 }));
-// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
-// desktop cases below keep seeing the props MapView hands the place card.
-vi.mock('../components/map/MapPlacePanel.jsx', () => ({
-  default: ({ evRows }) => (
-    <ul>
-      {(evRows ?? []).map((row) => (
-        <li key={row.id} data-testid="probe-strip-cell" data-ev-id={row.id} />
-      ))}
-    </ul>
-  ),
-}));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 const mockUseAuth = vi.fn();
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: (...args) => mockUseAuth(...args) }));

@@ -112,35 +112,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     </div>
   ),
 }));
-// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
-// desktop cases below keep seeing the props MapView hands the place card.
-vi.mock('../components/map/MapPlacePanel.jsx', () => ({
-  default: (props) => (
-    <div data-testid="probe-callout">
-      <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
-      <span data-testid="probe-callout-rating">{JSON.stringify(props.rating ?? null)}</span>
-      <span data-testid="probe-callout-hourly">{JSON.stringify(props.hourlyRows ?? null)}</span>
-      <span data-testid="probe-callout-daymode">{String(Boolean(props.dayMode))}</span>
-      <span data-testid="probe-callout-event">{props.event?.id ?? 'none'}</span>
-      {(props.evRows ?? []).map((row) => (
-        <button
-          key={row.id}
-          type="button"
-          data-testid={`probe-callout-select-ev-${row.kind}`}
-          onClick={() => props.onSelectEv?.(row)}
-        >
-          {`select ${row.kind}`}
-        </button>
-      ))}
-      <button type="button" data-testid="probe-callout-open-in-plan" onClick={() => props.onOpenInPlan?.()}>
-        open in plan
-      </button>
-      <button type="button" data-testid="probe-callout-open-sheet" onClick={() => props.onOpenSheet?.()}>
-        four days here
-      </button>
-    </div>
-  ),
-}));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));

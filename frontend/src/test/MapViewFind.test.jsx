@@ -80,11 +80,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: (props) => { h.labe
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: ({ location }) => <b data-testid="probe-callout-name">{location?.name}</b>,
 }));
-// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
-// desktop cases below keep seeing the props MapView hands the place card.
-vi.mock('../components/map/MapPlacePanel.jsx', () => ({
-  default: ({ location }) => <b data-testid="probe-callout-name">{location?.name}</b>,
-}));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/map/FiltersPopover.jsx', () => ({
   default: (props) => { h.filters.push(props); return null; },
   DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min']],

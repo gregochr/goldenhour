@@ -95,15 +95,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     </div>
   ),
 }));
-// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
-// desktop cases below keep seeing the props MapView hands the place card.
-vi.mock('../components/map/MapPlacePanel.jsx', () => ({
-  default: (props) => (
-    <div data-testid="probe-callout">
-      <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
-    </div>
-  ),
-}));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 /** Every filter/scope figure the effect writes, read straight off what `MapView` hands the REAL
  *  filter popover — never re-derived, so this file cannot disagree with the production wiring

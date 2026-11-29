@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { RULES, bodies, declared } from './cssRuleKit.js';
 
 /**
  * The docked place panel's stylesheet, asserted against the REAL `index.css`
@@ -11,66 +10,6 @@ import { describe, it, expect } from 'vitest';
  * only sees the class NAME) green. It proves the rules are WRITTEN as intended, not that Chrome honours them; the
  * browser half is a measurement, recorded on the PR.
  */
-
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/**
- * Every rule in `index.css` (comments stripped), with the at-rule headers it sits inside.
- *
- * @returns {Array<{selector: string, body: string, media: string[]}>}
- */
-function allRules() {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH}: run vitest from frontend/`).toBe(true);
-  const source = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  const stack = [];
-  let head = '';
-  for (let i = 0; i < source.length; i += 1) {
-    const ch = source[i];
-    if (ch === '{') {
-      stack.push({ header: head.trim(), start: i + 1 });
-      head = '';
-    } else if (ch === '}') {
-      const open = stack.pop();
-      if (open && !open.header.startsWith('@')) {
-        rules.push({
-          selector: open.header.replace(/\s+/g, ' '),
-          body: source.slice(open.start, i),
-          media: stack.map((s) => s.header).filter((h) => h.startsWith('@')),
-        });
-      }
-      head = '';
-    } else if (ch === ';' && stack.length === 0) {
-      head = '';
-    } else {
-      head += ch;
-    }
-  }
-  expect(rules.length).toBeGreaterThan(100);
-  return rules;
-}
-
-const RULES = allRules();
-
-/** The bodies of every rule whose selector list contains `selector` exactly, outside any at-rule unless `media` is given. */
-function bodies(selector, media = null) {
-  return RULES
-    .filter((r) => r.selector.split(',').map((s) => s.trim()).includes(selector))
-    .filter((r) => (media == null ? r.media.length === 0 : r.media.some((m) => m.includes(media))))
-    .map((r) => r.body);
-}
-
-/** The declared value of `prop` across the matching rules, last wins; null when none declares it. */
-function declared(selector, prop, media = null) {
-  const all = bodies(selector, media);
-  expect(all.length, `no rule found for "${selector}"${media ? ` in ${media}` : ''}`).toBeGreaterThan(0);
-  let value = null;
-  for (const body of all) {
-    const m = new RegExp(`(?:^|;)\\s*${prop.replace(/[-]/g, '\\-')}\\s*:\\s*([^;]+)`, 'm').exec(body);
-    if (m) value = m[1].trim().replace(/\s+/g, ' ');
-  }
-  return value;
-}
 
 describe('the panel\'s box (K1)', () => {
   it('is docked to the map\'s right edge, full height, 384px and never more than half the map', () => {

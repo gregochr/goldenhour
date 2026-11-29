@@ -25,11 +25,8 @@ vi.mock('../api/warningsApi.js', () => ({ getWarnings: vi.fn() }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: ({ location }) => <b data-testid="probe-callout-name">{location?.name}</b>,
 }));
-// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
-// desktop cases below keep seeing the props MapView hands the place card.
-vi.mock('../components/map/MapPlacePanel.jsx', () => ({
-  default: ({ location }) => <b data-testid="probe-callout-name">{location?.name}</b>,
-}));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 /**
  * Renders the Map on tonight's sunset with the shared fixtures; {@code props} override any of them.

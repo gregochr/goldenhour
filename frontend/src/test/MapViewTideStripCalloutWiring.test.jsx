@@ -78,16 +78,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     return <div data-testid="probe-callout">{JSON.stringify(props.tideStripHeight)}</div>;
   },
 }));
-// The docked place panel is what MapView mounts on every width but the phone; it takes the same probe as the card so the
-// desktop cases below keep seeing the props MapView hands the place card.
-vi.mock('../components/map/MapPlacePanel.jsx', () => ({
-  default: (props) => {
-    calloutTideStripHeights.push(props.tideStripHeight);
-    calloutSlotIndexes.push(props.slotIndex);
-    calloutRatingProps.push({ userRole: props.userRole, ratings: props.ratings });
-    return <div data-testid="probe-callout">{JSON.stringify(props.tideStripHeight)}</div>;
-  },
-}));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 /** The strip probe — exposes the SAME `onHeightChange` prop `MapView` hands it, via a button per
  * viewport-independent test value, so a test can invoke it directly without needing a real
