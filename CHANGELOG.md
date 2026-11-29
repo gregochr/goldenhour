@@ -5,6 +5,144 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.42.7] - 2026-11-29
+
+### Changed — The guide shows the new warning caption
+
+The user guide's This week warning picture and the two map warning pictures now show the Met Office credit as the small caption under the warning.
+
+### Added — Count Open-Meteo calls per UTC day
+
+Every Open-Meteo forecast-family request is now weighted the way Open-Meteo weights it and counted against the
+UTC day (`OpenMeteoUsage`), from the batch and briefing fetches, snow, wildlife comfort and astro conditions,
+the elevation lookups, marine waves and the aurora weather enrichment. Each fetching job or cycle phase ends with one
+INFO line, `Open-Meteo today (UTC): ~N of 10,000 weighted calls`, so the real daily figure is in the logs. The aurora
+weather enrichment, which sent its own requests and ignored the client-wide cool-off, now sends nothing while
+Open-Meteo is cooling off.
+
+### Changed — the map's place panel shares Ask's column
+
+With Ask open beside the map on a laptop, a selected place's panel now stacks over Ask in Ask's own column
+instead of squeezing the map between two columns. Ask stays mounted underneath, so its conversation, scroll
+position and typed text are kept; its header and close button stay live above the panel. The panel's header
+reads "Back to Ask" in place of the close button, and Escape does the same, returning focus to the pick card
+or marker that opened it. When the place is one of the current answer's picks the bar also reads "Pick 1 of 3"
+with arrows that step through the picks and move the selected card, so the picks can be compared without going
+back. On a laptop a pick card or its numbered marker now opens the panel (it used to fly the map to the place),
+and the map pans only if the place would be hidden. On a window wide enough to leave the map 900 pixels with
+both columns, the panel sits at the map's edge beside Ask instead. Opening or closing Ask never closes the
+panel. `/` and the masthead field go back to Ask before focusing its question box, and the docked guide sends
+the panel to the map's edge. The four-day sheet opened from a stacked panel returns focus to its button. The
+phone and tablet are unchanged. The guide's Ask and map pages describe the new behaviour.
+
+### Fixed — controls-standard allowlist matches the docked place panel
+
+Internal test fix: the controls-standard allowlist now records the place panel files that #1996 added, which had left main red after #1995 merged.
+
+### Changed — The Met Office source line sits under the warning as a quiet caption
+
+On This week, the Met Office credit under a weather warning now sits directly beneath the warning, in the same columns, as a small muted caption. The link is underlined only when you point at it, and the "?" beside it is smaller. The wording and where the link goes are unchanged.
+
+### Changed — one set of control primitives and a guard that keeps them (UI controls U1)
+
+The first phase of the UI controls standard (`docs/engineering/ui-controls-plan.md`) adds the shared pieces the
+next phases migrate onto: `CloseButton` (a drawn ✕ with a `Close <surface>` or `Dismiss <what>` name),
+`Chevron` and `Caret`, the radius, height and type tokens, and a compact size for `GuideLink`. Nothing else
+on screen changes except Ask's two hand-drawn `?` buttons, which become the same `GuideLink` as every other
+help door. A new test, `controlsStandard.test.js`, scans the source for the old close and disclosure glyphs,
+text close buttons, sub-9 px type and off-token radii against an allowlist that must match exactly, so the list
+shrinks as each phase lands. `screen-spec.md` §3 gains a "Controls" section.
+
+### Changed — the map's place card docks on a laptop
+
+Choosing a place on the map no longer opens a floating card that can cover the place itself. On every width
+but the phone the card is now a panel docked to the right of the map, full height, with a fixed header (the
+name, a bookmark icon and a close button), a scrolling body and fixed actions (Zoom to it, Show in This week).
+The whole write-up shows, set in the app's reading type instead of a clamped italic; the sunrise and sunset
+event box is gone from the header (the app bar already names the window) in favour of the rating and a quiet
+"sunrise tomorrow"; Leave by reads "Leave by 06:51 · arrive 07:38"; and the topics are one line of text.
+The map keeps its view and pans only when the chosen place would sit under the panel, under the right-hand
+controls or within 60 pixels of an edge. A two-pixel ring marks the place and pulses twice. The right-hand
+controls, the legend note and the map's footer slide clear of the panel and back, and the map's place labels
+treat it as an obstacle. Escape and the close button both close it and return focus to the marker. The phone
+card is unchanged. The bookmark button in the panel is the mark alone, its state carried by its hidden words
+("Bookmark Saltburn", "Remove bookmark Saltburn") rather than `aria-pressed`, as the other bookmark buttons do.
+The guide's map, getting-started, this-week and related pages say "place panel" where they said "callout".
+
+### Added — low-cloud disagreement Phase 0 tooling
+
+`scripts/model-disagreement/` gains `ml_models.json` (pinned component models, all values unverified until the owner
+confirms them), `ml_common.py` (a Single Runs client with per-coordinate cache keys, the lead-fair run rule, the
+`L` value and a raw export lookup) and `ml_probe.py` (`meta`, `retention`, `align` and `case` subcommands) with
+offline tests and a README runbook. Measurement only: nothing in production changes and no Claude spend.
+
+### Docs — low-cloud disagreement plan (measurement only)
+
+`docs/engineering/low-cloud-disagreement-plan.md` asks whether other weather models' low cloud, replayed
+lead-fair through Open-Meteo's Single Runs API, would have flagged false "clear low" forecasts such as
+19 Nov at Copt Hill. Phase 0 checks that the replay reproduces production; Phase 1 is a pre-registered sizing
+study against ERA5 with free stored-field baselines. Nothing in production changes.
+
+### Docs — the landing page gets its editorial voice back
+
+The home page's hero, planning steps, feature section, founder's story and closing invitation are
+rewritten in the warmer October voice, keeping the current layout and the new planning features.
+The development-build captions are gone (forecast screenshots now read "Example forecast."), the
+mist and cloud inversion feature is back, and the pricing cards are grouped, benefit-led bullets
+that now name what Pro already had: best bets, departure planning, Your places and watched dates.
+The pricing test checks every advertised entitlement against the guide's Lite/Pro table, and
+every Pro-only row against the Pro card, instead of pinning a bullet count. The FAQ and guide drop
+interface mechanics and the "where to stand" claim, say "sunrise or sunset" where they meant both,
+and state that drive and Leave by times need a home postcode; the guide hides its unfilled
+screenshot placeholders. A short editorial guide (`docs/engineering/website-editorial-guide.md`)
+and a screenshots-to-replace checklist now guard the voice.
+
+### Docs — the landing page's closing invitation is one sentence shorter
+
+The final invitation drops "There's something special about heading out before dawn, not quite
+knowing what the morning will bring.", at the owner's request.
+
+### Docs — guide screenshots for the map warning row
+
+The user guide's warning screenshots now show the design from the map warning row change: the closed row on the
+map (`warn-map-chips.webp`), a new shot of the row open in place (`warn-map-open.webp`), the map card with the
+one-link credit (`warn-callout.webp`), and the This week lane and credit (`this-week-warning.webp`). The credit line
+in `this-week-days.webp` was replaced with the current one. All are from a development build with the seeded
+illustrative warning, not a real forecast or a real Met Office warning.
+
+### Docs — ERA5 case checks for 16, 19 and 20 Nov; far-shut plan closed
+
+`far-shut-canvas-plan.md` records the A0 case check: on 19 Nov ERA5 had a solid low deck overhead and at the
+113 km horizon, so the trigger was a low-cloud input miss and the plan closes before any rule is drafted.
+`overhead-low-deck-plan.md` records 16 Nov as a confirmed deck-under-canvas case with correct inputs, and 20 Nov
+as not confirmed (ERA5 saw almost no low cloud). The cost ledger notes the closure.
+
+### Changed — The briefing reuses the cycle's weather instead of fetching it again
+
+Every forecast cycle fetched the full weather for each grid cell, and about ten minutes later its
+briefing fetched the same forecast for the same cells again. Open-Meteo bills each coordinate, so that
+second fetch spent up to about 1,500 of the 10,000 daily calls, and on 2026-11-28 production ran out
+of them. The cycle now keeps each cell's forecast for 30 minutes and the briefing reuses it, fetching
+only the cells the cycle did not. No rating input changes, with one declared exception: within a grid
+cell the cycle fetched at its first candidate's coordinates and the briefing at its first location's,
+so the briefing's temperature and apparent temperature can shift slightly, and its weather is some
+10 to 15 minutes older. The briefing's API-call row now says what happened: it is logged only when
+something was fetched, and a partial fetch is recorded as failed with how many cells were missing
+(it used to read as a success).
+
+### Docs — Behind the forecast, and a clearer engineering page
+
+"How PhotoCast is built" becomes **Behind the forecast** (same URL and anchors): a plain-English page
+about forecast confidence, leading with how forecasts are checked against the sky, a new section on
+investigating forecasts that disappoint, and an honest note that there is no overall accuracy figure.
+Tool names and thresholds move to the engineering page. **The engineering behind PhotoCast** gets the
+AI-assisted development story up front, a sticky contents list on wide screens, a CI/CD diagram drawn
+from the real workflows, a gates table that says which checks are required, advisory, scheduled or on
+request, and corrections found by checking every claim against the repository (rollback is currently
+manual, Dependabot's minor and patch updates skip the Codex review, CodeQL's weekly findings go to code scanning).
+The footer link reads "Behind the forecast", the FAQ's accuracy answer links to it, and the editorial
+guide records each page's job.
+
 ## [v2.42.6] - 2026-11-28
 
 ### Changed — the Map's weather warning is one tidy row you open in place
