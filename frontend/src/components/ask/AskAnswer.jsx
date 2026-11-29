@@ -42,7 +42,7 @@ export default function AskAnswer({ ask, pickActions, onPlan }) {
   const placeSlot = useAskPlaceSlot();
   const pressedRef = useRef(null);
   const selectPick = (rank) => {
-    const door = placeSlot?.pickRef?.current ?? null;
+    const door = placeSlot?.pickRef.current;
     if (door) door(rank, { opener: pressedRef.current });
     else ask.selectPick(rank);
   };
@@ -67,8 +67,7 @@ export default function AskAnswer({ ask, pickActions, onPlan }) {
           aria-label="Picks"
           data-testid="ask-picks"
           onClickCapture={(press) => {
-            const button = press.target instanceof Element ? press.target.closest('button') : null;
-            pressedRef.current = button instanceof HTMLElement ? button : null;
+            pressedRef.current = press.target.closest('button');
           }}
         >
           {pickCards.map((card) => (
