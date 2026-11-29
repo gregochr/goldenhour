@@ -83,12 +83,17 @@ vi.mock('../components/map/AskCameraController.jsx', () => ({
   default: (props) => { cameraCalls.push(props); return null; },
 }));
 
+/** The place card's props, as the probe below was last handed them (the panel's K5 wiring is what is asserted). */
+const calloutCalls = [];
 vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: (props) => (
-    <div data-testid="probe-callout">
-      <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
-    </div>
-  ),
+  default: (props) => {
+    calloutCalls.push(props);
+    return (
+      <div data-testid="probe-callout">
+        <span data-testid="probe-callout-name">{props.location?.name ?? ''}</span>
+      </div>
+    );
+  },
 }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
@@ -122,6 +127,7 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
+import { AskPlaceSlotContext, createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { getAstroAvailableDates } from '../api/astroApi.js';
 import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
 import { deferred } from './askFixtures.js';
@@ -215,6 +221,7 @@ beforeEach(() => {
   mapLabelsCalls.length = 0;
   heatLayerCalls.length = 0;
   cameraCalls.length = 0;
+  calloutCalls.length = 0;
   filtersPopoverCalls.length = 0;
   cornerEl = document.createElement('div');
   cornerEl.className = 'leaflet-bottom leaflet-right';
@@ -808,5 +815,307 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     const [near] = askSpots();
     expect(near.askPick).toMatchObject({ rank: 1, shortWindow: 'Thu night', rating: 4, verdict: null });
     expect(cameraCalls.at(-1).active).toBe(true);
+  });
+});
+
+describe('the place panel shares Ask\'s column (K5)', () => {
+  const TWO = [pick(), pick({
+    rank: 2, locationId: FAR.id, name: 'Far', label: 'Pick 2, Far, Thursday sunrise, 4 stars',
+  })];
+  const NEAR_DOOR = { ...DOOR, locationName: 'Near', nonce: 1 };
+  const FAR_DOOR = { ...DOOR, locationName: 'Far', nonce: 2 };
+  let slotNode;
+  let offer;
+  let viewportWidth;
+
+  function makeOffer(over = {}) {
+    return {
+      node: slotNode,
+      dockShown: true,
+      band: 'wide',
+      publishNode: vi.fn(),
+      cover: createCoverStore(),
+      backRef: { current: null },
+      pickRef: { current: null },
+      placeOpenRef: { current: false },
+      ...over,
+    };
+  }
+
+  const inShell = (props) => (
+    <AskPlaceSlotContext.Provider value={offer}>
+      <MapView {...baseProps(props)} />
+    </AskPlaceSlotContext.Provider>
+  );
+
+  /** Renders the map inside the shell's offer; `over` are MapView props, `offerOver` the offer's. */
+  async function renderBesideDock(over = {}, offerOver = {}) {
+    offer = makeOffer(offerOver);
+    await act(async () => { view = render(inShell(over)); });
+  }
+
+  const paneAttribute = () => document.querySelector('.wf-map-tab').getAttribute('data-place-panel');
+  const lastCallout = () => calloutCalls.at(-1);
+
+  beforeEach(() => {
+    slotNode = document.createElement('div');
+    slotNode.setAttribute('data-place-slot', '');
+    const stage = document.createElement('div');
+    stage.appendChild(slotNode);
+    document.body.appendChild(stage);
+    viewportWidth = 1280;
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockImplementation(() => viewportWidth);
+  });
+  afterEach(() => {
+    slotNode.parentElement.remove();
+    vi.restoreAllMocks();
+  });
+
+  it('stacks over Ask in the dock\'s slot, and leaves the map\'s controls where they are', async () => {
+    await renderBesideDock({ planHandoff: NEAR_DOOR });
+
+    expect(lastCallout().stackNode).toBe(slotNode);
+    // Stacked, the panel is not over the map: the right-hand controls do not shift for it.
+    expect(paneAttribute()).toBeNull();
+  });
+
+  it('docks at the map\'s own edge, as in P1, when there is no dock to stack in', async () => {
+    await renderBesideDock({ planHandoff: NEAR_DOOR }, { node: null });
+
+    expect(lastCallout().stackNode).toBeNull();
+    expect(paneAttribute()).toBe('open');
+  });
+
+  it('docks at the map\'s edge, Ask beside it, once the map keeps 900px with both columns', async () => {
+    // 1800 - 380 (the dock) - 384 (the panel) = 1036px of map.
+    viewportWidth = 1800;
+    await renderBesideDock({ planHandoff: NEAR_DOOR });
+
+    expect(lastCallout().stackNode).toBeNull();
+    expect(paneAttribute()).toBe('open');
+  });
+
+  it('switches at the threshold with hysteresis, on the window\'s resize', async () => {
+    // 1700 - 380 - 384 = 936px: beside. The panel only stacks again 24px under the threshold, so no flicker at the line.
+    viewportWidth = 1700;
+    await renderBesideDock({ planHandoff: NEAR_DOOR });
+    expect(lastCallout().stackNode).toBeNull();
+
+    // 896px of map: under 900 but inside the 24px band, so it stays beside.
+    viewportWidth = 1660;
+    await act(async () => { window.dispatchEvent(new Event('resize')); });
+    expect(lastCallout().stackNode).toBeNull();
+
+    // 856px: past the band, it stacks.
+    viewportWidth = 1620;
+    await act(async () => { window.dispatchEvent(new Event('resize')); });
+    expect(lastCallout().stackNode).toBe(slotNode);
+
+    // And once stacked it needs the full 900px to go beside again: 896px does not.
+    viewportWidth = 1660;
+    await act(async () => { window.dispatchEvent(new Event('resize')); });
+    expect(lastCallout().stackNode).toBe(slotNode);
+  });
+
+  it('never stacks over a map that is not on screen (Plan, Coming up): the panel stays at the map\'s edge', async () => {
+    await renderBesideDock({ planHandoff: NEAR_DOOR, panelShown: false });
+
+    expect(lastCallout().stackNode).toBeNull();
+  });
+
+  it('a pick card, the numbered marker and the panel\'s arrows ask for the place\'s panel beside the dock', async () => {
+    const onSelectAskPick = vi.fn();
+    await renderBesideDock({ askPicks: TWO, askAnswerId: 5, onSelectAskPick });
+
+    lastLabels().onSelectAskPick(2);
+    expect(onSelectAskPick).toHaveBeenCalledWith(2, { callout: true });
+  });
+
+  it('with no dock (tablet, or Ask closed) a marker only chooses the pick, as it always did', async () => {
+    const onSelectAskPick = vi.fn();
+    await renderBesideDock({ askPicks: TWO, askAnswerId: 5, onSelectAskPick }, { dockShown: false, node: null });
+
+    lastLabels().onSelectAskPick(2);
+    expect(onSelectAskPick).toHaveBeenCalledWith(2);
+  });
+
+  it('registers the pick door while the map is beside the dock, and takes it down when the dock goes', async () => {
+    const onSelectAskPick = vi.fn();
+    await renderBesideDock({ askPicks: TWO, askAnswerId: 5, onSelectAskPick });
+    expect(typeof offer.pickRef.current).toBe('function');
+
+    const opener = document.createElement('button');
+    offer.pickRef.current(2, { opener });
+    expect(onSelectAskPick).toHaveBeenCalledWith(2, { callout: true });
+
+    // The dock closing is the shell's offer changing under the same map: provide it again, as the shell does.
+    offer = makeOffer({
+      dockShown: false, node: null, pickRef: offer.pickRef, backRef: offer.backRef, placeOpenRef: offer.placeOpenRef,
+    });
+    await act(async () => { view.rerender(inShell({ askPicks: TWO, askAnswerId: 5, onSelectAskPick })); });
+    expect(offer.pickRef.current).toBeNull();
+  });
+
+  it('a pick chosen beside the dock opens its place (the window follows, then the place is selected) and the camera stays', async () => {
+    await renderBesideDock({
+      askPicks: TWO,
+      askAnswerId: 5,
+      askSelectedRank: 1,
+      askWindow: {
+        date: TODAY, eventType: 'SUNRISE', nonce: 9, callout: true, locationId: NEAR.id,
+      },
+    });
+
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+    // Opening the panel is the move: the panel pans only if it must, so the camera does not also fly.
+    expect(cameraCalls.at(-1).selection).toMatchObject({ nonce: 9, still: true });
+  });
+
+  it('the same choice with no dock beside the map opens nothing and the camera flies', async () => {
+    await renderBesideDock({
+      askPicks: TWO,
+      askAnswerId: 5,
+      askSelectedRank: 1,
+      askWindow: {
+        date: TODAY, eventType: 'SUNRISE', nonce: 9, callout: true, locationId: NEAR.id,
+      },
+    }, { dockShown: false, node: null });
+
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(cameraCalls.at(-1).selection).toMatchObject({ nonce: 9, still: false });
+  });
+
+  describe('Pick n of N', () => {
+    it('is offered when the place is one of the answer\'s picks, in rank order, stopping at the ends', async () => {
+      const onSelectAskPick = vi.fn();
+      await renderBesideDock({
+        planHandoff: NEAR_DOOR, askPicks: [...TWO].reverse(), askAnswerId: 5, askSelectedRank: 1, onSelectAskPick,
+      });
+
+      const nav = lastCallout().pickNav;
+      expect(nav).toMatchObject({
+        n: 1, total: 2, canPrev: false, canNext: true,
+      });
+      nav.onStep(1);
+      expect(onSelectAskPick).toHaveBeenCalledWith(2, { callout: true });
+    });
+
+    it('reads the second pick as 2 of 2 with nothing after it', async () => {
+      await renderBesideDock({
+        planHandoff: FAR_DOOR, askPicks: TWO, askAnswerId: 5, askSelectedRank: 2,
+      });
+
+      expect(lastCallout().pickNav).toMatchObject({
+        n: 2, total: 2, canPrev: true, canNext: false,
+      });
+    });
+
+    it('is absent for a place that is not a pick', async () => {
+      await renderBesideDock({
+        planHandoff: { ...DOOR, locationName: 'Weak', nonce: 3 }, askPicks: TWO, askAnswerId: 5,
+      });
+      expect(lastCallout().pickNav).toBeNull();
+    });
+
+    it('stepping keeps the panel mounted: the place is not cleared first, so focus on the arrow survives', async () => {
+      await renderBesideDock({
+        planHandoff: NEAR_DOOR, askPicks: TWO, askAnswerId: 5, askSelectedRank: 1, onSelectAskPick: vi.fn(),
+      });
+      await act(async () => { lastCallout().pickNav.onStep(1); });
+
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+    });
+
+    it('a marker for another place clears the standing place first, as a phone chip does', async () => {
+      await renderBesideDock({
+        planHandoff: NEAR_DOOR, askPicks: TWO, askAnswerId: 5, askSelectedRank: 1, onSelectAskPick: vi.fn(),
+      });
+      await act(async () => { lastLabels().onSelectAskPick(2); });
+
+      expect(screen.queryByTestId('probe-callout')).toBeNull();
+    });
+  });
+
+  describe('Back to Ask', () => {
+    it('registers only while a panel is stacked, so `/` never reaches into a screen with none', async () => {
+      await renderBesideDock({});
+      expect(offer.backRef.current).toBeNull();
+
+      await renderBesideDock({ planHandoff: NEAR_DOOR });
+      expect(typeof offer.backRef.current).toBe('function');
+    });
+
+    it('clears the selection (the map does not move) and returns focus to the pick card that opened it', async () => {
+      await renderBesideDock({
+        planHandoff: NEAR_DOOR, askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn(),
+      });
+      const card = document.createElement('button');
+      slotNode.parentElement.appendChild(card);
+      offer.pickRef.current(1, { opener: card });
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(screen.queryByTestId('probe-callout')).toBeNull();
+      expect(document.activeElement).toBe(card);
+    });
+
+    it('falls back to Ask\'s scroller when nothing opened it', async () => {
+      await renderBesideDock({ planHandoff: NEAR_DOOR });
+      const scroller = document.createElement('div');
+      scroller.setAttribute('data-testid', 'ask-dock-scroller');
+      scroller.tabIndex = -1;
+      slotNode.parentElement.appendChild(scroller);
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(screen.queryByTestId('probe-callout')).toBeNull();
+      expect(document.activeElement).toBe(scroller);
+    });
+
+    it('does not focus an element that is inert (Ask still covered)', async () => {
+      await renderBesideDock({
+        planHandoff: NEAR_DOOR, askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn(),
+      });
+      const inertBody = document.createElement('div');
+      inertBody.setAttribute('inert', '');
+      const card = document.createElement('button');
+      inertBody.appendChild(card);
+      slotNode.parentElement.appendChild(inertBody);
+      offer.pickRef.current(1, { opener: card });
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(document.activeElement).not.toBe(card);
+    });
+  });
+
+  describe('the four-day sheet from a stacked panel', () => {
+    it('passes the pressed control, so focus can return to it', async () => {
+      const onOpenLocationSheet = vi.fn();
+      await renderBesideDock({ planHandoff: NEAR_DOOR, onOpenLocationSheet });
+      const pressed = document.createElement('button');
+
+      lastCallout().onOpenSheet(pressed);
+
+      expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({ name: 'Near', opener: pressed }));
+    });
+
+    it('carries no opener from a panel at the map\'s edge, whose own restore already works', async () => {
+      const onOpenLocationSheet = vi.fn();
+      await renderBesideDock({ planHandoff: NEAR_DOOR, onOpenLocationSheet }, { node: null });
+
+      lastCallout().onOpenSheet(document.createElement('button'));
+
+      expect(onOpenLocationSheet.mock.calls[0][0]).not.toHaveProperty('opener');
+    });
+  });
+
+  it('tells a dock that opens over a place that one is up, so it mounts without taking focus', async () => {
+    await renderBesideDock({ planHandoff: NEAR_DOOR });
+    expect(offer.placeOpenRef.current).toBe(true);
+
+    await renderBesideDock({});
+    expect(offer.placeOpenRef.current).toBe(false);
   });
 });

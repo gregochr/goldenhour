@@ -14,7 +14,8 @@ import { describe, it, expect } from 'vitest';
 import { SETUP_MINUTES } from '../utils/leaveBy.js';
 import {
   buildRegionGlossIndex, calloutFacts, calloutLeaveBy, filterCalloutTopics, isCoastalTidalLocation,
-  panelFitPadding, placePanelNarrow, placePanelPan, placePanelWidth, regionGlossFor,
+  ASK_DOCK_WIDTHS, panelFitPadding, placePanelBesideAsk, placePanelNarrow, placePanelPan, placePanelWidth,
+  regionGlossFor,
 } from '../utils/mapCallout.js';
 // Imported from its DEFINING module — `mapCallout.js` re-exports only the two names that had
 // importers before the split; see that line's own note.
@@ -475,5 +476,37 @@ describe('calloutFacts, the panel compact leave-by (K4)', () => {
     const leave = calloutFacts({ ...base, eventType: null, compactArrive: true }).find((f) => f.key === 'leave');
     expect(leave.detail).toBeUndefined();
     expect(leave.title).toBeUndefined();
+  });
+});
+
+describe('placePanelBesideAsk (K5: beside Ask when the map keeps 900px with both columns)', () => {
+  it('names the dock widths the stylesheet uses', () => {
+    expect(ASK_DOCK_WIDTHS).toEqual({ desktop: 360, wide: 380 });
+  });
+
+  it.each([
+    // [viewport, band, beside]: map = viewport - dock - 384
+    [1643, 'desktop', false], // 1643 - 360 - 384 = 899
+    [1644, 'desktop', true], // 900
+    [1663, 'wide', false], // 1663 - 380 - 384 = 899
+    [1664, 'wide', true], // 900
+    [1280, 'wide', false],
+    [1920, 'wide', true],
+  ])('at %i px on the %s band: beside is %s', (viewportWidth, band, beside) => {
+    expect(placePanelBesideAsk({ viewportWidth, band })).toBe(beside);
+  });
+
+  it('keeps a side-by-side layout until the map is 24px under the line, and not a pixel further', () => {
+    // 1664 wide band = 900px map. Beside already: 876px still holds, 875px does not.
+    expect(placePanelBesideAsk({ viewportWidth: 1640, band: 'wide', wasBeside: true })).toBe(true);
+    expect(placePanelBesideAsk({ viewportWidth: 1639, band: 'wide', wasBeside: true })).toBe(false);
+    // Not beside already: the same 1640 does not tip it over.
+    expect(placePanelBesideAsk({ viewportWidth: 1640, band: 'wide', wasBeside: false })).toBe(false);
+  });
+
+  it('is never beside where there is no dock to be beside (the tablet and phone bands, no band)', () => {
+    expect(placePanelBesideAsk({ viewportWidth: 3000, band: 'tablet' })).toBe(false);
+    expect(placePanelBesideAsk({ viewportWidth: 3000, band: 'phone' })).toBe(false);
+    expect(placePanelBesideAsk({ viewportWidth: 3000, band: null })).toBe(false);
   });
 });
