@@ -144,3 +144,72 @@ tr:last-child td{border-bottom:none}
 .doc .callout p:last-child{margin:0}
 .doc .callout.warn p:last-child{color:var(--ink)}
 .callout.warn .lab{color:var(--poor)}
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   engineering.html only. Everything below is scoped under `.eng` (set on that page's `.doc`), so
+   faq, privacy and terms, which share `.doc`, are unchanged. No serif, no gradients, no icons.
+   Mobile first: the contents list is a row of chips above the article; from 1024px it becomes a
+   sticky right-hand column. The pipeline figure stacks on phones and fans out from 720px.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+.eng-wrap{max-width:1200px}
+.eng-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.eng-toc{margin-bottom:36px}
+.eng-toc .lab{display:block;margin-bottom:12px}
+.eng .eng-toc ol{list-style:none;max-width:none;margin:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.eng .eng-toc li{padding:0}
+.eng-toc a{display:block;font-size:13.5px;line-height:1.4;color:var(--ink-soft);text-decoration:none;border:1px solid var(--rule);border-radius:999px;padding:5px 12px}
+.eng-toc a:hover{color:var(--ink)}
+.eng-toc a[aria-current="true"]{color:var(--ink);border-color:var(--brand)}
+.eng-toc a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* reading measure: prose stays at 68ch; the table and the figure take the whole column */
+.eng-body p,.eng-body ul,.eng-body h3{max-width:68ch}
+.eng-sec + .eng-sec{border-top:1px solid var(--rule);margin-top:48px;padding-top:40px}
+.eng-sec h2{margin-top:0}
+.eng-sec h2[id]{scroll-margin-top:90px}
+@media(min-width:1024px){
+.eng-grid{grid-template-columns:minmax(0,1fr) 220px;gap:64px}
+.eng-body{grid-column:1;grid-row:1}
+.eng-toc{grid-column:2;grid-row:1;position:sticky;top:96px;align-self:start;margin-bottom:0;max-height:calc(100vh - 120px);overflow-y:auto}
+.eng-toc .lab{font-size:11.5px}
+.eng .eng-toc ol{flex-direction:column;flex-wrap:nowrap;gap:2px;border-left:1px solid var(--rule)}
+.eng-toc a{position:relative;font-size:14px;border:0;border-radius:0;padding:5px 0 5px 16px}
+.eng-toc a[aria-current="true"]::before{content:'';position:absolute;left:-1px;top:0;bottom:0;width:2px;background:var(--brand)}
+}
+/* gates table */
+.eng-body table{min-width:760px}
+.eng-body th,.eng-body td{padding:12px 14px;vertical-align:top;border-bottom:1px solid var(--rule)}
+.eng-body th{font-size:11px;letter-spacing:.12em}
+.eng-body td:first-child{min-width:150px}
+.eng-body td:nth-child(4){min-width:260px}
+@media(min-width:1024px){.eng-body td:nth-child(2){white-space:nowrap}}
+/* pipeline figure: steps in a column, joined by a hairline and a small arrowhead */
+.eng .flow{margin:26px 0 30px}
+.eng ol.flow-steps{list-style:none;max-width:none;margin:0 auto;display:block}
+.eng .flow-step{position:relative;max-width:520px;margin:0 auto;padding:14px 16px;background:var(--card);border:1px solid var(--rule-2);border-radius:var(--r);text-align:center}
+.eng .flow-step + .flow-step{margin-top:28px}
+.eng .flow-step + .flow-step::before{content:'';position:absolute;left:50%;top:-28px;height:21px;width:1px;margin-left:-.5px;background:var(--rule-2)}
+.eng .flow-step + .flow-step::after{content:'';position:absolute;left:50%;top:-7px;margin-left:-5px;width:0;height:0;border:5px solid transparent;border-top:6px solid var(--rule-2);border-bottom:0}
+.eng .flow-t{display:block;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}
+.eng .flow-d{display:block;margin-top:4px;font-size:13.5px;line-height:1.5;color:var(--ink-soft)}
+.eng .flow-gate{background:var(--card-2);border-color:var(--ink-dim)}
+.eng .flow-par{max-width:none;background:transparent;border-style:dashed}
+.eng .flow-par > .flow-t{position:relative}
+.eng .flow-lanes{list-style:none;max-width:none;margin:14px 0 0;padding:0 0 0 12px;border-left:2px solid var(--rule-2);display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:left}
+.eng .flow-lane{position:relative;padding:12px 14px;background:var(--card);border:1px solid var(--rule-2);border-radius:var(--r)}
+.eng .flow-lane::before{content:none}
+.eng .flow-note{display:block;margin-top:14px;font-size:13px;line-height:1.5;color:var(--ink-soft)}
+.eng .flow-loop{max-width:520px;margin:24px auto 0;padding-top:14px;border-top:1px dashed var(--rule-2);text-align:center;font-size:13.5px;line-height:1.5;color:var(--ink-soft)}
+.eng .flow figcaption{max-width:520px;margin:12px auto 0;text-align:center;font-size:13px;line-height:1.5;color:var(--ink-soft)}
+@media(min-width:720px){
+/* three lanes side by side: one line down, a bar across the lane centres, a drop into each lane; then the reverse */
+.eng .flow-lanes{position:relative;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:28px 0 0;padding:0;border-left:0}
+.eng .flow-par > .flow-t::after{content:'';position:absolute;left:50%;top:100%;height:14px;width:1px;margin-left:-.5px;background:var(--rule-2)}
+.eng .flow-lanes::before,.eng .flow-lanes::after{content:'';position:absolute;left:calc(16.667% - 4px);right:calc(16.667% - 4px);height:1px;background:var(--rule-2)}
+.eng .flow-lanes::before{top:-14px}
+.eng .flow-lanes::after{bottom:-14px}
+.eng .flow-lane::before,.eng .flow-lane::after{content:'';position:absolute;left:50%;height:14px;width:1px;margin-left:-.5px;background:var(--rule-2)}
+.eng .flow-lane::before{top:-14px}
+.eng .flow-lane::after{bottom:-14px}
+.eng .flow-note{position:relative;margin-top:28px;text-align:center}
+.eng .flow-note::before{content:'';position:absolute;left:50%;top:-14px;height:14px;width:1px;margin-left:-.5px;background:var(--rule-2)}
+}
