@@ -71,6 +71,7 @@ function makeMap({ size = { x: 800, y: 500 } } = {}) {
         handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
       }
     },
+    fire(event) { (handlers.get(event) || []).forEach((fn) => fn()); },
   };
 }
 
@@ -2028,5 +2029,78 @@ describe('MapCallout, the phone card keeps its own layout state (map-place-panel
     const topics = screen.getByTestId('map-callout-topics');
     expect(topics.querySelectorAll('span')).toHaveLength(2);
     expect(topics).not.toHaveTextContent('Topics here');
+  });
+});
+
+describe('MapCallout, the phone card follows the map and survives a bare one', () => {
+  let restore;
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  afterEach(() => restore());
+
+  /** Runs the queued animation frames. */
+  async function flush() {
+    await act(async () => {
+      const run = frames;
+      frames = [];
+      run.forEach((cb) => cb?.());
+    });
+  }
+
+  it('coalesces move, zoom and resize events into ONE repaint on the next animation frame', async () => {
+    await mount();
+    await flush();
+    const project = vi.spyOn(currentMap, 'latLngToContainerPoint');
+    await act(async () => { currentMap.fire('move'); currentMap.fire('zoom'); currentMap.fire('resize'); });
+    expect(frames.filter(Boolean)).toHaveLength(1);
+    expect(project).not.toHaveBeenCalled();
+    await flush();
+    expect(project).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles at once on moveend, taking back a frame already queued', async () => {
+    await mount();
+    await flush();
+    const project = vi.spyOn(currentMap, 'latLngToContainerPoint');
+    await act(async () => { currentMap.fire('move'); });
+    expect(frames.filter(Boolean)).toHaveLength(1);
+    await act(async () => { currentMap.fire('moveend'); });
+    expect(project).toHaveBeenCalledTimes(1);
+    expect(frames.filter(Boolean)).toHaveLength(0);
+  });
+
+  it('cancels a queued frame when it unmounts', async () => {
+    const view = await mount();
+    await flush();
+    await act(async () => { currentMap.fire('move'); });
+    expect(frames.filter(Boolean)).toHaveLength(1);
+    view.unmount();
+    expect(frames.filter(Boolean)).toHaveLength(0);
+  });
+
+  it('draws nothing placed on a map too small to hold it, and nothing on a hidden pane', async () => {
+    currentMap = makeMap({ size: { x: 10, y: 10 } });
+    await mount();
+    expect(screen.getByTestId('map-callout').style.visibility).toBe('hidden');
+    document.body.innerHTML = '';
+    currentMap = makeMap();
+    Object.defineProperty(currentMap.container, 'offsetWidth', { value: 0, configurable: true });
+    await mount();
+    expect(screen.getByTestId('map-callout').style.visibility).toBe('hidden');
+  });
+
+  it('survives a map with no event API, and Zoom to it with no flyTo or zoom reader', async () => {
+    currentMap = { ...makeMap(), on: undefined, flyTo: undefined, getZoom: undefined };
+    await mount();
+    expect(screen.getByTestId('map-callout')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('map-callout-zoom'));
+    expect(screen.getByTestId('map-callout')).toBeInTheDocument();
+  });
+
+  it('Zoom to it floors a zoom reader that reports nothing', async () => {
+    currentMap = { ...makeMap(), getZoom: undefined };
+    currentMap.flyTo = vi.fn();
+    await mount();
+    fireEvent.click(screen.getByTestId('map-callout-zoom'));
+    expect(currentMap.flyTo).toHaveBeenCalledWith([55.6, -1.7], 12.6);
   });
 });
