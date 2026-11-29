@@ -138,7 +138,7 @@ export function WarningFooter({
     <GuideLink
       section={stale ? 'warningsFresh' : 'warnings'}
       label={stale ? 'How fresh Met Office weather warnings are' : 'About Met Office weather warnings'}
-      className="wf-warning-guide"
+      className="wf-warning-guide wf-guide-link--compact"
       testId="warning-guide-link"
     />
   );
@@ -148,7 +148,7 @@ export function WarningFooter({
   return (
     <div
       data-testid="warning-footer"
-      className={`font-mono text-[10px] leading-snug text-plex-text-secondary ${className}`}
+      className={`font-mono text-[10px] leading-snug text-plex-text-muted ${className}`}
     >
       {stale && (
         <p data-testid="warning-stale">
@@ -163,7 +163,7 @@ export function WarningFooter({
           <span data-testid="warning-attribution">
             <a
               data-testid="warning-source-link"
-              className="underline"
+              className="hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2"
               href={href}
               target="_blank"
               rel="noopener noreferrer"

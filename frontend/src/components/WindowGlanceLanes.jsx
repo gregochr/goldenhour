@@ -202,6 +202,9 @@ export default function WindowGlanceLanes({
   const watchedRows = shownWatched.reduce((max, lane) => Math.max(max, lane.row), 0);
   const watchedOffset = warningRows + (footer ? 1 : 0);
   const rowOffset = watchedOffset + watchedRows;
+  // The source line sits in the warnings' own columns; a stale-only footer (no warning shown) keeps the full width.
+  const footerStart = shownWarnings.length > 0 ? Math.min(...shownWarnings.map((lane) => lane.startCol)) : 1;
+  const footerEnd = shownWarnings.length > 0 ? Math.max(...shownWarnings.map((lane) => lane.endCol)) + 1 : -1;
   const list = (
     <ul className="wf-lanes" data-testid={phone ? undefined : 'wf-glance-lanes'}>
       {shownWarnings.map((lane) => (
@@ -217,7 +220,7 @@ export default function WindowGlanceLanes({
         <li
           className="wf-lane-item wf-warnfoot"
           data-testid="wf-warning-lane-footer"
-          style={phone ? undefined : { '--ls': 1, '--le': -1, '--lr': warningRows + 1 }}
+          style={phone ? undefined : { '--ls': footerStart, '--le': footerEnd, '--lr': warningRows + 1 }}
         >
           <WarningFooter
             showAttribution={footer.showAttribution}

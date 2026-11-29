@@ -21,10 +21,18 @@ function ruleBody(selector) {
 }
 
 describe('the warning source line door', () => {
-  it('uses positive vertical margin and a hit area no taller than that margin, so it never reaches a lane or link above', () => {
-    expect(ruleBody('.wf-warning-guide')).toMatch(/margin:\s*4px 0 4px 14px/);
-    expect(ruleBody('.wf-warning-guide')).not.toMatch(/margin:\s*-/);
-    expect(ruleBody('.wf-warning-guide::after')).toMatch(/inset:\s*-4px -10px/);
+  it('is a compact 16px ? with a 24px hit area, no negative margins, an 8px gap to the link', () => {
+    expect(ruleBody('.wf-guide-link--compact')).toMatch(/width:\s*16px/);
+    expect(ruleBody('.wf-guide-link--compact')).toMatch(/height:\s*16px/);
+    expect(ruleBody('.wf-guide-link--compact')).toMatch(/font-size:\s*9px/);
+    expect(ruleBody('.wf-guide-link--compact::after')).toMatch(/inset:\s*-4px/);
+    expect(ruleBody('.wf-warning-guide')).toMatch(/margin-left:\s*8px/);
+    expect(ruleBody('.wf-warning-guide')).not.toMatch(/margin[^;]*-\d/);
+  });
+
+  it('sits in the warnings\' own columns with a tight 1px lift and 7px of air below', () => {
+    expect(ruleBody('.wf-warnfoot')).toMatch(/margin:\s*-1px 0 7px/);
+    expect(ruleBody('.wf-hstrip.wf-hstrip-rows .wf-lanes > .wf-warnfoot')).toBeNull();
   });
 });
 
