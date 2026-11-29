@@ -51,15 +51,20 @@ public class MarineClient {
     /** Open-Meteo hourly timestamp format, UTC (e.g. {@code 2026-07-11T07:00}). */
     private static final DateTimeFormatter HOUR_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
+    private static final int HOURLY_VARIABLES = HOURLY_PARAMS.split(",").length;
+
     private final OpenMeteoMarineApi marineApi;
+    private final OpenMeteoUsage usage;
 
     /**
      * Constructs a {@code MarineClient}.
      *
      * @param marineApi the declarative Open-Meteo Marine HTTP proxy
+     * @param usage     the per-UTC-day weighted call counter
      */
-    public MarineClient(OpenMeteoMarineApi marineApi) {
+    public MarineClient(OpenMeteoMarineApi marineApi, OpenMeteoUsage usage) {
         this.marineApi = marineApi;
+        this.usage = usage;
     }
 
     /**
@@ -77,6 +82,7 @@ public class MarineClient {
     @CircuitBreaker(name = "open-meteo-briefing")
     @RateLimiter(name = "open-meteo")
     public List<OpenMeteoMarineResponse> fetchMarineBatch(List<Point> coords) {
+        usage.record(coords.size(), HOURLY_VARIABLES, FORECAST_DAYS);
         if (coords.size() == 1) {
             Point only = coords.getFirst();
             return Collections.singletonList(
@@ -92,6 +98,11 @@ public class MarineClient {
                     + " for " + coords.size() + " coordinates");
         }
         return responses;
+    }
+
+    /** Logs the day's weighted Open-Meteo total (UTC) at INFO, at the end of a marine refresh. */
+    public void logUsageToday() {
+        usage.logToday();
     }
 
     /**

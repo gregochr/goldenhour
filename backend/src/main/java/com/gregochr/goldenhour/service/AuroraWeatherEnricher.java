@@ -27,15 +27,26 @@ public class AuroraWeatherEnricher {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuroraWeatherEnricher.class);
 
+    private static final String HOURLY_PARAMS = "cloud_cover,temperature_2m,wind_speed_10m,weather_code";
+    private static final int HOURLY_VARIABLES = HOURLY_PARAMS.split(",").length;
+    private static final int FORECAST_DAYS = 3;
+
     private final RestClient restClient;
+    private final OpenMeteoClient openMeteoClient;
+    private final OpenMeteoUsage usage;
 
     /**
      * Constructs the enricher with a shared REST client.
      *
-     * @param restClient shared HTTP client for Open-Meteo calls
+     * @param restClient      shared HTTP client for Open-Meteo calls
+     * @param openMeteoClient the client whose cool-off this enricher respects
+     * @param usage           the per-UTC-day weighted call counter
      */
-    public AuroraWeatherEnricher(RestClient restClient) {
+    public AuroraWeatherEnricher(RestClient restClient, OpenMeteoClient openMeteoClient,
+            OpenMeteoUsage usage) {
         this.restClient = restClient;
+        this.openMeteoClient = openMeteoClient;
+        this.usage = usage;
     }
 
     /**
@@ -43,7 +54,8 @@ public class AuroraWeatherEnricher {
      *
      * @param locations  aurora-eligible locations to enrich
      * @param targetHour UTC hour to sample (e.g. current hour for tonight, ~midnight tomorrow)
-     * @return map from location ID to weather data; missing entries indicate fetch failure
+     * @return map from location ID to weather data; missing entries indicate fetch failure, and the map is
+     *         empty while Open-Meteo is cooling off (nothing is sent)
      */
     public Map<Long, AuroraWeather> fetchWeather(List<LocationEntity> locations,
             ZonedDateTime targetHour) {
@@ -52,6 +64,12 @@ public class AuroraWeatherEnricher {
                 .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
 
         for (LocationEntity loc : locations) {
+            if (openMeteoClient.isCoolingOff()) {
+                LOG.warn("Aurora weather fetch stopped: Open-Meteo is cooling off, {} location(s) not fetched",
+                        locations.size() - result.size());
+                break;
+            }
+            usage.record(1, HOURLY_VARIABLES, FORECAST_DAYS);
             try {
                 WeatherResponse response = restClient.get()
                         .uri(uriBuilder -> uriBuilder
@@ -60,11 +78,10 @@ public class AuroraWeatherEnricher {
                                 .path("/v1/forecast")
                                 .queryParam("latitude", loc.getLat())
                                 .queryParam("longitude", loc.getLon())
-                                .queryParam("hourly",
-                                        "cloud_cover,temperature_2m,wind_speed_10m,weather_code")
+                                .queryParam("hourly", HOURLY_PARAMS)
                                 .queryParam("wind_speed_unit", "ms")
                                 .queryParam("timezone", "UTC")
-                                .queryParam("forecast_days", "3")
+                                .queryParam("forecast_days", FORECAST_DAYS)
                                 .build())
                         .retrieve()
                         .body(WeatherResponse.class);
@@ -79,6 +96,7 @@ public class AuroraWeatherEnricher {
                 LOG.debug("Aurora weather fetch failed for {}: {}", loc.getName(), e.getMessage());
             }
         }
+        usage.logToday();
         return result;
     }
 

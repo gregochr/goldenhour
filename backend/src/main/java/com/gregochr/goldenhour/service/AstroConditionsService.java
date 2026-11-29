@@ -153,6 +153,7 @@ public class AstroConditionsService {
         try {
             List<OpenMeteoForecastResponse> responses =
                     openMeteoClient.fetchForecastBatch(coords);
+            openMeteoClient.logUsageToday();
             Map<String, OpenMeteoForecastResponse> cache = new HashMap<>();
             for (int i = 0; i < keys.size(); i++) {
                 if (responses.get(i) != null) {

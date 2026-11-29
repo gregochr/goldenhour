@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
@@ -83,7 +84,7 @@ class LocationEnrichmentServiceValleyFloorTest {
     @BeforeEach
     void setUp() {
         service = new LocationEnrichmentService(lightPollutionClient, auroraProperties,
-                restClient, openMeteoForecastApi, Runnable::run);
+                restClient, openMeteoForecastApi, usage(), Runnable::run);
     }
 
     @AfterEach

@@ -138,6 +138,7 @@ public class MarineWaveRefreshService {
         }
         LOG.info("Marine wave refresh: {} coastal locations, {} samples persisted",
                 coastal.size(), persisted);
+        marineClient.logUsageToday();
     }
 
     /**

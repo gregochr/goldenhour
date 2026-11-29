@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
@@ -23,7 +24,7 @@ class MarineClientMissingDataTest {
     private static final LocalDateTime FROM = LocalDateTime.of(2026, 12, 10, 10, 0);
     private static final LocalDateTime TO = LocalDateTime.of(2026, 12, 10, 12, 0);
 
-    private final MarineClient client = new MarineClient(mock(OpenMeteoMarineApi.class));
+    private final MarineClient client = new MarineClient(mock(OpenMeteoMarineApi.class), usage());
 
     private static OpenMeteoMarineResponse withHourly(OpenMeteoMarineResponse.Hourly hourly) {
         OpenMeteoMarineResponse response = new OpenMeteoMarineResponse();

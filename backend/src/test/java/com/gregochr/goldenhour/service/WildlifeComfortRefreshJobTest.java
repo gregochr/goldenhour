@@ -155,7 +155,8 @@ class WildlifeComfortRefreshJobTest {
         verify(openMeteoClient).fetchForecastBriefingBatch(coords.capture());
         assertThat(coords.getValue()).hasSize(1);
         assertThat(coords.getValue().getFirst()).containsExactly(54.65, -1.70);
-        // One forecast request and nothing else — in particular no air-quality call.
+        // One forecast request, the day's usage line and nothing else — in particular no air-quality call.
+        verify(openMeteoClient).logUsageToday();
         verifyNoMoreInteractions(openMeteoClient);
 
         ArgumentCaptor<List<ForecastEvaluationEntity>> rows = ArgumentCaptor.captor();

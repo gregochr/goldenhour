@@ -233,6 +233,7 @@ public class OpenMeteoService {
             airQualities = new ArrayList<>(java.util.Collections.nCopies(coords.size(), null));
         }
 
+        openMeteoClient.logUsageToday();
         Map<String, WeatherExtractionResult> cache = new LinkedHashMap<>();
         int nullCount = 0;
         for (int i = 0; i < coords.size(); i++) {

@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -65,7 +66,7 @@ class OpenMeteoClientSnowStateTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper(), builder.build(), null);
+        client = new OpenMeteoClient(forecastApi, airQualityApi, new ObjectMapper(), usage(), builder.build(), null);
         client.interChunkDelayMs = 0;
         client.elapsedClockMs = () -> T0;
     }

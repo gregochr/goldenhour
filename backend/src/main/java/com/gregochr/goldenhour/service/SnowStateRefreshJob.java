@@ -216,6 +216,7 @@ public class SnowStateRefreshJob {
         jobRunService.completeRun(jobRun, fetched, failed, dates);
         LOG.info("Snow state refresh complete — {} of {} point(s) fetched, {} slot row(s) written",
                 fetched, total, written);
+        openMeteoClient.logUsageToday();
         SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, total),
                 fetched + " of " + SchedulerFireOutcome.count(total, "point", "points") + " fetched · "
                         + SchedulerFireOutcome.count(written, "row", "rows") + " written");

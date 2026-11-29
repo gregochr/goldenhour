@@ -137,15 +137,20 @@ public class OpenMeteoClient {
     /** Days per snow fetch point (7 past plus 7 forecast), for the weighted cost. */
     private static final int SNOW_STATE_DAYS = 14;
 
-    /** Open-Meteo's weighting: variables per call, and days per call, beyond which a call counts for more. */
-    private static final double COST_VARIABLES_PER_CALL = 10.0;
-    private static final double COST_DAYS_PER_CALL = 14.0;
+    /** Hourly variables in the single-point forecast and air-quality requests, for the usage count. */
+    private static final int FORECAST_VARIABLES = FORECAST_PARAMS.split(",").length;
+
+    /** Days Open-Meteo returns when {@code forecast_days} is not sent. */
+    private static final int DEFAULT_FORECAST_DAYS = 7;
 
     /** The elevation token Open-Meteo reads as "use the model's own cell height". */
     private static final String ELEVATION_MODEL_CELL = "nan";
 
     /** Comma-separated hourly air quality parameters requested from Open-Meteo. */
     static final String AIR_QUALITY_PARAMS = "pm2_5,dust,aerosol_optical_depth";
+
+    /** Hourly variables in the air-quality requests, for the usage count. */
+    private static final int AIR_QUALITY_VARIABLES = AIR_QUALITY_PARAMS.split(",").length;
 
     /**
      * Maximum number of coordinate pairs per Open-Meteo batch request.
@@ -258,6 +263,9 @@ public class OpenMeteoClient {
      */
     private volatile CoolOff coolOff;
 
+    /** Counts every weighted call actually sent, per UTC day. */
+    private final OpenMeteoUsage usage;
+
     /**
      * Time source for the pressure-level fetch budget, in milliseconds. Overridable in unit tests;
      * production code always reads the wall clock.
@@ -291,11 +299,12 @@ public class OpenMeteoClient {
      * @param forecastApi   proxy for the Open-Meteo forecast endpoint
      * @param airQualityApi proxy for the Open-Meteo air quality endpoint
      * @param objectMapper  Jackson object mapper for batch response parsing
+     * @param usage         the per-UTC-day weighted call counter
      */
     @org.springframework.beans.factory.annotation.Autowired
     public OpenMeteoClient(OpenMeteoForecastApi forecastApi, OpenMeteoAirQualityApi airQualityApi,
-            ObjectMapper objectMapper) {
-        this(forecastApi, airQualityApi, objectMapper,
+            ObjectMapper objectMapper, OpenMeteoUsage usage) {
+        this(forecastApi, airQualityApi, objectMapper, usage,
                 RestClient.builder().baseUrl("https://api.open-meteo.com")
                         .requestFactory(batchRequestFactory()).build(),
                 RestClient.builder().baseUrl("https://air-quality-api.open-meteo.com")
@@ -306,8 +315,9 @@ public class OpenMeteoClient {
      * Package-private constructor for unit tests, allowing mock RestClients for batch methods.
      */
     OpenMeteoClient(OpenMeteoForecastApi forecastApi, OpenMeteoAirQualityApi airQualityApi,
-            ObjectMapper objectMapper, RestClient forecastRestClient,
+            ObjectMapper objectMapper, OpenMeteoUsage usage, RestClient forecastRestClient,
             RestClient airQualityRestClient) {
+        this.usage = usage;
         this.forecastApi = forecastApi;
         this.airQualityApi = airQualityApi;
         this.objectMapper = objectMapper;
@@ -327,6 +337,7 @@ public class OpenMeteoClient {
     @RateLimiter(name = "open-meteo")
     public OpenMeteoForecastResponse fetchForecast(double lat, double lon) {
         requireNoCoolOff();
+        usage.record(1, FORECAST_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             return forecastApi.getForecast(lat, lon, FORECAST_PARAMS, "ms", "UTC");
         } catch (RuntimeException e) {
@@ -347,6 +358,7 @@ public class OpenMeteoClient {
     @RateLimiter(name = "open-meteo")
     public OpenMeteoAirQualityResponse fetchAirQuality(double lat, double lon) {
         requireNoCoolOff();
+        usage.record(1, AIR_QUALITY_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             return airQualityApi.getAirQuality(lat, lon, AIR_QUALITY_PARAMS, "UTC");
         } catch (RuntimeException e) {
@@ -541,8 +553,7 @@ public class OpenMeteoClient {
 
     /** Open-Meteo's weighting of one snow fetch point: {@code max(1, variables/10 x max(1, days/14))}. */
     static double snowStatePointCost() {
-        return Math.max(1.0, SNOW_STATE_VARIABLES / COST_VARIABLES_PER_CALL
-                * Math.max(1.0, SNOW_STATE_DAYS / COST_DAYS_PER_CALL));
+        return OpenMeteoUsage.weight(SNOW_STATE_VARIABLES, SNOW_STATE_DAYS);
     }
 
     /** True when {@code e} is a 429 naming concurrent requests. */
@@ -1027,6 +1038,7 @@ public class OpenMeteoClient {
                 .map(c -> String.valueOf(c[1])).collect(Collectors.joining(","));
 
         requireNoCoolOff();
+        usage.record(coords.size(), AIR_QUALITY_VARIABLES, DEFAULT_FORECAST_DAYS);
         LOG.debug("Open-Meteo batch air-quality chunk: {} points", coords.size());
         String json;
         try {
@@ -1157,6 +1169,8 @@ public class OpenMeteoClient {
                 .map(c -> String.valueOf(c[1])).collect(Collectors.joining(","));
 
         requireNoCoolOff();
+        usage.record(coords.size(), hourlyParams.split(",").length,
+                DEFAULT_FORECAST_DAYS + (pastDays == null ? 0 : pastDays));
         LOG.debug("Open-Meteo batch forecast chunk: {} points, params={}",
                 coords.size(), hourlyParams.substring(0, Math.min(30, hourlyParams.length())) + "...");
         String json;
@@ -1213,6 +1227,13 @@ public class OpenMeteoClient {
         if (active != null) {
             throw new OpenMeteoCoolOffException(active.reason(), Instant.ofEpochMilli(active.untilMs()));
         }
+    }
+
+    /**
+     * Logs the day's weighted Open-Meteo total (UTC) at INFO; called at the end of each fetching job or phase.
+     */
+    public void logUsageToday() {
+        usage.logToday();
     }
 
     /**

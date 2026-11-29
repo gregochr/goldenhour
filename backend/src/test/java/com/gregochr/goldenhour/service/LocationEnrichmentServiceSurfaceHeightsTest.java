@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -63,7 +64,7 @@ class LocationEnrichmentServiceSurfaceHeightsTest {
     @BeforeEach
     void setUp() {
         service = new LocationEnrichmentService(lightPollutionClient, auroraProperties,
-                restClient, openMeteoForecastApi, Runnable::run);
+                restClient, openMeteoForecastApi, usage(), Runnable::run);
     }
 
     private static List<double[]> points(int count) {
