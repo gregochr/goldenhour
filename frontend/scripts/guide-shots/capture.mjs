@@ -5,7 +5,7 @@
 //   bash scripts/e2e-smoke-backend.sh &                                  # seeded backend on :8083, fake key, no network
 //   VITE_API_TARGET=http://127.0.0.1:8083 npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
 //   node scripts/guide-shots/capture.mjs [shot-name ...]                 # no names = every shot
-// Needs `cwebp` on the PATH. Writes the webp files in place (same names, so the pages are untouched) and PNG copies
+// Needs `cwebp` (libwebp), found by absolute path: $CWEBP (absolute) or /opt/homebrew/bin, /usr/local/bin, /usr/bin. Writes the webp files in place (same names, so the pages are untouched) and PNG copies
 // to $GUIDE_SHOTS_TMP (default /tmp/guide-shots). Never touches landing/field-*.webp (genuine photographs).
 //
 // The seeded backend has no hot topics, tide curve, aurora alert or written summaries, so mock-data.mjs layers
@@ -24,6 +24,25 @@ const LANDING = path.resolve(here, '../../../landing');
 const TMP = process.env.GUIDE_SHOTS_TMP || path.join(os.tmpdir(), 'guide-shots');
 fs.mkdirSync(TMP, { recursive: true });
 
+/** Resolves cwebp to an absolute path (no PATH lookup): $CWEBP if set, else the first standard install location. */
+function resolveCwebp() {
+  const fromEnv = process.env.CWEBP;
+  if (fromEnv) {
+    if (!path.isAbsolute(fromEnv)) {
+      console.error(`CWEBP must be an absolute path, got "${fromEnv}".`);
+      process.exit(1);
+    }
+    return fromEnv;
+  }
+  const found = ['/opt/homebrew/bin/cwebp', '/usr/local/bin/cwebp', '/usr/bin/cwebp'].find((p) => fs.existsSync(p));
+  if (!found) {
+    console.error('cwebp not found: install libwebp (e.g. `brew install webp`) or set CWEBP to its absolute path.');
+    process.exit(1);
+  }
+  return found;
+}
+const CWEBP_PATH = resolveCwebp();
+
 const wanted = process.argv.slice(2);
 const browser = await launch();
 const ctx = { browser, openSession, M, LANDING, TMP, save };
@@ -39,7 +58,7 @@ async function save(page, name, clip, { file, size, quality = 80, pad = null } =
   const out = path.join(LANDING, file || `guide/shots/${name}.webp`);
   const args = ['-quiet', '-q', String(quality), '-m', '6'];
   if (size) args.push('-resize', String(size[0]), String(size[1]));
-  execFileSync('cwebp', [...args, png, '-o', out]);
+  execFileSync(CWEBP_PATH, [...args, png, '-o', out]);
   console.log(`${name}: ${fs.statSync(out).size} bytes`);
 }
 
