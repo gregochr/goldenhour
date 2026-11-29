@@ -68,10 +68,10 @@ describe('the type and radius scale as Tailwind utilities', () => {
   });
 
   // U6: Tailwind's own names, remapped onto the scale so ~700 call sites needed no edit.
-  it('remaps text-xs to 12.5px with its leading pinned to 16px', async () => {
+  it('remaps text-xs to 12.5px with a unitless 16/12.5 leading (16px on the element)', async () => {
     const css = await build(['text-xs']);
     expect(css).toContain('--text-xs: 12.5px;');
-    expect(css).toContain('--text-xs--line-height: 16px;');
+    expect(css).toContain('--text-xs--line-height: calc(16 / 12.5);');
     expect(rule(css, '.text-xs')).toBe(
       'font-size: var(--text-xs); line-height: var(--tw-leading, var(--text-xs--line-height));',
     );
