@@ -134,6 +134,7 @@ public class BriefingWeatherLoader {
                 int populated = (int) responses.stream().filter(r -> r != null).count();
                 LOG.info("Briefing weather fetch complete: {}/{} forecasts returned ({}ms)",
                         populated, coords.size(), durationMs);
+                openMeteoClient.logUsageToday();
                 boolean complete = populated == coords.size();
                 jobRunService.logApiCall(jobRun.getId(),
                         ServiceName.OPEN_METEO_FORECAST,

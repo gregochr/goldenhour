@@ -10,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpMethod;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -26,7 +27,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -43,11 +48,48 @@ class AuroraWeatherEnricherTest {
     @Mock
     private RestClient restClient;
 
+    @Mock
+    private OpenMeteoClient openMeteoClient;
+
+    private OpenMeteoUsage usage;
+
     private AuroraWeatherEnricher enricher;
 
     @BeforeEach
     void setUp() {
-        enricher = new AuroraWeatherEnricher(restClient);
+        usage = usage();
+        enricher = new AuroraWeatherEnricher(restClient, openMeteoClient, usage);
+    }
+
+    @Test
+    @DisplayName("While Open-Meteo is cooling off nothing is sent and the result is empty")
+    void coolingOff_sendsNothing() {
+        when(openMeteoClient.isCoolingOff()).thenReturn(true);
+        ZonedDateTime target = ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.HOURS);
+
+        Map<Long, AuroraWeatherEnricher.AuroraWeather> result = enricher.fetchWeather(
+                List.of(location(1L, "Kielder", 55.2, -2.6), location(2L, "Bamburgh", 55.6, -1.7)), target);
+
+        assertThat(result).isEmpty();
+        verifyNoInteractions(restClient);
+        assertThat(usage.used()).isZero();
+    }
+
+    @Test
+    @DisplayName("Each request sent counts once: 4 variables over 3 days weigh 1 per location")
+    void eachRequestSent_isCounted() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(ExpectedCount.times(2), requestTo(containsString("api.open-meteo.com")))
+                .andRespond(withSuccess());
+        AuroraWeatherEnricher realEnricher = new AuroraWeatherEnricher(builder.build(), openMeteoClient, usage);
+        ZonedDateTime target = ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.HOURS);
+
+        realEnricher.fetchWeather(
+                List.of(location(1L, "Kielder", 55.2, -2.6), location(2L, "Bamburgh", 55.6, -1.7)), target);
+
+        server.verify();
+        assertThat(usage.used()).isEqualTo(2.0);
     }
 
     @Test
@@ -182,7 +224,8 @@ class AuroraWeatherEnricherTest {
     void requestIncludesWindSpeedUnitMs() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        AuroraWeatherEnricher realEnricher = new AuroraWeatherEnricher(builder.build());
+        AuroraWeatherEnricher realEnricher =
+                new AuroraWeatherEnricher(builder.build(), mock(OpenMeteoClient.class), usage());
 
         // Assert both the singular spelling is present AND the plural typo is absent (the whole
         // point of this test), mirroring the original contains/doesNotContain pair.
@@ -203,7 +246,8 @@ class AuroraWeatherEnricherTest {
     void requestUsesForecastDays3() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        AuroraWeatherEnricher realEnricher = new AuroraWeatherEnricher(builder.build());
+        AuroraWeatherEnricher realEnricher =
+                new AuroraWeatherEnricher(builder.build(), mock(OpenMeteoClient.class), usage());
 
         server.expect(requestTo(containsString("api.open-meteo.com")))
                 .andExpect(method(HttpMethod.GET))
@@ -261,7 +305,7 @@ class AuroraWeatherEnricherTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo(containsString("api.open-meteo.com")))
                 .andRespond(withSuccess(json, org.springframework.http.MediaType.APPLICATION_JSON));
-        return new AuroraWeatherEnricher(builder.build());
+        return new AuroraWeatherEnricher(builder.build(), mock(OpenMeteoClient.class), usage());
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────

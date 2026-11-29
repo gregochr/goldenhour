@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.client.OpenMeteoForecastApi;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.service.OpenMeteoClient;
+import com.gregochr.goldenhour.service.OpenMeteoUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.time.Clock;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -254,11 +256,12 @@ class OpenMeteoBatchUriContractTest {
         try {
             Constructor<OpenMeteoClient> constructor = OpenMeteoClient.class.getDeclaredConstructor(
                     OpenMeteoForecastApi.class, OpenMeteoAirQualityApi.class, ObjectMapper.class,
-                    RestClient.class, RestClient.class);
+                    OpenMeteoUsage.class, RestClient.class, RestClient.class);
             constructor.setAccessible(true);
             OpenMeteoClient created = constructor.newInstance(
                     mock(OpenMeteoForecastApi.class), mock(OpenMeteoAirQualityApi.class),
-                    new ObjectMapper(), forecastRestClient, airQualityRestClient);
+                    new ObjectMapper(), new OpenMeteoUsage(Clock.systemUTC()),
+                    forecastRestClient, airQualityRestClient);
             Field delay = OpenMeteoClient.class.getDeclaredField("interChunkDelayMs");
             delay.setAccessible(true);
             delay.setLong(created, 0L);

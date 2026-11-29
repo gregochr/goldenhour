@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -24,7 +25,7 @@ import static org.mockito.Mockito.when;
  */
 class MarineClientTest {
 
-    private final MarineClient client = new MarineClient(mock(OpenMeteoMarineApi.class));
+    private final MarineClient client = new MarineClient(mock(OpenMeteoMarineApi.class), usage());
 
     private static OpenMeteoMarineResponse response(List<String> times, List<Double> waveHeights,
             List<Double> swell, List<Integer> directions) {
@@ -250,7 +251,7 @@ class MarineClientTest {
                 "wave_height,swell_wave_height,wave_direction,wave_period,swell_wave_period", "UTC", 7))
                 .thenReturn(List.of(first, second));
 
-        List<OpenMeteoMarineResponse> result = new MarineClient(api).fetchMarineBatch(
+        List<OpenMeteoMarineResponse> result = new MarineClient(api, usage()).fetchMarineBatch(
                 List.of(new MarineClient.Point(55.6, -1.7), new MarineClient.Point(54.9, -1.35)));
 
         assertThat(result).containsExactly(first, second);
@@ -266,7 +267,7 @@ class MarineClientTest {
                 .thenReturn(only);
 
         List<OpenMeteoMarineResponse> result =
-                new MarineClient(api).fetchMarineBatch(List.of(new MarineClient.Point(55.6, -1.7)));
+                new MarineClient(api, usage()).fetchMarineBatch(List.of(new MarineClient.Point(55.6, -1.7)));
 
         assertThat(result).containsExactly(only);
     }
@@ -279,7 +280,7 @@ class MarineClientTest {
                 "wave_height,swell_wave_height,wave_direction,wave_period,swell_wave_period", "UTC", 7))
                 .thenReturn(List.of(new OpenMeteoMarineResponse()));
 
-        assertThatThrownBy(() -> new MarineClient(api).fetchMarineBatch(
+        assertThatThrownBy(() -> new MarineClient(api, usage()).fetchMarineBatch(
                 List.of(new MarineClient.Point(55.6, -1.7), new MarineClient.Point(54.9, -1.35))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("1 responses for 2 coordinates");
@@ -293,7 +294,7 @@ class MarineClientTest {
                 "wave_height,swell_wave_height,wave_direction,wave_period,swell_wave_period", "UTC", 7))
                 .thenReturn(null);
 
-        assertThatThrownBy(() -> new MarineClient(api).fetchMarineBatch(
+        assertThatThrownBy(() -> new MarineClient(api, usage()).fetchMarineBatch(
                 List.of(new MarineClient.Point(55.6, -1.7), new MarineClient.Point(54.9, -1.35))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no body");

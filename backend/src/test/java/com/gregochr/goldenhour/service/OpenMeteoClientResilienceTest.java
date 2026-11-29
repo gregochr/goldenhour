@@ -49,6 +49,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -95,7 +96,7 @@ class OpenMeteoClientResilienceTest {
         }
 
         OpenMeteoClient client(RestClient mockClient, List<Long> sleeps) {
-            OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(),
+            OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(), usage(),
                     forecast ? mockClient : null, forecast ? null : mockClient);
             client.interChunkDelayMs = INTER_CHUNK_MS;
             client.rateLimitBackoffMs = RATE_LIMIT_MS;
@@ -763,7 +764,7 @@ class OpenMeteoClientResilienceTest {
     @Test
     @DisplayName("the default sleeper really waits for the requested time")
     void defaultSleeper_waits() {
-        OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(), null, null);
+        OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(), usage(), null, null);
         long start = System.nanoTime();
 
         client.sleeper.accept(60);
@@ -774,7 +775,7 @@ class OpenMeteoClientResilienceTest {
     @Test
     @DisplayName("the default sleeper keeps the thread's interrupt flag when it is interrupted mid-sleep")
     void defaultSleeper_restoresInterruptFlag() {
-        OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(), null, null);
+        OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(), usage(), null, null);
         Thread.currentThread().interrupt();
         try {
             client.sleeper.accept(10_000);
@@ -789,7 +790,7 @@ class OpenMeteoClientResilienceTest {
     @DisplayName("a concurrent-requests refusal on fetchAirQuality starts a cool-off the next call hits")
     void singleAirQualityCall_refusalStartsCoolOff() {
         OpenMeteoAirQualityApi airApi = mock(OpenMeteoAirQualityApi.class);
-        OpenMeteoClient client = new OpenMeteoClient(null, airApi, new ObjectMapper(), null, null);
+        OpenMeteoClient client = new OpenMeteoClient(null, airApi, new ObjectMapper(), usage(), null, null);
         client.elapsedClockMs = () -> T0;
         when(airApi.getAirQuality(54.77, -1.57, OpenMeteoClient.AIR_QUALITY_PARAMS, "UTC"))
                 .thenThrow(tooManyRequests(CONCURRENT_BODY));
@@ -805,7 +806,7 @@ class OpenMeteoClientResilienceTest {
     @Test
     @DisplayName("rate-limiter logging is harmless without a registry and logs a WARN on rejection with one")
     void rateLimiterLogging_warnsOnRejection() {
-        OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(), null, null);
+        OpenMeteoClient client = new OpenMeteoClient(null, null, new ObjectMapper(), usage(), null, null);
         client.registerRateLimiterEventLogging();
 
         RateLimiterRegistry registry = RateLimiterRegistry.of(RateLimiterConfig.custom()

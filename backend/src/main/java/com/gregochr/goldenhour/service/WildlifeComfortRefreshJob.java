@@ -201,6 +201,7 @@ public class WildlifeComfortRefreshJob {
         jobRunService.completeRun(jobRun, succeeded, failed, dates);
         LOG.info("Wildlife comfort refresh complete — {} hide(s), {} location-date(s) written, {} failed",
                 hides.size(), succeeded, failed);
+        openMeteoClient.logUsageToday();
         SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, succeeded + failed),
                 SchedulerFireOutcome.count(hides.size(), "hide", "hides") + " · " + succeeded + " of "
                         + (succeeded + failed) + " days written");

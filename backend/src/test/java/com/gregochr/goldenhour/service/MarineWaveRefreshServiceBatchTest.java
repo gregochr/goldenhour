@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static com.gregochr.goldenhour.service.OpenMeteoUsageTestSupport.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -92,7 +93,7 @@ class MarineWaveRefreshServiceBatchTest {
 
     @BeforeEach
     void setUp() {
-        service = new MarineWaveRefreshService(new MarineClient(marineApi), marineWaveRepository, solarService,
+        service = new MarineWaveRefreshService(new MarineClient(marineApi, usage()), marineWaveRepository, solarService,
                 tideExtremeRepository, highWaterWriter, jobRunService, Clock.fixed(NOW, ZoneOffset.UTC),
                 new BigSeasProperties());
     }

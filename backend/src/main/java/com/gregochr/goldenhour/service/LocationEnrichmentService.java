@@ -73,10 +73,17 @@ public class LocationEnrichmentService {
 
     private static final double MAX_ELEVATION_M = 1500.0;
 
+    /** Hourly variables in the minimal grid-cell and valley-floor-cell forecast requests ({@code temperature_2m}). */
+    private static final int GRID_CELL_VARIABLES = 1;
+
+    /** Days Open-Meteo returns when {@code forecast_days} is not sent. */
+    private static final int DEFAULT_FORECAST_DAYS = 7;
+
     private final LightPollutionClient lightPollutionClient;
     private final AuroraProperties auroraProperties;
     private final RestClient restClient;
     private final OpenMeteoForecastApi openMeteoForecastApi;
+    private final OpenMeteoUsage usage;
     private final Executor forecastExecutor;
 
     /**
@@ -86,17 +93,20 @@ public class LocationEnrichmentService {
      * @param auroraProperties     aurora config containing the light pollution API key
      * @param restClient           shared REST client for the Open-Meteo elevation API
      * @param openMeteoForecastApi typed proxy for the Open-Meteo forecast API
+     * @param usage                the per-UTC-day weighted call counter
      * @param forecastExecutor     virtual-thread executor for the parallel enrichment fan-out
      */
     public LocationEnrichmentService(LightPollutionClient lightPollutionClient,
                                      AuroraProperties auroraProperties,
                                      RestClient restClient,
                                      OpenMeteoForecastApi openMeteoForecastApi,
+                                     OpenMeteoUsage usage,
                                      Executor forecastExecutor) {
         this.lightPollutionClient = lightPollutionClient;
         this.auroraProperties = auroraProperties;
         this.restClient = restClient;
         this.openMeteoForecastApi = openMeteoForecastApi;
+        this.usage = usage;
         this.forecastExecutor = forecastExecutor;
     }
 
@@ -178,6 +188,7 @@ public class LocationEnrichmentService {
      */
     @SuppressWarnings("unchecked")
     private Integer fetchElevation(double latitude, double longitude) {
+        usage.record(1, 0, 0);
         try {
             Map<String, Object> response = restClient.get()
                     .uri(ELEVATION_URL, latitude, longitude)
@@ -214,6 +225,7 @@ public class LocationEnrichmentService {
      * @return [gridLat, gridLng] array, or null on failure
      */
     public double[] fetchGridCell(double latitude, double longitude) {
+        usage.record(1, GRID_CELL_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             OpenMeteoForecastResponse response = openMeteoForecastApi.getForecast(
                     latitude, longitude, "temperature_2m", "ms", "UTC");
@@ -296,6 +308,7 @@ public class LocationEnrichmentService {
             throw new IllegalArgumentException("Elevation must be between -50 and 1500 metres");
         }
         OpenMeteoForecastResponse response;
+        usage.record(1, GRID_CELL_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             response = openMeteoForecastApi.getForecastAtElevation(
                     lat, lon, "temperature_2m", "ms", "UTC", elevation);
@@ -353,6 +366,7 @@ public class LocationEnrichmentService {
     private List<Double> fetchElevations(List<double[]> points) {
         String lats = joinCoordinates(points, 0);
         String lons = joinCoordinates(points, 1);
+        usage.record(points.size(), 0, 0);
         try {
             Map<String, Object> response = restClient.get()
                     .uri(ELEVATION_URL, lats, lons)
