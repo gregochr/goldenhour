@@ -11,44 +11,43 @@ import { allSwallowed, noneSwallowed, typeKeys } from './askTypeaheadHelpers.js'
 import { cancelAskTypeahead } from '../utils/askTypeahead.js';
 
 /**
- * Keys typed between pressing the Ask field and the lazy surface focusing its input are kept. The chunks are
- * held pending (a `vi.mock` factory that waits on a gate), so the gap is exactly what the tests type into.
- * Each chunk loads once per file: the dock first, the sheet second.
+ * Keys typed between pressing the Ask field and the lazy surface focusing its input are kept. Each surface
+ * is wrapped in a component that suspends on a gate re-armed per test, so the gap before the dock or sheet
+ * mounts is exactly what the tests type into (a `vi.mock` chunk gate would only work once per file).
  */
 const g = vi.hoisted(() => {
   const gate = () => {
-    let resolve;
-    const promise = new Promise((r) => { resolve = r; });
-    return { promise, resolve };
+    const held = { done: false };
+    held.promise = new Promise((r) => { held.resolve = () => { held.done = true; r(); }; });
+    return held;
   };
-  return { sheet: gate(), dock: gate() };
+  return { gate, sheet: gate(), dock: gate() };
 });
 
-vi.mock('../components/ask/AskSheet.jsx', async () => {
-  await g.sheet.promise;
-  return vi.importActual('../components/ask/AskSheet.jsx');
-});
-vi.mock('../components/ask/AskDock.jsx', async () => {
-  await g.dock.promise;
-  return vi.importActual('../components/ask/AskDock.jsx');
-});
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getReady: vi.fn(),
-  ask: vi.fn(),
-  getAskSettings: vi.fn(),
-}));
+/** Wraps a real surface so it mounts only once its gate has resolved. */
+async function gated(path, gateName) {
+  const actual = await vi.importActual(path);
+  const Actual = actual.default;
+  function Gated(props) {
+    // Throwing the promise is what `lazy` does: the surface is absent until the gate opens.
+    if (!g[gateName].done) throw g[gateName].promise;
+    return <Actual {...props} />;
+  }
+  return { ...actual, default: Gated };
+}
+vi.mock('../components/ask/AskSheet.jsx', () => gated('../components/ask/AskSheet.jsx', 'sheet'));
+vi.mock('../components/ask/AskDock.jsx', () => gated('../components/ask/AskDock.jsx', 'dock'));
+vi.mock('../api/almanacApi.js', () => import('./askTypeaheadHelpers.js').then((m) => m.almanacMock()));
+vi.mock('../api/askApi.js', async (importOriginal) => (
+  (await import('./askTypeaheadHelpers.js')).askApiMock(await importOriginal())
+));
 import { getAskSettings, getReady } from '../api/askApi.js';
 
 const QUESTION = 'Best sunset tonight';
 
 beforeEach(() => {
+  g.sheet = g.gate();
+  g.dock = g.gate();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   localStorage.clear();
@@ -59,6 +58,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   cancelAskTypeahead();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   resetViewport();
   document.querySelectorAll('[data-foreign-dialog]').forEach((node) => node.remove());
@@ -115,6 +115,21 @@ describe('keys typed while the chunk loads', () => {
     await act(async () => {});
     fireEvent.click(field);
     expect(noneSwallowed(typeKeys('abc'))).toBe(true);
+  });
+
+  it('the / shortcut keeps the keys typed after it while the dock loads', async () => {
+    renderAskShell({ width: 1280 });
+    await screen.findByTestId('ask-field');
+    await act(async () => {});
+
+    typeKeys('/');
+    expect(screen.queryByTestId('ask-dock')).toBeNull();
+    expect(allSwallowed(typeKeys(QUESTION))).toBe(true);
+
+    await act(async () => { g.dock.resolve(); });
+    const input = await screen.findByTestId('ask-input');
+    expect(input).toHaveValue(QUESTION);
+    expect(input).toHaveFocus();
   });
 
   it('prefetches on hover and focus of the field, and swallows nothing', async () => {
