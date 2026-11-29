@@ -174,7 +174,7 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   `MapPlacePanel` runs it **once per newly selected place** (keyed on the place's id), with `panelWidth = min(384, size.x / 2)`
   computed (never read), obstacles = the right-hand controls at their RESTING positions (width and height from the live box, the
   horizontal place computed from the stylesheet's `right` offset plus the panel, so a pick inside the 350ms slide never reads a
-  half-way rect). It is held, not spent, on a zero-width container or while a door's fly is in flight (`flyInFlightRef`), and
+  half-way rect), each inflated by 24px (the ring's radius and a gap) before the test so a ring never sits against a control. It is held, not spent, on a zero-width container or while a door's fly is in flight (`flyInFlightRef`), and
   runs on the map's next `moveend`/`resize` or when the container shows (a ResizeObserver). A door's own fly aims half the
   panel's width to the right of the place (`FlyToController`'s `placePanelOpen`) so it lands in the clear centre. It
   stamps `ownCameraMoveRef` (`onProgrammaticMove`) so the tide upsell does not close on our own move. Never on a re-render, a

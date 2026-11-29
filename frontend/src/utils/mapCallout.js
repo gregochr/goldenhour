@@ -19,6 +19,9 @@ export const PLACE_PANEL_MAX_WIDTH = 384;
 /** How close to a map edge a selected place may sit before the map pans it clear, px. */
 export const PLACE_PANEL_EDGE = 60;
 
+/** How far an obstacle is inflated before the "is the place under it" test: the ring's radius plus a gap, px. */
+export const PLACE_PANEL_OBSTACLE_MARGIN = 24;
+
 /**
  * The docked panel's width on a map pane of the given width: 384px, never more than half the pane, so a 640px tablet
  * keeps half its map. The same figure the stylesheet's {@code min(384px, 50%)} resolves to.
@@ -72,11 +75,13 @@ export function panelFitPadding(padding, panelPx) {
  * @param {Array<{left: number, top: number, right: number, bottom: number}>} [args.obstacles] rects (container
  *        pixels, in their FINAL positions) the point must not sit under: the right-hand controls
  * @param {number} [args.edge] the margin kept clear on every side, px
+ * @param {number} [args.obstacleMargin] how far each obstacle is inflated before the test (the ring's radius and a gap,
+ *        so a ring never sits against a control), px
  * @returns {?[number, number]} the offset to pass to {@code map.panBy} (the view moves by it, so the content moves by
  *          its negative), or null when the map should not move
  */
 export function placePanelPan({
-  point, size, panelWidth, obstacles = [], edge = PLACE_PANEL_EDGE,
+  point, size, panelWidth, obstacles = [], edge = PLACE_PANEL_EDGE, obstacleMargin = PLACE_PANEL_OBSTACLE_MARGIN,
 }) {
   const left = edge;
   const top = edge;
@@ -84,7 +89,8 @@ export function placePanelPan({
   const bottom = size.y - edge;
   const inClear = point.x >= left && point.x <= right && point.y >= top && point.y <= bottom;
   const underObstacle = (Array.isArray(obstacles) ? obstacles : []).some((o) => o
-    && point.x >= o.left && point.x <= o.right && point.y >= o.top && point.y <= o.bottom);
+    && point.x >= o.left - obstacleMargin && point.x <= o.right + obstacleMargin
+    && point.y >= o.top - obstacleMargin && point.y <= o.bottom + obstacleMargin);
   if (inClear && !underObstacle) return null;
   // Leaflet's `panBy(offset)` moves the VIEW by `offset`, so the content moves by the opposite: the offset that brings
   // `point` to the centre is `point - centre`.

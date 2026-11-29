@@ -389,8 +389,27 @@ describe('placePanelPan', () => {
     expect(landsAt({ x: 300, y: 100 }, offset)).toEqual({ x: 308, y: 300 });
   });
 
-  it('does not pan a place beside an obstacle, and ignores empty entries', () => {
-    expect(pan({ x: 300, y: 130 }, { obstacles: [null, control] })).toBeNull();
+  it('does not pan a place well beside an obstacle, and ignores empty entries', () => {
+    expect(pan({ x: 300, y: 160 }, { obstacles: [null, control] })).toBeNull();
+  });
+
+  it('inflates each obstacle by the ring radius and a gap (24px): just outside the raw rect but inside the margin pans', () => {
+    // The control is x 280..340, y 40..120. 130 is 10px under it: the ring (17px radius) would touch it.
+    const point = { x: 300, y: 130 };
+    expect(pan(point)).toBeNull();
+    const offset = pan(point, { obstacles: [control] });
+    expect(landsAt(point, offset)).toEqual({ x: 308, y: 300 });
+    // Left and right and above, by the same margin.
+    expect(pan({ x: 270, y: 80 }, { obstacles: [control] })).not.toBeNull();
+    expect(pan({ x: 350, y: 80 }, { obstacles: [control] })).not.toBeNull();
+    // Exactly the margin away is still too close (inclusive); one pixel past it is clear.
+    expect(pan({ x: 300, y: 144 }, { obstacles: [control] })).not.toBeNull();
+    expect(pan({ x: 300, y: 145 }, { obstacles: [control] })).toBeNull();
+  });
+
+  it('honours its own obstacleMargin argument', () => {
+    expect(pan({ x: 300, y: 130 }, { obstacles: [control], obstacleMargin: 0 })).toBeNull();
+    expect(pan({ x: 300, y: 130 }, { obstacles: [control], obstacleMargin: 10 })).not.toBeNull();
   });
 
   it('keeps a narrower panel on a 640px tablet: the clear area is that much wider', () => {
