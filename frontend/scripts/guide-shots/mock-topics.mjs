@@ -48,9 +48,9 @@ export const WINDOWS = {
   '2026-11-30:SUNRISE': { pick: null },
 };
 
-/** A day of tide: high water 00:40 and 13:20, low water 07:07 and 19:27, sampled hourly-ish as the served curve (0..1). */
+/** A day of tide: high water 00:00 and 12:25, low water 06:10 and 18:35, the sunset at half tide on the way down, sampled hourly-ish as the served curve (0..1). */
 export function monday30Tide() {
-  const ext = [[-5.5, 0], [0.667, 1], [7.117, 0], [13.333, 1], [19.45, 0], [25.65, 1]];
+  const ext = [[-6.25, 0], [0.0, 1], [6.167, 0], [12.417, 1], [18.583, 0], [24.83, 1]];
   const level = (h) => {
     for (let i = 0; i < ext.length - 1; i += 1) {
       const [t0, v0] = ext[i]; const [t1, v1] = ext[i + 1];
@@ -62,8 +62,8 @@ export function monday30Tide() {
   const at = 15 + 41 / 60;
   return {
     locationName: 'Bamburgh Beach', state: 'MID', direction: 'FALLING', range: '4.4 m', rangeAnomaly: '0.1 m above an average tide',
-    heightAtWindow: '2.6 m', curve, windowPosition: at / 24, windowLevel: Number(level(at).toFixed(3)),
+    heightAtWindow: '0.2 m', curve, windowPosition: at / 24, windowLevel: Number(level(at).toFixed(3)),
     sunrisePosition: (8 + 1 / 60) / 24, sunsetPosition: at / 24,
-    extremes: [['HW', 0.667, '00:40'], ['LW', 7.117, '07:07'], ['HW', 13.333, '13:20'], ['LW', 19.45, '19:27']].map(([kind, h, time]) => ({ kind, position: h / 24, time })),
+    extremes: [['HW', 0.0, '00:00'], ['LW', 6.167, '06:10'], ['HW', 12.417, '12:25'], ['LW', 18.583, '18:35']].map(([kind, h, time]) => ({ kind, position: h / 24, time })),
   };
 }
