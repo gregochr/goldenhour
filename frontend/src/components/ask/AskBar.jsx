@@ -33,12 +33,14 @@ import { refShape } from './askShapes.js';
  * @param {boolean} [props.upsellOpen] locked only: the upsell popover is open
  * @param {string} [props.upsellId] locked only: the open popover's id
  * @param {function(React.KeyboardEvent): void} [props.onKeyDown] the shell's Escape handler for the open upsell
+ * @param {function(): void} [props.onWarm] pointer-enter and focus: the shell prefetches the sheet's chunk
  * @param {boolean} [props.expanded] whether the sheet this opens is open
  * @param {React.Ref} [props.buttonRef] the button's node, for the shell's focus return
  */
 export default function AskBar({
   prompt, onOpen, disabled = false, locked = false, expanded = false, buttonRef = undefined,
   upsellOpen = false, upsellId = undefined, onKeyDown = undefined,
+  onWarm = undefined,
 }) {
   return (
     <button
@@ -52,6 +54,8 @@ export default function AskBar({
       aria-controls={locked && upsellOpen ? upsellId : undefined}
       disabled={disabled}
       onClick={onOpen}
+      onPointerEnter={onWarm}
+      onFocus={onWarm}
       onKeyDown={onKeyDown}
     >
       <span className="wf-ask-bar-q">{prompt}</span>
@@ -71,4 +75,5 @@ AskBar.propTypes = {
   upsellOpen: PropTypes.bool,
   upsellId: PropTypes.string,
   onKeyDown: PropTypes.func,
+  onWarm: PropTypes.func,
 };

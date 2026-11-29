@@ -44,6 +44,8 @@ import { ASK_PROMPT } from '../../utils/askModel.js';
  * @param {boolean} [props.upsellOpen] locked only: the upsell popover is open
  * @param {string} [props.upsellId] locked only: the open popover's id
  * @param {function(React.KeyboardEvent): void} [props.onKeyDown] the shell's Escape handler for the open upsell
+ * @param {function(): void} [props.onWarm] called on pointer-enter and focus, so the shell can prefetch the lazy
+ *        surface this opens before the press (a failed prefetch is the shell's to swallow)
  * @param {boolean} [props.expanded] whether the surface this opens is open
  * @param {string} [props.prompt] the field's text
  * @param {React.Ref} [props.buttonRef] the button's node, for the shell's focus return
@@ -53,7 +55,7 @@ import { ASK_PROMPT } from '../../utils/askModel.js';
 export default function AskField({
   onOpen, width = 260, showKeyHint = false, keyShortcut = false, disabled = false, locked = false, expanded = false,
   prompt = ASK_PROMPT, buttonRef = undefined, controls = undefined,
-  upsellOpen = false, upsellId = undefined, onKeyDown = undefined,
+  upsellOpen = false, upsellId = undefined, onKeyDown = undefined, onWarm = undefined,
 }) {
   let popup;
   let controlsId;
@@ -78,6 +80,8 @@ export default function AskField({
       aria-keyshortcuts={(showKeyHint || keyShortcut) && !locked ? '/' : undefined}
       disabled={disabled}
       onClick={onOpen}
+      onPointerEnter={onWarm}
+      onFocus={onWarm}
       onKeyDown={onKeyDown}
     >
       <span className="wf-askf-q">{prompt}</span>
@@ -101,4 +105,5 @@ AskField.propTypes = {
   upsellOpen: PropTypes.bool,
   upsellId: PropTypes.string,
   onKeyDown: PropTypes.func,
+  onWarm: PropTypes.func,
 };

@@ -62,6 +62,7 @@ import YourPlacesRow from './YourPlacesRow.jsx';
 import GuideLink from './guide/GuideLink.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
 import { NO_QUIET_OPEN } from '../utils/quietDays.js';
+import { startAskTypeahead } from '../utils/askTypeahead.js';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import StarFigure from './shared/StarFigure.jsx';
 import { watchedStillToCome } from '../utils/watchedDates.js';
@@ -126,8 +127,13 @@ const LocationFourDaySheet = lazy(() => import('./LocationFourDaySheet.jsx'));
  * so those two constants do not drag the components in. {@code AskContext}, the entry fields, the bar
  * and the upsell popover stay eager: they are the way in, and small.
  */
-const AskDock = lazy(() => import('./ask/AskDock.jsx'));
-const AskSheet = lazy(() => import('./ask/AskSheet.jsx'));
+const loadAskDock = () => import('./ask/AskDock.jsx');
+const loadAskSheet = () => import('./ask/AskSheet.jsx');
+const AskDock = lazy(loadAskDock);
+const AskSheet = lazy(loadAskSheet);
+/** Prefetch on the field's pointer-enter and focus; a failure is swallowed, `lazy` retries when it renders. */
+const warmAskDock = () => { loadAskDock().catch(() => {}); };
+const warmAskSheet = () => { loadAskSheet().catch(() => {}); };
 
 /**
  * The dock's stand-in while its chunk loads: the same `aside` box (same band width, same sticky
@@ -1452,6 +1458,8 @@ export default function WindowFirstShell({
   const openAskSheet = () => {
     if (askLocked) return;
     if (foreignDialogOpen(shellRef.current)) return;
+    // Keys typed before the lazy sheet focuses its field are kept (utils/askTypeahead.js).
+    if (!askSheetOpen) startAskTypeahead();
     setAskSheetOpen(true);
   };
   /**
@@ -1779,6 +1787,7 @@ export default function WindowFirstShell({
     // guide's door, since the reader is going to the dock's field).
     if (guideDockShown) {
       guide.closeGuide({ restoreFocus: false });
+      startAskTypeahead();
       setAskDockOpen(true);
       return;
     }
@@ -1787,7 +1796,11 @@ export default function WindowFirstShell({
       // it is no longer inert when it is focused. Registered only while one is stacked on the map: never over Plan.
       askPlaceSlot.backRef.current?.();
       askDockInputRef.current?.focus({ preventScroll: true });
-    } else setAskDockOpen(true);
+    } else {
+      // Keys typed before the lazy dock focuses its field are kept (utils/askTypeahead.js).
+      startAskTypeahead();
+      setAskDockOpen(true);
+    }
   }, [askDockShown, askLocked, guideDockShown, guide, askPlaceSlot.backRef]);
   /**
    * The ✕ and Escape inside the dock: CLOSE, keep the conversation, and put focus on the field.
@@ -2357,6 +2370,7 @@ export default function WindowFirstShell({
           upsellId={askUpsellId}
           onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
           onOpen={askLocked ? toggleAskUpsell : openAskSheet}
+          onWarm={askLocked ? undefined : warmAskSheet}
           buttonRef={askTriggerRef}
         />
       )}
@@ -2377,6 +2391,7 @@ export default function WindowFirstShell({
           upsellId={askUpsellId}
           onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
           onOpen={askLocked ? toggleAskUpsell : openAskDock}
+          onWarm={askLocked ? undefined : warmAskDock}
           buttonRef={askTriggerRef}
         />
       )}
@@ -2985,6 +3000,7 @@ export default function WindowFirstShell({
           upsellId={askUpsellId}
           onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
           onOpen={askLocked ? toggleAskUpsell : openAskSheet}
+          onWarm={askLocked ? undefined : warmAskSheet}
           buttonRef={askTriggerRef}
         />
       )}

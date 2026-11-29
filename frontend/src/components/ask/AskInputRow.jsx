@@ -1,9 +1,12 @@
-import { useId, useState } from 'react';
+import {
+  useEffect, useId, useLayoutEffect, useRef, useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import { useAsk } from '../../context/AskContext.jsx';
 import useAskRequestContext from '../../hooks/useAskRequestContext.js';
 import { refShape } from './askShapes.js';
 import { ASK_PROMPT, READY_ONLY_PLACEHOLDER } from '../../utils/askModel.js';
+import { cancelAskTypeahead, takeAskTypeahead } from '../../utils/askTypeahead.js';
 
 /** The server's own length limit (`POST /api/ask` answers 400 `INVALID` beyond it). */
 const MAX_QUESTION_LENGTH = 200;
@@ -60,6 +63,32 @@ export default function AskInputRow({ inputRef, view, viewLabel = undefined }) {
   const busy = ask.phase === 'busy';
   const readyOnly = ask.typedDisabled;
   const empty = text.trim() === '';
+  // Keys typed while the lazy surface was opening (utils/askTypeahead.js). Taken in an effect, not in the
+  // `useState` initialiser: StrictMode runs an initialiser twice and the second call would find the buffer
+  // already taken. A surface that mounts without focusing (the quiet dock) never started a buffer, so this
+  // finds nothing and cancels nothing of anyone else's. Typed questions off: the keys are dropped.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (readyOnly) {
+      cancelAskTypeahead();
+      return;
+    }
+    const typed = takeAskTypeahead();
+    if (typed !== '') {
+      seeded.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setText((current) => current + typed);
+    }
+    // Once per mounting: a later change of `readyOnly` is not a surface opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The caret goes after the seeded text, so the reader carries on where they were.
+  useLayoutEffect(() => {
+    if (!seeded.current) return;
+    seeded.current = false;
+    const node = inputRef.current;
+    node?.setSelectionRange?.(node.value.length, node.value.length);
+  }, [text, inputRef]);
   // What the next question carries, against what the answer on screen was asked in.
   const { asked } = ask;
   const nextWindowId = requestContext.windowLabel && ask.removedWindow !== requestContext.windowId
