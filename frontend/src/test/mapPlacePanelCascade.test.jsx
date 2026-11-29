@@ -292,6 +292,12 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
       .toBe('calc(var(--wf-chrome-tl-h, 36px) + 16px)');
   });
 
+  it('leaves the scored-locations toast out while the panel is open on a narrow frame, so it never sits on the tide strip', () => {
+    expect(declared('.wf-map-tab[data-place-narrow="true"] .wf-map-scored-legend', 'display')).toBe('none');
+    // Only there: the wide frame keeps it, beside the panel.
+    expect(declared('.wf-map-scored-legend', 'display')).toBeNull();
+  });
+
   it('keeps the Lite bookmark upsell out of the scroller: a rigid sibling between the head and the body', () => {
     expect(declared('.wf-place-panel > .wf-pro-upsell-door', 'flex')).toBe('none');
   });
