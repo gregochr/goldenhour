@@ -480,7 +480,7 @@ describe('Runs: the cycle panel', () => {
 
     it('draws Refresh beside the x in the header', async () => {
       await openCycle();
-      const header = screen.getByTestId('cycle-panel-close').parentElement;
+      const header = screen.getByTestId('cycle-panel-close').closest('header');
       expect(within(header).getByTestId('cycle-panel-refresh')).toBeInTheDocument();
     });
 

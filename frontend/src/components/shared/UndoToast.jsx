@@ -2,7 +2,8 @@ import React, { useRef } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
-import { resolveReturnTo } from '../../utils/focusReturn.js';
+import { focusMain, resolveReturnTo } from '../../utils/focusReturn.js';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /**
  * A one-line toast with an Undo action (find-and-favourites-plan.md F4): "Bookmarked Steel Rigg." and a
@@ -46,8 +47,11 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
       action?.();
       onDismiss();
     });
-    // The buttons unmount with the toast, which would drop focus to <body>.
-    resolveReturnTo(target)?.focus({ preventScroll: true });
+    // The buttons unmount with the toast, which would drop focus to <body>: back to what the reader pressed, else the
+    // page's <main>.
+    const back = resolveReturnTo(target);
+    if (back) back.focus({ preventScroll: true });
+    else focusMain();
   };
 
   return createPortal(
@@ -74,15 +78,7 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
         </button>
       )}
       {toast && (
-        <button
-          type="button"
-          aria-label="Dismiss"
-          className="rounded-md border-0 bg-transparent px-1 text-plex-text-secondary hover:text-plex-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold"
-          data-testid="undo-toast-dismiss"
-          onClick={() => closeAndReturn(null)}
-        >
-          <span aria-hidden="true">✕</span>
-        </button>
+        <CloseButton size="s" label="Dismiss notice" testId="undo-toast-dismiss" onClick={() => closeAndReturn(null)} />
       )}
     </div>,
     document.body,

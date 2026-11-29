@@ -84,7 +84,7 @@ describe('UndoToast', () => {
     expect(status).toHaveTextContent('Bookmarked Steel Rigg.');
     expect(within(status).queryByRole('button')).toBeNull();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dismiss notice' })).toBeInTheDocument();
   });
 
   it('a failure message has no Undo button', () => {
@@ -126,10 +126,23 @@ describe('UndoToast', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('Dismiss with nothing to return to sends focus to the page\'s main landmark, not <body>', () => {
+    const main = document.createElement('main');
+    document.body.appendChild(main);
+    const { onDismiss } = setup({ id: 8, message: 'Added.', onUndo: vi.fn(), returnTo: null });
+    screen.getByRole('button', { name: 'Dismiss notice' }).focus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notice' }));
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(main);
+    main.remove();
+  });
+
   it('Dismiss closes without undoing', () => {
     const onUndo = vi.fn();
     const { onDismiss } = setup({ id: 4, message: 'Added.', onUndo });
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notice' }));
     expect(onUndo).not.toHaveBeenCalled();
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
@@ -146,7 +159,7 @@ describe('UndoToast', () => {
     const undo = screen.getByRole('button', { name: 'Undo' });
     fireEvent.focus(undo);
     expect(onPause).toHaveBeenCalled();
-    fireEvent.blur(undo, { relatedTarget: screen.getByRole('button', { name: 'Dismiss' }) });
+    fireEvent.blur(undo, { relatedTarget: screen.getByRole('button', { name: 'Dismiss notice' }) });
     expect(onResume).not.toHaveBeenCalled();
     fireEvent.blur(undo, { relatedTarget: document.body });
     expect(onResume).toHaveBeenCalledTimes(1);

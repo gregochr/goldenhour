@@ -63,3 +63,17 @@ export function resolveReturnTo(returnTo) {
   const target = typeof returnTo === 'function' ? returnTo() : returnTo;
   return target?.isConnected ? target : null;
 }
+
+/**
+ * Moves focus to the page's {@code <main>} landmark (made a programmatic-only target), for a dismissed control that
+ * has no better successor: a banner or toast that unmounts under focus would otherwise drop it to {@code <body>}.
+ *
+ * @returns {?Element} the landmark, or null when the page has none
+ */
+export function focusMain() {
+  const main = document.querySelector('main');
+  if (!main) return null;
+  if (!main.hasAttribute('tabindex')) main.tabIndex = -1;
+  main.focus({ preventScroll: true });
+  return main;
+}

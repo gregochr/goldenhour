@@ -3,7 +3,7 @@ import { useAsk } from '../../context/AskContext.jsx';
 import { refShape } from './askShapes.js';
 import { SETTLED_PHASES } from '../../utils/askModel.js';
 
-/** The button's words, here and on the phone peek's ✕: it ends the conversation, and says so. */
+/** The button's words: it ends the conversation, and says so. (The phone peek's ✕ used to carry them; it only closes now.) */
 export const NEW_CONVERSATION_LABEL = 'New conversation';
 
 /** Its accessible description: what pressing it costs, and what it does not. */
@@ -26,7 +26,8 @@ export const NEW_CONVERSATION_HINT = 'Ends this conversation. Your earlier quest
  * FIRST — the button unmounts when pressed, and a focused node that goes takes focus to
  * {@code <body>} with it, after which the surface's own Escape rule goes quiet.
  *
- * <p>Shared by the sheet and the dock, which used to be one copy and are now two.
+ * <p>Shared by the sheet, the dock and the phone Map's peek section (UI controls U2: the peek's ✕ only closes, so
+ * this is its way to end a conversation).
  *
  * @param {object} props
  * @param {{current: ?HTMLElement}} props.inputRef the surface's question field

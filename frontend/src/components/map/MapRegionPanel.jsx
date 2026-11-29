@@ -9,6 +9,7 @@ import { tideAccessibleClause } from '../../utils/mapTideFit.js';
 import { PICK_TEXT } from './WindowControl.jsx';
 import TideWave from './TideWave.jsx';
 import { countWord } from '../../utils/pickGeography.js';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /** A shaped region's outside list collapses only past this many places (sub-regions-plan D11: n > 4). */
 export const OUTSIDE_COLLAPSE_OVER = 4;
@@ -171,18 +172,15 @@ export default function MapRegionPanel({
               implies a state somebody has thought about. */}
           {region.verdictLabel}
         </span>
-        <button
-          type="button"
-          data-testid="wf-reg-panel-close"
-          className="wf-land-x wf-reg-panel-x"
-          // ⚠️ Not "Close this panel", which the level above says: from here the ✕ discards BOTH
-          // levels, and a reader who has drilled in has no other way to hear that it is not the
-          // back arrow's sibling.
-          aria-label="Close the drilldown"
+        {/* ⚠️ Not "Close this panel", which the level above says: from here the ✕ discards BOTH
+            levels, and a reader who has drilled in has no other way to hear that it is not the
+            back arrow's sibling. */}
+        <CloseButton
+          label="Close the drilldown"
+          testId="wf-reg-panel-close"
+          className="wf-reg-panel-x"
           onClick={onClose}
-        >
-          &#10005;
-        </button>
+        />
       </div>
 
       <p className="wf-win-panel-note" data-testid="wf-reg-panel-stats">

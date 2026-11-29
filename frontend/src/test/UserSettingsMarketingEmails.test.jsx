@@ -221,7 +221,7 @@ describe('Settings: marketing email toggle', () => {
 
     it('does NOT take focus from a reader who moved on to another control', async () => {
       const { box, save } = await startSave();
-      const close = screen.getByRole('button', { name: 'Close' });
+      const close = screen.getByRole('button', { name: 'Close Settings' });
       act(() => close.focus());
       expect(close).toHaveFocus();
 

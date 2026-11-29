@@ -9,6 +9,7 @@ import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from '../shared/
 import { PEEK_HEIGHT } from '../../utils/askPeek.js';
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import MapPlaceBody, { placeCardPropTypes } from './MapPlaceBody.jsx';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /** The phone card's width (README section 7: "266px mobile"). The strip, when opened, is a 3-column grid, and 266px is
  * the point the bundle measured it staying legible at. The strip itself defaults collapsed on every viewport. The
@@ -587,16 +588,13 @@ export default function MapCallout(props) {
               upsell={favouriteUpsell}
               testId="map-callout-favourite"
             />
-            <button
+            <CloseButton
               ref={closeRef}
-              type="button"
-              className="wf-callout-close"
-              data-testid="map-callout-close"
-              aria-label="Close"
+              label={`Close ${location.name}`}
+              target="corner"
+              testId="map-callout-close"
               onClick={() => onClose?.()}
-            >
-              ✕
-            </button>
+            />
           </div>
           <FavouriteUpsell upsell={favouriteUpsell} />
           <MapPlaceBody {...bodyProps} />

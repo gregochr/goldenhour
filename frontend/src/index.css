@@ -1888,21 +1888,8 @@
   cursor: pointer;
 }
 .wf-yp-hint-lite:hover { color: var(--color-plex-text); }
-.wf-yp-hint-lite:focus-visible,
-.wf-yp-hint-x:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
+.wf-yp-hint-lite:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
 .wf-yp-hint-lite .wf-lens-pro { margin-left: 6px; flex: none; }
-.wf-yp-hint-x {
-  flex: none;
-  width: 30px;
-  min-height: 30px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  font-size: 12px;
-  color: var(--color-plex-text-secondary);
-  cursor: pointer;
-}
-.wf-yp-hint-x:hover { color: var(--color-plex-text); }
 .wf-yp-hint-wrap { margin-bottom: 6px; }
 
 /* An empty cell says why it is empty — the gap is information, not a hole. Two of them are empty
@@ -4248,20 +4235,6 @@ div.wf-hc:where([data-control]).also:hover {
   background: var(--color-plex-panel);
   font-size: 11px;
 }
-.wf-viewline-upsell-dismiss {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
-  color: var(--color-plex-text-muted);
-  transition: color 150ms;
-}
-.wf-viewline-upsell-dismiss:hover { color: var(--color-plex-text); }
-.wf-viewline-upsell-dismiss:focus-visible {
-  outline: 2px solid var(--color-plex-text);
-  outline-offset: 2px;
-}
 /* Inline variant, for a door that lives inside a scroll box (the window control's menu, the phone peek sheet):
    an absolutely positioned popover off the last item would be clipped there, so it sits in the flow instead. */
 .wf-pro-upsell-door--inline .wf-pro-upsell {
@@ -6343,8 +6316,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* ── Names kept from the landing card (removed by map-landing-nocard-plan.md P1) ───────────────
    The card's other `.wf-land*` rules went with it. Four survive because other components borrow them,
    and keep the old names because renaming would touch more files and change nothing a user sees:
-   `.wf-land-x` (the ✕ of `MapWindowPanel` and `MapRegionPanel`) and `.wf-land-pick`,
-   `.wf-land-pick-glyph` and `.wf-land-pick-words` (the pick medallion in both panels).
+   `.wf-land-pick`, `.wf-land-pick-glyph` and `.wf-land-pick-words` (the pick medallion in both panels).
 
    ⚠️ The stacking ladder the card's z-index was worked out against is unchanged, and its lesson
    stands: read z-index values against the stacking context they live in, never as bare numbers.
@@ -6355,24 +6327,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    ring pane 415 / labels 650 / chrome 1100 — and everything nested in it, menus included — / ring
    `.wf-selmk` 1200 / callout `.wf-callout` 1350 / tooltip 1400, EXCEPT a corner holding an open
    menu, which sits at 1500 (above all of these). */
-.wf-land-x {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: start;
-  width: 24px;
-  height: 24px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--color-plex-text-secondary);
-  background: none;
-  border: 1px solid var(--color-plex-border);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.wf-land-x:hover {
-  color: var(--color-plex-text);
-  border-color: var(--color-plex-border-light);
-}
 /* The pick medallion. Its INK and WEIGHT come from the grouped `[data-pick]` rules above, shared
    with `.wf-win-pick`; only the box is its own — see this class's note there for why the pill's
    class could not simply be reused. */
@@ -6482,20 +6436,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--color-plex-text);
   font-family: var(--font-sans);
 }
+/* The ✕ is `CloseButton`; this only floats it to the top right of the panel's text. */
 .wf-bestbet-panel-x {
   float: right;
   margin: 0 0 4px 8px;
-  min-width: 44px;
-  min-height: 32px;
-  padding: 2px 8px;
-  font-size: 10px;
-  color: var(--color-plex-text-secondary);
-  background: transparent;
-  border: 1px solid var(--color-plex-border-light);
-  border-radius: 4px;
 }
-.wf-bestbet-panel-x:hover { color: var(--color-plex-text); }
-.wf-bestbet-panel-x:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
 .wf-win-panel-head {
   display: grid;
   grid-template-columns: 1fr auto auto;
@@ -6518,12 +6463,16 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   letter-spacing: 0.02em;
   color: var(--color-plex-text-secondary);
 }
-/* ⚠️ The ✕ borrows `.wf-land-x`'s box and NOT its placement. That rule carries `grid-column: 2`,
-   written for a two-column head (the landing card's, since removed); this head has three, so grid auto-placement seated
-   the ✕ in the MIDDLE — measured `380.78px 24px 55.22px`, ✕ in track 2 and "WORTH IT" flush right
-   where the dismiss control belongs, at every width. Visual order then disagreed with DOM and focus
-   order (WCAG 1.3.2 / 2.4.3). */
-.wf-win-panel-x { grid-column: 3; }
+/* The ✕ is `CloseButton`; this rule is placement only. The head has three columns, and without an explicit one
+   grid auto-placement seated the ✕ in the MIDDLE — measured `380.78px 24px 55.22px`, ✕ in track 2 and "WORTH IT"
+   flush right where the dismiss control belongs, at every width. Visual order then disagreed with DOM and focus
+   order (WCAG 1.3.2 / 2.4.3). `grid-row: 1` and `align-self: start` keep it on the title's first line as the
+   title wraps. */
+.wf-win-panel-x {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+}
 .wf-win-panel-verdict {
   align-self: center;
   /* The base ink for an absent or unrecognised tier — see the AWAITING rule below for why. */
@@ -6682,21 +6631,15 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    the two extra blocks need is written here.
 
    ⚠️ **Both of the rules below override a `grid-column` that the level above encodes, and that is
-   the L5 blocking defect repeating itself if they are omitted.** `.wf-land-x`'s `grid-column: 2`
-   was written for the removed landing card's TWO-column head and seated the ✕ in the middle of the window
-   panel's THREE-column one; this head has FOUR (back, title, verdict, ✕) and the row grid has TWO
-   rather than three. A track count is part of a rule's contract with its own head — every one of
-   these three heads needs its own placement, and inheriting one is how the ✕ lands in the middle
-   again. Measured in Chromium at twelve widths, not reasoned about. */
+   the L5 blocking defect repeating itself if they are omitted.** A ✕ with no column of its own seated itself in
+   the middle of the window panel's THREE-column head; this head has FOUR (back, title, verdict, ✕) and the row
+   grid has TWO rather than three. A track count is part of a rule's contract with its own head — every one of
+   these heads needs its own placement. Measured in Chromium at twelve widths, not reasoned about. */
 .wf-reg-panel-head { grid-template-columns: auto 1fr auto auto; }
-/* ⚠️ **THREE declarations, not one, and the first cut overrode only `grid-column`.** `.wf-land-x`
-   carries `grid-column: 2`, `grid-row: 1 / span 2` and `align-self: start` — written together for
-   the removed landing card's two-column head. Overriding the column alone left the row span and the
-   alignment in force, so the ✕ sat start-aligned across a phantom second row while `.wf-reg-back`
-   was centred in the first: measured 7.9px apart at desktop widths and **25.1px** at 320, with the
-   ✕ pinned to the top of a 77px head and the ← beside the meta line. Borrowing a rule borrows all
-   of its assumptions, not the one you remember — which is the same lesson as the L5 defect, on the
-   axis nobody re-checked. `grid-row: 1` also removes the phantom implicit row the span created. */
+/* ⚠️ **THREE declarations, not one.** The column alone left the ✕ on an auto row while `.wf-reg-back` was
+   centred in the first: measured 7.9px apart at desktop widths and **25.1px** at 320. `grid-row: 1` and
+   `align-self: start` put the head's two outer controls on one line as the title wraps. This rule is placement
+   only: the ✕ itself is `CloseButton`. */
 .wf-reg-panel-x {
   grid-column: 4;
   grid-row: 1;
@@ -6707,14 +6650,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   /* `start`, matching the ✕ above — the two are the head's outer controls and must sit on one
      line as the title below them wraps to three or four. */
   align-self: start;
-  /* 24px square and a 6px radius, matching `.wf-land-x`'s own box exactly: a back arrow that is
-     easier or harder to hit than the close is a tap-target accident, and a 5px radius beside a 6px
-     one is a difference nobody chose. */
-  width: 24px;
-  height: 24px;
+  /* 28px square and an 8px radius, as `.wf-close`: a back arrow that is easier or harder to hit than the close is a
+     tap-target accident, and a different radius beside it is a difference nobody chose. */
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: none;
   cursor: pointer;
   font-family: var(--font-mono);
@@ -8844,6 +8786,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   justify-content: space-between;
   gap: 8px;
 }
+/* Phone: the ✕'s 44px target grows 16px left of its box (`.wf-close--corner`), so the gap to the bookmark must be at
+   least that, or the target steals taps from the bookmark's edge, however long the name is. */
+@media (max-width: 639px) {
+  .wf-callout-head { gap: 16px; }
+}
 .wf-callout-title {
   display: flex;
   flex-direction: column;
@@ -8859,27 +8806,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-family: var(--font-mono);
   font-size: 9px;
   color: var(--color-plex-text-muted);
-}
-.wf-callout-close {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--color-plex-text-muted);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 2px;
-}
-.wf-callout-close:hover,
-.wf-callout-close:focus-visible {
-  color: var(--color-plex-text);
-}
-/* Phone only: a 44px touch target around the glyph, drawn by an invisible ::before so the glyph does not move.
-   The glyph sits in the card's top right corner and `.wf-callout-body` (overflow-y: auto) clips what spills past
-   its top and right edge, so the target grows left and down only, where there is room. */
-@media (max-width: 639px) {
-  .wf-callout-close { position: relative; }
-  .wf-callout-close::before { content: ''; position: absolute; top: 0; right: 0; bottom: -27px; left: -29px; }
 }
 
 /* The verdict block — border/background from the ramp colour at 50%/10% alpha (README §7 item 2),
@@ -9858,35 +9784,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: var(--side-val);
   color: var(--color-plex-text-secondary);
 }
+/* The panel's ✕ keeps the target the bookmark beside it has: `--side-ctl-h` square (44px on touch, 34px for a mouse). */
+.wf-place-panel .wf-close::after { inset: calc((28px - var(--side-ctl-h)) / 2); }
 .wf-place-controls {
   flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
-}
-.wf-place-close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--side-ctl-h);
-  height: var(--side-ctl-h);
-  padding: 0;
-  border: none;
-  border-radius: var(--side-radius);
-  background: none;
-  color: var(--color-plex-text-secondary);
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}
-.wf-place-close:hover,
-.wf-place-close:focus-visible {
-  color: var(--color-plex-text);
-}
-.wf-place-close:focus-visible {
-  outline: 2px solid var(--color-plex-gold);
-  outline-offset: -2px;
 }
 /* The one scroller. `overscroll-behavior` keeps a scroll that runs out from panning the map underneath. */
 .wf-place-scroll {
@@ -10579,25 +10483,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: 10.5px;
   color: var(--color-plex-text-secondary);
 }
-.wf-sheet-x {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--color-plex-text-secondary);
-  border: 1px solid var(--color-plex-border);
-  background: none;
-  border-radius: 7px;
-  padding: 5px 9px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.wf-sheet-x:hover {
-  color: var(--color-plex-text);
-  border-color: var(--color-plex-border-light);
-}
-.wf-sheet-x:focus-visible {
-  outline: 2px solid var(--color-plex-gold);
-  outline-offset: 2px;
-}
+/* The sheets' ✕ is `CloseButton`, last in the head; this only pushes it (and the controls before it) to the end. */
+.wf-sheet-head > .wf-close { margin-left: auto; }
 /* It wraps rather than scrolls, because the card is wide enough for two rows of controls at every
    width the desktop pass covers. Below that it can still run out of room for a single group, and
    the card clips at `overflow: hidden` — so the narrow rule further down gives it the same
@@ -12363,7 +12250,7 @@ div.wf-lane { cursor: default; }
 }
 
 /* ── P8 · the four-day location sheet ─────────────────────────────────────────────────────────
-   It reuses `.wf-sheet-card`, `.wf-sheet-head`, `.wf-sheet-t`, `.wf-sheet-w`, `.wf-sheet-x` and
+   It reuses `.wf-sheet-card`, `.wf-sheet-head`, `.wf-sheet-t`, `.wf-sheet-w` and
    `.wf-sheet-foot` outright, so the two dialogs on this tab read as one dialog shape. Only what is
    genuinely new is declared here: the "outside your plan" badge, the lead line, and the timeline
    rows. The prototype's own card frame is narrower than the spot sheet's 880px grid, but a second
@@ -13068,7 +12955,6 @@ div.wf-lane { cursor: default; }
 }
 .wf-aurora-card:focus-visible,
 .wf-aurora-strip:focus-visible,
-.wf-aurora-x:focus-visible,
 .wf-aurora-tog:focus-visible {
   outline: 2px solid var(--acc-ink);
   outline-offset: 2px;
@@ -13076,7 +12962,6 @@ div.wf-lane { cursor: default; }
 @media (forced-colors: active) {
   .wf-aurora-card:focus-visible,
   .wf-aurora-strip:focus-visible,
-  .wf-aurora-x:focus-visible,
   .wf-aurora-tog:focus-visible {
     outline-color: Highlight;
   }
@@ -13286,8 +13171,7 @@ div.wf-lane { cursor: default; }
   color: var(--acc-ink);
 }
 
-/* Dismiss: a 44px target on both layouts; the card tucks it into its corner. */
-.wf-aurora-x,
+/* The expand toggle: a 44px target on both layouts; the card tucks it into its corner. */
 .wf-aurora-tog {
   flex: none;
   align-self: flex-start;
@@ -13305,9 +13189,12 @@ div.wf-lane { cursor: default; }
   cursor: pointer;
   color: var(--color-plex-text-secondary);
 }
-.wf-aurora-x:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--color-plex-text);
+/* The dismiss is `CloseButton` (22px, with a 44px target at every width). Its margin keeps the 44px layout slot the
+   old ✕ filled, so the strip and the card do not move: the card tucks it into its corner (-4px / -8px), the strip
+   centres it. */
+.wf-aurora-dismiss {
+  align-self: flex-start;
+  margin: 7px 3px 11px 11px;
 }
 /* The expand toggle: the button stays the 44px transparent hit area (wide enough for "Open ▾"); the
    bordered mono pill drawn inside it follows the Map's Hot topics toggle, and the hover restyles the pill.
@@ -13338,7 +13225,10 @@ div.wf-lane { cursor: default; }
   border-color: var(--color-plex-border-light);
   color: var(--color-plex-text);
 }
-.wf-aurora-x.wf-aurora-x-strip,
+.wf-aurora-dismiss.wf-aurora-dismiss-strip {
+  align-self: center;
+  margin: 11px;
+}
 .wf-aurora-tog.wf-aurora-tog-strip {
   align-self: center;
   margin: 0;
@@ -13357,7 +13247,9 @@ div.wf-lane { cursor: default; }
   gap: 14px;
   margin: -5px -6px 0 0;
 }
-.wf-aurora-actions .wf-aurora-x,
+.wf-aurora-actions .wf-aurora-dismiss {
+  margin: 11px;
+}
 .wf-aurora-actions .wf-aurora-tog {
   margin: 0;
 }
@@ -14496,25 +14388,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   font-size: 10px;
   color: var(--color-plex-text-secondary);
 }
-.wf-ask-dock-x {
-  margin-left: auto;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: none;
-  border: 0;
-  color: var(--color-plex-text-secondary);
-  font-size: 13px;
-  cursor: pointer;
-}
-.wf-ask-dock-x:hover { color: var(--color-plex-text); }
-.wf-ask-dock-x:focus-visible {
-  outline: 2px solid var(--color-plex-gold);
-  outline-offset: 1px;
-}
-/* The guide's `?` sits before the ✕ (G2): the first of the pair takes the auto margin, the ✕ none. */
+/* The guide's `?` sits before the ✕ (G2): it takes the auto margin, the ✕ none. */
 .wf-ask-dock-head > .wf-guide-link { margin: 0 2px 0 auto; }
-.wf-ask-dock-close { margin-left: 0; }
 
 :root {
   /* UI controls standard, C7 (docs/engineering/ui-controls-plan.md §2). Read by the control primitives below; the
@@ -14567,6 +14442,18 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-close:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 1px;
+}
+/* BottomSheet's ✕: pinned to the sheet's top right, over the drag handle's row (`reserveCloseStrip` keeps the band
+   under it). Placement only. */
+.wf-sheet-close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+}
+.wf-close:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
 }
 .wf-close--s { width: 22px; height: 22px; border-radius: 6px; }
 .wf-close--s::after { inset: -1px; }
@@ -14696,23 +14583,10 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   text-decoration: none;
 }
 .wf-guide-newtab:hover { color: var(--color-plex-text); text-decoration: underline; }
-.wf-guide-newtab:focus-visible,
-.wf-guide-x:focus-visible {
+.wf-guide-newtab:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 1px;
 }
-.wf-guide-x {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: none;
-  border: 0;
-  color: var(--color-plex-text-secondary);
-  font-size: 13px;
-  cursor: pointer;
-}
-.wf-guide-x:hover { color: var(--color-plex-text); }
 .wf-guide-frame {
   flex: 1 1 auto;
   min-height: 0;
@@ -14773,10 +14647,6 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   gap: 6px;
   margin: 0 10px 8px;
 }
-.wf-map-peek-ask-x:focus-visible {
-  outline: 2px solid var(--color-plex-gold);
-  outline-offset: 2px;
-}
 /* The minimised line's outline is drawn inside it: the line sits in a sheet whose content ends 10px
    above its edge, but `.wf-body--map` clips anything the sheet's own rounded edge would not. Inset. */
 .wf-map-peek-mini:focus-visible {
@@ -14791,20 +14661,12 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 /* The row holds the field, ↑ and ✕ in a 320px phone's 300px: 8px of side padding instead of 12 gives the
    16px placeholder ("Ask PhotoCast…", shorter than the 183px the old wording measured) the 191px it needs rather than 176. */
 .wf-map-peek-ask-field .wf-ask-in-field { padding: 0 8px; }
+/* The ✕ is `CloseButton`; placement only. Level with the 44px field, not with a "Next question" row that may stand
+   above it. */
 .wf-map-peek-ask-x {
-  flex: none;
-  /* Level with the field, not with a "Next question" row that may stand above it. */
   align-self: flex-end;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: none;
-  border: 1px solid var(--color-plex-border-light);
-  color: var(--color-plex-text-secondary);
-  font-size: 13px;
-  cursor: pointer;
+  margin-bottom: 8px;
 }
-.wf-map-peek-ask-x:hover { color: var(--color-plex-text); }
 /* THE ANSWER — scrolls under the row, which stays put. */
 .wf-map-peek-ask-body {
   flex: 1 1 auto;
@@ -15413,8 +15275,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-map-screen-tools .wf-askf { margin: 0; align-self: center; width: 200px; }
 .wf-map-screen-tools .wf-askf[data-width="340"] { width: 240px; }
 .wf-map-screen-tools .wf-askf-kbd { display: none; }
-.wf-map-screen-btn,
-.wf-map-screen-close {
+.wf-map-screen-btn {
   min-height: 32px;
   min-width: 32px;
   padding: 4px 10px;
@@ -15425,10 +15286,8 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   font-size: 10.5px;
   white-space: nowrap;
 }
-.wf-map-screen-btn:hover,
-.wf-map-screen-close:hover { color: var(--color-plex-text); border-color: var(--color-plex-border-light); }
-.wf-map-screen-btn:focus-visible,
-.wf-map-screen-close:focus-visible {
+.wf-map-screen-btn:hover { color: var(--color-plex-text); border-color: var(--color-plex-border-light); }
+.wf-map-screen-btn:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 2px;
 }
@@ -15453,13 +15312,6 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   background: var(--color-plex-surface);
   border-bottom: 1px solid var(--color-plex-border);
 }
-.wf-screen-note-x {
-  min-width: 24px;
-  min-height: 24px;
-  color: var(--color-plex-text-secondary);
-}
-.wf-screen-note-x:hover { color: var(--color-plex-text); }
-.wf-screen-note-x:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
 @media (max-width: 639px) {
   /* The phone: the whole dynamic viewport, no scrim, no inset, the safe areas as padding. */
   .wf-map-screen { bottom: auto; height: 100dvh; right: 0; }

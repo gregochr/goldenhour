@@ -24,7 +24,8 @@ describe('the panel\'s box (K1)', () => {
     expect(declared('.wf-place-panel', 'z-index')).toBe('1350');
     expect(declared('.wf-place-panel', 'border-left')).toContain('1px solid');
     expect(declared('.wf-place-panel', 'box-shadow')).not.toBeNull();
-    expect(RULES.filter((r) => /wf-place-panel[^,]*(::before|::after)/.test(r.selector))).toHaveLength(0);
+    // (The ✕'s own hit-area pseudo-element, sized to --side-ctl-h, is not a tail on the panel.)
+    expect(RULES.filter((r) => /wf-place-panel[^,]*(::before|::after)/.test(r.selector) && !/\.wf-close/.test(r.selector))).toHaveLength(0);
   });
 
   it('is a column of a fixed head, ONE scroller and fixed actions', () => {
@@ -43,7 +44,6 @@ describe('the panel\'s box (K1)', () => {
     expect(declared('.wf-place-title', 'min-width')).toBe('0');
     expect(declared('.wf-place-title b', 'overflow-wrap')).toBe('anywhere');
     expect(declared('.wf-place-controls', 'flex')).toBe('none');
-    expect(declared('.wf-place-close', 'flex')).toBe('none');
   });
 
   it('paints no clamp, ellipsis or max-height anywhere on the panel (no anchoring ceiling)', () => {
@@ -91,11 +91,6 @@ describe('the side-column scale (K6, defined in P1)', () => {
     expect(declared('.wf-place-actions button', 'font-size')).toBe('var(--side-row)');
     expect(declared('.wf-place-title b', 'font-size')).toBe('var(--side-title)');
     expect(declared('.wf-place-title b', 'font-weight')).toBe('700');
-  });
-
-  it('the close target follows the control height (44px coarse, 34px fine)', () => {
-    expect(declared('.wf-place-close', 'width')).toBe('var(--side-ctl-h)');
-    expect(declared('.wf-place-close', 'height')).toBe('var(--side-ctl-h)');
   });
 
   it('the labels are mono 10px / 600 / .1em and the values mono 11px', () => {

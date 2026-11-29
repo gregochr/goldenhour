@@ -3,6 +3,8 @@ import PropTypes from 'prop-types';
 import { useNlcSighting } from '../hooks/useNlcSighting.js';
 import { formatInstantUk, parseUtcInstant } from '../utils/conversions.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
+import CloseButton from './shared/CloseButton.jsx';
+import { focusMain } from '../utils/focusReturn.js';
 import './NlcSightingBanner.css';
 
 /**
@@ -93,7 +95,12 @@ export default function NlcSightingBanner({ eligible = false }) {
     ? (source ? `${observer} via ${source}` : observer)
     : null;
 
+  /**
+   * Hides the banner for this report. The ✕ unmounts with it, and focus on a node that goes falls to `<body>`, so it
+   * moves first to the page's `<main>` (made a programmatic-only target), the nearest stable landmark.
+   */
   function handleDismiss() {
+    focusMain();
     setDismissedKey(dismissKey);
   }
 
@@ -140,14 +147,12 @@ export default function NlcSightingBanner({ eligible = false }) {
             )}
           </div>
 
-          <button
+          <CloseButton
+            size="s"
+            label="Dismiss NLC sighting"
             onClick={handleDismiss}
-            aria-label="Dismiss noctilucent sighting banner"
-            data-testid="nlc-sighting-dismiss"
-            className="nlc-x"
-          >
-            ✕
-          </button>
+            testId="nlc-sighting-dismiss"
+          />
         </div>
       </div>
     </>

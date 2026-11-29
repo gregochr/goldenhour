@@ -551,8 +551,11 @@ describe('the load-time route', () => {
     expect(viewIsOpen()).toBe(true);
     expect(onOpenMapTab).not.toHaveBeenCalled();
     expect(screen.getByTestId('screen-note')).toHaveTextContent('That sunrise has passed');
+    screen.getByTestId('screen-note-dismiss').focus();
     await act(async () => { fireEvent.click(screen.getByTestId('screen-note-dismiss')); });
     expect(screen.queryByTestId('screen-note')).toBeNull();
+    // The ✕ went with the note: focus is on the view's title, never <body>.
+    expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
   });
 
   it('says "Not forecast yet" for a future date the forecast does not cover', async () => {

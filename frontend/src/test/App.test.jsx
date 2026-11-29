@@ -352,9 +352,9 @@ async function openSettingsStillLoading() {
   return dialog;
 }
 
-/** The × in the dialog's header — its only control named "Close". */
+/** The × in the dialog's header — its only control named "Close Settings". */
 function closeSettings(dialog) {
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close Settings' }));
 }
 
 /** The shell mounts a pane on first selection, so the Map tab is opened to read its props. */

@@ -8,6 +8,7 @@ import useStickyViewportFill from '../../hooks/useStickyViewportFill.js';
 import GuideLink from '../guide/GuideLink.jsx';
 
 import { ASK_DOCK_ID } from './askIds.js';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /**
  * Keeps focus from falling to {@code <body>} when the dock stops being something focus can be in.
@@ -149,15 +150,7 @@ export default function AskDock({
             {contextLabel}
           </span>
           <GuideLink page="ask-photocast" label="Guide for Ask PhotoCast" testId="ask-dock-guide" />
-          <button
-            type="button"
-            className="wf-ask-dock-x wf-ask-dock-close"
-            data-testid="ask-dock-close"
-            aria-label="Close Ask"
-            onClick={onClose}
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
+          <CloseButton label="Close Ask" testId="ask-dock-close" onClick={onClose} />
         </header>
         <div className="wf-ask-dock-scroll" data-testid="ask-dock-scroller">
           <AskConversation

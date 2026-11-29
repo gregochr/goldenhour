@@ -11,6 +11,7 @@ import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from '../shared/
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
 import MapPlaceBody, { placeCardPropTypes } from './MapPlaceBody.jsx';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /** "Zoom to it" floors the zoom rather than merely flying to the point (README section 7 actions). */
 const ZOOM_TO_FLOOR = 12.6;
@@ -188,16 +189,12 @@ export default function MapPlacePanel(props) {
               testId="map-callout-favourite"
               icon
             />
-            <button
+            <CloseButton
               ref={closeRef}
-              type="button"
-              className="wf-place-close"
-              data-testid="map-callout-close"
-              aria-label="Close"
+              label={`Close ${location.name}`}
+              testId="map-callout-close"
               onClick={() => onClose?.()}
-            >
-              <span aria-hidden="true">✕</span>
-            </button>
+            />
           </div>
         </div>
         {/* Between the head and the scroller, never inside the scroller: its trigger is in the fixed head, so an upsell

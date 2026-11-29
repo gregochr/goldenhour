@@ -572,7 +572,7 @@ describe.each([
     expect(highlighted()).toHaveLength(0);
 
     // The ✕ closes (and keeps the conversation); the pick is still chosen.
-    fireEvent.click(within(askSheet()).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(askSheet()).getByRole('button', { name: 'Close Ask PhotoCast' }));
 
     await waitFor(() => expect(askSheet()).toBeNull());
     expect(heatCard(`${TODAY}:SUNSET`)).toHaveAttribute('data-ask-highlight', 'true');
@@ -586,7 +586,7 @@ describe('the tablet sheet over the Map', () => {
     fireEvent.click(await screen.findByTestId('ask-field'));
     await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
     // Ask from the Map tab itself.
-    fireEvent.click(within(askSheet()).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(askSheet()).getByRole('button', { name: 'Close Ask PhotoCast' }));
     await waitFor(() => expect(askSheet()).toBeNull());
     openMapView();
     fireEvent.click(screen.getByTestId('ask-field'));

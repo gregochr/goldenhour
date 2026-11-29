@@ -583,7 +583,7 @@ describe('SubRegionSettingsSection (S4 A4-A6)', () => {
       await user.click(open());
 
       const footer = screen.getByTestId('sub-regions-sheet-footer');
-      expect(within(footer).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+      expect(within(footer).getByRole('button', { name: 'Done' })).toBeInTheDocument();
       expect(within(footer).queryByRole('button', { name: 'Save' })).toBeNull();
       expect(box('Alnwick')).toHaveAttribute('aria-disabled', 'true');
     });

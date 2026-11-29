@@ -18,6 +18,7 @@ import {
   spotTypes,
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
+import CloseButton from './shared/CloseButton.jsx';
 
 /** One segmented control. The bar's own markup, so a chip reads the same wherever it sits. */
 function Segment({ id, label, options, value, disabled, onSelect, segClassName = '' }) {
@@ -232,14 +233,10 @@ export default function WindowSpotSheet({
               widened for browsing
             </span>
           )}
-          <button
-            type="button"
-            data-testid="window-spot-sheet-close"
-            className="wf-sheet-x font-mono"
-            onClick={onClose}
-          >
-            Close · Esc
-          </button>
+          {/* In a bottom sheet the sheet's own ✕ closes it; a second one here would be two. */}
+          {presentation !== 'sheet' && (
+            <CloseButton label={`Close ${label}`} testId="window-spot-sheet-close" onClick={onClose} />
+          )}
         </div>
 
         {/* The greying stops at the controls, exactly as the lens bar's does: WCAG 1.4.3 exempts an

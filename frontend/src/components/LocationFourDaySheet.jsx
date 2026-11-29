@@ -24,6 +24,7 @@ import HourlyComfortTable from './HourlyComfortTable.jsx';
 import { WarningChips, WarningFooter } from './WarningChip.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsForWindow } from '../utils/warnings.js';
+import CloseButton from './shared/CloseButton.jsx';
 
 /**
  * The sentence in the block above the rows of a place outside the reader's sub-regions (handoff task 5). With no
@@ -426,14 +427,7 @@ export default function LocationFourDaySheet({
             upsell={favouriteUpsell}
             testId="location-sheet-favourite"
           />
-          <button
-            type="button"
-            data-testid="location-sheet-close"
-            className="wf-sheet-x font-mono"
-            onClick={onClose}
-          >
-            Close · Esc
-          </button>
+          <CloseButton label={`Close ${sheet.name}`} testId="location-sheet-close" onClick={onClose} />
         </div>
         <FavouriteUpsell upsell={favouriteUpsell} />
 

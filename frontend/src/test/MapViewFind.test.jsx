@@ -352,8 +352,11 @@ describe('a place picked in Find', () => {
     await rerenderTab({ findPick: pickOf() });
     expect(note()).not.toBeNull();
 
+    screen.getByTestId('map-find-note-dismiss').focus();
     await act(async () => { screen.getByTestId('map-find-note-dismiss').click(); });
     expect(note()).toBeNull();
+    // The ✕ went with the note: focus is on the pane's own node (where its Escape rule hears), never <body>.
+    expect(document.activeElement).toBe(document.querySelector('.wf-map-tab'));
 
     // Picking the same place again has nothing left to relax (the floor is already down), so nothing is said;
     // and picking another place takes any note away with the selection.

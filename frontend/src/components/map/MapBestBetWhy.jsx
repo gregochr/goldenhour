@@ -79,6 +79,7 @@ export function MapBestBetPanel({ pick = null, onClose }) {
       className="wf-bestbet-panel"
       hostTestId="map-best-bet-body-host"
       closeTestId="map-best-bet-close"
+      closeLabel="Close Best bet"
       onClose={onClose}
     >
       <div id={MAP_BEST_BET_PANEL_ID} data-testid="map-best-bet-body" className="flex flex-col gap-1">

@@ -148,7 +148,7 @@ export function scanCss(css) {
     const parts = m[1].replace(/!important/g, '').match(/var\([^)]*\)|calc\([^)]*\)|[^\s/]+/g) || [];
     if (parts.some((p) => !RADIUS_OK.test(p))) bump(counts, 'css-radius-off-token');
   }
-  bump(counts, 'css-pointer-coarse', (text.match(/@media[^{]*pointer\s*:\s*coarse/g) || []).length);
+  bump(counts, 'css-pointer-coarse', (text.replace(/not\s*\(\s*(?:any-)?pointer\s*:\s*coarse\s*\)/g, '').match(/@media[^{]*pointer\s*:\s*coarse/g) || []).length);
   return counts;
 }
 

@@ -4,6 +4,7 @@ import Modal from './shared/Modal.jsx';
 import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
 import { buildAreaSheet } from '../utils/areaFind.js';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
+import CloseButton from './shared/CloseButton.jsx';
 
 /**
  * One area's spots (find-and-favourites-plan.md F2): what a reader reaches from an Areas row in Find on Plan and
@@ -57,9 +58,7 @@ export default function AreaSheet({
           <span data-testid="area-sheet-title" className="wf-sheet-t">{sheet.name}</span>
           <span data-testid="area-sheet-meta" className="wf-sheet-w font-mono">{meta.join(' · ')}</span>
           <FavouriteToggle kind="area" id={area.id ?? null} name={area.name} upsell={favouriteUpsell} testId="area-sheet-favourite" />
-          <button type="button" data-testid="area-sheet-close" className="wf-sheet-x font-mono" onClick={onClose}>
-            Close · Esc
-          </button>
+          <CloseButton label={`Close ${sheet.name}`} testId="area-sheet-close" onClick={onClose} />
         </div>
         <FavouriteUpsell upsell={favouriteUpsell} />
 

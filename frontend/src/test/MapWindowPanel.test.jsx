@@ -289,7 +289,7 @@ describe('MapWindowPanel — its own dismissal routes', () => {
   it('the close control closes it, and names what it closes', () => {
     const { onClose } = renderPanel();
 
-    expect(screen.getByRole('button', { name: 'Close this panel' })).toBe(screen.getByTestId('wf-win-panel-close'));
+    expect(screen.getByRole('button', { name: /^Close / })).toBe(screen.getByTestId('wf-win-panel-close'));
     fireEvent.click(screen.getByTestId('wf-win-panel-close'));
 
     expect(onClose).toHaveBeenCalledTimes(1);

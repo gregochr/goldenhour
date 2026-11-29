@@ -20,6 +20,7 @@ import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
 import { colourAfterRead, createColourSaveQueue, saveColourInTurn } from '../utils/colourSaveQueue.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
+import CloseButton from './shared/CloseButton.jsx';
 
 const ROLE_LABELS = {
   ADMIN: { text: 'Admin', cls: 'bg-red-900/40 border-red-500/50 text-red-300' },
@@ -1210,7 +1211,7 @@ export default function UserSettingsModal({
         >
           ?
         </button>
-        <button onClick={closeUnlessDeleting} className="text-plex-text-muted hover:text-plex-text text-lg max-[639px]:min-w-11 max-[639px]:min-h-11 max-[639px]:-mr-2 max-[639px]:inline-flex max-[639px]:items-center max-[639px]:justify-center" aria-label="Close">&times;</button>
+        <CloseButton label="Close Settings" testId="settings-close" onClick={closeUnlessDeleting} />
       </div>
 
       <div

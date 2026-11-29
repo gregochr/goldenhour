@@ -17,9 +17,10 @@ import { describe, it, expect } from 'vitest';
  * reach them; and the bottom chrome (counts footer, scored-legend chip, Legend chip, phone bar — all
  * 1100 and later in DOM order) painted over the last rows.
  *
- * <p>Separately, the close ✕ borrowed `.wf-land-x`, whose `grid-column: 2` is written for the
- * landing card's TWO-column head. This head has three, so the ✕ auto-placed into the MIDDLE and the
- * verdict word took the right-hand track where the dismiss control belongs.
+ * <p>Separately, the close ✕ had no column of its own: the removed landing card's close rule carried
+ * `grid-column: 2` for a TWO-column head. This head has three, so the ✕ auto-placed into the MIDDLE and the
+ * verdict word took the right-hand track where the dismiss control belongs. The ✕ is now `CloseButton` and
+ * `.wf-win-panel-x` / `.wf-reg-panel-x` carry its placement alone (ui-controls-plan.md U2).
  *
  * <h2>What this file can and cannot prove</h2>
  *
@@ -95,8 +96,8 @@ function decl(body, prop) {
  * cost.** Every override the region panel makes is a single class against another single class, so
  * the two have EQUAL specificity and the cascade is decided by position alone. Asserting each
  * rule's own value proves nothing about which one wins: moving `.wf-reg-panel-x` above
- * `.wf-land-x` — one line, the kind of move an alphabetise or a merge makes — left all fifteen
- * assertions green while the ✕ auto-placed back into the middle of the head, which is verbatim the
+ * `.wf-win-panel-x` — one line, the kind of move an alphabetise or a merge makes — left every
+ * assertion green while the ✕ auto-placed back into the wrong column, which is verbatim the
  * L5 blocking defect this file exists to prevent.
  */
 function orderOf(selector) {
@@ -167,10 +168,10 @@ describe('the window panel sits in the frame, not in the chrome box', () => {
 });
 
 describe('the window panel\'s own rows and controls', () => {
-  it('gives the close control its own column, because it borrows a two-column rule', () => {
-    // `.wf-land-x` is `grid-column: 2`, written for the card's two-column head; this head has three.
+  it('gives the close control its own column, row and alignment: this head has three columns', () => {
     expect(decl(ruleFor('.wf-win-panel-x'), 'grid-column')).toBe('3');
-    expect(decl(ruleFor('.wf-land-x'), 'grid-column')).toBe('2');
+    expect(decl(ruleFor('.wf-win-panel-x'), 'grid-row')).toBe('1');
+    expect(decl(ruleFor('.wf-win-panel-x'), 'align-self')).toBe('start');
     expect(decl(ruleFor('.wf-win-panel-head'), 'grid-template-columns')).toBe('1fr auto auto');
   });
 
@@ -220,26 +221,19 @@ describe('the window panel\'s own rows and controls', () => {
  * whose split is a browser measurement this file can only record the mechanism of.
  */
 describe('the region panel differs from the level above only where its tracks do', () => {
-  it('⚠️ gives the ✕ a FOURTH column, because this head has four and the two it borrows do not', () => {
-    // `.wf-land-x` is `grid-column: 2` (the card's two-column head) and `.wf-win-panel-x` is 3 (the
-    // window panel's three). This head is back / title / verdict / ✕. Inheriting either seats the
-    // dismiss control in the middle of the row, which is what L5 shipped and measured.
+  it('⚠️ gives the ✕ a FOURTH column, because this head has four and the level above has three', () => {
+    // `.wf-win-panel-x` is `grid-column: 3` (the window panel's three). This head is back / title / verdict / ✕.
+    // Inheriting it seats the dismiss control in the middle of the row, which is what L5 shipped and measured.
     expect(decl(ruleFor('.wf-reg-panel-head'), 'grid-template-columns')).toBe('auto 1fr auto auto');
     expect(decl(ruleFor('.wf-reg-panel-x'), 'grid-column')).toBe('4');
-    expect(decl(ruleFor('.wf-land-x'), 'grid-column')).toBe('2');
     expect(decl(ruleFor('.wf-win-panel-x'), 'grid-column')).toBe('3');
   });
 
   /**
-   * ⚠️ **Borrowing a rule borrows ALL of its assumptions.** `.wf-land-x` carries THREE placement
-   * declarations, and the first cut of `.wf-reg-panel-x` overrode one — leaving the ✕ start-aligned
-   * across a phantom second row while the back arrow was centred in the first, measured 7.9px apart
-   * at desktop and 25.1px at 320. Same defect class as the column one above, on the axis nobody
-   * re-checked after fixing that one.
+   * ⚠️ **Placement is three declarations, not one.** The first cut set only the column, leaving the ✕ on an
+   * auto row while the back arrow was centred in the first, measured 7.9px apart at desktop and 25.1px at 320.
    */
-  it('...and overrides the row span and the alignment it borrows with the column', () => {
-    expect(decl(ruleFor('.wf-land-x'), 'grid-row')).toBe('1 / span 2');
-    expect(decl(ruleFor('.wf-land-x'), 'align-self')).toBe('start');
+  it('...and sets the row and the alignment with the column', () => {
     expect(decl(ruleFor('.wf-reg-panel-x'), 'grid-row')).toBe('1');
     // The head's two outer controls sit on one line as the title wraps beneath them.
     expect(decl(ruleFor('.wf-reg-panel-x'), 'align-self')).toBe('start');
@@ -263,13 +257,12 @@ describe('the region panel differs from the level above only where its tracks do
   /**
    * ⚠️ **The cascade itself, which asserting values cannot reach.** Each pair below lands on ONE
    * element carrying both classes, at equal specificity — so the winner is decided by source order
-   * and nothing else. Measured: with these four assertions absent, moving `.wf-reg-panel-x` one line
-   * above `.wf-land-x` kept every other test in this file green and put the ✕ back in the middle of
-   * the head.
+   * and nothing else. Measured: with these assertions absent, moving `.wf-reg-panel-x` one line
+   * above `.wf-win-panel-x` kept every other test in this file green and put the ✕ back in the wrong
+   * column of the head.
    */
   it('⚠️ every borrowed rule it overrides comes AFTER the rule it overrides', () => {
     beats('.wf-reg-panel-head', '.wf-win-panel-head');
-    beats('.wf-reg-panel-x', '.wf-land-x');
     beats('.wf-reg-panel-x', '.wf-win-panel-x');
     beats('.wf-reg-row', '.wf-win-panel-row');
     beats('.wf-reg-stars', '.wf-win-panel-best');

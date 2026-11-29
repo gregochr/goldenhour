@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { lazyReturnTo, resolveReturnTo } from '../utils/focusReturn.js';
+import { focusMain, lazyReturnTo, resolveReturnTo } from '../utils/focusReturn.js';
 
 /** Where focus goes back to after an Undo, for a control that may have moved while the request was in flight. */
 
@@ -84,5 +84,24 @@ describe('resolveReturnTo', () => {
     expect(resolveReturnTo(() => gone)).toBeNull();
     expect(resolveReturnTo(null)).toBeNull();
     expect(resolveReturnTo(undefined)).toBeNull();
+  });
+});
+
+describe('focusMain', () => {
+  it('focuses the page\'s main landmark, making it a programmatic-only target', () => {
+    const main = document.createElement('main');
+    document.body.appendChild(main);
+    expect(focusMain()).toBe(main);
+    expect(main).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(main);
+  });
+
+  it('leaves a tabindex the landmark already has, and answers null when the page has none', () => {
+    expect(focusMain()).toBeNull();
+    const main = document.createElement('main');
+    main.setAttribute('tabindex', '0');
+    document.body.appendChild(main);
+    focusMain();
+    expect(main).toHaveAttribute('tabindex', '0');
   });
 });

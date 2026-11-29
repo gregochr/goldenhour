@@ -165,6 +165,17 @@ describe('NlcSightingBanner', () => {
     expect(screen.queryByTestId('nlc-sighting-banner')).not.toBeInTheDocument();
   });
 
+  it('dismissing sends focus to the page\'s main landmark, not <body>', () => {
+    useNlcSighting.mockReturnValue({ sighting: activeSighting(), loading: false });
+    render(<main data-testid="page-main"><NlcSightingBanner eligible /></main>);
+    screen.getByTestId('nlc-sighting-dismiss').focus();
+
+    fireEvent.click(screen.getByTestId('nlc-sighting-dismiss'));
+
+    expect(screen.queryByTestId('nlc-sighting-banner')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByTestId('page-main'));
+  });
+
   it('re-shows after dismiss when a NEWER report arrives', () => {
     const { rerender } = renderBanner(activeSighting());
     fireEvent.click(screen.getByTestId('nlc-sighting-dismiss'));
@@ -190,7 +201,7 @@ describe('NlcSightingBanner', () => {
 
   it('dismiss button has an accessible label', () => {
     renderBanner(activeSighting());
-    expect(screen.getByLabelText(/dismiss noctilucent sighting banner/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dismiss NLC sighting' })).toBeInTheDocument();
   });
 
   // ---------------------------------------------------------------------------

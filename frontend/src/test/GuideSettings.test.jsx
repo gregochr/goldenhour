@@ -64,7 +64,7 @@ describe('Settings\' guide door', () => {
     await screen.findByTestId('settings-body');
     const help = screen.getByTestId('settings-guide');
     expect(help).toHaveAccessibleName('Guide for Settings');
-    expect(help.nextElementSibling).toBe(screen.getByRole('button', { name: 'Close' }));
+    expect(help.nextElementSibling).toBe(screen.getByRole('button', { name: 'Close Settings' }));
     act(() => { fireEvent.click(help); });
     expect(screen.getByTestId('guide-frame')).toHaveAttribute('src', `${GUIDE_ORIGIN}/guide/settings.html?embed=1`);
     expect(screen.getByTestId('guide-dialog')).toHaveAttribute('aria-modal', 'true');

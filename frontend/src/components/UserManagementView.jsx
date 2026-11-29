@@ -234,7 +234,7 @@ export default function UserManagementView() {
             onClick={() => setTempPassword(null)}
             data-testid="close-temp-password-modal"
           >
-            Close
+            Done
           </button>
         </Modal>
       )}

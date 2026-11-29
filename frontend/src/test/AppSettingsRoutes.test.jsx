@@ -334,7 +334,7 @@ async function openPeek() {
 
 /** Closes the settings dialog from its own ×, and lets a frame pass so nothing is still pending. */
 async function closeSettings(dialog) {
-  await press(within(dialog).getByRole('button', { name: 'Close' }));
+  await press(within(dialog).getByRole('button', { name: 'Close Settings' }));
   await act(async () => {
     await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
   });

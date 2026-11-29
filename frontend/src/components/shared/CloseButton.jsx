@@ -30,8 +30,11 @@ export function labelValidator(props, propName, componentName) {
  * @param {'m'|'s'} [props.size] the 28 px or 22 px square
  * @param {'default'|'corner'|'44'} [props.target] hit-area variant: the default, one that grows only left and
  *        down (a corner of a clipped scroller), or 44 px at every width
+ * @param {function} [props.onFocus] focus handler (the aurora banner tracks which button holds focus)
+ * @param {function} [props.onBlur] blur handler, as {@code onFocus}
+ * @param {boolean} [props.disabled] the surface cannot be closed right now (a check being submitted)
  * @param {boolean} [props.escape] whether the surface binds Escape (adds aria-keyshortcuts); default true for "m"
- * @param {string} [props.title] tooltip; "Close (Esc)" for "m", none for "s"
+ * @param {string} [props.title] tooltip; "Close (Esc)" for "m" while it binds Escape, none otherwise
  * @param {string} [props.testId] the data-testid
  * @param {string} [props.className] extra classes for placement
  * @param {object} [props.ref] forwarded to the button (React 19 ref-as-prop)
@@ -42,6 +45,9 @@ export default function CloseButton({
   size = 'm',
   target = 'default',
   escape = undefined,
+  disabled = false,
+  onFocus = undefined,
+  onBlur = undefined,
   title = undefined,
   testId = undefined,
   className = '',
@@ -49,7 +55,7 @@ export default function CloseButton({
 }) {
   const small = size === 's';
   const bindsEscape = escape ?? !small;
-  const tooltip = title ?? (small ? undefined : 'Close (Esc)');
+  const tooltip = title ?? (!small && bindsEscape ? 'Close (Esc)' : undefined);
   const classes = [
     'wf-close',
     small ? 'wf-close--s' : '',
@@ -67,7 +73,10 @@ export default function CloseButton({
       aria-keyshortcuts={bindsEscape ? 'Escape' : undefined}
       title={tooltip}
       data-testid={testId}
+      disabled={disabled}
       onClick={onClick}
+      onFocus={onFocus}
+      onBlur={onBlur}
     >
       <svg aria-hidden="true" focusable="false" viewBox="0 0 14 14" width={px} height={px}>
         <path
@@ -88,6 +97,9 @@ CloseButton.propTypes = {
   size: PropTypes.oneOf(['m', 's']),
   target: PropTypes.oneOf(['default', 'corner', '44']),
   escape: PropTypes.bool,
+  disabled: PropTypes.bool,
+  onFocus: PropTypes.func,
+  onBlur: PropTypes.func,
   title: PropTypes.string,
   testId: PropTypes.string,
   className: PropTypes.string,

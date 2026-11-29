@@ -77,7 +77,7 @@ describe('Settings layout: the header is outside the scroller on a phone only', 
     setPhone(true);
     render(<UserSettingsModal onClose={vi.fn()} />);
     const body = await screen.findByTestId('settings-body');
-    const close = screen.getByRole('button', { name: 'Close' });
+    const close = screen.getByRole('button', { name: 'Close Settings' });
     const header = close.parentElement;
     const panel = header.parentElement;
 
@@ -91,21 +91,18 @@ describe('Settings layout: the header is outside the scroller on a phone only', 
     expect(within(body).getByText('Profile')).toBeInTheDocument();
   });
 
-  it('the × carries a 44px phone hit area without changing its desktop classes', async () => {
+  it('the × is the shared CloseButton, whose own CSS gives the phone its 44px hit area', async () => {
     setPhone(true);
     render(<UserSettingsModal onClose={vi.fn()} />);
     await screen.findByTestId('settings-body');
-    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass(
-      'max-[639px]:min-w-11', 'max-[639px]:min-h-11', 'max-[639px]:-mr-2', 'max-[639px]:inline-flex',
-      'max-[639px]:items-center', 'max-[639px]:justify-center',
-    );
+    expect(screen.getByRole('button', { name: 'Close Settings' })).toHaveClass('wf-close');
   });
 
   it('desktop: the body wrapper is display: contents, the panel scrolls, and the header is its direct child', async () => {
     setPhone(false);
     render(<UserSettingsModal onClose={vi.fn()} />);
     await screen.findByText('bob');
-    const header = screen.getByRole('button', { name: 'Close' }).parentElement;
+    const header = screen.getByRole('button', { name: 'Close Settings' }).parentElement;
     const panel = header.parentElement;
 
     const body = screen.getByTestId('settings-body');
