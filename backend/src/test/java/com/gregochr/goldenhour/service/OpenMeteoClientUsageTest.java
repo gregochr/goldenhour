@@ -151,6 +151,25 @@ class OpenMeteoClientUsageTest {
     }
 
     @Test
+    @DisplayName("coolOffSummary is empty when no cool-off is in force")
+    void coolOffSummary_emptyWhenNotCoolingOff() {
+        assertThat(client.coolOffSummary()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("coolOffSummary names the end time and reason of an active daily cool-off, then clears")
+    void coolOffSummary_describesDailyCoolOff() {
+        forecastServer.expect(once(), anything()).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_JSON).body(DAILY_LIMIT));
+        assertThatThrownBy(() -> client.fetchForecastBatch(coords(1))).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.coolOffSummary()).contains("until 00:00 UTC (daily limit)");
+
+        client.elapsedClockMs = () -> T0 + java.time.Duration.ofHours(13).toMillis();
+        assertThat(client.coolOffSummary()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a request the cool-off refuses records nothing, on every path")
     void coolOffSkip_recordsNothing() {
         forecastServer.expect(once(), anything()).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)

@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
@@ -1243,6 +1244,21 @@ public class OpenMeteoClient {
      */
     public boolean isCoolingOff() {
         return coolOffInForce();
+    }
+
+    /**
+     * Read-only: a short, fixed-format summary of the cool-off in force, for the health probe.
+     * Reads the clock only while a cool-off is set. Starts and extends nothing.
+     *
+     * @return for example {@code until 00:00 UTC (daily limit)}, or empty when no cool-off is in force
+     */
+    public Optional<String> coolOffSummary() {
+        CoolOff active = activeCoolOff();
+        if (active == null) {
+            return Optional.empty();
+        }
+        return Optional.of("until " + COOL_OFF_END_TIME.format(Instant.ofEpochMilli(active.untilMs()))
+                + " UTC (" + active.reason() + ")");
     }
 
     /** True while a cool-off is in force. */
