@@ -543,7 +543,7 @@ describe('an answer, from landing to clearing', () => {
     expect(psh()).toBe('74px');
   });
 
-  it('the ✕ clears the answer, leaves the four buttons, unnumbers the map — and focus lands on the Ask button, not <body>', async () => {
+  it('the ✕ keeps the answer and minimises it onto the line — and focus lands on the line\'s door, not <body>', async () => {
     await renderMap();
     await openAsk();
     await typeQuestion();
@@ -552,12 +552,24 @@ describe('an answer, from landing to clearing', () => {
 
     await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-ask-x')); });
 
-    expect(ask$.phase).toBe('empty');
-    expect(mode()).toBe('collapsed');
-    expect(buttonsShown()).toBe(true);
+    expect(ask$.phase).toBe('answer');
+    expect(mode()).toBe('minimised');
+    expect(screen.getByTestId('wf-map-peek-mini')).toBeInTheDocument();
     expect(psh()).toBe('74px');
+    expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-mini-lay'));
+  });
+
+  it('"New conversation" ends it: back to the suggestions with the section open, focus on the field', async () => {
+    await renderMap();
+    await openAsk();
+    await typeQuestion();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-clear')); });
+
+    expect(ask$.phase).toBe('empty');
+    expect(mode()).toBe('expanded');
     expect(pickChips()).toHaveLength(0);
-    expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-ask'));
+    expect(document.activeElement).toBe(screen.getByTestId('ask-input'));
   });
 
   it('Escape in the field closes the open section onto the Ask button — and the pane\'s own Escape is still alive after it', async () => {
@@ -820,14 +832,14 @@ describe('Plan this, in the expanded Ask section (F5)', () => {
     expect(line).not.toHaveTextContent('Plan this');
   });
 
-  it('the ✕ clears a plan view like any settled answer, and focus lands on the Ask row', async () => {
+  it('the ✕ over a plan view minimises it like any settled answer (nothing cleared), focus on the door', async () => {
     await planPickTwo();
 
     await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-ask-x')); });
 
-    expect(ask$.phase).toBe('empty');
-    expect(mode()).toBe('collapsed');
-    expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-ask'));
+    expect(ask$.phase).toBe('plan');
+    expect(mode()).toBe('minimised');
+    expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-mini-lay'));
   });
 
   it('"Back to the answer" keeps the section open and puts focus on the card that opened the plan', async () => {

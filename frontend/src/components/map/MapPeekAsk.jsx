@@ -1,15 +1,16 @@
 import {
-  useCallback, useEffect, useId, useLayoutEffect, useRef,
+  useCallback, useEffect, useLayoutEffect, useRef,
 } from 'react';
 import PropTypes from 'prop-types';
 import { useAsk } from '../../context/AskContext.jsx';
-import { ASK_PROMPT, SETTLED_PHASES } from '../../utils/askModel.js';
+import { ASK_PROMPT } from '../../utils/askModel.js';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
-import { NEW_CONVERSATION_HINT, NEW_CONVERSATION_LABEL } from '../ask/AskClearAnswer.jsx';
+import AskClearAnswer from '../ask/AskClearAnswer.jsx';
 import { AskUpsellContent } from '../ask/AskUpsell.jsx';
 import AskConversation from '../ask/AskConversation.jsx';
 import AskInputRow from '../ask/AskInputRow.jsx';
 import { objectRefShape, planActionsShape } from '../ask/askShapes.js';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /** The Ask button's accessible name: the one Ask prompt, without its ellipsis. */
 export const PEEK_ASK_LABEL = ASK_PROMPT.replace('…', '');
@@ -149,12 +150,15 @@ FocusLossGuard.propTypes = {
  *       there once, and shown on the Ask button as a dot: the conversation is not mounted then
  *       ({@code AskConversation} renders the sentence itself while it is open, so the field never does).</li>
  *   <li><b>expanded</b> — under the four buttons, the field row ({@code AskInputRow}, the same piece the
- *       sheet and the dock repeat, and a ✕), then the conversation filling the body (D-5).</li>
+ *       sheet and the dock repeat, and a ✕), then the conversation filling the body (D-5), then "New conversation"
+ *       once settled.</li>
  *   <li><b>minimised</b> — the one line, in place of the four buttons (D-4).</li>
  * </ul>
- * The ✕ ends what is settled ("New conversation") and closes the section, or just
- * closes it while there is nothing settled to clear — never while an answer is still being fetched,
- * since clearing then would drop a charged answer (the rule {@code AskClearAnswer} keeps).
+ * The ✕ is {@code CloseButton} "Close Ask" in every phase and only closes the section: a settled answer is kept and
+ * lands in the minimised line (as Escape and a second press of the Ask button leave it). Ending the conversation is
+ * "New conversation" ({@code AskClearAnswer}, shared with the sheet and the dock), drawn at the foot of the body
+ * only while something is settled, never while an answer is still being fetched (clearing then would drop a charged
+ * answer); it clears, keeps the section open and moves focus to the field.
  *
  * <h2>Focus never falls to {@code <body>}</h2>
  * <p>Controls here unmount when pressed or when the section closes — the field, the ✕ and the pick cards
@@ -188,7 +192,8 @@ FocusLossGuard.propTypes = {
  * <p>The Ask button is live like PRO's (drawn muted, S8) and pressing it opens the same
  * section ({@code 'peek:ask'}); {@code MapPeekAsk} then draws {@code AskUpsellContent} inline, as the phone
  * Tide section does, in place of the field and the conversation (none of those mounts, so no
- * {@code /api/ask*} request can be made) and a {@code Not now} that closes it. There is no ✕. Focus goes
+ * {@code /api/ask*} request can be made) and a {@code Not now} that closes it. There is no ✕ (it declines an
+ * offer, it does not close a surface). Focus goes
  * to the heading on open, and every close parks it on the pane's node so it ends on the Ask button.
  * (`docs/engineering/ask-upsell-plan.md` §4.4.)
  *
@@ -218,7 +223,6 @@ export default function MapPeekAsk({
 }) {
   const ask = useAsk();
   const wrapRef = useRef(null);
-  const hintId = useId();
   const inputRef = useRef(null);
   const headingRef = useRef(null);
   const wasExpanded = useRef(false);
@@ -227,7 +231,6 @@ export default function MapPeekAsk({
     phase, typedDisabled, availability, inputError,
   } = ask;
   const locked = availability === 'locked';
-  const settled = SETTLED_PHASES.includes(phase);
   const unseenError = unseenRefusal(expanded, inputError, seenError);
   // Record what the open conversation showed, and forget it when the sentence goes (an effect: the owner's state).
   useEffect(() => {
@@ -312,10 +315,10 @@ export default function MapPeekAsk({
     return () => node.removeEventListener('keydown', onKeyDown);
   }, [park]);
 
+  // The ✕ only closes: a settled answer is kept and lands in the minimised line, as Escape and a second press of the
+  // Ask button leave it. Ending a conversation is "New conversation", in the body below the answer.
   const closeSection = () => {
     park();
-    // Only what is settled is cleared: an answer still being fetched is a charged answer.
-    if (settled) ask.clear();
     onClose();
   };
 
@@ -354,17 +357,12 @@ export default function MapPeekAsk({
             <div className="wf-map-peek-ask-field" data-testid="wf-map-peek-ask-field">
               <AskInputRow inputRef={inputRef} view="map" viewLabel={FALLBACK_VIEW_LABEL} />
             </div>
-            <button
-              type="button"
+            <CloseButton
+              label="Close Ask"
+              testId="wf-map-peek-ask-x"
               className="wf-map-peek-ask-x"
-              data-testid="wf-map-peek-ask-x"
-              aria-label={settled ? NEW_CONVERSATION_LABEL : 'Close Ask'}
-              aria-describedby={settled ? hintId : undefined}
               onClick={closeSection}
-            >
-              <span aria-hidden="true">✕</span>
-            </button>
-            {settled && <span id={hintId} className="sr-only">{NEW_CONVERSATION_HINT}</span>}
+            />
           </div>
           <div
             className="wf-map-peek-ask-body"
@@ -376,6 +374,7 @@ export default function MapPeekAsk({
               viewLabel={FALLBACK_VIEW_LABEL}
               planActions={planActions}
             />
+            <AskClearAnswer inputRef={inputRef} />
           </div>
         </>
       )}

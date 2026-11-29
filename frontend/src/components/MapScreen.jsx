@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import useBodyScrollLock from '../hooks/useBodyScrollLock.js';
 import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import ScreenNote from './ScreenNote.jsx';
+import CloseButton from './shared/CloseButton.jsx';
 import { foreignModalOver, MAP_PANE_SELECTOR } from '../utils/mapForeignModal.js';
 import { escapeAnswered } from '../utils/mapEscape.js';
 
@@ -238,18 +239,10 @@ export default function MapScreen({
               {find}
               {origin}
               {ask}
-              <button
-                type="button"
-                data-testid="map-screen-close"
-                className="wf-map-screen-close font-mono"
-                aria-label="Close the map"
-                onClick={onClose}
-              >
-                <span aria-hidden="true">✕</span>
-              </button>
+              <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />
             </div>
           </div>
-          {note && <ScreenNote text={note} onDismiss={onDismissNote} />}
+          {note && <ScreenNote text={note} onDismiss={() => { focusTitle(); onDismissNote?.(); }} />}
           <div className="wf-map-screen-body">{children}</div>
         </div>
       </div>

@@ -175,9 +175,8 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
     expect(declared('.wf-map-peek-ask-row', 'flex')).toBe('none');
   });
 
-  it('the Ask node is a programmatic focus target with no ring — and the ✕ and the line have one', () => {
+  it('the Ask node is a programmatic focus target with no ring — and the line has one (the ✕ is CloseButton, gold ring)', () => {
     expect(declared('.wf-map-peek-ask:focus', 'outline')).toBe('none');
-    expect(CSS).toMatch(/\.wf-map-peek-ask-x:focus-visible\s*\{[^}]*outline:\s*2px solid/);
     expect(declared('.wf-map-peek-mini:focus-visible', 'outline')).toBe('2px solid var(--color-plex-gold)');
   });
 });
@@ -210,10 +209,9 @@ describe('the minimised row and the Layers door', () => {
     expect(px(declared('.wf-map-peek-mini-lay', 'height'))).toBeLessThanOrEqual(px(declared('.wf-map-peek-mini-row', 'min-height')));
   });
 
-  it('the door wears the Ask ✕\'s border and radius, so it reads as a button and not as part of the line', () => {
-    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe(declared('.wf-map-peek-ask-x', 'border'));
+  it('the door wears the Layers button\'s border, so it reads as a button and not as part of the line', () => {
     expect(declared('.wf-map-peek-mini-lay', 'border')).toBe('1px solid var(--color-plex-border-light)');
-    expect(declared('.wf-map-peek-mini-lay', 'border-radius')).toBe(declared('.wf-map-peek-ask-x', 'border-radius'));
+    expect(declared('.wf-map-peek-mini-lay', 'border-radius')).toBe('12px');
   });
 
   it('the door\'s focus ring is drawn INSIDE it and is an outline, which forced-colours keeps', () => {

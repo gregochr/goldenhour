@@ -306,41 +306,65 @@ describe('expanded — under the buttons: the field and a ✕, then the conversa
     expect(screen.getByTestId('ask-input')).toHaveAttribute('readonly');
   });
 
-  it('the ✕ names what it will do: "New conversation" over an answer, "Close Ask" otherwise', () => {
+  it('the ✕ is "Close Ask" in every phase, with no description of ending anything', () => {
     mockAsk = ask({ phase: 'answer', pickCards: [card(1)] });
     mount('expanded');
-    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('New conversation');
+    expect(screen.getByRole('button', { name: 'Close Ask' })).toBe(screen.getByTestId('wf-map-peek-ask-x'));
+    expect(screen.getByTestId('wf-map-peek-ask-x')).not.toHaveAttribute('aria-describedby');
 
-    mockAsk = ask({ phase: 'busy' });
-    setMode('expanded');
-    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('Close Ask');
-  });
-
-  it('the ✕ says "New conversation" over a thread too, and describes what it ends', () => {
     mockAsk = ask({
       phase: 'answer', pickCards: [card(1)], history: [{ question: 'One?', summary: 's', answerId: 1 }],
     });
-    mount('expanded');
+    setMode('expanded');
+    expect(screen.getByRole('button', { name: 'Close Ask' })).toBe(screen.getByTestId('wf-map-peek-ask-x'));
 
-    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('New conversation');
-    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleDescription(
-      'Ends this conversation. Your earlier questions are kept until then.',
-    );
-    fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
-    expect(mockAsk.clear).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    mockAsk = ask({ phase: 'busy' });
+    setMode('expanded');
+    expect(screen.getByRole('button', { name: 'Close Ask' })).toBe(screen.getByTestId('wf-map-peek-ask-x'));
   });
 
-  it.each([
-    ['answer', true], ['cant', true], ['error', true], ['empty', false], ['busy', false],
-  ])('the ✕ in phase %s %s the conversation, and always closes the section', (phase, clears) => {
+  it.each(['answer', 'plan', 'cant', 'error', 'empty', 'busy'])(
+    'the ✕ in phase %s only closes the section: it never clears the conversation',
+    (phase) => {
+      mockAsk = ask({ phase, pickCards: [], error: phase === 'error' ? { message: 'x' } : null });
+      mount('expanded');
+
+      fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
+
+      expect(mockAsk.clear).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe('expanded — "New conversation" under the answer (the shared AskClearAnswer)', () => {
+  it.each(['answer', 'plan', 'cant', 'error'])('is drawn inside the body once the conversation is settled (%s)', (phase) => {
     mockAsk = ask({ phase, pickCards: [], error: phase === 'error' ? { message: 'x' } : null });
     mount('expanded');
 
-    fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
+    const clear = screen.getByTestId('ask-clear');
+    expect(clear).toHaveTextContent('New conversation');
+    expect(screen.getByTestId('wf-map-peek-ask-body')).toContainElement(clear);
+    expect(clear).toHaveAccessibleDescription('Ends this conversation. Your earlier questions are kept until then.');
+  });
 
-    expect(mockAsk.clear).toHaveBeenCalledTimes(clears ? 1 : 0);
-    expect(onClose).toHaveBeenCalledTimes(1);
+  it.each(['empty', 'busy'])('is NOT drawn while the conversation is %s (a charged answer is never binned)', (phase) => {
+    mockAsk = ask({ phase });
+    mount('expanded');
+
+    expect(screen.queryByTestId('ask-clear')).not.toBeInTheDocument();
+  });
+
+  it('clears the conversation, keeps the section open and puts focus on the question field', () => {
+    mockAsk = ask({ phase: 'answer', pickCards: [card(1)], answer: { summary: 's' } });
+    mount('expanded');
+    screen.getByTestId('ask-clear').focus();
+
+    fireEvent.click(screen.getByTestId('ask-clear'));
+
+    expect(mockAsk.clear).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByTestId('ask-input'));
   });
 });
 
@@ -442,14 +466,15 @@ describe('minimised — one line', () => {
     expect(screen.getByTestId('wf-map-peek-mini')).toHaveTextContent('Spot 1');
   });
 
-  it('F5\'s plan phase counts as settled: a line to keep, a ✕ that clears', () => {
+  it('F5\'s plan phase counts as settled: a line to keep, and a ✕ that closes without clearing it', () => {
     mockAsk = ask({ phase: 'plan', pickCards: [card(2)], selectedPick: 2, answer: { summary: 's' } });
     mount('minimised');
     expect(screen.getByTestId('wf-map-peek-mini')).toHaveTextContent('Spot 2');
 
     setMode('expanded');
     fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
-    expect(mockAsk.clear).toHaveBeenCalledTimes(1);
+    expect(mockAsk.clear).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('is drawn in no other mode', () => {
@@ -538,14 +563,26 @@ describe('focus never falls to <body>', () => {
   });
 
   // S1: focus is handed on by DESTINATION.
-  it('S1: the ✕ over an answer (closing to the COLLAPSED buttons) hands focus to the Ask button', () => {
+  it('S1: the ✕ over an answer (closing to the MINIMISED line, nothing cleared) hands focus to the line\'s door', () => {
     mockAsk = ask({ phase: 'answer', pickCards: [card(1)], answer: { summary: 's' } });
     mount('expanded');
     screen.getByTestId('wf-map-peek-ask-x').focus();
 
     fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
-    // The owner collapses (and the provider clears): the field and ✕ go, the buttons stay.
-    mockAsk = ask();
+    // The owner minimises (the answer is kept): the field and ✕ go, the line and its door appear.
+    setMode('minimised');
+
+    expect(mockAsk.clear).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('wf-map-peek-btn-ask')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-mini-lay'));
+    expect(document.activeElement).toBe(doorRef.current);
+  });
+
+  it('S1: the ✕ with nothing settled (closing to the COLLAPSED buttons) hands focus to the Ask button', () => {
+    mount('expanded');
+    screen.getByTestId('wf-map-peek-ask-x').focus();
+
+    fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
     setMode('collapsed');
 
     expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-btn-ask'));

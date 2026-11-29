@@ -549,7 +549,7 @@ describe('Your places, the row at the top of This week', () => {
       render(list({}, { hintDue: true }));
       const hint = await screen.findByTestId('your-places-hint');
       expect(hint).toHaveTextContent(HINT);
-      expect(screen.getByTestId('your-places-hint-dismiss')).toHaveAccessibleName('Dismiss');
+      expect(screen.getByTestId('your-places-hint-dismiss')).toHaveAccessibleName('Dismiss places hint');
       expect(screen.queryByTestId('your-places')).toBeNull();
       expect(screen.queryByRole('button', { name: /pro/i })).toBeNull();
       expect(fetchAreaOutlook).not.toHaveBeenCalled();

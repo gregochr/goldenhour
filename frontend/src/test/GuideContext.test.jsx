@@ -132,7 +132,9 @@ describe('presentation, chosen at press time', () => {
       expect(sheet).toHaveAttribute('aria-label', 'PhotoCast guide');
       expect(sheet).toHaveAttribute('data-size', 'tall');
       expect(screen.queryByTestId('guide-dock')).toBeNull();
-      expect(screen.getAllByRole('button', { name: /^Close/ })).toHaveLength(2); // sheet ✕ + the scrim
+      // The sheet's ✕ alone: the scrim is aria-hidden and not a button, so there is nothing else to name Close.
+      expect(screen.getAllByRole('button', { name: /^Close/ })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Close PhotoCast guide' })).toBe(screen.getByTestId('bottom-sheet-close'));
       expect(screen.queryByTestId('guide-close')).toBeNull();
       expect(screen.getByTestId('guide-title')).toHaveTextContent('Map');
       expect(screen.getByTestId('bottom-sheet-scroller')).toHaveAttribute('data-flush');

@@ -121,6 +121,7 @@ import { AllDoor, RegionDoor } from './subregions/SubRegionDoors.jsx';
 import { regionGlossEntry } from '../utils/regionGloss.js';
 import AskCameraController from './map/AskCameraController.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './map/MapPeekAsk.jsx';
+import CloseButton from './shared/CloseButton.jsx';
 import AttributionToggle from './map/AttributionToggle.jsx';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
@@ -7980,15 +7981,16 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               className="wf-map-key flex-wrap !rounded-xl leading-snug max-w-full"
             >
               <span>{findNoteShown.text}</span>
-              <button
-                type="button"
-                data-testid="map-find-note-dismiss"
-                aria-label="Dismiss"
-                className="font-mono px-1 text-plex-text-muted hover:text-plex-text"
-                onClick={() => setFindNote(null)}
-              >
-                ✕
-              </button>
+              <CloseButton
+                size="s"
+                label="Dismiss Find note"
+                testId="map-find-note-dismiss"
+                onClick={() => {
+                  // The ✕ unmounts with the note: focus goes to the pane's own node, where its Escape rule still hears.
+                  mapPaneRef.current?.focus({ preventScroll: true });
+                  setFindNote(null);
+                }}
+              />
             </div>
           )}
         </div>
@@ -8464,18 +8466,15 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                   unmountFocusRef={mapPaneRef}
                   guide={{ section: 'auroraMap' }}
                 />
-                <button
-                  type="button"
-                  data-testid="viewline-upsell-close"
+                <CloseButton
+                  size="s"
+                  label="Dismiss viewline offer"
+                  testId="viewline-upsell-close"
                   onClick={() => {
                     setViewlineUpsellDismissed(true);
                     mapPaneRef.current?.focus({ preventScroll: true });
                   }}
-                  className="wf-viewline-upsell-dismiss"
-                  aria-label="Dismiss"
-                >
-                  ✕
-                </button>
+                />
               </div>
             )}
             {heatOffered && !isMobile && (

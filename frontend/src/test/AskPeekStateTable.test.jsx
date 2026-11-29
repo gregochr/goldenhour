@@ -1114,18 +1114,31 @@ describe('§2.7 table — row: ✕ in the ask row', () => {
     expect(mockAsk.clear).not.toHaveBeenCalled();
   });
 
-  it('with an answer expanded: clears the answer, and the three buttons are restored', async () => {
+  it('with an answer expanded: minimises it (the answer is kept, nothing is cleared)', async () => {
     await mount('answer');
     expandMinimised();
-    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('New conversation');
+    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('Close Ask');
 
     fireEvent.click(screen.getByTestId('wf-map-peek-ask-x'));
+
+    expect(mockAsk.clear).not.toHaveBeenCalled();
+    expect(mode()).toBe('minimised');
+    expect(screen.getByTestId('wf-map-peek-mini')).toBeInTheDocument();
+    expect(psh()).toBe('74px');
+  });
+
+  it('"New conversation" under an expanded answer clears it, keeps the section open and leaves the ✕ to close', async () => {
+    await mount('answer');
+    expandMinimised();
+
+    fireEvent.click(screen.getByTestId('ask-clear'));
     expect(mockAsk.clear).toHaveBeenCalledTimes(1);
+    expect(mode()).toBe('expanded');
     await setPhase('empty'); // what the provider does on `clear()`
 
-    expect(mode()).toBe('collapsed');
-    expect(buttonsShown()).toBe(true);
-    expect(psh()).toBe('74px');
+    expect(mode()).toBe('expanded');
+    expect(screen.queryByTestId('ask-clear')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-peek-ask-x')).toHaveAccessibleName('Close Ask');
   });
 
   it('while an answer is being fetched: closes the section and clears nothing (a charged answer is not binned)', async () => {

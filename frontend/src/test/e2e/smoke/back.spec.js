@@ -94,7 +94,7 @@ test.describe('Back closes the top dialog: Settings', () => {
     const base = await entryIndex(page);
 
     await openSettings(page);
-    await settingsDialog(page).getByRole('button', { name: 'Close' }).click();
+    await settingsDialog(page).getByRole('button', { name: 'Close Settings' }).click();
     await expect(settingsDialog(page)).toHaveCount(0);
     await expectBaseline(page, base);
 

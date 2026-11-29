@@ -517,8 +517,8 @@ describe('UserSettingsModal', () => {
   it('calls onClose when close button clicked', async () => {
     getSettings.mockResolvedValue(PRO_SETTINGS);
     const { onClose } = renderModal();
-    await waitFor(() => expect(screen.getByLabelText('Close')).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText('Close'));
+    await waitFor(() => expect(screen.getByLabelText('Close Settings')).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText('Close Settings'));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -865,7 +865,7 @@ describe('UserSettingsModal', () => {
       const { onClose, onHomeSaved } = renderReporting();
       await screen.findByTestId('settings-postcode-input');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close Settings' }));
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(onHomeSaved).not.toHaveBeenCalled();
@@ -1024,7 +1024,7 @@ describe('UserSettingsModal', () => {
       const { onClose, onColourSaved } = renderReporting();
       await screen.findByTestId('settings-map-colour-verdict');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close Settings' }));
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(onColourSaved).not.toHaveBeenCalled();
@@ -2369,12 +2369,12 @@ describe('UserSettingsModal — danger zone', () => {
     await user.type(passwordField(), 'pw');
     await user.click(confirmButton());
 
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Close Settings' }));
     await user.click(screen.getByTestId('settings-modal-backdrop'));
     expect(onClose).not.toHaveBeenCalled();
 
     await land(() => out.reject(refusal(403, 'Password is incorrect')));
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Close Settings' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

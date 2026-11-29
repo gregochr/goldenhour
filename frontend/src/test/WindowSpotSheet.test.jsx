@@ -128,8 +128,15 @@ describe('WindowSpotSheet', () => {
     it('closes on the close control', () => {
       const onClose = vi.fn();
       renderSheet({ onClose });
-      fireEvent.click(screen.getByRole('button', { name: 'Close · Esc' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close All spots/ }));
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws no ✕ of its own in a bottom sheet, where the sheet\'s ✕ closes it (never two)', () => {
+      renderSheet({ presentation: 'sheet' });
+      expect(screen.queryByTestId('window-spot-sheet-close')).toBeNull();
+      // Only the sheet's own ✕ names a close.
+      expect(screen.getAllByRole('button', { name: /^Close/ })).toHaveLength(1);
     });
 
     it('closes on Escape — nothing here is lost by dismissing', () => {

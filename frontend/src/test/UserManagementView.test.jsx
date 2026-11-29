@@ -382,7 +382,7 @@ describe('UserManagementView', () => {
       await renderList();
       await openReader('anna_r');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       expect(screen.queryByTestId('user-panel')).not.toBeInTheDocument();
       expect(window.location.hash).toBe('#manage/users');
 
@@ -495,7 +495,7 @@ describe('UserManagementView', () => {
         "Filtering is off. Picks are saved but don't limit this reader's ratings yet.",
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       await openReader('bea.holy', makeState({ enforced: true }));
       await screen.findByTestId('panel-standing');
       expect(screen.queryByTestId('filtering-off-note')).not.toBeInTheDocument();
@@ -528,7 +528,7 @@ describe('UserManagementView', () => {
       await screen.findByRole('button', { name: 'Change picks' });
       expect(screen.queryByRole('button', { name: 'Clear lock' })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       await openReader('bea.holy', makeState({ status: 'LOCKED', nextChangeOn: '2026-11-25' }));
       expect(await screen.findByRole('button', { name: 'Clear lock' })).toBeInTheDocument();
     });
@@ -637,7 +637,7 @@ describe('UserManagementView', () => {
       fireEvent.click(screen.getByTestId('temp-password-modal-backdrop'));
       expect(screen.getByRole('dialog', { name: 'Temporary password' })).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       expect(screen.queryByRole('dialog', { name: 'Temporary password' })).not.toBeInTheDocument();
     });
 
@@ -1092,7 +1092,7 @@ describe('UserManagementView', () => {
       expect(screen.queryByTestId('chip-locked')).not.toBeInTheDocument();
       expect(screen.getByRole('searchbox', { name: 'Search username or email' })).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
       expect(screen.getByTestId('chip-role-ALL')).toBeInTheDocument();
     });
 
@@ -1281,7 +1281,7 @@ describe('UserManagementView', () => {
       await openReader('anna_r');
       expect(screen.getByTestId('user-panel-title')).toHaveFocus();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Close / }));
 
       expect(screen.getByTestId('users-row-1')).toHaveFocus();
     });
@@ -1327,7 +1327,7 @@ describe('UserManagementView', () => {
         // One Edit, in the bar: the Account section's is hidden on the phone page.
         expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
         expect(within(bar).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-        expect(screen.getByTestId('user-panel-close').className).toContain('max-[639px]:hidden');
+        expect(screen.getByTestId('user-panel-close').parentElement.className).toContain('max-[639px]:hidden');
 
         fireEvent.click(within(bar).getByRole('button', { name: 'Edit' }));
         expect(await screen.findByTestId('user-edit-account')).toBeInTheDocument();

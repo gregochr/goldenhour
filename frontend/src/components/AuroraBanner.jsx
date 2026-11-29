@@ -13,6 +13,7 @@ import { ALERT_WORTHY, areaField, isRealAlert } from '../utils/auroraBannerScore
 import { formatInstantUk, parseUtcInstant } from '../utils/conversions.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
 import { auroraNightLive } from '../utils/auroraTab.js';
+import CloseButton from './shared/CloseButton.jsx';
 
 // ⚠️ Lazy on purpose: the field thumbnail imports the heat kernel (d3-geo and the land chunk), and
 // this banner is imported by App on every tab. A static import would put the kernel in the entry
@@ -596,17 +597,17 @@ function AuroraCard({
         <div className="wf-aurora-actions">
           <AuroraToggle expanded onToggle={onToggle} toggleRef={toggleRef} hold={hold} />
           <GuideLink section="auroraAlerts" label="About aurora alerts" />
-          <button
-            type="button"
+          <CloseButton
+            size="s"
+            target="44"
+            label="Dismiss aurora alert"
             onClick={onDismiss}
             ref={dismissRef}
-            {...hold('dismiss')}
-            aria-label="Dismiss aurora banner"
-            data-testid="aurora-banner-dismiss"
-            className="wf-aurora-x"
-          >
-            ✕
-          </button>
+            onFocus={hold('dismiss').onFocus}
+            onBlur={hold('dismiss').onBlur}
+            testId="aurora-banner-dismiss"
+            className="wf-aurora-dismiss"
+          />
         </div>
       </div>
     </>
@@ -713,17 +714,17 @@ function AuroraStrip({
           <AuroraToggle expanded={false} onToggle={onToggle} toggleRef={toggleRef} hold={hold} className="wf-aurora-tog-strip" />
         )}
         <GuideLink section="auroraAlerts" label="About aurora alerts" />
-        <button
-          type="button"
+        <CloseButton
+          size="s"
+          target="44"
+          label="Dismiss aurora alert"
           onClick={onDismiss}
           ref={dismissRef}
-          {...(hold ? hold('dismiss') : {})}
-          aria-label="Dismiss aurora banner"
-          data-testid="aurora-banner-dismiss"
-          className="wf-aurora-x wf-aurora-x-strip"
-        >
-          ✕
-        </button>
+          onFocus={hold ? hold('dismiss').onFocus : undefined}
+          onBlur={hold ? hold('dismiss').onBlur : undefined}
+          testId="aurora-banner-dismiss"
+          className="wf-aurora-dismiss wf-aurora-dismiss-strip"
+        />
       </div>
     </>
   );

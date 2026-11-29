@@ -36,7 +36,3 @@
   .nlc-meta strong.italic { font-weight: 700; font-style: italic; }
   .nlc-div { width: 1px; height: 12px; background: var(--color-plex-border); display: inline-block; }
   .nlc-sub { font-size: 12px; color: var(--color-plex-text-secondary); margin-top: 5px; }
-  .nlc-x { color: var(--color-plex-text-secondary); font-size: 17px; line-height: 1; flex-shrink: 0;
-    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
-    border-radius: 6px; background: transparent; border: 0; cursor: pointer; }
-  .nlc-x:hover { background: rgba(255,255,255,0.06); color: var(--color-plex-text); }

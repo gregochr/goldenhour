@@ -65,6 +65,33 @@ describe('CloseButton', () => {
     expect(onParent).toHaveBeenCalledTimes(1);
   });
 
+  it('has no "(Esc)" tooltip or Escape shortcut when the surface does not close on Escape', () => {
+    render(<CloseButton label="Close f" escape={false} />);
+    const button = screen.getByRole('button', { name: 'Close f' });
+    expect(button).not.toHaveAttribute('title');
+    expect(button).not.toHaveAttribute('aria-keyshortcuts');
+  });
+
+  it('can be disabled, and then does not call onClick', () => {
+    const onClick = vi.fn();
+    render(<CloseButton label="Close d" onClick={onClick} disabled />);
+    const button = screen.getByRole('button', { name: 'Close d' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('passes focus and blur handlers through', () => {
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    render(<CloseButton label="Close e" onFocus={onFocus} onBlur={onBlur} />);
+    const button = screen.getByRole('button', { name: 'Close e' });
+    fireEvent.focus(button);
+    fireEvent.blur(button);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
   it('forwards ref to the button', () => {
     const ref = React.createRef();
     render(<CloseButton label="Close c" ref={ref} />);

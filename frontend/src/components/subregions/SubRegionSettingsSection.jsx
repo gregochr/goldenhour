@@ -311,7 +311,7 @@ export default function SubRegionSettingsSection({
         )}
         {!firstChoice && expanded && !isMobile && readOnly && (
           <button type="button" className="btn-secondary text-sm" onClick={closePicker} data-testid="sub-regions-close">
-            Close
+            Done
           </button>
         )}
       </div>
@@ -373,7 +373,7 @@ export default function SubRegionSettingsSection({
             <div className="flex gap-2 px-4 py-3 border-t border-plex-border" data-testid="sub-regions-sheet-footer">
               {readOnly ? (
                 <button type="button" className="btn-secondary flex-1" onClick={closePicker} data-testid="sub-regions-close">
-                  Close
+                  Done
                 </button>
               ) : (
                 <>

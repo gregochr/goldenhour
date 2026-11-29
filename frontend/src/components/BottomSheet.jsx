@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import useDialogFocus from '../hooks/useDialogFocus.js';
 import useBackLayer from '../hooks/useBackLayer.js';
 import useVisualViewportHeight from '../hooks/useVisualViewportHeight.js';
+import CloseButton from './shared/CloseButton.jsx';
 
 /** What a tall sheet leaves above itself, so the page behind it still reads as a page (design: 24px). */
 const TALL_TOP_MARGIN = 24;
@@ -160,16 +161,14 @@ export default function BottomSheet({
 
   return createPortal(
     <div data-testid="bottom-sheet-root">
-      {/* Backdrop */}
+      {/* Backdrop: a pointer-only dismissal surface (hidden from assistive tech, not focusable). The keyboard's
+          route is the ✕ below, and Escape when `closeOnEscape` is set, as `MapScreen`'s scrim has it. */}
       <div
         data-testid="bottom-sheet-overlay"
         className="app-scrim fixed inset-0"
         style={{ zIndex: 9999 }}
-        role="button"
-        tabIndex={-1}
-        aria-label="Close"
+        aria-hidden="true"
         onClick={onClose}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClose(); }}
       />
 
       {/* Sheet */}
@@ -206,14 +205,13 @@ export default function BottomSheet({
         </div>
 
         {/* Close button */}
-        <button
-          data-testid="bottom-sheet-close"
+        <CloseButton
+          label={`Close ${label}`}
+          escape={closeOnEscape}
+          testId="bottom-sheet-close"
+          className="wf-sheet-close"
           onClick={onClose}
-          className="absolute top-2 right-3 w-8 h-8 flex items-center justify-center rounded-full text-plex-text-muted hover:text-plex-text transition-colors"
-          aria-label="Close"
-        >
-          &#x2715;
-        </button>
+        />
 
         {/* The close button's own band, held OUTSIDE the scroll container — see `reserveCloseStrip`.
             `aria-hidden` because it is geometry: the button it clears is a real sibling above. */}

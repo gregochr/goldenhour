@@ -106,7 +106,7 @@ export default class ChunkErrorBoundary extends React.Component {
               data-testid="chunk-error-close"
               className="border border-plex-border text-plex-text-muted px-3 py-1 rounded"
             >
-              Close
+              Dismiss error
             </button>
           )}
         </div>

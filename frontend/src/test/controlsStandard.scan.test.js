@@ -91,6 +91,14 @@ describe('scanCss', () => {
     expect(bad['css-radius-off-token']).toBe(4);
   });
 
+  it('does not count the negated form inside a fine-pointer query, but counts a positive any-pointer block', () => {
+    const negated = '@media (pointer: fine) and (not (any-pointer: coarse)) { a{} }';
+    expect(scanCss(negated)['css-pointer-coarse']).toBeUndefined();
+    const positive = '@media (any-pointer: coarse) { b{} }';
+    expect(scanCss(positive)['css-pointer-coarse']).toBe(1);
+    expect(scanCss(`${negated} ${positive}`)['css-pointer-coarse']).toBe(1);
+  });
+
   it('counts coarse-pointer media blocks', () => {
     const counts = scanCss('@media (pointer: coarse) { a{} } @media (max-width: 639px) { b{} } @media (pointer:coarse){c{}}');
     expect(counts['css-pointer-coarse']).toBe(2);

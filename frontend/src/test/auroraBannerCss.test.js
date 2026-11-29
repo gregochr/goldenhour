@@ -217,13 +217,17 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(ruleBody('.wf-aurora-strip'), 'min-height', '56px')).toBe(true);
     });
 
-    it('makes the dismiss button a 44px target on both layouts, the strip\'s override changing neither side', () => {
-      const body = ruleBody('.wf-aurora-x');
-      expect(declares(body, 'width', '44px')).toBe(true);
-      expect(declares(body, 'height', '44px')).toBe(true);
-      const strip = ruleBody('.wf-aurora-x.wf-aurora-x-strip');
+    it('keeps the dismiss a 44px layout slot on both layouts: CloseButton\'s 22px box plus an 11px margin each side', () => {
+      // The ✕ is `CloseButton size="s" target="44"`; its margin holds the 44px slot the old bespoke button filled,
+      // so the strip and the card do not move. The card tucks it into its corner, the strip centres it.
+      const body = ruleBody('.wf-aurora-dismiss');
+      expect(declares(body, 'align-self', 'flex-start')).toBe(true);
+      expect(declares(body, 'margin', '7px 3px 11px 11px')).toBe(true);
+      expect(body).not.toMatch(/(^|[;{\s])(width|height):/);
+      const strip = ruleBody('.wf-aurora-dismiss.wf-aurora-dismiss-strip');
       expect(strip).not.toMatch(/(^|[;{\s])(width|height):/);
-      expect(declares(strip, 'margin', '0')).toBe(true);
+      expect(declares(strip, 'align-self', 'center')).toBe(true);
+      expect(declares(strip, 'margin', '11px')).toBe(true);
     });
   });
 
@@ -236,8 +240,8 @@ describe('the aurora banner stylesheet', () => {
       }
     });
 
-    it('gives the card, the strip and the dismiss button a visible focus ring in the ink colour', () => {
-      for (const target of ['.wf-aurora-card', '.wf-aurora-strip', '.wf-aurora-x']) {
+    it('gives the card and the strip a visible focus ring in the ink colour (the dismiss wears CloseButton\'s gold ring)', () => {
+      for (const target of ['.wf-aurora-card', '.wf-aurora-strip']) {
         const body = ruleBody(`${target}:focus-visible`);
         expect(body).not.toBeNull();
         expect(body).toContain('outline: 2px solid var(--acc-ink)');
@@ -251,7 +255,6 @@ describe('the aurora banner stylesheet', () => {
       // The forced-colours list is the only rule block that names Highlight beside the dismiss.
       const forced = /@media \(forced-colors: active\)\s*\{[^@]*?outline-color:\s*Highlight/.exec(block);
       expect(forced).not.toBeNull();
-      expect(forced[0]).toContain('.wf-aurora-x:focus-visible');
       expect(forced[0]).toContain('.wf-aurora-tog:focus-visible');
       // A 44px target, shared with the dismiss, so the two never drift apart.
       const body = ruleBody('.wf-aurora-tog');
@@ -274,7 +277,7 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(hover, 'color', 'var(--color-plex-text)')).toBe(true);
       // The hit area itself no longer gets the grey hover; the dismiss keeps it.
       expect(ruleBody('.wf-aurora-tog:hover')).toBeNull();
-      expect(ruleBody('.wf-aurora-x:hover')).toContain('background: rgba(255, 255, 255, 0.06)');
+      expect(ruleBody('.wf-aurora-x:hover')).toBeNull();
     });
 
     it('seats the toggle in the strip and, beside the dismiss, in the card\'s corner', () => {
@@ -289,7 +292,7 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(actions, 'margin', '-5px -6px 0 0')).toBe(true);
       expect(declares(actions, 'align-items', 'center')).toBe(true);
       expect(declares(actions, 'gap', '14px')).toBe(true);
-      expect(declares(ruleBody('.wf-aurora-actions .wf-aurora-x'), 'margin', '0')).toBe(true);
+      expect(declares(ruleBody('.wf-aurora-actions .wf-aurora-dismiss'), 'margin', '11px')).toBe(true);
       expect(declares(ruleBody('.wf-aurora-actions .wf-aurora-tog'), 'margin', '0')).toBe(true);
     });
 

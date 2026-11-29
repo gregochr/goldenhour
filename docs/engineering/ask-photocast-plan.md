@@ -709,9 +709,16 @@ expanded"; whether an answer exists and whether it is minimised is Ask state.
 | Escape | collapse | minimise | as today (clears selection) |
 | Window pill / a peek button | switch section | minimise, open that section | open that section |
 | That section closes | — | — | back to the 112 line |
-| ✕ in the ask row | collapse | clear answer, restore buttons | — |
+| ✕ in the ask row | collapse | minimise (the answer is kept; ✕ never clears, UI controls U2) | — |
 | Tap the 112 line | — | — | expand |
 | Tab switch away and back | closed | answer kept, minimised | kept |
+
+> **Superseded 2026-11-29 (ui-controls-plan.md U2).** The ✕ in the ask row is `CloseButton` "Close Ask" in every
+> phase and only closes: it parks focus and closes the section, so a settled answer lands in the minimised line, as
+> Escape and a second press of the Ask button leave it. Ending the conversation is "New conversation"
+> (`AskClearAnswer`, the same button the sheet and the dock draw), rendered at the foot of the section's body once
+> something is settled and never while an answer is being fetched; it clears, keeps the section open and moves
+> focus to the field. The "clear answer, restore buttons" cell above is the F4 rule as first built.
 
 > **Superseded 2026-10-17 (phone-pick-callout-plan.md P1).** The "Pick chip press" row above is the F4 rule as
 > built; it is replaced, on the phone only: a chip or pin tap chooses the card, minimises the answer from any
@@ -1497,7 +1504,8 @@ keyboard does not cover the input.
   button after the conversation (answer, not-in-the-forecast and error phases; never while busy, since clearing then
   drops a charged answer), which moves focus to the question field first (it unmounts when pressed) and is the only
   way back to the Ready suggestions, which the conversation shows only in its empty phase. The phone-Map ask row's ✕
-  (F4) is the F4 table's own "clear answer". Navigating away keeps it too.
+  (F4) first cleared a settled answer; since UI controls U2 it only closes, like the sheet's and the dock's, and the
+  peek draws "New conversation" as they do. Navigating away keeps it too.
 - **`askOpen` cannot outlive its surface.** `askSheetOpen = askOpen && askEntry !== null`, so with the window crossing
   1024px, a phone Map, or Ask switched off, the sheet unmounted but `askOpen` stayed true and the sheet **came back by
   itself** (focus and all) when an entry next existed. The shell now lets `askOpen` go in the render the entry goes
@@ -1891,8 +1899,10 @@ callout do not overlap (measured rects).
   `MapPeekSheet.jsx` (`askMode`/`ask`/`fallbackFocusRef`, the button row's focus rescue), `MapView.jsx`,
   `WindowFirstMapPane.jsx` (three new props), `MapCallout.jsx` (`bandKey`), `MapLabels.jsx` (`bottomInset`),
   `AskCameraController.jsx` (`onOwnMove`), the F4 blocks of `index.css`. `AskInputRow` and `AskConversation` are reused
-  unchanged. **`AskClearAnswer` is not** (the brief said the row reuses it): its text button has no place in a 44px
-  row, and the ✕ implements the same rule itself — clear what is settled, never what is still being fetched.
+  unchanged. **`AskClearAnswer` was not** (the brief said the row reuses it): its text button had no place in a 44px
+  row, so the ✕ implemented the same rule itself — clear what is settled, never what is still being fetched.
+  Superseded by UI controls U2: the ✕ only closes, and the peek's body renders `AskClearAnswer` after the
+  conversation, as the sheet and the dock do.
 - **The sheet's state is derived, not stored — that is how "one test per cell" stays honest.** Three facts decide it:
   whether the Ask section is **expanded** (`openMapMenu === 'peek:ask'`, D-1's one gate, and nothing else), whether
   another section is open, and whether the conversation has something **settled** (`AskContext.phase` in

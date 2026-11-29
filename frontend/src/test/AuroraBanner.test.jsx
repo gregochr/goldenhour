@@ -755,7 +755,7 @@ describe('AuroraBanner', () => {
       // The button is inside the activating surface: its Enter bubbles to the root's key handler.
       const onViewOnMap = vi.fn();
       renderBanner({ ...MODERATE }, { onViewOnMap });
-      const dismiss = screen.getByRole('button', { name: /dismiss aurora banner/i });
+      const dismiss = screen.getByRole('button', { name: /dismiss aurora alert/i });
 
       fireEvent.keyDown(dismiss, { key: 'Enter' });
       fireEvent.keyDown(dismiss, { key: ' ' });
@@ -901,7 +901,7 @@ describe('AuroraBanner', () => {
     it('hides the banner at the current level', () => {
       renderBanner({ ...MODERATE });
 
-      fireEvent.click(screen.getByRole('button', { name: /dismiss aurora banner/i }));
+      fireEvent.click(screen.getByRole('button', { name: /dismiss aurora alert/i }));
 
       expect(screen.queryByTestId('aurora-banner')).not.toBeInTheDocument();
     });
@@ -970,7 +970,7 @@ describe('AuroraBanner', () => {
 
     it('has a dismiss button with an accessible name, that is a real button', () => {
       renderBanner({ ...MODERATE });
-      expect(screen.getByRole('button', { name: 'Dismiss aurora banner' })).toHaveAttribute('type', 'button');
+      expect(screen.getByRole('button', { name: 'Dismiss aurora alert' })).toHaveAttribute('type', 'button');
     });
   });
 

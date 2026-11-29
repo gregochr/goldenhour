@@ -10,6 +10,7 @@ import { PICK_TEXT } from './WindowControl.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { countWord } from '../../utils/pickGeography.js';
 import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /**
  * The Map tab's window panel — one window, region by region (map-landing-plan.md §3 L5,
@@ -158,19 +159,14 @@ export default function MapWindowPanel({
             )}
           </span>
         )}
-        <button
-          type="button"
-          data-testid="wf-win-panel-close"
-          // ⚠️ `.wf-win-panel-x` as well as `.wf-land-x`: that rule carries `grid-column: 2`,
-          // written for the removed landing card's TWO-column head, and this head has three — so grid auto-placement seated
-          // the ✕ in the MIDDLE, between the title and the verdict word, with the verdict flush
-          // right where the dismiss control belongs. Measured in Chromium at every width.
-          className="wf-land-x wf-win-panel-x"
-          aria-label="Close this panel"
+        {/* ⚠️ `.wf-win-panel-x` places the ✕ in its own column: this head has three, and grid auto-placement
+            would seat it in the MIDDLE, between the title and the verdict word. */}
+        <CloseButton
+          label={`Close ${row?.label ?? 'this window'}`}
+          testId="wf-win-panel-close"
+          className="wf-win-panel-x"
           onClick={onClose}
-        >
-          &#10005;
-        </button>
+        />
       </div>
 
       {/* A shaped reader with no pick in any region on the panel has no note (S5a-2): an empty string draws none. */}

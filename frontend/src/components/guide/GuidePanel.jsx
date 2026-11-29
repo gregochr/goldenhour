@@ -8,6 +8,7 @@ import useStickyViewportFill from '../../hooks/useStickyViewportFill.js';
 import {
   GUIDE_LABEL, GUIDE_ORIGIN, GUIDE_PAGES, guideUrl, pageIdFromMessage,
 } from '../../utils/guide.js';
+import CloseButton from '../shared/CloseButton.jsx';
 
 /** A section id from a message: a `#` and a short run of id characters, or nothing. */
 const HASH_PATTERN = /^#[A-Za-z0-9_-]{1,80}$/;
@@ -103,16 +104,7 @@ function GuideHeader({ title, newTabUrl, closeRef, onClose }) {
       >
         Open in new tab ↗
       </a>
-      <button
-        ref={closeRef}
-        type="button"
-        className="wf-guide-x"
-        data-testid="guide-close"
-        aria-label="Close guide"
-        onClick={onClose}
-      >
-        <span aria-hidden="true">✕</span>
-      </button>
+      <CloseButton ref={closeRef} label="Close the guide" testId="guide-close" onClick={onClose} />
     </header>
   );
 }

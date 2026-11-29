@@ -19,12 +19,12 @@ describe('PanelShell', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the title as a serif heading and the × at 36px, hidden on a phone where the back bar closes', () => {
+  it('draws the title as a serif heading and the close, hidden on a phone where the back bar closes', () => {
     render(<PanelShell title="Ada" onClose={vi.fn()} testIdPrefix="p">body</PanelShell>);
     expect(screen.getByRole('heading', { name: 'Ada' }).className).toContain('font-serif');
-    const close = screen.getByRole('button', { name: 'Close panel' });
-    expect(close.className).toContain('size-9');
-    expect(close.className).toContain('max-[639px]:hidden');
+    const close = screen.getByRole('button', { name: 'Close Ada' });
+    expect(close).toHaveClass('wf-close');
+    expect(close.parentElement.className).toContain('max-[639px]:hidden');
   });
 
   it('draws the body and the footer, and no meta when there is none', () => {

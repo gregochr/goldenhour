@@ -215,10 +215,9 @@ const RunProgressPanel = ({
             type="button"
             className="btn-secondary text-xs"
             onClick={onDismiss}
-            aria-label="Dismiss run progress"
             data-testid="run-progress-dismiss"
           >
-            Dismiss
+            Dismiss run progress
           </button>
         </div>
       )}

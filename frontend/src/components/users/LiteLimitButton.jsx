@@ -73,7 +73,7 @@ export default function LiteLimitButton({ onSaved }) {
             onClick={() => setOpen(false)}
             data-testid="lite-limit-close"
           >
-            Close
+            Done
           </button>
         </Modal>
       )}

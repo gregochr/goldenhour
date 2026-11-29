@@ -13,6 +13,7 @@ import { THIS_WEEK_HEADING_ID } from '../utils/screenSections.js';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import StarFigure from './shared/StarFigure.jsx';
 import { FavouriteUpsell, upsellEscape, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
+import CloseButton from './shared/CloseButton.jsx';
 
 /** Below this the line reads quietly: the reader's own place has nothing worth a trip in the days we have scored. */
 const QUIET_BELOW = 3;
@@ -220,15 +221,7 @@ export default function YourPlacesRow({
               <span>{PLACES_HINT}</span>
             </p>
           )}
-          <button
-            type="button"
-            className="wf-yp-hint-x"
-            data-testid="your-places-hint-dismiss"
-            aria-label="Dismiss"
-            onClick={dismissHint}
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
+          <CloseButton size="s" label="Dismiss places hint" testId="your-places-hint-dismiss" onClick={dismissHint} />
         </div>
         {locked && (
           <FavouriteUpsell

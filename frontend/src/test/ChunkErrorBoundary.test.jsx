@@ -72,6 +72,13 @@ describe('ChunkErrorBoundary', () => {
     expect(screen.getByTestId('chunk-error-close')).toBeInTheDocument();
   });
 
+  it('ends the error state with a labelled "Dismiss error" button, not a ✕', () => {
+    setup({ onClose: vi.fn(), label: 'Ask PhotoCast' });
+    const button = screen.getByRole('button', { name: 'Dismiss error' });
+    expect(button).toBe(screen.getByTestId('chunk-error-close'));
+    expect(button).not.toHaveClass('wf-close');
+  });
+
   describe('Close focus return', () => {
     let rafCallbacks;
 

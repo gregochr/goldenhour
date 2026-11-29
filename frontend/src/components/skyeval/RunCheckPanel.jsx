@@ -6,6 +6,7 @@ import {
   RUNS_OPTIONS, estimateCheck, formatAgo, formatGbp, formatSeconds,
 } from '../../utils/skyEval.js';
 import { CARD_CLASS, ModelName, ProdTag, VersionTag } from './parts.jsx';
+import CloseButton from '../shared/CloseButton.jsx';
 
 const CHIP_BASE =
   'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold';
@@ -71,15 +72,14 @@ export default function RunCheckPanel({
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Run a check</h3>
         <span className="font-mono text-[11px] text-plex-text-muted">results land in Runs and update every chart</span>
-        <button
-          type="button"
+        <CloseButton
+          label="Close Run a check"
+          escape={false}
           onClick={onClose}
           disabled={submitting}
-          className="ml-auto cursor-pointer text-[13px] text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
-          data-testid="sky-eval-check-close"
-        >
-          Close
-        </button>
+          className="ml-auto self-center"
+          testId="sky-eval-check-close"
+        />
       </div>
 
       <div className="grid grid-cols-[130px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 max-[699px]:grid-cols-[minmax(0,1fr)]">
