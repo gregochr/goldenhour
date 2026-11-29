@@ -260,16 +260,18 @@ describe('HealthIndicator — status palette', () => {
     expect(pill.style.color).toBe('var(--color-badge-poor)');
   });
 
-  // The masthead's cog and Sign out are 10.5px mono; a third control in that row setting its own
-  // type is what makes a masthead look assembled rather than designed.
-  it('takes the type and geometry of the two buttons it sits beside', () => {
+  // The controls standard (screen-spec.md §3 Controls, C7): the pill's type and corner come from the scale by
+  // name (`text-meta` 11px, `rounded-ctl` 9px) and its padding from classes, so no size is set inline. Only the
+  // status tone (a dynamic colour) stays in the style attribute.
+  it('takes its type, radius and padding from the scale, with only the tone inline', () => {
     render(<HealthIndicator status="UP" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
-    expect(pill).toHaveClass('font-mono');
-    expect(pill.style.fontSize).toBe('10.5px');
-    expect(pill.style.borderRadius).toBe('7px');
-    expect(pill.style.padding).toBe('5px 10px');
+    expect(pill).toHaveClass('font-mono', 'text-meta', 'rounded-ctl', 'px-2.5', 'py-[5px]');
     expect(pill).not.toHaveClass('text-sm');
+    expect(pill.style.fontSize).toBe('');
+    expect(pill.style.borderRadius).toBe('');
+    expect(pill.style.padding).toBe('');
+    expect(pill.style.color).not.toBe('');
   });
 
   it('keeps the disclosure contract', () => {
@@ -292,7 +294,7 @@ describe('HealthIndicator — status palette', () => {
   });
 
   // Muted measures 3.55:1 at this size and fails AA — a correction this project has now made six
-  // times. The panel is 10.5px, so it must not also go quieter.
+  // times. The panel is 11px, so it must not also go quieter.
   it('inks the panel with secondary rather than the muted grey that fails AA', () => {
     render(
       <HealthIndicator

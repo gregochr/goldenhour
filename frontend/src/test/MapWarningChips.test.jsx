@@ -82,7 +82,7 @@ describe('MapWarningChips', () => {
       expect(within(row).getByTestId('warning-chip').tagName).toBe('SPAN');
       expect(within(row).getByTestId('map-warning-chevron')).toHaveAttribute('aria-hidden', 'true');
     });
-    expect(screen.getByTestId('wf-map-warnings')).toHaveClass('w-full', 'rounded-[10px]');
+    expect(screen.getByTestId('wf-map-warnings')).toHaveClass('w-full', 'rounded-ctl');
     expect(screen.getByTestId('wf-map-warnings')).not.toHaveClass('inline-block');
   });
 

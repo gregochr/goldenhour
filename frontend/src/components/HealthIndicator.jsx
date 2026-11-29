@@ -249,12 +249,10 @@ export default function HealthIndicator({
       <button
         ref={pillRef}
         type="button"
-        // The masthead's geometry is its two neighbours' geometry, to the pixel — the cog and Sign
-        // out are both 10.5px mono at `7px` radius and `5px 10px` padding. A third control in that
-        // row that sets its own is what makes a masthead look assembled rather than designed.
-        className="flex items-center gap-2 font-mono border cursor-pointer transition-colors"
+        // Type and radius come from the scale (`text-meta`, `rounded-ctl`), the same names the rest of
+        // the masthead's controls use; only the status tone is dynamic and stays inline.
+        className="flex items-center gap-2 font-mono text-meta rounded-ctl px-2.5 py-[5px] border cursor-pointer transition-colors"
         style={{
-          fontSize: '10.5px', borderRadius: '7px', padding: '5px 10px',
           backgroundColor: tone.fill, borderColor: tone.border, color: tone.ink,
         }}
         data-testid="health-indicator"
@@ -264,7 +262,7 @@ export default function HealthIndicator({
         aria-label={`System status: ${label}`}
       >
         <span
-          // 6px, not 8px: the dot is a fraction of its own label, and an 8px disc beside 10.5px
+          // 6px, not 8px: the dot is a fraction of its own label, and an 8px disc beside 11px
           // type reads as a bullet the reader keeps trying to parse.
           className="w-1.5 h-1.5 rounded-full flex-shrink-0"
           style={{ backgroundColor: tone.dot }}
@@ -281,13 +279,10 @@ export default function HealthIndicator({
       {open && (
         <div
           ref={panelRef}
-          style={{
-            position: 'fixed', top: panelPos.top, right: panelPos.right, zIndex: 9999,
-            fontSize: '10.5px',
-          }}
+          style={{ top: panelPos.top, right: panelPos.right }}
           // The arm's own floating-panel shell — `.wf-peek`'s surface, edge and shadow. A popover
           // that kept the frame's background would read as part of the page it is covering.
-          className="w-72 rounded-lg border border-plex-border-light bg-plex-surface-light shadow-xl font-mono"
+          className="fixed z-[9999] w-72 rounded-lg border border-plex-border-light bg-plex-surface-light shadow-xl font-mono text-meta"
           data-testid="health-panel"
           id="health-panel"
         >

@@ -107,7 +107,7 @@ describe('ScoreBar — dense vs popup markup', () => {
     expect(bar).toHaveTextContent('68');
   });
 
-  it('non-dense (popup) mode carries no data-score attribute and uses the 11px inline-style markup', () => {
+  it('non-dense (popup) mode carries no data-score attribute and uses the 11px (text-meta) class markup', () => {
     render(<ScoreBar label="Red Sky" score={68} metric="fiery" testId="bar" />);
     const bar = screen.getByTestId('bar');
     expect(bar).not.toHaveAttribute('data-score');
@@ -136,18 +136,17 @@ describe('ScoreBar — the number is deliberately NOT tinted', () => {
   // improvement right up until you measure it.
   it('paints the number from a text token, never from the ramp', () => {
     render(<ScoreBar label="Red Sky" score={95} metric="fiery" testId="t" />);
-    const number = screen.getByTestId('t').querySelector('span[style*="font-weight"]');
-    const colour = number.getAttribute('style') ?? '';
-    expect(colour).toContain('--color-plex-text');
-    expect(colour).not.toMatch(/#[0-9a-fA-F]{6}/);
+    const number = screen.getByTestId('t').querySelector('span.font-mono.font-semibold');
+    expect(number).toHaveClass('text-plex-text');
+    expect(number.getAttribute('style') ?? '').not.toMatch(/#[0-9a-fA-F]{6}|color/);
   });
 
   it('does not vary the number\'s colour with the score', () => {
     const { unmount } = render(<ScoreBar label="Red Sky" score={5} metric="fiery" testId="lo" />);
-    const lo = screen.getByTestId('lo').querySelector('span[style*="font-weight"]').getAttribute('style');
+    const lo = screen.getByTestId('lo').querySelector('span.font-mono.font-semibold').className;
     unmount();
     render(<ScoreBar label="Red Sky" score={95} metric="fiery" testId="hi" />);
-    const hi = screen.getByTestId('hi').querySelector('span[style*="font-weight"]').getAttribute('style');
+    const hi = screen.getByTestId('hi').querySelector('span.font-mono.font-semibold').className;
     expect(lo).toBe(hi);
   });
 });

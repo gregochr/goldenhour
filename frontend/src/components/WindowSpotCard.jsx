@@ -89,11 +89,8 @@ export default function WindowSpotCard({
       onBlur={onBlur}
       className={`wf-spot${spot.far ? ' far' : ''}`}
     >
-      <span className="flex items-start justify-between" style={{ gap: '8px' }}>
-        <span
-          className="text-plex-text"
-          style={{ fontSize: '12.5px', fontWeight: 600, lineHeight: 1.25 }}
-        >
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-row font-semibold leading-tight text-plex-text">
           <FavouriteMark id={spot.locationId} />
           {spot.locationName}
           {bookmarked && <span className="sr-only">, bookmarked</span>}
@@ -104,8 +101,7 @@ export default function WindowSpotCard({
         {outside && (
           <span
             data-testid="window-spot-outside"
-            className="font-mono text-plex-text-secondary"
-            style={{ fontSize: '10px', textAlign: 'right', minWidth: 0 }}
+            className="min-w-0 text-right font-mono text-kicker text-plex-text-secondary"
           >
             outside your sub-regions
           </span>
@@ -113,15 +109,8 @@ export default function WindowSpotCard({
         {badge && (
           <span
             data-testid="window-spot-rating"
-            className="font-mono whitespace-nowrap"
-            style={{
-              fontSize: '10px',
-              fontWeight: 600,
-              padding: '2px 5px',
-              borderRadius: '5px',
-              flex: 'none',
-              ...badge,
-            }}
+            className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 font-mono text-kicker font-semibold"
+            style={badge}
           >
             {`${spot.rating}★`}
           </span>
@@ -135,8 +124,7 @@ export default function WindowSpotCard({
       {meta && (
         <span
           data-testid="window-spot-region"
-          className="font-mono text-plex-text-secondary"
-          style={{ fontSize: '10px' }}
+          className="font-mono text-kicker text-plex-text-secondary"
         >
           {meta}
         </span>
@@ -149,8 +137,7 @@ export default function WindowSpotCard({
       {reach && (
         <span
           data-testid="window-spot-reach"
-          className={`wf-spot-reach font-mono${spot.far ? ' far' : ' text-plex-text-secondary'}`}
-          style={{ fontSize: '10px' }}
+          className={`wf-spot-reach font-mono text-kicker${spot.far ? ' far' : ' text-plex-text-secondary'}`}
         >
           {reach}
         </span>
@@ -174,8 +161,7 @@ export default function WindowSpotCard({
       {leave && (
         <span
           data-testid="window-spot-leave"
-          className="font-mono text-plex-text-secondary"
-          style={{ fontSize: '10px' }}
+          className="font-mono text-kicker text-plex-text-secondary"
         >
           {/* Hidden from the accessible name: the card is a button named from its contents, and
               U+21B0 is announced by some screen readers as "upwards arrow with tip leftwards" —
@@ -183,7 +169,7 @@ export default function WindowSpotCard({
               The visible words are all still in the name, so 2.5.3 holds. */}
           <span aria-hidden="true">↰</span>
           {' leave '}
-          <b className="text-plex-text" style={{ fontWeight: 600 }}>{leave}</b>
+          <b className="font-semibold text-plex-text">{leave}</b>
         </span>
       )}
 
@@ -194,8 +180,7 @@ export default function WindowSpotCard({
           (the span is inside the button). Defaulted to the map so every caller written before M4 is
           byte-identical, which is plan §3 rule 10's caller-opt-in shape. */}
       <span
-        className="wf-spot-open font-mono text-plex-text-secondary"
-        style={{ fontSize: '10px', marginTop: 'auto' }}
+        className="wf-spot-open mt-auto font-mono text-kicker text-plex-text-secondary"
       >
         {openLabel}
       </span>

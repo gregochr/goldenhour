@@ -194,7 +194,7 @@ export default function PostcodeCapture({
                 <span data-testid={tid('place')}>{result.placeName}</span>
               </div>
               <div
-                className="font-mono text-[11px] tracking-[0.06em] text-plex-text-muted mt-0.5"
+                className="font-mono text-meta tracking-[0.06em] text-plex-text-muted mt-0.5"
                 data-testid={tid('found-postcode')}
               >
                 {result.postcode}

@@ -249,7 +249,7 @@ export default function SubRegionPicker({
                         />
                         <span
                           aria-hidden="true"
-                          className={`flex w-[18px] h-[18px] shrink-0 items-center justify-center rounded-[4px] border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-plex-gold ${
+                          className={`flex w-[18px] h-[18px] shrink-0 items-center justify-center rounded-badge border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-plex-gold ${
                             isChosen
                               ? `${read || isLocked ? 'bg-plex-text-secondary border-plex-text-secondary' : 'bg-plex-text border-plex-text'} text-plex-bg`
                               : `border-plex-border-light ${blocked ? 'border-dashed' : ''}`

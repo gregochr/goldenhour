@@ -24,7 +24,7 @@ describe('the warning source line door', () => {
   it('is a compact 16px ? with a 24px hit area, no negative margins, an 8px gap to the link', () => {
     expect(ruleBody('.wf-guide-link--compact')).toMatch(/width:\s*16px/);
     expect(ruleBody('.wf-guide-link--compact')).toMatch(/height:\s*16px/);
-    expect(ruleBody('.wf-guide-link--compact')).toMatch(/font-size:\s*9px/);
+    expect(ruleBody('.wf-guide-link--compact')).toMatch(/font-size:\s*10px/);
     expect(ruleBody('.wf-guide-link--compact::after')).toMatch(/inset:\s*-4px/);
     expect(ruleBody('.wf-warning-guide')).toMatch(/margin-left:\s*8px/);
     expect(ruleBody('.wf-warning-guide')).not.toMatch(/margin[^;]*-\d/);

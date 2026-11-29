@@ -109,7 +109,7 @@ export default function BrandLockup({ variant = 'masthead' }) {
           the wordmark is the top edge of the whole screen, and a 9.5px line above it reads as a
           stray label rather than as part of the lockup. */}
       {!isCompact && !isMasthead && (
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-plex-coral">
+        <p className="font-mono text-kicker uppercase tracking-[0.2em] text-plex-coral">
           {KICKER.auth}
         </p>
       )}
@@ -125,7 +125,7 @@ export default function BrandLockup({ variant = 'masthead' }) {
         PhotoCast
       </h1>
       {isMasthead && (
-        <p className="font-mono uppercase text-plex-coral text-[9px] tracking-[0.16em] mt-1 sm:text-[10px] sm:tracking-[0.2em] sm:mt-1.5">
+        <p className="font-mono uppercase text-plex-coral text-[9px] tracking-[0.16em] mt-1 sm:text-kicker sm:tracking-[0.2em] sm:mt-1.5">
           {KICKER.default}
         </p>
       )}

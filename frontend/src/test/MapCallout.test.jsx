@@ -434,6 +434,13 @@ describe('MapCallout — header and verdict', () => {
     expect(sub.textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
   });
 
+  it('carries the full "region · subject" line as the subtitle\'s title, since the line is ellipsised on a narrow card', async () => {
+    await mount({ location: { ...LOCATION, locationType: ['SEASCAPE', 'WILDLIFE'] } });
+    const sub = screen.getByTestId('map-callout').querySelector('.wf-callout-sub');
+    expect(sub).toHaveAttribute('title', sub.textContent);
+    expect(sub.getAttribute('title')).toContain(' · ');
+  });
+
   it('is NOT a modal — no aria-modal, no focus trap', async () => {
     await mount();
     const card = screen.getByTestId('map-callout');
