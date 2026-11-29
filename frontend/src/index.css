@@ -534,11 +534,11 @@
      does not), so a `focus:` ring appeared on every click and stayed until focus moved on — for the
      whole request, on a button that stays focused while it is busy. */
   .btn {
-    @apply px-3 py-1.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg;
+    @apply px-3 py-1.5 min-h-(--h-ctl) rounded-(--r-ctl) text-(length:--fs-ctl) font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg;
   }
 
   .btn-primary {
-    @apply px-3 py-1.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg bg-plex-gold hover:bg-plex-gold-light text-gray-900 focus-visible:ring-plex-gold disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-plex-gold;
+    @apply px-3 py-1.5 min-h-(--h-ctl) rounded-(--r-ctl) text-(length:--fs-ctl) font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg bg-plex-gold hover:bg-plex-gold-light text-gray-900 focus-visible:ring-plex-gold disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-plex-gold;
   }
 
   /* `focus-visible:ring-plex-gold`, not `focus:ring-plex-border`. Two defects in one utility: the
@@ -547,7 +547,7 @@
      button flashed a ring no pointer user asked for. Gold matches .btn-primary, which was already
      correct at 15.1:1. */
   .btn-secondary {
-    @apply px-3 py-1.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg bg-plex-surface-light hover:bg-plex-border text-plex-text focus-visible:ring-plex-gold disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-plex-surface-light;
+    @apply px-3 py-1.5 min-h-(--h-ctl) rounded-(--r-ctl) text-(length:--fs-ctl) font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg bg-plex-surface-light hover:bg-plex-border text-plex-text focus-visible:ring-plex-gold disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-plex-surface-light;
   }
 
   /* The destructive button — the Settings danger zone's "Delete account" (login-registration R5b),
@@ -560,7 +560,7 @@
      from a later layer (`buttonFocusRules.test.js` fails on it). A busy button is `aria-disabled`,
      not `disabled` (BUSY_BUTTON's reason), so its dimming is the call site's. */
   .btn-danger {
-    @apply px-3 py-1.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg bg-plex-error hover:opacity-90 text-plex-bg focus-visible:ring-plex-error disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40;
+    @apply px-3 py-1.5 min-h-(--h-ctl) rounded-(--r-ctl) text-(length:--fs-ctl) font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-plex-bg bg-plex-error hover:opacity-90 text-plex-bg focus-visible:ring-plex-error disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40;
   }
 
   /* The ONE text-input style for the auth screens (and, from R4c, Settings).
@@ -634,7 +634,7 @@
 /* Leaflet zoom controls — dark Plex theme */
 .leaflet-control-zoom {
   border: 1px solid #3A2C23 !important;
-  border-radius: 8px !important;
+  border-radius: var(--r-ctl) !important;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
 }
@@ -662,12 +662,12 @@
 
 .leaflet-control-zoom-in {
   border-bottom: 1px solid #3A2C23 !important;
-  border-radius: 7px 7px 0 0 !important;
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0 !important;
 }
 
 .leaflet-control-zoom-out {
   border-top: none !important;
-  border-radius: 0 0 7px 7px !important;
+  border-radius: 0 0 var(--r-ctl) var(--r-ctl) !important;
 }
 
 /* Leaflet attribution — quieted further toward the palette (map-tab-v2-plan.md §3 P3; intent from
@@ -962,8 +962,8 @@
   border: 0;
   background: transparent;
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.13em;
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   /* Secondary, not muted, and this is the ninth time this file has made the correction. Measured
      on the masthead's lower stop: muted is 3.57:1 and fails AA at this size, secondary is 6.98:1. */
@@ -1011,7 +1011,7 @@
   background: var(--color-plex-border-light);
 }
 .wf-tick-group[data-away='true'] .wf-tick-sep { background: rgba(143, 182, 217, 0.45); }
-.wf-tick-glyph { font-size: 12px; }
+.wf-tick-glyph { font-size: var(--fs-row); }
 /* Find keeps its words on one line and its width: a long away-origin name (two places in one label) is what gives
    way, through `.wf-tick-place`'s ellipsis, never Find wrapping to a second line or being squeezed to nothing
    between 640px and 1023px, where the label is the whole phrase. */
@@ -1051,7 +1051,7 @@
   outline: 2px solid transparent;
   outline-offset: -2px;
   box-shadow: inset 0 0 0 2px var(--color-plex-gold);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
 }
 /* ⌂ alone carries a 1px border, so its outline goes one pixel further in: at -2px, forced colours
    painted the outline's first pixel over that border and so added only one. */
@@ -1233,11 +1233,11 @@
     height: 30px;
     padding: 0 10px;
     border: 1px solid var(--wf-mast-edge);
-    border-radius: 8px;
+    border-radius: var(--r-ctl);
     background: transparent;
     color: var(--color-plex-text-secondary);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--fs-meta);
     letter-spacing: 0.06em;
     white-space: nowrap;
   }
@@ -1309,7 +1309,7 @@
   .wf-tick-home { min-width: 34px; min-height: 34px; }
   .wf-tick-times {
     gap: 9px;
-    font-size: 8.5px;
+    font-size: 10px;
     letter-spacing: 0.08em;
   }
   .wf-tick-origin-set { gap: 6px; }
@@ -1332,9 +1332,9 @@
   width: 30px;
   height: 30px;
   border: 1px solid var(--wf-mast-edge);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   color: var(--color-plex-text-secondary);
-  font-size: 15px;
+  font-size: var(--fs-read);
   letter-spacing: 0.05em;
   line-height: 1;
 }
@@ -1367,12 +1367,12 @@
   width: 100%;
   min-height: 44px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   text-align: left;
   color: var(--color-plex-text);
 }
-.wf-mast-menu-row { font-size: 14px; }
-.wf-mast-menu-sub { color: var(--color-plex-text-secondary); font-size: 12px; }
+.wf-mast-menu-row { font-size: var(--fs-read); }
+.wf-mast-menu-sub { color: var(--color-plex-text-secondary); font-size: var(--fs-row); }
 .wf-mast-menu-row:hover,
 .wf-mast-menu-row:focus-visible { background: var(--color-plex-surface-light); }
 .wf-mast-menu-status-wrap { border-bottom: 1px solid var(--color-plex-border); margin-bottom: 4px; }
@@ -1382,7 +1382,7 @@
   gap: 7px;
   min-height: 44px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 
@@ -1536,7 +1536,7 @@
      both exist to keep a sticky layer's own text out of its fade zone. */
   background: linear-gradient(180deg, var(--color-plex-bg) 0 85%, transparent);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -1589,7 +1589,7 @@
   gap: 2px;
   padding: 3px 6px 4px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: rgba(0, 0, 0, 0.24);
 }
 /* ⚠️ SECONDARY, not the design's `--ink-3`. This is the eighth time this file has made the
@@ -1597,14 +1597,14 @@
    fails AA at every size this block uses, where secondary measures 6.9:1 on the panel and 7.1:1
    on the frame. The tile still sits back from the cards through size and position. */
 .wf-hday-dow {
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
 }
 .wf-hday-dn {
-  font-size: 14px;
+  font-size: var(--fs-read);
   font-weight: 600;
   color: var(--color-plex-text-secondary);
   font-variant-numeric: tabular-nums;
@@ -1674,10 +1674,10 @@
   min-height: 28px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: none;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.35;
   text-align: left;
   color: var(--color-plex-text);
@@ -1689,7 +1689,7 @@
   inset: 0;
   z-index: -1;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: #1f1a17;
   pointer-events: none;
 }
@@ -1737,7 +1737,7 @@
 .wf-lane-name {
   flex: none;
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
 }
@@ -1756,7 +1756,7 @@
 .wf-lane-val {
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-weight: 400;
   overflow-wrap: anywhere;
   color: var(--color-plex-text-secondary);
@@ -1797,14 +1797,14 @@
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  min-height: 34px;
+  min-height: var(--h-ctl);
   width: 100%;
   padding: 4px 11px;
   border: 1px dashed var(--color-plex-border);
   border-radius: 9px;
   background: none;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-row);
   line-height: 1.2;
   text-align: left;
   white-space: nowrap;
@@ -1847,7 +1847,7 @@
   border: 0;
   background: none;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text);
   cursor: pointer;
 }
@@ -1876,7 +1876,7 @@
   align-items: center;
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.25;
   color: var(--color-plex-text-secondary);
 }
@@ -1908,7 +1908,7 @@
 }
 .wf-hgap span {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.04em;
   color: var(--color-plex-text-secondary);
   text-align: center;
@@ -1925,7 +1925,7 @@
   padding: 12px 10px;
 }
 .wf-hstrip-rows .wf-hcards > .wf-hgap span {
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 /* ── The window card (plan-matrix §6 M1, bundle README "Window card") ──────────────────────────
    A button carrying: the sun word, the field, four value rows on shared baselines, the verdict as
@@ -2010,7 +2010,7 @@ div.wf-hc:where([data-control]):hover {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   appearance: none;
   background: transparent;
   cursor: inherit;
@@ -2136,7 +2136,7 @@ div.wf-hc:where([data-control]).vp:hover {
    quiet day's flex cell takes the sizing alone (a column flex has no row to stretch or top-align in). */
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hgap { min-height: 0; padding: 12px 10px; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell:not([data-quiet]) > .wf-day-body > .wf-hgap { align-self: start; }
-.wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hgap span { font-size: 11px; }
+.wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hgap span { font-size: var(--fs-meta); }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away { min-height: 0; padding: 9px 10px; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell:not([data-quiet]) > .wf-day-body > .wf-hc-away { align-self: start; }
 .wf-hstrip-rows .wf-hcards:has(> .wf-day-cell:not([data-quiet]) > .wf-day-body > .wf-hc:not(.wf-hc-away))
@@ -2157,9 +2157,9 @@ div.wf-hc:where([data-control]).vp:hover {
   min-width: 0;
   min-height: 28px;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   line-height: 1.35;
   text-align: left;
@@ -2201,9 +2201,9 @@ button.wf-wlane:focus-visible {
   min-width: 0;
   max-width: 100%;
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: var(--r-badge);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
@@ -2319,7 +2319,7 @@ button.wf-wlane:focus-visible {
 .wf-hc-cv {
   display: block;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   /* So the label overlay below can be an absolutely-positioned sibling of the canvas, and so its
      own inline height cannot add a gap under the picture (field-geography plan §2.2). */
   position: relative;
@@ -2329,7 +2329,7 @@ button.wf-wlane:focus-visible {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   /* The kernel's own sea colour, so a canvas that has not painted yet is the same ground as one
      that has — a lighter placeholder would flash on every first paint. */
   background: var(--color-heat-sea);
@@ -2364,7 +2364,7 @@ button.wf-wlane:focus-visible {
 }
 .wf-hm-lb {
   font-family: var(--font-mono);
-  font-size: 7.5px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: .14em;
   color: #EBD9A8;
@@ -2375,7 +2375,7 @@ button.wf-wlane:focus-visible {
 .wf-tlab-rg {
   position: absolute;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: .09em;
   color: rgba(242, 231, 211, .62);
@@ -2413,7 +2413,7 @@ button.wf-wlane:focus-visible {
 }
 .wf-hc-t {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-plex-text-secondary);
@@ -2422,7 +2422,7 @@ button.wf-wlane:focus-visible {
 /* The row labels — SPREAD, and BEST when there is no rating to put in that slot. */
 .wf-hc-k {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -2442,7 +2442,7 @@ button.wf-wlane:focus-visible {
    channel everywhere a fill is drawn; this is 11px type. */
 .wf-hc-vd {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -2664,7 +2664,7 @@ button.wf-wlane:focus-visible {
    `font-size` is stated because Tailwind's preflight sets `small { font-size: 80% }`. The text is the
    parenthesised string from the markup, uppercased by the inherited `text-transform` like its label. */
 .wf-hc-sk small {
-  font-size: 8.5px;
+  font-size: 10px;
   letter-spacing: 0.06em;
   white-space: nowrap;
 }
@@ -2775,7 +2775,7 @@ button.wf-wlane:focus-visible {
   color: var(--color-plex-text-secondary);
 }
 .wf-hc-hist.sm em {
-  font-size: 7.5px;
+  font-size: 10px;
   letter-spacing: -0.1em;
 }
 /* ⚠️ The four-character card gives its edges back (plan §6 Q4's own remedy, applied because the §7
@@ -2894,7 +2894,7 @@ button.wf-wlane:focus-visible {
    it says; it says it as a fill, where it is measured. */
 .wf-hc-rt {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   align-self: start;
   margin-top: 2px;
@@ -2924,7 +2924,7 @@ button.wf-wlane:focus-visible {
   display: block;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-weight: 400;
   line-height: 1.3;
   text-align: right;
@@ -3000,7 +3000,7 @@ button.wf-wlane:focus-visible {
    (M2) carry the full name and the detail. */
 .wf-hc-tw {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -3143,7 +3143,7 @@ button.wf-wlane:focus-visible {
   padding: 0 7px;
   background: inherit;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -3339,12 +3339,12 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-ringlb {
   position: absolute;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   letter-spacing: .08em;
   color: rgba(235, 217, 168, .72);
   background: rgba(14, 11, 9, .74);
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--r-badge);
   white-space: nowrap;
   line-height: 1.35;
 }
@@ -3400,7 +3400,7 @@ div.wf-hc:where([data-control]).also:hover {
 .leaflet-control.leaflet-bar.map-home-control {
   margin-top: 8px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: rgba(20, 15, 12, 0.86);
   overflow: hidden;
 }
@@ -3430,7 +3430,7 @@ div.wf-hc:where([data-control]).also:hover {
   height: 30px;
   background: transparent;
   border: 0;
-  font-size: 15px;
+  font-size: var(--fs-read);
   line-height: 1;
   color: var(--color-close-to-home);
   cursor: pointer;
@@ -3650,7 +3650,7 @@ div.wf-hc:where([data-control]).also:hover {
    same reason (6.72:1). */
 .wf-lens-k {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3899,7 +3899,7 @@ div.wf-hc:where([data-control]).also:hover {
   flex-direction: column;
   background: rgba(20, 15, 12, 0.94);
   border: 1px solid var(--color-plex-border);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(7px);
   font-family: var(--font-mono);
@@ -3912,7 +3912,7 @@ div.wf-hc:where([data-control]).also:hover {
   padding: 8px 10px 5px;
 }
 .wf-tide-strip-kicker {
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: .13em;
   text-transform: uppercase;
@@ -3920,7 +3920,7 @@ div.wf-hc:where([data-control]).also:hover {
   white-space: nowrap;
 }
 .wf-tide-strip-state {
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: .05em;
   text-transform: uppercase;
@@ -3928,7 +3928,7 @@ div.wf-hc:where([data-control]).also:hover {
   white-space: nowrap;
 }
 .wf-tide-strip-meta {
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   min-width: 0;
   overflow: hidden;
@@ -3946,7 +3946,7 @@ div.wf-hc:where([data-control]).also:hover {
   color: var(--color-plex-text-secondary);
   background: none;
   border: 1px solid var(--color-plex-border);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   padding: 2px 8px;
   cursor: pointer;
   min-height: 22px;
@@ -3969,7 +3969,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-tide-strip-band {
   position: absolute;
   right: 0;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: .09em;
   color: var(--color-plex-text-muted);
   transform: translateY(-50%);
@@ -3991,7 +3991,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-tide-strip-sun-label {
   position: absolute;
   top: -1px;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--color-verdict-marginal);
   white-space: nowrap;
@@ -4025,7 +4025,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-tide-strip-extreme {
   position: absolute;
   bottom: -4px;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: .04em;
   color: var(--color-plex-text-muted);
   white-space: nowrap;
@@ -4039,7 +4039,7 @@ div.wf-hc:where([data-control]).also:hover {
   grid-column: 2;
   display: flex;
   justify-content: space-between;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: .06em;
   color: var(--color-plex-text-muted);
   padding-top: 9px;
@@ -4053,7 +4053,7 @@ div.wf-hc:where([data-control]).also:hover {
   padding: 7px 11px;
   border-top: 1px solid var(--color-plex-border);
   background: rgba(0, 0, 0, .24);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   line-height: 1.45;
 }
@@ -4064,7 +4064,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-tide-strip-next {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-tide);
   background: none;
   border: none;
@@ -4092,7 +4092,7 @@ div.wf-hc:where([data-control]).also:hover {
   margin: 0;
   background: none;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -4142,7 +4142,7 @@ div.wf-hc:where([data-control]).also:hover {
   padding: 12px 14px;
   background: rgba(20, 15, 12, 0.96);
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(7px);
 }
@@ -4151,7 +4151,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-pro-upsell-heading {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 17px;
+  font-size: var(--fs-title);
   font-weight: 500;
   line-height: 1.2;
   color: var(--color-plex-text);
@@ -4165,7 +4165,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-pro-upsell-body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.45;
   color: var(--color-plex-text-secondary);
 }
@@ -4181,13 +4181,13 @@ div.wf-hc:where([data-control]).also:hover {
   align-self: flex-end;
   padding: 5px 10px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--color-plex-text);
   background: none;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
 }
 .wf-tide-upsell-dismiss:hover,
@@ -4237,7 +4237,7 @@ div.wf-hc:where([data-control]).also:hover {
   border: 1px solid var(--color-plex-border);
   border-radius: 999px;
   background: var(--color-plex-panel);
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 /* Inline variant, for a door that lives inside a scroll box (the window control's menu, the phone peek sheet):
    an absolutely positioned popover off the last item would be clipped there, so it sits in the flow instead. */
@@ -4265,13 +4265,13 @@ div.wf-hc:where([data-control]).also:hover {
   gap: 6px;
   padding: 5px 10px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--color-plex-text);
   background: none;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
 }
 .wf-pro-upsell-trigger:hover { background: rgba(255, 255, 255, 0.04); }
@@ -4300,7 +4300,7 @@ div.wf-hc:where([data-control]).also:hover {
   align-items: center;
   gap: 9px;
   padding: 7px 10px;
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   flex-wrap: wrap;
   min-height: 38px;
@@ -4309,7 +4309,7 @@ div.wf-hc:where([data-control]).also:hover {
 /* The aligned count (collapse-and-topic-pips-plan.md §4): its own `flex: none` span so it never truncates. */
 .wf-tide-strip-count {
   flex: none;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--color-badge-tide);
   white-space: nowrap;
@@ -4349,7 +4349,7 @@ div.wf-hc:where([data-control]).also:hover {
   box-sizing: border-box;
   background: rgba(20, 15, 12, 0.94);
   border: 1px solid var(--color-plex-border);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(7px);
   font-family: var(--font-mono);
@@ -4368,7 +4368,7 @@ div.wf-hc:where([data-control]).also:hover {
   background: none;
   border: none;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -4406,7 +4406,7 @@ div.wf-hc:where([data-control]).also:hover {
 }
 .wf-tl-days { display: flex; gap: 4px; min-width: 0; }
 .wf-tl-none {
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   white-space: nowrap;
 }
@@ -4416,11 +4416,11 @@ div.wf-hc:where([data-control]).also:hover {
   align-items: center;
   gap: 4px;
   padding: 3px 5px;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   border: 1px solid transparent;
   background: none;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   color: var(--color-plex-text-muted);
 }
@@ -4476,9 +4476,9 @@ button.wf-tl-day:focus-visible {
   padding: 4px 8px;
   background: var(--color-plex-bg);
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 400;
   letter-spacing: 0;
   color: var(--color-plex-text);
@@ -4497,7 +4497,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
 }
 .wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] {
   background: rgba(242, 231, 211, 0.1);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
 }
 .wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] i,
 .wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] b {
@@ -4537,14 +4537,14 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
 }
 .wf-tl-now {
   background: rgba(242, 231, 211, 0.07);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   margin: 0 1px;
   pointer-events: none;
 }
 /* A past column of today: drawn, but there is no window to open, so it steps back. */
 .wf-tl-past {
   background: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.28) 0 3px, transparent 3px 6px);
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   margin: 0 1px;
   pointer-events: none;
 }
@@ -4557,12 +4557,12 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
   text-align: center;
   line-height: 1.15;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: rgba(0, 0, 0, 0.2);
 }
 .wf-tl-d i {
   font-style: normal;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -4570,7 +4570,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
 }
 .wf-tl-d b {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   color: var(--color-plex-text);
 }
 .wf-tl-d[data-today='true'] { border-color: var(--color-plex-text-muted); }
@@ -4590,7 +4590,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
   background: none;
   border: none;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
   text-align: left;
@@ -4600,7 +4600,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
 .wf-tl-n > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wf-tl-n[aria-disabled='true'] { cursor: default; opacity: 0.6; }
 .wf-tl-n[data-selected='true'] { color: var(--wf-tc); }
-.wf-tl-g { font-size: 11px; }
+.wf-tl-g { font-size: var(--fs-meta); }
 /* A bar is blank by design (its name is on its row's label); a 1px border is always drawn so the shape
    survives forced colours, which drop the background. */
 .wf-tl-b {
@@ -4608,7 +4608,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
   box-sizing: border-box;
   margin: 3px 2px;
   padding: 0;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: color-mix(in srgb, var(--wf-tc) 26%, transparent);
   border: 1px solid color-mix(in srgb, var(--wf-tc) 50%, transparent);
   cursor: pointer;
@@ -4680,7 +4680,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   transform: translateX(-50%);
   margin-bottom: 1px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -4713,7 +4713,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--color-plex-text-muted);
@@ -4727,12 +4727,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-tl-m span {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
   line-height: 1.2;
   padding: 1px 3px;
-  border-radius: 3px;
+  border-radius: var(--r-badge);
   color: var(--color-plex-bg);
   background: var(--color-tide-light);
 }
@@ -4750,7 +4750,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding-top: 7px;
   border-top: 1px solid var(--color-plex-border);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   line-height: 1.45;
   color: var(--color-plex-text-secondary);
 }
@@ -4788,7 +4788,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     box-shadow: none;
     backdrop-filter: none;
     background: transparent;
-    border-radius: 8px;
+    border-radius: var(--r-ctl);
   }
   .wf-topic-strip-sheet .wf-tl-head {
     min-height: 44px;
@@ -4804,7 +4804,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     height: 32px;
     min-width: 0;
     overflow: hidden;
-    font-size: 11px;
+    font-size: var(--fs-meta);
     gap: 4px;
   }
   /* A plain (no sub-line) name is the full topic name and may wrap onto at most two lines inside the 32px row
@@ -4822,7 +4822,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   /* A label with a sub-line (.wf-tl-nt) is a column whose own lines (.wf-tl-n1, .wf-tl-sub) stay one line
      each and carry the ellipsis. */
   .wf-topic-strip-sheet .wf-tl-b { margin: 4px 2px; }
-  .wf-topic-strip-sheet .wf-tl-det { font-size: 10.5px; }
+  .wf-topic-strip-sheet .wf-tl-det { font-size: var(--fs-meta); }
   .wf-topic-strip-sheet .wf-tl-n.wf-tl-tall { height: 32px; }
   .wf-topic-strip-sheet .wf-tl-b.wf-tl-tall { height: 24px; }
   /* The High-water tick: the wrapper is the Big seas track; its line is drawn by the wrapper at the true
@@ -4979,7 +4979,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      separator go, the scope stays (printed short, spoken long; the long form is in the accessible name). */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-scope-sep { display: none; }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pick { padding: 3px 5px; }
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pick-glyph { font-size: 11px; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pick-glyph { font-size: var(--fs-meta); }
   /* The group fills the bar here; the 504px cap is a desktop/tablet concern. */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control { max-width: none; }
 
@@ -5030,7 +5030,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     justify-content: center;
     gap: 4px;
     padding: 3px 6px;
-    font-size: 8px;
+    font-size: 10px;
   }
   .wf-map-tab .wf-map-key-ramp {
     width: 26px;
@@ -5178,7 +5178,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      Expanded it is opaque (it grows UP over the LITE chip and whatever the map shows there) and above
      `.wf-map-chrome-bl` (1100) yet below the sheet (1120), so an open sheet always covers it. */
   .wf-map-tab .leaflet-control-attribution {
-    font-size: 8.5px !important;
+    font-size: 10px !important;
     line-height: 14px;
     padding: 0 6px !important;
     max-width: 240px;
@@ -5261,7 +5261,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   z-index: 1120;
   background: rgba(22, 17, 13, .97);
   border-top: 1px solid var(--color-plex-border-light);
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--r-panel) var(--r-panel) 0 0;
   box-shadow: 0 -10px 30px rgba(0, 0, 0, .5);
   display: flex;
   flex-direction: column;
@@ -5318,7 +5318,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-width: 0;
   height: 46px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   display: flex;
   flex-direction: column;
@@ -5344,7 +5344,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-peek-btn-ask { position: relative; }
 .wf-map-peek-btn-ask .wf-map-peek-v {
   color: var(--color-segment-active);
-  font-size: 14px;
+  font-size: var(--fs-read);
 }
 .wf-map-peek-btn-ask[data-locked='true'] .wf-map-peek-v { color: var(--color-plex-text-muted); }
 .wf-map-peek-btn-ask:disabled { opacity: .5; cursor: default; }
@@ -5370,14 +5370,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: var(--fs-kicker);
   letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
   white-space: nowrap;
 }
 .wf-map-peek-v {
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -5398,7 +5398,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-peek-v-verdict {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
 }
 .wf-map-peek-v-verdict[data-tier="WORTH_IT"] { color: var(--color-badge-go); }
 .wf-map-peek-v-verdict[data-tier="MAYBE"] { color: var(--color-badge-maybe); }
@@ -5451,19 +5451,19 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   box-shadow: inset 3px 0 0 var(--color-close-to-home);
 }
 .wf-map-peek-wr-day {
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   font-weight: 600;
 }
 .wf-map-peek-wr-time {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-map-peek-wr-verdict {
   margin-left: auto;
   flex: none;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: .1em;
   display: flex;
@@ -5486,7 +5486,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: baseline;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -5496,7 +5496,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-peek-earlier-hint { letter-spacing: 0; text-transform: none; font-weight: 400; }
 .wf-map-peek-sub {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--color-plex-text-secondary);
   padding: 8px 4px 0;
@@ -5513,7 +5513,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* The same line on the phone sheet (`.wf-win-none` at the sheet's gutter). */
 .wf-map-peek-none {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   line-height: 1.35;
   padding: 6px 4px;
@@ -5521,7 +5521,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-peek-load-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wf-map-peek-drilldown {
   color: var(--color-plex-text-secondary);
-  font-size: 13px;
+  font-size: var(--fs-ctl);
 }
 .wf-map-peek-lay-row {
   display: flex;
@@ -5535,7 +5535,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-map-peek-lay-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
@@ -5559,7 +5559,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-peek-tide-seg-wrap { display: inline-flex; }
 .wf-map-peek-tide-hint {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   /* ⚠️ ink-2 (`--color-plex-text-secondary`, .66), not the muted ink-3 a caption this size would
      otherwise take — map-mobile-sheet-plan.md §4 #9's rule (already the peek sheet's own
      convention on every other key/label line): inside the map frame, on the sheet's `.97`-opaque
@@ -5596,7 +5596,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-map-peek-btn-tide .wf-map-peek-v {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: var(--color-badge-tide);
 }
@@ -5635,13 +5635,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-map-peek-tide-phase {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   font-weight: 600;
   color: var(--color-badge-tide);
 }
 .wf-map-peek-tide-meta {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 /* The tall projection's own height — bands and chart MUST match (both percentage-positioned
@@ -5690,13 +5690,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-win-step {
   width: 32px;
-  height: 32px;
+  height: var(--h-ctl);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
+  font-size: var(--fs-read);
   border: 1px solid var(--color-plex-border);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -5715,7 +5715,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 36px;
   padding: 4px 10px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -5782,7 +5782,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   outline-offset: 1px;
 }
 .wf-win-label {
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
   letter-spacing: -0.01em;
@@ -5818,7 +5818,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-win-time {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -5833,7 +5833,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-win-past {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--fs-kicker);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -5932,7 +5932,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 0 10px 0 8px;
   border: 1px solid var(--color-plex-border);
   border-left: 1px solid var(--color-plex-border);
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
   background: var(--color-plex-panel);
   font-family: var(--font-mono);
   font-size: 10px;
@@ -6029,7 +6029,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-win-verdict-word {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -6411,7 +6411,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   max-height: calc(100% - var(--wf-chrome-tl-h, 36px) - 66px);
   overflow: hidden auto;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   color: var(--color-plex-text);
@@ -6432,7 +6432,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overflow: hidden auto;
   padding: 10px 12px 12px;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   color: var(--color-plex-text);
@@ -6453,7 +6453,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-win-panel-title > b {
   display: block;
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -6461,7 +6461,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: block;
   margin-top: 2px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.02em;
   color: var(--color-plex-text-secondary);
 }
@@ -6480,7 +6480,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   /* The base ink for an absent or unrecognised tier — see the AWAITING rule below for why. */
   color: rgba(242, 231, 211, 0.52);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -6552,7 +6552,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-win-panel-row:not(:disabled):hover { background: rgba(255, 255, 255, 0.05); }
 .wf-win-panel-name {
   grid-column: 1;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   min-width: 0;
   overflow: hidden;
@@ -6563,7 +6563,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   grid-column: 1;
   grid-row: 2;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
   min-width: 0;
   overflow: hidden;
@@ -6576,7 +6576,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-self: center;
   justify-self: end;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -6601,7 +6601,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
   white-space: nowrap;
 }
@@ -6658,11 +6658,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   height: 28px;
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: none;
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--fs-read);
   line-height: 1;
   color: var(--color-plex-text-secondary);
 }
@@ -6708,7 +6708,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-top: 1px solid var(--color-plex-border);
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.5;
   color: var(--color-plex-text-secondary);
   text-wrap: pretty;
@@ -6745,7 +6745,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-width: 0;
 }
 .wf-reg-sub-name {
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6755,7 +6755,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex: none;
   text-align: right;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
 }
 /* Phone only: a long sub-region name is never cut. The count stacks under the name and the name wraps. */
@@ -6809,7 +6809,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   text-align: left;
   color: var(--color-plex-text-secondary);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   cursor: pointer;
 }
 .wf-reg-show-all:hover,
@@ -6846,42 +6846,19 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     linear-gradient(rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.24)),
     var(--color-plex-panel);
 }
-.wf-reg-action {
+/* The region panel's actions are `.wf-btn.wf-btn--secondary` (U4); the row shares the width and an over-long location
+   name ("Four days at Bamburgh Castle Beach") ellipses instead of wrapping the row to two lines. The whole name
+   survives in the accessible name, which a CSS ellipsis does not truncate; there is deliberately NO `title`
+   (`MapRegionPanel`'s own note records why it was measured to be the wrong tool). */
+.wf-reg-actions .wf-btn {
   flex: 1 1 150px;
   min-width: 150px;
-  /* 30px, `.wf-callout-actions button`'s own — the rule this one takes its background, ink and
-     border from, and which the cascade test pins it against. 32px was an unsourced number from the
-     design bundle sitting inside a claim of parity with a 30px neighbour. It stays above the 24px
-     WCAG 2.5.8 floor either way. */
-  min-height: 30px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-plex-border);
-  border-radius: 999px;
-  background: var(--color-plex-surface);
-  color: var(--color-plex-text-secondary);
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-  /* The full location name can be long ("Four days at Bamburgh Castle Beach"); it ellipses rather
-     than wrapping the row to two lines. The whole name survives in the accessible name, which a
-     CSS ellipsis does not truncate; there is deliberately NO `title` — `MapRegionPanel`'s own note
-     records why it was measured to be the wrong tool. */
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.wf-reg-action:hover,
-.wf-reg-action:focus-visible {
-  color: var(--color-plex-text);
-  border-color: var(--color-plex-border-light);
-}
-.wf-reg-action-primary {
-  color: var(--color-plex-text);
-  font-weight: 600;
-  border-color: var(--color-plex-border-light);
-}
+.wf-reg-actions .wf-reg-action-primary { font-weight: 600; }
 /* The long one takes the slack, and forces the wrap when it cannot have 240px. */
-.wf-reg-action-wide { flex: 2 1 240px; }
+.wf-reg-actions .wf-reg-action-wide { flex: 2 1 240px; }
 
 /* ⚠️ The phone release, which `.wf-win-menu`'s own rule calls load-bearing and the first cut of this
    panel omitted: the base `max-width` survives `width: auto` untouched, so the panel measured
@@ -6925,7 +6902,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    for why it is not a fifth grid child. Smaller than the pill's, because the row already carries a
    score and topic icons and the chip is a cross-reference rather than the row's subject. */
 .wf-win-row-sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.wf-win-row .wf-win-pick { font-size: 8.5px; padding: 1px 5px; }
+.wf-win-row .wf-win-pick { font-size: 10px; padding: 1px 5px; }
 .wf-win-row .wf-win-pick-glyph { font-size: 9px; }
 
 .wf-win-menu {
@@ -6953,7 +6930,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overscroll-behavior: contain;
   scroll-padding-block: 6px;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 4px 0;
@@ -6972,7 +6949,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-win-day {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -7004,7 +6981,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-bottom: 1px solid var(--color-plex-border-light);
   margin-bottom: 4px;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 500;
 }
 .wf-win-landing:hover { color: var(--color-plex-text); }
@@ -7047,12 +7024,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 1px;
   min-width: 0;
   color: var(--color-plex-text);
-  font-size: 12px;
+  font-size: var(--fs-row);
 }
 .wf-win-row-main b { font-weight: 600; }
 .wf-win-row-time {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-muted);
 }
 .wf-win-row-score {
@@ -7060,7 +7037,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--color-plex-text-secondary);
   white-space: nowrap;
@@ -7080,7 +7057,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    and what this is. */
 .wf-win-row-unscored { color: rgba(242, 231, 211, 0.52); }
 .wf-win-row-topics {
-  font-size: 11px;
+  font-size: var(--fs-meta);
   min-width: 14px;
   text-align: right;
 }
@@ -7117,7 +7094,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 9px;
   backdrop-filter: blur(7px);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text);
 }
 .wf-big-seas:focus-visible {
@@ -7146,7 +7123,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-big-seas-l1 { font-weight: 600; }
 .wf-big-seas-l2 {
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
   text-wrap: pretty;
 }
@@ -7229,24 +7206,24 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   outline-offset: 2px;
 }
 .wf-tch-g {
-  font-size: 12px;
+  font-size: var(--fs-row);
   line-height: 1;
 }
 .wf-tch-n {
   font-family: var(--font-sans, inherit);
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   white-space: nowrap;
 }
 .wf-tch-w {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   white-space: nowrap;
 }
 .wf-tch-l {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--color-tide-light);
   white-space: nowrap;
@@ -7263,7 +7240,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 1px solid var(--color-plex-border);
   border-radius: 9px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-topics-sky {
@@ -7310,7 +7287,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: baseline;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -7326,7 +7303,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* A past day's sub-header — mono 9.5px / 600 in ink-2. */
 .wf-win-sub {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--color-plex-text-secondary);
   padding: 6px 12px 0 14px;
@@ -7338,7 +7315,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    (a review finding; the rule never drew until this was raised). */
 .wf-win-day.wf-win-day-after-earlier { border-top: 1px solid var(--color-plex-border); }
 .wf-win-row-pasttime {
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 /* The prototype's `.wr { min-height: 44px }` — a past row has no second line to make it tall like a
@@ -7363,10 +7340,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      in the prototype, since every row is its own `auto` column. */
   padding: 2px 6px;
 }
-.wf-win-load-title { color: var(--color-tide); font-size: 12.5px; }
+.wf-win-load-title { color: var(--color-tide); font-size: var(--fs-row); }
 .wf-win-load-sub {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   white-space: normal;
   line-height: 1.35;
@@ -7377,7 +7354,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    the Load row's place — the sub-line's own mono 9.5px and muted ink. */
 .wf-win-none {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   line-height: 1.35;
   padding: 6px 12px;
@@ -7444,7 +7421,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-map-empty .wf-map-key.wf-map-key-wrap {
   max-width: min(90%, 24rem);
   text-align: center;
-  border-radius: 14px;
+  border-radius: var(--r-panel);
   line-height: 1.4;
 }
 
@@ -7496,7 +7473,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-maplab-region {
   position: absolute;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: .09em;
   color: rgba(242, 231, 211, .6);
@@ -7547,7 +7524,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-maplab-region-picks[data-picked='false'] { color: var(--color-outside-dot); }
 .wf-maplab-standdown-cause {
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--color-standdown-ink-2);
 }
 /* README §6: "Short names below 430px width" — CSS truncation of the served name for now; a
@@ -7591,7 +7568,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   white-space: nowrap;
   padding: 2px 5px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   background: rgba(14, 11, 9, .84);
   box-shadow: inset 0 0 0 1px var(--color-plex-border-light);
   pointer-events: auto;
@@ -7681,7 +7658,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-maplab-chip-n {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--color-plex-text);
 }
@@ -7709,7 +7686,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-maplab-stood-w {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--color-standdown-ink-2);
 }
 /* The phone's narrow frame: the name is clipped as the region label's is, and the cause word is not
@@ -7736,7 +7713,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    onto a new chip. */
 .wf-maplab-chip-r {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--color-plex-text);
   padding-left: 5px;
@@ -7758,7 +7735,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     inset 0 0 0 1px color-mix(in srgb, var(--color-tide) 70%, transparent),
     0 2px 8px rgba(0, 0, 0, 0.55);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
 }
 .wf-maplab-chip.wf-bsc:hover,
 .wf-maplab-chip.wf-bsc[data-selected='true'] {
@@ -7849,13 +7826,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   z-index: 1400;
   max-width: 240px;
   padding: 6px 9px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: rgba(14, 11, 9, .92);
   box-shadow: inset 0 0 0 1px var(--color-plex-border-light), 0 12px 30px rgba(0, 0, 0, .5);
   pointer-events: none;
 }
 .wf-maplab-tip-n {
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 700;
   color: var(--color-plex-text);
   margin-bottom: 2px;
@@ -7899,7 +7876,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   background: var(--color-plex-panel);
   color: var(--color-plex-text-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   cursor: pointer;
 }
@@ -7939,7 +7916,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: flex;
   flex-direction: column;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 4px 0;
@@ -7971,7 +7948,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-filters-row > .wf-seg > .wf-seg-btn { flex: 1 1 auto; min-width: 0; padding: 0 6px; }
 .wf-filters-key {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -7992,7 +7969,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 999px;
   background: var(--color-plex-surface);
   color: var(--color-plex-text-secondary);
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   cursor: pointer;
 }
@@ -8049,14 +8026,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px 4px;
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 .wf-filters-clear {
   color: var(--color-tide);
   background: none;
   border: none;
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   cursor: pointer;
   padding: 0;
@@ -8088,7 +8065,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--color-star);
   background: #0e0b09;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 6px;
+  border-radius: var(--r-badge);
   pointer-events: none;
 }
 
@@ -8160,7 +8137,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: 10px;
 }
 .wf-maplab-chip.wf-maplab-pick .wf-maplab-pick-n {
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 /* A place that won more than one pick ("1·2", a ranking follow-up) is one chip with a pill for a badge: the
    circle grows to fit its ranks rather than clipping them. Single-pick chips never carry `data-multi`. */
@@ -8173,12 +8150,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-maplab-pick-w {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
 }
 .wf-maplab-pick-r {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-style: normal;
   font-weight: 600;
   padding-left: 5px;
@@ -8235,7 +8212,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   background: var(--color-plex-panel);
   color: var(--color-plex-text-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   cursor: pointer;
 }
@@ -8258,7 +8235,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-direction: column;
   gap: 4px;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 11px 12px 12px;
@@ -8277,7 +8254,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-legend-ramp-label {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.06em;
   color: var(--color-plex-text-secondary);
   margin-bottom: 4px;
@@ -8293,7 +8270,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   justify-content: space-between;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
   margin-top: 4px;
 }
@@ -8303,7 +8280,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 9px;
   background: var(--color-plex-surface);
   border: 1px solid var(--color-plex-border);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   padding: 8px 10px;
   margin: 7px 0;
 }
@@ -8336,13 +8313,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: block;
   color: var(--color-plex-text);
   font-weight: 600;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
 }
 .wf-legend-ground {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-legend-ground-item {
@@ -8408,20 +8385,20 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 7px;
   width: 100%;
-  min-height: 32px;
+  min-height: var(--h-ctl);
   padding: 7px 9px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-surface);
   color: var(--color-plex-text-secondary);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 .wf-legend-ring-box {
   width: 11px;
   height: 11px;
-  border-radius: 3px;
+  border-radius: var(--r-badge);
   border: 1px solid var(--color-plex-border-light);
   flex: none;
 }
@@ -8438,7 +8415,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   outline-offset: 1px;
 }
 .wf-legend-note {
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   line-height: 1.4;
   color: var(--color-plex-text-muted);
   margin-top: 2px;
@@ -8463,7 +8440,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   background: var(--color-plex-panel);
   color: var(--color-plex-text-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   cursor: pointer;
 }
@@ -8484,7 +8461,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 36px;
   padding: 4px 12px;
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
 }
 .wf-bestbet-pill {
@@ -8493,7 +8470,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 5px;
   min-height: 32px;
   padding: 3px 12px;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
 }
 .wf-bestbet-pill:hover { color: var(--color-plex-text); }
@@ -8520,7 +8497,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   background: var(--color-plex-panel);
   color: var(--color-plex-text-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   cursor: pointer;
 }
@@ -8538,14 +8515,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overscroll-behavior: contain;
   scroll-padding-block: 6px;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 4px 0;
 }
 .wf-jump-empty {
   padding: 10px 12px;
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-muted);
 }
 /* One row: name · drive (+ beyond-area suffix) · best score — the SAME 3-column grid rhythm
@@ -8574,7 +8551,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-jump-name {
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
   min-width: 0;
@@ -8584,7 +8561,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-jump-drive {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   white-space: nowrap;
 }
@@ -8593,7 +8570,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--color-plex-text-secondary);
   white-space: nowrap;
@@ -8614,7 +8591,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-wrap: wrap;
   gap: 2px 10px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
 }
 .wf-jump-word { font-weight: 600; letter-spacing: 0.04em; }
@@ -8735,7 +8712,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-callout {
   position: absolute;
   z-index: 1350;
-  border-radius: 11px;
+  border-radius: var(--r-panel);
   border: 1px solid var(--color-plex-border-light);
   background: rgba(20, 15, 12, 0.965);
   backdrop-filter: blur(7px);
@@ -8803,7 +8780,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-width: 0;
 }
 .wf-callout-title b {
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   font-weight: 700;
   color: var(--color-plex-text);
 }
@@ -8822,17 +8799,17 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 6px;
   padding: 6px 8px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
 }
 .wf-callout-verdict-label {
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
 }
 .wf-callout-verdict-score {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
@@ -8871,7 +8848,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   text-align: left;
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.5;
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -8889,7 +8866,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-callout-reason:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: var(--r-badge);
 }
 /* ⚠️ `user-select: text`. Firefox's UA stylesheet sets `-moz-user-select: none` on `button`, so
    wrapping the narrative in one silently made it unselectable — no copy, no highlight-to-speak, no
@@ -8937,7 +8914,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-callout-hide {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   line-height: 1.4;
   color: var(--color-plex-text-secondary);
 }
@@ -8947,7 +8924,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-callout-note {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   line-height: 1.4;
   color: var(--color-plex-text-secondary);
   overflow-wrap: anywhere;
@@ -8961,7 +8938,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   background: none;
   text-align: left;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   line-height: 1.5;
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -8977,7 +8954,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-callout-comfort:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: -2px;
-  border-radius: 3px;
+  border-radius: var(--r-badge);
 }
 /* The caption names the day ("Comfort for the rest of today", "Comfort forecast · Sat 3 Oct") and
    sits inside the button's accessible name, so it is NOT uppercased by CSS — a transformed word can
@@ -9000,7 +8977,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    `th`/`td` are reset to left-aligned normal weight because the UA gives a `th` bold centred text. */
 .wf-hourly {
   width: 100%;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   border-collapse: collapse;
 }
 /* `vertical-align: baseline` is what the popup's old `display: table-cell` divs had (a table-cell's
@@ -9069,7 +9046,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-loc-hourly-day {
   margin: 0 0 4px;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 700;
   color: var(--color-plex-text);
 }
@@ -9113,7 +9090,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-direction: column;
   gap: 3px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-callout-fact-detail {
@@ -9152,14 +9129,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 8px;
 }
 .wf-rate-q b {
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   font-weight: 600;
   white-space: nowrap;
 }
 .wf-rate-meta {
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
   text-align: right;
 }
@@ -9186,7 +9163,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-rate-n {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--color-plex-text-secondary);
 }
@@ -9215,7 +9192,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 1px solid var(--color-plex-border);
   border-radius: 9px;
   background: none;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -9237,11 +9214,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 40px;
 }
 .wf-rate-you {
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   color: var(--color-plex-text-secondary);
 }
 .wf-rate-glyphs {
-  font-size: 15px;
+  font-size: var(--fs-read);
   letter-spacing: 1px;
 }
 .wf-rate-on {
@@ -9252,7 +9229,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-rate-numeral {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
 }
@@ -9260,9 +9237,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: none;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -9287,7 +9264,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-seen-q {
   flex: 0 0 100%;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
 }
 .wf-seen-chip {
@@ -9297,7 +9274,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 1px solid var(--color-plex-border-light);
   border-radius: 9px;
   background: none;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 500;
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -9335,7 +9312,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 .wf-rate-note {
@@ -9387,7 +9364,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 0;
   border-radius: 9px;
   background: none;
-  font-size: 12px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
   text-align: left;
   cursor: pointer;
@@ -9414,14 +9391,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   margin: 0;
   padding: 6px 10px;
   border-top: 1px solid var(--color-plex-border);
-  font-size: 12px;
+  font-size: var(--fs-row);
 }
 .wf-adm-u {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .wf-adm-g {
-  font-size: 12px;
+  font-size: var(--fs-row);
   letter-spacing: 1px;
 }
 /* The rating cell: the stars (or "Not seen") with the reader's "what did you see" word under them. */
@@ -9431,7 +9408,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: flex-start;
 }
 .wf-adm-tag {
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-adm-t {
@@ -9442,7 +9419,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   text-align: right;
 }
 .wf-adm-nsv {
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 .wf-adm-empty {
@@ -9452,13 +9429,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 6px 10px;
   border-top: 1px solid var(--color-plex-border);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
 }
 /* The loading / failed line. Collapsed (0 height) rather than `display: none` when empty: the region
    stays in the accessibility tree, so text arriving in it is announced. */
 .wf-adm-state {
-  font-size: 11.5px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 .wf-adm-state:empty {
@@ -9505,7 +9482,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: flex-start;
   gap: 7px;
   padding: 7px 9px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
 }
 .wf-tide-fit[data-tier="match"] {
   border: 1px solid rgba(111, 168, 176, 0.28);
@@ -9547,12 +9524,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-direction: column;
   gap: 1px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-tide-fit-text b {
   color: var(--color-badge-tide);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
 }
 /* The miss heading is a neutral statement, not a celebratory one — it takes full-strength text
@@ -9570,7 +9547,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 0;
   padding: 0;
   font: inherit;
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-tide);
   font-weight: 600;
   cursor: pointer;
@@ -9589,7 +9566,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-tide-fit-denial {
   margin-top: 2px;
   font-style: italic;
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
 }
 /* The sheet's `.wf-loc-body` is normal block flow and needs its own bottom margin, exactly the
@@ -9607,7 +9584,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 4px;
 }
 .wf-callout-topics span {
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--color-plex-surface-light);
@@ -9623,7 +9600,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-top: 1px solid var(--color-plex-border);
   padding: 6px 0 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   cursor: pointer;
   text-align: left;
@@ -9649,7 +9626,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 2px;
   padding: 5px 6px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-surface);
   cursor: pointer;
   text-align: left;
@@ -9664,7 +9641,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-callout-strip-date {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
 }
 .wf-callout-strip-score {
@@ -9672,7 +9649,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--color-plex-text-secondary);
 }
@@ -9691,26 +9668,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding-top: 4px;
   border-top: 1px solid var(--color-plex-border);
 }
-.wf-callout-actions button {
-  flex: 1;
-  min-height: 30px;
-  border: 1px solid var(--color-plex-border);
-  border-radius: 999px;
-  background: var(--color-plex-surface);
-  color: var(--color-plex-text-secondary);
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.wf-callout-actions button:hover,
-.wf-callout-actions button:focus-visible {
-  color: var(--color-plex-text);
-  border-color: var(--color-plex-border-light);
-}
-.wf-callout-actions button:focus-visible {
-  outline: 2px solid var(--color-plex-gold);
-  outline-offset: 1px;
-}
+/* The two actions are `.wf-btn.wf-btn--secondary` (U4); the row only shares the width between them. */
+.wf-callout-actions .wf-btn { flex: 1; }
 
 /* ── The docked place panel (map-place-panel-plan.md K1 to K4, K6's scale) ─────────────────────────────────────────────
    On every width that is not the phone, the place card is a panel docked to the map's right edge: full height, 384px and
@@ -9736,7 +9695,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   --side-prose: 14px;
   --side-title: 16px;
   --side-ctl-h: 44px;
-  --side-radius: 9px;
+  --side-radius: var(--r-ctl);
   position: absolute;
   top: 0;
   right: 0;
@@ -9771,7 +9730,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     --side-prose: 14px;
     --side-prose-lh: 1.5;
     --side-ctl-h: 34px;
-    --side-radius: 9px;
+    --side-radius: var(--r-ctl);
   }
 }
 .wf-place-head {
@@ -9829,23 +9788,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 12px 16px 14px;
   border-top: 1px solid var(--color-plex-border);
 }
-.wf-place-actions button {
+/* The panel's two actions are `.wf-btn.wf-btn--secondary` (U4); the panel's own scale sets the target height (44px, 34px
+   for a fine pointer with no coarse one anywhere) and the row type, and the radius is `--r-ctl` either way. */
+.wf-place-actions .wf-btn {
   flex: 1;
   min-height: var(--side-ctl-h);
-  border: 1px solid var(--color-plex-border-light);
   border-radius: var(--side-radius);
-  background: var(--color-plex-surface);
-  color: var(--color-plex-text);
   font-size: var(--side-row);
-  font-weight: 500;
-  cursor: pointer;
-}
-.wf-place-actions button:hover {
-  border-color: var(--color-plex-text-muted);
-}
-.wf-place-actions button:focus-visible {
-  outline: 2px solid var(--color-plex-gold);
-  outline-offset: 1px;
 }
 
 /* Stacked over Ask (K5): the panel fills Ask's slot instead of docking at the map's edge. The slot is its own box, so the
@@ -10002,7 +9951,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   justify-content: center;
   padding: 0 6px;
   border-color: transparent;
-  border-radius: var(--side-radius, 9px);
+  border-radius: var(--side-radius, var(--r-ctl));
 }
 .wf-fav.wf-fav--icon[data-starred='true'] {
   border-color: transparent;
@@ -10110,7 +10059,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    already `--color-tide`, so teal is this arm's actionable accent as well as its tide hue. */
 .wf-lens-reset {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-badge-tide);
   background: none;
   border: none;
@@ -10136,7 +10085,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: flex;
   justify-content: flex-end;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   /* A flex item's automatic minimum size is its content, so without this the readout refuses to
      shrink and paints outside the bar. Measured at 640px before it existed, with a
@@ -10360,7 +10309,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   /* Two tones, not the design's three. Bone at 0.42 (`--color-plex-text-muted`) measures 3.49:1
      on this surface and 3.38:1 over the lead card's gold wash — under AA at 10.5px. Secondary is
      6.57:1. The fourth time this correction has been needed; see `windowFirstRows.js`. */
@@ -10386,7 +10335,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 
 .wf-spot {
   border: 1px solid var(--color-plex-border);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   padding: 9px 10px;
   background: rgba(0, 0, 0, 0.16);
   display: flex;
@@ -10492,7 +10441,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overflow: hidden;
   background: var(--color-plex-panel);
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 13px;
+  border-radius: var(--r-panel);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
 }
 /* The same card inside a bottom sheet (the Map's phone list, glance-to-map-plan.md G1): the sheet is the frame, so the
@@ -10526,7 +10475,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 4px 18px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--color-plex-border);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 /* ⚠️ NO drawn separator, and two review lenses are why the first cut had one and this one does not.
@@ -10549,7 +10498,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    made four facts read as two. The column gap separates them, wraps correctly, and is announced as
    nothing at all. */
 .wf-sheet-t {
-  font-size: 15.5px;
+  font-size: var(--fs-title);
   font-weight: 700;
   color: var(--color-plex-text);
   letter-spacing: -0.01em;
@@ -10558,7 +10507,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    one heading. It carries the DAY on a lead card, where `when` is the bare event word. */
 .wf-sheet-k {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -10566,7 +10515,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-sheet-w {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 /* The sheets' ✕ is `CloseButton`, last in the head; this only pushes it (and the controls before it) to the end. */
@@ -10624,7 +10573,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    inset is 0: the list's padding already places it against the same left edge as the cards. */
 .wf-sheet-none {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   padding: 6px 0 4px;
 }
@@ -10635,7 +10584,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 9px 16px;
   border-top: 1px solid var(--color-plex-border);
   background: rgba(0, 0, 0, 0.2);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 /* 639px, not the mock's 620: this arm already states 639 as its single breakpoint — it is
@@ -10698,7 +10647,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
       `SEP`) — `utils/comingUpFeed.js`'s class doc gives the reason; recorded as plan §11.22. */
 .wf-cu {
   border: 1px solid var(--color-plex-border);
-  border-radius: 11px;
+  border-radius: var(--r-panel);
   background: var(--color-plex-panel);
   overflow: hidden;
 }
@@ -10711,7 +10660,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-bottom: 1px solid var(--color-plex-border);
 }
 .wf-cu-h {
-  font-size: 15.5px;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--color-plex-text);
@@ -10726,7 +10675,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 14px;
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
   white-space: nowrap;
 }
@@ -10761,9 +10710,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 8px 12px;
   border: 1px solid color-mix(in oklch, var(--color-plex-coral) 28%, transparent);
   background: color-mix(in oklch, var(--color-plex-coral) 7%, transparent);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-cu-since-rare {
@@ -10783,7 +10732,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   margin-left: auto;
   color: var(--color-plex-text-secondary);
   border: 1px solid var(--color-plex-border);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   padding: 4px 9px;
   background: transparent;
   font-family: var(--font-mono);
@@ -10813,11 +10762,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 30px;
   padding: 5px 12px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   background: var(--color-plex-panel);
   border: 1px solid var(--color-plex-border);
-  border-radius: 20px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: border-color 0.14s, background 0.14s, color 0.14s;
 }
@@ -10864,7 +10813,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-month[data-first="true"] { padding-top: 11px; }
 .wf-cu-month-name {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -10924,7 +10873,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-dbox {
   display: block;
   border: 1px solid var(--color-plex-border);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   background: rgba(0, 0, 0, 0.22);
   padding: 4px 0 5px;
   text-align: center;
@@ -10932,7 +10881,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-dow {
   display: block;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -10940,7 +10889,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-dn {
   display: block;
-  font-size: 17px;
+  font-size: var(--fs-title);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -10949,7 +10898,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* A span's day slot — `10–15`, or a month-crossing run's `26 Sept` — is mono and smaller than a
    single day's bare number, matching the design's `.dn.run`. */
 .wf-cu-dn-run {
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-family: var(--font-mono);
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -10958,7 +10907,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-mo {
   display: block;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -11007,8 +10956,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* The reserve for the chevron-only toggle: its 14px chevron, 2 x 8px padding, 2px border and the 8px inset, plus a gap. */
 .wf-cu-ent:has(> .wf-cu-toggle) .wf-cu-ttl { padding-right: 48px; }
 .wf-cu-card-closed { padding-top: 7px; padding-bottom: 7px; }
-.wf-cu-card.wf-cu-card-closed .wf-cu-nm { font-size: 13.5px; font-weight: 600; }
-.wf-cu-card.wf-cu-card-closed .wf-cu-gi { font-size: 12.5px; }
+.wf-cu-card.wf-cu-card-closed .wf-cu-nm { font-size: var(--fs-read); font-weight: 600; }
+.wf-cu-card.wf-cu-card-closed .wf-cu-gi { font-size: var(--fs-row); }
 .wf-cu-ent[data-open='false'] .wf-cu-dbox { padding: 3px 0 4px; }
 .wf-cu-card:hover {
   background: color-mix(in oklch, var(--wf-cu-accent, var(--color-plex-border-light)) 10%, transparent);
@@ -11068,9 +11017,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    the timeline card has no swatch element (its colour is the `data-family` border
    accent above), so there the glyph is the title's first child. `aria-hidden` throughout — the
    adjacent text already names the topic, matching the swatches' own precedent. */
-.wf-cu-gi { font-size: 12.5px; line-height: 1; flex: none; align-self: center; filter: saturate(.9); }
-.wf-cu-card-feat .wf-cu-gi { font-size: 14px; }
-.wf-cu-gi-chip { font-size: 11px; margin-right: 1px; }
+.wf-cu-gi { font-size: var(--fs-row); line-height: 1; flex: none; align-self: center; filter: saturate(.9); }
+.wf-cu-card-feat .wf-cu-gi { font-size: var(--fs-read); }
+.wf-cu-gi-chip { font-size: var(--fs-meta); margin-right: 1px; }
 /* The coincidence sub-line glyph (§4.5, P3b's `.wf-cu-coin-line`) — smaller than the row glyph,
    matching the sub-line's own reduced scale against the card's title row. Compound selector, not
    `.wf-cu-gi-sm` alone: a coincidence line very often sits on a featured card (the merge usually
@@ -11078,7 +11027,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    otherwise beat a one-class `.wf-cu-gi-sm` (0,1,0) regardless of source order, bumping this glyph
    to 14px. Matching its specificity here (also 0,2,0) lets source order — this rule is later —
    settle it back to 11px on every card, featured or not. */
-.wf-cu-gi.wf-cu-gi-sm { font-size: 11px; }
+.wf-cu-gi.wf-cu-gi-sm { font-size: var(--fs-meta); }
 
 .wf-cu-ttl {
   display: flex;
@@ -11087,20 +11036,20 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-wrap: wrap;
 }
 .wf-cu-nm {
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-plex-text);
 }
 /* The bigger title on a feature card (design README §4) — a first-of-type explanation or a
    falsifiable superlative, per `buildEntryView`'s `isFeature` derivation. */
-.wf-cu-card-feat .wf-cu-nm { font-size: 15px; font-weight: 700; }
+.wf-cu-card-feat .wf-cu-nm { font-size: var(--fs-read); font-weight: 700; }
 /* The NEW flag (design §4, plan P5) — between the name and the kind tag, matching the design's
    title-row order. Same solid-coral/dark-text treatment as the tab badge's interrupt shape (one
    escalation vocabulary, not two), since both mark exactly the same `isNew` fact. */
 .wf-cu-new {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -11114,7 +11063,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    strength accent instead, the same correction `.wf-cu-action` above makes. */
 .wf-cu-kindtag {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -11127,14 +11076,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-tags { display: contents; }
 .wf-cu-next4 {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-plex-text);
   background: color-mix(in oklch, #6FA8B0 22%, transparent);
   border: 1px solid color-mix(in oklch, #6FA8B0 55%, transparent);
-  border-radius: 3px;
+  border-radius: var(--r-badge);
   padding: 1px 5px;
   white-space: nowrap;
 }
@@ -11156,7 +11105,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-superlative {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -11168,7 +11117,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-metric {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--wf-cu-accent, var(--color-plex-text));
   white-space: nowrap;
@@ -11179,7 +11128,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      `display: block` restores the paragraph's own line. */
   display: block;
   font-family: var(--font-serif);
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   line-height: 1.55;
   color: var(--color-plex-text-secondary);
   margin-top: 5px;
@@ -11235,7 +11184,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-coin-line[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); }
 .wf-cu-coin-line[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); }
 .wf-cu-coin-name {
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   font-weight: 600;
   color: var(--color-plex-text);
   white-space: nowrap;
@@ -11243,7 +11192,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-coin-facts {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   /* Wraps: a merged card's tide line ("Sun 25 – Fri 30 Oct · biggest Tue 27 · 4.9 m · HW 15:48")
      is ~55 characters, ~345px of this mono, and overflowed the card at 390/320px as nowrap
@@ -11262,7 +11211,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-join {
   display: block;
   font-family: var(--font-serif);
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   line-height: 1.55;
   color: var(--color-plex-text-secondary);
   margin-top: 7px;
@@ -11310,7 +11259,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-spark-label {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text);
   white-space: nowrap;
 }
@@ -11337,7 +11286,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-aside {
   display: block;
   font-family: var(--font-serif);
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   line-height: 1.55;
   color: var(--color-plex-text-secondary);
   margin-top: 7px;
@@ -11389,7 +11338,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 4px 8px;
   padding: 6px 8px;
   border: 1px solid var(--color-tide);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 /* Secondary, not muted: muted measures 3.49:1 at this size (see `.wf-facts`). */
 .wf-cu-locked-label {
@@ -11404,7 +11353,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-basis: 100%;
   min-width: 0;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 /* A `<span>`, for the same button-content-model reason `.wf-cu-prose` gives. */
@@ -11424,7 +11373,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-action {
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--wf-cu-accent, var(--color-plex-text-secondary));
   margin-top: 8px;
 }
@@ -11451,7 +11400,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-days-lead {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--wf-cu-accent, var(--color-plex-text-secondary));
   white-space: nowrap;
 }
@@ -11463,14 +11412,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-days-note {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
 }
 .wf-cu-day {
   width: 40px;
   padding: 4px 0 5px;
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   background: rgba(0, 0, 0, 0.28);
   display: flex;
   flex-direction: column;
@@ -11483,21 +11432,21 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   line-height: normal;
 }
 .wf-cu-day-dow {
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
 }
 .wf-cu-day-dn {
-  font-size: 14px;
+  font-size: var(--fs-read);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
   color: var(--color-plex-text);
 }
 .wf-cu-day-sub {
-  font-size: 7px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -11769,12 +11718,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-note {
   padding: 14px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-cu-retry {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-badge-tide);
   background: none;
   border: none;
@@ -11795,7 +11744,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-top: 1px solid var(--color-plex-border);
   background: rgba(0, 0, 0, 0.16);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   line-height: 1.5;
   color: var(--color-plex-text-secondary);
 }
@@ -11833,7 +11782,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      blockify each run and trim the separator's spaces ("Further ahead· dates known in advance"). */
   display: block;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   font-weight: 700;
   letter-spacing: -0.005em;
   color: var(--color-plex-text);
@@ -11861,10 +11810,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 28px;
   padding: 2px 8px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-panel);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   cursor: pointer;
 }
@@ -11889,14 +11838,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 div.wf-lane { cursor: default; }
 @media (max-width: 639px) {
   .wf-sec-bar { padding: 5px 0 4px; }
-  .wf-sec-h { font-size: 12.5px; }
+  .wf-sec-h { font-size: var(--fs-row); }
   .wf-sec-jump { min-height: 32px; }
   /* The bar is one thin line (screen-spec.md section 4, about 28 px): a smaller help ? and a tighter best button, so the
      week's best keeps as many words as the line allows before its ellipsis. */
   .wf-sec-bar-week { padding: 0; gap: 4px; }
   .wf-sec-bar-week > .wf-sec-jump { min-height: 28px; padding: 2px 6px; }
   .wf-sec-bar-week > .wf-guide-link { margin: 0 0 0 -2px; }
-  .wf-sec-best { flex: 1 1 0; justify-content: flex-start; padding: 2px 2px; font-size: 10.5px; }
+  .wf-sec-best { flex: 1 1 0; justify-content: flex-start; padding: 2px 2px; font-size: var(--fs-meta); }
 }
 
 /* Your places (D15): ONE row of compact chips at the top of This week, scrolling sideways, snapping on a phone. */
@@ -11918,7 +11867,7 @@ div.wf-lane { cursor: default; }
   border: 1px solid var(--color-plex-border);
   border-radius: 9px;
   background: var(--color-plex-panel);
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   line-height: 1.2;
   white-space: nowrap;
   color: var(--color-plex-text);
@@ -11928,7 +11877,7 @@ div.wf-lane { cursor: default; }
 /* One line: the mark, the name (it gives way with an ellipsis), then the served figure and its window, which never shrinks. */
 .wf-yp-chip .wf-yp-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wf-yp-chip .wf-yp-sep { flex: none; white-space: pre; color: var(--color-plex-text-secondary); }
-.wf-yp-detail { flex: none; font-size: 11.5px; color: var(--color-plex-text-secondary); }
+.wf-yp-detail { flex: none; font-size: var(--fs-row); color: var(--color-plex-text-secondary); }
 /* A row that reads quiet (nothing above 2 stars, not rated yet, outside the reader's picks) is last and muted. */
 .wf-yp-chip.wf-yp-quiet { border-style: dashed; }
 .wf-yp-chip.wf-yp-quiet .wf-yp-name { font-weight: 500; color: var(--color-plex-text-secondary); }
@@ -11972,17 +11921,17 @@ div.wf-lane { cursor: default; }
   padding: 6px 11px;
   border: 1px dashed var(--color-plex-border);
   border-radius: 9px;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 .wf-cu-unlisted-stop {
-  min-height: 32px;
+  min-height: var(--h-ctl);
   padding: 0 10px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   background: none;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   cursor: pointer;
 }
@@ -11997,7 +11946,7 @@ div.wf-lane { cursor: default; }
   align-items: center;
   margin-left: 8px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text);
 }
 .wf-jump-watching .wf-yp-mark { margin-right: 3px; }
@@ -12062,7 +12011,7 @@ div.wf-lane { cursor: default; }
   overflow: hidden;
   background: var(--color-plex-surface);
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 13px;
+  border-radius: var(--r-panel);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
   /* Declared once. Five rules below take their horizontal inset from it, so a change cannot move
      half the panel's rows and leave the rest — the failure `--wf-gutter` was introduced for. The
@@ -12103,7 +12052,7 @@ div.wf-lane { cursor: default; }
   margin-top: 0;
   max-width: none;
   border-top: 0;
-  border-radius: 0 0 13px 13px;
+  border-radius: 0 0 var(--r-panel) var(--r-panel);
   box-shadow: 0 26px 60px rgba(0, 0, 0, 0.66);
 }
 .wf-search-field {
@@ -12118,7 +12067,7 @@ div.wf-lane { cursor: default; }
    AA, where secondary is 6.75:1. It applies to the glyph, the placeholder, the group headings and
    the keyboard footer alike; the footer especially, since it carries the whole keyboard model. */
 .wf-search-glyph {
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   color: var(--color-plex-text-secondary);
 }
 .wf-search-input {
@@ -12127,7 +12076,7 @@ div.wf-lane { cursor: default; }
   border: 0;
   background: transparent;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--fs-read);
   color: var(--color-plex-text);
   /* The ring moves to the FIELD, which is the bordered box a reader sees — an outline on a
      borderless input inside it would draw a second rectangle 1px inside the first. Removing it
@@ -12147,7 +12096,7 @@ div.wf-lane { cursor: default; }
 .wf-search-head {
   padding: 8px var(--wf-search-inset) 3px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -12170,7 +12119,7 @@ div.wf-lane { cursor: default; }
   text-align: left;
 }
 .wf-search-glyph-col {
-  font-size: 12px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 .wf-search-text {
@@ -12196,12 +12145,12 @@ div.wf-lane { cursor: default; }
   text-align: right;
 }
 .wf-search-fig-v {
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
 }
 .wf-search-fig-c {
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -12271,7 +12220,7 @@ div.wf-lane { cursor: default; }
 .wf-search-label {
   min-width: 0;
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   font-weight: 600;
   color: var(--color-plex-text);
   overflow: hidden;
@@ -12339,7 +12288,7 @@ div.wf-lane { cursor: default; }
    `max-width` would be a second number to keep in step for a card whose rows are full-width
    anyway — the rows cap their own measure instead. */
 .wf-loc-out {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -12371,12 +12320,12 @@ div.wf-lane { cursor: default; }
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-outside-wash);
 }
 .wf-loc-outside-text {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.5;
   color: var(--color-plex-text);
 }
@@ -12394,23 +12343,7 @@ div.wf-lane { cursor: default; }
   align-items: center;
   gap: 8px;
 }
-/* The S4 change button wherever the Map offers it outside a panel's own action row (sheet block, legend note). */
-.wf-subregion-btn {
-  min-height: 30px;
-  padding: 6px 12px;
-  border: 1px solid var(--color-plex-border-light);
-  border-radius: 999px;
-  background: var(--color-plex-surface);
-  color: var(--color-plex-text);
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.wf-subregion-btn:hover { border-color: var(--color-plex-text-secondary); }
-.wf-subregion-btn:focus-visible {
-  outline: 2px solid var(--color-plex-gold);
-  outline-offset: 2px;
-}
+/* The S4 change button (sheet block, legend note, peek) is `.wf-btn.wf-btn--secondary` (U4). */
 /* The region panel's two door homes: under the no-picks line, and under the actions row. */
 .wf-reg-door { margin-top: 8px; }
 .wf-reg-foot { padding: 0 12px 10px; }
@@ -12441,7 +12374,7 @@ div.wf-lane { cursor: default; }
   margin: 0 0 2px;
   border-radius: 9px;
   background: linear-gradient(180deg, rgba(201, 162, 75, 0.06), transparent);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -12454,7 +12387,7 @@ div.wf-lane { cursor: default; }
 .wf-loc-note {
   padding: 2px 0 8px;
   margin: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.02em;
   color: var(--color-plex-text-secondary);
 }
@@ -12587,7 +12520,7 @@ div.wf-lane { cursor: default; }
   flex: none;
   width: 52px;
   padding: 3px 0;
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   background: rgba(0, 0, 0, 0.25);
   line-height: 1.1;
 }
@@ -12599,7 +12532,7 @@ div.wf-lane { cursor: default; }
   color: var(--color-plex-text-secondary);
 }
 .wf-loc-dn {
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   font-weight: 600;
   color: var(--color-plex-text);
 }
@@ -12622,12 +12555,12 @@ div.wf-lane { cursor: default; }
   gap: 3px 7px;
 }
 .wf-loc-w {
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--color-plex-text);
 }
 .wf-loc-t {
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-loc-tag {
@@ -12652,7 +12585,7 @@ div.wf-lane { cursor: default; }
   font-size: 10px;
   font-weight: 600;
   padding: 2px 5px;
-  border-radius: 5px;
+  border-radius: var(--r-badge);
   white-space: nowrap;
 }
 .wf-loc-none {
@@ -12717,7 +12650,7 @@ div.wf-lane { cursor: default; }
    own. Muted would have read as the right weight and failed the check. */
 .wf-loc-light {
   margin: 0 0 5px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-loc-why {
@@ -12725,14 +12658,14 @@ div.wf-lane { cursor: default; }
   max-width: 68ch;
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.55;
   color: var(--color-plex-text-secondary);
 }
 .wf-loc-why.muted {
   font-family: var(--font-mono);
   font-style: normal;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
 }
 /* Overlay convergence C2 — the forecast detail the retired overlay popup showed, below a window row's prose:
    conditions badges, wind and comfort rows, the generated-at footer. The sheet's own vocabulary
@@ -12743,7 +12676,7 @@ div.wf-lane { cursor: default; }
    the whole message, so no tone has to clear 4.5:1 on its own. */
 .wf-loc-facts {
   margin-top: 8px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-loc-facts-skeleton {
@@ -12766,7 +12699,7 @@ div.wf-lane { cursor: default; }
   padding: 2px 8px;
   border: 1px solid var(--color-plex-border-light);
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   line-height: 1.4;
   color: var(--color-plex-text-secondary);
   overflow-wrap: anywhere;
@@ -12864,7 +12797,7 @@ div.wf-lane { cursor: default; }
    shares this button's look. Teal is this arm's actionable accent, measured at 9.68:1. */
 .wf-clash-act {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-badge-tide);
   background: none;
   border: none;
@@ -12887,7 +12820,7 @@ div.wf-lane { cursor: default; }
   display: flex;
   align-items: baseline;
   gap: 2px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   line-height: 1.45;
   color: var(--color-plex-text);
 }
@@ -12910,7 +12843,7 @@ div.wf-lane { cursor: default; }
    headline competing with it. */
 .wf-eclipse-spot {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   padding: 0 2px;
 }
@@ -13097,7 +13030,7 @@ div.wf-lane { cursor: default; }
   align-self: flex-start;
   width: 96px;
   height: 118px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   overflow: hidden;
   background: var(--color-heat-sea);
   box-shadow: inset 0 0 0 1px var(--color-plex-border);
@@ -13165,7 +13098,7 @@ div.wf-lane { cursor: default; }
   top: 4px;
   left: 5px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
   color: #E0A542;
@@ -13175,7 +13108,7 @@ div.wf-lane { cursor: default; }
 }
 .wf-aurora-pend-label {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-kicker);
   letter-spacing: 0.06em;
   line-height: 1.3;
   text-align: center;
@@ -13198,9 +13131,9 @@ div.wf-lane { cursor: default; }
   align-items: center;
   gap: 6px;
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: var(--r-ctl);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -13218,14 +13151,14 @@ div.wf-lane { cursor: default; }
 }
 .wf-aurora-when {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
 }
 .wf-aurora-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-read);
   font-weight: 700;
   line-height: 1.3;
   color: var(--color-plex-text);
@@ -13233,7 +13166,7 @@ div.wf-lane { cursor: default; }
 }
 .wf-aurora-best {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
 .wf-aurora-best b {
@@ -13247,7 +13180,7 @@ div.wf-lane { cursor: default; }
   color: var(--acc-ink);
 }
 .wf-aurora-cta {
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--acc-ink);
 }
@@ -13263,7 +13196,7 @@ div.wf-lane { cursor: default; }
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: transparent;
   font-size: 16px;
   line-height: 1;
@@ -13294,7 +13227,7 @@ div.wf-lane { cursor: default; }
   min-height: 22px;
   padding: 2px 8px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   font-family: var(--font-mono);
   font-size: 10px;
   line-height: 1;
@@ -13381,7 +13314,7 @@ div.wf-lane { cursor: default; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: var(--fs-title);
   line-height: 1;
   filter: drop-shadow(0 0 6px var(--acc));
 }
@@ -13399,7 +13332,7 @@ div.wf-lane { cursor: default; }
 .wf-aurora-strip-l1 {
   margin: 0;
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   font-weight: 700;
   line-height: 1.3;
   text-overflow: ellipsis;
@@ -13409,7 +13342,7 @@ div.wf-lane { cursor: default; }
 .wf-aurora-strip-lvl {
   margin-right: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-kicker);
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -13419,7 +13352,7 @@ div.wf-lane { cursor: default; }
   margin: 0;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -13452,7 +13385,7 @@ div.wf-lane { cursor: default; }
   flex: none;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   color: var(--acc-ink);
 }
@@ -13606,7 +13539,7 @@ div.wf-lane { cursor: default; }
 .wf-ask-yq {
   align-self: flex-end;
   max-width: 88%;
-  font-size: 13.5px;
+  font-size: var(--fs-read);
   background: var(--color-plex-surface);
   border: 1px solid var(--color-plex-border);
   border-radius: 12px 12px 4px 12px;
@@ -13637,7 +13570,7 @@ div.wf-lane { cursor: default; }
 .wf-ask-thread-sum {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 14px;
+  font-size: var(--fs-read);
   line-height: 1.4;
   color: var(--color-plex-text-secondary);
   text-wrap: pretty;
@@ -13647,7 +13580,7 @@ div.wf-lane { cursor: default; }
 .wf-ask-thread-reset {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   line-height: 1.4;
   color: var(--color-plex-text-secondary);
 }
@@ -13658,7 +13591,7 @@ div.wf-lane { cursor: default; }
   align-items: center;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-ask-think i {
@@ -13726,7 +13659,7 @@ div.wf-lane { cursor: default; }
 .wf-ask-sum {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 17px;
+  font-size: var(--fs-title);
   line-height: 1.35;
   color: var(--color-plex-gold-light);
   text-wrap: pretty;
@@ -13750,7 +13683,7 @@ div.wf-lane { cursor: default; }
 }
 .wf-ask-notice {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   line-height: 1.4;
   color: var(--color-badge-poor);
 }
@@ -13802,7 +13735,7 @@ div.wf-lane { cursor: default; }
   color: var(--color-plex-bg);
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 .wf-ask-pick-main {
   grid-column: 2;
@@ -13852,7 +13785,7 @@ div.wf-lane { cursor: default; }
   margin-left: auto;
   flex: none;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -13884,7 +13817,7 @@ div.wf-lane { cursor: default; }
   flex-wrap: wrap;
   gap: 7px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-ask-sep {
@@ -13965,7 +13898,7 @@ div.wf-lane { cursor: default; }
   color: var(--wf-ask-c);
 }
 .wf-ask-evc-hl {
-  font-size: 14.5px;
+  font-size: var(--fs-read);
   font-weight: 600;
   letter-spacing: -.005em;
   text-wrap: pretty;
@@ -13973,7 +13906,7 @@ div.wf-lane { cursor: default; }
 }
 .wf-ask-evc-wh {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-ask-evc-why {
@@ -13991,10 +13924,10 @@ div.wf-lane { cursor: default; }
   margin: 6px 0 0;
   padding: 6px 8px;
   border: 1px solid rgba(224, 165, 66, .5);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: rgba(224, 165, 66, .1);
   color: var(--color-plex-text);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -14021,7 +13954,7 @@ div.wf-lane { cursor: default; }
 .wf-ask-cant-t { font-size: var(--side-prose, 14px); line-height: var(--side-prose-lh, 1.45); overflow-wrap: anywhere; }
 .wf-ask-cant-m {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   overflow-wrap: anywhere;
 }
@@ -14036,16 +13969,16 @@ div.wf-lane { cursor: default; }
   border: 1px solid var(--color-plex-border-light);
   border-radius: 12px;
 }
-.wf-ask-error-t { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.wf-ask-error-t { margin: 0; font-size: var(--fs-read); line-height: 1.45; overflow-wrap: anywhere; }
 .wf-ask-retry {
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   border: 1px solid rgba(201, 162, 75, .5);
   background: none;
   color: var(--color-segment-active);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 .wf-ask-retry:focus-visible {
@@ -14076,7 +14009,7 @@ div.wf-lane { cursor: default; }
   align-items: center;
   gap: 10px;
   padding: 0 6px 0 14px;
-  border-radius: 14px;
+  border-radius: var(--r-panel);
   background: rgba(20, 15, 12, .96);
   border: 1px solid rgba(201, 162, 75, .45);
   box-shadow: 0 8px 22px rgba(0, 0, 0, .5);
@@ -14099,7 +14032,7 @@ div.wf-lane { cursor: default; }
 .wf-ask-bar-q {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--fs-read);
   color: var(--color-plex-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -14112,10 +14045,10 @@ div.wf-lane { cursor: default; }
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: rgba(201, 162, 75, .16);
   color: var(--color-segment-active);
-  font-size: 15px;
+  font-size: var(--fs-read);
 }
 /* The bar takes 58px off the bottom of the page (the mock: "Takes 58 px off the bottom of every
    tab" — on the two tabs it is drawn on) so the last thing on the page is not under it. It is added to the END OF THE DOCUMENT, after
@@ -14203,7 +14136,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-askf-q {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   color: var(--color-plex-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -14215,7 +14148,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   font-size: 10px;
   color: var(--color-plex-text-secondary);
   border: 1px solid var(--color-plex-border-light);
-  border-radius: 5px;
+  border-radius: var(--r-badge);
   padding: 1px 5px;
 }
 /* OPERATIONS, the admin's full-screen view (one-screen-plan.md D9): a header line (the way back and the title) over the
@@ -14229,11 +14162,11 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-ops-back {
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
+  min-height: var(--h-ctl);
   padding: 0 12px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 7px;
-  font-size: 11px;
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-ops-back:hover { color: var(--color-plex-text); border-color: var(--color-plex-border-light); }
@@ -14295,7 +14228,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   min-width: 0;
   height: var(--side-ctl-h, 44px);
   padding: 0 12px;
-  border-radius: var(--side-radius, 12px);
+  border-radius: var(--side-radius, var(--r-panel));
   background: var(--color-plex-surface);
   /* The only thing that says where to type, so it clears 3:1 on the sheet (SC 1.4.11): the bone ink
      at .4 measures 3.3:1 on the surface, where `--color-plex-border-light` measures 1.6:1. */
@@ -14330,7 +14263,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   flex: none;
   width: var(--side-ctl-h, 44px);
   height: var(--side-ctl-h, 44px);
-  border-radius: var(--side-radius, 12px);
+  border-radius: var(--side-radius, var(--r-panel));
   background: rgba(201, 162, 75, .18);
   border: 1px solid rgba(201, 162, 75, .5);
   color: var(--color-segment-active);
@@ -14361,7 +14294,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   border: 0;
   color: var(--color-plex-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -14376,12 +14309,12 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-ask-act {
   min-height: var(--side-ctl-h, 34px);
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   border: 1px solid var(--color-plex-border-light);
   background: none;
   color: var(--color-plex-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 .wf-ask-act:hover {
@@ -14540,7 +14473,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: none;
   color: var(--color-plex-text-secondary);
   cursor: pointer;
@@ -14570,7 +14503,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   cursor: default;
   background: none;
 }
-.wf-close--s { width: 22px; height: 22px; border-radius: 6px; }
+.wf-close--s { width: 22px; height: 22px; border-radius: var(--r-ctl); }
 .wf-close--s::after { inset: -1px; }
 .wf-close--corner::after { inset: 0 0 -4px -4px; }
 .wf-close--44::after { inset: -8px; }
@@ -14584,6 +14517,65 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   .wf-close { color: ButtonText; }
   .wf-close:hover { outline: 1px solid Highlight; }
   .wf-close:focus-visible { outline: 2px solid Highlight; }
+}
+
+/* The one action button (C4, U4): `--h-ctl` tall (34px, 44px on a phone), `--r-ctl` radius, `--fs-ctl` type. `--primary`
+   is the gold fill (at most one per surface), `--secondary` the bordered default, `--quiet` text with a hover tint. A
+   pill (`--r-pill`) is for chips, filters, toggles and status, never for something that performs an action. The
+   Tailwind `.btn-primary` / `.btn-secondary` classes below read the same tokens. */
+.wf-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--h-ctl);
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--color-plex-text);
+  font-family: inherit;
+  font-size: var(--fs-ctl);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+.wf-btn--primary {
+  background: var(--color-plex-gold);
+  color: var(--color-plex-bg);
+}
+.wf-btn--primary:hover { background: var(--color-plex-gold-light); }
+.wf-btn--secondary {
+  border-color: var(--color-plex-border-light);
+  background: var(--color-plex-surface);
+}
+.wf-btn--secondary:hover { background: var(--color-plex-surface-light); }
+.wf-btn--quiet {
+  padding: 0 8px;
+  color: var(--color-plex-text-secondary);
+}
+.wf-btn--quiet:hover {
+  color: var(--color-plex-text);
+  background: var(--color-plex-surface-light);
+}
+.wf-btn:focus-visible {
+  outline: 2px solid var(--color-plex-gold);
+  outline-offset: 2px;
+}
+.wf-btn:disabled,
+.wf-btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-btn { transition: none; }
+}
+@media (forced-colors: active) {
+  .wf-btn { border-color: ButtonText; }
+  .wf-btn:focus-visible { outline-color: Highlight; }
 }
 
 /* Disclosure chevron (C3): rotates 180deg when open; a tree row turns from right-pointing to down; a panel docked to
@@ -14685,7 +14677,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: .04em;
   color: var(--color-plex-text);
@@ -14815,7 +14807,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   background: none;
   border: 0;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   color: var(--color-plex-text-secondary);
   cursor: pointer;
 }
@@ -14830,7 +14822,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   background: var(--color-home);
   color: var(--color-plex-bg);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 700;
 }
 .wf-map-peek-mini-name {
@@ -14845,7 +14837,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-map-peek-mini-when {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 .wf-map-peek-mini-n {
   flex: none;
@@ -14854,7 +14846,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   gap: 4px;
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 /* THE LAYERS DOOR — the Layers peek button in miniature (`.wf-map-peek-btn-lay`: the LAYERS caption over
    ☰), 44 x 44px like the Layers button it stands for, with the Ask ✕'s 1px border and radius so it reads as a
@@ -14875,7 +14867,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   cursor: pointer;
 }
 .wf-map-peek-mini-lay-g {
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   line-height: 1;
 }
 .wf-map-peek-mini-lay:hover { color: var(--color-plex-text); }
@@ -14925,7 +14917,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   border: 0;
   color: var(--color-plex-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 .wf-ask-bk:hover { color: var(--color-plex-text); }
@@ -14946,7 +14938,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   color: var(--color-plex-bg);
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 .wf-ask-plh-main { min-width: 0; flex: 1; }
 .wf-ask-plh-nm {
@@ -14968,7 +14960,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   margin: 0;
   background: var(--color-plex-border);
   border: 1px solid var(--color-plex-border);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   overflow: hidden;
 }
 .wf-ask-fig {
@@ -14993,7 +14985,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   flex-wrap: wrap;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: var(--fs-read);
   font-weight: 600;
   min-width: 0;
 }
@@ -15005,7 +14997,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  font-size: 12.5px;
+  font-size: var(--fs-row);
 }
 .wf-ask-fig-w { display: block; }
 /* The note is the slot's own served reading, in the card's `why` voice. */
@@ -15026,7 +15018,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   border: 0;
   color: var(--color-segment-active);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -15042,12 +15034,12 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-ask-open {
   flex: 1;
   min-height: 44px;
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   border: 1px solid rgba(201, 162, 75, .6);
   background: rgba(201, 162, 75, .18);
   color: var(--color-segment-active);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-ctl);
   font-weight: 600;
   cursor: pointer;
 }
@@ -15140,7 +15132,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   height: 24px;
   padding: 0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-row);
   font-weight: 600;
   line-height: 1;
   color: var(--color-plex-text);
@@ -15240,11 +15232,11 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   gap: 6px;
   padding: 5px 9px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   background: none;
   border: 1px solid var(--color-plex-border);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -15267,13 +15259,13 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-fav-section-h {
   margin: 0 0 4px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
 }
-.wf-fav-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; color: var(--color-plex-text); }
-.wf-fav-row-sub { font-size: 11.5px; color: var(--color-plex-text-secondary); }
+.wf-fav-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: var(--fs-ctl); color: var(--color-plex-text); }
+.wf-fav-row-sub { font-size: var(--fs-row); color: var(--color-plex-text-secondary); }
 @media (max-width: 639px) {
   .wf-fav-wrap { min-height: 44px; }
   .wf-fav { min-width: 30px; min-height: 30px; justify-content: center; padding: 0 6px; }
@@ -15344,7 +15336,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   min-height: 0;
   margin: 18px;
   border: 1px solid var(--color-plex-border);
-  border-radius: 10px;
+  border-radius: var(--r-ctl);
   background: var(--color-plex-bg);
   overflow: hidden;
 }
@@ -15363,7 +15355,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-map-screen-titleblock { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 0; }
 .wf-map-screen-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 600;
   line-height: 1.15;
   color: var(--color-plex-text);
@@ -15375,7 +15367,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
 }
 .wf-map-screen-facts:empty { display: none; }
@@ -15394,14 +15386,14 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-map-screen-tools .wf-askf[data-width="340"] { width: 240px; }
 .wf-map-screen-tools .wf-askf-kbd { display: none; }
 .wf-map-screen-btn {
-  min-height: 32px;
+  min-height: var(--h-ctl);
   min-width: 32px;
   padding: 4px 10px;
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   border: 1px solid var(--color-plex-border);
   background: var(--color-plex-surface);
   color: var(--color-plex-text-secondary);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   white-space: nowrap;
 }
 .wf-map-screen-btn:hover { color: var(--color-plex-text); border-color: var(--color-plex-border-light); }
@@ -15425,7 +15417,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   justify-content: space-between;
   gap: 8px;
   padding: 6px 12px;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   background: var(--color-plex-surface);
   border-bottom: 1px solid var(--color-plex-border);
@@ -15453,7 +15445,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   align-items: center;
   gap: 8px;
   padding: 5px 12px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   background: var(--color-plex-surface);
   border-bottom: 1px solid var(--color-plex-border);

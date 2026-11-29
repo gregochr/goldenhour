@@ -168,14 +168,14 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('the viewline label (B3)', () => {
-    it('sits in the slot\'s top-left corner as 8.5px mono 600 amber, nowrap, with the spec\'s shadow', () => {
+    it('sits in the slot\'s top-left corner as 10px mono 600 amber, nowrap, with the spec\'s shadow', () => {
       const body = ruleBody('.wf-aurora-vk');
       expect(body).not.toBeNull();
       expect(declares(body, 'position', 'absolute')).toBe(true);
       expect(declares(body, 'top', '4px')).toBe(true);
       expect(declares(body, 'left', '5px')).toBe(true);
       expect(declares(body, 'font-family', 'var(--font-mono)')).toBe(true);
-      expect(declares(body, 'font-size', '8.5px')).toBe(true);
+      expect(declares(body, 'font-size', '10px')).toBe(true);
       expect(declares(body, 'font-weight', '600')).toBe(true);
       expect(declares(body, 'color', '#E0A542')).toBe(true);
       expect(declares(body, 'white-space', 'nowrap')).toBe(true);
@@ -268,7 +268,7 @@ describe('the aurora banner stylesheet', () => {
       const pill = ruleBody('.wf-aurora-tog-pill');
       expect(pill).not.toBeNull();
       expect(declares(pill, 'border', '1px solid var(--color-plex-border)')).toBe(true);
-      expect(declares(pill, 'border-radius', '6px')).toBe(true);
+      expect(declares(pill, 'border-radius', 'var(--r-ctl)')).toBe(true);
       expect(declares(pill, 'font-size', '10px')).toBe(true);
       expect(declares(pill, 'padding', '2px 8px')).toBe(true);
       expect(declares(pill, 'min-height', '22px')).toBe(true);

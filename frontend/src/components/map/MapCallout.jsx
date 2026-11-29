@@ -603,6 +603,7 @@ export default function MapCallout(props) {
         <div className="wf-callout-actions">
           <button
             type="button"
+            className="wf-btn wf-btn--secondary"
             data-testid="map-callout-zoom"
             onClick={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
           >
@@ -615,6 +616,7 @@ export default function MapCallout(props) {
           {!event?.past && (
             <button
               type="button"
+              className="wf-btn wf-btn--secondary"
               data-testid="map-callout-open-in-plan"
               aria-haspopup="dialog"
               onClick={() => onOpenInPlan?.()}

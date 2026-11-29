@@ -108,15 +108,15 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
   });
 
   it('keys are 8px mono at .08em; values 12px / 600; the Tide value 11px', () => {
-    expect(declared('.wf-map-peek-k', 'font-size')).toBe('8px');
+    expect(declared('.wf-map-peek-k', 'font-size')).toBe('var(--fs-kicker)');
     expect(declared('.wf-map-peek-k', 'letter-spacing')).toBe('.08em');
-    expect(declared('.wf-map-peek-v', 'font-size')).toBe('12px');
+    expect(declared('.wf-map-peek-v', 'font-size')).toBe('var(--fs-row)');
     expect(declared('.wf-map-peek-v', 'font-weight')).toBe('600');
-    expect(declared('.wf-map-peek-btn-tide .wf-map-peek-v', 'font-size')).toBe('11px');
+    expect(declared('.wf-map-peek-btn-tide .wf-map-peek-v', 'font-size')).toBe('var(--fs-meta)');
   });
 
   it('the Other windows verdict is 9.5px, and the Tide value keeps its wave and state word whole (only "· N dim" may clip)', () => {
-    expect(declared('.wf-map-peek-v-verdict', 'font-size')).toBe('9.5px');
+    expect(declared('.wf-map-peek-v-verdict', 'font-size')).toBe('10px');
     expect(declared('.wf-map-peek-v-state', 'flex')).toBe('none');
     expect(bodies('.wf-map-peek-btn-tide .wf-map-peek-v svg')).toHaveLength(1);
     expect(declared('.wf-map-peek-btn-tide .wf-map-peek-v svg', 'flex')).toBe('none');

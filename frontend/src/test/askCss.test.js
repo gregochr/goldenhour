@@ -180,9 +180,12 @@ describe('the Ask stylesheet — the thread (T4)', () => {
   it('sets an earlier summary in the muted secondary ink, a size under the live answer’s, so the live one reads as current', () => {
     const earlier = ruleBody('.wf-ask-thread-sum');
     expect(earlier).toMatch(/color:\s*var\(--color-plex-text-secondary\)/);
-    expect(Number(/font-size:\s*(\d+)px/.exec(earlier)[1])).toBeLessThan(
-      Number(/font-size:\s*(\d+)px/.exec(ruleBody('.wf-ask-sum'))[1]),
-    );
+    const px = (body) => {
+      const m = /font-size:\s*(?:var\(--fs-(\w+)\)|(\d+(?:\.\d+)?)px)/.exec(body);
+      const scale = { kicker: 10, meta: 11, row: 12.5, ctl: 13, read: 14, title: 16 };
+      return m[1] ? scale[m[1]] : Number(m[2]);
+    };
+    expect(px(earlier)).toBeLessThan(px(ruleBody('.wf-ask-sum')));
   });
 
   it('never hides the history or the reset line', () => {

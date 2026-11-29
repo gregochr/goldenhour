@@ -277,7 +277,7 @@ export default function MapLegendPanel({
           )}
           {/* A reader with no pick yet gets the way in, under the sentence that asks for it (S5a-3). */}
           {!aurora && picks && picks.allowed === 0 && (
-            <SubRegionActionButton className="wf-subregion-btn" testId="wf-legend-picks-action" />
+            <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="wf-legend-picks-action" />
           )}
 
           {aurora ? (

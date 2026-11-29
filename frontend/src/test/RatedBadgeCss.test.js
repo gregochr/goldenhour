@@ -38,7 +38,7 @@ describe('.wf-rated-badge', () => {
     expect(decl(body, 'color')).toBe('var(--color-star)');
     expect(decl(body, 'background')).toBe('#0e0b09');
     expect(decl(body, 'border')).toBe('1px solid var(--color-plex-border-light)');
-    expect(decl(body, 'border-radius')).toBe('6px');
+    expect(decl(body, 'border-radius')).toBe('var(--r-badge)');
     expect(decl(body, 'padding')).toBe('0 3px');
     expect(decl(body, 'line-height')).toBe('14px');
   });

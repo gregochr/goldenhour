@@ -79,7 +79,7 @@ describe('the stand-down label (big-seas plan F3)', () => {
     expect(label).toContain('text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 9px rgba(0, 0, 0, .85)');
     expect(label).toMatch(/line-height:\s*1\.2/);
     expect(label).toMatch(/gap:\s*2px/);
-    expect(ruleFor('.wf-maplab-standdown-cause')).toMatch(/font-size:\s*8\.5px/);
+    expect(ruleFor('.wf-maplab-standdown-cause')).toMatch(/font-size:\s*10px/);
   });
 
   it('phone: the 90px clip releases the box and truncates only the NAME, never the cause line', () => {

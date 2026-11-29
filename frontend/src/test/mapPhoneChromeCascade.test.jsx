@@ -343,7 +343,7 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
       const style = computedStyleFor('wf-map-key', ['wf-map-tab', 'wf-map-toolbar-cluster']);
       expect(style.display).not.toBe('none');
       // Shrunk to fit its ~125px column (one narrow mono line), not hidden.
-      expect(style.fontSize).toBe('8px');
+      expect(style.fontSize).toBe('10px');
       expect(computedStyleFor('wf-map-key-ramp', ['wf-map-tab', 'wf-map-toolbar-cluster']).width).toBe('26px');
     } finally {
       cleanup();
@@ -767,12 +767,12 @@ describe('the phone tide strip is retired (map-mobile-sheet-plan.md §3 M3)', ()
 describe('the phone attribution is ONE tappable line, below the sheet (C2)', () => {
   const ATTRIBUTION = ['.leaflet-control-attribution', '.leaflet-bottom.leaflet-right'];
 
-  it('is one line on the phone: 8.5px / 14px, nowrap, ellipsis, clipped, max 240px, a pointer', () => {
+  it('is one line on the phone: 10px / 14px, nowrap, ellipsis, clipped, max 240px, a pointer', () => {
     const slice = extractRulesIncludingMedia(ATTRIBUTION);
     const cleanup = inject(slice);
     try {
       const style = computedStyleFor('leaflet-control-attribution', ['wf-map-tab']);
-      expect(style.fontSize).toBe('8.5px');
+      expect(style.fontSize).toBe('10px');
       expect(style.lineHeight).toBe('14px');
       expect(style.whiteSpace).toBe('nowrap');
       expect(style.overflow).toBe('hidden');
