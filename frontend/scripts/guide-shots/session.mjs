@@ -1,0 +1,96 @@
+// Shared plumbing for capture.mjs: a signed-in browser page with the third parties stubbed and the API patched.
+import { chromium } from '@playwright/test';
+
+export const ORIGIN = process.env.GUIDE_SHOTS_ORIGIN || 'http://127.0.0.1:4173';
+
+// A flat dark-grey basemap tile (the smoke suite stubs tiles the same way), so the map draws only PhotoCast's own layers.
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACv0lEQVR4nO3TMQEAIAzAMEDQDvyLQwZHEwV9umfugqrzOwB+MgBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0h7UEgKONNGxDQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+// The labels-only reference layer: fully transparent, so the flat base tile shows no seams.
+const PNG_CLEAR = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAABFUlEQVR4nO3BMQEAAADCoPVP7WsIoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAMBPAABPO1TCQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const TURNSTILE_STUB = `window.turnstile = {
+  render: function (el, o) { o.callback('e2e-token'); return 'w1'; },
+  remove: function () {},
+};`;
+
+/** The seeded Pro reader (E2eRoleUsers). */
+const PRO = { username: 'pro', password: 'E2ePro#Pass1' };
+
+/**
+ * Opens a signed-in page.
+ *
+ * @param {import('@playwright/test').Browser} browser the launched browser
+ * @param {{width:number, height:number, now?:string, patch?:Record<string,(body:any)=>any>,
+ *   replace?:Record<string,(body:any)=>any>}} opts
+ *   `now` fixes the browser clock (ISO instant); `patch` maps an API path to a function that edits the REAL response
+ *   body; `replace` maps a path to a function that supplies the whole body (no backend call).
+ * @returns {Promise<{page:import('@playwright/test').Page, context:import('@playwright/test').BrowserContext}>}
+ */
+export async function openSession(browser, { width, height, scale = 2, now, patch = {}, replace = {}, role = PRO }) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: scale,
+    serviceWorkers: 'block',
+    baseURL: ORIGIN,
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  await page.route('https://server.arcgisonline.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 }));
+  await page.route('https://server.arcgisonline.com/**/World_Dark_Gray_Reference/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_CLEAR }));
+  await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/javascript', body: TURNSTILE_STUB }));
+
+  const login = await page.request.post('/api/auth/login', {
+    data: { ...role, turnstileToken: 'e2e-token' },
+  });
+  if (login.status() !== 200) throw new Error(`login ${login.status()}`);
+  const j = await login.json();
+
+  const byPath = (path) => new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\?.*)?$`);
+  for (const [path, fn] of Object.entries(replace)) {
+    await page.route(byPath(`/api${path}`), (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fn()) });
+    });
+  }
+  for (const [path, fn] of Object.entries(patch)) {
+    await page.route(byPath(`/api${path}`), async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const res = await route.fetch();
+      const body = await res.json();
+      const out = fn(body) ?? body;
+      return route.fulfill({ response: res, body: JSON.stringify(out) });
+    });
+  }
+
+  // The flat tile leaves 1px seams that show Leaflet's pale container background; paint it the tile's colour.
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const s = document.createElement('style');
+      s.textContent = '.leaflet-container{background:#2e2e32 !important}';
+      document.head.appendChild(s);
+    });
+  });
+  await page.goto('/');
+  await page.evaluate(({ a, r, e, u, ro }) => {
+    localStorage.setItem('goldenhour_token', a);
+    localStorage.setItem('goldenhour_refresh', r);
+    localStorage.setItem('goldenhour_role', ro);
+    localStorage.setItem('goldenhour_username', u);
+    localStorage.setItem('goldenhour_refresh_expires', e);
+  }, { a: j.accessToken, r: j.refreshToken, e: j.refreshExpiresAt, u: j.username, ro: j.role });
+  if (now) await page.clock.install({ time: new Date(now) });
+  await page.reload();
+  return { page, context };
+}
+
+export async function launch() {
+  return chromium.launch();
+}
