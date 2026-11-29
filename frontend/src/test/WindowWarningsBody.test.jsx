@@ -84,7 +84,7 @@ describe('WindowWarningsBody', () => {
     await mount(response([AMBER]));
     const chip = within(screen.getByTestId('window-warning')).getByTestId('warning-chip');
     expect(chip).toHaveTextContent('Amber warning of snow and ice');
-    expect(within(chip).getByTestId('warning-chip-updated')).toBeInTheDocument();
+    expect(within(chip.parentElement).getByTestId('warning-chip-updated')).toBeInTheDocument();
   });
 
   it('prints validity in UK time and the per-region place counts', async () => {

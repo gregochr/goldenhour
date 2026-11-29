@@ -334,7 +334,8 @@ class AlmanacControllerTest extends AbstractControllerTest {
         WarningService warnings = mock(WarningService.class);
         WarningDto dto = new WarningDto("W1", "1.0", "AMBER", List.of("SNOW"), 3, 2,
                 Instant.parse("2026-11-19T12:00:00Z"), Instant.parse("2026-11-24T06:00:00Z"), null, null, "H",
-                List.of(), null, null, null, false, List.of(), null, null, null, java.util.Set.of(7L), false);
+                List.of(), null, null, null, false, List.of(), null, null, null, java.util.Set.of(7L), false,
+                null, null);
         when(warnings.served()).thenReturn(new WarningsResponse(true, Instant.parse("2026-11-18T11:55:00Z"), false,
                 List.of(dto), "https://example.test/", "Met Office Weather Warnings"));
         AlmanacController controller = new AlmanacController(service, new ComingUpRoleShaper(),

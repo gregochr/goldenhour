@@ -63,7 +63,8 @@ class WarningsControllerTest {
     void simulate() throws NoSuchMethodException {
         SimulateWarningRequest request = new SimulateWarningRequest("Amber", null, null, 6, 54.5, -1.5);
         WarningDto stored = new WarningDto("SIM-1", "1.0", "AMBER", List.of("WIND"), null, null, null, null, null,
-                null, null, List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), true);
+                null, null, List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), true,
+                null, null);
         when(service.simulate(request)).thenReturn(stored);
 
         assertThat(new WarningsAdminController(service).simulate(request)).isSameAs(stored);

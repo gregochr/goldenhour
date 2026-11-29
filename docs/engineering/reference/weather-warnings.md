@@ -115,10 +115,18 @@ checked 3 h ago, may be out of date" and suppress the "none" state (frontend, W2
 **Served fields (W1c).** `WarningDto`: `warningVersion` (a string such as "3.0"), `level` (upper case), `likelihood` and
 `impact` (the **raw feed integers**, never words), `headline`, `whatToExpect` (every line, in full), `whatShouldIDo`,
 `furtherDetails`, `updateDescription`, `updated`, `affectedAreas` (region codes such as NE, NW, YH), `geometry`,
-`upgradedFrom`, `upgradedAt`, `locationIds`. There is no per-warning URL in the feed, so the response carries
+`upgradedFrom`, `upgradedAt`, `locationIds`, `regions`, `affectedAreaNames`. There is no per-warning URL in the feed, so the response carries
 `metOfficeUrl` (`photocast.warnings.public-url`, default the Met Office public warnings page) and `attribution`
 (`photocast.warnings.attribution`, default "Met Office Weather Warnings \u00a9 Crown Copyright 2026"), both present even
 when the feature is off. `/api/warnings` is revalidated (ETag), never given a browser max-age, for the licence timeliness rule.
+
+**Which PhotoCast regions a warning covers (WW1).** Two serve-time fields, computed per serve with no new query and never
+stored. `regions` is `[{id, name, placeCount}]`: the covered places (`locationIds`) grouped by their region **id** (generic,
+so a region onboarded later appears with no code change), enabled regions only, most places first then name then id
+(`service/warnings/WarningRegions`). A place with no region (or a blank-named or disabled one) stays in `locationIds` but
+counts in no region. `affectedAreaNames` is the Met Office name for each `affectedAreas` code, in the same order, from a
+fixed table of the 16 NSWWS regions (matched case-insensitively; an unknown code passes through unchanged). A test pins the
+table against the names in the recorded feed fixtures. Both are shared, not personal, so the payload stays ETag-safe.
 
 Simulation (`POST /api/admin/warnings/simulate`) inserts a clearly simulated row (`simulated = true`, id `SIM-xxxxxxxx`,
 `source_status = SIMULATED`, a square of 0.5 degrees around the given point) and bumps the epoch. It is visible only
@@ -216,8 +224,8 @@ Phase W2 is the first reader-facing UI. It stays dark while warnings are not act
 |---|---|
 | `api/warningsApi.js` | `getWarnings()`: `GET /api/warnings` through `getMemoised` (same object for an unchanged body). 401, 403 and 404 answer null; other failures throw. |
 | `context/WarningsContext.jsx` | `WarningsProvider` (mounted in `App.jsx`'s authenticated tree under the rewind-keyed `AuroraStatusProvider`, so a Rewind remounts it) polls every **2 minutes while the page is visible** (`useVisiblePoll`, refetch on focus after a minute). Poller 5 min plus the 30 s briefing memo plus this 2 min keeps a new or cancelled warning inside the licence's 10 minutes. Answers apply in request order; a failed poll keeps the last answer. `useWarnings()` returns `NO_WARNINGS` outside a provider, before the first answer, on a refusal and when the feature is off, so every consumer degrades to nothing. No role is read: Lite sees what Pro sees. |
-| `utils/warnings.js` | Display only: level words and the official colours (`#ca0a37` white ink, `#ff9900` and `#ffe923` black ink), `warningLabel` ("Yellow warning of wind and rain"), `warningName` (adds ", updated"), the style-guide order (`compareWarnings`: level, impact, likelihood, `validFrom`, id), `resolveWarnings` (ids to warnings), `warningsForPlaceAt` and `warningsForWindow`, `validityShort`, `validityCompact` (the Map row's `Fri 04:00–14:00`), `staleLine` ("Last checked 3 h ago. These may be out of date.", or "Not checked yet. ..."). |
-| `components/WarningChip.jsx` | `WarningChip` (text in the level colour, the level word always printed, "Updated" for the server's `updated` flag, a link to `metOfficeUrl` with `target=_blank rel="noopener noreferrer"`, no icon or logo), `WarningChips` (a labelled group), `WarningFooter` (M3: one line, the served attribution **itself the link** to `metOfficeUrl`, new tab, then an arrow, then the guide `?`, the last word, arrow and `?` held together by a no-break span and a word joiner, or `?` at the far right with `guideAtEnd`; the stale line is its own paragraph above, with no "check the Met Office" link; "Read it on the Met Office site" lives only inside an expanded Map warning). |
+| `utils/warnings.js` | Display only (UK dates are joined from `Intl` `formatToParts` via `ukDayClockParts` in `conversions.js`, never sliced from a formatted string, because iOS ICU prints "Mon 30 Nov at 09:00" where Node prints "Mon, 30 Nov, 09:00"): level words and the official colours (`#ca0a37` white ink, `#ff9900` and `#ffe923` black ink), `warningLabel` ("Yellow warning of wind and rain"), `warningName` (adds ", updated"), the style-guide order (`compareWarnings`: level, impact, likelihood, `validFrom`, id), `resolveWarnings` (ids to warnings), `warningsForPlaceAt` and `warningsForWindow`, `validityShort`, `validityCompact` (the Map row's `Fri 04:00–14:00`), `staleLine` ("Last checked 3 h ago. These may be out of date.", or "Not checked yet. ..."). |
+| `components/WarningChip.jsx` | `WarningChip` (text in the level colour, the level word always printed, an outlined "Updated" tag of its own beside the chip (outside its colour and link, `aria-hidden`; the chip's name still ends ", Updated") for the server's `updated` flag, a link to `metOfficeUrl` with `target=_blank rel="noopener noreferrer"`, no icon or logo), `WarningChips` (a labelled group), `WarningFooter` (M3: one line, the served attribution **itself the link** to `metOfficeUrl`, new tab, then an arrow, then the guide `?`, the last word, arrow and `?` held together by a no-break span and a word joiner, or `?` at the far right with `guideAtEnd`; the stale line is its own paragraph above, with no "check the Met Office" link; "Read it on the Met Office site" lives only inside an expanded Map warning). |
 | `components/WarningStrip.jsx` | Chips plus footer for one window (the callout). Prints nothing when off, and nothing for a clear window on a fresh feed. |
 
 **Where the ids come from.** The window's stored forecast row (`ForecastListDto.warningIds`, reached through the roster record's
@@ -281,7 +289,7 @@ it cannot be enlarged without growing the top row, so that is not guaranteed (a 
 card's one spoken sentence names every warning in full ("Amber warning of snow, updated"), after the forecast's claims and before
 the pick words. Not drawn on an away cell.
 
-**The full warning body** (`WindowWarningsBody`). Per warning, in order: the chip (with Updated), the headline, "Update" (`updateDescription`, only on an
+**The full warning body** (`WindowWarningsBody`). Per warning, in order: the chip (with the Updated tag beside it), the headline, "Update" (`updateDescription`, only on an
 `updated` warning), "What to expect" (every line), "What should I do", "Further details", validity in UK time ("Valid Fri 14 Aug,
 12:00 to Sat 15 Aug, 08:30 (UK time)"), the places count per region from the window's served `warningPlaceCounts` ("Northumberland:
 4 of 12 places in this area", only where something is covered, omitted when the served counts lack the warning), and the matrix.

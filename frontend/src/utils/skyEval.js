@@ -6,7 +6,7 @@
  * licensed estimate arithmetic (served per-rating cost x fixtures x runs) and the SVG coordinate maths, which is
  * kept out of the components so it can be unit tested without a layout engine.
  */
-import { formatInstantUk, parseUtcInstant } from './conversions.js';
+import { formatInstantUk, parseUtcInstant, ukDayClockParts } from './conversions.js';
 import { modelLabel } from './modelLabels.js';
 
 const MS_PER_MINUTE = 60 * 1000;
@@ -171,8 +171,8 @@ export function formatAgo(iso, now) {
  * @returns {string} the text, or '' for an unusable instant
  */
 export function formatDayUk(iso) {
-  const s = formatInstantUk(iso, { weekday: 'short', day: 'numeric', month: 'short' });
-  return s == null ? '' : s.replace(/^(\w{3}),/, '$1');
+  const p = ukDayClockParts(iso);
+  return p == null ? '' : `${p.weekday} ${p.day} ${p.month}`;
 }
 
 /**
