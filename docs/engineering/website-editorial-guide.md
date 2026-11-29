@@ -25,6 +25,26 @@ voice took real effort to develop and is a deliberate part of PhotoCast's identi
 The home page answers "why would I go out with my camera?". The guide answers "how do I use
 this?". Keep the two apart.
 
+## Forecast verification is part of the identity
+
+PhotoCast's forecasts are actively examined: past sunrises and sunsets are rated again, disappointing
+forecasts are investigated against a reconstruction of what the weather actually did, established
+cases guard against an improvement making something else worse, and photographers' "How was it?"
+ratings are weighed as evidence. Say so, in ordinary language, on the home page ("Checking the forecast against
+the sky") and in full on Behind the forecast.
+
+- Describe the process and what it has found, never a result it has not established. No overall
+  accuracy figure is published, so none is implied ("accurate", "reliable", "proven" forecasts).
+- No comparative or exclusive claims: not "more accurate than", not "the only app that checks".
+- Ratings from photographers are self-selected and not necessarily representative of all forecasts. Present
+  them as useful evidence about real conditions, not as a measure of overall accuracy.
+- A reconstruction of past weather (ERA5) is built from observations and a weather model; call it a
+  reconstruction, not "the observations".
+- A case study of a real investigation is welcome, but only from a documented investigation, with
+  what remained uncertain stated, and with images we own or have cleared.
+  The first candidate, and the paired "right and wrong" home page design that waits on it, is
+  `copt-hill-case-study-plan.md`.
+
 ## Rules
 
 1. **A product change is not a reason to rewrite established copy.** Change existing marketing
