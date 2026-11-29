@@ -5,7 +5,7 @@ import AskConversation from './AskConversation.jsx';
 import AskInputRow from './AskInputRow.jsx';
 import { planActionsShape, refShape } from './askShapes.js';
 import useStickyViewportFill from '../../hooks/useStickyViewportFill.js';
-import { useGuide } from '../../context/GuideContext.jsx';
+import GuideLink from '../guide/GuideLink.jsx';
 
 import { ASK_DOCK_ID } from './askIds.js';
 
@@ -98,7 +98,6 @@ export default function AskDock({
   pickActions = undefined, planActions = undefined, focusOnMount = true,
 }) {
   const dockRef = useRef(null);
-  const { openGuide } = useGuide();
   useStickyViewportFill(dockRef, sticky);
   useKeepFocusAlive(dockRef, inert, fallbackFocus);
   // Opening focuses the question field — the mock's own behaviour, and the whole of what `/` means
@@ -149,15 +148,7 @@ export default function AskDock({
             <span aria-hidden="true">· </span>
             {contextLabel}
           </span>
-          <button
-            type="button"
-            className="wf-ask-dock-x wf-ask-dock-help"
-            data-testid="ask-dock-guide"
-            aria-label="Guide for Ask PhotoCast"
-            onClick={() => openGuide('ask-photocast')}
-          >
-            <span aria-hidden="true">?</span>
-          </button>
+          <GuideLink page="ask-photocast" label="Guide for Ask PhotoCast" testId="ask-dock-guide" />
           <button
             type="button"
             className="wf-ask-dock-x wf-ask-dock-close"

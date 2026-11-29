@@ -14192,8 +14192,91 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   outline-offset: 1px;
 }
 /* The guide's `?` sits before the ✕ (G2): the first of the pair takes the auto margin, the ✕ none. */
-.wf-ask-dock-help { font-family: var(--font-mono); font-size: 13px; }
+.wf-ask-dock-head > .wf-guide-link { margin: 0 2px 0 auto; }
 .wf-ask-dock-close { margin-left: 0; }
+
+:root {
+  /* UI controls standard, C7 (docs/engineering/ui-controls-plan.md §2). Read by the control primitives below; the
+     rest of the file moves onto them phase by phase (U4). */
+  --r-badge: 4px;
+  --r-ctl: 9px;
+  --r-panel: 12px;
+  --r-pill: 999px;
+  --h-ctl: 34px;
+  --h-chip: 28px;
+  --h-row: 36px;
+  --fs-kicker: 10px;
+  --fs-meta: 11px;
+  --fs-row: 12.5px;
+  --fs-ctl: 13px;
+  --fs-read: 14px;
+  --fs-title: 16px;
+}
+@media (max-width: 639px) {
+  :root { --h-ctl: 44px; }
+}
+
+/* ══ Control primitives (docs/engineering/ui-controls-plan.md §2; screen-spec.md §3 Controls) ═══════════════════
+   `.wf-close` is the one close: a drawn X on a 28px square (22px for `--s`), no border, a surface tint on hover, the
+   gold focus ring. The target is an `::after` so the row does not grow: 32px (24px for `--s`), 44px on a phone.
+   `--corner` grows it only left and down (a corner of a clipped scroller); `--44` is 44px at every width. */
+.wf-close {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-plex-text-secondary);
+  cursor: pointer;
+}
+.wf-close::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+.wf-close:hover {
+  background: var(--color-plex-surface-light);
+  color: var(--color-plex-text);
+}
+.wf-close:focus-visible {
+  outline: 2px solid var(--color-plex-gold);
+  outline-offset: 1px;
+}
+.wf-close--s { width: 22px; height: 22px; border-radius: 6px; }
+.wf-close--s::after { inset: -1px; }
+.wf-close--corner::after { inset: 0 0 -4px -4px; }
+.wf-close--44::after { inset: -8px; }
+.wf-close--s.wf-close--44::after { inset: -11px; }
+@media (max-width: 639px) {
+  .wf-close::after { inset: -8px; }
+  .wf-close--s::after { inset: -11px; }
+  .wf-close--corner::after { inset: 0 0 -16px -16px; }
+}
+@media (forced-colors: active) {
+  .wf-close { color: ButtonText; }
+  .wf-close:hover { outline: 1px solid Highlight; }
+  .wf-close:focus-visible { outline: 2px solid Highlight; }
+}
+
+/* Disclosure chevron (C3): rotates 180deg when open; a tree row turns from right-pointing to down; a panel docked to
+   the bottom points up when closed. 150ms, none under reduced motion. */
+.wf-chev { flex: none; transition: transform 150ms; }
+.wf-chev--open { transform: rotate(180deg); }
+.wf-chev--tree { transform: rotate(-90deg); }
+.wf-chev--tree.wf-chev--open { transform: none; }
+.wf-chev--up { transform: rotate(180deg); }
+.wf-chev--up.wf-chev--open { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wf-chev { transition: none; }
+}
+
+/* Menu caret (C3): a filled 8px triangle that never rotates. */
+.wf-caret { flex: none; width: 8px; height: 8px; }
 
 /* ══ The in-app guide (docs/engineering/user-guide-plan.md, G2) ═══════════════════════════════════════
    Three presentations of one panel: the DOCKED column (the Ask dock's slot in the shell's docked row,
@@ -14293,8 +14376,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 }
 .wf-guide-newtab:hover { color: var(--color-plex-text); text-decoration: underline; }
 .wf-guide-newtab:focus-visible,
-.wf-guide-x:focus-visible,
-.wf-ask-sheet-help:focus-visible {
+.wf-guide-x:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 1px;
 }
@@ -14333,18 +14415,6 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   align-items: center;
   justify-content: space-between;
 }
-.wf-ask-sheet-help {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: none;
-  border: 0;
-  color: var(--color-plex-text-secondary);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  cursor: pointer;
-}
-.wf-ask-sheet-help:hover { color: var(--color-plex-text); }
 
 /* The conversation's own scroller; the input row after it is `flex: none` and so stays at the foot. */
 .wf-ask-dock-scroll {
@@ -14802,6 +14872,14 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   cursor: pointer;
 }
 .wf-guide-why:hover { text-decoration: underline; }
+
+/* Compact guide door (C6): 16px drawn, 9px glyph, a 24px target (44px on a phone). A prop on GuideLink, never a
+   parent override. */
+.wf-guide-link--compact { width: 16px; height: 16px; font-size: 9px; }
+.wf-guide-link--compact::after { inset: -4px; }
+@media (max-width: 639px) {
+  .wf-guide-link--compact::after { inset: -14px; }
+}
 
 /* The map legend's guide door: a footer line under the notes, right-aligned. */
 .wf-legend-guide { display: flex; justify-content: flex-end; padding-top: 6px; }
