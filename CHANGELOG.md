@@ -5,6 +5,72 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.42.8] - 2026-11-29
+
+### Changed — radius, height and type tokens; one action button (UI controls U4)
+
+Every stylesheet corner radius now comes from four values (4 px badges, 9 px controls, 12 px panels, pills and circles for chips,
+filters, toggles and status), and every stylesheet font size from six sizes (10, 11, 12.5, 13, 14 and 16 px, plus Newsreader
+display). Nothing renders below 9 px any more: the 7 to 8.5 px labels in the heat strip, tide strip, timeline,
+Coming up and aurora rows are 10 px (9 px for the small uppercase badges). Drawn data marks (swatches, the spread
+bars, the timeline ticks, the aurora bar) keep their own 1 to 3 px rounding.
+
+Action pills are now buttons: the map card's "Zoom to it" and "Show in This week", the place panel's two actions, the
+region panel's actions and the "change sub-region" button share one `.wf-btn` (secondary, with primary and quiet
+variants), 34 px tall on a laptop and 44 px on a phone. The Operations and settings `btn-primary` and `btn-secondary`
+read the same tokens. A handful of controls that had their own 30 to 34 px height (window stepper, layer toggle,
+Operations back, the quiet-days fold) take the shared control height.
+
+The controls guard is now strict: every remaining radius exception is a drawn data mark with a stated reason.
+
+JSX Tailwind arbitrary values (`rounded-[Npx]`, `text-[Npx]`) are not yet on the scale; only `text-[Npx]` under 9 px is guarded.
+
+### Changed — one disclosure mark, one menu mark, one "go" mark and one segmented control (UI controls U3)
+
+Everything that opens in place now shows the same drawn chevron (`Chevron`) on a whole-row button with
+`aria-expanded`: the map's Hot topics and Tide panels, a Coming up entry, the place card's "Every event here", the
+outside-places list, the aurora banner toggle, four-day sheet rows, the Operations trees and the heat strip's quiet
+days. The words "Open", "Close" and "Details" beside those toggles are gone; each toggle is now named for what it
+holds (for example "Hot topics", "Tide", "Aurora alert") and `aria-expanded` carries the state. Panels docked to the
+bottom of the map point up when closed. Menus and popovers (Regions, Filters, Legend, the window pill, Best bet and
+the Runs date) share one filled caret that never turns. In-app "go" links read `›` after the label ("Show on map ›",
+"Run detail ›"); external links keep `↗`; table sort arrows are `↑` / `↓`.
+
+The map filters' pick-one rows, the place sheet's drive, rating and type rows and the Layers tide mode are now the one
+segmented control (1 px box, 9 px radius, 34 px tall, gold tint when selected), and the stand-down and unknown
+toggles are chips. The `?` on the lens bar and the This week heading is the compact guide link on a phone, by prop
+rather than by parent override. The guide's wording for the changed marks is updated.
+
+Guide screenshots retaken from this build, so they show the new marks: the map (Wednesday sunrise), the map on a
+phone, the place panel, Ask beside the map, the open warning row, the phone and desktop tops of This week, and the
+Further ahead filters and December list. The annotated tide, window-control and Further ahead tide crops, and the
+shots that need Hot topics, an aurora alert or a quiet day, are kept as they were until they can be redrawn with
+their pins and key.
+
+### Changed — one close control everywhere; the phone Ask peek's ✕ only closes (UI controls U2)
+
+Every close in the app is now the same drawn ✕ (`CloseButton`), last in its header and named for what it closes
+("Close the map", "Close Tynemouth", "Close Ask", "Close the guide"); banners, notes and toasts use its smaller
+size and say "Dismiss ...". The text "Close" and "Close · Esc" buttons are gone: the location, area and spot
+sheets, the Best bet panel and the Sky Eval check take the ✕, and three confirmation
+dialogs that only acknowledged something now say "Done". The bottom sheet's ✕ is restyled the same and its scrim is
+no longer a focusable "Close" button (the ✕ remains, and Escape where that sheet binds it). Run progress keeps a
+labelled "Dismiss run progress" button and the chunk-error overlay a "Dismiss error" button, since they clear a
+state rather than close a surface. A ✕ only announces Escape where Escape really closes that surface.
+
+The phone Map's Ask peek ✕ used to mean "New conversation" once an answer had settled, so closing could bin an
+answer. It now only closes, and the answer folds into the minimised line as it does for Escape; "New conversation"
+sits under the answer, as in the Ask sheet and dock. A dismissed note, banner, toast or hint now sends focus to a
+nearby stable control instead of the page. The fourteen bespoke close classes are deleted.
+
+### Changed — The Ask panel on a laptop uses the main screen's type scale
+
+On a laptop with a mouse, the Ask panel's labels, rows, answers, input and buttons now match the place panel's sizes, and the Ask field's border is easier to see. Phones, tablets and touchscreens keep the larger text and finger-sized targets.
+
+### Fixed — typing straight into the Ask field no longer loses the first words
+
+Clicking "Ask PhotoCast…" (or pressing `/`) and typing at once used to lose whatever you typed before the question box appeared. Those keys are now kept and land in the box, and the box is fetched ahead of time when you hover or focus the field.
+
 ## [v2.42.7] - 2026-11-29
 
 ### Changed — The guide shows the new warning caption
