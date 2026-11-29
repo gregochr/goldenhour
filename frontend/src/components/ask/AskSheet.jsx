@@ -5,7 +5,7 @@ import AskClearAnswer from './AskClearAnswer.jsx';
 import AskConversation from './AskConversation.jsx';
 import AskInputRow from './AskInputRow.jsx';
 import { useAsk } from '../../context/AskContext.jsx';
-import { useGuide } from '../../context/GuideContext.jsx';
+import GuideLink from '../guide/GuideLink.jsx';
 import { planActionsShape } from './askShapes.js';
 
 import { ASK_SHEET_LABEL } from './askIds.js';
@@ -56,7 +56,6 @@ export default function AskSheet({
   const ask = useAsk();
   const inputRef = useRef(null);
   const { typedDisabled } = ask;
-  const { openGuide } = useGuide();
   useEffect(() => {
     if (open && !typedDisabled) inputRef.current?.focus({ preventScroll: true });
   }, [open, typedDisabled]);
@@ -73,15 +72,7 @@ export default function AskSheet({
       header={(
         <div className="wf-ask-sheet-head">
           <span className="wf-ask-dock-t" aria-hidden="true">Ask</span>
-          <button
-            type="button"
-            className="wf-ask-sheet-help"
-            data-testid="ask-sheet-guide"
-            aria-label="Guide for Ask PhotoCast"
-            onClick={() => openGuide('ask-photocast')}
-          >
-            <span aria-hidden="true">?</span>
-          </button>
+          <GuideLink page="ask-photocast" label="Guide for Ask PhotoCast" testId="ask-sheet-guide" />
         </div>
       )}
       footer={<AskInputRow inputRef={inputRef} view={view} viewLabel={viewLabel} />}
