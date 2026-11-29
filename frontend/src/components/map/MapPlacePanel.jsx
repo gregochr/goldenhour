@@ -1,11 +1,13 @@
 import {
-  useCallback, useEffect, useLayoutEffect, useRef,
+  useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from 'react';
 import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
 import { placePanelPan, placePanelWidth } from '../../utils/mapCallout.js';
 import { prefersReducedMotion } from '../../utils/askCamera.js';
+import { markEscapeAnswered } from '../../utils/mapEscape.js';
+import { useAskPlaceSlot } from '../../context/AskPlaceSlotContext.jsx';
 import { subjectWordsOf } from '../../utils/locationTypes.js';
 import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from '../shared/FavouriteToggle.jsx';
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
@@ -22,6 +24,9 @@ const ZOOM_TO_FLOOR = 12.6;
  */
 const OBSTACLES = [['[data-testid="wf-map-chrome-tr"]', 8], ['[data-testid="photocast-scored-legend"]', 54]];
 const LEAFLET_CORNER_SELECTOR = '.leaflet-bottom.leaflet-right';
+
+/** How long after a stacked panel returns to the map's edge the dock's resize is given to settle before the pan, ms. */
+const DOCK_SETTLE_MS = 300;
 
 /**
  * The obstacle rects for {@link placePanelPan}: the right-hand controls, container-relative, at the position they
@@ -72,15 +77,30 @@ function controlObstacles(container, size, panelWidth) {
  * <p>The ring is the shared {@code useMapPoint} projection, re-keyed per place so its two pulses restart. The pan and
  * the ring live here rather than in whatever the panel is portalled into.
  *
+ * <p><b>Sharing Ask's column (K5).</b> Given {@code stackNode} (the Ask dock's place slot) the panel is hosted THERE, over
+ * Ask, instead of at the map's edge: the head's close button becomes "‹ Back to Ask", Escape does the same, the map is not
+ * covered (so the pan's clear area has no panel in it and the controls do not shift), and the Ask body under it is made
+ * inert while it is up. The panel's DOM lives in one host element that is MOVED between the map's chrome root and the
+ * slot, never re-created, so the write-up's scroll, focus and state survive Ask opening or closing under it; the pan and
+ * the ring are not in the host and stay where they are. Given {@code pickNav} the bar also reads "Pick n of N".
+ *
  * @param {object} props the same props as {@code MapCallout}, plus the below
  * @param {?Function} [props.onProgrammaticMove] called just before this panel moves the camera
+ * @param {?HTMLElement} [props.stackNode] Ask's place slot: stack over Ask there instead of docking at the map's edge
+ * @param {?{n: number, total: number, canPrev: boolean, canNext: boolean, onStep: function(number): void}} [props.pickNav]
+ *        the current answer's pick this place is, and the way to step to its neighbours
+ * @param {?Function} [props.onBackToAsk] "Back to Ask" and Escape while stacked
  * @param {?{current: boolean}} [props.flyInFlightRef] true while a door's fly-to is moving the camera: the pan waits
  */
 export default function MapPlacePanel(props) {
   const {
     location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
     onOpenInPlan = null, onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
+    stackNode = null, pickNav = null, onBackToAsk = null,
   } = props;
+  const stacked = stackNode != null;
+  const placeSlot = useAskPlaceSlot();
+  const cover = placeSlot?.cover ?? null;
   const map = useMap();
   const favouriteUpsell = useFavouriteUpsell();
   const state = usePlaceBodyState({
@@ -89,6 +109,12 @@ export default function MapPlacePanel(props) {
   const { locKey, isHide } = state;
   const closeRef = useRef(null);
   const scrollRef = useRef(null);
+  // The panel's DOM, created once and moved between the map's chrome root and Ask's slot (see the class doc).
+  const [host] = useState(() => {
+    const el = document.createElement('div');
+    el.className = 'wf-place-host';
+    return el;
+  });
   const point = useMapPoint(map, location?.lat ?? null, location?.lon ?? null);
 
   // The body shows the new place from its top, not wherever the last one was scrolled to.
@@ -102,22 +128,27 @@ export default function MapPlacePanel(props) {
   const latestRef = useRef(null);
   useEffect(() => {
     latestRef.current = {
-      location, locKey, onProgrammaticMove, flyInFlightRef,
+      location, locKey, onProgrammaticMove, flyInFlightRef, stacked,
     };
   });
   const pannedForRef = useRef(null);
+  // No pan until this time: the dock's resize is settling after a stacked panel came back to the map's edge.
+  const settleUntilRef = useRef(0);
   const attemptPan = useCallback(() => {
     const latest = latestRef.current;
     if (!latest?.location || pannedForRef.current === latest.locKey) return;
     const container = map?.getContainer?.();
     if (!container || !container.offsetWidth) return;
+    if (Date.now() < settleUntilRef.current) return;
     if (typeof map?.panBy !== 'function' || typeof map?.getSize !== 'function'
       || typeof map?.latLngToContainerPoint !== 'function') return;
     // A door's fly is still moving the camera: panning now would fight it. Its `moveend` brings us back.
     if (latest.flyInFlightRef?.current) return;
     pannedForRef.current = latest.locKey;
     const size = map.getSize();
-    const panelWidth = placePanelWidth(size.x);
+    // Stacked over Ask, the panel is not over the map at all: the clear area is the whole map, and the controls rest where
+    // they always do.
+    const panelWidth = latest.stacked ? 0 : placePanelWidth(size.x);
     const reduced = prefersReducedMotion();
     const offset = placePanelPan({
       point: map.latLngToContainerPoint([latest.location.lat, latest.location.lon]),
@@ -147,7 +178,42 @@ export default function MapPlacePanel(props) {
     };
   }, [map, attemptPan]);
 
+  // Stacked → the map's edge (Ask closed, or the docked guide took its column): the place is panned clear of the panel
+  // once, after the dock's resize has settled. The other way (the map keeps its whole width) never pans.
+  const wasStackedRef = useRef(stacked);
+  useEffect(() => {
+    const was = wasStackedRef.current;
+    wasStackedRef.current = stacked;
+    if (!was || stacked) return undefined;
+    pannedForRef.current = null;
+    settleUntilRef.current = Date.now() + DOCK_SETTLE_MS;
+    const timer = setTimeout(attemptPan, DOCK_SETTLE_MS + 20);
+    return () => clearTimeout(timer);
+  }, [stacked, attemptPan]);
+
   const chromeRoot = map?.getContainer?.()?.parentElement ?? null;
+  const target = stackNode ?? chromeRoot;
+  const backRef = useRef(null);
+  // Hosting: move the one host into the slot or the chrome root. Focus, scroll and the cover are looked after in the
+  // same layout effect, in this order: move the DOM, put back what the move cost (an element loses focus when it is
+  // re-inserted), move focus INTO the panel if it was in the Ask body about to be made inert, then cover Ask.
+  useLayoutEffect(() => {
+    if (!target) return undefined;
+    const focused = document.activeElement;
+    const hadFocus = focused instanceof HTMLElement && host.contains(focused);
+    const scrolled = scrollRef.current?.scrollTop ?? 0;
+    const askHadFocus = stacked && focused instanceof HTMLElement && stackNode.parentElement?.contains(focused)
+      && !stackNode.contains(focused);
+    if (host.parentNode !== target) target.appendChild(host);
+    if (scrollRef.current) scrollRef.current.scrollTop = scrolled;
+    if (hadFocus) focused.focus({ preventScroll: true });
+    else if (askHadFocus) (backRef.current ?? scrollRef.current)?.focus({ preventScroll: true });
+    if (stacked) cover?.set(true);
+    return () => {
+      if (stacked) cover?.set(false);
+    };
+  }, [target, stacked, stackNode, host, cover]);
+  useLayoutEffect(() => () => host.remove(), [host]);
   // A wildlife hide with no event at all is the ONE card that may exist without one (`dayMode`).
   const isDay = !event && dayMode && isHide;
   if (!location || (!event && !isDay) || !chromeRoot) return null;
@@ -157,23 +223,86 @@ export default function MapPlacePanel(props) {
   };
   const sub = [location.regionName, ...subjectWordsOf(location.locationType)].filter(Boolean).join(' · ');
 
-  return createPortal(
+  const onPanelKeyDown = (press) => {
+    // Stacked over Ask, Escape is "Back to Ask". The panel answers its own press: Ask's native Escape listener ignores
+    // anything from inside the slot, and the pane's handler never hears it (it is stopped here, so one press is one layer).
+    if (!stacked || press.key !== 'Escape' || press.defaultPrevented || press.nativeEvent?.isComposing) return;
+    press.preventDefault();
+    press.stopPropagation();
+    markEscapeAnswered(press.nativeEvent);
+    onBackToAsk?.();
+  };
+
+  return (
     <>
-      {/* Keyed on the place so a new selection restarts the ring's two pulses. */}
-      <span
-        key={locKey}
-        className="wf-selmk wf-selmk--panel"
-        aria-hidden="true"
-        data-testid="map-selection-ring"
-        style={point ? { left: `${point.x}px`, top: `${point.y}px` } : { display: 'none' }}
-      />
-      <div
-        className="wf-place-panel"
-        role="group"
-        aria-label={`${location.name}, selected`}
-        data-testid="map-callout"
-        data-variant="panel"
-      >
+      {/* The ring stays on the map whichever column the panel is in, and is keyed on the place so a new selection
+          restarts its two pulses. */}
+      {createPortal(
+        <span
+          key={locKey}
+          className="wf-selmk wf-selmk--panel"
+          aria-hidden="true"
+          data-testid="map-selection-ring"
+          style={point ? { left: `${point.x}px`, top: `${point.y}px` } : { display: 'none' }}
+        />,
+        chromeRoot,
+      )}
+      {createPortal(
+        // The keydown is on a labelled group, not an interactive control: it only hears Escape from inside.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+        <div
+          className="wf-place-panel"
+          role="group"
+          aria-label={`${location.name}, selected`}
+          data-testid="map-callout"
+          data-variant="panel"
+          data-placement={stacked ? 'stacked' : 'edge'}
+          onKeyDown={onPanelKeyDown}
+        >
+        {(stacked || pickNav) && (
+          <div className="wf-place-bar" data-testid="map-place-bar">
+            {stacked && (
+              <button
+                ref={(node) => { backRef.current = node; closeRef.current = node; }}
+                type="button"
+                className="wf-place-back"
+                data-testid="map-place-back"
+                onClick={() => onBackToAsk?.()}
+              >
+                <span aria-hidden="true">‹</span>
+                Back to Ask
+              </button>
+            )}
+            {pickNav && (
+              <div className="wf-place-pick" role="group" aria-label="Ask picks" data-testid="map-place-pick">
+                {/* Announced as it steps: the arrows keep focus, so nothing else says the place has changed. */}
+                <span className="wf-place-pick-n" data-testid="map-place-pick-n" aria-live="polite">
+                  {`Pick ${pickNav.n} of ${pickNav.total}`}
+                </span>
+                <button
+                  type="button"
+                  className="wf-place-step"
+                  data-testid="map-place-pick-prev"
+                  aria-label="Previous pick"
+                  aria-disabled={pickNav.canPrev ? undefined : 'true'}
+                  onClick={() => { if (pickNav.canPrev) pickNav.onStep(-1); }}
+                >
+                  <span aria-hidden="true">‹</span>
+                </button>
+                <button
+                  type="button"
+                  className="wf-place-step"
+                  data-testid="map-place-pick-next"
+                  aria-label="Next pick"
+                  aria-disabled={pickNav.canNext ? undefined : 'true'}
+                  onClick={() => { if (pickNav.canNext) pickNav.onStep(1); }}
+                >
+                  <span aria-hidden="true">›</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <div className="wf-place-head" data-testid="map-callout-head">
           <div className="wf-place-title">
             <b>{location.name}</b>
@@ -188,16 +317,18 @@ export default function MapPlacePanel(props) {
               testId="map-callout-favourite"
               icon
             />
-            <button
-              ref={closeRef}
-              type="button"
-              className="wf-place-close"
-              data-testid="map-callout-close"
-              aria-label="Close"
-              onClick={() => onClose?.()}
-            >
-              <span aria-hidden="true">✕</span>
-            </button>
+            {!stacked && (
+              <button
+                ref={closeRef}
+                type="button"
+                className="wf-place-close"
+                data-testid="map-callout-close"
+                aria-label="Close"
+                onClick={() => onClose?.()}
+              >
+                <span aria-hidden="true">✕</span>
+              </button>
+            )}
           </div>
         </div>
         {/* Between the head and the scroller, never inside the scroller: its trigger is in the fixed head, so an upsell
@@ -221,15 +352,16 @@ export default function MapPlacePanel(props) {
               type="button"
               data-testid="map-callout-open-in-plan"
               aria-haspopup="dialog"
-              onClick={() => onOpenInPlan?.()}
+              onClick={(press) => onOpenInPlan?.(press.currentTarget)}
             >
               Show in This week
             </button>
           )}
         </div>
-      </div>
-    </>,
-    chromeRoot,
+        </div>,
+        host,
+      )}
+    </>
   );
 }
 
@@ -237,4 +369,13 @@ MapPlacePanel.propTypes = {
   ...placeCardPropTypes,
   onProgrammaticMove: PropTypes.func,
   flyInFlightRef: PropTypes.shape({ current: PropTypes.bool }),
+  stackNode: PropTypes.instanceOf(Element),
+  pickNav: PropTypes.shape({
+    n: PropTypes.number.isRequired,
+    total: PropTypes.number.isRequired,
+    canPrev: PropTypes.bool.isRequired,
+    canNext: PropTypes.bool.isRequired,
+    onStep: PropTypes.func.isRequired,
+  }),
+  onBackToAsk: PropTypes.func,
 };

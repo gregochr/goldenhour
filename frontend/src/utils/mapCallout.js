@@ -45,6 +45,41 @@ export function placePanelNarrow(containerWidth) {
   return containerWidth - 308 - placePanelWidth(containerWidth) < 240;
 }
 
+/** The Ask dock's width on each docked band, px (the stylesheet's {@code --wf-dock-w}). */
+export const ASK_DOCK_WIDTHS = { desktop: 360, wide: 380 };
+
+/** The map width both columns must still leave for the panel to sit BESIDE Ask rather than over it, px. */
+export const PLACE_BESIDE_MIN_MAP = 900;
+
+/** How far under the threshold a side-by-side layout is kept before it stacks again, px (no flicker at the edge). */
+export const PLACE_BESIDE_HYSTERESIS = 24;
+
+/**
+ * Whether the place panel docks BESIDE Ask (at the map's edge, Ask visible to its right) instead of stacking over it
+ * (map-place-panel-plan.md section 3 and section 6 #22): when the viewport, less Ask's column and the panel's own 384px,
+ * still leaves the map at least 900px. Decided from the document's measured width (not a breakpoint, not the animating
+ * map pane), so zoom and window resizes behave. Once beside, it stays beside until the map would drop 24px below the
+ * threshold.
+ *
+ * @param {object} args
+ * @param {number} args.viewportWidth {@code document.documentElement.clientWidth}, px
+ * @param {?string} args.band {@code 'desktop'} or {@code 'wide'}; anything else (no dock) is never beside
+ * @param {boolean} [args.wasBeside] the answer the last decision gave, for the hysteresis
+ * @param {number} [args.mapWidth] the map pane's measured, settled width, px; 0 while unknown (the viewport estimate is used)
+ * @returns {boolean}
+ */
+export function placePanelBesideAsk({
+  viewportWidth, band, wasBeside = false, mapWidth = 0,
+}) {
+  const dock = ASK_DOCK_WIDTHS[band];
+  if (!dock) return false;
+  // The map pane's real, settled width wins when it is known (it already has the dock and the shell's gutters taken
+  // out); until it is, the viewport less the dock is the estimate.
+  const frame = mapWidth > 0 ? mapWidth : viewportWidth - dock;
+  const clear = frame - PLACE_PANEL_MAX_WIDTH;
+  return clear >= PLACE_BESIDE_MIN_MAP - (wasBeside ? PLACE_BESIDE_HYSTERESIS : 0);
+}
+
 /**
  * A camera fit's padding with the docked place panel's width added to the right: {@code fitBounds} then frames its
  * box in the part of the map the panel leaves clear (map-place-panel-plan.md section 6 #8). With no panel open it is
