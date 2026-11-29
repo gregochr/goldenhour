@@ -65,13 +65,19 @@ export const PLACE_BESIDE_HYSTERESIS = 24;
  * @param {number} args.viewportWidth {@code document.documentElement.clientWidth}, px
  * @param {?string} args.band {@code 'desktop'} or {@code 'wide'}; anything else (no dock) is never beside
  * @param {boolean} [args.wasBeside] the answer the last decision gave, for the hysteresis
+ * @param {number} [args.mapWidth] the map pane's measured, settled width, px; 0 while unknown (the viewport estimate is used)
  * @returns {boolean}
  */
-export function placePanelBesideAsk({ viewportWidth, band, wasBeside = false }) {
+export function placePanelBesideAsk({
+  viewportWidth, band, wasBeside = false, mapWidth = 0,
+}) {
   const dock = ASK_DOCK_WIDTHS[band];
   if (!dock) return false;
-  const map = viewportWidth - dock - PLACE_PANEL_MAX_WIDTH;
-  return map >= PLACE_BESIDE_MIN_MAP - (wasBeside ? PLACE_BESIDE_HYSTERESIS : 0);
+  // The map pane's real, settled width wins when it is known (it already has the dock and the shell's gutters taken
+  // out); until it is, the viewport less the dock is the estimate.
+  const frame = mapWidth > 0 ? mapWidth : viewportWidth - dock;
+  const clear = frame - PLACE_PANEL_MAX_WIDTH;
+  return clear >= PLACE_BESIDE_MIN_MAP - (wasBeside ? PLACE_BESIDE_HYSTERESIS : 0);
 }
 
 /**

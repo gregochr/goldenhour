@@ -275,7 +275,8 @@ export default function MapPlacePanel(props) {
             )}
             {pickNav && (
               <div className="wf-place-pick" role="group" aria-label="Ask picks" data-testid="map-place-pick">
-                <span className="wf-place-pick-n" data-testid="map-place-pick-n">
+                {/* Announced as it steps: the arrows keep focus, so nothing else says the place has changed. */}
+                <span className="wf-place-pick-n" data-testid="map-place-pick-n" aria-live="polite">
                   {`Pick ${pickNav.n} of ${pickNav.total}`}
                 </span>
                 <button
@@ -283,8 +284,8 @@ export default function MapPlacePanel(props) {
                   className="wf-place-step"
                   data-testid="map-place-pick-prev"
                   aria-label="Previous pick"
-                  disabled={!pickNav.canPrev}
-                  onClick={() => pickNav.onStep(-1)}
+                  aria-disabled={pickNav.canPrev ? undefined : 'true'}
+                  onClick={() => { if (pickNav.canPrev) pickNav.onStep(-1); }}
                 >
                   <span aria-hidden="true">‹</span>
                 </button>
@@ -293,8 +294,8 @@ export default function MapPlacePanel(props) {
                   className="wf-place-step"
                   data-testid="map-place-pick-next"
                   aria-label="Next pick"
-                  disabled={!pickNav.canNext}
-                  onClick={() => pickNav.onStep(1)}
+                  aria-disabled={pickNav.canNext ? undefined : 'true'}
+                  onClick={() => { if (pickNav.canNext) pickNav.onStep(1); }}
                 >
                   <span aria-hidden="true">›</span>
                 </button>

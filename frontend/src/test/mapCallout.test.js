@@ -509,4 +509,15 @@ describe('placePanelBesideAsk (K5: beside Ask when the map keeps 900px with both
     expect(placePanelBesideAsk({ viewportWidth: 3000, band: 'phone' })).toBe(false);
     expect(placePanelBesideAsk({ viewportWidth: 3000, band: null })).toBe(false);
   });
+
+  it('measures on the map pane\'s real width when it is known: the shell\'s gutters are already out of it', () => {
+    // The viewport estimate says 1800 - 380 - 384 = 1036px, but the pane is 1270px: 886px of clear map.
+    expect(placePanelBesideAsk({ viewportWidth: 1800, band: 'wide', mapWidth: 1270 })).toBe(false);
+    expect(placePanelBesideAsk({ viewportWidth: 1800, band: 'wide', mapWidth: 1284 })).toBe(true);
+    // The hysteresis is on the same measure.
+    expect(placePanelBesideAsk({ viewportWidth: 1800, band: 'wide', mapWidth: 1260, wasBeside: true })).toBe(true);
+    expect(placePanelBesideAsk({ viewportWidth: 1800, band: 'wide', mapWidth: 1259, wasBeside: true })).toBe(false);
+    // And a pane not yet measured falls back to the estimate.
+    expect(placePanelBesideAsk({ viewportWidth: 1800, band: 'wide', mapWidth: 0 })).toBe(true);
+  });
 });

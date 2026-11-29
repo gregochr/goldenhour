@@ -1017,13 +1017,74 @@ describe('the place panel shares Ask\'s column (K5)', () => {
       expect(lastCallout().pickNav).toBeNull();
     });
 
-    it('stepping keeps the panel mounted: the place is not cleared first, so focus on the arrow survives', async () => {
+    /** A step as the dock sees it: the panel's arrow is pressed, then Ask's selection moves to the next pick. */
+    async function step(rerenderProps, delta = 1) {
+      await act(async () => { lastCallout().pickNav.onStep(delta); });
+      await act(async () => { view.rerender(inShell(rerenderProps)); });
+    }
+
+    it('stepping to a pick at another place in the SAME window shows that place, on the same mounted panel', async () => {
+      const sunsetPicks = [pick({ eventType: 'SUNSET' }), pick({
+        rank: 2, locationId: FAR.id, name: 'Far', eventType: 'SUNSET', label: 'Pick 2, Far, Thursday sunset, 4 stars',
+      })];
+      const base = {
+        askPicks: sunsetPicks, askAnswerId: 5, onSelectAskPick: vi.fn(),
+      };
       await renderBesideDock({
-        planHandoff: NEAR_DOOR, askPicks: TWO, askAnswerId: 5, askSelectedRank: 1, onSelectAskPick: vi.fn(),
+        ...base, planHandoff: NEAR_DOOR, askSelectedRank: 1,
       });
-      await act(async () => { lastCallout().pickNav.onStep(1); });
+      const mounted = screen.getByTestId('probe-callout');
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+
+      await step({
+        ...base,
+        planHandoff: NEAR_DOOR,
+        askSelectedRank: 2,
+        askWindow: {
+          date: TODAY, eventType: 'SUNSET', nonce: 2, callout: true, locationId: FAR.id,
+        },
+      });
+
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+      // Never closed and reopened: the same element, so focus on the arrow survives.
+      expect(screen.getByTestId('probe-callout')).toBe(mounted);
+      expect(lastCallout().pickNav).toMatchObject({ n: 2, total: 2, canNext: false });
+    });
+
+    it('stepping to a pick in ANOTHER window moves the window and shows that pick\'s place', async () => {
+      const base = { askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() };
+      await renderBesideDock({ ...base, planHandoff: NEAR_DOOR, askSelectedRank: 1 });
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunset/i);
+
+      await step({
+        ...base,
+        planHandoff: NEAR_DOOR,
+        askSelectedRank: 2,
+        askWindow: {
+          date: TODAY, eventType: 'SUNRISE', nonce: 2, callout: true, locationId: FAR.id,
+        },
+      });
+
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+      expect(lastCallout().pickNav.n).toBe(2);
+    });
+
+    it('stepping back to the first pick works the same way', async () => {
+      const base = { askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() };
+      await renderBesideDock({ ...base, planHandoff: FAR_DOOR, askSelectedRank: 2 });
+
+      await step({
+        ...base,
+        planHandoff: FAR_DOOR,
+        askSelectedRank: 1,
+        askWindow: {
+          date: TODAY, eventType: 'SUNRISE', nonce: 2, callout: true, locationId: NEAR.id,
+        },
+      }, -1);
 
       expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+      expect(lastCallout().pickNav).toMatchObject({ n: 1, canPrev: false });
     });
 
     it('a marker for another place clears the standing place first, as a phone chip does', async () => {
@@ -1117,5 +1178,75 @@ describe('the place panel shares Ask\'s column (K5)', () => {
 
     await renderBesideDock({});
     expect(offer.placeOpenRef.current).toBe(false);
+  });
+
+  it('does not claim a place is up over Ask once the map is closed, though the selection survives it', async () => {
+    await renderBesideDock({ planHandoff: NEAR_DOOR });
+    expect(offer.placeOpenRef.current).toBe(true);
+
+    await act(async () => { view.rerender(inShell({ planHandoff: NEAR_DOOR, panelShown: false })); });
+    expect(offer.placeOpenRef.current).toBe(false);
+  });
+
+  it('Back to Ask ignores an opener that opened another place (a marker reopened this one)', async () => {
+    const base = { askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() };
+    await renderBesideDock({ ...base, planHandoff: NEAR_DOOR });
+    const card = document.createElement('button');
+    slotNode.parentElement.appendChild(card);
+    offer.pickRef.current(2, { opener: card });
+    // The pick card opened Far; the reader then chose Near from an ordinary marker.
+    await act(async () => { view.rerender(inShell({ ...base, planHandoff: { ...NEAR_DOOR, nonce: 9 } })); });
+    const scroller = document.createElement('div');
+    scroller.setAttribute('data-testid', 'ask-dock-scroller');
+    scroller.tabIndex = -1;
+    slotNode.parentElement.appendChild(scroller);
+
+    await act(async () => { lastCallout().onBackToAsk(); });
+
+    expect(document.activeElement).toBe(scroller);
+  });
+
+  it('Back to Ask forgets the opener once the panel was closed with its own close', async () => {
+    await renderBesideDock({ planHandoff: NEAR_DOOR, askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() });
+    const card = document.createElement('button');
+    slotNode.parentElement.appendChild(card);
+    offer.pickRef.current(1, { opener: card });
+    await act(async () => { lastCallout().onClose(); });
+    await act(async () => { view.rerender(inShell({ planHandoff: { ...NEAR_DOOR, nonce: 5 }, askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() })); });
+    const scroller = document.createElement('div');
+    scroller.setAttribute('data-testid', 'ask-dock-scroller');
+    scroller.tabIndex = -1;
+    slotNode.parentElement.appendChild(scroller);
+
+    await act(async () => { lastCallout().onBackToAsk(); });
+
+    expect(document.activeElement).toBe(scroller);
+  });
+
+  it('measures the 900px on the map pane\'s real, settled width, not the viewport estimate', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    // The estimate says beside (1800 - 380 - 384 = 1036px) ...
+    viewportWidth = 1800;
+    const observers = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { this.cb = cb; observers.push(this); }
+      observe() {}
+      disconnect() {}
+    });
+    await renderBesideDock({ planHandoff: NEAR_DOOR });
+    expect(lastCallout().stackNode).toBeNull();
+
+    // ... but the pane itself, with the shell's gutters, is 1250px wide: 866px of clear map, past the 24px hysteresis band as well.
+    await act(async () => { observers.forEach((o) => o.cb([{ contentRect: { width: 1250 } }])); });
+    // Not trusted until it has held still (the dock animates in).
+    expect(lastCallout().stackNode).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(400); });
+    expect(lastCallout().stackNode).toBe(slotNode);
+
+    // A pane wide enough for both goes beside again (stacked, it needs the full 900px: 1284).
+    await act(async () => { observers.forEach((o) => o.cb([{ contentRect: { width: 1320 } }])); });
+    await act(async () => { vi.advanceTimersByTime(400); });
+    expect(lastCallout().stackNode).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

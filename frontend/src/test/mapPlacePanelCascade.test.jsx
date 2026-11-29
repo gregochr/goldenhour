@@ -288,7 +288,7 @@ describe('sharing Ask\'s column (K5)', () => {
     expect(declared('.wf-place-bar', 'justify-content')).toBe('space-between');
     expect(declared('.wf-place-pick', 'margin-left')).toBe('auto');
     // A step at either end of the answer is dimmed and does nothing.
-    expect(declared('.wf-place-step:disabled', 'cursor')).toBe('default');
+    expect(declared('.wf-place-step[aria-disabled="true"]', 'cursor')).toBe('default');
   });
 
   it('takes its row and control sizes from the side-column scale (finger targets stay 44px under a coarse pointer)', () => {

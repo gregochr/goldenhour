@@ -1524,9 +1524,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const [placeShiftNonce, setPlaceShiftNonce] = useState(0);
   // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
   const placeSlot = useAskPlaceSlot();
-  const placeBeside = usePlaceBesideAsk(placeSlot?.band ?? null);
   /** The element that opened the stacked panel (a pick card in the dock), so Back to Ask can return focus to it. */
   const placeOpenerRef = useRef(null);
+  /** The place a Pick ‹ › step is moving to: the window-follow effect reads it as a fresh choice, not a stale one. */
+  const stepPlaceRef = useRef(null);
   const [activeTypeFilters, setActiveTypeFilters] = useState(new Set());
   // Minimum-quality threshold (1–5). It's a true "this and above" control, so it
   // always holds a value; persisted to localStorage as 'mapFilterMinStars', and
@@ -1796,6 +1797,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // The map pane's width, from a ResizeObserver: the docked panel narrows the room the top-left group has beside the
   // top-right controls, and which side of that line the pane is on decides whether they stack.
   const [paneWidth, setPaneWidth] = useState(0);
+  const placeBeside = usePlaceBesideAsk(placeSlot?.band ?? null, paneWidth);
   const hasPane = Boolean(date) && locations.length > 0;
   useEffect(() => {
     const pane = mapPaneRef.current;
@@ -4443,8 +4445,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // the window still follows, but the selection (the reader's, or the open sheet's) is left alone. An
     // immediate choice is never stale: its handler has already cleared a different place and any open
     // section, and a re-tap's own place is the selection already.
+    // A Pick ‹ › step keeps the panel up (so focus stays on the arrow) and so leaves the old place selected: that place is
+    // not "the reader's own other selection", it is the one the step is replacing.
+    const freshStep = stepPlaceRef.current != null && stepPlaceRef.current === place;
+    stepPlaceRef.current = null;
     const calloutStale = wantsCallout
-      && (openMapMenu === 'peek:ask' || (selectedLocationName != null && selectedLocationName !== place));
+      && (openMapMenu === 'peek:ask'
+        || (selectedLocationName != null && selectedLocationName !== place && !freshStep));
     (async () => {
       if (!calloutStale) setSelectedLocationName(null);
       const row = mapEvents[findEvIndex(mapEvents, askWindow.eventType, askWindow.date)];
@@ -6209,6 +6216,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     ? placeSlot.node : null;
   /** The panel is docked at the MAP's edge (the controls clear it, the camera pads for it); stacked, it is over Ask. */
   const placePanelOpen = placePanelAny && stackNode == null;
+  /** A place is up that would stack over Ask: the same terms as `stackNode`, less the slot (a dock still to mount). */
+  const placeWouldStack = placePanelAny && !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
   /** The place card: the phone's floating card, or the docked panel on every other width. */
   const PlaceCard = isMobile ? MapCallout : MapPlacePanel;
   const hidesOnlyForecast = noSolarEvent && locations.some((loc) => (
@@ -6790,6 +6799,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * ✕ was not the focused control.
    */
   function closeCallout() {
+    placeOpenerRef.current = null;
     returnFocusToSelection();
     setSelectedLocationName(null);
   }
@@ -6801,7 +6811,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * Ask body is no longer inert when focus is put back into it (a node under `inert` takes none).
    */
   function backToAsk() {
-    const opener = placeOpenerRef.current;
+    // The opener only counts for the place it opened: a pick card that opened another place is not where this one came from.
+    const held = placeOpenerRef.current;
+    const opener = held?.place === selectedLocationName ? held.opener : null;
     placeOpenerRef.current = null;
     const marker = selectionFocusTarget();
     flushSync(() => setSelectedLocationName(null));
@@ -6964,7 +6976,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const place = askPlaceName(pick?.locationId, pick?.name);
     // The panel's own ‹ › keep the panel (and the focus on the arrow) and let the window-follow effect swap the place in
     // the same batch; a card or a marker clears a different place first, as the phone's chips do.
-    if (!step) placeOpenerRef.current = opener;
+    if (step) {
+      stepPlaceRef.current = place;
+    } else {
+      stepPlaceRef.current = null;
+      placeOpenerRef.current = opener ? { opener, place } : null;
+    }
     if (!step && place !== selectedLocationName) setSelectedLocationName(null);
     setOpenMapMenu((cur) => (typeof cur === 'string' && cur.startsWith('peek:') ? null : cur));
   }
@@ -7358,6 +7375,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
       if (mapPaneRef.current?.contains(document.activeElement)) returnFocusToSelection();
+      placeOpenerRef.current = null;
       setSelectedLocationName(null);
       return true;
     }
@@ -7846,7 +7864,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         <AskPlaceDoors
           pickOn={dockPickOn}
           backOn={stackNode != null}
-          placeOpen={placePanelAny && !placeBeside}
+          placeOpen={placeWouldStack}
           onPick={(rank, options) => handleSelectAskPick(rank, options ?? undefined)}
           onBack={backToAsk}
         />

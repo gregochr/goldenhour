@@ -9969,7 +9969,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   cursor: pointer;
 }
 .wf-place-back:hover,
-.wf-place-step:hover:not(:disabled) {
+.wf-place-step:hover:not([aria-disabled="true"]) {
   color: var(--color-plex-text);
 }
 .wf-place-back:focus-visible,
@@ -9982,7 +9982,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   justify-content: center;
   padding: 0;
 }
-.wf-place-step:disabled {
+.wf-place-step[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
 }

@@ -268,20 +268,33 @@ describe('Pick n of N', () => {
     expect(NAV.onStep.mock.calls).toEqual([[-1], [1]]);
   });
 
-  it('disables the arrow at each end (no wrapping)', async () => {
+  it('dims the arrow at each end but keeps it focusable and inert (no wrapping, no focus lost to the page)', async () => {
     const { rerender } = await mount({
       stackNode: stageParts.slot, pickNav: { ...NAV, n: 1, canPrev: false },
     });
-    expect(screen.getByTestId('map-place-pick-prev')).toBeDisabled();
-    expect(screen.getByTestId('map-place-pick-next')).toBeEnabled();
-    fireEvent.click(screen.getByTestId('map-place-pick-prev'));
+    const prev = screen.getByTestId('map-place-pick-prev');
+    expect(prev).toHaveAttribute('aria-disabled', 'true');
+    expect(prev).not.toBeDisabled();
+    prev.focus();
+    fireEvent.click(prev);
     expect(NAV.onStep).not.toHaveBeenCalled();
+    expect(prev).toHaveFocus();
+    expect(screen.getByTestId('map-place-pick-next')).not.toHaveAttribute('aria-disabled');
 
     await act(async () => {
       rerender(panel({ stackNode: stageParts.slot, pickNav: { ...NAV, n: 3, canNext: false } }));
     });
-    expect(screen.getByTestId('map-place-pick-next')).toBeDisabled();
-    expect(screen.getByTestId('map-place-pick-prev')).toBeEnabled();
+    const next = screen.getByTestId('map-place-pick-next');
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(next);
+    expect(NAV.onStep).not.toHaveBeenCalled();
+    expect(screen.getByTestId('map-place-pick-prev')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('announces the pick as it steps (a polite live region)', async () => {
+    await mount({ stackNode: stageParts.slot, pickNav: NAV });
+
+    expect(screen.getByTestId('map-place-pick-n')).toHaveAttribute('aria-live', 'polite');
   });
 
   it('names its arrows for assistive technology', async () => {

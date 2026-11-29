@@ -203,7 +203,7 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   Ask** in the dock's place slot instead of docking at the map's edge. `MapView` decides the mode: `stackNode` is
   `placeSlot.node` when the dock is shown with a slot (not while it is the lazy fallback, not under the docked guide, which
   sends the panel back to the map's edge) and the window is not wide enough for both (`usePlaceBesideAsk`, `placePanelBesideAsk`:
-  `clientWidth - dock (360/380) - 384 >= 900`, measured from the document, with 24px of hysteresis). Side by side is the P1
+  the map pane's own settled width (held 320ms, the dock animates in) less the panel's 384 must be at least 900, with 24px of hysteresis; the viewport less the dock stands in until the pane has been measured). Side by side is the P1
   edge panel with Ask visible. **Stacked, the panel is not over the map**: `placePanelOpen` (which drives `data-place-panel`,
   the controls' shift and the camera paddings) is the *edge* mode only, and the pan's clear area is the whole map
   (`panelWidth` 0). Stacked to edge pans once after a 300ms settle; edge to stacked never pans.
@@ -222,7 +222,7 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
     through `backRef` before focusing the input, and never reach into Plan or Coming up (the ref exists only while stacked).
   - **Pick n of N ‹ ›.** When the place is one of the current answer's picks the bar shows `Pick n of N` with arrows that call
     `handleSelectAskPick(rank, { step: true })` (the selection is not cleared first, so focus on the arrow survives; the
-    window-follow effect swaps the place in one batch); `aria-current` moves on the dock's cards. Disabled at the ends.
+    window-follow effect reads `stepPlaceRef` as a fresh choice and swaps the place in one batch, in this window or another); `aria-current` moves on the dock's cards. At the ends the arrow is `aria-disabled` (still focusable, click a no-op), and "Pick n of N" is a polite live region. The opener Back to Ask returns to is stored with its place and ignored for any other place.
   - **A desktop pick opens the panel.** With the dock beside the map (`dockPickOn`), a card, a numbered marker or the arrows go
     through `handleSelectAskPick(rank, { callout: true })`, the window-follow effect selects the place, and the camera's
     selection is `still` (the panel's own pan replaces the fly; the answer-level `flyToBounds` is unchanged). Tablet and the
