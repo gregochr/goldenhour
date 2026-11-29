@@ -1,4 +1,4 @@
-import { formatDayClockUk } from './conversions.js';
+import { formatClockPartsUk, formatDayClockUk, formatWeekdayClockUk } from './conversions.js';
 import { ukDateStr } from './mapDates.js';
 import { appNow } from './rewind.js';
 import { warningInputsFor } from './locationSheet.js';
@@ -456,9 +456,10 @@ export function validityShort(warning) {
   if (Number.isNaN(fromMs) || Number.isNaN(toMs)) return null;
   const from = formatDayClockUk(warning.validFrom);
   const to = formatDayClockUk(warning.validTo);
-  if (from == null || to == null) return null;
+  const toClock = formatClockPartsUk(warning.validTo);
+  if (from == null || to == null || toClock == null) return null;
   if (ukDateStr(new Date(fromMs)) === ukDateStr(new Date(toMs))) {
-    return `${from}\u2013${to.slice(to.lastIndexOf(', ') + 2)}`;
+    return `${from}\u2013${toClock}`;
   }
   return `${from} \u2013 ${to}`;
 }
@@ -479,14 +480,14 @@ export function validityCompact(warning) {
   const fromMs = instantMs(warning.validFrom);
   const toMs = instantMs(warning.validTo);
   if (Number.isNaN(fromMs) || Number.isNaN(toMs)) return null;
-  const from = formatDayClockUk(warning.validFrom);
-  const to = formatDayClockUk(warning.validTo);
-  if (from == null || to == null) return null;
-  const weekdayClock = (text) => `${text.slice(0, 3)} ${text.slice(text.lastIndexOf(', ') + 2)}`;
+  const from = formatWeekdayClockUk(warning.validFrom);
+  const to = formatWeekdayClockUk(warning.validTo);
+  const toClock = formatClockPartsUk(warning.validTo);
+  if (from == null || to == null || toClock == null) return null;
   if (ukDateStr(new Date(fromMs)) === ukDateStr(new Date(toMs))) {
-    return `${weekdayClock(from)}\u2013${to.slice(to.lastIndexOf(', ') + 2)}`;
+    return `${from}\u2013${toClock}`;
   }
-  return `${weekdayClock(from)} \u2013 ${weekdayClock(to)}`;
+  return `${from} \u2013 ${to}`;
 }
 
 /**

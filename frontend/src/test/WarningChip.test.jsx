@@ -48,7 +48,13 @@ describe('WarningChip', () => {
 
   it('labels an updated warning "Updated" and leaves a first issue unlabelled', () => {
     const { unmount } = render(<WarningChip warning={warning({ updated: true })} href={METOFFICE_URL} />);
-    expect(screen.getByTestId('warning-chip-updated')).toHaveTextContent('Updated');
+    const tag = screen.getByTestId('warning-chip-updated');
+    expect(tag).toHaveTextContent('Updated');
+    // Its own tag: outside the coloured chip and its link, hidden from speech (the chip's name says ", Updated").
+    expect(screen.getByTestId('warning-chip')).not.toContainElement(tag);
+    expect(tag).toHaveAttribute('aria-hidden', 'true');
+    expect(tag.className).toContain('border-plex-text');
+    expect(tag.className).not.toMatch(/ca0a37|ff9900|ffe923/);
     unmount();
     render(<WarningChip warning={warning({ updated: false })} href={METOFFICE_URL} />);
     expect(screen.queryByTestId('warning-chip-updated')).toBeNull();

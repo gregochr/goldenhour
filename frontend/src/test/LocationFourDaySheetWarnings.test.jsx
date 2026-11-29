@@ -100,8 +100,8 @@ describe('LocationFourDaySheet warnings', () => {
   it('labels the re-issued warning "Updated" and only that one', async () => {
     await mount(response([YELLOW, RED]));
     const chips = within(row('2026-08-14:SUNSET')).getAllByTestId('warning-chip');
-    expect(within(chips[0]).getByTestId('warning-chip-updated')).toBeInTheDocument();
-    expect(within(chips[1]).queryByTestId('warning-chip-updated')).toBeNull();
+    expect(within(chips[0].parentElement).getByTestId('warning-chip-updated')).toBeInTheDocument();
+    expect(chips[1].parentElement).not.toHaveAttribute('data-testid', 'warning-chip-wrap');
   });
 
   it('keeps a stood-down row\'s warning, and the row still says it was stood down', async () => {

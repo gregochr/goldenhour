@@ -273,3 +273,183 @@ Without that rule, "no successful poll" reads as stale and every surface would s
 - The admin status gains `active`; the Operations panel shows "Switched off", "On but no API key (dormant)" or "On and polling". Admin simulation still
   works in every state; simulated rows never reach users.
 - As of 2026-11-18 the owner has set the key in production's `backend/.env` and released the landing site, so **the next app release containing this change is the go-live moment**. Remaining: the licence check. The kill switch `PHOTOCAST_WARNINGS_ENABLED=false` in the production `.env` (then recreate the backend container) prevents or reverts go-live; verify afterwards on Operations, Testing, Warnings (reference doc, "Go-live checklist").
+
+## 16. Where a warning applies (WW0–WW3; owner, 2026-11-29)
+
+Handoff: `design_handoff_warning_where` (owner, v2.42.7 on iPhone). The owner asked "At no point does the weather
+warning say which of the onboarded regions are impacted?", wanted a generic answer that keeps working as regions are
+added, and asked whether to draw the warning's shape on the map as the Met Office site does.
+
+**Owner decision (2026-11-29): no area is drawn, and readers are not sent to the Met Office to see it.** §12's
+no-geometry rule stands unchanged: a filled shape cannot share the map with anything else, and its edge is broad by
+design. Instead PhotoCast shows **which of its own places are inside**, by region, and fades every other place on the
+forecast map. The level colour appears only on the text chip; covered markers get no new mark (a coloured mark on a
+marker would be an icon, §12 "Icons").
+
+One PR per phase, in order, each from updated `main`, no feature flags.
+
+### 16.1 WW0 (urgent): dates that read the same on every engine; Updated as its own tag
+
+- Cause: `validityShort` / `validityCompact` sliced `formatDayClockUk` output at `lastIndexOf(', ')`. iOS Safari's
+  newer ICU prints "Mon 30 Nov at 09:00", the index is −1 and the row read "Mon on 30 Nov at 09:00 – Tue ue 1 Dec".
+  Node's ICU still prints the comma, so tests passed.
+- Fix: `formatDayClockUk`, `validityShort` and `validityCompact` are built from `Intl.DateTimeFormat#formatToParts`
+  (weekday, day, month, hour, minute; literal parts ignored) and joined by us. No string slicing or regex of `Intl`
+  output anywhere in `frontend/src`.
+- Tests stub `Intl.DateTimeFormat` with the " at " and the comma forms, plus same-day, BST/GMT change and midnight.
+- "Updated" leaves the chip: an outlined, neutral (ink, never level colour) tag after it. The chip's accessible name
+  keeps ", Updated"; the visible tag is `aria-hidden`.
+
+### 16.2 WW1: `regions` and `affectedAreaNames` on `WarningDto`
+
+- `regions: [{id, name, placeCount}]`, derived **at serve time** in `WarningService` from the warning's
+  `locationIds` × each enabled location's region, **enabled regions only**, sorted by `placeCount` descending then
+  name. Nothing is stored or listed by hand: a region onboarded later appears in every warning whose polygon covers one
+  of its places. A region with no places inside never appears. A place with no region, or in a disabled region, is
+  still in `locationIds` (chips are unchanged) but counts in no region row.
+- `affectedAreaNames`: same order as `affectedAreas`, from a fixed server table of the 16 NSWWS regions (OS Orkney &
+  Shetland, HE Highlands & Eilean Siar, GR Grampian, TA Central, Tayside & Fife, ST Strathclyde, DG SW Scotland,
+  Lothian Borders, NI Northern Ireland, WL Wales, NW North West England, NE North East England, YH Yorkshire & Humber,
+  WM West Midlands, EM East Midlands, EE East of England, SW South West England, SE London & South East England). The
+  names match the feed's own `regionName` (checked against `warnings/real/*.json`, pinned by a test). An unknown code
+  passes through as the code.
+- Both are shared facts, not personal: fine on `/api/warnings`, its ETag, the admin status and Ask's snapshot (Ask's
+  `AskSnapshot.Warning` is unchanged in WW1).
+- Tests: a new region appears with no code change; disabled regions excluded; ordering; unknown area code passes
+  through; table matches the real fixtures.
+
+### 16.3 WW2: the Where section
+
+`WindowWarningsBody` is no longer rendered in production; the shared full-text component is **`WarningDetail`**
+(the map row's expanded text and Further ahead's Coming up warning). The Where section goes in `WarningDetail`,
+after the headline, so every surface that shows a warning in full shows it through one component.
+
+- **WHERE, IN PHOTOCAST**: one row per served region, `Name · N places ›`, up to 6, then "+N more regions" expands in
+  place (the U3 disclosure/Chevron). Each row is a button whose › opens the map showing that region's covered places
+  (WW3). Until WW3 lands the rows are plain text (no ›).
+- **Includes** (client-side, personal): the open place if covered, and the reader's bookmarked places
+  (`useFavourites().placeIds`, Pro only) that are covered: "Includes Tynemouth (open now) and your places Angel of the
+  North, St. Mary's Lighthouse." Absent when nothing matches, and for Lite. Names come from the client `locations`
+  list. This is a new licensed client derivation (a set intersection of served `locationIds` with the reader's private
+  list, which can never ride the shared payload) and is added to `architecture-decisions.md` "Backend-heavy".
+- **Met Office areas: …** in a quiet mono line, from `affectedAreaNames`.
+- **Show these N places on the map ›** (WW3; absent until then). N = the warning's `locationIds` that are in the
+  client's `locations`.
+- **Nothing of ours inside** (`regions` empty): "Outside PhotoCast's regions" replaces the list; Met Office areas
+  remain. (`/api/warnings` serves only warnings that cover a place, so this is the defensive case.)
+- **Map row, collapsed**: a second meta line, the first two region names and "+N" on one line with ellipsis; the row's
+  accessible name adds "covers N PhotoCast regions".
+- The old per-card `placeCountLines` ("X of Y places in this area") is superseded and removed with its unused
+  `counts` prop; `WindowWarningsBody` (test-only) is deleted or reduced, the planner decides in review.
+
+### 16.4 WW3: the places inside, on our own map
+
+- **Doors**: "Show these N places on the map ›" and each region row's ›. On the map's own warning row it acts in place.
+  From Further ahead it goes through `openMap` with a new focus `{kind: 'warning', warningId, regionId?}`.
+- **Window**: if the map's current window lies within the warning's validity it stays; otherwise the map steps to
+  the first solar window inside the validity.
+- **On the map**: chips for places in `locationIds` (∩ the region, when filtered) render as normal; every other chip
+  fades (opacity ~.3, still tappable and focusable). Done with a data attribute on `.wf-map-tab` and a CSS rule, as the
+  topic dim is. The heat field, bookmarks, selection, window and every other control are unchanged.
+- **Strip** under the event bar (after `MapWarningChips`): `[chip] N places inside · ✕` (CloseButton, "Stop showing
+  the warning's places"); with a region, "· 14 in Northumberland & Tyneside"; when the reader's filters hide some,
+  "· M hidden by your filters". The map fits the covered places' bounds once, on entry. The attribution footer stays.
+- **State**: a filter, not a dialog. The `#map` route gains an optional `?warn=<id>[&region=<id>]` and the filter is
+  its own Back layer (so Back clears it, not the map). ✕ clears it; stepping to a window outside the validity clears
+  it; inside keeps it. A warning that disappears from the poll clears it.
+- **Accessibility**: a polite announcement on entry ("Showing 23 places inside the Yellow warning of rain"); faded
+  chips keep their names and add ", outside the warning"; the ☰ List puts covered places first under a heading.
+- **Compliance tests**: no polygon, outline, hull, halo or ring is drawn; no element in the map pane carries a level
+  colour class except the strip's chip; no new endpoint.
+
+### 16.5 User guide
+
+`weather-warnings.html` gains "Where a warning applies" (region list, Includes, Met Office areas, Show on the map: the
+places inside stay, the rest fade, the area is not drawn); the "Map warning rows" entry gains the second line.
+`map.html` keeps "The map draws no warning outlines or shading" and adds that "Show on the map" fades every place
+outside a warning. Shots from the seeded E2E backend at 2×: new `warn-where.webp` (phone) and `warn-places.webp`
+(desktop); retake `warn-map-chips.webp` and any shot showing the merged UPDATED chip.
+
+### 16.6 Review amendments (2026-11-29; five adversarial lenses: style guide, personal data and roles, Back and dialogs, map mechanics and a11y, backend). These supersede §16.2–§16.5 where they differ.
+
+**Back and state (supersedes the handoff's `?warn=` url and §16.4 "State").** The filter is **map-pane state, a lens, not
+a dialog and not a Back layer, with no url form**, exactly like the Find-area row and the door lens `focusLensNames`.
+A Back layer would push existing routes (map + location sheet + Settings; map + ☰ List + guide) past `MAX_LAYER_DEPTH`,
+make Back and Escape disagree with a callout open, need two Backs from a Further ahead door, and break
+`parseMapRoute` (positional `/` split). Warnings expire, so a restorable url mostly lands on "gone". So: MapView holds
+`warnFilter {warningId, regionId}`; the Further ahead door is `openMap({focus: {kind: 'warning', warningId,
+regionId}})` through `normalizeMapTrigger` / `planHandoff`, cleared by `clearDoorLens` and the handoff-withdrawn
+effect; **one Back closes the map and the lens together** (that is how "Back clears it" holds); ✕, a step to a window
+the warning does not apply to, and the warning leaving the poll set it to null with no history work. Escape gains a
+rung in `closeInnerLayer` after the topic. `mapRoute.js`, `MAX_LAYER_DEPTH`, `closeShellLayers` and the two-deep guards
+are unchanged.
+
+**Its own state, never `focusLensNames`.** That lens narrows the heat field, unhides stand-down and unrated places,
+writes its own breadcrumb and is owned by Find. The warning lens changes none of that, and sets its window without
+`selectEvRow`'s light-type reset of `minStars` / `showUnrated` / `showStandDown`.
+
+**Covered places must have chips.** `chipCandidates` (utils/mapLabels.js) offers the top places by rating within a
+zoom budget, so low-rated covered places would have no label and the budget would be spent on faded ones. Covered
+in-view places are offered outside the budget, as topic-ring places are, in `chipSpots`, `chipCandidates` and the
+stood-place candidates.
+
+**The fade.** Every chip kind (ordinary, pick, stood, big-seas) gets `data-warn="in|out"` while the lens is on. The
+topic-dim rule gains `:not([data-warn='out'])`; the warning rule excludes `[data-ask]`, selected, hover and
+focus-visible. Order: Ask .25 < warning .3 < topic .5 < tide miss .72. Pinned by a cascade test like
+`mapTopicDimCascade.test.jsx`. axe includes opacity in contrast, so the faded chip's **text** must still pass AA (fade
+the plate and swatch, set the text to a passing muted token) and the lens state is added to the a11y spec's states. The
+accessible name adds ", not in this warning" (not "outside", which gated chips already use, and "this" because a faded
+place may be inside another warning). Other warnings' rows stay visible in `MapWarningChips` while the lens is on.
+
+**Window.** Further ahead's door is offered only when the warning's validity overlaps the map's horizon (today to
+T+3). On entry the map keeps its window if the warning applies to it (per `warningsForMapWindow`, the same test the
+warning row uses), otherwise steps to the first map window it applies to; if none (a night-only validity), it keeps
+the window and the strip says "Not in force at this sunrise or sunset". A later step clears the lens only when the
+warning does not apply to the new window.
+
+**Fit.** Only when no covered place is in view, using the door variant's padding (chrome-tl height, peek sheet on a
+phone); skipped when the selected place is covered or a region panel or jump is open. Pressing the door closes the
+open warning row and moves focus to the strip.
+
+**Counts are served.** "N places inside" is the served `locationIds.length`; the region form uses the served
+`regions[].placeCount`. "· M hidden by your filters" counts only covered places hidden by the reader's own filters
+(star floor, drive, dark-sky, Find area); places held back for the role or not rated are not counted there and never
+named as filters. Gated (outside a Lite reader's picks) covered chips stay gated and simply don't fade.
+
+**Attribution.** The strip renders `ServedWarningFooter` itself when the warning row box is not mounted; a test
+asserts the strip never shows without `warning-attribution`.
+
+**Includes.** The open-place clause is for every role (not personal). Only "your places" is personal: covered
+`placeIds` from `useFavourites()` when `status === 'ready'` (Lite is `locked`, sets empty, so no role check), plus
+"your area X" for a bookmarked area whose members meet the warning (the YourPlacesRow precedent). No Pro pill: an
+inline clause is too small to carry one, as with the tide clauses. Licensed in `architecture-decisions.md` beside the
+outcome-ratings join, with one more line for "the first map window a warning applies to".
+
+**Marks (C3).** › only where the row goes to another view: Further ahead's region rows and "These N places on the map
+›". On the map's own row, which acts in place, the region rows and "Pick out these N places" are quiet buttons with no
+mark; no "Show" word beside a mark. "+N more regions" follows the neighbouring "+N more warnings" (the button reveals
+the rest and removes itself). The collapsed row's second line is `min-w-0 truncate`; its accessible name gets an
+sr-only ", covers N PhotoCast regions" appended (no `aria-label`, to keep label-in-name).
+
+**Threading.** `MapWarningChips` → `WarningRegion` → `WarningDetail` receive `locations`, the selected place and the
+in-place lens callback; `FurtherAhead` passes `locations` and the map door down through `WindowComingUpWarning` (no
+open place there).
+
+**☰ List.** Two sections while the lens is on, "In this warning" then "Others", each in `compareSpots` order, with
+the footer's sort claim saying so.
+
+**Strip size (screen-spec §4).** One row at `--h-row` (36) in chrome-tl after the warning rows; it may stand with the
+Find-area row. Re-run the label-obstacle measurement.
+
+**Backend (WW1).** Keep `findAllByEnabledTrueOrderByNameAsc()` (an inner-join fetch would drop region-less places);
+build `Map<Long, LocationEntity>` once per call; group by region id in a `LinkedHashMap`, sort count desc, name, id;
+`simulate` and admin status get the fields too; a compact constructor normalises nulls to empty lists. The fixed
+table is preferred over storing the feed's `regionName` (no migration); the fixtures pin 7 of 16 names.
+
+**Style guide, kept as designed with reasons.** Where stays right after the headline (owner's order; nothing is cut,
+every required text block still shows in full). Fading every other place while Amber or Red is in force spotlights
+the ratings inside it (3.1c); this is put to the owner in the WW3 PR rather than changed: ratings are never altered,
+and the strip, chip and attribution stay the most prominent warning elements.
+
+**E2E seed and shots.** The seed has one warning (Lake District, 6 places, area NW). WW2 may add a second fixture
+warning spanning two regions for the guide shots, only if the E2E smoke and `E2eWarningFixtureTest` stay green.

@@ -179,21 +179,65 @@ export function formatEventTimeUk(utcDateTimeStr) {
 }
 
 /**
+ * The UK weekday, day, month and 24-hour clock of an instant as separate fields.
+ *
+ * <p>⚠️ Built from {@link Intl.DateTimeFormat#formatToParts} and never from the punctuation of a formatted string:
+ * Node's ICU prints {@code "Mon, 30 Nov, 09:00"} but newer ICU (iOS Safari) prints {@code "Mon 30 Nov at 09:00"}, so
+ * any code that slices on {@code ", "} garbles the date on one of them. Every {@code literal} part is ignored.
+ *
+ * @param {string|Date|null} value - a backend instant (bare or `Z`-suffixed), or a Date
+ * @returns {?{weekday: string, day: string, month: string, hour: string, minute: string}} null when absent or unparseable
+ */
+export function ukDayClockParts(value) {
+  const d = parseUtcInstant(value);
+  if (!d) return null;
+  const out = {};
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23', timeZone: UK_ZONE,
+  }).formatToParts(d).forEach((part) => {
+    if (part.type !== 'literal') out[part.type] = part.value;
+  });
+  if (out.hour === '24') out.hour = '00';
+  const { weekday, day, month, hour, minute } = out;
+  if ([weekday, day, month, hour, minute].some((v) => v == null)) return null;
+  return { weekday, day, month, hour, minute };
+}
+
+/**
  * Formats an instant as the UK day and clock a reader acts on: "Sun 4 Oct, 05:58".
  *
- * <p>`en-GB` puts its own comma between the weekday and the day ("Sun, 4 Oct, 05:58"); the first
- * is dropped so the phrase reads as one. The Rewind bar and the Operations Rewind view print the
- * moment the app is rendering as of in this form.
+ * <p>Joined from {@link ukDayClockParts} so the shape is the same on every browser. The Rewind bar and the
+ * Operations Rewind view print the moment the app is rendering as of in this form.
  *
  * @param {string|Date|null} value - a backend instant (bare or `Z`-suffixed), or a Date
  * @returns {string|null} e.g. "Sun 4 Oct, 05:58", or null when the instant is absent or unparseable
  */
 export function formatDayClockUk(value) {
-  const s = formatInstantUk(value, {
-    weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  return s == null ? null : s.replace(/^(\w{3}),/, '$1');
+  const p = ukDayClockParts(value);
+  return p == null ? null : `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute}`;
+}
+
+/**
+ * The UK weekday and clock of an instant: "Mon 09:00".
+ *
+ * @param {string|Date|null} value - a backend instant, or a Date
+ * @returns {string|null} the text, or null when absent or unparseable
+ */
+export function formatWeekdayClockUk(value) {
+  const p = ukDayClockParts(value);
+  return p == null ? null : `${p.weekday} ${p.hour}:${p.minute}`;
+}
+
+/**
+ * The UK 24-hour clock of an instant: "09:00".
+ *
+ * @param {string|Date|null} value - a backend instant, or a Date
+ * @returns {string|null} the text, or null when absent or unparseable
+ */
+export function formatClockPartsUk(value) {
+  const p = ukDayClockParts(value);
+  return p == null ? null : `${p.hour}:${p.minute}`;
 }
 
 /**
