@@ -11,7 +11,8 @@ import {
  *
  * <p>Style guide v1.4: the official level colour with the guide's ink, the level word always printed (never colour
  * alone), no Met Office logo, no triangle or weather glyph. An ISSUED warning at version 2.0 or later carries the
- * server's {@code updated} flag and is labelled "Updated". The chip is a link to the Met Office warnings page and
+ * server's {@code updated} flag and is labelled "Updated" in a small outlined tag of its own beside the chip (outside
+ * its colour and its link, never in the level colour; the chip's spoken name still ends ", Updated"). The chip is a link to the Met Office warnings page and
  * opens nothing of ours (the detail popup is a later phase); with no URL it is plain text.
  *
  * <p>⚠️ It is never drawn in the language of a rating: no stars, no verdict colours, no ramp. A warning never changes
@@ -25,25 +26,18 @@ import {
 export default function WarningChip({ warning, href = null }) {
   const label = warningLabel(warning);
   if (label == null) return null;
+  const updated = warning.updated === true;
   const classes = `inline-flex flex-wrap items-baseline gap-x-1.5 rounded px-1.5 py-0.5 font-mono text-[11px] `
     + `font-semibold leading-tight no-underline ${levelClasses(warning.level)}`;
   const body = (
     <>
       <span>{label}</span>
-      {warning.updated === true && (
-        <span data-testid="warning-chip-updated" className="font-bold uppercase tracking-wide">
-          <span className="sr-only">, </span>
-          Updated
-        </span>
-      )}
+      {updated && <span className="sr-only">, Updated</span>}
     </>
   );
-  if (!href) {
-    return (
-      <span data-testid="warning-chip" data-level={warning.level} className={classes}>{body}</span>
-    );
-  }
-  return (
+  const chip = !href ? (
+    <span data-testid="warning-chip" data-level={warning.level} className={classes}>{body}</span>
+  ) : (
     <a
       data-testid="warning-chip"
       data-level={warning.level}
@@ -56,6 +50,19 @@ export default function WarningChip({ warning, href = null }) {
       {body}
       <span className="sr-only">, Met Office Weather Warnings (opens in a new tab)</span>
     </a>
+  );
+  if (!updated) return chip;
+  return (
+    <span data-testid="warning-chip-wrap" className="inline-flex items-center gap-1.5">
+      {chip}
+      <span
+        data-testid="warning-chip-updated"
+        aria-hidden="true"
+        className="rounded border border-plex-text px-1 font-mono text-[9.5px] font-semibold uppercase leading-tight"
+      >
+        Updated
+      </span>
+    </span>
   );
 }
 
