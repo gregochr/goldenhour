@@ -18,8 +18,8 @@ function metres(val) {
 function Stat({ label, value, tone = '', testId }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] text-plex-text-secondary">{label}</p>
-      <p className={`font-mono text-[15px] ${tone || 'text-plex-text'}`} data-testid={testId}>{value}</p>
+      <p className="text-meta text-plex-text-secondary">{label}</p>
+      <p className={`font-mono text-read ${tone || 'text-plex-text'}`} data-testid={testId}>{value}</p>
     </div>
   );
 }
@@ -62,8 +62,8 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
       testIdPrefix="tide-panel-shell"
     >
       {isThin(row) && (
-        <div className="border-b border-plex-border bg-verdict-marginal/10 px-[18px] py-3 text-[13px] text-plex-text max-[639px]:px-4" role="note" data-testid="tide-thin-warning">
-          <p className="mb-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-verdict-marginal">Thin data</p>
+        <div className="border-b border-plex-border bg-verdict-marginal/10 px-[18px] py-3 text-ctl text-plex-text max-[639px]:px-4" role="note" data-testid="tide-thin-warning">
+          <p className="mb-0.5 font-mono text-kicker uppercase tracking-[0.12em] text-verdict-marginal">Thin data</p>
           {fmtCount(s.dataPoints)} readings
           {median != null ? `, against about ${fmtCount(median)} for its neighbours` : ''}. Percentiles here are less reliable.
         </div>
@@ -78,7 +78,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
           p95High={numOrNull(s.p95HighMetres)}
           testId="tide-panel-bar"
         />
-        <div className="mt-1 flex justify-between font-mono text-[11px] text-plex-text-secondary" data-testid="tide-panel-bar-labels">
+        <div className="mt-1 flex justify-between font-mono text-meta text-plex-text-secondary" data-testid="tide-panel-bar-labels">
           <span>{signedMetres(s.minLowMetres)}</span>
           <span>0</span>
           <span>{signedMetres(s.maxHighMetres)}</span>

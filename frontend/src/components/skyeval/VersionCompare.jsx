@@ -8,7 +8,7 @@ const ROW_GRID =
   'grid grid-cols-[150px_64px_18px_64px_78px_minmax(0,1fr)] items-start gap-2.5 max-[759px]:grid-cols-[minmax(0,1fr)_48px_48px_64px]';
 
 const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold';
+  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-meta focus-visible:outline-2 focus-visible:outline-plex-gold';
 const CHIP_ON = `${CHIP_BASE} border-[rgba(201,162,75,0.5)] bg-[rgba(201,162,75,0.12)] text-skyeval-version`;
 const CHIP_OFF = `${CHIP_BASE} border-plex-border bg-plex-panel text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text`;
 
@@ -35,7 +35,7 @@ export default function VersionCompare({ comparisons, now }) {
     <section className={CARD_CLASS} data-testid="sky-eval-compare">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Did a change make ratings worse?</h3>
-        <span className="font-mono text-[11px] text-plex-text-muted">runs on a version vs the last runs before it</span>
+        <span className="font-mono text-meta text-plex-text-muted">runs on a version vs the last runs before it</span>
         <span className="ml-auto flex flex-wrap gap-1.5">
           {comparisons.map((c) => (
             <button
@@ -53,12 +53,12 @@ export default function VersionCompare({ comparisons, now }) {
       </div>
 
       {current == null ? (
-        <p className="text-[13px] text-plex-text-muted" data-testid="sky-eval-compare-empty">
+        <p className="text-ctl text-plex-text-muted" data-testid="sky-eval-compare-empty">
           No version has runs both on it and before it yet.
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap items-baseline gap-2 text-[13px] text-plex-text-secondary" data-testid="sky-eval-compare-version">
+          <div className="flex flex-wrap items-baseline gap-2 text-ctl text-plex-text-secondary" data-testid="sky-eval-compare-version">
             <VersionTag shortSha={current.version.shortSha} />
             {current.version.message && <span>{current.version.message}</span>}
             {current.version.committedAt && (
@@ -66,7 +66,7 @@ export default function VersionCompare({ comparisons, now }) {
             )}
           </div>
           <div className="flex flex-col" data-testid="sky-eval-compare-rows">
-            <div className={`${ROW_GRID} font-mono text-[10px] font-medium uppercase tracking-widest text-plex-text-muted`}>
+            <div className={`${ROW_GRID} font-mono text-kicker font-medium uppercase tracking-widest text-plex-text-muted`}>
               <span>Model</span>
               <span className="text-right">Before</span>
               <span className="max-[759px]:hidden" />
@@ -77,7 +77,7 @@ export default function VersionCompare({ comparisons, now }) {
             {current.rows.map((r) => (
               <div
                 key={r.model}
-                className={`${ROW_GRID} border-t border-plex-border px-1 py-[9px] text-[13px] ${r.notRun ? 'text-plex-text-muted' : ''}`}
+                className={`${ROW_GRID} border-t border-plex-border px-1 py-[9px] text-ctl ${r.notRun ? 'text-plex-text-muted' : ''}`}
                 data-testid={`sky-eval-compare-row-${r.model}`}
               >
                 <span className="flex flex-wrap items-center gap-[7px] font-medium">
@@ -86,25 +86,25 @@ export default function VersionCompare({ comparisons, now }) {
                 </span>
                 {r.notRun ? (
                   <>
-                    <span className="text-right font-mono text-[12.5px]">{'—'}</span>
+                    <span className="text-right font-mono text-row">{'—'}</span>
                     <span className="max-[759px]:hidden" />
-                    <span className="text-right font-mono text-[12.5px]">{'—'}</span>
+                    <span className="text-right font-mono text-row">{'—'}</span>
                     <span />
                     <span className="text-xs max-[759px]:col-span-full" data-testid="sky-eval-compare-notrun">Not run on this version</span>
                   </>
                 ) : (
                   <>
-                    <span className="text-right font-mono text-[12.5px]">{formatPct(r.beforePct)}</span>
+                    <span className="text-right font-mono text-row">{formatPct(r.beforePct)}</span>
                     <span className="text-plex-text-muted max-[759px]:hidden">{'→'}</span>
-                    <span className="text-right font-mono text-[12.5px]">{formatPct(r.afterPct)}</span>
+                    <span className="text-right font-mono text-row">{formatPct(r.afterPct)}</span>
                     <span
-                      className={`text-right font-mono text-[12.5px] ${CHANGE_TEXT[changeTone(r.deltaPts)]}`}
+                      className={`text-right font-mono text-row ${CHANGE_TEXT[changeTone(r.deltaPts)]}`}
                       data-testid="sky-eval-compare-change"
                       data-tone={changeTone(r.deltaPts)}
                     >
                       {formatPts(r.deltaPts)}
                     </span>
-                    <span className="flex flex-col gap-0.5 font-mono text-[11.5px] text-plex-text-secondary max-[759px]:col-span-full">
+                    <span className="flex flex-col gap-0.5 font-mono text-row text-plex-text-secondary max-[759px]:col-span-full">
                       {r.moved.length === 0 ? (
                         <span className="text-plex-text-muted">No fixture moved by 20 pts or more</span>
                       ) : r.moved.map((mv) => (

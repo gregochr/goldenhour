@@ -164,7 +164,7 @@ export default function TravelRangePanel({
         />
       </PanelSection>
       <PanelSection label="Effect" testId="travel-panel-effect">
-        <p className="text-[13px] text-plex-text-secondary">
+        <p className="text-ctl text-plex-text-secondary">
           This week shows these as Away. No forecast is generated for them, so nothing is rated.
         </p>
       </PanelSection>
@@ -177,8 +177,8 @@ export default function TravelRangePanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
-            <p id={removeHeadingId} className="text-[13px] text-plex-text">Remove range</p>
-            <p className="mt-0.5 text-[12px] text-plex-text-secondary">These days are forecast again from the next run.</p>
+            <p id={removeHeadingId} className="text-ctl text-plex-text">Remove range</p>
+            <p className="mt-0.5 text-row text-plex-text-secondary">These days are forecast again from the next run.</p>
           </div>
           <button
             type="button"

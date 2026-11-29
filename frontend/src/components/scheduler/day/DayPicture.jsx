@@ -66,7 +66,7 @@ function RowLabel({ row, label, heightClass, onSelect, selected, dimmed, describ
       onClick={(event) => onSelect(row.jobKey, event.currentTarget)}
       onKeyDown={onKeyDown}
       {...tip}
-      className={`flex ${heightClass} cursor-pointer items-center gap-1 truncate pr-2 text-[13px] text-plex-text hover:text-plex-gold-light focus-visible:outline-2 focus-visible:outline-plex-gold ${
+      className={`flex ${heightClass} cursor-pointer items-center gap-1 truncate pr-2 text-ctl text-plex-text hover:text-plex-gold-light focus-visible:outline-2 focus-visible:outline-plex-gold ${
         selected ? 'bg-skyeval-version/10' : ''
       } ${dimmed ? 'opacity-25' : ''}`}
       data-testid={`scheduler-row-${row.jobKey}`}
@@ -228,7 +228,7 @@ export default function DayPicture({
           ))}
           {hasRepeating && (
             <div
-              className="flex h-6 items-end pb-1 font-mono text-[10px] tracking-wider text-plex-text-muted"
+              className="flex h-6 items-end pb-1 font-mono text-kicker tracking-wider text-plex-text-muted"
               data-testid="scheduler-day-repeating-divider"
             >
               REPEATING THROUGH THE DAY
@@ -274,7 +274,7 @@ export default function DayPicture({
                     x={xOf(line.ms)}
                     y={height - 6}
                     textAnchor={i === 0 ? 'start' : i === grid.length - 1 ? 'end' : 'middle'}
-                    className="fill-plex-text-muted font-mono text-[10px]"
+                    className="fill-plex-text-muted font-mono text-kicker"
                     data-testid={`scheduler-day-grid-${line.label}`}
                   >
                     {line.label}
@@ -284,7 +284,7 @@ export default function DayPicture({
               {sunrise != null && onAxis(sunrise, axis) && (
                 <g data-testid="scheduler-day-sunrise">
                   <line x1={xOf(sunrise)} x2={xOf(sunrise)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-skyeval-version/60" />
-                  <text x={xOf(sunrise)} y={TOP_PAD - 18} textAnchor="middle" className="fill-skyeval-version font-mono text-[10px]">
+                  <text x={xOf(sunrise)} y={TOP_PAD - 18} textAnchor="middle" className="fill-skyeval-version font-mono text-kicker">
                     {`Sunrise ${formatClock(day.sunrise)}`}
                   </text>
                 </g>
@@ -292,7 +292,7 @@ export default function DayPicture({
               {sunset != null && onAxis(sunset, axis) && (
                 <g data-testid="scheduler-day-sunset">
                   <line x1={xOf(sunset)} x2={xOf(sunset)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-plex-coral/60" />
-                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-plex-coral font-mono text-[10px]">
+                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-plex-coral font-mono text-kicker">
                     {`Sunset ${formatClock(day.sunset)}`}
                   </text>
                 </g>
@@ -342,7 +342,7 @@ export default function DayPicture({
                       />
                     ))}
                     {shown.length === 0 && wouldBe.length === 0 && row.paused && (
-                      <text x={8} y={cy + 4} className="fill-plex-text-muted text-[11px]" data-testid={`scheduler-paused-${row.jobKey}`}>
+                      <text x={8} y={cy + 4} className="fill-plex-text-muted text-meta" data-testid={`scheduler-paused-${row.jobKey}`}>
                         Paused
                       </text>
                     )}
@@ -441,7 +441,7 @@ export default function DayPicture({
             {showNow && (
               <g data-testid="scheduler-day-now">
                 <line x1={xOf(nowMs)} x2={xOf(nowMs)} y1={TOP_PAD - 6} y2={plotBottom} strokeWidth="1.5" className="stroke-tide" />
-                <text x={xOf(nowMs) + 4} y={plotBottom - 2} className="fill-tide font-mono text-[10px]">
+                <text x={xOf(nowMs) + 4} y={plotBottom - 2} className="fill-tide font-mono text-kicker">
                   {`Now ${formatClock(new Date(nowMs).toISOString())}`}
                 </text>
               </g>

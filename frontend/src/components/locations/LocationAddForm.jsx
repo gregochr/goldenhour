@@ -33,7 +33,7 @@ function Detected({ enriching, data }) {
   if (!data) return null;
   return (
     <div data-testid="enrichment-panel">
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-plex-text-muted">Auto-detected</p>
+      <p className="mb-2 font-mono text-kicker uppercase tracking-[0.18em] text-plex-text-muted">Auto-detected</p>
       <KvList
         items={[
           { label: 'Elevation', value: found(data.elevationMetres, ' m'), mono: true, testId: 'enrichment-elevation' },
@@ -147,7 +147,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
 
               {form.geocodeResult && (
                 <div className="rounded-md border border-plex-border bg-plex-surface-light px-3 py-2" data-testid="location-geocode-result">
-                  <p className="font-mono text-[12.5px] text-plex-text">
+                  <p className="font-mono text-row text-plex-text">
                     {form.geocodeResult.lat.toFixed(4)}, {form.geocodeResult.lon.toFixed(4)}
                   </p>
                   <p className="mt-0.5 text-xs text-plex-text-secondary">{form.geocodeResult.displayName}</p>

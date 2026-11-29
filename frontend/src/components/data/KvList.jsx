@@ -11,14 +11,14 @@ import PropTypes from 'prop-types';
  */
 export default function KvList({ items, testId = undefined }) {
   return (
-    <dl className="grid grid-cols-[minmax(88px,120px)_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]" data-testid={testId}>
+    <dl className="grid grid-cols-[minmax(88px,120px)_minmax(0,1fr)] gap-x-3 gap-y-2 text-ctl" data-testid={testId}>
       {items.map((item) => {
         const empty = item.value == null || item.value === '';
         return (
           <div key={item.label} className="contents">
             <dt className="text-plex-text-secondary">{item.label}</dt>
             <dd
-              className={`min-w-0 break-words text-plex-text ${item.mono ? 'font-mono text-[12.5px]' : ''}`}
+              className={`min-w-0 break-words text-plex-text ${item.mono ? 'font-mono text-row' : ''}`}
               data-testid={item.testId}
             >
               {empty ? '—' : item.value}

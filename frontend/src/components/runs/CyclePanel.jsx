@@ -30,9 +30,9 @@ function WaitingBox({ detail, fetchedAt }) {
   return (
     <div className="border-b border-plex-border px-[18px] py-3 max-[639px]:px-4">
       <div className="rounded-lg border border-tide/40 bg-tide/10 px-3 py-2.5" data-testid="pipeline-run-detail-waiting">
-        <p className="break-words text-[13px] font-semibold text-plex-text">{heading}</p>
+        <p className="break-words text-ctl font-semibold text-plex-text">{heading}</p>
         {waiting.length > 0 && (
-          <p className="mt-0.5 break-words text-[12.5px] text-plex-text-secondary [overflow-wrap:anywhere]">
+          <p className="mt-0.5 break-words text-row text-plex-text-secondary [overflow-wrap:anywhere]">
             {waitingDetail(waiting, submittedAt, fetchedAt)}
           </p>
         )}
@@ -53,10 +53,10 @@ function FailureBox({ run }) {
         className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-plex-coral/50 bg-plex-coral/10' : 'border-verdict-marginal/50 bg-verdict-marginal/10'}`}
         data-testid={failed ? 'pipeline-run-detail-failure' : 'pipeline-run-detail-degraded'}
       >
-        <p className={`text-[11px] font-semibold uppercase tracking-wider ${failed ? 'text-plex-coral' : 'text-verdict-marginal'}`}>
+        <p className={`text-meta font-semibold uppercase tracking-wider ${failed ? 'text-plex-coral' : 'text-verdict-marginal'}`}>
           {failed ? 'Failed' : 'Degraded'}
         </p>
-        <p className="mt-0.5 break-words text-[13px] text-plex-text [overflow-wrap:anywhere]">{run.failureReason}</p>
+        <p className="mt-0.5 break-words text-ctl text-plex-text [overflow-wrap:anywhere]">{run.failureReason}</p>
       </div>
     </div>
   );
@@ -159,7 +159,7 @@ export default function CyclePanel({
       )}
     >
       {error && (
-        <p className="border-b border-plex-border px-[18px] py-2 text-[12.5px] text-plex-coral max-[639px]:px-4" data-testid="cycle-panel-error">
+        <p className="border-b border-plex-border px-[18px] py-2 text-row text-plex-coral max-[639px]:px-4" data-testid="cycle-panel-error">
           {error}
         </p>
       )}

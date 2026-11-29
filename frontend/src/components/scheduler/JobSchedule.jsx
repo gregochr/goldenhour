@@ -176,7 +176,7 @@ export default function JobSchedule({
   let body;
   if (!recognised) {
     body = (
-      <p className="text-[13px] text-verdict-marginal" data-testid={`unrecognised-${job.jobKey}`}>
+      <p className="text-ctl text-verdict-marginal" data-testid={`unrecognised-${job.jobKey}`}>
         Unrecognised schedule type: {job.scheduleType || '(none)'}. This job cannot be edited here.
       </p>
     );
@@ -214,7 +214,7 @@ export default function JobSchedule({
         testId: `solar-fallback-${job.jobKey}`,
         value: (
           <>
-            <span className="font-mono text-[12.5px]">{job.cronExpression}</span> (UTC){' '}
+            <span className="font-mono text-row">{job.cronExpression}</span> (UTC){' '}
             <span className="text-plex-text-secondary">{describeCron(job.cronExpression)}</span>
           </>
         ),
@@ -224,7 +224,7 @@ export default function JobSchedule({
         label: 'Schedule',
         value: (
           <>
-            <span className="font-mono text-[12.5px]">{job.cronExpression}</span>{' '}
+            <span className="font-mono text-row">{job.cronExpression}</span>{' '}
             <span className="text-plex-text-secondary">{describeCron(job.cronExpression, job.timeZone)}</span>
           </>
         ),

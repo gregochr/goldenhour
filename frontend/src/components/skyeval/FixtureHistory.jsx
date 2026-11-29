@@ -28,7 +28,7 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
   if (geo.points.length === 0) {
     return (
       <p
-        className="sticky left-0 py-2 font-mono text-[11.5px] text-plex-text-muted"
+        className="sticky left-0 py-2 font-mono text-row text-plex-text-muted"
         data-testid={`sky-eval-fixture-history-${fixture.name}`}
       >
         Not yet scored on {modelLabel(model)}.
@@ -51,19 +51,19 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
           x={geo.band.x} y={geo.band.y} width={geo.band.width} height={geo.band.height}
           fill={CELL_FILL.inband} fillOpacity="0.12" data-testid="sky-eval-history-band"
         />
-        <text x={HISTORY.left + 4} y={geo.band.y + 11} className="fill-verdict-go font-mono text-[10px]">
+        <text x={HISTORY.left + 4} y={geo.band.y + 11} className="fill-verdict-go font-mono text-kicker">
           band {fixture.bandLo}{'–'}{fixture.bandHi}
         </text>
         {HISTORY_TICKS.map((v) => (
           <g key={v}>
             <line x1={HISTORY.left} y1={historyY(v)} x2={plotRight} y2={historyY(v)} stroke="rgba(242,231,211,0.05)" />
-            <text x={HISTORY.left - 6} y={historyY(v) + 3} textAnchor="end" className="fill-plex-text-muted font-mono text-[10px]">{v}</text>
+            <text x={HISTORY.left - 6} y={historyY(v) + 3} textAnchor="end" className="fill-plex-text-muted font-mono text-kicker">{v}</text>
           </g>
         ))}
         {geo.markers.map((mk) => (
           <g key={mk.sha} data-testid="sky-eval-history-version-line">
             <line x1={mk.x} y1={HISTORY.top - 6} x2={mk.x} y2={plotBottom} stroke="rgba(235,217,168,0.3)" strokeDasharray="2 3" />
-            <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version font-mono text-[10px]">
+            <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version font-mono text-kicker">
               <title>{mk.title}</title>
               {mk.label}
             </text>
@@ -82,12 +82,12 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
           </g>
         ))}
         {geo.ticks.map((t) => (
-          <text key={t.x} x={t.x} y={HISTORY.height - 6} textAnchor={t.anchor} className="fill-plex-text-muted font-mono text-[10px]">
+          <text key={t.x} x={t.x} y={HISTORY.height - 6} textAnchor={t.anchor} className="fill-plex-text-muted font-mono text-kicker">
             {t.label}
           </text>
         ))}
       </svg>
-      <p className="font-mono text-[11px] text-plex-text-muted">
+      <p className="font-mono text-meta text-plex-text-muted">
         Dot = mean rating across the run{'’'}s repeats, line = lowest to highest. {modelLabel(model)} on {fixture.name}.
       </p>
     </div>

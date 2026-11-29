@@ -26,7 +26,7 @@ function BatchRowBody({ batch, chevron }) {
       <span className="min-w-0">
         <span className="flex min-w-0 items-center gap-2">
           <span
-            className="min-w-0 break-all font-mono text-[12.5px] font-semibold text-plex-text"
+            className="min-w-0 break-all font-mono text-row font-semibold text-plex-text"
             title={batch.anthropicBatchId}
             data-testid={`cycle-batch-id-${batch.id}`}
           >
@@ -34,7 +34,7 @@ function BatchRowBody({ batch, chevron }) {
           </span>
           {batch.retry && (
             <span
-              className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px font-mono text-[9.5px] tracking-wide text-plex-text-secondary"
+              className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px font-mono text-kicker tracking-wide text-plex-text-secondary"
               title="Retry of transient failures from this cycle's precursor batch(es)"
               data-testid={`pipeline-batch-retry-badge-${batch.id}`}
             >
@@ -42,7 +42,7 @@ function BatchRowBody({ batch, chevron }) {
             </span>
           )}
         </span>
-        <span className="mt-0.5 block break-words text-[12px] text-plex-text-secondary" data-testid={`cycle-batch-line-${batch.id}`}>
+        <span className="mt-0.5 block break-words text-row text-plex-text-secondary" data-testid={`cycle-batch-line-${batch.id}`}>
           {batchLine(batch)}
         </span>
       </span>
@@ -70,13 +70,13 @@ export default function CycleBatches({ batches, onOpen }) {
       label="Batches"
       testId="cycle-batches"
       action={batches.length > 0 ? (
-        <span className="font-mono text-[11.5px] text-plex-text-muted" data-testid="cycle-batches-meta">
+        <span className="font-mono text-row text-plex-text-muted" data-testid="cycle-batches-meta">
           {batches.length} {'·'} {totalRequests(batches)} requests
         </span>
       ) : null}
     >
       {batches.length === 0 ? (
-        <p className="text-[13px] text-plex-text-muted" data-testid="pipeline-no-batches">
+        <p className="text-ctl text-plex-text-muted" data-testid="pipeline-no-batches">
           No batches were submitted. The cycle went straight to the briefing.
         </p>
       ) : (

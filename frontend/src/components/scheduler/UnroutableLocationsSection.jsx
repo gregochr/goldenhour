@@ -21,7 +21,7 @@ export default function UnroutableLocationsSection() {
       testId="scheduler-panel-unroutable"
       action={(
         <span
-          className="rounded-full bg-verdict-marginal/15 px-2 py-px font-mono text-[11px] text-plex-text"
+          className="rounded-full bg-verdict-marginal/15 px-2 py-px font-mono text-meta text-plex-text"
           data-testid="scheduler-panel-unroutable-count"
         >
           {rows.length}
@@ -30,7 +30,7 @@ export default function UnroutableLocationsSection() {
     >
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
-          <li key={row.locationId} className="text-[13px]" data-testid={`unroutable-${row.locationId}`}>
+          <li key={row.locationId} className="text-ctl" data-testid={`unroutable-${row.locationId}`}>
             <a
               href={`#manage/locations/${row.locationId}`}
               className={LINK_CLASS}

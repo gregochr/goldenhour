@@ -39,7 +39,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
   ].filter(Boolean).join(' · ');
   return (
     <div
-      className="rounded-[10px] border border-tide/40 bg-tide/10 px-4 py-3 max-[639px]:px-3"
+      className="rounded-ctl border border-tide/40 bg-tide/10 px-4 py-3 max-[639px]:px-3"
       data-testid="runs-live-strip"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -48,15 +48,15 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
           aria-hidden="true"
           data-testid="runs-live-pulse"
         />
-        <span className="text-[13px] font-semibold text-plex-text" data-testid="runs-live-title">
+        <span className="text-ctl font-semibold text-plex-text" data-testid="runs-live-title">
           {cycleName(run, item)} is running
         </span>
-        <span className="font-mono text-[12px] text-plex-text-secondary" data-testid="runs-live-meta">
+        <span className="font-mono text-row text-plex-text-secondary" data-testid="runs-live-meta">
           Cycle #{run.id} {'·'} started {formatClockUk(run.triggerTime)}
         </span>
         <button
           type="button"
-          className="ml-auto rounded px-2 text-[13px] font-medium text-plex-text hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="ml-auto rounded px-2 text-ctl font-medium text-plex-text hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
           onClick={onOpen}
           aria-label={`Open ${cycleName(run, item)}`}
           data-testid="runs-live-open"
@@ -69,7 +69,8 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
           <div key={`${p.phase}-${p.sequenceOrder}`} className="min-w-0 flex-1">
             <div className={`h-1 rounded-full ${segmentClass(p.status)}`} data-testid={`runs-live-seg-${p.phase}`} />
             <span
-              className={`mt-1 block whitespace-nowrap font-mono text-[10.5px] tracking-tight max-[639px]:text-[9px] ${p.status === 'RUNNING' ? 'text-tide' : 'text-plex-text-muted'}`}
+              className={`mt-1 block truncate whitespace-nowrap font-mono text-meta tracking-tight max-[639px]:text-kicker ${p.status === 'RUNNING' ? 'text-tide' : 'text-plex-text-muted'}`}
+              title={phaseLabel(p.phase)}
             >
               {phaseShort(p.phase)}
             </span>
@@ -77,7 +78,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
         ))}
       </div>
       {line && (
-        <p className="mt-2 break-words text-[12.5px] text-plex-text-secondary" data-testid="runs-live-line">{line}</p>
+        <p className="mt-2 break-words text-row text-plex-text-secondary" data-testid="runs-live-line">{line}</p>
       )}
     </div>
   );

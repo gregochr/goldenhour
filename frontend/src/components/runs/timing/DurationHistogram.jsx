@@ -39,8 +39,8 @@ export default function DurationHistogram({ timing }) {
   const what = measure === 'ready' ? 'start to answers ready' : 'run duration';
   const heading = (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h3 className="text-[13px] font-semibold text-plex-text" data-testid="runs-hist-title">How long {typeLabel} takes</h3>
-      <span className="font-mono text-[11px] text-plex-text-secondary">
+      <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-hist-title">How long {typeLabel} takes</h3>
+      <span className="font-mono text-meta text-plex-text-secondary">
         {what} {'·'} each bar counts runs {'·'} curve is the smoothed shape
       </span>
     </div>
@@ -49,7 +49,7 @@ export default function DurationHistogram({ timing }) {
     return (
       <section className={CARD} data-testid="runs-hist-card">
         {heading}
-        <p className="mt-4 text-[13px] text-plex-text-secondary" data-testid="runs-hist-empty">
+        <p className="mt-4 text-ctl text-plex-text-secondary" data-testid="runs-hist-empty">
           No runs measured in this range.
         </p>
       </section>
@@ -147,7 +147,7 @@ export default function DurationHistogram({ timing }) {
         </svg>
       </div>
       {stats.skewed && (
-        <p className="text-[12px] text-plex-text-secondary" data-testid="runs-hist-skew">
+        <p className="text-row text-plex-text-secondary" data-testid="runs-hist-skew">
           The shape leans right: most runs land near the median, a minority take much longer. The 9-in-10 line is the safer number to plan around.
         </p>
       )}

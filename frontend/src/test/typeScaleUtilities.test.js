@@ -66,4 +66,34 @@ describe('the type and radius scale as Tailwind utilities', () => {
       expect(CSS).toMatch(new RegExp(`--r-${name}: ${px};`));
     }
   });
+
+  // U6: Tailwind's own names, remapped onto the scale so ~700 call sites needed no edit.
+  it('remaps text-xs to 12.5px with a unitless 16/12.5 leading (16px on the element)', async () => {
+    const css = await build(['text-xs']);
+    expect(css).toContain('--text-xs: 12.5px;');
+    expect(css).toContain('--text-xs--line-height: calc(16 / 12.5);');
+    expect(rule(css, '.text-xs')).toBe(
+      'font-size: var(--text-xs); line-height: var(--tw-leading, var(--text-xs--line-height));',
+    );
+  });
+
+  it('remaps rounded-md/lg/xl/2xl onto the control and panel radii', async () => {
+    const css = await build(['rounded-md', 'rounded-lg', 'rounded-xl', 'rounded-2xl', 'rounded-t-2xl']);
+    expect(css).toContain('--radius-md: var(--r-ctl);');
+    expect(css).toContain('--radius-lg: var(--r-ctl);');
+    expect(css).toContain('--radius-xl: var(--r-panel);');
+    expect(css).toContain('--radius-2xl: var(--r-panel);');
+    expect(rule(css, '.rounded-lg')).toBe('border-radius: var(--radius-lg);');
+    expect(rule(css, '.rounded-t-2xl')).toBe(
+      'border-top-left-radius: var(--radius-2xl); border-top-right-radius: var(--radius-2xl);',
+    );
+  });
+
+  it('leaves the names that already sit on the scale as Tailwind defines them', async () => {
+    const css = await build(['text-sm', 'text-base', 'rounded', 'rounded-sm']);
+    expect(css).toContain('--text-sm: 0.875rem;');
+    expect(css).toContain('--text-base: 1rem;');
+    expect(css).toContain('--radius-sm: 0.25rem;');
+    expect(rule(css, '.rounded')).toBe('border-radius: 0.25rem;');
+  });
 });

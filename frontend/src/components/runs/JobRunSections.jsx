@@ -46,9 +46,9 @@ function serviceLabel(service) {
 function Cost({ microDollars, rate }) {
   return (
     <>
-      <span className="font-mono text-[12.5px] text-plex-text">{formatCostGbp(microDollars, rate)}</span>
+      <span className="font-mono text-row text-plex-text">{formatCostGbp(microDollars, rate)}</span>
       {microDollars > 0 && (
-        <span className="ml-1.5 font-mono text-[11px] text-plex-text-muted">{formatCostUsd(microDollars)}</span>
+        <span className="ml-1.5 font-mono text-meta text-plex-text-muted">{formatCostUsd(microDollars)}</span>
       )}
     </>
   );
@@ -61,7 +61,7 @@ function ServiceRow({ stats, rate }) {
   const failRate = stats.count > 0 ? stats.errorCount / stats.count : 0;
   const failTone = failRate < 0.05 ? 'text-verdict-marginal' : 'text-plex-coral';
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-plex-border/60 py-2.5 text-[13px] last:border-b-0" data-testid={`job-run-service-${stats.service}`}>
+    <div className="flex items-start justify-between gap-3 border-b border-plex-border/60 py-2.5 text-ctl last:border-b-0" data-testid={`job-run-service-${stats.service}`}>
       <div className="min-w-0">
         <p className="font-medium text-plex-text">{serviceLabel(stats.service)}</p>
         <p className="mt-0.5 text-xs text-plex-text-muted">
@@ -93,7 +93,7 @@ function BatchRow({ summary, rate }) {
   const status = batchStatusView(summary.status);
   const hasTokens = summary.totalInputTokens > 0 || summary.totalOutputTokens > 0;
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-plex-border/60 py-2.5 text-[13px]" data-testid="job-run-batch-row">
+    <div className="flex items-start justify-between gap-3 border-b border-plex-border/60 py-2.5 text-ctl" data-testid="job-run-batch-row">
       <div className="min-w-0">
         <p className="font-medium text-plex-text">Anthropic {'·'} batch</p>
         <p className="mt-0.5 text-xs text-plex-text-muted">
@@ -164,10 +164,10 @@ export function CallsSection({ apiCalls, batchSummary, rate = null, loading, err
       {stats.map((s) => <ServiceRow key={s.service} stats={s} rate={rate} />)}
       {total > 0 && (
         <div className="mt-2.5 flex items-center justify-between border-t border-plex-border pt-2.5" data-testid="job-run-total-cost">
-          <span className="text-[13px] font-medium text-plex-text">Total cost</span>
+          <span className="text-ctl font-medium text-plex-text">Total cost</span>
           <span className="text-right">
             <span className="font-mono text-base font-semibold text-plex-text">{formatCostGbp(total, rate)}</span>
-            <span className="block font-mono text-[11px] text-plex-text-muted">{formatCostUsd(total)}</span>
+            <span className="block font-mono text-meta text-plex-text-muted">{formatCostUsd(total)}</span>
           </span>
         </div>
       )}
@@ -194,7 +194,7 @@ export function EvaluationsSection({ rows }) {
   if (rows.length === 0) return null;
   return (
     <PanelSection label="Evaluations" testId="job-run-evaluations">
-      <table className="w-full text-left text-[13px]">
+      <table className="w-full text-left text-ctl">
         <thead>
           <tr className="text-xs text-plex-text-muted">
             <th scope="col" className="pb-1.5 pr-2 font-normal">Date</th>
@@ -206,10 +206,10 @@ export function EvaluationsSection({ rows }) {
         <tbody>
           {rows.map((row) => (
             <tr key={`${row.date}|${row.event}|${row.model}`} className="border-t border-plex-border/60">
-              <td className="py-1.5 pr-2 font-mono text-[12.5px] text-plex-text">{row.date}</td>
+              <td className="py-1.5 pr-2 font-mono text-row text-plex-text">{row.date}</td>
               <td className="py-1.5 pr-2 text-plex-text">{row.event}</td>
               <td className="py-1.5 pr-2 text-plex-text">{modelLabel(row.model)}</td>
-              <td className="py-1.5 text-right font-mono text-[12.5px] text-plex-text">{row.count}</td>
+              <td className="py-1.5 text-right font-mono text-row text-plex-text">{row.count}</td>
             </tr>
           ))}
         </tbody>
@@ -236,11 +236,11 @@ function Disclosure({ id, label, count, children }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-9 w-full cursor-pointer items-center gap-2 py-2 text-left text-[13px] text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+        className="flex min-h-9 w-full cursor-pointer items-center gap-2 py-2 text-left text-ctl text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
         data-testid={`diagnostics-${id}-toggle`}
       >
         <span className="min-w-0 flex-1">{label}</span>
-        <span className="font-mono text-[12.5px] text-plex-text-secondary">{count}</span>
+        <span className="font-mono text-row text-plex-text-secondary">{count}</span>
         <Chevron open={open} variant="tree" className="text-plex-text-muted" />
       </button>
       {open && <div className="pb-2.5">{children}</div>}

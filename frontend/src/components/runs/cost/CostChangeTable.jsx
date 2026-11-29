@@ -65,9 +65,9 @@ Sparkline.propTypes = {
 /** The change cell: "+£7.10" with its percent beneath. */
 function Change({ delta, percent, testId }) {
   return (
-    <span className={`text-right font-mono text-[12.5px] ${deltaClass(delta)}`} data-testid={testId}>
+    <span className={`text-right font-mono text-row ${deltaClass(delta)}`} data-testid={testId}>
       {signedGbp(delta)}
-      <small className="block text-[10px] text-plex-text-muted">{percent == null ? '' : signedPercent(percent)}</small>
+      <small className="block text-kicker text-plex-text-muted">{percent == null ? '' : signedPercent(percent)}</small>
     </span>
   );
 }
@@ -139,11 +139,11 @@ function TestingRows({ data, allTime }) {
   const subtotalCell = 'font-mono font-normal text-plex-text-secondary';
   return (
     <>
-      <div className={`${grid} border-b border-plex-border/60 py-2.5 text-[12.5px]`} role="row" data-testid="runs-cost-app-subtotal">
+      <div className={`${grid} border-b border-plex-border/60 py-2.5 text-row`} role="row" data-testid="runs-cost-app-subtotal">
         <span role="cell" className={subtotalCell}>App subtotal</span>
         <span role="cell" className="text-right font-mono" data-testid="runs-cost-app-subtotal-last">
           {formatGbp(totals.lastGbp)}
-          {appIncomplete && <small className="block text-[10px] text-verdict-marginal">so far</small>}
+          {appIncomplete && <small className="block text-kicker text-verdict-marginal">so far</small>}
         </span>
         {!allTime && (
           <>
@@ -155,58 +155,58 @@ function TestingRows({ data, allTime }) {
         <span role="cell" className="@max-[640px]:hidden" />
       </div>
       <div className={`${grid} border-b border-dashed border-plex-border-light pb-1.5 pt-4`} role="row" data-testid="runs-cost-testing-group">
-        <span role="cell" className="col-span-full font-mono text-[10px] uppercase tracking-[0.14em] text-plex-text-muted">
+        <span role="cell" className="col-span-full font-mono text-kicker uppercase tracking-[0.14em] text-plex-text-muted">
           Testing {'·'} CI tests
         </span>
       </div>
       {testing.types.map((row) => {
         const key = row.suite.toLowerCase();
         return (
-          <div key={row.suite} className={`${grid} border-b border-plex-border/60 py-2.5 text-[12.5px]`} role="row" data-testid={`runs-cost-testing-row-${key}`}>
+          <div key={row.suite} className={`${grid} border-b border-plex-border/60 py-2.5 text-row`} role="row" data-testid={`runs-cost-testing-row-${key}`}>
             <span role="cell" className="flex min-w-0 items-center gap-2">
               <i className={`size-2.5 shrink-0 rounded-xs ${TEST_SWATCH[row.suite]}`} aria-hidden="true" />
               <span className="min-w-0 font-semibold text-plex-text">{row.label}</span>
             </span>
             <span role="cell" className="text-right font-mono" data-testid={`runs-cost-testing-row-${key}-last`}>
               {formatGbp(row.lastGbp)}
-              {row.costComplete === false && <small className="block text-[10px] text-verdict-marginal">so far</small>}
+              {row.costComplete === false && <small className="block text-kicker text-verdict-marginal">so far</small>}
               {allTime && row.unknownRuns > 0 && (
-                <small className="block text-[10px] text-plex-text-muted" data-testid={`runs-cost-testing-row-${key}-unknown`}>{row.unknownRuns} usage unknown</small>
+                <small className="block text-kicker text-plex-text-muted" data-testid={`runs-cost-testing-row-${key}-unknown`}>{row.unknownRuns} usage unknown</small>
               )}
             </span>
             {!allTime && (
               <>
                 <span role="cell" className="text-right font-mono text-plex-text-secondary @max-[640px]:hidden">{formatGbp(row.priorGbp)}</span>
                 <span role="cell" className="text-right"><Change delta={row.deltaGbp} percent={row.deltaPercent} testId={`runs-cost-testing-row-${key}-change`} /></span>
-                <span role="cell" className="text-[12px] text-plex-text-secondary @max-[640px]:hidden" data-testid={`runs-cost-testing-row-${key}-why`}>{testingWhyText(row)}</span>
+                <span role="cell" className="text-row text-plex-text-secondary @max-[640px]:hidden" data-testid={`runs-cost-testing-row-${key}-why`}>{testingWhyText(row)}</span>
               </>
             )}
             <span role="cell" className="@max-[640px]:hidden"><TestingSparkline values={testingSeries(data, row.suite)} suite={row.suite} allTime={allTime} /></span>
           </div>
         );
       })}
-      <div className={`${grid} border-b border-plex-border/60 py-2.5 text-[12.5px]`} role="row" data-testid="runs-cost-testing-subtotal">
+      <div className={`${grid} border-b border-plex-border/60 py-2.5 text-row`} role="row" data-testid="runs-cost-testing-subtotal">
         <span role="cell" className={subtotalCell}>Testing subtotal</span>
         <span role="cell" className="text-right font-mono" data-testid="runs-cost-testing-subtotal-last">
           {formatGbp(testing.totals.lastGbp)}
-          {testingIncomplete && <small className="block text-[10px] text-verdict-marginal">so far</small>}
+          {testingIncomplete && <small className="block text-kicker text-verdict-marginal">so far</small>}
         </span>
         {!allTime && (
           <>
             <span role="cell" className="text-right font-mono text-plex-text-secondary @max-[640px]:hidden">{formatGbp(testing.totals.priorGbp)}</span>
             <span role="cell" className="text-right"><Change delta={testing.totals.deltaGbp} percent={testing.totals.deltaPercent} testId="runs-cost-testing-subtotal-change" /></span>
-            <span role="cell" className="text-[12px] text-plex-text-secondary @max-[640px]:hidden">the CI key has its own spend cap</span>
+            <span role="cell" className="text-row text-plex-text-secondary @max-[640px]:hidden">the CI key has its own spend cap</span>
           </>
         )}
-        <span role="cell" className="text-[12px] text-plex-text-secondary @max-[640px]:hidden">
+        <span role="cell" className="text-row text-plex-text-secondary @max-[640px]:hidden">
           {allTime ? 'the CI key has its own spend cap' : ''}
         </span>
       </div>
-      <div className={`${grid} py-2.5 text-[12.5px] font-semibold`} role="row" data-testid="runs-cost-total">
+      <div className={`${grid} py-2.5 text-row font-semibold`} role="row" data-testid="runs-cost-total">
         <span role="cell">Total</span>
         <span role="cell" className="text-right font-mono" data-testid="runs-cost-total-last">
           {formatGbp(combined.lastGbp)}
-          {(appIncomplete || testingIncomplete) && <small className="block text-[10px] font-normal text-verdict-marginal">so far</small>}
+          {(appIncomplete || testingIncomplete) && <small className="block text-kicker font-normal text-verdict-marginal">so far</small>}
         </span>
         {!allTime && (
           <>
@@ -214,7 +214,7 @@ function TestingRows({ data, allTime }) {
             <span role="cell" className="text-right"><Change delta={combined.deltaGbp} percent={null} testId="runs-cost-total-change" /></span>
           </>
         )}
-        <span role="cell" className="font-mono text-[12px] font-normal text-plex-text-secondary @max-[640px]:hidden" data-testid="runs-cost-total-usd">{usd}</span>
+        <span role="cell" className="font-mono text-row font-normal text-plex-text-secondary @max-[640px]:hidden" data-testid="runs-cost-total-usd">{usd}</span>
         {!allTime && <span role="cell" className="@max-[640px]:hidden" />}
       </div>
     </>
@@ -233,13 +233,13 @@ function AllTimeTable({ data, selected, onSelect }) {
   return (
     <section className={CARD} data-testid="runs-cost-table-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13px] font-semibold text-plex-text">Where the spend came from</h3>
-        <span className="font-mono text-[11px] text-plex-text-secondary">
+        <h3 className="text-ctl font-semibold text-plex-text">Where the spend came from</h3>
+        <span className="font-mono text-meta text-plex-text-secondary">
           since {sinceLabel(data.firstDay)} {'\u00b7'} click rows to pick types in the chart
         </span>
       </div>
       <div className="mt-3" role="table" aria-label="Spend by type since the first recorded run" data-testid="runs-cost-table">
-        <div className={`${GRID_ALL} border-b border-plex-border pb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-muted`} role="row">
+        <div className={`${GRID_ALL} border-b border-plex-border pb-2 font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted`} role="row">
           <span role="columnheader">Type</span>
           <span role="columnheader" className="text-right">Spend</span>
           <span role="columnheader" className="@max-[640px]:hidden">Daily, {data.rangeDays} days</span>
@@ -251,7 +251,7 @@ function AllTimeTable({ data, selected, onSelect }) {
             <div
               key={row.type}
               role="row"
-              className={`${GRID_ALL} relative border-b border-plex-border/60 py-2.5 text-[12.5px] hover:bg-plex-surface-light/40 ${on ? 'bg-plex-gold/8' : ''}`}
+              className={`${GRID_ALL} relative border-b border-plex-border/60 py-2.5 text-row hover:bg-plex-surface-light/40 ${on ? 'bg-plex-gold/8' : ''}`}
               data-testid={`runs-cost-row-${key}`}
             >
               <span role="cell" className="flex min-w-0 items-center gap-2">
@@ -268,20 +268,20 @@ function AllTimeTable({ data, selected, onSelect }) {
               </span>
               <span role="cell" className="text-right font-mono" data-testid={`runs-cost-row-${key}-last`}>
                 {formatGbp(row.lastGbp)}
-                {row.costComplete === false && <small className="block text-[10px] text-verdict-marginal">so far</small>}
+                {row.costComplete === false && <small className="block text-kicker text-verdict-marginal">so far</small>}
               </span>
               <span role="cell" className="@max-[640px]:hidden"><Sparkline values={typeSeries(data, row.type)} type={row.type} allTime /></span>
             </div>
           );
         })}
         {testingOf(data) ? <TestingRows data={data} allTime /> : (
-        <div className={`${GRID_ALL} py-2.5 text-[12.5px] font-semibold`} role="row" data-testid="runs-cost-total">
+        <div className={`${GRID_ALL} py-2.5 text-row font-semibold`} role="row" data-testid="runs-cost-total">
           <span role="cell">Total</span>
           <span role="cell" className="text-right font-mono" data-testid="runs-cost-total-last">
             {formatGbp(totals.lastGbp)}
-            {totals.costComplete === false && <small className="block text-[10px] font-normal text-verdict-marginal">so far</small>}
+            {totals.costComplete === false && <small className="block text-kicker font-normal text-verdict-marginal">so far</small>}
           </span>
-          <span role="cell" className="font-mono text-[12px] font-normal text-plex-text-secondary @max-[640px]:hidden" data-testid="runs-cost-total-usd">
+          <span role="cell" className="font-mono text-row font-normal text-plex-text-secondary @max-[640px]:hidden" data-testid="runs-cost-total-usd">
             {formatUsd(totals.lastUsd)}{Number(totals.fxRate) > 0 ? ` \u00b7 £1 = $${(1 / Number(totals.fxRate)).toFixed(2)}` : ''}
           </span>
         </div>
@@ -317,13 +317,13 @@ export default function CostChangeTable({ data, selected, onSelect }) {
   return (
     <section className={CARD} data-testid="runs-cost-table-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13px] font-semibold text-plex-text">Where the change came from</h3>
-        <span className="font-mono text-[11px] text-plex-text-secondary">
+        <h3 className="text-ctl font-semibold text-plex-text">Where the change came from</h3>
+        <span className="font-mono text-meta text-plex-text-secondary">
           last {n} days vs the {n} before {'·'} click rows to pick types in the chart
         </span>
       </div>
       <div className="mt-3" role="table" aria-label="Spend by type, last period against the one before" data-testid="runs-cost-table">
-        <div className={`${GRID} border-b border-plex-border pb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-muted`} role="row">
+        <div className={`${GRID} border-b border-plex-border pb-2 font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted`} role="row">
           <span role="columnheader">Type</span>
           <span role="columnheader" className="text-right">Last {n}d</span>
           <span role="columnheader" className="text-right @max-[640px]:hidden">Prior {n}d</span>
@@ -338,7 +338,7 @@ export default function CostChangeTable({ data, selected, onSelect }) {
             <div
               key={row.type}
               role="row"
-              className={`${GRID} relative border-b border-plex-border/60 py-2.5 text-[12.5px] hover:bg-plex-surface-light/40 ${on ? 'bg-plex-gold/8' : ''}`}
+              className={`${GRID} relative border-b border-plex-border/60 py-2.5 text-row hover:bg-plex-surface-light/40 ${on ? 'bg-plex-gold/8' : ''}`}
               data-testid={`runs-cost-row-${key}`}
             >
               <span role="cell" className="flex min-w-0 items-center gap-2">
@@ -355,25 +355,25 @@ export default function CostChangeTable({ data, selected, onSelect }) {
               </span>
               <span role="cell" className="text-right font-mono" data-testid={`runs-cost-row-${key}-last`}>
                 {formatGbp(row.lastGbp)}
-                {row.costComplete === false && <small className="block text-[10px] text-verdict-marginal">so far</small>}
+                {row.costComplete === false && <small className="block text-kicker text-verdict-marginal">so far</small>}
               </span>
               <span role="cell" className="text-right font-mono text-plex-text-secondary @max-[640px]:hidden">{formatGbp(row.priorGbp)}</span>
               <span role="cell" className="text-right"><Change delta={row.deltaGbp} percent={row.deltaPercent} testId={`runs-cost-row-${key}-change`} /></span>
-              <span role="cell" className="text-[12px] text-plex-text-secondary @max-[640px]:hidden" data-testid={`runs-cost-row-${key}-why`}>{whyText(row)}</span>
+              <span role="cell" className="text-row text-plex-text-secondary @max-[640px]:hidden" data-testid={`runs-cost-row-${key}-why`}>{whyText(row)}</span>
               <span role="cell" className="@max-[640px]:hidden"><Sparkline values={typeSeries(data, row.type)} type={row.type} /></span>
             </div>
           );
         })}
         {testingOf(data) ? <TestingRows data={data} /> : (
-        <div className={`${GRID} py-2.5 text-[12.5px] font-semibold`} role="row" data-testid="runs-cost-total">
+        <div className={`${GRID} py-2.5 text-row font-semibold`} role="row" data-testid="runs-cost-total">
           <span role="cell">Total</span>
           <span role="cell" className="text-right font-mono" data-testid="runs-cost-total-last">
             {formatGbp(totals.lastGbp)}
-            {totals.costComplete === false && <small className="block text-[10px] font-normal text-verdict-marginal">so far</small>}
+            {totals.costComplete === false && <small className="block text-kicker font-normal text-verdict-marginal">so far</small>}
           </span>
           <span role="cell" className="text-right font-mono @max-[640px]:hidden">{formatGbp(totals.priorGbp)}</span>
           <span role="cell" className="text-right"><Change delta={totals.deltaGbp} percent={totals.deltaPercent} testId="runs-cost-total-change" /></span>
-          <span role="cell" className="font-mono text-[12px] font-normal text-plex-text-secondary @max-[640px]:hidden" data-testid="runs-cost-total-usd">
+          <span role="cell" className="font-mono text-row font-normal text-plex-text-secondary @max-[640px]:hidden" data-testid="runs-cost-total-usd">
             {formatUsd(totals.lastUsd)}{Number(totals.fxRate) > 0 ? ` \u00b7 £1 = $${(1 / Number(totals.fxRate)).toFixed(2)}` : ''}
           </span>
           <span role="cell" className="@max-[640px]:hidden" />

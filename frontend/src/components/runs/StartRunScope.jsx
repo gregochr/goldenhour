@@ -47,9 +47,9 @@ LocationSummary.propTypes = {
   total: PropTypes.number.isRequired,
 };
 
-const ROW_CLASS = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-[13px] text-plex-text max-[639px]:min-h-11';
+const ROW_CLASS = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-ctl text-plex-text max-[639px]:min-h-11';
 const BOX_CLASS = 'size-4 shrink-0 cursor-pointer accent-plex-gold';
-const COUNT_CLASS = 'ml-auto font-mono text-[11.5px] text-plex-text-muted';
+const COUNT_CLASS = 'ml-auto font-mono text-row text-plex-text-muted';
 
 /**
  * A batch option's scope: an "All regions" row with the total, then each region with its location count.

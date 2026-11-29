@@ -61,6 +61,15 @@ function arbitraryPxRadii(text) {
   return [...text.matchAll(/(?<![\w-])rounded(?:-[trblsexy]{1,2})?-\[(?:length:)?\d+(?:\.\d+)?(?:px|rem|em)\]/g)].length;
 }
 
+/**
+ * Tailwind's named radii that no remap puts on the scale: `rounded-xs` (2px), `rounded-3xl` and `rounded-4xl`, with or
+ * without a side. Only a drawn data mark (a swatch, a bar) may carry xs, with a reason; md/lg/xl/2xl are remapped onto
+ * the scale in index.css (U6).
+ */
+function namedOffScaleRadii(text) {
+  return [...text.matchAll(/(?<![\w-])rounded(?:-[trblsexy]{1,2})?-(?:xs|3xl|4xl)(?![\w-])/g)].length;
+}
+
 /** Reads a literal value node as {px} / {text}; null when the value is not a plain literal (it is dynamic). */
 function literalValue(node) {
   if (!node) return null;
@@ -147,12 +156,14 @@ function walk(node, ancestors, counts) {
     bump(counts, 'css-font-under-9', tinyTailwindSizes(node.value));
     bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(node.value));
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(node.value));
+    bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(node.value));
   } else if (node.type === 'TemplateElement') {
     const cooked = node.value.cooked ?? '';
     checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
     bump(counts, 'css-font-under-9', tinyTailwindSizes(cooked));
     bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(cooked));
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(cooked));
+    bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(cooked));
   } else if (node.type === 'Property' && !node.computed) {
     const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
     if (key === 'fontSize' || key === 'borderRadius') {
@@ -277,6 +288,7 @@ export function scanCss(css) {
     const parts = m[1].replace(/!important/g, '').match(/var\([^)]*\)|calc\([^)]*\)|[^\s/]+/g) || [];
     if (parts.some((p) => !RADIUS_OK.test(p))) bump(counts, 'css-radius-off-token');
   }
+  for (const m of text.matchAll(/@apply\s+([^;}]+)/g)) bump(counts, 'css-radius-named-off-scale', namedOffScaleRadii(m[1]));
   bump(counts, 'css-pointer-coarse', (text.replace(/not\s*\(\s*(?:any-)?pointer\s*:\s*coarse\s*\)/g, '').match(/@media[^{]*pointer\s*:\s*coarse/g) || []).length);
   return counts;
 }

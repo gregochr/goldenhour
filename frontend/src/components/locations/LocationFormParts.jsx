@@ -3,7 +3,7 @@ import { labelClass, selectClass } from '../users/userFormClasses.js';
 import { toggleSticky } from '../../utils/locationEdit.js';
 
 /** A toggle button's shared box: 44px tall on a phone (the touch-target rule). */
-const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 disabled:cursor-not-allowed disabled:opacity-40';
+const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-ctl transition-colors focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 disabled:cursor-not-allowed disabled:opacity-40';
 
 /** Selected looks per variant: a segment is filled ink on dark text; a tint is the tide colour with a tick. */
 const TOGGLE_ON = {
@@ -186,7 +186,7 @@ export function CheckRow({ label, checked, onChange, testId, hint = null }) {
   const hintId = `${testId}-hint`;
   return (
     <div>
-      <label className="flex cursor-pointer items-start gap-2 text-[13px] text-plex-text max-[639px]:min-h-11 max-[639px]:items-center">
+      <label className="flex cursor-pointer items-start gap-2 text-ctl text-plex-text max-[639px]:min-h-11 max-[639px]:items-center">
         <input
           className="mt-0.5 shrink-0 max-[639px]:mt-0 max-[639px]:size-5"
           type="checkbox"

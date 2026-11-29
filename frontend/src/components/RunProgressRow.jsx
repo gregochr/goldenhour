@@ -44,7 +44,7 @@ const RunProgressRow = ({ task }) => {
         </span>
       </div>
       {task.state === 'FAILED' && task.errorMessage && (
-        <div className="text-red-400 truncate mt-0.5 pl-1" style={{ fontSize: '10px' }}>
+        <div className="text-red-400 truncate mt-0.5 pl-1 text-kicker">
           {task.errorMessage}
         </div>
       )}

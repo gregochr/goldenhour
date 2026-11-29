@@ -25,7 +25,7 @@ function PromptTestRow({ row, index }) {
   const priced = row.usageState === 'KNOWN';
   return (
     <li
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-3.5 gap-y-1 border-t border-plex-border py-2 text-[13px] first:border-t-0 max-[639px]:grid-cols-[minmax(0,1fr)_auto]"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-3.5 gap-y-1 border-t border-plex-border py-2 text-ctl first:border-t-0 max-[639px]:grid-cols-[minmax(0,1fr)_auto]"
       data-testid={`runs-day-prompt-test-${index}`}
     >
       <span className="font-mono text-test-sky" data-testid={`runs-day-prompt-test-${index}-pr`}>
@@ -33,9 +33,9 @@ function PromptTestRow({ row, index }) {
       </span>
       <span className="min-w-0 justify-self-start text-left text-plex-text max-[639px]:col-span-full max-[639px]:row-start-2">
         {row.prNumber != null && row.prTitle ? `${row.prTitle} ` : ''}
-        <span className="font-mono text-[11px] text-plex-text-muted">{'·'} {suiteWord(row.suite)}</span>
+        <span className="font-mono text-meta text-plex-text-muted">{'·'} {suiteWord(row.suite)}</span>
       </span>
-      <span className={`font-mono text-[11px] ${OUTCOME_TONE[outcome.tone]}`} data-testid={`runs-day-prompt-test-${index}-outcome`}>
+      <span className={`font-mono text-meta ${OUTCOME_TONE[outcome.tone]}`} data-testid={`runs-day-prompt-test-${index}-outcome`}>
         {outcome.text}
       </span>
       <span className={`font-mono ${priced ? 'text-plex-text' : 'text-plex-text-secondary'}`} data-testid={`runs-day-prompt-test-${index}-cost`}>
@@ -46,13 +46,13 @@ function PromptTestRow({ row, index }) {
           href={row.htmlUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-mono text-[11.5px] text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="font-mono text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
           data-testid={`runs-day-prompt-test-${index}-link`}
         >
           run {'↗'}
         </a>
       )}
-      <span className="col-span-full font-mono text-[11px] text-plex-text-muted" data-testid={`runs-day-prompt-test-${index}-meta`}>
+      <span className="col-span-full font-mono text-meta text-plex-text-muted" data-testid={`runs-day-prompt-test-${index}-meta`}>
         {promptTestMeta(row)}
       </span>
     </li>
@@ -77,14 +77,14 @@ export default function PromptTestRuns({ runs }) {
       aria-labelledby="runs-day-prompt-tests-heading"
       data-testid="runs-day-prompt-tests"
     >
-      <h3 id="runs-day-prompt-tests-heading" className="flex items-center gap-2 text-[14px] font-semibold text-plex-text">
+      <h3 id="runs-day-prompt-tests-heading" className="flex items-center gap-2 text-read font-semibold text-plex-text">
         <i className={`size-2.5 shrink-0 rounded-xs ${TEST_SWATCH.SKY}`} aria-hidden="true" />
         CI test runs
       </h3>
       <ul className="mt-2">
         {runs.map((row, i) => <PromptTestRow key={`${row.startedAt}-${row.suite}-${row.attempt}-${i}`} row={row} index={i} />)}
       </ul>
-      <p className="mt-2 font-mono text-[10.5px] text-plex-text-muted" data-testid="runs-day-prompt-tests-note">
+      <p className="mt-2 font-mono text-meta text-plex-text-muted" data-testid="runs-day-prompt-tests-note">
         Priced by the server with the same CostCalculator rates as the app, from the token counts the run reported.
       </p>
     </section>

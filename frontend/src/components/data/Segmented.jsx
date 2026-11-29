@@ -31,7 +31,7 @@ export default function Segmented({ label, options, value, onChange, testId, dis
             aria-pressed={on}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            className={`cursor-pointer px-3 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 ${
+            className={`cursor-pointer px-3 py-1.5 font-mono text-meta transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 ${
               index > 0 ? 'border-l border-plex-border' : ''
             } ${on ? 'bg-plex-gold/10 text-plex-text' : 'text-plex-text-secondary hover:text-plex-text'}`}
             aria-label={option.ariaLabel}

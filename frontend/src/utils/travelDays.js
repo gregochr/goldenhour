@@ -343,9 +343,9 @@ export function cellClasses(state) {
   const text = away || selected || draft || today ? 'text-plex-text' : 'text-plex-text-secondary';
   const hover = away || selected || draft ? '' : 'hover:bg-white/8';
   return [
-    'flex min-h-9 cursor-pointer select-none items-center justify-center font-mono text-[12px] max-[639px]:min-h-11',
-    joinLeft ? '-ml-[3px] rounded-l-none' : 'rounded-l-[5px]',
-    joinRight ? 'rounded-r-none' : 'rounded-r-[5px]',
+    'flex min-h-9 cursor-pointer select-none items-center justify-center font-mono text-row max-[639px]:min-h-11',
+    joinLeft ? '-ml-[3px] rounded-l-none' : 'rounded-l-ctl',
+    joinRight ? 'rounded-r-none' : 'rounded-r-ctl',
     bg, text, opacity, ring, hover,
     cursor ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-text' : '',
   ].filter(Boolean).join(' ');

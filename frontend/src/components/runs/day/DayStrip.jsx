@@ -116,8 +116,8 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
   return (
     <section className="rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3" data-testid="runs-strip">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13px] font-semibold text-plex-text" data-testid="runs-strip-title">{title}</h3>
-        <span className="font-mono text-[11px] text-plex-text-secondary" data-testid="runs-strip-meta">
+        <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-strip-title">{title}</h3>
+        <span className="font-mono text-meta text-plex-text-secondary" data-testid="runs-strip-meta">
           sunrise {day.sunrise} {'·'} sunset {day.sunset}
         </span>
       </div>

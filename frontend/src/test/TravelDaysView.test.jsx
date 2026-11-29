@@ -178,15 +178,15 @@ describe('TravelDaysView: the calendar', () => {
     await screen.findByTestId('travel-days-row-12');
     const cls = (iso) => cellFor(iso).className.split(' ');
     expect(cls('2026-11-04')).toContain('rounded-r-none');
-    expect(cls('2026-11-04')).toContain('rounded-l-[5px]');
+    expect(cls('2026-11-04')).toContain('rounded-l-ctl');
     expect(cls('2026-11-05')).toEqual(expect.arrayContaining(['rounded-l-none', 'rounded-r-none', '-ml-[3px]']));
     // Fri 6 and Sat 7 are different ranges: no join between them.
     expect(cls('2026-11-06')).toContain('rounded-l-none');
-    expect(cls('2026-11-06')).toContain('rounded-r-[5px]');
-    expect(cls('2026-11-07')).toContain('rounded-l-[5px]');
+    expect(cls('2026-11-06')).toContain('rounded-r-ctl');
+    expect(cls('2026-11-07')).toContain('rounded-l-ctl');
     // Sun 8 ends its week row: it does not join Mon 9, which starts a new row.
-    expect(cls('2026-11-08')).toContain('rounded-r-[5px]');
-    expect(cls('2026-11-09')).toContain('rounded-l-[5px]');
+    expect(cls('2026-11-08')).toContain('rounded-r-ctl');
+    expect(cls('2026-11-09')).toContain('rounded-l-ctl');
   });
 
   it('disables Today on the current month, and ‹ › page the grid', async () => {

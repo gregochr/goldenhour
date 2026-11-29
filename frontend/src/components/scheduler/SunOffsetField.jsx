@@ -65,7 +65,7 @@ export default function SunOffsetField({
           </label>
           <output
             htmlFor={`${idPrefix}-offset`}
-            className="font-mono text-[13px] text-plex-text"
+            className="font-mono text-ctl text-plex-text"
             aria-live="off"
             data-testid={`${idPrefix}-offset-readout`}
           >
@@ -135,7 +135,7 @@ export default function SunOffsetField({
       {jobKey === INTRADAY_JOB && (
         <a
           href={runsTimingHref()}
-          className="flex items-center text-[13px] text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="flex items-center text-ctl text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
           data-testid={`${idPrefix}-timing-link`}
         >
           Choose the offset from real run times (Runs, Timing) <span aria-hidden="true">›</span>

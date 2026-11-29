@@ -70,8 +70,8 @@ function OptionRadio({
       data-testid={`start-option-${option.key}`}
     >
       <span className="min-w-0 flex-1">
-        <span id={`${idBase}-name`} className="block text-[13px] font-medium text-plex-text">{option.name}</span>
-        <span id={`${idBase}-desc`} className="mt-0.5 block text-[12.5px] text-plex-text-secondary">{description}</span>
+        <span id={`${idBase}-name`} className="block text-ctl font-medium text-plex-text">{option.name}</span>
+        <span id={`${idBase}-desc`} className="mt-0.5 block text-row text-plex-text-secondary">{description}</span>
       </span>
       <span
         aria-hidden="true"
@@ -406,12 +406,12 @@ export default function StartRunPanel({
             <h3 className={`${sectionLabelClass} mb-2.5`}>Testing</h3>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-plex-text">Aurora simulation</p>
-                <p className="mt-0.5 text-[12.5px] text-plex-text-secondary">
+                <p className="text-ctl font-medium text-plex-text">Aurora simulation</p>
+                <p className="mt-0.5 text-row text-plex-text-secondary">
                   Injects fake NOAA data so the aurora UI can be tested.
                 </p>
                 <p
-                  className={`mt-0.5 text-[12.5px] ${auroraStatus?.simulated ? 'text-verdict-marginal' : 'text-plex-text-muted'}`}
+                  className={`mt-0.5 text-row ${auroraStatus?.simulated ? 'text-verdict-marginal' : 'text-plex-text-muted'}`}
                   data-testid="aurora-simulation-state"
                 >
                   {auroraStatus?.simulated ? 'On.' : 'Off.'}

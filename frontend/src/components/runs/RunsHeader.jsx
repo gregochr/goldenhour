@@ -29,7 +29,7 @@ export default function RunsHeader({ headingRef, startButtonRef = undefined, upd
           Runs
         </h2>
         {updatedAt && (
-          <span className="font-mono text-[11px] text-plex-text-muted" data-testid="runs-updated">
+          <span className="font-mono text-meta text-plex-text-muted" data-testid="runs-updated">
             Updated {formatClockUk(updatedAt)}{refreshes ? ' \u00b7 refreshes every minute' : ''}
           </span>
         )}

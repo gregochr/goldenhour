@@ -115,12 +115,12 @@ export default function DayTooltip({ tip, width, height, compact = false }) {
       ref={ref}
       id={DAY_TOOLTIP_ID}
       role="tooltip"
-      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] max-[639px]:max-w-[200px] rounded-lg border border-plex-border bg-plex-panel px-3 py-2 text-[12px] leading-4 text-plex-text shadow-lg"
+      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] max-[639px]:max-w-[200px] rounded-lg border border-plex-border bg-plex-panel px-3 py-2 text-row leading-4 text-plex-text shadow-lg"
       data-testid="scheduler-day-tooltip"
     >
       <div className="font-medium" data-testid="scheduler-tip-name">{content.name}</div>
       {(content.status || meta) && (
-        <div className="font-mono text-[11px] text-plex-text-secondary" data-testid="scheduler-tip-status">
+        <div className="font-mono text-meta text-plex-text-secondary" data-testid="scheduler-tip-status">
           {content.status && <span className={TONE_TEXT[content.status.tone] ?? TONE_TEXT.off}>{content.status.label}</span>}
           {content.status && meta ? ' · ' : ''}
           {meta}

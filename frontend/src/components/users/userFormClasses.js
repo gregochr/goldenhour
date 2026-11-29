@@ -16,4 +16,4 @@ export const selectClass = 'w-full bg-plex-surface-light border border-plex-bord
 export const textButtonClass = 'text-sm text-plex-text-secondary hover:text-plex-text rounded-sm px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-plex-gold cursor-pointer max-[639px]:min-h-11';
 
 /** The mono uppercase label that heads a panel section. */
-export const sectionLabelClass = 'font-mono text-[10px] uppercase tracking-[0.18em] text-plex-text-muted';
+export const sectionLabelClass = 'font-mono text-kicker uppercase tracking-[0.18em] text-plex-text-muted';

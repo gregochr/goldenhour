@@ -7,7 +7,7 @@ const CARD = 'rounded-xl border border-plex-border bg-plex-surface p-4 max-[639p
 
 /** The card's note: small, quiet. */
 function Note({ children, testId }) {
-  return <p className="mt-3 text-[12px] leading-relaxed text-plex-text-secondary" data-testid={testId}>{children}</p>;
+  return <p className="mt-3 text-row leading-relaxed text-plex-text-secondary" data-testid={testId}>{children}</p>;
 }
 
 Note.propTypes = { children: PropTypes.node.isRequired, testId: PropTypes.string.isRequired };
@@ -45,7 +45,7 @@ export default function ReadyByCard({ timing }) {
     const sunrise = timing.trigger?.solarEvent === 'SUNRISE';
     return (
       <section className={CARD} data-testid="runs-ready-card">
-        <h3 className="text-[13px] font-semibold text-plex-text">Plan around sunset</h3>
+        <h3 className="text-ctl font-semibold text-plex-text">Plan around sunset</h3>
         <Note testId="runs-ready-fixed">
           {sunrise
             ? `${typeLabel} starts relative to sunrise, not sunset, so there is no sunset start to plan.`
@@ -63,8 +63,8 @@ export default function ReadyByCard({ timing }) {
     const chained = type === 'ASK_READY' || type === 'BRIEFING';
     return (
       <section className={CARD} data-testid="runs-ready-card">
-        <h3 className="text-[13px] font-semibold text-plex-text">Where it sits in the chain</h3>
-        <p className="mt-3 text-[13px] leading-relaxed text-plex-text-secondary" data-testid="runs-ready-explainer">
+        <h3 className="text-ctl font-semibold text-plex-text">Where it sits in the chain</h3>
+        <p className="mt-3 text-ctl leading-relaxed text-plex-text-secondary" data-testid="runs-ready-explainer">
           {chained ? (
             <>
               {typeLabel} runs after each cycle finishes, so its finish time depends on the cycle before it. Pick a cycle
@@ -82,11 +82,11 @@ export default function ReadyByCard({ timing }) {
   return (
     <section className={CARD} data-testid="runs-ready-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13px] font-semibold text-plex-text">When results are ready</h3>
-        {fixed && <span className="font-mono text-[11px] text-plex-text-secondary" data-testid="runs-ready-trigger">Fixed time {'·'} {formatClockUk(timing.startsAt)}</span>}
+        <h3 className="text-ctl font-semibold text-plex-text">When results are ready</h3>
+        {fixed && <span className="font-mono text-meta text-plex-text-secondary" data-testid="runs-ready-trigger">Fixed time {'·'} {formatClockUk(timing.startsAt)}</span>}
       </div>
       {fixed ? (
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[12.5px]" data-testid="runs-ready-facts">
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-row" data-testid="runs-ready-facts">
           <dt className="text-plex-text-secondary">Starts</dt>
           <dd className="font-mono text-plex-text">{formatClockUk(timing.startsAt)}</dd>
           {timing.typicalReadyAt && (

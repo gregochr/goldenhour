@@ -25,14 +25,14 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
         {allTime ? allTimeHeadline(data, appLabel) : verdictHeadline(data.verdict, data.rangeDays, hasSpend, appLabel)}
       </h3>
       {hasSpend && (
-        <p className="mt-2 text-[13.5px] leading-relaxed text-plex-text-secondary" data-testid="runs-cost-body">
+        <p className="mt-2 text-read leading-relaxed text-plex-text-secondary" data-testid="runs-cost-body">
           {body.map((run, i) => (
             run.bold ? <strong key={i} className="font-semibold text-plex-text">{run.text}</strong> : <span key={i}>{run.text}</span>
           ))}
         </p>
       )}
       {testing && (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-plex-text-secondary" data-testid="runs-cost-testing-line">
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-ctl text-plex-text-secondary" data-testid="runs-cost-testing-line">
           <i className={`size-2.5 shrink-0 rounded-xs ${TEST_SWATCH.SKY}`} aria-hidden="true" />
           <span>
             {testingLine(data).map((run, i) => (
@@ -42,7 +42,7 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
           <span aria-hidden="true">{'·'}</span>
           <button
             type="button"
-            className="cursor-pointer font-mono text-[11.5px] text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="cursor-pointer font-mono text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
             aria-pressed={showTesting}
             onClick={() => onShowTestingChange(!showTesting)}
             data-testid="runs-cost-testing-toggle"
@@ -52,7 +52,7 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
         </p>
       )}
       {data.totals.costComplete === false && (
-        <p className="mt-2 font-mono text-[11px] text-verdict-marginal" data-testid="runs-cost-incomplete">
+        <p className="mt-2 font-mono text-meta text-verdict-marginal" data-testid="runs-cost-incomplete">
           Some runs are still accruing cost, so these figures may rise.
         </p>
       )}

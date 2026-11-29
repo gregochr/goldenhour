@@ -68,7 +68,7 @@ export default function RunsViewTabs({ view, onChange, dayWord = '' }) {
           >
             {tab.label}
             {tab.key === 'day' && dayWord !== '' && (
-              <small className="ml-2 text-[11px] font-normal text-plex-text-muted" data-testid="runs-view-tab-day-word">
+              <small className="ml-2 text-meta font-normal text-plex-text-muted" data-testid="runs-view-tab-day-word">
                 {dayWord}
               </small>
             )}

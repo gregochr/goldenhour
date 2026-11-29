@@ -386,3 +386,14 @@ of component heights is a separate question. The public site (`landing/`) has it
 - **Screenshots also cover** RegisterPage, ChangePasswordPage, UserSettingsModal, PostcodeCapture,
   AuroraSimulateModal and a BottomSheet (`rounded-t-2xl` 16 → 12 lands in U6 with the remap).
 - **Docs:** `screen-spec.md` §3 C8 names the rules and the phases (U1–U6); changelog entry per PR.
+
+### 11.2 U6 done (2026-11-29): where it departed from §11.1
+
+- A fifth guard rule, `jsx-radius-named-off-scale` (plus `css-radius-named-off-scale` for `@apply`), flags Tailwind's `rounded-xs` (2 px), `rounded-3xl` and `rounded-4xl`, which the remap leaves alone; its six uses
+  are colour swatches (data marks) and are principled entries beside the 2 and 3 px arbitrary swatch and bar corners.
+  None of `rounded-3xl`/`4xl` is used today.
+- The remap changed widths, and a before/after DOM measurement (every text element's line count and clipping, Operations
+  at 1280, 1024 and 390, plus the reader surfaces) found three wraps, fixed narrowly: the Users "Last active" cell
+  (`whitespace-nowrap`, column `1.1fr`, Status `1.25fr`; see the 390/768 check in the review commit), the Sky Eval lane stat cells (`px-2.5`), and the Runs Day summary
+  sub-lines on a phone (`max-[639px]:text-meta`).
+- The seeded backend has no run history, so the Runs, Cost and Timing tables were measured empty.

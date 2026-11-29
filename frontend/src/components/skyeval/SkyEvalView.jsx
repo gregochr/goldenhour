@@ -184,7 +184,7 @@ export default function SkyEvalView() {
             type="button"
             onClick={() => (panelOpen ? setPanelOpen(false) : openPanel(null))}
             disabled={!overview || submitting}
-            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-plex-text px-3 py-1.5 text-[13px] font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
+            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-plex-text px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
             data-testid="sky-eval-open-check"
           >
             Run a check
@@ -193,7 +193,7 @@ export default function SkyEvalView() {
       </div>
 
       {overview && (
-        <p className="-mt-2 flex flex-wrap items-baseline gap-1.5 text-[12.5px] text-plex-text-muted" data-testid="sky-eval-subline">
+        <p className="-mt-2 flex flex-wrap items-baseline gap-1.5 text-row text-plex-text-muted" data-testid="sky-eval-subline">
           <span>Sky-rating calibration</span>
           <span aria-hidden="true">{'·'}</span>
           <span data-testid="sky-eval-fixture-count">{overview.fixtures.length} fixtures</span>
@@ -204,7 +204,7 @@ export default function SkyEvalView() {
           </span>
           <a
             href="#manage/scheduler/sky_rating_eval"
-            className="text-[12.5px] text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold"
+            className="text-row text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold"
             data-testid="sky-eval-edit-scheduler"
           >
             Edit in Scheduler
@@ -251,8 +251,8 @@ export default function SkyEvalView() {
                 data-testid={`sky-eval-tab-${key}`}
               >
                 {TAB_LABELS[key]}
-                {key === 'fixtures' && <small className="font-mono text-[11px] font-normal text-plex-text-faint">{overview.fixtures.length}</small>}
-                {key === 'runs' && <small className="font-mono text-[11px] font-normal text-plex-text-faint">{overview.sessions.length} sessions</small>}
+                {key === 'fixtures' && <small className="font-mono text-meta font-normal text-plex-text-faint">{overview.fixtures.length}</small>}
+                {key === 'runs' && <small className="font-mono text-meta font-normal text-plex-text-faint">{overview.sessions.length} sessions</small>}
               </button>
             ))}
           </div>

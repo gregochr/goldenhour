@@ -55,7 +55,7 @@ export default function JobRunPanel({
   const backRow = onBack && backLabel && !isMobile ? (
     <button
       type="button"
-      className="flex min-h-11 shrink-0 items-center gap-1 border-b border-plex-border px-[18px] text-left text-[13px] font-medium text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+      className="flex min-h-11 shrink-0 items-center gap-1 border-b border-plex-border px-[18px] text-left text-ctl font-medium text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
       onClick={onBack}
       data-testid="job-run-back"
     >
@@ -106,7 +106,7 @@ export default function JobRunPanel({
           {strategies.map((tag) => (
             <span
               key={tag.name}
-              className={`rounded-sm border px-1.5 py-px font-mono text-[10.5px] ${
+              className={`rounded-sm border px-1.5 py-px font-mono text-meta ${
                 tag.jfdi ? 'border-verdict-marginal/60 text-verdict-marginal' : 'border-plex-border text-plex-text-secondary'
               }`}
               data-testid={`job-run-strategy-${tag.name}`}
@@ -136,7 +136,7 @@ export default function JobRunPanel({
     >
       {isActiveRun && (
         <PanelSection label="Progress" testId="job-run-progress-note">
-          <p className="text-[13px] text-plex-text-secondary">
+          <p className="text-ctl text-plex-text-secondary">
             {progress ? 'Following this run live below.' : 'Following this run live in the progress panel on the Runs list.'}
           </p>
           {progress && <div className="mt-3">{progress}</div>}
@@ -145,7 +145,7 @@ export default function JobRunPanel({
 
       {detail.note && (
         <div className="border-b border-plex-border px-[18px] py-3 max-[639px]:px-4" data-testid="job-run-note">
-          <p className={`flex items-center gap-2 text-[13px] ${noteToneClass(detail.noteTone)}`}>
+          <p className={`flex items-center gap-2 text-ctl ${noteToneClass(detail.noteTone)}`}>
             <StatusDot tone={status.tone} halo={status.halo}>{status.label}</StatusDot>
             <span className="min-w-0 break-words [overflow-wrap:anywhere]">{detail.note}</span>
           </p>

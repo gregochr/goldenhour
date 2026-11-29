@@ -14,7 +14,7 @@ const HEADS = [
 ];
 
 /** The header's three buttons: a 28px tile (44px on a phone), muted until hovered. */
-const NAV_BUTTON = 'h-7 rounded-[5px] bg-plex-surface-light text-[12px] text-plex-text-secondary transition-colors '
+const NAV_BUTTON = 'h-7 rounded-ctl bg-plex-surface-light text-row text-plex-text-secondary transition-colors '
   + 'enabled:cursor-pointer enabled:hover:bg-white/8 enabled:hover:text-plex-text disabled:opacity-40 '
   + 'focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11';
 
@@ -232,7 +232,7 @@ export default function TravelDaysCalendar({
   return (
     <div className="max-w-[520px] max-[639px]:max-w-none" data-testid="travel-calendar">
       <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
-        <h3 className="text-[13px] font-medium text-plex-text" data-testid="travel-calendar-month">
+        <h3 className="text-ctl font-medium text-plex-text" data-testid="travel-calendar-month">
           {label.month} <span className="text-plex-text-muted">{label.year}</span>
         </h3>
         <div className="flex items-center gap-1">
@@ -247,7 +247,7 @@ export default function TravelDaysCalendar({
           </button>
           <button
             type="button"
-            className={`${NAV_BUTTON} w-7 text-[15px] max-[639px]:min-w-11`}
+            className={`${NAV_BUTTON} w-7 text-read max-[639px]:min-w-11`}
             aria-label="Previous month"
             onClick={() => { onViewMonthChange(shiftMonth(viewMonth, -1)); setFocusDate(null); }}
             data-testid="travel-calendar-prev"
@@ -256,7 +256,7 @@ export default function TravelDaysCalendar({
           </button>
           <button
             type="button"
-            className={`${NAV_BUTTON} w-7 text-[15px] max-[639px]:min-w-11`}
+            className={`${NAV_BUTTON} w-7 text-read max-[639px]:min-w-11`}
             aria-label="Next month"
             onClick={() => { onViewMonthChange(shiftMonth(viewMonth, 1)); setFocusDate(null); }}
             data-testid="travel-calendar-next"
@@ -267,7 +267,7 @@ export default function TravelDaysCalendar({
       </div>
       <div className="mb-1 grid grid-cols-7 gap-[3px]" aria-hidden="true">
         {HEADS.map((head) => (
-          <span key={head.key} className="text-center font-mono text-[10px] text-plex-text-muted">{head.text}</span>
+          <span key={head.key} className="text-center font-mono text-kicker text-plex-text-muted">{head.text}</span>
         ))}
       </div>
       {/* The pointer and key handlers are the grid's own: it is the one focusable widget, the cells are not. */}
@@ -336,7 +336,7 @@ export default function TravelDaysCalendar({
 
       {barSpan && barText && (
         <div
-          className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md bg-plex-surface-light px-2.5 py-2 text-[12px] text-plex-text-secondary"
+          className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md bg-plex-surface-light px-2.5 py-2 text-row text-plex-text-secondary"
           data-testid="travel-draft-bar"
         >
           <span data-testid="travel-draft-text">
@@ -370,10 +370,10 @@ export default function TravelDaysCalendar({
         </div>
       )}
 
-      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-plex-text-muted" data-testid="travel-calendar-key">
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-row text-plex-text-muted" data-testid="travel-calendar-key">
         <KeyItem swatch="bg-tide/55">Away {'·'} no forecasts</KeyItem>
         <KeyItem swatch="bg-plex-surface-light inset-ring-[1.5px] inset-ring-plex-text">Today</KeyItem>
-        <span id={`${idPrefix}-hint`} className="ml-auto font-mono text-[10.5px]" data-testid="travel-calendar-hint">
+        <span id={`${idPrefix}-hint`} className="ml-auto font-mono text-meta" data-testid="travel-calendar-hint">
           <span className="hidden pointer-fine:inline">Drag across days to add a range</span>
           <span className="hidden pointer-coarse:inline">Tap two days to add a range</span>
         </span>

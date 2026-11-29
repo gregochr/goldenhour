@@ -54,15 +54,15 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
   }
   const heading = (
     <div>
-      <h3 className="text-[13px] font-semibold text-plex-text">Is it getting slower?</h3>
-      <p className="font-mono text-[11px] text-plex-text-secondary">each dot is a run {'·'} line is the rolling median</p>
+      <h3 className="text-ctl font-semibold text-plex-text">Is it getting slower?</h3>
+      <p className="font-mono text-meta text-plex-text-secondary">each dot is a run {'·'} line is the rolling median</p>
     </div>
   );
   if (runs.length === 0) {
     return (
       <section className={CARD} data-testid="runs-scatter-card">
         {heading}
-        <p className="mt-4 text-[13px] text-plex-text-secondary" data-testid="runs-scatter-empty">No runs measured in this range.</p>
+        <p className="mt-4 text-ctl text-plex-text-secondary" data-testid="runs-scatter-empty">No runs measured in this range.</p>
       </section>
     );
   }
@@ -185,7 +185,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
           {tooltip}
         </svg>
       </div>
-      {trend !== '' && <p className="mt-2 text-[12px] text-plex-text-secondary" data-testid="runs-scatter-trend">{trend}</p>}
+      {trend !== '' && <p className="mt-2 text-row text-plex-text-secondary" data-testid="runs-scatter-trend">{trend}</p>}
     </section>
   );
 }

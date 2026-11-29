@@ -19,6 +19,18 @@
   --radius-ctl: var(--r-ctl);
   --radius-panel: var(--r-panel);
 
+  /* Tailwind's named sizes, remapped onto the same scale (ui-controls-plan.md §11 step 2, U6) so the ~700 named call
+     sites need no edit. text-xs 12 -> 12.5 with its leading pinned to 16/12.5, unitless, so it still computes to the 16px it had and children scale as before
+     (Tailwind's own is calc(1 / 0.75), 16.67px at 12.5, which would grow every row). rounded-md/lg 6/8 -> 9, rounded-xl/2xl 12/16 -> 12.
+     text-sm (14), text-base (16), rounded and rounded-sm (4), rounded-full already sit on the scale; rounded-xs (2px)
+     is left for drawn data marks only (the guard flags it elsewhere). */
+  --text-xs: 12.5px;
+  --text-xs--line-height: calc(16 / 12.5);
+  --radius-md: var(--r-ctl);
+  --radius-lg: var(--r-ctl);
+  --radius-xl: var(--r-panel);
+  --radius-2xl: var(--r-panel);
+
   /* Kodachrome Field Guide palette (Option B) — brand/interactive accent is warm
      bone, identical to ink, so chrome never competes with the verdict semantics. */
   --color-plex-gold: #F2E7D3;

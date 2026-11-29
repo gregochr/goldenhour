@@ -35,7 +35,7 @@ export default function Pagination({ page, totalPages, pageSize, totalItems, onN
       className="flex flex-wrap items-center justify-between gap-2 text-xs text-plex-text-muted pt-3"
       data-testid="pagination"
     >
-      <span className="font-mono text-[11px]" data-testid="pagination-summary">
+      <span className="font-mono text-meta" data-testid="pagination-summary">
         {start}&ndash;{end} of {totalItems}
       </span>
 
