@@ -49,16 +49,19 @@ function MapProbe() {
   const [stacked, setStacked] = useState(false);
   useEffect(() => {
     if (!slot) return undefined;
-    if (probeOptions.placeOpen) slot.placeOpenRef.current = true;
-    if (probeOptions.pickDoor) slot.pickRef.current = spies.pick;
-    slot.backRef.current = stacked ? () => {
+    const {
+      placeOpenRef, pickRef, backRef, cover,
+    } = slot;
+    if (probeOptions.placeOpen) placeOpenRef.current = true;
+    if (probeOptions.pickDoor) pickRef.current = spies.pick;
+    backRef.current = stacked ? () => {
       spies.back();
       flushSync(() => setStacked(false));
-      slot.cover.set(false);
+      cover.set(false);
     } : null;
     return () => {
-      slot.backRef.current = null;
-      slot.pickRef.current = null;
+      backRef.current = null;
+      pickRef.current = null;
     };
   }, [slot, stacked]);
   return (
