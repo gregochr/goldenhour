@@ -1,6 +1,7 @@
 // The controls guard's own scanners (controlsStandard.scan.js): what they see and what they must not.
 import { describe, it, expect } from 'vitest';
 import { scanJs, scanCss, stripCssComments, compareToAllowlist } from './controlsStandard.scan.js';
+import { parseTable } from './controlsStandard.allowlist.js';
 
 describe('scanJs', () => {
   it('counts close and disclosure glyphs and arrows in JSX text and string literals', () => {
@@ -130,5 +131,21 @@ describe('compareToAllowlist', () => {
     expect(compareToAllowlist(found, [entry({ reason: 'U1: close' })], 2)[0]).toContain('belongs to phase U1');
     expect(compareToAllowlist(found, [entry({ reason: 'U3: disclosure' })], 2)).toEqual([]);
     expect(compareToAllowlist(found, [entry({ reason: 'chip remove, C5' })], 4)).toEqual([]);
+  });
+});
+
+describe('parseTable', () => {
+  it('parses a line into an entry and skips blank lines', () => {
+    expect(parseTable('\na.jsx | close-glyph | 2 | U2: close\n\n')).toEqual([
+      { file: 'a.jsx', rule: 'close-glyph', count: 2, reason: 'U2: close' },
+    ]);
+  });
+
+  it('rejects a line without exactly four fields', () => {
+    expect(() => parseTable('a.jsx | close-glyph | 2')).toThrow('Malformed allowlist line');
+  });
+
+  it('rejects a count that is not an integer', () => {
+    expect(() => parseTable('a.jsx | close-glyph | two | reason')).toThrow('Malformed allowlist count');
   });
 });

@@ -26,8 +26,8 @@ function occurrences(text, glyphs) {
 /** Tailwind arbitrary text sizes below the floor, e.g. `text-[8px]`. */
 function tinyTailwindSizes(text) {
   let n = 0;
-  for (const m of text.matchAll(/(?<![\w-])text-\[(\d*\.?\d+)px\]/g)) {
-    if (parseFloat(m[1]) < MIN_FONT_PX) n += 1;
+  for (const m of text.matchAll(/(?<![\w-])text-\[(\d+(?:\.\d+)?|\.\d+)px\]/g)) {
+    if (Number.parseFloat(m[1]) < MIN_FONT_PX) n += 1;
   }
   return n;
 }
@@ -120,10 +120,10 @@ export function stripCssComments(css) {
 }
 
 function pxOf(value) {
-  const px = /(\d*\.?\d+)px/.exec(value);
-  if (px) return parseFloat(px[1]);
-  const rem = /(\d*\.?\d+)rem/.exec(value);
-  return rem ? parseFloat(rem[1]) * 16 : null;
+  const px = /(\d+(?:\.\d+)?|\.\d+)px/.exec(value);
+  if (px) return Number.parseFloat(px[1]);
+  const rem = /(\d+(?:\.\d+)?|\.\d+)rem/.exec(value);
+  return rem ? Number.parseFloat(rem[1]) * 16 : null;
 }
 
 /**
@@ -180,7 +180,7 @@ export function compareToAllowlist(found, allowlist, currentPhase) {
   for (const [file, rules] of Object.entries(found)) {
     for (const rule of Object.keys(rules)) keys.add(`${file}::${rule}`);
   }
-  for (const key of [...keys].sort()) {
+  for (const key of [...keys].sort((a, b) => a.localeCompare(b))) {
     const [file, rule] = key.split('::');
     const have = found[file]?.[rule] ?? 0;
     const allow = allowed.get(key) ?? 0;

@@ -6,491 +6,107 @@
 /** The phase this change belongs to. Bumped by each phase's PR (U1 ... U4). */
 export const CURRENT_PHASE = 'U1';
 
-export const ALLOWLIST = [
-  {
-    file: 'components/AuroraBanner.jsx',
-    rule: 'close-glyph',
-    count: 2,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/BottomSheet.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/LiteAuroraBanner.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/MapScreen.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/MapView.jsx',
-    rule: 'close-glyph',
-    count: 2,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/NlcSightingBanner.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/ScreenNote.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/UserSettingsModal.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/YourPlacesRow.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/ask/AskContextChips.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'chip remove, C5: removing a chip is part of the chip pattern, not a close',
-  },
-  {
-    file: 'components/ask/AskDock.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/ask/AskInputRow.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'chip remove, C5: removing a chip is part of the chip pattern, not a close',
-  },
-  {
-    file: 'components/data/DataTools.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'field clear: the search box\'s clear-text mark, not a surface close',
-  },
-  {
-    file: 'components/data/PanelShell.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/guide/GuidePanel.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/map/MapCallout.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/map/MapPeekAsk.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/map/MapRegionPanel.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/map/MapWindowPanel.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/shared/UndoToast.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'U2: close (becomes CloseButton)',
-  },
-  {
-    file: 'components/skyeval/FixturesTab.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'data mark: the legend "✕ = failed calls" for the run-summary marker',
-  },
-  {
-    file: 'components/subregions/SubRegionPicker.jsx',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'chip remove, C5: removes a chosen sub-region chip, not a close',
-  },
-  {
-    file: 'utils/skyEval.js',
-    rule: 'close-glyph',
-    count: 1,
-    reason: 'data mark: the failed-call count marker in a run summary ("✕3")',
-  },
-  {
-    file: 'components/AreaSheet.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/AuroraBanner.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U3: disclosure (a "Close ▴" toggle that collapses the banner, not a close)',
-  },
-  {
-    file: 'components/LocationFourDaySheet.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/RunProgressPanel.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (Dismiss ends a run state, may stay a labelled quiet button; decided in U2)',
-  },
-  {
-    file: 'components/UserManagementView.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/WindowSpotSheet.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/map/MapInfoPanel.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/shared/ChunkErrorBoundary.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (Dismiss ends an error state, may stay a labelled quiet button; decided in U2)',
-  },
-  {
-    file: 'components/skyeval/RunCheckPanel.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/subregions/SubRegionSettingsSection.jsx',
-    rule: 'close-text',
-    count: 2,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/users/LiteLimitButton.jsx',
-    rule: 'close-text',
-    count: 1,
-    reason: 'U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)',
-  },
-  {
-    file: 'components/AuroraBanner.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/DispositionBreakdown.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/LocationFourDaySheet.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (mixed ▲/▾)',
-  },
-  {
-    file: 'components/MapView.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (menu carets, become shared/Caret)',
-  },
-  {
-    file: 'components/WindowComingUpEntry.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (the "Open ▴" words go with it)',
-  },
-  {
-    file: 'components/WindowFirstHeatStrip.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/data/Chips.jsx',
-    rule: 'disclosure-glyph',
-    count: 4,
-    reason: 'U3: sort glyph (▲/▼ select options) and disclosure (▾ caret)',
-  },
-  {
-    file: 'components/data/DataGrid.jsx',
-    rule: 'disclosure-glyph',
-    count: 4,
-    reason: 'U3: sort glyph (▲/▼ header) and disclosure (▾/▸ tree rows)',
-  },
-  {
-    file: 'components/map/FiltersPopover.jsx',
-    rule: 'disclosure-glyph',
-    count: 1,
-    reason: 'U3: disclosure (menu caret, becomes shared/Caret)',
-  },
-  {
-    file: 'components/map/MapBestBetWhy.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/map/MapCallout.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/map/MapLegendPanel.jsx',
-    rule: 'disclosure-glyph',
-    count: 1,
-    reason: 'U3: disclosure (menu caret, becomes shared/Caret)',
-  },
-  {
-    file: 'components/map/MapPeekAsk.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/map/MapRegionPanel.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/map/MapTideStrip.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (the "Open ▴" words go with it)',
-  },
-  {
-    file: 'components/map/MapTopicStrip.jsx',
-    rule: 'disclosure-glyph',
-    count: 4,
-    reason: 'U3: disclosure (the "Open ▴" words go with it)',
-  },
-  {
-    file: 'components/map/OutcomeAdminList.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'components/map/RegionsJump.jsx',
-    rule: 'disclosure-glyph',
-    count: 1,
-    reason: 'U3: disclosure (menu caret, becomes shared/Caret)',
-  },
-  {
-    file: 'components/map/WindowControl.jsx',
-    rule: 'disclosure-glyph',
-    count: 1,
-    reason: 'U3: disclosure (menu caret, becomes shared/Caret)',
-  },
-  {
-    file: 'components/runs/JobRunSections.jsx',
-    rule: 'disclosure-glyph',
-    count: 4,
-    reason: 'U3: disclosure (▾/▸ tree rows) and sort glyph (▲/▼)',
-  },
-  {
-    file: 'components/runs/day/DayDateBar.jsx',
-    rule: 'disclosure-glyph',
-    count: 1,
-    reason: 'U3: disclosure (menu caret, becomes shared/Caret)',
-  },
-  {
-    file: 'components/scheduler/JobNextFires.jsx',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'U3: disclosure (becomes shared/Chevron)',
-  },
-  {
-    file: 'utils/movement.js',
-    rule: 'disclosure-glyph',
-    count: 2,
-    reason: 'data mark: delta, the ▲0.6 / ▼0.6 change marker is data, not disclosure',
-  },
-  {
-    file: 'components/AreaSheet.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/AuroraBanner.jsx',
-    rule: 'arrow-go',
-    count: 4,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/LocationFourDaySheet.jsx',
-    rule: 'arrow-go',
-    count: 2,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/WindowFirstHeatStrip.jsx',
-    rule: 'arrow-go',
-    count: 2,
-    reason: 'U3: arrow (one of the two is the legend\'s "poor → worth it" range, which stays)',
-  },
-  {
-    file: 'components/WindowFirstLensBar.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/WindowFirstShell.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/WindowGlanceLanes.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/WindowSpotCard.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/runs/JobRunPanel.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'a time range, "start → end"',
-  },
-  {
-    file: 'components/runs/day/DayDateBar.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'keyboard hint "← → to step": the arrows name keys, not a destination',
-  },
-  {
-    file: 'components/runs/day/DayRunList.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/scheduler/JobPanelSections.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/scheduler/SunOffsetField.jsx',
-    rule: 'arrow-go',
-    count: 2,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/scheduler/day/DayControls.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/scheduler/day/DayLists.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/skyeval/LaneCards.jsx',
-    rule: 'arrow-go',
-    count: 3,
-    reason: 'a change, "before → after" percentages in the Sky Eval table',
-  },
-  {
-    file: 'components/skyeval/RunsTab.jsx',
-    rule: 'arrow-go',
-    count: 1,
-    reason: 'U3: arrow (navigation, becomes ›)',
-  },
-  {
-    file: 'components/skyeval/VersionCompare.jsx',
-    rule: 'arrow-go',
-    count: 2,
-    reason: 'a change, "before → after" percentages in the version compare',
-  },
-  {
-    file: 'utils/travelDays.js',
-    rule: 'arrow-go',
-    count: 2,
-    reason: 'a date range, "Mon → Wed"',
-  },
-  {
-    file: 'components/shared/BrandLockup.jsx',
-    rule: 'css-font-under-9',
-    count: 1,
-    reason: 'U4: font (sizes under 9px move onto the type tokens)',
-  },
-  {
-    file: 'index.css',
-    rule: 'css-font-under-9',
-    count: 39,
-    reason: 'U4: font (sizes under 9px move onto the type tokens)',
-  },
-  {
-    file: 'components/NlcSightingBanner.css',
-    rule: 'css-radius-off-token',
-    count: 3,
-    reason: 'U4: radius (radii move onto the radius tokens)',
-  },
-  {
-    file: 'index.css',
-    rule: 'css-radius-off-token',
-    count: 117,
-    reason: 'U4: radius (radii move onto the radius tokens)',
-  },
-  {
-    file: 'index.css',
-    rule: 'css-pointer-coarse',
-    count: 1,
-    reason: 'principled: the heat strip\'s .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it)',
-  },
-];
+/**
+ * Parse the table: one entry per line, four ` | `-separated fields (file, rule, count, reason). Blank lines are
+ * skipped. A malformed line throws, so a typo cannot silently drop an entry.
+ */
+export function parseTable(table) {
+  return table
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+      const fields = line.split(' | ');
+      if (fields.length !== 4) throw new Error(`Malformed allowlist line: ${line}`);
+      const [file, rule, count, reason] = fields.map((f) => f.trim());
+      const n = Number(count);
+      if (!Number.isInteger(n)) throw new Error(`Malformed allowlist count: ${line}`);
+      return { file, rule, count: n, reason };
+    });
+}
+
+// file | rule | count | reason
+const TABLE = String.raw`
+components/AuroraBanner.jsx                        | close-glyph          | 2 | U2: close (becomes CloseButton)
+components/BottomSheet.jsx                         | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/LiteAuroraBanner.jsx                    | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/MapScreen.jsx                           | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/MapView.jsx                             | close-glyph          | 2 | U2: close (becomes CloseButton)
+components/NlcSightingBanner.jsx                   | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/ScreenNote.jsx                          | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/UserSettingsModal.jsx                   | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/YourPlacesRow.jsx                       | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/ask/AskContextChips.jsx                 | close-glyph          | 1 | chip remove, C5: removing a chip is part of the chip pattern, not a close
+components/ask/AskDock.jsx                         | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/ask/AskInputRow.jsx                     | close-glyph          | 1 | chip remove, C5: removing a chip is part of the chip pattern, not a close
+components/data/DataTools.jsx                      | close-glyph          | 1 | field clear: the search box's clear-text mark, not a surface close
+components/data/PanelShell.jsx                     | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/guide/GuidePanel.jsx                    | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/map/MapCallout.jsx                      | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/map/MapPeekAsk.jsx                      | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/map/MapRegionPanel.jsx                  | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/map/MapWindowPanel.jsx                  | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/shared/UndoToast.jsx                    | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/skyeval/FixturesTab.jsx                 | close-glyph          | 1 | data mark: the legend "✕ = failed calls" for the run-summary marker
+components/subregions/SubRegionPicker.jsx          | close-glyph          | 1 | chip remove, C5: removes a chosen sub-region chip, not a close
+utils/skyEval.js                                   | close-glyph          | 1 | data mark: the failed-call count marker in a run summary ("✕3")
+components/AreaSheet.jsx                           | close-text           | 1 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/AuroraBanner.jsx                        | close-text           | 1 | U3: disclosure (a "Close ▴" toggle that collapses the banner, not a close)
+components/LocationFourDaySheet.jsx                | close-text           | 1 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/RunProgressPanel.jsx                    | close-text           | 1 | U2: close (Dismiss ends a run state, may stay a labelled quiet button; decided in U2)
+components/UserManagementView.jsx                  | close-text           | 1 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/WindowSpotSheet.jsx                     | close-text           | 1 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/map/MapInfoPanel.jsx                    | close-text           | 1 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/shared/ChunkErrorBoundary.jsx           | close-text           | 1 | U2: close (Dismiss ends an error state, may stay a labelled quiet button; decided in U2)
+components/skyeval/RunCheckPanel.jsx               | close-text           | 1 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/subregions/SubRegionSettingsSection.jsx | close-text           | 2 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/users/LiteLimitButton.jsx               | close-text           | 1 | U2: close (a text Close button, becomes CloseButton or a labelled footer button decided in U2)
+components/AuroraBanner.jsx                        | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/DispositionBreakdown.jsx                | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/LocationFourDaySheet.jsx                | disclosure-glyph     | 2 | U3: disclosure (mixed ▲/▾)
+components/MapView.jsx                             | disclosure-glyph     | 2 | U3: disclosure (menu carets, become shared/Caret)
+components/WindowComingUpEntry.jsx                 | disclosure-glyph     | 2 | U3: disclosure (the "Open ▴" words go with it)
+components/WindowFirstHeatStrip.jsx                | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/data/Chips.jsx                          | disclosure-glyph     | 4 | U3: sort glyph (▲/▼ select options) and disclosure (▾ caret)
+components/data/DataGrid.jsx                       | disclosure-glyph     | 4 | U3: sort glyph (▲/▼ header) and disclosure (▾/▸ tree rows)
+components/map/FiltersPopover.jsx                  | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
+components/map/MapBestBetWhy.jsx                   | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/map/MapCallout.jsx                      | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/map/MapLegendPanel.jsx                  | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
+components/map/MapPeekAsk.jsx                      | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/map/MapRegionPanel.jsx                  | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/map/MapTideStrip.jsx                    | disclosure-glyph     | 2 | U3: disclosure (the "Open ▴" words go with it)
+components/map/MapTopicStrip.jsx                   | disclosure-glyph     | 4 | U3: disclosure (the "Open ▴" words go with it)
+components/map/OutcomeAdminList.jsx                | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/map/RegionsJump.jsx                     | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
+components/map/WindowControl.jsx                   | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
+components/runs/JobRunSections.jsx                 | disclosure-glyph     | 4 | U3: disclosure (▾/▸ tree rows) and sort glyph (▲/▼)
+components/runs/day/DayDateBar.jsx                 | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
+components/scheduler/JobNextFires.jsx              | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+utils/movement.js                                  | disclosure-glyph     | 2 | data mark: delta, the ▲0.6 / ▼0.6 change marker is data, not disclosure
+components/AreaSheet.jsx                           | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/AuroraBanner.jsx                        | arrow-go             | 4 | U3: arrow (navigation, becomes ›)
+components/LocationFourDaySheet.jsx                | arrow-go             | 2 | U3: arrow (navigation, becomes ›)
+components/WindowFirstHeatStrip.jsx                | arrow-go             | 2 | U3: arrow (one of the two is the legend's "poor → worth it" range, which stays)
+components/WindowFirstLensBar.jsx                  | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/WindowFirstShell.jsx                    | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/WindowGlanceLanes.jsx                   | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/WindowSpotCard.jsx                      | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/runs/JobRunPanel.jsx                    | arrow-go             | 1 | a time range, "start → end"
+components/runs/day/DayDateBar.jsx                 | arrow-go             | 1 | keyboard hint "← → to step": the arrows name keys, not a destination
+components/runs/day/DayRunList.jsx                 | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/scheduler/JobPanelSections.jsx          | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/scheduler/SunOffsetField.jsx            | arrow-go             | 2 | U3: arrow (navigation, becomes ›)
+components/scheduler/day/DayControls.jsx           | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/scheduler/day/DayLists.jsx              | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/skyeval/LaneCards.jsx                   | arrow-go             | 3 | a change, "before → after" percentages in the Sky Eval table
+components/skyeval/RunsTab.jsx                     | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/skyeval/VersionCompare.jsx              | arrow-go             | 2 | a change, "before → after" percentages in the version compare
+utils/travelDays.js                                | arrow-go             | 2 | a date range, "Mon → Wed"
+components/shared/BrandLockup.jsx                  | css-font-under-9     | 1 | U4: font (sizes under 9px move onto the type tokens)
+index.css                                          | css-font-under-9     | 39 | U4: font (sizes under 9px move onto the type tokens)
+components/NlcSightingBanner.css                   | css-radius-off-token | 3 | U4: radius (radii move onto the radius tokens)
+index.css                                          | css-radius-off-token | 117 | U4: radius (radii move onto the radius tokens)
+index.css                                          | css-pointer-coarse   | 1 | principled: the heat strip's .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it)
+`;
+
+export const ALLOWLIST = parseTable(TABLE);
