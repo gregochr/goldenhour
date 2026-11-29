@@ -241,3 +241,54 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
     expect(declared('.wf-map-tab .wf-map-scored-legend', 'right', 'max-width: 639px')).toBe('auto');
   });
 });
+
+describe('sharing Ask\'s column (K5)', () => {
+  it('gives the dock a stage with the body and, over it, a slot that starts below the header', () => {
+    expect(declared('.wf-ask-dock-stage', 'position')).toBe('relative');
+    expect(declared('.wf-ask-dock-stage', 'flex')).toBe('1 1 auto');
+    expect(declared('.wf-ask-dock-stage', 'min-height')).toBe('0');
+    expect(declared('.wf-ask-dock-body', 'flex')).toBe('1 1 auto');
+    expect(declared('.wf-ask-dock-body', 'min-height')).toBe('0');
+    expect(declared('.wf-ask-dock-slot', 'position')).toBe('absolute');
+    expect(declared('.wf-ask-dock-slot', 'inset')).toBe('0');
+  });
+
+  it('keeps the slot from swallowing presses while it is empty, and live for the panel in it', () => {
+    expect(declared('.wf-ask-dock-slot', 'pointer-events')).toBe('none');
+    expect(declared('.wf-ask-dock-slot > *', 'pointer-events')).toBe('auto');
+  });
+
+  it('does not make the aside a positioned box of its own (it is already sticky, a containing block)', () => {
+    expect(declared('.wf-ask-dock', 'position')).toBeNull();
+    expect(declared('.wf-ask-dock[data-sticky]', 'position')).toBe('sticky');
+  });
+
+  it('fills the slot instead of docking at the map\'s edge: no fixed width, no map-side border or shadow', () => {
+    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'position')).toBe('absolute');
+    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'inset')).toBe('0');
+    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'width')).toBe('auto');
+    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'border-left')).toBe('none');
+    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'box-shadow')).toBe('none');
+    // Over the dock's own surface, not a blurred pane over the map.
+    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'background')).toBe('var(--color-plex-bg)');
+  });
+
+  it('moves the host without a box of its own, so the panel lays out as if it were its parent\'s child', () => {
+    expect(declared('.wf-place-host', 'display')).toBe('contents');
+  });
+
+  it('draws the bar as one row with Back at the left and the pick stepper pushed right', () => {
+    expect(declared('.wf-place-bar', 'display')).toBe('flex');
+    expect(declared('.wf-place-bar', 'flex')).toBe('none');
+    expect(declared('.wf-place-bar', 'justify-content')).toBe('space-between');
+    expect(declared('.wf-place-pick', 'margin-left')).toBe('auto');
+    // A step at either end of the answer is dimmed and does nothing.
+    expect(declared('.wf-place-step[aria-disabled="true"]', 'cursor')).toBe('default');
+  });
+
+  it('takes its row and control sizes from the side-column scale (finger targets stay 44px under a coarse pointer)', () => {
+    expect(declared('.wf-place-bar', 'min-height')).toBe('var(--side-row-h)');
+    expect(declared('.wf-place-back', 'min-height')).toBe('var(--side-ctl-h)');
+    expect(declared('.wf-place-step', 'min-width')).toBe('var(--side-ctl-h)');
+  });
+});

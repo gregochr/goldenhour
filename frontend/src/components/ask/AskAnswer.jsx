@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import PropTypes from 'prop-types';
+import { useAskPlaceSlot } from '../../context/AskPlaceSlotContext.jsx';
 import AskAnswerFoot from './AskAnswerFoot.jsx';
 import AskEventCard from './AskEventCard.jsx';
 import AskPickCard from './AskPickCard.jsx';
@@ -34,6 +36,16 @@ PlanThisButton.propTypes = {
 /** State 3 — the summary, the events, the picks and the footer. */
 export default function AskAnswer({ ask, pickActions, onPlan }) {
   const { answer, pickCards, selectedPick } = ask;
+  // Beside the dock with the Map open, a pick's card OPENS its place panel (map-place-panel-plan.md K5): the Map
+  // registers that door, and it is handed the pressed button so Back to Ask can return focus to it (Safari does not
+  // focus a pressed button, so `activeElement` would name nothing). With no door a card only chooses the pick.
+  const placeSlot = useAskPlaceSlot();
+  const pressedRef = useRef(null);
+  const selectPick = (rank) => {
+    const door = placeSlot?.pickRef.current;
+    if (door) door(rank, { opener: pressedRef.current });
+    else ask.selectPick(rank);
+  };
   return (
     <>
       <p className="wf-ask-sum" data-testid="ask-summary">{answer.summary}</p>
@@ -49,13 +61,21 @@ export default function AskAnswer({ ask, pickActions, onPlan }) {
         // `list-style: none` makes Safari drop the list role; the explicit role keeps the picks a
         // list there, which is why the redundancy rule is waived on this one line.
         // eslint-disable-next-line jsx-a11y/no-redundant-roles
-        <ol className="wf-ask-picks" role="list" aria-label="Picks" data-testid="ask-picks">
+        <ol
+          className="wf-ask-picks"
+          role="list"
+          aria-label="Picks"
+          data-testid="ask-picks"
+          onClickCapture={(press) => {
+            pressedRef.current = press.target.closest('button');
+          }}
+        >
           {pickCards.map((card) => (
             <AskPickCard
               key={card.rank}
               card={card}
               selected={selectedPick === card.rank}
-              onSelect={ask.selectPick}
+              onSelect={selectPick}
               actions={(
                 <>
                   {pickActions ? pickActions(card) : null}

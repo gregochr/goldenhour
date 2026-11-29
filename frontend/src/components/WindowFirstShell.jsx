@@ -55,6 +55,7 @@ import { isFindKey, isTypingTarget } from '../utils/findKey.js';
 import useListedFeed from '../hooks/useListedFeed.js';
 import { markComingUpSeen } from '../api/settingsApi.js';
 import useAskSurface from '../hooks/useAskSurface.js';
+import { AskPlaceSlotContext, useAskPlaceSlotOffer } from '../context/AskPlaceSlotContext.jsx';
 import useAreaFind from '../hooks/useAreaFind.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
@@ -1156,6 +1157,11 @@ export default function WindowFirstShell({
   // Declared before the handoff effect that sets them (`react-hooks/immutability`).
   // True while the location sheet up was opened from Ask's SHEET (set by `askOpenInPlan`).
   const askSheetReturnRef = useRef(false);
+  /**
+   * The control in the DOCK that "Open in Plan ›" was pressed on, so closing the location sheet it opened
+   * can put focus back there (null on every other host, where the pressed control went with its surface).
+   */
+  const askOpenerRef = useRef(null);
   // True while the sheet up came from an `inPlan` handoff (set by the handoff effect).
   const sheetTabReturnRef = useRef(false);
   // True while the location sheet up was opened by a Find pick: its close returns focus to the Find button.
@@ -1168,6 +1174,12 @@ export default function WindowFirstShell({
     if (sheetHandoffNonce == null || sheetHandoffNonce === lastHandledSheetHandoff.current) return;
     lastHandledSheetHandoff.current = sheetHandoffNonce;
     const toScreen = locationSheetHandoff.inPlan === true;
+    // A sheet opened from a place panel stacked over the dock (K5): the pressed control is inside the dock, which goes
+    // inert under the sheet, so it is passed explicitly (Safari does not focus a pressed button) and focus is returned
+    // to it on close, by the effect that does the same for "Open in Plan".
+    const stackedOpener = locationSheetHandoff.opener;
+    askOpenerRef.current = stackedOpener instanceof HTMLElement && stackedOpener.closest('[data-place-slot]')
+      ? stackedOpener : null;
     // `inPlan`: close the map view and open the sheet on the screen (D12); focus returns to the screen when the sheet
     // closes. Otherwise the sheet is layer 1 over the view, which stays.
     if (toScreen) {
@@ -1376,6 +1388,12 @@ export default function WindowFirstShell({
    */
   const guideDockShown = guide.open && guide.presentation === 'docked' && askDocked && !operationsShown;
   const askDockShown = askDockOpen && askDockEntry && !guideDockShown;
+  /**
+   * What the dock offers the Map's place panel (map-place-panel-plan.md K5): the slot a selected place stacks in, and the
+   * doors between them. The panel stacks only while the dock is on screen; the docked guide, which takes the dock's
+   * column, sends it back to the map's edge.
+   */
+  const askPlaceSlot = useAskPlaceSlotOffer({ dockShown: askDockShown, band: askSurface });
   // The dock returns, after the docked guide closed, WITHOUT stealing focus from the guide's door: the
   // reader asked to leave the guide, not to type. (A door that lived in the dock is gone with it; that
   // case, and the dock-field press that closed the guide, keep the dock's usual focus on its field.)
@@ -1626,11 +1644,6 @@ export default function WindowFirstShell({
     target?.focus({ preventScroll: true });
   }, [askUpsellOpen, askUpsellFor, askEntryKind, askLocked, askBlocked, askDialogOpen, screenFocusNode]);
   /**
-   * The control in the DOCK that "Open in Plan ›" was pressed on, so closing the location sheet it opened
-   * can put focus back there (null on every other host, where the pressed control went with its surface).
-   */
-  const askOpenerRef = useRef(null);
-  /**
    * The location sheet's focus-return address when its opener cannot take focus back: the Ask trigger (or the
    * tab) for a sheet opened from Ask's sheet, whose own close leaves nothing holding focus; the tab in force for
    * an {@code inPlan} handoff, whose opener goes hidden with the Map pane; otherwise null, so
@@ -1769,9 +1782,13 @@ export default function WindowFirstShell({
       setAskDockOpen(true);
       return;
     }
-    if (askDockShown) askDockInputRef.current?.focus({ preventScroll: true });
-    else setAskDockOpen(true);
-  }, [askDockShown, askLocked, guideDockShown, guide]);
+    if (askDockShown) {
+      // A place panel stacked over the dock (the Map's K5) goes back to Ask first, synchronously, so the field under
+      // it is no longer inert when it is focused. Registered only while one is stacked on the map: never over Plan.
+      askPlaceSlot.backRef.current?.();
+      askDockInputRef.current?.focus({ preventScroll: true });
+    } else setAskDockOpen(true);
+  }, [askDockShown, askLocked, guideDockShown, guide, askPlaceSlot.backRef]);
   /**
    * The ✕ and Escape inside the dock: CLOSE, keep the conversation, and put focus on the field.
    *
@@ -2411,6 +2428,7 @@ export default function WindowFirstShell({
   );
 
   return (
+    <AskPlaceSlotContext.Provider value={askPlaceSlot}>
     <div
       ref={shellRef}
       data-testid="window-first-shell"
@@ -3229,6 +3247,7 @@ export default function WindowFirstShell({
         </Suspense>
       )}
     </div>
+    </AskPlaceSlotContext.Provider>
   );
 }
 

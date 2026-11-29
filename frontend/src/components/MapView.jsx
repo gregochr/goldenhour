@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Suspense, lazy } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { MapContainer, TileLayer, Polyline, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -56,9 +56,12 @@ import {
 import FiltersPopover, { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapCallout from './map/MapCallout.jsx';
 import MapPlacePanel from './map/MapPlacePanel.jsx';
+import AskPlaceDoors from './map/AskPlaceDoors.jsx';
 import MapLegendPanel from './map/MapLegendPanel.jsx';
 import RegionsJump from './map/RegionsJump.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
+import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
+import usePlaceBesideAsk from '../hooks/usePlaceBesideAsk.js';
 import { markEscapeAnswered } from '../utils/mapEscape.js';
 import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './map/MapPeekSheet.jsx';
 import MapPeekTideSection from './map/MapPeekTideSection.jsx';
@@ -1520,6 +1523,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // Moves when the right-hand controls finish sliding clear of the docked place panel (a `right` transition ends), so
   // the label placer re-reads their rects where they now rest, not mid-slide (map-place-panel-plan.md section 6 #9).
   const [placeShiftNonce, setPlaceShiftNonce] = useState(0);
+  // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
+  const placeSlot = useAskPlaceSlot();
+  /** The element that opened the stacked panel (a pick card in the dock), so Back to Ask can return focus to it. */
+  const placeOpenerRef = useRef(null);
+  /** The place a Pick ‹ › step is moving to: the window-follow effect reads it as a fresh choice, not a stale one. */
+  const stepPlaceRef = useRef(null);
   const [activeTypeFilters, setActiveTypeFilters] = useState(new Set());
   // Minimum-quality threshold (1–5). It's a true "this and above" control, so it
   // always holds a value; persisted to localStorage as 'mapFilterMinStars', and
@@ -1789,6 +1798,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // The map pane's width, from a ResizeObserver: the docked panel narrows the room the top-left group has beside the
   // top-right controls, and which side of that line the pane is on decides whether they stack.
   const [paneWidth, setPaneWidth] = useState(0);
+  const placeBeside = usePlaceBesideAsk(placeSlot?.band ?? null, paneWidth);
   const hasPane = Boolean(date) && locations.length > 0;
   useEffect(() => {
     const pane = mapPaneRef.current;
@@ -4246,6 +4256,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * about it.
    */
   const mapScreen = useMapScreen();
+  /**
+   * Ask's dock is beside this map and the map is on screen: a pick (its card in the dock, its numbered marker, the
+   * panel's own ‹ ›) now OPENS its place's panel instead of only choosing the card (K5). Not on the phone, whose chips
+   * have their own rule, and not on the tablet, which has no dock. `panelShown`, not `paneVisible`: the latter also
+   * folds in window focus and modals, and would flip the panel between columns under a dialog.
+   */
+  const dockPickOn = !isMobile && placeSlot?.dockShown === true && (mapScreen == null || mapScreen.open)
+    && panelShown;
   const headerCard = activeMapEvent?.kind === EVENT_KIND.SOLAR && !activeMapEvent.past && activeMapEvent.served !== false
     ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
     : null;
@@ -4419,7 +4437,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // The pick's callout, if this choice asked for one (phone chips only; see the JSDoc). ⚠️ `askRowOn` is
     // declared further down this component: it is a closure read at run time, after the render that declared
     // it, not a value read while the effect is defined.
-    const wantsCallout = askWindow.callout && askRowOn;
+    const wantsCallout = askWindow.callout && askMayOpenPlace;
     const place = wantsCallout
       ? askPlaceName(askWindow.locationId, askPicks.find((p) => p.rank === askSelectedRank)?.name)
       : null;
@@ -4428,8 +4446,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // the window still follows, but the selection (the reader's, or the open sheet's) is left alone. An
     // immediate choice is never stale: its handler has already cleared a different place and any open
     // section, and a re-tap's own place is the selection already.
+    // A Pick ‹ › step keeps the panel up (so focus stays on the arrow) and so leaves the old place selected: that place is
+    // not "the reader's own other selection", it is the one the step is replacing.
+    const freshStep = stepPlaceRef.current != null && stepPlaceRef.current === place;
+    stepPlaceRef.current = null;
     const calloutStale = wantsCallout
-      && (openMapMenu === 'peek:ask' || (selectedLocationName != null && selectedLocationName !== place));
+      && (openMapMenu === 'peek:ask'
+        || (selectedLocationName != null && selectedLocationName !== place && !freshStep));
     (async () => {
       if (!calloutStale) setSelectedLocationName(null);
       const row = mapEvents[findEvIndex(mapEvents, askWindow.eventType, askWindow.date)];
@@ -5617,7 +5640,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // and the card (266px wide, ~300px tall) would then fit neither side of it and cover the ring just
       // tapped; `MapCallout`'s own one-shot pan keeps the card in view, as for an ordinary chip. The
       // expression is `askRowOn`'s (declared further down, so not read here).
-      still: askWindow.callout === true && isMobile && askOffered,
+      still: askWindow.callout === true && ((isMobile && askOffered) || dockPickOn),
     }
     : null;
 
@@ -6183,7 +6206,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * card to show for it. It publishes itself on the pane (`data-place-panel`) so the right-hand controls, the label
    * placer and the camera fits clear it.
    */
-  const placePanelOpen = !isMobile && selectedLoc != null && Boolean(activeMapEvent || hideDayCard);
+  const placePanelAny = !isMobile && selectedLoc != null && Boolean(activeMapEvent || hideDayCard);
+  /**
+   * Ask's place slot when the panel stacks over Ask (K5): the dock is on screen with a slot, the map is on screen, and the
+   * window leaves less than 900px of map for both columns side by side. Null otherwise, and then the panel docks at the
+   * map's edge as ever.
+   */
+  const stackNode = placePanelAny && placeSlot?.node != null && !placeBeside
+    && (mapScreen == null || mapScreen.open) && panelShown
+    ? placeSlot.node : null;
+  /** The panel is docked at the MAP's edge (the controls clear it, the camera pads for it); stacked, it is over Ask. */
+  const placePanelOpen = placePanelAny && stackNode == null;
+  /** A place is up that would stack over Ask: the same terms as `stackNode`, less the slot (a dock still to mount). */
+  const placeWouldStack = placePanelAny && !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
   /** The place card: the phone's floating card, or the docked panel on every other width. */
   const PlaceCard = isMobile ? MapCallout : MapPlacePanel;
   const hidesOnlyForecast = noSolarEvent && locations.some((loc) => (
@@ -6549,7 +6584,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * @param {?{id: *, name: string, regionName: ?string}} [spot] the place to open the sheet for;
    *        the current selection when omitted
    */
-  function handleOpenLocationSheet(inPlan, spot = null) {
+  function handleOpenLocationSheet(inPlan, spot = null, opener = null) {
     const target = spot ?? selectedLoc;
     if (!target) return;
     // ⚠️ **Gated on the drilldown actually being open**, and the first cut was not. `openMapMenu`
@@ -6589,6 +6624,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
        */
       date: activeMapEvent?.kind === EVENT_KIND.SOLAR ? activeMapEvent.date : null,
       targetType: activeMapEvent?.kind === EVENT_KIND.SOLAR ? activeMapEvent.eventType : null,
+      // The control pressed, from a panel stacked over Ask: it is inside the dock, which goes inert under the sheet, so
+      // the shell is told where focus returns to (Safari does not focus a pressed button, so it cannot read it).
+      ...(opener instanceof HTMLElement ? { opener } : {}),
     });
   }
 
@@ -6762,8 +6800,28 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * ✕ was not the focused control.
    */
   function closeCallout() {
+    placeOpenerRef.current = null;
     returnFocusToSelection();
     setSelectedLocationName(null);
+  }
+
+  /**
+   * "‹ Back to Ask" (and Escape, and `/` and the masthead field) on a panel stacked over Ask: clears the selection the
+   * way the ✕ does, so the ring goes and the map does not move, and Ask shows. Focus goes where the reader came from: the
+   * pick card that opened the panel, else the marker that did, else Ask's scroller. The clear is flushed first, so the
+   * Ask body is no longer inert when focus is put back into it (a node under `inert` takes none).
+   */
+  function backToAsk() {
+    // The opener only counts for the place it opened: a pick card that opened another place is not where this one came from.
+    const held = placeOpenerRef.current;
+    const opener = held?.place === selectedLocationName ? held.opener : null;
+    placeOpenerRef.current = null;
+    const marker = selectionFocusTarget();
+    flushSync(() => setSelectedLocationName(null));
+    const dockScroller = placeSlot?.node?.parentElement?.querySelector('[data-testid="ask-dock-scroller"]') ?? null;
+    const target = [opener, marker, dockScroller].find((el) => el instanceof HTMLElement && el.isConnected
+      && !el.closest('[inert]'));
+    target?.focus({ preventScroll: true });
   }
 
   /**
@@ -6771,13 +6829,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * by Escape, so both leave focus on the marker the panel was about (map-place-panel-plan.md section 6 #11).
    */
   function returnFocusToSelection() {
+    const origin = selectionFocusTarget();
+    const target = origin ?? mapPaneRef.current;
+    target?.focus({ preventScroll: true });
+  }
+
+  /** The visible selected chip, label or pin, or null. */
+  function selectionFocusTarget() {
     // Only a VISIBLE match: a label the placer has hidden (`display: none`, or still off-screen
     // measuring) is not focusable, and focusing it would drop focus to <body>.
     const origin = [...(mapPaneRef.current?.querySelectorAll(
       '[data-testid="map-label-chip"][data-selected="true"], [data-testid="map-label-stood"][data-selected="true"], [data-testid="map-pin"][data-selected="true"]',
     ) ?? [])].find((el) => el.style.display !== 'none' && el.style.visibility !== 'hidden');
-    const target = origin instanceof HTMLElement && origin.isConnected ? origin : mapPaneRef.current;
-    target?.focus({ preventScroll: true });
+    return origin instanceof HTMLElement && origin.isConnected ? origin : null;
   }
 
   /**
@@ -6808,6 +6872,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // "Minimised" is no flag: it is a settled answer with nothing open. The button exists only on a phone,
   // and while Ask is offered.
   const askRowOn = isMobile && askOffered;
+  /** A pick may OPEN its place: the phone's chips (`askRowOn`) and, beside Ask's dock, the laptop's cards and markers. */
+  const askMayOpenPlace = askRowOn || dockPickOn;
   const askMode = askPeekMode({
     offered: askRowOn,
     expanded: askRowOn && openMapMenu === 'peek:ask',
@@ -6901,15 +6967,23 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * its callout down and rebuild it. The window-follow effect clears it too, then installs the place, in
    * one batch.
    */
-  function handleSelectAskPick(rank) {
-    if (!askRowOn) {
+  function handleSelectAskPick(rank, { opener = null, step = false } = {}) {
+    if (!askMayOpenPlace) {
       onSelectAskPick?.(rank);
       return;
     }
     onSelectAskPick?.(rank, { callout: true });
     const pick = askPicks.find((p) => p.rank === rank);
     const place = askPlaceName(pick?.locationId, pick?.name);
-    if (place !== selectedLocationName) setSelectedLocationName(null);
+    // The panel's own ‹ › keep the panel (and the focus on the arrow) and let the window-follow effect swap the place in
+    // the same batch; a card or a marker clears a different place first, as the phone's chips do.
+    if (step) {
+      stepPlaceRef.current = place;
+    } else {
+      stepPlaceRef.current = null;
+      placeOpenerRef.current = opener ? { opener, place } : null;
+    }
+    if (!step && place !== selectedLocationName) setSelectedLocationName(null);
     setOpenMapMenu((cur) => (typeof cur === 'string' && cur.startsWith('peek:') ? null : cur));
   }
 
@@ -6926,6 +7000,30 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    *
    * <p>Each door exists only when the host handed one over: a control that does nothing is not drawn.
    */
+  /**
+   * "Pick n of N" for the panel's bar: set when the place on screen is one of the current answer's picks and a card may
+   * open a place (K5). The picks are taken in rank order and the arrows stop at the ends. A place that two picks share
+   * (one chip, two windows) reads as the pick the answer has chosen, else its first.
+   */
+  const panelPickNav = (() => {
+    if (!placePanelAny || !dockPickOn || askPicks.length === 0) return null;
+    const sorted = [...askPicks].sort((a, b) => a.rank - b.rank);
+    const here = sorted.filter((p) => askPlaceName(p.locationId, p.name) === selectedLocationName);
+    if (here.length === 0) return null;
+    const current = here.find((p) => p.rank === askSelectedRank) ?? here[0];
+    const at = sorted.indexOf(current);
+    return {
+      n: at + 1,
+      total: sorted.length,
+      canPrev: at > 0,
+      canNext: at < sorted.length - 1,
+      onStep: (delta) => {
+        const next = sorted[at + delta];
+        if (next) handleSelectAskPick(next.rank, { step: true });
+      },
+    };
+  })();
+
   const askPlanActions = {
     openInPlan: onOpenLocationSheet
       ? (card) => onOpenLocationSheet({
@@ -7278,6 +7376,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
       if (mapPaneRef.current?.contains(document.activeElement)) returnFocusToSelection();
+      placeOpenerRef.current = null;
       setSelectedLocationName(null);
       return true;
     }
@@ -7746,9 +7845,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               highWaterLead={isHighWaterRow(activeMapEvent)
                 ?(bigSeasCopy(bigSeasSelection)?.lead ?? null) : null}
               onSelectEv={selectEvRow}
-              onOpenSheet={() => handleOpenLocationSheet(false)}
-              onOpenInPlan={() => handleOpenLocationSheet(true)}
+              onOpenSheet={(opener) => handleOpenLocationSheet(false, null, stackNode ? opener : null)}
+              onOpenInPlan={(opener) => handleOpenLocationSheet(true, null, stackNode ? opener : null)}
               onClose={closeCallout}
+              // Stacked over Ask (K5), laptop only: the slot, "Pick n of N", and the way back.
+              {...(isMobile ? {} : { stackNode, pickNav: panelPickNav, onBackToAsk: backToAsk })}
               // The docked panel moves the camera on open when it must; the phone card pans with `panInside`.
               onProgrammaticMove={stampOwnCameraMove}
               flyInFlightRef={flyInFlightRef}
@@ -7760,6 +7861,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             empty unless the failure line is on screen, so the change that puts it there is
             announced, whichever surface shows it and whenever the place is picked. */}
         <span className="sr-only" role="status" data-testid="map-status">{statusLine}</span>
+        {/* The doors the shell and Ask's dock reach this map by (K5); draws nothing. */}
+        <AskPlaceDoors
+          pickOn={dockPickOn}
+          backOn={stackNode != null}
+          placeOpen={placeWouldStack}
+          onPick={(rank, options) => handleSelectAskPick(rank, options ?? undefined)}
+          onBack={backToAsk}
+        />
         {/* ── Full-frame map chrome (map-tab-v2-plan.md §3 P7/P10/P11) ──
             Every corner is claimed exactly once, per the plan's z-ladder (index.css): chrome
             1100, menus 1500 (a menu must beat every other chip so its own dropdown/panel is
