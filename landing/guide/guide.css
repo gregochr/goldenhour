@@ -174,3 +174,33 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 
 /* The bookmark mark (screen-spec.md D1): lilac, decorative, inline in the text. */
 .bm{color:#C9A0E8;vertical-align:-1px}
+.anno .crop.ar-1120x424{aspect-ratio:1120/424}
+.anno .crop.ar-924x370{aspect-ratio:924/370}
+.anno .crop.ar-1600x832{aspect-ratio:1600/832}
+.xy-5_4-9_9{left:5.4%;top:9.9%}
+.xy-15_4-9_9{left:15.4%;top:9.9%}
+.xy-38_6-9_9{left:38.6%;top:9.9%}
+.xy-66_6-9_9{left:66.6%;top:9.9%}
+.xy-73_5-6_8{left:73.5%;top:6.8%}
+.xy-80-13{left:80%;top:13%}
+.xy-84_5-9_9{left:84.5%;top:9.9%}
+.xy-89_6-9_9{left:89.6%;top:9.9%}
+.xy-21_6-40_5{left:21.6%;top:40.5%}
+.xy-67-35_1{left:67%;top:35.1%}
+.xy-75_8-74_9{left:75.8%;top:74.9%}
+.xy-92_9-14_9{left:92.9%;top:14.9%}
+.xy-53_5-7{left:53.5%;top:7%}
+.xy-90_6-6_7{left:90.6%;top:6.7%}
+.xy-11_9-25_4{left:11.9%;top:25.4%}
+.xy-62_5-25_4{left:62.5%;top:25.4%}
+.xy-10-33_7{left:10%;top:33.7%}
+.xy-50-50_5{left:50%;top:50.5%}
+.xy-46_3-67_3{left:46.3%;top:67.3%}
+.xy-45_6-81_7{left:45.6%;top:81.7%}
+.xy-35-94_7{left:35%;top:94.7%}
+.xy-32_8-15_4{left:32.8%;top:15.4%}
+.xy-1_8-37_8{left:1.8%;top:37.8%}
+.xy-40_3-37_8{left:40.3%;top:37.8%}
+.xy-65_8-48_9{left:65.8%;top:48.9%}
+.xy-26-88_4{left:26%;top:88.4%}
+.xy-13_8-89{left:13.8%;top:89%}

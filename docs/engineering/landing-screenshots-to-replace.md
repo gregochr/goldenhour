@@ -51,8 +51,9 @@ The docked place panel (`map-place-panel-plan.md`, P1) replaced the floating car
 write-up). Check these for a floating card on a laptop frame, and retake any that show one, captioning by what the shot
 shows ("Example forecast." only for illustrative ratings) and keeping the file name and figure id:
 
-- [ ] `guide/shots/map-sunset.webp`, `map-tide.webp`, `map-window.webp`, `open-map.webp`, `warn-map-open.webp` and
-  `ask-on-map.webp`; `map-phone.webp` is the phone card and is unchanged
+- [x] `guide/shots/map-sunset.webp`, `map-tide.webp`, `map-window.webp`, `open-map.webp`, `warn-map-open.webp` and
+  `ask-on-map.webp`; `map-phone.webp` is the phone card and is unchanged (all retaken 2026-11-29: each shows the docked
+  place panel or none, never a floating card)
 
 ## Guide shots that still show the old controls (UI controls U2/U3, 2026-11-29)
 
@@ -60,9 +61,21 @@ U2 and U3 (`ui-controls-plan.md`) changed every close, disclosure, menu and "go"
 from the seeded local fixture, so they still show the old marks (✕ in a box, "Open ▴", ▸, →). Retake each when a
 forecast with the content it documents is available; keep the file name, size and any annotation pins.
 
-- [ ] `map-tide.webp`, `map-window.webp`, `further-ahead-tide.webp` — annotated figures (numbered pins and a key fixed
+- [x] `map-tide.webp`, `map-window.webp`, `further-ahead-tide.webp` — annotated figures (numbered pins and a key fixed
   to the crop): retake and re-pin together
-- [ ] `map-hot-topics.webp`, `open-map.webp` — need a window with hot topics
-- [ ] `aurora-strip.webp` — needs an aurora alert
-- [ ] `quiet-days.webp` — needs a quiet-day fold
-- [ ] `this-week-days.webp` — needs King tide / Supermoon lanes and a watched date (only a `›` changed)
+- [x] `map-hot-topics.webp`, `open-map.webp` — need a window with hot topics
+- [x] `aurora-strip.webp` — needs an aurora alert
+- [x] `quiet-days.webp` — needs a quiet-day fold
+- [x] `this-week-days.webp` — needs King tide / Supermoon lanes and a watched date (only a `›` changed)
+
+## Every guide shot retaken after the UI controls series (2026-11-29)
+
+Every file in `landing/guide/shots/` and `landing/shot-ahead.webp` was retaken from a local build on `main` after U1 to U6
+(closes, chevrons and carets, `›`, buttons in place of action pills, the radius and type scales) by
+`frontend/scripts/guide-shots/capture.mjs` (see `landing/README.md`, "Retaking the guide's screenshots"). The seeded
+fixture has no hot topics, tide curve, aurora alert, quiet day, watched date or five-day tide run, so those shots
+(`map-tide`, `map-window`, `further-ahead-tide`, `map-hot-topics`, `open-map`, `aurora-strip`, `quiet-days`,
+`this-week-days`) and the written summaries on `map-place-panel` and `warn-callout` are taken with illustrative content
+added in the browser. Their ratings are illustrative: keep "Example forecast." where a caption has it. The three home-page
+boxes at the top (`this-week-phone`, `map-phone`, `shot-ahead`) stay unticked: they are still made-up local captures, to be
+replaced by production captures when a photographic forecast arrives.
