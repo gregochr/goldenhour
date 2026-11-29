@@ -86,7 +86,7 @@ export function FireMark({ row, fire, index, x, cy, widthPx, shape, gapPrevPx, g
           x={flip ? left - DOT_OFFSET : dotX + 7}
           y={cy + 3.5}
           textAnchor={flip ? 'end' : 'start'}
-          className="fill-plex-text-muted font-mono text-[10px]"
+          className="fill-plex-text-muted font-mono text-kicker"
           data-testid={`scheduler-time-${row.jobKey}-${index}`}
         >
           {formatClock(fire.at)}
@@ -141,7 +141,7 @@ export function WouldBeMark({ row, fire, index, x, cy, plotWidth, gapNextPx, onS
           x={flip ? x - h - DOT_OFFSET : x + h + DOT_OFFSET}
           y={cy + 3.5}
           textAnchor={flip ? 'end' : 'start'}
-          className="fill-plex-text-muted font-mono text-[10px]"
+          className="fill-plex-text-muted font-mono text-kicker"
           data-testid={`scheduler-wouldbe-time-${row.jobKey}-${index}`}
         >
           {formatClock(fire.at)}
@@ -176,7 +176,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
   let drawn;
   if (row.paused) {
     drawn = (
-      <text x={8} y={cy + 4} className="fill-plex-text-muted text-[11px]" data-testid={`scheduler-paused-${row.jobKey}`}>
+      <text x={8} y={cy + 4} className="fill-plex-text-muted text-meta" data-testid={`scheduler-paused-${row.jobKey}`}>
         Paused
       </text>
     );
@@ -198,7 +198,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
           x={width - 4}
           y={cy - 6}
           textAnchor="end"
-          className="fill-plex-text-muted font-mono text-[10px]"
+          className="fill-plex-text-muted font-mono text-kicker"
           data-testid={`scheduler-band-label-${row.jobKey}`}
         >
           {row.cadence}

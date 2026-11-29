@@ -108,7 +108,7 @@ export default function LocationPanel({
 
       {unroutable && (
         <PanelSection label="Drive point" testId="location-drive-flag">
-          <p className="text-[13px] text-plex-text" data-testid="location-drive-flag-text">
+          <p className="text-ctl text-plex-text" data-testid="location-drive-flag-text">
             {driveFlagText(unroutable)}
           </p>
           <p className="mt-1 text-xs text-plex-text-secondary">
@@ -149,7 +149,7 @@ export default function LocationPanel({
               testId: 'location-bortle',
               value: bortle == null ? null : (
                 <>
-                  <span className="font-mono text-[12.5px]">{bortle}</span>
+                  <span className="font-mono text-row">{bortle}</span>
                   <span className="ml-2 text-plex-text-secondary">{bortleBlurb(bortle)}</span>
                 </>
               ),
@@ -166,7 +166,7 @@ export default function LocationPanel({
       <PanelSection label="Location actions" testId="location-actions">
         <div className="flex items-center justify-between gap-4 py-2">
           <div className="min-w-0">
-            <p className="text-[13px] text-plex-text">{location.enabled ? 'Turn off' : 'Turn on'}</p>
+            <p className="text-ctl text-plex-text">{location.enabled ? 'Turn off' : 'Turn on'}</p>
             {location.enabled && (
               <p className="text-xs text-plex-text-secondary">Left out of forecast runs until you turn it back on.</p>
             )}

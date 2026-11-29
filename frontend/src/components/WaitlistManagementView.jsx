@@ -296,7 +296,7 @@ export default function WaitlistManagementView({ onCountChange }) {
       header: 'Joined',
       width: '1fr',
       cell: (e) => (
-        <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatDataDateTime(e.submittedAt)}</span>
+        <span className="font-mono text-row text-plex-text-secondary">{formatDataDateTime(e.submittedAt)}</span>
       ),
     },
     {
@@ -304,20 +304,20 @@ export default function WaitlistManagementView({ onCountChange }) {
       header: 'Waiting',
       width: '.8fr',
       secondary: true,
-      cell: (e) => <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatWaiting(e.submittedAt)}</span>,
+      cell: (e) => <span className="font-mono text-row text-plex-text-secondary">{formatWaiting(e.submittedAt)}</span>,
     },
     {
       key: 'card-status',
       card: 'status',
       cardOnly: true,
-      cell: (e) => <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatWaiting(e.submittedAt)}</span>,
+      cell: (e) => <span className="font-mono text-row text-plex-text-secondary">{formatWaiting(e.submittedAt)}</span>,
     },
     {
       key: 'card-summary',
       card: 'summary',
       cardOnly: true,
       cell: (e) => (
-        <span className="font-mono text-[11.5px] text-plex-text-secondary">
+        <span className="font-mono text-row text-plex-text-secondary">
           {e.position} &middot; joined {formatDataDateTime(e.submittedAt)}
         </span>
       ),
@@ -328,7 +328,7 @@ export default function WaitlistManagementView({ onCountChange }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
         Waitlist
-        <span className="font-mono text-[11px] font-normal text-plex-text-muted" data-testid="waitlist-total">
+        <span className="font-mono text-meta font-normal text-plex-text-muted" data-testid="waitlist-total">
           {entries.length === 0 ? '0' : `${entries.length} · oldest first`}
         </span>
       </h2>
@@ -360,7 +360,7 @@ export default function WaitlistManagementView({ onCountChange }) {
     body = (
       <div className="flex flex-col items-center gap-2 p-14 text-center" data-testid="waitlist-empty">
         <p className="font-serif text-xl font-semibold text-plex-text">No one&apos;s on the waitlist yet</p>
-        <p className="text-[13px] text-plex-text-secondary">
+        <p className="text-ctl text-plex-text-secondary">
           Sign-ups appear here, oldest first, with the time they joined.
         </p>
       </div>

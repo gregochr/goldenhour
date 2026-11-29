@@ -187,8 +187,8 @@ export default function DailySpendChart({
   return (
     <section className={CARD} data-testid="runs-cost-chart-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13px] font-semibold text-plex-text">Daily spend by type</h3>
-        <span className="font-mono text-[11px] text-plex-text-secondary">
+        <h3 className="text-ctl font-semibold text-plex-text">Daily spend by type</h3>
+        <span className="font-mono text-meta text-plex-text-secondary">
           through yesterday {'·'} line is the 7-day average {'·'} click a day to open it
         </span>
         <span className="ml-auto">
@@ -234,7 +234,7 @@ export default function DailySpendChart({
           )}
         </ChipRow>
         {summary && (
-          <p className="mt-2 text-[12px] text-plex-text-secondary" aria-live="polite" data-testid="runs-cost-selection-total">
+          <p className="mt-2 text-row text-plex-text-secondary" aria-live="polite" data-testid="runs-cost-selection-total">
             {summary.labels.join(' + ')}: <span className="font-mono text-plex-text">{formatGbp(summary.gbp)}</span>
             {allTime ? ` since ${since}` : ` over the last ${range} days`}{summary.costComplete ? '' : ' so far'}
           </p>
@@ -365,12 +365,12 @@ export default function DailySpendChart({
           {tooltip}
         </svg>
         {empty && (
-          <p className="mt-1 text-[12px] text-plex-text-secondary" data-testid="runs-cost-empty">
+          <p className="mt-1 text-row text-plex-text-secondary" data-testid="runs-cost-empty">
             {allTime ? `No spend since ${since}.` : `No spend in the last ${range} days.`}
           </p>
         )}
         {testing && (
-          <p className="mt-1 font-mono text-[10.5px] text-plex-text-muted" data-testid="runs-cost-testing-note">
+          <p className="mt-1 font-mono text-meta text-plex-text-muted" data-testid="runs-cost-testing-note">
             Hatched = CI tests, counted separately from the app. Off by default.
           </p>
         )}

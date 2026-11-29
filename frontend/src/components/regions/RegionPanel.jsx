@@ -34,7 +34,7 @@ function BaseValue({ region }) {
     <>
       {region.baseName}
       {region.baseLat != null && region.baseLon != null && (
-        <span className="ml-2 font-mono text-[11.5px] text-plex-text-secondary">
+        <span className="ml-2 font-mono text-row text-plex-text-secondary">
           {region.baseLat}, {region.baseLon}
         </span>
       )}
@@ -153,7 +153,7 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
         label="Sub-regions"
         testId="region-sub-regions"
         action={(
-          <span className="font-mono text-[11px] text-plex-text-secondary" data-testid="region-sub-regions-summary">
+          <span className="font-mono text-meta text-plex-text-secondary" data-testid="region-sub-regions-summary">
             {region.subRegionCount} · {locationsText(region.locationCount)}
           </span>
         )}
@@ -163,9 +163,9 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
         ) : (
           <ul className="flex flex-col">
             {region.subRegions.map((sub) => (
-              <li key={sub.id} className="flex items-baseline justify-between gap-3 py-1 text-[13px] text-plex-text" data-testid={`region-sub-region-${sub.id}`}>
+              <li key={sub.id} className="flex items-baseline justify-between gap-3 py-1 text-ctl text-plex-text" data-testid={`region-sub-region-${sub.id}`}>
                 <span className="min-w-0 truncate">{sub.name}</span>
-                <span className="shrink-0 font-mono text-[11.5px] text-plex-text-secondary">{locationsText(sub.locationCount)}</span>
+                <span className="shrink-0 font-mono text-row text-plex-text-secondary">{locationsText(sub.locationCount)}</span>
               </li>
             ))}
           </ul>

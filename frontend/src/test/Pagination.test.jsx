@@ -112,13 +112,13 @@ describe('Pagination', () => {
     expect(onSetPageSize).toHaveBeenCalledWith(25);
   });
 
-  it('words the label as a range with an en dash, in mono 11px', () => {
+  it('words the label as a range with an en dash, in mono 11px (text-meta)', () => {
     render(<Pagination {...defaults} page={2} totalItems={266} totalPages={27} />);
 
     const label = screen.getByTestId('pagination-summary');
     expect(label).toHaveTextContent('11–20 of 266');
     expect(label.className).toContain('font-mono');
-    expect(label.className).toContain('text-[11px]');
+    expect(label.className).toContain('text-meta');
   });
 
   it('names the buttons Previous and Next', () => {

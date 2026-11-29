@@ -55,7 +55,7 @@ ViewError.propTypes = {
  */
 export function ViewStaleNote({ message, onRetry, testId }) {
   return (
-    <p className="font-mono text-[11px] text-verdict-marginal" data-testid={testId} role="status">
+    <p className="font-mono text-meta text-verdict-marginal" data-testid={testId} role="status">
       Could not refresh ({message}); showing the last answer.{' '}
       <button type="button" className="cursor-pointer underline focus-visible:outline-2 focus-visible:outline-plex-gold" onClick={onRetry}>
         Retry

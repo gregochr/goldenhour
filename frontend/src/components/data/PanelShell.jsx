@@ -47,7 +47,7 @@ export default function PanelShell({
             {title}
           </h2>
           {subtitle && (
-            <p className="mt-1 text-[12.5px] text-plex-text-secondary" data-testid={`${testIdPrefix}-subtitle`}>
+            <p className="mt-1 text-row text-plex-text-secondary" data-testid={`${testIdPrefix}-subtitle`}>
               {subtitle}
             </p>
           )}

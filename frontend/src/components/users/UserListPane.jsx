@@ -81,7 +81,7 @@ function RoleCell({ user }) {
       <span className={ROLE_TEXT[user.role] ?? 'text-plex-text'}>{roleLabel(user.role)}</span>
       {status !== STATUS.ACTIVE && (
         <span className="mt-0.5 hidden @max-[820px]:flex">
-          <StatusDot tone={STATUS_DOT_TONE[status]} className="text-[11px]">{STATUS_LABELS[status]}</StatusDot>
+          <StatusDot tone={STATUS_DOT_TONE[status]} className="text-meta">{STATUS_LABELS[status]}</StatusDot>
         </span>
       )}
     </span>
@@ -138,7 +138,7 @@ const COLUMNS = [
   {
     key: 'status',
     header: 'Status',
-    width: '1.4fr',
+    width: '1.25fr',
     sortKey: 'status',
     secondary: true,
     cell: (user) => {
@@ -151,11 +151,11 @@ const COLUMNS = [
   {
     key: 'lastActive',
     header: 'Last active',
-    width: '.95fr',
+    width: '1.1fr',
     sortKey: 'lastActive',
     secondary: true,
     cell: (user) => (
-      <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatLastActive(user.lastActiveAt)}</span>
+      <span className="whitespace-nowrap font-mono text-row text-plex-text-secondary">{formatLastActive(user.lastActiveAt)}</span>
     ),
   },
   {
@@ -165,7 +165,7 @@ const COLUMNS = [
     sortKey: 'joined',
     secondary: true,
     cell: (user) => (
-      <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatJoined(user.createdAt)}</span>
+      <span className="font-mono text-row text-plex-text-secondary">{formatJoined(user.createdAt)}</span>
     ),
   },
 ];
@@ -213,7 +213,7 @@ export default function UserListPane({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
           Users
-          <span className="font-mono text-[11px] font-normal text-plex-text-muted" data-testid="user-total">
+          <span className="font-mono text-meta font-normal text-plex-text-muted" data-testid="user-total">
             {users.length}
           </span>
         </h2>

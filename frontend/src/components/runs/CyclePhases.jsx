@@ -32,14 +32,14 @@ function Duration({ phase, cycleRunning }) {
     const elapsed = elapsedText(phase.startedAt);
     if (elapsed) {
       return (
-        <span className="shrink-0 font-mono text-[12.5px] text-tide" data-testid={`cycle-phase-elapsed-${phase.phase}`}>
-          {elapsed} <span className="text-[11px] text-plex-text-muted">so far</span>
+        <span className="shrink-0 font-mono text-row text-tide" data-testid={`cycle-phase-elapsed-${phase.phase}`}>
+          {elapsed} <span className="text-meta text-plex-text-muted">so far</span>
         </span>
       );
     }
   }
   return (
-    <span className="shrink-0 font-mono text-[12.5px] text-plex-text-secondary" data-testid={`cycle-phase-duration-${phase.phase}`}>
+    <span className="shrink-0 font-mono text-row text-plex-text-secondary" data-testid={`cycle-phase-duration-${phase.phase}`}>
       {formatSeconds(phase.durationSeconds)}
     </span>
   );
@@ -65,7 +65,7 @@ export default function CyclePhases({ detail }) {
     <PanelSection
       label="Phases"
       testId="cycle-phases"
-      action={<span className="font-mono text-[11.5px] text-plex-text-muted" data-testid="cycle-phases-meta">{meta}</span>}
+      action={<span className="font-mono text-row text-plex-text-muted" data-testid="cycle-phases-meta">{meta}</span>}
     >
       <ol className="flex flex-col gap-3.5">
         {rows.map((phase, index) => {
@@ -83,11 +83,11 @@ export default function CyclePhases({ detail }) {
                 aria-hidden="true"
               />
               <div className="flex items-baseline justify-between gap-3">
-                <span className={`min-w-0 break-words text-[13.5px] font-medium ${pending ? 'text-plex-text-muted' : 'text-plex-text'}`}>
+                <span className={`min-w-0 break-words text-read font-medium ${pending ? 'text-plex-text-muted' : 'text-plex-text'}`}>
                   <span className="sr-only">{STATE_WORD[phase.status] ?? 'Not yet run'}: </span>
                   {phaseLabel(phase.phase)}
                   {phase.status === 'FAILED' && (
-                    <span className="ml-2 text-[11px] font-semibold text-plex-coral" data-testid={`cycle-phase-failed-${phase.phase}`}>
+                    <span className="ml-2 text-meta font-semibold text-plex-coral" data-testid={`cycle-phase-failed-${phase.phase}`}>
                       Failed
                     </span>
                   )}
@@ -95,7 +95,7 @@ export default function CyclePhases({ detail }) {
                 <Duration phase={phase} cycleRunning={running} />
               </div>
               {line && (
-                <p className="mt-0.5 break-words text-[12px] text-plex-text-secondary" data-testid={`cycle-phase-detail-${phase.phase}`}>
+                <p className="mt-0.5 break-words text-row text-plex-text-secondary" data-testid={`cycle-phase-detail-${phase.phase}`}>
                   {line}
                 </p>
               )}

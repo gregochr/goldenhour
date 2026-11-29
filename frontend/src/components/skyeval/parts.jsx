@@ -38,7 +38,7 @@ ModelName.propTypes = { model: PropTypes.string.isRequired };
 export function ProdTag() {
   return (
     <span
-      className="whitespace-nowrap rounded border border-[rgba(201,162,75,0.5)] px-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.1em] text-skyeval-version"
+      className="whitespace-nowrap rounded border border-[rgba(201,162,75,0.5)] px-1 font-mono text-kicker font-medium uppercase tracking-[0.1em] text-skyeval-version"
       data-testid="sky-eval-prod-tag"
     >
       prod
@@ -50,7 +50,7 @@ export function ProdTag() {
 export function VersionTag({ shortSha, title = undefined }) {
   return (
     <span
-      className="w-fit whitespace-nowrap rounded bg-[rgba(201,162,75,0.1)] px-[5px] font-mono text-[11.5px] text-skyeval-version"
+      className="w-fit whitespace-nowrap rounded bg-[rgba(201,162,75,0.1)] px-[5px] font-mono text-row text-skyeval-version"
       title={title}
       data-testid="sky-eval-version-tag"
     >

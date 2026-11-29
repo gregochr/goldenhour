@@ -9,11 +9,11 @@ import { CARD_CLASS, ModelName, ProdTag, VersionTag } from './parts.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 
 const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold';
+  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-meta focus-visible:outline-2 focus-visible:outline-plex-gold';
 const CHIP_ON = `${CHIP_BASE} border-[rgba(201,162,75,0.5)] bg-[rgba(201,162,75,0.12)] text-skyeval-version`;
 const CHIP_OFF = `${CHIP_BASE} border-plex-border bg-plex-panel text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text`;
 const SEG_BASE =
-  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40';
+  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 font-mono text-meta focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40';
 const SEG_ON = `${SEG_BASE} bg-plex-surface-light text-plex-text`;
 const SEG_OFF = `${SEG_BASE} text-plex-text-secondary`;
 
@@ -71,7 +71,7 @@ export default function RunCheckPanel({
     <section className={`${CARD_CLASS} border-plex-border-light`} data-testid="sky-eval-check-panel" aria-label="Run a check">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Run a check</h3>
-        <span className="font-mono text-[11px] text-plex-text-muted">results land in Runs and update every chart</span>
+        <span className="font-mono text-meta text-plex-text-muted">results land in Runs and update every chart</span>
         <CloseButton
           label="Close Run a check"
           escape={false}
@@ -148,7 +148,7 @@ export default function RunCheckPanel({
         </div>
 
         <RowLabel>Version</RowLabel>
-        <div className="flex flex-wrap items-baseline gap-2 text-[13px]" data-testid="sky-eval-check-version">
+        <div className="flex flex-wrap items-baseline gap-2 text-ctl" data-testid="sky-eval-check-version">
           {head?.sha ? (
             <>
               <VersionTag shortSha={head.shortSha} />
@@ -166,7 +166,7 @@ export default function RunCheckPanel({
       <ErrorBanner message={error} data-testid="sky-eval-check-error" />
 
       <div className="flex flex-wrap items-center gap-3 border-t border-plex-border pt-3">
-        <span className="font-mono text-[12.5px] text-plex-text-secondary" data-testid="sky-eval-check-estimate">
+        <span className="font-mono text-row text-plex-text-secondary" data-testid="sky-eval-check-estimate">
           Estimate{' '}
           <b className="font-medium text-plex-text" data-testid="sky-eval-check-cost">
             {estimate.costGbp == null ? 'no estimate' : `~${formatGbp(estimate.costGbp)}`}
@@ -183,7 +183,7 @@ export default function RunCheckPanel({
           type="button"
           onClick={onClose}
           disabled={submitting}
-          className="min-h-8 cursor-pointer rounded-lg border border-plex-border bg-plex-surface-light px-3 py-1.5 text-[13px] font-medium hover:border-plex-border-light focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
+          className="min-h-8 cursor-pointer rounded-lg border border-plex-border bg-plex-surface-light px-3 py-1.5 text-ctl font-medium hover:border-plex-border-light focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
           data-testid="sky-eval-check-cancel"
         >
           Cancel
@@ -192,7 +192,7 @@ export default function RunCheckPanel({
           type="button"
           onClick={submit}
           disabled={!canRun}
-          className="min-h-8 cursor-pointer rounded-lg bg-plex-text px-3 py-1.5 text-[13px] font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
+          className="min-h-8 cursor-pointer rounded-lg bg-plex-text px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
           data-testid="sky-eval-check-run"
         >
           {submitting ? 'Starting…' : 'Run check'}

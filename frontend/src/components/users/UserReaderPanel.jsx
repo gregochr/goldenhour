@@ -57,7 +57,7 @@ function GroupedPicks({ picks, counts, testId }) {
               <li key={pick.areaId} className="text-sm text-plex-text">
                 {pick.name}
                 {counts.has(pick.areaId) && (
-                  <span className="ml-2 font-mono text-[11px] text-plex-text-muted">{counts.get(pick.areaId)}</span>
+                  <span className="ml-2 font-mono text-meta text-plex-text-muted">{counts.get(pick.areaId)}</span>
                 )}
               </li>
             ))}

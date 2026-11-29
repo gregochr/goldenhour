@@ -163,6 +163,15 @@ describe('scanJs: the type and radius scale (U5)', () => {
     expect(counts['jsx-radius-off-token']).toBe(4);
   });
 
+  it('counts rounded-xs (2px) with and without a side, and nothing on the scale', () => {
+    const counts = scanJs(`
+      const a = 'rounded-xs rounded-t-xs sm:rounded-xs';
+      const b = \`size-2 rounded-xs \${x}\`;
+      const c = 'rounded-sm rounded-badge rounded-xsl rounded-lg';
+    `);
+    expect(counts['jsx-radius-xs']).toBe(4);
+  });
+
   it('counts literal fontSize and borderRadius properties that are off the scale', () => {
     const counts = scanJs(`
       const a = { fontSize: '10.5px', borderRadius: '7px' };

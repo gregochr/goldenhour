@@ -14,7 +14,7 @@ const HEADS = [
   { key: 'fri', text: 'F' }, { key: 'sat', text: 'S' }, { key: 'sun', text: 'S' },
 ];
 
-const NAV_BUTTON = 'size-7 rounded-md text-[15px] text-plex-text-secondary transition-colors enabled:cursor-pointer '
+const NAV_BUTTON = 'size-7 rounded-md text-read text-plex-text-secondary transition-colors enabled:cursor-pointer '
   + 'enabled:hover:bg-white/8 enabled:hover:text-plex-text disabled:opacity-30 focus-visible:outline-2 '
   + 'focus-visible:outline-plex-gold max-[639px]:size-11';
 
@@ -206,7 +206,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
         >
           {'‹'}
         </button>
-        <h3 className="text-[13px] font-semibold text-plex-text" data-testid="runs-cal-month">
+        <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-cal-month">
           {label.month} {label.year}
         </h3>
         <button
@@ -222,7 +222,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       </div>
       <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden="true">
         {HEADS.map((head) => (
-          <span key={head.key} className="text-center font-mono text-[10px] text-plex-text-secondary">{head.text}</span>
+          <span key={head.key} className="text-center font-mono text-kicker text-plex-text-secondary">{head.text}</span>
         ))}
       </div>
       {/* The grid is the one focusable widget; the cells are not. Its key and click handlers are the widget's own. */}
@@ -260,7 +260,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
                   title={text}
                   data-date={cell.iso}
                   data-cursor={cursor === cell.iso}
-                  className={`relative flex h-10 items-center justify-center rounded-md font-mono text-[12px] ${tone} ${
+                  className={`relative flex h-10 items-center justify-center rounded-md font-mono text-row ${tone} ${
                     enabled ? 'cursor-pointer hover:bg-white/10 hover:text-plex-text' : 'cursor-not-allowed'
                   } ${cell.isToday ? 'inset-ring-[1.5px] inset-ring-plex-text' : ''} ${
                     cursor === cell.iso ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-gold' : ''
@@ -284,7 +284,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
           </div>
         ))}
       </div>
-      <div className="mt-2 min-h-5 text-[11.5px]" aria-live="polite">
+      <div className="mt-2 min-h-5 text-row" aria-live="polite">
         {calendar.loading && (
           <span className="text-plex-text-secondary animate-pulse motion-reduce:animate-none" data-testid="runs-cal-loading">
             Loading the month{'…'}
@@ -304,7 +304,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
           </span>
         )}
       </div>
-      <div className="mt-1 flex items-center justify-between gap-3 text-[11.5px] text-plex-text-secondary">
+      <div className="mt-1 flex items-center justify-between gap-3 text-row text-plex-text-secondary">
         <span className="inline-flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-[3px] w-3 rounded-full bg-tide" aria-hidden="true" />spend

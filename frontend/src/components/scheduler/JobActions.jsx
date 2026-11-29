@@ -34,7 +34,7 @@ export function RunNowButton({ jobKey, disabled, pending, triggered, description
   return (
     <div className={ROW} data-testid={`run-now-${jobKey}`}>
       <div className="min-w-0">
-        <p className="text-[13px] text-plex-text">Run now</p>
+        <p className="text-ctl text-plex-text">Run now</p>
         <p className="text-xs text-plex-text-secondary" aria-live="polite" data-testid={`run-now-text-${jobKey}`}>
           {triggered ? TRIGGERED_TEXT : description}
         </p>
@@ -97,7 +97,7 @@ export default function JobActions({ job, actions, onRunNow, onPause, onResume }
         />
         <div className={ROW}>
           <div className="min-w-0">
-            <p className="text-[13px] text-plex-text">{active ? 'Pause' : 'Resume'}</p>
+            <p className="text-ctl text-plex-text">{active ? 'Pause' : 'Resume'}</p>
             <p className="text-xs text-plex-text-secondary" aria-live="polite" data-testid={`pause-text-${job.jobKey}`}>
               {active ? 'Skips its fires until you resume it.' : 'Fires again from its next time.'}
             </p>

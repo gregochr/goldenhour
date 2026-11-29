@@ -11,7 +11,7 @@ import { CARD_CLASS, Swatch } from './parts.jsx';
 const COLUMN_WIDTH = CELL.border + CELL.width + CELL.gap;
 const HEADER_CLASS = 'w-[300px] flex-none max-[639px]:w-[150px]';
 const SEG_BASE =
-  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold';
+  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 font-mono text-meta focus-visible:outline-2 focus-visible:outline-plex-gold';
 const SEG_ON = `${SEG_BASE} bg-plex-surface-light text-plex-text`;
 const SEG_OFF = `${SEG_BASE} text-plex-text-secondary`;
 
@@ -42,12 +42,12 @@ function Cell({ fixture, column }) {
         />
       )}
       {state.kind === 'absent' && (
-        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-plex-text-faint font-mono text-[11px]">
+        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-plex-text-faint font-mono text-meta">
           {state.text}
         </text>
       )}
       {state.kind !== 'absent' && state.text !== '' && (
-        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-plex-text font-mono text-[11px] font-medium">
+        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-plex-text font-mono text-meta font-medium">
           {state.text}
         </text>
       )}
@@ -71,11 +71,11 @@ function ColumnHeader({ column }) {
       data-version-changed={column.versionChanged}
     >
       {column.versionLabel && (
-        <em className="font-mono text-[9.5px] font-medium not-italic text-skyeval-version" data-testid="sky-eval-column-version">
+        <em className="font-mono text-kicker font-medium not-italic text-skyeval-version" data-testid="sky-eval-column-version">
           {column.versionLabel}
         </em>
       )}
-      <span className="font-mono text-[10px] text-plex-text-muted [writing-mode:vertical-rl] rotate-180" data-testid="sky-eval-column-date">
+      <span className="font-mono text-kicker text-plex-text-muted [writing-mode:vertical-rl] rotate-180" data-testid="sky-eval-column-date">
         {formatShortDateUk(column.startedAt)}{column.manual ? ' ·m' : ''}
       </span>
     </div>
@@ -87,7 +87,7 @@ ColumnHeader.propTypes = { column: PropTypes.object.isRequired };
 /** The legend above the grid. */
 function Legend() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-plex-text-muted" data-testid="sky-eval-fixtures-legend">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-meta text-plex-text-muted" data-testid="sky-eval-fixtures-legend">
       <span className="inline-flex items-center gap-1.5">
         <svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="2" fill={CELL_FILL.inband} fillOpacity={INBAND_OPACITY} /></svg>
         all ratings in band
@@ -141,7 +141,7 @@ export default function FixturesTab({ overview, preselected }) {
   if (!model) {
     return (
       <section className={CARD_CLASS} data-testid="sky-eval-fixtures-tab">
-        <p className="text-[13px] text-plex-text-muted" data-testid="sky-eval-fixtures-empty">No completed eval runs yet.</p>
+        <p className="text-ctl text-plex-text-muted" data-testid="sky-eval-fixtures-empty">No completed eval runs yet.</p>
       </section>
     );
   }
@@ -155,7 +155,7 @@ export default function FixturesTab({ overview, preselected }) {
     <section className={CARD_CLASS} data-testid="sky-eval-fixtures-tab" data-model={model}>
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Fixture by fixture</h3>
-        <span className="font-mono text-[11px] text-plex-text-muted" data-testid="sky-eval-fixtures-caption">
+        <span className="font-mono text-meta text-plex-text-muted" data-testid="sky-eval-fixtures-caption">
           last {columns.length} run{columns.length === 1 ? '' : 's'} of {modelLabel(model)} {'·'} worst fixtures first {'·'} click a fixture for its rating history
         </span>
       </div>
@@ -180,7 +180,7 @@ export default function FixturesTab({ overview, preselected }) {
           <div className="flex items-end">
             <div className={`${HEADER_CLASS} sticky left-0 z-10 bg-plex-surface`} />
             {columns.map((c) => <ColumnHeader key={c.runId} column={c} />)}
-            <span className="w-[64px] flex-none pb-1 pl-2.5 text-right font-mono text-[10px] text-plex-text-muted">Last 4</span>
+            <span className="w-[64px] flex-none pb-1 pl-2.5 text-right font-mono text-kicker text-plex-text-muted">Last 4</span>
           </div>
           {rows.map(({ fixture, pct }) => {
             const open = openFixture === fixture.name;
@@ -196,12 +196,12 @@ export default function FixturesTab({ overview, preselected }) {
                     }`}
                     data-testid={`sky-eval-fixture-toggle-${fixture.name}`}
                   >
-                    <span className="min-w-0 flex-1 truncate font-mono text-[12px] max-[639px]:w-full max-[639px]:flex-none" title={fixture.name}>{fixture.name}</span>
-                    <span className="flex-none font-mono text-[11px] text-plex-text-muted">band {fixture.bandLo}{'–'}{fixture.bandHi}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-row max-[639px]:w-full max-[639px]:flex-none" title={fixture.name}>{fixture.name}</span>
+                    <span className="flex-none font-mono text-meta text-plex-text-muted">band {fixture.bandLo}{'–'}{fixture.bandHi}</span>
                   </button>
                   {columns.map((c) => <Cell key={c.runId} fixture={fixture} column={c} />)}
                   <span
-                    className={`w-[64px] flex-none pl-2.5 text-right font-mono text-[12px] ${
+                    className={`w-[64px] flex-none pl-2.5 text-right font-mono text-row ${
                       pct != null && pct < LAST4_CORAL_PCT ? 'text-plex-coral' : 'text-plex-text-secondary'
                     }`}
                     data-testid={`sky-eval-fixture-last4-${fixture.name}`}

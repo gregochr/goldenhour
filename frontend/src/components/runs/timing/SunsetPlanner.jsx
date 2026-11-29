@@ -120,13 +120,13 @@ export default function SunsetPlanner({ timing }) {
 
   return (
     <section className={CARD} data-testid="runs-planner">
-      <h3 className="text-[13px] font-semibold text-plex-text">Plan the afternoon refresh around sunset</h3>
-      <p className="font-mono text-[11px] text-plex-text-secondary" data-testid="runs-planner-meta">
+      <h3 className="text-ctl font-semibold text-plex-text">Plan the afternoon refresh around sunset</h3>
+      <p className="font-mono text-meta text-plex-text-secondary" data-testid="runs-planner-meta">
         replays the last {replay.total} runs with a different start
       </p>
       <div className="mt-3 grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1">
-        <label htmlFor="runs-planner-offset" className="text-[13px] text-plex-text">Start before sunset</label>
-        <output htmlFor="runs-planner-offset" className="font-mono text-[14px] text-plex-text" data-testid="runs-planner-offset-readout">
+        <label htmlFor="runs-planner-offset" className="text-ctl text-plex-text">Start before sunset</label>
+        <output htmlFor="runs-planner-offset" className="font-mono text-read text-plex-text" data-testid="runs-planner-offset-readout">
           {formatMinutes(offset)}
         </output>
         <input
@@ -143,7 +143,7 @@ export default function SunsetPlanner({ timing }) {
         />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] text-plex-text">{neededLabel}</span>
+        <span className="text-ctl text-plex-text">{neededLabel}</span>
         <Segmented
           label={neededLabel}
           options={BUFFER_OPTIONS}
@@ -200,7 +200,7 @@ export default function SunsetPlanner({ timing }) {
         </svg>
       </div>
       <p
-        className={`mt-2 rounded-lg border p-3 text-[13px] leading-relaxed text-plex-text-secondary ${resultTone(replay.share)}`}
+        className={`mt-2 rounded-lg border p-3 text-ctl leading-relaxed text-plex-text-secondary ${resultTone(replay.share)}`}
         data-testid="runs-planner-result"
         aria-live="polite"
         data-tone={resultTone(replay.share)}
@@ -215,12 +215,12 @@ export default function SunsetPlanner({ timing }) {
         )}
       </p>
       {outside && (
-        <p className="mt-2 font-mono text-[11px] text-verdict-marginal" data-testid="runs-planner-outside">
+        <p className="mt-2 font-mono text-meta text-verdict-marginal" data-testid="runs-planner-outside">
           The current trigger, {formatMinutes(served)} before sunset, is outside the slider{'’'}s range (20m to 5h); the slider starts at the nearest end.
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-plex-surface-light p-3" data-testid="runs-planner-suggestion">
-        <span className="min-w-0 flex-1 text-[13px] text-plex-text" data-testid="runs-planner-suggestion-text">
+        <span className="min-w-0 flex-1 text-ctl text-plex-text" data-testid="runs-planner-suggestion-text">
           {suggestion == null ? (
             'Not enough runs yet to suggest a start.'
           ) : (

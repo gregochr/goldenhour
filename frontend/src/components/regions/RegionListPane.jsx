@@ -41,7 +41,7 @@ const COLUMNS = [
     width: '.7fr',
     sortKey: 'subRegions',
     cell: (row) => (
-      <span className="font-mono text-[12.5px] text-plex-text-secondary" data-testid={`region-sub-region-count-${row.id}`}>
+      <span className="font-mono text-row text-plex-text-secondary" data-testid={`region-sub-region-count-${row.id}`}>
         {row.subRegionCount}
       </span>
     ),
@@ -52,7 +52,7 @@ const COLUMNS = [
     width: '.7fr',
     sortKey: 'locations',
     cell: (row) => (
-      <span className="font-mono text-[12.5px] text-plex-text-secondary" data-testid={`region-location-count-${row.id}`}>
+      <span className="font-mono text-row text-plex-text-secondary" data-testid={`region-location-count-${row.id}`}>
         {row.locationCount}
       </span>
     ),
@@ -63,7 +63,7 @@ const COLUMNS = [
     width: '.9fr',
     sortKey: 'created',
     secondary: true,
-    cell: (row) => <span className="font-mono text-[11.5px] text-plex-text-secondary">{formatDataDate(row.createdAt)}</span>,
+    cell: (row) => <span className="font-mono text-row text-plex-text-secondary">{formatDataDate(row.createdAt)}</span>,
   },
   {
     key: 'status',
@@ -151,7 +151,7 @@ export default function RegionListPane({ regions, selectedId, offOpen, onToggleO
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
           Regions
-          <span className="font-mono text-[11px] font-normal text-plex-text-muted" data-testid="region-total">
+          <span className="font-mono text-meta font-normal text-plex-text-muted" data-testid="region-total">
             {onCount} on · {regions.length - onCount} off
           </span>
         </h2>

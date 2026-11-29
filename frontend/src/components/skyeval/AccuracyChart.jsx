@@ -10,7 +10,7 @@ const NEUTRAL_STROKE = 'rgba(242,231,211,0.3)';
 const POINT_HOLLOW_FILL = '#221A15';
 
 const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-plex-gold';
+  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 font-mono text-meta focus-visible:outline-2 focus-visible:outline-plex-gold';
 const CHIP_ON = `${CHIP_BASE} border-[rgba(201,162,75,0.5)] bg-[rgba(201,162,75,0.12)] text-skyeval-version`;
 const CHIP_OFF = `${CHIP_BASE} border-plex-border bg-plex-panel text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text`;
 
@@ -52,7 +52,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
     <section className={CARD_CLASS} data-testid="sky-eval-accuracy">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Accuracy over time</h3>
-        <span className="font-mono text-[11px] text-plex-text-muted">
+        <span className="font-mono text-meta text-plex-text-muted">
           % of fixture ratings in band {'·'} production models in colour {'·'} gold lines are versions
         </span>
       </div>
@@ -92,7 +92,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
         {Y_TICKS.map((v) => (
           <g key={v}>
             <line x1={CHART.left} y1={chartY(v)} x2={plotRight} y2={chartY(v)} stroke="rgba(242,231,211,0.07)" />
-            <text x={CHART.left - 6} y={chartY(v) + 3} textAnchor="end" className="fill-plex-text-muted font-mono text-[10px]">{v}%</text>
+            <text x={CHART.left - 6} y={chartY(v) + 3} textAnchor="end" className="fill-plex-text-muted font-mono text-kicker">{v}%</text>
           </g>
         ))}
         {markers.map((mk) => (
@@ -101,7 +101,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
               x1={mk.x} y1={CHART.top - 14} x2={mk.x} y2={plotBottom}
               stroke="rgba(235,217,168,0.35)" strokeDasharray="2 3"
             />
-            <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version font-mono text-[10px]">
+            <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version font-mono text-kicker">
               <title>{mk.title}</title>
               {mk.label}
             </text>
@@ -133,11 +133,11 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
           </g>
         ))}
         {ticks.map((t) => (
-          <text key={t.x} x={t.x} y={CHART.height - 5} textAnchor={t.anchor} className="fill-plex-text-muted font-mono text-[10px]">
+          <text key={t.x} x={t.x} y={CHART.height - 5} textAnchor={t.anchor} className="fill-plex-text-muted font-mono text-kicker">
             {t.label}
           </text>
         ))}
-        <text x={plotRight} y={plotBottom - 6} textAnchor="end" className="fill-plex-text-muted font-mono text-[10px]">
+        <text x={plotRight} y={plotBottom - 6} textAnchor="end" className="fill-plex-text-muted font-mono text-kicker">
           hollow = manual
         </text>
       </svg>

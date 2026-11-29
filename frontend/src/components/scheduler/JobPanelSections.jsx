@@ -12,7 +12,7 @@ import { formatRunStarted, formatSeconds } from '../../utils/runsView.js';
 import { isCycleJob } from '../../utils/schedulerSolar.js';
 
 /** The link look the panel uses for a route elsewhere ("Latest run in Runs →"). */
-const LINK_CLASS = 'flex items-center text-[13px] text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11';
+const LINK_CLASS = 'flex items-center text-ctl text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11';
 
 /** A Runs list item's address in the Runs tab: a cycle opens its cycle panel, a job run its job-run panel. */
 function runHref(item) {
@@ -30,7 +30,7 @@ function runHref(item) {
 export function NextFiresList({ fires, paused = false }) {
   if (!fires || fires.length === 0) {
     return paused ? (
-      <p className="mt-3 text-[13px] text-plex-text-secondary" data-testid="scheduler-panel-paused-note">
+      <p className="mt-3 text-ctl text-plex-text-secondary" data-testid="scheduler-panel-paused-note">
         Paused: no upcoming fires.
       </p>
     ) : null;
@@ -38,7 +38,7 @@ export function NextFiresList({ fires, paused = false }) {
   return (
     <ul className="mt-3 flex flex-col gap-1" data-testid="scheduler-panel-upcoming">
       {fires.map((instant) => (
-        <li key={instant} className="flex items-baseline justify-between gap-3 font-mono text-[12.5px]">
+        <li key={instant} className="flex items-baseline justify-between gap-3 font-mono text-row">
           <span>{formatFireLabel(instant)}</span>
           <span className="text-plex-text-muted">{relativeTime(instant, { future: true })}</span>
         </li>
@@ -80,7 +80,7 @@ export function LastRunSection({ job, detail }) {
   let footer = null;
   if (job.lastRun == null && !job.runGroup) {
     footer = (
-      <p className="mt-2 text-[13px] text-plex-text-secondary" data-testid="scheduler-panel-no-runs">
+      <p className="mt-2 text-ctl text-plex-text-secondary" data-testid="scheduler-panel-no-runs">
         Individual runs of this job aren&apos;t listed in Runs yet.
       </p>
     );
@@ -94,7 +94,7 @@ export function LastRunSection({ job, detail }) {
     <PanelSection label="Last run" action={action} testId="scheduler-panel-last-run">
       {fire ? (
         <>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[12.5px]" data-testid="scheduler-panel-last-line">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-row" data-testid="scheduler-panel-last-line">
             <StatusDot tone={status.tone} halo={status.halo} tintText>{status.label}</StatusDot>
             <span>{formatRunStarted(fire.firedAt)}</span>
             <span className="text-plex-text-muted">
@@ -102,7 +102,7 @@ export function LastRunSection({ job, detail }) {
             </span>
             {marker && (
               <span
-                className="rounded border border-plex-border-light px-1.5 py-px text-[10px] uppercase leading-4 text-plex-text-secondary"
+                className="rounded border border-plex-border-light px-1.5 py-px text-kicker uppercase leading-4 text-plex-text-secondary"
                 data-testid="scheduler-panel-trigger"
               >
                 {marker}
@@ -110,11 +110,11 @@ export function LastRunSection({ job, detail }) {
             )}
           </p>
           {fire.summary && (
-            <p className="mt-2 text-[13px] text-plex-text" data-testid="scheduler-panel-last-summary">{fire.summary}</p>
+            <p className="mt-2 text-ctl text-plex-text" data-testid="scheduler-panel-last-summary">{fire.summary}</p>
           )}
         </>
       ) : (
-        <p className="text-[13px] text-plex-text-secondary" data-testid="scheduler-panel-last-none">
+        <p className="text-ctl text-plex-text-secondary" data-testid="scheduler-panel-last-none">
           {job.lastRun ? 'No scheduler fire in the last 14 days.' : 'No run recorded yet.'}
         </p>
       )}
@@ -165,7 +165,7 @@ export function ClaudeCostSection({ catalogue, detail, loading, error }) {
   if (!catalogue.usesClaude) {
     const pollsFor = (catalogue.collectsResultsFrom ?? []).length > 0;
     body = (
-      <p className="text-[13px] text-plex-text" data-testid="scheduler-panel-cost-none">
+      <p className="text-ctl text-plex-text" data-testid="scheduler-panel-cost-none">
         None. This job doesn&apos;t call Claude{pollsFor ? '; batch costs are counted against the job that submitted them' : ''}.
       </p>
     );
@@ -177,13 +177,13 @@ export function ClaudeCostSection({ catalogue, detail, loading, error }) {
     const cost = detail.claudeCost30d;
     if (cost != null && cost.gbp != null && cost.runs === 0) {
       body = (
-        <p className="text-[13px] text-plex-text-secondary" data-testid="scheduler-panel-cost-no-runs">
+        <p className="text-ctl text-plex-text-secondary" data-testid="scheduler-panel-cost-no-runs">
           No runs in the last 30 days.
         </p>
       );
     } else if (cost == null || cost.gbp == null) {
       body = (
-        <p className="text-[13px] text-plex-text-secondary" data-testid="scheduler-panel-cost-unavailable">
+        <p className="text-ctl text-plex-text-secondary" data-testid="scheduler-panel-cost-unavailable">
           {cost?.reason ?? 'No cost figure is available for this job.'}
         </p>
       );
@@ -195,7 +195,7 @@ export function ClaudeCostSection({ catalogue, detail, loading, error }) {
       if (cost.inclManual) notes.push('Includes manual runs.');
       body = (
         <>
-          <p className="text-[13px] text-plex-text" data-testid="scheduler-panel-cost-figure">
+          <p className="text-ctl text-plex-text" data-testid="scheduler-panel-cost-figure">
             {pounds(cost.gbp)} over the last 30 days
             {cost.perRun != null && <> {'·'} about {pounds(cost.perRun)} a run</>}
           </p>
@@ -221,7 +221,7 @@ function ServiceChip({ name }) {
   const gold = name.startsWith('Anthropic');
   return (
     <li
-      className={`rounded border px-2 py-0.5 font-mono text-[11.5px] ${
+      className={`rounded border px-2 py-0.5 font-mono text-row ${
         gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-plex-border-light text-plex-text-secondary'
       }`}
     >
@@ -242,7 +242,7 @@ export function CallsOutSection({ services }) {
   return (
     <PanelSection label="Calls out to" testId="scheduler-panel-services">
       {services.length === 0 ? (
-        <p className="text-[13px] text-plex-text-secondary" data-testid="scheduler-panel-services-none">
+        <p className="text-ctl text-plex-text-secondary" data-testid="scheduler-panel-services-none">
           Nothing outside PhotoCast. Database only.
         </p>
       ) : (
@@ -283,7 +283,7 @@ export function ConnectedJobsSection({ catalogue, jobs, onSelectJob }) {
   const nameOf = (key) => jobs.find((j) => j.jobKey === key)?.displayName ?? null;
   return (
     <PanelSection label="Connected jobs" testId="scheduler-panel-connected">
-      <dl className="flex flex-col gap-2.5 text-[13px]">
+      <dl className="flex flex-col gap-2.5 text-ctl">
         {present.map(([field, label]) => (
           <div key={field} data-testid={`scheduler-edge-${field}`}>
             <dt className="text-xs text-plex-text-secondary">{label}</dt>
@@ -291,7 +291,7 @@ export function ConnectedJobsSection({ catalogue, jobs, onSelectJob }) {
               {catalogue[field].map((key) => {
                 const name = nameOf(key);
                 return name == null ? (
-                  <span key={key} className="font-mono text-[12.5px] text-plex-text-muted">{key}</span>
+                  <span key={key} className="font-mono text-row text-plex-text-muted">{key}</span>
                 ) : (
                   <button
                     key={key}

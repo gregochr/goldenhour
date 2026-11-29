@@ -79,7 +79,7 @@ export default function DrivePointField({
       <div className="flex flex-wrap items-center gap-2" data-testid={testIdPrefix} data-required={required || undefined}>
         {value ? (
           <>
-            <span className="text-[13px] text-plex-text" data-testid={`${testIdPrefix}-name`}>{value.name}</span>
+            <span className="text-ctl text-plex-text" data-testid={`${testIdPrefix}-name`}>{value.name}</span>
             <span className="font-mono text-xs text-plex-text-secondary">
               {Number(value.lat).toFixed(4)}, {Number(value.lon).toFixed(4)}
             </span>

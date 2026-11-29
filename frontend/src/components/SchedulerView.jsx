@@ -337,7 +337,7 @@ export default function SchedulerView() {
           Scheduler
         </h2>
         {(loaded || summary != null) && (
-          <p className="font-mono text-[11px] text-plex-text-muted" data-testid="scheduler-meta">
+          <p className="font-mono text-meta text-plex-text-muted" data-testid="scheduler-meta">
             {metaText(jobs, summary)}
           </p>
         )}

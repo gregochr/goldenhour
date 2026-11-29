@@ -61,6 +61,14 @@ function arbitraryPxRadii(text) {
   return [...text.matchAll(/(?<![\w-])rounded(?:-[trblsexy]{1,2})?-\[(?:length:)?\d+(?:\.\d+)?(?:px|rem|em)\]/g)].length;
 }
 
+/**
+ * Tailwind's `rounded-xs` (2px, any side): not on the radius scale, so only a drawn data mark (a swatch, a bar) may
+ * carry it, with a reason. Every other named radius is remapped onto the scale in index.css (U6).
+ */
+function namedXsRadii(text) {
+  return [...text.matchAll(/(?<![\w-])rounded(?:-[trblsexy]{1,2})?-xs(?![\w-])/g)].length;
+}
+
 /** Reads a literal value node as {px} / {text}; null when the value is not a plain literal (it is dynamic). */
 function literalValue(node) {
   if (!node) return null;
@@ -147,12 +155,14 @@ function walk(node, ancestors, counts) {
     bump(counts, 'css-font-under-9', tinyTailwindSizes(node.value));
     bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(node.value));
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(node.value));
+    bump(counts, 'jsx-radius-xs', namedXsRadii(node.value));
   } else if (node.type === 'TemplateElement') {
     const cooked = node.value.cooked ?? '';
     checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
     bump(counts, 'css-font-under-9', tinyTailwindSizes(cooked));
     bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(cooked));
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(cooked));
+    bump(counts, 'jsx-radius-xs', namedXsRadii(cooked));
   } else if (node.type === 'Property' && !node.computed) {
     const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
     if (key === 'fontSize' || key === 'borderRadius') {

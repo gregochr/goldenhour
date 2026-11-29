@@ -28,7 +28,7 @@ export function ReferenceValue({ preview }) {
   return (
     <span data-testid="solar-reference">
       Durham, unless configured otherwise {'·'}{' '}
-      <span className="font-mono text-[12.5px]">{formatReferencePoint(preview.referencePoint)}</span>
+      <span className="font-mono text-row">{formatReferencePoint(preview.referencePoint)}</span>
       <span className="block text-xs text-plex-text-muted">Computed {formatUkDateTime(preview.generatedAt)}</span>
     </span>
   );
@@ -58,8 +58,8 @@ function DayRow({ label, day, testId, now, mayHaveRun }) {
         {label}
         <span className="block text-xs text-plex-text-muted">{formatCivilDate(day.date)}</span>
       </th>
-      <td className="py-1.5 pr-3 font-mono text-[12.5px]">{day.eventInstant ? formatUkTime(day.eventInstant) : 'n/a'}</td>
-      <td className="py-1.5 pr-3 font-mono text-[12.5px]">
+      <td className="py-1.5 pr-3 font-mono text-row">{day.eventInstant ? formatUkTime(day.eventInstant) : 'n/a'}</td>
+      <td className="py-1.5 pr-3 font-mono text-row">
         {day.fallback ? (
           <span className={`${AMBER} [overflow-wrap:anywhere]`}>
             Stored cron used{day.fallbackReason ? `: ${day.fallbackReason}` : ''}
@@ -127,7 +127,7 @@ function CyclePreview({ preview: job, reference = null, status }) {
     <div className="flex flex-col gap-3" data-testid={`solar-panel-${job.jobKey}`}>
       {isProposed && (
         <div className="flex flex-col gap-1">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-muted" data-testid={`solar-proposed-label-${job.jobKey}`}>
+          <p className="font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted" data-testid={`solar-proposed-label-${job.jobKey}`}>
             Proposed rule
           </p>
           <p className="text-xs text-plex-text-secondary" data-testid={`solar-panel-rule-${job.jobKey}`}>
@@ -141,9 +141,9 @@ function CyclePreview({ preview: job, reference = null, status }) {
       )}
 
       <div className="overflow-hidden rounded border border-plex-border">
-        <table className="w-full text-[13px] text-plex-text-secondary">
+        <table className="w-full text-ctl text-plex-text-secondary">
           <thead>
-            <tr className="border-b border-plex-border font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-muted">
+            <tr className="border-b border-plex-border font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted">
               <th scope="col" className="py-1.5 pl-3 pr-3 text-left font-normal">
                 <span className="sr-only">Day</span>
               </th>
@@ -261,7 +261,7 @@ export function SunTimingNotes({ jobKey }) {
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left text-[13px] text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left text-ctl text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
         data-testid="solar-notes-toggle"
       >
         How sun-relative timing works

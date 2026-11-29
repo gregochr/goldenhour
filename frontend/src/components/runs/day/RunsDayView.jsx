@@ -20,7 +20,7 @@ function DaySkeleton() {
   return (
     <div className="flex flex-col gap-4 animate-pulse motion-reduce:animate-none" data-testid="runs-day-loading" aria-busy="true">
       <p className="sr-only">Loading the day{'…'}</p>
-      <div className="h-[84px] rounded-[10px] bg-plex-surface-light/60" />
+      <div className="h-[84px] rounded-ctl bg-plex-surface-light/60" />
       <div className="h-[190px] rounded-xl bg-plex-surface-light/60" />
       <div className="h-[260px] rounded-xl bg-plex-surface-light/60" />
     </div>

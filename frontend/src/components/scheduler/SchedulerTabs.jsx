@@ -63,7 +63,7 @@ export default function SchedulerTabs({ view, onChange, total = null, dayWord = 
           >
             {tab.label}
             {word !== '' && (
-              <small className="ml-2 text-[11px] font-normal text-plex-text-muted" data-testid={`scheduler-tab-${tab.key}-word`}>
+              <small className="ml-2 text-meta font-normal text-plex-text-muted" data-testid={`scheduler-tab-${tab.key}-word`}>
                 {word}
               </small>
             )}

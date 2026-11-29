@@ -64,14 +64,14 @@ const GROUPS = [
 ];
 
 const WAITLIST_BADGE_CLASSES =
-  'ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-semibold rounded-full bg-plex-gold/20 text-plex-gold';
+  'ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-kicker font-semibold rounded-full bg-plex-gold/20 text-plex-gold';
 
 /** The Locations sub-tab's count of places that need attention: plain amber text after the label, not a pill. */
 const ATTENTION_BADGE_CLASSES =
-  'ml-1.5 text-[11px] font-semibold text-verdict-marginal';
+  'ml-1.5 text-meta font-semibold text-verdict-marginal';
 
 /** The live count beside Runs: tide text after the label, not a pill (the same shape as the Locations count). */
-const LIVE_COUNT_CLASSES = 'ml-1.5 text-[11px] font-semibold text-tide';
+const LIVE_COUNT_CLASSES = 'ml-1.5 text-meta font-semibold text-tide';
 
 /** How often ManageView asks the server how many runs are in flight, so the count shows before Runs is opened. */
 const LIVE_COUNT_POLL_MS = 60 * 1000;
@@ -274,7 +274,7 @@ export default function ManageView({ onComplete }) {
         >
           <p
             id={`manage-sidebar-heading-${group.value}`}
-            className="text-[10px] font-semibold uppercase tracking-wider text-plex-text-muted px-2"
+            className="text-kicker font-semibold uppercase tracking-wider text-plex-text-muted px-2"
           >
             {group.label}
           </p>

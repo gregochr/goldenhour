@@ -6,9 +6,9 @@ import { formatGbp, untilText } from '../../../utils/runsDay.js';
 function Cell({ label, value, sub = '', valueClass = 'text-plex-text', subClass = 'text-plex-text-secondary', testId }) {
   return (
     <div className="min-w-0 bg-plex-surface px-4 py-3 max-[639px]:px-3" data-testid={testId}>
-      <p className="text-[11.5px] text-plex-text-secondary">{label}</p>
+      <p className="text-row text-plex-text-secondary">{label}</p>
       <p className={`mt-0.5 font-mono text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
-      <p className={`mt-0.5 min-h-4 text-[11.5px] ${subClass}`} data-testid={`${testId}-sub`}>{sub}</p>
+      <p className={`mt-0.5 min-h-4 text-row max-[639px]:text-meta ${subClass}`} data-testid={`${testId}-sub`}>{sub}</p>
     </div>
   );
 }
@@ -125,7 +125,7 @@ export default function DaySummary({ summary, isToday, now = new Date() }) {
   return (
     <div className="@container">
       <div
-        className="grid grid-cols-4 gap-px overflow-hidden rounded-[10px] border border-plex-border bg-plex-border @max-[700px]:grid-cols-2"
+        className="grid grid-cols-4 gap-px overflow-hidden rounded-ctl border border-plex-border bg-plex-border @max-[700px]:grid-cols-2"
         data-testid="runs-summary"
       >
         {cells.map((cell) => <Cell key={cell.testId} {...cell} />)}

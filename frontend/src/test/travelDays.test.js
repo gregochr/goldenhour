@@ -220,9 +220,9 @@ describe('cellClasses', () => {
   it('squares the joined sides and pulls a left-joined cell over the gap', () => {
     expect(has({ joinLeft: true }, 'rounded-l-none')).toBe(true);
     expect(has({ joinLeft: true }, '-ml-[3px]')).toBe(true);
-    expect(has({ joinLeft: true }, 'rounded-r-[5px]')).toBe(true);
+    expect(has({ joinLeft: true }, 'rounded-r-ctl')).toBe(true);
     expect(has({ joinRight: true }, 'rounded-r-none')).toBe(true);
-    expect(has({}, 'rounded-l-[5px]')).toBe(true);
+    expect(has({}, 'rounded-l-ctl')).toBe(true);
   });
 
   it('shows the keyboard cursor only while the grid is focus-visible', () => {

@@ -25,7 +25,7 @@ function costText(service) {
 
 /** A line of table-box text (loading, nothing logged, a failure). */
 function Note({ children, testId, tone = 'text-plex-text-secondary' }) {
-  return <p className={`px-3 py-2.5 text-[12px] ${tone}`} data-testid={testId}>{children}</p>;
+  return <p className={`px-3 py-2.5 text-row ${tone}`} data-testid={testId}>{children}</p>;
 }
 
 Note.propTypes = { children: PropTypes.node.isRequired, testId: PropTypes.string.isRequired, tone: PropTypes.string };
@@ -53,7 +53,7 @@ export default function ExternalCallsTable({ runId, logged }) {
     );
   } else if (calls.error) {
     body = (
-      <p className="px-3 py-2.5 text-[12px] text-plex-coral" data-testid="runs-calls-error">
+      <p className="px-3 py-2.5 text-row text-plex-coral" data-testid="runs-calls-error">
         Couldn&apos;t load the external calls: {calls.error}{' '}
         <button
           type="button"
@@ -69,7 +69,7 @@ export default function ExternalCallsTable({ runId, logged }) {
     body = <Note testId="runs-calls-empty">No external calls were logged for this run.</Note>;
   } else {
     body = (
-      <table className="w-full table-fixed border-collapse text-left text-[12px] @max-[440px]:block" data-testid="runs-calls-table">
+      <table className="w-full table-fixed border-collapse text-left text-row @max-[440px]:block" data-testid="runs-calls-table">
         <thead className="sr-only">
           <tr>
             <th scope="col">Service</th>
@@ -119,7 +119,7 @@ export default function ExternalCallsTable({ runId, logged }) {
   const heading = logged && count > 0 ? `External calls · ${count} ${count === 1 ? 'service' : 'services'}` : 'External calls';
   return (
     <div className="@container mt-2 overflow-hidden rounded-lg border border-plex-border bg-plex-bg/40" data-testid="runs-calls">
-      <p className="border-b border-plex-border px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-secondary">
+      <p className="border-b border-plex-border px-3 py-1.5 font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-secondary">
         {heading}
       </p>
       {body}

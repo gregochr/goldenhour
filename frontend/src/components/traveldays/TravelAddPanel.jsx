@@ -77,7 +77,7 @@ export default function TravelAddPanel({
             className="rounded-md border border-plex-border bg-plex-surface-light px-3 py-2"
             data-testid="travel-add-summary"
           >
-            <p className="font-mono text-[12.5px] text-plex-text">{lengthText(form.startDate, form.endDate)}</p>
+            <p className="font-mono text-row text-plex-text">{lengthText(form.startDate, form.endDate)}</p>
             <p className="mt-0.5 text-xs text-plex-text-secondary">
               {formatDay(form.startDate, now)} to {formatDay(form.endDate, now)}, both included.
             </p>

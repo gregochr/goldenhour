@@ -29,7 +29,7 @@ function RowFacts({ row }) {
   const facts = row.facts ?? {};
   if (row.status === 'SCHEDULED') {
     return (
-      <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12px]" data-testid={`runs-day-facts-${row.id}`}>
+      <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-row" data-testid={`runs-day-facts-${row.id}`}>
         <Fact label="Expected start" testId="runs-fact-expected-start">
           {row.estimated ? '~' : ''}{formatClockUk(facts.expectedStart ?? row.startedAt)}
         </Fact>
@@ -42,7 +42,7 @@ function RowFacts({ row }) {
   }
   const cost = row.costGbp != null ? `${formatGbp(row.costGbp)} · ${formatUsd(row.costUsd)}` : '—';
   return (
-    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12px]" data-testid={`runs-day-facts-${row.id}`}>
+    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-row" data-testid={`runs-day-facts-${row.id}`}>
       <Fact label="Started" testId="runs-fact-started">{formatClockSecondsUk(facts.startedAt ?? row.startedAt)}</Fact>
       {facts.finishedAt && <Fact label="Finished" testId="runs-fact-finished">{formatClockSecondsUk(facts.finishedAt)}</Fact>}
       <Fact label="Cost" testId="runs-fact-cost">{rowCostIsOpen(row) ? `${cost} so far` : cost}</Fact>
@@ -95,7 +95,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
         data-status={row.status}
         data-type={row.type}
       >
-        <span className="pt-0.5 font-mono text-[12px] text-plex-text-secondary" data-testid={`runs-day-start-${row.id}`}>
+        <span className="pt-0.5 font-mono text-row text-plex-text-secondary" data-testid={`runs-day-start-${row.id}`}>
           {rowStartText(row)}
         </span>
         <span className="min-w-0">
@@ -103,7 +103,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
             <span className={`size-2 shrink-0 rounded-[2px] ${typeStyle(row.type).swatch}`} aria-hidden="true" />
             {isCycleType(row.type) && (
               <span
-                className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px font-mono text-[9.5px] tracking-wide text-plex-text-secondary"
+                className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px font-mono text-kicker tracking-wide text-plex-text-secondary"
                 data-testid={`runs-day-cycle-tag-${row.id}`}
               >
                 CYCLE
@@ -131,21 +131,21 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
               {row.note}
             </span>
           )}
-          <span className="mt-0.5 block font-mono text-[11px] text-plex-text-secondary @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
+          <span className="mt-0.5 block font-mono text-meta text-plex-text-secondary @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
             {[duration, cost].filter((part) => part !== '—').join(' · ')}
           </span>
         </span>
         <span className="hidden text-right @min-[600px]:block" data-testid={`runs-day-duration-${row.id}`}>
-          <span className="font-mono text-[12.5px] text-plex-text-secondary">{duration}</span>
+          <span className="font-mono text-row text-plex-text-secondary">{duration}</span>
           {row.slow && (
-            <span className="block font-mono text-[10px] text-verdict-marginal" data-testid={`runs-day-slow-${row.id}`}>
+            <span className="block font-mono text-kicker text-verdict-marginal" data-testid={`runs-day-slow-${row.id}`}>
               slow {'·'} top 10%
             </span>
           )}
         </span>
         <span className="hidden text-right @min-[900px]:block" data-testid={`runs-day-cost-${row.id}`}>
-          <span className="font-mono text-[12.5px] text-plex-text-secondary">{cost}</span>
-          {rowCostIsOpen(row) && <span className="block font-mono text-[10px] text-plex-text-secondary">so far</span>}
+          <span className="font-mono text-row text-plex-text-secondary">{cost}</span>
+          {rowCostIsOpen(row) && <span className="block font-mono text-kicker text-plex-text-secondary">so far</span>}
         </span>
         <span className="pt-0.5">
           <StatusDot tone={status.tone} halo={status.halo} hollow={status.hollow} tintText testId={`runs-day-status-${row.id}`}>
@@ -166,7 +166,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
           {target && (
             <a
               href={target.href}
-              className="ml-auto text-[12.5px] text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center"
+              className="ml-auto text-row text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center"
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.button > 0) return;
                 event.preventDefault();
@@ -199,7 +199,7 @@ function RowGroup({ id, testId, heading, rows, renderRow }) {
     <section aria-labelledby={id} className="border-t border-plex-border first:border-t-0">
       <h4
         id={id}
-        className="bg-plex-bg/30 px-3 py-1.5 font-mono text-[10px] font-normal uppercase tracking-[0.12em] text-plex-text-secondary"
+        className="bg-plex-bg/30 px-3 py-1.5 font-mono text-kicker font-normal uppercase tracking-[0.12em] text-plex-text-secondary"
         data-testid={testId}
       >
         {heading}
@@ -327,7 +327,7 @@ export default function DayRunList({ day, filter, onFilterChange, openId, onTogg
         </ChipGroup>
       </ChipRow>
       <div
-        className={`${ROW_GRID} mt-3 border-b border-plex-border px-3 pb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-muted`}
+        className={`${ROW_GRID} mt-3 border-b border-plex-border px-3 pb-1.5 font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted`}
         aria-hidden="true"
       >
         <span>Start</span>
