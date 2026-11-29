@@ -10033,11 +10033,28 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   right: var(--wf-place-w, 0px);
   transition: right 350ms ease;
 }
+/* The attribution is capped on its CORNER, whose containing block is the map frame, so the percentage resolves against
+   the map (a percentage on the control itself would resolve against a shrink-to-fit parent): the corner never reaches
+   past the panel's left edge, and the control inside is a short ellipsised line within it. */
+.wf-map-tab[data-place-panel="open"] .leaflet-right {
+  max-width: calc(100% - var(--wf-place-w) - 8px);
+}
 .wf-map-tab[data-place-panel="open"] .leaflet-control-attribution {
-  max-width: 360px;
+  max-width: min(360px, 100%);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Too little room beside the panel for the top-left group and the top-right controls together (`MapView` sets
+   `data-place-narrow` from `placePanelNarrow`: 100% - 308px - the panel under the group's 240px floor): the top-right
+   controls drop below the group instead of overlapping it. */
+.wf-map-tab[data-place-narrow="true"] .wf-map-chrome-tr {
+  top: calc(var(--wf-chrome-tl-h, 36px) + 16px);
+}
+/* The Lite bookmark upsell sits between the fixed head and the scroller (its trigger is in the head), never scrolling. */
+.wf-place-panel > .wf-pro-upsell-door {
+  flex: none;
+  margin: 0 16px 8px;
 }
 .wf-map-scored-legend {
   right: calc(54px + var(--wf-place-w, 0px));

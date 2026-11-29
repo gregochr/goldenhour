@@ -274,10 +274,26 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
       .toBe('max(calc(100% - 308px - var(--wf-place-w, 0px)), 280px)');
   });
 
-  it('caps the attribution to a short, ellipsised line while the panel is open', () => {
+  it('caps the attribution on its CORNER (whose containing block is the map), so it never reaches past the panel', () => {
+    // A percentage on the control itself would resolve against a shrink-to-fit parent; on the corner it resolves
+    // against the map frame, at any width (640 included).
+    expect(declared('.wf-map-tab[data-place-panel="open"] .leaflet-right', 'max-width'))
+      .toBe('calc(100% - var(--wf-place-w) - 8px)');
     const sel = '.wf-map-tab[data-place-panel="open"] .leaflet-control-attribution';
-    expect(declared(sel, 'max-width')).toBe('360px');
+    expect(declared(sel, 'max-width')).toBe('min(360px, 100%)');
     expect(declared(sel, 'text-overflow')).toBe('ellipsis');
+    expect(declared(sel, 'overflow')).toBe('hidden');
+  });
+
+  it('drops the top-right controls below the top-left group when the frame is too narrow for both beside the panel', () => {
+    // `placePanelNarrow` (mapCallout.test.js) is the width rule: under 932px, which takes in a 768px tablet and the
+    // 664px an Ask dock leaves a 1024px window. MapView sets the attribute; this rule is what it buys.
+    expect(declared('.wf-map-tab[data-place-narrow="true"] .wf-map-chrome-tr', 'top'))
+      .toBe('calc(var(--wf-chrome-tl-h, 36px) + 16px)');
+  });
+
+  it('keeps the Lite bookmark upsell out of the scroller: a rigid sibling between the head and the body', () => {
+    expect(declared('.wf-place-panel > .wf-pro-upsell-door', 'flex')).toBe('none');
   });
 
   it('the phone releases its own bounds exactly as before (the panel never opens there)', () => {

@@ -14,7 +14,7 @@ import { describe, it, expect } from 'vitest';
 import { SETUP_MINUTES } from '../utils/leaveBy.js';
 import {
   buildRegionGlossIndex, calloutFacts, calloutLeaveBy, filterCalloutTopics, isCoastalTidalLocation,
-  panelFitPadding, placePanelPan, placePanelWidth, regionGlossFor,
+  panelFitPadding, placePanelNarrow, placePanelPan, placePanelWidth, regionGlossFor,
 } from '../utils/mapCallout.js';
 // Imported from its DEFINING module — `mapCallout.js` re-exports only the two names that had
 // importers before the split; see that line's own note.
@@ -349,6 +349,23 @@ describe('placePanelPan', () => {
   const control = {
     left: 280, right: 340, top: 40, bottom: 120,
   };
+  /**
+   * Leaflet's `panBy(offset)` moves the VIEW by `offset`, so the content (and the point) moves by -offset. The
+   * contract: after that, the point sits at the clear-area centre.
+   */
+  const landsAt = (point, offset) => ({ x: point.x - offset[0], y: point.y - offset[1] });
+
+  it('returns the offset to give map.panBy: applying it (the content moves by its negative) centres the point', () => {
+    for (const point of [{ x: 700, y: 300 }, { x: 20, y: 20 }, { x: 900, y: 580 }, { x: 557, y: 100 }]) {
+      const offset = pan(point);
+      expect(landsAt(point, offset)).toEqual({ x: 308, y: 300 });
+    }
+  });
+
+  it('pans toward the clear area: a place under the panel gives a POSITIVE x offset (the view moves right)', () => {
+    expect(pan({ x: 700, y: 300 })).toEqual([392, 0]);
+    expect(pan({ x: 20, y: 300 })).toEqual([-288, 0]);
+  });
 
   it('leaves the map where it is for a place inside the clear area', () => {
     expect(pan({ x: 300, y: 300 })).toBeNull();
@@ -356,27 +373,20 @@ describe('placePanelPan', () => {
     expect(pan({ x: 60, y: 60 })).toBeNull();
   });
 
-  it('carries a place under the panel to the centre of the clear area', () => {
-    expect(pan({ x: 700, y: 300 })).toEqual([308 - 700, 0]);
-  });
-
   it('pans a place that is just past the panel margin', () => {
-    expect(pan({ x: 557, y: 300 })).toEqual([308 - 557, 0]);
+    expect(pan({ x: 557, y: 300 })).toEqual([557 - 308, 0]);
   });
 
   it('pans a place within 60px of each of the four edges', () => {
-    expect(pan({ x: 59, y: 300 })).toEqual([308 - 59, 0]);
-    expect(pan({ x: 308, y: 59 })).toEqual([0, 300 - 59]);
-    expect(pan({ x: 308, y: 541 })).toEqual([0, 300 - 541]);
-  });
-
-  it('centres on both axes when the place is off in a corner', () => {
-    expect(pan({ x: 20, y: 20 })).toEqual([308 - 20, 300 - 20]);
+    expect(pan({ x: 59, y: 300 })).toEqual([59 - 308, 0]);
+    expect(pan({ x: 308, y: 59 })).toEqual([0, 59 - 300]);
+    expect(pan({ x: 308, y: 541 })).toEqual([0, 541 - 300]);
   });
 
   it('pans a place that sits under a right-hand control even inside the clear area', () => {
     expect(pan({ x: 300, y: 100 })).toBeNull();
-    expect(pan({ x: 300, y: 100 }, { obstacles: [control] })).toEqual([308 - 300, 300 - 100]);
+    const offset = pan({ x: 300, y: 100 }, { obstacles: [control] });
+    expect(landsAt({ x: 300, y: 100 }, offset)).toEqual({ x: 308, y: 300 });
   });
 
   it('does not pan a place beside an obstacle, and ignores empty entries', () => {
@@ -384,14 +394,31 @@ describe('placePanelPan', () => {
   });
 
   it('keeps a narrower panel on a 640px tablet: the clear area is that much wider', () => {
-    // 640px map, panel 320: clear x 60..260, so a place at x=300 pans to the centre (160).
-    expect(placePanelPan({ point: { x: 300, y: 300 }, size: { x: 640, y: 600 }, panelWidth: 320 }))
-      .toEqual([160 - 300, 0]);
-    expect(placePanelPan({ point: { x: 250, y: 300 }, size: { x: 640, y: 600 }, panelWidth: 320 })).toBeNull();
+    // 640px map, panel 320: clear x 60..260, centre 160.
+    const tablet = { x: 640, y: 600 };
+    const offset = placePanelPan({ point: { x: 300, y: 300 }, size: tablet, panelWidth: 320 });
+    expect(landsAt({ x: 300, y: 300 }, offset)).toEqual({ x: 160, y: 300 });
+    expect(placePanelPan({ point: { x: 250, y: 300 }, size: tablet, panelWidth: 320 })).toBeNull();
   });
 
   it('honours its own edge argument', () => {
-    expect(pan({ x: 70, y: 300 }, { edge: 80 })).toEqual([(80 + (1000 - 384 - 80)) / 2 - 70, 0]);
+    const offset = pan({ x: 70, y: 300 }, { edge: 80 });
+    expect(landsAt({ x: 70, y: 300 }, offset)).toEqual({ x: (80 + (1000 - 384 - 80)) / 2, y: 300 });
+  });
+});
+
+describe('placePanelNarrow', () => {
+  it('is false on a map wide enough for the top-left group beside the panel', () => {
+    expect(placePanelNarrow(1000)).toBe(false);
+    expect(placePanelNarrow(932)).toBe(false);
+    expect(placePanelNarrow(1440)).toBe(false);
+  });
+
+  it('is true when 100% - 308px - the panel falls under the group\'s 240px floor: 931px, a 768 tablet, and 664', () => {
+    expect(placePanelNarrow(931)).toBe(true);
+    expect(placePanelNarrow(768)).toBe(true);
+    expect(placePanelNarrow(664)).toBe(true);
+    expect(placePanelNarrow(640)).toBe(true);
   });
 });
 

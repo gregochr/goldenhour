@@ -497,35 +497,51 @@ describe('MapPlacePanel, one panel for every place (section 2.2)', () => {
 });
 
 describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)', () => {
+  /** Leaflet's contract: `panBy(offset)` moves the VIEW by `offset`, so the point lands at `point - offset`. */
+  const landed = (point, call) => ({ x: point.x - call[0][0], y: point.y - call[0][1] });
+
+  /** A top-right control: the stylesheet rests it 8px from the map's right edge, plus the panel; its rect is a live box. */
+  function addTopRight(live) {
+    const tr = document.createElement('div');
+    tr.setAttribute('data-testid', 'wf-map-chrome-tr');
+    currentMap.container.parentElement.appendChild(tr);
+    vi.spyOn(tr, 'getBoundingClientRect').mockReturnValue(live);
+    return tr;
+  }
+
+  /** Lets the microtask a `moveend` or `resize` queues run. */
+  const settle = () => act(async () => { await Promise.resolve(); });
+
   it('does not pan a place that is in the clear area', async () => {
     currentMap.point = { x: 300, y: 300 };
     await mount();
     expect(currentMap.panByCalls).toEqual([]);
   });
 
-  it('pans a place under the panel to the centre of the clear area, once, and stamps the camera move', async () => {
+  it('pans a place under the panel so it lands at the centre of the clear area, once, and stamps the camera move', async () => {
     const onProgrammaticMove = vi.fn();
     currentMap.point = { x: 800, y: 300 };
     await mount({ onProgrammaticMove });
-    // Clear area x 60..556 (the 384px panel and a 60px edge), y 60..540: its centre is (308, 300).
-    expect(currentMap.panByCalls).toEqual([[[308 - 800, 0], { animate: true }]]);
+    // Clear area x 60..556 (the 384px panel and a 60px edge), y 60..540: its centre is (308, 300). The view moves RIGHT
+    // by 492 so the content (the place) moves left onto it.
+    expect(currentMap.panByCalls).toEqual([[[492, 0], { animate: true }]]);
+    expect(landed(currentMap.point, currentMap.panByCalls[0])).toEqual({ x: 308, y: 300 });
     expect(onProgrammaticMove).toHaveBeenCalledTimes(1);
   });
 
-  it('pans without animating under reduced motion', async () => {
+  it('pans without animating under reduced motion, by exactly the same offset', async () => {
     mockReducedMotion = true;
     currentMap.point = { x: 800, y: 300 };
     await mount();
-    expect(currentMap.panByCalls).toHaveLength(1);
-    expect(currentMap.panByCalls[0][1]).toEqual({ animate: false });
+    expect(currentMap.panByCalls).toEqual([[[492, 0], { animate: false }]]);
   });
 
   it('uses half the map as the panel on a narrow one', async () => {
     currentMap = makeMap({ size: { x: 640, y: 600 } });
     currentMap.point = { x: 300, y: 300 };
     await mount();
-    // 320px panel: the clear area is x 60..260, so x=300 pans to its centre, 160.
-    expect(currentMap.panByCalls).toEqual([[[160 - 300, 0], { animate: true }]]);
+    // 320px panel: the clear area is x 60..260, so x=300 is carried to its centre, 160.
+    expect(currentMap.panByCalls).toEqual([[[140, 0], { animate: true }]]);
   });
 
   it('never re-pans the same place on a re-render, a map move or a resize', async () => {
@@ -535,6 +551,7 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     await act(async () => { rerender(panel({ rating: 2 })); });
     currentMap.point = { x: 900, y: 500 };
     await act(async () => { currentMap.fire('resize'); currentMap.fire('moveend'); });
+    await settle();
     await flushFrames();
     expect(currentMap.panByCalls).toHaveLength(1);
   });
@@ -548,7 +565,7 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     currentMap.point = { x: 700, y: 100 };
     await act(async () => { rerender(panel({ location: LOCATION })); });
     expect(currentMap.panByCalls).toHaveLength(2);
-    expect(currentMap.panByCalls[1][0]).toEqual([308 - 700, 300 - 100]);
+    expect(landed({ x: 700, y: 100 }, currentMap.panByCalls[1])).toEqual({ x: 308, y: 300 });
   });
 
   it('does not pan when the panel closes: the map does not jump back', async () => {
@@ -559,56 +576,195 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     expect(currentMap.panByCalls).toHaveLength(1);
   });
 
-  it('does not pan a hidden pane (a zero-width container), and pans the place when it is next shown', async () => {
+  it('a place selected on a hidden pane waits, and pans once when the map next resizes', async () => {
     currentMap = makeMap({ size: { x: 1000, y: 600 }, offsetWidth: 0 });
     currentMap.point = { x: 800, y: 300 };
-    const { rerender } = await mount();
+    await mount();
     expect(currentMap.panByCalls).toEqual([]);
     Object.defineProperty(currentMap.container, 'offsetWidth', { value: 1000, configurable: true });
-    await act(async () => { rerender(panel({ location: OTHER })); });
+    await act(async () => { currentMap.fire('resize'); });
+    await settle();
+    expect(currentMap.panByCalls).toEqual([[[492, 0], { animate: true }]]);
+    // Spent: another resize or moveend does not pan it again.
+    await act(async () => { currentMap.fire('resize'); currentMap.fire('moveend'); });
+    await settle();
     expect(currentMap.panByCalls).toHaveLength(1);
   });
 
-  it('pans a place that sits under a right-hand control, read where the control will rest once the panel is open', async () => {
-    const wrap = currentMap.container.parentElement;
-    const tr = document.createElement('div');
-    tr.setAttribute('data-testid', 'wf-map-chrome-tr');
-    wrap.appendChild(tr);
-    // The controls are still at their closed position on the opening commit: x 780..992, y 8..200. Carried 384px
-    // left to their resting place they cover x 396..608, so a place at (500, 100) is under them.
-    vi.spyOn(tr, 'getBoundingClientRect').mockReturnValue({
-      left: 780, right: 992, top: 8, bottom: 200, width: 212, height: 192,
+  it('the same wait is ended by the container itself showing (a ResizeObserver; Leaflet fires no resize for it)', async () => {
+    const observers = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { this.cb = cb; observers.push(this); }
+
+      observe() {}
+
+      disconnect() {}
     });
-    currentMap.point = { x: 500, y: 100 };
-    await mount();
-    expect(currentMap.panByCalls).toEqual([[[308 - 500, 300 - 100], { animate: true }]]);
+    try {
+      currentMap = makeMap({ size: { x: 1000, y: 600 }, offsetWidth: 0 });
+      currentMap.point = { x: 800, y: 300 };
+      await mount();
+      expect(currentMap.panByCalls).toEqual([]);
+      Object.defineProperty(currentMap.container, 'offsetWidth', { value: 1000, configurable: true });
+      await act(async () => { observers.forEach((o) => o.cb()); });
+      await settle();
+      expect(currentMap.panByCalls).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
-  it('reads the controls where they stand when motion is reduced, since they have no slide to finish', async () => {
-    mockReducedMotion = true;
-    const tr = document.createElement('div');
-    tr.setAttribute('data-testid', 'wf-map-chrome-tr');
-    currentMap.container.parentElement.appendChild(tr);
-    // Already at rest (x 396..608): a place at (700, 100) is clear of them, and clear of nothing else, so it must
-    // not be pushed as if they were still to travel 384px (which would put them over x 12..224 and miss it too).
-    vi.spyOn(tr, 'getBoundingClientRect').mockReturnValue({
-      left: 396, right: 608, top: 8, bottom: 200, width: 212, height: 192,
-    });
-    currentMap.point = { x: 500, y: 100 };
-    const { unmount } = await mount();
-    expect(currentMap.panByCalls).toHaveLength(1);
-    unmount();
-    currentMap.panByCalls.length = 0;
-    // With motion allowed the same rect would be a closed-position rect, carried 384px left to x 12..224: a place at
-    // (500, 100) is then NOT under them (it is in the clear area), so the map stays.
-    mockReducedMotion = false;
-    await mount();
+  it('waits while a door\'s fly is moving the camera, and pans after its moveend only if still needed', async () => {
+    const flyInFlightRef = { current: true };
+    currentMap.point = { x: 800, y: 300 };
+    const { rerender } = await mount({ flyInFlightRef });
     expect(currentMap.panByCalls).toEqual([]);
+    // The fly lands: its own handler clears the flag, then moveend; the place is still under the panel.
+    flyInFlightRef.current = false;
+    await act(async () => { currentMap.fire('moveend'); });
+    await settle();
+    expect(currentMap.panByCalls).toHaveLength(1);
+    // A fly that carried the next place clear leaves nothing to do.
+    flyInFlightRef.current = true;
+    currentMap.point = { x: 800, y: 300 };
+    await act(async () => { rerender(panel({ location: OTHER, flyInFlightRef })); });
+    expect(currentMap.panByCalls).toHaveLength(1);
+    currentMap.point = { x: 300, y: 300 };
+    flyInFlightRef.current = false;
+    await act(async () => { currentMap.fire('moveend'); });
+    await settle();
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
+  describe('the right-hand controls, taken at their RESTING place (resting right offset plus the panel)', () => {
+    // The top-right controls rest 8px from the map's right edge, plus the 384px panel: x 396..608 for a 212px box.
+    const LIVE_CLOSED = {
+      left: 780, right: 992, top: 8, bottom: 200, width: 212, height: 192,
+    };
+
+    it.each([
+      ['closed (just opened)', LIVE_CLOSED],
+      ['half-way through the slide', { ...LIVE_CLOSED, left: 600, right: 812 }],
+      ['at rest', { ...LIVE_CLOSED, left: 396, right: 608 }],
+    ])('pans a place under the resting rect whatever the live rect says: %s', async (_name, live) => {
+      addTopRight(live);
+      currentMap.point = { x: 500, y: 100 };
+      await mount();
+      expect(currentMap.panByCalls).toEqual([[[192, -200], { animate: true }]]);
+      expect(landed({ x: 500, y: 100 }, currentMap.panByCalls[0])).toEqual({ x: 308, y: 300 });
+    });
+
+    it('leaves a place beside the resting rect where it is', async () => {
+      addTopRight({
+        left: 400, right: 612, top: 8, bottom: 200, width: 212, height: 192,
+      });
+      // Resting: x 396..608, y 8..200. A point at (300, 130) is left of it, inside the clear area: nothing to do, whereas
+      // a live rect that had not moved (x 780..992) would also miss it; the contract is the resting x.
+      currentMap.point = { x: 300, y: 130 };
+      await mount();
+      expect(currentMap.panByCalls).toEqual([]);
+    });
+
+    it('pans a place under the resting rect under reduced motion too, without animating', async () => {
+      mockReducedMotion = true;
+      addTopRight(LIVE_CLOSED);
+      currentMap.point = { x: 500, y: 100 };
+      await mount();
+      expect(currentMap.panByCalls).toEqual([[[192, -200], { animate: false }]]);
+    });
+
+    it('a second place picked inside the slide still reads the resting rect, never the half-way one', async () => {
+      const tr = addTopRight(LIVE_CLOSED);
+      currentMap.point = { x: 200, y: 300 };
+      const { rerender } = await mount();
+      expect(currentMap.panByCalls).toEqual([]);
+      // Half-way through the slide the live box sits at x 588..800, which (500, 100) is NOT under; the resting one is.
+      tr.getBoundingClientRect.mockReturnValue({ ...LIVE_CLOSED, left: 588, right: 800 });
+      currentMap.point = { x: 500, y: 100 };
+      await act(async () => { rerender(panel({ location: OTHER })); });
+      expect(currentMap.panByCalls).toEqual([[[192, -200], { animate: true }]]);
+    });
+
+    it('takes the scored-locations toast at its 54px resting offset: resting x 362..562', async () => {
+      const toast = document.createElement('div');
+      toast.setAttribute('data-testid', 'photocast-scored-legend');
+      currentMap.container.parentElement.appendChild(toast);
+      vi.spyOn(toast, 'getBoundingClientRect').mockReturnValue({
+        left: 100, right: 300, top: 500, bottom: 530, width: 200, height: 30,
+      });
+      // In the clear area (x <= 556, y <= 540) and under the toast's resting rect: it pans. Its live rect (100..300)
+      // would not cover x 450.
+      currentMap.point = { x: 450, y: 515 };
+      await mount();
+      expect(currentMap.panByCalls).toHaveLength(1);
+    });
+
+    it('reads Leaflet\'s own corner too, at no offset of its own, and a clear place beside it stays put', async () => {
+      const corner = document.createElement('div');
+      corner.className = 'leaflet-bottom leaflet-right';
+      currentMap.container.appendChild(corner);
+      vi.spyOn(corner, 'getBoundingClientRect').mockReturnValue({
+        left: 960, right: 1000, top: 440, bottom: 530, width: 40, height: 90,
+      });
+      // Resting x 576..616: a place at x=500 is clear of it, one at x=550 (inside the clear area) is not under it either;
+      // the box only matters through the clear area. Check the corner is read: a place inside its resting rect AND
+      // inside the clear area cannot exist (576 > 556), so assert the clear case stays put.
+      currentMap.point = { x: 550, y: 500 };
+      await mount();
+      expect(currentMap.panByCalls).toEqual([]);
+    });
   });
 
   it('does not pan while the map has no pan, size or projection to offer (a bare test map)', async () => {
     currentMap = { ...makeMap(), panBy: undefined };
     await mount();
     expect(screen.getByTestId('map-callout')).toBeInTheDocument();
+  });
+});
+
+describe('MapPlacePanel, the Lite bookmark upsell (review D)', () => {
+  it('opens between the fixed head and the scroller, never inside the scroller where it could scroll out of sight', async () => {
+    await mount({}, (node) => withFavourites(node, { status: 'locked' }));
+    fireEvent.click(screen.getByTestId('map-callout-favourite-locked'));
+    const door = screen.getByTestId('favourite-upsell-door');
+    const root = screen.getByTestId('map-callout');
+    expect(door.parentElement).toBe(root);
+    expect(screen.getByTestId('map-callout-scroll')).not.toContainElement(door);
+    const kids = [...root.children];
+    expect(kids.indexOf(door)).toBe(kids.indexOf(screen.getByTestId('map-callout-head')) + 1);
+    expect(kids.indexOf(door)).toBe(kids.indexOf(screen.getByTestId('map-callout-scroll')) - 1);
+  });
+});
+
+describe('MapPlacePanel, the ring clears a stale pixel (review G)', () => {
+  it('draws no ring for a new place while the container is hidden, rather than the last place\'s pixel', async () => {
+    const { rerender } = await mount();
+    expect(screen.getByTestId('map-selection-ring').style.left).toBe('300px');
+    Object.defineProperty(currentMap.container, 'offsetWidth', { value: 0, configurable: true });
+    await act(async () => { rerender(panel({ location: OTHER })); });
+    expect(screen.getByTestId('map-selection-ring').style.display).toBe('none');
+  });
+
+  it('draws the ring again when the container shows (a ResizeObserver, since Leaflet fires no resize for it)', async () => {
+    const observers = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { this.cb = cb; observers.push(this); }
+
+      observe() {}
+
+      disconnect() {}
+    });
+    try {
+      currentMap = makeMap({ size: { x: 1000, y: 600 }, offsetWidth: 0 });
+      currentMap.point = { x: 410, y: 220 };
+      await mount();
+      expect(screen.getByTestId('map-selection-ring').style.display).toBe('none');
+      Object.defineProperty(currentMap.container, 'offsetWidth', { value: 1000, configurable: true });
+      await act(async () => { observers.forEach((o) => o.cb()); });
+      await flushFrames();
+      expect(screen.getByTestId('map-selection-ring').style.left).toBe('410px');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

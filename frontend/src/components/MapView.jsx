@@ -97,7 +97,7 @@ import {
 } from '../utils/regionsJump.js';
 import { landingRows, landingHeader, betterNextWindow } from '../utils/mapLanding.js';
 import {
-  NIGHT_RETRY_LINE, isCoastalTidalLocation, panelFitPadding, placePanelWidth,
+  NIGHT_RETRY_LINE, isCoastalTidalLocation, panelFitPadding, placePanelNarrow, placePanelWidth,
 } from '../utils/mapCallout.js';
 import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
 import {
@@ -948,7 +948,9 @@ function homeAndPlacePadding(isMobile) {
  * held and flies once, on becoming active. `invalidateSize` may pan from that stale size; harmless, the
  * absolute fly that follows overrides it.
  */
-function FlyToController({ target, active = true, onProgrammaticMove = undefined }) {
+function FlyToController({
+  target, active = true, onProgrammaticMove = undefined, placePanelOpen = false, onFlightChange = undefined,
+}) {
   const map = useMap();
   const applied = useRef(null);
   // Bumped by Leaflet's own `resize` while a fly is held at 0x0 (see `HeatBoundsController`'s `sizeTick`).
@@ -965,7 +967,22 @@ function FlyToController({ target, active = true, onProgrammaticMove = undefined
     applied.current = target;
     onProgrammaticMove?.();
     map.invalidateSize?.({ animate: false });
-    map.flyTo([target.lat, target.lon], Math.max(map.getZoom(), 11));
+    const zoom = Math.max(map.getZoom(), 11);
+    let destination = [target.lat, target.lon];
+    // With the docked place panel up, "centred" would put the place at (or under) its edge on a modest map: fly so the
+    // place lands at the centre of what the panel leaves clear, i.e. aim half the panel's width to its right.
+    if (placePanelOpen && typeof map.project === 'function' && typeof map.unproject === 'function'
+      && map.getSize?.()?.x > 0) {
+      const pixel = map.project(destination, zoom);
+      destination = map.unproject([pixel.x + placePanelWidth(map.getSize().x) / 2, pixel.y], zoom);
+    }
+    // The panel's own pan waits while this fly moves the camera, and runs after its `moveend` if it is still needed.
+    if (onFlightChange) {
+      onFlightChange(true);
+      if (typeof map.once === 'function') map.once('moveend', () => onFlightChange(false));
+      else onFlightChange(false);
+    }
+    map.flyTo(destination, zoom);
     return undefined;
     // `onProgrammaticMove` is a fresh closure each render; the applied ref is the once-only guard.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -977,6 +994,8 @@ FlyToController.propTypes = {
   target: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),
   active: PropTypes.bool,
   onProgrammaticMove: PropTypes.func,
+  placePanelOpen: PropTypes.bool,
+  onFlightChange: PropTypes.func,
 };
 
 /**
@@ -1763,6 +1782,25 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * why "is the open modal one of MINE" has to be answered by containment rather than by a flag.
    */
   const mapPaneRef = useRef(null);
+  // True while a door's fly-to moves the camera: the docked place panel's pan waits for it (it would fight the fly).
+  const flyInFlightRef = useRef(false);
+  const setFlyInFlight = useCallback((flying) => { flyInFlightRef.current = flying; }, []);
+  // The map pane's width, from a ResizeObserver: the docked panel narrows the room the top-left group has beside the
+  // top-right controls, and which side of that line the pane is on decides whether they stack.
+  const [paneWidth, setPaneWidth] = useState(0);
+  const hasPane = Boolean(date) && locations.length > 0;
+  useEffect(() => {
+    const pane = mapPaneRef.current;
+    if (!hasPane || !pane) return undefined;
+    setPaneWidth(pane.getBoundingClientRect().width);
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver((entries) => {
+      const width = Array.isArray(entries) ? entries[entries.length - 1]?.contentRect?.width : undefined;
+      if (width != null) setPaneWidth(width);
+    });
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [hasPane]);
   /**
    * The reach-rings toggle (map-tab-v2-plan.md §3 P8) — read by both {@code MapHeatLayer} (the
    * dashed canvas circles) and {@code MapLabels} (their duration/distance labels), so the two can
@@ -7274,8 +7312,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       data-topic-selected={topicRingsDrawn ? 'true' : undefined}
       // The docked place panel is open: index.css moves the right-hand controls by `--wf-place-w` while it is.
       data-place-panel={placePanelOpen ? 'open' : undefined}
+      // Too little room beside the panel for the top-left group: the top-right controls drop below it (index.css).
+      data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth) ? 'true' : undefined}
       onTransitionEnd={(transition) => {
-        if (transition.propertyName === 'right') setPlaceShiftNonce((n) => n + 1);
+        // Only the top-right controls' own `right` slide: a bubbled transitionend from anything else is not one.
+        if (transition.propertyName === 'right'
+          && transition.target?.getAttribute?.('data-testid') === 'wf-map-chrome-tr') {
+          setPlaceShiftNonce((n) => n + 1);
+        }
       }}
       // It exists so a test can pin that `MAP_PANE_SELECTOR`'s class sits on THIS element, the one
       // carrying `mapPaneRef` and the pane's key handler, rather than merely existing somewhere in
@@ -7569,7 +7613,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               tracks the 0x0 box; the latter also folds in window focus and modals). Mount order is
               load-bearing: when several held moves release in the same commit their effects run in this
               order (heat bounds, fly, fit), so the door's fit lands last and wins. */}
-          <FlyToController target={flyTarget} active={panelShown} onProgrammaticMove={stampOwnCameraMove} />
+          <FlyToController
+            target={flyTarget}
+            active={panelShown}
+            onProgrammaticMove={stampOwnCameraMove}
+            placePanelOpen={placePanelOpen}
+            onFlightChange={setFlyInFlight}
+          />
           <FitBoundsController
             target={fitBoundsTarget}
             active={panelShown}
@@ -7700,6 +7750,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               onClose={closeCallout}
               // The docked panel moves the camera on open when it must; the phone card pans with `panInside`.
               onProgrammaticMove={stampOwnCameraMove}
+              flyInFlightRef={flyInFlightRef}
             />
           )}
         </MapContainer>

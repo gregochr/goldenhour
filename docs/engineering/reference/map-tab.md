@@ -149,7 +149,7 @@ on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 
 On every width that is not the phone (`useIsMobile()` false, 640px and up) the place card is **`MapPlacePanel`**, docked to
 the map's right edge: full height of the map pane, `width: min(384px, 50%)`, a fixed head (name wrapping, the **icon**
-bookmark, ✕), one scrolling body, fixed actions (Zoom to it, Show in This week; 34px, radius 9). It is **not modal** and
+bookmark, ✕), one scrolling body, fixed actions (Zoom to it, Show in This week; `--side-ctl-h` tall, 44px, or 34px on a fine pointer with no coarse one, radius 9). It is **not modal** and
 not a Back layer (`role="group"`, `aria-label "<name>, selected"`, `data-testid="map-callout"`, `data-variant="panel"`).
 The phone keeps the floating `MapCallout` (`data-variant="card"`): its anchoring, measure pass, clamp, `panInside`, serif
 reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` mounts one or the other from the same props.
@@ -168,14 +168,22 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   `Topics here: A · B` (not pressable). The bookmark is `FavouriteToggle`'s `icon` form: the mark alone, the words
   ("Bookmark <name>" / "Remove bookmark <name>") in `sr-only`, **no `aria-pressed`**, lilac only when set; a Lite reader's
   icon keeps its Pro pill and the worded upsell (`map-callout-favourite-locked`).
-- **Keep the view; pan only if needed.** `placePanelPan` (`utils/mapCallout.js`) returns the `panBy` delta that carries a
+- **Keep the view; pan only if needed.** `placePanelPan` (`utils/mapCallout.js`) returns the offset to give `map.panBy`
+  (which moves the VIEW, so the content moves by its negative: `point - centre`, never `centre - point`) that carries a
   newly selected place to the centre of the clear area (the map less 60px on every side and less the panel), or null.
   `MapPlacePanel` runs it **once per newly selected place** (keyed on the place's id), with `panelWidth = min(384, size.x / 2)`
-  computed (never read), obstacles = the right-hand controls at their FINAL positions (read where they stand on the opening
-  commit and carried the panel's width left; reduced motion has no slide to finish), skipped on a zero-width container, and
+  computed (never read), obstacles = the right-hand controls at their RESTING positions (width and height from the live box, the
+  horizontal place computed from the stylesheet's `right` offset plus the panel, so a pick inside the 350ms slide never reads a
+  half-way rect). It is held, not spent, on a zero-width container or while a door's fly is in flight (`flyInFlightRef`), and
+  runs on the map's next `moveend`/`resize` or when the container shows (a ResizeObserver). A door's own fly aims half the
+  panel's width to the right of the place (`FlyToController`'s `placePanelOpen`) so it lands in the clear centre. It
   stamps `ownCameraMoveRef` (`onProgrammaticMove`) so the tide upsell does not close on our own move. Never on a re-render, a
   resize or a close; the map does not jump back. Other camera fits (`HeatBoundsController`, `FitBoundsController`, and so
   the home-and-place door and Regions jumps) pad their right edge by the panel width while it is open (`panelFitPadding`).
+- **Narrow frames.** Under 932px (`placePanelNarrow`: `100% - 308px - panel` under the top-left group's 240px floor, which
+  takes in a 768px tablet and the 664px an Ask dock leaves a 1024px window) `MapView` sets `data-place-narrow` on the pane
+  (from a ResizeObserver) and the top-right controls drop below the top-left group. The Lite bookmark upsell opens between
+  the fixed head and the scroller, never inside it.
 - **The ring.** The panel's `.wf-selmk--panel`: 2px bone ink, two pulses (the element is keyed per place), static under
   `prefers-reduced-motion`; re-projected on move/zoom/resize through `hooks/useMapPoint`. The phone ring is unchanged.
 - **Chrome follows `--wf-place-w`.** While the panel is open the pane carries `data-place-panel="open"`, which defines

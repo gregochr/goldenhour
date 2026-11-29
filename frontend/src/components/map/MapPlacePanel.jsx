@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  useCallback, useEffect, useLayoutEffect, useRef,
+} from 'react';
 import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
@@ -15,39 +17,41 @@ const ZOOM_TO_FLOOR = 12.6;
 
 /**
  * The right-hand controls a selected place must not be left under, by the selector that finds each (queried from the
- * map's chrome root, or, for Leaflet's own corner, from its container). They are the controls that move left while
- * the panel is open, so the pan reads them at their FINAL positions.
+ * map's chrome root) and the {@code right} offset the stylesheet gives it BEFORE the panel opens. Leaflet's own corner
+ * is queried from its container and has none. While the panel is open each sits {@code panelWidth} further left.
  */
-const OBSTACLE_SELECTORS = ['[data-testid="wf-map-chrome-tr"]', '[data-testid="photocast-scored-legend"]'];
+const OBSTACLES = [['[data-testid="wf-map-chrome-tr"]', 8], ['[data-testid="photocast-scored-legend"]', 54]];
 const LEAFLET_CORNER_SELECTOR = '.leaflet-bottom.leaflet-right';
 
 /**
- * The obstacle rects for {@link placePanelPan}: the right-hand controls, container-relative, at the positions they
- * will rest in once the panel's {@code right} transition has finished.
- *
- * <p>On the commit that opens the panel the controls have not started moving (a transition begins from the value
- * the first style read sees), so they are read where they stand and carried {@code shift} px left; on a swap they are
- * already home and {@code shift} is 0. Reduced motion has no transition, so it never shifts either.
+ * The obstacle rects for {@link placePanelPan}: the right-hand controls, container-relative, at the position they
+ * REST in once the panel is open. That is computed, never measured: a control's live rect is mid-slide for 350ms after
+ * the panel opens (and a second place picked inside that window would read it half-way), so each rect takes its width
+ * and its vertical extent from the live box (neither transitions) and its horizontal place from the stylesheet's own
+ * {@code right} offset plus the panel's width.
  *
  * @param {HTMLElement} container the Leaflet container
- * @param {number} shift how far left the controls are still to travel, px
+ * @param {{x: number, y: number}} size the container's size
+ * @param {number} panelWidth the panel's width, px
  * @returns {Array<{left: number, top: number, right: number, bottom: number}>}
  */
-function controlObstacles(container, shift) {
+function controlObstacles(container, size, panelWidth) {
   const parent = container.parentElement;
   const origin = container.getBoundingClientRect();
-  const els = [
-    ...(parent ? parent.querySelectorAll(OBSTACLE_SELECTORS.join(', ')) : []),
-    ...container.querySelectorAll(LEAFLET_CORNER_SELECTOR),
+  const found = [
+    ...OBSTACLES.flatMap(([selector, base]) => [...(parent ? parent.querySelectorAll(selector) : [])]
+      .map((el) => [el, base])),
+    ...[...container.querySelectorAll(LEAFLET_CORNER_SELECTOR)].map((el) => [el, 0]),
   ];
-  return els.map((el) => el.getBoundingClientRect())
-    .filter((r) => r.width > 1 && r.height > 1)
-    .map((r) => ({
-      left: r.left - origin.left - shift,
-      right: r.right - origin.left - shift,
-      top: r.top - origin.top,
-      bottom: r.bottom - origin.top,
-    }));
+  return found
+    .map(([el, base]) => [el.getBoundingClientRect(), base])
+    .filter(([r]) => r.width > 1 && r.height > 1)
+    .map(([r, base]) => {
+      const right = size.x - base - panelWidth;
+      return {
+        left: right - r.width, right, top: r.top - origin.top, bottom: r.bottom - origin.top,
+      };
+    });
 }
 
 /**
@@ -70,11 +74,12 @@ function controlObstacles(container, shift) {
  *
  * @param {object} props the same props as {@code MapCallout}, plus the below
  * @param {?Function} [props.onProgrammaticMove] called just before this panel moves the camera
+ * @param {?{current: boolean}} [props.flyInFlightRef] true while a door's fly-to is moving the camera: the pan waits
  */
 export default function MapPlacePanel(props) {
   const {
     location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
-    onOpenInPlan = null, onClose = null, onProgrammaticMove = null,
+    onOpenInPlan = null, onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
   } = props;
   const map = useMap();
   const favouriteUpsell = useFavouriteUpsell();
@@ -91,38 +96,56 @@ export default function MapPlacePanel(props) {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [locKey]);
 
-  // "On open": keep the view, pan only if the place would be hidden. ONCE per new selection.
-  const pannedForRef = useRef(null);
-  const firstRunRef = useRef(true);
+  // "On open": keep the view, pan only if the place would be hidden. ONCE per new selection, run as soon as the pane is
+  // real: a place selected while the pane was hidden (a zero-width container) or while a door's fly was still under
+  // way waits for the map's next `moveend` or `resize`, or the container showing, and pans then.
+  const latestRef = useRef(null);
   useEffect(() => {
-    const justOpened = firstRunRef.current;
-    firstRunRef.current = false;
-    if (!location) {
-      pannedForRef.current = null;
-      return;
-    }
-    if (pannedForRef.current === locKey) return;
+    latestRef.current = {
+      location, locKey, onProgrammaticMove, flyInFlightRef,
+    };
+  });
+  const pannedForRef = useRef(null);
+  const attemptPan = useCallback(() => {
+    const latest = latestRef.current;
+    if (!latest?.location || pannedForRef.current === latest.locKey) return;
     const container = map?.getContainer?.();
-    // A hidden shell pane still reports a cached Leaflet size: hold, and pan when the place is next selected visibly.
     if (!container || !container.offsetWidth) return;
     if (typeof map?.panBy !== 'function' || typeof map?.getSize !== 'function'
       || typeof map?.latLngToContainerPoint !== 'function') return;
-    pannedForRef.current = locKey;
+    // A door's fly is still moving the camera: panning now would fight it. Its `moveend` brings us back.
+    if (latest.flyInFlightRef?.current) return;
+    pannedForRef.current = latest.locKey;
     const size = map.getSize();
     const panelWidth = placePanelWidth(size.x);
     const reduced = prefersReducedMotion();
-    const delta = placePanelPan({
-      point: map.latLngToContainerPoint([location.lat, location.lon]),
+    const offset = placePanelPan({
+      point: map.latLngToContainerPoint([latest.location.lat, latest.location.lon]),
       size,
       panelWidth,
-      obstacles: controlObstacles(container, justOpened && !reduced ? panelWidth : 0),
+      obstacles: controlObstacles(container, size, panelWidth),
     });
-    if (!delta) return;
-    onProgrammaticMove?.();
-    map.panBy(delta, { animate: !reduced });
-    // The pan is keyed on the place alone: the caller's callback and the map's identity are not reasons to re-pan.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locKey, map]);
+    if (!offset) return;
+    latest.onProgrammaticMove?.();
+    map.panBy(offset, { animate: !reduced });
+  }, [map]);
+  useEffect(() => {
+    if (!location) pannedForRef.current = null;
+    else attemptPan();
+  }, [locKey, location, attemptPan]);
+  useEffect(() => {
+    if (typeof map?.on !== 'function') return undefined;
+    // After every handler of this `moveend` has run (a fly's own clears its in-flight flag), not during it.
+    const later = () => queueMicrotask(attemptPan);
+    map.on('moveend resize', later);
+    const container = map.getContainer?.();
+    const observer = typeof ResizeObserver === 'function' && container ? new ResizeObserver(later) : null;
+    observer?.observe(container);
+    return () => {
+      map.off('moveend resize', later);
+      observer?.disconnect();
+    };
+  }, [map, attemptPan]);
 
   const chromeRoot = map?.getContainer?.()?.parentElement ?? null;
   // A wildlife hide with no event at all is the ONE card that may exist without one (`dayMode`).
@@ -177,8 +200,10 @@ export default function MapPlacePanel(props) {
             </button>
           </div>
         </div>
+        {/* Between the head and the scroller, never inside the scroller: its trigger is in the fixed head, so an upsell
+            that scrolled away with the body would open out of sight with focus on an invisible heading. */}
+        <FavouriteUpsell upsell={favouriteUpsell} />
         <div className="wf-place-scroll" ref={scrollRef} data-testid="map-callout-scroll">
-          <FavouriteUpsell upsell={favouriteUpsell} />
           <MapPlaceBody {...bodyProps} />
         </div>
         <div className="wf-place-actions" data-testid="map-callout-actions">
@@ -211,4 +236,5 @@ export default function MapPlacePanel(props) {
 MapPlacePanel.propTypes = {
   ...placeCardPropTypes,
   onProgrammaticMove: PropTypes.func,
+  flyInFlightRef: PropTypes.shape({ current: PropTypes.bool }),
 };

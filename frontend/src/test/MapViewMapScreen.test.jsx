@@ -58,6 +58,9 @@ vi.mock('react-leaflet', () => ({
     once: () => {},
     off: () => {},
     flyTo: (...args) => { flyToCalls.push(args); },
+    // A flat projection (100 px per degree at every zoom), enough to read where a fly is aimed.
+    project: ([lat, lon]) => ({ x: lon * 100, y: lat * 100 }),
+    unproject: ([x, y]) => ({ lat: y / 100, lng: x / 100 }),
     fitBounds: (bounds, options) => { fitBoundsCalls.push(bounds); fitBoundsOptions.push(options); },
     getSize: () => ({ x: 1000, y: 600 }),
     addControl: () => {},
@@ -582,13 +585,13 @@ describe('MapView and the docked place panel (map-place-panel-plan.md K1, sectio
     await renderTab({ planHandoff: door({ locationName: 'Near' }) });
     const keyOf = () => mapLabelsCalls.at(-1).chromeKey;
     expect(keyOf()).toMatch(/\.p0$/);
+    const topRight = screen.getByTestId('wf-map-chrome-tr');
+    await act(async () => { fireEvent.transitionEnd(topRight, { propertyName: 'right' }); });
+    expect(keyOf()).toMatch(/\.p1$/);
+    // Another property finishing on it, or a `right` finishing on anything else that bubbles, is not the slide.
+    await act(async () => { fireEvent.transitionEnd(topRight, { propertyName: 'opacity' }); });
     await act(async () => {
       fireEvent.transitionEnd(screen.getByTestId('wf-map-pane'), { propertyName: 'right' });
-    });
-    expect(keyOf()).toMatch(/\.p1$/);
-    // Another property finishing is not a slide.
-    await act(async () => {
-      fireEvent.transitionEnd(screen.getByTestId('wf-map-pane'), { propertyName: 'opacity' });
     });
     expect(keyOf()).toMatch(/\.p1$/);
     await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
@@ -634,5 +637,64 @@ describe('MapView and the docked place panel (map-place-panel-plan.md K1, sectio
     const options = fitBoundsOptions.at(-1);
     expect(options.padding).toEqual([60, 60]);
     expect(options.paddingBottomRight).toBeUndefined();
+  });
+});
+
+describe('MapView and the docked place panel: narrow frames, doors and keyboard focus (review B, C, J)', () => {
+  /** A ResizeObserver that reports `width` for whatever is observed, the moment it observes. */
+  function stubPaneWidth(width) {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { this.cb = cb; }
+
+      observe() { this.cb([{ contentRect: { width } }]); }
+
+      disconnect() {}
+    });
+  }
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it.each([
+    [768, 'true'],
+    [664, 'true'],
+    [931, 'true'],
+    [932, undefined],
+    [1280, undefined],
+  ])('at a %ipx map frame the pane says data-place-narrow=%s while the panel is open', async (width, expected) => {
+    stubPaneWidth(width);
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const pane = screen.getByTestId('wf-map-pane');
+    expect(pane).toHaveAttribute('data-place-panel', 'open');
+    if (expected) expect(pane).toHaveAttribute('data-place-narrow', expected);
+    else expect(pane).not.toHaveAttribute('data-place-narrow');
+  });
+
+  it('says it only while the panel is open, however narrow the frame', async () => {
+    stubPaneWidth(768);
+    await renderTab();
+    expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-place-narrow');
+  });
+
+  it('a door flies so the place lands in the middle of what the panel leaves clear: half the panel to its right', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    // The map is 1000 wide in the stub, so the panel is 384 and the aim is 192px (1.92 degrees at 100px per degree)
+    // east of the place (lon -1.71), at the fly's zoom of 11.
+    expect(flyToCalls.at(-1)[0].lat).toBeCloseTo(55.61, 6);
+    expect(flyToCalls.at(-1)[0].lng).toBeCloseTo(-1.71 + 1.92, 6);
+    expect(flyToCalls.at(-1)[1]).toBe(11);
+  });
+
+  it('Escape pressed on a keyboard-focused marker label closes the card and leaves focus on that label', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const pane = screen.getByTestId('wf-map-pane');
+    const chip = document.createElement('button');
+    chip.setAttribute('data-testid', 'map-label-chip');
+    chip.setAttribute('data-selected', 'true');
+    pane.appendChild(chip);
+    // The keyboard path: the chip was focused and activated, so it already holds focus; Escape bubbles from it.
+    chip.focus();
+    expect(document.activeElement).toBe(chip);
+    await act(async () => { fireEvent.keyDown(chip, { key: 'Escape' }); });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(document.activeElement).toBe(chip);
   });
 });

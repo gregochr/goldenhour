@@ -31,6 +31,18 @@ export function placePanelWidth(containerWidth) {
 }
 
 /**
+ * Whether the docked panel leaves too little room for the map's top-left group beside the top-right controls: the
+ * top-left group is bounded at {@code 100% - 308px - panel}, never under 240px, and when that bound has run out the
+ * two clusters would overlap, so the top-right one drops below the other (section 6 B of the review).
+ *
+ * @param {number} containerWidth the map container's width, px
+ * @returns {boolean}
+ */
+export function placePanelNarrow(containerWidth) {
+  return containerWidth - 308 - placePanelWidth(containerWidth) < 240;
+}
+
+/**
  * A camera fit's padding with the docked place panel's width added to the right: {@code fitBounds} then frames its
  * box in the part of the map the panel leaves clear (map-place-panel-plan.md section 6 #8). With no panel open it is
  * the plain symmetric {@code padding} the fit always used.
@@ -50,8 +62,8 @@ export function panelFitPadding(padding, panelPx) {
 /**
  * The pan that brings a newly selected place clear of the docked panel, or none (K1 "keep the view; pan only if
  * needed"). The clear area is the map container less {@code edge} on every side and less the panel on the right.
- * A point already inside it, and not under any obstacle, leaves the map where it is; otherwise the delta carries the
- * point to the centre of the clear area.
+ * A point already inside it, and not under any obstacle, leaves the map where it is; otherwise the result is the offset
+ * to pass to {@code map.panBy}, after which the point sits at the centre of the clear area.
  *
  * @param {object} args
  * @param {{x: number, y: number}} args.point the place's container-relative pixel position
@@ -60,7 +72,8 @@ export function panelFitPadding(padding, panelPx) {
  * @param {Array<{left: number, top: number, right: number, bottom: number}>} [args.obstacles] rects (container
  *        pixels, in their FINAL positions) the point must not sit under: the right-hand controls
  * @param {number} [args.edge] the margin kept clear on every side, px
- * @returns {?[number, number]} the {@code panBy} delta, or null when the map should not move
+ * @returns {?[number, number]} the offset to pass to {@code map.panBy} (the view moves by it, so the content moves by
+ *          its negative), or null when the map should not move
  */
 export function placePanelPan({
   point, size, panelWidth, obstacles = [], edge = PLACE_PANEL_EDGE,
@@ -73,7 +86,9 @@ export function placePanelPan({
   const underObstacle = (Array.isArray(obstacles) ? obstacles : []).some((o) => o
     && point.x >= o.left && point.x <= o.right && point.y >= o.top && point.y <= o.bottom);
   if (inClear && !underObstacle) return null;
-  return [(left + right) / 2 - point.x, (top + bottom) / 2 - point.y];
+  // Leaflet's `panBy(offset)` moves the VIEW by `offset`, so the content moves by the opposite: the offset that brings
+  // `point` to the centre is `point - centre`.
+  return [point.x - (left + right) / 2, point.y - (top + bottom) / 2];
 }
 
 /**

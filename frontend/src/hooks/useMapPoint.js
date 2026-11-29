@@ -8,8 +8,9 @@ import {
  *
  * <p>The same rAF-guarded throttle/settle pair as `MapLabels` and the phone card's `paint`: `move zoom viewreset
  * resize` coalesce into one animation frame, `moveend zoomend` settle at once. A hidden shell pane still reports a
- * cached Leaflet size, so a container with no width is the one reliable "am I on screen" test, and it leaves the last
- * point alone rather than projecting against a stale box.
+ * cached Leaflet size, so a container with no width is the one reliable "am I on screen" test, and it leaves the
+ * point cleared (never the previous place's pixel) and projects again when the container shows (its `resize`, or a
+ * ResizeObserver, since a pane returning from `display: none` keeps Leaflet's cached size).
  *
  * @param {?object} map the Leaflet map
  * @param {?number} lat the point's latitude, or null for none
@@ -24,7 +25,12 @@ export function useMapPoint(map, lat, lon) {
   const project = useCallback(() => {
     if (lat == null || lon == null || typeof map?.latLngToContainerPoint !== 'function') return;
     const container = map.getContainer?.();
-    if (container && !container.offsetWidth) return;
+    // A hidden pane reports a cached Leaflet size: a pixel projected against it is wrong, and a place's previous pixel is
+    // worse. Draw nothing until the container is real; its resize (or the observer below) projects again.
+    if (container && !container.offsetWidth) {
+      setPoint(null);
+      return;
+    }
     const next = map.latLngToContainerPoint([lat, lon]);
     setPoint((prev) => (prev && prev.x === next.x && prev.y === next.y ? prev : { x: next.x, y: next.y }));
   }, [map, lat, lon]);
@@ -52,9 +58,14 @@ export function useMapPoint(map, lat, lon) {
     if (typeof map?.on !== 'function') return undefined;
     map.on('move zoom viewreset resize', projectSoon);
     map.on('moveend zoomend', projectNow);
+    // The container showing again (a hidden shell pane returning) changes no Leaflet size, so no `resize` fires.
+    const container = map.getContainer?.();
+    const observer = typeof ResizeObserver === 'function' && container ? new ResizeObserver(projectSoon) : null;
+    observer?.observe(container);
     return () => {
       map.off('move zoom viewreset resize', projectSoon);
       map.off('moveend zoomend', projectNow);
+      observer?.disconnect();
     };
   }, [map, projectSoon, projectNow]);
 
