@@ -58,7 +58,11 @@ vi.mock('react-leaflet', () => ({
     once: () => {},
     off: () => {},
     flyTo: (...args) => { flyToCalls.push(args); },
-    fitBounds: (bounds) => { fitBoundsCalls.push(bounds); },
+    // A flat projection (100 px per degree at every zoom), enough to read where a fly is aimed.
+    project: ([lat, lon]) => ({ x: lon * 100, y: lat * 100 }),
+    unproject: ([x, y]) => ({ lat: y / 100, lng: x / 100 }),
+    fitBounds: (bounds, options) => { fitBoundsCalls.push(bounds); fitBoundsOptions.push(options); },
+    getSize: () => ({ x: 1000, y: 600 }),
     addControl: () => {},
     _corner: cornerEl,
   }),
@@ -69,6 +73,9 @@ const flyToCalls = [];
 
 /** Every `map.fitBounds` call - what the `focusPoints` door's camera does, read off the map. */
 const fitBoundsCalls = [];
+
+/** The options each `fitBounds` call carried (padding), parallel to `fitBoundsCalls`. */
+const fitBoundsOptions = [];
 
 /** The field, recording the points it is handed - the lens is asserted on what the kernel gets. */
 const heatLayerCalls = [];
@@ -92,6 +99,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     </div>
   ),
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 /** Every filter/scope figure the effect writes, read straight off what `MapView` hands the REAL
  *  filter popover — never re-derived, so this file cannot disagree with the production wiring
@@ -218,6 +227,7 @@ beforeEach(() => {
   filtersPopoverCalls.length = 0;
   heatLayerCalls.length = 0;
   fitBoundsCalls.length = 0;
+  fitBoundsOptions.length = 0;
   flyToCalls.length = 0;
   header.mockClear();
   route.mockClear();
@@ -537,5 +547,147 @@ describe('MapView inside the map view: review round 1', () => {
     await mount({ olderDayLoading: '2026-01-14' });
     await act(async () => { fireEvent.keyDown(screen.getByTestId('map-screen-title'), { key: 'ArrowLeft' }); });
     expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunset/i);
+  });
+});
+
+describe('MapView and the docked place panel (map-place-panel-plan.md K1, section 6 #7 to #11)', () => {
+  /** A focusable stand-in for the selected marker's label, as `MapLabels` draws one. */
+  function addSelectedChip() {
+    const chip = document.createElement('button');
+    chip.setAttribute('data-testid', 'map-label-chip');
+    chip.setAttribute('data-selected', 'true');
+    screen.getByTestId('wf-map-pane').appendChild(chip);
+    return chip;
+  }
+
+  it('publishes the open panel on the pane while a place is selected, and takes it down when it closes', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const pane = screen.getByTestId('wf-map-pane');
+    expect(pane).toHaveAttribute('data-place-panel', 'open');
+    const ladder = escapeRegistered.mock.calls.at(-1)[0];
+    await act(async () => { ladder(); });
+    expect(pane).not.toHaveAttribute('data-place-panel');
+  });
+
+  it('publishes no open panel with nothing selected', async () => {
+    await renderTab();
+    expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-place-panel');
+  });
+
+  it('re-keys the label layer when the panel opens and when a right-hand slide ends', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const keyOf = () => mapLabelsCalls.at(-1).chromeKey;
+    expect(keyOf()).toMatch(/\.p0$/);
+    const topRight = screen.getByTestId('wf-map-chrome-tr');
+    await act(async () => { fireEvent.transitionEnd(topRight, { propertyName: 'right' }); });
+    expect(keyOf()).toMatch(/\.p1$/);
+    // Another property finishing on it, or a `right` finishing on anything else that bubbles, is not the slide.
+    await act(async () => { fireEvent.transitionEnd(topRight, { propertyName: 'opacity' }); });
+    await act(async () => {
+      fireEvent.transitionEnd(screen.getByTestId('wf-map-pane'), { propertyName: 'right' });
+    });
+    expect(keyOf()).toMatch(/\.p1$/);
+    await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
+    expect(keyOf()).toMatch(/\.n1$/);
+  });
+
+  it('Escape with focus inside the pane closes the card and returns focus to the selected marker', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const chip = addSelectedChip();
+    const pane = screen.getByTestId('wf-map-pane');
+    pane.focus();
+    expect(document.activeElement).toBe(pane);
+    await act(async () => { fireEvent.keyDown(pane, { key: 'Escape' }); });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it('an Escape routed from the view\'s own header closes the card but keeps the focus it has', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const chip = addSelectedChip();
+    const headerButton = document.createElement('button');
+    document.body.appendChild(headerButton);
+    headerButton.focus();
+    await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(document.activeElement).toBe(headerButton);
+    expect(document.activeElement).not.toBe(chip);
+    headerButton.remove();
+  });
+
+  it('pads the camera\'s right edge by the panel while it is open (a region fit frames the clear part)', async () => {
+    await renderTab({
+      planHandoff: door({ locationName: 'Near', focusPoints: [[55.61, -1.71], [55.62, -1.72]] }),
+    });
+    // 1000px map: the panel is 384px, and the door's own padding is the controller's default [60, 60].
+    const options = fitBoundsOptions.at(-1);
+    expect(options.paddingTopLeft).toEqual([60, 60]);
+    expect(options.paddingBottomRight).toEqual([444, 60]);
+  });
+
+  it('pads the camera symmetrically with no panel open', async () => {
+    await renderTab({ planHandoff: door({ focusPoints: [[55.61, -1.71], [55.62, -1.72]] }) });
+    const options = fitBoundsOptions.at(-1);
+    expect(options.padding).toEqual([60, 60]);
+    expect(options.paddingBottomRight).toBeUndefined();
+  });
+});
+
+describe('MapView and the docked place panel: narrow frames, doors and keyboard focus (review B, C, J)', () => {
+  /** A ResizeObserver that reports `width` for whatever is observed, the moment it observes. */
+  function stubPaneWidth(width) {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { this.cb = cb; }
+
+      observe() { this.cb([{ contentRect: { width } }]); }
+
+      disconnect() {}
+    });
+  }
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it.each([
+    [768, 'true'],
+    [664, 'true'],
+    [931, 'true'],
+    [932, undefined],
+    [1280, undefined],
+  ])('at a %ipx map frame the pane says data-place-narrow=%s while the panel is open', async (width, expected) => {
+    stubPaneWidth(width);
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const pane = screen.getByTestId('wf-map-pane');
+    expect(pane).toHaveAttribute('data-place-panel', 'open');
+    if (expected) expect(pane).toHaveAttribute('data-place-narrow', expected);
+    else expect(pane).not.toHaveAttribute('data-place-narrow');
+  });
+
+  it('says it only while the panel is open, however narrow the frame', async () => {
+    stubPaneWidth(768);
+    await renderTab();
+    expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-place-narrow');
+  });
+
+  it('a door flies so the place lands in the middle of what the panel leaves clear: half the panel to its right', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    // The map is 1000 wide in the stub, so the panel is 384 and the aim is 192px (1.92 degrees at 100px per degree)
+    // east of the place (lon -1.71), at the fly's zoom of 11.
+    expect(flyToCalls.at(-1)[0].lat).toBeCloseTo(55.61, 6);
+    expect(flyToCalls.at(-1)[0].lng).toBeCloseTo(-1.71 + 1.92, 6);
+    expect(flyToCalls.at(-1)[1]).toBe(11);
+  });
+
+  it('Escape pressed on a keyboard-focused marker label closes the card and leaves focus on that label', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const pane = screen.getByTestId('wf-map-pane');
+    const chip = document.createElement('button');
+    chip.setAttribute('data-testid', 'map-label-chip');
+    chip.setAttribute('data-selected', 'true');
+    pane.appendChild(chip);
+    // The keyboard path: the chip was focused and activated, so it already holds focus; Escape bubbles from it.
+    chip.focus();
+    expect(document.activeElement).toBe(chip);
+    await act(async () => { fireEvent.keyDown(chip, { key: 'Escape' }); });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(document.activeElement).toBe(chip);
   });
 });

@@ -121,6 +121,8 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
     </div>
   ),
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));

@@ -14,11 +14,6 @@ import {
  * them. The one role spec that writes (the Pro reader rating a past window) is `roles-write.spec.js`.
  */
 
-// A taller viewport than the default 1280x720: a Map callout opens beside its chip and is not scrollable, so with a
-// chip low on a 720px map the rating block's stars can fall below the fold ("Element is outside of the viewport",
-// found by --repeat-each). At 1000px every callout fits whichever chip the spec clicks.
-test.use({ viewport: { width: 1280, height: 1000 } });
-
 /** The Pro door's popover, opened: a worded upsell, with a Pro pill and no link and no "upgrade" wording. */
 async function expectWordedUpsell(page, popoverId) {
   const popover = page.getByTestId(popoverId);
@@ -153,6 +148,9 @@ test.describe('LITE reader', () => {
     // `force`: Playwright reads aria-disabled as "not enabled" and would wait forever, but the tap is accepted by
     // design (the control is aria-disabled, never `disabled`, so a press answers in words).
     const star = block.getByTestId('outcome-rating-star').nth(3);
+    // The docked place panel scrolls its own body (the floating card it replaced did not, which is why this spec once
+    // ran at 1000px tall), so a star below the panel's fold is scrolled to rather than assumed visible.
+    await star.scrollIntoViewIfNeeded();
     const box = await star.boundingBox();
     const view = page.viewportSize();
     expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height,

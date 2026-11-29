@@ -92,6 +92,8 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: ({ location }) => (location ? <div data-testid="mock-callout">{location.name}</div> : null),
 }));
+// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
+vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/map/MapPeekTideSection.jsx', () => ({ default: () => <div data-testid="mock-tide-section" /> }));
 // The gate's own claim, surfaced directly: `spot.tideTier`, never a stub's own guess at one.
 const counters = { labels: 0, events: [], verdicts: [] };

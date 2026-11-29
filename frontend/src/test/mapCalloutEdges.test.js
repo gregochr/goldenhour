@@ -1,10 +1,11 @@
 /**
- * Edge behaviour of `utils/mapCallout.js`: which chrome bars bind the band, the exact-fit and
+ * Edge behaviour of `utils/mapCalloutPhone.js` (band, anchor) and `utils/mapCallout.js` (facts): which chrome bars bind the band, the exact-fit and
  * flip boundaries of the card anchor, and the dark-sky threshold. Companion to mapCallout.test.js;
  * each case pins an answer the happy-path suite never asks for.
  */
 import { describe, it, expect } from 'vitest';
-import { anchorCallout, calloutBand, calloutFacts } from '../utils/mapCallout.js';
+import { calloutFacts } from '../utils/mapCallout.js';
+import { anchorCallout, calloutBand } from '../utils/mapCalloutPhone.js';
 import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 
 const FRAME = { frameWidth: 400, frameHeight: 600 };

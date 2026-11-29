@@ -43,3 +43,13 @@ locally: `ask-on-map`, `further-ahead-filters`, `further-ahead-list`, `further-a
 `this-week-days`, `this-week-top`, `this-week-warning`, `your-places-row` (all in
 `landing/guide/shots/`). Their guide captions describe the interface only and make no claim about
 the forecast, so they are not misleading as they stand.
+
+## Guide screenshots that may still show the old floating card on a laptop (place panel, 2026-11-28)
+
+The docked place panel (`map-place-panel-plan.md`, P1) replaced the floating card on every width but the phone.
+`map-place-panel.webp` and `warn-callout.webp` were retaken for it (from the seeded local stack, with an illustrative
+write-up). Check these for a floating card on a laptop frame, and retake any that show one, captioning by what the shot
+shows ("Example forecast." only for illustrative ratings) and keeping the file name and figure id:
+
+- [ ] `guide/shots/map-sunset.webp`, `map-tide.webp`, `map-window.webp`, `open-map.webp`, `warn-map-open.webp` and
+  `ask-on-map.webp`; `map-phone.webp` is the phone card and is unchanged

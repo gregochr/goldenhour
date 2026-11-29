@@ -53,7 +53,7 @@ function declared(selector, prop) {
   return value;
 }
 
-describe('the callout clamp — increment §1', () => {
+describe('the PHONE card clamp — increment §1 (the docked panel has none: see mapPlacePanelCascade.test.jsx)', () => {
   it('clamps the INNER span, and gives it the box the clamp requires', () => {
     // `-webkit-line-clamp` is inert outside `display: -webkit-box` with a vertical box-orient, and
     // needs `overflow: hidden` to actually hide the overflow. All four must be on one element.
@@ -100,5 +100,19 @@ describe('the callout clamp — increment §1', () => {
     expect(declared('.wf-callout > *', 'flex')).toBe('none');
     // And the strip does NOT claim the squeeze — that is what made it conditional-dependent.
     expect(declared('.wf-callout-strip', 'flex')).toBeNull();
+  });
+});
+
+describe('the docked place panel never clamps the write-up (map-place-panel-plan.md K2)', () => {
+  it('clears the card\'s clamp on the panel, so the whole prose shows', () => {
+    // The base rule still clamps the phone card; the panel's own, more specific, rule undoes all of it.
+    expect(declared('.wf-place-panel .wf-callout-reason-text', 'display')).toBe('block');
+    expect(declared('.wf-place-panel .wf-callout-reason-text', '-webkit-line-clamp')).toBe('unset');
+    expect(declared('.wf-place-panel .wf-callout-reason-text', 'overflow')).toBe('visible');
+  });
+
+  it('keeps the button a plain block, and the prose selectable', () => {
+    expect(declared('.wf-callout-reason', 'display')).toBe('block');
+    expect(declared('.wf-place-panel .wf-callout-reason', '-webkit-line-clamp')).toBeNull();
   });
 });

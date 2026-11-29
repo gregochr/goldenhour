@@ -994,7 +994,8 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
     expect(headline()).toHaveTextContent(RETRYING);
 
     await step(NIGHT_A, 'SUNSET', extra);
-    const sunsetFrames = frames.filter((f) => f.verdict?.includes('Sunset'));
+    // The panel's verdict line names the kind in lower case ("sunset tonight").
+    const sunsetFrames = frames.filter((f) => /sunset/i.test(f.verdict ?? ''));
     expect(sunsetFrames.length).toBeGreaterThan(0);
     // Broken — the arms read the record for any kind — the sunset painted a night's "couldn't load".
     expect(headlinesOtherThan(sunsetFrames, 'Loading…')).toEqual([]);

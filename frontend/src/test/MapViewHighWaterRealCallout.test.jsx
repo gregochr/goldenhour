@@ -177,8 +177,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('MapView with the real MapCallout on the High-water row', () => {
-  it('the card says High water and Big seas, prints the lead, and carries neither the sunset\'s 5 stars nor a rating block', async () => {
+describe('MapView with the real place panel on the High-water row', () => {
+  it('the panel says high water and Big seas, prints the lead, and carries neither the sunset\'s 5 stars nor a rating block', async () => {
     await act(async () => { render(<Pane />); });
     // Control: the sunset's own card carries the 5 star score.
     await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
@@ -187,8 +187,10 @@ describe('MapView with the real MapCallout on the High-water row', () => {
     const hwRow = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === `hw:${FRI}:HIGH_WATER`);
     await act(async () => { fireEvent.click(hwRow); });
     const card = screen.getByTestId('map-callout-verdict');
-    expect(card).toHaveTextContent('High water');
-    expect(card).toHaveTextContent('12:40');
+    // The panel's verdict line: the neutral word, then a quiet "high water tomorrow" (the event time is the app bar's).
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'panel');
+    expect(card).toHaveTextContent('high water tomorrow');
+    expect(card).not.toHaveTextContent('12:40');
     expect(screen.getByTestId('map-callout-hw-word')).toHaveTextContent('Big seas');
     expect(screen.queryByTestId('map-callout-score')).toBeNull();
     expect(card.textContent).not.toMatch(/★|Not scored|Loading/);

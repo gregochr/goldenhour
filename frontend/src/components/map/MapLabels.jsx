@@ -140,6 +140,10 @@ const OBSTACLE_SELECTOR = [
   '[data-testid="viewline-upsell-chip"]',
   '[data-testid="viewline-upsell-popover"]',
   '[data-testid="photocast-scored-legend"]',
+  // The docked place panel (map-place-panel-plan.md K1, section 6 #9): full height down the map's right edge, so a label
+  // placed under it would be hidden. The phone's floating card is not an obstacle (it follows its point), only the
+  // panel, which is why the entry names the variant.
+  '[data-testid="map-callout"][data-variant="panel"]',
 ].join(', ');
 
 /**
