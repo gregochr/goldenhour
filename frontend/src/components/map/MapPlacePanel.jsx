@@ -337,6 +337,7 @@ export default function MapPlacePanel(props) {
         <div className="wf-place-actions" data-testid="map-callout-actions">
           <button
             type="button"
+            className="wf-btn wf-btn--secondary"
             data-testid="map-callout-zoom"
             onClick={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
           >
@@ -347,6 +348,7 @@ export default function MapPlacePanel(props) {
           {!event?.past && (
             <button
               type="button"
+              className="wf-btn wf-btn--secondary"
               data-testid="map-callout-open-in-plan"
               aria-haspopup="dialog"
               onClick={(press) => onOpenInPlan?.(press.currentTarget)}

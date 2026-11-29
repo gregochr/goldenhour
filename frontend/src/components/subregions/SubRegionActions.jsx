@@ -34,7 +34,7 @@ SubRegionStatusLine.propTypes = {
  * @param {?Function} [props.onOpen] overrides the provider's opener (the location sheet closes itself first)
  */
 export function SubRegionActionButton({
-  className = 'wf-subregion-btn', testId = 'wf-subregion-action', onOpen = null, noFallback = false,
+  className = 'wf-btn wf-btn--secondary', testId = 'wf-subregion-action', onOpen = null, noFallback = false,
 }) {
   const { state, openSubRegions } = useSubRegionStatus();
   const action = subRegionAction(state);

@@ -45,7 +45,7 @@ export default function ComingUpOutsideDoor({ subject, count, zeroPicks }) {
           )}
         </>
       )}
-      <SubRegionActionButton className="wf-subregion-btn" testId="coming-up-subregion-action" />
+      <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="coming-up-subregion-action" />
     </div>
   );
 }

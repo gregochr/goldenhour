@@ -499,7 +499,7 @@ export default function LocationFourDaySheet({
               <SubRegionStatusLine className="wf-loc-outside-line" testId="location-sheet-outside-status" />
               <div className="wf-loc-outside-actions">
                 <SubRegionActionButton
-                  className="wf-subregion-btn"
+                  className="wf-btn wf-btn--secondary"
                   testId="location-sheet-subregion-action"
                   onOpen={onOpenSubRegions}
                 />

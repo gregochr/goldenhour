@@ -167,7 +167,7 @@ describe('.wf-win-past — the design\'s .wpast on existing tokens', () => {
 
   it('is mono 9.5px, uppercase, .08em tracking', () => {
     expect(decl('font-family')).toBe('var(--font-mono)');
-    expect(decl('font-size')).toBe('9.5px');
+    expect(decl('font-size')).toBe('var(--fs-kicker)');
     expect(decl('letter-spacing')).toBe('0.08em');
     expect(decl('text-transform')).toBe('uppercase');
   });

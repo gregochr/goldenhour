@@ -297,23 +297,24 @@ describe('the region panel differs from the level above only where its tracks do
     // `Four days at <full name>` label clipped at 768/700/430/390/375/320 — and printing that name
     // in full is the one thing this phase's spec says twice.
     expect(decl(ruleFor('.wf-reg-actions'), 'flex-wrap')).toBe('wrap');
-    expect(decl(ruleFor('.wf-reg-action'), 'flex')).toBe('1 1 150px');
-    expect(decl(ruleFor('.wf-reg-action-wide'), 'flex')).toBe('2 1 240px');
+    expect(decl(ruleFor('.wf-reg-actions .wf-btn'), 'flex')).toBe('1 1 150px');
+    expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-wide'), 'flex')).toBe('2 1 240px');
     // The ellipsis is the backstop, not the plan — a location name has no upper bound.
-    expect(decl(ruleFor('.wf-reg-action'), 'text-overflow')).toBe('ellipsis');
+    const label = ruleFor('.wf-btn-label');
+    expect(decl(label, 'text-overflow')).toBe('ellipsis');
+    expect(decl(label, 'overflow')).toBe('hidden');
+    expect(decl(label, 'white-space')).toBe('nowrap');
+    expect(decl(label, 'min-width')).toBe('0');
   });
 
   it('takes the app\'s own action treatment, not the bundle\'s coloured fills', () => {
     // §4 #31: this bundle shipped a 1.24:1 CTA once, and `.wf-callout-actions button` is twenty
     // pixels away on the same map. The primary is weight and ink, no fill.
-    expect(decl(ruleFor('.wf-reg-action'), 'background')).toBe(
-      decl(ruleFor('.wf-callout-actions button'), 'background'),
-    );
-    expect(decl(ruleFor('.wf-reg-action'), 'color')).toBe(
-      decl(ruleFor('.wf-callout-actions button'), 'color'),
-    );
-    expect(decl(ruleFor('.wf-reg-action-primary'), 'background')).toBeNull();
-    expect(decl(ruleFor('.wf-reg-action-primary'), 'font-weight')).toBe('600');
+    // U4: the region panel's actions ARE the shared secondary button, so the treatment is one rule for both cards.
+    expect(decl(ruleFor('.wf-btn--secondary'), 'background')).toBe('var(--color-plex-surface)');
+    expect(decl(ruleFor('.wf-btn'), 'color')).toBe('var(--color-plex-text)');
+    expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-primary'), 'background')).toBeNull();
+    expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-primary'), 'font-weight')).toBe('600');
   });
 
   it('sets the tide glyph on the app\'s objective-tide token, the one the map chip already uses', () => {

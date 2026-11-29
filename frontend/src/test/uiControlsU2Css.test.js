@@ -38,6 +38,6 @@ describe('the drilldown back arrow', () => {
     const rule = body('.wf-reg-back');
     expect(rule).toMatch(/width:\s*28px/);
     expect(rule).toMatch(/height:\s*28px/);
-    expect(rule).toMatch(/border-radius:\s*8px/);
+    expect(rule).toMatch(/border-radius:\s*var\(--r-ctl\)/);
   });
 });

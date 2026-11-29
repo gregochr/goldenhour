@@ -83,7 +83,7 @@ describe('the days-ahead lanes stylesheet', () => {
     const body = ruleBody('.wf-lane');
     for (const decl of [
       'display: flex;', 'align-items: center;', 'gap: 8px;', 'flex-wrap: wrap;', 'row-gap: 0;',
-      'min-height: 28px;', 'padding: 4px 10px;', 'border-radius: 6px;', 'line-height: 1.35;',
+      'min-height: 28px;', 'padding: 4px 10px;', 'border-radius: var(--r-ctl);', 'line-height: 1.35;',
     ]) {
       expect(body).toContain(decl);
     }
@@ -141,11 +141,11 @@ describe('the days-ahead lanes stylesheet', () => {
   it('sets the name, the PEAK tag and the detail in the handoff\'s type, the detail never truncated', () => {
     const name = ruleBody('.wf-lane-name');
     expect(name).toContain('font-family: var(--font-sans);');
-    expect(name).toContain('font-size: 12.5px;');
+    expect(name).toContain('font-size: var(--fs-row);');
     expect(name).toContain('font-weight: 600;');
     const val = ruleBody('.wf-lane-val');
     expect(val).toContain('font-family: var(--font-mono);');
-    expect(val).toContain('font-size: 10.5px;');
+    expect(val).toContain('font-size: var(--fs-meta);');
     expect(val).toContain('font-weight: 400;');
     expect(val).toContain('color: var(--color-plex-text-secondary);');
     expect(val).not.toContain('nowrap');
@@ -188,7 +188,7 @@ describe('the slim empty slots', () => {
     expect(body).toContain('min-height: 0;');
     expect(body).toContain('align-self: start;');
     expect(body).toContain('padding: 12px 10px;');
-    expect(ruleBody('.wf-hstrip-rows .wf-hcards > .wf-hgap span')).toContain('font-size: 11px;');
+    expect(ruleBody('.wf-hstrip-rows .wf-hcards > .wf-hgap span')).toContain('font-size: var(--fs-meta);');
     // The base rule keeps the dashed border and the secondary ink (muted fails AA).
     const base = ruleBody('.wf-hgap');
     expect(base).toContain('border: 1px dashed var(--color-plex-border);');
@@ -239,7 +239,7 @@ describe('the best-location name', () => {
   it('is mono 10.5px, 400, secondary ink', () => {
     const body = ruleBody('.wf-hc-best');
     expect(body).toContain('font-family: var(--font-mono);');
-    expect(body).toContain('font-size: 10.5px;');
+    expect(body).toContain('font-size: var(--fs-meta);');
     expect(body).toContain('font-weight: 400;');
     expect(body).toContain('color: var(--color-plex-text-secondary);');
   });

@@ -6054,7 +6054,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             </div>
           </>
         ),
-        actionsSlot: <SubRegionActionButton className="wf-reg-action" testId="wf-reg-panel-subregion-action" />,
+        actionsSlot: <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="wf-reg-panel-subregion-action" />,
       };
     } else if (summary.allowedPlaces > 0) {
       regionPanelSlots = { footerSlot: <AllDoor {...doorFacts} /> };
@@ -8390,7 +8390,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                     </p>
                   )}
                   {legendPicks && !isAuroraMode && legendPicks.allowed === 0 && (
-                    <SubRegionActionButton className="wf-subregion-btn" testId="wf-map-peek-picks-action" />
+                    <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="wf-map-peek-picks-action" />
                   )}
                   {/* The ground key (thin-sample plan F4), solar and rated windows only: the hatch is
                       not drawn on a night or an unscored window, so neither is its key. */}

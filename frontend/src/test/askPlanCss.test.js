@@ -72,16 +72,16 @@ describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () =
 
     expect(grid).toMatch(/grid-template-columns:\s*1fr 1fr/);
     expect(grid).toMatch(/gap:\s*1px/);
-    expect(grid).toMatch(/border-radius:\s*10px/);
+    expect(grid).toMatch(/border-radius:\s*var\(--r-ctl\)/);
     expect(grid).toMatch(/background:\s*var\(--color-plex-border\)/);
     expect(cell).toMatch(/padding:\s*8px 10px/);
     expect(cell).toMatch(/background:\s*var\(--color-plex-panel\)/);
   });
 
-  it('prints the label at 9px mono uppercase and the value at 15px / 600 mono', () => {
+  it('prints the label at 9px mono uppercase and the value at 14px / 600 mono', () => {
     expect(ruleBody('.wf-ask-fig dt')).toMatch(/font-size:\s*9px/);
     expect(ruleBody('.wf-ask-fig dt')).toMatch(/text-transform:\s*uppercase/);
-    expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-size:\s*15px/);
+    expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-size:\s*var\(--fs-read\)/);
     expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-weight:\s*600/);
     expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-family:\s*var\(--font-mono\)/);
   });
@@ -90,7 +90,7 @@ describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () =
     const body = ruleBody('.wf-ask-open');
 
     expect(body).toMatch(/min-height:\s*44px/);
-    expect(body).toMatch(/border-radius:\s*10px/);
+    expect(body).toMatch(/border-radius:\s*var\(--r-ctl\)/);
     expect(body).toMatch(/background:\s*rgba\(201,\s*162,\s*75,\s*\.18\)/);
     expect(body).toMatch(/border:\s*1px solid rgba\(201,\s*162,\s*75,\s*\.6\)/);
     expect(body).toMatch(/color:\s*var\(--color-segment-active\)/);

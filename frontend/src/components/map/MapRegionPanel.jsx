@@ -366,7 +366,7 @@ export default function MapRegionPanel({
         <button
           type="button"
           data-testid="wf-reg-panel-zoom"
-          className="wf-reg-action wf-reg-action-primary"
+          className="wf-btn wf-btn--secondary wf-reg-action-primary"
           onClick={() => onZoomToRegion(region.name)}
         >
           <span aria-hidden="true">◍</span>
@@ -378,7 +378,7 @@ export default function MapRegionPanel({
           <button
             type="button"
             data-testid="wf-reg-panel-four-days"
-            className="wf-reg-action wf-reg-action-wide"
+            className="wf-btn wf-btn--secondary wf-reg-action-wide"
             aria-haspopup="dialog"
             // ⚠️ **No `title`.** It was here as the ellipsis's backstop and was measured to be the
             // wrong tool twice over: `title` on a control whose name already comes from its content
@@ -389,7 +389,7 @@ export default function MapRegionPanel({
             // name either way, because a CSS ellipsis does not truncate text content.
             onClick={() => onOpenLocationSheet(top)}
           >
-            {`Four days at ${top.name}`}
+            <span className="wf-btn-label">{`Four days at ${top.name}`}</span>
           </button>
         )}
       </div>

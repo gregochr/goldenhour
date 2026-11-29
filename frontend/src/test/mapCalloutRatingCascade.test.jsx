@@ -131,17 +131,17 @@ describe('the rating block — sizes (spec §3)', () => {
     expect(declared('.wf-rate-star', 'border-radius')).toBe('9px');
     expect(declared('.wf-rate-star', 'flex-direction')).toBe('column');
     expect(declared('.wf-rate-glyph', 'font-size')).toBe('16px');
-    expect(declared('.wf-rate-n', 'font-size')).toBe('10.5px');
+    expect(declared('.wf-rate-n', 'font-size')).toBe('var(--fs-meta)');
     expect(declared('.wf-rate-n', 'font-weight')).toBe('600');
   });
 
   it('gives "Didn\'t see it" and Change 40px targets', () => {
     expect(declared('.wf-rate-ns', 'min-height')).toBe('40px');
-    expect(declared('.wf-rate-ns', 'font-size')).toBe('12.5px');
+    expect(declared('.wf-rate-ns', 'font-size')).toBe('var(--fs-row)');
     expect(declared('.wf-rate-ns', 'border-radius')).toBe('9px');
     expect(declared('.wf-rate-change', 'min-height')).toBe('40px');
     expect(declared('.wf-rate-change', 'padding')).toBe('0 12px');
-    expect(declared('.wf-rate-change', 'border-radius')).toBe('8px');
+    expect(declared('.wf-rate-change', 'border-radius')).toBe('var(--r-ctl)');
   });
 
   it('lays the container out as the spec does: 9px under the rule, a 7px column', () => {
@@ -153,7 +153,7 @@ describe('the rating block — sizes (spec §3)', () => {
 
   it('sets the meta in 9.5px mono, right-aligned and shrinkable (so it wraps instead of pushing the question)', () => {
     expect(declared('.wf-rate-meta', 'font-family')).toBe('var(--font-mono)');
-    expect(declared('.wf-rate-meta', 'font-size')).toBe('9.5px');
+    expect(declared('.wf-rate-meta', 'font-size')).toBe('10px');
     expect(declared('.wf-rate-meta', 'text-align')).toBe('right');
     expect(declared('.wf-rate-meta', 'min-width')).toBe('0');
     expect(declared('.wf-rate-q b', 'white-space')).toBe('nowrap');
@@ -211,7 +211,7 @@ describe('the rating block — saving, selected and locked', () => {
     expect(declared('.wf-rate-status:empty', 'overflow')).toBe('hidden');
     expect(declared('.wf-rate-status:empty', 'margin-top')).toBe('-7px');
     expect(declared('.wf-rate-status', 'gap')).toBe('8px');
-    expect(declared('.wf-rate-status', 'font-size')).toBe('12px');
+    expect(declared('.wf-rate-status', 'font-size')).toBe('var(--fs-row)');
   });
 });
 
@@ -258,7 +258,7 @@ describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) 
     expect(declared('.wf-adm-t', 'min-width')).toBe('56px');
     expect(declared('.wf-adm-t', 'text-align')).toBe('right');
     expect(declared('.wf-adm-run', 'font-family')).toBe('var(--font-mono)');
-    expect(declared('.wf-adm-run', 'font-size')).toBe('9.5px');
+    expect(declared('.wf-adm-run', 'font-size')).toBe('10px');
     expect(declared('.wf-adm-run', 'color')).toBe('var(--color-plex-text-muted)');
     expect(declared('.wf-adm-run', 'border-top')).toBe('1px solid var(--color-plex-border)');
   });

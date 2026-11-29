@@ -446,7 +446,7 @@ describe('an older day that loaded with no rows (§4 #15, amended 2026-10-17)', 
     const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
     const rule = css.match(/\.wf-win-none\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/font-family:\s*var\(--font-mono\)/);
-    expect(rule).toMatch(/font-size:\s*9\.5px/);
+    expect(rule).toMatch(/font-size:\s*10px/);
     expect(rule).toMatch(/color:\s*var\(--color-plex-text-muted\)/);
     expect(rule).not.toMatch(/cursor:\s*pointer/);
   });
@@ -600,7 +600,7 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
   it('.wf-win-earlier is the prototype\'s .wday.ear: mono 8.5px / 600, .13em, uppercase, space-between', () => {
     const body = bodyOf('.wf-win-earlier');
     expect(body).not.toBeNull();
-    expect(decl(body, 'font-size')).toBe('8.5px');
+    expect(decl(body, 'font-size')).toBe('var(--fs-kicker)');
     expect(decl(body, 'font-weight')).toBe('600');
     expect(decl(body, 'letter-spacing')).toBe('0.13em');
     expect(decl(body, 'text-transform')).toBe('uppercase');
@@ -616,7 +616,7 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
 
   it('.wf-win-sub is mono 9.5px / 600 in ink-2', () => {
     const body = bodyOf('.wf-win-sub');
-    expect(decl(body, 'font-size')).toBe('9.5px');
+    expect(decl(body, 'font-size')).toBe('10px');
     expect(decl(body, 'font-weight')).toBe('600');
     expect(decl(body, 'color')).toBe('var(--color-plex-text-secondary)');
   });

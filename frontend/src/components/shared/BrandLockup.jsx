@@ -125,7 +125,7 @@ export default function BrandLockup({ variant = 'masthead' }) {
         PhotoCast
       </h1>
       {isMasthead && (
-        <p className="font-mono uppercase text-plex-coral text-[8.5px] tracking-[0.16em] mt-1 sm:text-[9.5px] sm:tracking-[0.2em] sm:mt-1.5">
+        <p className="font-mono uppercase text-plex-coral text-[9px] tracking-[0.16em] mt-1 sm:text-[10px] sm:tracking-[0.2em] sm:mt-1.5">
           {KICKER.default}
         </p>
       )}

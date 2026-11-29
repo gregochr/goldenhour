@@ -2651,7 +2651,7 @@ export default function WindowFirstHeatStrip({
               {picksNoteText(picks)}
             </span>
             {zeroPicks && (
-              <SubRegionActionButton className="wf-subregion-btn" testId="wf-heat-picks-action" />
+              <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="wf-heat-picks-action" />
             )}
           </span>
         )}

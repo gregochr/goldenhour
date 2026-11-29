@@ -4,7 +4,7 @@
 // reaches k. A reason with no such prefix is principled and stays for good.
 
 /** The phase this change belongs to. Bumped by each phase's PR (U1 ... U4). */
-export const CURRENT_PHASE = 'U3';
+export const CURRENT_PHASE = 'U4';
 
 /**
  * Parse the table: one entry per line, four ` | `-separated fields (file, rule, count, reason). Blank lines are
@@ -39,11 +39,8 @@ components/runs/day/DayDateBar.jsx                 | arrow-go             | 1 | 
 components/skyeval/LaneCards.jsx                   | arrow-go             | 3 | a change, "before → after" percentages in the Sky Eval table
 components/skyeval/VersionCompare.jsx              | arrow-go             | 2 | a change, "before → after" percentages in the version compare
 utils/travelDays.js                                | arrow-go             | 2 | a date range, "Mon → Wed"
-components/shared/BrandLockup.jsx                  | css-font-under-9     | 1 | U4: font (sizes under 9px move onto the type tokens)
-index.css                                          | css-font-under-9     | 39 | U4: font (sizes under 9px move onto the type tokens)
-components/NlcSightingBanner.css                   | css-radius-off-token | 2 | U4: radius (radii move onto the radius tokens)
-index.css                                          | css-radius-off-token | 115 | U4: radius (radii move onto the radius tokens); +3 are the place panel's var(--side-radius) (9px = --r-ctl), which mapPlacePanelCascade.test.jsx pins, added in #1996; +2 are the Ask dock's input and send button (var(--side-radius, 12px): 9px on a mouse-only laptop, today's 12px = --r-panel everywhere else), P3
-index.css                                          | css-pointer-coarse   | 1 | principled: the heat strip's .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it)
+index.css                                          | css-radius-off-token | 21 | principled, data marks whose radius is part of a drawn shape and not a control or surface: swatches (.wf-lane-sw, .wf-hstrip-sw, .wf-win-panel-swatch, .wf-legend-swatch, .wf-cu-legend-swatch, .wf-cu-coin-swatch, 1-2px), the spread well and its bars (.wf-hc-hist, .wf-hc-hist i), the tide-strip and timeline current-day and high-water ticks (.wf-tl-day, .wf-tl-d, .wf-tl-hw, .wf-topic-strip-sheet underlines, 1px), the peek's drag handle, the window tick, the day-range bar, the aurora bar (1-2px, a few px tall), the search highlight mark; and the four var(--side-radius) reads (.wf-place-actions .wf-btn, .wf-fav.wf-fav--icon, .wf-ask-in-field, .wf-ask-in-go), which resolve to --r-ctl on the place panel and the Ask dock (--side-radius: var(--r-ctl); the phone fallback is --r-ctl or --r-panel; mapPlacePanelCascade and askDockScaleCascade pin it)
+index.css                                          | css-pointer-coarse  | 1 | principled: the heat strip's .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it)
 `;
 
 export const ALLOWLIST = parseTable(TABLE);

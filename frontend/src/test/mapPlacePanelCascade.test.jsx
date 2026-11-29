@@ -63,7 +63,7 @@ describe('the side-column scale (K6, defined in P1)', () => {
     '--side-row': '13px',
     '--side-prose': '14px',
     '--side-title': '16px',
-    '--side-radius': '9px',
+    '--side-radius': 'var(--r-ctl)',
   };
 
   it.each(Object.entries(PROPS))('%s is %s on the panel', (prop, value) => {
@@ -86,9 +86,9 @@ describe('the side-column scale (K6, defined in P1)', () => {
   });
 
   it('the actions are 34px-class buttons at radius 9, not pills; the title is 16px / 700', () => {
-    expect(declared('.wf-place-actions button', 'min-height')).toBe('var(--side-ctl-h)');
-    expect(declared('.wf-place-actions button', 'border-radius')).toBe('var(--side-radius)');
-    expect(declared('.wf-place-actions button', 'font-size')).toBe('var(--side-row)');
+    expect(declared('.wf-place-actions .wf-btn', 'min-height')).toBe('var(--side-ctl-h)');
+    expect(declared('.wf-place-actions .wf-btn', 'border-radius')).toBe('var(--side-radius)');
+    expect(declared('.wf-place-actions .wf-btn', 'font-size')).toBe('var(--side-row)');
     expect(declared('.wf-place-title b', 'font-size')).toBe('var(--side-title)');
     expect(declared('.wf-place-title b', 'font-weight')).toBe('700');
   });
@@ -120,7 +120,7 @@ describe('the write-up (K2)', () => {
   it('leaves the phone card\'s serif italic prose alone', () => {
     expect(declared('.wf-callout-reason', 'font-family')).toBe('var(--font-serif)');
     expect(declared('.wf-callout-reason', 'font-style')).toBe('italic');
-    expect(declared('.wf-callout-reason', 'font-size')).toBe('12.5px');
+    expect(declared('.wf-callout-reason', 'font-size')).toBe('var(--fs-row)');
   });
 
   it('sets the topics as a line of mono text, with no pill fill', () => {

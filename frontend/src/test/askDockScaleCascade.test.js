@@ -20,7 +20,7 @@ describe('the dock\'s scale properties', () => {
     '--side-prose': '14px',
     '--side-prose-lh': '1.5',
     '--side-ctl-h': '34px',
-    '--side-radius': '9px',
+    '--side-radius': 'var(--r-ctl)',
   };
 
   it.each(Object.entries(FINE_VALUES))('%s is %s for a mouse-only laptop', (prop, value) => {
@@ -60,10 +60,10 @@ describe('the rules read the scale with today\'s value as the fallback', () => {
     ['.wf-ask-why2', 'font-size', 'var(--side-prose, 13px)'],
     ['.wf-ask-cant-t', 'font-size', 'var(--side-prose, 14px)'],
     ['.wf-ask-in-field', 'height', 'var(--side-ctl-h, 44px)'],
-    ['.wf-ask-in-field', 'border-radius', 'var(--side-radius, 12px)'],
+    ['.wf-ask-in-field', 'border-radius', 'var(--side-radius, var(--r-panel))'],
     ['.wf-ask-in-go', 'width', 'var(--side-ctl-h, 44px)'],
     ['.wf-ask-in-go', 'height', 'var(--side-ctl-h, 44px)'],
-    ['.wf-ask-in-go', 'border-radius', 'var(--side-radius, 12px)'],
+    ['.wf-ask-in-go', 'border-radius', 'var(--side-radius, var(--r-panel))'],
     ['.wf-ask-in-go', 'font-size', 'var(--side-row, 16px)'],
     ['.wf-ask-clear', 'min-height', 'var(--side-ctl-h, 44px)'],
     ['.wf-ask-act', 'min-height', 'var(--side-ctl-h, 34px)'],
