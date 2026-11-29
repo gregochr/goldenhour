@@ -144,7 +144,7 @@ class ForecastTaskCollectorTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService,
                 MIN_PREFETCH_RATIO, 0, CLOCK,
-                BLUEBELL_SEASON);
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
         // Default freshness threshold (matches UNSETTLED-equivalent default in legacy code).
         // Both overloads are stubbed: the CACHED gate calls the horizon-aware 2-arg form, while
         // the two stability-breakdown log lines still call the 1-arg one. Stubbing only the

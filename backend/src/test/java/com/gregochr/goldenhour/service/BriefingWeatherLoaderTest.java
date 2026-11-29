@@ -56,13 +56,14 @@ class BriefingWeatherLoaderTest {
     @Mock
     private SolarService solarService;
 
+    private final RecentForecastCache cache = new RecentForecastCache();
     private BriefingWeatherLoader loader;
     private JobRunEntity jobRun;
 
     @BeforeEach
     void setUp() {
         loader = new BriefingWeatherLoader(openMeteoClient, locationRepository, jobRunService, servedEpoch,
-                solarService);
+                solarService, cache);
         jobRun = new JobRunEntity();
         jobRun.setId(JOB_RUN_ID);
     }
@@ -145,6 +146,162 @@ class BriefingWeatherLoaderTest {
         assertThat(result.get(0).forecast()).isSameAs(noCoordinates);
         verifyNoInteractions(locationRepository);
         verifyNoInteractions(servedEpoch);
+    }
+
+    /** Verifies the briefing batch's one api-call row, capturing (not matching) its measured duration. */
+    private void verifyBriefingRow(String url, Integer status, boolean succeeded, String error) {
+        ArgumentCaptor<Long> duration = ArgumentCaptor.forClass(Long.class);
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
+                eq(url), isNull(), duration.capture(), status == null ? isNull() : eq(status), isNull(),
+                eq(succeeded), error == null ? isNull() : eq(error));
+        assertThat(duration.getValue()).isGreaterThanOrEqualTo(0L);
+    }
+
+    @Test
+    @DisplayName("every cell cached: no Open-Meteo call, no api-call row, each location gets its group's response")
+    void allCellsCached_noFetchAndNoApiCallRow() {
+        LocationEntity a = withGridCell(location(1L, 54.51, -1.51), 54.5, -1.5);
+        LocationEntity b = withGridCell(location(2L, 54.52, -1.52), 54.5, -1.5);
+        LocationEntity c = location(3L, 55.0, -2.0);
+        OpenMeteoForecastResponse cell = forecastAt(54.5, -1.5);
+        OpenMeteoForecastResponse own = forecastAt(null, null);
+        cache.put(RecentForecastCache.cellKey(a), cell);
+        cache.put(RecentForecastCache.cellKey(c), own);
+
+        List<BriefingSlotBuilder.LocationWeather> result =
+                loader.fetchWeatherSequential(List.of(a, b, c), jobRun);
+
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::location).containsExactly(a, b, c);
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
+                .containsExactly(cell, cell, own);
+        verifyNoInteractions(openMeteoClient);
+        verifyNoInteractions(jobRunService);
+        verifyNoInteractions(locationRepository);
+    }
+
+    @Test
+    @DisplayName("some cells cached: only the misses are fetched, in group order, and map back to their locations")
+    void someCellsCached_fetchesOnlyMissesInGroupOrder() {
+        LocationEntity a = withGridCell(location(1L, 54.51, -1.51), 54.5, -1.5);
+        LocationEntity b = withGridCell(location(2L, 54.0, -2.0), 54.0, -2.0);
+        LocationEntity c = location(3L, 55.0, -2.5);
+        LocationEntity d = withGridCell(location(4L, 54.52, -1.52), 54.5, -1.5);
+        OpenMeteoForecastResponse cachedB = forecastAt(54.0, -2.0);
+        OpenMeteoForecastResponse fetchedA = forecastAt(54.5, -1.5);
+        OpenMeteoForecastResponse fetchedC = forecastAt(55.0, -2.5);
+        cache.put(RecentForecastCache.cellKey(b), cachedB);
+        when(openMeteoClient.fetchForecastBriefingBatch(
+                coordsEqual(new double[] {54.51, -1.51}, new double[] {55.0, -2.5})))
+                .thenReturn(List.of(fetchedA, fetchedC));
+
+        List<BriefingSlotBuilder.LocationWeather> result =
+                loader.fetchWeatherSequential(List.of(a, b, c, d), jobRun);
+
+        // group order: a's cell (a, d), b's cell, c's cell
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::location).containsExactly(a, d, b, c);
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
+                .containsExactly(fetchedA, fetchedA, cachedB, fetchedC);
+        verifyBriefingRow("briefing-forecast-batch(2)", 200, true, null);
+        // fresh results are not written back to the cache
+        assertThat(cache.get(RecentForecastCache.cellKey(a))).isEmpty();
+        assertThat(cache.get(RecentForecastCache.cellKey(c))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("grid coordinates are captured for a reused response too")
+    void reusedResponse_stillCapturesGridCoordinates() {
+        LocationEntity cellLess = location(5L, 55.0, -2.0);
+        OpenMeteoForecastResponse reused = forecastAt(55.02, -2.02);
+        cache.put(RecentForecastCache.cellKey(cellLess), reused);
+
+        loader.fetchWeatherSequential(List.of(cellLess), jobRun);
+
+        verify(locationRepository).updateGridCell(5L, 55.02, -2.02);
+        verify(servedEpoch).bump();
+        verifyNoInteractions(openMeteoClient);
+    }
+
+    @Test
+    @DisplayName("nothing cached: one fetch for every cell, logged as a complete 200")
+    void nothingCached_fetchesEverythingAndLogsSuccess() {
+        LocationEntity a = withGridCell(location(1L, 54.51, -1.51), 54.5, -1.5);
+        LocationEntity b = withGridCell(location(2L, 54.0, -2.0), 54.0, -2.0);
+        OpenMeteoForecastResponse fa = forecastAt(54.5, -1.5);
+        OpenMeteoForecastResponse fb = forecastAt(54.0, -2.0);
+        when(openMeteoClient.fetchForecastBriefingBatch(
+                coordsEqual(new double[] {54.51, -1.51}, new double[] {54.0, -2.0})))
+                .thenReturn(List.of(fa, fb));
+
+        List<BriefingSlotBuilder.LocationWeather> result = loader.fetchWeatherSequential(List.of(a, b), jobRun);
+
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast).containsExactly(fa, fb);
+        verifyBriefingRow("briefing-forecast-batch(2)", 200, true, null);
+    }
+
+    @Test
+    @DisplayName("a partial fetch is logged as failed with how many cells were missing")
+    void partialFetch_isLoggedHonestly() {
+        LocationEntity a = withGridCell(location(1L, 54.51, -1.51), 54.5, -1.5);
+        LocationEntity b = withGridCell(location(2L, 54.0, -2.0), 54.0, -2.0);
+        OpenMeteoForecastResponse fa = forecastAt(54.5, -1.5);
+        when(openMeteoClient.fetchForecastBriefingBatch(
+                coordsEqual(new double[] {54.51, -1.51}, new double[] {54.0, -2.0})))
+                .thenReturn(Arrays.asList(fa, null));
+
+        List<BriefingSlotBuilder.LocationWeather> result = loader.fetchWeatherSequential(List.of(a, b), jobRun);
+
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
+                .containsExactly(fa, null);
+        verifyBriefingRow("briefing-forecast-batch(2)", 200, false, "1 of 2 cells not fetched");
+    }
+
+    @Test
+    @DisplayName("when nothing came back and nothing threw (cool-off) the row has no status and fails")
+    void coolOffAllNull_isLoggedWithNoStatus() {
+        LocationEntity a = withGridCell(location(1L, 54.51, -1.51), 54.5, -1.5);
+        LocationEntity b = withGridCell(location(2L, 54.0, -2.0), 54.0, -2.0);
+        when(openMeteoClient.fetchForecastBriefingBatch(
+                coordsEqual(new double[] {54.51, -1.51}, new double[] {54.0, -2.0})))
+                .thenReturn(Arrays.asList(null, null));
+
+        List<BriefingSlotBuilder.LocationWeather> result = loader.fetchWeatherSequential(List.of(a, b), jobRun);
+
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
+                .containsExactly(null, null);
+        verifyBriefingRow("briefing-forecast-batch(2)", null, false, "2 of 2 cells not fetched");
+    }
+
+    @Test
+    @DisplayName("a thrown fetch is logged as before and leaves reused cells with their forecast")
+    void thrownFetch_isLoggedAndKeepsReusedForecasts() {
+        LocationEntity a = withGridCell(location(1L, 54.51, -1.51), 54.5, -1.5);
+        LocationEntity b = withGridCell(location(2L, 54.0, -2.0), 54.0, -2.0);
+        OpenMeteoForecastResponse cachedB = forecastAt(54.0, -2.0);
+        cache.put(RecentForecastCache.cellKey(b), cachedB);
+        when(openMeteoClient.fetchForecastBriefingBatch(coordsEqual(new double[] {54.51, -1.51})))
+                .thenThrow(new IllegalStateException("boom"));
+
+        List<BriefingSlotBuilder.LocationWeather> result = loader.fetchWeatherSequential(List.of(a, b), jobRun);
+
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
+                .containsExactly(null, cachedB);
+        verifyBriefingRow("briefing-forecast-batch(1)", null, false, "boom");
+    }
+
+    @Test
+    @DisplayName("two cell-less locations at the same coordinates share one requested coordinate")
+    void cellLessLocationsAtSameCoordinates_shareOneFetch() {
+        LocationEntity a = location(1L, 55.0, -2.0);
+        LocationEntity b = location(2L, 55.0, -2.0);
+        OpenMeteoForecastResponse forecast = forecastAt(55.0, -2.0);
+        when(openMeteoClient.fetchForecastBriefingBatch(coordsEqual(new double[] {55.0, -2.0})))
+                .thenReturn(List.of(forecast));
+
+        List<BriefingSlotBuilder.LocationWeather> result = loader.fetchWeatherSequential(List.of(a, b), jobRun);
+
+        assertThat(result).extracting(BriefingSlotBuilder.LocationWeather::forecast)
+                .containsExactly(forecast, forecast);
+        verify(openMeteoClient, times(1)).fetchForecastBriefingBatch(coordsEqual(new double[] {55.0, -2.0}));
     }
 
     @Test

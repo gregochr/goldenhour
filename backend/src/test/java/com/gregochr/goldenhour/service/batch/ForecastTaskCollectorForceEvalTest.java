@@ -105,7 +105,7 @@ class ForecastTaskCollectorForceEvalTest {
                 openMeteoService, solarService, freshnessResolver,
                 stabilitySnapshotProvider, travelDayService, 0.5, cap,
                 CLOCK,
-                BLUEBELL_SEASON);
+                BLUEBELL_SEASON, new com.gregochr.goldenhour.service.RecentForecastCache());
         lenient().when(freshnessResolver.maxAgeFor(any())).thenReturn(Duration.ofHours(6));
         return c;
     }
