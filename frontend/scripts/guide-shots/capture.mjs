@@ -6,7 +6,7 @@
 //   VITE_API_TARGET=http://127.0.0.1:8083 npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
 //   node scripts/guide-shots/capture.mjs [shot-name ...]                 # no names = every shot
 // Needs `cwebp` (libwebp), found by absolute path: $CWEBP (absolute) or /opt/homebrew/bin, /usr/local/bin, /usr/bin. Writes the webp files in place (same names, so the pages are untouched) and PNG copies
-// to $GUIDE_SHOTS_TMP (default /tmp/guide-shots). Never touches landing/field-*.webp (genuine photographs).
+// to $GUIDE_SHOTS_TMP (default: a private mkdtemp directory, removed at the end of the run). Never touches landing/field-*.webp (genuine photographs).
 //
 // The seeded backend has no hot topics, tide curve, aurora alert or written summaries, so mock-data.mjs layers
 // illustrative content over its real responses by intercepting the API in the browser. Ratings are illustrative.
@@ -21,8 +21,15 @@ import { SHOTS } from './shots.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LANDING = path.resolve(here, '../../../landing');
-const TMP = process.env.GUIDE_SHOTS_TMP || path.join(os.tmpdir(), 'guide-shots');
-fs.mkdirSync(TMP, { recursive: true });
+const OWN_TMP = !process.env.GUIDE_SHOTS_TMP;
+// mkdtemp creates the directory with mode 0700, so other users cannot pre-create or read it.
+const TMP = OWN_TMP ? fs.mkdtempSync(path.join(os.tmpdir(), 'guide-shots-')) : process.env.GUIDE_SHOTS_TMP;
+if (!OWN_TMP) fs.mkdirSync(TMP, { recursive: true });
+
+/** Removes the temp directory when this run created it (never a directory supplied through the environment). */
+function cleanTmp() {
+  if (OWN_TMP) fs.rmSync(TMP, { recursive: true, force: true });
+}
 
 /** Resolves cwebp to an absolute path (no PATH lookup): $CWEBP if set, else the first standard install location. */
 function resolveCwebp() {
@@ -30,6 +37,7 @@ function resolveCwebp() {
   if (fromEnv) {
     if (!path.isAbsolute(fromEnv)) {
       console.error(`CWEBP must be an absolute path, got "${fromEnv}".`);
+      cleanTmp();
       process.exit(1);
     }
     return fromEnv;
@@ -37,6 +45,7 @@ function resolveCwebp() {
   const found = ['/opt/homebrew/bin/cwebp', '/usr/local/bin/cwebp', '/usr/bin/cwebp'].find((p) => fs.existsSync(p));
   if (!found) {
     console.error('cwebp not found: install libwebp (e.g. `brew install webp`) or set CWEBP to its absolute path.');
+    cleanTmp();
     process.exit(1);
   }
   return found;
@@ -83,13 +92,17 @@ async function padPng(png, dpr, { top = 0, right = 0, bottom = 0, left = 0 }) {
   await page.close();
 }
 
-for (const [name, fn] of Object.entries(SHOTS)) {
-  if (wanted.length && !wanted.includes(name)) continue;
-  try {
-    await fn(ctx);
-  } catch (e) {
-    console.error(`FAILED ${name}: ${e.message.split('\n')[0]}`);
-    process.exitCode = 1;
+try {
+  for (const [name, fn] of Object.entries(SHOTS)) {
+    if (wanted.length && !wanted.includes(name)) continue;
+    try {
+      await fn(ctx);
+    } catch (e) {
+      console.error(`FAILED ${name}: ${e.message.split('\n')[0]}`);
+      process.exitCode = 1;
+    }
   }
+  await browser.close();
+} finally {
+  cleanTmp();
 }
-await browser.close();

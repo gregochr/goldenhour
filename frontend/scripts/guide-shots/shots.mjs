@@ -170,7 +170,7 @@ export const SHOTS = {
       extra: { '/almanac': addTopicEntries },
       extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) } });
     const t = await pageBox(page.getByText('This week', { exact: true }).first());
-    const f = await pageBox(page.getByText('Today 29').first());
+    await page.getByText('Today 29').first().waitFor();
     await ctx.save(page, 'quiet-days', { x: 0, y: t.y - 14, width: 390, height: 139 });
   },
   async 'aurora-strip'(ctx) {
