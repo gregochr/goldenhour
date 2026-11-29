@@ -198,6 +198,39 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   34px / 36px only under `(pointer: fine) and (not (any-pointer: coarse))` (a touchscreen laptop keeps finger targets).
 - **Tests:** `MapPlacePanel.test.jsx`, `mapPlacePanelCascade.test.jsx`, `mapCallout.test.js` (`placePanelPan`,
   `compactArrive`), `mapCalloutPhone.test.js`, `MapCallout.test.jsx` (the phone path).
+- **Sharing Ask's column (K5, map-place-panel-plan.md P2, 2026-11-29).** Where the Ask dock exists (the desktop and wide
+  bands, 1024px up) and the map is on screen (`panelShown` and the map view open), a selected place's panel **stacks over
+  Ask** in the dock's place slot instead of docking at the map's edge. `MapView` decides the mode: `stackNode` is
+  `placeSlot.node` when the dock is shown with a slot (not while it is the lazy fallback, not under the docked guide, which
+  sends the panel back to the map's edge) and the window is not wide enough for both (`usePlaceBesideAsk`, `placePanelBesideAsk`:
+  `clientWidth - dock (360/380) - 384 >= 900`, measured from the document, with 24px of hysteresis). Side by side is the P1
+  edge panel with Ask visible. **Stacked, the panel is not over the map**: `placePanelOpen` (which drives `data-place-panel`,
+  the controls' shift and the camera paddings) is the *edge* mode only, and the pan's clear area is the whole map
+  (`panelWidth` 0). Stacked to edge pans once after a 300ms settle; edge to stacked never pans.
+  - **One host, moved.** `MapPlacePanel` renders its DOM into a single `.wf-place-host` element (`display: contents`) that it
+    *moves* between the chrome root and the slot, restoring scroll and focus; it never remounts on a mode change, so opening
+    or closing Ask never closes it or loses what was typed. The ring and the pan live outside the host.
+  - **Ask stays mounted, covered.** The slot is a layer over the dock's body, below Ask's header (so Ask's ✕ stays live).
+    `AskPlaceSlotContext` carries the slot node, a synchronous `cover` store (`createCoverStore`) that makes the dock body
+    `inert` and `aria-hidden` (the panel's layout effect moves focus into the panel first, then covers), and three refs the
+    map registers through `AskPlaceDoors`: `pickRef` (a pick card opens its place), `backRef` (only while stacked) and
+    `placeOpenRef` (a dock that opens over a place mounts with `focusOnMount` off).
+  - **Back to Ask.** The head shows `‹ Back to Ask` in place of ✕; Escape in the panel does the same (the panel stops the
+    press, and `AskDock`'s native Escape listener ignores anything inside `[data-place-slot]`). `MapView.backToAsk` clears the
+    selection (flushed first so Ask's body is no longer inert), then focuses the pick card that opened it (captured from the
+    pressed button, never `activeElement`), else the marker, else the dock's scroller. `/` and the masthead field call it
+    through `backRef` before focusing the input, and never reach into Plan or Coming up (the ref exists only while stacked).
+  - **Pick n of N ‹ ›.** When the place is one of the current answer's picks the bar shows `Pick n of N` with arrows that call
+    `handleSelectAskPick(rank, { step: true })` (the selection is not cleared first, so focus on the arrow survives; the
+    window-follow effect swaps the place in one batch); `aria-current` moves on the dock's cards. Disabled at the ends.
+  - **A desktop pick opens the panel.** With the dock beside the map (`dockPickOn`), a card, a numbered marker or the arrows go
+    through `handleSelectAskPick(rank, { callout: true })`, the window-follow effect selects the place, and the camera's
+    selection is `still` (the panel's own pan replaces the fly; the answer-level `flyToBounds` is unchanged). Tablet and the
+    phone sheet keep their behaviour (`callout: false` / the phone's chip rule).
+  - **The four-day sheet from a stacked panel** carries the pressed control as `opener` in the handoff, so the shell returns
+    focus into the dock when the sheet closes (the dock goes inert under it).
+  - **Tests:** `MapPlacePanelStacked.test.jsx`, `AskShellPlaceSlot.test.jsx`, `MapViewAsk.test.jsx` ("the place panel shares
+    Ask's column"), `mapCallout.test.js` (`placePanelBesideAsk`), `mapPlacePanelCascade.test.jsx`.
 
 ## Back and the Map tab (back-closes-dialogs-plan.md, PR 2b, 2026-11-07)
 
