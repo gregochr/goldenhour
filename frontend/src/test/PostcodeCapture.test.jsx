@@ -174,7 +174,7 @@ describe('PostcodeCapture', () => {
       expect(found).toHaveTextContent('✓');
       expect(screen.getByTestId('home-place')).toHaveTextContent('Morpeth, Northumberland');
       expect(screen.getByTestId('home-found-postcode')).toHaveTextContent('NE61 1AA');
-      expect(screen.getByTestId('home-found-postcode')).toHaveClass('font-mono', 'text-[11px]');
+      expect(screen.getByTestId('home-found-postcode')).toHaveClass('font-mono', 'text-meta');
       expect(screen.getByTestId('home-change')).toHaveTextContent('Change');
       expect(screen.queryByTestId('home-input')).toBeNull();
       expect(screen.queryByTestId('home-lookup')).toBeNull();

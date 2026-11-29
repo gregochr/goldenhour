@@ -10,8 +10,7 @@ import PropTypes from 'prop-types';
 export default function ProPill({ className = '' }) {
   return (
     <span
-      className={`bg-plex-surface-light text-plex-text-secondary px-2 py-0.5 rounded-md ${className}`.trim()}
-      style={{ fontSize: '11px' }}
+      className={`bg-plex-surface-light text-plex-text-secondary px-2 py-0.5 rounded-md text-meta ${className}`.trim()}
       data-testid="pro-pill"
     >
       Pro

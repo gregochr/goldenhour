@@ -5,6 +5,20 @@
   --font-serif: 'Newsreader', Georgia, ui-serif, serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
 
+  /* The controls standard's type and radius scale (screen-spec.md §3 Controls, C7), named so components say
+     `text-meta` / `rounded-ctl` rather than a pixel value. The values live in :root (--fs-*, --r-*, near the end of
+     this file); these keys only name them for Tailwind. No `--text-*--line-height` key on purpose: a size utility
+     sets line-height only when one exists, and these sites inherit their leading as `text-[11px]` did. */
+  --text-kicker: var(--fs-kicker);
+  --text-meta: var(--fs-meta);
+  --text-row: var(--fs-row);
+  --text-ctl: var(--fs-ctl);
+  --text-read: var(--fs-read);
+  --text-title: var(--fs-title);
+  --radius-badge: var(--r-badge);
+  --radius-ctl: var(--r-ctl);
+  --radius-panel: var(--r-panel);
+
   /* Kodachrome Field Guide palette (Option B) — brand/interactive accent is warm
      bone, identical to ink, so chrome never competes with the verdict semantics. */
   --color-plex-gold: #F2E7D3;
@@ -1142,7 +1156,7 @@
   border: 1px solid color-mix(in oklch, var(--color-plex-coral) 45%, transparent);
 }
 .wf-jump-badge-rare {
-  font-size: 9px;
+  font-size: 10px;
   background: var(--color-plex-coral);
   color: #1B1411;
   border-color: var(--color-plex-coral);
@@ -1295,7 +1309,7 @@
      press it with and the row needs every pixel the chip was taking.
 
      ⚠️ The TYPE comes down too, which the first cut omitted and `flex-wrap` was silently absorbing.
-     The bundle's own phone block is `font-size: 9px; letter-spacing: .08em` on the origin control
+     The bundle's own phone block is `font-size: 10px; letter-spacing: .08em` on the origin control
      and `8.5px/.08em` on the times; keeping the desktop 9.5px/.13em costs roughly 35–40px across a
      row whose content box is 330px at 390px — about the width of the home button, at exactly the
      width where the row is over budget. Wrapping is the fallback, not the plan. */
@@ -1303,7 +1317,7 @@
   .wf-tick-search {
     min-height: 34px;
     padding: 2px 8px;
-    font-size: 9px;
+    font-size: 10px;
     letter-spacing: 0.08em;
   }
   .wf-tick-home { min-width: 34px; min-height: 34px; }
@@ -2548,7 +2562,7 @@ button.wf-wlane:focus-visible {
   min-height: 0;
   margin-top: -4px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
@@ -4021,7 +4035,7 @@ div.wf-hc:where([data-control]).also:hover {
 }
 .wf-tide-strip-dot-label {
   position: absolute;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--color-badge-tide);
   white-space: nowrap;
@@ -4582,7 +4596,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
 .wf-tl-x {
   position: relative;
   text-align: center;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--color-plex-text-muted);
 }
 .wf-tl-n {
@@ -6093,7 +6107,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    colours, no opacity muting. Hidden with the region line at phone width; it stays in the name. */
 .wf-win-verdict-count {
   margin-left: 4px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--color-plex-text);
@@ -6110,7 +6124,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 400;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.02em;
   color: var(--color-plex-text-secondary);
 }
@@ -6136,12 +6150,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-win-verdict-scope-sep {
   flex: none;
-  font-size: 9px;
+  font-size: 10px;
   color: #857c70;
 }
 .wf-win-verdict-scope {
   flex: none;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.02em;
   color: var(--color-plex-text-secondary);
@@ -6511,7 +6525,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* The drive-tier scope beside the header word (reach-scoped-card-plan R3): smaller and calmer than the word. */
 .wf-win-panel-verdict-scope {
   margin-left: 6px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -6787,7 +6801,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-bottom: 1px solid var(--color-plex-border);
   background: rgba(0, 0, 0, 0.18);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.1em;
   color: var(--color-plex-text-secondary);
 }
@@ -6921,7 +6935,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    score and topic icons and the chip is a cross-reference rather than the row's subject. */
 .wf-win-row-sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wf-win-row .wf-win-pick { font-size: 10px; padding: 1px 5px; }
-.wf-win-row .wf-win-pick-glyph { font-size: 9px; }
+.wf-win-row .wf-win-pick-glyph { font-size: 10px; }
 
 .wf-win-menu {
   position: absolute;
@@ -7126,7 +7140,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 4px;
   background: var(--color-tide-light);
   color: #12100E;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -7534,7 +7548,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-maplab-region-picks {
   display: block;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: none;
@@ -8075,7 +8089,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   top: -7px;
   right: -9px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 14px;
   white-space: nowrap;
@@ -9120,7 +9134,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--color-plex-text-muted);
   margin-right: 6px;
   text-transform: uppercase;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.06em;
 }
 
@@ -10300,7 +10314,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   .wf-lens-count--verdict { flex-basis: 100%; }
   /* The ? is a 20px circle with a 24px-tall hit area, held to the 14px line by its margins, so the row does not grow. */
   .wf-lens .wf-guide-link { margin-top: -1px; margin-bottom: -1px; }
-  .wf-lens-k { font-size: 9px; }
+  .wf-lens-k { font-size: 10px; }
   /* The override's marks (today only, Pro pill, Back to X): rendered after the count on a phone, so they fold into
      the count's row rather than taking one. `flex: 0 0 auto` keeps them their natural width. */
   .wf-lens-stick,
@@ -10934,7 +10948,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-cd {
   display: block;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   /* Secondary, not the design's muted `--ink-4`, for the same AA reason as `.wf-cu-month-year`. */
   color: var(--color-plex-text-secondary);
   text-align: center;
@@ -11580,7 +11594,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.2;
   white-space: nowrap;
   color: var(--color-plex-text-secondary);
@@ -11592,7 +11606,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-day-range-metres {
   height: var(--wf-cu-metres-h);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.2;
   white-space: nowrap;
   text-align: center;
@@ -11694,7 +11708,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     display: block;
     position: relative;
     width: 32px;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.1em;
     line-height: 1;
@@ -12543,7 +12557,7 @@ div.wf-lane { cursor: default; }
   line-height: 1.1;
 }
 .wf-loc-dow {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -12582,7 +12596,7 @@ div.wf-lane { cursor: default; }
   color: var(--color-plex-text-secondary);
 }
 .wf-loc-tag {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -13530,7 +13544,7 @@ div.wf-lane { cursor: default; }
   border: 1px solid var(--color-plex-border-light);
   background: var(--color-plex-surface);
   font-family: var(--font-mono);
-  font-size: var(--side-val, 10.5px);
+  font-size: var(--side-val, 11px);
   color: var(--color-plex-text-secondary);
   min-width: 0;
   overflow-wrap: anywhere;
@@ -13541,7 +13555,7 @@ div.wf-lane { cursor: default; }
   height: 24px;
   flex: none;
   border-radius: 50%;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--color-plex-text-secondary);
   background: none;
   border: 0;
@@ -13798,7 +13812,7 @@ div.wf-lane { cursor: default; }
   min-width: 0;
 }
 .wf-ask-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.wf-ask-nm { min-width: 0; font-size: var(--side-row, 15px); font-weight: 600; overflow-wrap: anywhere; }
+.wf-ask-nm { min-width: 0; font-size: var(--side-row, 14px); font-weight: 600; overflow-wrap: anywhere; }
 .wf-ask-sc {
   margin-left: auto;
   flex: none;
@@ -13846,7 +13860,7 @@ div.wf-lane { cursor: default; }
 }
 .wf-ask-evb {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: .1em;
   padding: 2px 6px;
@@ -15186,7 +15200,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 
 /* Compact guide door (C6): 16px drawn, 9px glyph, a 24px target (44px on a phone). A prop on GuideLink, never a
    parent override. */
-.wf-guide-link--compact { width: 16px; height: 16px; font-size: 9px; }
+.wf-guide-link--compact { width: 16px; height: 16px; font-size: 10px; }
 .wf-guide-link--compact::after { inset: -4px; }
 @media (max-width: 639px) {
   .wf-guide-link--compact::after { inset: -14px; }

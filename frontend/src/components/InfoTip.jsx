@@ -1,33 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
-/** Card-variant styles for the accent-bordered mechanism tooltip (mono heading + serif body). */
-const CARD_STYLE = {
-  width: 'min(272px, calc(100vw - 2rem))',
-  background: 'var(--color-plex-surface-light)',
-  border: '1px solid var(--color-plex-border-light)',
-  borderRadius: '9px',
-  boxShadow: '0 16px 40px rgba(0,0,0,0.6)',
-  padding: '11px 13px',
-};
-const CARD_HEADING_STYLE = {
-  display: 'block',
-  fontFamily: 'var(--font-mono)',
-  fontSize: '10px',
-  fontWeight: 600,
-  letterSpacing: '0.04em',
-  textTransform: 'uppercase',
-  marginBottom: '6px',
-};
-const CARD_BODY_STYLE = {
-  display: 'block',
-  fontFamily: 'var(--font-serif)',
-  fontSize: '12.5px',
-  fontStyle: 'italic',
-  lineHeight: 1.52,
-  color: 'var(--color-plex-text-secondary)',
-  whiteSpace: 'normal',
-};
+/** Card-variant classes for the accent-bordered mechanism tooltip (mono heading + serif body). */
+const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-plex-border-light '
+  + 'bg-plex-surface-light px-[13px] py-[11px] shadow-[0_16px_40px_rgba(0,0,0,0.6)]';
+const CARD_HEADING_CLASS = 'mb-1.5 block font-mono text-kicker font-semibold uppercase tracking-[0.04em]';
+const CARD_BODY_CLASS = 'block whitespace-normal font-serif text-row italic leading-[1.52] text-plex-text-secondary';
 
 /**
  * Tap/click-to-reveal info popover. Replaces hover-only title attributes
@@ -109,7 +87,7 @@ export default function InfoTip({
         type="button"
         onClick={(e) => { e.stopPropagation(); setOpen((prev) => !prev); }}
         style={accentColor ? { color: accentColor } : undefined}
-        className={`relative inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] leading-none font-bold border border-current transition-opacity cursor-pointer before:content-[''] before:absolute before:-inset-1 max-[639px]:before:-inset-y-[15px] ${accentColor ? 'opacity-80 hover:opacity-100' : 'opacity-50 hover:opacity-80'}`}
+        className={`relative inline-flex items-center justify-center w-4 h-4 rounded-full text-kicker leading-none font-bold border border-current transition-opacity cursor-pointer before:content-[''] before:absolute before:-inset-1 max-[639px]:before:-inset-y-[15px] ${accentColor ? 'opacity-80 hover:opacity-100' : 'opacity-50 hover:opacity-80'}`}
         aria-label="More info"
         data-testid="infotip-trigger"
       >
@@ -119,19 +97,19 @@ export default function InfoTip({
         <span
           ref={popoverRef}
           role="presentation"
+          className={CARD_CLASS}
           style={{
             ...popoverStyle,
-            ...CARD_STYLE,
-            borderLeft: `3px solid ${accentColor || 'var(--color-plex-border-light)'}`,
+            borderLeftColor: accentColor || 'var(--color-plex-border-light)',
           }}
           data-testid="infotip-popover"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <span style={{ ...CARD_HEADING_STYLE, color: accentColor || 'var(--color-plex-text)' }}>
+          <span className={CARD_HEADING_CLASS} style={{ color: accentColor || 'var(--color-plex-text)' }}>
             {heading}
           </span>
-          <span style={CARD_BODY_STYLE}>{text}</span>
+          <span className={CARD_BODY_CLASS}>{text}</span>
         </span>
       )}
       {open && !heading && (

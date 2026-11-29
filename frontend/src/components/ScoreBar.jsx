@@ -65,13 +65,12 @@ export default function ScoreBar({
 
   if (dense) {
     return (
-      <div data-testid={testId} data-score={score} style={{ marginTop: '6px' }}>
+      <div data-testid={testId} data-score={score} className="mt-1.5">
         <div
-          className={`flex items-center justify-between font-mono${labelClassName ? ` ${labelClassName}` : ''}`}
-          style={{ fontSize: '10px', marginBottom: '3px' }}
+          className={`mb-[3px] flex items-center justify-between font-mono text-kicker${labelClassName ? ` ${labelClassName}` : ''}`}
         >
           <span className="text-plex-text-secondary">{label}</span>
-          <span className="text-plex-text" style={{ fontWeight: 600 }}>{pct}</span>
+          <span className="font-semibold text-plex-text">{pct}</span>
         </div>
         <div className="wf-peek-bar" style={{ background: fill ?? 'var(--color-plex-surface-light)' }}>
           <span className="wf-peek-bar-rest" style={{ width: pct != null ? `${100 - pct}%` : '100%' }} />
@@ -81,21 +80,18 @@ export default function ScoreBar({
   }
 
   return (
-    <div data-testid={testId} style={{ marginBottom: '4px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-plex-text-secondary)', marginBottom: '2px' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', borderBottom: '1px dotted var(--color-plex-text-muted)' }}>
+    <div data-testid={testId} className="mb-1">
+      <div className="mb-0.5 flex justify-between text-meta text-plex-text-secondary">
+        <span className="inline-flex items-center gap-1 border-b border-dotted border-plex-text-muted">
           {label}
           {tooltip}
         </span>
-        <span style={{ fontWeight: '600', fontFamily: "'IBM Plex Mono', monospace", color: pct != null ? 'var(--color-plex-text)' : 'var(--color-plex-text-muted)' }}>{pct != null ? pct : '\u2014'}</span>
+        <span className={`font-mono font-semibold ${pct != null ? 'text-plex-text' : 'text-plex-text-muted'}`}>{pct != null ? pct : '\u2014'}</span>
       </div>
-      <div style={{ position: 'relative', height: '6px', background: fill ?? 'var(--color-plex-surface-light)', borderRadius: '999px', overflow: 'hidden' }}>
+      <div className="relative h-1.5 overflow-hidden rounded-full" style={{ background: fill ?? 'var(--color-plex-surface-light)' }}>
         <div
-          style={{
-            position: 'absolute', top: 0, right: 0, height: '100%',
-            width: pct != null ? `${100 - pct}%` : '100%',
-            background: 'var(--color-plex-surface-light)',
-          }}
+          className="absolute right-0 top-0 h-full bg-plex-surface-light"
+          style={{ width: pct != null ? `${100 - pct}%` : '100%' }}
         />
       </div>
     </div>

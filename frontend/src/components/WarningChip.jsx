@@ -25,7 +25,7 @@ import {
 export default function WarningChip({ warning, href = null }) {
   const label = warningLabel(warning);
   if (label == null) return null;
-  const classes = `inline-flex flex-wrap items-baseline gap-x-1.5 rounded px-1.5 py-0.5 font-mono text-[11px] `
+  const classes = `inline-flex flex-wrap items-baseline gap-x-1.5 rounded px-1.5 py-0.5 font-mono text-meta `
     + `font-semibold leading-tight no-underline ${levelClasses(warning.level)}`;
   const body = (
     <>
@@ -149,7 +149,7 @@ export function WarningFooter({
   return (
     <div
       data-testid="warning-footer"
-      className={`font-mono text-[10px] leading-snug text-plex-text-muted ${className}`}
+      className={`font-mono text-kicker leading-snug text-plex-text-muted ${className}`}
     >
       {stale && (
         <p data-testid="warning-stale">

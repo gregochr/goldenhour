@@ -2827,8 +2827,7 @@ export default function WindowFirstShell({
           {loading && paneItems.length === 0 && (
             <p
               data-testid="window-first-pane-pending"
-              className="font-mono text-plex-text-secondary"
-              style={{ fontSize: '10.5px' }}
+              className="font-mono text-meta text-plex-text-secondary"
             >
               {pendingSlow
                 ? 'Still loading the forecast — taking longer than usual.'
@@ -2839,8 +2838,7 @@ export default function WindowFirstShell({
           {!loading && paneItems.length === 0 && (
             <p
               data-testid="window-first-pane-empty"
-              className="font-mono text-plex-text-secondary"
-              style={{ fontSize: '10.5px' }}
+              className="font-mono text-meta text-plex-text-secondary"
             >
               No forecast to show.
             </p>

@@ -99,9 +99,75 @@ describe('scanCss', () => {
     expect(scanCss(`${negated} ${positive}`)['css-pointer-coarse']).toBe(1);
   });
 
+  it('counts a px font-size under 18 that is off the scale, and lets the scale and display sizes through', () => {
+    const counts = scanCss('a{font-size:12px} b{font-size: 15px} c{font-size:10.5px} d{font:600 11.5px/1.2 x}'
+      + ' e{font-size:9px} f{font-size:10px} g{font-size:12.5px} h{font-size:13px} i{font-size:14px}'
+      + ' j{font-size:16px} k{font-size:20px} l{font-size:1.5rem} m{font-size:11px}');
+    expect(counts['css-font-off-scale']).toBe(4);
+  });
+
+  it('skips var() fallbacks and calc() when looking for an off-scale font size', () => {
+    const counts = scanCss('a{font-size:var(--side-val, 10.5px)} b{font-size:calc(1rem - 3px)} c{font-size:var(--fs-meta)}'
+      + ' d{font-size: var(--a, var(--b, 15px))}');
+    expect(counts['css-font-off-scale']).toBeUndefined();
+  });
+
   it('counts coarse-pointer media blocks', () => {
     const counts = scanCss('@media (pointer: coarse) { a{} } @media (max-width: 639px) { b{} } @media (pointer:coarse){c{}}');
     expect(counts['css-pointer-coarse']).toBe(2);
+  });
+});
+
+describe('scanJs: the type and radius scale (U5)', () => {
+  it('counts a text-[Npx] under 18, with variant prefixes, in strings and templates', () => {
+    const counts = scanJs(`
+      const a = 'text-[13px] sm:text-[12.5px] md:max-[639px]:text-[10px]';
+      const b = (x) => \`font-mono text-[11px] \${x}\`;
+    `);
+    expect(counts['jsx-font-off-scale']).toBe(4);
+  });
+
+  it('lets display sizes, the named scale and non-size text- utilities through', () => {
+    const counts = scanJs(`
+      const a = 'text-[18px] sm:text-[25px] text-meta text-row text-ctl text-plex-text-muted text-[var(--x)] text-[#fff]';
+    `);
+    expect(counts['jsx-font-off-scale']).toBeUndefined();
+  });
+
+  it('does not count a text-[Npx] that is only a suffix of another class, or in a comment', () => {
+    const counts = scanJs(`
+      // text-[13px]
+      const a = 'context-[13px] my-text-[13px]';
+    `);
+    expect(counts['jsx-font-off-scale']).toBeUndefined();
+  });
+
+  it('counts a rounded-[Npx] with or without a side, and lets inherit, var() and names through', () => {
+    const counts = scanJs(`
+      const a = 'rounded-[10px] rounded-t-[5px] rounded-tl-[2.5px] sm:rounded-[3px]';
+      const b = 'rounded-[inherit] rounded-[var(--r-ctl)] rounded-ctl rounded-badge rounded-full rounded-[50%]';
+    `);
+    expect(counts['jsx-radius-off-token']).toBe(4);
+  });
+
+  it('counts literal fontSize and borderRadius properties that are off the scale', () => {
+    const counts = scanJs(`
+      const a = { fontSize: '10.5px', borderRadius: '7px' };
+      const b = { fontSize: 15, borderRadius: 5, 'fontSize': '12px' };
+      const c = { fontSize: \`17px\`, borderRadius: '2px' };
+    `);
+    expect(counts['jsx-inline-size']).toBe(7);
+  });
+
+  it('lets on-scale and dynamic inline sizes through', () => {
+    const counts = scanJs(`
+      const a = { fontSize: '10px', fontSize2: 3, borderRadius: '50%' };
+      const b = { fontSize: 12.5, borderRadius: '999px', fontSize: 'var(--fs-meta)', borderRadius: 'var(--r-ctl)' };
+      const c = (n) => ({ fontSize: n, borderRadius: \`\${n}px\`, fontSize: inherit, [fontSize]: '3px' });
+      const d = { borderRadius: 9, borderRadius: '12px', borderRadius: 4, borderRadius: 0, borderRadius: 'inherit' };
+      const e = <text fontSize="10" x="1">t</text>;
+    `);
+    expect(counts['jsx-inline-size']).toBeUndefined();
   });
 });
 
