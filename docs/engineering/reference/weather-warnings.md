@@ -115,10 +115,18 @@ checked 3 h ago, may be out of date" and suppress the "none" state (frontend, W2
 **Served fields (W1c).** `WarningDto`: `warningVersion` (a string such as "3.0"), `level` (upper case), `likelihood` and
 `impact` (the **raw feed integers**, never words), `headline`, `whatToExpect` (every line, in full), `whatShouldIDo`,
 `furtherDetails`, `updateDescription`, `updated`, `affectedAreas` (region codes such as NE, NW, YH), `geometry`,
-`upgradedFrom`, `upgradedAt`, `locationIds`. There is no per-warning URL in the feed, so the response carries
+`upgradedFrom`, `upgradedAt`, `locationIds`, `regions`, `affectedAreaNames`. There is no per-warning URL in the feed, so the response carries
 `metOfficeUrl` (`photocast.warnings.public-url`, default the Met Office public warnings page) and `attribution`
 (`photocast.warnings.attribution`, default "Met Office Weather Warnings \u00a9 Crown Copyright 2026"), both present even
 when the feature is off. `/api/warnings` is revalidated (ETag), never given a browser max-age, for the licence timeliness rule.
+
+**Which PhotoCast regions a warning covers (WW1).** Two serve-time fields, computed per serve with no new query and never
+stored. `regions` is `[{id, name, placeCount}]`: the covered places (`locationIds`) grouped by their region **id** (generic,
+so a region onboarded later appears with no code change), enabled regions only, most places first then name then id
+(`service/warnings/WarningRegions`). A place with no region (or a blank-named or disabled one) stays in `locationIds` but
+counts in no region. `affectedAreaNames` is the Met Office name for each `affectedAreas` code, in the same order, from a
+fixed table of the 16 NSWWS regions (matched case-insensitively; an unknown code passes through unchanged). A test pins the
+table against the names in the recorded feed fixtures. Both are shared, not personal, so the payload stays ETag-safe.
 
 Simulation (`POST /api/admin/warnings/simulate`) inserts a clearly simulated row (`simulated = true`, id `SIM-xxxxxxxx`,
 `source_status = SIMULATED`, a square of 0.5 degrees around the given point) and bumps the epoch. It is visible only

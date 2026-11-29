@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.warnings;
 
 import com.gregochr.goldenhour.config.WarningsProperties;
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.WeatherWarningVersionEntity;
 import com.gregochr.goldenhour.model.SimulateWarningRequest;
 import com.gregochr.goldenhour.model.WarningDto;
@@ -456,5 +457,57 @@ class WarningServiceTest {
 
         assertThat(low.validTo()).isEqualTo(NOW.plus(Duration.ofHours(1)));
         assertThat(high.validTo()).isEqualTo(NOW.plus(Duration.ofHours(72)));
+    }
+
+    private static LocationEntity regionalPlace(long id, double lat, double lon, long regionId, String regionName) {
+        LocationEntity l = location(id, lat, lon);
+        RegionEntity r = new RegionEntity();
+        r.setId(regionId);
+        r.setName(regionName);
+        r.setEnabled(true);
+        l.setRegion(r);
+        return l;
+    }
+
+    @Test
+    @DisplayName("the served warning names the enabled regions it covers and the Met Office areas; "
+            + "a region-less place stays in locationIds but counts in no region")
+    void servedCarriesRegionsAndAreaNames() {
+        WeatherWarningVersionEntity w = row("W1", 1, "Yellow", false);
+        w.setAffectedAreas("[\"NE\",\"ZZ\"]");
+        when(repository.findAllVersionsOfWarningsValidAfter(NOW)).thenReturn(List.of(w));
+        when(locations.findAllByEnabledTrueOrderByNameAsc()).thenReturn(List.of(
+                regionalPlace(7, 54.5, -1.5, 3L, "Northumberland"),
+                regionalPlace(9, 54.6, -1.6, 3L, "Northumberland"),
+                location(10, 54.7, -1.7),
+                regionalPlace(8, 60.0, -1.5, 4L, "Shetland")));
+        recordSuccessAt(NOW);
+
+        WarningDto dto = service.served().warnings().get(0);
+
+        assertThat(dto.locationIds()).containsExactlyInAnyOrder(7L, 9L, 10L);
+        assertThat(dto.regions()).containsExactly(new WarningDto.Region(3L, "Northumberland", 2));
+        assertThat(dto.affectedAreaNames()).containsExactly("North East England", "ZZ");
+    }
+
+    @Test
+    @DisplayName("the admin view and a simulation carry regions too")
+    void adminAndSimulateCarryRegions() {
+        when(locations.findAllByEnabledTrueOrderByNameAsc()).thenReturn(List.of(
+                regionalPlace(7, 54.5, -1.5, 3L, "Northumberland")));
+        when(repository.save(org.mockito.ArgumentMatchers.argThat(w -> w != null && w.isSimulated())))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        WarningDto simulated = service.simulate(new SimulateWarningRequest("Amber", null, null, 6, 54.5, -1.5));
+        assertThat(simulated.regions()).containsExactly(new WarningDto.Region(3L, "Northumberland", 1));
+        assertThat(simulated.affectedAreaNames()).isEmpty();
+
+        ArgumentCaptor<WeatherWarningVersionEntity> saved = ArgumentCaptor.forClass(WeatherWarningVersionEntity.class);
+        verify(repository).save(saved.capture());
+        when(repository.findAllVersionsOfWarningsValidAfter(NOW)).thenReturn(List.of(saved.getValue()));
+        recordSuccessAt(NOW);
+
+        assertThat(service.adminStatus().activeWarnings().get(0).regions())
+                .containsExactly(new WarningDto.Region(3L, "Northumberland", 1));
     }
 }

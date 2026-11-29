@@ -63,7 +63,7 @@ class AskSnapshotBuilderWarningsTest {
     private static WarningDto dto(String id, boolean simulated) {
         return new WarningDto(id, "2.0", "AMBER", List.of("SNOW"), 3, 3, Instant.parse("2026-10-05T06:00:00Z"),
                 Instant.parse("2026-10-06T18:00:00Z"), null, null, "Snow, heavy at times", List.of("Heavy snow."),
-                null, null, null, true, List.of("NE"), null, null, null, Set.of(1L), simulated);
+                null, null, null, true, List.of("NE"), null, null, null, Set.of(1L), simulated, null, null);
     }
 
     @Test
@@ -106,7 +106,7 @@ class AskSnapshotBuilderWarningsTest {
     @DisplayName("a stale feed is carried as stale, and a simulated or id-less row never reaches Ask")
     void staleFeed_andNoSimulatedRows() {
         WarningDto idless = new WarningDto(null, null, "RED", List.of(), null, null, null, null, null, null, null,
-                List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), false);
+                List.of(), null, null, null, false, List.of(), null, null, null, Set.of(), false, null, null);
         when(warningService.served()).thenReturn(new WarningsResponse(true, null, true,
                 java.util.Arrays.asList(dto("SIM-1", true), idless, null, dto("W2", false)), URL, ATTRIBUTION));
 
