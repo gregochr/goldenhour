@@ -1797,7 +1797,7 @@
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  min-height: var(--h-ctl);
+  min-height: 34px;
   width: 100%;
   padding: 4px 11px;
   border: 1px dashed var(--color-plex-border);
@@ -2761,7 +2761,8 @@ button.wf-wlane:focus-visible {
    .6 maps to `--color-plex-text-muted` (rgba(242,231,211,.42)), which composites over the well at
    ~3.55:1, under the 4.5:1 AA asks of 9px text, so a ZERO count is quietened by WEIGHT (400 against
    600) and never by a lighter ink (§4 #6). `.sm` (set when some count is four characters, e.g.
-   `1.2k`) drops to 7.5px and a tighter tracking so the longest count still fits the 17px column.
+   `1.2k`) keeps the 9px size (U4: nothing under 9px) and tightens the tracking to -0.13em so the longest count
+   still fits the 17px column (4 x (5.4px advance - 1.17px) = 16.9px).
    The specificities line up on purpose: the zero-count and `.sm` rules are (0,2,1), above the base
    (0,1,1), and set disjoint properties, so a four-character zero count takes both. */
 .wf-hc-hist em {
@@ -2775,8 +2776,8 @@ button.wf-wlane:focus-visible {
   color: var(--color-plex-text-secondary);
 }
 .wf-hc-hist.sm em {
-  font-size: 10px;
-  letter-spacing: -0.1em;
+  font-size: 9px;
+  letter-spacing: -0.13em;
 }
 /* ⚠️ The four-character card gives its edges back (plan §6 Q4's own remedy, applied because the §7
    measurement showed the first estimate short): the well's 3px side padding and 2px of the hatched
@@ -2932,6 +2933,10 @@ button.wf-wlane:focus-visible {
   /* The place name sits back to the surrounding labels' voice (days-ahead-lanes-plan.md §1.3): mono 10.5px, 400,
      SECONDARY ink — the handoff's `--ink-2`; the star badge beside it carries the emphasis. */
   color: var(--color-plex-text-secondary);
+}
+/* Phone only: 10px (not --fs-meta) keeps "Coniston Old Man" on one line in the half-width card at 390px. */
+@media (max-width: 639px) {
+  .wf-hc-best { font-size: 10px; }
 }
 /* "nothing in reach" / "not scored yet" — a state rather than a place, so it drops the weight.
    ⚠️ It keeps SECONDARY ink rather than the design's `--ink-3`: at 11px on these six grounds muted
@@ -5385,7 +5390,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   max-width: 100%;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 /* README Verify 5 ("the verdict never cuts") — the day truncates, the verdict/star clause never
    does. Measured as computed `flex-basis: auto; flex-grow: 0` (i.e. `flex: none`) on the verdict
@@ -6854,11 +6859,24 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex: 1 1 150px;
   min-width: 150px;
   overflow: hidden;
+}
+/* `.wf-btn` is inline-flex, which does not ellipsis its own text: a long label sits in this span, which does. */
+.wf-btn-label {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wf-reg-actions .wf-reg-action-primary { font-weight: 600; }
 /* The long one takes the slack, and forces the wrap when it cannot have 240px. */
 .wf-reg-actions .wf-reg-action-wide { flex: 2 1 240px; }
+/* Phone: one row, so the sticky footer stays a single 44px band; the long name ellipses in its span instead of the row wrapping. */
+@media (max-width: 639px) {
+  .wf-reg-actions { flex-wrap: nowrap; }
+  .wf-reg-actions .wf-btn { min-width: 0; }
+  .wf-reg-actions .wf-reg-action-primary { flex: 0 0 auto; }
+  .wf-reg-actions .wf-reg-action-wide { flex: 1 1 0; }
+}
 
 /* ⚠️ The phone release, which `.wf-win-menu`'s own rule calls load-bearing and the first cut of this
    panel omitted: the base `max-width` survives `width: auto` untouched, so the panel measured
@@ -15386,7 +15404,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-map-screen-tools .wf-askf[data-width="340"] { width: 240px; }
 .wf-map-screen-tools .wf-askf-kbd { display: none; }
 .wf-map-screen-btn {
-  min-height: var(--h-ctl);
+  min-height: 32px;
   min-width: 32px;
   padding: 4px 10px;
   border-radius: var(--r-ctl);

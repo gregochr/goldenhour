@@ -37,9 +37,9 @@ describe('.wf-btn, the one action button', () => {
 
 describe('the action pills that became buttons', () => {
   it('have no bespoke class left in the stylesheet', () => {
-    for (const gone of ['.wf-subregion-btn', '.wf-reg-action ', '.wf-callout-actions button']) {
-      expect(CSS).not.toContain(gone);
-    }
+    expect(CSS).not.toContain('.wf-subregion-btn');
+    expect(CSS).not.toContain('.wf-callout-actions button');
+    expect(CSS).not.toMatch(/\.wf-reg-action\b(?!-)/);
   });
 
   it('are named .wf-btn--secondary where the map card and the place panel draw them', () => {

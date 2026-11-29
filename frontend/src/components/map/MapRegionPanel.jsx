@@ -389,7 +389,7 @@ export default function MapRegionPanel({
             // name either way, because a CSS ellipsis does not truncate text content.
             onClick={() => onOpenLocationSheet(top)}
           >
-            {`Four days at ${top.name}`}
+            <span className="wf-btn-label">{`Four days at ${top.name}`}</span>
           </button>
         )}
       </div>

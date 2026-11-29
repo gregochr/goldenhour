@@ -300,7 +300,11 @@ describe('the region panel differs from the level above only where its tracks do
     expect(decl(ruleFor('.wf-reg-actions .wf-btn'), 'flex')).toBe('1 1 150px');
     expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-wide'), 'flex')).toBe('2 1 240px');
     // The ellipsis is the backstop, not the plan — a location name has no upper bound.
-    expect(decl(ruleFor('.wf-reg-actions .wf-btn'), 'text-overflow')).toBe('ellipsis');
+    const label = ruleFor('.wf-btn-label');
+    expect(decl(label, 'text-overflow')).toBe('ellipsis');
+    expect(decl(label, 'overflow')).toBe('hidden');
+    expect(decl(label, 'white-space')).toBe('nowrap');
+    expect(decl(label, 'min-width')).toBe('0');
   });
 
   it('takes the app\'s own action treatment, not the bundle\'s coloured fills', () => {

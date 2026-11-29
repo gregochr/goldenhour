@@ -387,10 +387,10 @@ describe('the stylesheet half jsdom cannot evaluate — pinned as text', () => {
     expect(rule).toContain('white-space: nowrap;');
   });
 
-  it('shrinks the counts to 7.5px only under .sm', () => {
+  it('keeps the counts at 9px under .sm and tightens the tracking so 1.2k fits', () => {
     const rule = blockNamed(css, '.wf-hc-hist.sm em {');
-    expect(rule).toContain('font-size: 10px;');
-    expect(rule).toContain('letter-spacing: -0.1em;');
+    expect(rule).toContain('font-size: 9px;');
+    expect(rule).toContain('letter-spacing: -0.13em;');
     expect(blockNamed(css, '.wf-hc-hist em {')).toContain('font-size: 9px;');
   });
 });
