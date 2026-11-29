@@ -148,7 +148,9 @@ describe('the shell column and the dock', () => {
     expect(ruleBody('.wf-ask-dock')).not.toMatch(/border/);
   });
 
-  it('keeps the question field at 16px in the dock too: an iPad at 1024px is a docked width', () => {
+  it('keeps the question field at 16px in the dock for a coarse pointer (an iPad at 1024px is a docked width) and 13px for a mouse-only laptop', () => {
+    // The base rule is the phone sheet's and stays literal; the dock reads `--side-row`, which only the fine-pointer block sets.
     expect(ruleBody('.wf-ask-in-field')).toMatch(/font-size:\s*16px/);
+    expect(ruleBody('.wf-ask-dock[data-band] .wf-ask-in-field')).toMatch(/font-size:\s*var\(--side-row, 16px\)/);
   });
 });

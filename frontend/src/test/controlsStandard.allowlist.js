@@ -78,7 +78,7 @@ utils/travelDays.js                                | arrow-go             | 2 | 
 components/shared/BrandLockup.jsx                  | css-font-under-9     | 1 | U4: font (sizes under 9px move onto the type tokens)
 index.css                                          | css-font-under-9     | 39 | U4: font (sizes under 9px move onto the type tokens)
 components/NlcSightingBanner.css                   | css-radius-off-token | 2 | U4: radius (radii move onto the radius tokens)
-index.css                                          | css-radius-off-token | 114 | U4: radius (radii move onto the radius tokens)
+index.css                                          | css-radius-off-token | 116 | U4: radius (radii move onto the radius tokens); +3 are the place panel's var(--side-radius) (9px = --r-ctl), which mapPlacePanelCascade.test.jsx pins, added in #1996; +2 are the Ask dock's input and send button (var(--side-radius, 12px): 9px on a mouse-only laptop, today's 12px = --r-panel everywhere else), P3
 index.css                                          | css-pointer-coarse   | 1 | principled: the heat strip's .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it)
 `;
 
