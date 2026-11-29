@@ -7958,6 +7958,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             slotIndex={slotIndex}
             scoreIndex={scoreIndex}
             openId={openWarningId}
+            openPlaceId={selectedLoc?.id ?? undefined}
             onToggle={toggleWarning}
           />
           {/* What a Find pick relaxed so its place could be seen (find-and-favourites-plan.md F1): a row of its own

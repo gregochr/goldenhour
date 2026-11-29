@@ -184,8 +184,10 @@ describe('the weather warnings guide (docs/engineering/weather-warnings-plan.md,
     expect(page).toContain('never an all-clear');
   });
 
-  it('uses no Met Office logo or icon image (the page has no pictures at all)', () => {
-    expect(page).not.toMatch(/<img/i);
+  it('uses no Met Office logo or icon image (its one picture is our own capture of the Where section)', () => {
+    const images = [...page.matchAll(/<img[^>]*>/gi)].map((m) => m[0]);
+    expect(images).toHaveLength(1);
+    expect(images[0]).toContain('src="shots/warn-where.webp"');
   });
 
   it.each([

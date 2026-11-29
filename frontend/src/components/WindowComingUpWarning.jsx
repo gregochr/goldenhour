@@ -21,9 +21,12 @@ import { levelWord } from '../utils/warnings.js';
  * @param {object} props
  * @param {object} props.entry the entry view; {@code warning} is the polled warning, {@code action} the served door
  * @param {boolean} props.open whether the card is open
+ * @param {Array<object>} [props.locations] the client roster, which names the places in the Includes line
  * @param {function} props.onGoToPlan switches to the Plan tab; takes the door's date
  */
-export default function WindowComingUpWarning({ entry, open, onGoToPlan }) {
+export default function WindowComingUpWarning({
+  entry, open, onGoToPlan, locations = undefined,
+}) {
   const served = useWarnings();
   const { warning, action } = entry;
   if (!warning) return null;
@@ -39,7 +42,7 @@ export default function WindowComingUpWarning({ entry, open, onGoToPlan }) {
           </span>
         )}
       </div>
-      {open && <WarningDetail warning={warning} showChip={false} />}
+      {open && <WarningDetail warning={warning} locations={locations} showChip={false} />}
       {open && <WarningAdviceLink />}
       {open && planDoor && (
         <button
@@ -73,4 +76,5 @@ WindowComingUpWarning.propTypes = {
   }).isRequired,
   open: PropTypes.bool.isRequired,
   onGoToPlan: PropTypes.func.isRequired,
+  locations: PropTypes.arrayOf(PropTypes.object),
 };

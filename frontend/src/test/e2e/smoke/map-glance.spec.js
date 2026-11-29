@@ -10,9 +10,10 @@ import {
  *
  * <p>No spec leans on the first window (it may be passing) and none asserts a fixed count or star. The window a card
  * opens is read back from the card's own accessible name and the pill's menu, never re-derived. The warning
- * row opens in place on the one Met Office warning the seeded fixture carries (`E2eWarningFixture`): a Yellow rain
- * warning over the Lake District's six places, valid only for the T+1 sunset window, so the spec opens the Map on
- * exactly that window by its `data-ev-id` and no other window shows a warning.
+ * row opens in place on the first of the two Met Office warnings the seeded fixture carries (`E2eWarningFixture`): a
+ * Yellow rain warning over the Lake District's six places, valid only for the T+1 sunset window, so the spec opens
+ * the Map on exactly that window by its `data-ev-id`, where it is the only row. The second (updated, Amber, three
+ * regions) is valid for the T+2 sunset window only and never overlaps T+1; the user guide's shots use it.
  */
 /** Tomorrow's UK civil date as YYYY-MM-DD (the fixture's T+1), computed in Europe/London so no UTC day-lag shows. */
 function nextUkDay() {

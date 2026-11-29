@@ -190,8 +190,14 @@ window from T-3 to T+4 (T-4 is left empty on purpose, so the window control reac
   window never see it. The script sets `--photocast.warnings.api-key=e2e-fake-never-sent` (the feature is dormant and
   serves nothing without a key), a dead loopback `--photocast.warnings.base-url`, and `--photocast.warnings.poll-stale-minutes=1440`
   (nothing ever polls, so the feed must not go stale mid-suite). There is no scheduler row locally, so `scheduler.spec.js`
-  still reads none. The seeder's self-check fails the seed unless `/api/warnings` serves exactly that warning over those six
-  places, enabled and not stale. The wording is paraphrased from the real feed's shape, not copied.
+  still reads none. The seeder's self-check fails the seed unless `/api/warnings` serves exactly the two fixture warnings (the first over those six
+  places), enabled and not stale. The wording is paraphrased from the real feed's shape, not copied.
+  **A second warning, `E2E-FIXTURE-2` (WW2)**, gives the Where section something to show: an *updated* (version 2.00, with an
+  update description) Amber wind warning over a square holding eleven places in all three regions (Yorkshire Dales six,
+  Lake District three, Northumberland Coast two), with two Met Office areas (`NE`, `YH`), valid for **T+2 sunset only**, so the
+  T+1 window still shows exactly one row and `map-glance.spec.js` is unchanged. The self-check now requires exactly these two
+  warnings, the second updated, spanning at least two regions and naming two areas. The user guide's warning shots are taken
+  from this stack.
 - **Dates.** Everything is relative to the server's UK "today" at boot. A run that crosses a sunrise or sunset (about 0.2-0.4%
   of runs) makes the first window past, so **no spec uses the first window**, none asserts a fixed count, and every expected
   star comes from the served forecast, keyed by the window's `data-ev-id`.
