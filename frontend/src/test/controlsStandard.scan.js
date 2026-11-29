@@ -203,18 +203,41 @@ function pxOf(value) {
   return rem ? Number.parseFloat(rem[1]) * 16 : null;
 }
 
+/** `value` with every `var( ... )` group (balanced parentheses) replaced by a space; linear, no backtracking. */
+function stripVarGroups(value) {
+  let out = '';
+  let i = 0;
+  while (i < value.length) {
+    if (value.startsWith('var(', i)) {
+      let depth = 0;
+      let j = i + 3;
+      for (; j < value.length; j += 1) {
+        if (value[j] === '(') depth += 1;
+        else if (value[j] === ')' && --depth === 0) break;
+      }
+      out += ' ';
+      i = j + 1;
+    } else {
+      out += value[i];
+      i += 1;
+    }
+  }
+  return out;
+}
+
 /** The px size of a font declaration's value, ignoring `var(--x, fallback)` groups; null when none is left. */
 function fontPxOutsideVar(value) {
-  const bare = value.replace(/var\((?:[^()]|\([^)]*\))*\)/g, ' ');
+  const bare = stripVarGroups(value);
   return /calc\(|clamp\(|min\(|max\(/.test(bare) ? null : pxOf(bare);
 }
 
 /** The px fallbacks of `var(--x, 10.5px)` reads in a font declaration (the fallbacks are on the scale too). */
 function fontVarFallbackPx(value) {
   const sizes = [];
-  for (const m of value.matchAll(/var\(\s*--[\w-]+\s*,\s*([^()]*?)\s*\)/g)) {
-    const px = pxOf(m[1]);
-    if (px !== null && !/calc\(/.test(m[1])) sizes.push(px);
+  for (const m of value.matchAll(/var\(\s*--[\w-]+\s*,([^()]*)\)/g)) {
+    const fallback = m[1].trim();
+    const px = pxOf(fallback);
+    if (px !== null && !/calc\(/.test(fallback)) sizes.push(px);
   }
   return sizes;
 }

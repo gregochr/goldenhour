@@ -26,10 +26,13 @@ async function build(candidates) {
 }
 
 function rule(css, selector) {
-  // A CSS selector writes `sm:text-ctl` as `.sm\:text-ctl`; the regex needs both the backslash and the colon escaped.
-  const escaped = selector.replace(/\./g, '\\.').replace(/:/g, '\\\\:');
-  const m = new RegExp(`${escaped} \\{([^}]*)\\}`).exec(css);
-  return m ? m[1].replace(/\s+/g, ' ').trim() : null;
+  // A CSS selector writes `sm:text-ctl` as `.sm\:text-ctl`; a plain substring lookup needs no regex escaping.
+  const head = `${selector.replaceAll(':', '\\:')} {`;
+  const start = css.indexOf(head);
+  if (start === -1) return null;
+  const bodyStart = start + head.length;
+  const end = css.indexOf('}', bodyStart);
+  return css.slice(bodyStart, end).replace(/\s+/g, ' ').trim();
 }
 
 describe('the type and radius scale as Tailwind utilities', () => {

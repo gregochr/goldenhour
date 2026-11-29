@@ -113,6 +113,11 @@ describe('scanCss', () => {
     expect(hits['css-font-off-scale']).toBe(2);
   });
 
+  it('reads a var() fallback written with extra spaces', () => {
+    const spaced = scanCss('a{font-size:var( --x ,  10.5px )} b{font-size:var(--y ,   13px  )}');
+    expect(spaced['css-font-off-scale']).toBe(1);
+  });
+
   it('lists every 9px font size: plain, in a var() fallback and in the font shorthand, never 19px or 0.9em', () => {
     const counts = scanCss('a{font-size:9px} b{font-size:var(--side-k, 9px)} c{font:600 9px/1.2 x}'
       + ' d{font-size:19px} e{font-size:90%} f{font-size:10px} g{font-size:9px !important}');
