@@ -106,9 +106,17 @@ describe('scanCss', () => {
     expect(counts['css-font-off-scale']).toBe(4);
   });
 
-  it('skips var() fallbacks and calc() when looking for an off-scale font size', () => {
-    const counts = scanCss('a{font-size:var(--side-val, 10.5px)} b{font-size:calc(1rem - 3px)} c{font-size:var(--fs-meta)}'
-      + ' d{font-size: var(--a, var(--b, 15px))}');
+  it('skips calc() and var() reads with no px fallback, but an off-scale var() fallback is a hit', () => {
+    const none = scanCss('b{font-size:calc(1rem - 3px)} c{font-size:var(--fs-meta)} d{font-size:var(--side-val, 11px)}');
+    expect(none['css-font-off-scale']).toBeUndefined();
+    const hits = scanCss('a{font-size:var(--side-val, 10.5px)} d{font-size: var(--a, var(--b, 15px))}');
+    expect(hits['css-font-off-scale']).toBe(2);
+  });
+
+  it('lists every 9px font size: plain, in a var() fallback and in the font shorthand, never 19px or 0.9em', () => {
+    const counts = scanCss('a{font-size:9px} b{font-size:var(--side-k, 9px)} c{font:600 9px/1.2 x}'
+      + ' d{font-size:19px} e{font-size:90%} f{font-size:10px} g{font-size:9px !important}');
+    expect(counts['css-font-9']).toBe(4);
     expect(counts['css-font-off-scale']).toBeUndefined();
   });
 
@@ -167,6 +175,36 @@ describe('scanJs: the type and radius scale (U5)', () => {
       const d = { borderRadius: 9, borderRadius: '12px', borderRadius: 4, borderRadius: 0, borderRadius: 'inherit' };
       const e = <text fontSize="10" x="1">t</text>;
     `);
+    expect(counts['jsx-inline-size']).toBeUndefined();
+  });
+});
+
+describe('scanJs: units, ternaries and the length: hint (U5 review)', () => {
+  it('counts rem and em text sizes under 18px and the length: hint, and lets large ones through', () => {
+    const counts = scanJs(`
+      const a = 'text-[0.8rem] text-[0.75em] text-[length:13px] text-[length:0.7rem] sm:text-[1rem]';
+      const b = 'text-[1.5rem] text-[length:20px] text-[2em]';
+    `);
+    expect(counts['jsx-font-off-scale']).toBe(5);
+  });
+
+  it('counts rem and em radii, with sides', () => {
+    const counts = scanJs(`const a = 'rounded-[0.5rem] rounded-tl-[0.25em] rounded-[length:4px] rounded-ctl';`);
+    expect(counts['jsx-radius-off-token']).toBe(3);
+  });
+
+  it('checks both branches of a conditional and a logical value for inline sizes', () => {
+    const counts = scanJs(`
+      const a = (x) => ({ fontSize: x ? '10.5px' : '13px', borderRadius: x ? 5 : 9 });
+      const b = (x) => ({ fontSize: x && '12px', borderRadius: x || '7px' });
+      const c = (x) => ({ fontSize: x ? (x > 1 ? '14px' : '15px') : 11 });
+    `);
+    // 10.5, 5, 12, 7 and 15 are off the scale; 13, 9, 14 and 11 are on it.
+    expect(counts['jsx-inline-size']).toBe(5);
+  });
+
+  it('lets a conditional whose branches are all on the scale or dynamic through', () => {
+    const counts = scanJs('const a = (x, y) => ({ fontSize: x ? 10 : y, borderRadius: x ? \'50%\' : \'var(--r-ctl)\' });');
     expect(counts['jsx-inline-size']).toBeUndefined();
   });
 });

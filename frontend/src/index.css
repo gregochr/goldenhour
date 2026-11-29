@@ -1310,14 +1310,14 @@
 
      ⚠️ The TYPE comes down too, which the first cut omitted and `flex-wrap` was silently absorbing.
      The bundle's own phone block is `font-size: 10px; letter-spacing: .08em` on the origin control
-     and `8.5px/.08em` on the times; keeping the desktop 9.5px/.13em costs roughly 35–40px across a
+     and `8.5px/.08em` on the times (this file's own phone block was 9px on the origin control until the type scale
+     put the base at --fs-kicker, 10px, which the phone now simply inherits); keeping the desktop 9.5px/.13em costs roughly 35–40px across a
      row whose content box is 330px at 390px — about the width of the home button, at exactly the
      width where the row is over budget. Wrapping is the fallback, not the plan. */
   .wf-tick-origin,
   .wf-tick-search {
     min-height: 34px;
     padding: 2px 8px;
-    font-size: 10px;
     letter-spacing: 0.08em;
   }
   .wf-tick-home { min-width: 34px; min-height: 34px; }
@@ -8818,8 +8818,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-callout-sub {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-kicker);
   color: var(--color-plex-text-muted);
+  /* One line, ellipsised: at 10px "Lake District · Landscape" does not fit a phone card beside the bookmark and the
+     close, so it truncates rather than wrapping and moving the place name (MapCallout.jsx carries the full text as
+     the title). */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The verdict block — border/background from the ramp colour at 50%/10% alpha (README §7 item 2),
@@ -11594,7 +11600,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 9px;
   line-height: 1.2;
   white-space: nowrap;
   color: var(--color-plex-text-secondary);
@@ -11606,7 +11612,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-day-range-metres {
   height: var(--wf-cu-metres-h);
-  font-size: 10px;
+  font-size: 9px;
   line-height: 1.2;
   white-space: nowrap;
   text-align: center;
@@ -15198,7 +15204,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 }
 .wf-guide-why:hover { text-decoration: underline; }
 
-/* Compact guide door (C6): 16px drawn, 9px glyph, a 24px target (44px on a phone). A prop on GuideLink, never a
+/* Compact guide door (C6): 16px drawn, 10px glyph, a 24px target (44px on a phone). A prop on GuideLink, never a
    parent override. */
 .wf-guide-link--compact { width: 16px; height: 16px; font-size: 10px; }
 .wf-guide-link--compact::after { inset: -4px; }

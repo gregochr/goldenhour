@@ -82,6 +82,11 @@ const LEAFLET_CORNER_SELECTOR = '.leaflet-bottom.leaflet-right';
  */
 const PEEK_SHEET_COLLAPSED_HEIGHT = PEEK_HEIGHT.resting;
 
+/** The card's "region · subject" line; it is ellipsised on a narrow card, so the full text is also its title. */
+function calloutSubOf(location) {
+  return [location.regionName, ...subjectWordsOf(location.locationType)].filter(Boolean).join(' · ');
+}
+
 /**
  * The Map tab's PHONE selection card (the docked panel is `MapPlacePanel`; map-place-panel-plan.md). The original callout (map-tab-v2-plan.md §3 P9,
  * `docs/design/map-tab-v2/README.md` §7 "Selection — on the map, not in a popup") — a ring on the
@@ -577,8 +582,8 @@ export default function MapCallout(props) {
           <div className="wf-callout-head">
             <div className="wf-callout-title">
               <b>{location.name}</b>
-              <span className="wf-callout-sub">
-                {[location.regionName, ...subjectWordsOf(location.locationType)].filter(Boolean).join(' · ')}
+              <span className="wf-callout-sub" title={calloutSubOf(location)}>
+                {calloutSubOf(location)}
               </span>
             </div>
             <FavouriteToggle

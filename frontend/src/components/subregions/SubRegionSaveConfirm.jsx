@@ -37,13 +37,13 @@ export default function SubRegionSaveConfirm({
       <dl className="flex flex-col gap-1.5 text-sm" data-testid="sub-region-confirm-changes">
         {adding.length > 0 && (
           <div className="flex gap-4">
-            <dt className="w-20 shrink-0 font-mono text-[11px] uppercase tracking-wider text-plex-text-muted pt-0.5">Adding</dt>
+            <dt className="w-20 shrink-0 font-mono text-meta uppercase tracking-wider text-plex-text-muted pt-0.5">Adding</dt>
             <dd className="text-plex-text">{adding.join(', ')}</dd>
           </div>
         )}
         {removing.length > 0 && (
           <div className="flex gap-4">
-            <dt className="w-20 shrink-0 font-mono text-[11px] uppercase tracking-wider text-plex-text-muted pt-0.5">Removing</dt>
+            <dt className="w-20 shrink-0 font-mono text-meta uppercase tracking-wider text-plex-text-muted pt-0.5">Removing</dt>
             <dd className="text-plex-text">{removing.join(', ')}</dd>
           </div>
         )}

@@ -122,9 +122,6 @@ components/skyeval/SkyEvalView.jsx                  | jsx-font-off-scale   | 5 |
 components/skyeval/VersionCompare.jsx               | jsx-font-off-scale   | 12 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 components/skyeval/parts.jsx                        | jsx-font-off-scale   | 2 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 components/skyeval/parts.jsx                        | jsx-radius-off-token | 2 | U6: Operations arbitrary radii; U6 moves them onto the scale or judges them as drawn data marks
-components/subregions/SubRegionPicker.jsx           | jsx-radius-off-token | 1 | U6: Operations arbitrary radii; U6 moves them onto the scale or judges them as drawn data marks
-components/subregions/SubRegionSaveConfirm.jsx      | jsx-font-off-scale   | 2 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
-components/subregions/SubRegionStepCard.jsx         | jsx-font-off-scale   | 1 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 components/tides/TideStatsPanel.jsx                 | jsx-font-off-scale   | 5 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 components/traveldays/TravelAddPanel.jsx            | jsx-font-off-scale   | 1 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 components/traveldays/TravelDaysCalendar.jsx        | jsx-font-off-scale   | 8 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
@@ -134,6 +131,7 @@ components/traveldays/TravelRangePanel.jsx          | jsx-font-off-scale   | 3 |
 components/users/UserListPane.jsx                   | jsx-font-off-scale   | 4 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 components/users/UserReaderPanel.jsx                | jsx-font-off-scale   | 1 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 components/users/userFormClasses.js                 | jsx-font-off-scale   | 1 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
+index.css                                           | css-font-9           | 23 | principled, the 9px sites: uppercase mono badges (kickers, tags, pills and lane/lens/Coming up labels); the Coming up range pills (.wf-cu-day-range-label and -metres, in a fixed-height column sized for 9px); the spread histogram counts (.wf-hc-hist em, a 1.2k count in a 17px column); the Ask kicker's phone fallback; and the Leaflet attribution (third-party chrome, tested at 9px)
 utils/travelDays.js                                 | jsx-font-off-scale   | 1 | U6: Operations (and its shared utils) still carry arbitrary text sizes; U6 moves them onto the named scale
 utils/travelDays.js                                 | jsx-radius-off-token | 2 | U6: Operations arbitrary radii; U6 moves them onto the scale or judges them as drawn data marks
 components/shared/BrandLockup.jsx                   | jsx-font-off-scale   | 1 | uppercase mono badge: the phone masthead tagline's 9px (sm: and up it is text-kicker); 10px would widen the lockup on a 360px phone

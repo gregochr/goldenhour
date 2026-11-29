@@ -7,10 +7,10 @@ warnings, the best-bet note, the Pro tag and pill, the spot cards, the score bar
 pages read the same six sizes as the stylesheets (10.5, 11.5, 12 and 13.5 px labels moved by up to half a pixel).
 The few inline `fontSize` and `borderRadius` styles outside Operations (the status pill, spot cards, score bars,
 info popover, Pro pill, provisional mark and the map's and sheet's small notes) are Tailwind classes. In the stylesheets
-the last 12 px and 15 px sizes moved to 12.5 and 14 px, and 27 of the 9 px labels that are not uppercase mono badges are now
-10 px; the 9 px uppercase mono badges, the map attribution, the spread histogram counts and the map card's sub-line (which must fit a phone card beside the bookmark) keep 9 px.
+the last 12 px and 15 px sizes moved to 12.5 and 14 px, and 26 of the 9 px labels that are not uppercase mono badges are now
+10 px; the 9 px uppercase mono badges, the map attribution, the Coming up range pills and the spread histogram counts (fixed-fit columns) keep 9 px; the map card's sub-line is 10 px on one ellipsised line.
 
 The controls guard gains four rules (arbitrary `text-[Npx]` under 18 px, arbitrary `rounded-[Npx]`, literal inline
-`fontSize` and `borderRadius`, and off-scale stylesheet font sizes). Operations is not converted yet: its `text-[Npx]` and
+`fontSize` and `borderRadius`, and off-scale stylesheet font sizes), plus a list of every 9 px stylesheet size with its reason. Operations is not converted yet: its `text-[Npx]` and
 `rounded-[Npx]` sites are listed in the guard's allowlist as phase U6, together with remapping Tailwind's own `text-xs`
 and `rounded-md`/`lg`/`xl` onto the scale.

@@ -49,7 +49,7 @@ export default function SubRegionStepCard({
       <div>
         {kicker && (
           <p
-            className="font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-muted mb-1.5"
+            className="font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted mb-1.5"
             data-testid={`${testIdPrefix}-kicker`}
           >
             {kicker}
