@@ -43,6 +43,7 @@ components/data/PanelShell.jsx                     | close-glyph          | 1 | 
 components/guide/GuidePanel.jsx                    | close-glyph          | 1 | U2: close (becomes CloseButton)
 components/map/MapCallout.jsx                      | close-glyph          | 1 | U2: close (becomes CloseButton)
 components/map/MapPeekAsk.jsx                      | close-glyph          | 1 | U2: close (becomes CloseButton)
+components/map/MapPlacePanel.jsx                   | close-glyph          | 1 | U2: close (becomes CloseButton); the docked place panel's close, new in #1996 (its .wf-place-close is sized by the panel's own --side-ctl-h)
 components/map/MapRegionPanel.jsx                  | close-glyph          | 1 | U2: close (becomes CloseButton)
 components/map/MapWindowPanel.jsx                  | close-glyph          | 1 | U2: close (becomes CloseButton)
 components/shared/UndoToast.jsx                    | close-glyph          | 1 | U2: close (becomes CloseButton)
@@ -70,9 +71,9 @@ components/data/Chips.jsx                          | disclosure-glyph     | 4 | 
 components/data/DataGrid.jsx                       | disclosure-glyph     | 4 | U3: sort glyph (▲/▼ header) and disclosure (▾/▸ tree rows)
 components/map/FiltersPopover.jsx                  | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
 components/map/MapBestBetWhy.jsx                   | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/map/MapCallout.jsx                      | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
 components/map/MapLegendPanel.jsx                  | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
 components/map/MapPeekAsk.jsx                      | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
+components/map/MapPlaceBody.jsx                    | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron); moved here from MapCallout.jsx when #1996 split the place card into the docked panel
 components/map/MapRegionPanel.jsx                  | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
 components/map/MapTideStrip.jsx                    | disclosure-glyph     | 2 | U3: disclosure (the "Open ▴" words go with it)
 components/map/MapTopicStrip.jsx                   | disclosure-glyph     | 4 | U3: disclosure (the "Open ▴" words go with it)
@@ -105,8 +106,8 @@ utils/travelDays.js                                | arrow-go             | 2 | 
 components/shared/BrandLockup.jsx                  | css-font-under-9     | 1 | U4: font (sizes under 9px move onto the type tokens)
 index.css                                          | css-font-under-9     | 39 | U4: font (sizes under 9px move onto the type tokens)
 components/NlcSightingBanner.css                   | css-radius-off-token | 3 | U4: radius (radii move onto the radius tokens)
-index.css                                          | css-radius-off-token | 117 | U4: radius (radii move onto the radius tokens)
-index.css                                          | css-pointer-coarse   | 1 | principled: the heat strip's .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it)
+index.css                                          | css-radius-off-token | 120 | U4: radius (radii move onto the radius tokens); +3 are the place panel's var(--side-radius) (9px = --r-ctl), which mapPlacePanelCascade.test.jsx pins, added in #1996
+index.css                                          | css-pointer-coarse   | 2 | principled: the heat strip's .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it); the place panel's pointer: fine and not any-pointer: coarse block (34px targets for a mouse-only laptop, #1996)
 `;
 
 export const ALLOWLIST = parseTable(TABLE);
