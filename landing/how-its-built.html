@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Behind the forecast — PhotoCast</title>
-<meta name="description" content="How PhotoCast's sunrise and sunset forecasts are checked against what the sky actually did, how changes are checked before release, and how your data is looked after.">
+<meta name="description" content="How PhotoCast's sunrise and sunset forecasts are checked against what the sky actually did, how disappointing forecasts are investigated, and how your data is looked after.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -27,7 +27,7 @@
 </div>
 </header>
 <main>
-<div class="phead"><div class="wrap"><div class="eyebrow">Reference</div><h1>Behind<br>the forecast.</h1><p>PhotoCast rates how promising a sunrise or sunset looks. This page explains how those forecasts are checked against what the sky actually did, how changes to the software are checked before they reach the live service, and how your data is looked after.</p><p>It also says where PhotoCast is still improving.</p></div></div>
+<div class="phead"><div class="wrap"><div class="eyebrow">Reference</div><h1>Behind<br>the forecast.</h1><p>How do I know whether PhotoCast is getting its forecasts right? And when it gets them wrong, how can I make them better?</p><p>I regularly revisit past forecasts, compare them with what actually happened and investigate the occasions when the forecast didn't match what happened.</p><p>Here is how I check and improve the forecasts, look after your data and keep PhotoCast running.</p></div></div>
 <div class="doc"><div class="wrap">
 <nav aria-label="Sections">
 <ul>
@@ -42,58 +42,73 @@
 </nav>
 <h2 id="short-version">The short version</h2>
 <ul>
-<li>Every week, a selected set of past sunrises and sunsets is re-rated to see whether the forecasts have shifted. Most are real days whose outcome is known.</li>
-<li>Forecast regression tests check that improving one kind of forecast hasn't made another worse.</li>
-<li>When a forecast disappoints, I go back to the recorded weather for that day to find out why.</li>
-<li>Pro users can record how a sunrise or sunset actually turned out, so the forecasts can be compared with what photographers saw.</li>
-<li>Every change to the software is checked automatically before it can reach the live service, and I decide what is released, and when.</li>
+<li>When a forecast disappoints, I go back to what the weather actually did that day to find out why.</li>
+<li>Every week, a set of past sunrises and sunsets is rated again, to check whether PhotoCast is assessing the same conditions consistently.</li>
+<li>When I improve the forecasts, past cases with known answers check that the change hasn't made them worse somewhere else.</li>
+<li>Pro users can tell me how a sunrise or sunset actually turned out.</li>
+<li>Every change to the software is checked automatically before it reaches the live service, and I decide what is released, and when.</li>
 </ul>
 <h2 id="forecast">Checking the forecast against the sky</h2>
-<p>A forecasting app is only as good as its forecasts, so some of the most important checks aren't about code at all. They test particular, well-understood cases. That is narrower than an overall accuracy figure, and none of these checks produces one, but it shows clearly when something has changed.</p>
-<div class="qa">
+<p>Predicting photographic light is difficult. A relatively small change in the position or height of a bank of cloud can make the difference between a colourful sunrise and a grey morning.</p>
+<p>To improve PhotoCast, I need to understand not only when its forecasts are right, but also why they sometimes get it wrong.</p>
+<p>I use past sunrises and sunsets, recorded weather conditions and feedback from photographers to help me do that.</p>
+<div class="qa" id="when-wrong">
+<h3>When a forecast gets it wrong</h3>
+<p>If PhotoCast suggests a promising sunrise and the morning turns out to be grey, I want to understand why.</p>
+<p>Was the underlying weather forecast inaccurate? Did PhotoCast misjudge the effect of a particular layer of cloud? Was there something else in the atmospheric conditions that it hadn't properly accounted for?</p>
+<p>I go back to a reconstruction of the day's weather, built from the available observations and a weather model, and compare it with the forecast PhotoCast was working from.</p>
+<p>That helps me investigate where things went wrong and whether a change to the way PhotoCast assesses the sky could improve future forecasts.</p>
+<p>Not every disappointing forecast means something needs fixing. But each investigation is an opportunity to learn more about the conditions that make for good photographic light.</p>
+</div>
+<div class="qa" id="sky-check">
 <h3>A weekly sky check</h3>
-<p>Every week PhotoCast re-rates a selected set of past mornings and evenings, using the same rating process as the live forecasts. Most are real days whose conditions and outcome are already known; two are constructed to test particular situations. Each case has an expected range of ratings rather than a single score, because a sky forecast is a judgement.</p>
-<p>Each case is rated eight times. The AI model doesn't give exactly the same answer every time, so repeating the question shows whether a rating is steady or wandering between, say, two and four stars. The results are recorded and charted over time. That reveals drift: a change in the ratings when the model, or the way it behaves, changes.</p>
-<p>The weekly run records results rather than blocking anything; I review the trend. When I run the same check by hand, every one of the eight ratings has to fall within the expected range for a case to pass. A different AI model is checked against these same cases before it is used for live forecasts, and a change to how the sky is assessed waits for this check before it is accepted.</p>
+<p>Every week, PhotoCast rates a fixed set of past mornings and evenings again, in the same way as the live forecasts. Most are real days: some turned out well, some disappointed, and I know how each one looked. Two are specifically designed to test particular weather conditions.</p>
+<p>The check uses the weather forecast exactly as PhotoCast received it at the time, not what the weather went on to do. Because the real days are known, they make useful references: each case has a range of ratings it ought to fall within, mostly drawn from how the day looked. It's a range rather than a single score, because a sky forecast is a judgement.</p>
+<p>Each case is rated eight times. Repeating the assessment eight times helps me see how consistently PhotoCast rates the same conditions.</p>
+<p>The results are charted week by week, so I can see if the ratings start to move when nothing in PhotoCast has changed, for example when an AI model behaves differently. Before a different AI model is used for live forecasts, and before a change to how the sky is assessed is accepted, it goes through the same cases. When I run the check by hand, a case passes only if all eight ratings fall within its range.</p>
 </div>
-<div class="qa">
-<h3>Forecast regression tests</h3>
-<p>Improving one kind of forecast can quietly make another worse. Regression tests check that a change hasn't made previously assessed cases worse. A larger set of real cases covers the full sunrise and sunset rating, the mist and night-sky forecasts, and Ask PhotoCast's answers. For the sunrise and sunset ratings, each expected answer comes from what was actually observed on the day; for Ask PhotoCast, the expected answers set out what a good reply to a fixed set of forecasts should say.</p>
-<p>A short version runs before a change to the forecast's instructions is accepted. The full set is run by hand, because each run uses paid AI requests.</p>
-<p>Only I change those expected answers. The AI tools that work on the code are instructed never to edit them, so a change can't pass by moving the goalposts.</p>
+<div class="qa" id="no-going-backwards">
+<h3>Making improvements without going backwards</h3>
+<p>Improving one kind of forecast can quietly make another worse, so proposed improvements are checked against previous forecasts, including successful ones.</p>
+<p>To catch problems like that, the same past sunrises and sunsets used in the weekly check can be run as a test of a proposed change, alongside a set of questions to Ask PhotoCast with agreed answers. A short version runs before a change to the forecast's instructions is accepted, and I run the full set by hand, because each run uses paid AI requests.</p>
+<p>Only I change those expected answers. The AI tools that help write the code are instructed never to touch them, so a change can't pass by moving the goalposts.</p>
 </div>
-<div class="qa">
-<h3>When a forecast disappoints</h3>
-<p>When a forecast turns out wrong, I look back at that day. Reconstructing the weather from the available observations helps me understand whether the underlying weather forecast was inaccurate, whether PhotoCast misinterpreted the conditions, or whether something else contributed.</p>
-<p>Sometimes that leads to a change in how the forecast is worked out. Sometimes the evidence suggests that a change wouldn't help.</p>
+<div class="qa" id="copt-hill">
+<h3>A disappointing sunset at Copt Hill</h3>
+<p>A November sunset at Copt Hill didn't live up to PhotoCast's forecast.</p>
+<p>I investigated whether changing the way PhotoCast assesses cloud conditions would have helped. The proposed change was meant to give evenings like that one a lower rating, but it would also have marked down the successful Hadrian's Wall sunrise featured on <a href="index.html#field">the home page</a>.</p>
+<p>I decided against making the change.</p>
+<p>When a reconstruction of the Copt Hill evening became available, it pointed to a different explanation: the underlying weather forecast had missed a layer of low cloud.</p>
+<p>Changing PhotoCast's interpretation of the forecast wouldn't have addressed that problem.</p>
+<p>It's a useful example of why I investigate disappointing forecasts and check proposed improvements against previous ones.</p>
 </div>
-<div class="qa">
-<h3>Your ratings</h3>
-<p>Pro users can record how a past sunrise or sunset actually turned out, using "How was it?" on the map. Those ratings are compared with what PhotoCast forecast. Your feedback helps identify forecasts that were too optimistic or too cautious and provides evidence for future improvements. A rating doesn't change the forecasts by itself.</p>
+<div class="qa" id="what-did-you-see">
+<h3>What did you see?</h3>
+<p>If you're a Pro user, you can tell me how a past sunrise or sunset actually turned out, using "How was it?" on the map: one to five stars, or "Didn't see it". I'd like to hear about the good mornings as well as the disappointing ones.</p>
+<p>Your ratings sit alongside what PhotoCast forecast, and help show where it tends to be too hopeful or too cautious. They don't change a forecast by themselves. They're useful, but they come from the occasions photographers choose to report, so they don't represent every forecast.</p>
 </div>
 <h2 id="changes">How a change is made</h2>
-<p>I build PhotoCast with help from AI tools, drawing on more than 25 years of software engineering experience. Those tools help with planning, writing code and reviewing changes; I decide what is built and what is released.</p>
-<ol>
-<li><b>A plan.</b> Larger features start as a written plan that sets out what will change and why; smaller fixes start from a shorter brief. Before any code is written, reviewers are asked to challenge the assumptions, look for missing cases and identify what could go wrong.</li>
-<li><b>The code is written separately.</b> A different AI model writes the code from the plan, in its own isolated copy of the project, and has to get the checks passing before the change is put forward.</li>
-<li><b>Separate reviews.</b> The AI that planned the change reviews the result, and the change is then reviewed by an AI reviewer from a different company. Different models can still miss the same problem, so these reviews add to the automated checks rather than replace them.</li>
-<li><b>Automated checks.</b> The tests and checks run whenever a code change is proposed, and a change can't be merged while a required check is failing.</li>
-<li><b>I decide what is released.</b> I judge the results in use and choose when a version is released, usually after the changes have been used for real.</li>
-</ol>
+<p>PhotoCast changes often, as I improve the forecasts and add features. A small mistake in one place can show up somewhere unexpected, so every change is checked before it reaches you.</p>
+<ul>
+<li><b>I decide what gets built.</b> Larger changes start as a written plan, which is challenged before any code is written.</li>
+<li><b>AI tools help write and review the code.</b> I build PhotoCast with their help, drawing on more than 25 years of software engineering experience. Their work goes through the automated checks, and is reviewed again before it's accepted.</li>
+<li><b>Nothing is accepted while a required check is failing.</b></li>
+<li><b>I choose when a new version is released,</b> usually after using the changes myself.</li>
+</ul>
 <div class="qa">
 <h3>From release to the live service</h3>
-<p>Every change is recorded, and each release is marked with a version number that the app displays, so it's always clear which version is running. A release runs the full checks again, backs up the database, deploys the new version and checks that it came up healthy. If a step fails before the new version starts, the deployment stops; if a check fails afterwards, I'm told straight away.</p>
+<p>Each release has a version number, which the app shows, so it's always clear what's running. Your data is backed up just before a release, and once the new version is running it's checked to make sure it came up healthy. If something fails before the new version starts, the release stops; if a check fails afterwards, I'm told straight away.</p>
 <p>This website is published separately and isn't part of that release.</p>
 </div>
 <h2 id="checks">The automated checks</h2>
 <ul>
-<li><b>Tests.</b> More than 32,000 automated tests cover the server and the app: the forecasting rules, the maps and planning screens, the tide and aurora logic, and the small details such as which day "today" is in the UK when the server runs on a different clock. They run whenever a code change is proposed.</li>
-<li><b>Tests that are tested.</b> It's possible to write tests that pass whatever the code does. So every part of the code must be exercised by the tests to a strict minimum, every change must be tested too, and once a week small faults are deliberately planted in the code to check that the tests notice them.</li>
-<li><b>In a real browser.</b> A short set of tests opens the app in a real browser, signs in and opens the main screens, and fails if anything goes wrong on the page. A change can't be merged, or released, until it passes.</li>
-<li><b>The services PhotoCast relies on.</b> Saved responses from the weather, space-weather, postcode, routing and light-pollution services check that PhotoCast reads them correctly. They can't detect a provider changing its live service.</li>
-<li><b>A test database.</b> Changes to how data is stored are tested against the same database software as the live service before they can be merged.</li>
-<li><b>Accessibility.</b> The app's code is checked for some common accessibility problems; that helps, but it doesn't establish that the app is fully accessible.</li>
+<li><b>Tests.</b> More than 32,000 automated tests cover the forecasting rules, the maps and planning screens, and the tide and aurora logic. They run whenever the software is changed.</li>
+<li><b>In a real browser.</b> A short set of tests opens the app in a real browser, signs in and visits the main screens. A change can't be accepted, or released, until it passes.</li>
+<li><b>Information from other services.</b> Saved responses from the weather, space-weather and other services PhotoCast relies on check that it reads their information correctly. They can't tell me if a provider changes its live service.</li>
+<li><b>Accessibility.</b> The app is checked for some common accessibility problems. That helps, but it doesn't show that the app is fully accessible.</li>
+<li><b>Checking the tests.</b> A test can pass whatever the software does, so the tests are held to a high standard: almost all of the code must be exercised by them, and once a week small faults are deliberately planted to check that the tests notice.</li>
 </ul>
+<p>The <a href="engineering.html#gates">engineering page</a> explains these checks in detail.</p>
 <h2 id="security">Security and your data</h2>
 <ul>
 <li>Personal information, such as your home postcode and settings, is never stored in the shared caches that speed up forecasts for everyone, and a test checks that it stays out.</li>
@@ -106,11 +121,11 @@
 <p>PhotoCast also uses AI within the service, to assess conditions, write its explanations and answer Ask PhotoCast questions. The <a href="faq.html#data">FAQ</a> and the <a href="privacy.html">Privacy notice</a> explain that, including what is sent to the AI provider, and what PhotoCast stores and why.</p>
 <h2 id="running">Keeping it running</h2>
 <ul>
-<li><b>When a source fails.</b> If a weather or tide service is slow or unavailable, PhotoCast retries, then backs off rather than repeatedly sending requests. A location that fails three forecast runs in a row, while similar places get through, is switched off and I'm alerted, so it doesn't hold up the rest. If many places fail at once, which points to a wider problem, none is switched off and I'm alerted instead.</li>
+<li><b>When a source fails.</b> If a weather or tide service is slow or unavailable, PhotoCast tries again, then backs off. A place whose forecasts keep failing while others get through is set aside so it doesn't hold up the rest, and I'm alerted. If many places fail at once, which points to a wider problem, I'm alerted instead.</li>
 <li><b>A watchdog.</b> If a forecast run doesn't start on time, or hasn't finished as sunrise or sunset approaches, an email alert is sent.</li>
 <li><b>Daily health checks.</b> Every day, automated checks look at the server's own services and confirm that the public app can be reached from outside. The same checks run after every release.</li>
-<li><b>Backups that are tested.</b> The database is backed up every night. Every morning the latest backup is restored into a separate scratch database and checked, because a backup is only useful if it can be restored. A further backup is taken just before each release.</li>
-<li><b>A way back.</b> If a release goes wrong, there is a procedure to return to the previous version. It also restores the database to how it was before the release, so anything recorded since would be lost. Fixing forward is usually better; rollback is the last resort.</li>
+<li><b>Backups that are tested.</b> Your data is backed up every night. Every morning the latest backup is restored into a separate, temporary copy and checked, because a backup is only useful if it can be restored. Another backup is taken just before each release.</li>
+<li><b>A way back.</b> If a release goes wrong, there is a procedure to return to the previous version. It also returns your data to how it was before the release, so anything recorded since would be lost. Fixing the problem in a new release is usually better; going back is the last resort.</li>
 </ul>
 <h2 id="improving">Where it's still improving</h2>
 <p>Being honest about the gaps is part of the same standard.</p>

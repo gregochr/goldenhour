@@ -54,7 +54,7 @@ describe('landing masthead menu', () => {
   it('points every home page section-bar link at a section that exists', () => {
     const doc = dom(pages.find((p) => p.rel === 'index.html').html);
     const hrefs = [...doc.querySelectorAll('nav.secbar a')].map((a) => a.getAttribute('href').slice(1));
-    expect(hrefs).toEqual(['plan', 'field', 'features', 'pricing', 'faq']);
+    expect(hrefs).toEqual(['plan', 'field', 'checking', 'features', 'pricing', 'faq']);
     hrefs.forEach((id) => expect(doc.getElementById(id), id).not.toBeNull());
   });
 });
