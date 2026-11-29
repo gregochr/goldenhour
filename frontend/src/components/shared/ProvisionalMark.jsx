@@ -21,19 +21,11 @@ export default function ProvisionalMark({ title = 'Provisional — lower-confide
       title={title}
       aria-label={title}
       role="img"
-      className={`inline-flex items-center ${className}`}
-      style={{ lineHeight: 1 }}
+      className={`inline-flex items-center leading-none ${className}`}
     >
       <span
         aria-hidden="true"
-        style={{
-          width: '5px',
-          height: '5px',
-          borderRadius: '50%',
-          border: '1px solid var(--color-plex-text-muted)',
-          background: 'transparent',
-          display: 'inline-block',
-        }}
+        className="inline-block size-[5px] rounded-full border border-plex-text-muted bg-transparent"
       />
     </span>
   );

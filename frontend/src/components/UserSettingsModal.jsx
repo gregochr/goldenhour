@@ -1084,7 +1084,7 @@ export default function UserSettingsModal({
             {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
           {!isPro && (
-            <p className="text-center text-plex-text-secondary text-[13px]">
+            <p className="text-center text-plex-text-secondary text-ctl">
               Your postcode sets your light times. Pro accounts also get drive times from home.
             </p>
           )}

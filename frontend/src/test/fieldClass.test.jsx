@@ -240,10 +240,10 @@ describe('the auth screens use status tokens, not raw colours', () => {
     expect(text).not.toMatch(/\b(?:text|border|bg)-(?:red|green|amber)-\d{3}\b/);
     if (file.endsWith('/PostcodeCapture.jsx')) {
       // The one deliberate exception (login-registration plan §2 #6): the postcode printed beneath
-      // the place name in the confirmation row is mono 11px in muted ink, as the spec draws it. It is
+      // the place name in the confirmation row is mono 11px (text-meta) in muted ink, as the spec draws it. It is
       // a value, not helper text; every hint in the file is secondary ink.
       expect(text.match(/text-plex-text-muted/g)).toHaveLength(1);
-      expect(text).toMatch(/font-mono text-\[11px\] tracking-\[0\.06em\] text-plex-text-muted/);
+      expect(text).toMatch(/font-mono text-meta tracking-\[0\.06em\] text-plex-text-muted/);
     } else {
       expect(text).not.toMatch(/text-plex-text-muted/);
     }

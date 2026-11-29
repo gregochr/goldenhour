@@ -8594,8 +8594,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                   // desktop/tablet render's class list is exactly what it was before this phase.
                   className={`absolute bottom-2 z-[1100] bg-plex-surface/80 backdrop-blur-sm
                     text-plex-text-secondary rounded-full px-3 py-1 border border-plex-border/30 wf-map-scored-legend
-                    ${isMobile && toastGone ? 'wf-map-scored-legend-gone' : ''}`}
-                  style={{ fontSize: '11px' }}
+                    text-meta ${isMobile && toastGone ? 'wf-map-scored-legend-gone' : ''}`}
                   // Once faded, a screen-reader user has no reason to keep hearing a toast the
                   // sighted reader can no longer see — `aria-hidden` only once `wf-map-scored-
                   // legend-gone` is actually applied, never merely because the timer fired on a

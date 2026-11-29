@@ -12,6 +12,12 @@ export const LABEL_PREFIXES = ['Close ', 'Dismiss '];
 /** The radius values the standard allows (C7). */
 const RADIUS_OK = /^(0|0px|4px|9px|12px|999px|50%|var\(--r-[a-z-]+\)|inherit|initial|unset)$/;
 const MIN_FONT_PX = 9;
+/** Sizes of 18px and over are display type (Newsreader headings, the brand lockup) and are not on the scale. */
+const DISPLAY_FONT_PX = 18;
+/** The type scale in px (C7: --fs-kicker 10 ... --fs-title 16, plus the 9px of an uppercase mono badge). */
+const FONT_SCALE_PX = [9, 10, 11, 12.5, 13, 14, 16];
+/** The radius scale in px for a literal inline `borderRadius` (C7: --r-badge 4, --r-ctl 9, --r-panel 12). */
+const RADIUS_SCALE_PX = [4, 9, 12];
 
 function bump(counts, rule, by = 1) {
   if (by > 0) counts[rule] = (counts[rule] || 0) + by;
@@ -30,6 +36,66 @@ function tinyTailwindSizes(text) {
     if (Number.parseFloat(m[1]) < MIN_FONT_PX) n += 1;
   }
   return n;
+}
+
+/** px for a length written in px, rem or em (1rem = 1em = 16px: a component's own size is meant, not a relative one). */
+function lengthPx(number, unit) {
+  const n = Number.parseFloat(number);
+  return unit === 'px' ? n : n * 16;
+}
+
+/**
+ * Tailwind arbitrary text sizes under the display floor, e.g. `text-[13px]`, `text-[0.8rem]` or `text-[length:13px]`:
+ * the scale has names now (`text-ctl`).
+ */
+function offScaleTailwindSizes(text) {
+  let n = 0;
+  for (const m of text.matchAll(/(?<![\w-])text-\[(?:length:)?(\d+(?:\.\d+)?|\.\d+)(px|rem|em)\]/g)) {
+    if (lengthPx(m[1], m[2]) < DISPLAY_FONT_PX) n += 1;
+  }
+  return n;
+}
+
+/** Tailwind arbitrary radii in px, rem or em, e.g. `rounded-[10px]`, `rounded-t-[0.5rem]`: use `rounded-ctl` etc. */
+function arbitraryPxRadii(text) {
+  return [...text.matchAll(/(?<![\w-])rounded(?:-[trblsexy]{1,2})?-\[(?:length:)?\d+(?:\.\d+)?(?:px|rem|em)\]/g)].length;
+}
+
+/** Reads a literal value node as {px} / {text}; null when the value is not a plain literal (it is dynamic). */
+function literalValue(node) {
+  if (!node) return null;
+  if (node.type === 'Literal' && (typeof node.value === 'string' || typeof node.value === 'number')) {
+    return { value: node.value };
+  }
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+    return { value: node.quasis[0].value.cooked };
+  }
+  return null;
+}
+
+/** Every literal a property value can take: both branches of a ternary or logical expression, a template with no holes. */
+function literalsOf(node) {
+  if (!node) return [];
+  if (node.type === 'ConditionalExpression') return [...literalsOf(node.consequent), ...literalsOf(node.alternate)];
+  if (node.type === 'LogicalExpression') return [...literalsOf(node.left), ...literalsOf(node.right)];
+  const lit = literalValue(node);
+  return lit ? [lit] : [];
+}
+
+function pxValue(value) {
+  if (typeof value === 'number') return value;
+  const m = /^(\d+(?:\.\d+)?|\.\d+)(px|rem|em)?$/.exec(String(value).trim());
+  return m ? lengthPx(m[1], m[2] || 'px') : null;
+}
+
+function inlineSizeIsOffScale(key, value) {
+  const text = String(value).trim();
+  if (/^(inherit|initial|unset|0)$/.test(text) || /^var\(--(fs|r)-[a-z-]+\)$/.test(text)) return false;
+  if (key === 'borderRadius' && /^(50%|999px)$/.test(text)) return false;
+  const px = pxValue(value);
+  if (px === null) return true;
+  if (key === 'fontSize') return !FONT_SCALE_PX.includes(px);
+  return !RADIUS_SCALE_PX.includes(px) && px !== 0;
 }
 
 /**
@@ -79,10 +145,21 @@ function walk(node, ancestors, counts) {
       inButton: inButton && inContainer, wholeNode: true, sole: inContainer && isSoleChild(ancestors),
     });
     bump(counts, 'css-font-under-9', tinyTailwindSizes(node.value));
+    bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(node.value));
+    bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(node.value));
   } else if (node.type === 'TemplateElement') {
     const cooked = node.value.cooked ?? '';
     checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
     bump(counts, 'css-font-under-9', tinyTailwindSizes(cooked));
+    bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(cooked));
+    bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(cooked));
+  } else if (node.type === 'Property' && !node.computed) {
+    const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
+    if (key === 'fontSize' || key === 'borderRadius') {
+      for (const lit of literalsOf(node.value)) {
+        if (inlineSizeIsOffScale(key, lit.value)) bump(counts, 'jsx-inline-size');
+      }
+    }
   } else if (node.type === 'JSXOpeningElement' && elementName(node) === 'CloseButton') {
     const label = node.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'label');
     const text = label ? literalPrefix(label.value) : null;
@@ -126,9 +203,52 @@ function pxOf(value) {
   return rem ? Number.parseFloat(rem[1]) * 16 : null;
 }
 
+/** `value` with every `var( ... )` group (balanced parentheses) replaced by a space; linear, no backtracking. */
+function stripVarGroups(value) {
+  let out = '';
+  let i = 0;
+  while (i < value.length) {
+    if (value.startsWith('var(', i)) {
+      let depth = 0;
+      let j = i + 3;
+      for (; j < value.length; j += 1) {
+        if (value[j] === '(') depth += 1;
+        else if (value[j] === ')' && --depth === 0) break;
+      }
+      out += ' ';
+      i = j + 1;
+    } else {
+      out += value[i];
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/** The px size of a font declaration's value, ignoring `var(--x, fallback)` groups; null when none is left. */
+function fontPxOutsideVar(value) {
+  const bare = stripVarGroups(value);
+  return /calc\(|clamp\(|min\(|max\(/.test(bare) ? null : pxOf(bare);
+}
+
+/** The px fallbacks of `var(--x, 10.5px)` reads in a font declaration (the fallbacks are on the scale too). */
+function fontVarFallbackPx(value) {
+  const sizes = [];
+  for (const m of value.matchAll(/var\(\s*--[\w-]+\s*,([^()]*)\)/g)) {
+    const fallback = m[1].trim();
+    const px = pxOf(fallback);
+    if (px !== null && !/calc\(/.test(fallback)) sizes.push(px);
+  }
+  return sizes;
+}
+
+function isOffScalePx(px) {
+  return px < DISPLAY_FONT_PX && !FONT_SCALE_PX.includes(px);
+}
+
 /**
- * Counts CSS violations in one stylesheet: `font-size` (or `font:` shorthand) under 9px, `border-radius` values off
- * the token set, and `@media (pointer: coarse)` blocks.
+ * Counts CSS violations in one stylesheet: `font-size` (or `font:` shorthand) under 9px or off the type scale,
+ * `border-radius` values off the token set, and `@media (pointer: coarse)` blocks.
  *
  * @param {string} css
  * @returns {Object<string, number>}
@@ -139,10 +259,19 @@ export function scanCss(css) {
   for (const m of text.matchAll(/(?<![-\w])font-size\s*:\s*([^;}]+)/g)) {
     const size = pxOf(m[1]);
     if (size !== null && size < MIN_FONT_PX) bump(counts, 'css-font-under-9');
+    const bare = fontPxOutsideVar(m[1]);
+    if (bare !== null && isOffScalePx(bare)) bump(counts, 'css-font-off-scale');
+    bump(counts, 'css-font-off-scale', fontVarFallbackPx(m[1]).filter(isOffScalePx).length);
+    // 9px is on the scale for uppercase mono badges only; every site is listed and reasoned in the allowlist.
+    if (/(?<![\d.])9px/.test(m[1])) bump(counts, 'css-font-9');
   }
   for (const m of text.matchAll(/(?<![-\w])font\s*:\s*([^;}]+)/g)) {
     const size = pxOf(m[1]);
     if (size !== null && size < MIN_FONT_PX) bump(counts, 'css-font-under-9');
+    const bare = fontPxOutsideVar(m[1]);
+    if (bare !== null && isOffScalePx(bare)) bump(counts, 'css-font-off-scale');
+    bump(counts, 'css-font-off-scale', fontVarFallbackPx(m[1]).filter(isOffScalePx).length);
+    if (/(?<![\d.])9px/.test(m[1])) bump(counts, 'css-font-9');
   }
   for (const m of text.matchAll(/(?<![-\w])border-radius\s*:\s*([^;}]+)/g)) {
     const parts = m[1].replace(/!important/g, '').match(/var\([^)]*\)|calc\([^)]*\)|[^\s/]+/g) || [];

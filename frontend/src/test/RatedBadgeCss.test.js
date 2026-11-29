@@ -30,10 +30,10 @@ describe('.wf-rated-badge', () => {
     expect(body).not.toBeNull();
   });
 
-  it('is the prototype\'s .pin .mine: mono 9px / 700, gold on #0e0b09, 1px border, radius 6, padding 0 3px, line-height 14px', () => {
+  it('is the prototype\'s .pin .mine, on the type scale: mono 10px / 700, gold on #0e0b09, 1px border, radius 6, padding 0 3px, line-height 14px', () => {
     expect(decl(body, 'position')).toBe('absolute');
     expect(decl(body, 'font-family')).toBe('var(--font-mono)');
-    expect(decl(body, 'font-size')).toBe('9px');
+    expect(decl(body, 'font-size')).toBe('10px');
     expect(decl(body, 'font-weight')).toBe('700');
     expect(decl(body, 'color')).toBe('var(--color-star)');
     expect(decl(body, 'background')).toBe('#0e0b09');

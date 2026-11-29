@@ -68,9 +68,9 @@ function WarningRegion({ id, warning, metOfficeUrl }) {
       data-testid="map-warning-region"
       className="wf-warning-region flex max-h-[300px] flex-col gap-2 overflow-y-auto border-t border-plex-border bg-plex-surface px-2.5 pb-2.5 pt-2 max-sm:max-h-[44vh]"
     >
-      {full && <p data-testid="map-warning-full-validity" className="font-mono text-[11px] text-plex-text-secondary">{full}</p>}
+      {full && <p data-testid="map-warning-full-validity" className="font-mono text-meta text-plex-text-secondary">{full}</p>}
       <WarningDetail warning={warning} showChip={false} bare showValidity={false} />
-      <div className="flex flex-col gap-1 text-[12.5px]">
+      <div className="flex flex-col gap-1 text-row">
         <a
           data-testid="map-warning-source-link"
           className="underline"
@@ -187,7 +187,7 @@ export default function MapWarningChips({
                       <span
                         data-testid="map-warning-validity"
                         aria-hidden="true"
-                        className="whitespace-nowrap font-mono text-[11px] text-plex-text"
+                        className="whitespace-nowrap font-mono text-meta text-plex-text"
                       >
                         {validity}
                       </span>
@@ -206,7 +206,7 @@ export default function MapWarningChips({
         <button
           type="button"
           data-testid="map-warning-more"
-          className="w-full border-t border-plex-border px-2 py-1.5 text-left font-mono text-[11px] text-plex-text-secondary hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
+          className="w-full border-t border-plex-border px-2 py-1.5 text-left font-mono text-meta text-plex-text-secondary hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
           onClick={() => setShowAll(true)}
         >
           {`+${extra} more warning${extra === 1 ? '' : 's'}`}
@@ -219,7 +219,7 @@ export default function MapWarningChips({
     <div className="pointer-events-none w-[24rem] min-w-full max-w-full" data-testid="wf-map-warnings-row">
       <div
         data-testid="wf-map-warnings"
-        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-[10px] border border-plex-border-light bg-plex-surface/90"
+        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-plex-border-light bg-plex-surface/90"
       >
         {strip}
       </div>
