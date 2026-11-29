@@ -9831,6 +9831,21 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     --side-row-h: 36px;
     --side-ctl-h: 34px;
   }
+  /* The Ask dock reads the same scale (map-place-panel-plan.md P3, K6): ONLY properties are set here, so the rules that
+     read them (written once, with today's phone value as the fallback) carry no media query of their own. A touchscreen
+     laptop (`any-pointer: coarse`) and the phone sheet leave them unset, so they keep 16px fields and 44px targets. */
+  .wf-ask-dock[data-band] {
+    --side-k: 10px;
+    --side-k-w: 600;
+    --side-k-ls: 0.1em;
+    --side-val: 11px;
+    --side-row: 13px;
+    --side-row-h: 36px;
+    --side-prose: 14px;
+    --side-prose-lh: 1.5;
+    --side-ctl-h: 34px;
+    --side-radius: 9px;
+  }
 }
 .wf-place-head {
   flex: none;
@@ -13654,8 +13669,9 @@ div.wf-lane { cursor: default; }
 .wf-ask-k {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: .12em;
+  font-size: var(--side-k, 9px);
+  font-weight: var(--side-k-w, inherit);
+  letter-spacing: var(--side-k-ls, .12em);
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
 }
@@ -13678,7 +13694,7 @@ div.wf-lane { cursor: default; }
   border: 1px solid var(--color-plex-border-light);
   background: var(--color-plex-surface);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--side-val, 10.5px);
   color: var(--color-plex-text-secondary);
   min-width: 0;
   overflow-wrap: anywhere;
@@ -13780,7 +13796,7 @@ div.wf-lane { cursor: default; }
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--side-row-h, 44px);
   /* Horizontal padding so the inset focus ring and the hover tint sit AROUND the text, not over its
      first and last pixels (the design's row has neither state). */
   padding: 0 6px;
@@ -13789,7 +13805,7 @@ div.wf-lane { cursor: default; }
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--side-row, 14px);
   text-align: left;
   cursor: pointer;
 }
@@ -13946,7 +13962,7 @@ div.wf-lane { cursor: default; }
   min-width: 0;
 }
 .wf-ask-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.wf-ask-nm { min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.wf-ask-nm { min-width: 0; font-size: var(--side-row, 15px); font-weight: 600; overflow-wrap: anywhere; }
 .wf-ask-sc {
   margin-left: auto;
   flex: none;
@@ -14030,8 +14046,8 @@ div.wf-lane { cursor: default; }
 .wf-ask-tide[data-tier="miss"] { color: var(--color-plex-text-secondary); }
 .wf-ask-tide-wave { flex: none; }
 .wf-ask-why {
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--side-prose, 13px);
+  line-height: var(--side-prose-lh, 1.45);
   color: var(--color-plex-text-secondary);
   text-wrap: pretty;
   overflow-wrap: anywhere;
@@ -14057,9 +14073,9 @@ div.wf-lane { cursor: default; }
 .wf-ask-evc[data-channel="snow"] { --wf-ask-c: var(--color-badge-snow); }
 .wf-ask-evc-k {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--side-k, 10px);
   font-weight: 600;
-  letter-spacing: .11em;
+  letter-spacing: var(--side-k-ls, .11em);
   text-transform: uppercase;
   color: var(--wf-ask-c);
 }
@@ -14076,8 +14092,8 @@ div.wf-lane { cursor: default; }
   color: var(--color-plex-text-secondary);
 }
 .wf-ask-evc-why {
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--side-prose, 13px);
+  line-height: var(--side-prose-lh, 1.45);
   color: var(--color-plex-text-secondary);
   text-wrap: pretty;
   overflow-wrap: anywhere;
@@ -14111,13 +14127,13 @@ div.wf-lane { cursor: default; }
 }
 .wf-ask-cant-k {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--side-k, 10px);
   font-weight: 600;
-  letter-spacing: .11em;
+  letter-spacing: var(--side-k-ls, .11em);
   text-transform: uppercase;
   color: var(--color-plex-text-secondary);
 }
-.wf-ask-cant-t { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.wf-ask-cant-t { font-size: var(--side-prose, 14px); line-height: var(--side-prose-lh, 1.45); overflow-wrap: anywhere; }
 .wf-ask-cant-m {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -14277,7 +14293,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   padding: 0 6px 0 11px;
   border-radius: 9px;
   background: var(--color-plex-surface);
-  border: 1px solid rgba(201, 162, 75, .45);
+  border: 1px solid rgba(201, 162, 75, .6);
   text-align: left;
   cursor: pointer;
 }
@@ -14392,9 +14408,9 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-ask-in-field {
   flex: 1;
   min-width: 0;
-  height: 44px;
+  height: var(--side-ctl-h, 44px);
   padding: 0 12px;
-  border-radius: 12px;
+  border-radius: var(--side-radius, 12px);
   background: var(--color-plex-surface);
   /* The only thing that says where to type, so it clears 3:1 on the sheet (SC 1.4.11): the bone ink
      at .4 measures 3.3:1 on the surface, where `--color-plex-border-light` measures 1.6:1. */
@@ -14403,6 +14419,16 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   font-size: 16px;
 }
 .wf-ask-in-field::placeholder { color: var(--color-plex-text-secondary); }
+/* The dock's field (and the masthead's `.wf-askf`) draw their edge in the gold at .6: 3.42:1 on the surface, 3.71:1 on
+   the page, where the bone at .4 is the sheet's. Scoped to the dock because the field is shared with the phone sheet and
+   the map peek. A locked field keeps its dashed, quiet edge. The size is `--side-row` (13px on a laptop with a mouse,
+   16px otherwise: iOS zooms on anything smaller, so the base rule above stays 16px). */
+.wf-ask-dock[data-band] .wf-ask-in-field {
+  font-size: var(--side-row, 16px);
+}
+.wf-ask-dock[data-band] .wf-ask-in-field:not([aria-disabled="true"]) {
+  border-color: rgba(201, 162, 75, .6);
+}
 .wf-ask-in-field:focus-visible {
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 1px;
@@ -14417,13 +14443,13 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 }
 .wf-ask-in-go {
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: var(--side-ctl-h, 44px);
+  height: var(--side-ctl-h, 44px);
+  border-radius: var(--side-radius, 12px);
   background: rgba(201, 162, 75, .18);
   border: 1px solid rgba(201, 162, 75, .5);
   color: var(--color-segment-active);
-  font-size: 16px;
+  font-size: var(--side-row, 16px);
   cursor: pointer;
 }
 .wf-ask-in-go[aria-disabled="true"] { opacity: .5; cursor: default; }
@@ -14444,7 +14470,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
    tall so it is an easy target at the foot of a long scroll. */
 .wf-ask-clear {
   align-self: flex-start;
-  min-height: 44px;
+  min-height: var(--side-ctl-h, 44px);
   padding: 0 4px;
   background: none;
   border: 0;
@@ -14463,7 +14489,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 
 /* "Show on map ›" — a control in a pick card's own row (`.pk .act button`). */
 .wf-ask-act {
-  min-height: 34px;
+  min-height: var(--side-ctl-h, 34px);
   padding: 0 10px;
   border-radius: 8px;
   border: 1px solid var(--color-plex-border-light);
@@ -14581,15 +14607,15 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 }
 .wf-ask-dock-t {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--side-k, 10px);
   font-weight: 600;
-  letter-spacing: .12em;
+  letter-spacing: var(--side-k-ls, .12em);
   text-transform: uppercase;
   color: var(--color-home);
 }
 .wf-ask-dock-ctx {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--side-val, 10px);
   color: var(--color-plex-text-secondary);
 }
 .wf-ask-dock-x {
@@ -15127,8 +15153,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 /* The note is the slot's own served reading, in the card's `why` voice. */
 .wf-ask-why2 {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--side-prose, 13px);
+  line-height: var(--side-prose-lh, 1.45);
   color: var(--color-plex-text-secondary);
   text-wrap: pretty;
   overflow-wrap: anywhere;
