@@ -18,19 +18,6 @@ import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { WindowWarningsBody, WHAT_SHOULD_I_DO_URL } from '../components/WindowWarningsBody.jsx';
 import { ATTRIBUTION, METOFFICE_URL, response, warning } from './warningsFixture.js';
 
-const CARD = {
-  key: '2026-08-14:SUNSET',
-  date: '2026-08-14',
-  eventIso: '2026-08-14T19:00:00',
-  warningIds: [],
-  placeIds: [7],
-  warningPlaceCounts: [
-    { warningId: 'amber-snow', regionName: 'Northumberland', covered: 4, total: 12 },
-    { warningId: 'amber-snow', regionName: 'The Lakes', covered: 2, total: 9 },
-  ],
-  away: false,
-};
-
 const AMBER = warning({
   warningId: 'amber-snow',
   level: 'AMBER',
@@ -58,9 +45,9 @@ const YELLOW = warning({
   validTo: '2026-08-16T00:00:00Z',
 });
 
-const mount = async (served, warnings = served.warnings, counts = CARD.warningPlaceCounts) => {
+const mount = async (served, warnings = served.warnings) => {
   getWarnings.mockResolvedValue(served);
-  render(<WarningsProvider><WindowWarningsBody warnings={warnings} counts={counts} /></WarningsProvider>);
+  render(<WarningsProvider><WindowWarningsBody warnings={warnings} /></WarningsProvider>);
   await act(async () => {});
 };
 
@@ -87,13 +74,11 @@ describe('WindowWarningsBody', () => {
     expect(within(chip.parentElement).getByTestId('warning-chip-updated')).toBeInTheDocument();
   });
 
-  it('prints validity in UK time and the per-region place counts', async () => {
+  it('prints validity in UK time', async () => {
     await mount(response([AMBER]));
     expect(screen.getByTestId('window-warning-validity')).toHaveTextContent(
       'Valid Fri 14 Aug, 12:00 to Sat 15 Aug, 08:30 (UK time)',
     );
-    expect(within(screen.getByTestId('window-warning-places')).getAllByRole('listitem').map((li) => li.textContent))
-      .toEqual(['Northumberland: 4 of 12 places in this area', 'The Lakes: 2 of 9 places in this area']);
   });
 
   it('draws the matrix with its text alternative and the tick on the warning\'s cell', async () => {
@@ -111,7 +96,7 @@ describe('WindowWarningsBody', () => {
     expect(within(article).queryByTestId('window-warning-headline')).toBeNull();
     expect(within(article).queryByTestId('window-warning-expect')).toBeNull();
     expect(within(article).queryByTestId('window-warning-update')).toBeNull();
-    expect(within(article).queryByTestId('window-warning-places')).toBeNull();
+    expect(within(article).queryByTestId('window-warning-regions')).toBeNull();
     expect(screen.queryByTestId('warning-matrix')).toBeNull();
   });
 

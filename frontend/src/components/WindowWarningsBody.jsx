@@ -1,8 +1,9 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { placeCountLines, validityText } from '../utils/warnings.js';
+import { validityText } from '../utils/warnings.js';
 import WarningChip, { ServedWarningFooter } from './WarningChip.jsx';
 import WarningMatrix from './WarningMatrix.jsx';
+import WarningWhere from './WarningWhere.jsx';
 
 /** The Met Office's own advice page, the only target the style guide allows for the optional link. */
 export const WHAT_SHOULD_I_DO_URL = 'https://www.metoffice.gov.uk/weather/warnings-and-advice/seasonal-advice';
@@ -30,25 +31,25 @@ TextBlock.propTypes = {
 };
 
 /**
- * One warning in full: the style guide's required text, status, validity, places and the matrix.
+ * One warning in full: the style guide's required text, status, where it applies, validity and the matrix.
  *
  * <p>{@code showChip} false leaves the chip out where the surface already prints it (the Map's row); {@code bare}
  * drops the card's own border and padding where the surface already boxes it (the Map's expanded region);
  * {@code showValidity} false leaves the validity line to a surface that prints it first.
  */
 export function WarningDetail({
-  warning, counts = null, showChip = true, bare = false, showValidity = true,
+  warning, locations = undefined, openPlaceId = undefined, showChip = true, bare = false, showValidity = true,
 }) {
-  const lines = placeCountLines(counts, warning.warningId);
   const expect = Array.isArray(warning.whatToExpect) ? warning.whatToExpect.filter((t) => t && t.trim()) : [];
   const validity = showValidity ? validityText(warning) : null;
   const frame = bare ? '' : 'rounded border border-plex-border-light p-2.5';
+  // Phone only (max-sm): the matrix drops to its own line after the text, so the Where list keeps the full width.
   return (
     <article
       data-testid="window-warning"
       data-level={warning.level}
       data-warning-id={warning.warningId}
-      className={`flex flex-wrap items-start gap-x-4 gap-y-2 ${frame}`}
+      className={`flex flex-wrap items-start gap-x-4 gap-y-2 max-sm:flex-col ${frame}`}
     >
       <div className={`flex ${bare ? 'min-w-[9.5rem]' : 'min-w-[14rem]'} flex-1 flex-col gap-2`}>
         {showChip && <div><WarningChip warning={warning} /></div>}
@@ -57,6 +58,7 @@ export function WarningDetail({
             {warning.headline}
           </p>
         )}
+        <WarningWhere key={warning.warningId} warning={warning} locations={locations} openPlaceId={openPlaceId} />
         <TextBlock
           title="What's changed"
           testId="window-warning-update"
@@ -76,11 +78,6 @@ export function WarningDetail({
             {validity}
           </p>
         )}
-        {lines.length > 0 && (
-          <ul data-testid="window-warning-places" className="font-mono text-meta text-plex-text-secondary">
-            {lines.map((line) => <li key={line.region}>{`${line.region}: ${line.text}`}</li>)}
-          </ul>
-        )}
       </div>
       <WarningMatrix likelihood={warning.likelihood} impact={warning.impact} />
     </article>
@@ -89,7 +86,8 @@ export function WarningDetail({
 
 WarningDetail.propTypes = {
   warning: PropTypes.object.isRequired,
-  counts: PropTypes.arrayOf(PropTypes.object),
+  locations: PropTypes.arrayOf(PropTypes.object),
+  openPlaceId: PropTypes.number,
   showChip: PropTypes.bool,
   bare: PropTypes.bool,
   showValidity: PropTypes.bool,
@@ -122,16 +120,15 @@ export function WarningAdviceLink() {
  *
  * @param {object} props
  * @param {object[]} props.warnings the served warnings to show in full, in the style guide's order
- * @param {object[]} [props.counts] the card's {@code warningPlaceCounts}, when the surface has a card
  * @param {boolean} [props.showFooter] false where the surface already draws the footer beside the warning (the Map's
  *        chips do), so the attribution is printed once
  */
-export function WindowWarningsBody({ warnings, counts = null, showFooter = true }) {
+export function WindowWarningsBody({ warnings, showFooter = true }) {
   const showAttribution = warnings.length > 0;
   return (
     <>
       {warnings.map((warning) => (
-        <WarningDetail key={warning.warningId} warning={warning} counts={counts} />
+        <WarningDetail key={warning.warningId} warning={warning} />
       ))}
       {showAttribution && <WarningAdviceLink />}
       {showFooter && <ServedWarningFooter showAttribution={showAttribution} />}
@@ -141,6 +138,5 @@ export function WindowWarningsBody({ warnings, counts = null, showFooter = true 
 
 WindowWarningsBody.propTypes = {
   warnings: PropTypes.arrayOf(PropTypes.object).isRequired,
-  counts: PropTypes.arrayOf(PropTypes.object),
   showFooter: PropTypes.bool,
 };

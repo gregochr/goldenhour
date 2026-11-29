@@ -250,4 +250,52 @@ describe('MapWarningChips', () => {
     expect(row).toHaveClass('pointer-events-none', 'w-[24rem]', 'min-w-full', 'max-w-full');
     expect(screen.getByTestId('wf-map-warnings')).toHaveClass('pointer-events-auto');
   });
+
+  describe('where it applies', () => {
+    const REGIONS = [
+      { id: 1, name: 'Northumberland', placeCount: 9 },
+      { id: 2, name: 'Tyne & Wear', placeCount: 4 },
+      { id: 3, name: 'Durham', placeCount: 2 },
+    ];
+    const NAMED = [{ ...LOCATIONS[0], name: 'Tynemouth' }];
+    const WHERE = warning({
+      warningId: 'wh', weatherTypes: ['WIND'], regions: REGIONS, locationIds: [7], ...span,
+    });
+
+    it('prints a second meta line of the first two regions and a count, that never wraps and is hidden from the name', async () => {
+      await mount(response([WHERE]));
+      const line = screen.getByTestId('map-warning-regions');
+      expect(line).toHaveTextContent('Northumberland, Tyne & Wear +1');
+      expect(line).toHaveClass('min-w-0', 'truncate');
+      expect(line).toHaveAttribute('aria-hidden', 'true');
+      expect(line.parentElement).toHaveClass('flex-col');
+    });
+
+    it('speaks the visible region names in the button\'s name, without an aria-label', async () => {
+      await mount(response([WHERE]));
+      const row = screen.getByTestId('map-warning-row');
+      expect(row).not.toHaveAttribute('aria-label');
+      expect(row).toHaveAccessibleName(/, covers Northumberland, Tyne & Wear and 1 more PhotoCast region$/);
+      expect(row).toHaveAccessibleName(/^Yellow warning of wind, valid /);
+    });
+
+    it('names the one region when there is one', async () => {
+      await mount(response([{ ...WHERE, regions: [REGIONS[0]] }]));
+      expect(screen.getByTestId('map-warning-row')).toHaveAccessibleName(/, covers Northumberland$/);
+      expect(screen.getByTestId('map-warning-regions')).toHaveTextContent(/^Northumberland$/);
+    });
+
+    it.each([['empty', []], ['absent', undefined]])('prints no second line or spoken count when regions are %s', async (_n, regions) => {
+      await mount(response([{ ...WHERE, regions }]));
+      expect(screen.queryByTestId('map-warning-regions')).toBeNull();
+      expect(screen.getByTestId('map-warning-row')).not.toHaveAccessibleName(/covers/);
+    });
+
+    it('draws the Where section in the opened warning, naming the open place from the map', async () => {
+      await mount(response([WHERE]), { openId: 'wh', onToggle: vi.fn(), locations: NAMED, openPlaceId: 7 });
+      const region = screen.getByTestId('map-warning-region');
+      expect(within(region).getByTestId('window-warning-where')).toBeInTheDocument();
+      expect(within(region).getByTestId('window-warning-includes')).toHaveTextContent('Includes Tynemouth (open now).');
+    });
+  });
 });

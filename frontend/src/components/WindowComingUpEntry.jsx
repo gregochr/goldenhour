@@ -437,6 +437,7 @@ DayChips.propTypes = {
  *                                     line and the date's day are drawn (collapse-and-topic-pips-plan.md §5)
  * @param {?string[]} [props.watchedKeys] the stored watches bound to THIS entry (the pane's one-home rule), for the
  *        Watch control; absent, the control matches the entry alone
+ * @param {?Array<object>} [props.locations] the client roster, which names places in a warning's Includes line
  * @param {?function} [props.onWatchChange] called when the Watch control actually changed the reader's dates
  * @param {?function} [props.onToggleOpen] the Open / Close button's press; the pane owns the state. The button
  *                                     is a sibling of the card, never inside it: the card is itself a button
@@ -444,7 +445,7 @@ DayChips.propTypes = {
  */
 export default function WindowComingUpEntry({
   entry, onGoToPlan, onShowOnMap, outsideLine = null, outsideDoor = null, open = true,
-  onToggleOpen = undefined, watchedKeys = undefined, onWatchChange = undefined,
+  onToggleOpen = undefined, watchedKeys = undefined, onWatchChange = undefined, locations = undefined,
 }) {
   const { rail } = entry;
   const glyph = entryGlyph(entry);
@@ -548,7 +549,7 @@ export default function WindowComingUpEntry({
       {entry.warning && (
         <>
           {' '}
-          <WindowComingUpWarning entry={entry} open={open} onGoToPlan={onGoToPlan} />
+          <WindowComingUpWarning entry={entry} open={open} onGoToPlan={onGoToPlan} locations={locations} />
         </>
       )}
       {open && (
@@ -855,6 +856,7 @@ WindowComingUpEntry.propTypes = {
   onToggleOpen: PropTypes.func,
   watchedKeys: PropTypes.arrayOf(PropTypes.string),
   onWatchChange: PropTypes.func,
+  locations: PropTypes.arrayOf(PropTypes.object),
   /** The S5b-2 sub-regions door this entry carries, or null. */
   outsideDoor: PropTypes.shape({
     subject: PropTypes.oneOf(['coastal', 'darkSky']).isRequired,

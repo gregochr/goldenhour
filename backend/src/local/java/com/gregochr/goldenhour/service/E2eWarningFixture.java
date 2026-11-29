@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Gives the <b>E2E smoke suite's</b> local backend one real (non-simulated) Met Office weather warning, so the
+ * Gives the <b>E2E smoke suite's</b> local backend real (non-simulated) Met Office weather warnings, so the
  * Map's warning chip and its Details toggle can be driven end to end.
  *
  * <p>Called only by {@link E2eLocalFixtureSeeder}, so it inherits that bean's refusals (the {@code local & !prod}
@@ -41,6 +41,12 @@ import java.util.Set;
  * after the latest of the six Lake District places' sunset on T+1 (UK civil date), so it shows on that one window and
  * on no other, and the instants do not depend on the time of day the suite runs. It covers exactly one region's six
  * places through a square (the Lake District), and no other region's.
+ *
+ * <p><b>A second warning</b> ({@link #WARNING_ID_2}) gives the Where section something to show (the user guide's
+ * shots): an <em>updated</em> (version 2.00, with an update description) Amber wind warning over a square that spans
+ * three regions (Yorkshire Dales six places, Lake District three, Northumberland Coast two), with two Met Office areas
+ * (North East England, Yorkshire and Humber). It is valid for the T+2 sunset window only, so the T+1 window keeps
+ * exactly one warning row and the first warning's journey is unchanged.
  *
  * <p>The wording is paraphrased from the shape of real Met Office warnings (the fixtures under
  * {@code src/test/resources/warnings/real}), not copied.
@@ -60,11 +66,33 @@ public class E2eWarningFixture {
     public static final String EXPECT_LINE =
             "Spray and standing water could make some fell roads and bridges difficult to use.";
 
+    /** The second, updated, multi-region warning's stable id. */
+    public static final String WARNING_ID_2 = "E2E-FIXTURE-2";
+
+    /** The second warning's headline. */
+    public static final String HEADLINE_2 =
+            "Strong winds are likely to bring disruption to the Pennines and the coast.";
+
+    /** The second warning's update text, which "What's changed" shows. */
+    public static final String UPDATE_2 = "Upgraded from yellow. The area now reaches further north.";
+
     /** The region the warning covers. */
     static final String REGION = "Lake District";
 
     /** Which day after today the one window is. */
     static final int WINDOW_DAYS_AHEAD = 1;
+
+    /** Which day after today the second warning's one window is. */
+    static final int WINDOW_DAYS_AHEAD_2 = 2;
+
+    /** The second warning's square centre latitude. */
+    static final double CENTRE_LATITUDE_2 = 54.7;
+
+    /** The second warning's square centre longitude. */
+    static final double CENTRE_LONGITUDE_2 = -2.4;
+
+    /** Half the second square's side, in degrees: it holds eleven places in three regions. */
+    static final double HALF_SIDE_DEGREES_2 = 0.7;
 
     /** The Lake District square's centre latitude; the square holds the region's six places. */
     static final double CENTRE_LATITUDE = 54.505;
@@ -79,8 +107,11 @@ public class E2eWarningFixture {
     static final Duration MARGIN = Duration.ofHours(2);
 
     private static final BigDecimal VERSION = new BigDecimal("1.00");
+    private static final BigDecimal VERSION_2 = new BigDecimal("2.00");
     private static final int LIKELIHOOD = 2;
     private static final int IMPACT = 2;
+    private static final int AMBER_LIKELIHOOD = 3;
+    private static final int AMBER_IMPACT = 3;
 
     private final WeatherWarningVersionRepository repository;
     private final ServedBriefingEpoch epoch;
@@ -111,13 +142,22 @@ public class E2eWarningFixture {
     }
 
     /**
-     * Inserts the one warning, records the one successful poll and bumps the epoch.
+     * Inserts the two warnings, records the one successful poll and bumps the epoch.
      *
-     * @param locations the saved fixture places (the Lake District's six set the validity window)
+     * @param locations the saved fixture places (the Lake District's six set the first warning's validity window)
      * @return a short summary for the seed log
      * @throws IllegalStateException when no Lake District place is among the locations
      */
     String seed(List<LocationEntity> locations) {
+        seedFirst(locations);
+        seedSecond(locations);
+        epoch.bump();
+        Instant seedInstant = clock.instant();
+        pollStatus.record(new WarningPollStatus.Attempt(seedInstant, true, null, 0, 2, 0, 0, 0));
+        return "2 weather warnings";
+    }
+
+    private void seedFirst(List<LocationEntity> locations) {
         LocalDate day = ForecastHorizon.today(clock).plusDays(WINDOW_DAYS_AHEAD);
         LocalDateTime earliest = null;
         LocalDateTime latest = null;
@@ -159,13 +199,59 @@ public class E2eWarningFixture {
         row.setSimulated(false);
         row.setReceivedAt(seedInstant);
         repository.save(row);
-        epoch.bump();
-        pollStatus.record(new WarningPollStatus.Attempt(seedInstant, true, null, 0, 1, 0, 0, 0));
-        return "1 weather warning";
+    }
+
+    /** The second warning: updated, Amber, over a square holding places in three regions, valid at T+2's sunset. */
+    private void seedSecond(List<LocationEntity> locations) {
+        LocalDate day = ForecastHorizon.today(clock).plusDays(WINDOW_DAYS_AHEAD_2);
+        String geometry = WarningGeometry.square(CENTRE_LONGITUDE_2, CENTRE_LATITUDE_2, HALF_SIDE_DEGREES_2);
+        List<double[][]> square = WarningGeometry.parse(geometry).getFirst();
+        LocalDateTime earliest = null;
+        LocalDateTime latest = null;
+        for (LocationEntity location : locations) {
+            if (!WarningGeometry.contains(List.of(square), location.getLon(), location.getLat())) {
+                continue;
+            }
+            LocalDateTime sunset = freshness.eventTime(location, day, TargetType.SUNSET);
+            earliest = earliest == null || sunset.isBefore(earliest) ? sunset : earliest;
+            latest = latest == null || sunset.isAfter(latest) ? sunset : latest;
+        }
+        if (earliest == null) {
+            throw new IllegalStateException("No place inside the second fixture warning's square");
+        }
+        Instant seedInstant = clock.instant();
+        WeatherWarningVersionEntity row = new WeatherWarningVersionEntity();
+        row.setWarningId(WARNING_ID_2);
+        row.setWarningVersion(VERSION_2);
+        row.setStatus(WeatherWarningVersionEntity.STATUS_ACTIVE);
+        row.setSourceStatus("ISSUED");
+        row.setWarningLevel("AMBER");
+        row.setWeatherTypes(WarningGeometry.toJson(List.of("WIND")));
+        row.setLikelihood(AMBER_LIKELIHOOD);
+        row.setImpact(AMBER_IMPACT);
+        row.setValidFrom(earliest.toInstant(ZoneOffset.UTC).minus(MARGIN));
+        row.setValidTo(latest.toInstant(ZoneOffset.UTC).plus(MARGIN));
+        row.setIssuedAt(seedInstant);
+        row.setModifiedAt(seedInstant);
+        row.setHeadline(HEADLINE_2);
+        row.setUpdateDescription(UPDATE_2);
+        row.setWhatToExpect(WarningGeometry.toJson(List.of(
+                "Some exposed roads and bridges may be affected by gusts.",
+                "Delays to road and rail travel are possible.")));
+        row.setWhatShouldIDo("Take care on exposed routes and keep clear of trees and the sea front.");
+        row.setFurtherDetails("Gusts of 55 to 65 mph are possible on the higher ground and around the coast, "
+                + "easing from the west later in the evening.");
+        row.setAffectedAreas(WarningGeometry.toJson(List.of("NE", "YH")));
+        row.setGeometry(geometry);
+        row.setSimplifiedGeometry(geometry);
+        row.setSimulated(false);
+        row.setReceivedAt(seedInstant);
+        repository.save(row);
     }
 
     /**
-     * The self-check: the shared view serves exactly this one warning, covering exactly the Lake District's places.
+     * The self-check: the shared view serves exactly the two warnings, the first covering exactly the Lake
+     * District's places.
      *
      * @param locations the saved fixture places
      * @throws IllegalStateException when the served warnings differ from that
@@ -183,10 +269,21 @@ public class E2eWarningFixture {
                     + " script sets the warnings api key and poll-stale-minutes)");
         }
         List<WarningDto> served = response.warnings();
-        if (served.size() != 1 || !WARNING_ID.equals(served.getFirst().warningId())
-                || !expected.equals(new HashSet<>(served.getFirst().locationIds()))) {
-            throw new IllegalStateException("Self-check: /api/warnings must serve exactly the fixture warning over"
-                    + " the " + REGION + "'s places, but served " + served);
+        WarningDto first = served.stream().filter(w -> WARNING_ID.equals(w.warningId())).findFirst().orElse(null);
+        WarningDto second = served.stream().filter(w -> WARNING_ID_2.equals(w.warningId())).findFirst().orElse(null);
+        if (served.size() != 2 || first == null || second == null
+                || !expected.equals(new HashSet<>(first.locationIds()))) {
+            throw new IllegalStateException("Self-check: /api/warnings must serve exactly the two fixture warnings,"
+                    + " the first over the " + REGION + "'s places, but served " + served);
+        }
+        if (!second.updated() || second.locationIds().isEmpty() || second.regions().size() < 2
+                || second.affectedAreaNames().size() < 2) {
+            throw new IllegalStateException("Self-check: the second fixture warning must be updated, cover places in"
+                    + " at least two regions and name two Met Office areas, but served " + second);
+        }
+        if (!second.validFrom().isAfter(first.validTo())) {
+            throw new IllegalStateException("Self-check: the second fixture warning must start after the first ends"
+                    + " (T+2 sunset, never the T+1 windows the map-glance spec relies on), but served " + served);
         }
     }
 }

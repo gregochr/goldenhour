@@ -413,21 +413,6 @@ export function matrixText(likelihood, impact) {
 }
 
 /**
- * The served per-region counts for one warning on one window, as printed lines: "Northumberland: 4 of 12 places in
- * this area". Counts are non-personal (every enabled place in the region), never the reader's reach.
- *
- * @param {?Array<{warningId: string, regionName: string, covered: number, total: number}>} counts the window's
- *        served {@code warningPlaceCounts}
- * @param {string} warningId the warning
- * @returns {Array<{region: string, text: string}>}
- */
-export function placeCountLines(counts, warningId) {
-  return (Array.isArray(counts) ? counts : [])
-    .filter((c) => c?.warningId === warningId && Number.isFinite(c.covered) && Number.isFinite(c.total) && c.covered > 0)
-    .map((c) => ({ region: c.regionName, text: `${c.covered} of ${c.total} places in this area` }));
-}
-
-/**
  * The warning's validity as one UK-time sentence: "Valid Fri 14 Aug, 14:05 to Sat 15 Aug, 09:00 (UK time)".
  *
  * @param {object} warning a served {@code WarningDto}

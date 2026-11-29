@@ -16,6 +16,7 @@ import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import FurtherAhead from '../components/FurtherAhead.jsx';
 import { ATTRIBUTION, METOFFICE_URL, response, warning } from './warningsFixture.js';
+import { withFavourites } from './favouritesKit.jsx';
 
 const TODAY = '2026-08-14';
 
@@ -256,5 +257,53 @@ describe('Coming up warning entries', () => {
     await mount(response([], { stale: true }), null, { status: 'error' });
 
     expect(screen.queryByTestId('warning-stale')).toBeNull();
+  });
+
+  it('names where the warning applies through the roster Further ahead was given, and names no open place', async () => {
+    const served = warning({
+      warningId: 'w-yellow-wind',
+      headline: 'Strong winds',
+      validFrom: '2026-08-15T06:00:00Z',
+      validTo: '2026-08-20T18:00:00Z',
+      locationIds: [7, 8],
+      regions: [{ id: 1, name: 'Northumberland', placeCount: 2 }],
+      affectedAreaNames: ['North East England'],
+    });
+    await mount(response([served]), FEED, { locations: [{ id: 7, name: 'Tynemouth' }, { id: 8, name: 'Bamburgh' }] });
+    const entry = card();
+    expect(within(entry).getByTestId('window-warning-regions')).toHaveTextContent('Northumberland2 places');
+    expect(within(entry).getByTestId('window-warning-areas')).toHaveTextContent('Met Office areas: North East England.');
+    // No open place on this surface.
+    expect(within(entry).queryByTestId('window-warning-includes')).toBeNull();
+  });
+
+  it('names the reader\'s own covered bookmarks in the Includes line', async () => {
+    const served = warning({
+      warningId: 'w-yellow-wind',
+      headline: 'Strong winds',
+      validFrom: '2026-08-15T06:00:00Z',
+      validTo: '2026-08-20T18:00:00Z',
+      locationIds: [7, 8],
+      regions: [{ id: 1, name: 'Northumberland', placeCount: 2 }],
+    });
+    getWarnings.mockResolvedValue(response([served]));
+    render(withFavourites(
+      <WarningsProvider>
+        <FurtherAhead
+          id="p"
+          headingId="further-ahead-h"
+          status="ready"
+          events={FEED}
+          todayStr={TODAY}
+          onRetry={vi.fn()}
+          onGoToPlan={vi.fn()}
+          onShowOnMap={vi.fn()}
+          locations={[{ id: 7, name: 'Tynemouth' }, { id: 8, name: 'Bamburgh' }]}
+        />
+      </WarningsProvider>,
+      { places: [8] },
+    ));
+    await act(async () => {});
+    expect(within(card()).getByTestId('window-warning-includes')).toHaveTextContent('Includes your place Bamburgh.');
   });
 });
