@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import Chevron from '../shared/Chevron.jsx';
 
 /** The header label: mono 10px uppercase, ink-3 (ink-2 when it is the sorted column). */
 const HEADER_LABEL = 'font-mono text-[10px] uppercase tracking-[0.12em]';
@@ -110,7 +111,7 @@ export default function DataGrid({
                   data-testid={`${testIdPrefix}-sort-${column.sortKey}`}
                 >
                   {column.header}
-                  {sorted ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                  {sorted ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}
                 </button>
               ) : (
                 <span className={`${HEADER_LABEL} ${tone}`}>{column.header}</span>
@@ -151,7 +152,7 @@ export default function DataGrid({
               className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-b border-plex-border/60 px-3 py-2 text-left font-mono text-[10px] uppercase tracking-[0.12em] text-plex-text-muted transition-colors hover:text-plex-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold @max-[540px]:min-h-11 @max-[540px]:px-1"
               data-testid={`${testIdPrefix}-group-${row.id}`}
             >
-              <span aria-hidden="true">{row.expanded ? '▾' : '▸'}</span>
+              <Chevron open={row.expanded} variant="tree" />
               {row.label}
             </button>
           );

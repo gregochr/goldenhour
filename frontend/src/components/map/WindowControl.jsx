@@ -15,6 +15,8 @@ import { useFitToFrame } from '../../hooks/useFitToFrame.js';
 import { noStoredForecast } from './outcomeRatingCopy.js';
 import GuideLink from '../guide/GuideLink.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
+import Caret from '../shared/Caret.jsx';
+import Chevron from '../shared/Chevron.jsx';
 
 /** Breathing room kept above/below the active row when the opened menu scrolls it into view. */
 const MENU_SCROLL_PAD_PX = 6;
@@ -573,7 +575,9 @@ export default function WindowControl({
           // `No forecast window` option did, so the reader is never stuck with no way back.
           <span className="wf-win-label" data-testid="wf-win-no-match">No forecast</span>
         )}
-        <span aria-hidden="true" className="wf-win-caret">&#9662;</span>
+        {pillOverride
+          ? <Chevron open={Boolean(pillOverride.expanded)} docked="bottom" />
+          : <Caret />}
       </button>
 
       {showBetter && (

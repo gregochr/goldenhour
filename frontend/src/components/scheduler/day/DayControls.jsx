@@ -152,7 +152,7 @@ export function DaySummaryBar({ counts, tally, date, today }) {
           className="flex items-center text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold sm:ml-auto max-[639px]:min-h-11"
           data-testid="scheduler-day-runs-link"
         >
-          {`Open ${linkLabel} in Runs →`}
+          {`Open ${linkLabel} in Runs ›`}
         </a>
       )}
     </div>

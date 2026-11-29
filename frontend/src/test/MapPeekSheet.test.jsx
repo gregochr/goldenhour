@@ -266,7 +266,7 @@ describe('MapPeekSheet — one body at a time', () => {
   });
 });
 
-describe('MapPeekSheet — the peek row: presses, aria-expanded, the CLOSE key swap', () => {
+describe('MapPeekSheet — the peek row: presses, aria-expanded, the fixed key and its chevron', () => {
   it('the "Other windows" button reads "OTHER WINDOWS" when collapsed and calls onPressWindows on press', () => {
     const onPressWindows = vi.fn();
     render(<MapPeekSheet section={null} onPressWindows={onPressWindows} onPressLayers={() => {}} />);
@@ -277,11 +277,15 @@ describe('MapPeekSheet — the peek row: presses, aria-expanded, the CLOSE key s
     expect(onPressWindows).toHaveBeenCalledTimes(1);
   });
 
-  it('⚠️ the key swaps to "CLOSE" while the Windows section is the one open — the reader\'s only cue a second tap collapses it', () => {
-    render(<MapPeekSheet section="win" onPressWindows={() => {}} onPressLayers={() => {}} />);
+  it('⚠️ the key never swaps to a close word: it stays "OTHER WINDOWS" and the docked chevron turns while the section is open', () => {
+    const { rerender } = render(<MapPeekSheet section={null} onPressWindows={() => {}} onPressLayers={() => {}} />);
+    expect(screen.getByTestId('wf-map-peek-btn-win').querySelector('svg.wf-chev')).toHaveClass('wf-chev--up');
+    expect(screen.getByTestId('wf-map-peek-btn-win').querySelector('svg.wf-chev')).not.toHaveClass('wf-chev--open');
+    rerender(<MapPeekSheet section="win" onPressWindows={() => {}} onPressLayers={() => {}} />);
     const btn = screen.getByTestId('wf-map-peek-btn-win');
-    expect(btn.textContent).toContain('CLOSE');
-    expect(btn.textContent).not.toContain('OTHER WINDOWS');
+    expect(btn.querySelector('svg.wf-chev')).toHaveClass('wf-chev--open');
+    expect(btn.textContent).not.toContain('CLOSE');
+    expect(btn.textContent).toContain('OTHER WINDOWS');
     expect(btn).toHaveAttribute('aria-expanded', 'true');
     expect(btn.className).toContain('wf-map-peek-btn-on');
   });

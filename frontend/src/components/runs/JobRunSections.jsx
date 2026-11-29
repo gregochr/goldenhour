@@ -7,6 +7,7 @@ import { modelLabel } from '../../utils/modelLabels.js';
 import { cacheBadge, parseCacheDiagnostics, tallyCacheDiagnostics } from '../../utils/cacheDiagnostics.js';
 import { batchStatusView } from '../../utils/runStatus.js';
 import { MAX_DIAGNOSED_ROWS, failedCallHeading, serviceStats } from '../../utils/jobRunPanel.js';
+import Chevron from '../shared/Chevron.jsx';
 
 /** "Tokens: 100 in / 50 out / 25 cache write / 30 cache read", the optional parts only when above zero. */
 function TokenLine({ input, output, cacheWrite, cacheRead }) {
@@ -240,7 +241,7 @@ function Disclosure({ id, label, count, children }) {
       >
         <span className="min-w-0 flex-1">{label}</span>
         <span className="font-mono text-[12.5px] text-plex-text-secondary">{count}</span>
-        <span className="w-3 text-center text-plex-text-muted" aria-hidden="true">{open ? '▾' : '▸'}</span>
+        <Chevron open={open} variant="tree" className="text-plex-text-muted" />
       </button>
       {open && <div className="pb-2.5">{children}</div>}
     </div>
@@ -341,7 +342,7 @@ function FallbackParses({ calls }) {
                 className="flex w-full items-center justify-between px-2 py-1 text-left max-[639px]:min-h-11"
               >
                 <span className="min-w-0 break-all font-mono text-xs text-plex-text">{call.customId}</span>
-                <span className="text-xs text-plex-text-muted">{isOpen ? '▲' : '▼'}</span>
+                <Chevron open={isOpen} variant="tree" className="text-plex-text-muted" />
               </button>
               {isOpen && (
                 <pre

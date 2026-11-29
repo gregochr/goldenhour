@@ -121,10 +121,10 @@ describe('MapWarningChips', () => {
     expect(redRow).toHaveAttribute('aria-expanded', 'true');
     expect(redRow).toHaveAttribute('aria-controls', region.id);
     expect(redRow.parentElement).toContainElement(region);
-    expect(within(redRow).getByTestId('map-warning-chevron')).toHaveClass('rotate-180');
+    expect(within(redRow).getByTestId('map-warning-chevron').querySelector('svg')).toHaveClass('wf-chev--open');
     expect(yellowRow).toHaveAttribute('aria-expanded', 'false');
     expect(yellowRow).not.toHaveAttribute('aria-controls');
-    expect(within(yellowRow).getByTestId('map-warning-chevron')).not.toHaveClass('rotate-180');
+    expect(within(yellowRow).getByTestId('map-warning-chevron').querySelector('svg')).not.toHaveClass('wf-chev--open');
     fireEvent.click(yellowRow);
     expect(onToggle).toHaveBeenCalledWith('y', yellowRow);
   });

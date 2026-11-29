@@ -94,7 +94,7 @@ function SessionRuns({ session, onSeeFixtures }) {
                   className="cursor-pointer whitespace-nowrap text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold"
                   data-testid={`sky-eval-run-fixtures-${r.id}`}
                 >
-                  Fixtures {'→'}
+                  Fixtures {'›'}
                 </button>
               </span>
               {r.errorMessage && (

@@ -53,3 +53,16 @@ shows ("Example forecast." only for illustrative ratings) and keeping the file n
 
 - [ ] `guide/shots/map-sunset.webp`, `map-tide.webp`, `map-window.webp`, `open-map.webp`, `warn-map-open.webp` and
   `ask-on-map.webp`; `map-phone.webp` is the phone card and is unchanged
+
+## Guide shots that still show the old controls (UI controls U2/U3, 2026-11-29)
+
+U2 and U3 (`ui-controls-plan.md`) changed every close, disclosure, menu and "go" mark. These shots could not be retaken
+from the seeded local fixture, so they still show the old marks (✕ in a box, "Open ▴", ▸, →). Retake each when a
+forecast with the content it documents is available; keep the file name, size and any annotation pins.
+
+- [ ] `map-tide.webp`, `map-window.webp`, `further-ahead-tide.webp` — annotated figures (numbered pins and a key fixed
+  to the crop): retake and re-pin together
+- [ ] `map-hot-topics.webp`, `open-map.webp` — need a window with hot topics
+- [ ] `aurora-strip.webp` — needs an aurora alert
+- [ ] `quiet-days.webp` — needs a quiet-day fold
+- [ ] `this-week-days.webp` — needs King tide / Supermoon lanes and a watched date (only a `›` changed)

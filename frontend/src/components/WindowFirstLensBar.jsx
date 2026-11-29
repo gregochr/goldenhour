@@ -138,7 +138,7 @@ function VerdictAction({ action, onAction }) {
       onClick={() => onAction?.(action)}
     >
       <MarkedText text={action.label} />
-      <span aria-hidden="true">&nbsp;→</span>
+      <span aria-hidden="true">&nbsp;›</span>
     </button>
   );
 }
@@ -405,7 +405,7 @@ export default function WindowFirstLensBar({
               </>
             ) : <CountText count={count} />}
             {/* On a phone the readout owns its row, so the ? ends that line rather than starting another. */}
-            <GuideLink section="lens" label="How the drive and rating bar works" />
+            <GuideLink section="lens" size="compact" label="How the drive and rating bar works" />
           </>
         ) : (
           <>

@@ -23,7 +23,7 @@ import CloseButton from './shared/CloseButton.jsx';
 /** One segmented control. The bar's own markup, so a chip reads the same wherever it sits. */
 function Segment({ id, label, options, value, disabled, onSelect, segClassName = '' }) {
   return (
-    <div className="wf-sheet-seg">
+    <div className="wf-lens-controls">
       <span className="wf-lens-k" id={`${id}-label`}>{label}</span>
       <div
         className={`wf-seg${segClassName ? ` ${segClassName}` : ''}`}

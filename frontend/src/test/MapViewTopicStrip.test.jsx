@@ -317,7 +317,7 @@ describe('MapView: the strip collapses under the tide strip', () => {
   it('starts both panels collapsed: the Hot topics row and the tide row', async () => {
     await renderMap({ tide: TIDE, openPanel: false });
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(toggle()).toHaveTextContent('Open');
+    expect(toggle()).toHaveAccessibleName('Hot topics');
     expect(screen.queryByTestId('wf-topic-strip-grid')).toBeNull();
     expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
   });

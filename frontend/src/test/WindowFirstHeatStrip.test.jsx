@@ -5534,7 +5534,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(lane).toHaveTextContent('Spring tide · 4.6 m');
     expect(within(lane).getByTestId('wf-watched-plan').textContent)
-      .toBe('sunrise 05:20 · , best Crimdon Beach 4★ stars · , tide on the light →');
+      .toBe('sunrise 05:20 · , best Crimdon Beach 4★ stars · , tide on the light ›');
     expect(lane).toHaveAccessibleName(/^Spring tide · 4.6 m sunrise 05:20, best Crimdon Beach 4 stars, tide on the light, watching, Wednesday, opens that window on the map$/);
     // The entry is reported, so Further ahead and Watching do not list it a second time.
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
@@ -5582,7 +5582,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(within(lane).getByTestId('wf-watched-plan').textContent)
-      .toBe('Wed sunrise 05:20 · , best Crimdon Beach 4★ stars · , tide on the light →');
+      .toBe('Wed sunrise 05:20 · , best Crimdon Beach 4★ stars · , tide on the light ›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     // Its own route is unchanged: it still opens its own window.
@@ -5646,7 +5646,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(within(lane).queryByTestId('wf-watched-plan')).toBeNull();
-    expect(lane.textContent).not.toContain('→');
+    expect(lane.textContent).not.toContain('›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(screen.queryByTestId('wf-watched-lane')).toBeNull();
     // One home: the lane that carries it.
@@ -5698,7 +5698,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     await watching(['spring-tide:2026-08-04'], { onOpenWatched: undefined });
     const lane = screen.getByTestId('wf-watched-lane');
     expect(lane.tagName).toBe('DIV');
-    expect(within(lane).getByTestId('wf-watched-plan').textContent).not.toContain('→');
+    expect(within(lane).getByTestId('wf-watched-plan').textContent).not.toContain('›');
   });
 
   it('registers where a date about to be watched will live, for the toast: its day in this strip, else nothing', async () => {
@@ -5889,8 +5889,8 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip();
       const folds = screen.getAllByTestId('wf-quiet-fold');
       expect(folds.map((f) => f.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
-      expect(folds[0]).toHaveTextContent('Today 4 · , nothing above 2★ stars ▸');
-      expect(folds[1]).toHaveTextContent('Wed 5 · , nothing above 2★ stars ▸');
+      expect(folds[0]).toHaveTextContent('Today 4 · , nothing above 2★ stars');
+      expect(folds[1]).toHaveTextContent('Wed 5 · , nothing above 2★ stars');
       // The mixed day and the day with an unscored window keep their own day header and open cards.
       expect(screen.getAllByTestId('wf-heat-day').map((d) => d.textContent)).toEqual(['Thu6', 'Fri7']);
     });
@@ -5923,7 +5923,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(screen.getAllByTestId('wf-quiet-fold')[0]).toBe(fold);
       expect(fold).toHaveFocus();
       expect(fold).toHaveAttribute('aria-expanded', 'true');
-      expect(fold).toHaveTextContent('Today 4 · , nothing above 2★ stars ▾');
+      expect(fold).toHaveTextContent('Today 4 · , nothing above 2★ stars');
       expect(document.getElementById(fold.getAttribute('aria-controls'))).not.toHaveAttribute('hidden');
 
       fireEvent.click(fold);
@@ -5936,7 +5936,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip({ hotTopics: [inversion(D4)] });
       const fold = screen.getAllByTestId('wf-quiet-fold')[0];
       expect(within(fold).getByTestId('wf-quiet-topics')).toHaveTextContent('1 topic');
-      expect(fold).toHaveTextContent('Today 4 · , nothing above 2★ stars · , 1 topic ▸');
+      expect(fold).toHaveTextContent('Today 4 · , nothing above 2★ stars · , 1 topic');
       expect(fold).toHaveAccessibleName(/^Today 4,\s*nothing above 2 stars,\s*1 topic$/);
       // The lane itself is inside the hidden body, still mounted.
       expect(within(document.getElementById(fold.getAttribute('aria-controls'))).getByTestId('wf-glance-lane')).toBeInTheDocument();
@@ -5946,7 +5946,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
 
     it('says "topics" for more than one', async () => {
       await strip({ hotTopics: [inversion(D4), { ...inversion(D4), type: 'MIST', label: 'Valley mist' }] });
-      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveTextContent('· , 2 topics ▸');
+      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveTextContent('· , 2 topics');
     });
 
     it('stays open with a watched date on the day: the lane is drawn and that day does not fold', async () => {
@@ -5996,7 +5996,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(cells).toHaveLength(4);
       // The sunrise row's two folded days first, then the sunset row's.
       const [amCell, , pmCell] = cells;
-      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today 4 · , nothing above 2★ stars ▸');
+      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today 4 · , nothing above 2★ stars');
       expect(within(pmCell).queryByTestId('wf-quiet-fold')).toBeNull();
       expect(amCell.style.getPropertyValue('--c')).toBe('1');
       expect(pmCell.style.getPropertyValue('--c')).toBe('1');

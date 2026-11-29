@@ -9,6 +9,7 @@ import ComingUpTideSparkline from './chart/ComingUpTideSparkline.jsx';
 import WatchDateControl from './WatchDateControl.jsx';
 import { entryGlyph, coincidenceLineGlyph } from '../utils/comingUpGlyphs.js';
 import { rangeBarHeight, BIG_RANGE_PERCENTILE } from '../utils/comingUpFeed.js';
+import Chevron from './shared/Chevron.jsx';
 
 const TIDE_RUN_TYPES = ['spring-tide', 'king-tide'];
 
@@ -757,18 +758,19 @@ export default function WindowComingUpEntry({
       {open && <WatchDateControl entry={entry} watchedKeys={watchedKeys} onWatchChange={onWatchChange} />}
       {/* The Open / Close button (collapse-and-topic-pips-plan.md §5), drawn over the card's top right corner by
           CSS (absolute). A sibling of the card, because a single-action card is itself a button, and last in the
-          DOM so the sub-regions door stays right after the card. Named plainly (Close / Open): a name carrying
-          the title would collide with the card's. */}
+          DOM so the sub-regions door stays right after the card. The button names its content (its kind tag and date,
+          never its title, which would collide with the card's) and never "Open"/"Close": the chevron is decorative and
+          aria-expanded carries the state (C3). */}
       {onToggleOpen && (
         <button
           type="button"
           className="wf-tide-strip-toggle wf-cu-toggle"
           data-testid="coming-up-toggle"
           aria-expanded={open}
-          aria-label={open ? 'Close' : 'Open'}
+          aria-label={`Coming up, ${entry.kindTag ? `${entry.kindTag}, ` : ''}${entry.rail.day} ${entry.rail.month}`}
           onClick={onToggleOpen}
         >
-          {open ? <span aria-hidden="true">▾</span> : (<>Open <span aria-hidden="true">▴</span></>)}
+          <Chevron open={open} docked="bottom" />
         </button>
       )}
     </div>

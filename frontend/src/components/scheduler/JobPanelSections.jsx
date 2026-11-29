@@ -87,7 +87,7 @@ export function LastRunSection({ job, detail }) {
   }
   const action = job.lastRun ? (
     <a href={runHref(job.lastRun)} className={LINK_CLASS} data-testid="scheduler-panel-open-run">
-      Latest run in Runs <span aria-hidden="true">&rarr;</span>
+      Latest run in Runs <span aria-hidden="true">›</span>
     </a>
   ) : null;
   return (

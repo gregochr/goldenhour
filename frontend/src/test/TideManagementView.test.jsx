@@ -133,7 +133,7 @@ describe('TideManagementView', () => {
     it('lists by name ascending by default, with the figures and the sub-region', async () => {
       await renderLoaded();
       expect(listedNames()).toEqual(['Berwick-Upon-Tweed', 'Cocklawburn Beach', 'Holy Island', 'Mystery Bay', 'Seahouses']);
-      expect(screen.getByTestId('tides-sort-name')).toHaveTextContent('Location ▲');
+      expect(screen.getByTestId('tides-sort-name')).toHaveTextContent('Location ↑');
       expect(screen.getByTestId('tides-cell-location-11')).toHaveTextContent('Berwickshire coast');
       expect(screen.getByTestId('tide-avg-range-11')).toHaveTextContent(/^2\.60$/);
       expect(screen.getByTestId('tides-cell-p95High-11')).toHaveTextContent(/^1\.78$/);

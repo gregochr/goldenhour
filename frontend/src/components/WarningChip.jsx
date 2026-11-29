@@ -138,7 +138,8 @@ export function WarningFooter({
     <GuideLink
       section={stale ? 'warningsFresh' : 'warnings'}
       label={stale ? 'How fresh Met Office weather warnings are' : 'About Met Office weather warnings'}
-      className="wf-warning-guide wf-guide-link--compact"
+      size="compact"
+      className="wf-warning-guide"
       testId="warning-guide-link"
     />
   );

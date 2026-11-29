@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { getDispositionBreakdown } from '../api/metricsApi';
 import PanelSection from './data/PanelSection.jsx';
 import { formatIsoDay } from '../utils/jobRunPanel.js';
+import Chevron from './shared/Chevron.jsx';
 
 /**
  * Per-category swatch colour + display label.
@@ -162,9 +163,7 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
                 <span className={`size-2 shrink-0 rounded-[2px] ${swatch}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-plex-text">{label}</span>
                 <span className="font-mono text-[12.5px] text-plex-text">{count}</span>
-                <span className="w-3 text-center text-plex-text-muted" aria-hidden="true">
-                  {isExpanded ? '▾' : '▸'}
-                </span>
+                <Chevron open={isExpanded} variant="tree" className="text-plex-text-muted" />
               </button>
               {isExpanded && (
                 <div className="space-y-2 pb-2.5 pl-[18px]" data-testid={`disposition-entries-${key}`}>

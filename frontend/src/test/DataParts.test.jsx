@@ -225,7 +225,7 @@ describe('Chips', () => {
     expect(screen.getByTestId('sort').parentElement.className).toContain('hidden');
     expect(screen.getByTestId('sort').parentElement.className).toContain('@max-[540px]:inline-flex');
     expect(screen.getAllByRole('option', { hidden: true }).map((o) => o.textContent))
-      .toEqual(['Name ▲', 'Name ▼', 'Joined ▲', 'Joined ▼']);
+      .toEqual(['Name ↑', 'Name ↓', 'Joined ↑', 'Joined ↓']);
     fireEvent.change(screen.getByTestId('sort'), { target: { value: 'joined:desc' } });
     expect(onChange).toHaveBeenCalledWith('joined', 'desc');
   });

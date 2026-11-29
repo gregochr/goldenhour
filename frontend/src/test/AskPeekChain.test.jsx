@@ -807,7 +807,7 @@ describe('Plan this, in the expanded Ask section (F5)', () => {
     expect(mode()).toBe('minimised');
     const line = screen.getByTestId('wf-map-peek-mini');
     expect(line).toHaveTextContent('Whitby');
-    expect(line).toHaveTextContent('Plan this ▴');
+    expect(line).toHaveTextContent('Plan this');
     expect(line).toHaveAccessibleName(/Pick 2, Whitby.*Plan this\. Show the plan/);
     // The conversation is still the plan: tapping the line brings it back, not the answer.
     await act(async () => { fireEvent.click(line); });

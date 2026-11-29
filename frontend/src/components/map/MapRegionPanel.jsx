@@ -10,6 +10,7 @@ import { PICK_TEXT } from './WindowControl.jsx';
 import TideWave from './TideWave.jsx';
 import { countWord } from '../../utils/pickGeography.js';
 import CloseButton from '../shared/CloseButton.jsx';
+import Chevron from '../shared/Chevron.jsx';
 
 /** A shaped region's outside list collapses only past this many places (sub-regions-plan D11: n > 4). */
 export const OUTSIDE_COLLAPSE_OVER = 4;
@@ -343,8 +344,8 @@ export default function MapRegionPanel({
                 aria-expanded={showAllOutside}
                 onClick={() => setShowAllOutside((v) => !v)}
               >
-                {showAllOutside ? 'Show fewer ' : `Show all ${outside.length} `}
-                <span aria-hidden="true">{showAllOutside ? '▴' : '▾'}</span>
+                {`All ${outside.length} outside places`}
+                <Chevron open={showAllOutside} />
               </button>
             )}
           </div>

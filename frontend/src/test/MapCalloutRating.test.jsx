@@ -607,7 +607,7 @@ describe('MapCallout — the Admin\'s "All ratings" list (O5a)', () => {
     await mount({ userRole: 'ADMIN' });
     expect(screen.getByTestId('outcome-admin-list')).toBeInTheDocument();
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(toggle()).toHaveTextContent(/^All ratings\s*▾$/);
+    expect(toggle()).toHaveTextContent(/^All ratings$/);
     expect(fetchAllRatingsForSlot).not.toHaveBeenCalled();
   });
 
@@ -752,7 +752,7 @@ describe('MapCallout — the Admin\'s "All ratings" list (O5a)', () => {
       }));
     });
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(toggle()).toHaveTextContent(/^All ratings\s*▾$/);
+    expect(toggle()).toHaveTextContent(/^All ratings$/);
     fetchAllRatingsForSlot.mockClear();
     await expand();
     expect(fetchAllRatingsForSlot).toHaveBeenCalledWith(7, YESTERDAY, 'SUNRISE');

@@ -22,6 +22,7 @@ import EclipseSpotLine from './EclipseSpotLine.jsx';
 import { readableInkOn } from '../../utils/windowFirstSpots.js';
 import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import WarningStrip from '../WarningStrip.jsx';
+import Chevron from '../shared/Chevron.jsx';
 
 /** `pendingNightRowIds`' default — one shared empty set rather than a fresh one per render. */
 const NO_PENDING_ROWS = new Set();
@@ -673,7 +674,7 @@ export default function MapPlaceBody({
           onClick={() => setStripOpen((v) => !v)}
         >
           Every event here
-          <span aria-hidden="true">{stripOpen ? '▴' : '▾'}</span>
+          <Chevron open={stripOpen} />
         </button>
         {stripOpen && (
           <div

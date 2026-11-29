@@ -150,7 +150,7 @@ describe('DataGrid', () => {
       const onSort = vi.fn();
       renderGrid({ sort: { key: 'name', dir: 'asc' }, onSort });
       const button = screen.getByTestId('grid-sort-name');
-      expect(button).toHaveTextContent('Name ▲');
+      expect(button).toHaveTextContent('Name ↑');
       expect(screen.getByRole('button', { name: 'Name, sorted ascending' })).toBe(button);
       expect(button.parentElement).not.toHaveAttribute('aria-sort');
       expect(screen.getByRole('button', { name: 'Status' })).toBe(screen.getByTestId('grid-sort-status'));
@@ -158,9 +158,9 @@ describe('DataGrid', () => {
       expect(onSort).toHaveBeenCalledWith('status');
     });
 
-    it('shows ▼ and "sorted descending" when the sort runs the other way', () => {
+    it('shows ↓ and "sorted descending" when the sort runs the other way', () => {
       renderGrid({ sort: { key: 'status', dir: 'desc' }, onSort: vi.fn() });
-      expect(screen.getByTestId('grid-sort-status')).toHaveTextContent('Status ▼');
+      expect(screen.getByTestId('grid-sort-status')).toHaveTextContent('Status ↓');
       expect(screen.getByRole('button', { name: 'Status, sorted descending' })).toBeInTheDocument();
     });
 

@@ -11,6 +11,7 @@ import {
   formatUkTime,
 } from '../../utils/schedulerSolar.js';
 import { STATUS_ACTIVE } from '../../utils/schedulerView.js';
+import Chevron from '../shared/Chevron.jsx';
 
 /** An amber note: a fallback or clamped day, a stale preview. */
 const AMBER = 'text-verdict-marginal';
@@ -264,7 +265,7 @@ export function SunTimingNotes({ jobKey }) {
         data-testid="solar-notes-toggle"
       >
         How sun-relative timing works
-        <span className="text-plex-text-muted" aria-hidden="true">{open ? '▴' : '▾'}</span>
+        <Chevron open={open} className="text-plex-text-muted" />
       </button>
       <div id={bodyId} hidden={!open} data-testid="solar-notes-body">
         <ul

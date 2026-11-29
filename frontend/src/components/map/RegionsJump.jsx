@@ -12,6 +12,7 @@ import { useFavourites } from '../../context/FavouritesContext.jsx';
 import BookmarkMark from '../shared/BookmarkMark.jsx';
 import { FavouriteUpsell, upsellEscape, useFavouriteUpsell } from '../shared/FavouriteToggle.jsx';
 import { pickerEntries } from '../../utils/favourites.js';
+import Caret from '../shared/Caret.jsx';
 
 /**
  * The Map tab's Regions jump list (map-tab-v2-plan.md §3 P11,
@@ -262,7 +263,7 @@ export default function RegionsJump({
         >
           <span aria-hidden="true">&#9678; </span>
           Regions
-          <span aria-hidden="true" className="wf-win-caret">&#9662;</span>
+          <Caret />
         </button>
       )}
 

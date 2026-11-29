@@ -58,7 +58,7 @@ import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
  * @param {Function} [props.onBlur]
  */
 export default function WindowSpotCard({
-  spot, typeLabels, onOpen, openLabel = '◍ Open on map →',
+  spot, typeLabels, onOpen, openLabel = 'Open on map ›',
   onMouseEnter, onMouseLeave, onFocus, onBlur,
 }) {
   const bookmarked = useIsStarredPlace(spot.locationId);

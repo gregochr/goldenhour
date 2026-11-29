@@ -25,6 +25,7 @@ import { WarningChips, WarningFooter } from './WarningChip.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsForWindow } from '../utils/warnings.js';
 import CloseButton from './shared/CloseButton.jsx';
+import Chevron from './shared/Chevron.jsx';
 
 /**
  * The sentence in the block above the rows of a place outside the reader's sub-regions (handoff task 5). With no
@@ -714,9 +715,7 @@ export default function LocationFourDaySheet({
                       </span>
                     )}
                   </span>
-                  <span className="wf-loc-car font-mono" aria-hidden="true">
-                    {expanded ? '▲' : '▾'}
-                  </span>
+                  <Chevron open={expanded} className="wf-loc-car" />
                 </button>
                 {/* The row's Met Office warnings, outside the disclosure button (a chip is a link) and on
                     their own line, so they are never read as part of the rating beside them. */}
@@ -888,7 +887,7 @@ export default function LocationFourDaySheet({
                   WORD in order, which is what 2.5.3 asks. */}
               <span aria-hidden="true">◎ </span>
               {`Plan from ${planFrom.name}`}
-              <span aria-hidden="true"> →</span>
+              <span aria-hidden="true"> ›</span>
             </button>
           ) : (
             <span data-testid="location-sheet-plan-note">{planFrom.reason}</span>
@@ -914,18 +913,13 @@ export default function LocationFourDaySheet({
               className="wf-loc-map"
               onClick={() => onShowOnMap(handoff.date, handoff.targetType, sheet.name)}
             >
-              {/* ⚠️ ONE text node, with only the `◍` hidden — the separator stays inside it. Hiding
-                  the arrow as well split the label into two ADJACENT text runs with only a hidden
-                  element between them, and in this button's inline content two such runs join once
-                  it drops out — a shape that glues under Playwright's accessible-name algorithm over
-                  Chromium's, WebKit's and Firefox's layout, not a jsdom artefact: the name computed
-                  as "Show on mapTomorrow Sunrise", one mangled token, and it is the only thing a
-                  speech-input user has to say (2.5.3).
-                  The glyph worth hiding is the bullseye, which VoiceOver reads aloud as a word in
-                  the middle of the name — the call `◎ best here` already makes one band up. An
-                  arrow between two phrases is not in that class. */}
-              <span aria-hidden="true">◍ </span>
-              {`Show on map → ${handoff.label}`}
+              {/* ⚠️ ONE text node for the words, with the trailing `›` hidden AFTER it. An earlier shape hid a
+                  separator BETWEEN two phrases, which split the label into two ADJACENT text runs with only a
+                  hidden element between them; those glue under Playwright's accessible-name algorithm over
+                  Chromium's, WebKit's and Firefox's layout ("Show on mapTomorrow Sunrise", 2.5.3). The go mark
+                  now trails the whole label, so nothing is left to glue. */}
+              {`Show on map: ${handoff.label}`}
+              <span aria-hidden="true"> ›</span>
             </button>
           ) : (
             <span data-testid="location-sheet-nomap">The map opens once the forecast loads.</span>

@@ -69,8 +69,8 @@ function sliceTopLevelBlocks(css) {
  * unconditional one at the same source position once its condition is true.
  *
  * <p>⚠️ Takes every needle in ONE pass rather than letting a caller concatenate two separate
- * single-needle calls — a rule that matches BOTH needles (`.wf-filters-seg-btn, .wf-filters-chip-
- * btn { min-height: 32px }` matches both `.wf-filters-seg-btn` and `.wf-filters-chip-btn`) would
+ * single-needle calls — a rule that matches BOTH needles (`.wf-seg-btn, .wf-filters-chip-
+ * btn { min-height: 32px }` would match both `.wf-seg-btn` and `.wf-filters-chip-btn`) would
  * otherwise be extracted and injected TWICE, the second copy landing after a later single-needle
  * override and silently winning the cascade for the wrong reason — caught by this file's own first
  * run, which read `.wf-filters-chip-btn` as 32px instead of its real 30px.
@@ -148,14 +148,13 @@ function computedStyleFor(className, ancestors = []) {
 }
 
 describe('phone touch targets — the README minima (30px chips · 32px segments · 40px mobile pills)', () => {
-  it('a chip button (.wf-filters-chip-btn) sits at 30px, its segment sibling at 32px', () => {
-    const slice = extractRulesIncludingMedia(['.wf-filters-chip-btn', '.wf-filters-seg-btn']);
+  it('a chip button (.wf-filters-chip-btn) sits at 30px; the segmented control it shares is the controls token', () => {
+    const slice = extractRulesIncludingMedia(['.wf-filters-chip-btn', '.wf-seg-btn']);
     expect(slice).toContain('min-height: 30px');
-    expect(slice).toContain('min-height: 32px');
+    expect(slice).toContain('min-height: var(--h-ctl)');
     const cleanup = inject(slice);
     try {
       expect(computedStyleFor('wf-filters-chip-btn').minHeight).toBe('30px');
-      expect(computedStyleFor('wf-filters-seg-btn').minHeight).toBe('32px');
     } finally {
       cleanup();
     }

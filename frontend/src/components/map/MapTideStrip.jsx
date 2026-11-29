@@ -4,6 +4,7 @@ import GuideLink from '../guide/GuideLink.jsx';
 import { STATE_WORD, DIRECTION_WORD } from '../../utils/windowFirstRows.js';
 import { eventWord } from '../../utils/windowFirstCards.js';
 import { alignedCount } from '../../utils/mapTideFit.js';
+import Chevron from '../shared/Chevron.jsx';
 
 /**
  * The Map tab's tide strip (`docs/engineering/tide-window-plan.md` T6,
@@ -233,9 +234,10 @@ export function TideStripHeader({ tide, onToggleCollapse = undefined }) {
         className="wf-tide-strip-toggle"
         data-testid="wf-tide-strip-toggle"
         onClick={onToggleCollapse}
-        aria-label="Collapse"
+        aria-label="Tide"
+        aria-expanded
       >
-        ▾
+        <Chevron open docked="bottom" />
       </button>
     </div>
   );
@@ -660,12 +662,12 @@ export default function MapTideStrip({
             className="wf-tide-strip-toggle"
             data-testid="wf-tide-strip-toggle"
             onClick={onToggle}
+            aria-label="Tide"
+            aria-expanded={false}
           >
-            {/* The design's `Open ▴` — visible text plus a decorative caret, the caret alone
-                carrying no meaning a screen reader should announce (`TideWave.jsx`'s own house
-                rule: "a bare glyph announces as nothing at all"; `MapCallout.jsx`'s identical
-                ▾/▴ toggle wraps it the same way). */}
-            Open <span aria-hidden="true">▴</span>
+            {/* The row names its content ("Tide"); the chevron is decorative and aria-expanded carries the state.
+                The strip is docked at the bottom and opens upward, so closed points up. */}
+            <Chevron open={false} docked="bottom" />
           </button>
         </div>
       </div>

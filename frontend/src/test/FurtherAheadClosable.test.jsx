@@ -94,13 +94,14 @@ describe('Coming up — the default open state', () => {
 });
 
 describe('Coming up — the per-entry button', () => {
-  it('flips between Close and Open', () => {
+  it('is a chevron whose name never changes; aria-expanded carries the state, with no Open or Close word', () => {
     renderPane();
-    expect(toggleOf('near')).toHaveAccessibleName('Close');
     expect(toggleOf('near')).toHaveAttribute('aria-expanded', 'true');
-    expect(toggleOf('far')).toHaveAccessibleName('Open');
-    expect(toggleOf('far')).toHaveTextContent('Open ▴');
     expect(toggleOf('far')).toHaveAttribute('aria-expanded', 'false');
+    expect(toggleOf('far').getAttribute('aria-label')).toMatch(/^Coming up, /);
+    expect(toggleOf('far')).toHaveTextContent('');
+    expect(toggleOf('far').querySelector('.wf-chev.wf-chev--up')).not.toBeNull();
+    expect(toggleOf('near').querySelector('.wf-chev--open')).not.toBeNull();
   });
 
   it('is a child of the entry beside the card, never inside it (a single-action card is itself a button)', () => {

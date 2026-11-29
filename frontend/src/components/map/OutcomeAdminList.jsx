@@ -4,6 +4,7 @@ import {
   ADMIN_EMPTY, ADMIN_LOAD_FAILED, ADMIN_LOADING, ADMIN_NOT_SEEN, adminFooter, adminHeader,
   adminStamp, seenLabel, spokenRating,
 } from './outcomeRatingCopy.js';
+import Chevron from '../shared/Chevron.jsx';
 
 /**
  * The caller's own row first, then the rest in the order the server sent (newest first). Stable, and
@@ -72,7 +73,7 @@ export default function OutcomeAdminList({ eventType, admin }) {
         onClick={onToggle}
       >
         <span>{adminHeader(rows ? rows.length : null)}</span>
-        <span className="wf-adm-caret" aria-hidden="true">{open ? '▴' : '▾'}</span>
+        <Chevron open={open} className="wf-adm-caret" />
       </button>
       {/* Outside the `hidden` panel on purpose: a live region inside a collapsed panel is not in the
           accessibility tree, and one that appears already holding its text is announced by almost nobody.
