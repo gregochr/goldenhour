@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
+import Chevron from '../shared/Chevron.jsx';
 
 /** The reason an unchosen row gives at the limit (handoff A1, verbatim). */
 function limitLine(limit) {
@@ -215,13 +216,7 @@ export default function SubRegionPicker({
                 ) : (
                   <span className="text-plex-text-muted">{region.subRegions.length} sub-regions</span>
                 )}
-                <svg
-                  width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-                  className={`text-plex-text-secondary ${regionOpen ? 'rotate-180' : ''}`}
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
+                <Chevron open={regionOpen} className="text-plex-text-secondary" />
               </span>
             </button>
             {regionOpen && (

@@ -377,7 +377,7 @@ describe('App — a simulated alert\'s banner opens Operations (C4, S3)', () => 
     await pressBanner();
     await waitFor(() => expect(ShellStub.lastProps.operationsOpen).toBe(true));
     expect(window.location.hash).toBe('#manage/runs/start');
-    expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Operations →');
+    expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Operations ›');
 
     // The reader leaves Operations ("‹ PhotoCast", or Back), then presses again: it opens again.
     await act(async () => { ShellStub.lastProps.onCloseOperations(); });

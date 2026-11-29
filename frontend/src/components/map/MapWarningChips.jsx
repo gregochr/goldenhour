@@ -7,6 +7,7 @@ import {
 import WarningStrip from '../WarningStrip.jsx';
 import WarningChip, { ServedWarningFooter } from '../WarningChip.jsx';
 import { WarningDetail, WHAT_SHOULD_I_DO_URL } from '../WindowWarningsBody.jsx';
+import Chevron from '../shared/Chevron.jsx';
 
 /** The Map's active window row, as far as the warnings read it. */
 const EVENT_SHAPE = PropTypes.shape({
@@ -41,22 +42,20 @@ export function useMapWarnings({
   return { served, warnings, applies };
 }
 
-/** The drawn chevron: 14px, pointing down closed and turning to point up open (none of the turn under reduced motion). */
-function Chevron({ open }) {
+/** The row's disclosure mark: the shared chevron (it turns 180 degrees open, none under reduced motion), boxed 20px. */
+function RowChevron({ open }) {
   return (
     <span
       aria-hidden="true"
       data-testid="map-warning-chevron"
-      className={`flex h-5 w-5 flex-none items-center justify-center text-plex-text transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+      className="flex h-5 w-5 flex-none items-center justify-center text-plex-text"
     >
-      <svg width="14" height="14" viewBox="0 0 14 14">
-        <path d="M3 5.5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Chevron open={open} />
     </span>
   );
 }
 
-Chevron.propTypes = { open: PropTypes.bool.isRequired };
+RowChevron.propTypes = { open: PropTypes.bool.isRequired };
 
 /** One warning opened in place: the full validity, then the warning's text, then the two Met Office doors. */
 function WarningRegion({ id, warning, metOfficeUrl }) {
@@ -196,7 +195,7 @@ export default function MapWarningChips({
                     </>
                   )}
                 </span>
-                <Chevron open={open} />
+                <RowChevron open={open} />
               </button>
               {open && <WarningRegion id={regionId} warning={warning} metOfficeUrl={served.metOfficeUrl} />}
             </div>

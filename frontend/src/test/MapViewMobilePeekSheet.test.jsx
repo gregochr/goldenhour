@@ -238,7 +238,7 @@ describe('MapView (tab) — the pill\'s phone override (map-mobile-sheet-plan.md
     expect(pill).toHaveAttribute('aria-controls', 'wf-win-listbox');
   });
 
-  it('a SECOND pill press collapses the sheet again (the "OTHER WINDOWS" ⇄ "CLOSE" toggle) on the phone', async () => {
+  it('a SECOND pill press collapses the sheet again (the one "OTHER WINDOWS" toggle) on the phone', async () => {
     mockIsMobile = true;
     await renderMap();
     const pill = screen.getByTestId('wf-win-pill');

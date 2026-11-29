@@ -2678,7 +2678,7 @@ export default function WindowFirstShell({
             {THIS_WEEK_HEADING}
           </h2>
           {/* The help `?` for the fixed/could-still-move words, moved here from the strip's retired heading. */}
-          <GuideLink section="fixed" label="What fixed and could still move mean" />
+          <GuideLink section="fixed" size={isMobile ? 'compact' : 'default'} label="What fixed and could still move mean" />
           {/* The week's best (screen-spec.md D3): the served Best bet, a sibling button (never inside the heading, so the
               heading's name stays "This week"). Absent for a Lite reader, an away-scoped origin and a forecast with no
               Best bet. The glyphs are decoration; the name says it in words. */}
@@ -2700,7 +2700,7 @@ export default function WindowFirstShell({
                   </>
                 )}
               </span>
-              <span aria-hidden="true">{' →'}</span>
+              <span aria-hidden="true">{' ›'}</span>
               <span className="sr-only">, the week&apos;s best, opens the map</span>
             </button>
           )}

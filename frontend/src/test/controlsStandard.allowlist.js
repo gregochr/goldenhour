@@ -4,7 +4,7 @@
 // reaches k. A reason with no such prefix is principled and stays for good.
 
 /** The phase this change belongs to. Bumped by each phase's PR (U1 ... U4). */
-export const CURRENT_PHASE = 'U2';
+export const CURRENT_PHASE = 'U3';
 
 /**
  * Parse the table: one entry per line, four ` | `-separated fields (file, rule, count, reason). Blank lines are
@@ -32,53 +32,17 @@ components/data/DataTools.jsx                      | close-glyph          | 1 | 
 components/skyeval/FixturesTab.jsx                 | close-glyph          | 1 | data mark: the legend "✕ = failed calls" for the run-summary marker
 components/subregions/SubRegionPicker.jsx          | close-glyph          | 1 | chip remove, C5: removes a chosen sub-region chip, not a close
 utils/skyEval.js                                   | close-glyph          | 1 | data mark: the failed-call count marker in a run summary ("✕3")
-components/AuroraBanner.jsx                        | close-text           | 1 | U3: disclosure (a "Close ▴" toggle that collapses the banner, not a close)
-components/AuroraBanner.jsx                        | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/DispositionBreakdown.jsx                | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/LocationFourDaySheet.jsx                | disclosure-glyph     | 2 | U3: disclosure (mixed ▲/▾)
-components/MapView.jsx                             | disclosure-glyph     | 2 | U3: disclosure (menu carets, become shared/Caret)
-components/WindowComingUpEntry.jsx                 | disclosure-glyph     | 2 | U3: disclosure (the "Open ▴" words go with it)
-components/WindowFirstHeatStrip.jsx                | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/data/Chips.jsx                          | disclosure-glyph     | 4 | U3: sort glyph (▲/▼ select options) and disclosure (▾ caret)
-components/data/DataGrid.jsx                       | disclosure-glyph     | 4 | U3: sort glyph (▲/▼ header) and disclosure (▾/▸ tree rows)
-components/map/FiltersPopover.jsx                  | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
-components/map/MapBestBetWhy.jsx                   | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/map/MapPlaceBody.jsx                     | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/map/MapLegendPanel.jsx                  | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
-components/map/MapPeekAsk.jsx                      | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/map/MapRegionPanel.jsx                  | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/map/MapTideStrip.jsx                    | disclosure-glyph     | 2 | U3: disclosure (the "Open ▴" words go with it)
-components/map/MapTopicStrip.jsx                   | disclosure-glyph     | 4 | U3: disclosure (the "Open ▴" words go with it)
-components/map/OutcomeAdminList.jsx                | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
-components/map/RegionsJump.jsx                     | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
-components/map/WindowControl.jsx                   | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
-components/runs/JobRunSections.jsx                 | disclosure-glyph     | 4 | U3: disclosure (▾/▸ tree rows) and sort glyph (▲/▼)
-components/runs/day/DayDateBar.jsx                 | disclosure-glyph     | 1 | U3: disclosure (menu caret, becomes shared/Caret)
-components/scheduler/JobNextFires.jsx              | disclosure-glyph     | 2 | U3: disclosure (becomes shared/Chevron)
 utils/movement.js                                  | disclosure-glyph     | 2 | data mark: delta, the ▲0.6 / ▼0.6 change marker is data, not disclosure
-components/AreaSheet.jsx                           | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
-components/AuroraBanner.jsx                        | arrow-go             | 4 | U3: arrow (navigation, becomes ›)
-components/LocationFourDaySheet.jsx                | arrow-go             | 2 | U3: arrow (navigation, becomes ›)
-components/WindowFirstHeatStrip.jsx                | arrow-go             | 2 | U3: arrow (one of the two is the legend's "poor → worth it" range, which stays)
-components/WindowFirstLensBar.jsx                  | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
-components/WindowFirstShell.jsx                    | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
-components/WindowGlanceLanes.jsx                   | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
-components/WindowSpotCard.jsx                      | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
+components/WindowFirstHeatStrip.jsx                | arrow-go             | 1 | a range, the legend's "poor → worth it"
 components/runs/JobRunPanel.jsx                    | arrow-go             | 1 | a time range, "start → end"
 components/runs/day/DayDateBar.jsx                 | arrow-go             | 1 | keyboard hint "← → to step": the arrows name keys, not a destination
-components/runs/day/DayRunList.jsx                 | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
-components/scheduler/JobPanelSections.jsx          | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
-components/scheduler/SunOffsetField.jsx            | arrow-go             | 2 | U3: arrow (navigation, becomes ›)
-components/scheduler/day/DayControls.jsx           | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
-components/scheduler/day/DayLists.jsx              | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
 components/skyeval/LaneCards.jsx                   | arrow-go             | 3 | a change, "before → after" percentages in the Sky Eval table
-components/skyeval/RunsTab.jsx                     | arrow-go             | 1 | U3: arrow (navigation, becomes ›)
 components/skyeval/VersionCompare.jsx              | arrow-go             | 2 | a change, "before → after" percentages in the version compare
 utils/travelDays.js                                | arrow-go             | 2 | a date range, "Mon → Wed"
 components/shared/BrandLockup.jsx                  | css-font-under-9     | 1 | U4: font (sizes under 9px move onto the type tokens)
 index.css                                          | css-font-under-9     | 39 | U4: font (sizes under 9px move onto the type tokens)
 components/NlcSightingBanner.css                   | css-radius-off-token | 2 | U4: radius (radii move onto the radius tokens)
-index.css                                          | css-radius-off-token | 116 | U4: radius (radii move onto the radius tokens); +3 are the place panel's var(--side-radius) (9px = --r-ctl), which mapPlacePanelCascade.test.jsx pins, added in #1996; +2 are the Ask dock's input and send button (var(--side-radius, 12px): 9px on a mouse-only laptop, today's 12px = --r-panel everywhere else), P3
+index.css                                          | css-radius-off-token | 115 | U4: radius (radii move onto the radius tokens); +3 are the place panel's var(--side-radius) (9px = --r-ctl), which mapPlacePanelCascade.test.jsx pins, added in #1996; +2 are the Ask dock's input and send button (var(--side-radius, 12px): 9px on a mouse-only laptop, today's 12px = --r-panel everywhere else), P3
 index.css                                          | css-pointer-coarse   | 1 | principled: the heat strip's .wf-hc-hit hit areas, the one coarse-pointer block the guard allows (WindowFirstHeatStripLabelInName.test.jsx reads it)
 `;
 

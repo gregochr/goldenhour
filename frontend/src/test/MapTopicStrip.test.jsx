@@ -414,22 +414,24 @@ describe('MapTopicStrip: collapse', () => {
     expect(screen.getByTestId('wf-topic-strip-toggle')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('collapsed: the shared header row, label Hot topics and the "Open ▴" button', () => {
+  it('collapsed: the shared header row, label Hot topics and the chevron button', () => {
     renderStrip({ open: false });
     expect(document.querySelector('.wf-tide-strip-kicker')).toHaveTextContent('Hot topics');
     expect(document.querySelector('.wf-tide-strip-kicker')).not.toHaveTextContent('next four days');
     const button = screen.getByTestId('wf-topic-strip-toggle');
     expect(button).toHaveClass('wf-tide-strip-toggle');
-    expect(button).toHaveTextContent('Open ▴');
+    expect(button).toHaveAccessibleName('Hot topics');
+    expect(button).toHaveTextContent('');
+    expect(button.querySelector('.wf-chev--up')).not.toBeNull();
     expect(button).not.toHaveAttribute('aria-controls');
   });
 
-  it('open: the label reads "Hot topics · next four days" and the button is ▾ named Collapse, controlling its grid', () => {
+  it('open: the label reads "Hot topics · next four days" and the button is a down chevron named Hot topics, controlling its grid', () => {
     renderStrip();
     expect(document.querySelector('.wf-tide-strip-kicker')).toHaveTextContent('Hot topics · next four days');
     const button = screen.getByTestId('wf-topic-strip-toggle');
-    expect(button).toHaveAccessibleName('Collapse');
-    expect(button).toHaveTextContent('▾');
+    expect(button).toHaveAccessibleName('Hot topics');
+    expect(button.querySelector('.wf-chev--open')).not.toBeNull();
     expect(button).toHaveAttribute('aria-controls', screen.getByTestId('wf-topic-strip-grid').id);
   });
 
@@ -532,7 +534,7 @@ describe('MapTopicStrip: the collapsed row\'s day dots (collapse-and-topic-pips-
     renderStrip({ open: false, grid: gridFor(EVENTS[1], [], []) });
     expect(screen.getByTestId('wf-topic-strip-none')).toHaveTextContent('none ahead');
     expect(screen.queryByTestId('wf-topic-strip-days')).toBeNull();
-    expect(screen.getByTestId('wf-topic-strip-toggle')).toHaveTextContent('Open ▴');
+    expect(screen.getByTestId('wf-topic-strip-toggle')).toHaveAccessibleName('Hot topics');
   });
 
   it('draws no day groups while open', () => {
@@ -703,7 +705,7 @@ describe('MapTopicStrip: held (an open tide strip holds the grid; a press yields
     expect(header).toHaveAttribute('aria-expanded', 'false');
     expect(header).not.toHaveAttribute('aria-disabled');
     expect(header).not.toHaveAttribute('aria-controls');
-    expect(header).toHaveTextContent('Open ▴');
+    expect(header).toHaveAccessibleName('Hot topics');
     expect(header).toHaveAccessibleDescription('Opening it collapses the tide strip');
     expect(screen.getByTestId('wf-topic-strip')).toHaveAttribute('data-open', 'false');
   });

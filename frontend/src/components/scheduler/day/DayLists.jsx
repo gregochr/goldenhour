@@ -10,7 +10,7 @@ const NAME_BUTTON = 'cursor-pointer text-left font-medium text-plex-text hover:u
 /**
  * "Needs a look": the day's failed, partial and missed fires (the scheduled rows' fires and the repeating
  * jobs' problems): the eight newest, oldest of those first, then "and n earlier". Each row's job name opens that job's panel; a job whose runs Runs
- * records adds "Run detail →", to that day in Runs. Nothing is drawn when nothing needs a look.
+ * records adds "Run detail ›", to that day in Runs. Nothing is drawn when nothing needs a look.
  *
  * @param {object} props
  * @param {{items: Array<object>, total: number, more: number}} props.look from {@code needsALook}
@@ -49,7 +49,7 @@ export function NeedsALook({ look, jobsByKey, date, onSelect }) {
               <span className="min-w-0 flex-1 text-plex-text-secondary" data-testid={`scheduler-look-summary-${i}`}>{item.summary}</span>
               {recorded && (
                 <a href={runsDayHref(date)} className={`${LINK} ml-auto flex items-center max-[639px]:min-h-11`} data-testid={`scheduler-look-runs-${i}`}>
-                  Run detail →
+                  Run detail ›
                 </a>
               )}
             </li>

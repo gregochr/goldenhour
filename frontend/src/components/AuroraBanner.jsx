@@ -14,6 +14,7 @@ import { formatInstantUk, parseUtcInstant } from '../utils/conversions.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
 import { auroraNightLive } from '../utils/auroraTab.js';
 import CloseButton from './shared/CloseButton.jsx';
+import Chevron from './shared/Chevron.jsx';
 
 // ⚠️ Lazy on purpose: the field thumbnail imports the heat kernel (d3-geo and the land chunk), and
 // this banner is imported by App on every tab. A static import would put the kernel in the entry
@@ -441,24 +442,12 @@ function AuroraToggle({
       {...(hold ? hold('toggle') : {})}
       onClick={onToggle}
       aria-expanded={expanded}
-      aria-label={expanded ? 'Hide aurora details' : 'Show aurora details'}
+      aria-label="Aurora alert"
       data-testid="aurora-banner-toggle"
       className={`wf-aurora-tog ${className}`.trim()}
     >
       <span className="wf-aurora-tog-pill">
-        {expanded ? (
-          <>
-            Close
-            {' '}
-            <span aria-hidden="true">▴</span>
-          </>
-        ) : (
-          <>
-            Open
-            {' '}
-            <span aria-hidden="true">▾</span>
-          </>
-        )}
+        <Chevron open={expanded} />
       </span>
     </button>
   );
@@ -519,7 +508,7 @@ function AuroraCard({
   if (m.bzText) {
     parts.push(<span key="bz">Bz <b>{m.bzText} nT</b></span>);
   }
-  const cta = ctaText(m, onActivate, 'Operations →', 'View on map →', 'Test alert');
+  const cta = ctaText(m, onActivate, 'Operations ›', 'View on map ›', 'Test alert');
   const whenLabel = m.simulated ? 'Simulated' : m.forecast ? 'Forecast · tonight' : 'Active now';
 
   return (
@@ -653,7 +642,7 @@ function AuroraStrip({
   } else if (!showBest && m.siteCount != null) {
     detail = `${m.siteCount} dark ${siteNoun(m.siteCount)}${m.sitesClear ? ' clear' : ''}`;
   }
-  const cta = ctaText(m, onActivate, 'Operations →', 'Map →', 'Test');
+  const cta = ctaText(m, onActivate, 'Operations ›', 'Map ›', 'Test');
   const headline = m.simulated ? 'Aurora simulated' : m.forecast ? 'Aurora tonight' : 'Aurora active now';
 
   return (

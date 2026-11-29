@@ -107,7 +107,7 @@ export default function AreaSheet({
           {onShowOnMap ? (
             <button type="button" data-testid="area-sheet-map" className="wf-loc-map" onClick={() => onShowOnMap(area)}>
               {'Show on map '}
-              <span aria-hidden="true">→</span>
+              <span aria-hidden="true">›</span>
             </button>
           ) : (
             <span data-testid="area-sheet-nomap">The map opens once the forecast loads.</span>

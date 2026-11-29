@@ -8,6 +8,7 @@ import InfoTip from '../InfoTip.jsx';
 import BottomSheet from '../BottomSheet.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
+import Caret from '../shared/Caret.jsx';
 
 /**
  * The Map tab's filters popover — map-tab-v2-plan.md §3 P7,
@@ -111,7 +112,7 @@ export default function FiltersPopover({
           segment (plan §3 P7: "keep the persisted mapFilterMinStars default"). ── */}
       <div className="wf-filters-row">
         <span className="wf-filters-key">Minimum rating</span>
-        <div className="wf-filters-seg" role="group" aria-label="Minimum rating">
+        <div className="wf-seg" role="group" aria-label="Minimum rating">
           {[1, 2, 3, 4, 5].map((star) => (
             <button
               key={`star-${star}`}
@@ -119,7 +120,7 @@ export default function FiltersPopover({
               data-testid={`star-filter-${star}`}
               aria-pressed={star >= minStars}
               title={`Show ${star}★ and above`}
-              className={`wf-filters-seg-btn${star >= minStars ? ' on' : ''}`}
+              className={`wf-seg-btn${star >= minStars ? ' on' : ''}`}
               onClick={() => onSelectMinStars(star)}
             >
               <span aria-hidden="true" className="wf-filters-dot" style={{ width: 8, height: 8, backgroundColor: rampHex(star) }} />
@@ -138,7 +139,7 @@ export default function FiltersPopover({
               title={!hasStandDown
                 ? 'No stand-down locations in view'
                 : showStandDown ? 'Hide stand-down locations' : 'Show stand-down locations'}
-              className={`wf-filters-seg-btn${showStandDown ? ' on' : ''}${!hasStandDown ? ' disabled' : ''}`}
+              className={`wf-filters-chip-btn${showStandDown ? ' on' : ''}${!hasStandDown ? ' disabled' : ''}`}
             >
               {/* The same hatch swatch the Legend panel keys stand-down with: the map paints stand-down as
                   that hatch, and no longer as a per-location colour. */}
@@ -151,7 +152,7 @@ export default function FiltersPopover({
               disabled={!hasUnrated}
               data-testid="star-filter-unrated"
               title={!hasUnrated ? 'No unknown-state locations in view' : 'Toggle locations with no evaluation'}
-              className={`wf-filters-seg-btn wf-filters-seg-btn--unrated${showUnrated ? ' on' : ''}${!hasUnrated ? ' disabled' : ''}`}
+              className={`wf-filters-chip-btn${showUnrated ? ' on' : ''}${!hasUnrated ? ' disabled' : ''}`}
             >
               <span
                 aria-hidden="true"
@@ -206,7 +207,7 @@ export default function FiltersPopover({
         {(() => {
           const seg = (
             <div
-              className={`wf-filters-seg${driveLocked ? ' wf-lens-locked' : ''}`}
+              className={`wf-seg${driveLocked ? ' wf-lens-locked' : ''}`}
               role="group"
               aria-label="Maximum drive time"
               data-testid="drive-time-filter-group"
@@ -219,7 +220,7 @@ export default function FiltersPopover({
                   disabled={driveLocked || driveUnmeasured}
                   data-testid={`drive-time-filter-${value}`}
                   aria-pressed={driveTimeFilter === value}
-                  className={`wf-filters-seg-btn${driveTimeFilter === value ? ' on' : ''}`}
+                  className={`wf-seg-btn${driveTimeFilter === value ? ' on' : ''}`}
                   onClick={() => onSelectDriveTime(value)}
                 >
                   {label}
@@ -230,7 +231,7 @@ export default function FiltersPopover({
           // Wrapped only when locked (the tide segment's wrapper), so the Pro DOM is unchanged.
           return driveLocked ? (
             <div className="wf-filters-drive-lock">
-              <div className="wf-map-peek-tide-seg-group">
+              <div className="wf-lens-controls">
                 {seg}
                 <span data-testid="drive-time-filter-upsell" className="wf-lens-pro">Pro</span>
               </div>
@@ -282,12 +283,12 @@ export default function FiltersPopover({
       {picksScope && (
         <div className="wf-filters-row" data-testid="wf-filters-picks-scope">
           <span className="wf-filters-key">Scope</span>
-          <div className="wf-filters-seg" role="group" aria-label="Map area">
+          <div className="wf-seg" role="group" aria-label="Map area">
             <button
               type="button"
               data-testid="wf-filters-scope-picks"
               aria-pressed={picksScope.view === 'picks'}
-              className={`wf-filters-seg-btn${picksScope.view === 'picks' ? ' on' : ''}`}
+              className={`wf-seg-btn${picksScope.view === 'picks' ? ' on' : ''}`}
               onClick={() => picksScope.onSelect('picks')}
             >
               Your sub-regions
@@ -296,7 +297,7 @@ export default function FiltersPopover({
               type="button"
               data-testid="wf-filters-scope-everywhere"
               aria-pressed={picksScope.view === 'all'}
-              className={`wf-filters-seg-btn${picksScope.view === 'all' ? ' on' : ''}`}
+              className={`wf-seg-btn${picksScope.view === 'all' ? ' on' : ''}`}
               onClick={() => picksScope.onSelect('all')}
             >
               Everywhere
@@ -307,12 +308,12 @@ export default function FiltersPopover({
       {hasHome && (
         <div className="wf-filters-row">
           <span className="wf-filters-key">Scope</span>
-          <div className="wf-filters-seg" role="group" aria-label="Map area">
+          <div className="wf-seg" role="group" aria-label="Map area">
             <button
               type="button"
               data-testid="wf-filters-scope-home"
               aria-pressed={heatArea}
-              className={`wf-filters-seg-btn${heatArea ? ' on' : ''}`}
+              className={`wf-seg-btn${heatArea ? ' on' : ''}`}
               onClick={() => onSelectScope(true)}
             >
               <span aria-hidden="true">◎ </span>
@@ -322,7 +323,7 @@ export default function FiltersPopover({
               type="button"
               data-testid="wf-filters-scope-all"
               aria-pressed={!heatArea}
-              className={`wf-filters-seg-btn${heatArea ? '' : ' on'}`}
+              className={`wf-seg-btn${heatArea ? '' : ' on'}`}
               onClick={() => onSelectScope(false)}
             >
               Everywhere
@@ -359,7 +360,7 @@ export default function FiltersPopover({
           onClick={() => onOpenChange(!open)}
         >
           Filters{activeCount > 0 && ` (${activeCount})`}
-          <span aria-hidden="true" className="wf-win-caret">&#9662;</span>
+          <Caret />
         </button>
       )}
 

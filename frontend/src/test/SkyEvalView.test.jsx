@@ -788,7 +788,7 @@ describe('SkyEvalView: Runs tab', () => {
       runFixtures: [runFixture(56, 'copt-hill-11mar-false-positive'), runFixture(57, 'copt-hill-11mar-false-positive')],
     }));
     fireEvent.click(screen.getByTestId('sky-eval-session-toggle-56'));
-    expect(within(screen.getByTestId('sky-eval-run-56')).getByTestId('sky-eval-run-fixtures-56')).toHaveTextContent('Fixtures →');
+    expect(within(screen.getByTestId('sky-eval-run-56')).getByTestId('sky-eval-run-fixtures-56')).toHaveTextContent('Fixtures ›');
     fireEvent.click(screen.getByTestId('sky-eval-run-fixtures-57'));
     expect(screen.getByTestId('sky-eval-tab-fixtures')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('sky-eval-fixtures-tab')).toHaveAttribute('data-model', 'SONNET_55');
@@ -802,7 +802,7 @@ describe('SkyEvalView: Runs tab', () => {
       })],
     }));
     fireEvent.click(screen.getByTestId('sky-eval-session-toggle-56'));
-    expect(screen.queryByText(/Fixtures →/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Fixtures ›/)).not.toBeInTheDocument();
   });
 
   it('shows a progress bar and an approximate cost while running', async () => {

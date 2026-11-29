@@ -1284,7 +1284,7 @@ describe('answers arriving, and focus, around the buttons', () => {
     windows.focus();
     expect(document.activeElement).toBe(windows);
 
-    fireEvent.click(windows); // "CLOSE"
+    fireEvent.click(windows); // the same button, chevron turned
 
     expect(mode()).toBe('minimised');
     expect(screen.queryByTestId('wf-map-peek-btn-win')).not.toBeInTheDocument();

@@ -157,7 +157,7 @@ describe('the sun-relative editor', () => {
     renderEditing(solarIntradayJob());
     const link = screen.getByTestId(`solar-edit-${INTRADAY}-timing-link`);
     expect(link).toHaveAttribute('href', '#manage/runs?view=timing&type=AFTERNOON');
-    expect(link).toHaveTextContent('Choose the offset from real run times (Runs → Timing)');
+    expect(link).toHaveTextContent('Choose the offset from real run times (Runs, Timing)');
   });
 
   it('has no Timing link on the nightly cycle', () => {

@@ -604,6 +604,7 @@ function mergePreviewRun(prev, results) {
 
 import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
+import Caret from './shared/Caret.jsx';
 
 const SUNRISE_LINE_COLOUR = '#f97316';
 const SUNSET_LINE_COLOUR  = '#a855f7';
@@ -8285,7 +8286,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                     onClick={() => setOpenMapMenu('jump')}
                   >
                     <span className="wf-map-peek-lay-label">Regions</span>
-                    <span aria-hidden="true" className="wf-win-caret">&#9662;</span>
+                    <Caret />
                   </button>
                   <button
                     type="button"
@@ -8296,7 +8297,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                     <span className="wf-map-peek-lay-label">
                       Filters{filterActiveCount > 0 && ` (${filterActiveCount})`}
                     </span>
-                    <span aria-hidden="true" className="wf-win-caret">&#9662;</span>
+                    <Caret />
                   </button>
                   {/* The persisted Tide mode (map-mobile-sheet-plan.md §3 M5 task 4) — Auto is
                       the default (never-chosen server value), Always/Off override it. The
@@ -8305,7 +8306,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                   <div className="wf-map-peek-lay-row wf-map-peek-lay-tide-row">
                     <span className="wf-map-peek-lay-label">Tide</span>
                     {tideLocked ? (
-                      <div className="wf-map-peek-tide-seg-group">
+                      <div className="wf-lens-controls">
                         <div
                           data-testid="wf-map-peek-tide-mode-wrap"
                           className="wf-map-peek-tide-seg-wrap wf-lens-locked"

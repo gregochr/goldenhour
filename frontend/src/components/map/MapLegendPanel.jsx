@@ -11,6 +11,7 @@ import BoltIcon from './BoltIcon.jsx';
 import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
 import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
+import Caret from '../shared/Caret.jsx';
 
 /** Below this handover fraction the field is still whole — README §8's first zoom state. */
 const HANDOVER_FIELD_MAX = 0.05;
@@ -152,7 +153,7 @@ export default function MapLegendPanel({
       >
         <span aria-hidden="true">&#9636; </span>
         Legend
-        <span aria-hidden="true" className="wf-win-caret">&#9662;</span>
+        <Caret />
       </button>
 
       {open && (

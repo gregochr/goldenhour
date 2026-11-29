@@ -434,23 +434,23 @@ describe('AuroraBanner', () => {
       });
     });
 
-    it('offers "View on map →" for a real alert and "Operations →" for a simulated one', () => {
+    it('offers "View on map ›" for a real alert and "Operations ›" for a simulated one', () => {
       const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
       const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('View on map →')).toBeInTheDocument();
+      expect(screen.getByText('View on map ›')).toBeInTheDocument();
       real.unmount();
       renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations →')).toBeInTheDocument();
-      expect(screen.queryByText('View on map →')).not.toBeInTheDocument();
+      expect(screen.getByText('Operations ›')).toBeInTheDocument();
+      expect(screen.queryByText('View on map ›')).not.toBeInTheDocument();
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
       const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('View on map →')).not.toBeInTheDocument();
+      expect(screen.queryByText('View on map ›')).not.toBeInTheDocument();
       real.unmount();
       renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test alert');
-      expect(screen.queryByText('Operations →')).not.toBeInTheDocument();
+      expect(screen.queryByText('Operations ›')).not.toBeInTheDocument();
     });
   });
 
@@ -616,19 +616,19 @@ describe('AuroraBanner', () => {
       expect(screen.queryByTestId('aurora-banner-viewline')).not.toBeInTheDocument();
     });
 
-    it('offers "Map →", and "Operations →" for a simulated alert whose door is not the map', () => {
+    it('offers "Map ›", and "Operations ›" for a simulated alert whose door is not the map', () => {
       const doors = { onViewOnMap: vi.fn(), onOpenSimulated: vi.fn() };
       const real = renderBanner({ ...MODERATE }, doors);
-      expect(screen.getByText('Map →')).toBeInTheDocument();
+      expect(screen.getByText('Map ›')).toBeInTheDocument();
       real.unmount();
       renderBanner({ ...MODERATE, simulated: true }, doors);
-      expect(screen.getByText('Operations →')).toBeInTheDocument();
-      expect(screen.queryByText('Map →')).not.toBeInTheDocument();
+      expect(screen.getByText('Operations ›')).toBeInTheDocument();
+      expect(screen.queryByText('Map ›')).not.toBeInTheDocument();
     });
 
     it('withholds the call to action when the door is withheld, and words a simulation plainly (C4)', () => {
       const real = renderBanner({ ...MODERATE });
-      expect(screen.queryByText('Map →')).not.toBeInTheDocument();
+      expect(screen.queryByText('Map ›')).not.toBeInTheDocument();
       real.unmount();
       renderBanner({ ...MODERATE, simulated: true }, { onViewOnMap: vi.fn() });
       expect(screen.getByTestId('aurora-banner-cta').textContent).toBe('Test');
@@ -1187,7 +1187,7 @@ describe('AuroraBanner', () => {
           scored(rated(1, 'Kielder', 5));
           renderBanner(FORECAST, { onViewOnMap: vi.fn() });
           const best = screen.getByTestId('aurora-banner-best');
-          const cta = screen.getByText('View on map →');
+          const cta = screen.getByText('View on map ›');
           expect(best.compareDocumentPosition(sentence()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
           expect(sentence().compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         });

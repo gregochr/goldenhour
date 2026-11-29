@@ -56,6 +56,7 @@ import { picksNoteText } from '../utils/pickGeography.js';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import { SubRegionActionButton } from './subregions/SubRegionActions.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
+import Chevron from './shared/Chevron.jsx';
 
 /**
  * The thumbnail frame's aspect clamps.
@@ -1047,7 +1048,7 @@ export default function WindowFirstHeatStrip({
             </span>
           </>
         )}
-        <span aria-hidden="true" className="wf-quiet-caret">{open ? ' ▾' : ' ▸'}</span>
+        <Chevron open={open} variant="tree" className="wf-quiet-caret" />
       </button>
     );
   };
@@ -2765,7 +2766,7 @@ export default function WindowFirstHeatStrip({
                 onClick={() => onSearchRegion(beyond[0])}
               >
                 {`Plan from ${beyond[0]}`}
-                <span aria-hidden="true"> →</span>
+                <span aria-hidden="true"> ›</span>
               </button>
             </>
           )}

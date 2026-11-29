@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import Caret from '../shared/Caret.jsx';
 
 /** The chip body. 44px tall (the touch-target rule) and never shrinking on a phone, where the row wraps instead. */
 const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 max-[639px]:shrink-0';
@@ -113,9 +114,7 @@ export function ChipSelect({ label, value, options, onChange, on = false, testId
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-plex-text-muted" aria-hidden="true">
-        &#9662;
-      </span>
+      <Caret className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
     </span>
   );
 }
@@ -155,13 +154,11 @@ export function SortChip({ options, sortKey, sortDir, onChange, testId }) {
         data-testid={testId}
       >
         {options.flatMap((o) => [
-          <option key={`${o.key}:asc`} value={`${o.key}:asc`}>{`${o.label} ▲`}</option>,
-          <option key={`${o.key}:desc`} value={`${o.key}:desc`}>{`${o.label} ▼`}</option>,
+          <option key={`${o.key}:asc`} value={`${o.key}:asc`}>{`${o.label} ↑`}</option>,
+          <option key={`${o.key}:desc`} value={`${o.key}:desc`}>{`${o.label} ↓`}</option>,
         ])}
       </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-plex-text-muted" aria-hidden="true">
-        &#9662;
-      </span>
+      <Caret className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
     </span>
   );
 }

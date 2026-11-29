@@ -454,16 +454,17 @@ describe('MapTideStrip — accessibility (adversarial review)', () => {
     expect(screen.getByRole('group', { name: 'Tide' })).toBe(screen.getByTestId('wf-tide-strip'));
   });
 
-  it('the collapsed toggle\'s accessible name excludes the decorative glyph', () => {
+  it('the collapsed toggle\'s accessible name is named for its content, not for a glyph or an Open word', () => {
     const ref = mapPane();
     render(
       <MapTideStrip
         model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
       />,
     );
-    // `▴` sits in its own `aria-hidden` span (MapTideStrip.jsx) — an accessible-name computation
-    // that still picked it up would mean the wrapping regressed back to a bare glyph.
-    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    // The toggle is named for its content, never "Open": the chevron is decorative and aria-expanded carries the state.
+    const toggle = screen.getByRole('button', { name: 'Tide', expanded: false });
+    expect(toggle).toBeInTheDocument();
+    expect(toggle.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('moves focus to the strip after the next-fit jump, so activating it never drops focus to <body>', () => {

@@ -8,6 +8,7 @@ import {
   barTarget, columnWord, labelTarget, markPhrase,
 } from '../../utils/mapTopics.js';
 import { barLightState, currentDayIndex, topicDays } from '../../utils/mapTopicDays.js';
+import Chevron from '../shared/Chevron.jsx';
 
 /** No locked types: every row is an ordinary topic door (PRO, Admin, and every bare render). */
 const NO_LOCKED_TYPES = [];
@@ -403,7 +404,7 @@ export default function MapTopicStrip({
             onClick={toggleOpen}
           >
             <span>Hot topics · next four days</span>
-            <span className="wf-tl-cv" aria-hidden="true">{open ? '▾' : '▴'}</span>
+            <Chevron open={open} docked="bottom" className="wf-tl-cv" />
           </button>
           <GuideLink section="mapHotTopics" label="How the hot topics panel works" />
         </div>
@@ -435,11 +436,11 @@ export default function MapTopicStrip({
             aria-expanded={open}
             aria-controls={open ? gridId : undefined}
             aria-describedby={describedBy}
-            aria-label={open ? 'Collapse' : undefined}
+            aria-label="Hot topics"
             data-testid="wf-topic-strip-toggle"
             onClick={toggleOpen}
           >
-            {open ? <span aria-hidden="true">▾</span> : (<>Open <span aria-hidden="true">▴</span></>)}
+            <Chevron open={open} docked="bottom" />
           </button>
         </div>
       )}

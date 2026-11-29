@@ -138,7 +138,7 @@ export default function SunOffsetField({
           className="flex items-center text-[13px] text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
           data-testid={`${idPrefix}-timing-link`}
         >
-          Choose the offset from real run times (Runs &rarr; Timing) <span aria-hidden="true">&rarr;</span>
+          Choose the offset from real run times (Runs, Timing) <span aria-hidden="true">›</span>
         </a>
       )}
     </div>

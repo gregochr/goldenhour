@@ -328,7 +328,7 @@ function WatchedPlan({ plan, arrow = true, showDay = false }) {
           tide on the light
         </>
       )}
-      {arrow && <span aria-hidden="true">{' →'}</span>}
+      {arrow && <span aria-hidden="true">{' ›'}</span>}
     </>
   );
 }

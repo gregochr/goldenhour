@@ -465,7 +465,7 @@ describe('LocationFourDaySheet', () => {
     const map = screen.getByRole('button', { name: /Show on map/ });
     // "Tomorrow Sunrise", not "Sat sunrise": the strip behind the dialog says the former, and a
     // second vocabulary for one window would make the reader translate.
-    expect(map).toHaveTextContent('◍ Show on map → Tomorrow Sunrise');
+    expect(map).toHaveTextContent('Show on map: Tomorrow Sunrise ›');
     fireEvent.click(map);
     expect(onShowOnMap).toHaveBeenCalledWith('2026-08-15', 'SUNRISE', 'Bamburgh');
   });
@@ -832,7 +832,7 @@ describe('LocationFourDaySheet — the Plan-from footer (plan-matrix §6 M4.3, D
     // regex the other tests use passed straight through the defect.
     setup();
     expect(screen.getByTestId('location-sheet-map'))
-      .toHaveAccessibleName('Show on map → Tomorrow Sunrise');
+      .toHaveAccessibleName('Show on map: Tomorrow Sunrise');
   });
 
   it('keeps the glyphs out of the accessible name, and the words in it in order', () => {
@@ -842,7 +842,7 @@ describe('LocationFourDaySheet — the Plan-from footer (plan-matrix §6 M4.3, D
     renderSheet({ planFrom: { name: 'Northumberland' }, onPlanFrom: vi.fn() });
     const button = screen.getByTestId('location-sheet-plan');
     expect(button).toHaveAccessibleName('Plan from Northumberland');
-    expect(button.textContent).toBe('◎ Plan from Northumberland →');
+    expect(button.textContent).toBe('◎ Plan from Northumberland ›');
   });
 
   it('states the reason rather than rendering a control that does nothing', () => {

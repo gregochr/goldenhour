@@ -447,7 +447,7 @@ describe('the summary bar and the link into Runs', () => {
   it('links today into the Runs Day view as "today"', async () => {
     mount();
     const link = await screen.findByTestId('scheduler-day-runs-link');
-    expect(link).toHaveTextContent('Open today in Runs →');
+    expect(link).toHaveTextContent('Open today in Runs ›');
     expect(link).toHaveAttribute('href', '#manage/runs?view=day&date=2026-11-03');
   });
 
@@ -456,12 +456,12 @@ describe('the summary bar and the link into Runs', () => {
     vi.setSystemTime(new Date(NOON));
     window.location.hash = '#manage/scheduler?view=day&date=2026-11-02';
     mount({ day: otherDay('2026-11-02') });
-    expect(await screen.findByTestId('scheduler-day-runs-link')).toHaveTextContent('Open yesterday in Runs →');
+    expect(await screen.findByTestId('scheduler-day-runs-link')).toHaveTextContent('Open yesterday in Runs ›');
     cleanup();
     window.location.hash = '#manage/scheduler?view=day&date=2026-10-30';
     mount({ day: otherDay('2026-10-30') });
     const link = await screen.findByTestId('scheduler-day-runs-link');
-    expect(link).toHaveTextContent('Open Fri 30 Oct in Runs →');
+    expect(link).toHaveTextContent('Open Fri 30 Oct in Runs ›');
     expect(link).toHaveAttribute('href', '#manage/runs?view=day&date=2026-10-30');
   });
 
@@ -540,7 +540,7 @@ describe('Needs a look', () => {
     expect(window.location.hash).toContain('#manage/scheduler/aurora_polling');
   });
 
-  it('offers "Run detail →" only for a job whose runs Runs records, linking to that day', async () => {
+  it('offers "Run detail ›" only for a job whose runs Runs records, linking to that day', async () => {
     mount({
       day: dayData({
         jobs: [
@@ -553,8 +553,8 @@ describe('Needs a look', () => {
     const rows = screen.getAllByTestId(/^scheduler-look-\d+$/);
     const tide = rows.find((row) => row.dataset.jobKey === 'tide_refresh');
     const polling = rows.find((row) => row.dataset.jobKey === 'aurora_polling');
-    expect(within(tide).getByText('Run detail →')).toHaveAttribute('href', '#manage/runs?view=day&date=2026-11-03');
-    expect(within(polling).queryByText('Run detail →')).not.toBeInTheDocument();
+    expect(within(tide).getByText('Run detail ›')).toHaveAttribute('href', '#manage/runs?view=day&date=2026-11-03');
+    expect(within(polling).queryByText('Run detail ›')).not.toBeInTheDocument();
   });
 });
 

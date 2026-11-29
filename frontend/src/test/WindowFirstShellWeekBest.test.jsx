@@ -122,7 +122,7 @@ describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
   it('shows the served Best bet in words, decoration aside, and names it fully', async () => {
     await renderShell([stripCard(), BEST]);
     const best = screen.getByTestId('this-week-best');
-    expect(best).toHaveTextContent('best Mon sunrise, Crimdon Beach 4★ stars →, the week\'s best, opens the map');
+    expect(best).toHaveTextContent('best Mon sunrise, Crimdon Beach 4★ stars ›, the week\'s best, opens the map');
     // The accessible name STARTS with the visible words (WCAG 2.5.3), the stars spoken, and says what the button does.
     expect(best).not.toHaveAttribute('aria-label');
     expect(best.getAttribute('data-testid')).toBe('this-week-best');
@@ -134,7 +134,7 @@ describe('This week\'s bar: the week\'s best (screen-spec.md D3)', () => {
 
   it('shows no stars when the pick place has no served slot rating', async () => {
     await renderShell([{ ...BEST, pickRating: null }]);
-    expect(screen.getByTestId('this-week-best')).toHaveTextContent('best Mon sunrise, Crimdon Beach →');
+    expect(screen.getByTestId('this-week-best')).toHaveTextContent('best Mon sunrise, Crimdon Beach ›');
     expect(screen.getByTestId('this-week-best')).toHaveAccessibleName(/^best Mon sunrise, Crimdon Beach,? the week's best/);
   });
 

@@ -13,6 +13,7 @@ import { KindChip, RatedCell } from './WindowControl.jsx';
 import BoltIcon from './BoltIcon.jsx';
 import { noStoredForecast } from './outcomeRatingCopy.js';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
+import Chevron from '../shared/Chevron.jsx';
 
 /**
  * The Map tab's phone peek sheet — map-mobile-sheet-plan.md §3 M2,
@@ -54,10 +55,9 @@ import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../sha
  * <p>Withheld entirely in M2 ("a released control must never open an empty panel") and mounted
  * here from M3 on, gated on {@code tideVisible} — through M3 that gate is
  * {@code stripModel.visible} (M5 replaces it with the fuller {@code tideVisible(...)} rule without
- * touching this component at all). Its key line NEVER swaps to `CLOSE` the way the Windows
- * button's does — the design's own peek-row table gives Tide one fixed key,
- * {@code TIDE} (was {@code TIDE AT THIS LIGHT} before the compact design's 390px row), unlike Other
- * windows' `OTHER WINDOWS ⇄ CLOSE` pair.
+ * touching this component at all). Its key line is fixed, as the Windows
+ * button's is (U3: that one no longer swaps to a close word; a chevron and {@code aria-expanded} carry the state):
+ * {@code TIDE} (was {@code TIDE AT THIS LIGHT} before the compact design's 390px row).
  *
  * <p>⚠️ {@code data-testid="wf-map-peek"}, deliberately NOT {@code wf-peek}: the since-deleted `WindowSpotPeek.jsx`
  * already owns that class in `index.css` (`position: fixed`, a 280px width, an entry animation and
@@ -157,10 +157,13 @@ export default function MapPeekSheet({
             aria-controls="wf-map-peek-body"
             onClick={(event) => pressAndFocus(event, onPressWindows)}
           >
-            {/* Tapping the ACTIVE button collapses; the design's own "OTHER WINDOWS" ⇄ "CLOSE"
-                swap (README "Peek row" table) is the reader's only cue that a second tap closes it,
-                since neither button ever moves or disappears. */}
-            <span className="wf-map-peek-k">{section === 'win' ? 'CLOSE' : 'OTHER WINDOWS'}</span>
+            {/* Tapping the ACTIVE button collapses. The key is fixed ("OTHER WINDOWS", like Tide's): the name never
+                carries a close word, `aria-expanded` carries the state and the chevron (docked at the bottom, so
+                it points up when closed) is the visible cue (ui-controls-plan.md C3). */}
+            <span className="wf-map-peek-k">
+              OTHER WINDOWS
+              <Chevron open={section === 'win'} docked="bottom" size={12} />
+            </span>
             <span className="wf-map-peek-v">{otherWindowContent}</span>
           </button>
           {tideVisible && onPressTide && (

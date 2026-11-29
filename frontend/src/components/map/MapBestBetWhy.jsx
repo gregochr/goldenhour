@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import MapInfoPanel from './MapInfoPanel.jsx';
 import { PICK_TEXT } from './WindowControl.jsx';
+import Chevron from '../shared/Chevron.jsx';
 
 /** The id the pill's {@code aria-controls} names, on {@link MapBestBetPanel}'s root. */
 export const MAP_BEST_BET_PANEL_ID = 'wf-map-best-bet-panel';
@@ -50,7 +51,7 @@ export default function MapBestBetWhy({ pick = null, open = false, onToggle }) {
         >
           <span aria-hidden="true">{`${(PICK_TEXT[pick.kind] ?? PICK_TEXT.best).glyph} `}</span>
           {`${wordOf(pick)} · why`}
-          <span aria-hidden="true" className="wf-win-caret">{open ? '▴' : '▾'}</span>
+          <Chevron open={open} />
         </button>
       </div>
     </div>

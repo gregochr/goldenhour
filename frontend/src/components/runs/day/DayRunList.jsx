@@ -174,7 +174,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
               }}
               data-testid={`runs-row-${row.id}`}
             >
-              Open run detail {'→'}
+              Open run detail {'›'}
             </a>
           )}
           </div>

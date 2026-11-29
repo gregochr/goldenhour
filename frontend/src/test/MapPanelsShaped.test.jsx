@@ -269,12 +269,11 @@ describe('MapRegionPanel — a shaped body', () => {
 
     expect(screen.getAllByTestId('wf-reg-panel-outside-row')).toHaveLength(3);
     const more = screen.getByTestId('wf-reg-panel-show-all');
-    expect(more).toHaveTextContent('Show all 5');
+    expect(more).toHaveTextContent('All 5 outside places');
     expect(more).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(more);
     expect(screen.getAllByTestId('wf-reg-panel-outside-row')).toHaveLength(5);
-    expect(screen.getByTestId('wf-reg-panel-show-all')).toHaveTextContent('Show fewer');
-    expect(screen.getByTestId('wf-reg-panel-show-all')).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByTestId('wf-reg-panel-show-all')).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByTestId('wf-reg-panel-show-all'));
     expect(screen.getAllByTestId('wf-reg-panel-outside-row')).toHaveLength(3);
   });

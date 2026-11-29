@@ -11,6 +11,7 @@ import AskConversation from '../ask/AskConversation.jsx';
 import AskInputRow from '../ask/AskInputRow.jsx';
 import { objectRefShape, planActionsShape } from '../ask/askShapes.js';
 import CloseButton from '../shared/CloseButton.jsx';
+import Chevron from '../shared/Chevron.jsx';
 
 /** The Ask button's accessible name: the one Ask prompt, without its ellipsis. */
 export const PEEK_ASK_LABEL = ASK_PROMPT.replace('…', '');
@@ -464,7 +465,10 @@ function MinimisedLine({
         <span className="wf-map-peek-mini-rk" aria-hidden="true">{card.rank}</span>
         <b className="wf-map-peek-mini-name" aria-hidden="true">{card.name}</b>
         {when && <span className="wf-map-peek-mini-when" aria-hidden="true">{when}</span>}
-        <span className="wf-map-peek-mini-n" aria-hidden="true">{`${count} ▴`}</span>
+        <span className="wf-map-peek-mini-n" aria-hidden="true">
+          {count}
+          <Chevron docked="bottom" size={12} />
+        </span>
       </button>
     );
   } else {
@@ -481,7 +485,7 @@ function MinimisedLine({
         onClick={onOpen}
       >
         <span className="wf-map-peek-mini-name wf-map-peek-mini-text">{text}</span>
-        <span className="wf-map-peek-mini-n" aria-hidden="true">▴</span>
+        <span className="wf-map-peek-mini-n" aria-hidden="true"><Chevron docked="bottom" size={12} /></span>
       </button>
     );
   }

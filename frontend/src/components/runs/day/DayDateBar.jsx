@@ -2,6 +2,7 @@ import { useCallback, useId, useRef } from 'react';
 import PropTypes from 'prop-types';
 import DayCalendar from './DayCalendar.jsx';
 import { dayButtonParts, daysAgo, nextDay, previousDay } from '../../../utils/runsDay.js';
+import Chevron from '../../shared/Chevron.jsx';
 
 /** A 34px square step button (44px on a phone). */
 const STEP_BUTTON = 'flex size-[34px] items-center justify-center rounded-lg border border-plex-border bg-plex-surface-light '
@@ -73,7 +74,7 @@ export default function DayDateBar({
           <span className="text-[13px] font-semibold text-plex-text" data-testid="runs-day-word">{word}</span>
           <span className="font-mono text-[12px] text-plex-text-secondary" data-testid="runs-day-date-text">{dateText}</span>
         </span>
-        <span className="text-[9px] text-plex-text-muted" aria-hidden="true">&#9662;</span>
+        <Chevron open={calendarOpen} />
       </button>
       <button
         type="button"
