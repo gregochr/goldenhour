@@ -1,3 +1,4 @@
+import { regionsSpoken } from './warningWhere.js';
 import {
   compareWarnings, instantMs, regionChipText, warningLabel, warningsForMapWindow,
 } from './warnings.js';
@@ -252,4 +253,20 @@ export function regionCountText(line, { short = false } = {}) {
 /** Whether any line on a region is Amber or Red (the "hottest region" ink stands down for it, plan 17.4 item 8). */
 export function regionHasSevereWarning(lines) {
   return Array.isArray(lines) && lines.some((l) => ['AMBER', 'RED'].includes(String(l.level).toUpperCase()));
+}
+
+/**
+ * What the Where row speaks for one warning: one sentence per covered region ("Yellow warning of rain covers 9 of its 31
+ * places in The Lake District."). A warning with no level has no sentence to build, so it falls back to naming the
+ * regions the plain way ("Covers A and B.").
+ *
+ * @param {?object} warning a served {@code WarningDto}
+ * @returns {string} empty when the warning covers no named region
+ */
+export function whereSpoken(warning) {
+  const sentences = [...regionWarningLines([warning]).entries()]
+    .map(([name, lines]) => `${regionWarningSentence(lines[0], name)}.`).join(' ');
+  if (sentences) return sentences;
+  const plain = regionsSpoken(warning);
+  return plain ? `${plain.replace(/^, /, '').replace(/^c/, 'C')}.` : '';
 }

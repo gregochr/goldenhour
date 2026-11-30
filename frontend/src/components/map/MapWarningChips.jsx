@@ -9,7 +9,7 @@ import WarningChip, { ServedWarningFooter } from '../WarningChip.jsx';
 import { WarningDetail, WHAT_SHOULD_I_DO_URL } from '../WindowWarningsBody.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import { regionsSummary } from '../../utils/warningWhere.js';
-import { regionWarningLines, regionWarningSentence } from '../../utils/warningLens.js';
+import { whereSpoken } from '../../utils/warningLens.js';
 
 /** The Map's active window row, as far as the warnings read it. */
 const EVENT_SHAPE = PropTypes.shape({
@@ -205,8 +205,7 @@ export default function MapWarningChips({
           const pressed = lensWarningId === warning.warningId;
           const label = warningLabel(warning);
           // One sentence per covered region, spoken from the row (the labels on the map stay aria-hidden).
-          const spoken = [...regionWarningLines([warning]).entries()]
-            .map(([name, lines]) => `${regionWarningSentence(lines[0], name)}.`).join(' ');
+          const spoken = whereSpoken(warning);
           return (
             <div key={warning.warningId}>
               <button
@@ -259,7 +258,7 @@ export default function MapWarningChips({
                   >
                     {`${placeTotal} ${placeTotal === 1 ? 'place' : 'places'}${hidden > 0 ? ` · ${hidden} hidden` : ''}`}
                   </span>
-                  {hidden > 0 && <span className="sr-only">{`, ${hidden} hidden by your filters`}</span>}
+                  <span className="sr-only">{`${placeTotal} ${placeTotal === 1 ? 'place' : 'places'}${hidden > 0 ? `, ${hidden} hidden by your filters` : ''}`}</span>
                   {onToggleLens && (
                     <button
                       type="button"

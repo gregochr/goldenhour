@@ -46,15 +46,20 @@ function rules() {
 const ruleFor = (selector) => rules().filter((r) => r.selector.split(',').map((s) => s.trim()).includes(selector)).at(-1)?.body;
 
 describe('the tiny-frame (phone) clip release for a warning label', () => {
-  it('releases the 90px box for data-warn, as the picks and stood-down bodies do, and truncates only the NAME', () => {
+  it('releases the 90px box for data-warn, and the name takes the released width too (no "YORKSHIRE DA...")', () => {
     const box = ruleFor(".wf-maplab-region[data-warn][data-tiny='true']");
     expect(box).toMatch(/max-width:\s*none/);
     expect(box).toMatch(/overflow:\s*visible/);
-    const name = ruleFor(".wf-maplab-region[data-warn][data-tiny='true'] .wf-maplab-region-name");
-    expect(name).toMatch(/max-width:\s*90px/);
-    expect(name).toMatch(/overflow:\s*hidden/);
-    expect(name).toMatch(/text-overflow:\s*ellipsis/);
+    const sel = ".wf-maplab-region[data-warn][data-tiny='true'] .wf-maplab-region-name";
+    const name = ruleFor(sel);
+    expect(name).toMatch(/max-width:\s*none/);
+    expect(name).toMatch(/overflow:\s*visible/);
     expect(name).toMatch(/display:\s*block/);
+    expect(name).not.toMatch(/text-overflow:\s*ellipsis/);
+    // The stood-down body's own name rule is overridden the same way when it carries a warning.
+    const stood = ruleFor(".wf-maplab-standdown[data-warn][data-tiny='true'] .wf-maplab-standdown-name");
+    expect(stood).toMatch(/max-width:\s*none/);
+    expect(stood).toMatch(/overflow:\s*visible/);
   });
 
   it('comes after the generic tiny clip, at a higher specificity, so it wins', () => {

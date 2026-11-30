@@ -338,13 +338,12 @@ describe('MapWarningChips', () => {
     it('prints the hidden count beside the places ("1 place \u00b7 5 hidden") and speaks it', async () => {
       await mount(response([WHERE]), { hiddenById: new Map([['wh', 5]]), onToggleLens: vi.fn() });
       expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent(/^1 place \u00b7 5 hidden$/);
-      expect(screen.getByTestId('map-warning-where')).toHaveTextContent(', 5 hidden by your filters');
+      expect(screen.getByTestId('map-warning-where')).toHaveTextContent('1 place, 5 hidden by your filters');
     });
 
-    it('prints no hidden wording at none, and no toggle when the parent offers no door', async () => {
-      await mount(response([WHERE]), { hiddenById: new Map([['wh', 0]]) });
-      expect(screen.getByTestId('map-warning-where-count')).not.toHaveTextContent('hidden');
-      expect(screen.queryByTestId('map-warning-where-toggle')).toBeNull();
+    it('speaks the total even with nothing hidden, so a hidden count always has one', async () => {
+      await mount(response([WHERE]), { onToggleLens: vi.fn() });
+      expect(screen.getByTestId('map-warning-where')).toHaveTextContent(/Durham\.1 place/);
     });
 
     it('prints no Where row for a warning that covers no place at all', async () => {

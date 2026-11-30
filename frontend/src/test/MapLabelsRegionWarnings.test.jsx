@@ -180,6 +180,7 @@ describe('a region label that carries a warning (WG1)', () => {
     await act(async () => { view.rerender(<MapLabels spots={SPOTS} warnRegions={null} />); });
     await runFrames();
     expect(document.querySelector('[data-testid="map-label-region-warns"]')).toBeNull();
+    expect(regions().length).toBeGreaterThan(0);
     regions().forEach((r) => expect(r).not.toHaveAttribute('data-warn'));
     expect(regions().map((r) => r.textContent).sort()).toEqual(['North East', 'The Lakes']);
   });
@@ -242,6 +243,7 @@ describe('a region label that carries a warning (WG1)', () => {
 
   it('stays visual only: aria-hidden, click-through, no button or link, and no spoken warning sentence', async () => {
     await mount({ warnRegions: linesFor(YELLOW_RAIN) });
+    expect(regions().length).toBeGreaterThan(0);
     regions().forEach((label) => {
       expect(label).toHaveAttribute('aria-hidden', 'true');
       expect(label.querySelector('button, a, [role], [tabindex]')).toBeNull();
@@ -302,6 +304,7 @@ describe('a region label that carries a warning (WG1)', () => {
       delete HTMLElement.prototype.offsetHeight;
     };
     await mount({ warnRegions: linesFor(YELLOW_RAIN) });
+    expect(regions().length).toBeGreaterThan(0);
     regions().forEach((r) => expect(r.style.display).toBe('none'));
   });
 
@@ -316,6 +319,7 @@ describe('a region label that carries a warning (WG1)', () => {
     await mount({ spots: spread, warnRegions: linesFor(AMBER_WIND, YELLOW_RAIN), warnCovered: new Set(['West Chip', 'East Chip']) });
     const chips = [...document.querySelectorAll('[data-testid="map-label-chip"]')];
     expect(chips).toHaveLength(2);
+    expect(chips.length).toBeGreaterThan(0);
     chips.forEach((chip) => expect(chip.style.display).not.toBe('none'));
     expect(regionNamed('North East').style.display).not.toBe('none');
   });

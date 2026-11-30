@@ -501,7 +501,7 @@ describe('what the lens never draws', () => {
     const pane = screen.getByTestId('wf-map-pane');
     const colours = ['YELLOW', 'AMBER', 'RED'].flatMap((level) => levelClasses(level).split(' '));
     // The allowed set (plan 17.4 item 9): the row chip, the strip chip and the region-label chips (the labels are a probe
-    // in this file; their own chips are pinned in MapLabels.test.jsx, where the label body is asserted neutral too).
+    // in this file; their own chips are pinned in MapLabelsRegionWarnings.test.jsx, where the label body is asserted neutral too).
     const chipSelector = '[data-testid="warning-chip"], [data-testid="map-label-region-chip"]';
     const offenders = [...pane.querySelectorAll('*')].filter((el) => (
       colours.some((c) => el.classList.contains(c)) && el.closest(chipSelector) == null

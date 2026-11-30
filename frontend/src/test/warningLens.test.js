@@ -11,6 +11,7 @@ import {
   regionHasSevereWarning,
   regionWarningLines,
   regionWarningSentence,
+  whereSpoken,
   warningAppliesTo,
   warningDoorWindow,
   warningOverlapsHorizon,
@@ -344,5 +345,29 @@ describe('the words a region line speaks and prints', () => {
     expect(regionHasSevereWarning([{ level: 'YELLOW' }, { level: 'amber' }])).toBe(true);
     expect(regionHasSevereWarning([{ level: 'RED' }])).toBe(true);
     expect(regionHasSevereWarning(null)).toBe(false);
+  });
+});
+
+describe('whereSpoken (the spoken text of the row under a warning)', () => {
+  it('speaks one sentence per covered region', () => {
+    expect(whereSpoken(W({
+      weatherTypes: ['RAIN'],
+      regions: [{
+        id: 1, name: 'A', placeCount: 2, totalPlaces: 5,
+      }],
+    }))).toBe('Yellow warning of rain covers 2 of its 5 places in A.');
+  });
+
+  it('falls back to naming the regions the plain way when the warning has no level and so no sentence', () => {
+    expect(whereSpoken(W({ level: '', regions: REGIONS }))).toBe('Covers North East and Lake District.');
+    expect(whereSpoken(W({
+      level: '',
+      regions: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }],
+    }))).toBe('Covers A, B and 1 more PhotoCast region.');
+  });
+
+  it('is empty when no region is named', () => {
+    expect(whereSpoken(W({ regions: [] }))).toBe('');
+    expect(whereSpoken(W({ regions: undefined }))).toBe('');
   });
 });

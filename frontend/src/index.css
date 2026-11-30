@@ -7639,16 +7639,18 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   text-transform: none;
   color: rgba(242, 231, 211, .75);
 }
-/* The tiny-frame clip must not take the warning lines: only the NAME truncates, as the picks and stood-down bodies do. */
+/* The tiny-frame clip must not take the warning lines, and the name takes the released width too: a name clipped to 90px
+   ("YORKSHIRE DA...") above a wider warning line reads as a broken label. The labels never wrap (nowrap), so the width
+   is the longest line's. */
 .wf-maplab-region[data-warn][data-tiny='true'] {
   max-width: none;
   overflow: visible;
 }
-.wf-maplab-region[data-warn][data-tiny='true'] .wf-maplab-region-name {
+.wf-maplab-region[data-warn][data-tiny='true'] .wf-maplab-region-name,
+.wf-maplab-standdown[data-warn][data-tiny='true'] .wf-maplab-standdown-name {
   display: block;
-  max-width: 90px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: none;
+  overflow: visible;
 }
 /* The location chip — README §6 priority order item 4. Visually the SAME plate `WindowRowFieldMap`
    already ships (`rgba(14,11,9,.84)` background, `--color-plex-border-light` inset ring, 5px
