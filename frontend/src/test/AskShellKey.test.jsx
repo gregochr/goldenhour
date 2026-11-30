@@ -272,6 +272,9 @@ describe('what / does NOT do', () => {
     await fieldReady();
     fireEvent.click(screen.getByTestId('window-first-search'));
     const panel = await screen.findByTestId('plan-search-panel');
+    // `Modal` attaches its Escape listener in a passive effect a task after the panel appears; flush it before the
+    // Escape below, or a slow runner drops the key (the flake that hit WindowFirstShellFind on #2030).
+    await act(async () => {});
     expect(field()).toBeDisabled();
     // Off the input, so it is the shell's own rule that refuses and not the field rule.
     document.activeElement?.blur();
