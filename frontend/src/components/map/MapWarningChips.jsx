@@ -8,7 +8,8 @@ import WarningStrip from '../WarningStrip.jsx';
 import WarningChip, { ServedWarningFooter } from '../WarningChip.jsx';
 import { WarningDetail, WHAT_SHOULD_I_DO_URL } from '../WindowWarningsBody.jsx';
 import Chevron from '../shared/Chevron.jsx';
-import { regionsSpoken, regionsSummary } from '../../utils/warningWhere.js';
+import { regionsSummary } from '../../utils/warningWhere.js';
+import { whereSpoken } from '../../utils/warningLens.js';
 
 /** The Map's active window row, as far as the warnings read it. */
 const EVENT_SHAPE = PropTypes.shape({
@@ -163,10 +164,16 @@ WarningRegion.propTypes = {
  *        can return to it)
  * @param {?Function} [props.onPickPlaces] picks out a warning's places on this map (the warning lens, section 16.6),
  *        given the warning id and a served region id or null; absent leaves the Where section's rows plain text
+ * @param {?string} [props.lensWarningId] the warning whose lens is on (pending included, and a region-narrowed lens
+ *        counts): that warning's Where toggle reads pressed
+ * @param {?Map<string, number>} [props.hiddenById] each warning's covered places the reader's filters hide, so the Where
+ *        row's count reads "23 places · 5 hidden", the very number the strip prints
+ * @param {?Function} [props.onToggleLens] the Where row's toggle (WG2), given the warning id: turns the lens on, or off
+ *        when it is already on for that warning. Absent leaves the row without a toggle
  */
 export default function MapWarningChips({
   event = null, locations = [], slotIndex = null, scoreIndex = null, openId = null, onToggle = null, openPlaceId = undefined,
-  onPickPlaces = undefined,
+  onPickPlaces = undefined, lensWarningId = null, hiddenById = undefined, onToggleLens = undefined,
 }) {
   const { served, warnings, applies } = useMapWarnings({
     event, locations, slotIndex, scoreIndex,
@@ -193,7 +200,12 @@ export default function MapWarningChips({
           const regionId = `wf-mw-${uid}-${warning.warningId}`.replace(/\s/g, '_');
           const validity = validityCompact(warning);
           const regions = regionsSummary(warning);
-          const spoken = regionsSpoken(warning);
+          const placeTotal = Array.isArray(warning.locationIds) ? warning.locationIds.length : 0;
+          const hidden = hiddenById?.get(warning.warningId) ?? 0;
+          const pressed = lensWarningId === warning.warningId;
+          const label = warningLabel(warning);
+          // One sentence per covered region, spoken from the row (the labels on the map stay aria-hidden).
+          const spoken = whereSpoken(warning);
           return (
             <div key={warning.warningId}>
               <button
@@ -220,21 +232,47 @@ export default function MapWarningChips({
                       </>
                     )}
                   </span>
-                  {regions && (
-                    <>
-                      <span
-                        data-testid="map-warning-regions"
-                        aria-hidden="true"
-                        className="min-w-0 truncate font-mono text-meta text-plex-text-secondary"
-                      >
-                        {regions}
-                      </span>
-                      <span className="sr-only">{spoken}</span>
-                    </>
-                  )}
                 </span>
                 <RowChevron open={open} />
               </button>
+              {placeTotal > 0 && (
+                <div
+                  data-testid="map-warning-where"
+                  data-pressed={pressed ? 'true' : undefined}
+                  className={`flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-plex-border px-2 py-1.5 max-sm:min-h-11 ${pressed ? 'bg-plex-surface-light' : ''}`}
+                >
+                  {regions && (
+                    <span
+                      data-testid="map-warning-regions"
+                      aria-hidden="true"
+                      className="min-w-[8rem] flex-1 font-mono text-meta text-plex-text-secondary"
+                    >
+                      {regions}
+                    </span>
+                  )}
+                  {spoken && <span className="sr-only">{spoken}</span>}
+                  <span
+                    data-testid="map-warning-where-count"
+                    aria-hidden="true"
+                    className="ml-auto whitespace-nowrap font-mono text-meta text-plex-text-secondary"
+                  >
+                    {`${placeTotal} ${placeTotal === 1 ? 'place' : 'places'}${hidden > 0 ? ` · ${hidden} hidden` : ''}`}
+                  </span>
+                  <span className="sr-only">{`${placeTotal} ${placeTotal === 1 ? 'place' : 'places'}${hidden > 0 ? `, ${hidden} hidden by your filters` : ''}`}</span>
+                  {onToggleLens && (
+                    <button
+                      type="button"
+                      data-testid="map-warning-where-toggle"
+                      aria-pressed={pressed}
+                      className="pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-plex-border-light px-3 font-mono text-meta text-plex-text hover:bg-plex-surface-light aria-pressed:border-plex-text aria-pressed:bg-plex-text aria-pressed:text-plex-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold"
+                      onClick={() => onToggleLens(warning.warningId)}
+                    >
+                      Show on map
+                      {label && <span className="sr-only">{`, ${label}`}</span>}
+                    </button>
+                  )}
+                </div>
+              )}
               {open && <WarningRegion
                   id={regionId}
                   warning={warning}
@@ -281,4 +319,7 @@ MapWarningChips.propTypes = {
   onToggle: PropTypes.func,
   openPlaceId: PropTypes.number,
   onPickPlaces: PropTypes.func,
+  lensWarningId: PropTypes.string,
+  hiddenById: PropTypes.instanceOf(Map),
+  onToggleLens: PropTypes.func,
 };

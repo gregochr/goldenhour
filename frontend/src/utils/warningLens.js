@@ -1,4 +1,7 @@
-import { instantMs, warningLabel, warningsForMapWindow } from './warnings.js';
+import { regionsSpoken } from './warningWhere.js';
+import {
+  compareWarnings, instantMs, regionChipText, warningLabel, warningsForMapWindow,
+} from './warnings.js';
 import { shiftDateStr, ukDateStr } from './mapDates.js';
 import { appNow } from './rewind.js';
 
@@ -192,4 +195,78 @@ export function lensStripModel({
       ? `Showing ${placesText(region.placeCount ?? count)} inside the ${label}, in ${region.name}`
       : `Showing ${placesText(count)} inside the ${label}`,
   };
+}
+
+/**
+ * What each PhotoCast region's map label says about the warnings on screen (weather-warnings-plan.md section 17, WG1):
+ * one line per warning that covers places in the region, most severe first ({@code compareWarnings}), keyed by the
+ * served region NAME (the roster's {@code regionName}, which is what the label's {@code rid} is). The counts are
+ * served ({@code placeCount}, {@code totalPlaces}); nothing here counts a place.
+ *
+ * @param {?Array<object>} warnings the warnings that apply to the window on screen ({@code warningsForMapWindow})
+ * @returns {Map<string, Array<{warningId: string, level: string, text: string, name: string, covered: number,
+ *          total: ?number}>>} empty when no region has covered places
+ */
+export function regionWarningLines(warnings) {
+  const lines = new Map();
+  const ordered = (Array.isArray(warnings) ? warnings.filter(Boolean) : []).slice().sort(compareWarnings);
+  for (const warning of ordered) {
+    const text = regionChipText(warning);
+    if (text == null || !Array.isArray(warning.regions)) continue;
+    for (const region of warning.regions) {
+      if (!region || typeof region.name !== 'string' || !(region.placeCount > 0)) continue;
+      const list = lines.get(region.name) ?? [];
+      list.push({
+        warningId: warning.warningId,
+        level: warning.level,
+        text,
+        name: warningLabel(warning),
+        covered: region.placeCount,
+        total: Number.isFinite(region.totalPlaces) && region.totalPlaces >= region.placeCount ? region.totalPlaces : null,
+      });
+      lines.set(region.name, list);
+    }
+  }
+  return lines;
+}
+
+/**
+ * The words one region-warning line speaks: "Yellow warning of rain covers 9 of its 31 places in The Lake District".
+ *
+ * @param {{name: string, covered: number, total: ?number}} line from {@link regionWarningLines}
+ * @param {string} regionName the region's name
+ * @returns {string}
+ */
+export function regionWarningSentence(line, regionName) {
+  const places = line.total != null
+    ? `${line.covered} of its ${line.total} places`
+    : `${line.covered} ${line.covered === 1 ? 'place' : 'places'}`;
+  return `${line.name} covers ${places} in ${regionName}`;
+}
+
+/** The "9 of 31 places" count a region label (and the Where row's sentence) prints; "9 places" with no served total. */
+export function regionCountText(line, { short = false } = {}) {
+  if (line.total == null) return `${line.covered} ${line.covered === 1 ? 'place' : 'places'}`;
+  return short ? `${line.covered} of ${line.total}` : `${line.covered} of ${line.total} places`;
+}
+
+/** Whether any line on a region is Amber or Red (the "hottest region" ink stands down for it, plan 17.4 item 8). */
+export function regionHasSevereWarning(lines) {
+  return Array.isArray(lines) && lines.some((l) => ['AMBER', 'RED'].includes(String(l.level).toUpperCase()));
+}
+
+/**
+ * What the Where row speaks for one warning: one sentence per covered region ("Yellow warning of rain covers 9 of its 31
+ * places in The Lake District."). A warning with no level has no sentence to build, so it falls back to naming the
+ * regions the plain way ("Covers A and B.").
+ *
+ * @param {?object} warning a served {@code WarningDto}
+ * @returns {string} empty when the warning covers no named region
+ */
+export function whereSpoken(warning) {
+  const sentences = [...regionWarningLines([warning]).entries()]
+    .map(([name, lines]) => `${regionWarningSentence(lines[0], name)}.`).join(' ');
+  if (sentences) return sentences;
+  const plain = regionsSpoken(warning);
+  return plain ? `${plain.replace(/^, /, '').replace(/^c/, 'C')}.` : '';
 }

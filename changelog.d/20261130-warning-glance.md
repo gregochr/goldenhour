@@ -1,0 +1,3 @@
+### Added — what is under a Met Office warning, at a glance
+
+When a Met Office warning applies to the sunrise or sunset on the map, every region it covers now says so on its own label: a text chip such as "Yellow rain" and "9 of 31 places", so a region that is only partly under a warning reads that way. The warning box on the map also gains a "Where" row with the region names, the number of places and a "Show on map" button: one press picks out the places under the warning, the same press (or the strip's cross, or Back) puts them back. The stood-down hatch now carries a line in the map key saying it is not a weather warning. No area is ever drawn for a warning, and the level colour stays on the text chips only.

@@ -486,7 +486,7 @@ class WarningServiceTest {
         WarningDto dto = service.served().warnings().get(0);
 
         assertThat(dto.locationIds()).containsExactlyInAnyOrder(7L, 9L, 10L);
-        assertThat(dto.regions()).containsExactly(new WarningDto.Region(3L, "Northumberland", 2));
+        assertThat(dto.regions()).containsExactly(new WarningDto.Region(3L, "Northumberland", 2, 2));
         assertThat(dto.affectedAreaNames()).containsExactly("North East England", "ZZ");
     }
 
@@ -499,7 +499,7 @@ class WarningServiceTest {
                 .thenAnswer(inv -> inv.getArgument(0));
 
         WarningDto simulated = service.simulate(new SimulateWarningRequest("Amber", null, null, 6, 54.5, -1.5));
-        assertThat(simulated.regions()).containsExactly(new WarningDto.Region(3L, "Northumberland", 1));
+        assertThat(simulated.regions()).containsExactly(new WarningDto.Region(3L, "Northumberland", 1, 1));
         assertThat(simulated.affectedAreaNames()).isEmpty();
 
         ArgumentCaptor<WeatherWarningVersionEntity> saved = ArgumentCaptor.forClass(WeatherWarningVersionEntity.class);
@@ -508,6 +508,6 @@ class WarningServiceTest {
         recordSuccessAt(NOW);
 
         assertThat(service.adminStatus().activeWarnings().get(0).regions())
-                .containsExactly(new WarningDto.Region(3L, "Northumberland", 1));
+                .containsExactly(new WarningDto.Region(3L, "Northumberland", 1, 1));
     }
 }

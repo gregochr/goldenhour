@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  compareWarnings, joinWords, levelWord, orderWarnings, staleLine, typeWords,
+  compareWarnings, joinWords, levelWord, orderWarnings, regionChipText, staleLine, typeWords,
   validityCompact, warningLabel, warningName, warningsForPlaceAt, warningsForWindow, WARNING_LEVELS,
 } from '../utils/warnings.js';
 import { warning } from './warningsFixture.js';
@@ -213,5 +213,23 @@ describe('warnings utils', () => {
       expect(validityCompact({ validFrom: null, validTo: '2026-08-14T13:00:00Z' })).toBeNull();
       expect(validityCompact({ validFrom: '2026-08-14T13:00:00Z', validTo: 'garbage' })).toBeNull();
     });
+  });
+});
+
+describe('regionChipText (the region label chip, plan 17.4 item 3)', () => {
+  it('prints the level word and every type, never folding them into "+N"', () => {
+    expect(regionChipText(warning({ level: 'YELLOW', weatherTypes: ['RAIN'] }))).toBe('Yellow rain');
+    expect(regionChipText(warning({ level: 'AMBER', weatherTypes: ['WIND', 'RAIN', 'EXTREME_HEAT'] })))
+      .toBe('Amber wind, rain, extreme heat');
+  });
+
+  it('says "warning" when there is no type, and prints nothing without a level', () => {
+    expect(regionChipText(warning({ level: 'RED', weatherTypes: [] }))).toBe('Red warning');
+    expect(regionChipText(warning({ level: '' }))).toBeNull();
+    expect(regionChipText(null)).toBeNull();
+  });
+
+  it('keeps an unknown level in the words the server sent', () => {
+    expect(regionChipText(warning({ level: 'PURPLE', weatherTypes: ['FOG'] }))).toBe('Purple fog');
   });
 });

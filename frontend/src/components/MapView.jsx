@@ -41,7 +41,7 @@ import MapTopicChips from './map/MapTopicChips.jsx';
 import MapWarningChips, { useMapWarnings } from './map/MapWarningChips.jsx';
 import MapWarningLens from './map/MapWarningLens.jsx';
 import {
-  entryWindow, hiddenByFilters, lensCoverage, lensStripModel,
+  entryWindow, hiddenByFilters, lensCoverage, lensStripModel, regionWarningLines,
 } from '../utils/warningLens.js';
 import MapTopicStrip from './map/MapTopicStrip.jsx';
 import MapTopicRings from './map/MapTopicRings.jsx';
@@ -4278,6 +4278,30 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       isStoodDown: isStandDownLocation,
       isGated: (loc) => isGatedIn(activeStates, loc),
     }) : 0), [warnCoverage, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
+  // Every warning's own "hidden by filters" count, for the Where row's "23 places · 5 hidden" (WG2): the same function
+  // the strip's number comes from, over the whole warning (a region-narrowed lens narrows the strip, never the row).
+  const warnHiddenById = useMemo(() => {
+    const byId = new Map();
+    if (!mapWarningsApply) return byId;
+    const drawnNames = new Set(visibleLocations.map((l) => l.name));
+    for (const w of mapWarnings) {
+      byId.set(w.warningId, hiddenByFilters({
+        locations,
+        coveredIds: lensCoverage({ warning: w, locations }).ids,
+        drawnNames,
+        ratingOf: getRatingForLocation,
+        isStoodDown: isStandDownLocation,
+        isGated: (loc) => isGatedIn(activeStates, loc),
+      }));
+    }
+    return byId;
+  }, [mapWarningsApply, mapWarnings, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
+  // The region labels' warning lines (WG1): only while a warning applies to the window on screen, so they come and go
+  // with the warning row.
+  const warnRegionLines = useMemo(
+    () => (mapWarningsApply && mapWarnings.length > 0 ? regionWarningLines(mapWarnings) : null),
+    [mapWarningsApply, mapWarnings],
+  );
   const warningShown = openWarningId != null && mapWarningsApply
     && mapWarnings.some((w) => w.warningId === openWarningId);
   useEffect(() => {
@@ -4460,6 +4484,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setOpenWarningId(null);
     warnFocusRef.current = true;
     setWarnFilter({ warningId, regionId: regionId ?? null, pending: true });
+  }
+  /**
+   * The Where row's toggle (WG2): one press turns the lens on for the whole warning, the same press turns it off, and a
+   * press on another warning's toggle replaces it. Unlike {@link pickOutWarning} it neither collapses the open row nor
+   * moves focus: the reader's finger stays on the toggle.
+   */
+  function toggleWarnLens(warningId) {
+    if (warnFilter?.warningId === warningId) {
+      warnFocusRef.current = false;
+      setWarnFilter(null);
+      setTopicAnnounce("Stopped picking out the warning's places.");
+      return;
+    }
+    if (!mapServed.warnings.some((w) => w.warningId === warningId)) return;
+    warnFocusRef.current = false;
+    setWarnFilter({ warningId, regionId: null, pending: true });
   }
   /** Stops showing the warning's places (the strip's ✕, and Escape): focus stays in the pane when it was there. */
   function clearWarnLens() {
@@ -7756,6 +7796,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 regionPicks={regionPickCounts}
                 // The warning lens: the names inside the picked-out warning (null when it is off).
                 warnCovered={warnCovered}
+                // The warnings' region-label lines (WG1): null while no warning applies to the window.
+                warnRegions={warnRegionLines}
                 // The phone's peek sheet is an obstacle while an answer's picks are on the map (F4),
                 // from its TARGET height; with no answer it is not one, as it never was.
                 bottomInset={isMobile && askActive ? peekTarget : 0}
@@ -8134,6 +8176,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             openPlaceId={selectedLoc?.id ?? undefined}
             onToggle={toggleWarning}
             onPickPlaces={pickOutWarning}
+            lensWarningId={warnFilter?.warningId ?? null}
+            hiddenById={warnHiddenById}
+            onToggleLens={toggleWarnLens}
           />
           {/* The warning lens's strip (weather-warnings-plan.md section 16.6, WW3): one 36px row after the warning rows,
               which may stand with the Find-area row below it. It carries the attribution itself when the warning rows'

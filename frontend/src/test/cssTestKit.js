@@ -96,3 +96,23 @@ export function tokenColor(name) {
 export function cssNumber(n) {
   return String(Number(n.toPrecision(6)));
 }
+
+/**
+ * Every top-level block of {@code css} (comments already stripped) as {@code {selector, body}}, brace-aware; an at-rule
+ * carries its nested rules verbatim in {@code body}.
+ */
+export function topLevelBlocks(css) {
+  const out = [];
+  let pos = 0;
+  for (let open = css.indexOf('{', pos); open >= 0; open = css.indexOf('{', pos)) {
+    let depth = 1;
+    let end = open + 1;
+    while (depth > 0 && end < css.length) {
+      depth += (css[end] === '{') - (css[end] === '}');
+      end += 1;
+    }
+    out.push({ selector: css.slice(pos, open).trim(), body: css.slice(open + 1, end - 1) });
+    pos = end;
+  }
+  return out;
+}

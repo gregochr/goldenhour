@@ -33,6 +33,14 @@ async function pageBox(loc) {
 }
 const box = (page, testid, nth = 0) => pageBox(page.getByTestId(testid).nth(nth));
 
+/**
+ * The weekday name of the backend's real day {@code n} days ahead. The warning fixture is keyed to the backend's clock, which
+ * the browser's fixed clock does not follow, so a shot names that weekday rather than a fixed "Tomorrow".
+ */
+function weekdayAhead(n) {
+  return new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Europe/London' });
+}
+
 /** The clock for shots that say "Tonight": late morning on the 29th, so today's sunset is still to come. */
 const DAYTIME = '2026-11-29T11:00:00Z';
 
@@ -145,31 +153,50 @@ export const SHOTS = {
   },
   async 'warn-map-chips'(ctx) {
     const page = await std(ctx, { w: 800, h: 571 });
-    await openCard(page, 'Tomorrow sunset');
+    await openCard(page, `${weekdayAhead(1)} sunset`);
     await page.waitForTimeout(3500);
-    await ctx.save(page, 'warn-map-chips', { x: 0, y: 0, width: 800, height: 308 });
+    await ctx.save(page, 'warn-map-chips', { x: 0, y: 0, width: 800, height: 342 });
   },
   async 'warn-map-open'(ctx) {
-    const page = await std(ctx, { w: 800, h: 571 });
-    await openCard(page, 'Tomorrow sunset');
+    // Tall enough that the open text ends above the Legend and the tide strip at the foot of the map.
+    const page = await std(ctx, { w: 800, h: 700 });
+    await openCard(page, `${weekdayAhead(1)} sunset`);
     await page.waitForTimeout(3500);
     await page.getByTestId('map-warning-row').first().click();
     await page.waitForTimeout(1000);
-    await ctx.save(page, 'warn-map-open', { x: 0, y: 0, width: 800, height: 571 });
+    await ctx.save(page, 'warn-map-open', { x: 0, y: 0, width: 800, height: 560 });
+  },
+  async 'warn-where'(ctx) {
+    // The Amber wind warning (the backend's real T+2 sunset) open on a phone: its row, the Where row, then the full text.
+    const page = await std(ctx, { w: 375, h: 812, favDates: [], extraReplace: {} });
+    await openCard(page, `${weekdayAhead(2)} sunset`);
+    await page.waitForTimeout(3500);
+    await page.getByTestId('map-warning-row').first().click();
+    await page.waitForTimeout(1000);
+    const b = await page.getByTestId('wf-map-warnings').boundingBox();
+    await ctx.save(page, 'warn-where', { x: b.x, y: b.y, width: b.width, height: 500 }, { size: [718, 957] });
   },
   async 'warn-places'(ctx) {
     const page = await std(ctx, { w: 1600, h: 900, scale: 1 });
     // E2eWarningFixture puts the Amber wind warning on the backend's real T+2 sunset, whatever day the shot is taken
     // (the browser clock is fixed, the backend's is not), so name that weekday rather than a fixed one.
     // The guide's alt text for this shot names no weekday for that reason.
-    const t2 = new Date(Date.now() + 2 * 86400000).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Europe/London' });
-    await openCard(page, `${t2} sunset`);
+    await openCard(page, `${weekdayAhead(2)} sunset`);
     await page.waitForTimeout(3500);
-    await page.getByTestId('map-warning-row').first().click();
-    await page.waitForTimeout(1000);
-    await page.getByTestId('window-warning-places-door').first().click();
+    // One press on the Where row's "Show on map" picks the places out.
+    await page.getByTestId('map-warning-where-toggle').first().click();
     await page.waitForTimeout(2500);
     await ctx.save(page, 'warn-places', { x: 0, y: 0, width: 1600, height: 900 }, { size: [1600, 900] });
+  },
+  async 'warn-region-label'(ctx) {
+    // The Amber wind warning reaches three Lake District places of six: its label says "3 of 6 places" under a text chip.
+    const page = await std(ctx, { w: 1600, h: 900 });
+    await openCard(page, `${weekdayAhead(2)} sunset`);
+    await page.waitForTimeout(4000);
+    const label = page.getByTestId('map-label-region').filter({ hasText: 'Lake District' }).first();
+    const b = await label.boundingBox();
+    const clip = { x: Math.max(0, b.x - 150), y: Math.max(0, b.y - 70), width: b.width + 300, height: b.height + 150 };
+    await ctx.save(page, 'warn-region-label', clip);
   },
   async 'warn-callout'(ctx) {
     const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
