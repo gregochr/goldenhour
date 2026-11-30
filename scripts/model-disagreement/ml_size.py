@@ -142,7 +142,7 @@ def hi_star(rec: Rec) -> bool:
 
 def ev_of(rec: Rec) -> st.Ev:
     """The decision row of a unit."""
-    return st.Ev(rec.u.date, rec.w, y_of(rec), sl2(rec), ms.b_any(rec.u), hi_star(rec))
+    return st.Ev(rec.u.date, rec.w, y_of(rec), sl2(rec), ms.b_any(rec.u), hi_star(rec), rec.f.stratum)
 
 
 # ------------------------------------------------------------------------------ checks

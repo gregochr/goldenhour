@@ -2,7 +2,7 @@
 
 Every metric is a ratio of weighted sums (the inverse sampling weights make them estimate P). Lower bounds are
 one-sided 95%: the 5th percentile of a 5-day moving-block bootstrap by calendar day (2,000 draws), blocks
-resampled within month, drawn with P1's ``stats.bootstrap_counts_ex`` (one call per month, the per-month totals
+resampled within sampling stratum and month, drawn with P1's ``stats.bootstrap_counts_ex`` (one call per (stratum, month) group, the per-month totals
 of each draw summed, so a draw is joint across months). Weighted counts never reach ``stats.wilson``.
 
 Standard library only.
@@ -43,6 +43,7 @@ class Ev:
     sl2: Optional[bool]
     b_any: bool
     hi: bool
+    stratum: str = ""        # sampling stratum (Y-date or clear-date); dates are resampled within it
 
     @property
     def month(self) -> str:
@@ -171,14 +172,16 @@ def s_mantel_haenszel(group_totals: Sequence[Sequence[float]]) -> Optional[float
 
 # ------------------------------------------------------------------------------ bootstrap
 def month_draws(evs: Sequence[Ev], draws: int, seed: int, block_days: int = BLOCK_DAYS) -> Dict[str, List[Tuple]]:
-    """month -> one counter total per draw. Each month is block-resampled over its own calendar days by P1's
-    ``bootstrap_counts_ex`` (with a month-specific seed and an identity statistic), so blocks never cross months."""
+    """month -> one counter total per draw. Dates are resampled WITHIN sampling stratum (plan section 3): each
+    (stratum, month) group is block-resampled over its own calendar days by P1's ``bootstrap_counts_ex`` (a
+    group-specific seed, an identity statistic), so blocks never cross strata or months and every draw keeps each
+    stratum's date count and weighted total. A month's total is the sum over its strata."""
     out: Dict[str, List[Tuple]] = {}
-    months = sorted({e.month for e in evs})
-    for i, m in enumerate(months):
-        dc = by_date([e for e in evs if e.month == m])
+    cells = sorted({(e.stratum, e.month) for e in evs})
+    for i, (stratum, m) in enumerate(cells):
+        dc = by_date([e for e in evs if e.stratum == stratum and e.month == m])
         vals, _ = stats.bootstrap_counts_ex(dc, lambda t: t, block_days, draws, seed + 1009 * (i + 1))
-        out[m] = vals
+        out[m] = vals if m not in out else [add(a, b) for a, b in zip(out[m], vals)]
     return out
 
 

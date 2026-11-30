@@ -150,6 +150,38 @@ class CriteriaTest(unittest.TestCase):
         self.assertAlmostEqual(st.s_mantel_haenszel([g1, g2]), expect, places=9)
 
 
+class StratifiedBootstrapTest(unittest.TestCase):
+    @staticmethod
+    def evs(stratified=True):
+        """15 Y-date units (weight 1, all Y) on days 1-15 and 15 clear-date units (weight 5, none Y) on days
+        16-30 of one month; every unit rated >= 4 stars. The population rate is 15 / (15 + 75)."""
+        out = [st.Ev("2026-05-%02d" % d, 1.0, True, None, False, True, "Y" if stratified else "")
+               for d in range(1, 16)]
+        out += [st.Ev("2026-05-%02d" % d, 5.0, False, None, False, True, "clear" if stratified else "")
+                for d in range(16, 31)]
+        return out
+
+    def test_each_strata_date_count_and_weight_is_fixed_across_draws(self):
+        draws = st.month_draws(self.evs(), 200, 7)["2026-05"]
+        self.assertEqual({round(t[st.HI], 6) for t in draws}, {90.0})           # 15 x 1 + 15 x 5, every draw
+        self.assertEqual({round(t[st.HIY], 6) for t in draws}, {15.0})          # the Y stratum is always 15 dates
+
+    def test_pooled_resampling_would_let_the_balance_vary(self):
+        pooled = st.month_draws(self.evs(stratified=False), 200, 7)["2026-05"]
+        self.assertGreater(len({round(t[st.HI], 6) for t in pooled}), 20)
+
+    def test_bound_differs_visibly_and_stratified_is_right(self):
+        strat = st.bootstrap_lowers(self.evs(), 300, 7)["matters"]["lower"]
+        pooled = st.bootstrap_lowers(self.evs(stratified=False), 300, 7)["matters"]["lower"]
+        self.assertAlmostEqual(strat, 15 / 90.0, places=9)                      # the design fixes the Y:clear balance
+        self.assertLess(pooled, 0.13)                                           # pooling spreads it wide
+
+    def test_strata_are_carried_from_the_fetch_list(self):
+        r = sy.mk_rec(1, "2026-04-02", True, True)
+        self.assertEqual(sz.ev_of(r).stratum, r.f.stratum)
+        self.assertEqual(sz.ev_of(r).stratum, "Y")
+
+
 class MinimumCountsTest(unittest.TestCase):
     def inconclusive(self, recs, needle):
         d = decide(recs)

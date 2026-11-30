@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def evs_for_power(sample: Sequence[ms.Sampled]) -> List[st.Ev]:
     """The sample as ``Ev`` rows for the power simulation: Y, weight and date as sampled; flags are simulated."""
     return [st.Ev(s.unit.date, s.weight, bool(ms.is_y(s.unit)), None, ms.b_any(s.unit),
-                  s.unit.stars is not None and s.unit.stars >= 4) for s in sample]
+                  s.unit.stars is not None and s.unit.stars >= 4, s.stratum) for s in sample]
 
 
 def cost(models: Dict[str, dict], sample: Sequence[ms.Sampled], cache: str, daily_calls: int):
