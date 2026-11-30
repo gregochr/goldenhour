@@ -157,6 +157,20 @@ export const SHOTS = {
     await page.waitForTimeout(1000);
     await ctx.save(page, 'warn-map-open', { x: 0, y: 0, width: 800, height: 571 });
   },
+  async 'warn-places'(ctx) {
+    const page = await std(ctx, { w: 1600, h: 900, scale: 1 });
+    // E2eWarningFixture puts the Amber wind warning on the backend's real T+2 sunset, whatever day the shot is taken
+    // (the browser clock is fixed, the backend's is not), so name that weekday rather than a fixed one.
+    // The guide's alt text for this shot names no weekday for that reason.
+    const t2 = new Date(Date.now() + 2 * 86400000).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Europe/London' });
+    await openCard(page, `${t2} sunset`);
+    await page.waitForTimeout(3500);
+    await page.getByTestId('map-warning-row').first().click();
+    await page.waitForTimeout(1000);
+    await page.getByTestId('window-warning-places-door').first().click();
+    await page.waitForTimeout(2500);
+    await ctx.save(page, 'warn-places', { x: 0, y: 0, width: 1600, height: 900 }, { size: [1600, 900] });
+  },
   async 'warn-callout'(ctx) {
     const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
     await openCard(page, 'Tomorrow sunset');

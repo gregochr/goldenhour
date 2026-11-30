@@ -70,7 +70,8 @@ export async function openSession(browser, { width, height, scale = 2, now, patc
     });
   }
 
-  // The flat tile leaves 1px seams that show Leaflet's pale container background; paint it the tile's colour.
+  // Belt and braces: match the container to the flat tile's colour. The real cause of any seam is the browser: see the
+  // comment on launch() below.
   await page.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
       const s = document.createElement('style');
@@ -91,6 +92,13 @@ export async function openSession(browser, { width, height, scale = 2, now, patc
   return { page, context };
 }
 
+/**
+ * Launches full Chromium in new headless, not Playwright's default headless shell. The map runs at a fractional zoom
+ * (`zoomSnap: 0`), so Leaflet's tiles are CSS-scaled with anti-aliased edges, and Leaflet blends them with
+ * `mix-blend-mode: plus-lighter` so two edges' coverage sums to 1. The shell composites in software and at some
+ * edges the sum exceeds 1, which draws bright 1px lines along the tile edges. Full Chromium uses the GPU compositor,
+ * as real browsers do, and the edges are seamless.
+ */
 export async function launch() {
-  return chromium.launch();
+  return chromium.launch({ channel: 'chromium' });
 }
