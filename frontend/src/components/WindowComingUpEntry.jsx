@@ -438,6 +438,8 @@ DayChips.propTypes = {
  * @param {?string[]} [props.watchedKeys] the stored watches bound to THIS entry (the pane's one-home rule), for the
  *        Watch control; absent, the control matches the entry alone
  * @param {?Array<object>} [props.locations] the client roster, which names places in a warning's Includes line
+ * @param {?function(object, (string|number|null)): void} [props.onShowWarningOnMap] opens the Map with a warning's places
+ *        picked out, given the warning and a served region id or null (absent: no door)
  * @param {?function} [props.onWatchChange] called when the Watch control actually changed the reader's dates
  * @param {?function} [props.onToggleOpen] the Open / Close button's press; the pane owns the state. The button
  *                                     is a sibling of the card, never inside it: the card is itself a button
@@ -446,6 +448,7 @@ DayChips.propTypes = {
 export default function WindowComingUpEntry({
   entry, onGoToPlan, onShowOnMap, outsideLine = null, outsideDoor = null, open = true,
   onToggleOpen = undefined, watchedKeys = undefined, onWatchChange = undefined, locations = undefined,
+  onShowWarningOnMap = undefined, todayStr = undefined,
 }) {
   const { rail } = entry;
   const glyph = entryGlyph(entry);
@@ -549,7 +552,14 @@ export default function WindowComingUpEntry({
       {entry.warning && (
         <>
           {' '}
-          <WindowComingUpWarning entry={entry} open={open} onGoToPlan={onGoToPlan} locations={locations} />
+          <WindowComingUpWarning
+            entry={entry}
+            open={open}
+            onGoToPlan={onGoToPlan}
+            locations={locations}
+            onShowWarningOnMap={onShowWarningOnMap}
+            todayStr={todayStr}
+          />
         </>
       )}
       {open && (
@@ -857,6 +867,8 @@ WindowComingUpEntry.propTypes = {
   watchedKeys: PropTypes.arrayOf(PropTypes.string),
   onWatchChange: PropTypes.func,
   locations: PropTypes.arrayOf(PropTypes.object),
+  onShowWarningOnMap: PropTypes.func,
+  todayStr: PropTypes.string,
   /** The S5b-2 sub-regions door this entry carries, or null. */
   outsideDoor: PropTypes.shape({
     subject: PropTypes.oneOf(['coastal', 'darkSky']).isRequired,

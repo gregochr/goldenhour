@@ -340,7 +340,11 @@ export function chipCandidates({
   // budget (the ordinary slice below skips them). An out-of-view ringed place is not offered; the
   // placer's collision pass still arbitrates, so a crowd names what fits and zooming in names the rest.
   for (const spot of inView) if (spot.topicRing) addUnique(spot);
-  for (const spot of inView.filter((s) => !s.topicRing).slice(0, budget)) addUnique(spot);
+  // ⚠️ The places inside a picked-out warning (`warnIn`, weather-warnings-plan.md section 16.6) are offered exactly as
+  // the ringed ones are: every one in view, outside the budget, which the ordinary slice below does not spend on them.
+  // Without this a low-rated covered place would have no chip to stand out and the budget would go to faded ones.
+  for (const spot of inView) if (spot.warnIn) addUnique(spot);
+  for (const spot of inView.filter((s) => !s.topicRing && !s.warnIn).slice(0, budget)) addUnique(spot);
 
   if (selectedName != null) {
     const idx = shown.findIndex((s) => s.name === selectedName);
@@ -402,10 +406,12 @@ export const STOOD_PLACE_LABEL_MIN_ZOOM = REGION_LABEL_MAX_ZOOM;
  * @param {?Set<string>} [args.takenKeys] {@code heatSpotKey}s of places that already carry a chip
  * @param {number} args.budgetLeft how many more labels the density budget allows
  * @param {?string} [args.selectedName] the selected place's name
+ * @param {?Set<string>} [args.warnNames] the places inside a picked-out warning: the ones in view are offered outside
+ *        the budget (still behind the zoom gate), as {@link chipCandidates} offers a covered ordinary chip
  * @returns {Array<object>} the stood places to measure and place, in priority order
  */
 export function stoodPlaceCandidates({
-  stoodPlaces, zoom, bounds = null, takenKeys = null, budgetLeft, selectedName = null,
+  stoodPlaces, zoom, bounds = null, takenKeys = null, budgetLeft, selectedName = null, warnNames = null,
 }) {
   if (!Array.isArray(stoodPlaces) || stoodPlaces.length === 0) return [];
   const free = stoodPlaces.filter((p) => !takenKeys || !takenKeys.has(p.key));
@@ -415,7 +421,10 @@ export function stoodPlaceCandidates({
   if (zoom < STOOD_PLACE_LABEL_MIN_ZOOM) return selected;
   const rest = free.filter((p) => (selectedName == null || p.name !== selectedName)
     && (!bounds || bounds.contains([p.lat, p.lng])));
-  return [...selected, ...rest.slice(0, Math.max(0, budgetLeft))];
+  const covered = warnNames ? rest.filter((p) => warnNames.has(p.name)) : [];
+  const budgeted = (warnNames ? rest.filter((p) => !warnNames.has(p.name)) : rest)
+    .slice(0, Math.max(0, budgetLeft));
+  return [...selected, ...covered, ...budgeted];
 }
 
 // ── The placement pass ───────────────────────────────────────────────────────────────────────────

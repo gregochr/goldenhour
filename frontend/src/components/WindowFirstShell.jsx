@@ -930,7 +930,7 @@ export default function WindowFirstShell({
    * @param {object} [request]
    * @param {?{date: string, eventType: string}} [request.window] null opens on the map's own window
    * @param {?object} [request.focus] `{kind: 'location', id|name}`, `{kind: 'region', name}`,
-   *        `{kind: 'names', focusNames}`, `{kind: 'aurora'}` or null
+   *        `{kind: 'names', focusNames}`, `{kind: 'warning', warningId, regionId}`, `{kind: 'aurora'}` or null
    * @param {?Element} [request.from] the element focus returns to; the focused element when omitted
    * @param {?object} [request.trigger] a normalised trigger from `normalizeMapTrigger`
    * @param {boolean} [request.loadTime] the open came from the page's own address, not a press
@@ -973,6 +973,14 @@ export default function WindowFirstShell({
         };
       } else if (focus?.kind === 'aurora') {
         door = normalizeMapTrigger({ kind: 'aurora', date: win.date });
+      } else if (focus?.kind === 'warning') {
+        door = normalizeMapTrigger({
+          kind: 'warning',
+          date: win.date,
+          eventType: win.eventType,
+          warningId: focus.warningId,
+          regionId: focus.regionId ?? null,
+        });
       } else if (focus?.kind === 'astro') {
         door = normalizeMapTrigger({ kind: 'astro', date: win.date });
       } else if (focus?.kind === 'region') {
@@ -1496,6 +1504,8 @@ export default function WindowFirstShell({
         floorId: request.floorId,
         tierId: request.tierId,
         onPick: request.onPick ?? null,
+        // The places inside the warning the Map has picked out, or null (weather-warnings-plan.md section 16.6).
+        warnIds: request.warnIds instanceof Set ? request.warnIds : null,
       },
     });
     return true;
@@ -3045,6 +3055,7 @@ export default function WindowFirstShell({
           presentation={isMobile ? 'sheet' : 'modal'}
           barTierId={sheetScope.tierId}
           barFloorId={sheetScope.floorId}
+          warnIds={sheetScope.warnIds ?? null}
           // A boolean, never the role — plan §5c's rule that `role` enters this arm at the provider
           // and stops there. The sheet's reach control is the same PRO control the bar is (§7), so
           // it takes the same lock; the rating floor and the type are not gated at all.

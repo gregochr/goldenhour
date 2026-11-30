@@ -39,6 +39,10 @@ import WindowControl from './map/WindowControl.jsx';
 import BigSeasLine from './map/BigSeasLine.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapWarningChips, { useMapWarnings } from './map/MapWarningChips.jsx';
+import MapWarningLens from './map/MapWarningLens.jsx';
+import {
+  entryWindow, hiddenByFilters, lensCoverage, lensStripModel,
+} from '../utils/warningLens.js';
 import MapTopicStrip from './map/MapTopicStrip.jsx';
 import MapTopicRings from './map/MapTopicRings.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
@@ -1837,6 +1841,17 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [openWarningId, setOpenWarningId] = useState(null);
   const [bestBetKey, setBestBetKey] = useState(null);
+  /**
+   * The warning lens (weather-warnings-plan.md section 16.6, WW3): the one Met Office warning whose places are picked out
+   * on the map, as {@code {warningId, regionId, pending, targetId?, doorNonce?}}, or null. Its OWN state: never
+   * {@code focusLensNames} (that lens narrows the heat field, unhides stand-down and unrated places, and is Find's),
+   * and not a dialog (no Back layer, no url form, so one Back closes the map and the lens together). {@code pending}
+   * holds the entry (the window step and the camera fit) until the window the warning applies to is on screen.
+   */
+  const [warnFilter, setWarnFilter] = useState(null);
+  // Focus moves to the strip once, on the press that turned the lens on from the warning row.
+  const warnFocusRef = useRef(false);
+  const warnStripRef = useRef(null);
   const warningOpenerRef = useRef(null);
   const bestBetOpenerRef = useRef(null);
   if (openMapMenu != null && (openWarningId != null || bestBetKey != null)) {
@@ -2356,9 +2371,18 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         // to the planning area) would race it for the camera. A standing region jump is dropped
         // without a refit; the reader's scope segment is otherwise left as it was.
         const fitsPoints = planHandoff.focusPoints?.length > 0;
+        // A warning door (Further ahead's "These N places on the map") frames its own places once its window is on
+        // screen (the warning lens's entry), so it too leaves the scope reset's refit out of the camera's way.
         if (planHandoff.region) jumpToRegion(planHandoff.region);
-        else if (fitsPoints) setJumpFitOverride(null);
+        else if (fitsPoints || planHandoff.warnFilter) setJumpFitOverride(null);
         else resetToMyArea();
+        setWarnFilter(planHandoff.warnFilter
+          ? {
+            warningId: planHandoff.warnFilter.warningId,
+            regionId: planHandoff.warnFilter.regionId ?? null,
+            pending: true,
+            doorNonce: planHandoff.nonce,
+          } : null);
         if (fitsPoints) {
           setFitBoundsTarget({
             points: planHandoff.focusPoints, key: fitBoundsKey('door', planHandoff.nonce),
@@ -2453,7 +2477,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   useEffect(() => {
     if (planHandoff?.source === 'plan' || planHandoff?.source === 'map') return;
-    if (!focusLensNames && !appliedDoorLens.current.active) return;
+    if (!focusLensNames && !appliedDoorLens.current.active && warnFilter == null) return;
     (async () => clearDoorLens())();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.source, planHandoff?.nonce]);
@@ -4228,9 +4252,32 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * shown. A poll that withdraws it, or a window move, makes this false while the id lingers, so the Escape rung
    * ignores it and the stale id is cleared (else the same id returning would reopen the panel by itself).
    */
-  const { warnings: mapWarnings, applies: mapWarningsApply } = useMapWarnings({
+  const { served: mapServed, warnings: mapWarnings, applies: mapWarningsApply } = useMapWarnings({
     event: activeMapEvent, locations, slotIndex, scoreIndex,
   });
+  // ── The warning lens, read from the LIVE polled warning on every render (never captured at entry) ──
+  const lensWarning = warnFilter
+    ? (mapServed.warnings.find((w) => w.warningId === warnFilter.warningId) ?? null) : null;
+  const warnCoverage = useMemo(
+    () => (lensWarning ? lensCoverage({ warning: lensWarning, regionId: warnFilter.regionId, locations }) : null),
+    [lensWarning, warnFilter?.regionId, locations],
+  );
+  const warnApplies = lensWarning != null && mapWarningsApply
+    && mapWarnings.some((w) => w.warningId === lensWarning.warningId);
+  // The fade, the chips' `warnIn` and the List's split are only while the warning applies to the window on screen: a
+  // warning "not in force at this sunrise or sunset" fades nothing and splits nothing, and the strip alone says so.
+  const warnCovered = warnApplies ? (warnCoverage?.names ?? null) : null;
+  // Covered places the reader's own filters hide (star floor, drive, dark sky, Find area, subject): the strip's
+  // "M hidden by filters". Never a place held back for the role or not rated, and never named a filter.
+  const warnHidden = useMemo(() => (warnCoverage
+    ? hiddenByFilters({
+      locations,
+      coveredIds: warnCoverage.ids,
+      drawnNames: new Set(visibleLocations.map((l) => l.name)),
+      ratingOf: getRatingForLocation,
+      isStoodDown: isStandDownLocation,
+      isGated: (loc) => isGatedIn(activeStates, loc),
+    }) : 0), [warnCoverage, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
   const warningShown = openWarningId != null && mapWarningsApply
     && mapWarnings.some((w) => w.warningId === openWarningId);
   useEffect(() => {
@@ -4244,6 +4291,15 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // date closes it even when the same warning still applies there.
     setOpenWarningId(null);
     if (tideYieldRowId !== activeMapEventId) setTideYieldRowId(null);
+    // A step to a window the lens's warning does not apply to ends the lens; one it applies to keeps it. Not while
+    // the entry is still choosing its window (`pending`), whose own step passes through the windows on the way.
+    // The two steps a pending entry makes itself are its own (its target window, and a door's landing window); any other
+    // step ends it, as it ends a settled one.
+    const ownStep = warnFilter?.pending === true && (
+      (warnFilter.targetId != null && warnFilter.targetId === activeMapEventId)
+      || (warnFilter.doorNonce != null && planHandoff?.nonce === warnFilter.doorNonce
+        && activeMapEvent?.date === planHandoff.date && activeMapEvent?.eventType === planHandoff.eventType));
+    if (warnFilter && !ownStep && !warnApplies) setWarnFilter(null);
   }
 
   /**
@@ -4317,6 +4373,106 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (!viewOpen) return;
     publishRoute?.({ date: routeDate, eventType: routeEventType, locationId: routeLocationId });
   }, [publishRoute, routeDate, routeEventType, routeLocationId, viewOpen]);
+  // ── The warning lens's lifetime (weather-warnings-plan.md section 16.6) ─────────────────────────────────────
+  // It ends when the view closes (one Back closes the map and the lens together: the lens has no history entry of
+  // its own), and when its warning leaves the polled list (an id that no longer resolves clears silently).
+  useEffect(() => {
+    if (warnFilter == null) return;
+    // An id the answered list does not hold clears, an `enabled: false` answer included; before the first reply at all the
+    // list is simply not here yet, and a door that arrived with the pane waits for it.
+    if ((lensWarning == null && mapServed.answered === true) || !viewOpen) void (async () => { setWarnFilter(null); })();
+  }, [warnFilter, lensWarning, viewOpen, mapServed.answered]);
+  const warnFitNonce = useRef(0);
+  /**
+   * The camera, once, on entry and ONLY when no covered place is in view: the covered places the reader's filters
+   * leave drawn (else every covered place), framed with the door variant's insets (the chrome group's height, and on a
+   * phone the peek sheet's) and its zoom cap. Skipped when the open place is itself covered or a region panel or jump
+   * holds the camera.
+   */
+  function fitToWarningPlaces() {
+    if (!warnCoverage || !warnApplies) return;
+    if (selectedLoc && warnCoverage.names.has(selectedLoc.name)) return;
+    if (panelRegion != null || jumpFitOverride != null) return;
+    const located = (loc) => warnCoverage.names.has(loc.name) && Number.isFinite(loc.lat) && Number.isFinite(loc.lon);
+    const drawn = visibleLocations.filter(located);
+    const pool = drawn.length > 0 ? drawn : locations.filter(located);
+    if (pool.length === 0) return;
+    const bounds = tideBoundsRef.current;
+    if (bounds?.contains && pool.some((loc) => bounds.contains([loc.lat, loc.lon]))) return;
+    const pane = mapPaneRef.current;
+    const chrome = pane?.querySelector('[data-testid="wf-map-chrome-tl"]');
+    const peek = isMobile ? pane?.querySelector('[data-testid="wf-map-peek"]') : null;
+    const side = isMobile ? 24 : 60;
+    warnFitNonce.current += 1;
+    setFitBoundsTarget({
+      points: pool.map((loc) => [loc.lat, loc.lon]),
+      key: fitBoundsKey('warn', warnFitNonce.current),
+      maxZoom: HOME_AND_PLACE_MAX_ZOOM,
+      paddingTopLeft: [side, (chrome?.offsetHeight ?? 40) + 16],
+      paddingBottomRight: [side, isMobile ? Math.max(peek?.offsetHeight ?? 0, 74) + 16 : 60],
+    });
+  }
+  /** The entry is over: the window is where it will stay, so the camera frames the places and the lens is announced. */
+  function finishWarnEntry(entry) {
+    setWarnFilter((cur) => (cur && cur.warningId === entry.warningId ? { ...cur, pending: false } : cur));
+    fitToWarningPlaces();
+    if (lensWarning) {
+      setTopicAnnounce(lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement);
+    }
+  }
+  // The entry: keep the window when the warning applies to it, else step to the first window it applies to (the very
+  // test the warning row uses), WITHOUT `selectEvRow`'s light-type reset of the reader's star floor and toggles. A door
+  // from Further ahead first waits for its own window to land. No window at all (a night-only warning) keeps the
+  // window, and the strip says so.
+  useEffect(() => {
+    const entry = warnFilter;
+    if (!entry?.pending || lensWarning == null || !viewOpen || mapEvents.length === 0) return;
+    void (async () => {
+      if (entry.targetId != null) {
+        if (activeMapEvent?.id === entry.targetId) finishWarnEntry(entry);
+        return;
+      }
+      if (entry.doorNonce != null && planHandoff?.nonce === entry.doorNonce && planHandoff.date) {
+        const landed = findEvIndex(mapEvents, planHandoff.eventType, planHandoff.date);
+        if (landed >= 0 && activeEvIndex !== landed) return;
+      }
+      const result = entryWindow({
+        served: mapServed,
+        warningId: entry.warningId,
+        rows: mapEvents,
+        activeIndex: activeEvIndex,
+        locations,
+        slotIndex,
+        scoreIndex,
+      });
+      if (result.action === 'step' && followWindowRow(result.row)) {
+        setWarnFilter({ ...entry, targetId: result.row.id });
+        return;
+      }
+      finishWarnEntry(entry);
+    })();
+    // The lens, the window and the rows are the triggers; everything else is read at the moment it fires.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [warnFilter, lensWarning, viewOpen, mapEvents, activeEvIndex, activeMapEvent?.id]);
+  /** Turns the lens on from the Map's own warning row: closes the open row and moves focus to the strip. */
+  function pickOutWarning(warningId, regionId = null) {
+    if (!mapServed.warnings.some((w) => w.warningId === warningId)) return;
+    setOpenWarningId(null);
+    warnFocusRef.current = true;
+    setWarnFilter({ warningId, regionId: regionId ?? null, pending: true });
+  }
+  /** Stops showing the warning's places (the strip's ✕, and Escape): focus stays in the pane when it was there. */
+  function clearWarnLens() {
+    if (mapPaneRef.current?.contains(document.activeElement)) mapPaneRef.current.focus({ preventScroll: true });
+    warnFocusRef.current = false;
+    setWarnFilter(null);
+    setTopicAnnounce("Stopped picking out the warning's places.");
+  }
+  useEffect(() => {
+    if (!warnFocusRef.current || !warnStripRef.current) return;
+    warnFocusRef.current = false;
+    warnStripRef.current.focus({ preventScroll: true });
+  });
   // The Escape ladder is defined below (it reads values derived after the early return); the view reaches it
   // through this ref, assigned there on every render.
   const escapeCloseRef = useRef(() => false);
@@ -5414,7 +5570,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // the tide strip, counts, Ask and the big-seas suppression keep `labelSpots`. Big seas is excluded:
   // its structures are already named by the big-seas chips. With nothing to ring this IS `labelSpots`
   // (same reference, so nothing downstream re-runs).
-  const chipSpots = useMemo(() => {
+  const ringedChipSpots = useMemo(() => {
     if (!topicRingsDrawn || activeTopicChip?.type === BIG_SEAS_TYPE) return labelSpots;
     const ringedIds = new Set();
     const ringedNames = new Set();
@@ -5438,6 +5594,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     }
     return spots;
   }, [topicRingsDrawn, activeTopicChip, topicRingPlaces, labelSpots, locationsById, locations, spotOf]);
+  // The places inside a picked-out warning carry `warnIn`, so `chipCandidates` offers every one in view outside the
+  // label budget (as it offers a ringed place), instead of spending the budget on faded places (section 16.6).
+  const chipSpots = useMemo(() => (warnCovered
+    ? ringedChipSpots.map((spot) => (warnCovered.has(spot.name) ? { ...spot, warnIn: true } : spot))
+    : ringedChipSpots), [ringedChipSpots, warnCovered]);
   /** Toggles a chip: pressing the selected one clears it. The outcome goes to the status region. */
   function toggleTopic(type, opener = null) {
     // A LITE tide type never reaches `setSelectedTopic`: its door opens the upsell instead.
@@ -5963,6 +6124,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const opened = onOpenList({
       key: selectedCard.key,
       spotKeys: mapListScopeKeys(),
+      // The places inside the picked-out warning, so the list can put them first under their own heading.
+      warnIds: warnApplies ? (warnCoverage?.ids ?? null) : null,
       // The Map's minimum is 1 to 5 stars, passed exactly: the sheet resolves '1' and '2' as well as its own steps.
       floorId: String(minStars),
       tierId: mapListTierId(),
@@ -6305,6 +6468,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   function clearDoorLens() {
     setFocusLensNames(null);
+    setWarnFilter(null);
     const restored = restoredDoorFilters();
     if (restored) {
       setActiveTypeFilters(restored.types);
@@ -7389,6 +7553,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setTopicAnnounce('Topic selection cleared.');
       return true;
     }
+    // The warning lens is the last layer of all (it is a lens on the map, not a dialog): one press, one level.
+    if (lensWarning != null) {
+      clearWarnLens();
+      return true;
+    }
     return false;
   }
   escapeCloseRef.current = closeInnerLayer;
@@ -7411,6 +7580,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       className="flex flex-col flex-1 min-h-0 wf-map-tab"
       // While a hot topic is selected the ordinary name chips and pin labels step back (index.css).
       data-topic-selected={topicRingsDrawn ? 'true' : undefined}
+      // A Met Office warning's places are picked out: every chip outside it fades (index.css, the warning lens).
+      data-warn-lens={warnCovered ? 'true' : undefined}
       // The docked place panel is open: index.css moves the right-hand controls by `--wf-place-w` while it is.
       data-place-panel={placePanelOpen ? 'open' : undefined}
       // Too little room beside the panel for the top-left group: the top-right controls drop below it (index.css).
@@ -7583,6 +7754,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 chromeKey={`${chromeTlNonce}.${chromeBlNonce}.${placePanelOpen ? 'p' : 'n'}${placeShiftNonce}`}
                 // A shaped body only (S5a-2): the region labels' third line, from the served picks.
                 regionPicks={regionPickCounts}
+                // The warning lens: the names inside the picked-out warning (null when it is off).
+                warnCovered={warnCovered}
                 // The phone's peek sheet is an obstacle while an answer's picks are on the map (F4),
                 // from its TARGET height; with no answer it is not one, as it never was.
                 bottomInset={isMobile && askActive ? peekTarget : 0}
@@ -7960,7 +8133,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             openId={openWarningId}
             openPlaceId={selectedLoc?.id ?? undefined}
             onToggle={toggleWarning}
+            onPickPlaces={pickOutWarning}
           />
+          {/* The warning lens's strip (weather-warnings-plan.md section 16.6, WW3): one 36px row after the warning rows,
+              which may stand with the Find-area row below it. It carries the attribution itself when the warning rows'
+              box is not on screen (the warning does not apply to this window). */}
+          {lensWarning && (
+            <MapWarningLens
+              ref={warnStripRef}
+              warning={lensWarning}
+              regionId={warnFilter.regionId}
+              applies={warnApplies}
+              hidden={warnHidden}
+              showFooter={!(mapWarningsApply && (mapWarnings.length > 0 || mapServed.stale))}
+              onClear={clearWarnLens}
+            />
+          )}
           {/* What a Find pick relaxed so its place could be seen (find-and-favourites-plan.md F1): a row of its own
               under the chips, shown while that place is the selection, with a way to dismiss it. The words are also
               spoken through the tab's one status region (`topicAnnounce`), so this is the sighted half. */}
@@ -8953,6 +9141,11 @@ MapView.propTypes = {
     night: PropTypes.shape({ kind: PropTypes.oneOf(['aurora', 'astro']), date: PropTypes.string }),
     /** A temporary, named spot-set lens (the breadcrumb says so; `clear` removes it). */
     focusNames: PropTypes.arrayOf(PropTypes.string),
+    /** A warning's places picked out on arrival (the warning lens, weather-warnings-plan.md section 16.6): ABSENT unless a warning door sent it. */
+    warnFilter: PropTypes.shape({
+      warningId: PropTypes.string.isRequired,
+      regionId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    }),
     /** Pins to fit the camera to. */
     focusPoints: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
     /** A hot-topic type to select once its chip is on the landed window (a Coming up weather chip's door). */

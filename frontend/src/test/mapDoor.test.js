@@ -696,3 +696,41 @@ describe('the astro night door (a `#map/<date>/night` address reopens the night)
     });
   });
 });
+
+
+describe('the warning door (weather-warnings-plan.md section 16.6, WW3)', () => {
+  it('normalises a named warning handoff and keeps its window, warning and region', () => {
+    expect(normalizeMapTrigger({
+      kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 'w1', regionId: 7,
+    })).toEqual({
+      kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 'w1', regionId: 7,
+    });
+    expect(normalizeMapTrigger({
+      kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 'w1',
+    }).regionId).toBeNull();
+  });
+
+  it('resolves to the window alone: no title, no names, no points, no place', () => {
+    const resolved = resolveDoor({
+      kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 'w1',
+    }, ctx([loc('A', 'North', 4)]));
+    expect(resolved).toEqual({
+      title: null, subLine: null, focus: null, handoff: { eventType: 'SUNSET', date: DATE },
+    });
+  });
+
+  it('becomes a door carrying the lens request and nothing that would narrow or refit the map', () => {
+    const door = doorFromTrigger({
+      kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 'w1', regionId: 7,
+    }, ctx([loc('A', 'North', 4)]));
+    expect(door).toEqual({
+      date: DATE,
+      targetType: 'SUNSET',
+      region: null,
+      locationName: null,
+      warnFilter: { warningId: 'w1', regionId: 7 },
+    });
+    expect(door.focusNames).toBeUndefined();
+    expect(door.focusPoints).toBeUndefined();
+  });
+});

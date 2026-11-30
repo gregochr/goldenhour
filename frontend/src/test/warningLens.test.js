@@ -1,0 +1,259 @@
+import { describe, it, expect } from 'vitest';
+import {
+  MAP_HORIZON_DAYS,
+  NOT_IN_FORCE_LINE,
+  entryWindow,
+  hiddenByFilters,
+  lensCoverage,
+  lensRegion,
+  lensStripModel,
+  warningAppliesTo,
+  warningDoorWindow,
+  warningOverlapsHorizon,
+} from '../utils/warningLens.js';
+import { response, warning } from './warningsFixture.js';
+
+const DATE = '2026-10-22';
+const NEXT = '2026-10-23';
+const REGIONS = [
+  { id: 10, name: 'North East', placeCount: 2 },
+  { id: 11, name: 'Lake District', placeCount: 1 },
+];
+const W = (overrides = {}) => warning({
+  warningId: 'w',
+  locationIds: [1, 2, 3],
+  regions: REGIONS,
+  validFrom: `${DATE}T00:00:00Z`,
+  validTo: `${NEXT}T23:00:00Z`,
+  ...overrides,
+});
+const roster = [
+  { id: 1, name: 'A', regionName: 'North East' },
+  { id: 2, name: 'B', regionName: 'North East' },
+  { id: 3, name: 'C', regionName: 'Lake District' },
+  { id: 4, name: 'D', regionName: 'Yorkshire' },
+];
+
+describe('lensRegion', () => {
+  it('finds the served region by id, whatever the id\'s type', () => {
+    expect(lensRegion(W(), 10).name).toBe('North East');
+    expect(lensRegion(W(), '11').name).toBe('Lake District');
+  });
+
+  it('is null for no region asked for, an unknown one, or a payload with no regions', () => {
+    expect(lensRegion(W(), null)).toBeNull();
+    expect(lensRegion(W(), 99)).toBeNull();
+    expect(lensRegion({ locationIds: [1] }, 10)).toBeNull();
+  });
+});
+
+describe('lensCoverage', () => {
+  it('is the served locationIds joined to the roster, by id and by name', () => {
+    const out = lensCoverage({ warning: W(), locations: roster });
+    expect([...out.ids].sort()).toEqual([1, 2, 3]);
+    expect([...out.names].sort()).toEqual(['A', 'B', 'C']);
+    expect(out.region).toBeNull();
+  });
+
+  it('narrows to the region when one is asked for', () => {
+    const out = lensCoverage({ warning: W(), regionId: 10, locations: roster });
+    expect([...out.names].sort()).toEqual(['A', 'B']);
+    expect(out.region.name).toBe('North East');
+  });
+
+  it('falls back to the whole warning for a region the warning does not name', () => {
+    expect(lensCoverage({ warning: W(), regionId: 99, locations: roster }).names.size).toBe(3);
+  });
+
+  it('matches ids as numbers and ignores a place not on the roster', () => {
+    const out = lensCoverage({ warning: W({ locationIds: ['1', 77] }), locations: roster });
+    expect([...out.names]).toEqual(['A']);
+  });
+
+  it('is empty for no warning or no roster', () => {
+    expect(lensCoverage({ warning: null, locations: roster }).names.size).toBe(0);
+    expect(lensCoverage({ warning: W(), locations: undefined }).names.size).toBe(0);
+    expect(lensCoverage({ warning: W(), locations: [null, undefined] }).names.size).toBe(0);
+  });
+});
+
+describe('warningOverlapsHorizon', () => {
+  const NOW = new Date(`${DATE}T09:00:00Z`);
+  const span = (from, to) => W({ validFrom: from, validTo: to });
+  const overlaps = (w, today) => warningOverlapsHorizon(w, today, NOW);
+
+  it('holds from today to T+3, UK dates', () => {
+    expect(MAP_HORIZON_DAYS).toBe(3);
+    expect(overlaps(span(`${DATE}T00:00:00Z`, `${DATE}T12:00:00Z`), DATE)).toBe(true);
+    expect(overlaps(span('2026-10-25T10:00:00Z', '2026-10-26T10:00:00Z'), DATE)).toBe(true);
+  });
+
+  it('is false for a warning wholly before today or after T+3', () => {
+    expect(overlaps(span('2026-10-20T00:00:00Z', '2026-10-21T20:00:00Z'), DATE)).toBe(false);
+    expect(overlaps(span('2026-10-26T00:00:00Z', '2026-10-27T00:00:00Z'), DATE)).toBe(false);
+  });
+
+  it('reads the span on the UK calendar: 23:30Z in BST is already the next UK day', () => {
+    // From 18 Oct the horizon ends on the 21st; 21 Oct 23:30Z is 00:30 on the 22nd in BST, so it starts after it
+    // (its UTC date, the 21st, would wrongly say it overlaps).
+    expect(overlaps(span('2026-10-21T23:30:00Z', '2026-10-23T10:00:00Z'), '2026-10-18')).toBe(false);
+    expect(overlaps(span('2026-10-21T22:30:00Z', '2026-10-23T10:00:00Z'), '2026-10-18')).toBe(true);
+  });
+
+  it('is false for a warning that has already ended, even on today\'s date', () => {
+    expect(overlaps(span(`${DATE}T00:00:00Z`, `${DATE}T05:00:00Z`), DATE)).toBe(false);
+    expect(overlaps(span(`${DATE}T00:00:00Z`, `${DATE}T10:00:00Z`), DATE)).toBe(true);
+  });
+
+  it('is false for a warning with no usable span', () => {
+    expect(overlaps({ validFrom: 'x', validTo: 'y' }, DATE)).toBe(false);
+    expect(overlaps(null, DATE)).toBe(false);
+  });
+});
+
+describe('warningDoorWindow', () => {
+  it('starts on the warning\'s first day inside the horizon, at sunset', () => {
+    expect(warningDoorWindow(W({ validFrom: '2026-10-24T08:00:00Z' }), DATE))
+      .toEqual({ date: '2026-10-24', eventType: 'SUNSET' });
+  });
+
+  it('is today for a warning already running, and clamps to T+3', () => {
+    expect(warningDoorWindow(W({ validFrom: '2026-10-20T08:00:00Z' }), DATE).date).toBe(DATE);
+    expect(warningDoorWindow(W({ validFrom: '2026-11-20T08:00:00Z' }), DATE).date).toBe('2026-10-25');
+  });
+
+  it('is today for a warning with no readable start', () => {
+    expect(warningDoorWindow({ validFrom: null }, DATE).date).toBe(DATE);
+  });
+});
+
+describe('entryWindow', () => {
+  const event = (date, eventType, extra = {}) => ({
+    id: `${date}-${eventType}`, kind: 'solar', past: false, date, eventType, ...extra,
+  });
+  const rows = [event(DATE, 'SUNRISE'), event(DATE, 'SUNSET'), event(NEXT, 'SUNRISE'), event(NEXT, 'SUNSET')];
+  const when = { sunrise: '06:30:00', sunset: '17:12:00' };
+  const place = (id) => ({
+    id,
+    forecastsByDate: new Map([DATE, NEXT].map((d) => [d, {
+      sunrise: { solarEventTime: `${d}T${when.sunrise}` },
+      sunset: { solarEventTime: `${d}T${when.sunset}` },
+    }])),
+  });
+  const args = (w, activeIndex) => ({
+    served: response([w]), warningId: w.warningId, rows, activeIndex, locations: [place(1), place(2), place(3)],
+  });
+
+  it('keeps the window the warning applies to', () => {
+    expect(entryWindow(args(W(), 1)).action).toBe('keep');
+  });
+
+  it('steps to the first window it applies to, in list order', () => {
+    const w = W({ validFrom: `${NEXT}T00:00:00Z`, validTo: `${NEXT}T23:00:00Z` });
+    const out = entryWindow(args(w, 1));
+    expect(out.action).toBe('step');
+    expect(out.row.id).toBe(`${NEXT}-SUNRISE`);
+  });
+
+  it('steps from no active window at all', () => {
+    expect(entryWindow(args(W(), -1)).row.id).toBe(`${DATE}-SUNRISE`);
+  });
+
+  it('says none for a night-only warning, so the window stays', () => {
+    const w = W({ validFrom: `${DATE}T01:00:00Z`, validTo: `${DATE}T03:00:00Z` });
+    expect(entryWindow(args(w, 1))).toEqual({ action: 'none', row: null });
+  });
+
+  it('never steps to a past window or a night row', () => {
+    const w = W({ validFrom: `${DATE}T00:00:00Z`, validTo: `${DATE}T23:00:00Z` });
+    const gone = [event(DATE, 'SUNRISE', { past: true }), event(DATE, 'ASTRO', { kind: 'astro' })];
+    const out = entryWindow({
+      served: response([w]), warningId: 'w', rows: gone, activeIndex: -1, locations: [place(1)],
+    });
+    expect(out.action).toBe('none');
+  });
+});
+
+describe('warningAppliesTo', () => {
+  it('is the warning row\'s own test', () => {
+    const scope = {
+      event: { kind: 'solar', past: false, date: DATE, eventType: 'SUNSET' },
+      locations: [{ id: 1, forecastsByDate: new Map([[DATE, { sunset: { solarEventTime: `${DATE}T17:12:00` } }]]) }],
+    };
+    expect(warningAppliesTo(response([W()]), 'w', scope)).toBe(true);
+    expect(warningAppliesTo(response([W()]), 'other', scope)).toBe(false);
+  });
+});
+
+describe('hiddenByFilters', () => {
+  const locs = [
+    { id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }, { id: 4, name: 'D' }, { id: 5, name: 'E' },
+  ];
+  const base = {
+    locations: locs,
+    coveredIds: new Set([1, 2, 3, 4, 5]),
+    drawnNames: new Set(['A']),
+    ratingOf: (loc) => (loc.name === 'C' ? null : 4),
+    isStoodDown: (loc) => loc.name === 'D',
+    isGated: (loc) => loc.name === 'E',
+  };
+
+  it('counts covered places that are rated, not stood down, not gated and not drawn', () => {
+    // A drawn; B rated and hidden (a filter); C unrated; D stood down; E gated (held back for the role).
+    expect(hiddenByFilters(base)).toBe(1);
+  });
+
+  it('ignores places outside the lens', () => {
+    expect(hiddenByFilters({ ...base, coveredIds: new Set([3]) })).toBe(0);
+  });
+
+  it('treats a missing gated predicate as nothing gated', () => {
+    const rest = { ...base };
+    delete rest.isGated;
+    expect(hiddenByFilters(rest)).toBe(2);
+  });
+});
+
+describe('lensStripModel', () => {
+  it('counts the served locationIds, singular and plural', () => {
+    expect(lensStripModel({ warning: W(), applies: true }).text).toBe('3 places inside');
+    expect(lensStripModel({ warning: W({ locationIds: [1] }), applies: true }).text).toBe('1 place inside');
+  });
+
+  it('adds the region\'s served count and the filters\' hidden count', () => {
+    const out = lensStripModel({
+      warning: W(), regionId: 10, applies: true, hidden: 2,
+    });
+    expect(out.regionText).toBe('2 in North East');
+    expect(out.hiddenText).toBe('2 hidden by filters');
+  });
+
+  it('says nothing of hidden places when none are hidden, or of a region with no served count', () => {
+    const out = lensStripModel({
+      warning: W({ regions: [{ id: 10, name: 'North East' }] }), regionId: 10, applies: true,
+    });
+    expect(out.hiddenText).toBeNull();
+    expect(out.regionText).toBeNull();
+  });
+
+  it('says it is not in force at this window, and drops the counts that would then mislead', () => {
+    const out = lensStripModel({
+      warning: W(), regionId: 10, applies: false, hidden: 3,
+    });
+    expect(out.text).toBe(NOT_IN_FORCE_LINE);
+    expect(out.regionText).toBeNull();
+    expect(out.hiddenText).toBeNull();
+  });
+
+  it('announces the warning in words, with the region when filtered', () => {
+    expect(lensStripModel({ warning: W({ weatherTypes: ['RAIN'] }), applies: true }).announcement)
+      .toBe('Showing 3 places inside the Yellow warning of rain');
+    expect(lensStripModel({ warning: W({ weatherTypes: ['RAIN'] }), regionId: 11, applies: true }).announcement)
+      .toBe('Showing 1 place inside the Yellow warning of rain, in Lake District');
+  });
+
+  it('copes with a warning that has no level to name', () => {
+    expect(lensStripModel({ warning: { locationIds: [1] }, applies: true }).announcement)
+      .toBe('Showing 1 place inside the warning');
+  });
+});

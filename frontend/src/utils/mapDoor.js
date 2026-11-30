@@ -144,6 +144,13 @@ export function resolveDoor(trigger, ctx) {
   // would return that evening's sunset rating and sunset clock time dressed as aurora facts. There
   // is no star rating for an aurora and no solar time for one, so: no time, and no count of the
   // roster (§6 - a count of our own locations is not a fact about tonight).
+  // ── A warning's places (weather-warnings-plan.md section 16.6, WW3) ──
+  // The window is a starting point only (the warning's first day inside the horizon, at sunset): the Map's own entry
+  // step keeps it or moves to the first window the warning applies to. Nothing is named, fitted or filtered here; the
+  // lens, its fade and its camera are the Map's, carried by `warnFilter`.
+  if (trigger.kind === 'warning') {
+    return { title: null, subLine: null, focus: null, handoff: { eventType, date } };
+  }
   if (trigger.kind === 'astro') {
     // A night's own address (`#map/<date>/night`) reopens the astro night: a night row, no solar facts, no fit-bounds.
     return { title: null, subLine: null, focus: null, handoff: { eventType: 'ASTRO', date } };
@@ -327,6 +334,17 @@ export function normalizeMapTrigger(dateOrHandoff, eventType, locationName = nul
   if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'astro') {
     return { kind: 'astro', date: dateOrHandoff.date };
   }
+  if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'warning') {
+    // Further ahead's "These N places on the map ›": the warning (and optionally one of its served regions) whose
+    // places the Map picks out, and the window it starts on.
+    return {
+      kind: 'warning',
+      date: dateOrHandoff.date,
+      eventType: dateOrHandoff.eventType,
+      warningId: dateOrHandoff.warningId,
+      regionId: dateOrHandoff.regionId ?? null,
+    };
+  }
   if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'further-ahead') {
     // The Coming up chronology's own map channel (D8) — named explicitly. It used to be checked
     // ahead of a generic `filterAction` branch that became `kind:'topic'`, since both shapes carried
@@ -402,6 +420,9 @@ export function doorFromTrigger(trigger, ctx) {
   }
   if (trigger.kind === 'astro') {
     door.night = { kind: 'astro', date: trigger.date };
+  }
+  if (trigger.kind === 'warning') {
+    door.warnFilter = { warningId: trigger.warningId, regionId: trigger.regionId ?? null };
   }
   if (h.filterAction) door.filterAction = h.filterAction;
   // The Coming up weather chip's topic, for the Map to select on arrival (`kind:'event'` only).

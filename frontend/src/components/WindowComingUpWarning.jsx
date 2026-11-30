@@ -4,6 +4,7 @@ import { useWarnings } from '../context/WarningsContext.jsx';
 import WarningChip, { WarningFooter } from './WarningChip.jsx';
 import { WarningAdviceLink, WarningDetail } from './WindowWarningsBody.jsx';
 import { levelWord } from '../utils/warnings.js';
+import { warningOverlapsHorizon } from '../utils/warningLens.js';
 
 /**
  * The body of a Met Office warning card in "Coming up" (weather-warnings-plan.md W3b).
@@ -22,16 +23,24 @@ import { levelWord } from '../utils/warnings.js';
  * @param {object} props.entry the entry view; {@code warning} is the polled warning, {@code action} the served door
  * @param {boolean} props.open whether the card is open
  * @param {Array<object>} [props.locations] the client roster, which names the places in the Includes line
+ * @param {?function(object, (string|number|null)): void} [props.onShowWarningOnMap] opens the Map with this warning's
+ *        places picked out (given the warning and a served region id or null); absent: no door
+ * @param {string} [props.todayStr] the pane's own UK today, which the map's horizon (today to T+3) counts from
  * @param {function} props.onGoToPlan switches to the Plan tab; takes the door's date
  */
 export default function WindowComingUpWarning({
-  entry, open, onGoToPlan, locations = undefined,
+  entry, open, onGoToPlan, locations = undefined, onShowWarningOnMap = undefined, todayStr = undefined,
 }) {
   const served = useWarnings();
   const { warning, action } = entry;
   if (!warning) return null;
   const raisedFrom = typeof warning.upgradedFrom === 'string' ? levelWord(warning.upgradedFrom) : null;
   const planDoor = action?.kind === 'plan' && action.date;
+  // The places inside it, on the Map: only while the warning reaches the Map's windows (today to T+3, UK dates), and
+  // through the map door, so its marks are › (it goes to another view). Never a door onto nothing.
+  const placesDoor = onShowWarningOnMap && warningOverlapsHorizon(warning, todayStr)
+    ? { view: true, onShow: (regionId) => onShowWarningOnMap(warning, regionId) }
+    : undefined;
   return (
     <div className="flex flex-col gap-1.5" data-testid="coming-up-warning">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -42,7 +51,7 @@ export default function WindowComingUpWarning({
           </span>
         )}
       </div>
-      {open && <WarningDetail warning={warning} locations={locations} showChip={false} />}
+      {open && <WarningDetail warning={warning} locations={locations} showChip={false} placesDoor={placesDoor} />}
       {open && <WarningAdviceLink />}
       {open && planDoor && (
         <button
@@ -77,4 +86,6 @@ WindowComingUpWarning.propTypes = {
   open: PropTypes.bool.isRequired,
   onGoToPlan: PropTypes.func.isRequired,
   locations: PropTypes.arrayOf(PropTypes.object),
+  onShowWarningOnMap: PropTypes.func,
+  todayStr: PropTypes.string,
 };

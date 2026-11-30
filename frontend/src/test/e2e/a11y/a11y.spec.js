@@ -132,6 +132,27 @@ test.describe('Accessibility scan (advisory)', () => {
       await scan(page, testInfo, 'map');
     });
 
+    // The warning lens (weather-warnings-plan.md section 16.6, WW3): a warning's places picked out, every other chip
+    // faded. The fade is on the chip's parts and its text takes the muted ink, so axe, which counts opacity in contrast,
+    // still passes the faded names. On the seeded fixture's T+1 sunset window (the Yellow rain warning).
+    test('Map view with a warning\'s places picked out', async ({ page }, testInfo) => {
+      // The window pill is in the phone's peek sheet there; the phone's lens is checked in the PR's captures.
+      test.skip(testInfo.project.name.includes('phone'), 'the window is chosen through the pill, which a phone does not draw');
+      await openMapView(page);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+      const next = new Date(`${today}T12:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      const target = `solar:${next.toISOString().slice(0, 10)}:SUNSET`;
+      await page.getByTestId('wf-win-pill').click();
+      await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
+      await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+      await page.getByTestId('map-warning-row').click();
+      await page.getByTestId('window-warning-places-door').click();
+      await expect(page.getByTestId('map-warn-lens')).toBeVisible();
+      await expect.poll(() => page.locator('[data-testid="map-label-chip"][data-warn="out"]').count()).toBeGreaterThan(0);
+      await scan(page, testInfo, 'map-warning-lens');
+    });
+
     test('Map view with Find open over it', async ({ page }, testInfo) => {
       await openMapView(page);
       await page.getByTestId('map-screen-find').click();

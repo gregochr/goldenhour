@@ -35,10 +35,12 @@ TextBlock.propTypes = {
  *
  * <p>{@code showChip} false leaves the chip out where the surface already prints it (the Map's row); {@code bare}
  * drops the card's own border and padding where the surface already boxes it (the Map's expanded region);
- * {@code showValidity} false leaves the validity line to a surface that prints it first.
+ * {@code showValidity} false leaves the validity line to a surface that prints it first. {@code placesDoor} (WW3) turns
+ * the Where section's region rows and its closing button into doors that pick the warning's places out on the Map.
  */
 export function WarningDetail({
   warning, locations = undefined, openPlaceId = undefined, showChip = true, bare = false, showValidity = true,
+  placesDoor = undefined,
 }) {
   const expect = Array.isArray(warning.whatToExpect) ? warning.whatToExpect.filter((t) => t && t.trim()) : [];
   const validity = showValidity ? validityText(warning) : null;
@@ -58,7 +60,13 @@ export function WarningDetail({
             {warning.headline}
           </p>
         )}
-        <WarningWhere key={warning.warningId} warning={warning} locations={locations} openPlaceId={openPlaceId} />
+        <WarningWhere
+          key={warning.warningId}
+          warning={warning}
+          locations={locations}
+          openPlaceId={openPlaceId}
+          placesDoor={placesDoor}
+        />
         <TextBlock
           title="What's changed"
           testId="window-warning-update"
@@ -91,6 +99,7 @@ WarningDetail.propTypes = {
   showChip: PropTypes.bool,
   bare: PropTypes.bool,
   showValidity: PropTypes.bool,
+  placesDoor: PropTypes.shape({ view: PropTypes.bool, onShow: PropTypes.func }),
 };
 
 /** The style guide's optional "What should I do" link, to the Met Office's own advice page. */

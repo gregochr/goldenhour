@@ -17,7 +17,7 @@ export const INCLUDES_NAMED_CAP = 3;
  * The warning's served regions as printed rows, in served order (never re-sorted).
  *
  * @param {?object} warning a served {@code WarningDto}
- * @returns {?Array<{key: string, name: string, count: ?string}>} null when the payload carries no {@code regions}
+ * @returns {?Array<{key: string, id: *, name: string, count: ?string}>} null when the payload carries no {@code regions}
  *          (an older payload: no list at all), an empty array when the warning covers no PhotoCast region
  */
 export function regionRows(warning) {
@@ -27,6 +27,7 @@ export function regionRows(warning) {
     .filter((r) => r && typeof r.name === 'string' && r.name.trim() !== '')
     .map((r) => ({
       key: String(r.id ?? r.name),
+      id: r.id ?? null,
       name: r.name,
       // A count that is not a number is left out rather than printed as "undefined places".
       count: Number.isFinite(r.placeCount) ? `${r.placeCount} ${r.placeCount === 1 ? 'place' : 'places'}` : null,

@@ -284,6 +284,28 @@ the fit like any other (`containerIsUnsized`). Tests: `MapViewCameraHeldWhileHid
 
 `MapWarningChips` is a row of its own in `.wf-map-chrome-tl`, under `MapTopicChips` (not inside the hot-topics bar). It shows the polled warnings in force for the active solar window across the whole roster (`warningsForMapWindow`), as one disclosure row each (the level chip as text, the compact validity in UK time from `validityCompact`, a chevron; the whole row is the button, and it opens the warning in place), with the one-line licence footer and the stale line; nothing for a night, High water or past window, with the feature off, or on a fresh feed with none. **No outline, polygon, shading or legend entry** (style guide v1.4, plan section 12). The row asks the chrome group for 24rem but never less than the group nor more than its cap (`w-[24rem] min-w-full max-w-full`) and its height reaches the label layers and the open callout (`chromeKey`) through `useChromeTlHeight`'s nonce. No dialog and no history entry (a warning opens in place under its row); one Escape rung closes it. See `weather-warnings.md` ("The client, W4").
 
+## The warning lens: a warning's places picked out on the Map (weather-warnings WW3, 2026-11-29)
+
+"Pick out these N places" (the Map's own warning row) and Further ahead's "These N places on the map ›" fade every place outside one Met Office
+warning on the forecast map so the ones inside stand out; **the area itself is never drawn** (plan section 12). The full account is in
+`weather-warnings.md` ("The places inside a warning, on the Map"); what a Map session must know:
+
+- **A lens in `MapView`'s own state (`warnFilter`), not a dialog and not Find's `focusLensNames`.** No Back layer and no url form: one Back closes the
+  map and the lens together; ✕, Escape (the last rung of `closeInnerLayer`), the view closing, `clearDoorLens` / the withdrawn-handoff effect, the
+  warning leaving the poll and a window step to a window the warning does not apply to all clear it. The window on entry keeps or steps by
+  `warningsForMapWindow` through `followWindowRow` (no light-type reset of the star floor and toggles).
+- **The strip is one 36 px row (`--h-row`) in `.wf-map-chrome-tl`, after `MapWarningChips`** (screen-spec section 4). It displaces the label
+  obstacle by that height only: the group's width bound (`index.css`, 504 px on a laptop) is untouched, because the row takes the warning rows' own
+  `w-[24rem] min-w-full max-w-full`. It may stand with the Find-area row. On a phone it wraps rather than truncating, and the group's height
+  observer (`useChromeTlHeight`) re-places the labels and the peek sheet's neighbours.
+- **The fade is `data-warn="in"|"out"` on every `MapLabels` chip kind plus `data-warn-lens` on `.wf-map-tab`**, on the chip's parts (ring, swatch,
+  glyphs at .3; text in the muted ink) so axe's contrast holds. Order with the other fades: Ask .25 < warning .3 < topic .5 < tide miss .72. A
+  faded chip's name ends ", not in this warning". Covered in-view places carry `warnIn` and are offered outside the label budget.
+- **The camera fits once, on entry, only when no covered place is in view.**
+- **The ☰ List splits into "In this warning" and "Others"** while the lens is on.
+- **No polygon, outline, hull, halo or ring is ever added for a warning, and the level colour is on `WarningChip` instances only** (row chips, the
+  strip's chip, the place panel's chip): pinned by `MapViewWarningLens.test.jsx`.
+
 ## The Map gains List, Best bet · why, the warning expand and best-first Regions (glance-to-map-plan.md G1, 2026-11-20)
 
 Four pieces the deleted window popup alone carried live on the Map (G1); G2a repointed every door and G2b/G2c deleted the popup and what it left behind. Nothing here changes a rating, a verdict, the Best bet choice or a Claude prompt, and none of it re-derives a served verdict or pick on the client.

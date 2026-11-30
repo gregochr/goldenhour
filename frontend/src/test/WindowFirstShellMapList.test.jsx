@@ -188,6 +188,22 @@ describe('WindowFirstShell: the Map List door', () => {
     expect(screen.getByTestId('window-spot-sheet-count')).toHaveTextContent(/^1 spot/);
   });
 
+  it('carries the warning lens\'s covered places into the list: In this warning first, then Others', async () => {
+    renderShell(baseRequest({ warnIds: new Set([2]) }));
+    await press();
+    expect(screen.getByTestId('window-spot-sheet-in-warning')).toBeInTheDocument();
+    expect(screen.getByTestId('window-spot-sheet-others')).toBeInTheDocument();
+    const cards = within(screen.getByTestId('window-spot-sheet-list')).getAllByTestId('window-spot');
+    expect(cards[0]).toHaveTextContent('Wastwater');
+    expect(cards[1]).toHaveTextContent('Bamburgh Beach');
+  });
+
+  it('ignores a warning set that is not a Set, and the list is the plain one', async () => {
+    renderShell(baseRequest({ warnIds: [2] }));
+    await press();
+    expect(screen.queryByTestId('window-spot-sheet-in-warning')).toBeNull();
+  });
+
   it('opens on the Map\'s rating floor and drive tier, not the Plan bar\'s', async () => {
     renderShell(baseRequest({ floorId: '4', tierId: '150' }));
     await press();

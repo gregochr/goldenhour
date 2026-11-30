@@ -31,6 +31,7 @@ import TideWave from './TideWave.jsx';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 import { useFavourites } from '../../context/FavouritesContext.jsx';
 import { pickedLineText } from '../../utils/pickGeography.js';
+import { NOT_IN_WARNING_WORDS } from '../../utils/warningLens.js';
 
 /**
  * The pane the label layer paints into, and its stacking order.
@@ -302,6 +303,7 @@ export default function MapLabels({
   spots: allSpots, standRegions = NO_STAND_REGIONS, homeCoords = null, rings = false, reachMeasured = false, selectedName = null,
   onSelect = null, onSelectAskPick = null, eventLabel = '', bottomInset = 0, chromeKey = '', rampHex = defaultRampHex,
   omitUnrated = false, bigSeasChips = NO_BIG_SEAS_CHIPS, regionPicks = null, stoodPlaces = NO_STOOD_PLACES,
+  warnCovered = null,
 }) {
   const map = useMap();
   const favourites = useFavourites();
@@ -462,7 +464,7 @@ export default function MapLabels({
     // places) sliced to the budget is what counts, as `chipCandidates` slices it: in-view Ask picks and the
     // selection fall inside that slice; best-per-region and topic-ring places outside it do not spend it.
     const inViewPool = inViewNames ? pool.filter((s) => inViewNames.has(s.name)) : pool;
-    const budgetedChipCount = Math.min(inViewPool.filter((s) => !s.topicRing).length, chipBudget(zoom));
+    const budgetedChipCount = Math.min(inViewPool.filter((s) => !s.topicRing && !s.warnIn).length, chipBudget(zoom));
     const takenKeys = new Set([
       ...chips.map(({ spot }) => heatSpotKey(spot)),
       ...fallbackChips.map(({ spot }) => heatSpotKey(spot)),
@@ -475,6 +477,7 @@ export default function MapLabels({
       takenKeys,
       budgetLeft: Math.max(0, chipBudget(zoom) - budgetedChipCount),
       selectedName,
+      warnNames: warnCovered,
     }).map((place) => {
       const [x, y] = project(place);
       return { place, x, y };
@@ -508,7 +511,7 @@ export default function MapLabels({
       }),
       tiny: width < REGION_TINY_FRAME_WIDTH,
     });
-  }, [map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips]);
+  }, [map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips, warnCovered]);
 
   /**
    * The rAF-guarded throttle/settle pair, mirroring `MapHeatLayer.jsx`'s own — "never their own
@@ -759,6 +762,11 @@ export default function MapLabels({
   const isMeasured = placement?.frame === frame;
   /** An answer's picks are on this map: everything that is not one steps back. */
   const askActive = spots.some((spot) => spot.askPick);
+  // The warning lens (weather-warnings-plan.md section 16.6): while it is on, every chip says whether its place is
+  // inside the picked-out warning, and the stylesheet fades the others. Absent (no attribute) while it is off.
+  const warnOf = (name) => (warnCovered ? (warnCovered.has(name) ? 'in' : 'out') : undefined);
+  /** A faded chip's accessible name says why it is faded; an inside one reads as it always did. */
+  const warnName = (label, name) => (warnOf(name) === 'out' ? `${label}, ${NOT_IN_WARNING_WORDS}` : label);
   const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);
 
   const styleFor = (key) => {
@@ -929,6 +937,7 @@ export default function MapLabels({
               // ordinary chip of the same place carries it.
               selected={selectedName === it.name && boxFor(it.key) != null}
               fade={askActive}
+              warn={warnOf(it.name)}
               refCallback={(node) => {
                 if (node) seasRefs.current.set(it.locationId, node);
                 else seasRefs.current.delete(it.locationId);
@@ -964,10 +973,11 @@ export default function MapLabels({
               data-ask-ranks={isMultiRank(pick) ? ranksOf(pick).join(',') : undefined}
               data-ask-selected={pick.selected ? 'true' : undefined}
               data-topic-ring={spot.topicRing ? 'true' : undefined}
+              data-warn={warnOf(spot.name)}
               data-compact={isMeasured && placement.compact?.has(spot.name) ? 'true' : undefined}
               data-selected={selectedName === spot.name ? 'true' : undefined}
               style={styleFor(key)}
-              aria-label={pick.label}
+              aria-label={warnName(pick.label, spot.name)}
               aria-current={pick.selected ? 'true' : undefined}
               onClick={(pressEvent) => {
                 // ⚠️ Focuses itself first: macOS and iOS Safari do not focus a tapped <button>, and on
@@ -1015,13 +1025,13 @@ export default function MapLabels({
         // rendered text entirely, so the glyph's own meaning has to be spelled out here or a
         // screen-reader user never hears it at all.
         const bookmarkedPlace = favourites.status === 'ready' && spot.id != null && favourites.isPlaceStarred(spot.id);
-        const ariaLabel = outside
+        const ariaLabel = warnName(outside
           ? `${spot.name}, ${OUTSIDE_PICKS_WORDS}`
           : [
             hasRating ? `${spot.name}, ${spot.rating} star` : spot.name,
             tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState),
             bookmarkedPlace ? 'bookmarked' : null,
-          ].filter(Boolean).join(', ') + (hasRatedBadge(spot) ? badgeAccessibleClause(spot.myRating) : '');
+          ].filter(Boolean).join(', ') + (hasRatedBadge(spot) ? badgeAccessibleClause(spot.myRating) : ''), spot.name);
         return (
           <button
             key={spot.name}
@@ -1041,6 +1051,8 @@ export default function MapLabels({
             // While an answer's picks are on the map every OTHER chip steps back (opacity .25, which
             // beats the tide rule's .72 — see the cascade in index.css).
             data-ask={askActive ? 'fade' : undefined}
+            // Inside or outside the picked-out warning (index.css's warning fade; absent while no lens is on).
+            data-warn={warnOf(spot.name)}
             style={styleFor(key)}
             aria-label={ariaLabel}
             onClick={() => {
@@ -1103,8 +1115,9 @@ export default function MapLabels({
             data-selected={selectedName === place.name ? 'true' : undefined}
             data-tiny={frame.tiny ? 'true' : undefined}
             data-ask={askActive ? 'fade' : undefined}
+            data-warn={warnOf(place.name)}
             style={styleFor(key)}
-            aria-label={stoodPlaceAriaLabel(place.name, place.reason)}
+            aria-label={warnName(stoodPlaceAriaLabel(place.name, place.reason), place.name)}
             onClick={() => {
               hideTip();
               onSelect?.(place.name);
@@ -1194,6 +1207,13 @@ MapLabels.propTypes = {
    */
   regionPicks: PropTypes.instanceOf(Map),
   /**
+   * While a Met Office warning's places are picked out (the warning lens, weather-warnings-plan.md section 16.6): the
+   * names of the places inside it. Every chip then carries {@code data-warn="in"|"out"} and a faded one's accessible
+   * name ends ", not in this warning"; stood places inside it are offered outside the label budget. Null (the
+   * default) draws every chip as it always was, with no attribute.
+   */
+  warnCovered: PropTypes.instanceOf(Set),
+  /**
    * The big-seas chips to draw (big-seas plan F2, {@code bigSeasChipItems} minus the Ask picks and the
    * selection): placed between the regions and the ordinary chips, each REPLACING that place's
    * ordinary chip. Default none.
@@ -1278,6 +1298,8 @@ MapLabels.propTypes = {
     myRating: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     /** A place the selected hot topic rings: offered first, exempt from `omitUnrated`, not dimmed. */
     topicRing: PropTypes.bool,
+    /** The place is inside the picked-out warning: offered outside the label budget, as a ringed place is. */
+    warnIn: PropTypes.bool,
     /** With {@code topicRing}: the spot was appended because the reader's filters had dropped it. */
     topicRingAdded: PropTypes.bool,
     /** Ask PhotoCast's pick (F3) — the answer's own facts for the pick's window, which the chip

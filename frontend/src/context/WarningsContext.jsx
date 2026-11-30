@@ -31,6 +31,9 @@ export const NO_WARNINGS = Object.freeze({
   attribution: DEFAULT_ATTRIBUTION,
   // True while the newest request failed and no later reply has landed (an initial failure included).
   lastAttemptFailed: false,
+  // Whether the provider has had ANY reply yet (an `enabled: false` one included). Before the first reply a list that is
+  // empty is simply not here yet; after it, an empty list is the answer (weather-warnings-plan.md section 16.6, WW3).
+  answered: false,
   // Outside a provider there is nothing to refresh: null says so (true applied a reply, false a failed request).
   refresh: () => Promise.resolve(null),
 });
@@ -102,7 +105,9 @@ export function WarningsProvider({ children }) {
 
   const value = useMemo(() => {
     if (!response || typeof response !== 'object' || response.enabled !== true) {
-      return { ...NO_WARNINGS, lastAttemptFailed, refresh };
+      return {
+        ...NO_WARNINGS, lastAttemptFailed, refresh, answered: response != null,
+      };
     }
     const warnings = orderWarnings(response.warnings);
     return {
@@ -116,6 +121,7 @@ export function WarningsProvider({ children }) {
       metOfficeUrl: response.metOfficeUrl || DEFAULT_MET_OFFICE_URL,
       attribution: response.attribution || DEFAULT_ATTRIBUTION,
       lastAttemptFailed,
+      answered: true,
       refresh,
     };
   }, [response, clientStale, lastOkAt, lastAttemptFailed, refresh]);

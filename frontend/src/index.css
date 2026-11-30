@@ -7317,7 +7317,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    Ask fade (`data-ask='fade'`, .25) still wins on a ringed chip, since `:not([data-ask])` is untouched. Written at (0,x,0) above
    `.wf-maplab-chip[data-tide='miss']` (.72), so a coastal miss dims to .5
    too. Pinned against this stylesheet by `mapTopicDimCascade.test.jsx`. */
-.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-maplab-chip:not(.wf-bsc):not([data-ask]):not([data-topic-ring]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-maplab-chip:not(.wf-bsc):not([data-ask]):not([data-topic-ring]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   opacity: 0.5;
   transition: opacity 0.2s;
 }
@@ -8111,6 +8111,53 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 1px solid var(--color-plex-border-light);
   border-radius: var(--r-badge);
   pointer-events: none;
+}
+
+/* ── The warning lens (weather-warnings-plan.md section 16.6, WW3) ───────────────────────────────────
+   "Pick out these places" fades every place OUTSIDE a Met Office warning so the ones inside stand out. The warning's
+   area is never drawn (section 12): this is a fade of our own chips, nothing more, and it carries no warning colour.
+   `MapView` writes `data-warn-lens` on `.wf-map-tab`, and `MapLabels` writes `data-warn="in"|"out"` on every chip kind
+   (ordinary, pick, stood, big-seas) while the lens is on, and nothing while it is off.
+
+   ⚠️ THE FADE IS ON THE PARTS, NOT ON THE CHIP. axe counts opacity in contrast, so a chip at .3 would fail AA on its
+   own name. The plate thins, the ring, the ramp swatch, the tide glyph and the star's divider drop to .3, and the text is set to the
+   muted ink (`--color-plex-text-secondary`, 7:1 on the plate), so a faded chip stays readable, tappable and focusable.
+   `a11y.spec.js` scans this state.
+
+   ⚠️ THE ORDER with the other fades: Ask .25 < warning .3 < topic .5 < tide miss .72. Ask's chip-level fade is
+   untouched (`:not([data-ask])` here leaves a chip that is both to Ask's rule, as the topic dim does), the topic dim (above) now
+   excludes every `[data-warn]` chip: while the lens is on and applies, a covered chip stays at full strength under a topic
+   and an outside chip keeps the warning's fade alone, never both. A coastal miss that is outside the
+   warning reads 1 here (the warning's fade wins over the miss .72, which would otherwise dim its text again). Hover,
+   keyboard focus and the selected place restore a faded chip, as in the other two fades. Every selector is scoped
+   under `.wf-maplab-layer`, so a `WarningChip` (which lives in the chrome, never in that pane) can never match.
+   Pinned against this stylesheet by `warningLensCascade.test.jsx`. */
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  background: rgba(14, 11, 9, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(74, 58, 46, 0.3);
+  transition: box-shadow 0.2s;
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-maplab-stood[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  box-shadow: none;
+  border-color: rgba(184, 197, 220, 0.3);
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out'].wf-bsc:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tide) 30%, transparent);
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out'][data-tide='miss']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+  opacity: 1;
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-m,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-tw,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-fav-mark,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-bolt {
+  opacity: 0.3;
+}
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-n,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-r,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-n,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-h {
+  color: var(--color-plex-text-secondary);
 }
 
 /* ── Ask PhotoCast's picks on the map (F3, docs/engineering/ask-photocast-plan.md §2.7) ──────────
@@ -10626,6 +10673,17 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: var(--fs-meta);
   color: var(--color-plex-text-secondary);
   padding: 6px 0 4px;
+}
+/* The spot list's two sections while a warning's places are picked out on the Map (plan section 16.6). */
+.wf-sheet-sec {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-kicker);
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--color-plex-text-secondary);
 }
 .wf-sheet-foot {
   display: flex;
