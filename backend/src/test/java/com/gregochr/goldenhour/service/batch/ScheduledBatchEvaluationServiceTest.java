@@ -22,6 +22,7 @@ import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.aurora.AuroraOrchestrator;
 import com.gregochr.goldenhour.service.aurora.WeatherTriageService;
 import com.gregochr.goldenhour.service.evaluation.EvaluationHandle;
@@ -613,6 +614,51 @@ class ScheduledBatchEvaluationServiceTest {
         verifyNoInteractions(dispositionService);
         verify(pipelineRunRepository).recordDispositionJobRun(PIPELINE_RUN_ID, 556L);
         verify(jobRunService).logPrefetchCalls(556L, List.of(PREFETCH_429));
+    }
+
+    @Test
+    @DisplayName("an aborted pre-fetch is handed back on the outcome so the orchestrator can tell")
+    void prefetchAborted_outcomeCarriesTheAbortedReport() {
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), abortedReport()));
+
+        ForecastBatchSubmissionOutcome outcome = service.submitForecastBatchForPipelineRun(
+                PIPELINE_RUN_ID, NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false, summary -> { });
+
+        assertThat(outcome.submitted()).isTrue();
+        assertThat(outcome.prefetchAbort()).isEqualTo(abortedReport());
+    }
+
+    @Test
+    @DisplayName("a pre-fetch that did not abort leaves the outcome's abort null")
+    void prefetchNotAborted_outcomeCarriesNoAbort() {
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), reportWithCalls()));
+
+        ForecastBatchSubmissionOutcome outcome = service.submitForecastBatchForPipelineRun(
+                PIPELINE_RUN_ID, NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE, false, summary -> { });
+
+        assertThat(outcome.prefetchAbort()).isNull();
+    }
+
+    @Test
+    @DisplayName("currentOpenMeteoCoolOff reads the cool-off through the task collector")
+    void currentOpenMeteoCoolOff_delegates() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.CONCURRENT, java.time.Instant.parse("2026-11-30T21:14:00Z"));
+        when(forecastTaskCollector.currentOpenMeteoCoolOff()).thenReturn(java.util.Optional.of(coolOff));
+
+        assertThat(service.currentOpenMeteoCoolOff()).contains(coolOff);
     }
 
     @Test

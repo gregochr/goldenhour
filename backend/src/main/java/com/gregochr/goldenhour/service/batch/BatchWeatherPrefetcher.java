@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
 import com.gregochr.goldenhour.service.OpenMeteoResponseParser;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
@@ -60,6 +61,15 @@ public final class BatchWeatherPrefetcher {
         this.solarService = solarService;
         this.clock = clock;
         this.recentForecastCache = recentForecastCache;
+    }
+
+    /**
+     * The Open-Meteo cool-off in force right now, read when a pre-fetch comes back short so the abort can say why.
+     *
+     * @return the in-force cool-off, or empty when none is
+     */
+    public java.util.Optional<OpenMeteoClient.CoolOffState> currentCoolOff() {
+        return openMeteoService.currentCoolOff();
     }
 
     /**

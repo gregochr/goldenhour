@@ -1,0 +1,5 @@
+### Fixed — A forecast cycle cut short by an Open-Meteo pause runs again when the pause ends
+
+When Open-Meteo paused the app for a short while (too many concurrent requests, or repeated timeouts) in the middle of a forecast cycle, the cycle's weather fetch gave up and the run was recorded as a clean success that had "nothing to submit". The evening refresh of 30 November was lost that way and nothing re-ran until the overnight cycle.
+
+Now an aborted fetch ends the run DEGRADED with the real reason (and the admin alert fires), and the scheduler fire is marked failed. When the pause has fifteen minutes or less to run (and is not the daily limit), the cycle is scheduled to run once more two minutes after the pause ends, as a one-shot "retry" fire that shows in the Scheduler panel. The retry is skipped, with its reason recorded, if a newer run has started, the job has been paused, Open-Meteo is cooling off again, another cycle is due within the hour, or (for the evening refresh) it would fall after 23:59 UK time. A retry never schedules another retry. A restart before the retry fires loses it.

@@ -661,6 +661,68 @@ public class DynamicSchedulerService {
     }
 
     /**
+     * Schedules a one-shot re-run of a forecast cycle for {@code at}, recorded as a {@code RETRY} fire.
+     *
+     * <p>Never sleeps: the task goes to the shared scheduler pool and runs {@code body} when due, wrapped like
+     * any other fire so it is logged and can link a pipeline run. The task is in memory only, so a restart
+     * before it fires loses it. The caller owns the guards (the body runs them before starting a run).
+     *
+     * @param jobKey the cycle job the fire is logged against
+     * @param at     when the fire is due
+     * @param body   what the fire runs
+     */
+    public void scheduleRetry(String jobKey, Instant at, Runnable body) {
+        taskScheduler.schedule(wrapTarget(jobKey, manual -> body.run(), SchedulerFireTrigger.RETRY), at);
+        LOG.info("Scheduled a one-shot retry of job '{}' for {}", LogSanitizer.sanitize(jobKey), at);
+    }
+
+    /**
+     * Whether the job's row exists and is {@code ACTIVE}. A read-only check for a retry's guard, since
+     * {@code wrapTarget} does not look at status (an admin's "Run now" runs a paused job).
+     *
+     * @param jobKey the job key
+     * @return {@code true} when the row exists and is ACTIVE; {@code false} for any other status, a missing row
+     *         or a failure reading it
+     */
+    public boolean isJobActive(String jobKey) {
+        try {
+            return repository.findByJobKey(jobKey)
+                    .map(config -> config.getStatus() == SchedulerJobStatus.ACTIVE)
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            LOG.warn("Could not read the status of job '{}': {}", LogSanitizer.sanitize(jobKey),
+                    LogSanitizer.sanitize(e.toString()));
+            return false;
+        }
+    }
+
+    /**
+     * The key of another forecast cycle job whose next fire is no more than {@code window} away.
+     *
+     * @param jobKey the job to leave out of the search
+     * @param window how far ahead counts as "due"
+     * @return a job key whose next fire falls within the window, or empty when none does (a job that is
+     *         paused or has no next fire never counts)
+     */
+    public Optional<String> otherCycleJobDueWithin(String jobKey, Duration window) {
+        Instant horizon = clock.instant().plus(window);
+        for (ForecastCycleJobs.Job job : ForecastCycleJobs.allCycleJobs()) {
+            if (job.key().equals(jobKey)) {
+                continue;
+            }
+            Optional<SchedulerJobConfigEntity> config = repository.findByJobKey(job.key());
+            if (config.isEmpty()) {
+                continue;
+            }
+            Instant next = calculateNextFireTime(config.get());
+            if (next != null && !next.isAfter(horizon)) {
+                return Optional.of(job.key());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * Names the authenticated caller on the request thread that reached {@link #triggerNow} (the admin
      * "Run now" button), so a manual run of a job that deletes data is attributable.
      *
@@ -1093,7 +1155,7 @@ public class DynamicSchedulerService {
         return () -> {
             Instant fireTime = clock.instant();
             Long logId = startFireLog(jobKey, fireTime, trigger);
-            SchedulerFireOutcome.Carrier carrier = new SchedulerFireOutcome.Carrier();
+            SchedulerFireOutcome.Carrier carrier = new SchedulerFireOutcome.Carrier(trigger);
             SchedulerFireStatus status = SchedulerFireStatus.SUCCEEDED;
             String summary = null;
             try {

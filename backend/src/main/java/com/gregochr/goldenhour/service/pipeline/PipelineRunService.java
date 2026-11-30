@@ -201,6 +201,17 @@ public class PipelineRunService {
     }
 
     /**
+     * Whether any pipeline run (of any cycle type) started after an instant.
+     *
+     * @param threshold the instant to compare run trigger times against
+     * @return {@code true} when a run's trigger time is strictly after {@code threshold}
+     */
+    @Transactional(readOnly = true)
+    public boolean anyRunStartedAfter(Instant threshold) {
+        return !pipelineRunRepository.findTriggerTimesAfter(threshold).isEmpty();
+    }
+
+    /**
      * Finds all pipeline runs currently in RUNNING status.
      *
      * <p>Called on application startup by the orchestrator to detect runs that
