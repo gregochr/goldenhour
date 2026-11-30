@@ -128,6 +128,10 @@ async function expectActs() {
   const press = chord();
   expect(press.defaultPrevented).toBe(true);
   expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
+  // The panel is in the DOM, but `Modal` attaches its document-level Escape listener in a passive effect that React
+  // flushes a task later: a key pressed in between is silently dropped (the CI flake on #2030). Flush it here, as
+  // `ready()` does for the key handler, so every caller may act on the open panel at once.
+  await act(async () => {});
 }
 
 function expectRefused(press) {
