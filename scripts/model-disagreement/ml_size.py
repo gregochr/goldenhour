@@ -345,6 +345,8 @@ def render(res: dict, voters: Sequence[str], align: str, descr: Sequence[str], v
           "### Minimum counts (unweighted, else INCONCLUSIVE)", "", "| count | have | need | met |", "|---|---|---|---|"]
     for lab, have, need, ok in dec["minimums"]:
         L.append("| %s | %d | %d | %s |" % (lab, have, need, "yes" if ok else "NO"))
+    L += ["", "Sampled dates per stratum (each needs at least %d for a date-level bound, else INCONCLUSIVE): %s" % (
+        st.MIN_STRATUM_DATES, ", ".join("%s %d" % (k or "-", v) for k, v in dec["stratum_dates"].items()))]
     bad = {k: v for k, v in dec["dropped"].items() if v > 0}
     if bad:
         L += ["", "Bootstrap draws where a statistic was undefined (an empty arm): " +

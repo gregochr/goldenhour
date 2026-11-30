@@ -94,6 +94,9 @@ def report(funnel, pop, sample, info, cost_t, power, n_sims_recall, args) -> str
           "  expected fetch days at %d weighted calls/day: %.1f (%.1f for what is not yet cached)" % (
               args.daily_calls, days, todo / float(args.daily_calls)),
           "  Phase 0 measured the real cost; if it differs from P1's formula, scale --daily-calls accordingly.", ""]
+    sd = st.stratum_dates(evs_for_power(sample))
+    L.append("Sampled dates per stratum for the date-level bootstrap: %s (each needs at least %d, else the verdict "
+             "is INCONCLUSIVE)." % (", ".join("%s %d" % (k, v) for k, v in sd.items()), st.MIN_STRATUM_DATES))
     L += power_lines(power, n_sims_recall)
     return "\n".join(L)
 

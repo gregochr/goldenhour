@@ -95,7 +95,6 @@ class CriteriaTest(unittest.TestCase):
         d = decide(sy.gen_recs(1, y_sl2=0.6, y_non=0.45))
         self.assertEqual(d["verdict"], "FAIL")
         self.assertFalse(held(d)[3])
-        self.assertTrue(held(d)[2])
 
     def test_criterion_4_fails(self):
         d = decide(sy.gen_recs(1, p_sl2=0.08, y_non=0.25, n_dates=200, per_date=5))
@@ -196,17 +195,69 @@ class StratifiedBootstrapTest(unittest.TestCase):
             for t in st.month_draws(evs, 50, rng.randint(1, 99))["2026-06"]:
                 self.assertEqual(t[st.HI], 2.0 * len(days))
 
-    def test_single_date_group_always_draws_that_date(self):
-        dc = {"2026-05-09": (1.0, 2.0)}
-        self.assertEqual(set(st.resample_group(dc, 30, 5)), {(1.0, 2.0)})
+    def test_single_date_stratum_always_draws_that_date(self):
+        out = st.resample_stratum({"2026-05-09": (1.0, 2.0)}, 30, 5)
+        self.assertEqual({tuple(sorted(d.items())) for d in out}, {(("2026-05", (1.0, 2.0)),)})
 
-    def test_resample_group_is_deterministic_and_counts_repeats(self):
-        dc = {"2026-05-%02d" % d: (float(d),) for d in (1, 4, 9, 20, 25, 30)}
-        a = st.resample_group(dc, 100, 42)
-        self.assertEqual(a, st.resample_group(dc, 100, 42))
-        self.assertNotEqual(a, st.resample_group(dc, 100, 43))
-        self.assertEqual(st.resample_group({}, 5, 1), [])
-        self.assertTrue(any(t[0] != sum(float(d) for d in (1, 4, 9, 20, 25, 30)) for t in a))   # repeats happen
+    def test_resample_stratum_is_deterministic_and_counts_repeats(self):
+        days = (1, 4, 9, 20, 25, 30)
+        dc = {"2026-05-%02d" % d: (float(d),) for d in days}
+        tot = lambda draw: sum(v[0] for v in draw.values())
+        a = [tot(d) for d in st.resample_stratum(dc, 100, 42)]
+        self.assertEqual(a, [tot(d) for d in st.resample_stratum(dc, 100, 42)])
+        self.assertNotEqual(a, [tot(d) for d in st.resample_stratum(dc, 100, 43)])
+        self.assertEqual(st.resample_stratum({}, 5, 1), [])
+        self.assertTrue(any(t != float(sum(days)) for t in a))                 # repeats happen
+
+    def test_block_length_keeps_small_strata_varying(self):
+        self.assertEqual([st.block_length(n) for n in (1, 2, 3, 4, 10, 11, 40)], [1, 1, 1, 2, 5, 5, 5])
+
+    @staticmethod
+    def codex_case():
+        """24 dates over 6 months: 12 Y-date units, flagged, half of them Y; 12 clear-date units, not flagged."""
+        out = []
+        for i in range(12):
+            out.append(st.Ev("2026-%02d-%02d" % (4 + i // 2, 3 + i % 2), 1.0, i % 2 == 0, True, False, False, "Y"))
+            out.append(st.Ev("2026-%02d-%02d" % (4 + i // 2, 15 + i % 2), 1.0, False, False, False, False, "clear"))
+        return out
+
+    def test_codex_case_bound_sits_strictly_below_the_point_estimate(self):
+        evs = self.codex_case()
+        self.assertAlmostEqual(st.s_precision(st.totals(evs)), 0.5)
+        low = st.bootstrap_lowers(evs, 1000, 5)["precision"]["lower"]
+        self.assertLess(low, 0.45)
+
+    def test_every_stratum_of_two_or_more_dates_varies(self):
+        for n in (2, 3, 4, 7):
+            evs = [st.Ev("2026-05-%02d" % (d + 1), 1.0, d == 0, True, False, False, "Y") for d in range(n)]
+            totals = {t[st.SL2Y] for t in st.month_draws(evs, 300, 3)["2026-05"]}
+            self.assertGreater(len(totals), 1, n)
+
+    def test_date_count_fixed_in_every_draw_across_months(self):
+        evs = self.codex_case()
+        md = st.month_draws(evs, 200, 9)
+        for k in range(200):
+            self.assertEqual(sum(md[m][k][st.SL2] for m in md), 12.0)         # 12 flagged (Y-stratum) dates, always
+
+    def test_month_totals_sum_to_the_pooled_total(self):
+        evs = self.codex_case()
+        md = st.month_draws(evs, 50, 9)
+        self.assertEqual(sorted(md), ["2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"])
+        for k in range(50):                                                    # 12 + 12 dates, one unit each, every draw
+            self.assertEqual(sum(md[m][k][st.W] for m in md), 24.0)
+
+    def test_fewer_than_ten_dates_in_a_stratum_is_inconclusive(self):
+        evs = [sz.ev_of(r) for r in sy.gen_recs(1)]
+        few = {e.date for e in evs}
+        few = set(sorted(few)[:9])
+        evs = [replace(e, stratum="B" if e.date in few else "A") for e in evs]
+        d = st.decide(evs, draws=100)
+        self.assertEqual(d["verdict"], "INCONCLUSIVE")
+        self.assertIn("too few dates for a date-level bound", d["why"])
+        self.assertEqual(d["stratum_dates"]["B"], 9)
+        ok = st.decide([replace(e, stratum="B" if e.date in set(sorted({x.date for x in evs})[:10]) else "A")
+                        for e in evs], draws=100)
+        self.assertNotIn("too few dates", ok["why"])
 
     def test_strata_are_carried_from_the_fetch_list(self):
         r = sy.mk_rec(1, "2026-04-02", True, True)

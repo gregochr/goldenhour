@@ -1,8 +1,8 @@
 """Weighted statistics and the pre-registered decision of the low-cloud study (plan section 3).
 
 Every metric is a ratio of weighted sums (the inverse sampling weights make them estimate P). Lower bounds are
-one-sided 95%: the 5th percentile of a 5-day circular moving-block bootstrap (2,000 draws) over each (stratum, month)
-group's own sampled dates (``resample_group``; P1's calendar-day bootstrap would draw empty days; the per-month totals
+one-sided 95%: the 5th percentile of a circular moving-block bootstrap (2,000 draws) over each stratum's own sampled dates
+across months (``resample_stratum``; P1's calendar-day bootstrap would draw empty days; the per-month totals
 of each draw summed, so a draw is joint across months). Weighted counts never reach ``stats.wilson``.
 
 Standard library only.
@@ -27,6 +27,7 @@ MIN_SL2_PER_MONTH = 5
 T_MATTERS, T_PRECISION, T_SEPARATION, T_RECALL, T_FLAG_RATE = 0.05, 0.50, 0.20, 0.30, 0.20
 # minimum counts, unweighted
 MIN_ARM, MIN_SL2_DATES, MIN_Y, MIN_Y_HI = 30, 20, 20, 15
+MIN_STRATUM_DATES = 10                           # per stratum, else no date-level bound is meaningful
 
 # counter layout: one tuple of weighted sums per date
 W, SL2, SL2Y, NSL2Y, HI, HIY, NB, NB_SL2, NB_SL2Y, NB_NSL2Y = range(10)
@@ -171,46 +172,60 @@ def s_mantel_haenszel(group_totals: Sequence[Sequence[float]]) -> Optional[float
 
 
 # ------------------------------------------------------------------------------ bootstrap
-def resample_group(date_counts: Dict[str, Tuple[float, ...]], draws: int, seed: int,
-                   block_days: int = BLOCK_DAYS) -> List[Tuple[float, ...]]:
-    """Circular moving-block bootstrap over one group's OWN sampled dates (distinct, in calendar order), not over
-    calendar days: block length ``L = min(block_days, n)`` dates, ``ceil(n / L)`` blocks with uniform starts,
-    truncated to exactly ``n`` dates, so every draw keeps exactly ``n`` sampled dates and never draws an empty
-    day. A date drawn twice counts twice. Returns one summed counter tuple per draw."""
-    dates = sorted(date_counts)
+def block_length(n: int, block_days: int = BLOCK_DAYS) -> int:
+    """``max(1, min(block_days, n // 2))``: short enough that a stratum of two or more dates still varies."""
+    return max(1, min(block_days, n // 2))
+
+
+def resample_stratum(day_counts: Dict[str, Tuple[float, ...]], draws: int, seed: int,
+                     block_days: int = BLOCK_DAYS) -> List[Dict[str, Tuple[float, ...]]]:
+    """Circular moving-block bootstrap over ONE stratum's distinct sampled dates, in calendar order across all
+    months (not calendar days, so no empty days are ever drawn). ``ceil(n / L)`` blocks of ``L = block_length``
+    dates at uniform starts, truncated to exactly ``n`` dates; a date drawn twice counts twice. Each drawn date
+    carries its month, so a draw is a month -> counter total dict (months not drawn are absent)."""
+    dates = sorted(day_counts)
     n = len(dates)
     if n == 0:
         return []
-    width = len(date_counts[dates[0]])
-    length = min(block_days, n)
+    width = len(day_counts[dates[0]])
+    length = block_length(n, block_days)
     nblocks = -(-n // length)
     rng = random.Random(seed)
-    out: List[Tuple[float, ...]] = []
+    out: List[Dict[str, Tuple[float, ...]]] = []
     for _ in range(draws):
         picked: List[str] = []
         for _b in range(nblocks):
             start = rng.randrange(n)
             picked.extend(dates[(start + k) % n] for k in range(length))
-        tot = [0.0] * width
+        tot: Dict[str, List[float]] = {}
         for d in picked[:n]:
-            c = date_counts[d]
+            row = tot.setdefault(d[:7], [0.0] * width)
+            c = day_counts[d]
             for i in range(width):
-                tot[i] += c[i]
-        out.append(tuple(tot))
+                row[i] += c[i]
+        out.append({m: tuple(v) for m, v in tot.items()})
     return out
 
 
 def month_draws(evs: Sequence[Ev], draws: int, seed: int, block_days: int = BLOCK_DAYS) -> Dict[str, List[Tuple]]:
-    """month -> one counter total per draw. Dates are resampled WITHIN sampling stratum (plan section 3): each
-    (stratum, month) group is resampled over its own sampled dates by ``resample_group`` (a group-specific seed),
-    so every draw keeps each stratum's date count. A month's total is the sum over its strata."""
-    out: Dict[str, List[Tuple]] = {}
-    cells = sorted({(e.stratum, e.month) for e in evs})
-    for i, (stratum, m) in enumerate(cells):
-        dc = by_date([e for e in evs if e.stratum == stratum and e.month == m])
-        vals = resample_group(dc, draws, seed + 1009 * (i + 1), block_days)
-        out[m] = vals if m not in out else [add(a, b) for a, b in zip(out[m], vals)]
+    """month -> one counter total per draw. Dates are resampled WITHIN each sampling stratum across its months
+    (plan section 3; ``resample_stratum``, a per-stratum seed), so every draw keeps each stratum's date count and
+    a stratum of two or more dates always varies. A month's total is the sum over strata of the dates drawn from
+    it; the month totals of a draw sum to the draw's pooled total."""
+    zero = (0.0,) * WIDTH
+    months = sorted({e.month for e in evs})
+    out: Dict[str, List[Tuple]] = {m: [zero] * draws for m in months}
+    for i, stratum in enumerate(sorted({e.stratum for e in evs})):
+        dc = by_date([e for e in evs if e.stratum == stratum])
+        for k, one in enumerate(resample_stratum(dc, draws, seed + 1009 * (i + 1), block_days)):
+            for m, v in one.items():
+                out[m][k] = add(out[m][k], v)
     return out
+
+
+def stratum_dates(evs: Sequence[Ev]) -> Dict[str, int]:
+    """Distinct sampled dates per stratum."""
+    return {st_: len({e.date for e in evs if e.stratum == st_}) for st_ in sorted({e.stratum for e in evs})}
 
 
 def lower_bound(vals: Sequence[float]) -> Optional[float]:
@@ -312,9 +327,15 @@ def decide(evs: Sequence[Ev], draws: int = DRAWS, seed: int = SEED, block_days: 
     verdict, why = "PASS", "all seven criteria hold"
     failed_min = [m for m in mins if not m[3]]
     over = [k for k, v in dropped.items() if v > MAX_DROPPED]
+    sdates = stratum_dates(evs)
+    few = {k: v for k, v in sdates.items() if v < MIN_STRATUM_DATES}
     if failed_min:
         verdict = "INCONCLUSIVE"
         why = "minimum counts not met: " + "; ".join("%s %d < %d" % (m[0], m[1], m[2]) for m in failed_min)
+    elif few:
+        verdict = "INCONCLUSIVE"
+        why = "too few dates for a date-level bound: " + "; ".join(
+            "stratum %r has %d sampled date(s), need %d" % (k, v, MIN_STRATUM_DATES) for k, v in few.items())
     elif over:
         verdict = "INCONCLUSIVE"
         why = "more than %d%% of bootstrap draws undefined for: %s" % (int(100 * MAX_DROPPED), ", ".join(over))
@@ -322,7 +343,7 @@ def decide(evs: Sequence[Ev], draws: int = DRAWS, seed: int = SEED, block_days: 
         verdict = "FAIL"
         why = "criteria failed: " + ", ".join(str(c[0]) for c in crit if not c[5])
     return {"verdict": verdict, "why": why, "criteria": crit, "minimums": mins, "points": pts, "lowers": lows,
-            "dropped": dropped, "mh_groups": groups, "totals": t}
+            "dropped": dropped, "mh_groups": groups, "totals": t, "stratum_dates": sdates}
 
 
 def pct5(x: float) -> str:
