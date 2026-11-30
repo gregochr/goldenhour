@@ -241,7 +241,7 @@ def get_with_fallback(client: SingleRunsClient, cfg: dict, run, coords: Sequence
     for mid in model_ids(cfg):
         try:
             pts = client.get(mid, run, coords, hourly, forecast_days)
-        except (om.RateLimited, om.BudgetExhausted, om.BudgetFileCorrupt):
+        except (om.RateLimited, om.BudgetExhausted, om.BudgetFileCorrupt, om.NetworkError):
             raise
         except om.OpenMeteoError as e:
             notes.append("%s: error %s" % (mid, e))

@@ -166,4 +166,48 @@ cache). A spent budget or a rate limit stops it cleanly with exit 2; re-run to r
 
 **Paste back:** the terminal output of steps 3 to 6, `out/ml_align.md` and `out/ml_retention.json`, the filled
 `ml_models.json`, and Open-Meteo's measured usage before and after each step (the real weighted cost).
-Tests: `python3 -m unittest discover -s tests` (the `test_ml_*` files are Phase 0's, all offline).
+Tests: `python3 -m unittest discover -s tests` (the `test_ml_*` files are Phase 0's and Phase 1's, all offline).
+
+### Phase 1 (owner)
+
+Plan: section 3 of the same plan. Phase 0 passed, so `ml_models.json` is now the verified set (UKMO 2 km aligns,
+ICON-EU, AROME and GFS vote, ECMWF observes). Sampling is by **date** (Y-dates plus two clear-dates for each),
+every metric is weighted back to the population, and the decision is the plan's seven criteria with their minimum
+counts: a thin sample is INCONCLUSIVE, not a fail. Run from this directory; no Claude spend; outputs go to `out/`.
+⚠️ **Never run `ml_fetch.py` on the same UTC day as a P1 or `md_fetch.py` fetch** (it prints a reminder and the
+weighted calls already used today).
+
+1. **Re-export** (reuse P1's, read-only, as in step 1 of Phase 0; it must include the newest days):
+   ```
+   ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' \
+     < ../far-cloud-p1/export_forecasts.sql > ml_forecasts.csv
+   ```
+2. **Sample** (offline, no network; stops without `--go`). Read the funnel, the strata, the **expected fetch days**
+   and the **power table** (criteria 2 to 4 at true precision 0.6, 0.7, 0.8). If criteria 2 to 4 are unreachable
+   at every precision, stop and record "not powered" instead of fetching:
+   ```
+   python3 ml_sample.py ml_forecasts.csv
+   python3 ml_sample.py ml_forecasts.csv --go        # writes out/ml_fetch_list.csv
+   ```
+   Add `--daily-calls N` if Phase 0's measured real cost differs from P1's formula (default 600 weighted calls a day).
+3. **Fetch, daily, until done.** Each run spends at most `--budget` (default 600) weighted calls, then stops
+   cleanly with exit 2 (also on a rate limit); run it again on the next UTC day and it resumes from the cache.
+   A (model, run) that Open-Meteo does not serve goes into `out/ml_unserved.json` and is skipped from then on.
+   `--dry-run` shows the calls without spending any. Read Open-Meteo's usage before and after each day.
+   ```
+   python3 ml_fetch.py out/ml_fetch_list.csv
+   ```
+   It is done when a run exits 0 and writes a complete `out/ml_values.csv` (a stopped run writes a PARTIAL one).
+4. **Size** (offline). Checks the ERA5 verification hour, the alignment over the whole sample (UKMO next-run rule;
+   below 70% within 20 the verdict is INCONCLUSIVE, "replay does not reproduce production"), then the seven
+   criteria, the minimum counts and the descriptive tables:
+   ```
+   python3 ml_size.py out/ml_fetch_list.csv out/ml_values.csv ml_forecasts.csv
+   ```
+   Prints `VERDICT PASS|FAIL|INCONCLUSIVE: <why>` and writes `out/ml_report.md`.
+
+All paths (`--models`, `--out`, `--cache` and every CSV) must resolve inside `scripts/`, as in Phase 0; anything else
+is refused with exit 2.
+
+**Paste back:** the terminal output of steps 2 to 4 (the funnel, days, power table and the verdict line),
+`out/ml_report.md`, `out/ml_unserved.json` if it exists, and Open-Meteo's measured usage per fetch day.

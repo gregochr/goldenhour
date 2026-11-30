@@ -148,7 +148,7 @@ class MetaTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def test_404_is_not_available_and_success_prints_gap(self):
-        meta = {"icon_d2": {"last_run_initialisation_time": 1763548800, "last_run_availability_time": 1763557200}}
+        meta = {"icon_eu": {"last_run_initialisation_time": 1763548800, "last_run_availability_time": 1763557200}}
         fake = MlFake(lambda *a: 1, meta=meta)
         client = make_client(self.tmp.name, fake)
         lines = pr.meta(client, MODELS)
@@ -156,7 +156,7 @@ class MetaTest(unittest.TestCase):
         self.assertIn("ukmo_uk_deterministic_2km", text)
         uk = [x for x in lines if x.startswith("ukmo_uk")][0]
         self.assertIn("not available", uk)
-        icon = [x for x in lines if x.startswith("icon_d2")][0]
+        icon = [x for x in lines if x.startswith("icon_eu")][0]
         self.assertIn("2.33 h", icon)
         self.assertEqual(client.weight_spent, 0)
 
@@ -174,7 +174,7 @@ class RetentionTest(unittest.TestCase):
 
     def test_months_candidates_and_fallback(self):
         def provider(model, var, la, lo, hour, url):
-            if model == "icon_d2":
+            if model == "meteofrance_arome_france":
                 return None
             if model in ("gfs_global", "gfs025") and "run=2026-03" in url:
                 return None
@@ -186,14 +186,14 @@ class RetentionTest(unittest.TestCase):
         self.assertEqual(sorted(months), ["2026-02", "2026-03", "2026-04", "2026-05"])    # 15 Jun is in the future
         self.assertEqual(months["2026-03"]["run"], "2026-03-15T00:00")
         self.assertTrue(months["2026-02"]["served"])
-        # icon_d2 unserved, icon_eu answers
-        self.assertEqual(res["models"]["icon_d2"]["months"]["2026-02"]["id"], "icon_eu")
-        self.assertTrue(res["models"]["icon_d2"]["months"]["2026-02"]["served"])
+        # AROME unserved, its HD id answers
+        self.assertEqual(res["models"]["meteofrance_arome_france"]["months"]["2026-02"]["id"], "meteofrance_arome_france_hd")
+        self.assertTrue(res["models"]["meteofrance_arome_france"]["months"]["2026-02"]["served"])
         # gfs unserved in March under both ids: reported
         self.assertFalse(res["models"]["gfs_global"]["months"]["2026-03"]["served"])
         cands = res["models"]["ukmo_uk_deterministic_2km"]["candidates"]
         self.assertEqual([c["label"] for c in cands], ["previous", "lead-fair", "next (not yet available)"])
-        self.assertEqual([c["run"] for c in cands], ["2026-11-19T09:00", "2026-11-19T10:00", "2026-11-19T11:00"])
+        self.assertEqual([c["run"] for c in cands], ["2026-11-19T03:00", "2026-11-19T06:00", "2026-11-19T09:00"])
         text = "\n".join(pr.render_retention(res))
         self.assertIn("UNSERVED months (excluded from Phase 1): 2026-03", text)
         for url in fake.urls:
@@ -210,7 +210,7 @@ class RetentionTest(unittest.TestCase):
         self.assertEqual(code, 0)
         with open(os.path.join(out, "ml_retention.json")) as f:
             data = json.load(f)
-        self.assertIn("icon_d2", data["models"])
+        self.assertIn("icon_eu", data["models"])
         self.assertIn("weighted call(s) spent", buf.getvalue())
         self.assertIn("BEFORE and AFTER", buf.getvalue())
         broke = make_client(self.tmp.name + "/c2", fake, budget=3)
@@ -245,15 +245,15 @@ class AlignEndToEndTest(unittest.TestCase):
         self.assertIn("ALIGNMENT PASS", text)
         with open(os.path.join(self.out, "ml_align.md")) as f:
             self.assertIn("Primary rule", f.read())
-        # the collection is 10:00; the UK 2 km conservative run is 07:00; one request per unit (4 points, one chunk)
+        # the collection is 10:00; the UK 2 km conservative run is 03:00 (10:00 - 5.4 h, 3-hourly cycle); one request per unit (4 points, one chunk)
         self.assertEqual(len(fake.urls), 10)
-        self.assertTrue(all(run_hour(u) == 7 for u in fake.urls))
+        self.assertTrue(all(run_hour(u) == 3 for u in fake.urls))
         for u in fake.urls:
             self.assertEqual(len(parse_qs(urlsplit(u).query)["latitude"][0].split(",")), 4)
 
     def test_fail_then_diagnosis_picks_the_previous_run(self):
         def provider(model, var, la, lo, hour, url):
-            return 80 if run_hour(url) == 7 else 10        # the 07:00 run disagrees, 06:00 matches production
+            return 80 if run_hour(url) == 3 else 10        # the 03:00 run disagrees, 00:00 matches production
         code, text, _, _ = self.run_main(provider)
         self.assertEqual(code, 0)
         with open(os.path.join(self.out, "ml_align.md")) as f:
