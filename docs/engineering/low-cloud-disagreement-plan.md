@@ -99,6 +99,26 @@ most sampled months. Otherwise record what failed and close: no fair replay exis
 
 ---
 
+### Phase 0 result (owner, 2026-11-30): PASSED
+
+- **Models and settings** (now committed in `scripts/model-disagreement/ml_models.json`, all verified): UKMO UK
+  2 km (alignment; archived Single Runs are 3-hourly, 10:00 and 11:00 unserved on 19 Nov), **ICON-EU** in place of
+  ICON-D2 (D2's domain does not cover the whole Copt Hill cone), AROME France, GFS global, ECMWF IFS 0.25°.
+  Latency from Open-Meteo's `meta.json` (one reading each): UKMO 4.4 h, ICON-EU 3.5 h, AROME 3.9 h, GFS 6.8 h,
+  ECMWF 8.5 h.
+- **Retention:** every model serves April to November 2026; **February and March are excluded** from Phase 1.
+- **Alignment:** the primary rule (latency + 1 h) missed, 7 of 10 within 20 (MAE 14.1 overhead, 10.8 cone): it
+  chose runs older than production used. The one-shot diagnosis picked **the next run on the cycle**: 8 of 10
+  within 20, MAE 13.8 and 7.6, **pass** (at the margin). Misses: 14 Nov sunrise overhead (stored 69, replay 14),
+  20 Nov sunrise cone (stored 70, replay 37).
+- **How the fitted rule is applied (decided before any Phase 1 data):** the "next run" rule describes how fresh
+  production's **UKMO** data was, so it applies to the alignment model only. **The three voters keep the
+  conservative latency + 1 h**: giving them fresher runs could only flatter SL2.
+- **Cost:** about 227 weighted calls by P1's formula for all of Phase 0 (the free tier's real count was not read).
+- **19 Nov worked example** (descriptive), runs available before the 13:33 collection: AROME 06:00 **L = 100**,
+  GFS 00:00 **L = 100**, ICON-EU 09:00 L = 57, so **SL2 would have fired**. UKMO's 06:00 run already had L = 70
+  (production stored overhead 5, cone 8, presumably from the 09:00 run). ECMWF 00:00 L = 70.
+
 ## 3. Phase 1: sizing (only if Phase 0 passes). Pre-registered before any data is pulled
 
 **Unit.** One row per (location_id, target_date, target_type) at T+0: the latest run before
@@ -126,7 +146,7 @@ inputs and physics, so 2-of-3 is not independent confirmation.
 - `B_any` = either.
 
 **Decision (pooled sunrise + sunset, T+0).** Bounds are one-sided 95% from a 5-day moving-block bootstrap by
-calendar day, 2,000 draws, blocks resampled within month (`stats.py`); the flag rate is a point estimate.
+calendar day, 2,000 draws (as built: see "Bootstrap, as built" below); the flag rate is a point estimate.
 **Pass needs all of:**
 1. **It matters:** P(Y | P, stored rating ≥ 4★), lower bound ≥ **5%** (false clears under a forecast that
    would send the reader out).
@@ -151,6 +171,19 @@ calendar day, 2,000 draws, blocks resampled within month (`stats.py`); the flag 
   date's within-date fraction (units), so precision, separation, recall and flag rate estimate P's values.
   The block bootstrap resamples dates within stratum. Weighted counts never reach `stats.wilson`.
 - Minimum counts are on **unweighted** sampled units and dates.
+- **Bootstrap, as built (2026-11-30, before any Phase 1 data; four Codex rounds on #2036):** dates are resampled
+  **within sampling stratum only**, over each stratum's own distinct sampled dates in calendar order across all
+  months (a sunrise and a sunset on one date are one unit), by a circular moving-block bootstrap with block length
+  `max(1, min(5, n // 2))` truncated to n, so every draw keeps each stratum's date count, never draws an empty
+  calendar day and is never degenerate for n ≥ 2. Each drawn date keeps its month, so criterion 7 still reads
+  per-month totals. **Added guard:** fewer than 10 sampled dates in either stratum gives INCONCLUSIVE (too few
+  dates for a date-level bound). Resampling within (stratum, month) was rejected: groups of ~5 dates made the
+  bounds collapse to the point estimates.
+- **As built (2026-11-30):** a sampling "date" is a (calendar date, event) cell; clear-dates are drawn within each
+  (event, month) group that has a Y-date, so clear cells in a group with no Y-date are not covered and the weights
+  estimate P without them (`ml_sample.py` lists them as NOT COVERED, and a group short of 2 clear cells per Y-date
+  as SHORTFALL). "Stars" is `sky_rating`, falling back to `rating`. Owner outcome ratings are not in the export,
+  so that descriptive row is not produced.
 
 **Power, before fetching.** `ml_sample.py` simulates the weighted bounds with date-level resampling at true
 precision 0.6, 0.7 and 0.8 for the drawn sample, and prints the expected fetch days from Phase 0's measured
