@@ -171,6 +171,11 @@ calendar day, 2,000 draws, blocks resampled within month (`stats.py`); the flag 
   date's within-date fraction (units), so precision, separation, recall and flag rate estimate P's values.
   The block bootstrap resamples dates within stratum. Weighted counts never reach `stats.wilson`.
 - Minimum counts are on **unweighted** sampled units and dates.
+- **As built (2026-11-30):** a sampling "date" is a (calendar date, event) cell; clear-dates are drawn within each
+  (event, month) group that has a Y-date, so clear cells in a group with no Y-date are not covered and the weights
+  estimate P without them (`ml_sample.py` lists them as NOT COVERED, and a group short of 2 clear cells per Y-date
+  as SHORTFALL). "Stars" is `sky_rating`, falling back to `rating`. Owner outcome ratings are not in the export,
+  so that descriptive row is not produced.
 
 **Power, before fetching.** `ml_sample.py` simulates the weighted bounds with date-level resampling at true
 precision 0.6, 0.7 and 0.8 for the drawn sample, and prints the expected fetch days from Phase 0's measured
