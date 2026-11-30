@@ -69,6 +69,17 @@ async function scan(page, testInfo, scan_) {
   ).toEqual([]);
 }
 
+/** Chooses the Map's T+1 sunset window, the one the seeded fixture's warning is valid for (the pill is not on a phone). */
+async function chooseNextDaySunset(page) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const next = new Date(`${today}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const target = `solar:${next.toISOString().slice(0, 10)}:SUNSET`;
+  await page.getByTestId('wf-win-pill').click();
+  await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
+  await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+}
+
 test.describe('Accessibility scan (advisory)', () => {
   // The Lite reader's greyed reach control on the lens bar: its caption ("Drive from home") must stay at full strength,
   // since the lock dims the tier buttons only. Signed in as `lite`, read-only.
@@ -139,13 +150,7 @@ test.describe('Accessibility scan (advisory)', () => {
       // The window pill is in the phone's peek sheet there; the phone's lens is checked in the PR's captures.
       test.skip(testInfo.project.name.includes('phone'), 'the window is chosen through the pill, which a phone does not draw');
       await openMapView(page);
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
-      const next = new Date(`${today}T12:00:00Z`);
-      next.setUTCDate(next.getUTCDate() + 1);
-      const target = `solar:${next.toISOString().slice(0, 10)}:SUNSET`;
-      await page.getByTestId('wf-win-pill').click();
-      await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
-      await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+      await chooseNextDaySunset(page);
       await page.getByTestId('map-warning-row').click();
       await page.getByTestId('window-warning-places-door').click();
       await expect(page.getByTestId('map-warn-lens')).toBeVisible();
@@ -159,13 +164,7 @@ test.describe('Accessibility scan (advisory)', () => {
     test('Map view with the warning\'s Where row and region labels', async ({ page }, testInfo) => {
       test.skip(testInfo.project.name.includes('phone'), 'the window is chosen through the pill, which a phone does not draw');
       await openMapView(page);
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
-      const next = new Date(`${today}T12:00:00Z`);
-      next.setUTCDate(next.getUTCDate() + 1);
-      const target = `solar:${next.toISOString().slice(0, 10)}:SUNSET`;
-      await page.getByTestId('wf-win-pill').click();
-      await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
-      await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+      await chooseNextDaySunset(page);
       await expect(page.getByTestId('map-warning-where-toggle')).toHaveAttribute('aria-pressed', 'false');
       await scan(page, testInfo, 'map-warning-where');
       await page.getByTestId('map-warning-where-toggle').click();

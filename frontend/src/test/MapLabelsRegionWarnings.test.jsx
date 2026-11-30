@@ -1,19 +1,17 @@
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach, afterEach,
+  describe, it, expect, vi,
 } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const DomUtil = { setPosition: () => {} };
-  return { default: { DomUtil }, DomUtil };
-});
+vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock());
 
-let currentMap = null;
-vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
+vi.mock('react-leaflet', async () => (await import('./mapLabelsKit.js')).reactLeafletMock());
 
 import MapLabels from '../components/map/MapLabels.jsx';
-import { setMode } from '../utils/scoreRamp.js';
+import {
+  renderLabels, setupLabelHarness, withMeasuredLabels,
+} from './mapLabelsKit.js';
 import { levelClasses } from '../utils/warnings.js';
 import { regionWarningLines } from '../utils/warningLens.js';
 import { warning } from './warningsFixture.js';
@@ -23,52 +21,6 @@ import { warning } from './warningsFixture.js';
  * region's label gets one line per warning (a text chip and "N of M places"), in all three body variants, visual only,
  * the level colour on the chip and nowhere else, and gone with the window.
  */
-
-const ROOT_WIDTH = 800;
-
-/** jsdom lays nothing out: every label is 60x14, except a region label which is {@code regionHeight} tall. */
-function withMeasuredLabels(width, height, regionHeight = height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-    configurable: true,
-    get() { return this.getAttribute('data-testid') === 'map-label-region' ? regionHeight : height; },
-  });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
-
-function makeMap({ zoom = 9 } = {}) {
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: ROOT_WIDTH, configurable: true });
-  const panes = {};
-  return {
-    getZoom: () => zoom,
-    getSize: () => ({ x: ROOT_WIDTH, y: 500 }),
-    getContainer: () => container,
-    getCenter: () => ({ lat: 55, lng: -2 }),
-    getBounds: () => ({ contains: () => true }),
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    containerPointToLayerPoint: (p) => ({ x: p[0], y: p[1] }),
-    getPane: (name) => panes[name] || null,
-    createPane: (name) => {
-      const el = document.createElement('div');
-      panes[name] = el;
-      container.appendChild(el);
-      return el;
-    },
-    on: () => {},
-    off: () => {},
-  };
-}
 
 const spot = (name, lat, lng, over = {}) => ({
   name, lat, lng, rid: 'North East', rating: 3, bortleClass: null, driveMinutes: null, ...over,
@@ -102,44 +54,9 @@ const AMBER_WIND = warning({
 });
 const linesFor = (...warnings) => regionWarningLines(warnings);
 
-let frames = [];
-let restoreMeasure;
-let originalRaf;
-let originalCancel;
+const h = setupLabelHarness({ zoom: 9 });
 
-beforeEach(() => {
-  frames = [];
-  originalRaf = global.requestAnimationFrame;
-  originalCancel = global.cancelAnimationFrame;
-  global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
-  global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-  setMode('temp');
-  restoreMeasure = withMeasuredLabels(60, 14);
-  currentMap = makeMap();
-});
-afterEach(() => {
-  global.requestAnimationFrame = originalRaf;
-  global.cancelAnimationFrame = originalCancel;
-  currentMap = null;
-  restoreMeasure();
-  document.body.innerHTML = '';
-  setMode('verdict');
-  vi.clearAllMocks();
-});
-
-const runFrames = async () => {
-  await act(async () => {
-    const due = frames;
-    frames = [];
-    for (const cb of due) if (cb) cb();
-  });
-};
-async function mount(props = {}) {
-  let result;
-  await act(async () => { result = render(<MapLabels spots={SPOTS} {...props} />); });
-  await runFrames();
-  return result;
-}
+const mount = (props = {}) => renderLabels(h, <MapLabels spots={SPOTS} {...props} />);
 const regions = () => [...document.querySelectorAll('[data-testid="map-label-region"]')];
 const regionNamed = (name) => regions().find((r) => r.textContent.startsWith(name));
 const warnLines = (label) => [...label.querySelectorAll('[data-testid="map-label-region-warn"]')];
@@ -178,7 +95,7 @@ describe('a region label that carries a warning (WG1)', () => {
     const view = await mount({ warnRegions: linesFor(YELLOW_RAIN) });
     expect(warnLines(regionNamed('North East'))).toHaveLength(1);
     await act(async () => { view.rerender(<MapLabels spots={SPOTS} warnRegions={null} />); });
-    await runFrames();
+    await h.frames.run();
     expect(document.querySelector('[data-testid="map-label-region-warns"]')).toBeNull();
     expect(regions().length).toBeGreaterThan(0);
     regions().forEach((r) => expect(r).not.toHaveAttribute('data-warn'));
@@ -266,56 +183,37 @@ describe('a region label that carries a warning (WG1)', () => {
     expect(chips[1].className).toContain(levelClasses('YELLOW'));
   });
 
-  it('suppresses the brighter "hottest region" ink under an Amber or Red warning, and keeps it under Yellow', async () => {
-    const hot = (label) => label.dataset.hot;
-    await mount({ warnRegions: null });
-    expect(hot(regionNamed('North East'))).toBe('true');
-    document.body.innerHTML = '';
-    currentMap = makeMap();
-    await mount({ warnRegions: linesFor(YELLOW_RAIN) });
-    expect(hot(regionNamed('North East'))).toBe('true');
-    document.body.innerHTML = '';
-    currentMap = makeMap();
-    await mount({ warnRegions: linesFor(AMBER_WIND) });
-    expect(hot(regionNamed('North East'))).toBeUndefined();
-    document.body.innerHTML = '';
-    currentMap = makeMap();
-    const red = warning({
-      warningId: 'red', level: 'RED', weatherTypes: ['WIND'], regions: [{
-        id: 1, name: 'North East', placeCount: 1, totalPlaces: 2,
-      }],
-    });
-    await mount({ warnRegions: linesFor(red) });
-    expect(hot(regionNamed('North East'))).toBeUndefined();
+  const RED_WIND = warning({
+    warningId: 'red', level: 'RED', weatherTypes: ['WIND'], regions: [{
+      id: 1, name: 'North East', placeCount: 1, totalPlaces: 2,
+    }],
+  });
+  it.each([
+    ['no warning', null, 'true'],
+    ['a Yellow warning', linesFor(YELLOW_RAIN), 'true'],
+    ['an Amber warning', linesFor(AMBER_WIND), undefined],
+    ['a Red warning', linesFor(RED_WIND), undefined],
+  ])('the hottest-region ink under %s', async (_name, warnRegions, expected) => {
+    await mount({ warnRegions });
+    expect(regionNamed('North East').dataset.hot).toBe(expected);
   });
 
   it('a covered region whose label cannot be placed is simply not drawn (the Where row, not the label, is the carrier)', async () => {
-    restoreMeasure();
-    // A region label wider than the frame cannot fit anywhere: the greedy pass drops it, as it always could.
-    const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
-      configurable: true,
-      get() { return this.getAttribute('data-testid') === 'map-label-region' ? 5000 : 60; },
-    });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 14 });
-    restoreMeasure = () => {
-      if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-      else delete HTMLElement.prototype.offsetWidth;
-      delete HTMLElement.prototype.offsetHeight;
-    };
+    h.restoreMeasure();
+    // A label wider than the frame cannot fit anywhere: the greedy pass drops it, as it always could.
+    h.restoreMeasure = withMeasuredLabels(5000, 14);
     await mount({ warnRegions: linesFor(YELLOW_RAIN) });
     expect(regions().length).toBeGreaterThan(0);
     regions().forEach((r) => expect(r.style.display).toBe('none'));
   });
 
   it('still places a covered place chip beside a tall (3 to 4 line) region label', async () => {
-    restoreMeasure();
-    restoreMeasure = withMeasuredLabels(60, 14, 64);
+    h.restoreMeasure();
+    h.restoreMeasure = withMeasuredLabels(60, 14, 64);
     const spread = [
       spot('West Chip', 55.0, -2.6, { warnIn: true }),
       spot('East Chip', 55.0, 1.4, { warnIn: true }),
     ];
-    currentMap = makeMap({ zoom: 9 });
     await mount({ spots: spread, warnRegions: linesFor(AMBER_WIND, YELLOW_RAIN), warnCovered: new Set(['West Chip', 'East Chip']) });
     const chips = [...document.querySelectorAll('[data-testid="map-label-chip"]')];
     expect(chips).toHaveLength(2);

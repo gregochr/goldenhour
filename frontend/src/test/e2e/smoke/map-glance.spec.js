@@ -23,6 +23,22 @@ function nextUkDay() {
   return next.toISOString().slice(0, 10);
 }
 
+/**
+ * Opens the Map's window on the T+1 sunset (the one window the fixture's warning is valid for) and waits for the warning
+ * row and the placed labels.
+ *
+ * @returns {Promise<string>} the window's id
+ */
+async function openWarnedWindow(page) {
+  const target = `solar:${nextUkDay()}:SUNSET`;
+  await page.getByTestId('wf-win-pill').click();
+  await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
+  await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+  await expect(page.getByTestId('map-warning-row')).toHaveCount(1);
+  await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+  return target;
+}
+
 test.describe('Glance to Map', () => {
   /** Opens the Plan tab and waits for the matrix. */
   async function openPlan(page) {
@@ -190,12 +206,7 @@ test.describe('Glance to Map', () => {
     await loginAndWaitForForecast(page);
     await openMapView(page);
 
-    const target = `solar:${nextUkDay()}:SUNSET`;
-    await page.getByTestId('wf-win-pill').click();
-    await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
-    await expect(page.getByTestId('wf-win-menu')).toBeHidden();
-    await expect(page.getByTestId('map-warning-row')).toHaveCount(1);
-    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+    const target = await openWarnedWindow(page);
 
     await page.getByTestId('map-warning-row').click();
     const door = page.getByTestId('window-warning-places-door');
@@ -231,12 +242,7 @@ test.describe('Glance to Map', () => {
     await loginAndWaitForForecast(page);
     await openMapView(page);
 
-    const target = `solar:${nextUkDay()}:SUNSET`;
-    await page.getByTestId('wf-win-pill').click();
-    await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
-    await expect(page.getByTestId('wf-win-menu')).toBeHidden();
-    await expect(page.getByTestId('map-warning-row')).toHaveCount(1);
-    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+    await openWarnedWindow(page);
 
     // The Lake District's region label carries the warning (best effort, below zoom 11.2): a text chip and "N of M places".
     const chip = page.getByTestId('map-label-region-chip').first();

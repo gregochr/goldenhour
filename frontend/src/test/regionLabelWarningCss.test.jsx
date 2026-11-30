@@ -1,8 +1,7 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll, afterEach,
 } from 'vitest';
+import { readCssNoComments, topLevelBlocks } from './cssTestKit.js';
 
 /**
  * The region label's warning line against the REAL `index.css` (weather-warnings-plan.md section 17.4 items 6 and 7).
@@ -14,34 +13,8 @@ import {
  * rule text and the opacity is read from a real cascade.
  */
 
-const INDEX_CSS = resolve(process.cwd(), 'src/index.css');
-
-function cssText() {
-  expect(existsSync(INDEX_CSS), `index.css not found at ${INDEX_CSS} — run vitest from frontend/`).toBe(true);
-  return readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
 /** Every top-level (non at-rule) block as {selector, body}. */
-function rules() {
-  const css = cssText();
-  const out = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        out.push({ selector: css.slice(selectorStart, blockStart).trim(), body: css.slice(blockStart + 1, i) });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return out.filter((r) => !r.selector.startsWith('@'));
-}
+const rules = () => topLevelBlocks(readCssNoComments()).filter((r) => !r.selector.startsWith('@'));
 
 const ruleFor = (selector) => rules().filter((r) => r.selector.split(',').map((s) => s.trim()).includes(selector)).at(-1)?.body;
 
@@ -63,7 +36,7 @@ describe('the tiny-frame (phone) clip release for a warning label', () => {
   });
 
   it('comes after the generic tiny clip, at a higher specificity, so it wins', () => {
-    const css = cssText();
+    const css = readCssNoComments();
     expect(css.indexOf(".wf-maplab-region[data-warn][data-tiny='true'] {"))
       .toBeGreaterThan(css.indexOf(".wf-maplab-region[data-tiny='true'] {"));
   });
