@@ -20,8 +20,21 @@ package com.gregochr.goldenhour.service.batch;
  *                  submission already held the guard and this call was dropped entirely
  * @param summary   this call's own per-bucket submission accounting, or {@code null} when
  *                  {@code submitted} is {@code false} (nothing was attempted)
+ * @param prefetchAbort the weather pre-fetch report when the pre-fetch aborted the cycle (so nothing
+ *                  was submitted because Open-Meteo gave too little data), or {@code null}
  */
-public record ForecastBatchSubmissionOutcome(boolean submitted, BatchSubmissionSummary summary) {
+public record ForecastBatchSubmissionOutcome(boolean submitted, BatchSubmissionSummary summary,
+        WeatherPrefetchReport prefetchAbort) {
+
+    /**
+     * An outcome with no pre-fetch abort.
+     *
+     * @param submitted whether this call ran the submission
+     * @param summary   this call's per-bucket accounting, or {@code null}
+     */
+    public ForecastBatchSubmissionOutcome(boolean submitted, BatchSubmissionSummary summary) {
+        this(submitted, summary, null);
+    }
 
     /** @return the outcome for a dropped submission (guard already held elsewhere). */
     public static ForecastBatchSubmissionOutcome dropped() {
@@ -33,6 +46,16 @@ public record ForecastBatchSubmissionOutcome(boolean submitted, BatchSubmissionS
      * @return the outcome for a submission that ran (whether or not every bucket succeeded)
      */
     public static ForecastBatchSubmissionOutcome ran(BatchSubmissionSummary summary) {
-        return new ForecastBatchSubmissionOutcome(true, summary);
+        return new ForecastBatchSubmissionOutcome(true, summary, null);
+    }
+
+    /**
+     * @param summary       this call's own per-bucket accounting
+     * @param prefetchAbort the aborted pre-fetch report, or {@code null} when the pre-fetch did not abort
+     * @return the outcome for a submission that ran, carrying the pre-fetch abort if there was one
+     */
+    public static ForecastBatchSubmissionOutcome ran(BatchSubmissionSummary summary,
+            WeatherPrefetchReport prefetchAbort) {
+        return new ForecastBatchSubmissionOutcome(true, summary, prefetchAbort);
     }
 }

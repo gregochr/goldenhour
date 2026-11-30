@@ -2,9 +2,11 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.model.PrefetchCall;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +21,19 @@ class WeatherPrefetchReportTest {
     private static final PrefetchCall CALL = new PrefetchCall(ServiceName.OPEN_METEO_FORECAST,
             "batch-prefetch forecast chunk 1/1", 5, 5, LocalDateTime.of(2026, 10, 31, 21, 5),
             400L, 200, true, null, 1);
+
+    @Test
+    @DisplayName("the short constructor leaves the cool-off at abort null; the long one carries it")
+    void coolOffAtAbort_nullByDefaultAndCarriedWhenGiven() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.TIMEOUTS, Instant.parse("2026-11-30T21:14:00Z"));
+
+        assertThat(new WeatherPrefetchReport(List.of(CALL), 3, 0, "0/3 locations returned").coolOffAtAbort())
+                .isNull();
+        assertThat(new WeatherPrefetchReport(List.of(CALL), 3, 0, "0/3 locations returned", coolOff)
+                .coolOffAtAbort()).isEqualTo(coolOff);
+        assertThat(WeatherPrefetchReport.none().coolOffAtAbort()).isNull();
+    }
 
     @Test
     @DisplayName("none() has no calls, asked for nothing and did not abort")
