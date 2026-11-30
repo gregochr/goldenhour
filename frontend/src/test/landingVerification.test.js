@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { resolve, posix } from 'node:path';
 
 /**
  * Guards the home page's "Checking the forecast against the sky" section and the way the home page and
@@ -91,5 +91,105 @@ describe('forecast accuracy FAQ answers', () => {
 
   it('links to how-its-built.html from faq.html', () => {
     expect(answerLinks(faq)).toContain(BUILT);
+  });
+});
+
+describe('landing assets and accessibility hooks', () => {
+  const pages = [
+    ...readdirSync(LANDING).filter((f) => f.endsWith('.html')),
+    ...readdirSync(resolve(LANDING, 'guide'))
+      .filter((f) => f.endsWith('.html'))
+      .map((f) => `guide/${f}`),
+  ];
+  const docs = pages.map((page) => ({ page, doc: dom(read(page)) }));
+  const dockerfile = read('Dockerfile');
+  const sources = dockerfile.split('\n').filter((l) => /^COPY\s/.test(l)).map((l) => l.split(/\s+/)[1]);
+  const copied = (rel) => sources.some((src) => src === rel || (src.endsWith('/') && rel.startsWith(src)));
+  const resolveFrom = (page, ref) =>
+    posix.normalize((page.includes('/') ? page.slice(0, page.lastIndexOf('/') + 1) : '') + ref);
+  const local = (v) => v && !/^(https?:)?\/\//.test(v) && !v.startsWith('data:');
+
+  it('every image in how-its-built.html has alt text and numeric width and height', () => {
+    const imgs = [...built.querySelectorAll('img')];
+    expect(imgs.length).toBeGreaterThan(0);
+    const bad = imgs.filter(
+      (i) => !(i.getAttribute('alt') || '').trim() || !/^\d+$/.test(i.getAttribute('width') || '') || !/^\d+$/.test(i.getAttribute('height') || ''),
+    );
+    expect(bad.map((i) => i.getAttribute('src'))).toEqual([]);
+  });
+
+  it('every zoom link points to a file that exists in landing/ and is copied into the image', () => {
+    const hrefs = docs.flatMap(({ page, doc }) =>
+      [...doc.querySelectorAll('a.zoom')].map((a) => resolveFrom(page, a.getAttribute('href'))),
+    );
+    expect(hrefs.length).toBeGreaterThan(0);
+    expect(hrefs.filter((h) => !existsSync(resolve(LANDING, h)))).toEqual([]);
+    expect(hrefs.filter((h) => !copied(h))).toEqual([]);
+  });
+
+  it('every page with a zoom link loads viewer.js', () => {
+    const missing = docs
+      .filter(
+        ({ page, doc }) =>
+          doc.querySelector('a.zoom') &&
+          ![...doc.querySelectorAll('script[src]')].some((sc) => resolveFrom(page, sc.getAttribute('src')) === 'viewer.js'),
+      )
+      .map(({ page }) => page);
+    expect(missing).toEqual([]);
+  });
+
+  it('every local script in a landing page exists and is copied into the image', () => {
+    const bad = [];
+    docs.forEach(({ page, doc }) => {
+      [...doc.querySelectorAll('script[src]')].forEach((sc) => {
+        const src = sc.getAttribute('src');
+        if (!local(src)) return;
+        const rel = resolveFrom(page, src);
+        if (!existsSync(resolve(LANDING, rel)) || !copied(rel)) bad.push(`${page}: ${src}`);
+      });
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('every inline svg with role=img is named by existing, non-empty aria-labelledby elements', () => {
+    const svgs = docs.flatMap(({ page, doc }) => [...doc.querySelectorAll('svg[role="img"]')].map((svg) => ({ page, doc, svg })));
+    expect(svgs.length).toBeGreaterThan(0);
+    const idsOf = (svg, attr) => (svg.getAttribute(attr) || '').split(/\s+/).filter(Boolean);
+    const bad = svgs.filter(({ doc, svg }) => {
+      const names = idsOf(svg, 'aria-labelledby');
+      const described = idsOf(svg, 'aria-describedby');
+      return (
+        names.length === 0 ||
+        names.some((id) => !(doc.getElementById(id)?.textContent || '').trim()) ||
+        described.some((id) => !doc.getElementById(id))
+      );
+    });
+    expect(bad.map(({ page }) => page)).toEqual([]);
+  });
+});
+
+describe('how-its-built.html cases table', () => {
+  const table = built.querySelector('#more-than-colour table');
+  const fixtures = resolve(LANDING, '../backend/src/main/resources/eval/fixtures');
+
+  it('has one body row per eval fixture, so the set cannot silently go stale', () => {
+    expect(table).not.toBeNull();
+    const count = readdirSync(fixtures).filter((f) => f.endsWith('.json')).length;
+    expect(count).toBeGreaterThan(0);
+    expect(table.querySelectorAll('tbody tr').length).toBe(count);
+  });
+
+  it('labels every body cell with the text of its column header', () => {
+    const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    expect(heads.length).toBeGreaterThan(0);
+    const bad = [];
+    table.querySelectorAll('tbody tr').forEach((tr, r) => {
+      const cells = [...tr.children];
+      if (cells.length !== heads.length) bad.push(`row ${r}: ${cells.length} cells`);
+      cells.forEach((cell, c) => {
+        if (cell.getAttribute('data-label') !== heads[c]) bad.push(`row ${r} col ${c}`);
+      });
+    });
+    expect(bad).toEqual([]);
   });
 });

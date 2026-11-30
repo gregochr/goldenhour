@@ -1,0 +1,107 @@
+# Evidence published on the website
+
+Every result, chart or capture on the public site that reports what PhotoCast's own checks found is listed here:
+where it came from, when, and what it does and doesn't show. Add an entry before anything new is published
+(see `website-editorial-guide.md`, "Forecast verification is part of the identity"). When a result is updated,
+replace the entry rather than adding a second one.
+
+## Behind the forecast: "From the field to the forecast" (`landing/how-its-built.html#field-to-forecast`)
+
+**What it shows.**
+- The Sky Eval fixture `steel-rigg-24oct-worth-going`.
+- Rated by Sonnet 5.5 in the four scheduled weekly runs of 3, 10, 17 and 24 November 2026: 8 assessments a run,
+  32 in all, every one 4 stars.
+- The chart plots those four runs.
+
+**Provenance of the case.**
+- The inputs are production's stored request for `forecast_evaluation` id 119939: Sonnet 5.5, batch near-term run of
+  2026-10-24 02:44 UTC, for the Steel Rigg & Winshield Crags sunrise at 06:56 UTC.
+- `SteelRiggPromptFidelityTest` and `SkyRatingEvalPortedFixtureFidelityTest` pin the fixture to that text.
+- Production rated it 4★ on all four runs that night.
+- The owner was there, photographed it (`landing/field-steel-rigg.webp`, also on the home page) and rated it
+  "a solid 4", which is the expected rating.
+- The fixture joined the Sky Eval on 2026-11-02 (#1605); it was a prompt regression case from 2026-10-24 (#1336).
+
+**Source of the results.** These are the owner's production captures of 2026-11-29, kept in
+`evidence/sky-eval-2026-11-29/`.
+
+The Fixtures grid (`fixtures-grid-sonnet-5-5.webp`, cropped to the panel) shows Sonnet 5.5's last 7 runs with
+Steel Rigg's history open:
+- The last four columns are the scheduled weekly runs, with no "·m" mark.
+- Each column starts a new version (gold lines).
+- No cell shows a miss count or a failed call (×).
+- Every case's "Last 4" reads 100%.
+
+The Runs tab (`run-2026-11-03.png`, `-10`, `-17`, `-24`) has one capture per WEEKLY session, all Tuesdays at
+03:00 UTC. In every one, the Sonnet 5.5 row shows `10×8`, 100% in band, 0 / 0 below and above, status Done, and
+no error line:
+
+| Date | Version | Sonnet 5.5 run |
+|---|---|---|
+| 3 Nov | `f09f769` | #65 |
+| 10 Nov | `9427d77` | #68 |
+| 17 Nov | `72dddd1` | #71 |
+| 24 Nov | `1118989` | #74 |
+
+Each version's commit is a release promotion: v2.36.5, v2.39.6, v2.39.10 and v2.41.1. These are four different
+releases, not consecutive ones (about 20 releases fall between them), so the page says "four different versions".
+
+Why that adds up to 32 of 32:
+- A failed or unreadable call counts as an attempted non-pass (`SkyRatingEvalService.Aggregate.recordFailure`).
+  So 100% of 10×8 means all 80 assessments in each run were within range, and Steel Rigg's 8 each week were all 4.
+- That is **32 of 32 for Steel Rigg**, and 32 of 32 for each of the other nine cases, which is the table's "All
+  within range".
+
+The same captures show other models' results for context only; the page doesn't publish them. In the four runs:
+- Haiku 4.5 was in band 96.3%, 91.3%, 98.8% and 100%.
+- Haiku 5.5 was in band 90%, 90%, 86.3% and 90%.
+
+**What it does not show.**
+- Live forecast accuracy.
+- How other models rated the case.
+- Which of the night's four forecast runs the home page's two forecast screenshots come from (they are genuine, but
+  not necessarily run 119939).
+
+## Behind the forecast: the ten-case table (`landing/how-its-built.html#more-than-colour`)
+
+**What it shows.**
+- Every Sky Eval fixture (all ten, not a selection) in plain English.
+- For each: its expected rating range from `SkyRatingEvalFixtures`, and how the day turned out as recorded in the
+  fixture or regression-test documentation.
+- Sonnet 5.5's result over the same four weekly runs: "All within range". The source is the same capture, where
+  every fixture shows 100% in "Last 4" with no misses or failed calls.
+
+**Where each real day's inputs came from** (reviewed 2026-11-29). The page says "for four of them, the check uses
+exactly the forecast PhotoCast received at the time" (10 Mar, 7 Apr, Low Hauxley and Steel Rigg). For the other
+four (5, 11 and 15 March and the horizon strip, all from March) it says "I can't show that every figure is what PhotoCast received: some were put together afterwards
+to match the day":
+
+| Case | Source of the inputs |
+|---|---|
+| 10 Mar | Production `forecast_evaluation` record |
+| 11 Mar | The 13:45 forecast production rated 4★, plus approaching-cloud figures (solar trend, upwind sample) added in `46fcd2932` on 2026-03-12, after the event, when that feature was built |
+| 7 Apr | Production record id 3284 (Haiku, generated 6 Apr 20:45 UTC) |
+| Low Hauxley | Production record id 86677 |
+| Steel Rigg | Production record id 119939 |
+| 5 Mar | Built in `2ec0e791b` by `generate-regression-fixture.sh`, which pulls Open-Meteo `past_days` data after the event, so not PhotoCast's own forecast |
+| Horizon strip | Hand-written round figures in `310c1ceff` (2026-03-19), the commit that introduced the 226 km far sample, which production could not have sent before |
+| 15 Mar | Source not recorded (`5f70e7d8e`) |
+
+The St Mary's 10 March observed rating was revised by the owner from 3★ to 4★
+on 2026-03-12 (`46fcd2932`); the page uses 4★.
+
+**Other models.** The page says the far-term model (Haiku 4.5, which rates days two and three) "stayed within range
+on between 91% and 100% of its assessments" in the same four runs: 96.3%, 91.3%, 98.8% and 100%, from the same
+Runs captures.
+
+**Re-check when the Models screen changes.** "Sonnet 5.5, the AI model that rates the forecasts for today and
+tomorrow" and "the model that rates the forecasts two and three days ahead" come from the database
+`model_selection` rows (Near-Term and Far-Term lanes). If those change, the page's wording changes with them.
+
+**Known caveats, stated on the page.**
+- Two ranges (11 and 15 March) allow 3 stars although the evenings were worse. This is by design since the
+  2026-08-18 veto demotion (`veto-demotion-plan.md`).
+- ⚠️ The "horizon strip" case (`copt-hill-16mar-horizon-strip`) is named 16 March, but its data and its original
+  2026-03-19 regression test give an event time of 18 March 18:11. Its inputs are round figures, and it was not
+  stated to come from a production record, unlike the other real days. The page shows it as "March 2026" until the
+  owner confirms the date and where the figures came from.
