@@ -52,7 +52,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.notNull;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -174,7 +173,9 @@ class PipelineOrchestratorCoolOffRetryTest {
     @DisplayName("the retry is scheduled when 15 minutes or less of the cool-off is left, and not for longer")
     void coolOffLength_decidesWhetherToRetry(long secondsLeft, boolean retries) {
         stubNightlySubmit(abortedOutcome(coolOff(CoolOffReason.HOURLY_LIMIT, Duration.ofSeconds(secondsLeft))));
-        lenient().when(pipelineRunService.findById(RUN_ID)).thenReturn(Optional.of(run(CycleType.NIGHTLY)));
+        if (retries) {
+            when(pipelineRunService.findById(RUN_ID)).thenReturn(Optional.of(run(CycleType.NIGHTLY)));
+        }
         Instant retryAt = T0.plusSeconds(secondsLeft).plus(Duration.ofMinutes(2));
 
         fire(SchedulerFireTrigger.SCHEDULED, orchestrator::runNightlyCycle);
@@ -184,6 +185,7 @@ class PipelineOrchestratorCoolOffRetryTest {
             assertThat(queuedTail).isEmpty();
         } else {
             verify(dynamicSchedulerService, never()).scheduleRetry(any(), any(), any());
+            verify(pipelineRunService, never()).findById(RUN_ID);
             assertThat(queuedTail).hasSize(1);
         }
     }
