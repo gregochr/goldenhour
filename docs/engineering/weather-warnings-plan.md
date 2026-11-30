@@ -455,3 +455,66 @@ and the strip, chip and attribution stay the most prominent warning elements.
 warning spanning two regions for the guide shots, only if the E2E smoke and `E2eWarningFixtureTest` stay green.
 
 **WW3 as built.** The fade is applied to the chip's parts (swatch, glyphs, ring and plate) with the text in the secondary ink, so faded chips pass AA, rather than as opacity on the whole chip. The ✕ is labelled "Dismiss the warning's places" (C1). The strip wraps under the chip when the words do not fit on one 36px row. The lens waits only until the first warnings reply, then clears if its warning does not resolve (an `enabled: false` reply included). The Further ahead door opens on the warning's first day inside the map's days, and the map's entry step corrects the window. The hidden count reads "hidden by filters". With a topic selected, the topic dim leaves the lens's chips alone. "Not in force" shows only the strip: nothing fades and the List does not split.
+
+## 17. What's under a warning, at a glance (WG1–WG2; owner, 2026-11-30)
+
+Handoff: `design_handoff_warning_glance`. On the Mon 30 Nov sunset map, with a Yellow warning of rain over The Lake
+District and The Yorkshire Dales, the owner said "It's still not clear to me what's under a warning." After WW0–WW3
+the map's default view still says nothing, the lens is three steps deep (expand, scroll, press), and the stood-down
+hatch over the same regions is the only shape on the map, so it reads as the warning. One PR, no flag.
+
+### 17.1 WG1: region labels carry the warning (no tap)
+
+- When a warning applies to the window on screen (the same test as the map's warning row, `warningsForMapWindow`),
+  every region label whose region has covered places gets a line under its name (and under any "STOOD DOWN · …" line):
+  the warning's short text chip (`cardMarker`'s text, e.g. "Yellow rain", in `levelClasses`) and "9 of 31 places" in
+  quiet mono. Two warnings on one region: both chips on one line, most severe first (`compareWarnings`), with no count
+  line (the counts go in each chip's accessible name). Regions without covered places show nothing new. It appears and
+  goes with the window, exactly when the warning row does.
+- Data: WW1's `regions[{id, name, placeCount}]` gains **`totalPlaces`**, the region's enabled places (served, shared,
+  computed in `WarningRegions` from the same enabled list), so "N of M" is a served fact and never a client count.
+- Accessible name of the region label adds "Yellow warning of rain covers 9 of its 31 places".
+- Compliance: text chips only, the level colour on the chip and nowhere else; the label stays at the region's existing
+  label position (nothing draws or implies the area); the attribution is on screen in the warning row's footer.
+
+### 17.2 WG2: the Where row is the lens door (one press)
+
+- The collapsed warning box gets a second full-width row, a **sibling** of the disclosure button (not inside it):
+  `The Lake District, The Yorkshire Dales   23 places   [Show on map]`. The toggle is a chip with `aria-pressed`
+  (C5) that turns WW3's lens on and off for the whole warning. Region names wrap (never truncate); the count and the
+  toggle never wrap. On a phone it is the same full-width row with a 44 px target.
+- It replaces WW2's collapsed meta line (and its sr-only ", covers …" text moves to the row).
+- When on: the row tints, the toggle shows pressed, and the WW3 strip shows as now. Pressing again or the strip's ✕
+  clears it; **Back** keeps §16.6's rule (one Back closes the map and the lens together; the lens is not a Back layer).
+- When the reader's filters hide covered places, the count reads "23 places · 5 hidden", the same number as the strip.
+- The expanded text's "Pick out these N places" stays as a second door.
+
+### 17.3 Also
+
+- Map Legend gains one line: "Hatched: a region stood down for this window. Not a weather warning." `map.html` gets the
+  same sentence. The hatch itself is not restyled.
+- Guide: `weather-warnings.html` "Where a warning applies" (region chip and "N of M places"; "Show on map" from the
+  row); `map.html` near L160 (region labels; the hatch sentence). Retake `warn-map-chips.webp` and `warn-places.webp`,
+  add `warn-region-label.webp`, from the seeded E2E backend at 2×.
+
+### 17.4 Review amendments (2026-11-30; two lenses: style guide and controls, map mechanics and a11y). These supersede §17.1–§17.3 where they differ.
+
+1. **Region labels stay visual only.** The label layer is `aria-hidden` and click-through (`MapLabels.jsx`), and unhiding it would put ~16 nodes in the reading order. The spoken sentence ("Yellow warning of rain covers 9 of its 31 places in The Lake District") lives in the Where row (sr-only text inside it), not on the label.
+2. **WG1 is best-effort; the Where row is the guaranteed carrier.** Region labels exist only below zoom 11.2, are built from the filtered pool, and can be dropped by the greedy placement. The row, rendered whenever the warning applies, always names every covered region. Covered-region labels do **not** skip the budget. Test: a covered region whose label is dropped is still named in the row. Test: a covered place chip still places beside a 3–4 line region label.
+3. **The chip names every type.** New `regionChipText(warning)` in `utils/warnings.js` returns the level word plus every type ("Yellow rain, wind"), one chip per warning. `cardMarker` (first type only, folds to "+N") is not used on labels.
+4. **Counts stay visible with two warnings.** One line per warning, most severe first (`compareWarnings`): `[Amber wind] 3 of 31` / `[Yellow rain] 9 of 31`. "N of M" is always shown; it is what says the area is not the whole region.
+5. **M is served, never client-derived.** `WarningDto.Region` gains `int totalPlaces`: enabled places in that (enabled) region, from the same `enabledById` map in `WarningRegions.of`. Role-free, ETag-safe; Lite sees the same M. Labels join served regions by **name** (`loc.regionName` = `RegionEntity.getName()`, as `lensCoverage` already does); add a test pinning that equality.
+6. **The label body gets a warning line in all three variants** (plain, stood-down, picks), after the existing lines. Add `data-warn` on the label and release the `[data-tiny]` 90px clip for it exactly as the picks and stood-down variants do (CSS test like the picks one). The chip opts out of the base label's `uppercase`, `.6` ink and kicker size. The Yellow chip gets a dark 1px edge so it never merges into warm heat.
+7. **No dimming on a level chip.** No fade reaches region labels today (the Ask, topic and warning fades target `.wf-maplab-chip`); pin it with a cascade test.
+8. **3.1c:** suppress `data-hot` (the brighter "hottest region" ink) on a region carrying an Amber or Red warning. Add this to the open 3.1c owner question in the PR body. "STOOD DOWN" beside a chip is consistent (both negative) and stays.
+9. **Amend the WW3 compliance test on purpose** (`MapViewWarningLens.test.jsx`, "level colour on the warning chips only"): the allowed set becomes the row chip, the strip chip and region-label chips; assert no level colour on the label body, the Where toggle or the row tint (the tint is neutral).
+10. **Where row mechanics.**
+    - Hidden count: MapView builds `Map<warningId, hidden>` over `mapWarnings` with `lensCoverage` + `hiddenByFilters` and passes `hiddenById` to `MapWarningChips`; it equals the strip's number when the lens is on.
+    - MapView passes `lensWarningId` / `lensRegionId` down. `aria-pressed` = `warnFilter?.warningId === w.warningId` (pending included; a region-narrowed lens counts as pressed). Pressing a pressed toggle clears the lens; pressing another warning's toggle replaces it.
+    - The toggle path neither collapses the open row nor moves focus (focus stays on the toggle). The existing "Pick out these N places" path keeps its focus-to-strip behaviour.
+    - Region names keep WW2's two-names-plus-"+N" cap (`regionsSummary`), and wrap rather than truncate; count and toggle never wrap.
+    - The toggle opts back in to pointer events inside `.wf-map-chrome-tl` (which is `pointer-events: none`).
+    - Moving the sr-only ", covers …" text out of the disclosure button changes its name: update `MapWarningChips.test.jsx` on purpose.
+    - Toggle label stays the owner's "Show on map" (no chevron beside it, so C3 holds; C5 chip with `aria-pressed`).
+11. **Chrome height.** Re-run `scripts/measurements/label-obstacle/` and check 390×844 with three warnings plus the strip; the attribution footer must stay on screen there (render it before the expanded text if it falls under the peek sheet).
+12. **Legend line** shows whenever the hatch does, not only when a warning applies.
