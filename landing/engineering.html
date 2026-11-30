@@ -167,7 +167,12 @@
 <ul>
 <li><b>Mutation testing.</b> PIT runs weekly over the service and utility layers, planting small faults and checking the tests fail. The threshold is 60% of mutants killed. Stryker does the same each week for the app's client logic, with a floor of 94–97% of mutants killed for each part of the run, set from the first full measurement; the app's screens aren't mutation-tested yet.</li>
 <li><b>A real browser.</b> A short Playwright suite drives Chromium against the real server and a fresh database seeded with a small, made-up set of rated places, signs in and out, visits the main screens and fails on any console error, failed request or unexpected third-party request. It is a required check on every code pull request and every release. Its data is a fixture, not a real forecast run. A separate accessibility scan also runs in a real browser, as advice rather than a gate.</li>
-<li><b>Testing the model, not just the code.</b> A weekly evaluation re-rates a fixed set of sunrises and sunsets, eight of them real days whose outcome is known and two constructed cases, eight times each, and charts the spread over time. That catches drift when a model changes, and it decides which model runs which job: a newer model was taken off a production job after a day, when the evaluation showed it under-rating a clear-horizon morning. A change to the sky prompt waits for this evaluation on the model that runs the longer-range forecasts before it merges, because the automated rating checks in CI run only on the other model.</li>
+<li><b>Testing the model, not just the code.</b> A weekly evaluation re-rates a fixed set of sunrises and sunsets, eight of them real days whose outcome is known and two constructed cases, eight times each, and charts the spread over time. That catches drift when a model changes, and it decides which model runs which job: a newer model was taken off a production job after a day, when the evaluation showed it under-rating a clear-horizon morning. A change to the sky prompt waits for this evaluation on the model that runs the longer-range forecasts before it merges, because the automated rating checks in CI run only on the other model.
+<figure class="eng-shot">
+<a class="zoom ev-photo" href="engineering-sky-eval-chart.webp"><img src="engineering-sky-eval-chart.webp" width="1713" height="873" alt="Line chart titled Ratings within expected ranges, from late July to 30 November 2026, on a scale of 70% to 100%. Haiku 4.5 moves between about 89% and 100% across the period. From early November, Sonnet 5.5 stays at 100% and Haiku 5.5 between about 86% and 90%. Grey lines are other models; gold dashed lines mark new versions of PhotoCast." loading="lazy"></a>
+<figcaption>The evaluation's chart in PhotoCast's Operations view, captured on 30 November 2026. Each point is one run: the share of that model's ratings that fell within the cases' expected ranges. It measures agreement on a fixed set of cases, not live forecast accuracy. The cases are listed on <a href="how-its-built.html#more-than-colour">Behind the forecast</a>.</figcaption>
+</figure>
+</li>
 <li><b>Prompt regression tests.</b> A larger suite checks real model output against fixed expectations: what was actually observed, for the sky ratings, and agreed answers to a fixed set of forecasts, for Ask PhotoCast. Only I change those expectations; the AI tools that write the code are forbidden to.</li>
 <li><b>Recorded contracts.</b> Saved real responses from the weather, space-weather, postcode, routing and light-pollution services pin how PhotoCast parses them, and a contract test pins the JSON date format the API puts on the wire.</li>
 <li><b>Time is injected.</b> "Today" in the UK is derived from an injected clock everywhere, so the tests cover midnight, daylight-saving changes and a server running on UTC.</li>
@@ -228,6 +233,7 @@
 </div>
 </div>
 </footer>
+<script src="viewer.js" defer></script>
 <script src="engineering.js" defer></script>
 </body>
 </html>
