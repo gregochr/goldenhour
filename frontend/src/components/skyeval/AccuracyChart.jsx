@@ -51,9 +51,9 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
   return (
     <section className={CARD_CLASS} data-testid="sky-eval-accuracy">
       <div className="flex flex-wrap items-baseline gap-2.5">
-        <h3 className="text-sm font-semibold">Accuracy over time</h3>
+        <h3 className="text-sm font-semibold">Ratings within expected ranges</h3>
         <span className="font-mono text-meta text-plex-text-muted">
-          % of fixture ratings in band {'·'} production models in colour {'·'} gold lines are versions
+          % of fixture ratings within their expected range {'·'} production models in colour {'·'} gold lines are new versions
         </span>
       </div>
       <div ref={groupRef} className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Compare models">
@@ -86,7 +86,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
         viewBox={`0 0 ${CHART.width} ${CHART.height}`}
         className="block h-auto w-full overflow-visible"
         role="img"
-        aria-label="Accuracy over time, percent of fixture ratings in band per model"
+        aria-label="Ratings within expected ranges over time, percent per model"
         data-testid="sky-eval-accuracy-svg"
       >
         {Y_TICKS.map((v) => (

@@ -278,3 +278,5 @@ Never trigger a real eval run locally to "see it work" (it bills the Anthropic k
     etc., stat strip 2×2 below 560 px); tests assert the classes. Pulse = `animate-pulse motion-reduce:animate-none`.
 32. **Client-side formatting only:** the estimate arithmetic (served per-rating cost × fixtures × runs) and
     percentage/£ formatting. Everything else listed in 17 is served.
+
+**2026-11-29 rename (wording only, nothing measured differently):** the chart title "Accuracy over time" became "Ratings within expected ranges"; the lane purposes "Must be as accurate as possible" / "Cheaper, needs to be accurate enough to plan with" became "Prioritise rating quality" / "Balance rating quality and cost"; the scheduler catalogue title "The weekly accuracy test" became "The weekly sky-rating check".

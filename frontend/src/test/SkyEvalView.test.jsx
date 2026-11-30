@@ -180,7 +180,7 @@ describe('SkyEvalView: lane cards', () => {
     const lane = screen.getByTestId('sky-eval-lane-BATCH_NEAR_TERM');
     expect(lane).toHaveTextContent('T and T+1 forecasts');
     expect(lane).toHaveTextContent('Sonnet 5.5');
-    expect(lane).toHaveTextContent('Must be as accurate as possible');
+    expect(lane).toHaveTextContent('Prioritise rating quality');
     expect(within(lane).getByTestId('sky-eval-lane-stat-head')).toHaveTextContent("Today's version99.4%2 runs · a91b0e2");
     expect(within(lane).getByTestId('sky-eval-lane-stat-weekly')).toHaveTextContent('Last 4 weekly98.8%in band');
     expect(within(lane).getByTestId('sky-eval-lane-stat-misses')).toHaveTextContent('1 below 3 above');
@@ -366,6 +366,11 @@ describe('SkyEvalView: accuracy chart', () => {
     const lines = screen.getAllByTestId('sky-eval-version-line');
     expect(lines.map((l) => l.querySelector('text').lastChild.textContent)).toEqual(['c41e', 'a91b']);
     expect(lines[1].querySelector('title').textContent).toBe('a91b0e2 · Prompt: stricter cirrus penalty · Mon 2 Nov');
+  });
+
+  it('names the chart by what it measures, not as accuracy', async () => {
+    await mountView();
+    expect(screen.getByRole('heading', { name: 'Ratings within expected ranges' })).toBeInTheDocument();
   });
 
   it('scales with its card: a fixed viewBox and a full-width class, no measured size', async () => {

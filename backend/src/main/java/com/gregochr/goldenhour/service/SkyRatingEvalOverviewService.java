@@ -410,8 +410,8 @@ public class SkyRatingEvalOverviewService {
                             s.status() == ModelStatus.DROPPED ? s.onHeadPct() : null)));
             lanes.add(new Lane(entry.getKey(),
                     near ? "T and T+1 forecasts" : "T+2 and T+3 look-ahead",
-                    near ? "Must be as accurate as possible"
-                            : "Cheaper, needs to be accurate enough to plan with",
+                    near ? "Prioritise rating quality"
+                            : "Balance rating quality and cost",
                     entry.getValue(), compared));
         }
         return lanes;

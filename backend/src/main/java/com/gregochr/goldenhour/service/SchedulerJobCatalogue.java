@@ -296,7 +296,7 @@ public final class SchedulerJobCatalogue {
                         + "how good each one looks for aurora.",
                 "In the quiet overnight slot after the main forecast has been submitted.")
                 .resultsCollectedBy("batch_result_polling"));
-        add(draft("sky_rating_eval", "The weekly accuracy test", Purpose.TESTING, true,
+        add(draft("sky_rating_eval", "The weekly sky-rating check", Purpose.TESTING, true,
                 List.of("Anthropic Batch API"),
                 "Runs the frozen test fixtures through the real scorer with each model and records how many"
                         + " ratings land in the expected band. This is what the Sky Eval screen charts.",

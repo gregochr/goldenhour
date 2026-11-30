@@ -87,7 +87,7 @@ export function overview(overrides = {}) {
     schedule: { label: 'weekly, Sun 04:00', jobStatus: 'ACTIVE', models: ['SONNET_55', 'HAIKU', 'HAIKU_55'] },
     lanes: [
       {
-        runType: 'BATCH_NEAR_TERM', label: 'T and T+1 forecasts', purpose: 'Must be as accurate as possible',
+        runType: 'BATCH_NEAR_TERM', label: 'T and T+1 forecasts', purpose: 'Prioritise rating quality',
         model: 'SONNET_55',
         compared: [
           {
@@ -105,7 +105,7 @@ export function overview(overrides = {}) {
       },
       {
         runType: 'BATCH_FAR_TERM', label: 'T+2 and T+3 look-ahead',
-        purpose: 'Cheaper, needs to be accurate enough to plan with', model: 'HAIKU',
+        purpose: 'Balance rating quality and cost', model: 'HAIKU',
         compared: [
           {
             model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'], last4WeeklyPct: 98.8, deltaPts: 5.3, costMultiple: 3.3,
