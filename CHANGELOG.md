@@ -5,6 +5,107 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.43.0] - 2026-11-30
+
+### Fixed — Guide map screenshots no longer show faint lines across the map
+
+The faint straight lines across the map in the guide's screenshots were how the screenshot tool's headless browser drew the map's tile edges, not something the map draws. The tool now uses full Chromium, and the guide's screenshot of a warning's places on the map was retaken.
+
+### Added — Warnings say where they apply
+
+A weather warning in full now lists which of PhotoCast's regions it covers, with the number of places in each, the place you have open and your own bookmarked places that it includes, and the Met Office's own area names. On the map, each warning row also names its first regions on a second line.
+
+### Added — Warnings know which PhotoCast regions they cover
+
+Each weather warning now says which of our regions it covers and names the Met Office areas it applies to.
+
+### Added — See a warning's places on the map
+
+A Met Office warning can now pick out the places it covers on the forecast map: "Pick out these places" fades every other place so the ones inside stand out, and a line at the top says how many are inside and lets you stop. From Further ahead, "These places on the map" opens the map the same way. The warning's area is not drawn.
+
+### Fixed — Warning dates read correctly on every browser
+
+Weather warning times no longer come out garbled on iPhone (they read "Mon on 30 Nov at 09:00 – Tue ue 1 Dec"); the date and time are now built the same way on every browser. "Updated" now sits beside the warning chip as its own outlined tag instead of inside the coloured chip.
+
+### Changed — Operations and Tailwind's named sizes onto the scale (UI controls U6)
+
+Operations (Runs, Scheduler, Sky Eval, Locations, Regions, Travel Days, Tides, Users, Waitlist and the shared data
+tables) now reads the same named type and radius scale as the rest of the app: its arbitrary pixel sizes became
+`text-kicker`, `text-meta`, `text-row`, `text-ctl` and `text-read`, and its arbitrary corners became `rounded-badge` and
+`rounded-ctl`. Sizes moved to the nearest step: 11.5 to 12.5 (+1 px), 15 to 14 (-1 px), 12 to 12.5, 10.5 to 11, 13.5 to 14 and 9.5 to 10. On the Runs strip the phase labels on a phone went from 9 to 10 px (long names such as Re-classify now end in an ellipsis, with the full phase name on hover), and the Runs Day summary's labels and sub-lines are 11 px on a phone.
+
+Tailwind's own names are remapped onto the scale too, app-wide: `text-xs` is 12.5 px (was 12, same 16 px line height),
+`rounded-md` and `rounded-lg` are 9 px (were 6 and 8), `rounded-xl` and `rounded-2xl` are 12 px (were 12 and 16, so the
+bottom sheet's top corners are 12). That touches the sign-in and register pages, the settings modal and the other
+screens that use those names, by half a pixel of text (12 to 12.5) and a pixel or two of corner. `text-sm`, `text-base`,
+`rounded` and `rounded-sm` already sat on the scale.
+
+The controls guard has no `U6:` entries left and gained a rule for `rounded-xs`; the colour swatches and bar tracks that
+keep a 2 or 3 px corner are listed as drawn data marks.
+
+### Changed — component type and radius onto the scale (UI controls U5)
+
+The type and radius scale is now named in Tailwind: `text-kicker` (10 px), `text-meta` (11), `text-row` (12.5), `text-ctl` (13),
+`text-read` (14), `text-title` (16), and `rounded-badge` (4), `rounded-ctl` (9), `rounded-panel` (12). Every component outside
+Operations that wrote its own pixel size now uses them, so the masthead status pill, the warning chips and panels, the Ask
+warnings, the best-bet note, the Pro tag and pill, the spot cards, the score bars, the info popover and the sign-in
+pages read the same six sizes as the stylesheets (10.5, 11.5, 12 and 13.5 px labels moved by up to half a pixel).
+The few inline `fontSize` and `borderRadius` styles outside Operations (the status pill, spot cards, score bars,
+info popover, Pro pill, provisional mark and the map's and sheet's small notes) are Tailwind classes. In the stylesheets
+the last 12 px and 15 px sizes moved to 12.5 and 14 px, and most of the 9 px labels that are not uppercase mono badges are now
+10 px; the 9 px uppercase mono badges, the map attribution, the Coming up range pills and the spread histogram counts (fixed-fit columns) keep 9 px; the map card's sub-line is 10 px on one ellipsised line.
+
+The controls guard gains four rules (arbitrary `text-[Npx]` under 18 px, arbitrary `rounded-[Npx]`, literal inline
+`fontSize` and `borderRadius`, and off-scale stylesheet font sizes), plus a list of every 9 px stylesheet size with its reason. Operations is not converted yet: its `text-[Npx]` and
+`rounded-[Npx]` sites are listed in the guard's allowlist as phase U6, together with remapping Tailwind's own `text-xs`
+and `rounded-md`/`lg`/`xl` onto the scale.
+
+### Changed — Sky Eval says "within expected ranges", not "accuracy"
+
+The Sky Eval metric is the share of fixture ratings that land within their expected range, not live forecast accuracy, so the wording now says so. The chart is "Ratings within expected ranges", the two lane roles are "Prioritise rating quality" and "Balance rating quality and cost", and the weekly job is "The weekly sky-rating check". No change to how anything is measured.
+
+### Docs — Behind the forecast shows real results from the weekly sky check
+
+Behind the forecast gains "From the field to the forecast". The home page's Hadrian's Wall sunrise is also a weekly
+check case, and the section shows the owner's photograph, the expected four-star rating, Sonnet 5.5's results over
+the last four weekly checks and a small chart drawn from those results. The section also states what the checks do
+and don't establish.
+
+It also gains "Testing more than colourful skies", a table of all ten cases in the check. The table marks which are
+real days and which are constructed, and explains that an expected range is the set of acceptable assessments, not
+always the rating the day earned.
+
+A new `docs/engineering/website-evidence.md` records the source and limits of each published result, and the
+editorial guide gains a rule for publishing evidence.
+
+### Fixed — The Open-Meteo health check says why it is down
+
+The Open-Meteo health check no longer sends a request while the app is cooling off from a refusal, and says so instead of reporting a bare failure. When the check does fail it now logs Open-Meteo's own reason and counts its request in the daily usage figure.
+
+### Docs — the guide's screenshots show the app as it is now
+
+Every screenshot in the user guide, and the Further ahead picture on the home page, was retaken from a local build after the
+UI controls series (closes, chevrons and carets, `›` marks, buttons in place of action pills, the radius and type scales). The
+shots that need content the seeded fixture lacks (hot topics, a tide curve, an aurora alert, a quiet day, a watched date, a
+five-day tide run) are taken with that content added in the browser, so their ratings are illustrative. The annotated figures
+were re-pinned to the new layout, and a few alt texts and key lines changed only where the new picture made a word untrue.
+`frontend/scripts/guide-shots/capture.mjs` now retakes them all in one run; `landing/README.md` says how.
+
+### Docs — forecast checking gets more prominence
+
+Behind the forecast now opens with the two questions behind the work (are the forecasts right, and how
+can they be made better), and its forecast section leads with how a disappointing forecast is
+investigated, followed by the weekly sky check, "Making improvements without going backwards", a real
+example ("A disappointing sunset at Copt Hill": a change withdrawn partly because it would have marked
+down the Hadrian's Wall sunrise on the home page, and a reconstruction that pointed to a low-cloud miss in
+the weather forecast) and "What did you see?". The software, release, testing and running sections are
+shorter and written for photographers, with the detail left to the engineering page; the regression
+description is corrected (the sky cases are the weekly check's own; no night-sky or valley-mist cases are
+claimed). The home page gains a short "Checking the forecast against the sky" section after the Hadrian's
+Wall example (sections renumbered, phone section bar gains "Checking"), and the home page and FAQ accuracy
+answers say no overall accuracy figure is published and link to Behind the forecast. The editorial guide
+records forecast verification as part of PhotoCast's public identity.
+
 ## [v2.42.8] - 2026-11-29
 
 ### Changed — radius, height and type tokens; one action button (UI controls U4)
