@@ -105,3 +105,20 @@ tomorrow" and "the model that rates the forecasts two and three days ahead" come
   2026-03-19 regression test give an event time of 18 March 18:11. Its inputs are round figures, and it was not
   stated to come from a production record, unlike the other real days. The page shows it as "March 2026" until the
   owner confirms the date and where the figures came from.
+
+## The engineering behind PhotoCast: the Sky Eval chart (`landing/engineering.html#testing`)
+
+**What it shows.** The Operations view's Sky Eval chart, "Ratings within expected ranges", as the owner captured it
+in production on 2026-11-30, after v2.43.0 (`b14c`, which carries the #2019 rename) was deployed. Published as
+`landing/engineering-sky-eval-chart.webp`, converted without cropping from the original, which is kept with a
+Haiku 4.5 Fixtures capture in `evidence/sky-eval-2026-11-30/`. It sits beside the "Testing the model, not just the
+code" bullet.
+
+**Checked before publishing.** The capture is the chart panel only: no browser chrome, account, controls beyond the
+chart's own model chips, costs or configuration. The version labels are short release-commit hashes, already public.
+
+**Consistent with the other evidence.** Sonnet 5.5 at 100% and Haiku 4.5 at 96.3%, 91.3%, 98.8% and 100% across the
+four weekly runs of November match the Runs captures of 2026-11-29. The Haiku 4.5 Fixtures capture shows every one of
+its misses in those runs (3, 7, 1, 0) is on the constructed `far-corridor-blanket-canvas` case, all rated above range.
+
+**What it does not show.** Live forecast accuracy. The caption says so.

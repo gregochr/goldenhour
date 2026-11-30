@@ -17,6 +17,7 @@ COPY shot-ahead.webp /usr/share/nginx/html/
 COPY field-map.webp /usr/share/nginx/html/
 COPY field-decide.webp /usr/share/nginx/html/
 COPY field-steel-rigg.webp /usr/share/nginx/html/
+COPY engineering-sky-eval-chart.webp /usr/share/nginx/html/
 COPY favicon.svg /usr/share/nginx/html/
 COPY favicon.png /usr/share/nginx/html/
 COPY apple-touch-icon.png /usr/share/nginx/html/
