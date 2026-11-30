@@ -808,11 +808,11 @@ class SkyRatingEvalOverviewServiceTest {
                 .containsExactly(RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM);
         SkyEvalOverview.Lane near = o.lanes().get(0);
         assertThat(near.label()).isEqualTo("T and T+1 forecasts");
-        assertThat(near.purpose()).isEqualTo("Must be as accurate as possible");
+        assertThat(near.purpose()).isEqualTo("Prioritise rating quality");
         assertThat(near.model()).isEqualTo(EvaluationModel.SONNET_55);
         assertThat(o.lanes().get(1).label()).isEqualTo("T+2 and T+3 look-ahead");
         assertThat(o.lanes().get(1).purpose())
-                .isEqualTo("Cheaper, needs to be accurate enough to plan with");
+                .isEqualTo("Balance rating quality and cost");
         assertThat(near.compared()).extracting(c -> c.model())
                 .containsExactly(EvaluationModel.HAIKU, EvaluationModel.OPUS);
         SkyEvalOverview.Compared haiku = near.compared().get(0);
