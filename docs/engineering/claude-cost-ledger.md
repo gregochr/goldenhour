@@ -206,7 +206,7 @@ No new model calls and no change to which slots are scored; two inputs carry up 
   grow with the window count. This adds to the open Ready-precompute item above (the evening refresh's
   Ask precompute); re-measure with `measured-costs.sql` after the release.
 
-## Built: triage headroom (2026-11-15, run on production; P1 built, re-measure pending)
+## Built: triage headroom (2026-11-15, run on production; P1 built, re-measured 2026-11-30)
 
 The owner's question (14 Nov: £2.30 for a day where one window of six was worth a look): why pay Claude to
 say "poor"? Stood-down and unscored windows already cost nothing. The free weather triage
@@ -245,6 +245,26 @@ requests, $7.89, 9 at 4★+, 1,430 at 3★. **Net saving ~$9/30 days**, hiding 8
 unless the horizon is a thin strip (`DirectionalCloudData.isThinStrip`, the one shared definition), keeps 80% at
 T+2 and beyond, and a retried slot that triages is no longer submitted. **Re-measure** with `triage-headroom.sql`
 after 14 days: T+0/1 requests in the 61–80% band should be about the thin-strip count only.
+
+**Re-measured (2026-11-30, production).** T+0/1 rows with sun-side low cloud 61–80%, by week of `forecast_run_at`:
+
+| Week | Rated | Triaged |
+|---|---|---|
+| 19 Oct – 9 Nov (before P1) | 958–2,478 | 41–340 |
+| 16 Nov | 316 | 861 |
+| 23 Nov | 276 | 693 |
+
+P1 works: rated requests in the band fell by about three quarters, and the ones still rated (27–28% of the band)
+match the thin-strip exemption (35% estimated before the build; the share moves with the weather).
+
+**Over 50%: passed the rule, declined by the owner (2026-11-30).** `triage-headroom.sql` (45 days to 30 Nov):
+the 51–60% band adds 4,875 skippable requests, about $8/30 days gross (~$5 net of thin strips), with 13 last-look
+4★+ ratings hidden (0.27%, under the 1% bar). But **1,594 (about a third) were 3★**, and the rule never counted
+3★ as harm. Example, 30 Nov sunrise: the 04:40 T+0 run read 59–66% sun-side low cloud, rated Copt Hill and
+Cullercoats 2★ and stood the Angel and Penshaw down (62 and 66%); the owner saw a brief 3★ from Durham, and the
+T+1 run had said 3★. At 50% all four would have been stood down. Sunsets in the band had no 4★+ at all (0 of
+1,802), so a sunset-only 50% line is the one variant worth re-proposing, with its own pre-registered check that
+counts 3★ as harm.
 
 ## Cost per call and shared cells (2026-11-15, production, 30 days)
 
