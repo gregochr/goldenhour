@@ -232,11 +232,25 @@ class SingleRunsClient(om.Client):
         return [by_coord[c] for c in rounded]
 
 
+RUN_UNAVAILABLE = "the requested model run is not available"
+
+
+class TransientError(om.OpenMeteoError):
+    """A failure that is not a definite 'this run does not exist' (5xx, other 4xx, malformed answer, batch
+    mismatch). The caller must stop and stay resumable; it must never record the run as unserved."""
+
+
+def is_run_unavailable(err: Exception) -> bool:
+    """True only for the API's explicit 'The requested model run is not available' error."""
+    return RUN_UNAVAILABLE in str(err).lower()
+
+
 def get_with_fallback(client: SingleRunsClient, cfg: dict, run, coords: Sequence[om.Coord],
                       hourly: Sequence[str], forecast_days: int) -> Tuple[Optional[str], List[om.Point], str]:
-    """Try the model's ids in order. Returns (id that served, points, note). An id that errors or answers
-    all-null for every requested variable at every point is 'unserved'; the next id is tried. Rate limits and
-    budget stops propagate. ``(None, [], note)`` when no id serves."""
+    """Try the model's ids in order. Returns (id that served, points, note). Only a definite answer makes an id
+    'unserved' (the API's 'run not available' error, or all variables null at every point); the next id is then
+    tried. Any other error raises ``TransientError`` and no fallback id is tried. Rate limits, budget stops and
+    network errors propagate. ``(None, [], note)`` when no id serves."""
     notes: List[str] = []
     for mid in model_ids(cfg):
         try:
@@ -244,6 +258,8 @@ def get_with_fallback(client: SingleRunsClient, cfg: dict, run, coords: Sequence
         except (om.RateLimited, om.BudgetExhausted, om.BudgetFileCorrupt, om.NetworkError):
             raise
         except om.OpenMeteoError as e:
+            if not is_run_unavailable(e):
+                raise TransientError("%s: %s" % (mid, e)) from e      # never try a fallback id on a transient error
             notes.append("%s: error %s" % (mid, e))
             continue
         if client.dry_run:

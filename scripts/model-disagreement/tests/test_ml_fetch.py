@@ -176,6 +176,92 @@ class FetchCliTest(unittest.TestCase):
         self.assertIn("unserved earlier, skipped", text)
         self.assertEqual(len(fake2.urls), 0)                                    # everything else came from the cache
 
+    def test_503_stops_persists_nothing_and_a_resume_retries(self):
+        state = {"down": True}
+        inner = MlFake(provider)
+
+        def flaky(url):
+            if state["down"] and "gfs_global" in url:
+                return 503, "Service Unavailable"
+            return inner(url)
+        code, text = self.run_main(flaky)
+        self.assertEqual(code, 2)
+        self.assertIn("STOPPED", text)
+        self.assertIn("PARTIAL", text)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "ml_unserved.json")))
+        state["down"] = False
+        code, _ = self.run_main(flaky)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.values()), 18)
+        self.assertTrue(all(r["l_value"] for r in self.values() if r["model"] == GFS))
+
+    def test_run_not_available_400_is_persisted_and_skipped(self):
+        body = json.dumps({"error": True, "reason": "The requested model run is not available. Model: "
+                           "gfs_global, run: 2026-11-19T06:00Z"})
+        inner = MlFake(provider)
+
+        def gone(url):
+            return (400, body) if "models=gfs" in url else inner(url)
+        code, _ = self.run_main(gone)
+        self.assertEqual(code, 0)
+        with open(os.path.join(self.out, "ml_unserved.json")) as f:
+            self.assertEqual(list(json.load(f)), ["%s|2026-11-19T06:00" % GFS])
+        again = MlFake(provider)
+        code, _ = self.run_main(again)
+        self.assertEqual(code, 0)
+        self.assertFalse([m for m in again.om.models_seen if m.startswith("gfs")])
+
+    def test_all_null_answer_is_persisted(self):
+        code, _ = self.run_main(MlFake(lambda m, *a: None if m == ECMWF else provider(m, *a)))
+        self.assertEqual(code, 0)
+        with open(os.path.join(self.out, "ml_unserved.json")) as f:
+            self.assertEqual(list(json.load(f)), ["%s|2026-11-19T06:00" % ECMWF])
+
+    def test_400_without_the_phrase_is_transient(self):
+        inner = MlFake(provider)
+
+        def bad(url):
+            if "models=icon_eu" in url:
+                return 400, json.dumps({"error": True, "reason": "Cannot initialize WeatherVariable"})
+            return inner(url)
+        code, _ = self.run_main(bad)
+        self.assertEqual(code, 2)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "ml_unserved.json")))
+
+    def test_fallback_id_is_not_tried_on_a_503(self):
+        seen = []
+
+        def down(url):
+            seen.append(url)
+            return 503, "Service Unavailable"
+        code, _ = self.run_main(down)
+        self.assertEqual(code, 2)
+        self.assertFalse([u for u in seen if "arome_france_hd" in u or "gfs025" in u])
+        asked = []
+
+        class Boom:
+            dry_run = False
+
+            def get(self, model, run, coords, hourly, days):
+                asked.append(model)
+                raise om.OpenMeteoError("HTTP 503: Service Unavailable")
+        with self.assertRaises(ml.TransientError):
+            ml.get_with_fallback(Boom(), MODELS[AROME], "2026-11-19T06:00", [(54.8, -1.5)], ms.LAYERS, 1)
+        self.assertEqual(asked, [AROME])                                        # the fallback id was never tried
+
+    def test_fallback_id_is_tried_on_a_definite_unavailable_answer(self):
+        asked = []
+
+        class Gone:
+            dry_run = False
+
+            def get(self, model, run, coords, hourly, days):
+                asked.append(model)
+                raise om.OpenMeteoError("The requested model run is not available. Model: %s" % model)
+        used, _, note = ml.get_with_fallback(Gone(), MODELS[AROME], "2026-11-19T06:00", [(54.8, -1.5)], ms.LAYERS, 1)
+        self.assertIsNone(used)
+        self.assertEqual(asked, [AROME, "meteofrance_arome_france_hd"])
+
     def test_rate_limit_stops_cleanly_with_exit_2(self):
         def limited(url):
             return 429, json.dumps({"error": True, "reason": "Daily API request limit exceeded."})
