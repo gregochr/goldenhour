@@ -49,3 +49,5 @@ Swap the `.ph` block for the image and keep the figure, its id and its caption:
 ```
 
 Then move the id in `guideShotPlaceholders.test.js` from the placeholder list to a real-image check.
+
+`warn-places` (the map with an Amber warning's places picked out) is a `frontend/scripts/guide-shots/capture.mjs` shot: retake it with `node scripts/guide-shots/capture.mjs warn-places`. It opens the backend's T+2 sunset, where `E2eWarningFixture` puts the Amber wind warning, so the weekday on the card follows the day it is taken.
