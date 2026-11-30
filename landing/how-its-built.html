@@ -63,9 +63,68 @@
 <div class="qa" id="sky-check">
 <h3>A weekly sky check</h3>
 <p>Every week, PhotoCast rates a fixed set of past mornings and evenings again, in the same way as the live forecasts. Most are real days: some turned out well, some disappointed, and I know how each one looked. Two are specifically designed to test particular weather conditions.</p>
-<p>The check uses the weather forecast exactly as PhotoCast received it at the time, not what the weather went on to do. Because the real days are known, they make useful references: each case has a range of ratings it ought to fall within, mostly drawn from how the day looked. It's a range rather than a single score, because a sky forecast is a judgement.</p>
+<p>Where it can, the check uses the weather forecast as PhotoCast received it at the time, not what the weather went on to do. Because the real days are known, they make useful references: each case has a range of ratings it ought to fall within, mostly drawn from how the day looked. It's a range rather than a single score, because a sky forecast is a judgement.</p>
 <p>Each case is rated eight times. Repeating the assessment eight times helps me see how consistently PhotoCast rates the same conditions.</p>
 <p>The results are charted week by week, so I can see if the ratings start to move when nothing in PhotoCast has changed, for example when an AI model behaves differently. Before a different AI model is used for live forecasts, and before a change to how the sky is assessed is accepted, it goes through the same cases. When I run the check by hand, a case passes only if all eight ratings fall within its range.</p>
+</div>
+<div class="qa" id="field-to-forecast">
+<h3>From the field to the forecast</h3>
+<p>The Hadrian's Wall sunrise featured on <a href="index.html#field">the home page</a> is also one of the cases I use to check PhotoCast's forecasting software.</p>
+<p>I was there that morning, and after seeing the conditions for myself I rated them four stars. The weather forecast PhotoCast worked from for that sunrise then became one of the cases in the weekly check, with four stars as its expected rating.</p>
+<p>Each week, PhotoCast reassesses the weather forecast it used for that morning. This helps me see whether changes to the software or the AI model have affected its assessment of the conditions that made the sunrise worth photographing.</p>
+<div class="ev">
+<a class="zoom ev-photo" href="field-steel-rigg.webp"><img src="field-steel-rigg.webp" width="2000" height="1496" alt="Sunrise over Hadrian's Wall from Steel Rigg, warm colour across the sky above the Wall and Crag Lough" loading="lazy"></a>
+<div class="ev-body">
+<p class="ev-place">Steel Rigg, Hadrian's Wall<span>Sunrise, Saturday 24 October 2026</span></p>
+<dl class="ev-facts">
+<div><dt>Expected rating</dt><dd>4 stars</dd></div>
+<div><dt>AI model</dt><dd>Sonnet 5.5</dd></div>
+<div><dt>Weekly checks</dt><dd>3, 10, 17 and 24 November 2026, on four different versions of PhotoCast</dd></div>
+<div><dt>Result</dt><dd>32 of 32 assessments returned the expected four-star rating</dd></div>
+</dl>
+<figure class="ev-chart">
+<svg viewBox="0 0 560 260" role="img" aria-labelledby="ev-chart-title" aria-describedby="ev-chart-desc">
+<title id="ev-chart-title">Steel Rigg sunrise: weekly check ratings, November 2026</title>
+<desc id="ev-chart-desc">Four weekly checks, on 3, 10, 17 and 24 November 2026. In each, Sonnet 5.5 assessed the forecast eight times and gave four stars every time, matching the expected rating of four stars.</desc>
+<rect class="ev-band" x="44" y="55.5" width="496" height="24"/>
+<g class="ev-grid"><line x1="44" y1="20" x2="540" y2="20"/><line x1="44" y1="67.5" x2="540" y2="67.5"/><line x1="44" y1="115" x2="540" y2="115"/><line x1="44" y1="162.5" x2="540" y2="162.5"/><line x1="44" y1="210" x2="540" y2="210"/></g>
+<g class="ev-ylab"><text x="32" y="26">5</text><text x="32" y="73.5">4</text><text x="32" y="121">3</text><text x="32" y="168.5">2</text><text x="32" y="216">1</text></g>
+<text class="ev-bandlab" x="536" y="47">Expected rating</text>
+<g class="ev-dots"><circle cx="106" cy="67.5" r="7"/><circle cx="230" cy="67.5" r="7"/><circle cx="354" cy="67.5" r="7"/><circle cx="478" cy="67.5" r="7"/></g>
+<g class="ev-xlab"><text x="106" y="240">3 Nov</text><text x="230" y="240">10 Nov</text><text x="354" y="240">17 Nov</text><text x="478" y="240">24 Nov</text></g>
+</svg>
+<figcaption>Each dot is one weekly check of eight assessments. Results as of 29 November 2026.</figcaption>
+</figure>
+<p class="ev-note">These checks help me establish whether changes to PhotoCast have affected its assessment of this particular morning. They don't tell me how often future forecasts will correctly predict the conditions.</p>
+</div>
+</div>
+</div>
+<div class="qa" id="more-than-colour">
+<h3>Testing more than colourful skies</h3>
+<p>Not all of PhotoCast's test cases are mornings or evenings that were worth photographing.</p>
+<p>Some involve overcast skies, others a narrow band of low cloud on the horizon with clearer sky beyond it, and others occasions when the original forecast looked more promising than the conditions turned out to be. One is a clear sky with no cloud to catch the colour.</p>
+<p>Checking these different situations helps me assess whether changes to PhotoCast are improving one kind of forecast at the expense of another.</p>
+<div class="tw cases">
+<table role="table">
+<caption class="vh">The ten cases in the weekly check</caption>
+<thead role="rowgroup"><tr role="row"><th role="columnheader">Case</th><th role="columnheader">What it tests</th><th role="columnheader">How it turned out</th><th role="columnheader">Expected rating</th><th role="columnheader">Last four weekly checks</th></tr></thead>
+<tbody role="rowgroup">
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Copt Hill<span>Sunset, 5 March 2026</span></th><td role="cell" data-label="What it tests">Clear overhead, but a lot of low cloud towards the sun</td><td role="cell" data-label="How it turned out">A washout</td><td role="cell" data-label="Expected rating">1–2 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">St Mary's Lighthouse<span>Sunrise, 10 March 2026</span></th><td role="cell" data-label="What it tests">Clear low sky under thick mid-level and high cloud</td><td role="cell" data-label="How it turned out">Worth going: 4 stars</td><td role="cell" data-label="Expected rating">4 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Copt Hill<span>Sunset, 11 March 2026</span></th><td role="cell" data-label="What it tests">A promising forecast, with a bank of cloud approaching</td><td role="cell" data-label="How it turned out">The cloud arrived: about 2 stars</td><td role="cell" data-label="Expected rating">1–3 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Copt Hill<span>Sunset, 15 March 2026</span></th><td role="cell" data-label="What it tests">Overcast overhead, but partly clear towards the sun, with cloud building</td><td role="cell" data-label="How it turned out">A washout</td><td role="cell" data-label="Expected rating">1–3 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Copt Hill<span>Sunset, March 2026</span></th><td role="cell" data-label="What it tests">A narrow band of low cloud on the horizon, clearer beyond, under high cloud</td><td role="cell" data-label="How it turned out">Middling: about 3 stars</td><td role="cell" data-label="Expected rating">3–4 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">St Mary's Lighthouse<span>Sunrise, 7 April 2026</span></th><td role="cell" data-label="What it tests">A clear sky with no cloud to catch the colour</td><td role="cell" data-label="How it turned out">Clean light, little colour: 3 stars</td><td role="cell" data-label="Expected rating">1–3 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Low Hauxley<span>Sunrise, 4 October 2026</span></th><td role="cell" data-label="What it tests">A clear horizon under high cloud</td><td role="cell" data-label="How it turned out">Worth going: 4 stars</td><td role="cell" data-label="Expected rating">4 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Steel Rigg<span>Sunrise, 24 October 2026</span></th><td role="cell" data-label="What it tests">Clear towards the sunrise under high cloud, with low cloud further off</td><td role="cell" data-label="How it turned out">Worth going: 4 stars</td><td role="cell" data-label="Expected rating">4 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Constructed case<span>Sunset</span></th><td role="cell" data-label="What it tests">Moderate mixed cloud in slightly hazy air, to check that PhotoCast can give a middling rating</td><td role="cell" data-label="How it turned out">Not a real day</td><td role="cell" data-label="Expected rating">2–3 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+<tr role="row"><th scope="row" role="rowheader" data-label="Case">Constructed case<span>Sunset</span></th><td role="cell" data-label="What it tests">Heavy low cloud towards the sun, both near and far, under high cloud</td><td role="cell" data-label="How it turned out">Not a real day</td><td role="cell" data-label="Expected rating">1–2 stars</td><td role="cell" data-label="Last four weekly checks">All within range</td></tr>
+</tbody>
+</table>
+</div>
+<p>The first eight are real sunrises and sunsets, and how each one turned out is known. For four of them, the check uses exactly the forecast PhotoCast received at the time. For the other four, all from March, I can't show that every figure is what PhotoCast received: some were put together afterwards to match the day. The last two are constructed to test particular weather conditions that no real day in the set covers.</p>
+<p>An expected rating range sets out the assessments I'd accept for that forecast. It doesn't always match how the day turned out. On 11 and 15 March, the forecast PhotoCast received looked better than the evening was, and PhotoCast deliberately limits how far a forecast bank of cloud can lower a rating, so three stars is an acceptable assessment of those forecasts even though the evenings themselves were worse.</p>
+<p class="ev-note">Results from the weekly checks on 3, 10, 17 and 24 November 2026, rated by Sonnet 5.5, the AI model that rates the forecasts for today and tomorrow. The other AI models are checked too, with different results: in the same four weeks, the model that rates the forecasts two and three days ahead stayed within range on between 91% and 100% of its assessments. These results show agreement with the expected ratings on these ten cases. They are not a measure of how accurate the live forecasts are.</p>
 </div>
 <div class="qa" id="no-going-backwards">
 <h3>Making improvements without going backwards</h3>
@@ -167,5 +226,6 @@
 </div>
 </div>
 </footer>
+<script src="viewer.js" defer></script>
 </body>
 </html>
