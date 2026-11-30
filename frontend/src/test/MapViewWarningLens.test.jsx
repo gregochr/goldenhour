@@ -33,8 +33,12 @@ const PLACES = [
   { id: 4, name: 'Whitby', region: 'Yorkshire', lat: 54.48, lon: -0.61 },
 ];
 const REGIONS = [
-  { id: 10, name: 'North East', placeCount: 2 },
-  { id: 11, name: 'Lake District', placeCount: 1 },
+  {
+    id: 10, name: 'North East', placeCount: 2, totalPlaces: 9,
+  },
+  {
+    id: 11, name: 'Lake District', placeCount: 1, totalPlaces: 31,
+  },
 ];
 /** In force on both windows, covering Bamburgh, Dunstanburgh and Tarn Hows. */
 const RAIN = warning({
@@ -496,12 +500,170 @@ describe('what the lens never draws', () => {
     await pickOutFromRow('snow');
     const pane = screen.getByTestId('wf-map-pane');
     const colours = ['YELLOW', 'AMBER', 'RED'].flatMap((level) => levelClasses(level).split(' '));
+    // The allowed set (plan 17.4 item 9): the row chip, the strip chip and the region-label chips (the labels are a probe
+    // in this file; their own chips are pinned in MapLabels.test.jsx, where the label body is asserted neutral too).
+    const chipSelector = '[data-testid="warning-chip"], [data-testid="map-label-region-chip"]';
     const offenders = [...pane.querySelectorAll('*')].filter((el) => (
-      colours.some((c) => el.classList.contains(c)) && el.closest('[data-testid="warning-chip"]') == null
+      colours.some((c) => el.classList.contains(c)) && el.closest(chipSelector) == null
     ));
     expect(offenders).toHaveLength(0);
     // Row chips and the strip's chip do carry it.
     expect(pane.querySelectorAll('[data-testid="warning-chip"]').length).toBeGreaterThan(1);
+    // And the Where toggle and the Where row (pressed, so tinted) carry none of it: the tint is neutral.
+    const toggles = screen.getAllByTestId('map-warning-where-toggle');
+    const rows = screen.getAllByTestId('map-warning-where');
+    [...toggles, ...rows].forEach((el) => {
+      colours.forEach((c) => expect(el.classList.contains(c)).toBe(false));
+      expect(el.className).not.toMatch(/ca0a37|ff9900|ffe923/i);
+    });
+    expect(rows.some((row) => row.dataset.pressed === 'true')).toBe(true);
+  });
+});
+
+describe('the Where row toggle (WG2): one press, the same press clears', () => {
+  const toggleOf = () => screen.getAllByTestId('map-warning-where-toggle')[0];
+
+  it('one press turns the lens on, the same press clears it, and the toggle says so with aria-pressed', async () => {
+    await renderPane(response([RAIN]));
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
+    await clickAct(toggleOf());
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
+    expect(strip()).toBeInTheDocument();
+    expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh', 'Tarn Hows']);
+    expect(stripText()).toBe('3 places inside');
+    await clickAct(toggleOf());
+    expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
+    expect(mapViewState.labelProps.warnCovered).toBeNull();
+    expect(screen.getByTestId('map-status')).toHaveTextContent("Stopped picking out the warning's places.");
+  });
+
+  it("the strip's X clears it and the toggle reads unpressed again", async () => {
+    await renderPane(response([RAIN]));
+    await clickAct(toggleOf());
+    await clickAct(screen.getByTestId('map-warn-lens-clear'));
+    expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('leaves an open row open and keeps focus on the toggle (the toggle path moves nothing)', async () => {
+    await renderPane(response([RAIN]));
+    await clickAct(screen.getByTestId('map-warning-row'));
+    expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
+    toggleOf().focus();
+    await clickAct(toggleOf());
+    expect(screen.getByTestId('map-warning-region')).toBeInTheDocument();
+    expect(screen.getByTestId('map-warning-row')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleOf()).toHaveFocus();
+    expect(strip()).not.toHaveFocus();
+    await clickAct(toggleOf());
+    expect(toggleOf()).toHaveFocus();
+  });
+
+  it('the older "Pick out these N places" door still collapses the row and focuses the strip', async () => {
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    expect(screen.queryByTestId('map-warning-region')).toBeNull();
+    expect(strip()).toHaveFocus();
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('a region-narrowed lens counts as pressed, and the toggle press then clears it', async () => {
+    await renderPane(response([RAIN]));
+    await clickAct(screen.getByTestId('map-warning-row'));
+    await clickAct(screen.getAllByTestId('window-warning-region-door')[0]);
+    expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh']);
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'true');
+    await clickAct(toggleOf());
+    expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+  });
+
+  it("pressing another warning's toggle replaces the lens, and only that toggle reads pressed", async () => {
+    await renderPane(response([RAIN, SNOW]));
+    const toggles = () => screen.getAllByTestId('map-warning-where-toggle');
+    // Rows stand most severe first: SNOW (Amber), then RAIN (Yellow).
+    await clickAct(toggles()[1]);
+    expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh', 'Tarn Hows']);
+    expect(toggles().map((t) => t.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    await clickAct(toggles()[0]);
+    expect(covered()).toEqual(['Bamburgh']);
+    expect(toggles().map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(within(strip()).getByTestId('warning-chip')).toHaveTextContent('Amber warning of snow');
+  });
+
+  it('prints the same hidden count as the strip', async () => {
+    await renderPane(response([RAIN]), { locations: roster({ 1: 2, 3: null }) });
+    expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent('3 places · 1 hidden');
+    await clickAct(toggleOf());
+    expect(stripText()).toBe('3 places inside · 1 hidden by filters');
+    expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent('3 places · 1 hidden');
+  });
+
+  it("prints no hidden wording when the reader's filters hide none", async () => {
+    await renderPane(response([RAIN]));
+    expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent(/^3 places$/);
+  });
+
+  it('closing the view (Back) clears the lens and the toggle with it', async () => {
+    const { rerender } = await renderPane(response([RAIN]), { screenOpen: true });
+    await clickAct(toggleOf());
+    expect(strip()).toBeInTheDocument();
+    await act(async () => { rerender(<Pane locations={roster()} screenOpen={false} />); });
+    expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+    await act(async () => { rerender(<Pane locations={roster()} screenOpen />); });
+    expect(toggleOf()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a stepped-to window the warning does not apply to removes the row, the lens and the pressed state', async () => {
+    await renderPane(response([SNOW]));
+    await clickAct(toggleOf());
+    await clickAct(screen.getByTestId('wf-win-next'));
+    expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+    expect(screen.queryByTestId('map-warning-where-toggle')).toBeNull();
+  });
+});
+
+describe("the region labels' warning lines (WG1), as the pane hands them to the label layer", () => {
+  const linesOf = () => mapViewState.labelProps.warnRegions;
+
+  it('hands each covered region its line while a warning applies, and nothing for an uncovered region', async () => {
+    await renderPane(response([RAIN]));
+    const lines = linesOf();
+    expect([...lines.keys()].sort()).toEqual(['Lake District', 'North East']);
+    expect(lines.get('North East')).toEqual([expect.objectContaining({
+      warningId: 'rain', text: 'Yellow rain', covered: 2, total: 9,
+    })]);
+    expect(lines.has('Yorkshire')).toBe(false);
+  });
+
+  it('goes with the window: a window the warning does not apply to hands none', async () => {
+    await renderPane(response([SNOW]));
+    expect(linesOf()).not.toBeNull();
+    await clickAct(screen.getByTestId('wf-win-next'));
+    expect(linesOf()).toBeNull();
+  });
+
+  it('the Where row still names a covered region that has no label to draw (the row is the guaranteed carrier)', async () => {
+    const ghost = {
+      id: 12, name: 'Offshore Isles', placeCount: 2, totalPlaces: 5,
+    };
+    await renderPane(response([{ ...RAIN, regions: [...REGIONS, ghost] }]));
+    // The label layer is handed a line for it, but the roster has no spot in that region, so no label exists to carry it.
+    expect(linesOf().has('Offshore Isles')).toBe(true);
+    expect(mapViewState.labelProps.spots.some((s) => s.rid === 'Offshore Isles')).toBe(false);
+    const where = screen.getByTestId('map-warning-where');
+    expect(where).toHaveTextContent('Yellow warning of rain covers 2 of its 5 places in Offshore Isles.');
+    expect(screen.getByTestId('map-warning-regions')).toHaveTextContent('North East, Lake District +1');
+  });
+
+  it('hands none when no warning applies at all', async () => {
+    await renderPane(response([]));
+    expect(linesOf()).toBeNull();
+  });
+
+  it('two warnings on one region give two lines, most severe first', async () => {
+    await renderPane(response([RAIN, SNOW]));
+    expect(linesOf().get('North East').map((l) => l.warningId)).toEqual(['snow', 'rain']);
   });
 });
 

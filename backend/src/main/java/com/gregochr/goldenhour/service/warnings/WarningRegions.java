@@ -50,7 +50,8 @@ final class WarningRegions {
      *
      * @param locationIds the covered location ids (may be null)
      * @param enabledById the enabled locations by id
-     * @return regions, most places first, then name, then id; places without a usable region count in none
+     * @return regions (each with its covered and total enabled places), most places first, then name, then id;
+     *         places without a usable region count in none
      */
     static List<WarningDto.Region> of(Collection<Long> locationIds, Map<Long, LocationEntity> enabledById) {
         if (locationIds == null) {
@@ -69,7 +70,15 @@ final class WarningRegions {
             counts.merge(region.getId(), 1, Integer::sum);
         }
         List<WarningDto.Region> out = new ArrayList<>();
-        counts.forEach((id, count) -> out.add(new WarningDto.Region(id, names.get(id), count)));
+        Map<Long, Integer> totals = new LinkedHashMap<>();
+        for (LocationEntity location : enabledById.values()) {
+            RegionEntity region = location == null ? null : location.getRegion();
+            if (region != null && region.getId() != null && counts.containsKey(region.getId())) {
+                totals.merge(region.getId(), 1, Integer::sum);
+            }
+        }
+        counts.forEach((id, count) -> out.add(
+                new WarningDto.Region(id, names.get(id), count, totals.getOrDefault(id, count))));
         out.sort(ORDER);
         return out;
     }

@@ -7593,6 +7593,63 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A region label that carries a warning (weather-warnings-plan.md section 17, WG1): the name, then one line per warning
+   (a text chip and the count), centred. A plain label is bare text, so the name gets its own span here (the picks and
+   stood-down bodies already have one). The chip opts out of the label's uppercase, its .6 ink and its kicker size: the
+   Met Office level colour and its ink are the chip's own, and no fade ever reaches it. The chip carries the only level
+   colour; the label body, the count and the shadow stay neutral. */
+.wf-maplab-region[data-warn] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.2;
+}
+.wf-maplab-region-warns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.wf-maplab-region-warn {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+.wf-maplab-region-chip {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: var(--r-badge);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-transform: none;
+  text-shadow: none;
+}
+/* Yellow is the brightest level on a warm heat field: a dark 1px edge keeps it from merging into it. */
+.wf-maplab-region-chip[data-level='YELLOW'] {
+  box-shadow: 0 0 0 1px rgba(20, 14, 6, .85);
+}
+.wf-maplab-region-count {
+  font-size: var(--fs-kicker);
+  font-weight: 500;
+  letter-spacing: .04em;
+  text-transform: none;
+  color: rgba(242, 231, 211, .75);
+}
+/* The tiny-frame clip must not take the warning lines: only the NAME truncates, as the picks and stood-down bodies do. */
+.wf-maplab-region[data-warn][data-tiny='true'] {
+  max-width: none;
+  overflow: visible;
+}
+.wf-maplab-region[data-warn][data-tiny='true'] .wf-maplab-region-name {
+  display: block;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* The location chip — README §6 priority order item 4. Visually the SAME plate `WindowRowFieldMap`
    already ships (`rgba(14,11,9,.84)` background, `--color-plex-border-light` inset ring, 5px
    radius), kept as its own class rather than shared because the star's INK differs (below). */

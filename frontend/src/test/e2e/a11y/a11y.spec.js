@@ -153,6 +153,27 @@ test.describe('Accessibility scan (advisory)', () => {
       await scan(page, testInfo, 'map-warning-lens');
     });
 
+    // The Where row and the region label chips (weather-warnings-plan.md section 17, WG1 and WG2): the row's toggle with
+    // aria-pressed, its spoken sentence, and the label chips (aria-hidden text, level colour on the chip only). One scan
+    // before the press and one with the lens on.
+    test('Map view with the warning\'s Where row and region labels', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name.includes('phone'), 'the window is chosen through the pill, which a phone does not draw');
+      await openMapView(page);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+      const next = new Date(`${today}T12:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      const target = `solar:${next.toISOString().slice(0, 10)}:SUNSET`;
+      await page.getByTestId('wf-win-pill').click();
+      await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
+      await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+      await expect(page.getByTestId('map-warning-where-toggle')).toHaveAttribute('aria-pressed', 'false');
+      await scan(page, testInfo, 'map-warning-where');
+      await page.getByTestId('map-warning-where-toggle').click();
+      await expect(page.getByTestId('map-warning-where-toggle')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('map-warn-lens')).toBeVisible();
+      await scan(page, testInfo, 'map-warning-where-pressed');
+    });
+
     test('Map view with Find open over it', async ({ page }, testInfo) => {
       await openMapView(page);
       await page.getByTestId('map-screen-find').click();

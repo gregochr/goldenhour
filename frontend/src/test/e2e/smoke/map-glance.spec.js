@@ -225,4 +225,38 @@ test.describe('Glance to Map', () => {
     await expect(page.getByTestId('wf-map-pane')).not.toHaveAttribute('data-warn-lens', /.*/);
     await expect(page.locator('[data-testid="map-label-chip"][data-warn]')).toHaveCount(0);
   });
+
+  test('the Where row says what is under the warning: the region label chip, and one press of Show on map', async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAndWaitForForecast(page);
+    await openMapView(page);
+
+    const target = `solar:${nextUkDay()}:SUNSET`;
+    await page.getByTestId('wf-win-pill').click();
+    await page.locator(`[data-testid="wf-win-row"][data-ev-id="${target}"]`).click();
+    await expect(page.getByTestId('wf-win-menu')).toBeHidden();
+    await expect(page.getByTestId('map-warning-row')).toHaveCount(1);
+    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
+
+    // The Lake District's region label carries the warning (best effort, below zoom 11.2): a text chip and "N of M places".
+    const chip = page.getByTestId('map-label-region-chip').first();
+    await expect(chip).toHaveText(/^Yellow rain$/);
+    await expect(page.getByTestId('map-label-region-count').first()).toHaveText(/^\d+ of \d+ places$/);
+
+    // The Where row is the guaranteed carrier: names, count, and a pressed-state toggle.
+    const where = page.getByTestId('map-warning-where');
+    await expect(where).toContainText('Lake District');
+    const toggle = page.getByTestId('map-warning-where-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle, 'focus stays on the toggle').toBeFocused();
+    await expect(page.getByTestId('map-warn-lens')).toBeVisible();
+    await expect(page.getByTestId('wf-map-pane')).toHaveAttribute('data-warn-lens', 'true');
+    // Nothing is drawn for the warning's area.
+    await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('map-warn-lens')).toHaveCount(0);
+  });
 });

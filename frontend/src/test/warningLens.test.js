@@ -7,6 +7,10 @@ import {
   lensCoverage,
   lensRegion,
   lensStripModel,
+  regionCountText,
+  regionHasSevereWarning,
+  regionWarningLines,
+  regionWarningSentence,
   warningAppliesTo,
   warningDoorWindow,
   warningOverlapsHorizon,
@@ -255,5 +259,90 @@ describe('lensStripModel', () => {
   it('copes with a warning that has no level to name', () => {
     expect(lensStripModel({ warning: { locationIds: [1] }, applies: true }).announcement)
       .toBe('Showing 1 place inside the warning');
+  });
+});
+
+describe('regionWarningLines (the region labels, WG1)', () => {
+  const REGS = [
+    {
+      id: 10, name: 'North East', placeCount: 9, totalPlaces: 31,
+    },
+    {
+      id: 11, name: 'Lake District', placeCount: 1, totalPlaces: 4,
+    },
+    {
+      id: 12, name: 'Untouched', placeCount: 0, totalPlaces: 8,
+    },
+  ];
+
+  it('gives each covered region one line per warning, keyed by the region name, never one for a region with no covered place', () => {
+    const lines = regionWarningLines([W({ weatherTypes: ['RAIN'], regions: REGS })]);
+    expect([...lines.keys()]).toEqual(['North East', 'Lake District']);
+    expect(lines.get('North East')).toEqual([{
+      warningId: 'w', level: 'YELLOW', text: 'Yellow rain', name: 'Yellow warning of rain', covered: 9, total: 31,
+    }]);
+  });
+
+  it("orders a region's lines most severe first, whatever order the warnings arrive in", () => {
+    const yellow = W({
+      warningId: 'y', level: 'YELLOW', weatherTypes: ['RAIN'], regions: REGS,
+    });
+    const amber = W({
+      warningId: 'a', level: 'AMBER', weatherTypes: ['WIND'], regions: REGS,
+    });
+    expect(regionWarningLines([yellow, amber]).get('North East').map((l) => l.warningId)).toEqual(['a', 'y']);
+    expect(regionWarningLines([amber, yellow]).get('North East').map((l) => l.warningId)).toEqual(['a', 'y']);
+  });
+
+  it('carries a null total when the payload has none (or one smaller than the covered count)', () => {
+    const lines = regionWarningLines([W({
+      weatherTypes: ['RAIN'],
+      regions: [{ id: 1, name: 'A', placeCount: 3 }, {
+        id: 2, name: 'B', placeCount: 3, totalPlaces: 2,
+      }],
+    })]);
+    expect(lines.get('A')[0].total).toBeNull();
+    expect(lines.get('B')[0].total).toBeNull();
+  });
+
+  it('is empty for nothing, for a warning with no level, and for a payload with no regions', () => {
+    expect(regionWarningLines(null).size).toBe(0);
+    expect(regionWarningLines([]).size).toBe(0);
+    expect(regionWarningLines([W({ level: '', regions: REGS })]).size).toBe(0);
+    expect(regionWarningLines([W({ regions: undefined })]).size).toBe(0);
+    expect(regionWarningLines([W({ regions: [null, { id: 1, placeCount: 2 }] })]).size).toBe(0);
+  });
+
+  it('joins the roster by NAME: a served line sits under exactly the regionName lensCoverage matches', () => {
+    const warn = W({ weatherTypes: ['RAIN'], regions: REGS });
+    const { region, ids } = lensCoverage({ warning: warn, regionId: 10, locations: roster });
+    expect(new Set(roster.map((r) => r.regionName)).has(region.name)).toBe(true);
+    expect(regionWarningLines([warn]).has(region.name)).toBe(true);
+    expect(ids).toEqual(new Set([1, 2]));
+  });
+});
+
+describe('the words a region line speaks and prints', () => {
+  it('speaks "9 of its 31 places" with a served total, "N places" without', () => {
+    expect(regionWarningSentence({ name: 'Yellow warning of rain', covered: 9, total: 31 }, 'The Lake District'))
+      .toBe('Yellow warning of rain covers 9 of its 31 places in The Lake District');
+    expect(regionWarningSentence({ name: 'Yellow warning of rain', covered: 1, total: null }, 'Tyne'))
+      .toBe('Yellow warning of rain covers 1 place in Tyne');
+    expect(regionWarningSentence({ name: 'Yellow warning of rain', covered: 4, total: null }, 'Tyne'))
+      .toBe('Yellow warning of rain covers 4 places in Tyne');
+  });
+
+  it('prints the count long for one warning and short for several', () => {
+    expect(regionCountText({ covered: 9, total: 31 })).toBe('9 of 31 places');
+    expect(regionCountText({ covered: 9, total: 31 }, { short: true })).toBe('9 of 31');
+    expect(regionCountText({ covered: 1, total: null }, { short: true })).toBe('1 place');
+    expect(regionCountText({ covered: 2, total: null })).toBe('2 places');
+  });
+
+  it('names a severe line only for Amber or Red', () => {
+    expect(regionHasSevereWarning([{ level: 'YELLOW' }])).toBe(false);
+    expect(regionHasSevereWarning([{ level: 'YELLOW' }, { level: 'amber' }])).toBe(true);
+    expect(regionHasSevereWarning([{ level: 'RED' }])).toBe(true);
+    expect(regionHasSevereWarning(null)).toBe(false);
   });
 });

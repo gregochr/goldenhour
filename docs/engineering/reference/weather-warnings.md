@@ -121,7 +121,7 @@ checked 3 h ago, may be out of date" and suppress the "none" state (frontend, W2
 when the feature is off. `/api/warnings` is revalidated (ETag), never given a browser max-age, for the licence timeliness rule.
 
 **Which PhotoCast regions a warning covers (WW1).** Two serve-time fields, computed per serve with no new query and never
-stored. `regions` is `[{id, name, placeCount}]`: the covered places (`locationIds`) grouped by their region **id** (generic,
+stored. `regions` is `[{id, name, placeCount, totalPlaces}]` (`totalPlaces` is every enabled place in that region, from the same enabled map: the "M" of "N of M places", WG1): the covered places (`locationIds`) grouped by their region **id** (generic,
 so a region onboarded later appears with no code change), enabled regions only, most places first then name then id
 (`service/warnings/WarningRegions`). A place with no region (or a blank-named or disabled one) stays in `locationIds` but
 counts in no region. `affectedAreaNames` is the Met Office name for each `affectedAreas` code, in the same order, from a
@@ -462,6 +462,36 @@ footer's sort claim says so (`warnIds` rides the `onOpenList` payload through `s
 Tests: `warningLens.test.js`, `MapViewWarningLens.test.jsx`, `MapWarningLens.test.jsx`, `MapLabelsWarningLens.test.jsx`, `warningLensCascade.test.jsx`,
 `WarningWhere.test.jsx`, `FurtherAheadWarnings.test.jsx`, `WindowSpotSheet.test.jsx`, `mapDoor.test.js`; E2E smoke `map-glance.spec.js` and the a11y
 scan `map-warning-lens`.
+
+### What is under a warning, at a glance (WG1 and WG2, plan section 17)
+
+**WG1, region labels.** While a warning applies to the window on screen (`warningsForMapWindow`), every region label whose region
+has covered places gets one line per warning after its existing lines, in all three body variants (plain, stood down, picks): a text
+chip (`regionChipText`: the level word and every type, "Yellow rain, wind", never `cardMarker`'s first-type-and-"+N") and the count,
+"9 of 31 places" (served `placeCount` over served `totalPlaces`; "9 of 31" with two or more warnings; "9 places" for an older payload
+with no total). Two warnings on a region: two lines, most severe first (`compareWarnings`). `MapView` hands `MapLabels` a
+`warnRegions` map (`utils/warningLens.js` `regionWarningLines`, keyed by region NAME, the same join `lensCoverage` makes) only while
+the warning row is on screen, so the lines come and go with the window. **Best effort:** region labels exist only below zoom 11.2, are
+built from the filtered pool and can be dropped by the greedy placement, and covered-region labels do not skip the budget; the Where
+row is the guaranteed carrier. The label layer stays `aria-hidden` and click-through. CSS: `data-warn` on the label, the `[data-tiny]` 90 px clip is
+released for it exactly as for the picks and stood-down variants, the chip opts out of uppercase, the .6 ink and the kicker size, the Yellow chip
+has a dark 1 px edge, and no fade (warning lens, topic dim, Ask) targets a region label. An Amber or Red warning on a region suppresses its `data-hot`
+(brighter "hottest region") ink (3.1c, an open owner question). The level colour is on the chip only.
+
+**WG2, the Where row.** Under each warning's disclosure button in the Map's warning box sits a **sibling** row (`map-warning-where`): the
+first two region names plus "+N" (`regionsSummary`, wrapping, never truncated), the count "23 places" (`locationIds.length`; with the reader's
+filters hiding some, "23 places · 5 hidden", the `hiddenByFilters` number, per warning, from `MapView`'s `warnHiddenById`), and a
+**`Show on map`** chip with `aria-pressed` (pressed = the lens is on for that warning, pending or region-narrowed included). The row carries the spoken
+sentence, "Yellow warning of rain covers 9 of its 31 places in The Lake District", one per covered region (sr-only; the labels stay silent). One press turns the WW3 lens on for the whole
+warning, the same press, the strip's ✕ or Back clears it (the lens is still not a Back layer), and a press on another warning's toggle replaces it. The toggle path
+(`MapView.toggleWarnLens`) neither collapses the open row nor moves focus; the older "Pick out these N places" door still does both. The row tints
+neutrally when on (no level colour). It replaced WW2's collapsed meta line, so the disclosure button's name no longer carries ", covers …".
+
+**The legend** gains "Hatched: a region stood down for this window. Not a weather warning." whenever the stand-down hatch is drawn (`stoodKey`), not only
+when a warning applies.
+
+Tests: `MapLabelsRegionWarnings.test.jsx`, `regionLabelWarningCss.test.jsx`, `MapWarningChips.test.jsx`, `MapViewWarningLens.test.jsx`,
+`warningLens.test.js`, `warnings.test.js`, `MapLegendPanel.test.jsx`, `WarningRegionsTest` (backend `totalPlaces`).
 
 ## W5: guides, landing pages and the guide doors
 

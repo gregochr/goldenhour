@@ -31,7 +31,10 @@ import TideWave from './TideWave.jsx';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 import { useFavourites } from '../../context/FavouritesContext.jsx';
 import { pickedLineText } from '../../utils/pickGeography.js';
-import { NOT_IN_WARNING_WORDS } from '../../utils/warningLens.js';
+import {
+  NOT_IN_WARNING_WORDS, regionCountText, regionHasSevereWarning,
+} from '../../utils/warningLens.js';
+import { levelClasses } from '../../utils/warnings.js';
 
 /**
  * The pane the label layer paints into, and its stacking order.
@@ -303,7 +306,7 @@ export default function MapLabels({
   spots: allSpots, standRegions = NO_STAND_REGIONS, homeCoords = null, rings = false, reachMeasured = false, selectedName = null,
   onSelect = null, onSelectAskPick = null, eventLabel = '', bottomInset = 0, chromeKey = '', rampHex = defaultRampHex,
   omitUnrated = false, bigSeasChips = NO_BIG_SEAS_CHIPS, regionPicks = null, stoodPlaces = NO_STOOD_PLACES,
-  warnCovered = null,
+  warnCovered = null, warnRegions = null,
 }) {
   const map = useMap();
   const favourites = useFavourites();
@@ -588,7 +591,8 @@ export default function MapLabels({
   // already owes is not doubled.
   // `starKey`: the bookmark mark widens a chip, so bookmarking or un-bookmarking a place must produce a new frame
   // to re-measure and re-place.
-  useEffect(() => { repaintNow(); }, [paint, repaintNow, bottomInset, chromeKey, starKey]);
+  // `warnRegions`: a region label's warning lines change its box, so they too produce a new frame to re-measure.
+  useEffect(() => { repaintNow(); }, [paint, repaintNow, bottomInset, chromeKey, starKey, warnRegions]);
 
   /**
    * The measure-then-place pass (see the class doc). Keyed on the `frame` OBJECT's identity, the
@@ -885,7 +889,12 @@ export default function MapLabels({
         </span>
       ))}
 
-      {frame.regionItems.map((it) => (
+      {frame.regionItems.map((it) => {
+        // The warnings that cover places in this region (WG1): visual only, like the whole layer (the spoken sentence
+        // lives in the Where row). One line per warning, most severe first, after the label's own lines.
+        const warns = warnRegions?.get(it.rid) ?? null;
+        const warned = warns != null && warns.length > 0;
+        return (
         <span
           key={it.key}
           ref={(node) => {
@@ -894,10 +903,12 @@ export default function MapLabels({
           }}
           className={it.standDown ? 'wf-maplab-region wf-maplab-standdown' : 'wf-maplab-region'}
           aria-hidden="true"
-          data-hot={it.hot ? 'true' : undefined}
+          // An Amber or Red warning stands the "hottest region" ink down: a brighter label must not read as approval.
+          data-hot={it.hot && !(warned && regionHasSevereWarning(warns)) ? 'true' : undefined}
           data-tiny={frame.tiny ? 'true' : undefined}
           data-standdown={it.standDown || undefined}
           data-picks={!it.standDown && regionPicks ? 'true' : undefined}
+          data-warn={warned ? 'true' : undefined}
           data-testid="map-label-region"
           style={styleFor(it.key)}
         >
@@ -920,9 +931,28 @@ export default function MapLabels({
                 {pickedLineText(regionPicks.get(it.rid) ?? 0)}
               </span>
             </>
-          ) : it.rid}
+          ) : warned ? <span className="wf-maplab-region-name">{it.rid}</span> : it.rid}
+          {warned && (
+            <span className="wf-maplab-region-warns" data-testid="map-label-region-warns">
+              {warns.map((line) => (
+                <span key={line.warningId} className="wf-maplab-region-warn" data-testid="map-label-region-warn">
+                  <span
+                    className={`wf-maplab-region-chip ${levelClasses(line.level)}`}
+                    data-level={line.level}
+                    data-testid="map-label-region-chip"
+                  >
+                    {line.text}
+                  </span>
+                  <span className="wf-maplab-region-count" data-testid="map-label-region-count">
+                    {regionCountText(line, { short: warns.length > 1 })}
+                  </span>
+                </span>
+              ))}
+            </span>
+          )}
         </span>
-      ))}
+        );
+      })}
 
       {inDomOrder([...frame.chips, ...frame.fallbackChips], frame.bigSeasItems).map((entry) => {
         if (entry.seas) {
@@ -1206,6 +1236,11 @@ MapLabels.propTypes = {
    * Null (every Pro, Admin and flag-off reader) draws the labels exactly as before.
    */
   regionPicks: PropTypes.instanceOf(Map),
+  /**
+   * The warnings on screen as lines per region name ({@code regionWarningLines}): each covered region's label gets a
+   * line per warning, a text chip and "9 of 31 places" (weather-warnings-plan.md section 17, WG1). Null: none.
+   */
+  warnRegions: PropTypes.instanceOf(Map),
   /**
    * While a Met Office warning's places are picked out (the warning lens, weather-warnings-plan.md section 16.6): the
    * names of the places inside it. Every chip then carries {@code data-warn="in"|"out"} and a faded one's accessible

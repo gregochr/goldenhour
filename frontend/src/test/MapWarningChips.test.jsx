@@ -253,36 +253,117 @@ describe('MapWarningChips', () => {
 
   describe('where it applies', () => {
     const REGIONS = [
-      { id: 1, name: 'Northumberland', placeCount: 9 },
-      { id: 2, name: 'Tyne & Wear', placeCount: 4 },
-      { id: 3, name: 'Durham', placeCount: 2 },
+      {
+        id: 1, name: 'Northumberland', placeCount: 9, totalPlaces: 40,
+      },
+      {
+        id: 2, name: 'Tyne & Wear', placeCount: 4, totalPlaces: 12,
+      },
+      {
+        id: 3, name: 'Durham', placeCount: 2, totalPlaces: 7,
+      },
     ];
     const NAMED = [{ ...LOCATIONS[0], name: 'Tynemouth' }];
     const WHERE = warning({
       warningId: 'wh', weatherTypes: ['WIND'], regions: REGIONS, locationIds: [7], ...span,
     });
 
-    it('prints a second meta line of the first two regions and a count, that never wraps and is hidden from the name', async () => {
-      await mount(response([WHERE]));
+    it('prints the Where row as a SIBLING of the disclosure button: names, count and toggle, names wrapping and never truncated', async () => {
+      await mount(response([WHERE]), { onToggleLens: vi.fn() });
+      const where = screen.getByTestId('map-warning-where');
+      const row = screen.getByTestId('map-warning-row');
+      expect(where.parentElement).toBe(row.parentElement);
+      expect(row.contains(where)).toBe(false);
       const line = screen.getByTestId('map-warning-regions');
       expect(line).toHaveTextContent('Northumberland, Tyne & Wear +1');
-      expect(line).toHaveClass('min-w-0', 'truncate');
+      expect(line).not.toHaveClass('truncate');
       expect(line).toHaveAttribute('aria-hidden', 'true');
-      expect(line.parentElement).toHaveClass('flex-col');
+      const count = screen.getByTestId('map-warning-where-count');
+      expect(count).toHaveTextContent(/^1 place$/);
+      expect(count).toHaveClass('whitespace-nowrap');
+      expect(screen.getByTestId('map-warning-where-toggle')).toHaveClass('whitespace-nowrap', 'flex-none', 'pointer-events-auto');
     });
 
-    it('speaks the visible region names in the button\'s name, without an aria-label', async () => {
+    it('keeps the disclosure button\'s name free of the regions (they moved to the Where row), and speaks the sentence there', async () => {
       await mount(response([WHERE]));
       const row = screen.getByTestId('map-warning-row');
       expect(row).not.toHaveAttribute('aria-label');
-      expect(row).toHaveAccessibleName(/, covers Northumberland, Tyne & Wear and 1 more PhotoCast region$/);
+      expect(row).not.toHaveAccessibleName(/covers/);
       expect(row).toHaveAccessibleName(/^Yellow warning of wind, valid /);
+      // The spoken sentence lives in the row: one per region, with the served M ("of its 40 places").
+      const where = screen.getByTestId('map-warning-where');
+      expect(where).toHaveTextContent(
+        'Yellow warning of wind covers 9 of its 40 places in Northumberland.'
+        + ' Yellow warning of wind covers 4 of its 12 places in Tyne & Wear.'
+        + ' Yellow warning of wind covers 2 of its 7 places in Durham.',
+      );
     });
 
     it('names the one region when there is one', async () => {
       await mount(response([{ ...WHERE, regions: [REGIONS[0]] }]));
-      expect(screen.getByTestId('map-warning-row')).toHaveAccessibleName(/, covers Northumberland$/);
       expect(screen.getByTestId('map-warning-regions')).toHaveTextContent(/^Northumberland$/);
+      expect(screen.getByTestId('map-warning-where')).toHaveTextContent(/covers 9 of its 40 places in Northumberland\./);
+    });
+
+    it('says "N places" with no "of its M" when the payload has no served total', async () => {
+      await mount(response([{ ...WHERE, regions: [{ id: 1, name: 'Northumberland', placeCount: 9 }] }]));
+      expect(screen.getByTestId('map-warning-where')).toHaveTextContent(/covers 9 places in Northumberland\./);
+    });
+
+    it('the toggle is "Show on map" with aria-pressed, its name carrying the warning and never flipping with the state', async () => {
+      const onToggleLens = vi.fn();
+      await mount(response([WHERE]), { onToggleLens, lensWarningId: null });
+      const toggle = screen.getByTestId('map-warning-where-toggle');
+      expect(toggle.tagName).toBe('BUTTON');
+      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(toggle).toHaveAccessibleName('Show on map, Yellow warning of wind');
+      expect(toggle.querySelector('svg')).toBeNull();
+      fireEvent.click(toggle);
+      expect(onToggleLens).toHaveBeenCalledWith('wh');
+    });
+
+    it('reads pressed (and tints the row neutrally) for the lens warning only', async () => {
+      const other = warning({
+        warningId: 'ot', weatherTypes: ['RAIN'], regions: REGIONS, locationIds: [7], ...span,
+      });
+      await mount(response([WHERE, other]), { onToggleLens: vi.fn(), lensWarningId: 'wh' });
+      const toggles = screen.getAllByTestId('map-warning-where-toggle');
+      expect(toggles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      const rows = screen.getAllByTestId('map-warning-where');
+      expect(rows[1]).toHaveAttribute('data-pressed', 'true');
+      expect(rows[1]).toHaveClass('bg-plex-surface-light');
+      expect(rows[0]).not.toHaveAttribute('data-pressed');
+    });
+
+    it('prints the hidden count beside the places ("1 place \u00b7 5 hidden") and speaks it', async () => {
+      await mount(response([WHERE]), { hiddenById: new Map([['wh', 5]]), onToggleLens: vi.fn() });
+      expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent(/^1 place \u00b7 5 hidden$/);
+      expect(screen.getByTestId('map-warning-where')).toHaveTextContent(', 5 hidden by your filters');
+    });
+
+    it('prints no hidden wording at none, and no toggle when the parent offers no door', async () => {
+      await mount(response([WHERE]), { hiddenById: new Map([['wh', 0]]) });
+      expect(screen.getByTestId('map-warning-where-count')).not.toHaveTextContent('hidden');
+      expect(screen.queryByTestId('map-warning-where-toggle')).toBeNull();
+    });
+
+    it('prints no Where row for a warning that covers no place at all', async () => {
+      await mount(response([{ ...WHERE, locationIds: [], regions: [] }]));
+      expect(screen.queryByTestId('map-warning-where')).toBeNull();
+    });
+
+    it('draws one Where row per warning, each after its own disclosure button and before its open text', async () => {
+      const other = warning({
+        warningId: 'ot', level: 'AMBER', weatherTypes: ['RAIN'], regions: REGIONS, locationIds: [7, 8], ...span,
+      });
+      await mount(response([WHERE, other]), { onToggle: vi.fn(), openId: 'ot' });
+      const wheres = screen.getAllByTestId('map-warning-where');
+      expect(wheres).toHaveLength(2);
+      const openText = screen.getByTestId('map-warning-region');
+      // The Amber warning ('ot') leads; its Where row sits between its button and its open text.
+      expect(wheres[0].compareDocumentPosition(openText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(wheres[0].previousElementSibling).toBe(screen.getAllByTestId('map-warning-row')[0]);
+      expect(wheres[0].nextElementSibling).toBe(openText);
     });
 
     it.each([['empty', []], ['absent', undefined]])('prints no second line or spoken count when regions are %s', async (_n, regions) => {

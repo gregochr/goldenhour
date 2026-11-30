@@ -51,15 +51,15 @@ class WarningRegionsTest {
         RegionEntity alpha = region(4L, "Alpha", true);
         RegionEntity alphaTwin = region(3L, "Alpha", true);
         Map<Long, LocationEntity> map = byId(place(10, lakes), place(11, lakes), place(12, north),
-                place(13, alpha), place(14, alphaTwin), place(15, lakes));
+                place(13, alpha), place(14, alphaTwin), place(15, lakes), place(16, lakes), place(17, north));
 
         List<WarningDto.Region> out = WarningRegions.of(List.of(10L, 12L, 13L, 14L, 11L, 15L), map);
 
         assertThat(out).containsExactly(
-                new WarningDto.Region(1L, "Lake District", 3),
-                new WarningDto.Region(3L, "Alpha", 1),
-                new WarningDto.Region(4L, "Alpha", 1),
-                new WarningDto.Region(2L, "Northumberland", 1));
+                new WarningDto.Region(1L, "Lake District", 3, 4),
+                new WarningDto.Region(3L, "Alpha", 1, 1),
+                new WarningDto.Region(4L, "Alpha", 1, 1),
+                new WarningDto.Region(2L, "Northumberland", 1, 2));
     }
 
     @Test
@@ -80,7 +80,28 @@ class WarningRegionsTest {
 
         List<WarningDto.Region> out = WarningRegions.of(List.of(1L, 2L, 3L, 4L, 5L, 6L, 99L), map);
 
-        assertThat(out).containsExactly(new WarningDto.Region(8L, "On", 1));
+        assertThat(out).containsExactly(new WarningDto.Region(8L, "On", 1, 1));
+    }
+
+    @Test
+    @DisplayName("totalPlaces counts every enabled place in the region, covered or not, and nothing else")
+    void totalPlacesIsTheWholeEnabledRegion() {
+        RegionEntity lakes = region(1L, "Lake District", true);
+        RegionEntity other = region(2L, "Elsewhere", true);
+        Map<Long, LocationEntity> map = byId(place(1, lakes), place(2, lakes), place(3, lakes), place(4, other),
+                place(5, null));
+
+        assertThat(WarningRegions.of(List.of(1L), map))
+                .containsExactly(new WarningDto.Region(1L, "Lake District", 1, 3));
+    }
+
+    @Test
+    @DisplayName("the region name is exactly RegionEntity.getName(), which the client roster joins on")
+    void nameIsTheRegionEntityName() {
+        RegionEntity named = region(1L, "Northumberland & Tyneside", true);
+
+        assertThat(WarningRegions.of(List.of(1L), byId(place(1, named))))
+                .extracting(WarningDto.Region::name).containsExactly(named.getName());
     }
 
     @Test
@@ -96,7 +117,7 @@ class WarningRegionsTest {
         Map<Long, LocationEntity> map = byId(place(1, region(999L, "Brand New Region", true)));
 
         assertThat(WarningRegions.of(List.of(1L), map))
-                .containsExactly(new WarningDto.Region(999L, "Brand New Region", 1));
+                .containsExactly(new WarningDto.Region(999L, "Brand New Region", 1, 1));
     }
 
     @Test

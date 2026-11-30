@@ -222,7 +222,7 @@ class E2eWarningFixtureTest {
             Set<Long> ids) {
         List<WarningDto.Region> regions = new ArrayList<>();
         for (int i = 0; i < regionCount; i++) {
-            regions.add(new WarningDto.Region((long) i, "R" + i, 1));
+            regions.add(new WarningDto.Region((long) i, "R" + i, 1, 1));
         }
         List<String> areas = List.of("North East England", "Yorkshire & Humber").subList(0, areaCount);
         return new WarningDto(E2eWarningFixture.WARNING_ID_2, "2.0", "AMBER", List.of("WIND"), 3, 3, validFrom,

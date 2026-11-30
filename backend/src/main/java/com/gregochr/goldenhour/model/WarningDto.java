@@ -68,8 +68,9 @@ public record WarningDto(
      * @param id         the region id
      * @param name       the region name
      * @param placeCount how many enabled places in the region the warning covers
+     * @param totalPlaces how many enabled places the region holds in all (the "M" of "N of M places")
      */
-    public record Region(long id, String name, int placeCount) {
+    public record Region(long id, String name, int placeCount, int totalPlaces) {
     }
 
     /** Normalises the two serve-time lists: null becomes empty, and both are immutable copies. */

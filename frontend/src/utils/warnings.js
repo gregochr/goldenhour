@@ -101,6 +101,21 @@ export function warningLabel(warning) {
 }
 
 /**
+ * The region label's chip text (weather-warnings-plan.md section 17.4 item 3): the level word plus EVERY weather type,
+ * "Yellow rain, wind". One chip per warning. Never {@link cardMarker}, which prints the first type only and folds the
+ * rest into "+N".
+ *
+ * @param {?object} warning a served {@code WarningDto}
+ * @returns {?string} null when the warning has no level (nothing to print)
+ */
+export function regionChipText(warning) {
+  const word = levelWord(warning?.level);
+  if (word == null) return null;
+  const types = typeWords(warning.weatherTypes);
+  return types.length > 0 ? `${word} ${types.join(', ')}` : `${word} warning`;
+}
+
+/**
  * The chip's accessible name: its label plus ", updated" when the server flags a re-issued warning.
  *
  * @param {?object} warning a served {@code WarningDto}
