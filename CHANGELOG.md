@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.43.1] - 2026-11-30
+
+### Added — what is under a Met Office warning, at a glance
+
+When a Met Office warning applies to the sunrise or sunset on the map, every region it covers now says so on its own label: a text chip such as "Yellow rain" and "9 of 31 places", so a region that is only partly under a warning reads that way. The warning box on the map also gains a "Where" row with the region names, the number of places and a "Show on map" button: one press picks out the places under the warning, the same press (or the strip's cross, or Back) puts them back. The stood-down hatch now carries a line in the map key saying it is not a weather warning. No area is ever drawn for a warning, and the level colour stays on the text chips only.
+
+### Docs — Behind the forecast says the weekly sky check also catches changes in the AI model
+
+The note under the Steel Rigg chart now says the checks show whether changes to PhotoCast or the AI model have affected its assessment of that morning, since the weekly check also detects a change in the model's behaviour when PhotoCast itself hasn't changed.
+
+### Fixed — flaky Find ⌘K / Escape tests
+
+`WindowFirstShellFind` ("opens Find with ⌘K and with Ctrl K") and `AskShellKey` pressed Escape the instant Find's panel appeared, before React had run the passive effect that attaches `Modal`'s Escape listener, so a slow CI runner dropped the key and the panel never closed. The shared `expectActs()` helper (and the one Escape-after-open test in `AskShellKey`) now flush effects first. Test-only; no product change.
+
+### Docs — The engineering page shows the weekly Sky Eval chart
+
+The Engineering page now shows the weekly Sky Eval chart under "Testing beyond coverage", opening full size on click.
+
 ## [v2.43.0] - 2026-11-30
 
 ### Fixed — Guide map screenshots no longer show faint lines across the map
