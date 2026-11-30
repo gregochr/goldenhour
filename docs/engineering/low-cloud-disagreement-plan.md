@@ -99,6 +99,26 @@ most sampled months. Otherwise record what failed and close: no fair replay exis
 
 ---
 
+### Phase 0 result (owner, 2026-11-30): PASSED
+
+- **Models and settings** (now committed in `scripts/model-disagreement/ml_models.json`, all verified): UKMO UK
+  2 km (alignment; archived Single Runs are 3-hourly, 10:00 and 11:00 unserved on 19 Nov), **ICON-EU** in place of
+  ICON-D2 (D2's domain does not cover the whole Copt Hill cone), AROME France, GFS global, ECMWF IFS 0.25°.
+  Latency from Open-Meteo's `meta.json` (one reading each): UKMO 4.4 h, ICON-EU 3.5 h, AROME 3.9 h, GFS 6.8 h,
+  ECMWF 8.5 h.
+- **Retention:** every model serves April to November 2026; **February and March are excluded** from Phase 1.
+- **Alignment:** the primary rule (latency + 1 h) missed, 7 of 10 within 20 (MAE 14.1 overhead, 10.8 cone): it
+  chose runs older than production used. The one-shot diagnosis picked **the next run on the cycle**: 8 of 10
+  within 20, MAE 13.8 and 7.6, **pass** (at the margin). Misses: 14 Nov sunrise overhead (stored 69, replay 14),
+  20 Nov sunrise cone (stored 70, replay 37).
+- **How the fitted rule is applied (decided before any Phase 1 data):** the "next run" rule describes how fresh
+  production's **UKMO** data was, so it applies to the alignment model only. **The three voters keep the
+  conservative latency + 1 h**: giving them fresher runs could only flatter SL2.
+- **Cost:** about 227 weighted calls by P1's formula for all of Phase 0 (the free tier's real count was not read).
+- **19 Nov worked example** (descriptive), runs available before the 13:33 collection: AROME 06:00 **L = 100**,
+  GFS 00:00 **L = 100**, ICON-EU 09:00 L = 57, so **SL2 would have fired**. UKMO's 06:00 run already had L = 70
+  (production stored overhead 5, cone 8, presumably from the 09:00 run). ECMWF 00:00 L = 70.
+
 ## 3. Phase 1: sizing (only if Phase 0 passes). Pre-registered before any data is pulled
 
 **Unit.** One row per (location_id, target_date, target_type) at T+0: the latest run before
