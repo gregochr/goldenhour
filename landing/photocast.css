@@ -213,3 +213,65 @@ tr:last-child td{border-bottom:none}
 .eng .flow-note{position:relative;margin-top:28px;text-align:center}
 .eng .flow-note::before{content:'';position:absolute;left:50%;top:-14px;height:14px;width:1px;margin-left:-.5px;background:var(--rule-2)}
 }
+
+/* ── image viewer (viewer.js), shared by index.html and how-its-built.html ── */
+.viewer{padding:0;border:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;background:transparent}
+.viewer[open]{display:flex;align-items:center;justify-content:center}
+.viewer::backdrop{background:rgba(24,18,16,.94)}
+.viewer img{display:block;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);width:auto;height:auto;object-fit:contain;border:1px solid var(--rule);border-radius:11px;cursor:zoom-out}
+.viewer-close{position:fixed;top:12px;right:12px;width:44px;height:44px;border-radius:999px;border:1px solid var(--rule-2);background:var(--card);color:var(--ink);font:500 24px/1 var(--body);cursor:pointer}
+.viewer-close:hover{background:var(--card-2)}
+.viewer-close:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+html:has(.viewer[open]){overflow:hidden}
+
+/* ── evidence block (how-its-built.html #field-to-forecast) ── */
+.ev{margin-top:22px;display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
+.ev-photo{display:block;cursor:zoom-in;text-decoration:none}
+.ev-photo:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:var(--r)}
+.ev-photo img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:var(--r);cursor:zoom-in}
+.ev-body{min-width:0}
+.qa .ev-place{font-family:var(--body);font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.005em;color:var(--ink);margin:0}
+.ev-place span{display:block;margin-top:5px;font-family:var(--mono);font-size:11.5px;font-weight:400;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+.ev-facts{margin:16px 0 0;border-top:1px solid var(--rule)}
+.ev-facts>div{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.ev-facts dt{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+.ev-facts dd{margin:0;font-size:15px;line-height:1.5;color:var(--ink)}
+.qa .ev-note{font-size:13.5px;line-height:1.55;color:var(--ink-soft);margin-top:16px;padding-left:14px;border-left:1px solid var(--rule-2)}
+@media(min-width:760px){
+.ev{grid-template-columns:minmax(0,11fr) minmax(0,9fr);gap:32px}
+.ev-facts>div{grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:baseline}
+}
+/* chart: the flat line is the point; no legend, no trend line */
+.ev-chart{margin:20px 0 0}
+.ev-chart svg{display:block;width:100%;height:auto}
+.ev-chart text{font-family:var(--mono);font-size:19px;fill:var(--ink-soft)}
+.ev-grid line{stroke:var(--rule);stroke-width:1}
+.ev-band{fill:var(--ink);fill-opacity:.09}
+.ev-ylab text{text-anchor:end}
+.ev-xlab text{text-anchor:middle}
+.ev-chart .ev-bandlab{text-anchor:end;fill:var(--ink)}
+.ev-dots circle{fill:var(--ink);stroke:var(--ground);stroke-width:2}
+.ev-chart figcaption{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--ink-soft)}
+/* visually hidden, still read by assistive technology */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* cases table: a normal table on desktop, stacked rows on phones (no horizontal scroll) */
+.cases table{min-width:0}
+.cases tbody th{background:var(--card);font-family:var(--body);font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:500;line-height:1.5;padding:13px 16px;border-bottom:1px solid var(--rule);vertical-align:top}
+.cases tr:last-child th{border-bottom:none}
+.cases tbody th span{display:block;margin-top:3px;font-family:var(--mono);font-size:11.5px;font-weight:400;letter-spacing:.08em;color:var(--ink-soft)}
+@media(max-width:720px){
+.cases{overflow-x:visible;border:0;border-radius:0}
+.cases table,.cases tbody,.cases tr,.cases td,.cases tbody th{display:block;width:100%}
+.cases thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cases tr{border:1px solid var(--rule);border-radius:var(--r);margin-bottom:10px;overflow:hidden;background:var(--card)}
+.cases td{border-bottom:0;padding:7px 14px;display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:10px;align-items:baseline;font-size:13.5px;line-height:1.45}
+.cases tr:last-child td{border-bottom:0}
+.cases tr td:last-child{padding-bottom:11px}
+.cases tbody th{font-size:15px;background:var(--ground-2);padding:10px 14px;border-bottom:1px solid var(--rule);margin-bottom:4px}
+.cases tr:last-child th{border-bottom:1px solid var(--rule)}
+.cases td::before{content:attr(data-label);content:attr(data-label) / "";font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+}
+@media(min-width:721px){
+.cases tbody th{min-width:170px}
+.cases tbody th span{white-space:nowrap}
+}

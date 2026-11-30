@@ -44,6 +44,12 @@ the sky") and in full on Behind the forecast.
   what remained uncertain stated, and with images we own or have cleared.
   The first candidate, and the paired "right and wrong" home page design that waits on it, is
   `copt-hill-case-study-plan.md`.
+- Published results from PhotoCast's own checks (Sky Eval and the like) must be genuine and traceable. Each one has
+  an entry in `website-evidence.md` giving its source, date and limits before it goes live. Keep the
+  qualification next to the result: agreement with expected ratings on a fixed set of cases is not live forecast
+  accuracy. Show the whole set, or say plainly that it is a selection. Prefer counts ("32 of 32") to
+  percentages, and only once the count itself is confirmed. Charts are drawn from the recorded results, not
+  approximated. Captures are cropped to remove controls and operational detail.
 
 ## Rules
 
