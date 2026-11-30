@@ -1,8 +1,8 @@
 """Weighted statistics and the pre-registered decision of the low-cloud study (plan section 3).
 
 Every metric is a ratio of weighted sums (the inverse sampling weights make them estimate P). Lower bounds are
-one-sided 95%: the 5th percentile of a 5-day moving-block bootstrap by calendar day (2,000 draws), blocks
-resampled within sampling stratum and month, drawn with P1's ``stats.bootstrap_counts_ex`` (one call per (stratum, month) group, the per-month totals
+one-sided 95%: the 5th percentile of a 5-day circular moving-block bootstrap (2,000 draws) over each (stratum, month)
+group's own sampled dates (``resample_group``; P1's calendar-day bootstrap would draw empty days; the per-month totals
 of each draw summed, so a draw is joint across months). Weighted counts never reach ``stats.wilson``.
 
 Standard library only.
@@ -171,16 +171,44 @@ def s_mantel_haenszel(group_totals: Sequence[Sequence[float]]) -> Optional[float
 
 
 # ------------------------------------------------------------------------------ bootstrap
+def resample_group(date_counts: Dict[str, Tuple[float, ...]], draws: int, seed: int,
+                   block_days: int = BLOCK_DAYS) -> List[Tuple[float, ...]]:
+    """Circular moving-block bootstrap over one group's OWN sampled dates (distinct, in calendar order), not over
+    calendar days: block length ``L = min(block_days, n)`` dates, ``ceil(n / L)`` blocks with uniform starts,
+    truncated to exactly ``n`` dates, so every draw keeps exactly ``n`` sampled dates and never draws an empty
+    day. A date drawn twice counts twice. Returns one summed counter tuple per draw."""
+    dates = sorted(date_counts)
+    n = len(dates)
+    if n == 0:
+        return []
+    width = len(date_counts[dates[0]])
+    length = min(block_days, n)
+    nblocks = -(-n // length)
+    rng = random.Random(seed)
+    out: List[Tuple[float, ...]] = []
+    for _ in range(draws):
+        picked: List[str] = []
+        for _b in range(nblocks):
+            start = rng.randrange(n)
+            picked.extend(dates[(start + k) % n] for k in range(length))
+        tot = [0.0] * width
+        for d in picked[:n]:
+            c = date_counts[d]
+            for i in range(width):
+                tot[i] += c[i]
+        out.append(tuple(tot))
+    return out
+
+
 def month_draws(evs: Sequence[Ev], draws: int, seed: int, block_days: int = BLOCK_DAYS) -> Dict[str, List[Tuple]]:
     """month -> one counter total per draw. Dates are resampled WITHIN sampling stratum (plan section 3): each
-    (stratum, month) group is block-resampled over its own calendar days by P1's ``bootstrap_counts_ex`` (a
-    group-specific seed, an identity statistic), so blocks never cross strata or months and every draw keeps each
-    stratum's date count and weighted total. A month's total is the sum over its strata."""
+    (stratum, month) group is resampled over its own sampled dates by ``resample_group`` (a group-specific seed),
+    so every draw keeps each stratum's date count. A month's total is the sum over its strata."""
     out: Dict[str, List[Tuple]] = {}
     cells = sorted({(e.stratum, e.month) for e in evs})
     for i, (stratum, m) in enumerate(cells):
         dc = by_date([e for e in evs if e.stratum == stratum and e.month == m])
-        vals, _ = stats.bootstrap_counts_ex(dc, lambda t: t, block_days, draws, seed + 1009 * (i + 1))
+        vals = resample_group(dc, draws, seed + 1009 * (i + 1), block_days)
         out[m] = vals if m not in out else [add(a, b) for a, b in zip(out[m], vals)]
     return out
 

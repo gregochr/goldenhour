@@ -176,6 +176,38 @@ class StratifiedBootstrapTest(unittest.TestCase):
         self.assertAlmostEqual(strat, 15 / 90.0, places=9)                      # the design fixes the Y:clear balance
         self.assertLess(pooled, 0.13)                                           # pooling spreads it wide
 
+    def test_noncontiguous_dates_never_lose_a_stratum(self):
+        """Codex's case: Y on 1 and 31 May, clear on 2-30 May."""
+        evs = [st.Ev("2026-05-01", 1.0, True, None, False, True, "Y"),
+               st.Ev("2026-05-31", 1.0, True, None, False, True, "Y")]
+        evs += [st.Ev("2026-05-%02d" % d, 5.0, False, None, False, True, "clear") for d in range(2, 31)]
+        draws = st.month_draws(evs, 2000, 11)["2026-05"]
+        self.assertEqual(sum(1 for t in draws if t[st.HIY] == 0), 0)
+        self.assertEqual({t[st.HIY] for t in draws}, {2.0})                     # always exactly 2 Y dates
+        self.assertEqual({round(t[st.HI] - t[st.HIY], 6) for t in draws}, {29 * 5.0})   # and 29 clear dates
+        self.assertGreater(st.bootstrap_lowers(evs, 300, 11)["matters"]["lower"], 0.0)
+
+    def test_date_count_fixed_for_random_noncontiguous_layouts(self):
+        import random
+        rng = random.Random(3)
+        for _ in range(10):
+            days = sorted(rng.sample(range(1, 29), rng.randint(1, 12)))
+            evs = [st.Ev("2026-06-%02d" % d, 2.0, True, None, False, True, "Y") for d in days]
+            for t in st.month_draws(evs, 50, rng.randint(1, 99))["2026-06"]:
+                self.assertEqual(t[st.HI], 2.0 * len(days))
+
+    def test_single_date_group_always_draws_that_date(self):
+        dc = {"2026-05-09": (1.0, 2.0)}
+        self.assertEqual(set(st.resample_group(dc, 30, 5)), {(1.0, 2.0)})
+
+    def test_resample_group_is_deterministic_and_counts_repeats(self):
+        dc = {"2026-05-%02d" % d: (float(d),) for d in (1, 4, 9, 20, 25, 30)}
+        a = st.resample_group(dc, 100, 42)
+        self.assertEqual(a, st.resample_group(dc, 100, 42))
+        self.assertNotEqual(a, st.resample_group(dc, 100, 43))
+        self.assertEqual(st.resample_group({}, 5, 1), [])
+        self.assertTrue(any(t[0] != sum(float(d) for d in (1, 4, 9, 20, 25, 30)) for t in a))   # repeats happen
+
     def test_strata_are_carried_from_the_fetch_list(self):
         r = sy.mk_rec(1, "2026-04-02", True, True)
         self.assertEqual(sz.ev_of(r).stratum, r.f.stratum)
