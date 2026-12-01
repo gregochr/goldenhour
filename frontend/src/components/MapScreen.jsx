@@ -39,6 +39,12 @@ const DEFAULT_TITLE = 'Map';
  * pane ({@code publishHeader}); the existing `WindowControl` is portalled into {@code windowSlot} (there is still one
  * control); Find, the origin chip and (tablet and desktop) the Ask field come from the shell as nodes; ✕ closes.
  *
+ * <p><b>On a phone</b> ({@code phone}, PT2) there is no tools row: row 1 is the title block (its facts line ends with
+ * {@code originFact}, the quiet "from Home ▾" button) and, top right, the action group ({@code origin}, which is then
+ * only the away-from-home ⌂ button, then {@code find} as an icon button, then ✕); row 2 is the window control. The
+ * DOM follows the tab order (title, origin, ⌂, Find, ✕, window control), which differs from the wider header's, so the
+ * phone branch is its own JSX and a laptop or tablet renders exactly what it always did.
+ *
  * <h2>Escape</h2>
  *
  * <p>Inner layers (the callout, a menu, a panel) close before the view does. The pane publishes its Escape ladder
@@ -56,13 +62,15 @@ const DEFAULT_TITLE = 'Map';
  * @param {?string} [props.note] a one-line dismissible note under the header
  * @param {function(): void} [props.onDismissNote]
  * @param {React.ReactNode} [props.find] the ⌕ Find control
- * @param {React.ReactNode} [props.origin] the origin chip
+ * @param {React.ReactNode} [props.origin] the origin chip (tablet and desktop); on a phone only the ⌂ button
+ * @param {React.ReactNode} [props.originFact] the phone's origin button, the last item of the facts line
+ * @param {boolean} [props.phone] draw the phone's header (no tools row)
  * @param {React.ReactNode} [props.ask] the Ask field (tablet and desktop)
  * @param {React.ReactNode} props.children the pane
  */
 export default function MapScreen({
   open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote = undefined,
-  find = null, origin = null, ask = null, children,
+  find = null, origin = null, originFact = null, phone = false, ask = null, children,
 }) {
   const titleId = useId();
   const rootRef = useRef(null);
@@ -178,6 +186,10 @@ export default function MapScreen({
       ),
     })),
   ].filter(Boolean);
+  const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
+  const windowSlotNode = (
+    <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
+  );
   return (
     <MapScreenContext.Provider value={value}>
       {/* The region is not itself interactive: the key handler only hears Escape from the controls inside it. */}
@@ -229,18 +241,32 @@ export default function MapScreen({
                   <span key={fact.key} data-testid={fact.testId} className={fact.className}>
                     {fact.content}
                     {/* Spoken separator: the facts are separated by a gap on screen, which a screen reader does not hear. */}
-                    {index < facts.length - 1 && <span className="sr-only">, </span>}
+                    {(index < facts.length - 1 || (phone && originFact)) && <span className="sr-only">, </span>}
                   </span>
                 ))}
+                {phone && originFact}
               </p>
             </div>
-            <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
-            <div className="wf-map-screen-tools">
-              {find}
-              {origin}
-              {ask}
-              <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />
-            </div>
+            {phone ? (
+              <>
+                <div className="wf-map-screen-actions" data-testid="map-screen-actions">
+                  {origin}
+                  {find}
+                  {closeButton}
+                </div>
+                {windowSlotNode}
+              </>
+            ) : (
+              <>
+                {windowSlotNode}
+                <div className="wf-map-screen-tools">
+                  {find}
+                  {origin}
+                  {ask}
+                  {closeButton}
+                </div>
+              </>
+            )}
           </div>
           {note && <ScreenNote text={note} onDismiss={() => { focusTitle(); onDismissNote?.(); }} />}
           <div className="wf-map-screen-body">{children}</div>
@@ -261,6 +287,8 @@ MapScreen.propTypes = {
   onDismissNote: PropTypes.func,
   find: PropTypes.node,
   origin: PropTypes.node,
+  originFact: PropTypes.node,
+  phone: PropTypes.bool,
   ask: PropTypes.node,
   children: PropTypes.node,
 };

@@ -980,3 +980,77 @@ describe('review round 1: focus, the address and the origin', () => {
     expect(screen.queryByTestId('map-screen-origin-home')).toBeNull();
   });
 });
+
+describe('the header on a phone (PT2)', () => {
+  const tabbable = () => Array.from(view().querySelectorAll(
+    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+  )).filter((node) => !node.hasAttribute('disabled') && !node.closest('[data-testid="map-pane-stub"]'));
+
+  it('has no tools row, and the title block and the action group share row 1', async () => {
+    mount({ width: 390 });
+    await openView();
+    expect(view().querySelector('.wf-map-screen-tools')).toBeNull();
+    const actions = screen.getByTestId('map-screen-actions');
+    expect(actions.contains(screen.getByTestId('map-screen-find'))).toBe(true);
+    expect(actions.contains(screen.getByTestId('map-screen-close'))).toBe(true);
+    expect(screen.getByTestId('map-screen-header').children).toHaveLength(3);
+  });
+
+  it('tabs title, origin, Find, close, then the window control', async () => {
+    mount({ width: 390 });
+    await openView();
+    const order = tabbable().map((node) => node.getAttribute('data-testid'));
+    expect(order).toEqual(['map-screen-origin', 'map-screen-find', 'map-screen-close', 'stub-window-control']);
+    // The title block (title, then facts with the origin) comes before the actions in the document.
+    const origin = screen.getByTestId('map-screen-origin');
+    expect(screen.getByTestId('map-screen-title').compareDocumentPosition(origin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('map-screen-facts').contains(origin)).toBe(true);
+  });
+
+  it('draws the origin as a named quiet button that opens Find', async () => {
+    mount({ width: 390 });
+    await openView();
+    const origin = screen.getByTestId('map-screen-origin');
+    expect(origin.tagName).toBe('BUTTON');
+    expect(origin).toHaveAccessibleName('Plan from: Home, Newcastle. Change');
+    expect(origin).toHaveTextContent('from Home');
+    expect(screen.getByTestId('map-screen-find')).toHaveAccessibleName('Find');
+    expect(screen.getByTestId('map-screen-find')).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K');
+    expect(screen.queryByTestId('plan-search-panel')).toBeNull();
+    await act(async () => { fireEvent.click(origin); });
+    expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
+  });
+
+  it('names an away origin, and puts the home button in the action group before Find', async () => {
+    const setOrigin = vi.fn();
+    mount({
+      width: 390,
+      ctx: { origin: { id: 'lakes', name: 'Lake District', baseName: 'Keswick' }, setOrigin },
+    });
+    await openView();
+    expect(screen.getByTestId('map-screen-origin')).toHaveAccessibleName('Plan from: Keswick. Change');
+    expect(screen.getByTestId('map-screen-origin')).toHaveTextContent('from Keswick');
+    const order = tabbable().map((node) => node.getAttribute('data-testid'));
+    expect(order).toEqual([
+      'map-screen-origin', 'map-screen-origin-home', 'map-screen-find', 'map-screen-close', 'stub-window-control',
+    ]);
+    await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin-home')); });
+    expect(setOrigin).toHaveBeenCalledExactlyOnceWith(null);
+    expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+  });
+
+  it('draws no Ask field in the header on a phone (the peek sheet owns Ask)', async () => {
+    mount({ width: 390 });
+    await openView();
+    expect(screen.getByTestId('map-screen-header').querySelector('.wf-askf')).toBeNull();
+  });
+
+  it('leaves a tablet exactly as it was: the tools row, the text chip and the Find word', async () => {
+    mount({ width: 800 });
+    await openView();
+    expect(view().querySelector('.wf-map-screen-tools')).not.toBeNull();
+    expect(screen.queryByTestId('map-screen-actions')).toBeNull();
+    expect(screen.getByTestId('map-screen-origin').tagName).toBe('SPAN');
+    expect(screen.getByTestId('map-screen-find')).toHaveTextContent('Find');
+  });
+});

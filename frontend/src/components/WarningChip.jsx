@@ -22,16 +22,24 @@ import {
  * @param {object} props
  * @param {object} props.warning a served {@code WarningDto}
  * @param {?string} [props.href] the Met Office page the chip links to
+ * @param {boolean} [props.compact] print the card marker's short words ({@code Yellow rain}) instead of the full label
+ *        ({@code Yellow warning of rain}); the full label stays in the spoken name (the phone's map row, PT1)
  */
-export default function WarningChip({ warning, href = null }) {
+export default function WarningChip({ warning, href = null, compact = false }) {
   const label = warningLabel(warning);
   if (label == null) return null;
+  const short = compact ? cardMarker([warning])?.text : null;
   const updated = warning.updated === true;
   const classes = `inline-flex flex-wrap items-baseline gap-x-1.5 rounded px-1.5 py-0.5 font-mono text-meta `
     + `font-semibold leading-tight no-underline ${levelClasses(warning.level)}`;
   const body = (
     <>
-      <span>{label}</span>
+      {short ? (
+        <>
+          <span aria-hidden="true">{short}</span>
+          <span className="sr-only">{label}</span>
+        </>
+      ) : <span>{label}</span>}
       {updated && <span className="sr-only">, Updated</span>}
     </>
   );
@@ -74,6 +82,7 @@ WarningChip.propTypes = {
     updated: PropTypes.bool,
   }).isRequired,
   href: PropTypes.string,
+  compact: PropTypes.bool,
 };
 
 /**
