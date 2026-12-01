@@ -168,7 +168,7 @@ aurora alert, a quiet day, a watched date), so every rating in the shots is illu
 beside it in `mock-data.mjs` and `mock-topics.mjs`. It needs `cwebp` (libwebp), found at `$CWEBP` (an absolute path) or `/opt/homebrew/bin`, `/usr/local/bin` or `/usr/bin`; run `node scripts/guide-shots/capture.mjs
 name` for one shot. An annotated figure (`.anno`) is cropped by the script but pinned in `guide.css`: after a retake,
 check each numbered pin still sits on the element its key names and move it by its `xy-` class. The script is not
-part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges.
+part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges. `landing/map-phone.webp` (the home page's map phone) is a production capture and the script never retakes it.
 
 ## A note on the skin
 
