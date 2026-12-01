@@ -463,7 +463,9 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('window-first-tickline')).toBeNull();
       expect(screen.queryByTestId('window-first-origin-chip')).toBeNull();
       expect(screen.getByTestId('map-screen-find')).toBeInTheDocument();
-      expect(screen.getByTestId('map-screen-origin')).toHaveTextContent('Home · Newcastle');
+      // On a phone the origin is the quiet "from Home" button in the facts line (PT2), named in full.
+      expect(screen.getByTestId('map-screen-origin')).toHaveTextContent('from Home');
+      expect(screen.getByTestId('map-screen-origin')).toHaveAccessibleName('Plan from: Home, Newcastle. Change');
     });
 
     it('draws the red nudge row on the Map tab with no postcode', () => {

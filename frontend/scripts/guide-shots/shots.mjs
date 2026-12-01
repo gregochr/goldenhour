@@ -80,7 +80,8 @@ export const SHOTS = {
   },
   async 'map-phone'(ctx) {
     const page = await std(ctx, { w: 390, h: 844 });
-    await openCard(page, 'Tomorrow sunset');
+    // The backend's real T+1 sunset carries the seeded Yellow rain warning, so the shot names that weekday.
+    await openCard(page, `${weekdayAhead(1)} sunset`);
     await page.waitForTimeout(9000);
     await ctx.save(page, 'map-phone', { x: 0, y: 0, width: 390, height: 844 });
   },

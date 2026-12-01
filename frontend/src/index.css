@@ -15600,9 +15600,10 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
     padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   }
   /* The window control keeps the 8px inset it had as the map's own top chrome (its pill is measured against it). */
-  .wf-map-screen-head { padding: 6px 8px; }
-  .wf-map-screen-window { flex: 1 1 100%; order: 3; }
-  .wf-map-screen-tools .wf-askf { width: 34px; padding: 0; justify-content: center; }
+  .wf-map-screen-head { padding: 6px 8px; align-items: flex-start; }
+  .wf-map-screen-window { flex: 1 1 100%; }
+  /* Row 1's right edge (PT2): ⌂ when away, ⌕ Find, ✕ — top-aligned with the title, 44px targets, no tools row. */
+  .wf-map-screen-actions { display: flex; flex: none; align-items: flex-start; gap: 4px; }
 }
 
 /* The lens note above the map frame: what a door narrowed the field to, and the one control that lifts it. */
