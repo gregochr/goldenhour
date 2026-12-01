@@ -254,14 +254,14 @@ describe('MapView inside the map view: what it publishes', () => {
   it('names the window on screen and states its served fields, from the Plan card', async () => {
     await renderTab();
     expect(header).toHaveBeenLastCalledWith({
-      title: expect.stringMatching(/sunset/i), verdictLabel: 'Worth it', bestRating: 5, confidence: 'high', light: null,
+      title: expect.stringMatching(/sunset/i), verdictLabel: 'Worth it', best: null, confidence: 'high', light: null,
     });
   });
 
   it('states nothing about a window the Plan has no card for', async () => {
     await renderTab({ windowCardsByKey: new Map() });
     expect(header).toHaveBeenLastCalledWith({
-      title: expect.stringMatching(/sunset/i), verdictLabel: null, bestRating: null, confidence: null, light: null,
+      title: expect.stringMatching(/sunset/i), verdictLabel: null, best: null, confidence: null, light: null,
     });
   });
 
@@ -276,8 +276,9 @@ describe('MapView inside the map view: what it publishes', () => {
       row(1, 'Near', ['15:30', '16:12'], ['16:12', '16:50']),
       row(2, 'Other', ['15:40', '16:22'], ['16:22', '17:00']),
     ]);
-    const expected = (id, name) => ({
+    const expected = (id, name, atBest = false) => ({
       place: name,
+      atBest,
       windows: lightWindows(lookupForWindow(scoreIndex, id, name, TODAY, 'SUNSET'), 'SUNSET')
         .map(({ label, range }) => ({ label, range })),
     });
@@ -297,12 +298,12 @@ describe('MapView inside the map view: what it publishes', () => {
 
     it('is the header card\'s best reachable place when none is selected', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }) });
-      expect(header.mock.lastCall[0].light).toEqual(expected(2, 'Other'));
+      expect(header.mock.lastCall[0].light).toEqual(expected(2, 'Other', true));
     });
 
     it('finds the best reachable place by name when its id is missing', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationName: 'Other' }) });
-      expect(header.mock.lastCall[0].light).toEqual(expected(2, 'Other'));
+      expect(header.mock.lastCall[0].light).toEqual(expected(2, 'Other', true));
     });
 
     it('is omitted when neither a selected place nor a best reachable place exists', async () => {
@@ -331,6 +332,64 @@ describe('MapView inside the map view: what it publishes', () => {
     it('is omitted with no score index at all', async () => {
       await renderTab({ windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }) });
       expect(header.mock.lastCall[0].light).toBeNull();
+    });
+  });
+
+  describe('the best fact (map-header-best-plan.md): the Plan card\'s own Best line, never the window-wide bestRating', () => {
+    const cardWith = (extra) => new Map([[SUNSET_CARD.key, { ...SUNSET_CARD, bestRating: 5, ...extra }]]);
+    const pick = { locationId: 2, locationName: 'Other', rating: 4, regionName: 'North East', driveMinutes: 30 };
+
+    it('names the best place within reach with its own star, not the window\'s 5', async () => {
+      await renderTab({ windowCardsByKey: cardWith({ bestReach: pick }) });
+      const { best } = header.mock.lastCall[0];
+      expect(best).toMatchObject({ rating: 4, text: 'Other', withheld: false, within: null });
+      expect(best.spoken).toMatch(/^best Other, 4 stars/);
+    });
+
+    it('adds the reach tier only with a measured drive and a finite tier', async () => {
+      await renderTab({ windowCardsByKey: cardWith({ bestReach: pick, reachMeasured: true, reachLimitMinutes: 45 }) });
+      expect(header.mock.lastCall[0].best).toMatchObject({ within: '45 min' });
+      expect(header.mock.lastCall[0].best.spoken).toMatch(/, within 45 min$/);
+      cleanup();
+      await renderTab({ windowCardsByKey: cardWith({ bestReach: pick, reachMeasured: true, reachLimitMinutes: null }) });
+      expect(header.mock.lastCall[0].best.within).toBeNull();
+      cleanup();
+      await renderTab({ windowCardsByKey: cardWith({ bestReach: pick, reachMeasured: false, reachLimitMinutes: 45 }) });
+      expect(header.mock.lastCall[0].best.within).toBeNull();
+    });
+
+    it('says no clear pick where the guard withheld a name', async () => {
+      await renderTab({ windowCardsByKey: cardWith({ bestReach: null, bestReachWithheld: true }) });
+      expect(header.mock.lastCall[0].best).toMatchObject({ rating: null, text: 'no clear pick', withheld: true });
+    });
+
+    it('publishes no best for beyond reach, nothing in reach, a Lite reader with no place, or a card with no pick', async () => {
+      await renderTab({ windowCardsByKey: cardWith({ bestReach: null, reachMeasured: true, reachLimitMinutes: 45 }) });
+      expect(header.mock.lastCall[0].best).toBeNull();
+      cleanup();
+      await renderTab({ windowCardsByKey: cardWith({ bestReach: null, picksScoped: true, pool: [] }) });
+      expect(header.mock.lastCall[0].best).toBeNull();
+    });
+
+    it('publishes nothing for a night window or a past one', async () => {
+      await renderTab({ autoEventType: 'ASTRO', windowCardsByKey: cardWith({ bestReach: pick }) });
+      expect(header.mock.lastCall[0].best).toBeNull();
+    });
+
+    it('does not republish on a re-render with the same best', async () => {
+      const cards = cardWith({ bestReach: pick });
+      const { rerender } = await renderTab({ windowCardsByKey: cards });
+      const calls = header.mock.calls.length;
+      const element = (
+        <ViewContext slot={null} open>
+          <MapView
+            locations={[NEAR, OTHER]} date={TODAY} autoEventType="SUNSET" forecastDates={[TODAY]} heat={HEAT}
+            windowCardsByKey={new Map([[SUNSET_CARD.key, { ...cards.get(SUNSET_CARD.key) }]])}
+          />
+        </ViewContext>
+      );
+      await act(async () => { rerender(element); });
+      expect(header.mock.calls.length).toBe(calls);
     });
   });
 

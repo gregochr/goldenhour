@@ -58,6 +58,17 @@ vi.setConfig({ testTimeout: 30000 });
 
 const mounts = { count: 0, unmounts: 0 };
 
+/** The best star the stub publishes is 4★ while the window's own best would be 5★: the header must read the former. */
+const BEST_NAMED = {
+  rating: 4, text: 'Sycamore Gap', withheld: false, within: '45 min', spoken: 'best Sycamore Gap, 4 stars, within 45 min',
+};
+const LIGHT_WINDOWS = [{ label: 'blue', range: '07:11–07:53' }, { label: 'golden', range: '07:54–08:36' }];
+/** What the stub publishes this test; reset in `beforeEach`. */
+const published = {
+  best: BEST_NAMED,
+  light: { place: 'Haweswater', atBest: false, windows: LIGHT_WINDOWS },
+};
+
 /** What `MapView` does with the view's context, reduced to its observable parts. */
 function StubPane() {
   const mapScreen = useMapScreen();
@@ -72,9 +83,9 @@ function StubPane() {
     mapScreen?.publishHeader({
       title: 'Tonight Sunset',
       verdictLabel: 'Worth it',
-      bestRating: 5,
+      best: published.best,
       confidence: 'HIGH',
-      light: { place: 'Haweswater', windows: [{ label: 'blue', range: '07:11–07:53' }, { label: 'golden', range: '07:54–08:36' }] },
+      light: published.light,
     });
     mapScreen?.publishRoute({ date: TODAY, eventType: 'SUNSET', locationId: 5 });
   }, [mapScreen]);
@@ -155,6 +166,8 @@ beforeEach(() => {
   mounts.count = 0;
   mounts.unmounts = 0;
   seen.search = null;
+  published.best = BEST_NAMED;
+  published.light = { place: 'Haweswater', atBest: false, windows: LIGHT_WINDOWS };
 });
 
 afterEach(() => {
@@ -222,6 +235,49 @@ describe('opening the view', () => {
     expect(screen.getByTestId('window-first-shell').contains(view())).toBe(true);
   });
 
+  it('names no place on the light when it is the best place\'s', async () => {
+    published.light = { place: 'Sycamore Gap', atBest: true, windows: LIGHT_WINDOWS };
+    mount();
+    await openView();
+    expect(screen.queryByTestId('map-screen-light-place')).toBeNull();
+    expect(screen.getByTestId('map-screen-light-blue')).toHaveTextContent('blue 07:11–07:53');
+    expect(screen.getByTestId('map-screen-facts').querySelector('.sr-only')?.textContent).not.toMatch(/ at /);
+  });
+
+  it('says "no clear pick" in the muted class for a withheld best, with no star', async () => {
+    published.best = {
+      rating: null, text: 'no clear pick', withheld: true, within: null, spoken: 'Best, no clear pick: the top rating here is well above the places around it',
+    };
+    mount();
+    await openView();
+    const best = screen.getByTestId('map-screen-best');
+    expect(best).toHaveTextContent('no clear pick');
+    expect(best).not.toHaveTextContent('★');
+    expect(best).toHaveClass('wf-map-screen-best-withheld');
+  });
+
+  it('states no best fact when none is published, and no reach clause without a tier (Lite)', async () => {
+    published.best = null;
+    mount();
+    await openView();
+    expect(screen.queryByTestId('map-screen-best')).toBeNull();
+  });
+
+  it('a Lite reader\'s best names their own sub-region place with no reach clause', async () => {
+    published.best = {
+      rating: 3, text: 'Bamburgh', withheld: false, within: null, spoken: 'best Bamburgh, 3 stars',
+    };
+    mount();
+    await openView();
+    expect(screen.getByTestId('map-screen-best').querySelector('[aria-hidden="true"]').textContent).toBe('3★ Bamburgh');
+  });
+
+  it('draws the best fact on a phone too', async () => {
+    mount({ width: 375 });
+    await openView();
+    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('4★ Sycamore Gap within 45 min');
+  });
+
   it('puts initial focus on the title, which carries tabIndex -1', async () => {
     mount();
     await openView();
@@ -235,14 +291,20 @@ describe('opening the view', () => {
     await openView();
     expect(screen.getByTestId('map-screen-title')).toHaveTextContent('Tonight Sunset');
     expect(screen.getByTestId('map-screen-verdict')).toHaveTextContent('Worth it');
-    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('5★');
+    // The best fact is the best place within reach (4★, named), not the window's 5★.
+    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('4★ Sycamore Gap within 45 min');
+    expect(screen.getByTestId('map-screen-best')).not.toHaveTextContent('5★');
+    expect(screen.getByTestId('map-screen-best').querySelector('.sr-only')).toHaveTextContent('best Sycamore Gap, 4 stars');
     expect(screen.getByTestId('map-screen-confidence')).toHaveTextContent('high confidence');
     // The window's light, from the served score row: golden in the golden colour's class, blue in the facts' own ink.
     expect(screen.getByTestId('map-screen-light-blue')).toHaveTextContent('blue 07:11–07:53');
     expect(screen.getByTestId('map-screen-light-golden')).toHaveTextContent('golden 07:54–08:36');
     expect(screen.getByTestId('map-screen-light-golden')).toHaveClass('wf-map-screen-golden');
-    // Spoken: each light fact names the place, and the facts are separated by a spoken comma (the gap is not heard).
-    expect(screen.getByTestId('map-screen-light-blue').querySelector('.sr-only')).toHaveTextContent('at Haweswater');
+    // A light at a place other than the best names it, visibly, right before the blue fact; no light fact carries a hidden clause.
+    expect(screen.getByTestId('map-screen-light-place')).toHaveTextContent('at Haweswater');
+    expect(screen.getByTestId('map-screen-light-place').nextElementSibling).toBe(screen.getByTestId('map-screen-light-blue'));
+    expect(screen.getByTestId('map-screen-light-blue').textContent).not.toMatch(/ at /);
+    // The facts are separated by a spoken comma (the gap is not heard).
     expect(screen.getByTestId('map-screen-verdict').querySelector('.sr-only')).toHaveTextContent(',');
     expect(screen.getByTestId('map-screen-light-golden').textContent).not.toMatch(/,\s*$/);
     expect(screen.getByTestId('map-screen-light-blue')).not.toHaveClass('wf-map-screen-golden');

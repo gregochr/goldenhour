@@ -15540,6 +15540,8 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-map-screen-facts:empty { display: none; }
 /* The window's golden hour in the golden colour (screen-spec.md D4); the blue hour stays in the facts' own ink. */
 .wf-map-screen-golden { color: var(--color-verdict-marginal); }
+/* "no clear pick": the Best fact when the guard withheld a name, in the muted ink. */
+.wf-map-screen-best-withheld { color: var(--color-plex-text-muted); }
 .wf-map-screen-window { flex: 0 1 504px; min-width: 0; }
 .wf-map-screen-window:empty { display: none; }
 .wf-map-screen-tools {

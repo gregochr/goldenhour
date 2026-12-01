@@ -90,7 +90,7 @@ Each D below is one change. Files are starting points; the planner confirms them
 - Delete the separate **"The days ahead"** heading (`WindowFirstHeatStrip` `wf-hstrip-k`) and the `· forecast` suffix. The help `?` that sat on it moves next to the This week heading.
 
 ### 6.4 D4: the map view header carries the light; the motion
-- **Header:** ‹ · `SUNRISE Fri 27 · 07:54 GO` · `best 4★ within 45 min · blue 07:11 · golden 07:54–08:36` · › · ✕. Use served light times for that day (MastheadTickLine's source), never a client calculation.
+- **Header:** ‹ · `SUNRISE Fri 27 · 07:54 GO` · `best 4★ <place> within 45 min · blue 07:11 · golden 07:54–08:36` (the best place within reach, named, the Plan card's own Best line; `within …` only with a measured drive and a finite tier; "no clear pick" where none is named; a selected place's light is named `at <place>` before the blue fact) · › · ✕. Use served light times for that day (MastheadTickLine's source), never a client calculation.
 - **Masthead light times:** removed on phones; kept on desktop as today's, labelled `today`.
 - **Motion:** the card's thumbnail grows into the overlay (about 230 ms, ease-out), then the live map cross-fades in. Closing reverses it (about 180 ms) onto the card that opened it, and focus returns to that card. Use the View Transitions API where available; elsewhere, no animation. **Never animate the live Leaflet map. Never animate ‹ › stepping or a link-opened view.** Under reduced motion it's a 100–120 ms fade.
 
