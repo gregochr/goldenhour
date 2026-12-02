@@ -211,32 +211,22 @@ describe('alignedCount (collapse-and-topic-pips-plan.md §4)', () => {
 });
 
 describe('comingUpOpen (collapse-and-topic-pips-plan.md §5)', () => {
-  const view = (startDate, extra = {}) => ({ id: `e:${startDate}`, startDate, inNext4Days: false, ...extra });
-  const TODAY = '2026-11-03';
+  const view = (startDate) => ({ id: `e:${startDate}` });
 
   beforeEach(() => { sessionStorage.clear(); });
 
-  it('opens an entry tagged in the next four days whatever its start', () => {
-    expect(defaultEntryOpen(view('2027-02-01', { inNext4Days: true }), TODAY)).toBe(true);
-  });
-
-  it('opens an entry starting within 30 days, inclusive, and closes a later one', () => {
-    expect(defaultEntryOpen(view('2026-11-07'), TODAY)).toBe(true);
-    expect(defaultEntryOpen(view('2026-12-03'), TODAY)).toBe(true);
-    expect(defaultEntryOpen(view('2026-12-04'), TODAY)).toBe(false);
-    expect(defaultEntryOpen(view('2027-01-15'), TODAY)).toBe(false);
-  });
-
-  it('opens a run that started before today', () => {
-    expect(defaultEntryOpen(view('2026-10-30'), TODAY)).toBe(true);
+  it('opens only a watched entry by default (SB3: the 30-day rule is gone)', () => {
+    expect(defaultEntryOpen(true)).toBe(true);
+    expect(defaultEntryOpen(false)).toBe(false);
+    expect(defaultEntryOpen(undefined)).toBe(false);
   });
 
   it('lets the reader\'s press override the default either way', () => {
-    const later = view('2027-01-15');
-    const soon = view('2026-11-07');
-    expect(isEntryOpen(later, { [later.id]: true }, TODAY)).toBe(true);
-    expect(isEntryOpen(soon, { [soon.id]: false }, TODAY)).toBe(false);
-    expect(isEntryOpen(soon, {}, TODAY)).toBe(true);
+    const plain = view('2027-01-15');
+    expect(isEntryOpen(plain, {}, false)).toBe(false);
+    expect(isEntryOpen(plain, { [plain.id]: true }, false)).toBe(true);
+    expect(isEntryOpen(plain, {}, true)).toBe(true);
+    expect(isEntryOpen(plain, { [plain.id]: false }, true)).toBe(false);
   });
 
   it('round-trips the presses through sessionStorage', () => {

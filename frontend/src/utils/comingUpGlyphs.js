@@ -1,5 +1,5 @@
 /* One glyph per topic family, beside (never instead of) the colour swatch where a swatch element
-   exists — chips; the timeline card's colour is a border accent, no swatch.
+   exists — chips and coincidence lines; a row's colour is a left border accent, no swatch.
    The swatch carries the topic colour system, the glyph carries recognition. */
 export const FAMILY_GLYPHS = {
   coastal: '🌊', 'night-sky': '🌌', aurora: '🌌', 'sun-moon': '☀️',
@@ -7,8 +7,6 @@ export const FAMILY_GLYPHS = {
 };
 /* wire-type overrides within a family — the moon events read as moon, not sun */
 const TYPE_GLYPHS = { supermoon: '🌙', 'lunar-eclipse': '🌘' };
-export const entryGlyph = (entry) =>
-  TYPE_GLYPHS[entry?.type] ?? FAMILY_GLYPHS[entry?.family] ?? null;
 /* filter chips (utils/comingUpFeed.js chip ids); 'all' deliberately carries none */
 export const CHIP_GLYPHS = { coastal: '🌊', 'night-sky': '🌌', 'sun-moon': '☀️', 'air-dust': '🏜️' };
 

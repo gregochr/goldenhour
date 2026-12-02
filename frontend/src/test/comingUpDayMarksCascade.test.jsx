@@ -104,7 +104,7 @@ const entryWith = (dayChips) => ({
 });
 
 const draw = (dayChips) => render(
-  <WindowComingUpEntry entry={entryWith(dayChips)} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+  <WindowComingUpEntry entry={entryWith(dayChips)} open onGoToPlan={() => {}} onShowOnMap={() => {}} />,
 );
 const cs = (el) => window.getComputedStyle(el);
 

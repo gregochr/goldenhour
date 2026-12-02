@@ -21,7 +21,8 @@ import { warningOverlapsHorizon } from '../utils/warningLens.js';
  *
  * @param {object} props
  * @param {object} props.entry the entry view; {@code warning} is the polled warning, {@code action} the served door
- * @param {boolean} props.open whether the card is open
+ * @param {boolean} props.open whether the row is open
+ * @param {string} [props.panelId] the id of the element holding the full text, which the row's button controls
  * @param {Array<object>} [props.locations] the client roster, which names the places in the Includes line
  * @param {?function(object, (string|number|null)): void} [props.onShowWarningOnMap] opens the Map with this warning's
  *        places picked out (given the warning and a served region id or null); absent: no door
@@ -29,7 +30,8 @@ import { warningOverlapsHorizon } from '../utils/warningLens.js';
  * @param {function} props.onGoToPlan switches to the Plan tab; takes the door's date
  */
 export default function WindowComingUpWarning({
-  entry, open, onGoToPlan, locations = undefined, onShowWarningOnMap = undefined, todayStr = undefined,
+  entry, open, onGoToPlan, panelId = undefined, locations = undefined, onShowWarningOnMap = undefined,
+  todayStr = undefined,
 }) {
   const served = useWarnings();
   const { warning, action } = entry;
@@ -51,18 +53,21 @@ export default function WindowComingUpWarning({
           </span>
         )}
       </div>
-      {open && <WarningDetail warning={warning} locations={locations} showChip={false} placesDoor={placesDoor} />}
-      {open && <WarningAdviceLink />}
-      {open && planDoor && (
-        <button
-          type="button"
-          className="wf-cu-action self-start"
-          data-testid="coming-up-warning-plan-door"
-          onClick={() => onGoToPlan(action.date)}
-        >
-          {action.label}
-        </button>
-      )}
+      {/* The panel the row's button controls: the full text, only while the row is open. */}
+      <div id={panelId} hidden={!open} className="flex flex-col gap-1.5" data-testid="coming-up-warning-panel">
+        {open && <WarningDetail warning={warning} locations={locations} showChip={false} placesDoor={placesDoor} />}
+        {open && <WarningAdviceLink />}
+        {open && planDoor && (
+          <button
+            type="button"
+            className="wf-cu-action self-start"
+            data-testid="coming-up-warning-plan-door"
+            onClick={() => onGoToPlan(action.date)}
+          >
+            {action.label}
+          </button>
+        )}
+      </div>
       <WarningFooter
         showAttribution
         stale={false}
@@ -84,6 +89,7 @@ WindowComingUpWarning.propTypes = {
     }),
   }).isRequired,
   open: PropTypes.bool.isRequired,
+  panelId: PropTypes.string,
   onGoToPlan: PropTypes.func.isRequired,
   locations: PropTypes.arrayOf(PropTypes.object),
   onShowWarningOnMap: PropTypes.func,

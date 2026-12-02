@@ -40,6 +40,7 @@ const chipsFor = (entry, today = TODAY, forecastDates = null) => {
   render(
     <WindowComingUpEntry
       entry={buildEntryView(entry, today, null, forecastDates)}
+      open
       onGoToPlan={vi.fn()}
       onShowOnMap={vi.fn()}
     />,

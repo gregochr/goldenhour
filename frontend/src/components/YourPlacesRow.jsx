@@ -22,7 +22,7 @@ const QUIET_BELOW = 3;
 const PLACES_HINT = 'Bookmark places and watch dates to build your plan.';
 /** The Lite reader's upsell, one body covering places and dates (it replaces the two per-toggle teasers' separate words). */
 const PLACES_HINT_UPSELL_HEADING = 'Build your plan';
-const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas, and can watch dates known in advance. Places get a row of their own at the top of This week; a watched date moves to the top of Further ahead and, once it is forecast, becomes a lane on its day.';
+const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas, and can watch dates known in advance. Places get a row of their own at the top of This week; a watched date is marked in Further ahead and, once it is forecast, becomes a lane on its day.';
 
 /**
  * The row's order once its figures are in (screen-spec.md D2): best served rating first, then drive minutes (an area
@@ -68,7 +68,7 @@ function lineOf(row) {
  * Your places (find-and-favourites-plan.md F4, D3, D4; one-screen-plan.md D15; screen-spec.md D2): the reader's own
  * bookmarked areas and places as ONE horizontal row of one-line chips at the top of This week, a SEPARATE labelled
  * section above the forecast. It scrolls sideways (with scroll-snap on a phone). Places and areas only: a watched date
- * is never here (it is its day's lane in This week, or Watching at the top of Further ahead).
+ * is never here (it is its day's lane in This week, or a marked row in Further ahead).
  *
  * <p><b>The order</b> (a licensed client derivation, architecture-decisions.md "Backend-heavy"): best served rating
  * first, the figure the chip prints; ties by drive minutes, then by name (an area has no drive, so it sorts with a

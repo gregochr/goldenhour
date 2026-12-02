@@ -1,39 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { FAMILY_GLYPHS, CHIP_GLYPHS, entryGlyph, coincidenceLineGlyph } from '../utils/comingUpGlyphs.js';
+import { FAMILY_GLYPHS, CHIP_GLYPHS, coincidenceLineGlyph } from '../utils/comingUpGlyphs.js';
 import { FILTER_CHIPS } from '../utils/comingUpFeed.js';
-
-describe('comingUpGlyphs — entryGlyph', () => {
-  it.each([
-    ['coastal', '🌊'],
-    ['night-sky', '🌌'],
-    ['aurora', '🌌'],
-    ['sun-moon', '☀️'],
-    ['dust', '🏜️'],
-    ['air', '☁️'],
-    ['eclipse', '◐'],
-  ])('resolves the %s family to its glyph', (family, glyph) => {
-    expect(entryGlyph({ family, type: 'anything-not-overridden' })).toBe(glyph);
-  });
-
-  it('overrides the family glyph for a supermoon-typed entry, even under sun-moon', () => {
-    expect(entryGlyph({ family: 'sun-moon', type: 'supermoon' })).toBe('🌙');
-  });
-
-  it('overrides the family glyph for a lunar-eclipse-typed entry, even under eclipse', () => {
-    // The waning-crescent glyph, not the eclipse family's '◐' — the same override shape as
-    // supermoon, since a lunar eclipse's family is 'eclipse' but its own glyph reads as moon.
-    expect(entryGlyph({ family: 'eclipse', type: 'lunar-eclipse' })).toBe('🌘');
-  });
-
-  it('returns null for an unknown family and no type override', () => {
-    expect(entryGlyph({ family: 'not-a-real-family', type: 'not-a-real-type' })).toBeNull();
-  });
-
-  it('returns null for a nullish entry', () => {
-    expect(entryGlyph(null)).toBeNull();
-    expect(entryGlyph(undefined)).toBeNull();
-  });
-});
 
 describe('comingUpGlyphs — coincidenceLineGlyph (plan §4.5)', () => {
   it('resolves by the line\'s own served family, the same lookup as everywhere else', () => {

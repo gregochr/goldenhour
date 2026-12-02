@@ -64,32 +64,47 @@ export const SHOTS = {
   },
   async 'further-ahead-filters'(ctx) {
     const page = await std(ctx, { w: 800 });
-    const t = await box(page, 'coming-up-toggle-all');
-    const chips = await box(page, 'coming-up-chips');
-    // From just above Open all to just below the chip row; the key row that used to sit beside Open all is gone.
-    const height = Math.ceil(chips.y + chips.height + 12 - (t.y - 14));
+    const bar = await box(page, 'further-ahead-bar');
+    const rows = page.getByTestId('coming-up-row');
+    const third = await pageBox(rows.nth(2));
+    // From just above the sticky bar (the heading, with the filter chips right of it, no counts) to the foot of the third
+    // one-line row, so the shot shows the chips and what they filter.
+    const y = bar.y - 10;
+    const height = Math.ceil(third.y + third.height + 10 - y);
     console.log(`further-ahead-filters crop: 800 x ${height} css`);
-    await ctx.save(page, 'further-ahead-filters', { x: 0, y: t.y - 14, width: 800, height });
+    await ctx.save(page, 'further-ahead-filters', { x: 0, y, width: 800, height });
   },
   async 'shot-ahead'(ctx) {
     // The home page's Further ahead image (landing/shot-ahead.webp, not under guide/shots): 1080 x 980 px at 2x, the
-    // heading, the Open all / filter chips row and the first December entries, every card folded.
-    const page = await std(ctx, { w: 640, h: 900 });
-    // Fold every open card first, so the frame shows several December entries rather than one tall one.
-    const toggles = page.getByTestId('coming-up-toggle');
-    for (let i = 0; i < await toggles.count(); i += 1) {
-      if ((await toggles.nth(i).getAttribute('aria-expanded')) === 'true') await toggles.nth(i).click();
-    }
-    await page.waitForTimeout(600);
+    // sticky bar (heading and filter chips) and the first December entries as one-line rows, every row closed.
+    const page = await std(ctx, { w: 920, h: 900 });
     const h = await box(page, 'further-ahead-heading');
     const sec = await box(page, 'further-ahead');
     console.log(`shot-ahead: section x ${sec.x} w ${sec.width}, heading y ${h.y}`);
-    await ctx.save(page, 'shot-ahead', { x: Math.max(0, sec.x - 19), y: h.y - 19, width: sec.width + 38, height: Math.round((sec.width + 38) * 980 / 1080) }, { file: 'shot-ahead.webp', size: [1080, 980] });
+    // From just above the heading to just below the last row, so no footer strip shows; scaled to 1080 px wide (the page's
+    // width attribute), with the height that keeps the crop's proportions (printed here, for the height attribute).
+    const rows = page.getByTestId('coming-up-row');
+    const last = await pageBox(rows.nth((await rows.count()) - 1));
+    const y = h.y - 19;
+    const clip = { x: Math.max(0, sec.x - 19), y, width: sec.width + 38, height: Math.ceil(last.y + last.height + 19 - y) };
+    const size = [1080, Math.round((clip.height * 1080) / clip.width)];
+    console.log(`shot-ahead: ${size[0]} x ${size[1]} px`);
+    await ctx.save(page, 'shot-ahead', clip, { file: 'shot-ahead.webp', size });
   },
   async 'further-ahead-list'(ctx) {
-    const page = await std(ctx, { w: 800 });
-    const t = await pageBox(page.getByText('Spring tide run').first());
-    await ctx.save(page, 'further-ahead-list', { x: 0, y: t.y - 22, width: 600, height: 412 });
+    // The seeded almanac's tide run has no difference from an average tide worth showing: give the opened run a realistic one.
+    const page = await std(ctx, { w: 760, extra: { '/almanac': realisticDelta } });
+    // Rows start closed. Open the first tide run, so the shot shows a one-line row beside an opened one: the countdown and
+    // the sentence, the facts line, the day buttons with their caption, and Watch this date.
+    const tide = page.getByTestId('coming-up-entry').filter({ hasText: 'Spring tide run' }).first();
+    await tide.getByTestId('coming-up-row').click();
+    await page.waitForTimeout(500);
+    const t = await pageBox(tide);
+    const rows = page.getByTestId('coming-up-row');
+    const after = await pageBox(rows.nth(3));
+    const height = Math.ceil(after.y + after.height + 12 - (t.y - 22));
+    console.log(`further-ahead-list crop: 760 x ${height} css`);
+    await ctx.save(page, 'further-ahead-list', { x: 0, y: t.y - 22, width: 760, height });
   },
 
   async 'this-week-phone'(ctx) {
@@ -168,11 +183,44 @@ export const SHOTS = {
   },
   async 'further-ahead-tide'(ctx) {
     const page = await std(ctx, { w: 880, h: 900, extra: { '/almanac': bigTideRun(ctx.M) } });
-    const r = await box(page, 'coming-up-rail');
-    const end = await pageBox(page.getByText('no forecast for these days yet').first());
-    const height = Math.ceil(end.y + end.height + 14 - (r.y - 7.5));
-    // Padded above so the first two pins sit in the margin, clear of the tags and the prose.
-    await ctx.save(page, 'further-ahead-tide', { x: r.x - 2, y: r.y - 7.5, width: 800, height }, { pad: { top: 50 } });
+    // The spring tide period (BIGGEST UNTIL 22 Jan) opened by its own row, as a reader opens it.
+    const run = page.getByTestId('coming-up-entry').filter({ hasText: 'Biggest until 22 Jan' }).first();
+    await run.getByTestId('coming-up-row').click();
+    await page.waitForTimeout(500);
+    const r = await pageBox(run);
+    // A little air above the row for the first two pins, and a left margin for the line pins; the clip is the entry's own
+    // width plus its borders, so neither side is cut.
+    const pad = { top: 30, left: 30 };
+    const clip = { x: r.x - 2, y: r.y - 4, width: Math.ceil(r.width + 4), height: Math.ceil(r.height + 8) };
+    const total = { w: clip.width + pad.left, h: clip.height + pad.top };
+    // The pin positions the guide's figure uses are printed as the CSS class names guide.css needs, measured from the
+    // elements themselves (percentages of the saved image), never guessed.
+    const box2 = async (loc) => {
+      const b = await pageBox(loc);
+      return { l: b.x - clip.x + pad.left, t: b.y - clip.y + pad.top, w: b.width, h: b.height };
+    };
+    const cls = (n, x, y) => {
+      const f = (v) => v.toFixed(1).replace('.', '_').replace(/_0$/, '');
+      console.log(`further-ahead-tide pin ${n}: xy-${f((x / total.w) * 100)}-${f((y / total.h) * 100)}`);
+    };
+    const sup = await box2(run.getByTestId('coming-up-superlative'));
+    const met = await box2(run.getByTestId('coming-up-metric'));
+    const cd = await box2(run.getByTestId('coming-up-countdown'));
+    const dl = await box2(run.getByTestId('coming-up-tide-delta'));
+    const sunset = await box2(run.getByTestId('coming-up-fact').nth(2));
+    const chips = await box2(run.getByTestId('coming-up-day-chips'));
+    const peak = await box2(run.locator('[data-testid="coming-up-day-chip"][data-peak="true"]'));
+    const cap = await box2(run.getByTestId('coming-up-day-chips-note'));
+    cls(1, sup.l + sup.w / 2, 15);
+    cls(2, met.l + met.w / 2, 15);
+    cls(3, 15, cd.t + cd.h / 2);
+    cls(4, 15, dl.t + dl.h / 2);
+    cls(5, sunset.l + sunset.w + 16, sunset.t + sunset.h / 2);
+    cls(6, 15, chips.t + chips.h / 2);
+    cls(7, peak.l + peak.w / 2, peak.t + peak.h + 12);
+    cls(8, cap.l + cap.w + 18, cap.t + cap.h / 2);
+    console.log(`further-ahead-tide: image ${total.w} x ${total.h} css`);
+    await ctx.save(page, 'further-ahead-tide', clip, { pad });
   },
   async 'this-week-warning'(ctx) {
     const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
@@ -318,12 +366,10 @@ function bigTideRun(M) {
     const peak = first + 2;
     const last = first + 4;
     const ranges = [3.8, 4.0, 4.1, 4.0, 3.8];
-    const percentiles = [43, 35, 33, 35, 43];
     const run = {
       ...tpl, id: `spring-tide:${M.dayIso(first)}:${M.dayIso(last)}`, startDate: M.dayIso(first), endDate: M.dayIso(last),
-      superlative: 'Biggest until 22 Jan', metric: '4.1 m', rangeAverageMetres: 3.5,
+      superlative: 'Biggest until 22 Jan', metric: '4.1 m',
       tide: { range: 4.1, delta: 0.6, phase: 'HW' },
-      aside: 'The other 4 runs in this window ranged 4.0–5.4 m.',
       facts: [
         { segments: [{ text: 'range ', tone: 'base' }, { text: '4.1 m', tone: 'strong' }, { text: " at St. Mary's Lighthouse", tone: 'base' }] },
         { segments: [{ text: `sunrise${nbsp}· no high water within an hour${nbsp}· nearest HW${nbsp}03:57, 3h32${nbsp}before${nbsp}· ${M.dayDow(last)}`, tone: 'base' }] },
@@ -331,12 +377,19 @@ function bigTideRun(M) {
       ],
       action: { label: `Show coastal spots for ${M.dayShort(peak)} →`, kind: 'coastal-spots', date: M.dayIso(peak) },
       dayRanges: ranges.map((rangeMetres, i) => ({
-        date: M.dayIso(first + i), rangeMetres, peak: first + i === peak, rangePercentile: percentiles[i],
+        date: M.dayIso(first + i), rangeMetres, peak: first + i === peak,
       })),
     };
     a.entries = a.entries.map((e) => (e === tpl ? run : e));
     return a;
   };
+}
+
+/** Gives the first tide run in the seeded almanac a plausible, positive `+0.9 m vs avg`, for the shot that opens it. */
+function realisticDelta(a) {
+  const run = a.entries.find((e) => e.type === 'spring-tide' && e.tide);
+  if (run) run.tide = { ...run.tide, delta: 0.9 };
+  return a;
 }
 
 /** Opens a heat card's map by its accessible name (the card's own button is under a canvas, so it is dispatched). */
