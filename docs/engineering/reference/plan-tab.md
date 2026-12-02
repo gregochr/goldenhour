@@ -240,10 +240,10 @@ The "Next four days" block moved from the top of **Coming up** to **At a Glance*
 - **The cards beside the lanes** (same plan): the best-location name is mono 10.5px, 400, secondary ink; in the desktop/tablet card rows only, an empty slot (`.wf-hgap`, ink stays secondary) and the away card ("Not forecast") are slim (`align-self: start`, no stretch; the away card hides its sun chip there, keeping the phone's), except that the away card is slim only when its whole row has no rated card: beside a rated card (`.wf-hcards:has(> .wf-hc:not(.wf-hc-away))`) it stretches to that card's height, content at the top, and **an away card mounts no heat-map canvas in either layout** with the measuring gate (`measureKey`, `enabled`) skipping away cards, or an away card in the first column would leave every heat map blank. On the phone an empty slot (the morning that has gone, the evening past the end of the forecast, and the silent no-copy cell: all the same `renderEmpty` element, a direct child of `.wf-hstrip`) keeps the grid stretch but drops its 110px minimum (`.wf-hstrip > .wf-hgap` in the phone block), so it takes its partner card's height instead of forcing the row to 110px.
 - **Accessibility**: a lane is an `<li>` holding a `<button>` whose name is built from content (no `aria-label`): visible name and detail, then `sr-only` peak day, the detail's day (multi-day lanes), the span, "began earlier" / "continues after <day>" and the destination. The swatch and PEAK tag are `aria-hidden`. A lane-free day renders nothing on the phone. The separator rule lives in `WindowGlanceLanes`'s class doc (moved verbatim from `WindowGlanceDayTopics`, itself from `WindowComingUpFourDays`; the code comments that cite it point there).
 - **Met Office warnings (weather-warnings-plan.md W3)**: `WindowGlanceLanes` draws the **warning lanes first** in the stack (grid rows 1 to k, then the source line, topic lanes shifted down; unchanged when no warning applies), a Plan window card wears a **text marker** in its top row and names every warning in its spoken sentence, and the Map's warning chip expands to the full warning (`WindowWarningsBody`, `map-tab.md`) with the likelihood and impact matrix. Matched against the polled warnings list per card, never a stored row; a warning never changes a rating or verdict. Full rules in `reference/weather-warnings.md` ("The client, W3").
-- **The footer** of Further ahead (`FOOTER` in `utils/comingUpFeed.js`) says weather-driven topics "appear only under the next four days in This week".
+- **The footer** of Further ahead (`FOOTER`) was removed on 2026-12-02 (FT1, with the kind tag and the fixed / could still move legend): it restated the "dates known in advance" subtitle. This week's solid and dashed lanes and their `?` keep the distinction.
 - Tests: `WindowGlanceLanes.test.jsx`, `glanceLanesCss.test.js`, `buildGlanceLanes` in `fourDayTiles.test.js`, the lanes block in `WindowFirstHeatStrip.test.jsx`, `WindowFirstShellGlanceTopics.test.jsx` (graduation, the lane routes, the jump) and the focus-request block in `FurtherAhead.test.jsx`.
 
-**"In next 4 days" tag (coming-up-glance-plan T2, 2026-10-24)**: `buildEntryView` sets `inNext4Days` (`startDate <= lastPlanDateStr(today) && endDate >= today`, over the entry's own union dates), and `WindowComingUpEntry` renders `coming-up-tag-next4` after the kind tag. Phone only (`max-width: 639px`): the title takes its own line and the tags wrap underneath. Near-term entries are served: Coming up keeps every event that has not ended, including one wholly inside the four days, so the tag and a `now`/`tomorrow` countdown are normal (`coming-up-near-term-plan.md`).
+**"In next 4 days" tag (coming-up-glance-plan T2, 2026-10-24)**: `buildEntryView` sets `inNext4Days` (`startDate <= lastPlanDateStr(today) && endDate >= today`, over the entry's own union dates), and `WindowComingUpEntry` renders `coming-up-tag-next4` after the NEW flag (the kind tag it once followed was retired in FT1, 2026-12-02). Phone only (`max-width: 639px`): the title takes its own line and the tags wrap underneath. Near-term entries are served: Coming up keeps every event that has not ended, including one wholly inside the four days, so the tag and a `now`/`tomorrow` countdown are normal (`coming-up-near-term-plan.md`).
 
 ## Further ahead and Your places on the one screen (one-screen-plan.md O2, 2026-11-24)
 
@@ -348,3 +348,37 @@ The empty-pool "in reach" words (`nothing in reach`, `Nothing within reach for t
 **Coming up carries Met Office warning entries (W3b).** Warnings that reach past the scored days (Plan owns today plus three) appear in the dated Coming up feed as `type: "weather-warning"` entries, merged per request after the day-cached feed by `ComingUpWarningMerger` at the `AlmanacController` edge (never into `AlmanacService`'s cached feed, which Ask reads unshaped and unmerged), role-free, an upgraded warning first on its day. The pane checks every warning entry against the polled `/api/warnings` list and refetches the feed when that set changes; the stale line prints once at the top and there is no "no warnings" state. Detail in `weather-warnings.md`, "Coming up, W3b".
 
 **The lens readout is the count and its windows, at every width** (`docs/engineering/screen-spec.md` D7, P1). `utils/reachLens.js#formatLensCount` returns `N spot(s) · W window(s)`, or `N of M spots within reach · W window(s)` when the rating floor removed some (owner amendment 2026-11-24: cards across windows count one place more than once, and the denominator is the spots that cleared the drive limit, so both are named); `within reach` is withheld without a measured drive (`reachMeasured`), and the `·` is `aria-hidden`. The tier, default and rating words (`formatLensReadout`) are deleted, because the pressed chips already say them. The plan-conflict verdict still replaces the count. On a phone the lens is about 90 px (two 30 px chip rows, 5 px padding, a 4 px row gap, a 14 px count line; measured 93.4 px for Pro and Admin on the default tier and 98.5 px for Lite; 116.3 px on a non-default tier and 121.5 px for Lite with a rating floor set, because the marks wrap to a second line beside the longer count; the verdict state was not measurable on the seeded stack); the override marks (`today only`, the Pro pill, `Back to X`) are rendered after the count so they fold into its row, and the `?` is a 20 px circle held to the 14 px line. `<main>` has no top padding on a phone and `.wf-body` has 8 px, so the first-paint literals are `--wf-lens-reserve: 128px` and `--wf-bar-h: 122px` (phone `.wf-shell` only; `useLensReserve` overwrites them with the measured heights).
+
+## Sky condition (`slot.sky`) (sky-symbols-plan.md SK1, 2026-12-01)
+
+Each briefing slot carries `sky`, a `SkyCondition` name (THUNDER, SNOW, SLEET, RAIN, SHOWERS, DRIZZLE, FOG, MIST,
+HIGH_CLOUD, CLEAR, MOSTLY_CLEAR, PARTLY_CLOUDY, CLOUDY, OVERCAST): what the sky looks like, not a photographic
+rating. The first-match table and its thresholds (a first cut, to be tuned) live in `model/SkyCondition.of`. It is
+a derived accessor on `BriefingSlot.WeatherConditions`, not a record component, so briefings already in
+`daily_briefing_cache` serve it without a rebuild and a cached JSON carrying it still reads back. It is null when the
+slot has no weather. Weather is not a rating, so Lite gets it too. It is not on map markers.
+
+### The client: sky symbols on This week and the four-day sheet (sky-symbols-plan.md SK2, 2026-12-01)
+
+The client reads only the served `slot.sky` (`buildWindowSpots` copies it onto each spot, `buildSlotIndex` carries it with
+the slot's weather figures) and never derives a sky from cloud numbers. `components/shared/SkySymbol.jsx` draws our own
+inline SVG per use (no shared `<symbol>` ids); every use has a word beside it or an accessible name. Colours are the
+`--color-sky-*` tokens in `index.css`'s `@theme static` block, applied by whole-name `.sky-*` classes.
+
+- **The card's sky row** (`wf-heat-sky`, under the verdict and scope rows, `aria-hidden`): `[symbol] Clear · 9 in 10
+  places`, the most common sky over the card's own pool (`commonSky`, `utils/skyCondition.js`: a tie goes to the sky
+  earliest in the server's precedence order, the share is in tenths from ten places up, capped at 9 unless every place
+  agrees, and `N of M` below). The visible share drops the noun (`Clear · 9 in 10`); the narrowest cards drop the share
+  itself (every card's under 155 px, which is the phone, and a long word's under 176 px, by container query), never the word. The row is
+  reserved on every live card while any card in the strip has a sky (empty on one with none), so neighbours keep one
+  baseline and a briefing with no sky anywhere renders as before; an away card has none. The accessible sentence gains
+  `clear sky at 9 in 10 places` (it keeps "places").
+- **The named pick** gets its own small symbol before its name (with the tide wave) only when the pick is shown as a place:
+  not stood down, not withheld (`muted`), not "beyond". Its word joins the sentence (`clear sky at the best place`).
+- **The clear line** (`wf-heat-clear-line`, directly under the Best row, ahead of the reserved topics row; spoken as
+  `not one for the camera, but a lovely clear morning` after the topic and warning clauses): "Not one for the camera, but a lovely clear morning." (sunset: "evening")
+  closes a card whose verdict is a rated `STAND_DOWN` (not away, no `blankedReason`), whose common sky is `CLEAR` or
+  `MOSTLY_CLEAR`, with no wet sky (`WET_SKIES`) anywhere in the pool. Never on Maybe or better, never on a blanked card.
+- **Blanked regions have no slots**, so a window stood down by triage has no sky: no row, no line, no symbol.
+- **The four-day sheet** puts an `aria-hidden` symbol and an `sr-only` sky word before the event word in each row's
+  title (`buildLocationSheet` row `sky`, null on an away day).

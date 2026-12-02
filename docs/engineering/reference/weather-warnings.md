@@ -327,7 +327,7 @@ start (`validFrom` UK date, today when missing or later than the end) is within 
 straddling tide run does). A warning wholly inside the scored days has no Coming up entry.
 
 **Entry shape (no `ComingUpEntry` field was added).** `kind FORECAST` (never badges), `family "warning"`, `type "weather-warning"`,
-`kindTag "Met Office warning"`, `enteredWindow` = start minus 89 days (the assembler's convention, so it never reads as an arrival; the client also forces `isNew` false), `interim true`, `bits null`, no facts. `id` is `weather-warning:<warningId>` (no version, so an
+(no kind tag: `kindTag` was retired from the wire on 2026-12-02, FT1; the card's own level chip and attribution name it), `enteredWindow` = start minus 89 days (the assembler's convention, so it never reads as an arrival; the client also forces `isNew` false), `interim true`, `bits null`, no facts. `id` is `weather-warning:<warningId>` (no version, so an
 opened card stays open across an update). `title` is "Amber warning of snow and wind" (the same words as the chip). `detail` is
 the headline. `meta` carries `warningId`, `warningVersion`, `level`, `weatherTypes` (comma joined), `validFrom`, `validTo`,
 `updated` and, only while the 24 h raise flag holds, `upgradedFrom`. `action` is `plan` (date = the first scored day it touches,
@@ -486,6 +486,8 @@ sentence, "Yellow warning of rain covers 9 of its 31 places in The Lake District
 warning, the same press, the strip's ✕ or Back clears it (the lens is still not a Back layer), and a press on another warning's toggle replaces it. The toggle path
 (`MapView.toggleWarnLens`) neither collapses the open row nor moves focus; the older "Pick out these N places" door still does both. The row tints
 neutrally when on (no level colour). It replaced WW2's collapsed meta line, so the disclosure button's name no longer carries ", covers …".
+
+**On a phone (PT1, 2026-12-01, `useIsMobile`)** the box collapses to the rows and the footer: each warning is one disclosure row of at least 44px with the short chip (`Yellow rain`, `cardMarker`'s words via `WarningChip compact`; the button's spoken name still carries "Yellow warning of rain"), the Updated tag, the compact validity and the chevron, two rows before "+N more warning(s)" (three elsewhere). The Where row is not drawn collapsed: it is the first content inside the opened `map-warning-region` (names, then `N places · M hidden` under them, **Show on map** on the right as a 34px secondary `rounded-ctl` button, still `aria-pressed`, same testids), then the full validity, the detail and the two Met Office links. The attribution footer stays under the rows, open or closed. A laptop or tablet draws the WG2 row under the disclosure button exactly as above.
 
 **The legend** gains "Hatched: a region stood down for this window. Not a weather warning." whenever the stand-down hatch is drawn (`stoodKey`), not only
 when a warning applies.

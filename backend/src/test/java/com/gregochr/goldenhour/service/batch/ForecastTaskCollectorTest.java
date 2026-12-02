@@ -39,6 +39,7 @@ import com.gregochr.goldenhour.service.ForecastStabilityClassifier;
 import com.gregochr.goldenhour.service.FreshnessResolver;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.SolarService;
 import com.gregochr.goldenhour.service.StabilitySnapshotProvider;
@@ -55,6 +56,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.Arrays;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -537,6 +540,68 @@ class ForecastTaskCollectorTest {
         assertThat(report.locationsReturned()).isEqualTo(1);
         assertThat(report.abortReason())
                 .isEqualTo("1/3 locations returned, ratio 0.33 below threshold 0.50");
+    }
+
+    @Test
+    @DisplayName("collectScheduledBatches: a zero prefetch with a cool-off in force carries the cool-off on the report")
+    void collectScheduledBatches_zeroPrefetch_carriesCoolOff() {
+        LocationEntity loc = stubGoBriefingWithLocation("Durham UK");
+        stubModels();
+        stubPrefetchEmittingCall(List.of(loc), Map.of());
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.TIMEOUTS, Instant.parse("2026-11-30T21:14:00Z"));
+        when(openMeteoService.currentCoolOff()).thenReturn(Optional.of(coolOff));
+
+        WeatherPrefetchReport report = collectNightly(collector).weatherPrefetch();
+
+        assertThat(report.aborted()).isTrue();
+        assertThat(report.coolOffAtAbort()).isEqualTo(coolOff);
+    }
+
+    @Test
+    @DisplayName("collectScheduledBatches: a zero prefetch with no cool-off leaves the report's cool-off null")
+    void collectScheduledBatches_zeroPrefetch_noCoolOff() {
+        LocationEntity loc = stubGoBriefingWithLocation("Durham UK");
+        stubModels();
+        stubPrefetchEmittingCall(List.of(loc), Map.of());
+        when(openMeteoService.currentCoolOff()).thenReturn(Optional.empty());
+
+        WeatherPrefetchReport report = collectNightly(collector).weatherPrefetch();
+
+        assertThat(report.aborted()).isTrue();
+        assertThat(report.coolOffAtAbort()).isNull();
+    }
+
+    @Test
+    @DisplayName("collectScheduledBatches: a below-threshold prefetch with a cool-off in force carries it too")
+    void collectScheduledBatches_belowThreshold_carriesCoolOff() {
+        LocationEntity loc1 = buildInlandLocation("Durham UK", 54.7753, -1.5849);
+        LocationEntity loc2 = buildInlandLocation("Newcastle", 54.9783, -1.6178);
+        LocationEntity loc3 = buildInlandLocation("Whitby", 54.4858, -0.6206);
+        when(briefingService.getCachedBriefing()).thenReturn(buildBriefingWithSlots(TODAY, Verdict.GO,
+                loc1.getName(), loc2.getName(), loc3.getName()));
+        stubModels();
+        when(locationService.findAllEnabled()).thenReturn(List.of(loc1, loc2, loc3));
+        stubPrefetchEmittingCall(List.of(loc1, loc2, loc3), Map.of(
+                OpenMeteoService.coordKey(loc1.getLat(), loc1.getLon()), dummyExtraction()));
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.CONCURRENT, Instant.parse("2026-11-30T21:14:00Z"));
+        when(openMeteoService.currentCoolOff()).thenReturn(Optional.of(coolOff));
+
+        WeatherPrefetchReport report = collectNightly(collector).weatherPrefetch();
+
+        assertThat(report.aborted()).isTrue();
+        assertThat(report.coolOffAtAbort()).isEqualTo(coolOff);
+    }
+
+    @Test
+    @DisplayName("currentOpenMeteoCoolOff reads the cool-off through the prefetcher")
+    void currentOpenMeteoCoolOff_delegates() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.HOURLY_LIMIT, Instant.parse("2026-11-30T21:00:00Z"));
+        when(openMeteoService.currentCoolOff()).thenReturn(Optional.of(coolOff));
+
+        assertThat(collector.currentOpenMeteoCoolOff()).contains(coolOff);
     }
 
     @Test

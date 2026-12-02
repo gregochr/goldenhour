@@ -43,6 +43,11 @@ import { DIRECTION_WORD, STATE_WORD } from '../utils/windowFirstRows.js';
 import { tideRun } from '../utils/windowFirstTideRun.js';
 import { stoodFieldPointsFor, stoodPhrase } from '../utils/mapStandDown.js';
 import TideWave from './map/TideWave.jsx';
+import SkySymbol from './shared/SkySymbol.jsx';
+import { SKY_LABEL, clearLineText, commonSky, showsClearLine, skyPhrase, clearLineSpoken } from '../utils/skyCondition.js';
+
+/** A sky word of at least this many characters ("High cloud", "Partly cloudy") is the one whose share the narrowest cards drop (index.css). */
+const LONG_SKY_WORD = 10;
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
 import { WarningCardMarker } from './WarningChip.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
@@ -379,6 +384,9 @@ export function bestReachLine(card) {
       locationId: best.locationId ?? null,
       value: best.locationName,
       muted: false,
+      // The pick's own served sky (sky-symbols-plan.md, SK2), drawn before its name; the card decides whether to show
+      // it (not on a stood-down, withheld or beyond-reach pick) and says its word in the sentence.
+      sky: best.sky ?? null,
       title: titleParts.join(' · ') || null,
       tideAligned,
       // The matched state (tide-window-plan.md §4 #21) — the glyph's own letter reads this, never
@@ -857,6 +865,9 @@ export default function WindowFirstHeatStrip({
   const matrix = useMemo(() => buildWindowMatrix(cards, todayStr), [cards, todayStr]);
   // Whether any card wears a tier's headline: then every card reserves the scope row (hidden where it has no scope of
   // its own) so Spread and Best keep one baseline across the grid. False under Any, or while nothing is held.
+  // The sky row is reserved on every live card only while some card in the strip has a sky, like `reserveScope`: a
+  // briefing with no sky anywhere renders exactly as it did before.
+  const anySky = useMemo(() => cards.some((card) => !card.away && commonSky(card.pool || []) != null), [cards]);
   const reserveScope = useMemo(() => cards.some((card) => card.verdictScope != null), [cards]);
   // Indexed once for the whole matrix rather than scanned per card — `buildTopicIndex` records why.
   const topicIndex = useMemo(() => buildTopicIndex(hotTopics), [hotTopics]);
@@ -1150,6 +1161,7 @@ export default function WindowFirstHeatStrip({
     for (const card of cards) {
       const pool = card.pool || [];
       const spread = buildSpread(pool);
+      const sky = commonSky(pool);
       // ⚠️ `poolWithinReach([])` is TRUE by `Array.every`, so an empty pool would license the reach
       // word on a card where nothing was gated by distance. `card.reachMeasured` is what actually
       // answers "could the tier have acted", and it is the same field `bestReachLine` reads for its
@@ -1212,6 +1224,10 @@ export default function WindowFirstHeatStrip({
         // it with the strip-wide layout (spread-row-plan.md §4 #15).
         countLayout: state.bars ? spreadCountLayout(bars, unrated) : null,
         best: bestReachLine(card),
+        // The most common sky across the SAME pool the spread counts, and whether the card closes with the friendly
+        // clear-morning line (sky-symbols-plan.md, SK2). Null when no place has a sky.
+        sky,
+        clearLine: showsClearLine(card, sky, pool),
         // ⚠️ ONLY the clocked topics (an eclipse: `chipClock(badge)` non-null). A plain topic name is now said once
         // per day in the header's pills (glance-topic-strip-plan.md), so the card no longer repeats it; a clocked
         // one stays because its instant is this window's own fact, which the day header cannot carry. The visible
@@ -1865,6 +1881,8 @@ export default function WindowFirstHeatStrip({
     // A control card names its door first ("Open Saturday sunrise on the map", G2a: the card opens the Map), then the
     // same words as before, so the visible time, verdict and pick words stay in the name (WCAG 2.5.3). An away cell
     // is a read-out and keeps the plain label.
+    const bestSpoken = !(card.away || !facts.best || (shaped && notScored)
+      || ((notScored || facts.spread.rated === 0) && poolTotal > 0 && !facts.best.beyond));
     const accessibleName = [card.away ? card.label : `Open ${card.label} on the map`, card.time,
       // "Not scored" is display:none beside a reason note (index.css), so the note's label stands for it.
       blankedNote && card.verdict === 'AWAITING' ? null : card.verdictLabel]
@@ -1902,11 +1920,17 @@ export default function WindowFirstHeatStrip({
       // beyond the tier — so its clause is NEW information, not a repeat, and replaces the
       // suppressed one.
       .concat(
-        card.away || !facts.best || (shaped && notScored)
-          || ((notScored || facts.spread.rated === 0) && poolTotal > 0 && !facts.best.beyond)
-          ? []
-          : [bestStarred ? `${facts.best.spoken}, bookmarked` : facts.best.spoken],
+        bestSpoken
+          ? [bestStarred ? `${facts.best.spoken}, bookmarked` : facts.best.spoken]
+          : [],
       )
+      // The pick's own symbol is drawn only while the pick is shown as a place, and its word is said only when the
+      // Best clause itself is (the same condition), straight after it.
+      .concat(bestSpoken && facts.best.sky && !bestStood && !facts.best.muted && !facts.best.beyond
+        ? [`${skyPhrase(facts.best.sky)} at the best place`] : [])
+      // The sky row is an `aria-hidden` picture of a served word, so the sentence says it (sky-symbols-plan.md, SK2):
+      // the common sky with its share, spelt with "places" (the visible row drops the noun).
+      .concat(card.away || !facts.sky ? [] : [`${skyPhrase(facts.sky.sky)} at ${facts.sky.share}`])
       // The tide chip's clause (tide-plan-card-plan.md §3 C2 task 2) — DOM order: the best-reach
       // row's own tide clause lands just above, and this one sits where the chip itself sits, first
       // in the topics line. Absent whenever the chip is (below the gate, or away), never a separate
@@ -1919,6 +1943,9 @@ export default function WindowFirstHeatStrip({
       // Met Office warnings sit after the forecast's own claims and before the pick words: what is happening, named in
       // full (the visible marker prints only the top level and a count).
       .concat(cardWarningNames)
+      // The friendly line's words, lower-case and without the full stop, after the forecast's own clauses and the
+      // warnings (the visible line is unchanged).
+      .concat(card.away || !facts.clearLine ? [] : [clearLineSpoken(card.sunrise)])
       .concat(card.pickKind === 'best' ? ['best bet'] : [])
       .concat(card.pickKind === 'also' ? ['also good'] : [])
       // Said last, after the forecast's own claims, so it reads as what it is: Ask's pick, not the
@@ -2085,6 +2112,26 @@ export default function WindowFirstHeatStrip({
               <span className="wf-hc-scope-t">{'\u00a0'}</span>
             </span>
           )}
+          {/* The sky row (sky-symbols-plan.md, SK2): the card's most common sky and its share, under the verdict. Always
+              drawn on a live card (empty and aria-hidden when no place has a sky) so neighbours keep one baseline, as
+              the topics row is. An away window has no pool, so no row. */}
+          {!card.away && anySky && (
+            <span
+              data-testid="wf-heat-sky"
+              className="wf-hc-sky"
+              data-long={facts.sky && SKY_LABEL[facts.sky.sky].length >= LONG_SKY_WORD ? 'true' : undefined}
+              aria-hidden="true"
+            >
+              {facts.sky && (
+                <>
+                  <SkySymbol sky={facts.sky.sky} size={16} />
+                  <span data-testid="wf-heat-sky-word" className="wf-hc-sky-word">{SKY_LABEL[facts.sky.sky]}</span>
+                  <span className="wf-hc-sky-sep">·</span>
+                  <span data-testid="wf-heat-sky-share" className="wf-hc-sky-share">{facts.sky.short}</span>
+                </>
+              )}
+            </span>
+          )}
           {/* An away window draws none of the three derived rows: there is no card behind it, so
               there is no pool, and an empty histogram beside "Best — nothing in reach" would be
               three claims about a night nobody forecast. */}
@@ -2217,12 +2264,22 @@ export default function WindowFirstHeatStrip({
                       state={facts.best.tideState}
                     />
                   )}
+                  {facts.best.sky && !bestStood && !facts.best.muted && !facts.best.beyond && (
+                    <SkySymbol sky={facts.best.sky} size={14} className="wf-hc-best-sky" />
+                  )}
                   {bestStarred && !bestStood && <span aria-hidden="true" className="wf-fav-mark" data-testid="wf-heat-best-fav"><BookmarkMark /></span>}
                   {bestStood
                     ? (stoodUnrated ? 'some places stood down' : 'stood down by the weather')
                     : facts.best.value}
                 </span>
               </span>
+              )}
+              {/* The one friendly line (sky-symbols-plan.md, SK2): a rated Poor card whose places are clear and dry.
+                  Directly under the Best row, ahead of the reserved topics row (whose empty height would otherwise open a gap above it). */}
+              {facts.clearLine && (
+                <span data-testid="wf-heat-clear-line" className="wf-hc-clear-line" aria-hidden="true">
+                  {clearLineText(card.sunrise)}
+                </span>
               )}
               {/* Reserved even when empty, so a topic-free card's rows land on the same baselines
                   as its neighbours' — the design's own reason. */}

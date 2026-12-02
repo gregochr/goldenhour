@@ -5,6 +5,42 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.43.2] - 2026-12-01
+
+### Changed — the top of the map is tighter on a phone
+
+On a phone the map's weather warning collapses to one 44px row per warning (the short chip such as "Yellow rain", the
+Updated tag, the validity and a chevron, two rows before "+N more warning"). The Where line and Show on map now sit at
+the top of the opened row. The header loses its tools row: Find is a ⌕ icon button beside ✕, and "from Home ▾" in the
+facts line (it opens Find, which lists the places to plan from) replaces the origin chip, with ⌂ in the icon group when
+planning from elsewhere. Laptops and tablets are unchanged.
+
+### Security — cross-spawn 7.1.0
+
+The frontend lockfile takes cross-spawn 7.1.0 (a dev-tool dependency), past GHSA-ghv9-86vm-4v8m.
+
+### Docs — triage 60% line re-measured; 50% declined
+
+`claude-cost-ledger.md` records the P1 re-measure (rated T+0/1 requests in the 61–80% sun-side low-cloud band
+fell by about three quarters; those left are the thin-strip exemption) and the owner's decision to keep the
+60% line: 50% passed the 4★ rule but hides about a third 3★ ratings, as on the 30 Nov sunrise.
+
+### Added — low-cloud disagreement Phase 1 tooling
+
+`scripts/model-disagreement/` gains the Phase 1 sizing scripts for the low-cloud study (measurement only; no
+production, prompt, migration or Claude change): `ml_sample.py` (date-stratified sample with inverse weights, funnel,
+fetch-day estimate and power table, stops for `--go`), `ml_fetch.py` (resumable fetch of UKMO's lead-fair and next
+runs plus the three voters and ECMWF at the observer, unserved runs skipped), `ml_size.py` (verification-hour and
+alignment checks, the seven pre-registered criteria with minimum counts, a descriptive section that cannot change
+the verdict) and shared `ml_study.py` / `ml_stats.py`. `ml_models.json` now holds the owner-verified values (ICON-EU
+replaces ICON-D2). README section 10 has the owner's runbook. Offline tests only.
+
+### Fixed — A forecast cycle cut short by an Open-Meteo pause runs again when the pause ends
+
+When Open-Meteo paused the app for a short while (too many concurrent requests, or repeated timeouts) in the middle of a forecast cycle, the cycle's weather fetch gave up and the run was recorded as a clean success that had "nothing to submit". The evening refresh of 30 November was lost that way and nothing re-ran until the overnight cycle.
+
+Now an aborted fetch ends the run DEGRADED with the real reason (and the admin alert fires), and the scheduler fire is marked failed. When the pause has fifteen minutes or less to run (and is not the daily limit), the cycle is scheduled to run once more two minutes after the pause ends, as a one-shot "retry" fire that shows in the Scheduler panel. The retry is skipped, with its reason recorded, if a newer run has started, the job has been paused, Open-Meteo is cooling off again, another cycle is due within the hour, or (for the evening refresh) it would fall after 23:59 UK time. A retry never schedules another retry. A restart before the retry fires loses it.
+
 ## [v2.43.1] - 2026-11-30
 
 ### Added — what is under a Met Office warning, at a glance

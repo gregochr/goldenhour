@@ -107,6 +107,20 @@ public final class ForecastCycleJobs {
     }
 
     /**
+     * The scheduler job that runs a pipeline cycle.
+     *
+     * @param cycleType the cycle type
+     * @return the job key
+     */
+    public static String jobKeyOf(CycleType cycleType) {
+        return switch (cycleType) {
+            case NIGHTLY -> NIGHTLY_JOB;
+            case INTRADAY -> INTRADAY_JOB;
+            case EVENING -> EVENING_JOB;
+        };
+    }
+
+    /**
      * The plan's proposed rule for a job.
      *
      * @param jobKey one of {@link #keys()}

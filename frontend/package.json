@@ -46,13 +46,13 @@
       "glob": "14.0.3"
     },
     "eslint": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.10"
     },
     "@eslint/config-array": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.10"
     },
     "@stryker-mutator/core": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.10"
     },
     "typed-rest-client": {
       "qs": "6.16.1"

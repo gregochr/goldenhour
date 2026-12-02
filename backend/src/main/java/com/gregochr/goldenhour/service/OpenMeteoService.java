@@ -66,6 +66,15 @@ public class OpenMeteoService {
     }
 
     /**
+     * The Open-Meteo cool-off in force, so a caller can tell why a fetch came back empty.
+     *
+     * @return the in-force cool-off, or empty when none is
+     */
+    public java.util.Optional<OpenMeteoClient.CoolOffState> currentCoolOff() {
+        return openMeteoClient.currentCoolOff();
+    }
+
+    /**
      * Pre-fetches the v2 inversion valley profile for a run's locations (inversion-v2-plan Phase 1b), one
      * batched request per 20 distinct valley-floor points. Best effort: never throws, and a location with
      * no entry in the result has no profile.

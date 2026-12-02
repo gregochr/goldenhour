@@ -1,4 +1,4 @@
-import { hotTopics, WINDOWS, monday30Tide } from './mock-topics.mjs';
+import { hotTopics, WINDOWS, tomorrowTide } from './mock-topics.mjs';
 // One function per screenshot. Each opens its own signed-in page (session.mjs), shapes the screen, and calls save().
 // Sizes are the originals' pixel sizes (CSS px x 2), so the pages' width/height attributes still hold.
 
@@ -34,15 +34,14 @@ async function pageBox(loc) {
 const box = (page, testid, nth = 0) => pageBox(page.getByTestId(testid).nth(nth));
 
 /**
- * The weekday name of the backend's real day {@code n} days ahead. The warning fixture is keyed to the backend's clock, which
- * the browser's fixed clock does not follow, so a shot names that weekday rather than a fixed "Tomorrow".
+ * What a heat card's button calls day `n`'s window (day 0 = the backend's first served day, which the browser clock is set to).
+ * The card words it as the app does: "Today"/"Tonight", "Tomorrow", then the weekday's name. A card is therefore the same window
+ * whatever day the shot is taken, which a fixed "Wednesday sunrise" was not.
  */
-function weekdayAhead(n) {
-  return new Date(Date.now() + n * 86400000).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Europe/London' });
+function cardLabel(M, n, kind) {
+  if (n === 0) return kind === 'sunset' ? /(Tonight|Today) sunset/ : 'Today sunrise';
+  return `${n === 1 ? 'Tomorrow' : M.dayWeekday(n)} ${kind}`;
 }
-
-/** The clock for shots that say "Tonight": late morning on the 29th, so today's sunset is still to come. */
-const DAYTIME = '2026-11-29T11:00:00Z';
 
 export const SHOTS = {
   async 'this-week-top'(ctx) {
@@ -66,7 +65,26 @@ export const SHOTS = {
   async 'further-ahead-filters'(ctx) {
     const page = await std(ctx, { w: 800 });
     const t = await box(page, 'coming-up-toggle-all');
-    await ctx.save(page, 'further-ahead-filters', { x: 0, y: t.y - 14, width: 800, height: 92 });
+    const chips = await box(page, 'coming-up-chips');
+    // From just above Open all to just below the chip row; the key row that used to sit beside Open all is gone.
+    const height = Math.ceil(chips.y + chips.height + 12 - (t.y - 14));
+    console.log(`further-ahead-filters crop: 800 x ${height} css`);
+    await ctx.save(page, 'further-ahead-filters', { x: 0, y: t.y - 14, width: 800, height });
+  },
+  async 'shot-ahead'(ctx) {
+    // The home page's Further ahead image (landing/shot-ahead.webp, not under guide/shots): 1080 x 980 px at 2x, the
+    // heading, the Open all / filter chips row and the first December entries, every card folded.
+    const page = await std(ctx, { w: 640, h: 900 });
+    // Fold every open card first, so the frame shows several December entries rather than one tall one.
+    const toggles = page.getByTestId('coming-up-toggle');
+    for (let i = 0; i < await toggles.count(); i += 1) {
+      if ((await toggles.nth(i).getAttribute('aria-expanded')) === 'true') await toggles.nth(i).click();
+    }
+    await page.waitForTimeout(600);
+    const h = await box(page, 'further-ahead-heading');
+    const sec = await box(page, 'further-ahead');
+    console.log(`shot-ahead: section x ${sec.x} w ${sec.width}, heading y ${h.y}`);
+    await ctx.save(page, 'shot-ahead', { x: Math.max(0, sec.x - 19), y: h.y - 19, width: sec.width + 38, height: Math.round((sec.width + 38) * 980 / 1080) }, { file: 'shot-ahead.webp', size: [1080, 980] });
   },
   async 'further-ahead-list'(ctx) {
     const page = await std(ctx, { w: 800 });
@@ -75,24 +93,34 @@ export const SHOTS = {
   },
 
   async 'this-week-phone'(ctx) {
-    const page = await std(ctx, { w: 390, h: 844 });
+    const page = await std(ctx, { w: 390, h: 844, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
     await ctx.save(page, 'this-week-phone', { x: 0, y: 0, width: 390, height: 844 });
   },
   async 'map-phone'(ctx) {
     const page = await std(ctx, { w: 390, h: 844 });
-    await openCard(page, 'Tomorrow sunset');
+    // The backend's real T+1 sunset carries the seeded Yellow rain warning, so the shot names that weekday.
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(9000);
     await ctx.save(page, 'map-phone', { x: 0, y: 0, width: 390, height: 844 });
   },
 
   async 'this-week-days'(ctx) {
-    const page = await std(ctx, { w: 800, briefing: topicBriefing(), favDates: ['king-tide:2026-11-29'], extra: { '/almanac': addTopicEntries } });
+    const page = await std(ctx, { w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) } });
     const t = await pageBox(page.getByText('This week', { exact: true }).first());
-    await ctx.save(page, 'this-week-days', { x: 0, y: t.y - 14, width: 800, height: 385 });
+    // Tall enough for the first row of cards to show its sky rows (and the friendly line, when a card has one), and no more: the
+    // bottom is the lowest sky row or clear line in the row that holds the first sky row, plus a small margin (the next line, Spread, starts just below).
+    const top = t.y - 14;
+    const skies = await page.locator('[data-testid="wf-heat-sky"], [data-testid="wf-heat-clear-line"]').evaluateAll(
+      (els) => els.map((el) => { const r = el.getBoundingClientRect(); return { y: r.top + window.scrollY, bottom: r.bottom + window.scrollY }; }),
+    );
+    if (!skies.length) throw new Error('no sky row on the page');
+    const rowTop = Math.min(...skies.map((e) => e.y));
+    const rowBottom = Math.max(...skies.filter((e) => e.y < rowTop + 150).map((e) => e.bottom));
+    await ctx.save(page, 'this-week-days', { x: 0, y: top, width: 800, height: Math.ceil(rowBottom + 5 - top) });
   },
   async 'map-hot-topics'(ctx) {
-    const page = await std(ctx, { now: DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries } });
-    await openCard(page, /(Tonight|Today) sunset/);
+    const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
+    await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
     await page.waitForTimeout(3500);
     await page.getByTestId('wf-topic-strip-toggle').first().click();
     await page.waitForTimeout(1200);
@@ -100,8 +128,8 @@ export const SHOTS = {
     await ctx.save(page, 'map-hot-topics', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 });
   },
   async 'open-map'(ctx) {
-    const page = await std(ctx, { now: DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries } });
-    await openCard(page, /(Tonight|Today) sunset/);
+    const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
+    await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
     await page.waitForTimeout(3500);
     // A 1600-wide window, so the header is one row; written at the original's 1600 x 376.
     await ctx.save(page, 'open-map', { x: 0, y: 0, width: 1600, height: 376 }, { size: [1600, 376] });
@@ -109,8 +137,8 @@ export const SHOTS = {
   async 'map-window'(ctx) {
     // A 1600-wide window, where the Best bet pill shows its words and Find follows the next arrow on the same row.
     // The crop is the header bar plus the hot topic chips under it, with padding above and below for the pins.
-    const page = await std(ctx, { now: DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries } });
-    await openCard(page, /(Tonight|Today) sunset/);
+    const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
+    await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
     await page.waitForTimeout(3500);
     const bx = async (loc) => loc.boundingBox();
     const find = await bx(page.getByTestId('map-screen-find'));
@@ -129,8 +157,8 @@ export const SHOTS = {
     await ctx.save(page, 'map-window', clip, { pad });
   },
   async 'map-tide'(ctx) {
-    const page = await std(ctx, { w: 1000, h: 615, briefing: { windows: { '2026-11-30:SUNSET': { tide: monday30Tide() } } } });
-    await openCard(page, 'Tomorrow sunset');
+    const page = await std(ctx, { w: 1000, h: 615, briefing: { windows: { [`${ctx.M.dayIso(1)}:SUNSET`]: { tide: tomorrowTide() } } } });
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
     await page.getByTestId('wf-tide-strip-toggle').first().click();
     await page.waitForTimeout(1200);
@@ -139,7 +167,7 @@ export const SHOTS = {
     await ctx.save(page, 'map-tide', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 }, { pad: { top: 30, left: 30, right: 30 } });
   },
   async 'further-ahead-tide'(ctx) {
-    const page = await std(ctx, { w: 880, h: 900, extra: { '/almanac': bigTideRun } });
+    const page = await std(ctx, { w: 880, h: 900, extra: { '/almanac': bigTideRun(ctx.M) } });
     const r = await box(page, 'coming-up-rail');
     const end = await pageBox(page.getByText('no forecast for these days yet').first());
     const height = Math.ceil(end.y + end.height + 14 - (r.y - 7.5));
@@ -147,20 +175,22 @@ export const SHOTS = {
     await ctx.save(page, 'further-ahead-tide', { x: r.x - 2, y: r.y - 7.5, width: 800, height }, { pad: { top: 50 } });
   },
   async 'this-week-warning'(ctx) {
-    const page = await std(ctx, { w: 800, h: 900 });
-    const t = await pageBox(page.getByText('Mon', { exact: true }).first());
-    await ctx.save(page, 'this-week-warning', { x: 0, y: t.y - 20, width: 800, height: 595.5 }, { size: [1600, 1191] });
+    const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
+    // Found by the warning lane itself, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so the
+    // weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
+    const t = await pageBox(page.getByText('Yellow warning of rain').first());
+    await ctx.save(page, 'this-week-warning', { x: 0, y: t.y - 80, width: 800, height: 595.5 }, { size: [1600, 1191] });
   },
   async 'warn-map-chips'(ctx) {
     const page = await std(ctx, { w: 800, h: 571 });
-    await openCard(page, `${weekdayAhead(1)} sunset`);
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
     await ctx.save(page, 'warn-map-chips', { x: 0, y: 0, width: 800, height: 342 });
   },
   async 'warn-map-open'(ctx) {
     // Tall enough that the open text ends above the Legend and the tide strip at the foot of the map.
     const page = await std(ctx, { w: 800, h: 700 });
-    await openCard(page, `${weekdayAhead(1)} sunset`);
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
     await page.getByTestId('map-warning-row').first().click();
     await page.waitForTimeout(1000);
@@ -169,7 +199,7 @@ export const SHOTS = {
   async 'warn-where'(ctx) {
     // The Amber wind warning (the backend's real T+2 sunset) open on a phone: its row, the Where row, then the full text.
     const page = await std(ctx, { w: 375, h: 812, favDates: [], extraReplace: {} });
-    await openCard(page, `${weekdayAhead(2)} sunset`);
+    await openCard(page, cardLabel(ctx.M, 2, 'sunset'));
     await page.waitForTimeout(3500);
     await page.getByTestId('map-warning-row').first().click();
     await page.waitForTimeout(1000);
@@ -181,7 +211,7 @@ export const SHOTS = {
     // E2eWarningFixture puts the Amber wind warning on the backend's real T+2 sunset, whatever day the shot is taken
     // (the browser clock is fixed, the backend's is not), so name that weekday rather than a fixed one.
     // The guide's alt text for this shot names no weekday for that reason.
-    await openCard(page, `${weekdayAhead(2)} sunset`);
+    await openCard(page, cardLabel(ctx.M, 2, 'sunset'));
     await page.waitForTimeout(3500);
     // One press on the Where row's "Show on map" picks the places out.
     await page.getByTestId('map-warning-where-toggle').first().click();
@@ -191,7 +221,7 @@ export const SHOTS = {
   async 'warn-region-label'(ctx) {
     // The Amber wind warning reaches three Lake District places of six: its label says "3 of 6 places" under a text chip.
     const page = await std(ctx, { w: 1600, h: 900 });
-    await openCard(page, `${weekdayAhead(2)} sunset`);
+    await openCard(page, cardLabel(ctx.M, 2, 'sunset'));
     await page.waitForTimeout(4000);
     const label = page.getByTestId('map-label-region').filter({ hasText: 'Lake District' }).first();
     const b = await label.boundingBox();
@@ -200,18 +230,18 @@ export const SHOTS = {
   },
   async 'warn-callout'(ctx) {
     const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
-    await openCard(page, 'Tomorrow sunset');
+    await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3000);
     await page.getByTestId('map-label-chip').filter({ hasText: 'Coniston Old Man' }).first().click({ force: true });
     await page.waitForTimeout(2500);
     await ctx.save(page, 'warn-callout', { x: 1161, y: 92, width: 384, height: 319.5 }, { size: [768, 639] });
   },
   async 'quiet-days'(ctx) {
-    const page = await std(ctx, { w: 390, h: 844, hint: true, briefing: { ...topicBriefing(), quietDays: ['2026-11-29'] },
-      extra: { '/almanac': addTopicEntries },
+    const page = await std(ctx, { w: 390, h: 844, hint: true, briefing: { ...topicBriefing(), quietDays: [ctx.M.dayIso(0)] },
+      extra: { '/almanac': addTopicEntries(ctx.M) },
       extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) } });
     const t = await pageBox(page.getByText('This week', { exact: true }).first());
-    await page.getByText('Today 29').first().waitFor();
+    await page.getByText(`Today ${ctx.M.dayNum(0)}`).first().waitFor();
     await ctx.save(page, 'quiet-days', { x: 0, y: t.y - 14, width: 390, height: 139 });
   },
   async 'aurora-strip'(ctx) {
@@ -225,13 +255,13 @@ export const SHOTS = {
   },
   async 'map-sunset'(ctx) {
     const page = await std(ctx, { w: 1000, h: 615 });
-    await openCard(page, 'Wednesday sunrise');
+    await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
     await page.waitForTimeout(3500);
     await ctx.save(page, 'map-sunset', { x: 0, y: 0, width: 1000, height: 615 });
   },
   async 'ask-on-map'(ctx) {
     const page = await std(ctx, { w: 1280, h: 786 });
-    await openCard(page, 'Wednesday sunrise');
+    await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
     await page.waitForTimeout(2500);
     await page.locator('[data-testid="ask-field"]:visible').last().click();
     await page.waitForTimeout(1500);
@@ -241,7 +271,7 @@ export const SHOTS = {
   },
   async 'map-place-panel'(ctx) {
     const page = await std(ctx, { w: 1564, h: 864, briefing: { summaries: ctx.M.SUMMARIES } });
-    await openCard(page, 'Wednesday sunrise');
+    await openCard(page, cardLabel(ctx.M, 0, 'sunrise'));
     await page.waitForTimeout(3000);
     await page.getByTestId('map-label-chip').filter({ hasText: 'Craster Rocks' }).first().click({ force: true });
     await page.waitForTimeout(2500);
@@ -254,49 +284,59 @@ function topicBriefing() {
   return { hotTopics: hotTopics(), windows: WINDOWS };
 }
 
-/** The served almanac with this week's king tide and supermoon entries added (a copy of the spring-tide entry's shape). */
-function addTopicEntries(a) {
-  const tpl = a.entries.find((e) => e.type === 'spring-tide');
-  const king = {
-    ...tpl, type: 'king-tide', title: 'King tide run', id: 'king-tide:2026-11-29:2026-11-30', startDate: '2026-11-29',
-    endDate: '2026-11-30', metric: '4.4 m', superlative: null, family: 'coastal',
-    action: { label: 'Show coastal spots for 29 Nov →', kind: 'coastal-spots', date: '2026-11-29' },
-    dayRanges: [{ date: '2026-11-29', rangeMetres: 4.4, peak: true }, { date: '2026-11-30', rangeMetres: 4.3, peak: false }],
+/** The served almanac with the king tide and supermoon entries added (a copy of the spring-tide entry's shape), today and tomorrow. */
+function addTopicEntries(M) {
+  return (a) => {
+    const tpl = a.entries.find((e) => e.type === 'spring-tide');
+    const d0 = M.dayIso(0);
+    const d1 = M.dayIso(1);
+    const king = {
+      ...tpl, type: 'king-tide', title: 'King tide run', id: `king-tide:${d0}:${d1}`, startDate: d0,
+      endDate: d1, metric: '4.4 m', superlative: null, family: 'coastal',
+      action: { label: `Show coastal spots for ${M.dayShort(0)} →`, kind: 'coastal-spots', date: d0 },
+      dayRanges: [{ date: d0, rangeMetres: 4.4, peak: true }, { date: d1, rangeMetres: 4.3, peak: false }],
+    };
+    const moon = {
+      ...tpl, type: 'supermoon', title: 'Supermoon', id: `supermoon:${d0}:${d0}`, startDate: d0,
+      endDate: d0, metric: null, family: 'sun-moon', dayRanges: undefined, tide: null,
+      action: { label: `See the plan for ${M.dayShort(0)} →`, kind: 'plan', date: d0 },
+    };
+    a.entries = [king, moon, ...a.entries];
+    return a;
   };
-  const moon = {
-    ...tpl, type: 'supermoon', title: 'Supermoon', id: 'supermoon:2026-11-29:2026-11-29', startDate: '2026-11-29',
-    endDate: '2026-11-29', metric: null, family: 'sun-moon', dayRanges: undefined, tide: null,
-    action: { label: 'See the plan for 29 Nov →', kind: 'plan', date: '2026-11-29' },
-  };
-  a.entries = [king, moon, ...a.entries];
-  return a;
 }
 
-/** The first almanac entry becomes a five-day spring tide run (Mon 7 - Fri 11 Dec, peak Wed 9) with every field filled. */
-function bigTideRun(a) {
-  const tpl = a.entries.find((e) => e.type === 'spring-tide');
-  const nbsp = ' ';
-  const run = {
-    ...tpl, id: 'spring-tide:2026-12-07:2026-12-11', startDate: '2026-12-07', endDate: '2026-12-11',
-    superlative: 'Biggest until 22 Jan', metric: '4.1 m', rangeAverageMetres: 3.5,
-    tide: { range: 4.1, delta: 0.6, phase: 'HW' },
-    aside: 'The other 4 runs in this window ranged 4.0–5.4 m.',
-    facts: [
-      { segments: [{ text: 'range ', tone: 'base' }, { text: '4.1 m', tone: 'strong' }, { text: " at St. Mary's Lighthouse", tone: 'base' }] },
-      { segments: [{ text: `sunrise${nbsp}· no high water within an hour${nbsp}· nearest HW${nbsp}03:57, 3h32${nbsp}before${nbsp}· Fri${nbsp}11`, tone: 'base' }] },
-      { segments: [{ text: `sunset${nbsp}· `, tone: 'base' }, { text: `HW${nbsp}16:13, at sunset`, tone: 'accent' }, { text: `${nbsp}· Fri${nbsp}11`, tone: 'base' }] },
-    ],
-    action: { label: 'Show coastal spots for 9 Dec →', kind: 'coastal-spots', date: '2026-12-09' },
-    dayRanges: [
-      { date: '2026-12-07', rangeMetres: 3.8, peak: false, rangePercentile: 43 },
-      { date: '2026-12-08', rangeMetres: 4.0, peak: false, rangePercentile: 35 },
-      { date: '2026-12-09', rangeMetres: 4.1, peak: true, rangePercentile: 33 },
-      { date: '2026-12-10', rangeMetres: 4.0, peak: false, rangePercentile: 35 },
-      { date: '2026-12-11', rangeMetres: 3.8, peak: false, rangePercentile: 43 },
-    ],
+/**
+ * The first almanac entry becomes a five-day spring tide run (days +5 to +9, peak on day +7) with every field filled. The run
+ * starts just past the four days This week draws, so it is a Further ahead entry whichever day the shot is taken.
+ */
+function bigTideRun(M) {
+  return (a) => {
+    const tpl = a.entries.find((e) => e.type === 'spring-tide');
+    const nbsp = ' ';
+    const first = 5;
+    const peak = first + 2;
+    const last = first + 4;
+    const ranges = [3.8, 4.0, 4.1, 4.0, 3.8];
+    const percentiles = [43, 35, 33, 35, 43];
+    const run = {
+      ...tpl, id: `spring-tide:${M.dayIso(first)}:${M.dayIso(last)}`, startDate: M.dayIso(first), endDate: M.dayIso(last),
+      superlative: 'Biggest until 22 Jan', metric: '4.1 m', rangeAverageMetres: 3.5,
+      tide: { range: 4.1, delta: 0.6, phase: 'HW' },
+      aside: 'The other 4 runs in this window ranged 4.0–5.4 m.',
+      facts: [
+        { segments: [{ text: 'range ', tone: 'base' }, { text: '4.1 m', tone: 'strong' }, { text: " at St. Mary's Lighthouse", tone: 'base' }] },
+        { segments: [{ text: `sunrise${nbsp}· no high water within an hour${nbsp}· nearest HW${nbsp}03:57, 3h32${nbsp}before${nbsp}· ${M.dayDow(last)}`, tone: 'base' }] },
+        { segments: [{ text: `sunset${nbsp}· `, tone: 'base' }, { text: `HW${nbsp}16:13, at sunset`, tone: 'accent' }, { text: `${nbsp}· ${M.dayDow(last)}`, tone: 'base' }] },
+      ],
+      action: { label: `Show coastal spots for ${M.dayShort(peak)} →`, kind: 'coastal-spots', date: M.dayIso(peak) },
+      dayRanges: ranges.map((rangeMetres, i) => ({
+        date: M.dayIso(first + i), rangeMetres, peak: first + i === peak, rangePercentile: percentiles[i],
+      })),
+    };
+    a.entries = a.entries.map((e) => (e === tpl ? run : e));
+    return a;
   };
-  a.entries = a.entries.map((e) => (e === tpl ? run : e));
-  return a;
 }
 
 /** Opens a heat card's map by its accessible name (the card's own button is under a canvas, so it is dispatched). */

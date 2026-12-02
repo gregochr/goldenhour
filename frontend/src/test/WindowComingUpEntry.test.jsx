@@ -11,7 +11,6 @@ const view = (over = {}) => ({
   isForecast: false,
   rail: { dow: null, day: '16–18', month: 'Aug', isRange: true, countdown: 'in 7 days' },
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,
@@ -84,22 +83,17 @@ describe('WindowComingUpEntry — the rail', () => {
 });
 
 describe('WindowComingUpEntry — the card', () => {
-  it('states the title and the kind tag', () => {
+  it('states the title and the dates, with no kind tag', () => {
     renderEntry();
     expect(screen.getByTestId('coming-up-title')).toHaveTextContent('Spring tide run');
-    expect(screen.getByTestId('coming-up-kindtag')).toHaveTextContent('Almanac');
+    expect(screen.queryByTestId('coming-up-kindtag')).toBeNull();
+    expect(screen.getByTestId('coming-up-rail')).toBeInTheDocument();
   });
 
-  it('always renders the kind tag, unlike the marker-on-exception the old row used', () => {
-    // P2 gives every entry a real kindTag; the footer's old "every date here is fixed" job moved
-    // onto this chip, so it can no longer be suppressed for the almanac default.
-    renderEntry({ kindTag: 'Almanac' });
-    expect(screen.getByTestId('coming-up-kindtag')).toHaveTextContent('Almanac');
-  });
-
-  it('shows the forecast tag when the entry is forecast-driven', () => {
-    renderEntry({ kindTag: 'Forecast · peak', isForecast: true });
-    expect(screen.getByTestId('coming-up-kindtag')).toHaveTextContent('Forecast · peak');
+  it('draws no kind tag on a forecast-driven entry either', () => {
+    renderEntry({ isForecast: true });
+    expect(screen.queryByTestId('coming-up-kindtag')).toBeNull();
+    expect(screen.getByTestId('coming-up-title')).toHaveTextContent('Spring tide run');
   });
 
   it('renders no superlative tag when there is none', () => {
@@ -695,7 +689,7 @@ describe('WindowComingUpEntry — the click seam (plan §11.5, D8)', () => {
       action: { label: 'See the plan for 2 Sept →', kind: 'plan', date: '2026-09-02' },
       interactive: true,
     });
-    const button = screen.getByRole('button', { name: 'Spring tide run Almanac See the plan for 2 Sept →' });
+    const button = screen.getByRole('button', { name: 'Spring tide run See the plan for 2 Sept →' });
     fireEvent.click(button);
     expect(onGoToPlan).toHaveBeenCalledWith('2026-09-02');
   });
@@ -767,12 +761,12 @@ describe('WindowComingUpEntry — the click seam (plan §11.5, D8)', () => {
       interactive: true,
     });
     expect(screen.getByRole('button')).toHaveAccessibleName(
-      'Spring tide run Almanac biggest until November range 4.6 m sunrise · HW 05:44, 34m before '
+      'Spring tide run biggest until November range 4.6 m sunrise · HW 05:44, 34m before '
       + 'The other 2 runs in this window ranged 4.1–4.9 m. See the plan for 2 Sept →',
     );
   });
 
-  it('never glues the kind tag straight into the action label when nothing sits between them', () => {
+  it('keeps the title and the action label as separate words in the accessible name', () => {
     // The narrowest case the fix guards: an entry with no superlative, metric, prose, facts or
     // threshold leaves the kind tag directly followed by the action link in the DOM, with nothing
     // rendered between them — exactly where a missing `{' '}` text-node sibling would glue two
@@ -783,7 +777,7 @@ describe('WindowComingUpEntry — the click seam (plan §11.5, D8)', () => {
       interactive: true,
     });
     expect(screen.getByRole('button'))
-      .toHaveAccessibleName('Autumn equinox Almanac See the plan for 22 Sept →');
+      .toHaveAccessibleName('Autumn equinox See the plan for 22 Sept →');
   });
 
   it('keeps the aside slot as its own word in the computed accessible name — never glued to its '
@@ -797,7 +791,7 @@ describe('WindowComingUpEntry — the click seam (plan §11.5, D8)', () => {
       interactive: true,
     });
     expect(screen.getByRole('button')).toHaveAccessibleName(
-      'Deep partial lunar eclipse Almanac 93% No filter needed — bracket, the shadow is ~10 '
+      'Deep partial lunar eclipse 93% No filter needed — bracket, the shadow is ~10 '
       + 'stops under the lit edge See the plan for 28 Aug →',
     );
   });
@@ -983,7 +977,7 @@ describe('WindowComingUpEntry — the topic glyph (G4, plan §4.2)', () => {
     // accessible-name computation because it is aria-hidden — the accessible name is the proof.
     expect(screen.getByTestId('coming-up-glyph')).toHaveTextContent('🌊');
     expect(screen.getByRole('button')).toHaveAccessibleName(
-      'Spring tide run Almanac See the plan for 2 Sept →',
+      'Spring tide run See the plan for 2 Sept →',
     );
   });
 });
@@ -1019,15 +1013,13 @@ describe('WindowComingUpEntry — the NEW flag and fresh box-shadow (plan D3/D12
     expect(screen.getByTestId('coming-up-card').className).not.toContain('wf-cu-card-fresh');
   });
 
-  it('renders the NEW flag between the name and the kind tag, matching the design order', () => {
+  it('renders the NEW flag after the name, matching the design order', () => {
     renderEntry({ isNew: true });
     const flag = screen.getByTestId('coming-up-new-flag');
     expect(flag).toHaveTextContent('New');
-    // "between the name and the kind tag" — the flag's DOM position, not just its presence.
+    // "after the name" — the flag's DOM position, not just its presence.
     const title = screen.getByTestId('coming-up-title');
-    const kindTag = screen.getByTestId('coming-up-kindtag');
     expect(title.compareDocumentPosition(flag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(flag.compareDocumentPosition(kindTag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('carries the fresh box-shadow class on a new entry', () => {
@@ -1054,7 +1046,6 @@ describe('WindowComingUpEntry — a served lunar eclipse entry (L5, plan §2.8)'
     family: 'eclipse',
     rail: { dow: 'Fri', day: '28', month: 'Aug', isRange: false, countdown: 'in 30 days' },
     title: 'Deep partial lunar eclipse',
-    kindTag: 'Almanac',
     superlative: 'sets in shadow',
     metric: '93%',
     prose: null,
@@ -1075,11 +1066,11 @@ describe('WindowComingUpEntry — a served lunar eclipse entry (L5, plan §2.8)'
     isNew: true,
   });
 
-  it('renders the glyph, NEW flag, kind tag, pick tag and headline metric', () => {
+  it('renders the glyph, NEW flag, pick tag and headline metric', () => {
     renderEntry(lunarEclipseView());
     expect(screen.getByTestId('coming-up-glyph')).toHaveTextContent('🌘');
     expect(screen.getByTestId('coming-up-new-flag')).toHaveTextContent('New');
-    expect(screen.getByTestId('coming-up-kindtag')).toHaveTextContent('Almanac');
+    expect(screen.queryByTestId('coming-up-kindtag')).toBeNull();
     expect(screen.getByTestId('coming-up-superlative')).toHaveTextContent('sets in shadow');
     expect(screen.getByTestId('coming-up-metric')).toHaveTextContent('93%');
   });
@@ -1106,9 +1097,8 @@ describe('WindowComingUpEntry — the "In next 4 days" tag', () => {
   it('renders the tag in the title row when the entry falls in the window', () => {
     renderEntry({ inNext4Days: true });
     expect(screen.getByTestId('coming-up-tag-next4')).toHaveTextContent('In next 4 days');
-    expect(screen.getByTestId('coming-up-kindtag')).toBeInTheDocument();
-    // The tags read in order, space-separated, as before the wrapper existed.
-    expect(screen.getByTestId('coming-up-tags')).toHaveTextContent('Almanac In next 4 days');
+    expect(screen.queryByTestId('coming-up-kindtag')).toBeNull();
+    expect(screen.getByTestId('coming-up-tags')).toHaveTextContent('In next 4 days');
   });
 
   it('renders no tag otherwise', () => {

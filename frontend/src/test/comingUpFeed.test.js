@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildDateRail, chipCounts, chipCountsOf, buildEntryView, groupEntriesByMonth, buildChronology, FOOTER,
+  buildDateRail, chipCounts, chipCountsOf, buildEntryView, groupEntriesByMonth, buildChronology,
   FILTER_CHIPS, formatArrivalDate, MAX_CHIP_DAYS,
 } from '../utils/comingUpFeed.js';
 
@@ -15,7 +15,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,
@@ -876,20 +875,6 @@ describe('formatArrivalDate', () => {
 
   it('does not pad a single-digit day', () => {
     expect(formatArrivalDate('2026-10-03')).toBe('3 Oct');
-  });
-});
-
-describe('FOOTER', () => {
-  it('is the one fixed note, naming what the list shows and where weather topics live', () => {
-    expect(FOOTER).toBe(
-      'This list shows dates fixed in advance, from today on. '
-      + "Weather-driven topics can't be known that far out, so they appear only under the next four days in This week, "
-      + 'except Met Office weather warnings, which are listed here when they run past those four days.',
-    );
-  });
-
-  it('never claims the dates come from orbital mechanics', () => {
-    expect(FOOTER).not.toMatch(/orbital/i);
   });
 });
 

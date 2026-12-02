@@ -26,6 +26,8 @@ import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsForWindow } from '../utils/warnings.js';
 import CloseButton from './shared/CloseButton.jsx';
 import Chevron from './shared/Chevron.jsx';
+import SkySymbol from './shared/SkySymbol.jsx';
+import { SKY_LABEL } from '../utils/skyCondition.js';
 
 /**
  * The sentence in the block above the rows of a place outside the reader's sub-regions (handoff task 5). With no
@@ -648,6 +650,14 @@ export default function LocationFourDaySheet({
                           accessible name to contain it (speech input has nothing to match
                           otherwise). */}
                       <span className="sr-only">{`${row.dow} ${row.dayNum} `}</span>
+                      {/* The sky symbol (sky-symbols-plan.md, SK2): a picture, so aria-hidden, with its word said
+                          in `sr-only` beside it, the glyph convention this row's stars keep. */}
+                      {row.sky && SKY_LABEL[row.sky] && (
+                        <>
+                          <SkySymbol sky={row.sky} size={18} className="wf-loc-sky" />
+                          <span data-testid="location-sheet-sky-word" className="sr-only">{`${SKY_LABEL[row.sky]} `}</span>
+                        </>
+                      )}
                       <span className="wf-loc-w">{row.eventWord}</span>
                       {row.time && <span className="wf-loc-t font-mono">{row.time}</span>}
                       {/* Scoped in words, because "best" unqualified reads as the forecast's own

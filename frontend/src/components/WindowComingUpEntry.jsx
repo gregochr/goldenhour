@@ -513,7 +513,7 @@ export default function WindowComingUpEntry({
         {/* The tags wrap in one row under the title on a phone, indented under the title text; the
             wrapper is `display: contents` elsewhere, so desktop and tablet lay out as before. */}
         <span className={glyph ? 'wf-cu-tags wf-cu-tags-g' : 'wf-cu-tags'} data-testid="coming-up-tags">
-          {/* Between the name and the kind tag, matching the design's title-row order (plan §6/P5).
+          {/* Between the name and the other tags, matching the design's title-row order (plan §6/P5).
               Clears together with the badge and the fresh box-shadow above — all three read the same
               `entry.isNew`, computed once by comingUpArrivals.js's isNewEntry and threaded through
               buildEntryView (plan D3/D12). */}
@@ -523,7 +523,6 @@ export default function WindowComingUpEntry({
               {' '}
             </>
           )}
-          <span className="wf-cu-kindtag" data-testid="coming-up-kindtag">{entry.kindTag}</span>
           {entry.inNext4Days && (
             <>
               {' '}
@@ -769,7 +768,7 @@ export default function WindowComingUpEntry({
       {open && <WatchDateControl entry={entry} watchedKeys={watchedKeys} onWatchChange={onWatchChange} />}
       {/* The Open / Close button (collapse-and-topic-pips-plan.md §5), drawn over the card's top right corner by
           CSS (absolute). A sibling of the card, because a single-action card is itself a button, and last in the
-          DOM so the sub-regions door stays right after the card. The button names its content (its kind tag and date,
+          DOM so the sub-regions door stays right after the card. The button names its content (its date,
           never its title, which would collide with the card's) and never "Open"/"Close": the chevron is decorative and
           aria-expanded carries the state (C3). */}
       {onToggleOpen && (
@@ -778,7 +777,7 @@ export default function WindowComingUpEntry({
           className="wf-tide-strip-toggle wf-cu-toggle"
           data-testid="coming-up-toggle"
           aria-expanded={open}
-          aria-label={`Coming up, ${entry.kindTag ? `${entry.kindTag}, ` : ''}${entry.rail.day} ${entry.rail.month}`}
+          aria-label={`Coming up, ${entry.rail.day} ${entry.rail.month}`}
           onClick={onToggleOpen}
         >
           <Chevron open={open} docked="bottom" />
@@ -802,7 +801,6 @@ WindowComingUpEntry.propTypes = {
       countdown: PropTypes.string,
     }).isRequired,
     title: PropTypes.string.isRequired,
-    kindTag: PropTypes.string.isRequired,
     superlative: PropTypes.string,
     metric: PropTypes.string,
     prose: PropTypes.string,

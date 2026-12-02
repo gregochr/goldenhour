@@ -95,6 +95,16 @@ public class ForecastTaskCollector {
     private static final Logger LOG = LoggerFactory.getLogger(ForecastTaskCollector.class);
 
     /**
+     * The Open-Meteo cool-off in force right now, read by a retry's guard through the batch service.
+     *
+     * @return the in-force cool-off, or empty when none is
+     */
+    public java.util.Optional<com.gregochr.goldenhour.service.OpenMeteoClient.CoolOffState>
+            currentOpenMeteoCoolOff() {
+        return batchWeatherPrefetcher.currentCoolOff();
+    }
+
+    /**
      * The days-ahead threshold separating near-term from far-term batches.
      * Tasks with {@code daysAhead <= NEAR_TERM_MAX_DAYS} go to the near-term
      * batch; tasks with {@code daysAhead > NEAR_TERM_MAX_DAYS} go to the
@@ -311,7 +321,8 @@ public class ForecastTaskCollector {
                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                     List.copyOf(dispositions),
                     new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount, 0,
-                            "0/" + uniqueLocationCount + " locations returned"));
+                            "0/" + uniqueLocationCount + " locations returned",
+                            batchWeatherPrefetcher.currentCoolOff().orElse(null)));
         }
         if (successRatio < minPrefetchSuccessRatio) {
             LOG.error("Forecast batch: weather pre-fetch too degraded — {}/{} locations "
@@ -327,7 +338,8 @@ public class ForecastTaskCollector {
                             prefetchedWeather.size() + "/" + uniqueLocationCount
                                     + " locations returned, ratio "
                                     + String.format("%.2f", successRatio) + " below threshold "
-                                    + String.format("%.2f", minPrefetchSuccessRatio)));
+                                    + String.format("%.2f", minPrefetchSuccessRatio),
+                            batchWeatherPrefetcher.currentCoolOff().orElse(null)));
         }
         if (prefetchedWeather.size() < uniqueLocationCount) {
             LOG.warn("Forecast batch: weather pre-fetch partial — {}/{} locations fetched, "

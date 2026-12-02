@@ -67,6 +67,16 @@ class OpenMeteoServiceTest {
     }
 
     @Test
+    @DisplayName("currentCoolOff reads the cool-off from the client")
+    void currentCoolOff_delegatesToClient() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.HOURLY_LIMIT, java.time.Instant.parse("2026-11-30T21:00:00Z"));
+        when(openMeteoClient.currentCoolOff()).thenReturn(java.util.Optional.of(coolOff));
+
+        assertThat(openMeteoService.currentCoolOff()).contains(coolOff);
+    }
+
+    @Test
     @DisplayName("extractAtmosphericData() selects the forecast slot nearest to the solar event")
     void extractAtmosphericData_selectsNearestTimestamp() {
         LocalDateTime solarEvent = LocalDateTime.of(2026, 6, 21, 20, 47, 0);

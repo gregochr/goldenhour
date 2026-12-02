@@ -106,7 +106,8 @@ import { landingRows, landingHeader, betterNextWindow } from '../utils/mapLandin
 import {
   NIGHT_RETRY_LINE, isCoastalTidalLocation, panelFitPadding, placePanelNarrow, placePanelWidth,
 } from '../utils/mapCallout.js';
-import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
+import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
+import { bestReachLine } from './WindowFirstHeatStrip.jsx';
 import {
   tierOf, stripModel, siblingEventTime, coastalInView, tideViewSignature,
 } from '../utils/mapTideFit.js';
@@ -4350,7 +4351,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     : null;
   const headerTitle = activeMapEvent?.label ?? null;
   const headerVerdict = headerCard?.verdictLabel ?? null;
-  const headerBest = headerCard?.bestRating ?? null;
   const headerConfidence = headerCard?.confidence ?? null;
   /**
    * The window's blue and golden hour for the header (screen-spec.md D4): {@code lightWindows} over THIS pane's own
@@ -4373,15 +4373,51 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const [firstWindow, secondWindow] = headerLightNow ?? [];
   const headerLightKey = `${firstWindow?.label}|${firstWindow?.range}|${secondWindow?.label}|${secondWindow?.range}`;
   const headerLightPlace = headerLightNow ? headerLightWho?.name ?? null : null;
+  /**
+   * The header's best fact: the Plan card's own Best line (`bestReachLine`, the licensed `bestReach` pick), named place
+   * and star, or "no clear pick" where the guard withheld one; nothing for every other outcome. The reach clause is
+   * spec D4's `within 45 min`, only with a measured drive and a finite tier. Never the window-wide `bestRating`.
+   */
+  const bestLine = headerCard && (headerCard.bestReach || headerCard.bestReachWithheld === true)
+    ? bestReachLine(headerCard)
+    : null;
+  const bestWithin = headerCard?.reachMeasured && headerCard.reachLimitMinutes != null
+    ? formatDriveDuration(headerCard.reachLimitMinutes)
+    : null;
+  const bestWithheld = bestLine != null && !headerCard.bestReach;
+  const bestRatingShown = bestLine?.rating ?? null;
+  const bestText = bestLine?.value ?? null;
+  const bestSpoken = bestLine?.spoken ?? null;
+  const headerBest = useMemo(
+    () => (bestText != null
+      ? {
+        rating: bestRatingShown,
+        text: bestText,
+        withheld: bestWithheld,
+        within: bestWithin,
+        spoken: bestWithin ? `${bestSpoken}, within ${bestWithin}` : bestSpoken,
+      }
+      : null),
+    [bestText, bestRatingShown, bestWithheld, bestWithin, bestSpoken],
+  );
+  // The light is at the best place when it is the best place's own score row (id, else name when an id is missing);
+  // otherwise the header names the light's place, so "best" and "blue/golden" never read as one place by accident.
+  const bestReachPick = headerCard?.bestReach ?? null;
+  const headerLightAtBest = headerLightNow != null && bestReachPick != null && headerLightWho != null
+    && (headerLightWho.id != null && bestReachPick.locationId != null
+      ? headerLightWho.id === bestReachPick.locationId
+      : headerLightWho.name === bestReachPick.locationName);
   const headerLight = useMemo(
-    () => (headerLightNow ? { place: headerLightPlace, windows: headerLightNow.map(({ label, range }) => ({ label, range })) } : null),
+    () => (headerLightNow
+      ? { place: headerLightPlace, atBest: headerLightAtBest, windows: headerLightNow.map(({ label, range }) => ({ label, range })) }
+      : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the content (`headerLightKey`), not the fresh array
-    [headerLightKey, headerLightPlace],
+    [headerLightKey, headerLightPlace, headerLightAtBest],
   );
   const publishHeader = mapScreen?.publishHeader;
   useEffect(() => {
     publishHeader?.({
-      title: headerTitle, verdictLabel: headerVerdict, bestRating: headerBest, confidence: headerConfidence, light: headerLight,
+      title: headerTitle, verdictLabel: headerVerdict, best: headerBest, confidence: headerConfidence, light: headerLight,
     });
   }, [publishHeader, headerTitle, headerVerdict, headerBest, headerConfidence, headerLight]);
   const routeDate = activeMapEvent?.date ?? null;

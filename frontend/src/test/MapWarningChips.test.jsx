@@ -20,6 +20,7 @@ import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider, WARNINGS_POLL_MS } from '../context/WarningsContext.jsx';
 import MapWarningChips from '../components/map/MapWarningChips.jsx';
 import { ATTRIBUTION, METOFFICE_URL, response, warning } from './warningsFixture.js';
+import { installViewport, resetViewport } from './askViewport.js';
 
 const DATE = '2026-06-15';
 const EVENT = {
@@ -377,5 +378,80 @@ describe('MapWarningChips', () => {
       expect(within(region).getByTestId('window-warning-where')).toBeInTheDocument();
       expect(within(region).getByTestId('window-warning-includes')).toHaveTextContent('Includes Tynemouth (open now).');
     });
+  });
+});
+
+describe('MapWarningChips on a phone (PT1)', () => {
+  const REGIONS = [
+    { id: 1, name: 'Northumberland', placeCount: 9, totalPlaces: 40 },
+    { id: 2, name: 'Tyne & Wear', placeCount: 4, totalPlaces: 12 },
+  ];
+  const RAIN = warning({
+    warningId: 'rain', weatherTypes: ['RAIN'], updated: true, regions: REGIONS, locationIds: [7, 8, 9], ...span,
+  });
+
+  beforeEach(() => { installViewport(390); });
+  afterEach(() => { resetViewport(); });
+
+  it('collapses to one 44px disclosure row per warning and the footer, with no Where row', async () => {
+    await mount(response([RAIN]), { onToggleLens: vi.fn() });
+    const rows = screen.getAllByTestId('map-warning-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveClass('min-h-11', 'w-full');
+    expect(rows[0]).not.toHaveClass('min-h-[36px]');
+    expect(screen.queryByTestId('map-warning-where')).toBeNull();
+    expect(screen.queryByTestId('map-warning-where-toggle')).toBeNull();
+    expect(screen.getByTestId('warning-footer')).toBeInTheDocument();
+    expect(screen.getByTestId('warning-attribution')).toHaveTextContent(ATTRIBUTION);
+  });
+
+  it('prints the short chip, the Updated tag and the compact validity, and keeps the full name for a screen reader', async () => {
+    await mount(response([RAIN]), { onToggleLens: vi.fn() });
+    const row = screen.getByTestId('map-warning-row');
+    const chip = within(row).getByTestId('warning-chip');
+    expect(chip.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^Yellow rain$/);
+    expect(within(row).getByTestId('warning-chip-updated')).toBeInTheDocument();
+    expect(within(row).getByTestId('map-warning-validity')).toHaveClass('whitespace-nowrap');
+    expect(row).toHaveAccessibleName(/^Yellow warning of rain, Updated, valid Mon 01:00 \u2013 Tue 00:59 UK time$/);
+  });
+
+  it('shows two rows, then "+1 more warning"', async () => {
+    const three = ['a', 'b', 'c'].map((id, i) => warning({
+      warningId: id, weatherTypes: ['WIND'], ...span, validFrom: `${DATE}T0${i}:00:00Z`,
+    }));
+    await mount(response(three));
+    expect(screen.getAllByTestId('map-warning-row')).toHaveLength(2);
+    const more = screen.getByTestId('map-warning-more');
+    expect(more).toHaveTextContent('+1 more warning');
+    fireEvent.click(more);
+    expect(screen.getAllByTestId('map-warning-row')).toHaveLength(3);
+  });
+
+  it('opens with the Where row first inside the region: names, the count under them, Show on map on the right', async () => {
+    const onToggleLens = vi.fn();
+    await mount(response([RAIN]), {
+      openId: 'rain', onToggleLens, lensWarningId: 'rain', hiddenById: new Map([['rain', 1]]),
+    });
+    const region = screen.getByTestId('map-warning-region');
+    const where = within(region).getByTestId('map-warning-where');
+    expect(region.firstElementChild).toBe(where);
+    expect(where.nextElementSibling).toBe(screen.getByTestId('map-warning-full-validity'));
+    expect(within(where).getByTestId('map-warning-regions')).toHaveTextContent('Northumberland, Tyne & Wear');
+    expect(within(where).getByTestId('map-warning-where-count')).toHaveTextContent('3 places \u00b7 1 hidden');
+    expect(where).toHaveAttribute('data-pressed', 'true');
+    const toggle = within(where).getByTestId('map-warning-where-toggle');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveClass('h-[34px]', 'rounded-ctl');
+    expect(toggle).not.toHaveClass('rounded-full');
+    expect(toggle).toHaveAccessibleName('Show on map, Yellow warning of rain');
+    expect(where.textContent).toContain('3 places, 1 hidden by your filters');
+    fireEvent.click(toggle);
+    expect(onToggleLens).toHaveBeenCalledWith('rain');
+  });
+
+  it('draws the Where row without a toggle when none is handed down', async () => {
+    await mount(response([RAIN]), { openId: 'rain' });
+    expect(screen.getByTestId('map-warning-where')).toBeInTheDocument();
+    expect(screen.queryByTestId('map-warning-where-toggle')).toBeNull();
   });
 });

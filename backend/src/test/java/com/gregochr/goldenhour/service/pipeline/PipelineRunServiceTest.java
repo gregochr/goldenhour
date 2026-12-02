@@ -53,6 +53,16 @@ class PipelineRunServiceTest {
     }
 
     @Test
+    @DisplayName("anyRunStartedAfter is true when a run's trigger time is after the threshold, false when none is")
+    void anyRunStartedAfter_readsTheLaterTriggerTimes() {
+        when(runRepository.findTriggerTimesAfter(T0)).thenReturn(List.of(T0.plusSeconds(60)));
+        when(runRepository.findTriggerTimesAfter(T0.plusSeconds(120))).thenReturn(List.of());
+
+        assertThat(service.anyRunStartedAfter(T0)).isTrue();
+        assertThat(service.anyRunStartedAfter(T0.plusSeconds(120))).isFalse();
+    }
+
+    @Test
     @DisplayName("startRun creates a RUNNING run with the given cycle type and trigger time")
     void startRun_creates_running_entity() {
         ArgumentCaptor<PipelineRunEntity> captor =
