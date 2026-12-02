@@ -138,7 +138,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'night-sky',
   title: 'Perseids',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,

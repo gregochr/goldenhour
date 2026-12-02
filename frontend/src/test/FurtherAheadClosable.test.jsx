@@ -20,7 +20,6 @@ const wireEntry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'night-sky',
   title: 'Leonids',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: 'The Leonids peak, a few meteors an hour.',

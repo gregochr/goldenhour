@@ -38,7 +38,7 @@ const LOCATIONS = [
 
 const entry = (id, kind, start, over = {}) => ({
   id, type: kind === 'coastal-spots' ? 'spring-tide' : 'meteor', startDate: start, endDate: start, kind: 'ALMANAC',
-  family: kind === 'coastal-spots' ? 'coastal' : 'night-sky', title: `Entry ${id}`, kindTag: 'Almanac',
+  family: kind === 'coastal-spots' ? 'coastal' : 'night-sky', title: `Entry ${id}`,
   superlative: null, metric: null, prose: null, facts: [], threshold: null,
   action: { label: 'Show spots →', kind, date: start }, ...over,
 });

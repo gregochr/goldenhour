@@ -22,7 +22,6 @@ const wireEntry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'night-sky',
   title: 'Perseids',
-  kindTag: 'Almanac',
   superlative: null,
   metric: '~100/hr',
   prose: 'Perseids peaks, around 100 meteors an hour at best under a dark sky.',
@@ -92,7 +91,7 @@ describe('FurtherAhead — the section contract', () => {
     expect(screen.getByTestId('further-ahead')).not.toHaveTextContent('past the four-day forecast');
   });
 
-  it('renders the legend unconditionally — not gated on entries, filters or status', () => {
+  it('prints no fixed / could-still-move key, in any status or after filtering', () => {
     for (const [status, events] of [
       ['ready', { entries: ENTRIES, counts: COUNTS }],
       ['idle', null],
@@ -101,18 +100,15 @@ describe('FurtherAhead — the section contract', () => {
       ['ready', { entries: [], counts: { fixed: 0, forecast: 0, byFamily: {} } }],
     ]) {
       const { unmount } = renderPane({ status, events });
-      expect(screen.getByTestId('coming-up-legend')).toHaveTextContent('fixed');
-      expect(screen.getByTestId('coming-up-legend')).toHaveTextContent('could still move');
+      expect(screen.queryByTestId('coming-up-legend')).toBeNull();
+      expect(screen.getByTestId('further-ahead')).not.toHaveTextContent('could still move');
       unmount();
     }
-  });
-
-  it('keeps the legend on screen after filtering down to an all-solid subset', () => {
     renderPane();
     const coastalChip = screen.getAllByTestId('coming-up-chip')
       .find((c) => within(c).queryByText('Coastal'));
     fireEvent.click(coastalChip);
-    expect(screen.getByTestId('coming-up-legend')).toBeInTheDocument();
+    expect(screen.queryByTestId('coming-up-legend')).toBeNull();
   });
 });
 
@@ -161,7 +157,7 @@ describe('FurtherAhead — the four states', () => {
     expect(screen.queryByTestId('coming-up-loading')).toBeNull();
     expect(screen.queryByTestId('coming-up-entry')).toBeNull();
     expect(screen.queryByTestId('coming-up-chips')).toBeNull();
-    expect(screen.getByTestId('coming-up-footer')).toBeInTheDocument();
+    expect(screen.queryByTestId('coming-up-footer')).toBeNull();
   });
 
   it('says the load failed, and does not pretend the sky is empty', () => {
@@ -222,14 +218,13 @@ describe('FurtherAhead — the four states', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps its heading and footer in every state, so the pane never looks broken', () => {
+  it('keeps its heading in every state, so the pane never looks broken', () => {
     for (const status of ['idle', 'loading', 'error', 'ready']) {
       const { unmount } = renderPane({
         status,
         events: status === 'ready' ? { entries: [], counts: { fixed: 0, forecast: 0, byFamily: {} } } : null,
       });
-      expect(screen.getByTestId('coming-up-legend')).toBeInTheDocument();
-      expect(screen.getByTestId('coming-up-footer')).toBeInTheDocument();
+      expect(screen.queryByTestId('coming-up-footer')).toBeNull();
       unmount();
     }
   });
@@ -368,37 +363,33 @@ describe('FurtherAhead — filter chip glyphs (G4, plan §4.2)', () => {
   });
 });
 
-describe('FurtherAhead — the vocabulary now lives on the card', () => {
-  it('does not claim the dates come from orbital mechanics, because two sources compute none', () => {
+describe('FurtherAhead — no kind tag and no footer', () => {
+  it('draws no kind tag on any entry and no footer sentence', () => {
     renderPane();
-    expect(screen.getByTestId('coming-up-footer').textContent).not.toMatch(/orbital/i);
-  });
-
-  it('renders the kind tag on every entry, not marker-on-exception', () => {
-    // The footer's old "every date here is fixed" vocabulary job moved onto the per-card tag.
-    renderPane();
-    expect(screen.getAllByTestId('coming-up-kindtag')).toHaveLength(2);
-    expect(screen.getAllByTestId('coming-up-kindtag')[0]).toHaveTextContent('Almanac');
+    expect(screen.queryAllByTestId('coming-up-kindtag')).toHaveLength(0);
+    expect(screen.queryByTestId('coming-up-footer')).toBeNull();
+    expect(screen.getByTestId('further-ahead')).not.toHaveTextContent('dates fixed in advance');
   });
 });
 
-describe('FurtherAhead — the footer is one fixed sentence in every status', () => {
-  it('reads the same sentence in loading, error and ready, whatever the counts', () => {
-    for (const [status, events] of [
-      ['loading', null],
-      ['error', null],
-      ['ready', { entries: ENTRIES, counts: COUNTS }],
-      ['ready', { entries: ENTRIES, counts: { fixed: 1, forecast: 1, byFamily: {} } }],
-    ]) {
-      const { unmount } = renderPane({ status, events });
-      expect(screen.getByTestId('coming-up-footer')).toHaveTextContent(
-        'This list shows dates fixed in advance, from today on. '
-        + "Weather-driven topics can't be known that far out, so they appear only under the next "
-        + 'four days in This week, except Met Office weather warnings, which are listed here when they run past '
-        + 'those four days.',
-      );
-      unmount();
-    }
+describe('FurtherAhead — the head strip holds only Open all', () => {
+  const head = () => document.querySelector('.wf-cu-head');
+
+  it('is absent while loading, on error and when empty', () => {
+    const { unmount } = renderPane({ status: 'loading', events: null });
+    expect(head()).toBeNull();
+    unmount();
+    const err = renderPane({ status: 'error', events: null });
+    expect(head()).toBeNull();
+    err.unmount();
+    renderPane({ status: 'ready', events: { entries: [], counts: { fixed: 0, forecast: 0, byFamily: {} } } });
+    expect(head()).toBeNull();
+  });
+
+  it('is present, with Open all, when ready with entries', () => {
+    renderPane();
+    expect(head()).not.toBeNull();
+    expect(head()).toContainElement(screen.getByTestId('coming-up-toggle-all'));
   });
 });
 
@@ -743,14 +734,11 @@ describe('FurtherAhead — a single-day plan entry draws a one-box All spots row
 describe('FurtherAhead — guide doors (G3)', () => {
   beforeEach(() => mockOpenGuide.mockClear());
 
-  it('draws a ? after the fixed / could-still-move legend that opens reading-the-forecast#fixed', () => {
+  it('draws no ? for fixed / could-still-move in the head, only the Open all button', () => {
     renderPane();
     const head = document.querySelector('.wf-cu-head');
-    const link = within(head).getByTestId('guide-link');
-    expect(link).toHaveAccessibleName('What fixed and could still move mean');
-    expect(screen.getByTestId('coming-up-legend').nextElementSibling).toBe(link);
-    fireEvent.click(link);
-    expect(mockOpenGuide).toHaveBeenCalledWith('reading-the-forecast', 'fixed', expect.any(Object));
+    expect(within(head).queryByTestId('guide-link')).toBeNull();
+    expect(within(head).getByTestId('coming-up-toggle-all')).toBeInTheDocument();
   });
 
   it('ends the filter chips with a ? that opens coming-up#topics and does not change the filter', () => {

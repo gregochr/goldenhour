@@ -19,7 +19,6 @@ const wireWarning = (over = {}) => ({
   type: WARNING_ENTRY_TYPE,
   family: WARNING_ENTRY_FAMILY,
   kind: 'FORECAST',
-  kindTag: 'Met Office warning',
   startDate: '2026-08-15',
   endDate: '2026-08-20',
   title: 'Yellow warning of wind',

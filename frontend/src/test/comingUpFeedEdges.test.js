@@ -18,7 +18,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots for 16 Aug', kind: 'coastal-spots', date: '2026-08-16' },
   ...over,

@@ -21,7 +21,6 @@ const merged = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run, on a supermoon',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots for 27 Oct →', kind: 'coastal-spots', date: '2026-10-27' },
   dayMarks: [
