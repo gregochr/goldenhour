@@ -30,7 +30,6 @@ const wireEntry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'night-sky',
   title: 'Perseids',
-  kindTag: 'Almanac',
   superlative: null,
   metric: '~100/hr',
   prose: null,

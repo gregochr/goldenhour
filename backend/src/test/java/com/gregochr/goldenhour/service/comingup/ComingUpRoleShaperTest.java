@@ -191,7 +191,7 @@ class ComingUpRoleShaperTest {
     void everyEntryComponentIsClassified() {
         Set<String> rebuilt = Set.of("facts", "coincidence", "lightRowsWithheld");
         Set<String> kept = Set.of("startDate", "endDate", "kind", "type", "title", "detail", "meta",
-                "regions", "enteredWindow", "id", "family", "kindTag", "superlative", "metric", "prose",
+                "regions", "enteredWindow", "id", "family", "superlative", "metric", "prose",
                 "aside", "threshold", "scoreNote", "action", "bits", "interim", "tide", "joinNote",
                 "dayMarks", "dayRanges", "rangeAverageMetres");
 

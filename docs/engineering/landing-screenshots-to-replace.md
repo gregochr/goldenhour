@@ -8,7 +8,9 @@ attributes and alt text accurate, then tick it off here. When a home-page captur
 ## Home page (`landing/index.html`) — captured from a local build with made-up ratings
 
 - [ ] `guide/shots/this-week-phone.webp` — hero, This week on a phone (also used in the guide)
-- [ ] `guide/shots/map-phone.webp` — hero, the map view a card opens (also used in the guide)
+- [x] `map-phone.webp` — hero, the map view a card opens. The hero now uses `landing/map-phone.webp`, a production phone
+  capture (2026-12-01, home pin blurred). `guide/shots/map-phone.webp` stays in the guide (`map.html#shot-map-phone`) as the
+  local capture.
 - [ ] `shot-ahead.webp` — Further ahead, in the planning section (its caption carries no
   "Example forecast." because it shows known dates, not a weather forecast)
 
@@ -76,6 +78,11 @@ Every file in `landing/guide/shots/` and `landing/shot-ahead.webp` was retaken f
 fixture has no hot topics, tide curve, aurora alert, quiet day, watched date or five-day tide run, so those shots
 (`map-tide`, `map-window`, `further-ahead-tide`, `map-hot-topics`, `open-map`, `aurora-strip`, `quiet-days`,
 `this-week-days`) and the written summaries on `map-place-panel` and `warn-callout` are taken with illustrative content
-added in the browser. Their ratings are illustrative: keep "Example forecast." where a caption has it. The three home-page
-boxes at the top (`this-week-phone`, `map-phone`, `shot-ahead`) stay unticked: they are still made-up local captures, to be
-replaced by production captures when a photographic forecast arrives.
+added in the browser. Their ratings are illustrative: keep "Example forecast." where a caption has it. The two unticked home-page
+boxes at the top (`this-week-phone`, `shot-ahead`) stay unticked: they are still made-up local captures, to be
+replaced by production captures when a photographic forecast arrives. The hero caption keeps "Example forecast." until
+`this-week-phone` is real too.
+
+Retaking since 2026-12-02: the script's dates are no longer fixed to 29 November. Day 0 is the backend's first served day
+(today's UK civil date) and every mock and card label is an offset from it, so any shot can be retaken on any day. The
+exception is wording that names a weekday or date in a shot's alt text or key: keep that generic ("Today") for a retaken shot.

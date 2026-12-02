@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service.batch;
 
 import com.gregochr.goldenhour.model.PrefetchCall;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 
 import java.util.List;
 
@@ -13,12 +14,27 @@ import java.util.List;
  * @param locationsRequested unique locations asked for
  * @param locationsReturned  unique locations that came back with a forecast
  * @param abortReason        why the pre-fetch aborted the cycle, or {@code null} if it did not
+ * @param coolOffAtAbort     the Open-Meteo cool-off in force when the pre-fetch aborted, or {@code null}
  */
 public record WeatherPrefetchReport(
         List<PrefetchCall> calls,
         int locationsRequested,
         int locationsReturned,
-        String abortReason) {
+        String abortReason,
+        OpenMeteoClient.CoolOffState coolOffAtAbort) {
+
+    /**
+     * A report without a cool-off (every pre-fetch that did not abort, and aborts with none in force).
+     *
+     * @param calls              the Open-Meteo calls made
+     * @param locationsRequested unique locations asked for
+     * @param locationsReturned  unique locations returned
+     * @param abortReason        abort reason, or {@code null}
+     */
+    public WeatherPrefetchReport(List<PrefetchCall> calls, int locationsRequested, int locationsReturned,
+            String abortReason) {
+        this(calls, locationsRequested, locationsReturned, abortReason, null);
+    }
 
     /**
      * Canonical constructor; defensively copies the call list.
@@ -27,6 +43,7 @@ public record WeatherPrefetchReport(
      * @param locationsRequested unique locations asked for
      * @param locationsReturned  unique locations returned
      * @param abortReason        abort reason, or {@code null}
+     * @param coolOffAtAbort     the cool-off in force at the abort, or {@code null}
      */
     public WeatherPrefetchReport {
         calls = calls == null ? List.of() : List.copyOf(calls);

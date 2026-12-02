@@ -623,6 +623,13 @@ Recreate design §4/§5 against the P2 payload. The design of record is
   delete it rather than ship both. Keep "fixed in advance", NOT the design's "fixed by orbital
   mechanics" (§11.14 — two sources compute nothing orbital, per the file's own recorded warning).
 - **Legend** (`fixed` / `still firming`) rendered unconditionally in the list head.
+> **Retired 2026-12-02 (FT1, owner):** the per-card kind tag, the `fixed` / `could still move` legend and the footer
+> paragraph are gone from Further ahead. Every entry was served `kindTag = "Almanac"` (warnings: "Met Office warning"),
+> so the tag distinguished nothing; the legend explained a distinction the list barely shows; the footer restated the
+> subtitle. Owner: "Users are probably only interested in the dates. The word almanac is weird in my book." `kindTag`
+> left the wire (`ComingUpEntry`), with no database object behind it. `kind` (solid vs dashed rule) and
+> `counts.fixed`/`counts.forecast` (the All chip's total) stay. This week's solid/dashed lanes and their `?` are unchanged.
+
 - **Filter chips** with served counts (`counts.byFamily`; mapping per D6 — Sun & moon covers
   eclipse, Air & dust covers air+dust); counts describe the unfiltered set and never change on
   filter; the All-equals-sum test from D6.
@@ -1222,7 +1229,7 @@ commit.** Phase annotations mark when each field first ships; everything is user
       "detail": "…",                     // P1 passthrough; P3a may stop rendering it where richer fields exist
       "meta": { },                       // P1 passthrough; keys drain into typed fields during P2 (tide runs: the sunriseHw…/sunsetHw… keys + eventWaterPartial are written by TideAlmanacSource and stripped here once tideFacts has read them; alignment/alignmentDate/noAlignment no longer exist, §11 #29)
       "regions": ["…"],                  // P1 passthrough; @JsonInclude(NON_EMPTY) — absent when empty, as today
-      "kindTag": "Almanac",              // P2 — CARD display tag: "Almanac" | "Forecast · peak". NOT the strip's cadence vocabulary
+      // "kindTag" (P2 card display tag) — RETIRED 2026-12-02 (FT1, see §6); no longer served
       "superlative": "biggest until November",  // P2, nullable, computed falsifiable-proof
       "metric": "~20/hr",                // P2, nullable — headline metric string
       "prose": "…",                      // P2, feature cards only ("say the definition once")

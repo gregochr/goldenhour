@@ -78,6 +78,37 @@ class BriefingSlotHorizonCloudJsonTest {
     }
 
     @Test
+    @DisplayName("Jackson 3 HTTP mapper: the derived sky condition is written on the slot")
+    void httpMapper_writesSky() {
+        JsonNode node = HTTP_MAPPER.readTree(HTTP_MAPPER.writeValueAsString(slotWith(observerOnly())));
+
+        assertThat(node.get("sky").asString()).isEqualTo("MOSTLY_CLEAR");
+    }
+
+    @Test
+    @DisplayName("Jackson 2 cache mapper: writes sky and reads it back without error, weather equal")
+    void cacheMapper_sky_roundTrips() throws Exception {
+        String json = CACHE_MAPPER.writeValueAsString(slotWith(withHorizons()));
+        BriefingSlot back = CACHE_MAPPER.readValue(json, BriefingSlot.class);
+
+        assertThat(json).contains("\"sky\":\"MOSTLY_CLEAR\"");
+        assertThat(back.weather()).isEqualTo(withHorizons());
+        assertThat(back.weather().sky()).isEqualTo(SkyCondition.MOSTLY_CLEAR);
+    }
+
+    @Test
+    @DisplayName("Jackson 2 cache mapper: an old cache JSON with no sky reads and re-serialises with the derived value")
+    void cacheMapper_oldJsonWithoutSky_reserialisesWithSky() throws Exception {
+        String old = CACHE_MAPPER.writeValueAsString(slotWith(observerOnly())).replace("\"sky\":\"MOSTLY_CLEAR\",", "")
+                .replace(",\"sky\":\"MOSTLY_CLEAR\"", "");
+        assertThat(old).doesNotContain("\"sky\"");
+
+        BriefingSlot back = CACHE_MAPPER.readValue(old, BriefingSlot.class);
+
+        assertThat(CACHE_MAPPER.writeValueAsString(back)).contains("\"sky\":\"MOSTLY_CLEAR\"");
+    }
+
+    @Test
     @DisplayName("Jackson 2 cache mapper: a round trip preserves the horizon layers")
     void cacheMapper_roundTrip_preservesLayers() throws Exception {
         String json = CACHE_MAPPER.writeValueAsString(slotWith(withHorizons()));

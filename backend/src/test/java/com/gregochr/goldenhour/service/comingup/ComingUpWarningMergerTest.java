@@ -131,7 +131,6 @@ class ComingUpWarningMergerTest {
         assertThat(entry.id()).isEqualTo("weather-warning:W1");
         assertThat(entry.family()).isEqualTo("warning");
         assertThat(entry.kind()).isEqualTo(AlmanacKind.FORECAST);
-        assertThat(entry.kindTag()).isEqualTo("Met Office warning");
         assertThat(entry.title()).isEqualTo("Amber warning of snow and wind");
         assertThat(entry.detail()).isEqualTo("Headline W1");
         assertThat(entry.startDate()).isEqualTo(LocalDate.of(2026, 11, 19));

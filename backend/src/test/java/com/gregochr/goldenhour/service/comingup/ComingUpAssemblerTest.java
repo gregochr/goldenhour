@@ -99,7 +99,6 @@ class ComingUpAssemblerTest {
         assertThat(entry.bits()).isCloseTo(9.51, org.assertj.core.data.Offset.offset(0.05));
         assertThat(entry.family()).isEqualTo("night-sky");
         assertThat(entry.metric()).isEqualTo("~20/hr");
-        assertThat(entry.kindTag()).isEqualTo("Almanac");
         assertThat(entry.action().kind()).isEqualTo("dark-sky-spots");
         // Non-tide types default the median magnitude, which is "by definition typical" (D4),
         // never provisional — interim must default false, not true, or the badge can never fire.
@@ -385,7 +384,7 @@ class ComingUpAssemblerTest {
         assertThat(entry.scoreNote()).isEqualTo("An unusually big one carries it, not rarity.");
     }
 
-    // ── id, kindTag, region-scope fact ──────────────────────────────────────
+    // ── id, region-scope fact ──────────────────────────────────────
 
     @Test
     @DisplayName("id is deterministic: type:startDate:endDate")

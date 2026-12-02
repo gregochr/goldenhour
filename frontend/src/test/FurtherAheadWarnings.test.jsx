@@ -25,7 +25,6 @@ const wireWarning = (over = {}) => ({
   type: 'weather-warning',
   family: 'warning',
   kind: 'FORECAST',
-  kindTag: 'Met Office warning',
   startDate: '2026-08-15',
   endDate: '2026-08-20',
   enteredWindow: TODAY,
@@ -46,7 +45,6 @@ const meteor = () => ({
   kind: 'ALMANAC',
   family: 'night-sky',
   title: 'Perseids',
-  kindTag: 'Almanac',
   prose: null,
   facts: [],
   action: { label: 'Show dark-sky spots →', kind: 'dark-sky-spots', date: '2026-08-14' },
@@ -99,7 +97,8 @@ describe('Coming up warning entries', () => {
   });
   afterEach(() => { vi.useRealTimers(); });
 
-  const card = () => screen.getByText('Met Office warning').closest('[data-testid="coming-up-entry"]');
+  const card = () => screen.getAllByTestId('coming-up-entry')
+    .find((entry) => entry.querySelector('[data-testid="warning-attribution"]'));
 
   it('draws a confirmed warning with the shared chip, headline, validity, attribution and the Met Office link', async () => {
     await mount(response([POLLED]));
@@ -191,7 +190,6 @@ describe('Coming up warning entries', () => {
   it('a warning the poll no longer lists (cancelled) leaves the pane and the All count', async () => {
     await mount(response([]));
 
-    expect(screen.queryByText('Met Office warning')).toBeNull();
     expect(screen.queryByTestId('warning-attribution')).toBeNull();
     expect(screen.getByText('Perseids')).toBeInTheDocument();
     const all = screen.getAllByTestId('coming-up-chip').find((chip) => chip.dataset.chip === 'all');
@@ -201,7 +199,7 @@ describe('Coming up warning entries', () => {
   it('with the feature off nothing is printed: no entry, no attribution, no stale line', async () => {
     await mount({ enabled: false, warnings: [], stale: true, lastCheckedAt: null });
 
-    expect(screen.queryByText('Met Office warning')).toBeNull();
+    expect(screen.queryByTestId('warning-attribution')).toBeNull();
     expect(screen.queryByTestId('warning-footer')).toBeNull();
     expect(screen.queryByTestId('warning-stale')).toBeNull();
   });
@@ -209,7 +207,7 @@ describe('Coming up warning entries', () => {
   it('a refused poll prints nothing either, and never an all-clear', async () => {
     await mount(null);
 
-    expect(screen.queryByText('Met Office warning')).toBeNull();
+    expect(screen.queryByTestId('warning-attribution')).toBeNull();
     expect(screen.queryByTestId('warning-footer')).toBeNull();
     expect(screen.queryByText(/no warnings|all clear/i)).toBeNull();
   });
@@ -222,7 +220,7 @@ describe('Coming up warning entries', () => {
     expect(stale[0]).toHaveTextContent(/Last checked/);
     expect(screen.queryByTestId('warning-stale-link')).toBeNull();
     expect(screen.getAllByTestId('warning-source-link')[0]).toHaveAttribute('href', METOFFICE_URL);
-    expect(screen.getByText('Met Office warning')).toBeInTheDocument();
+    expect(card()).toBeTruthy();
     expect(screen.queryByText(/no warnings|all clear/i)).toBeNull();
   });
 
@@ -230,27 +228,27 @@ describe('Coming up warning entries', () => {
     await mount(response([], { stale: true, lastCheckedAt: null }), { entries: [meteor()], counts: null });
 
     expect(screen.getByTestId('warning-stale')).toHaveTextContent('Not checked yet. These may be out of date.');
-    expect(screen.queryByText('Met Office warning')).toBeNull();
+    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(1);
   });
 
   it('a fresh feed with nothing to show prints no warning text at all', async () => {
     await mount(response([]), { entries: [meteor()], counts: null });
 
     expect(screen.queryByTestId('warning-footer')).toBeNull();
-    expect(screen.queryByText(/warning/i, { ignore: '[data-testid="coming-up-footer"]' })).toBeNull();
+    expect(screen.queryByText(/warning/i)).toBeNull();
   });
 
   it('an expired polled warning does not linger even if the poll still lists it', async () => {
     await mount(response([warning({ warningId: 'w-yellow-wind', validTo: '2026-08-14T12:00:00Z' })]));
 
-    expect(screen.queryByText('Met Office warning')).toBeNull();
+    expect(screen.queryByTestId('warning-attribution')).toBeNull();
   });
 
   it('while loading nothing about warnings is printed', async () => {
     await mount(response([POLLED]), null, { status: 'loading' });
 
     expect(screen.queryByTestId('warning-footer')).toBeNull();
-    expect(screen.queryByText('Met Office warning')).toBeNull();
+    expect(screen.queryByTestId('warning-attribution')).toBeNull();
   });
 
   it('a stale line is not printed over an errored feed', async () => {
@@ -324,7 +322,8 @@ describe('Coming up warning: the places on the map (weather-warnings-plan.md sec
     locationIds: [1, 2, 3],
     regions: [{ id: 5, name: 'Northumberland', placeCount: 2 }, { id: 6, name: 'Lake District', placeCount: 1 }],
   };
-  const card = () => screen.getByText('Met Office warning').closest('[data-testid="coming-up-entry"]');
+  const card = () => screen.getAllByTestId('coming-up-entry')
+    .find((entry) => entry.querySelector('[data-testid="warning-attribution"]'));
 
   it('offers "These N places on the map ›" and ›-marked region rows, through the map door', async () => {
     const onShowOnMap = vi.fn();

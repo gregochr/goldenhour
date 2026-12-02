@@ -16,6 +16,7 @@ import com.gregochr.goldenhour.repository.PipelineRunRepository;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.aurora.AuroraOrchestrator;
 import com.gregochr.goldenhour.service.aurora.TriggerType;
@@ -267,9 +268,8 @@ public class ScheduledBatchEvaluationService {
             return ForecastBatchSubmissionOutcome.dropped();
         }
         try {
-            BatchSubmissionSummary summary = doSubmitForecastBatch(pipelineRunId, candidateStrategy,
+            return doSubmitForecastBatch(pipelineRunId, candidateStrategy,
                     eligibilityPolicy, ephemeral, betweenCollectAndSubmit);
-            return ForecastBatchSubmissionOutcome.ran(summary);
         } finally {
             forecastBatchRunning.set(false);
         }
@@ -346,7 +346,7 @@ public class ScheduledBatchEvaluationService {
      * @param ephemeral                whether the stability snapshot write-through is suppressed
      * @param betweenCollectAndSubmit  hook invoked with the cost-gate summary between steps
      */
-    private BatchSubmissionSummary doSubmitForecastBatch(Long pipelineRunId,
+    private ForecastBatchSubmissionOutcome doSubmitForecastBatch(Long pipelineRunId,
             CandidateCollectionStrategy candidateStrategy,
             EligibilityPolicy eligibilityPolicy,
             boolean ephemeral,
@@ -363,7 +363,19 @@ public class ScheduledBatchEvaluationService {
         // must reflect them exactly as collected.
         betweenCollectAndSubmit.accept(ReclassSummary.from(tasks.dispositions()));
 
-        return submitBuckets(pipelineRunId, tasks);
+        BatchSubmissionSummary summary = submitBuckets(pipelineRunId, tasks);
+        WeatherPrefetchReport prefetch = tasks.weatherPrefetch();
+        return ForecastBatchSubmissionOutcome.ran(summary,
+                prefetch != null && prefetch.aborted() ? prefetch : null);
+    }
+
+    /**
+     * The Open-Meteo cool-off in force right now, for a cycle retry's guard (it must not run into a new pause).
+     *
+     * @return the in-force cool-off, or empty when none is
+     */
+    public java.util.Optional<OpenMeteoClient.CoolOffState> currentOpenMeteoCoolOff() {
+        return forecastTaskCollector.currentOpenMeteoCoolOff();
     }
 
     /**

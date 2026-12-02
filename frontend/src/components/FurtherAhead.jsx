@@ -6,7 +6,7 @@ import WindowComingUpEntry from './WindowComingUpEntry.jsx';
 import WindowComingUpSinceLine from './WindowComingUpSinceLine.jsx';
 import GuideLink from './guide/GuideLink.jsx';
 import {
-  buildChronology, buildEntryView, chipCounts, chipCountsOf, FOOTER, groupEntriesByMonth,
+  buildChronology, buildEntryView, chipCounts, chipCountsOf, groupEntriesByMonth,
 } from '../utils/comingUpFeed.js';
 import { unlistedWatches, watchedKeysFor } from '../utils/watchedDates.js';
 import { readFurtherAheadFilter, writeFurtherAheadFilter } from '../utils/furtherAheadFilter.js';
@@ -126,13 +126,6 @@ export const FURTHER_AHEAD_SUBHEADING = 'dates known in advance';
  * This component and {@code WindowComingUpEntry} place that payload; {@code utils/comingUpFeed.js}
  * does the one kind of derivation that is still legitimately the client's — presentation arithmetic
  * over served fields (the date rail, month grouping, filter membership), never a new fact.
- *
- * <h2>The vocabulary now lives on the card, not the footer</h2>
- *
- * <p>Before P2, every entry was {@code ALMANAC} and the footer stated that once so a chip did not
- * have to repeat it on every row. P2 gives every entry a real {@code kindTag} ("Almanac" or
- * "Forecast · peak"), so the card now carries its own word and the footer's old job — see plan §6:
- * "the old vocabulary job now lives on the per-card kind tag, so delete it rather than ship both".
  *
  * <h2>Still no ROW count on the tab — the fetch went eager, the reasoning did not (D13's other
  * half, P5)</h2>
@@ -482,26 +475,8 @@ export default function FurtherAhead({
         </h2>
       </div>
       <div className="wf-cu">
-        <div className="wf-cu-head">
-          {/* Rendered unconditionally (plan §6) — not gated on any entry actually using a dashed
-              rule. Without it a reader who happens to filter down to an all-solid subset would see
-              the legend appear and disappear as they click chips, which is worse than a legend
-              that occasionally explains a distinction not currently on screen. */}
-          <span className="wf-cu-legend" data-testid="coming-up-legend">
-            <span className="wf-cu-legend-item">
-              <span className="wf-cu-legend-swatch wf-cu-legend-swatch-fixed" aria-hidden="true" />
-              fixed
-            </span>
-            <span className="wf-cu-legend-item">
-              <span
-                className="wf-cu-legend-swatch wf-cu-legend-swatch-forecast"
-                aria-hidden="true"
-              />
-              could still move
-            </span>
-          </span>
-          <GuideLink section="fixed" label="What fixed and could still move mean" />
-          {status === 'ready' && renderedEntries.length > 0 && (
+        {status === 'ready' && renderedEntries.length > 0 && (
+          <div className="wf-cu-head">
             <button
               type="button"
               className="wf-tide-strip-toggle wf-cu-toggle-all"
@@ -510,8 +485,8 @@ export default function FurtherAhead({
             >
               {allOpen ? 'Close all' : 'Open all'}
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* One always-mounted live region holding whichever of the three notes applies.
             ALWAYS mounted, and that is the load-bearing half:
@@ -719,10 +694,6 @@ export default function FurtherAhead({
             </div>
           </div>
         ))}
-
-        <p className="wf-cu-foot" data-testid="coming-up-footer">
-          {FOOTER}
-        </p>
       </div>
     </section>
   );

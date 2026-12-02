@@ -250,7 +250,6 @@ public class ComingUpAssembler {
         LocalDate enteredWindow;
         String id;
         String family;
-        String kindTag;
         String superlative;
         String metric;
         String prose;
@@ -309,7 +308,7 @@ public class ComingUpAssembler {
         ComingUpEntry toEntry() {
             return new ComingUpEntry(startDate, endDate, event.kind(), event.type(),
                     title, event.detail(), meta, event.regions(), enteredWindow,
-                    id, family, kindTag, superlative, metric, prose, facts, aside, threshold, scoreNote,
+                    id, family, superlative, metric, prose, facts, aside, threshold, scoreNote,
                     action, round1(bits), interim, tide, coincidence, joinNote, dayMarks, dayRanges,
                     rangeAverageMetres);
         }
@@ -324,7 +323,6 @@ public class ComingUpAssembler {
         s.title = event.title();
         s.enteredWindow = event.startDate().minusDays(AlmanacService.DEFAULT_DAYS - 1L);
         s.id = event.type() + ":" + event.startDate() + ":" + event.endDate();
-        s.kindTag = "Almanac";
         s.action = defaultAction(event);
 
         switch (event.type()) {
