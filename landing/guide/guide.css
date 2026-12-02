@@ -46,6 +46,7 @@
 @media(min-width:640px){.terms>div{grid-template-columns:190px minmax(0,1fr);gap:20px}}
 .terms dt{font-size:15px;font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .terms dd{font-size:15px;color:var(--ink-soft)}
+.terms dt .sky-ico{flex:none;align-self:center}
 .v{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid}
 .v.go{color:#A8C795;background:rgba(138,174,114,.14);border-color:rgba(138,174,114,.5)}
 .v.maybe{color:#EFC377;background:rgba(224,165,66,.14);border-color:rgba(224,165,66,.5)}

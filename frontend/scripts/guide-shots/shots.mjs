@@ -75,7 +75,7 @@ export const SHOTS = {
   },
 
   async 'this-week-phone'(ctx) {
-    const page = await std(ctx, { w: 390, h: 844 });
+    const page = await std(ctx, { w: 390, h: 844, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
     await ctx.save(page, 'this-week-phone', { x: 0, y: 0, width: 390, height: 844 });
   },
   async 'map-phone'(ctx) {
@@ -148,9 +148,11 @@ export const SHOTS = {
     await ctx.save(page, 'further-ahead-tide', { x: r.x - 2, y: r.y - 7.5, width: 800, height }, { pad: { top: 50 } });
   },
   async 'this-week-warning'(ctx) {
-    const page = await std(ctx, { w: 800, h: 900 });
-    const t = await pageBox(page.getByText('Mon', { exact: true }).first());
-    await ctx.save(page, 'this-week-warning', { x: 0, y: t.y - 20, width: 800, height: 595.5 }, { size: [1600, 1191] });
+    const page = await std(ctx, { w: 800, h: 900, briefing: { verdicts: ctx.M.VERDICT_PLAN } });
+    // Found by the warning lane itself, not a weekday word: the seeded warning sits on the backend's real T+1 sunset, so the
+    // weekday moves with the day the shot is taken (and "Mon" first matched Further ahead once the date drifted).
+    const t = await pageBox(page.getByText('Yellow warning of rain').first());
+    await ctx.save(page, 'this-week-warning', { x: 0, y: t.y - 80, width: 800, height: 595.5 }, { size: [1600, 1191] });
   },
   async 'warn-map-chips'(ctx) {
     const page = await std(ctx, { w: 800, h: 571 });

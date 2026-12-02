@@ -376,8 +376,12 @@ describe('the stylesheet half jsdom cannot evaluate — pinned as text', () => {
   it('declares the stacked threshold exactly once, at the plan\'s 205px', () => {
     // Thin-sample F3 added a second query on the same container, a MIN-width one for the verdict
     // line's count; the stacked threshold is the only max-width.
-    expect(css.match(/@container wf-card \(max-width/g)).toHaveLength(1);
-    expect(css.match(/@container wf-card/g)).toHaveLength(2);
+    // Sky symbols (SK2) add two more max-width queries, for when the sky row drops its share (154px and 175px), so the
+    // Spread row's own is the only one at 205px.
+    expect(css.match(/@container wf-card \(max-width: 205px\)/g)).toHaveLength(1);
+    expect(css.match(/@container wf-card \(max-width: (154|175)px\)/g)).toHaveLength(2);
+    expect(css.match(/@container wf-card \(max-width/g)).toHaveLength(3);
+    expect(css.match(/@container wf-card/g)).toHaveLength(4);
   });
 
   it('draws the qualifier at the label\'s size, tighter tracking, never wrapped', () => {

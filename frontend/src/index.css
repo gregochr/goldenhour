@@ -154,6 +154,19 @@
      under the entire window-first subtree, and nothing fails loudly when it does. */
   --color-plex-panel: #1E1712;
 
+  /* Sky symbols (docs/engineering/sky-symbols-plan.md, SK2): the handoff's seven values. Static, so they survive though
+     only the whole-name `.sky-*` classes below reference them (a plain @theme token nothing scans is pruned). One
+     dark scheme, so no light twin. */
+  --color-sky-sun: #F2B84B;
+  --color-sky-cloud: #C9C3BA;
+  --color-sky-cloud-dark: #8E877E;
+  --color-sky-rain: #7FB2E5;
+  --color-sky-snow: #E8EEF5;
+  --color-sky-bolt: #F2D04B;
+  --color-sky-moon: #DCD6EC;
+  /* The place panel's bar track (the empty part of a cloud or rain bar). */
+  --color-sky-track: rgba(242, 231, 211, 0.12);
+
   /* Status colours for the auth screens and Settings — error and success INK, nothing else. They
      are their own tokens and deliberately not --color-verdict-standdown / --color-verdict-go: the
      verdict colours mean a FORECAST verdict everywhere they appear, and a rejected password or a
@@ -15627,3 +15640,133 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   text-decoration: underline;
 }
 .wf-map-lens-note-clear:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
+
+/* ── Sky symbols (docs/engineering/sky-symbols-plan.md, SK2) ─────────────────────────────────────────────────────
+   `components/shared/SkySymbol.jsx` draws one inline SVG per use and colours it with these whole-name classes, never
+   a name built at runtime (the scanner would not see it). */
+.sky-fill-sun { fill: var(--color-sky-sun); }
+.sky-stroke-sun { stroke: var(--color-sky-sun); }
+.sky-fill-cloud { fill: var(--color-sky-cloud); }
+.sky-fill-cloud-dark { fill: var(--color-sky-cloud-dark); }
+.sky-stroke-cloud { stroke: var(--color-sky-cloud); }
+.sky-stroke-rain { stroke: var(--color-sky-rain); }
+.sky-fill-snow { fill: var(--color-sky-snow); }
+.sky-fill-bolt { fill: var(--color-sky-bolt); }
+.sky-fill-moon { fill: var(--color-sky-moon); }
+.sky-symbol { flex: none; }
+.sky-bg-track { background: var(--color-sky-track); }
+
+/* The This week card's sky row: `[symbol] Clear · 9 in 10 places`, one line, full width under the verdict row. Always
+   drawn (empty and aria-hidden when the card has no sky) so neighbours keep one baseline, as the topics row is. The
+   share clause is the part that ellipsises on a narrow card. */
+.wf-hc-pls > .wf-hc-sky {
+  grid-column: 1 / -1;
+  gap: 6px;
+  min-height: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-plex-text);
+}
+/* Nothing in the row ever ellipsises: the share is printed without its noun ("9 in 10"; the spoken sentence keeps
+   "places"), and on a phone, where the half-width card cannot hold the longest sky word beside it, the share is
+   dropped rather than clipped (the word never is). */
+.wf-hc-sky-word,
+.wf-hc-sky-sep,
+.wf-hc-sky-share { flex: none; }
+.wf-hc-sky-share { color: var(--color-plex-text-secondary); }
+/* Measured (headless Chromium, the card's content box, which is what `wf-card` queries): the row is 112px at a 320 phone,
+   147px at 390, 161px in the 800px four-column strip and 236px at 1100. "Partly cloudy · 10 in 10" needs 179px and the
+   longest short word ("Overcast · 10 in 10") 146px, which leaves nothing at 390 and does not fit a 375 phone's 135px, so
+   the share goes where it could not be sure to fit: every share under 155px (the phone), and a long word's (10
+   characters or more) under 176px. The word and symbol never go, and nothing ellipsises. */
+@container wf-card (max-width: 154px) {
+  .wf-hc-sky-sep,
+  .wf-hc-sky-share { display: none; }
+}
+@container wf-card (max-width: 175px) {
+  .wf-hc-sky[data-long='true'] .wf-hc-sky-sep,
+  .wf-hc-sky[data-long='true'] .wf-hc-sky-share { display: none; }
+}
+/* The named pick's own small symbol, before its name. */
+.wf-hc-best-sky {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+/* The closing line, only on a Poor card whose places are clear and dry: plain sans, secondary ink. */
+.wf-hc-pls > .wf-hc-clear-line {
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding-top: 2px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-row);
+  line-height: 1.4;
+  color: var(--color-plex-text-secondary);
+}
+
+/* The sky block in the place panel and the phone callout (sky-symbols-plan.md, SK2): a header line, then time, temperature
+   and wind, then four thin bars. On the K6 side-column scale where the panel defines it (labels `--side-k`, values
+   `--side-val`); the fallbacks are the same figures, so the phone callout, which defines none, reads the same. Bars are
+   4px radius (`--r-badge`). The callout's body is its one scroller, so the block scrolls inside it under the max-height. */
+.wf-sky-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0;
+}
+.wf-sky-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wf-sky-head-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wf-sky-head-text b {
+  font-family: var(--font-sans);
+  font-size: var(--side-row, var(--fs-row));
+  font-weight: 600;
+  color: var(--color-plex-text);
+}
+.wf-sky-facts {
+  font-family: var(--font-mono);
+  font-size: var(--side-val, var(--fs-meta));
+  color: var(--color-plex-text-secondary);
+}
+.wf-sky-bars {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+.wf-sky-bar-row { display: contents; }
+.wf-sky-bar-k {
+  font-family: var(--font-mono);
+  font-size: var(--side-k, 10px);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-plex-text-muted);
+}
+.wf-sky-bar {
+  height: 6px;
+  border-radius: var(--r-badge);
+  overflow: hidden;
+}
+.wf-sky-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-sky-cloud);
+}
+.wf-sky-bar > i.rain { background: var(--color-sky-rain); }
+.wf-sky-bar-v {
+  font-family: var(--font-mono);
+  font-size: var(--side-val, var(--fs-meta));
+  text-align: right;
+  color: var(--color-plex-text-secondary);
+}
