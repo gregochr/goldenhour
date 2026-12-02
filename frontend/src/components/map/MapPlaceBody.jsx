@@ -23,6 +23,7 @@ import { readableInkOn } from '../../utils/windowFirstSpots.js';
 import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import WarningStrip from '../WarningStrip.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import MapSkyBlock from './MapSkyBlock.jsx';
 
 /** `pendingNightRowIds`' default — one shared empty set rather than a fresh one per render. */
 const NO_PENDING_ROWS = new Set();
@@ -419,6 +420,12 @@ export default function MapPlaceBody({
             <span aria-hidden="true">✈️ </span>
             Forecast not run — you&apos;re away (travel day).
           </p>
+        )}
+        {/* The sky block (sky-symbols-plan.md, SK2): solar windows only, read off the served slot entry. A night
+            window has no slot, so nothing shows; a hide's comfort day keeps its own temperature and wind, so it
+            gets the header line alone. */}
+        {!isDay && event?.kind === 'solar' && (
+          <MapSkyBlock slot={slotEntry} eventType={event.eventType} headerOnly={comfortDay} />
         )}
         {/* ⚠️ No status region here, deliberately: the failure line is announced by `MapView`'s
             own (`statusLine`). A region inside this card would be mounted by the selection, so a

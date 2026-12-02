@@ -66,6 +66,10 @@ const spot = {
   id: 1, name: 'Whitby', lat: 54.49, lng: -0.61, regionName: 'North York Moors & Coast',
   rid: 'North York Moors & Coast', skySubject: true, bortleClass: 3, scores: [4],
 };
+const SKY_POOL = Array.from({ length: 10 }, (_, i) => ({
+  key: String(i + 1), locationId: i + 1, locationName: `Place ${i + 1}`, regionName: 'North York Moors & Coast',
+  rating: 2, sky: 'CLEAR', driveMinutes: 30, solarEventTime: `${TODAY}T17:41:00`,
+}));
 const SPOTS = [spot];
 const pointsFor = (cards) => new Map(cards.filter((c) => !c.away).map((c) => [c.key, [{
   id: 1, name: 'Whitby', lat: 54.49, lng: -0.61, rid: 'North York Moors & Coast', r: [4],
@@ -123,6 +127,13 @@ const VARIANTS = [
     verdict: 'STAND_DOWN', verdictLabel: 'Poor', verdictMean: 2.0,
   })], {}],
   ['an Ask-ranked card (visible rank circle)', [card(TODAY, 'SUNSET')], { highlightKeys: new Map([[SUNSET, 3]]) }],
+  // The sky words (sky-symbols-plan.md, SK2): the row's word and share, and the friendly line, are visible text.
+  ['a Poor card over clear places (sky row and clear line)', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', verdictMean: 2.0, pool: SKY_POOL,
+  })], {}],
+  ['a Maybe card over high cloud (sky row only)', [card(TODAY, 'SUNSET', {
+    verdict: 'MAYBE', verdictLabel: 'Maybe', pool: SKY_POOL.map((s) => ({ ...s, sky: 'HIGH_CLOUD' })),
+  })], {}],
 ];
 
 describe('WCAG 2.5.3, by axe\'s own rule (label-content-name-mismatch)', () => {
@@ -142,7 +153,8 @@ describe('WCAG 2.5.3, by the words (the rule is inapplicable in a browser, so th
     await renderStrip(cards, props);
     const control = screen.getByTestId('wf-heat-card-button');
     const name = nameOf(control);
-    const visible = ['wf-heat-time', 'wf-heat-verdict', 'wf-heat-sun', 'wf-heat-legend', 'wf-heat-blanked', 'wf-heat-ask-rank']
+    const visible = ['wf-heat-time', 'wf-heat-verdict', 'wf-heat-sun', 'wf-heat-legend', 'wf-heat-blanked', 'wf-heat-ask-rank',
+      'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line']
       .map((id) => screen.queryByTestId(id))
       .filter(Boolean)
       .map((el) => el.textContent.trim().toLowerCase());

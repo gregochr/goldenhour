@@ -65,7 +65,7 @@ export function renderedEventsFromNow(b) {
  * Edits the served briefing: today's sunset becomes a rendered window, and each `windows` entry
  * ("2026-11-29:SUNSET") merges its fields into that window (its `tide` merges one level down).
  */
-export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {}, quietDays = [] } = {}) {
+export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {}, quietDays = [], skies = SKY_PLAN } = {}) {
   // Four days (today and three more), as the screen draws a week: the seed carries a fifth.
   b.days = b.days.slice(0, 4);
   b.renderedEvents = renderedEventsFromNow(b);
@@ -79,6 +79,28 @@ export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {},
           Object.assign(r, { verdict: 'STANDDOWN', displayVerdict: 'STAND_DOWN', bestRating: 2, meanRating: 2.0 });
           for (const s of r.slots) {
             Object.assign(s, { verdict: 'STANDDOWN', displayVerdict: 'STAND_DOWN', claudeRating: 2, skyRating: 2 });
+          }
+        }
+      }
+      // Illustrative skies (sky-symbols-plan.md SK2): each window's places take the plan's skies in turn, so a card's
+      // sky row and clear line have something to show. A quiet day is clear, which is what its friendly line is for.
+      // The two cards the sky symbols are about: a Poor morning that is clear, and a Maybe evening under high cloud.
+      const forced = VERDICT_PLAN[`${dayIndex(b, d)}:${e.targetType}`];
+      if (forced && !quietDays.includes(d.date)) {
+        e.window = { ...e.window, verdict: forced.window, bestRating: forced.rating };
+        for (const r of e.regions) {
+          Object.assign(r, { verdict: forced.region, displayVerdict: forced.window, bestRating: forced.rating, meanRating: forced.rating });
+          for (const s of r.slots) Object.assign(s, { verdict: forced.region, displayVerdict: forced.window, claudeRating: forced.rating, skyRating: forced.rating });
+        }
+      }
+      const plan = quietDays.includes(d.date) ? QUIET_SKIES : skies[`${dayIndex(b, d)}:${e.targetType}`];
+      if (plan) {
+        let n = 0;
+        for (const r of e.regions) {
+          for (const s of r.slots) {
+            s.sky = plan[n % plan.length];
+            Object.assign(s, SKY_FIGURES[s.sky]);
+            n += 1;
           }
         }
       }
@@ -97,6 +119,46 @@ export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {},
   }
   return b;
 }
+
+/** The day's position in the briefing (0 = the first day served), which is how the sky plan names a window. */
+const dayIndex = (b, d) => b.days.indexOf(d);
+
+/**
+ * Illustrative skies by `dayIndex:TARGET` (the seed's own dates float with the backend's clock). Day 0 sunrise is a Poor
+ * morning that is mostly clear (the friendly line), day 1 sunrise a Maybe under high cloud; the rest are a plain mix.
+ * Nothing here is a forecast.
+ */
+export const SKY_PLAN = {
+  '0:SUNRISE': ['CLEAR', 'CLEAR', 'CLEAR', 'MOSTLY_CLEAR', 'CLEAR', 'CLEAR'],
+  '0:SUNSET': ['HIGH_CLOUD', 'HIGH_CLOUD', 'HIGH_CLOUD', 'MOSTLY_CLEAR', 'HIGH_CLOUD', 'PARTLY_CLOUDY'],
+  '1:SUNRISE': ['HIGH_CLOUD', 'HIGH_CLOUD', 'HIGH_CLOUD', 'MOSTLY_CLEAR', 'HIGH_CLOUD', 'PARTLY_CLOUDY'],
+  '1:SUNSET': ['PARTLY_CLOUDY', 'PARTLY_CLOUDY', 'CLOUDY', 'SHOWERS'],
+  '2:SUNRISE': ['CLOUDY', 'OVERCAST', 'CLOUDY', 'RAIN'],
+  '2:SUNSET': ['RAIN', 'CLOUDY', 'RAIN', 'DRIZZLE'],
+  '3:SUNRISE': ['MIST', 'MIST', 'FOG', 'MIST'],
+  '3:SUNSET': ['MOSTLY_CLEAR', 'CLEAR', 'MOSTLY_CLEAR', 'PARTLY_CLOUDY'],
+};
+/** The weather figures each illustrative sky stands for, so the place panel's bars agree with its header. */
+const SKY_FIGURES = {
+  CLEAR: { lowCloudPercent: 3, midCloudPercent: 0, highCloudPercent: 6, precipitationMm: 0, temperatureCelsius: 2.4, windSpeedMs: 3.1 },
+  MOSTLY_CLEAR: { lowCloudPercent: 8, midCloudPercent: 5, highCloudPercent: 22, precipitationMm: 0, temperatureCelsius: 3.1, windSpeedMs: 3.6 },
+  HIGH_CLOUD: { lowCloudPercent: 6, midCloudPercent: 12, highCloudPercent: 68, precipitationMm: 0, temperatureCelsius: 3.4, windSpeedMs: 3.9 },
+  PARTLY_CLOUDY: { lowCloudPercent: 30, midCloudPercent: 22, highCloudPercent: 48, precipitationMm: 0, temperatureCelsius: 4.2, windSpeedMs: 4.8 },
+  CLOUDY: { lowCloudPercent: 62, midCloudPercent: 48, highCloudPercent: 55, precipitationMm: 0, temperatureCelsius: 4.6, windSpeedMs: 5.2 },
+  OVERCAST: { lowCloudPercent: 96, midCloudPercent: 80, highCloudPercent: 70, precipitationMm: 0, temperatureCelsius: 4.8, windSpeedMs: 5.6 },
+  MIST: { lowCloudPercent: 40, midCloudPercent: 10, highCloudPercent: 20, precipitationMm: 0, temperatureCelsius: 2.0, windSpeedMs: 1.2 },
+  FOG: { lowCloudPercent: 90, midCloudPercent: 10, highCloudPercent: 10, precipitationMm: 0, temperatureCelsius: 1.5, windSpeedMs: 0.8 },
+  DRIZZLE: { lowCloudPercent: 85, midCloudPercent: 60, highCloudPercent: 40, precipitationMm: 0.3, temperatureCelsius: 5.0, windSpeedMs: 4.4 },
+  SHOWERS: { lowCloudPercent: 55, midCloudPercent: 35, highCloudPercent: 30, precipitationMm: 0.8, temperatureCelsius: 5.4, windSpeedMs: 6.0 },
+  RAIN: { lowCloudPercent: 95, midCloudPercent: 85, highCloudPercent: 60, precipitationMm: 2.6, temperatureCelsius: 5.2, windSpeedMs: 6.4 },
+};
+
+const VERDICT_PLAN = {
+  '0:SUNRISE': { window: 'STAND_DOWN', region: 'STANDDOWN', rating: 2 },
+  '0:SUNSET': { window: 'MAYBE', region: 'GO', rating: 3 },
+};
+
+const QUIET_SKIES = ['CLEAR', 'CLEAR', 'MOSTLY_CLEAR', 'CLEAR'];
 
 /** Written summaries for the place panel (the seeded fixture's own say "Not a forecast"). */
 export const SUMMARIES = {

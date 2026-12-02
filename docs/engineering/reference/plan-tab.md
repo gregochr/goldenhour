@@ -357,3 +357,24 @@ rating. The first-match table and its thresholds (a first cut, to be tuned) live
 a derived accessor on `BriefingSlot.WeatherConditions`, not a record component, so briefings already in
 `daily_briefing_cache` serve it without a rebuild and a cached JSON carrying it still reads back. It is null when the
 slot has no weather. Weather is not a rating, so Lite gets it too. It is not on map markers.
+
+### The client: sky symbols on This week and the four-day sheet (sky-symbols-plan.md SK2, 2026-12-01)
+
+The client reads only the served `slot.sky` (`buildWindowSpots` copies it onto each spot, `buildSlotIndex` carries it with
+the slot's weather figures) and never derives a sky from cloud numbers. `components/shared/SkySymbol.jsx` draws our own
+inline SVG per use (no shared `<symbol>` ids); every use has a word beside it or an accessible name. Colours are the
+`--color-sky-*` tokens in `index.css`'s `@theme static` block, applied by whole-name `.sky-*` classes.
+
+- **The card's sky row** (`wf-heat-sky`, under the verdict and scope rows, `aria-hidden`): `[symbol] Clear · 9 in 10
+  places`, the most common sky over the card's own pool (`commonSky`, `utils/skyCondition.js`: a tie goes to the sky
+  earliest in the server's precedence order, the share is in tenths from ten places up and `N of M places` below). The row
+  is always reserved on a live card (empty when no place has a sky), so neighbours keep one baseline; an away card has none.
+  The accessible sentence gains `clear sky at 9 in 10 places`.
+- **The named pick** gets its own small symbol before its name (with the tide wave) only when the pick is shown as a place:
+  not stood down, not withheld (`muted`), not "beyond". Its word joins the sentence (`clear sky at the best place`).
+- **The clear line** (`wf-heat-clear-line`): "Not one for the camera, but a lovely clear morning." (sunset: "evening")
+  closes a card whose verdict is a rated `STAND_DOWN` (not away, no `blankedReason`), whose common sky is `CLEAR` or
+  `MOSTLY_CLEAR`, with no wet sky (`WET_SKIES`) anywhere in the pool. Never on Maybe or better, never on a blanked card.
+- **Blanked regions have no slots**, so a window stood down by triage has no sky: no row, no line, no symbol.
+- **The four-day sheet** puts an `aria-hidden` symbol and an `sr-only` sky word before the event word in each row's
+  title (`buildLocationSheet` row `sky`, null on an away day).

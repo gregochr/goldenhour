@@ -347,3 +347,14 @@ The Map is no longer a tab: it is `components/MapScreen.jsx`, a view over the sc
 - **Round 2.** The header arrows call the window control's own `step()` (`WindowControl`'s `registerStep` prop), never a re-derivation. `usePanelEscape` stands down while `[data-map-screen]:not([hidden])` exists. The shell reports no tab (`onTabChange(null)`) on unmount and `PlanErrorBoundary` calls `onCrash`, so `App`'s inert footer and banner block never outlive the view. `App` keeps `--wf-session-banner-h` on the root equal to the pinned session notice's height and `.wf-map-screen` starts below it. The engine tracks the addresses it wrote (`ownAddresses`) and takes down only those. A night route is judged against yesterday (`routeWindowStatus`): a night belongs to its evening's date.
 - **Origin.** With an away origin the header carries ⌂ (`map-screen-origin-home`, "Plan from home again"), because the masthead's is inert behind the view; focus goes to the title before the origin moves.
 - **Removed as dead.** `doorHeadline` and the door's `title`/`caption`/`from` (nothing read them once the strip went), `tabRequest.opener`, `MastheadTickLine`'s `isMapTab`, `hideAtHome` and `fallbackFocus`. `showOnMap` is stable across renders (built once, reaching the latest `openMap` through the doors ref).
+
+## The place panel's sky block (sky-symbols-plan.md SK2, 2026-12-01)
+
+`MapPlaceBody` mounts `MapSkyBlock` for a SOLAR window (the panel and the phone `MapCallout` share it; the phone block
+scrolls inside the callout under its max-height). Header line `[symbol] Clear at sunrise`, then the slot's own time,
+temperature and wind (`formatWind`), then four thin bars: LOW, MID and HIGH cloud (%) and RAIN (mm, full at 5 mm), all
+from the slot entry `buildSlotIndex` carries (`sky`, `lowCloudPercent`, `midCloudPercent`, `highCloudPercent`,
+`precipitationMm`, `temperatureCelsius`, `windSpeedMs`, each `?? null`, so a missing figure draws no bar rather than a 0
+bar). The panel's `--side-k` and `--side-val` scale; bars are `--r-badge` (4 px). Nothing shows for a night event or a slot
+with no sky. On a wildlife hide's comfort day (`comfortDay`), whose comfort block already prints temperature and wind, only
+the header line shows. Not on map markers, at any scale.

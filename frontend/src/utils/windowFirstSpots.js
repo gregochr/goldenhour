@@ -285,6 +285,9 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         ...(!gated && slot.neighbourOutlier === true ? { neighbourOutlier: true } : {}),
         // Only when true, so a Pro, Admin or flag-off spot is shaped exactly as it was (S5b-1).
         ...(gated ? { gated: true } : {}),
+        // The slot's served sky (docs/engineering/sky-symbols-plan.md, SK2): weather, not a rating, so it is never
+        // stripped and never derived here. Null when the slot has no weather.
+        sky: slot.sky ?? null,
         driveMinutes,
         distanceMiles: reach?.distanceMiles ?? null,
         // MEASURED / PENDING / UNROUTABLE, served for home and derived for an away base

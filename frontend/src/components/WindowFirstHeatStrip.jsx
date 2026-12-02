@@ -43,6 +43,8 @@ import { DIRECTION_WORD, STATE_WORD } from '../utils/windowFirstRows.js';
 import { tideRun } from '../utils/windowFirstTideRun.js';
 import { stoodFieldPointsFor, stoodPhrase } from '../utils/mapStandDown.js';
 import TideWave from './map/TideWave.jsx';
+import SkySymbol from './shared/SkySymbol.jsx';
+import { SKY_LABEL, clearLineText, commonSky, showsClearLine, skyPhrase } from '../utils/skyCondition.js';
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
 import { WarningCardMarker } from './WarningChip.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
@@ -379,6 +381,9 @@ export function bestReachLine(card) {
       locationId: best.locationId ?? null,
       value: best.locationName,
       muted: false,
+      // The pick's own served sky (sky-symbols-plan.md, SK2), drawn before its name; the card decides whether to show
+      // it (not on a stood-down, withheld or beyond-reach pick) and says its word in the sentence.
+      sky: best.sky ?? null,
       title: titleParts.join(' · ') || null,
       tideAligned,
       // The matched state (tide-window-plan.md §4 #21) — the glyph's own letter reads this, never
@@ -1150,6 +1155,7 @@ export default function WindowFirstHeatStrip({
     for (const card of cards) {
       const pool = card.pool || [];
       const spread = buildSpread(pool);
+      const sky = commonSky(pool);
       // ⚠️ `poolWithinReach([])` is TRUE by `Array.every`, so an empty pool would license the reach
       // word on a card where nothing was gated by distance. `card.reachMeasured` is what actually
       // answers "could the tier have acted", and it is the same field `bestReachLine` reads for its
@@ -1212,6 +1218,10 @@ export default function WindowFirstHeatStrip({
         // it with the strip-wide layout (spread-row-plan.md §4 #15).
         countLayout: state.bars ? spreadCountLayout(bars, unrated) : null,
         best: bestReachLine(card),
+        // The most common sky across the SAME pool the spread counts, and whether the card closes with the friendly
+        // clear-morning line (sky-symbols-plan.md, SK2). Null when no place has a sky.
+        sky,
+        clearLine: showsClearLine(card, sky, pool),
         // ⚠️ ONLY the clocked topics (an eclipse: `chipClock(badge)` non-null). A plain topic name is now said once
         // per day in the header's pills (glance-topic-strip-plan.md), so the card no longer repeats it; a clocked
         // one stays because its instant is this window's own fact, which the day header cannot carry. The visible
@@ -1907,6 +1917,13 @@ export default function WindowFirstHeatStrip({
           ? []
           : [bestStarred ? `${facts.best.spoken}, bookmarked` : facts.best.spoken],
       )
+      // The sky row and the pick's symbol are `aria-hidden` pictures of served words, so the sentence says them
+      // (sky-symbols-plan.md, SK2): the common sky with its share, the pick's own sky when its symbol is drawn, and the
+      // friendly line's words when it is.
+      .concat(card.away || !facts.sky ? [] : [`${skyPhrase(facts.sky.sky)} at ${facts.sky.share}`])
+      .concat(card.away || !facts.best?.sky || bestStood || facts.best.muted || facts.best.beyond
+        ? [] : [`${skyPhrase(facts.best.sky)} at the best place`])
+      .concat(card.away || !facts.clearLine ? [] : [clearLineText(card.sunrise)])
       // The tide chip's clause (tide-plan-card-plan.md §3 C2 task 2) — DOM order: the best-reach
       // row's own tide clause lands just above, and this one sits where the chip itself sits, first
       // in the topics line. Absent whenever the chip is (below the gate, or away), never a separate
@@ -2085,6 +2102,21 @@ export default function WindowFirstHeatStrip({
               <span className="wf-hc-scope-t">{'\u00a0'}</span>
             </span>
           )}
+          {/* The sky row (sky-symbols-plan.md, SK2): the card's most common sky and its share, under the verdict. Always
+              drawn on a live card (empty and aria-hidden when no place has a sky) so neighbours keep one baseline, as
+              the topics row is. An away window has no pool, so no row. */}
+          {!card.away && (
+            <span data-testid="wf-heat-sky" className="wf-hc-sky" aria-hidden="true">
+              {facts.sky && (
+                <>
+                  <SkySymbol sky={facts.sky.sky} size={16} />
+                  <span data-testid="wf-heat-sky-word" className="wf-hc-sky-word">{SKY_LABEL[facts.sky.sky]}</span>
+                  <span className="wf-hc-sky-sep">·</span>
+                  <span data-testid="wf-heat-sky-share" className="wf-hc-sky-share">{facts.sky.share}</span>
+                </>
+              )}
+            </span>
+          )}
           {/* An away window draws none of the three derived rows: there is no card behind it, so
               there is no pool, and an empty histogram beside "Best — nothing in reach" would be
               three claims about a night nobody forecast. */}
@@ -2217,6 +2249,9 @@ export default function WindowFirstHeatStrip({
                       state={facts.best.tideState}
                     />
                   )}
+                  {facts.best.sky && !bestStood && !facts.best.muted && !facts.best.beyond && (
+                    <SkySymbol sky={facts.best.sky} size={14} className="wf-hc-best-sky" />
+                  )}
                   {bestStarred && !bestStood && <span aria-hidden="true" className="wf-fav-mark" data-testid="wf-heat-best-fav"><BookmarkMark /></span>}
                   {bestStood
                     ? (stoodUnrated ? 'some places stood down' : 'stood down by the weather')
@@ -2278,6 +2313,13 @@ export default function WindowFirstHeatStrip({
                   );
                 })}
               </span>
+              {/* The one friendly line (sky-symbols-plan.md, SK2): a rated Poor card whose places are clear and dry.
+                  The card's last element, so it only grows the card's tail. */}
+              {facts.clearLine && (
+                <span data-testid="wf-heat-clear-line" className="wf-hc-clear-line" aria-hidden="true">
+                  {clearLineText(card.sunrise)}
+                </span>
+              )}
             </>
           )}
         </span>
