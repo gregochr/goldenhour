@@ -1,3 +1,0 @@
-### Docs — the guide's screenshot tooling no longer depends on the date
-
-The guide screenshot script (`frontend/scripts/guide-shots/`) fixed its browser clock and every mock to 29 November 2026, while the seeded backend serves days from the real clock, so `this-week-days` and `quiet-days` could no longer be retaken and `map-window` failed to capture. Every date in it is now an offset from the backend's first served day, and each card is opened by a label built from that offset, so the shots open the same windows whichever day they are retaken. The This week days, quiet days and map window screenshots are retaken, and their alt text no longer names a weekday or date that would drift with the day they are taken.
