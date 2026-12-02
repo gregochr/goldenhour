@@ -5,6 +5,66 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.43.3] - 2026-12-02
+
+### Changed — Further ahead is one list of one-line rows
+
+Every entry in Further ahead is now a single line (date, name, tags, key figure) and the whole line is the button that opens it. Only dates you watch start open. Opened, an entry says how many days away it is, gives a sentence or two, one line of facts (a tide run starts with `+1.9 m vs avg`), the day buttons with a short caption, and Watch this date. The Watching group, Open all, the tide curve, the per-day bars and `top N%` labels, "The other N runs…" and the average-range line are gone; a watched date stays in its month with a bookmark mark, a date PhotoCast no longer lists is a muted line in its month, and a Pro mark on a closed tide row shows a Lite reader that the tide at the light is inside. The filter chips moved beside the heading, without counts, and a chip with nothing behind it is hidden. The guide and the home page show the new rows.
+
+### Changed — This week cards and the top bar, stripped back
+
+A This week card now shows the time, the verdict, the sky and the best place (or, when nothing is within your drive time, the nearest region). The `within 45m` line, the spread histogram, `N/M rated`, the best place's star chip and the `N on tide` chip are gone from the card; the map the card opens carries them, and its `· N rated` now shows on a phone too. This morning's passed sunrise is a single line, `Sunrise 07:58 · gone`, instead of a dashed box. The key under the cards (colours, hazier later days, not rated yet, stood down, no places) and the forecast's age now live behind the `?` beside the This week heading. The lens bar no longer shows the `6 spots · 4 windows` count. The `UP` status readout was already for admins only, and is now tested as such.
+
+### Changed — low-cloud study votes with ARPEGE Europe instead of AROME France
+
+The low-cloud disagreement study's first fetch stopped because AROME France's domain ends near 55N, so one northern coordinate failed a whole multi-coordinate request. Before any outcome data was fetched, `ml_models.json` swapped the voter for Météo-France's ARPEGE Europe (`meteofrance_arpege_europe`, runs at 0, 6, 12 and 18, about 3.8 h latency, 102 h horizon), which covers all of the UK. ICON-EU and GFS still vote; scripts read voters from the JSON roles only.
+
+### Docs — the guide's screenshot tooling no longer depends on the date
+
+The guide screenshot script (`frontend/scripts/guide-shots/`) fixed its browser clock and every mock to 29 November 2026, while the seeded backend serves days from the real clock, so `this-week-days` and `quiet-days` could no longer be retaken and `map-window` failed to capture. Every date in it is now an offset from the backend's first served day, and each card is opened by a label built from that offset, so the shots open the same windows whichever day they are retaken. The This week days, quiet days and map window screenshots are retaken, and their alt text no longer names a weekday or date that would drift with the day they are taken.
+
+### Changed — Further ahead drops the Almanac tag, the fixed / could still move key and the footer
+
+Every Further ahead entry carried the same ALMANAC tag (warnings: "Met Office warning"), so it told the reader nothing; the
+key above the list and the footer sentence under it went with it. Open all sits alone in the list head, which now appears
+only when there are entries to open. The served `kindTag` field is removed from `/api/almanac` entries; nothing stored it.
+This week's solid and dashed lanes and their `?` are unchanged. The guide's Further ahead and Reading the forecast pages,
+their screenshots and the home page's Further ahead screenshot are updated to match.
+
+### Changed — a cloudless sky scores red-sky potential 5-15 and rates 2★
+
+The sky prompt told the model a clear sky scores fiery_sky_potential 20-40, so a completely cloudless sunset (Copt Hill) showed "Red sky 30" although there is nothing to catch the light. A sky with no cloud at any level now scores 5-15, and rates 2★ (poor: nothing in the sky to catch colour), or 3★ only when golden_hour is 80 or more; it never rates 1★ unless something else also applies at the event itself, such as rain, fog or mist at event time or a blocked horizon (mist forecast to form after the event does not lower it). Broken low cloud with no mid or high cloud keeps its current reading.
+
+A new Sky Eval fixture, `copt-hill-2dec-cloudless` (the real 2 December 2026 Copt Hill sunset, production record 199369, rated 2★ by the owner), pins the rule: it must rate exactly 2 with red-sky potential 19 or less, and it runs in the manual Sky Eval, the weekly run and the paid `SkyRatingRegressionTest`.
+
+### Docs — the guide explains sky symbols
+
+Reading the forecast has a new Sky symbols section with the whole set, and says why "Poor is about photography, not the weather". This week describes the card's sky row and the clear-morning line. The This week and place panel screenshots are retaken to show them.
+
+### Added — sky symbols on This week, the place panel and the four-day sheet
+
+A small weather symbol now says what the sky will look like at sunrise or sunset, so a Poor morning that is actually clear no longer reads as a grey one. Each This week card has a sky row under its time (`Clear · 9 in 10 places`, the most common sky across the places the card counts), and the best place's name carries its own symbol. When a Poor card's places are clear and dry, the card closes with "Not one for the camera, but a lovely clear morning." (evening, for a sunset); it never shows on Maybe or better, or beside rain. The place panel (and the phone callout) gains `[symbol] Clear at sunrise`, the time, temperature and wind, and four thin bars for low, mid and high cloud and rain. Each row of the four-day sheet has its symbol too, with the word read aloud. The symbols are our own drawings, and they are not on map markers.
+
+### Added — a sky condition on every briefing slot
+
+Each slot in the briefing now carries `sky`, a plain description of what the sky looks like (clear, partly cloudy, rain, fog, thunder and so on), worked out from the slot's weather. It is weather rather than a rating, so everyone gets it, and briefings already stored serve it without being rebuilt. Nothing on screen uses it yet.
+
+### Fixed — npm audit: minimatch advisories
+
+The frontend dependency audit failed on every PR after three new minimatch advisories (vulnerable range 7.4.0 to 11.0.7). The pinned minimatch under eslint, @eslint/config-array and @stryker-mutator/core, and the copy under glob, move from 11.0.4 to 11.0.10, with its helper `@isaacs/nonrecursive-glob-match` raised to 1.1.0. Development tooling only; nothing ships to users.
+
+### Fixed — the map view header names the best place it rates
+
+The map view's header read, for example, `Poor 5★` over a view whose places topped out at 4★: the star was the best
+place in the whole window, wherever it was, and the blue and golden hours beside it were for a different, unnamed place.
+The header now shows the Plan card's own Best line: the best place within reach, named, with its star and, where a drive
+time is known, `best 4★ Sycamore Gap within 45 min`, or `best: no clear pick` where none is named. A selected place's light is named `at <place>`
+before the blue fact; the light facts no longer carry a hidden place clause.
+
+### Changed — Home page map shot is a real capture
+
+The map phone in the home page hero is now a real capture from the live app rather than a local build with made-up ratings. The guide keeps its own local map shot, and the hero caption still says "Example forecast." because the This week phone beside it is not yet a real capture.
+
 ## [v2.43.2] - 2026-12-01
 
 ### Changed — the top of the map is tighter on a phone
