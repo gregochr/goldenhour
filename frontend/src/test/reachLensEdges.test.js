@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  formatLensCount, isFarSpot, isUnroutableDropped, reachIsMeasured, verdictScopeShort, verdictScopeSpoken,
+  isFarSpot, isUnroutableDropped, reachIsMeasured, verdictScopeShort, verdictScopeSpoken,
   verdictScopeText,
 } from '../utils/reachLens.js';
 
@@ -76,14 +76,5 @@ describe('isUnroutableDropped — all three conditions are needed', () => {
   it('does not throw for a missing spot', () => {
     expect(isUnroutableDropped(undefined, 45, true)).toBe(false);
     expect(isUnroutableDropped(null, 45, true)).toBe(false);
-  });
-});
-
-describe('formatLensCount — plurals of the reached count', () => {
-  it('says "spot" for a single reached spot and "spots" otherwise', () => {
-    expect(formatLensCount({ spotCount: 0, reachedCount: 1, windowCount: 2 }))
-      .toEqual({ lead: '0', rest: 'of 1 spot within reach', tail: '2 windows' });
-    expect(formatLensCount({ spotCount: 1, reachedCount: 5, windowCount: 3 }))
-      .toEqual({ lead: '1', rest: 'of 5 spots within reach', tail: '3 windows' });
   });
 });

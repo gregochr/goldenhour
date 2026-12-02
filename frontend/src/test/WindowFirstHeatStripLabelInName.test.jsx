@@ -70,6 +70,11 @@ const SKY_POOL = Array.from({ length: 10 }, (_, i) => ({
   key: String(i + 1), locationId: i + 1, locationName: `Place ${i + 1}`, regionName: 'North York Moors & Coast',
   rating: 2, sky: 'CLEAR', driveMinutes: 30, solarEventTime: `${TODAY}T17:41:00`,
 }));
+const BEST_SPOT = {
+  key: '1', locationId: 1, locationName: 'Whitby', regionName: 'North York Moors & Coast', rating: 4, driveMinutes: 30,
+  solarEventTime: `${TODAY}T17:41:00`,
+};
+const UNRATED_SPOT = { ...BEST_SPOT, rating: null };
 const SPOTS = [spot];
 const pointsFor = (cards) => new Map(cards.filter((c) => !c.away).map((c) => [c.key, [{
   id: 1, name: 'Whitby', lat: 54.49, lng: -0.61, rid: 'North York Moors & Coast', r: [4],
@@ -134,6 +139,16 @@ const VARIANTS = [
   ['a Maybe card over high cloud (sky row only)', [card(TODAY, 'SUNSET', {
     verdict: 'MAYBE', verdictLabel: 'Maybe', pool: SKY_POOL.map((s) => ({ ...s, sky: 'HIGH_CLOUD' })),
   })], {}],
+  // The place line (strip-back-plan.md SB1): the best place's name, and the nearest-region lines with their colon and comma.
+  ['a card naming its best place and the star mean', [card(TODAY, 'SUNSET', {
+    verdictMean: 3.5, pool: [BEST_SPOT], bestReach: BEST_SPOT,
+  })], {}],
+  ['a card whose places are beyond the tier (Nearest: …, beyond 45 min)', [card(TODAY, 'SUNSET', {
+    verdictMean: 3.5, reachLimitMinutes: 45, hotRegionName: 'Northumberland', pool: [UNRATED_SPOT],
+  })], {}],
+  ['a card whose places have no route (Nearest: …, no route from home)', [card(TODAY, 'SUNSET', {
+    verdictMean: 3.5, reachLimitMinutes: 45, hotRegionName: 'Northumberland', pool: [UNRATED_SPOT], reachUnroutableRemoved: 2,
+  })], {}],
 ];
 
 describe('WCAG 2.5.3, by axe\'s own rule (label-content-name-mismatch)', () => {
@@ -153,15 +168,18 @@ describe('WCAG 2.5.3, by the words (the rule is inapplicable in a browser, so th
     await renderStrip(cards, props);
     const control = screen.getByTestId('wf-heat-card-button');
     const name = nameOf(control);
+    // The colon in "Nearest: X, beyond 45 min" is punctuation, not speech: the name says "nearest X, beyond 45 min".
+    const words = (el) => el.textContent.trim().toLowerCase().replace(/[.]$/, '').replace(/★/g, '').replace(/\s+/g, ' ').trim();
     const visible = ['wf-heat-time', 'wf-heat-verdict', 'wf-heat-sun', 'wf-heat-legend', 'wf-heat-blanked', 'wf-heat-ask-rank',
-      'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line']
-      .map((id) => screen.queryByTestId(id))
-      .filter(Boolean)
-      // Trailing punctuation is not spoken (the friendly line's full stop), so it is not part of the label.
-      .map((el) => el.textContent.trim().toLowerCase().replace(/[.]$/, ''));
+      'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line', 'wf-heat-mean', 'wf-heat-best']
+      .map((id) => [id, screen.queryByTestId(id)])
+      .filter(([, el]) => el)
+      // Trailing punctuation is not spoken (the friendly line's full stop).
+      .map(([id, el]) => (id === 'wf-heat-best' ? words(el).replace(/:/g, '') : words(el)));
+    const spoken = name;
     // The time, the verdict word and the sun word are on EVERY card; the pick word only on a pick.
     expect(visible.length).toBeGreaterThanOrEqual(3);
-    visible.forEach((text) => expect(name, `"${text}"`).toContain(text));
+    visible.forEach((text) => expect(spoken, `"${text}"`).toContain(text));
     // And the same through the accessibility tree, not only the IDREF's text: for EVERY visible entry.
     visible.forEach((text) => {
       expect(control).toHaveAccessibleName(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
@@ -176,6 +194,16 @@ describe('the wording variants really draw the words they are meant to check', (
   ])('%s draws its own visible element (or the guard above proves nothing)', async (_n, [, cards, props], testId) => {
     await renderStrip(cards, props);
     expect(screen.getByTestId(testId).textContent.trim()).not.toBe('');
+  });
+
+  it.each([
+    ['beyond the tier', 'a card whose places are beyond the tier', 'Nearest: Northumberland, beyond 45 min'],
+    ['no route', 'a card whose places have no route', 'Nearest: Northumberland, no route from home'],
+    ['the best place', 'a card naming its best place', 'Whitby'],
+  ])('the %s variant draws its own place line, so the guard checks the colon and the comma', async (_n, label, text) => {
+    const [, cards, props] = VARIANTS.find(([name]) => name.startsWith(label));
+    await renderStrip(cards, props);
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(text);
   });
 
   it('the UNRATED variant prints the short form and the STAND_DOWN variant the word', async () => {

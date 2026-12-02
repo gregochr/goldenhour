@@ -107,10 +107,10 @@ export const SHOTS = {
   async 'this-week-days'(ctx) {
     const page = await std(ctx, { w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) } });
     const t = await pageBox(page.getByText('This week', { exact: true }).first());
-    // Tall enough for the first row of cards to show its sky rows (and the friendly line, when a card has one), and no more: the
-    // bottom is the lowest sky row or clear line in the row that holds the first sky row, plus a small margin (the next line, Spread, starts just below).
+    // Tall enough for the first row of cards to show its sky rows, place lines (and the friendly line, when a card has one), and no
+    // more: the bottom is the lowest of them in the row that holds the first sky row, plus a small margin.
     const top = t.y - 14;
-    const skies = await page.locator('[data-testid="wf-heat-sky"], [data-testid="wf-heat-clear-line"]').evaluateAll(
+    const skies = await page.locator('[data-testid="wf-heat-sky"], [data-testid="wf-heat-best"], [data-testid="wf-heat-clear-line"]').evaluateAll(
       (els) => els.map((el) => { const r = el.getBoundingClientRect(); return { y: r.top + window.scrollY, bottom: r.bottom + window.scrollY }; }),
     );
     if (!skies.length) throw new Error('no sky row on the page');

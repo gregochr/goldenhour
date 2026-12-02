@@ -221,7 +221,7 @@ function Consumer() {
       <button type="button" data-testid="go-home" onClick={() => setOrigin(null)}>home</button>
       <span data-testid="lens-floor">{ratingLens?.floorId ?? 'none'}</span>
       <span data-testid="lens-min">{String(ratingLens?.minRating)}</span>
-      <span data-testid="reached-total">{windowCards[0]?.reachedTotal ?? 'none'}</span>
+      <span data-testid="reached-total">{windowCards[0]?.pool?.length ?? 'none'}</span>
       <span data-testid="heat-spots">{heatSpots.map((s) => s.name).join('|') || 'none'}</span>
       <span data-testid="heat-scores">
         {heatSpots.map((s) => s.scores.join(',')).join('|') || 'none'}

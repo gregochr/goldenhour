@@ -8904,8 +8904,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             <span>
               <b>{scopedOwnCount}</b> of {scopeOwnCount} shown
               {/* ⚠️ Only when it DIFFERS, which is this codebase's own rule for a second
-                  number: `reachLens.formatLensCount` states it as "with nothing trimmed,
-                  `138 of 138` is a count dressed as a comparison". In the default map every
+                  number: with nothing trimmed, "138 of 138" is a count dressed as a comparison. In the default map every
                   drawn location is rated by construction — the rating filter hides the
                   unrated — so an unconditional figure would repeat the one beside it on
                   almost every view. It earns its place exactly where something drawn has no

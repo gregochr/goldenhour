@@ -53,7 +53,6 @@ describe('an empty reach map draws no drive or leave line', () => {
     expect(locked.spots).toHaveLength(2);
     expect(locked.spots.every((s) => s.driveMinutes == null)).toBe(true);
     expect(locked.spots.every((s) => s.distanceMiles == null)).toBe(true);
-    expect(locked.withinReachCount).toBeNull();
   });
 
   it('the location sheet: no page drive time (the meta line) and no row leave-by', () => {
