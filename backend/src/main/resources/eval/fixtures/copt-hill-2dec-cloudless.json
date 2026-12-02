@@ -1,0 +1,164 @@
+{
+  "locationName": "Copt Hill",
+  "solarEventTime": "2026-12-02T15:43:10",
+  "targetType": "SUNSET",
+  "cloud": {
+    "lowCloudPercent": 0,
+    "midCloudPercent": 0,
+    "highCloudPercent": 0
+  },
+  "weather": {
+    "visibilityMetres": 16040,
+    "windSpeedMs": 1.9,
+    "windDirectionDegrees": 308,
+    "precipitationMm": 0.0,
+    "humidityPercent": 82,
+    "weatherCode": 0,
+    "shortwaveRadiationWm2": 0,
+    "dewPointCelsius": 2.8,
+    "pressureHpa": 1013.25,
+    "snowfallCm": null,
+    "snowDepthMetres": null,
+    "freezingLevelMetres": null,
+    "temperature925hPaCelsius": null,
+    "temperature850hPaCelsius": null,
+    "precedingPrecipitationMm": null
+  },
+  "aerosol": {
+    "pm25": 3.5,
+    "dustUgm3": 0.0,
+    "aerosolOpticalDepth": 0.03,
+    "boundaryLayerHeightMetres": 220
+  },
+  "comfort": {
+    "temperatureCelsius": 5.6,
+    "apparentTemperatureCelsius": null,
+    "precipitationProbability": null
+  },
+  "directionalCloud": {
+    "solarLowCloudPercent": 0,
+    "solarMidCloudPercent": 0,
+    "solarHighCloudPercent": 4,
+    "antisolarLowCloudPercent": 0,
+    "antisolarMidCloudPercent": 0,
+    "antisolarHighCloudPercent": 0,
+    "farSolarLowCloudPercent": 74,
+    "farSolarMidCloudPercent": null,
+    "farSolarHighCloudPercent": null,
+    "farSolarLowCloudPercentDarkHour": null,
+    "farSolarMidCloudPercentDarkHour": null,
+    "farSolarHighCloudPercentDarkHour": null,
+    "farSolarCloud850hPa": null,
+    "farSolarCloud700hPa": null,
+    "farSolarCloud600hPa": null,
+    "farSolarCloud500hPa": null,
+    "farSolarCloud400hPa": null,
+    "farSolarCloud300hPa": null,
+    "farSolarCloud250hPa": null,
+    "farSolarCloud200hPa": null
+  },
+  "tide": null,
+  "cloudApproach": {
+    "solarTrend": {
+      "slots": [
+        {
+          "hoursBeforeEvent": 3,
+          "lowCloudPercent": 0,
+          "midCloudPercent": 33,
+          "highCloudPercent": 100
+        },
+        {
+          "hoursBeforeEvent": 2,
+          "lowCloudPercent": 0,
+          "midCloudPercent": 0,
+          "highCloudPercent": 75
+        },
+        {
+          "hoursBeforeEvent": 1,
+          "lowCloudPercent": 0,
+          "midCloudPercent": 0,
+          "highCloudPercent": 57
+        },
+        {
+          "hoursBeforeEvent": 0,
+          "lowCloudPercent": 0,
+          "midCloudPercent": 0,
+          "highCloudPercent": 4
+        }
+      ],
+      "building": false,
+      "clearing": false
+    },
+    "upwindSample": {
+      "distanceKm": 15,
+      "windFromBearing": 308,
+      "currentLowCloudPercent": 0,
+      "eventLowCloudPercent": 0
+    }
+  },
+  "mistTrend": {
+    "slots": [
+      {
+        "hoursRelativeToEvent": -3,
+        "visibilityMetres": 20600,
+        "dewPointCelsius": 3.2,
+        "temperatureCelsius": 6.9,
+        "cloudCoverPercent": null,
+        "windSpeedMs": null
+      },
+      {
+        "hoursRelativeToEvent": -2,
+        "visibilityMetres": 21140,
+        "dewPointCelsius": 2.5,
+        "temperatureCelsius": 7.0,
+        "cloudCoverPercent": null,
+        "windSpeedMs": null
+      },
+      {
+        "hoursRelativeToEvent": -1,
+        "visibilityMetres": 20480,
+        "dewPointCelsius": 2.5,
+        "temperatureCelsius": 6.8,
+        "cloudCoverPercent": null,
+        "windSpeedMs": null
+      },
+      {
+        "hoursRelativeToEvent": 0,
+        "visibilityMetres": 16040,
+        "dewPointCelsius": 2.8,
+        "temperatureCelsius": 5.6,
+        "cloudCoverPercent": null,
+        "windSpeedMs": null
+      },
+      {
+        "hoursRelativeToEvent": 1,
+        "visibilityMetres": 13300,
+        "dewPointCelsius": 2.2,
+        "temperatureCelsius": 4.2,
+        "cloudCoverPercent": null,
+        "windSpeedMs": null
+      },
+      {
+        "hoursRelativeToEvent": 2,
+        "visibilityMetres": 13240,
+        "dewPointCelsius": 1.8,
+        "temperatureCelsius": 3.5,
+        "cloudCoverPercent": null,
+        "windSpeedMs": null
+      }
+    ]
+  },
+  "locationOrientation": null,
+  "surge": null,
+  "adjustedRangeMetres": null,
+  "astronomicalRangeMetres": null,
+  "inversionScore": null,
+  "bluebellConditionScore": null,
+  "stability": null,
+  "stabilityReason": null,
+  "pressureTrend": null,
+  "mistScore": null,
+  "mistPotential": null,
+  "inversionV2": null,
+  "coastalMist": null
+}

@@ -1,0 +1,17 @@
+Location: Copt Hill. SUNSET: 2026-12-02T15:43:10 UTC.
+Cloud: Low 0%, Mid 0%, High 0%
+Visibility: 16,040m, Wind: 1.90 m/s (308°), Precip: 0.00mm
+Humidity: 82%
+Dew point: 2.8°C (gap 2.8°C)
+Weather code: 0
+Boundary layer: 220m
+PM2.5: 3.50µg/m³, Dust: 0.00µg/m³, AOD: 0.030
+DIRECTIONAL CLOUD (113km sample):
+Solar horizon (toward sun): Low 0%, Mid 0%, High 4%
+Antisolar horizon (away from sun): Low 0%, Mid 0%, High 0%
+Beyond horizon (226km, solar azimuth): Low 74%
+CLOUD APPROACH RISK:
+Solar horizon cloud trend (113km) — low blocker / mid+high canvas: T-3h=low0%/mid33%/high100% T-2h=low0%/mid0%/high75% T-1h=low0%/mid0%/high57% event=low0%/mid0%/high4%
+Upwind sample (15km along 308° NW): current=0%, at-event=0%
+MIST/VISIBILITY TREND (T-3h to T+2h): T-3h: vis=20,600m temp=6.9°C dew=3.2°C (gap=3.7°C) T-2h: vis=21,140m temp=7.0°C dew=2.5°C (gap=4.5°C) T-1h: vis=20,480m temp=6.8°C dew=2.5°C (gap=4.3°C) event: vis=16,040m temp=5.6°C dew=2.8°C (gap=2.8°C) T+1h: vis=13,300m temp=4.2°C dew=2.2°C (gap=2.0°C) T+2h: vis=13,240m temp=3.5°C dew=1.8°C (gap=1.7°C) [NEAR DEW POINT]
+Rate 1-5, estimate Red Sky Potential (0-100) and Golden Hour Potential (0-100), then summarise in exactly one sentence.
