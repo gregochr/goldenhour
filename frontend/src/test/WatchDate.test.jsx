@@ -25,7 +25,6 @@ const served = (over = {}) => ({
   family: 'coastal',
   kind: 'ALMANAC',
   title: 'King tide',
-  kindTag: 'Almanac',
   startDate: '2026-12-03',
   endDate: '2026-12-07',
   action: { label: 'Show coastal spots', kind: 'coastal-spots', date: '2026-12-03' },

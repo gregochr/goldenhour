@@ -33,8 +33,6 @@ import java.util.Objects;
  *                      construction
  * @param family        {@code coastal|aurora|air|night-sky|sun-moon|dust|eclipse} — maps to a
  *                      {@code --color-topic-*} token (D6)
- * @param kindTag       the card's display tag: {@code Almanac} or {@code Forecast · peak} — not the
- *                      strip's cadence vocabulary
  * @param superlative   nullable, computed falsifiable-proof against the assembled window, e.g.
  *                      {@code "biggest until November"}
  * @param metric        nullable headline metric string, e.g. {@code "8/10"}, {@code "~20/hr"}
@@ -93,7 +91,6 @@ public record ComingUpEntry(
         LocalDate enteredWindow,
         String id,
         String family,
-        String kindTag,
         String superlative,
         String metric,
         String prose,
@@ -128,7 +125,6 @@ public record ComingUpEntry(
         Objects.requireNonNull(enteredWindow, "enteredWindow");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(family, "family");
-        Objects.requireNonNull(kindTag, "kindTag");
         meta = meta == null ? Map.of() : Map.copyOf(meta);
         regions = regions == null ? List.of() : List.copyOf(regions);
         facts = facts == null ? List.of() : List.copyOf(facts);
@@ -142,13 +138,13 @@ public record ComingUpEntry(
      */
     public ComingUpEntry(LocalDate startDate, LocalDate endDate, AlmanacKind kind, String type,
             String title, String detail, Map<String, String> meta, List<String> regions,
-            LocalDate enteredWindow, String id, String family, String kindTag, String superlative,
+            LocalDate enteredWindow, String id, String family, String superlative,
             String metric, String prose, List<ComingUpFact> facts, String aside, String threshold,
             String scoreNote, ComingUpAction action, Double bits, boolean interim, ComingUpTide tide,
             List<ComingUpCoincidenceLine> coincidence, String joinNote, List<ComingUpDayMark> dayMarks,
             List<ComingUpDayRange> dayRanges, Double rangeAverageMetres) {
         this(startDate, endDate, kind, type, title, detail, meta, regions, enteredWindow, id, family,
-                kindTag, superlative, metric, prose, facts, aside, threshold, scoreNote, action, bits,
+                superlative, metric, prose, facts, aside, threshold, scoreNote, action, bits,
                 interim, tide, coincidence, joinNote, dayMarks, dayRanges, rangeAverageMetres, false);
     }
 
@@ -160,7 +156,7 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withFacts(List<ComingUpFact> newFacts) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, kindTag, superlative, metric, prose, newFacts, aside,
+                enteredWindow, id, family, superlative, metric, prose, newFacts, aside,
                 threshold, scoreNote, action, bits, interim, tide, coincidence, joinNote, dayMarks,
                 dayRanges, rangeAverageMetres, lightRowsWithheld);
     }
@@ -173,7 +169,7 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withCoincidence(List<ComingUpCoincidenceLine> newCoincidence) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, kindTag, superlative, metric, prose, facts, aside,
+                enteredWindow, id, family, superlative, metric, prose, facts, aside,
                 threshold, scoreNote, action, bits, interim, tide, newCoincidence, joinNote, dayMarks,
                 dayRanges, rangeAverageMetres, lightRowsWithheld);
     }
@@ -186,7 +182,7 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withLightRowsWithheld(boolean withheld) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, kindTag, superlative, metric, prose, facts, aside,
+                enteredWindow, id, family, superlative, metric, prose, facts, aside,
                 threshold, scoreNote, action, bits, interim, tide, coincidence, joinNote, dayMarks,
                 dayRanges, rangeAverageMetres, withheld);
     }
@@ -206,7 +202,7 @@ public record ComingUpEntry(
         String id = event.type() + ":" + event.startDate() + ":" + event.endDate();
         return new ComingUpEntry(event.startDate(), event.endDate(), event.kind(), event.type(),
                 event.title(), event.detail(), event.meta(), event.regions(), enteredWindow,
-                id, "night-sky", "Almanac", null, null, null, List.of(), null, null, null,
+                id, "night-sky", null, null, null, List.of(), null, null, null,
                 new ComingUpAction("See the plan for " + event.startDate() + " →", "plan",
                         event.startDate()),
                 null, true, null, List.of(), null, List.of(), List.of(), null);

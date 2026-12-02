@@ -22,7 +22,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run, on a supermoon',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots →', kind: 'coastal-spots', date: '2026-10-26' },
   dayMarks: [
@@ -299,7 +298,6 @@ const shoulderEntry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots →', kind: 'coastal-spots', date: '2026-11-09' },
   dayRanges: [

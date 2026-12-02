@@ -327,7 +327,7 @@ start (`validFrom` UK date, today when missing or later than the end) is within 
 straddling tide run does). A warning wholly inside the scored days has no Coming up entry.
 
 **Entry shape (no `ComingUpEntry` field was added).** `kind FORECAST` (never badges), `family "warning"`, `type "weather-warning"`,
-`kindTag "Met Office warning"`, `enteredWindow` = start minus 89 days (the assembler's convention, so it never reads as an arrival; the client also forces `isNew` false), `interim true`, `bits null`, no facts. `id` is `weather-warning:<warningId>` (no version, so an
+(no kind tag: `kindTag` was retired from the wire on 2026-12-02, FT1; the card's own level chip and attribution name it), `enteredWindow` = start minus 89 days (the assembler's convention, so it never reads as an arrival; the client also forces `isNew` false), `interim true`, `bits null`, no facts. `id` is `weather-warning:<warningId>` (no version, so an
 opened card stays open across an update). `title` is "Amber warning of snow and wind" (the same words as the chip). `detail` is
 the headline. `meta` carries `warningId`, `warningVersion`, `level`, `weatherTypes` (comma joined), `validFrom`, `validTo`,
 `updated` and, only while the 24 h raise flag holds, `upgradedFrom`. `action` is `plan` (date = the first scored day it touches,

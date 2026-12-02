@@ -228,7 +228,7 @@ class AskReadModelTest {
                 TODAY.plusDays(2), TODAY.plusDays(7), "d");
         ComingUpEntry merged = new ComingUpEntry(base.startDate(), base.endDate(), base.kind(), base.type(),
                 base.title(), base.detail(), base.meta(), base.regions(), base.enteredWindow(), base.id(),
-                "coastal", base.kindTag(), null, null, null, List.of(), null, null, null, base.action(),
+                "coastal", null, null, null, List.of(), null, null, null, base.action(),
                 8.0, false, null,
                 List.of(new ComingUpCoincidenceLine("coastal", "Spring tide run", "dates", "spring-tide"),
                         new ComingUpCoincidenceLine("sun-moon", "Supermoon", "date", "supermoon"),

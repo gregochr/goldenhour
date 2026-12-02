@@ -12,8 +12,8 @@ import { isWarningEntry } from './comingUpWarnings.js';
  * <p>Before plan P2, this module derived almost everything a row showed — facts, whose figures
  * they were, the "we know when, not how big" degrade line — by reading an {@code AlmanacEvent}'s
  * raw {@code meta} map. P2's {@code ComingUpAssembler} moved every one of those derivations to the
- * backend: {@code facts}, {@code prose}, {@code threshold}, {@code superlative}, {@code metric},
- * {@code kindTag} and {@code action} now arrive on the wire, server-formatted, per
+ * backend: {@code facts}, {@code prose}, {@code threshold}, {@code superlative}, {@code metric}
+ * and {@code action} now arrive on the wire, server-formatted, per
  * {@code docs/engineering/coming-up-plan.md} §13. Reading {@code meta} on the client again would
  * silently re-derive something the server already decided, which is exactly the class of client
  * aggregation CLAUDE.md's Backend-heavy bullet forbids.
@@ -502,7 +502,6 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     isForecast: entry.kind === 'FORECAST',
     rail: buildDateRail(entry.startDate, entry.endDate, todayStr),
     title: entry.title,
-    kindTag: entry.kindTag,
     superlative: entry.superlative ?? null,
     metric: entry.metric ?? null,
     prose: entry.prose ?? null,
@@ -591,14 +590,3 @@ export function buildChronology(entries, todayStr, filterId, lastSeenDate, forec
     .map((entry) => buildEntryView(entry, todayStr, lastSeenDate, forecastDates));
   return groupEntriesByMonth(views);
 }
-
-/**
- * The footer's note (coming-up-glance plan P2; the four days moved to This week's day headers by
- * glance-topic-strip-plan.md), shown in every status. It states a rule, not
- * a count, so it is true before the feed has answered and after. "Fixed in advance", not "fixed by
- * orbital mechanics": two of the six sources compute nothing orbital — the NLC season boundary is a
- * hard-coded calendar window and the equinox/solstice dates are fixed `MonthDay` anchors.
- */
-export const FOOTER = 'This list shows dates fixed in advance, from today on. Weather-driven topics '
-  + "can't be known that far out, so they appear only under the next four days in This week, "
-  + 'except Met Office weather warnings, which are listed here when they run past those four days.';

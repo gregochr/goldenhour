@@ -62,9 +62,6 @@ public class ComingUpWarningMerger {
     /** The {@link ComingUpEntry#family()} of a warning entry (no filter chip of its own; found under All). */
     public static final String FAMILY = "warning";
 
-    /** The printed tag on the card. */
-    static final String KIND_TAG = "Met Office warning";
-
     /** The action kind of a door to the Plan tab. */
     static final String ACTION_PLAN = "plan";
 
@@ -147,7 +144,7 @@ public class ComingUpWarningMerger {
         // The assembler's convention (start minus 89 days), never today: a warning is not an arrival.
         LocalDate entered = start.minusDays(AlmanacService.DEFAULT_DAYS - 1L);
         return new ComingUpEntry(start, end, AlmanacKind.FORECAST, TYPE, title, warning.headline(),
-                meta(warning), List.of(), entered, TYPE + ":" + warning.warningId(), FAMILY, KIND_TAG,
+                meta(warning), List.of(), entered, TYPE + ":" + warning.warningId(), FAMILY,
                 null, null, null, List.of(), null, null, null, action(start, lastPlan, today),
                 null, true, null, List.of(), null, List.of(), List.of(), null);
     }

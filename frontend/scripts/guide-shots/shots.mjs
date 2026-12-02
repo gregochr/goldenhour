@@ -65,7 +65,26 @@ export const SHOTS = {
   async 'further-ahead-filters'(ctx) {
     const page = await std(ctx, { w: 800 });
     const t = await box(page, 'coming-up-toggle-all');
-    await ctx.save(page, 'further-ahead-filters', { x: 0, y: t.y - 14, width: 800, height: 92 });
+    const chips = await box(page, 'coming-up-chips');
+    // From just above Open all to just below the chip row; the key row that used to sit beside Open all is gone.
+    const height = Math.ceil(chips.y + chips.height + 12 - (t.y - 14));
+    console.log(`further-ahead-filters crop: 800 x ${height} css`);
+    await ctx.save(page, 'further-ahead-filters', { x: 0, y: t.y - 14, width: 800, height });
+  },
+  async 'shot-ahead'(ctx) {
+    // The home page's Further ahead image (landing/shot-ahead.webp, not under guide/shots): 1080 x 980 px at 2x, the
+    // heading, the Open all / filter chips row and the first December entries, every card folded.
+    const page = await std(ctx, { w: 640, h: 900 });
+    // Fold every open card first, so the frame shows several December entries rather than one tall one.
+    const toggles = page.getByTestId('coming-up-toggle');
+    for (let i = 0; i < await toggles.count(); i += 1) {
+      if ((await toggles.nth(i).getAttribute('aria-expanded')) === 'true') await toggles.nth(i).click();
+    }
+    await page.waitForTimeout(600);
+    const h = await box(page, 'further-ahead-heading');
+    const sec = await box(page, 'further-ahead');
+    console.log(`shot-ahead: section x ${sec.x} w ${sec.width}, heading y ${h.y}`);
+    await ctx.save(page, 'shot-ahead', { x: Math.max(0, sec.x - 19), y: h.y - 19, width: sec.width + 38, height: Math.round((sec.width + 38) * 980 / 1080) }, { file: 'shot-ahead.webp', size: [1080, 980] });
   },
   async 'further-ahead-list'(ctx) {
     const page = await std(ctx, { w: 800 });

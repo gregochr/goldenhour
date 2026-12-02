@@ -83,6 +83,7 @@ class AlmanacControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.conditions").doesNotExist())
                 .andExpect(jsonPath("$.entries.length()").value(1))
                 .andExpect(jsonPath("$.entries[0].startDate").value("2026-08-16"))
+                .andExpect(jsonPath("$.entries[0].kindTag").doesNotExist())
                 .andExpect(jsonPath("$.entries[0].endDate").value("2026-08-18"))
                 .andExpect(jsonPath("$.entries[0].kind").value("ALMANAC"))
                 .andExpect(jsonPath("$.entries[0].type").value("spring-tide"))
@@ -114,7 +115,7 @@ class AlmanacControllerTest extends AbstractControllerTest {
         ComingUpEntry base = springRun();
         ComingUpEntry merged = new ComingUpEntry(base.startDate(), base.endDate(), base.kind(),
                 base.type(), "Spring tide run, on a supermoon", base.detail(), base.meta(),
-                base.regions(), base.enteredWindow(), base.id(), "coastal", base.kindTag(), null, null,
+                base.regions(), base.enteredWindow(), base.id(), "coastal", null, null,
                 null, List.of(), null, null, null, base.action(), 8.0, false, null,
                 List.of(new ComingUpCoincidenceLine("coastal", "Spring tide run", "Sun 16 – Tue 18 Aug",
                                 "spring-tide"),

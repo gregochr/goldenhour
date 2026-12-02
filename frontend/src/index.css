@@ -10836,45 +10836,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: baseline;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 12px 14px 11px;
-  border-bottom: 1px solid var(--color-plex-border);
+  padding: 8px 14px 0;
 }
 .wf-cu-h {
   font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--color-plex-text);
-}
-
-/* The legend (design README §5) — two swatches, mono, in the head row. `text-transform: uppercase`
-   is deliberately absent: unlike the rail's dow/month tokens below, the legend's own words ("fixed",
-   "still firming") are lower-case in the design and stay that way. */
-.wf-cu-legend {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--color-plex-text-secondary);
-  white-space: nowrap;
-}
-.wf-cu-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.wf-cu-legend-swatch {
-  width: 2px;
-  height: 13px;
-  border-radius: 1px;
-  display: block;
-}
-.wf-cu-legend-swatch-fixed { background: var(--color-plex-text-secondary); }
-.wf-cu-legend-swatch-forecast {
-  background: repeating-linear-gradient(
-    180deg, var(--color-plex-text-secondary) 0 3px, transparent 3px 6px
-  );
 }
 
 /* The since-line (design §6's "the badge must land somewhere"; plan D3/D12/P5) — a count with
@@ -11127,6 +11095,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-ent { position: relative; }
 .wf-cu-toggle,
 .wf-cu-toggle-all { min-height: 24px; }
+.wf-cu-toggle-all { margin-left: auto; }
 .wf-cu-toggle {
   position: absolute;
   top: 6px;
@@ -11237,20 +11206,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   background: var(--color-plex-coral);
   border-radius: 4px;
   padding: 2px 6px;
-}
-/* No `opacity` — the design's 0.8 puts four of the seven topic accents under 4.5:1 at 8.5px
-   against the card ground (measured on both the resting 6% tint and the hovered 10% one). Full-
-   strength accent instead, the same correction `.wf-cu-action` above makes. */
-.wf-cu-kindtag {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--wf-cu-accent, var(--color-plex-text-secondary));
-  border: 1px solid color-mix(in oklch, var(--wf-cu-accent, var(--color-plex-border-light)) 34%, transparent);
-  border-radius: 4px;
-  padding: 1px 5px;
 }
 /* Layout-neutral outside the phone query: the tags stay direct flex items of the title row. */
 .wf-cu-tags { display: contents; }
@@ -11549,7 +11504,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 /* No `opacity` — the design's 0.85 (0.7 combined with the accent's own hue) puts four of the seven
    topic accents under 4.5:1 at this size against the card ground. Full-strength accent instead;
-   the same correction `.wf-cu-kindtag` below makes and the file's own `.wf-facts` precedent. */
+   the file's own `.wf-facts` precedent. */
 .wf-cu-action {
   display: inline-flex;
   font-family: var(--font-mono);
@@ -11917,16 +11872,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 2px;
   border-radius: 4px;
-}
-
-.wf-cu-foot {
-  padding: 9px 14px;
-  border-top: 1px solid var(--color-plex-border);
-  background: rgba(0, 0, 0, 0.16);
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  line-height: 1.5;
-  color: var(--color-plex-text-secondary);
 }
 
 /* ── The screen's two sections: This week and Further ahead (`docs/engineering/one-screen-plan.md` O2, D5, D6, D11) ──

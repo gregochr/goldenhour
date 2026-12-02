@@ -27,7 +27,7 @@ const BODY = 'Pro shows where high water falls against sunrise and sunset on thi
 
 const tide = (id, start, over = {}) => ({
   id, type: 'spring-tide', startDate: start, endDate: start, kind: 'ALMANAC', family: 'coastal',
-  title: `Run ${id}`, kindTag: 'Almanac', superlative: null, metric: null, prose: null,
+  title: `Run ${id}`, superlative: null, metric: null, prose: null,
   facts: [{ segments: [{ text: 'range', tone: 'base' }, { text: '4.6 m', tone: 'strong' }] }],
   threshold: null,
   action: { label: 'Show coastal spots →', kind: 'coastal-spots', date: start },
@@ -58,7 +58,6 @@ const view = (over = {}) => ({
   isForecast: false,
   rail: { dow: null, day: '16–18', month: 'Aug', isRange: true, countdown: 'in 7 days' },
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,

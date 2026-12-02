@@ -643,7 +643,6 @@ describe('WindowFirstShell — the forecast dates reach the Coming up cards (pla
       kind: 'ALMANAC',
       family: 'coastal',
       title: 'Spring tide run',
-      kindTag: 'Almanac',
       facts: [],
       action: { label: 'Show coastal spots for 12 Aug →', kind: 'coastal-spots', date: '2026-08-12' },
     }],
@@ -695,13 +694,13 @@ describe('WindowFirstShell — the REAL Coming up card and day chip reach onOpen
   const CARD_ENTRY = {
     id: 'spring-tide:2026-08-12:2026-12-31', type: 'spring-tide', startDate: '2026-08-12',
     endDate: '2026-12-31', kind: 'ALMANAC', family: 'coastal', title: 'Spring tide run',
-    kindTag: 'Almanac', facts: [],
+    facts: [],
     action: { label: 'Show coastal spots for 12 Aug →', kind: 'coastal-spots', date: '2026-08-12' },
   };
   const CHIP_ENTRY = {
     id: 'meteor:2026-08-12:2026-08-12', type: 'meteor', startDate: '2026-08-12',
     endDate: '2026-08-12', kind: 'ALMANAC', family: 'night-sky', title: 'Perseids',
-    kindTag: 'Almanac', facts: [],
+    facts: [],
     action: { label: 'Show dark-sky spots for 12 Aug →', kind: 'dark-sky-spots', date: '2026-08-12' },
   };
   const DATES = ['2026-08-08', '2026-08-12'];
