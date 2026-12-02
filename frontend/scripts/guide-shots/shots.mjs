@@ -88,7 +88,16 @@ export const SHOTS = {
   async 'this-week-days'(ctx) {
     const page = await std(ctx, { w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) } });
     const t = await pageBox(page.getByText('This week', { exact: true }).first());
-    await ctx.save(page, 'this-week-days', { x: 0, y: t.y - 14, width: 800, height: 385 });
+    // Tall enough for the first row of cards to show its sky rows (and the friendly line, when a card has one), and no more: the
+    // bottom is the lowest sky row or clear line in the row that holds the first sky row, plus a small margin (the next line, Spread, starts just below).
+    const top = t.y - 14;
+    const skies = await page.locator('[data-testid="wf-heat-sky"], [data-testid="wf-heat-clear-line"]').evaluateAll(
+      (els) => els.map((el) => { const r = el.getBoundingClientRect(); return { y: r.top + window.scrollY, bottom: r.bottom + window.scrollY }; }),
+    );
+    if (!skies.length) throw new Error('no sky row on the page');
+    const rowTop = Math.min(...skies.map((e) => e.y));
+    const rowBottom = Math.max(...skies.filter((e) => e.y < rowTop + 150).map((e) => e.bottom));
+    await ctx.save(page, 'this-week-days', { x: 0, y: top, width: 800, height: Math.ceil(rowBottom + 5 - top) });
   },
   async 'map-hot-topics'(ctx) {
     const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
