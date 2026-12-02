@@ -35,7 +35,7 @@ const DEFAULT_TITLE = 'Map';
  *
  * <h2>The header</h2>
  *
- * <p>The title, verdict, best star and confidence are the SERVED fields of the window on screen, published by the
+ * <p>The title, verdict, best place (named, with its star and reach tier) and confidence are the SERVED fields of the window on screen, published by the
  * pane ({@code publishHeader}); the existing `WindowControl` is portalled into {@code windowSlot} (there is still one
  * control); Find, the origin chip and (tablet and desktop) the Ask field come from the shell as nodes; ✕ closes.
  *
@@ -159,31 +159,37 @@ export default function MapScreen({
   // The window's blue and golden hour at the place the header names (served score row); empty for a night.
   const lightWindows = Array.isArray(info?.light?.windows) ? info.light.windows : [];
   const lightPlace = info?.light?.place ?? null;
+  const best = info?.best?.text ? info.best : null;
   const facts = [
     info?.verdictLabel && {
       key: 'verdict', testId: 'map-screen-verdict', content: info.verdictLabel,
     },
-    info?.bestRating != null && {
+    best && {
       key: 'best',
       testId: 'map-screen-best',
+      className: best.withheld ? 'wf-map-screen-best-withheld' : undefined,
       content: (
         <>
-          <span aria-hidden="true">{`${info.bestRating}★`}</span>
-          <span className="sr-only">{`best ${info.bestRating} stars`}</span>
+          <span aria-hidden="true">
+            {best.withheld
+              ? `best: ${best.text}`
+              : ['best', `${best.rating}★`, best.text, best.within ? `within ${best.within}` : null].filter(Boolean).join(' ')}
+          </span>
+          <span className="sr-only">{best.spoken}</span>
         </>
       ),
     },
     confidence && { key: 'confidence', testId: 'map-screen-confidence', content: `${confidence.toLowerCase()} confidence` },
+    // A light at a place that is not the best one names its place, right before the blue fact (after confidence), so it
+    // does not read as qualifying the best. At the best place the best fact already names it.
+    lightPlace && info?.light?.atBest === false && {
+      key: 'light-place', testId: 'map-screen-light-place', content: `at ${lightPlace}`,
+    },
     ...lightWindows.map((w) => ({
       key: w.label,
       testId: `map-screen-light-${w.label}`,
       className: w.label === 'golden' ? 'wf-map-screen-golden' : undefined,
-      content: (
-        <>
-          {`${w.label} ${w.range}`}
-          {lightPlace && <span className="sr-only">{` at ${lightPlace}`}</span>}
-        </>
-      ),
+      content: `${w.label} ${w.range}`,
     })),
   ].filter(Boolean);
   const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
