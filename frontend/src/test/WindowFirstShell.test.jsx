@@ -359,39 +359,17 @@ describe('WindowFirstShell — the strip it hosts', () => {
     expect(status).toBeEmptyDOMElement();
     // A sibling of the lens, outside its `inert` subtree (so a verdict arriving past This week is announced).
     expect(screen.getByTestId('window-first-lens').nextElementSibling).toBe(status);
-    expect(screen.getByTestId('window-first-lens-readout')).not.toHaveAttribute('data-variant', 'verdict');
+    // No verdict, no readout: the count line is deleted (strip-back-plan.md SB2).
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
   });
 
-  it('states the forecast\'s age, and never the model that produced it', () => {
-    // §7: the model name is admin-only today and is not a pilot user's business, so the design's
-    // "forecast 52m ago by Sonnet" ships as the age alone.
+  it('prints no bare forecast-age line any more: the age is the This week ? panel\'s note (strip-back-plan.md SB1)', () => {
     vi.setSystemTime(new Date('2026-08-04T12:34:00Z'));
     try {
       renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
 
-      // M3: beside the change line rather than in the deleted rail footer. This fixture has no
-      // movement basis, so the plain run line is what renders — see the strip's own branch comment
-      // for why the two forms are mutually exclusive.
-      const line = screen.getByTestId('wf-heat-runage');
-      expect(line).toHaveTextContent('Last forecast run 34m ago');
-      expect(line.textContent).not.toMatch(/sonnet|haiku|opus/i);
-    } finally {
-      // Restored here, not on a bare last line: an assertion above that throws must still hand
-      // the real clock back before the next test. This file's `afterEach(() => vi.restoreAllMocks())`
-      // does not reach a clock `setSystemTime` installed — see frontend-test-standards.md,
-      // "What NOT to do".
-      vi.useRealTimers();
-    }
-  });
-
-  it('reads the age as UTC, which is how the backend writes it', () => {
-    // Parsing the zone-less instant as local time made a 34-minute-old forecast read "1h ago"
-    // through a British summer. The shared formatter appends the Z; a local copy did not.
-    vi.setSystemTime(new Date('2026-08-04T12:05:00Z'));
-    try {
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00'));
-
-      expect(screen.getByTestId('wf-heat-runage')).toHaveTextContent('Last forecast run 5m ago');
+      expect(screen.queryByTestId('wf-heat-runage')).toBeNull();
+      expect(screen.queryAllByText(/forecast run/i)).toHaveLength(0);
     } finally {
       vi.useRealTimers();
     }
@@ -702,65 +680,6 @@ describe('WindowFirstShell — the strip it hosts', () => {
       expect(dimmedAncestorOf(screen.getByTestId('window-first-lens'))).toBeNull();
     });
 
-    it('counts the spots the cards actually drew, never the set the lens chose from', () => {
-      // §6: "no count describes a set that was never filtered", and its mirror — no count
-      // describes a set the page is not showing. `reachTotal` is deliberately much larger than
-      // what each card drew here, so summing the wrong field gives 30 rather than 3; without
-      // that gap the two readings are numerically identical and the test cannot fail.
-      const first = { ...CARD, reachTotal: 12 };
-      const second = {
-        ...CARD, key: '2026-08-05:SUNRISE', spots: [CARD.spots[0], CARD.spots[0]], reachTotal: 18,
-      };
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00', new Map(), [first, second]));
-
-      expect(screen.getByTestId('window-first-lens-readout'))
-        .toHaveTextContent(/^3 spots · 2 windows$/);
-    });
-
-    it('does not restate the rating floor: the pressed chip beside the count says it (screen-spec.md D7)', () => {
-      renderWithBriefing({
-        ...briefingWith('2026-08-04T12:00:00'),
-        ratingLens: { ...RATING_LENS, floorId: '4', minRating: 4, floor: { id: '4', min: 4, label: '4★+' } },
-      });
-
-      expect(screen.getByTestId('window-first-lens-readout')).not.toHaveTextContent('4★+');
-    });
-
-    it('⚠️ drops "within reach" from the page\'s ONE count when nothing measured a drive', () => {
-      // §4 A7 names this readout as the one count statement on the page, so it is the most load-bearing place the
-      // reach claim could be wrong. Same numbers and windows, no claim about which set the denominator is.
-      const first = {
-        ...CARD, reachTotal: 12, reachedTotal: 5, reachMeasured: false,
-      };
-      const second = {
-        ...CARD, key: '2026-08-05:SUNRISE', spots: [CARD.spots[0], CARD.spots[0]],
-        reachTotal: 18, reachedTotal: 4, reachMeasured: false,
-      };
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00', new Map(), [first, second]));
-
-      const readout = screen.getByTestId('window-first-lens-readout');
-      expect(readout).toHaveTextContent(/^3 of 9 spots · 2 windows$/);
-      expect(readout).not.toHaveTextContent('within reach');
-    });
-
-    it('states what the floor cost, and only once it has cost something', () => {
-      // The handoff's rule — "whenever a filter is on, the strip must state what it cost" — with
-      // this project's own qualifier from `browseCountLine`: with nothing trimmed, `3 of 3` is a
-      // count dressed as a comparison. `reachedTotal` is the denominator, so the two cards below
-      // drew 3 of the 9 that reach left.
-      const first = {
-        ...CARD, reachTotal: 12, reachedTotal: 5, reachMeasured: true,
-      };
-      const second = {
-        ...CARD, key: '2026-08-05:SUNRISE', spots: [CARD.spots[0], CARD.spots[0]],
-        reachTotal: 18, reachedTotal: 4, reachMeasured: true,
-      };
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00', new Map(), [first, second]));
-
-      expect(screen.getByTestId('window-first-lens-readout'))
-        .toHaveTextContent(/^3 of 9 spots within reach · 2 windows$/);
-    });
-
     it('renders the plan\'s own conflict message, built where both thresholds are known', async () => {
       // The per-card ladder went with the card list; its plan-wide job is `planConflicts.js` and its
       // per-window job is the popup's quiet sentence. Pinned here because the shell is what wires
@@ -981,24 +900,5 @@ describe('WindowFirstShell — the strip it hosts', () => {
       expect(dimmedAncestorOf(screen.getByTestId('window-first-tickline'))).toBeNull();
     });
 
-    it('⚠️ M3 TRADE: the forecast age is now inside the DOWN greying, and there is only one of it', () => {
-      // The deleted rail footer's own comment argued the opposite — "the forecast's AGE is the one
-      // fact that becomes more useful when the backend is down, not less" — and it was right about
-      // the fact. What it could not see is that the SAME age was already printed a second time, on
-      // the strip's change line, so the page carried two of them and §6's copy rule forbids that.
-      //
-      // M3 resolves it the way the plan directs (M3.5: "forecast age → beside the change line, one
-      // age, Rule 7"), and the cost is that the age now inherits the pane's `opacity-50`. It is
-      // still drawn and still readable — the treatment is not removal — and it is pinned here as a
-      // deliberate trade rather than left to be rediscovered as a defect. Reversing it means moving
-      // the age into the tick line AND stripping `runAge` from the change line, never adding a
-      // second copy back.
-      renderWithBriefing(briefingWith('2026-08-04T12:00:00'), { contentDisabled: true });
-
-      const age = screen.getByTestId('wf-heat-runage');
-      expect(dimmedAncestorOf(age)).not.toBeNull();
-      // The half that makes the trade worth it: exactly one age on the page.
-      expect(screen.queryAllByText(/forecast run/i)).toHaveLength(1);
-    });
   });
 });

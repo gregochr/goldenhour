@@ -27,17 +27,6 @@ import { resolveRegionDisplay } from './tierUtils.js';
  * contradiction, which is the entire condition on which {@code bestRating} was allowed to stay on
  * the payload at all.
  *
- * <p><b>The header's count arrives at P8, and only when the word it uses is true.</b> P5 and P6 both
- * withheld it because the design's word is <em>reach</em> and nothing was gated: "23 within reach"
- * above an ungated strip describes a set nothing filtered, which §6 bans. The tier ships now, so the
- * sentence can be earned — but not unconditionally. {@code withinReachCount} is non-null only when
- * the gate had a threshold to apply <em>and</em> every drawn spot has a known drive time, because
- * plan §2.5 rule 1 lets an unknown drive time through every tier: a set containing one is a mix of
- * "within reach" and "not known", and calling the whole of it the former over-claims. Where the word
- * is not available the header stays as P5 shipped it — no count at all, rather than a bare "23
- * spots" duplicating the strip footer verbatim one element lower. Exactly one count when nothing was
- * gated, two complementary ones when something was.
- *
  * <p><b>And {@code bestRating} is deliberately NOT re-derived from the gated set</b>, which is
  * visible the moment the lens bites: a header can read {@code best spot 5★ · 7 within reach} over a
  * strip topping out at 4★, because the 5★ is beyond the tier. That is two true claims about two
@@ -224,19 +213,6 @@ export const CONFIDENCE_VERDICTS = new Set(['WORTH_IT', 'MAYBE']);
 const HAZE_VERDICTS = new Set([...CONFIDENCE_VERDICTS, 'UNRATED']);
 
 /**
- * The gate's two thresholds (tide-plan-card-plan.md §3 C1 #2, the spec's §2 verbatim).
- *
- * <p>A flat floor of three put a chip on all six cards in the prototype's first build — a caption
- * rather than a signal — so the gate is the SHARE, floored at three: half the coastal pool in reach,
- * never fewer than three regardless of how small that pool is. Tying it to the share also means it
- * tightens sensibly as the reach filter does, rather than a constant count that means less at a wide
- * tier and more at a narrow one.
- */
-const TIDE_LIVE_MIN_COASTAL = 4;
-const TIDE_LIVE_FLOOR = 3;
-const TIDE_LIVE_SHARE = 0.5;
-
-/**
  * The least rating the best-reachable line will name once a neighbour outlier was skipped to reach
  * it (neighbour-guard-plan.md §4 G3). A client twin of the server's
  * {@code NeighbourOutlierGuard.NAMED_FLOOR} (Java): deliberately a fixed 3 on both sides, not the
@@ -271,78 +247,6 @@ export function bestReachOf(pool) {
     return { bestReach: spot, withheld: false };
   }
   return { bestReach: null, withheld: skipped };
-}
-
-/**
- * The per-window tide-fit summary — is the coast live on this window, and how well served.
- *
- * <p><b>One pool, three readers (plan §2).</b> Computed over {@code pool} — the SAME reach-gated,
- * pre-rating-floor list the spread histogram and the best-reachable line already read
- * (plan-matrix A10/A11) — so the chip, the histogram and the named spot can never disagree about
- * which locations exist: they never see different lists. Building a second index in the shell and
- * looking the head up was rejected for exactly this reason (tide-plan-card-plan.md §1 #3, §5 #2).
- *
- * <p><b>A new, licensed member of CLAUDE.md's reach-scoped class</b> (Backend-heavy bullet): the
- * pool is per-user (reach), so no servable answer exists on the shared, ETag-revalidated
- * {@code GET /api/briefing} — the identical argument that licensed the histogram and the
- * best-reachable line. `card.tideFit` and {@code windowFirstTideRun.js}'s `tideRun` are the two new
- * members, and only those (tide-plan-card-plan.md §5 #1).
- *
- * <p>{@code coastal} counts every pool spot with a served {@code tideState} — coastal WITH a
- * derivable answer, never "coastal by location type" (§4 #8) — {@code matched} counts those that are
- * {@code tideAligned}, and {@code meanQuality} averages {@code tideQuality} over the matched spots
- * that carry one. It is deliberately NOT an average over every matched spot with a fallback of zero:
- * C0's own phase-log records that a cache payload written before C0 can read {@code tideAligned:
- * true} with a null quality until the next briefing build, and folding that missing figure in as a
- * zero would understate a window that is, in fact, well served. `null` when no matched spot carries
- * one at all (an all-legacy-cache pool, or a coastal pool that matched nothing).
- *
- * @param {Array} pool the card's reach-gated, pre-floor spot pool
- * @returns {{coastal: number, matched: number, live: boolean, meanQuality: ?number}}
- */
-function tideFit(pool) {
-  // A spot whose match is absent (`tideAligned == null`, e.g. a payload with the per-location match
-  // withheld) makes no fit claim, so it is not counted: "0 of N on tide" would be a negative claim.
-  const coastalSpots = pool.filter((spot) => spot.tideState != null && spot.tideAligned != null);
-  const matchedSpots = coastalSpots.filter((spot) => spot.tideAligned === true);
-  const coastal = coastalSpots.length;
-  const matched = matchedSpots.length;
-  const live = coastal >= TIDE_LIVE_MIN_COASTAL
-    && matched >= Math.max(TIDE_LIVE_FLOOR, Math.ceil(coastal * TIDE_LIVE_SHARE));
-  const qualities = matchedSpots
-    .map((spot) => spot.tideQuality)
-    .filter((quality) => quality != null);
-  const meanQuality = qualities.length === 0
-    ? null
-    : qualities.reduce((sum, quality) => sum + quality, 0) / qualities.length;
-  return { coastal, matched, live, meanQuality };
-}
-
-/**
- * How many of the drawn spots the header may call "within reach", or null when it may not.
- *
- * <p>Three conditions, and all are about honesty rather than presentation. The tier has to carry a
- * threshold — under "Any" nothing was gated, so the word describes no act. Every drawn spot has to
- * carry a drive time, because plan §2.5 rule 1 passes an unknown one through every tier: a set that
- * is part measured and part unknown is not a set that is within reach, and calling it one is the
- * same over-claim as counting a set nothing filtered.
- *
- * <p><b>And no rating floor may be active.</b> The drawn set is then gated on two axes, and this
- * clause names one of them — "6 within reach" over a strip a 4★ floor had trimmed to two counts
- * neither what the reader can drive to nor what is on screen. Withholding it is the same answer the
- * other two conditions give, and the bar's own count line states the page-wide cost instead. The
- * alternative — counting the reach-gated pool rather than the drawn set — was rejected: it would
- * put a number in the header that no card below it accounts for, which is what §6's rule about a
- * claimed count matching what is rendered exists to prevent.
- *
- * @param {Array}   spots       the spots as drawn
- * @param {?number} limitMinutes the active tier's threshold, or null for "Any"
- * @param {?number} minRating    the active floor's threshold, or null for "Any rating"
- * @returns {?number} the count, or null when the sentence is unavailable
- */
-function withinReachCount(spots, limitMinutes, minRating) {
-  if (limitMinutes == null || minRating != null || spots.length === 0) return null;
-  return spots.every((spot) => spot.driveMinutes != null) ? spots.length : null;
 }
 
 /**
@@ -1088,9 +992,8 @@ export function buildWindowCards(
       reachMeasured: measured,
       // How many of the reader's places the finite tier removed as UNROUTABLE (no route from the origin), and how
       // many of the RATED places it removed as unroutable and as far. All zero under "Any" and for a reader with
-      // no measured drive. The spread tooltip and the Best row's "beyond" line read them; null `reachOriginName`
+      // no measured drive. The Best row's "beyond" line reads them; null `reachOriginName`
       // is home, otherwise the base town the drives are measured from.
-      reachUnroutableCount: unroutableDropped.length,
       reachUnroutableRemoved: unroutableRated,
       reachFarRemoved: farRated,
       reachOriginName: origin?.baseName ?? null,
@@ -1112,18 +1015,12 @@ export function buildWindowCards(
       // that already passed a 4★ filter always reads 4-something". The histogram's whole job is to
       // show the shape of what is out there, which a floor would flatten to one band.
       //
-      // The same array `reachedTotal` counts, so a count and a picture of the same set cannot
-      // describe two different populations.
-      pool,
+            pool,
       // How many of this window's places lie outside the reader's sub-regions, and whether the body was shaped by
       // them at all (S5b-1). Present ONLY on a shaped body's card, so every Pro, Admin and flag-off card is the
       // object it always was. The strip's Best row reads them; the places
       // themselves stay on `allSpots`/`spots`, flagged `gated`.
       ...(allowedIds ? { outsideCount, picksScoped: true } : {}),
-      // Is the coast live on this window, and how well served — over the SAME `pool` above, never a
-      // second index (§1 #3, §2). Named `tideFit`, never `tide`: that name is taken by the served
-      // `BriefingWindowTide` below, which the Map tab's strip forwards untouched (T6, §1 #3).
-      tideFit: tideFit(pool),
       // The best location this reader could actually drive to for this window, NAMED.
       //
       // ⚠️ It is `bestReachOf(reached)`: the pool's first rated spot that is not a served
@@ -1148,14 +1045,6 @@ export function buildWindowCards(
       // How many the lens chose from. Equal to `spots.length` whenever nothing was gated, which is
       // exactly when the strip footer keeps P6's plain count rather than the design's "N of M".
       reachTotal: allSpots.length - outsideCount,
-      // How many survived reach alone — the rating floor's own denominator, summed across the page
-      // into the bar's "42 of 138". A scalar beside `pool`, which is the same set as an array: this
-      // is the number the bar states and `pool` is what the matrix draws, so they count one list by
-      // construction. (Until M1 this comment read "nothing renders this set, only counts it", which
-      // was true while the array did not exist.)
-      reachedTotal: pool.length,
-      // The header's claim, or null when the word "reach" would over-claim — see the module comment.
-      withinReachCount: withinReachCount(placesOf(spots), limitMinutes, minRating),
       // The raw served `BriefingWindowTide`, which the Map tab's tide strip (tide-window-plan.md T6) needs whole:
       // its curve, positions and extremes.
       // Without this, `WindowFirstMapPane`'s `heat.windows` mapper (built from `buildHeatStripCards`,
@@ -1204,7 +1093,6 @@ export function buildWindowCards(
         regionHotRegionName: servedHotRegionName,
         regionConfidence: HAZE_VERDICTS.has(servedVerdict) ? servedConfidenceOf(scopedRegion, win) : null,
         regionPick: servedPick,
-        scopedThinCount: scoped.thinCount ?? null,
       } : {}),
     };
   });

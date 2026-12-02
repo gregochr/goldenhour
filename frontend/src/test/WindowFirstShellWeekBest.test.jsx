@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup, within } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import { mockOpenGuide } from './guideContextMock.js';
 
 /**
  * This week's bar (docs/engineering/screen-spec.md D3): the heading, the help `?` moved here from the strip's retired heading, and
@@ -10,10 +11,12 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
  * can be wrong about: which served card the button names, the words and the accessible name, and the door it opens.
  */
 
+vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 vi.mock('../components/FurtherAhead.jsx', () => ({ default: () => <div data-testid="stub-further-ahead" /> }));
 vi.mock('../components/WindowFirstHeatStrip.jsx', () => ({
-  default: ({ quietOpen, onQuietToggle }) => (
+  default: ({ quietOpen, onQuietToggle, light }) => (
     <div data-testid="stub-strip">
+      <output data-testid="stub-light">{light?.sunrise ?? ''}</output>
       <output data-testid="stub-quiet-open">{[...quietOpen].join(',')}</output>
       <button type="button" data-testid="stub-toggle" onClick={() => onQuietToggle('2026-08-10')}>toggle</button>
     </div>
@@ -49,8 +52,8 @@ const BEST = stripCard({
   pickRating: 4,
 });
 
-const ctx = (heatStripCards) => ({
-  briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [], days: [] },
+const ctx = (heatStripCards, generatedAt = `${TODAY}T12:00:00`) => ({
+  briefing: { generatedAt, hotTopics: [], days: [] },
   loading: false,
   heatStripCards,
   heatSpots: [],
@@ -84,8 +87,8 @@ const ctx = (heatStripCards) => ({
   },
 });
 
-async function renderShell(cards, props = {}) {
-  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx(cards));
+async function renderShell(cards, props = {}, generatedAt = undefined) {
+  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx(cards, generatedAt));
   const onOpenMapTab = vi.fn();
   await act(async () => {
     render(
@@ -113,8 +116,34 @@ describe('This week\'s bar: the heading and the help ?', () => {
     const bar = screen.getByTestId('this-week-bar');
     expect(screen.getByTestId('this-week-heading')).toHaveAccessibleName('This week');
     expect(screen.getByTestId('this-week-heading')).toHaveAttribute('id', 'wf-this-week-h');
-    expect(within(bar).getByTestId('guide-link')).toHaveAccessibleName('What fixed and could still move mean');
+    expect(within(bar).getByTestId('guide-link')).toHaveAccessibleName('What the colours and outlines mean');
     expect(bar).not.toHaveTextContent('forecast');
+  });
+
+  describe('the ? carries the forecast\'s age as its note (strip-back-plan.md SB1)', () => {
+    afterEach(() => mockOpenGuide.mockClear());
+
+    it('opens the key section with a "Last forecast run … ago" note', async () => {
+      await renderShell([stripCard()]);
+      fireEvent.click(within(screen.getByTestId('this-week-bar')).getByTestId('guide-link'));
+      expect(mockOpenGuide).toHaveBeenCalledWith(
+        'reading-the-forecast', 'fixed',
+        expect.objectContaining({ note: expect.stringMatching(/^Last forecast run .+ ago$/) }),
+      );
+    });
+
+    it('passes no note when the forecast has no age to state', async () => {
+      await renderShell([stripCard()], {}, null);
+      fireEvent.click(within(screen.getByTestId('this-week-bar')).getByTestId('guide-link'));
+      expect(mockOpenGuide).toHaveBeenCalledWith(
+        'reading-the-forecast', 'fixed', expect.objectContaining({ note: undefined }),
+      );
+    });
+  });
+
+  it('hands the strip the shell\'s light, for the gone note\'s sunrise time', async () => {
+    await renderShell([stripCard()], { light: { sunrise: '07:58' } });
+    expect(screen.getByTestId('stub-light')).toHaveTextContent('07:58');
   });
 });
 

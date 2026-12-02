@@ -4,8 +4,7 @@ import {
 } from '../utils/windowFirstSpots.js';
 import { buildWindowCards } from '../utils/windowFirstCards.js';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
-import { buildSpread, spokenPoolPhrase, spreadRowState } from '../utils/windowFirstSpread.js';
-import { thinVerdictCount } from '../utils/windowFirstThinSample.js';
+import { buildSpread } from '../utils/windowFirstSpread.js';
 import { bestReachLine } from '../components/WindowFirstHeatStrip.jsx';
 import { factsOf } from './tideFactsFixture.js';
 
@@ -132,7 +131,7 @@ describe('buildWindowCards: the pool of a shaped body', () => {
 
     expect(card.outsideCount).toBe(3);
     expect(card.reachTotal).toBe(1);
-    expect(card.reachedTotal).toBe(1);
+    expect(card.pool).toHaveLength(1);
     expect(card.picksScoped).toBe(true);
   });
 
@@ -143,34 +142,12 @@ describe('buildWindowCards: the pool of a shaped body', () => {
     expect(card.bestReach).toMatchObject({ locationName: 'Bamburgh', rating: 4 });
   });
 
-  it('feeds the spread and the thin-sample line the reader\'s places only', () => {
+  it('feeds the spread the reader\'s places only', () => {
     const [card] = build(shapedSummary());
     const spread = buildSpread(card.pool);
 
     expect(spread.total).toBe(1);
     expect(spread.rated).toBe(1);
-    expect(spreadRowState(spread).text).toBe('1/1 rated');
-    expect(thinVerdictCount({ verdict: 'WORTH_IT', spread })).toBe(1);
-    // The pool clause says one place, never four.
-    expect(spokenPoolPhrase(spread.total, { text: 'your sub-regions', spoken: 'in your sub-regions' }))
-      .toBe('1 location, in your sub-regions');
-  });
-
-  it('draws the coast fit over the reader\'s places only', () => {
-    const [card] = build(shapedSummary());
-
-    // Craster is coastal and aligned too, but outside the picks: only Bamburgh is in the pool the fit reads.
-    expect(card.tideFit.coastal).toBe(1);
-  });
-
-  it('is inert for tide when the server withholds the per-location match (Lite)', () => {
-    const summary = shapedSummary();
-    summary.window.tideFacts = summary.window.tideFacts.map((fact) => ({ ...fact, tideAligned: null }));
-    const [card] = build(summary);
-
-    expect(card.tideFit).toEqual({
-      coastal: 0, matched: 0, live: false, meanQuality: null,
-    });
   });
 
   it('is a place count of zero for a reader with no pick, whose every place is outside', () => {
@@ -180,7 +157,6 @@ describe('buildWindowCards: the pool of a shaped body', () => {
     expect(card.bestReach).toBeNull();
     expect(card.reachTotal).toBe(0);
     expect(card.outsideCount).toBe(4);
-    expect(card.tideFit.coastal).toBe(0);
   });
 
   it('leaves a body that was not shaped exactly as it was', () => {

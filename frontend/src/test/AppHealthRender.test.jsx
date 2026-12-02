@@ -49,7 +49,6 @@ vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.f
 vi.mock('../api/settingsApi.js', () => ({
   getSettings: vi.fn(),
   getReach: vi.fn(),
-  getDriveTimes: vi.fn(),
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
@@ -89,7 +88,7 @@ import {
 } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
 import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach, getDriveTimes } from '../api/settingsApi.js';
+import { getSettings, getReach } from '../api/settingsApi.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getAuroraStatus } from '../api/auroraApi.js';
 import { getNlcSighting } from '../api/nlcApi.js';
@@ -135,7 +134,6 @@ describe('App — health status stays off the app tree', () => {
     getAllEvaluationScores.mockResolvedValue([]);
     getSettings.mockResolvedValue(SETTINGS);
     getReach.mockResolvedValue({ reach: [] });
-    getDriveTimes.mockResolvedValue([]);
     fetchTravelDayRanges.mockResolvedValue([]);
     getAuroraStatus.mockResolvedValue(null);
     getNlcSighting.mockResolvedValue(null);
@@ -196,4 +194,48 @@ describe('App — health status stays off the app tree', () => {
     expect(screen.queryByTestId('backend-down-banner')).toBeNull();
     expect(screen.getByTestId('shell-stub')).toHaveAttribute('data-content-disabled', 'false');
   });
+});
+
+describe('App — the health pill (the UP vX readout) is admin-only', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.keys(streams).forEach((k) => delete streams[k]);
+    fetchForecasts.mockResolvedValue([]);
+    fetchLocations.mockResolvedValue([]);
+    getDailyBriefing.mockResolvedValue(null);
+    getAllEvaluationScores.mockResolvedValue([]);
+    getReach.mockResolvedValue({ reach: [] });
+    fetchTravelDayRanges.mockResolvedValue([]);
+    getAuroraStatus.mockResolvedValue(null);
+    getNlcSighting.mockResolvedValue(null);
+    getAstroConditions.mockResolvedValue(null);
+    getAlmanac.mockResolvedValue({ entries: [], bands: null });
+    getTodaysLight.mockResolvedValue(null);
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it.each([['ADMIN', true], ['PRO_USER', false], ['LITE_USER', false]])(
+    'a %s reader gets the pill: %s',
+    async (role, shown) => {
+      getSettings.mockResolvedValue({ ...SETTINGS, role });
+      localStorage.setItem('goldenhour_token', 'test-token');
+      localStorage.setItem('goldenhour_role', role);
+      render(<App />);
+      await screen.findByTestId('shell-stub');
+      if (shown) {
+        await waitFor(() => expect(streams['/api/status/stream']).toBeDefined());
+        await tick();
+        expect(await screen.findByTestId('health-indicator')).toBeInTheDocument();
+      } else {
+        // Let the app settle (the stream opens after first paint), then there is still no pill.
+        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
+        expect(screen.queryByTestId('health-indicator')).toBeNull();
+      }
+    },
+  );
 });

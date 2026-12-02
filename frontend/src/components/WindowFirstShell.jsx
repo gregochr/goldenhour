@@ -33,7 +33,6 @@ import { useSubRegionStatus } from '../context/SubRegionStatusContext.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsKey } from '../utils/comingUpWarnings.js';
 import { isOutsidePicks } from '../utils/pickScope.js';
-import { placesOf } from '../utils/windowFirstSpots.js';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { buildLocationTypeMap } from '../utils/locationTypes.js';
 import { originAction, scopeRegions } from '../utils/planOrigin.js';
@@ -2588,26 +2587,10 @@ export default function WindowFirstShell({
         />
       </div>
 
-      {/* ⚠️ THE RAIL FOOTER IS GONE, and three of its four elements moved rather than died
-          (plan-matrix §6 M3.5, deletion ledger M3). `PlanOriginChip` and the "Home not set"
-          line are now the tick line's origin button and its empty state; "Edit reach" is the ⚙
-          it already opened, which is one route to the same modal rather than two side by side.
-
-          ⚠️ THE AGE IS THE ONE THAT COST SOMETHING, and the price is stated here rather than left
-          to be rediscovered. It moved beside the strip's change line — the plan's own placement —
-          so the page states ONE age (Rule 7) where the footer and that line had both been printing
-          the same `generatedAt`. Three things follow, and the third is a real loss:
-            · it is Plan-only now, where the footer sat above the tab bar and showed on every tab;
-            · it takes the pane's `contentDisabled` greying, where the footer sat outside it — still
-              drawn and readable at `opacity-50`, not removed;
-            · and it VANISHES when `WindowFirstHeatStrip` withdraws (`cards.length === 0 ||
-              spots.length === 0` — a failed `/api/locations`, a session with no roster), where the
-              footer printed it unconditionally.
-          The defence for the third is that the strip withdraws precisely when there is no forecast
-          on screen to be old, so the age would be qualifying nothing; the deleted row's own comment
-          ("the forecast's AGE is the one fact that becomes more useful when the backend is down")
-          argued the other way, and a reader who wants it back should move the age into the tick
-          line AND strip `runAge` from the change line — never add a second copy. */}
+      {/* ⚠️ THE RAIL FOOTER IS GONE: `PlanOriginChip` and the "Home not set" line are the tick line's origin button and its
+          empty state, and "Edit reach" is the ⚙ it already opened. The forecast's AGE is the This week `?` panel's note
+          ("Last forecast run 6h ago", strip-back-plan.md SB1), and the strip's movers line keeps its own age beside the
+          movement it explains: never a bare second age on the page. */}
 
       </div>
 
@@ -2645,16 +2628,6 @@ export default function WindowFirstShell({
           focusProps={lensPast.focusProps}
           lens={reachLens}
           ratingLens={ratingLens}
-          spotCount={windowCards.reduce((total, card) => total + placesOf(card.spots).length, 0)}
-          // The rating floor's own denominator — what reach left for it to choose from. Summed here
-          // rather than derived in the bar for the reason `spotCount` already is: the counts have to
-          // be the lengths of the arrays that were drawn, and only this component can see all six.
-          reachedCount={windowCards.reduce((total, card) => total + (card.reachedTotal ?? 0), 0)}
-          // ⚠️ Whether the reach axis COULD act, see `formatLensCount`. A reader with no home postcode has no drive
-          // time anywhere, so `reachedCount` is simply everything and "within reach" would name a gate that did nothing.
-          reachMeasured={windowCards.some((card) => card.reachMeasured)}
-          // A reader with no pick has no spots to count: "0 spots across 4 windows" would be false of the picks (S5b-1).
-          windowCount={picksFacts?.allowed === 0 ? 0 : windowCards.length}
           originBase={origin?.baseName ?? null}
           // The plan-level conflict, as the readout's verdict line (it was a card above the matrix).
           verdict={conflict?.line ?? null}
@@ -2689,7 +2662,14 @@ export default function WindowFirstShell({
             {THIS_WEEK_HEADING}
           </h2>
           {/* The help `?` for the fixed/could-still-move words, moved here from the strip's retired heading. */}
-          <GuideLink section="fixed" size={isMobile ? 'compact' : 'default'} label="What fixed and could still move mean" />
+          {/* The key under the cards (colours, hazier later days, the hatches) and the forecast's age live behind this `?`
+              (strip-back-plan.md SB1): reference material, not furniture. The age rides in as the panel's note. */}
+          <GuideLink
+            section="fixed"
+            size={isMobile ? 'compact' : 'default'}
+            label="What the colours and outlines mean"
+            note={age ? `Last forecast run ${age}` : undefined}
+          />
           {/* The week's best (screen-spec.md D3): the served Best bet, a sibling button (never inside the heading, so the
               heading's name stays "This week"). Absent for a Lite reader, an away-scoped origin and a forecast with no
               Best bet. The glyphs are decoration; the name says it in words. */}
@@ -2811,6 +2791,7 @@ export default function WindowFirstShell({
             highlightKeys={askHighlight}
             todayStr={todayStr}
             runAge={age}
+            light={light}
             onOpenWindow={openWindowOnMap}
             origin={origin ?? null}
             homeCoords={homeCoords}

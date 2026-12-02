@@ -170,14 +170,4 @@ describe('WindowFirstShell: the shaped body on the Plan screen', () => {
 
     expect(screen.queryByTestId('wf-heat-picks')).toBeNull();
   });
-
-  it('counts the lens bar over the reader\'s places only', async () => {
-    await renderShell();
-    await screen.findByTestId('wf-heat-strip');
-
-    // Three spots are drawn and one is the reader's: the bar says one place, never three.
-    const count = document.querySelector('.wf-lens-res, .wf-lens-count');
-    expect(count).toHaveTextContent(/\b1\b/);
-    expect(count).not.toHaveTextContent(/\b3\b/);
-  });
 });

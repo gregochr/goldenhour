@@ -62,9 +62,9 @@ export const AWAY_STATE_LABEL = 'Not forecast';
  * @returns {Array<{key: string, date: string, targetType: string, dow: string, sunrise: boolean,
  *   label: string, time: string, verdict: ?string, verdictLabel: string, bestRating: ?number,
  *   pickKind: ?string, away: boolean, confidence: ?string, movement: ?object, pool: Array,
- *   reachMeasured: boolean, reachUnroutableCount: number, reachUnroutableRemoved: number,
+ *   reachMeasured: boolean, reachUnroutableRemoved: number,
  *   reachFarRemoved: number, reachTotal: number, reachOriginName: ?string, bestReach: ?object, badges: Array,
- *   hotRegionName: ?string, tide: ?object, tideFit: ?object}>} descriptors
+ *   hotRegionName: ?string, tide: ?object}>} descriptors
  */
 export function buildHeatStripCards(
   upcomingEvents, windowCards, travelDayDates, briefingDays, todayStr, tomorrowStr,
@@ -147,14 +147,13 @@ export function buildHeatStripCards(
       // The reach-scoped headline's facts (reach-scoped-card-plan R2), folded like everything else here and present
       // ONLY when the card wears one, so a card without it is the object it always was. `verdictScope` is what the
       // scope line, the spoken sentence and the search row print; `regionVerdict`/`regionVerdictMean` are the served
-      // region-wide word and mean that H2's "beyond the tier" line needs; `scopedThinCount` is the server's `· N rated`.
+      // region-wide word and mean that H2's "beyond the tier" line needs;
       // The Map's window control reads `confidence` and `pickKind` above, which follow the tier too (R3).
       ...(card?.verdictScope ? {
         verdictScope: card.verdictScope,
         regionVerdict: card.regionVerdict ?? null,
         regionVerdictMean: card.regionVerdictMean ?? null,
         regionHotRegionName: card.regionHotRegionName ?? null,
-        scopedThinCount: card.scopedThinCount ?? null,
       } : {}),
       // Feeds the kernel's haze through `confidenceScalar`, so the picture and the card's badge
       // decay by the same number (plan D3).
@@ -198,9 +197,8 @@ export function buildHeatStripCards(
       // The active tier's minutes (null under "Any" and on an away day) — folded like
       // `reachMeasured`, for the H2 "region · beyond 45 min" line (plan-card-verdict-honesty-plan.md).
       reachLimitMinutes: card?.reachLimitMinutes ?? null,
-      // The three unroutable-aware counts and the base name, folded like `reachMeasured` (reach-scoped-card-plan
-      // D1): the Best row's "beyond" line and the Spread tooltip read them. Zero/null on an away day (no card).
-      reachUnroutableCount: card?.reachUnroutableCount ?? 0,
+      // The two unroutable-aware counts and the base name, folded like `reachMeasured` (reach-scoped-card-plan
+      // D1): the Best row's "beyond" line reads them. Zero/null on an away day (no card).
       reachUnroutableRemoved: card?.reachUnroutableRemoved ?? 0,
       reachFarRemoved: card?.reachFarRemoved ?? 0,
       // How many places the lens chose from, folded for `reachActed`: the empty-pool "in reach" words need a
@@ -229,12 +227,6 @@ export function buildHeatStripCards(
       // mapper, which is where `mapEvents.js#solarRow` reads it from in turn. Null, never absent,
       // on an away day (no card) exactly like every other folded field above.
       tide: card?.tide ?? null,
-      // The card's reach-scoped tide summary (tide-plan-card-plan.md C1) — a different field from
-      // `tide` above, which is the served window rollup; this is the client-derived gate/count/mean
-      // over `pool`. Folded like everything else here rather than re-derived, so `windowFirstTideRun`
-      // (which reads this off the strip's own cards) can never disagree with the card it opens. Null
-      // on an away day, exactly like every other folded field above.
-      tideFit: card?.tideFit ?? null,
     };
   });
 }

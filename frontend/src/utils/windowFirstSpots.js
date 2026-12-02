@@ -298,8 +298,8 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         // present, so a spot with none is shaped exactly as it was.
         ...(reach?.driveTo ? { driveTo: reach.driveTo } : {}),
         far: isFarSpot(driveMinutes, farOverMinutes),
-        // The three tide facts `windowFirstCards.js#buildWindowCards` derives `tideFit` from, and
-        // `windowFirstTideRun.js` ranks the run on — copied flat from THIS WINDOW'S served tide facts
+        // The tide facts the best-reach glyph reads (the card's `N on tide` chip and its `tideFit` were deleted in
+        // strip-back-plan.md SB1) — copied flat from THIS WINDOW'S served tide facts
         // (`window.tideFacts`, joined by location id then name), never off the slot
         // (docs/engineering/window-tide-facts-plan.md): tide is computed from stored tide tables and
         // has nothing to do with Claude coverage, so it is served beside the slots rather than on
