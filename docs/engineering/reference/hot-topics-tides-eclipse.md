@@ -46,8 +46,7 @@ altitude/bearing/set-or-rise-in-shadow line, mounted as `EclipseSpotLine`
 same `lookupForWindow` join `TideInfo` already uses. **No promoted strip and no T−1 promotion rule**
 (§6 Q1's default) — the promoted-strip machinery the solar handoff assumed was retired at plan-matrix
 M5 before this feature existed, so the evening-before need is carried by the clocked chip alone; a page-level strip is an open owner decision, not a gap in this feature. Coming up
-carries a 🌘 glyph, a `next`-from-the-UK accent row and a dashed-top `aside` exposure note ("No
-filter needed — bracket, the shadow is ~10 stops under the lit edge"), never `safetyNote` (the design
+carries a 🌘 glyph and a `next`-from-the-UK accent row; the exposure note ("No filter needed — bracket, the shadow is ~10 stops under the lit edge") is no longer served as an `aside` (SB3, `strip-back-plan.md`, removed the field) and now lives in the user guide's lunar eclipse entry, never as `safetyNote` (the design
 is explicit the lunar note carries no safety warning, unlike the sun's). The tab badge's rarity gap
 (`lunar-eclipse-mean-gap-days: 900.0`) is a documented long-run estimate, not the seeded catalogue's
 own mean (~290 days over six gaps, March 2025–2030 — that window is unusually dense); lowering it to

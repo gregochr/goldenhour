@@ -13,8 +13,8 @@ import { FavouritesContext, FavouritesProvider } from '../context/FavouritesCont
 import { favouritesValue, withFavourites } from './favouritesKit.jsx';
 
 /**
- * Watching, the group at the top of Further ahead (screen-spec.md D2): the same entry cards, a watched entry MOVES
- * there, and every move hands focus on to a named successor (screen-spec-plan.md section 1).
+ * Watched dates in the one chronological list (strip-back-plan.md, SB3): a watched entry stays in its month, marked, and
+ * starts open; a watch the served feed no longer names is a muted row in its date's month. There is no Watching group.
  */
 
 const TODAY = '2026-08-09';
@@ -66,9 +66,16 @@ const pane = (props = {}) => (
   />
 );
 
-const ids = (list) => within(list).getAllByTestId('coming-up-entry').map((entry) => entry.getAttribute('data-entry-id'));
-const monthIds = () => screen.getAllByTestId('coming-up-list').flatMap((list) => ids(list));
-const toggleOf = (entryId) => document.querySelector(`[data-entry-id="${entryId}"] [data-testid="coming-up-watch-toggle"]`);
+const ids = (scope) => within(scope).getAllByTestId('coming-up-entry').map((entry) => entry.getAttribute('data-entry-id'));
+const allIds = () => screen.getAllByTestId('coming-up-entry').map((entry) => entry.getAttribute('data-entry-id'));
+const entryEl = (entryId) => document.querySelector(`[data-entry-id="${entryId}"]`);
+const rowOf = (entryId) => entryEl(entryId).querySelector('[data-testid="coming-up-row"]');
+const toggleOf = (entryId) => entryEl(entryId)?.querySelector('[data-testid="coming-up-watch-toggle"]');
+const chip = (id) => screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === id);
+const rules = () => screen.getAllByTestId('coming-up-month').map((rule) => rule.textContent);
+const lists = () => screen.getAllByTestId('coming-up-list');
+const unlistedKeys = () => screen.queryAllByTestId('watching-unlisted').map((row) => row.getAttribute('data-watch-key'));
+const stops = () => screen.getAllByTestId('watching-unlisted-stop');
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -76,83 +83,95 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Watching, drawn from the watched entries', () => {
-  it('is not drawn when nothing is watched, for a Lite reader, or while the list has not landed', () => {
+describe('A watched entry, marked in its own month', () => {
+  it('is drawn nowhere but its month: no Watching group, no second copy', () => {
+    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
+    expect(screen.queryByTestId('further-ahead-watching')).toBeNull();
+    expect(screen.queryByTestId('further-ahead-watching-heading')).toBeNull();
+    expect(screen.queryByTestId('watching-list')).toBeNull();
+    expect(screen.queryByTestId('watching-month')).toBeNull();
+    expect(allIds()).toEqual([PERSEIDS, SPRING, MOON]);
+    expect(document.querySelectorAll(`[data-entry-id="${SPRING}"]`)).toHaveLength(1);
+    expect(within(lists()[0]).getAllByTestId('coming-up-entry')).toHaveLength(3);
+  });
+
+  it('wears the bookmark mark and a spoken "watching," in its row name, and the others do not', () => {
+    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
+    const row = rowOf(SPRING);
+    expect(entryEl(SPRING)).toHaveAttribute('data-watched', 'true');
+    expect(row.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
+    expect(row).toHaveAccessibleName(/watching,\s*Spring tide run/);
+    for (const other of [PERSEIDS, MOON]) {
+      expect(entryEl(other)).not.toHaveAttribute('data-watched');
+      expect(rowOf(other).querySelector('[data-testid="bookmark-mark"]')).toBeNull();
+      expect(rowOf(other)).not.toHaveAccessibleName(/watching/);
+    }
+  });
+
+  it('starts open, while every unwatched row starts closed', () => {
+    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
+    expect(entryEl(SPRING)).toHaveAttribute('data-open', 'true');
+    expect(rowOf(SPRING)).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleOf(SPRING)).toHaveAccessibleName('Watching');
+    expect(entryEl(PERSEIDS)).toHaveAttribute('data-open', 'false');
+    expect(entryEl(MOON)).toHaveAttribute('data-open', 'false');
+  });
+
+  it('can be closed by the reader, and stays closed', () => {
+    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
+    fireEvent.click(rowOf(SPRING));
+    expect(entryEl(SPRING)).toHaveAttribute('data-open', 'false');
+    expect(entryEl(SPRING)).toHaveAttribute('data-watched', 'true');
+  });
+
+  it('a drifted stored key still finds its entry, and both watched rows are marked in date order', () => {
+    render(withFavourites(pane(), { dates: ['supermoon:2026-08-20', 'king-tide:2026-08-10'] }));
+    // The king-tide watch drifted onto the spring-tide run (same family, within the tolerance).
+    expect(allIds()).toEqual([PERSEIDS, SPRING, MOON]);
+    expect(entryEl(SPRING)).toHaveAttribute('data-watched', 'true');
+    expect(entryEl(MOON)).toHaveAttribute('data-watched', 'true');
+    expect(entryEl(PERSEIDS)).not.toHaveAttribute('data-watched');
+  });
+
+  it('is not marked for a Lite reader, while the list has not landed, or when it failed', () => {
     for (const options of [{}, { status: 'locked' }, { status: 'loading' }, { status: 'error' }, { status: 'off' }]) {
       const { unmount } = render(withFavourites(pane(), options));
-      expect(screen.queryByTestId('further-ahead-watching')).toBeNull();
+      expect(document.querySelector('[data-watched]')).toBeNull();
+      expect(entryEl(SPRING)).toHaveAttribute('data-open', 'false');
       unmount();
     }
   });
 
-  it('is an h3 with the mark and its own list of the SAME entry cards, before the chips', () => {
-    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
-    const group = screen.getByTestId('further-ahead-watching');
-    const heading = within(group).getByRole('heading', { level: 3, name: 'Watching' });
-    expect(heading.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
-    const list = within(group).getByRole('group', { name: 'Watching' });
-    expect(ids(list)).toEqual([SPRING]);
-    expect(within(list).getByRole('list', { name: 'Watching, August 2026' })).toBeInTheDocument();
-    // The same card as the month list draws: the panel, the toggle, the state in the words.
-    expect(within(list).getByTestId('coming-up-card')).toBeInTheDocument();
-    expect(within(list).getByTestId('coming-up-watch-toggle')).toHaveAccessibleName('Watching');
-    // Above the filter chips.
-    const chips = screen.getByTestId('coming-up-chips');
-    expect(group.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('MOVES the entry: it is in Watching and not in its month, so nothing shows twice', () => {
-    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
-    expect(ids(screen.getByTestId('watching-list'))).toEqual([SPRING]);
-    expect(monthIds()).toEqual([PERSEIDS, MOON]);
-    expect(monthIds()).not.toContain(SPRING);
-    expect(document.querySelectorAll(`[data-entry-id="${SPRING}"]`)).toHaveLength(1);
-  });
-
-  it('lists its entries soonest first, and a drifted stored key still finds its entry', () => {
-    render(withFavourites(pane(), { dates: ['supermoon:2026-08-20', 'king-tide:2026-08-10'] }));
-    // The king-tide watch drifted onto the spring-tide run (same family, within the tolerance).
-    expect(ids(screen.getByTestId('watching-list'))).toEqual([SPRING, MOON]);
-  });
-
-  it('the filter chips neither hide Watching nor count it', () => {
-    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
-    const count = (id) => screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === id)
-      .querySelector('.wf-cu-chip-count').textContent;
-    expect(count('all')).toBe('2');
-    expect(count('coastal')).toBe('0');
-    fireEvent.click(screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === 'night-sky'));
-    // Night sky selected: the coastal tide run is still there, in Watching.
-    expect(ids(screen.getByTestId('watching-list'))).toEqual([SPRING]);
-    expect(monthIds()).toEqual([PERSEIDS]);
-  });
-
-  it('with every entry watched there is no month list and no false "nothing matches" line', () => {
-    render(withFavourites(pane(), { dates: ['meteor:2026-08-12', 'spring-tide:2026-08-12', 'supermoon:2026-08-20'] }));
-    expect(ids(screen.getByTestId('watching-list'))).toHaveLength(3);
-    expect(screen.queryByTestId('coming-up-month')).toBeNull();
-    // No chips for an empty month list either, and neither empty note: Watching shows.
-    expect(screen.queryByTestId('coming-up-chips')).toBeNull();
-    expect(screen.queryByTestId('coming-up-filter-empty')).toBeNull();
-    expect(screen.queryByTestId('coming-up-empty')).toBeNull();
-  });
-
-  it('an entry a lane draws (graduated) is neither listed nor in Watching', () => {
+  it('is an entry a lane draws (graduated): neither listed nor marked anywhere', () => {
     render(withFavourites(pane({ graduatedIds: new Set([SPRING]) }), { dates: ['spring-tide:2026-08-12'] }));
-    expect(screen.queryByTestId('further-ahead-watching')).toBeNull();
     expect(document.querySelector(`[data-entry-id="${SPRING}"]`)).toBeNull();
+    expect(screen.queryByTestId('watching-unlisted')).toBeNull();
+  });
+});
+
+describe('A watched entry shows under every filter', () => {
+  it('stays in its month when the filter would hide it, while an unwatched one goes', () => {
+    render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
+    fireEvent.click(chip('night-sky'));
+    expect(chip('night-sky')).toHaveAttribute('aria-pressed', 'true');
+    expect(allIds()).toEqual([PERSEIDS, SPRING]);
+    expect(entryEl(SPRING)).toHaveAttribute('data-watched', 'true');
+    expect(entryEl(MOON)).toBeNull();
   });
 
-  it('Open all and Close all include Watching\'s cards', () => {
-    render(withFavourites(pane(), { dates: ['supermoon:2026-08-20'] }));
-    // 20 Aug is under 30 days out, so it starts open; close all, then every card is closed, Watching's included.
-    const toggleAll = screen.getByTestId('coming-up-toggle-all');
-    expect(toggleAll).toHaveTextContent('Close all');
-    fireEvent.click(toggleAll);
-    expect(within(screen.getByTestId('watching-list')).queryByTestId('coming-up-watch')).toBeNull();
-    expect(screen.getByTestId('coming-up-toggle-all')).toHaveTextContent('Open all');
-    fireEvent.click(screen.getByTestId('coming-up-toggle-all'));
-    expect(within(screen.getByTestId('watching-list')).getByTestId('coming-up-watch')).toBeInTheDocument();
+  it('shows the watched entry in its month under a filter matching one other entry', () => {
+    localStorage.setItem('furtherAheadFilter', 'coastal');
+    render(withFavourites(pane(), { dates: ['meteor:2026-08-12'] }));
+    expect(allIds()).toEqual([PERSEIDS, SPRING]);
+    expect(rules()).toEqual(['Aug2026']);
+  });
+
+  it('with every entry watched there is no false empty line, and the chips stay', () => {
+    render(withFavourites(pane(), { dates: ['meteor:2026-08-12', 'spring-tide:2026-08-12', 'supermoon:2026-08-20'] }));
+    expect(allIds()).toHaveLength(3);
+    expect(screen.queryByTestId('coming-up-empty')).toBeNull();
+    expect(screen.queryByTestId('coming-up-filter-empty')).toBeNull();
+    expect(screen.getByTestId('coming-up-chips')).toBeInTheDocument();
   });
 });
 
@@ -163,10 +182,11 @@ describe('Watching, one key for one entry', () => {
     endDate: '2026-08-15', action: { label: 'Show coastal spots for 14 Aug →', kind: 'coastal-spots', date: '2026-08-14' },
   })];
 
-  it('puts only the entry the key is bound to in Watching, and the other entry\'s toggle stays "Watch this date"', () => {
+  it('marks only the entry the key is bound to, and the other entry\'s toggle stays "Watch this date"', () => {
     render(withFavourites(pane({ events: { entries, counts: COUNTS } }), { dates: ['spring-tide:2026-08-12'] }));
-    expect(ids(screen.getByTestId('watching-list'))).toEqual([SPRING]);
-    expect(monthIds()).toContain(KING);
+    expect(entryEl(SPRING)).toHaveAttribute('data-watched', 'true');
+    expect(entryEl(KING)).not.toHaveAttribute('data-watched');
+    fireEvent.click(rowOf(KING));
     expect(toggleOf(KING)).toHaveAccessibleName('Watch this date');
     expect(toggleOf(SPRING)).toHaveAccessibleName('Watching');
   });
@@ -187,13 +207,14 @@ describe('Watching, two overlapping runs each watched by their own key', () => {
   ];
   const watched = (dates) => {
     render(withFavourites(pane({ events: { entries, counts: COUNTS } }), { dates }));
-    return screen.queryByTestId('watching-list') ? ids(screen.getByTestId('watching-list')) : [];
+    return [...document.querySelectorAll('[data-watched="true"]')].map((el) => el.getAttribute('data-entry-id'));
   };
 
   it('the later run can be watched on its own: its key is its own, not the earlier run\'s', () => {
     expect(watched(['king-tide:2026-08-15'])).toEqual([LATE]);
-    expect(toggleOf(EARLY)).toHaveAccessibleName('Watch this date');
     expect(toggleOf(LATE)).toHaveAccessibleName('Watching');
+    fireEvent.click(rowOf(EARLY));
+    expect(toggleOf(EARLY)).toHaveAccessibleName('Watch this date');
   });
 
   it('the earlier run on its own, and then both', () => {
@@ -206,16 +227,30 @@ describe('Watching, two overlapping runs each watched by their own key', () => {
 describe('Watching, the watches the served feed no longer names', () => {
   const dates = ['meteor:2026-09-14', 'king-tide:2026-10-05'];
 
-  it('is a quiet row each, [mark] title · no longer listed, with a real Stop watching button', () => {
+  it('is a muted one-line row each, [date] · title · no longer listed, with a real Stop watching button', () => {
     render(withFavourites(pane(), { dates }));
     const rows = screen.getAllByTestId('watching-unlisted');
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent(/^Meteor shower · , no longer listed/);
+    expect(rows[0]).toHaveTextContent(/^Mon 14 Sep.*Meteor shower.*no longer listed/);
     expect(rows[0].querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(rows[0]).toHaveAttribute('role', 'listitem');
-    expect(rows[1]).toHaveTextContent(/^King tide · , no longer listed/);
+    expect(rows[0]).toHaveAttribute('data-watch-key', 'meteor:2026-09-14');
+    expect(rows[1]).toHaveTextContent(/^Mon 5 Oct.*King tide.*no longer listed/);
+    // The · is decoration: a screen reader gets a comma in its place.
+    const dot = [...rows[0].querySelectorAll('[aria-hidden="true"]')].find((node) => node.textContent.trim() === '·');
+    expect(dot).toBeTruthy();
+    expect(dot.nextElementSibling).toHaveTextContent(',');
+    expect(dot.nextElementSibling).toHaveClass('sr-only');
+    expect(rows[0].textContent).toContain('watching, ');
     const stop = within(rows[0]).getByRole('button', { name: 'Stop watching Meteor shower · 14 Sept' });
     expect(stop).toHaveTextContent('Stop watching');
+  });
+
+  it('sits in its own date\'s month, in date order with that month\'s entries', () => {
+    render(withFavourites(pane(), { dates: ['equinox:2026-08-10', 'equinox:2026-08-15'] }));
+    const children = [...lists()[0].children]
+      .map((node) => node.getAttribute('data-entry-id') ?? node.getAttribute('data-watch-key'));
+    expect(children).toEqual(['equinox:2026-08-10', PERSEIDS, SPRING, 'equinox:2026-08-15', MOON]);
   });
 
   it('is not drawn before the feed has arrived, and a served-but-graduated entry is never "no longer listed"', () => {
@@ -228,16 +263,36 @@ describe('Watching, the watches the served feed no longer names', () => {
     unmount();
   });
 
+  it('is not drawn for a date that has passed', () => {
+    render(withFavourites(pane(), { dates: ['meteor:2026-08-01'] }));
+    expect(screen.queryByTestId('watching-unlisted')).toBeNull();
+  });
+
+  it('shows under every filter, whatever the chip says', () => {
+    render(withFavourites(pane(), { dates: ['equinox:2026-08-10'] }));
+    for (const id of ['all', 'coastal', 'night-sky', 'sun-moon']) {
+      fireEvent.click(chip(id));
+      expect(chip(id)).toHaveAttribute('aria-pressed', 'true');
+      expect(unlistedKeys()).toEqual(['equinox:2026-08-10']);
+    }
+  });
+
+  it('shows under a remembered filter whose chip is hidden, with nothing else listed (no empty note)', () => {
+    localStorage.setItem('furtherAheadFilter', 'air-dust');
+    render(withFavourites(pane({ events: { entries: [], counts: { fixed: 0, forecast: 0, byFamily: {} } } }), { dates }));
+    expect(unlistedKeys()).toEqual(dates);
+    expect(screen.queryByTestId('coming-up-empty')).toBeNull();
+  });
+
   it('un-watches that key through the provider', () => {
     const value = favouritesValue({ dates });
     render(<FavouritesContext.Provider value={value}>{pane()}</FavouritesContext.Provider>);
-    fireEvent.click(screen.getAllByTestId('watching-unlisted-stop')[0]);
+    fireEvent.click(stops()[0]);
     expect(value.setStar).toHaveBeenCalledWith('date', 'meteor:2026-09-14', 'Meteor shower · 14 Sept', false);
   });
 
-  it('⚠️ removing a row focuses the next row\'s button; the last one goes back to the one before', () => {
+  it('⚠️ Stop watching focuses the next unlisted row\'s button; the last row on the page falls back to the heading', () => {
     const { rerender } = render(withFavourites(pane(), { dates: [...dates, 'supermoon:2026-11-01'] }));
-    const stops = () => screen.getAllByTestId('watching-unlisted-stop');
     // The provider is a spy, so the removal is applied by re-rendering with the shorter list.
     stops()[0].focus();
     fireEvent.click(stops()[0]);
@@ -246,166 +301,163 @@ describe('Watching, the watches the served feed no longer names', () => {
     expect(document.activeElement.closest('[data-watch-key]')).toHaveAttribute('data-watch-key', 'king-tide:2026-10-05');
     fireEvent.click(stops()[1]);
     rerender(withFavourites(pane(), { dates: ['king-tide:2026-10-05'] }));
-    expect(document.activeElement).toBe(stops()[0]);
-  });
-
-  it('⚠️ removing the only row, with cards in Watching, focuses the Watching heading', () => {
-    const { rerender } = render(withFavourites(pane(), { dates: ['spring-tide:2026-08-12', 'meteor:2026-09-14'] }));
-    fireEvent.click(screen.getByTestId('watching-unlisted-stop'));
-    rerender(withFavourites(pane(), { dates: ['spring-tide:2026-08-12'] }));
-    expect(document.activeElement).toBe(screen.getByTestId('further-ahead-watching-heading'));
-  });
-
-  it('⚠️ removing the last row of a group that has gone focuses the Further ahead heading, never the body', () => {
-    const { rerender } = render(withFavourites(pane(), { dates: ['meteor:2026-09-14'] }));
-    fireEvent.click(screen.getByTestId('watching-unlisted-stop'));
-    rerender(withFavourites(pane(), { dates: [] }));
-    expect(screen.queryByTestId('further-ahead-watching')).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('further-ahead-heading'));
+  });
+
+  it('⚠️ Stop watching with an entry row next focuses that entry\'s row', () => {
+    const { rerender } = render(withFavourites(pane(), { dates: ['equinox:2026-08-10'] }));
+    // The unlisted 10 Aug row sits before Perseids, so Perseids' row takes focus.
+    fireEvent.click(stops()[0]);
+    rerender(withFavourites(pane(), { dates: [] }));
+    expect(document.activeElement).toBe(rowOf(PERSEIDS));
+  });
+
+  it('⚠️ Stop watching the last row on the page focuses the Further ahead heading, never the body', () => {
+    const { rerender } = render(withFavourites(pane(), { dates: ['meteor:2026-09-14'] }));
+    fireEvent.click(stops()[0]);
+    rerender(withFavourites(pane(), { dates: [] }));
+    expect(screen.queryByTestId('watching-unlisted')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('further-ahead-heading'));
+    expect(document.activeElement).toHaveAttribute('data-focus-fallback', 'further-ahead');
+  });
+
+  it('⚠️ Stop watching an unlisted row when the next row is in a later month', () => {
+    const initial = ['meteor:2026-09-14', 'king-tide:2026-10-05'];
+    const { rerender } = render(withFavourites(pane(), { dates: initial }));
+    expect(rules()).toEqual(['Aug2026', 'Sept2026', 'Oct2026']);
+    stops()[0].focus();
+    fireEvent.click(stops()[0]);
+    rerender(withFavourites(pane(), { dates: ['king-tide:2026-10-05'] }));
+    expect(document.activeElement.closest('[data-watch-key]')).toHaveAttribute('data-watch-key', 'king-tide:2026-10-05');
+  });
+
+  it('forgets an owed focus once its time has passed, so a late removal does not steal it', () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(withFavourites(pane(), { dates: ['meteor:2026-09-14'] }));
+      fireEvent.click(stops()[0]);
+      vi.advanceTimersByTime(2000);
+      // The provider was a spy and nothing changed; a removal that lands late owes nothing now.
+      rerender(withFavourites(pane(), { dates: [] }));
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
-describe('Watching, focus when a card moves (the real provider)', () => {
+describe('Watching with the real provider: nothing moves', () => {
   const served = (dates) => ({ places: [], areas: [], locationIds: [], dates: dates.map((key) => ({ key, createdAt: 't' })) });
 
   const mount = async (initial = []) => {
     fetchFavourites.mockResolvedValue(served(initial));
     render(<FavouritesProvider pro>{pane()}</FavouritesProvider>);
-    await waitFor(() => expect(toggleOf(PERSEIDS)).not.toBeNull());
+    await waitFor(() => expect(entryEl(PERSEIDS)).not.toBeNull());
+    if (initial.length > 0) await waitFor(() => expect(entryEl(PERSEIDS)).toHaveAttribute('data-watched', 'true'));
   };
 
-  it('⚠️ pressing Watch in a month moves the card to Watching, and focus goes to its toggle there', async () => {
-    setFavourite.mockResolvedValue(served(['meteor:2026-08-12']));
-    await mount();
-    expect(screen.queryByTestId('further-ahead-watching')).toBeNull();
-    const before = toggleOf(PERSEIDS);
-    before.focus();
-    await act(async () => { fireEvent.click(before); });
-    const list = screen.getByTestId('watching-list');
-    expect(ids(list)).toEqual([PERSEIDS]);
-    expect(monthIds()).not.toContain(PERSEIDS);
-    // A different node (the card changed lists), and it holds focus.
-    const after = within(list).getByTestId('coming-up-watch-toggle');
-    expect(after).not.toBe(before);
-    expect(after.isConnected).toBe(true);
-    expect(document.activeElement).toBe(after);
-    expect(after).toHaveAccessibleName('Watching');
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching Perseids · 12 Aug. It's at the top of Further ahead.");
-  });
-
-  it('⚠️ un-watching from Watching moves it back to its month, and focus follows it there', async () => {
-    setFavourite.mockResolvedValue(served([]));
-    await mount(['meteor:2026-08-12']);
-    const inWatching = within(screen.getByTestId('watching-list')).getByTestId('coming-up-watch-toggle');
-    inWatching.focus();
-    await act(async () => { fireEvent.click(inWatching); });
-    expect(screen.queryByTestId('further-ahead-watching')).toBeNull();
-    expect(monthIds()).toContain(PERSEIDS);
-    expect(document.activeElement).toBe(toggleOf(PERSEIDS));
-    expect(document.activeElement).toHaveAccessibleName('Watch this date');
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent('Stopped watching Perseids · 12 Aug.');
-  });
-
-  it('un-watching an entry the filter hides lands on the nearest heading, not the body', async () => {
-    localStorage.setItem('furtherAheadFilter', 'coastal');
-    setFavourite.mockResolvedValue(served([]));
-    await mount(['meteor:2026-08-12']);
-    const inWatching = within(screen.getByTestId('watching-list')).getByTestId('coming-up-watch-toggle');
-    inWatching.focus();
-    await act(async () => { fireEvent.click(inWatching); });
-    expect(document.querySelector(`[data-entry-id="${PERSEIDS}"]`)).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('further-ahead-heading'));
-  });
-
-  it('⚠️ Undo after a watch puts the card back in its month and resolves focus at Undo time, never to a detached node', async () => {
-    setFavourite.mockResolvedValueOnce(served(['meteor:2026-08-12'])).mockResolvedValueOnce(served([]));
-    await mount();
-    const before = toggleOf(PERSEIDS);
-    before.focus();
-    await act(async () => { fireEvent.click(before); });
-    const detached = before;
-    expect(detached.isConnected).toBe(false);
-    await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });
-    expect(setFavourite).toHaveBeenLastCalledWith('date', 'meteor:2026-08-12', false);
-    await waitFor(() => expect(screen.queryByTestId('further-ahead-watching')).toBeNull());
-    expect(monthIds()).toContain(PERSEIDS);
-    expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).toBe(toggleOf(PERSEIDS));
-  });
-
   const remount = (props) => render(<FavouritesProvider pro>{pane(props)}</FavouritesProvider>);
+  const openAndWatch = async () => {
+    setFavourite.mockResolvedValue(served(['meteor:2026-08-12']));
+    fetchFavourites.mockResolvedValue(served([]));
+    const { rerender } = remount();
+    await waitFor(() => expect(entryEl(PERSEIDS)).not.toBeNull());
+    fireEvent.click(rowOf(PERSEIDS));
+    const before = toggleOf(PERSEIDS);
+    before.focus();
+    await act(async () => { fireEvent.click(before); });
+    return { rerender };
+  };
+  const graduate = (rerender) => act(async () => {
+    rerender(<FavouritesProvider pro>{pane({ graduatedIds: new Set([PERSEIDS]) })}</FavouritesProvider>);
+  });
 
   it('⚠️ a watch whose entry graduates to a lane as it lands: focus goes to the Further ahead heading, never the body', async () => {
-    setFavourite.mockResolvedValue(served(['meteor:2026-08-12']));
-    fetchFavourites.mockResolvedValue(served([]));
-    const { rerender } = remount();
-    await waitFor(() => expect(toggleOf(PERSEIDS)).not.toBeNull());
-    const before = toggleOf(PERSEIDS);
-    before.focus();
-    await act(async () => { fireEvent.click(before); });
-    expect(document.activeElement).toBe(within(screen.getByTestId('watching-list')).getByTestId('coming-up-watch-toggle'));
-    // The strip reports the lane a render later: the card unmounts, and the heading takes focus.
-    await act(async () => {
-      rerender(<FavouritesProvider pro>{pane({ graduatedIds: new Set([PERSEIDS]) })}</FavouritesProvider>);
-    });
-    expect(document.querySelector(`[data-entry-id="${PERSEIDS}"]`)).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('further-ahead-heading'));
-  });
-
-  it('⚠️ Undo of that watch, with the entry still a lane, lands on the heading rather than a detached node', async () => {
-    setFavourite.mockResolvedValueOnce(served(['meteor:2026-08-12'])).mockResolvedValueOnce(served([]));
-    fetchFavourites.mockResolvedValue(served([]));
-    const { rerender } = remount();
-    await waitFor(() => expect(toggleOf(PERSEIDS)).not.toBeNull());
-    const before = toggleOf(PERSEIDS);
-    before.focus();
-    await act(async () => { fireEvent.click(before); });
-    await act(async () => {
-      rerender(<FavouritesProvider pro>{pane({ graduatedIds: new Set([PERSEIDS]) })}</FavouritesProvider>);
-    });
-    await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });
-    expect(setFavourite).toHaveBeenLastCalledWith('date', 'meteor:2026-08-12', false);
+    const { rerender } = await openAndWatch();
+    expect(document.activeElement).toBe(toggleOf(PERSEIDS));
+    await graduate(rerender);
+    expect(entryEl(PERSEIDS)).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('further-ahead-heading'));
   });
 
   it('a reader who has moved focus elsewhere is not pulled back when the entry graduates', async () => {
+    const { rerender } = await openAndWatch();
+    const elsewhere = chip('coastal');
+    elsewhere.focus();
+    await graduate(rerender);
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('⚠️ pressing Watch in an opened row leaves the row where it is, open, with focus on the same toggle', async () => {
     setFavourite.mockResolvedValue(served(['meteor:2026-08-12']));
-    fetchFavourites.mockResolvedValue(served([]));
-    const { rerender } = remount();
-    await waitFor(() => expect(toggleOf(PERSEIDS)).not.toBeNull());
+    await mount();
+    fireEvent.click(rowOf(PERSEIDS));
     const before = toggleOf(PERSEIDS);
     before.focus();
+    const order = allIds();
     await act(async () => { fireEvent.click(before); });
-    const elsewhere = screen.getByTestId('coming-up-toggle-all');
-    elsewhere.focus();
-    await act(async () => {
-      rerender(<FavouritesProvider pro>{pane({ graduatedIds: new Set([PERSEIDS]) })}</FavouritesProvider>);
-    });
-    expect(document.activeElement).toBe(elsewhere);
+    expect(entryEl(PERSEIDS)).toHaveAttribute('data-watched', 'true');
+    expect(allIds()).toEqual(order);
+    expect(entryEl(PERSEIDS)).toHaveAttribute('data-open', 'true');
+    expect(toggleOf(PERSEIDS)).toBe(before);
+    expect(before.isConnected).toBe(true);
+    expect(document.activeElement).toBe(before);
+    expect(before).toHaveAccessibleName('Watching');
+    expect(screen.getByTestId('undo-toast-status'))
+      .toHaveTextContent('Watching Perseids · 12 Aug. Its row is marked in Further ahead.');
+  });
+
+  it('⚠️ un-watching a watched (open by default) row never closes the panel holding focus', async () => {
+    setFavourite.mockResolvedValue(served([]));
+    await mount(['meteor:2026-08-12']);
+    expect(entryEl(PERSEIDS)).toHaveAttribute('data-open', 'true');
+    const toggle = toggleOf(PERSEIDS);
+    toggle.focus();
+    await act(async () => { fireEvent.click(toggle); });
+    expect(entryEl(PERSEIDS)).not.toHaveAttribute('data-watched');
+    // The default flipped to closed, but the row's open state was stored as the reader's own press first.
+    expect(entryEl(PERSEIDS)).toHaveAttribute('data-open', 'true');
+    expect(toggleOf(PERSEIDS)).toBe(toggle);
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle).toHaveAccessibleName('Watch this date');
+    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent('Stopped watching Perseids · 12 Aug.');
+  });
+
+  it('stores the open state as the reader\'s own press when the Watch control changes the dates', async () => {
+    setFavourite.mockResolvedValue(served(['meteor:2026-08-12']));
+    await mount();
+    fireEvent.click(rowOf(PERSEIDS));
+    await act(async () => { fireEvent.click(toggleOf(PERSEIDS)); });
+    expect(JSON.parse(sessionStorage.getItem('comingUpEntryOpen'))).toMatchObject({ [PERSEIDS]: true });
+  });
+
+  it('⚠️ Undo after a watch un-watches it and leaves the row open, with focus on the page', async () => {
+    setFavourite.mockResolvedValueOnce(served(['meteor:2026-08-12'])).mockResolvedValueOnce(served([]));
+    await mount();
+    fireEvent.click(rowOf(PERSEIDS));
+    const toggle = toggleOf(PERSEIDS);
+    toggle.focus();
+    await act(async () => { fireEvent.click(toggle); });
+    await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });
+    expect(setFavourite).toHaveBeenLastCalledWith('date', 'meteor:2026-08-12', false);
+    await waitFor(() => expect(entryEl(PERSEIDS)).not.toHaveAttribute('data-watched'));
+    expect(entryEl(PERSEIDS)).toHaveAttribute('data-open', 'true');
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('a Lite reader\'s door press moves nothing and owes no focus', async () => {
     render(withFavourites(pane(), { status: 'locked' }));
-    const door = document.querySelector(`[data-entry-id="${PERSEIDS}"] [data-testid="coming-up-watch-toggle-locked"]`);
-    const elsewhere = screen.getByTestId('coming-up-toggle-all');
+    fireEvent.click(rowOf(PERSEIDS));
+    const door = entryEl(PERSEIDS).querySelector('[data-testid="coming-up-watch-toggle-locked"]');
+    const elsewhere = chip('all');
     fireEvent.click(door);
     elsewhere.focus();
     await act(async () => {});
     expect(document.activeElement).toBe(elsewhere);
+    expect(entryEl(PERSEIDS)).toHaveAttribute('data-open', 'true');
   });
 
-  it('Undo after an un-watch returns the card to Watching with focus on its toggle there', async () => {
-    setFavourite.mockResolvedValueOnce(served([])).mockResolvedValueOnce(served(['meteor:2026-08-12']));
-    await mount(['meteor:2026-08-12']);
-    const inWatching = within(screen.getByTestId('watching-list')).getByTestId('coming-up-watch-toggle');
-    inWatching.focus();
-    await act(async () => { fireEvent.click(inWatching); });
-    await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });
-    await waitFor(() => expect(screen.getByTestId('further-ahead-watching')).toBeInTheDocument());
-    expect(document.activeElement).toBe(within(screen.getByTestId('watching-list')).getByTestId('coming-up-watch-toggle'));
-  });
-
-  it('Undo after removing an unlisted row restores the row and focuses its Stop watching button', async () => {
+  it('Undo after removing an unlisted row restores the row', async () => {
     setFavourite.mockResolvedValueOnce(served([])).mockResolvedValueOnce(served(['meteor:2026-09-14']));
     fetchFavourites.mockResolvedValue(served(['meteor:2026-09-14']));
     render(<FavouritesProvider pro>{pane()}</FavouritesProvider>);
@@ -415,11 +467,12 @@ describe('Watching, focus when a card moves (the real provider)', () => {
     expect(screen.queryByTestId('watching-unlisted')).toBeNull();
     await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });
     const back = await screen.findByTestId('watching-unlisted-stop');
-    expect(document.activeElement).toBe(back);
+    expect(back.isConnected).toBe(true);
+    expect(unlistedKeys()).toEqual(['meteor:2026-09-14']);
   });
 });
 
-describe('Watching, a month rule above each month of watched rows', () => {
+describe('Watching, a month rule above each month', () => {
   const at = (type, family, startDate, endDate = startDate) => wireEntry({
     id: `${type}:${startDate}:${endDate}`,
     type,
@@ -435,39 +488,25 @@ describe('Watching, a month rule above each month of watched rows', () => {
   const JAN = at('meteor', 'night-sky', '2027-01-04');
   const FEB = at('supermoon', 'sun-moon', '2027-02-05');
   const feed = (...entries) => pane({ events: { entries, counts: COUNTS } });
-  const rules = () => screen.getAllByTestId('watching-month').map((rule) => rule.textContent);
-  const lists = () => screen.getAllByTestId('watching-month-list');
-  const unlistedKeys = () => screen.getAllByTestId('watching-unlisted').map((row) => row.getAttribute('data-watch-key'));
 
-  it('draws DEC 2026 and JAN 2027 rules, each above its own entries, with the lists named for the month', () => {
+  it('keeps a watched entry under its own month rule, with the month lists named for the month', () => {
     render(withFavourites(feed(DEC, JAN), { dates: ['supermoon:2026-12-10', 'meteor:2027-01-04'] }));
     expect(rules()).toEqual(['Dec2026', 'Jan2027']);
-    expect(lists().map((list) => list.getAttribute('aria-label'))).toEqual([
-      'Watching, December 2026', 'Watching, January 2027',
-    ]);
+    expect(lists().map((list) => list.getAttribute('aria-label'))).toEqual(['Dec 2026', 'Jan 2027']);
     expect(ids(lists()[0])).toEqual([DEC.id]);
     expect(ids(lists()[1])).toEqual([JAN.id]);
-    const [decRule, janRule] = screen.getAllByTestId('watching-month');
-    expect(decRule.compareDocumentPosition(lists()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(lists()[0].compareDocumentPosition(janRule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const [decRule, janRule] = screen.getAllByTestId('coming-up-month');
     expect(decRule).toHaveAttribute('data-first', 'true');
     expect(janRule).not.toHaveAttribute('data-first');
-    expect(screen.getByRole('group', { name: 'Watching' })).toBe(screen.getByTestId('watching-list'));
-  });
-
-  it('still draws its rule when every watched row is in one month', () => {
-    render(withFavourites(feed(DEC, JAN), { dates: ['supermoon:2026-12-10'] }));
-    expect(rules()).toEqual(['Dec2026']);
-    expect(ids(lists()[0])).toEqual([DEC.id]);
   });
 
   it('puts a run that crosses a month under the month it starts in', () => {
     render(withFavourites(feed(CROSS, JAN), { dates: ['spring-tide:2026-12-28'] }));
-    expect(rules()).toEqual(['Dec2026']);
+    expect(rules()).toEqual(['Dec2026', 'Jan2027']);
     expect(ids(lists()[0])).toEqual([CROSS.id]);
   });
 
-  it('puts a "no longer listed" row in its own date\'s month, after that month\'s cards', () => {
+  it('puts a "no longer listed" row in its own date\'s month, in date order with that month\'s entries', () => {
     render(withFavourites(feed(DEC), { dates: ['supermoon:2026-12-10', 'meteor:2026-12-20'] }));
     expect(rules()).toEqual(['Dec2026']);
     const children = [...lists()[0].children].map((node) => node.getAttribute('data-testid'));
@@ -475,7 +514,7 @@ describe('Watching, a month rule above each month of watched rows', () => {
     expect(unlistedKeys()).toEqual(['meteor:2026-12-20']);
   });
 
-  it('gives an unlisted-only month its rule, even BETWEEN two card months, in order', () => {
+  it('gives an unlisted-only month its rule, even BETWEEN two entry months, in order', () => {
     render(withFavourites(feed(DEC, FEB), {
       dates: ['supermoon:2026-12-10', 'meteor:2027-01-20', 'supermoon:2027-02-05'],
     }));
@@ -486,20 +525,11 @@ describe('Watching, a month rule above each month of watched rows', () => {
     expect(ids(lists()[2])).toEqual([FEB.id]);
   });
 
-  it('leaves the month lists and their test ids alone', () => {
-    render(withFavourites(feed(DEC, JAN, FEB), { dates: ['supermoon:2026-12-10', 'meteor:2027-01-04'] }));
-    expect(monthIds()).toEqual([FEB.id]);
-    expect(screen.getAllByTestId('coming-up-month')).toHaveLength(1);
-    expect(screen.getAllByTestId('coming-up-month')[0]).toHaveAttribute('data-first', 'true');
-    expect(screen.getAllByTestId('coming-up-list')).toHaveLength(1);
-    expect(screen.getAllByTestId('watching-month')).toHaveLength(2);
-  });
-
   it('Stop watching on an unlisted row in the second month focuses the next unlisted row down the page', () => {
     const initial = ['meteor:2026-12-20', 'meteor:2027-01-20', 'king-tide:2027-01-25', 'meteor:2027-02-20'];
     const { rerender } = render(withFavourites(feed(DEC), { dates: initial }));
     expect(rules()).toEqual(['Dec2026', 'Jan2027', 'Feb2027']);
-    const stop = screen.getAllByTestId('watching-unlisted-stop')[1];
+    const stop = stops()[1];
     stop.focus();
     fireEvent.click(stop);
     expect(screen.getAllByTestId('watching-unlisted')[1]).toHaveAttribute('data-watch-key', 'meteor:2027-01-20');

@@ -71,6 +71,7 @@ describe('buildEntryView — day marks', () => {
 const draw = (entry) => render(
   <WindowComingUpEntry
     entry={buildEntryView(entry, TODAY, null, null)}
+    open
     onGoToPlan={vi.fn()}
     onShowOnMap={vi.fn()}
   />,
@@ -113,11 +114,11 @@ describe('WindowComingUpEntry — day marks', () => {
 
   it('keeps the marks in the gone and no-forecast names', () => {
     const view = buildEntryView(merged(), '2026-10-27', null, ['2026-10-27', '2026-10-28']);
-    render(<WindowComingUpEntry entry={view} onGoToPlan={vi.fn()} onShowOnMap={vi.fn()} />);
+    render(<WindowComingUpEntry entry={view} open onGoToPlan={vi.fn()} onShowOnMap={vi.fn()} />);
     expect(chipOn('2026-10-26')).toHaveAccessibleName('Mon 26, full moon, Oct — gone');
     cleanup();
     const noForecast = buildEntryView(merged(), TODAY, null, ['2026-10-25']);
-    render(<WindowComingUpEntry entry={noForecast} onGoToPlan={vi.fn()} onShowOnMap={vi.fn()} />);
+    render(<WindowComingUpEntry entry={noForecast} open onGoToPlan={vi.fn()} onShowOnMap={vi.fn()} />);
     expect(chipOn('2026-10-27')).toHaveAccessibleName('Tue 27, peak day, Oct — no forecast yet');
   });
 

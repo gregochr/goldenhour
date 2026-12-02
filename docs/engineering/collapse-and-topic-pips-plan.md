@@ -52,10 +52,10 @@ Source: design handoff `design_handoff_collapse_and_topic_pips/` (README + `Coll
 - `WindowComingUpEntry.jsx`: header button after the value (`▾` aria-label "Close" / `Open ▴`). Closed
   entry shows only the header line; padding and title size drop; body paragraph and dashed info block
   hidden; date box keeps the date only.
-- Default open = tagged "In next 4 days" OR starts within 30 days (UK civil date via existing helpers /
+- (Superseded 2026-12-02, strip-back-plan.md (SB3): only watched entries start open; the 30-day rule is deleted.) Default open = tagged "In next 4 days" OR starts within 30 days (UK civil date via existing helpers /
   `appNow()`); later entries closed. Per-entry overrides kept for the session (`sessionStorage`, try/
   catch, keyed by entry id).
-- `WindowFirstComingUp.jsx` title row: `Close all` when every entry is open, else `Open all`.
+- `WindowFirstComingUp.jsx` title row: `Close all` when every entry is open, else `Open all`. (Superseded 2026-12-02, strip-back-plan.md (SB3): Open all / Close all are deleted.)
 - Deep links (Next-four-days chip and At a Glance's pill focus) open a closed target entry before the
   existing container scroll.
 

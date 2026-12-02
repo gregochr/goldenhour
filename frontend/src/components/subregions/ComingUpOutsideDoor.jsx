@@ -18,8 +18,11 @@ import { subRegionAction } from '../../utils/subRegionAction.js';
  * @param {'coastal'|'darkSky'} props.subject which line the entry shows
  * @param {number} props.count the roster's coastal or dark-sky places (by the Map's predicates)
  * @param {boolean} props.zeroPicks the reader holds no pick yet
+ * @param {?string} [props.note] the entry's own S5b-2 line, carried here so a closed row's door is still explained
  */
-export default function ComingUpOutsideDoor({ subject, count, zeroPicks }) {
+export default function ComingUpOutsideDoor({
+  subject, count, zeroPicks, note = null,
+}) {
   const coastal = subject === 'coastal';
   const { state, openSubRegions } = useSubRegionStatus();
   const action = subRegionAction(state);
@@ -27,9 +30,15 @@ export default function ComingUpOutsideDoor({ subject, count, zeroPicks }) {
   const hasPro = !zeroPicks && count > 0;
   const hasLine = !zeroPicks && Boolean(action?.line);
   // Nothing to put in the row (no Settings opener yet, no Pro door): draw no empty wrapper.
-  if (!hasButton && !hasPro && !hasLine) return null;
+  if (!hasButton && !hasPro && !hasLine && !note) return null;
   return (
     <div className="wf-cu-subregion-door" data-testid="coming-up-subregion-door" data-subject={subject}>
+      {note && (
+        <p className="wf-cu-outside" data-testid="coming-up-subregion-note">
+          <span className="wf-cu-outside-dot" aria-hidden="true" />
+          {note}
+        </p>
+      )}
       {!zeroPicks && (
         <>
           <SubRegionStatusLine className="wf-subregion-line" testId="coming-up-subregion-status-line" />
@@ -54,4 +63,5 @@ ComingUpOutsideDoor.propTypes = {
   subject: PropTypes.oneOf(['coastal', 'darkSky']).isRequired,
   count: PropTypes.number.isRequired,
   zeroPicks: PropTypes.bool.isRequired,
+  note: PropTypes.string,
 };

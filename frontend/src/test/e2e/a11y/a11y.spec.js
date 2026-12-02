@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import {
-  test, expect, loginAndWaitForForecast, openMenu, openOperations, openFurtherAhead, openMapView, clickMiddleChip,
+  test, expect, loginAndWaitForForecast, stubGuideFrame, openMenu, openOperations, openFurtherAhead, openMapView, clickMiddleChip,
 } from '../smoke/fixture.js';
 
 /**
@@ -21,6 +21,14 @@ import {
  */
 
 const RECORD_DIR = path.resolve('test-results/a11y');
+
+/** Opens the first Further ahead row by its own button (rows start closed), and waits for its panel. */
+async function openFirstFurtherAheadRow(page) {
+  const row = page.getByTestId('coming-up-row').first();
+  await expect(row).toBeVisible();
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+}
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = ['serious', 'critical'];
 
@@ -96,9 +104,8 @@ test.describe('Accessibility scan (advisory)', () => {
   test('Further ahead as a Lite reader, with the watch toggle and its upsell', async ({ page }, testInfo) => {
     await loginAndWaitForForecast(page, 'lite');
     await openFurtherAhead(page);
-    const openAll = page.getByTestId('coming-up-toggle-all');
-    await expect(openAll).toBeVisible();
-    if ((await openAll.textContent()).trim() === 'Open all') await openAll.click();
+    // Rows start closed (only watched ones open): open the first by its button, as a reader does.
+    await openFirstFurtherAheadRow(page);
     const door = page.getByTestId('coming-up-watch-toggle-locked').first();
     await expect(door).toBeVisible();
     await expect(door.locator('.wf-lens-pro')).toBeVisible();
@@ -131,7 +138,24 @@ test.describe('Accessibility scan (advisory)', () => {
       await openFurtherAhead(page);
       await expect(page.getByRole('region', { name: /Further ahead/ })).toBeVisible();
       await expect(page.getByTestId('coming-up-list').first()).toBeVisible();
+      // The filter chips are in the sticky bar beside the heading (a labelled group, no counts): on the phone project
+      // they wrap onto a second line of the bar and scroll sideways.
+      await expect(page.getByRole('group', { name: 'Filter Further ahead by topic' })).toBeVisible();
       await scan(page, testInfo, 'further-ahead');
+      // And with a row opened: its panel (the lead sentence, the facts line, the day chips and Watch) is in the scan.
+      await openFirstFurtherAheadRow(page);
+      await scan(page, testInfo, 'further-ahead-row-open');
+    });
+
+    // This week's `?` opens the guide section that carries the key (a docked aside on desktop, a sheet on the phone), with
+    // the run age as its note: the scan covers that opened state.
+    test('This week with its ? open', async ({ page, hygiene }, testInfo) => {
+      // The guide frame is the public site, which the fixture never reaches: stub it, as the Back specs do.
+      await stubGuideFrame(page, hygiene);
+      await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
+      await page.locator('[data-testid="this-week"] .wf-guide-link').first().click();
+      await expect(page.getByTestId('guide-title')).toBeVisible();
+      await scan(page, testInfo, 'plan-guide-open');
     });
 
     // The Map is a view over the screen (one-screen-plan.md O1): a labelled region with the screen behind it inert, not a

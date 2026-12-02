@@ -8,9 +8,9 @@ import { formatArrivalDate } from '../utils/comingUpFeed.js';
 import { watchKeyOf, watchKeysMatching } from '../utils/watchedDates.js';
 
 /**
- * "Watch this date" under an open Further ahead entry (one-screen-plan.md D16): a real {@code <button>} whose words carry the
- * state ({@code Watch this date} / {@code Watching}, no {@code aria-pressed}), a sibling of the entry's own card and Open / Close button, never inside either (a single-action card is itself a
- * button).
+ * "Watch this date" in an opened Further ahead row (one-screen-plan.md D16; strip-back-plan.md SB3): a real {@code <button>}
+ * whose words carry the state ({@code Watch this date} / {@code Watching}, no {@code aria-pressed}), the last item in the
+ * row's panel. It appears only inside an opened row.
  *
  * <p>Drawn only once the reader's favourites are known: a Pro or Admin reader whose list has landed gets the toggle, a
  * Lite reader gets the same control with the {@code Pro} pill, which opens the date-worded upsell under it. Anyone

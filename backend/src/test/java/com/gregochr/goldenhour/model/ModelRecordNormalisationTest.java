@@ -41,8 +41,8 @@ class ModelRecordNormalisationTest {
             List<ComingUpFact> facts, List<ComingUpCoincidenceLine> coincidence,
             List<ComingUpDayMark> dayMarks, List<ComingUpDayRange> dayRanges) {
         return new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "SUPERMOON", "Title", "Detail", meta,
-                regions, DAY, "id-1", "night-sky", null, null, null, facts, null, null, null,
-                null, null, false, null, coincidence, null, dayMarks, dayRanges, null);
+                regions, DAY, "id-1", "night-sky", null, null, null, facts, null,
+                null, null, false, null, coincidence, null, dayMarks, dayRanges);
     }
 
     @Test
@@ -70,7 +70,7 @@ class ModelRecordNormalisationTest {
         List<ComingUpCoincidenceLine> coincidence = new ArrayList<>(List.of(line));
         ComingUpDayMark mark = new ComingUpDayMark(DAY, "mark", "fam");
         List<ComingUpDayMark> marks = new ArrayList<>(List.of(mark));
-        ComingUpDayRange range = new ComingUpDayRange(DAY, 5.5, true, 90, false);
+        ComingUpDayRange range = new ComingUpDayRange(DAY, 5.5, true, false);
         List<ComingUpDayRange> ranges = new ArrayList<>(List.of(range));
 
         ComingUpEntry e = entry(meta, regions, facts, coincidence, marks, ranges);
@@ -93,24 +93,24 @@ class ModelRecordNormalisationTest {
     @DisplayName("ComingUpEntry rejects a missing identity field")
     void comingUpEntry_missingRequiredField_throws() {
         assertThatThrownBy(() -> new ComingUpEntry(null, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, "id", "fam", null, null, null, null, null, null, null, null, null, false, null,
-                null, null, null, null, null))
+                DAY, "id", "fam", null, null, null, null, null, null, null, false, null,
+                null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("startDate");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, null, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, "id", "fam", null, null, null, null, null, null, null, null, null, false, null,
-                null, null, null, null, null))
+                DAY, "id", "fam", null, null, null, null, null, null, null, false, null,
+                null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("endDate");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                null, "id", "fam", null, null, null, null, null, null, null, null, null, false, null,
-                null, null, null, null, null))
+                null, "id", "fam", null, null, null, null, null, null, null, false, null,
+                null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("enteredWindow");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, null, "fam", null, null, null, null, null, null, null, null, null, false, null,
-                null, null, null, null, null))
+                DAY, null, "fam", null, null, null, null, null, null, null, false, null,
+                null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("id");
         assertThatThrownBy(() -> new ComingUpEntry(DAY, DAY, AlmanacKind.ALMANAC, "T", "t", "d", null, null,
-                DAY, "id", null, null, null, null, null, null, null, null, null, null, false, null,
-                null, null, null, null, null))
+                DAY, "id", null, null, null, null, null, null, null, null, false, null,
+                null, null, null, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("family");
     }
 

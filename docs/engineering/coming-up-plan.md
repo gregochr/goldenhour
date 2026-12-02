@@ -605,6 +605,9 @@ JaCoCo bites small new records at 80%/class — cover null branches with real as
 
 ## 6 · P3a — chronology structure (frontend)
 
+> **Amended 2026-12-02, `strip-back-plan.md` SB3 (owner: "strip it right back").** Everything below that describes the entry as a date-rail box beside a card, the Open / Close button, `Open all`, the sparkline, the range bars and AVG axis, the `top N%` pills, the `threshold` line and the `aside` is history. An entry is now a **one-line row that is itself the button**; it opens to `in N days` and one or two sentences, one facts line (led by `+x m vs avg` from `tide.delta`), the coincidence lines, the day strip with its peak and one caption, the action door and Watch this date. There is no Watching group; the filters sit in the sticky bar without counts and a 0-count chip is hidden. The payload lost `threshold`, `aside`, `rangeAverageMetres` and `ComingUpDayRange.rangePercentile` (nothing read them); `reference/plan-tab.md` ("Further ahead — one-line rows") is the current description.
+
+
 Recreate design §4/§5 against the P2 payload. The design of record is
 `docs/design/coming-up/Coming Up.html` — load it in a browser next to the app.
 
@@ -1238,7 +1241,7 @@ commit.** Phase annotations mark when each field first ships; everything is user
                         { "text": "Sat 12 Sept", "tone": "strong" },
                         { "text": " · 47m before sunrise", "tone": "accent" } ] }
       ],                                 // tone: base | strong | accent (accent = design's <em>, topic colour)
-      "threshold": "…",                  // P2 — required on any promoted-in-strip entry incl. tide runs; else null
+      "threshold": "…",                  // REMOVED 2026-12-02 (SB3). Was: P2 — required on any promoted-in-strip entry incl. tide runs; else null
       "scoreNote": "Annual, so rarity alone carries it over the top contour.",  // P2, nullable — since-line + card read it
       "action": { "label": "Show coastal spots for 12 Sept →", "kind": "coastal-spots", "date": "2026-09-12" },
                                          // P2 — exactly one; kind: plan | coastal-spots | dark-sky-spots
@@ -1285,7 +1288,7 @@ commit.** Phase annotations mark when each field first ships; everything is user
                                          // startDate/endDate do not include it. `shoulderDates` (the comma-
                                          // separated ISO meta key that feeds this) is BUILD-TIME ONLY: dropped
                                          // by `ComingUpAssembler.enrichTide`, never served
-      ,"rangeAverageMetres": 3.4       // R1 (tide-range-rank-plan.md), tide-run entries with dayRanges AND >= 300
+      ,"rangeAverageMetres": 3.4       // REMOVED 2026-12-02 (SB3; nothing read it; tide.delta keeps the average). Was: R1 (tide-range-rank-plan.md), tide-run entries with dayRanges AND >= 300
                                          // derivable days in the past year only; mean daily range, 1 dp. Each
                                          // dayRanges element then also carries rangePercentile (1-100, "top N%")
     }

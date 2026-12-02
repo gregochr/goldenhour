@@ -23,6 +23,8 @@ vi.mock('../api/almanacApi.js', () => ({
 const TODAY = '2026-08-08';
 
 const FEED_ENTRIES = [{
+  id: 'meteor:2026-08-12:2026-08-12',
+  family: 'night-sky',
   startDate: '2026-08-12',
   endDate: '2026-08-12',
   kind: 'ALMANAC',
@@ -121,6 +123,13 @@ const renderShell = (overrides = {}, extraProps = {}) => {
 /** An Operations pane: the node `App` hands an admin and no one else. */
 const OPS = <p data-testid="ops-pane">operations pane</p>;
 const MAP = <p data-testid="map-pane">map pane</p>;
+
+/** Presses every closed Further ahead row open: the doors sit in the opened panels (SB3, rows start closed). */
+const openRows = () => {
+  screen.queryAllByTestId('coming-up-row')
+    .filter((row) => row.getAttribute('aria-expanded') === 'false')
+    .forEach((row) => fireEvent.click(row));
+};
 
 /** Lets the feed request every mount makes settle, which is what actually paints Further ahead's rows. */
 const settle = async () => {
@@ -652,6 +661,7 @@ describe('WindowFirstShell — the forecast dates reach the Coming up cards (pla
     getAlmanac.mockResolvedValue(MAP_FEED);
     renderShell({}, { forecastDates: ['2026-08-08', '2026-08-12'] });
     await settle();
+    openRows();
     expect(screen.getByRole('button', { name: /Show coastal spots/ })).toBeInTheDocument();
   });
 
@@ -659,8 +669,9 @@ describe('WindowFirstShell — the forecast dates reach the Coming up cards (pla
     getAlmanac.mockResolvedValue(MAP_FEED);
     renderShell({}, { forecastDates: ['2026-08-08', '2026-08-09'] });
     await settle();
-    expect(screen.queryByRole('button', { name: /Spring tide run|Coastal spots/ })).toBeNull();
-    expect(screen.getByTestId('coming-up-card').tagName).toBe('DIV');
+    openRows();
+    expect(screen.queryByRole('button', { name: /Coastal spots|Show coastal spots/ })).toBeNull();
+    expect(screen.getByTestId('coming-up-action').tagName).toBe('SPAN');
     expect(screen.getByTestId('coming-up-action'))
       .toHaveTextContent('Coastal spots: no forecast for 12 Aug');
   });
@@ -669,13 +680,16 @@ describe('WindowFirstShell — the forecast dates reach the Coming up cards (pla
     getAlmanac.mockResolvedValue(MAP_FEED);
     renderShell({}, { forecastDates: [] });
     await settle();
-    expect(screen.queryByRole('button', { name: /Spring tide run|Coastal spots/ })).toBeNull();
+    openRows();
+    expect(screen.queryByRole('button', { name: /Coastal spots|Show coastal spots/ })).toBeNull();
+    expect(screen.getByTestId('coming-up-action')).toHaveAttribute('data-withheld', 'true');
   });
 
   it('leaves it live when no forecast dates are passed — not known yet is no claim', async () => {
     getAlmanac.mockResolvedValue(MAP_FEED);
     renderShell();
     await settle();
+    openRows();
     expect(screen.getByRole('button', { name: /Show coastal spots/ })).toBeInTheDocument();
   });
 
@@ -685,12 +699,13 @@ describe('WindowFirstShell — the forecast dates reach the Coming up cards (pla
     getAlmanac.mockResolvedValue(MAP_FEED);
     renderShell({}, { onOpenMapTab: undefined });
     await settle();
-    expect(screen.queryByRole('button', { name: /Show coastal spots|Spring tide run/ })).toBeNull();
-    expect(screen.getByTestId('coming-up-card').tagName).toBe('DIV');
+    openRows();
+    expect(screen.queryByRole('button', { name: /Show coastal spots/ })).toBeNull();
+    expect(screen.getByTestId('coming-up-action').tagName).toBe('SPAN');
   });
 });
 
-describe('WindowFirstShell — the REAL Coming up card and day chip reach onOpenMapTab (C4)', () => {
+describe('WindowFirstShell — the REAL Coming up door and day chip reach onOpenMapTab (C4)', () => {
   const CARD_ENTRY = {
     id: 'spring-tide:2026-08-12:2026-12-31', type: 'spring-tide', startDate: '2026-08-12',
     endDate: '2026-12-31', kind: 'ALMANAC', family: 'coastal', title: 'Spring tide run',
@@ -705,10 +720,11 @@ describe('WindowFirstShell — the REAL Coming up card and day chip reach onOpen
   };
   const DATES = ['2026-08-08', '2026-08-12'];
 
-  it('the card sends the coming-up trigger with its subject filter and the lens', async () => {
+  it('the opened row\'s door sends the coming-up trigger with its subject filter and the lens', async () => {
     getAlmanac.mockResolvedValue({ ...FEED, entries: [CARD_ENTRY] });
     const { onOpenMapTab } = renderShell({}, { forecastDates: DATES });
     await settle();
+    openRows();
 
     fireEvent.click(screen.getByRole('button', { name: /Show coastal spots/ }));
 
@@ -723,6 +739,7 @@ describe('WindowFirstShell — the REAL Coming up card and day chip reach onOpen
     getAlmanac.mockResolvedValue({ ...FEED, entries: [CHIP_ENTRY] });
     const { onOpenMapTab } = renderShell({}, { forecastDates: DATES });
     await settle();
+    openRows();
 
     fireEvent.click(screen.getAllByTestId('coming-up-day-chip')[0]);
 

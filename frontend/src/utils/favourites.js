@@ -123,7 +123,7 @@ export function pickerEntries(sets, bookmarkedAreas) {
 export function starToastText(kind, name, on, home = null) {
   if (kind === 'date') {
     if (!on) return `Stopped watching ${name}.`;
-    return home ? `Watching ${name}. It's on ${home.dow} in This week.` : `Watching ${name}. It's at the top of Further ahead.`;
+    return home ? `Watching ${name}. It's on ${home.dow} in This week.` : `Watching ${name}. Its row is marked in Further ahead.`;
   }
   const what = kind === 'area' ? `${name} (area)` : name;
   return on ? `Bookmarked ${what}.` : `Removed the bookmark from ${what}.`;

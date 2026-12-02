@@ -70,41 +70,38 @@ test.describe('Pro reader rates a past window', () => {
 });
 
 /**
- * The Pro reader watches a date (docs/engineering/one-screen-plan.md O2b, D16; screen-spec.md D2): "Watch this date" in
- * an open Further ahead entry writes one favourite row (`POST /api/user/settings/favourites/dates/{key}`), and the entry
- * MOVES into Watching at the top of Further ahead (the same card, never a chip in Your places), taking focus with it.
- * Un-watching moves it back to its month.
+ * The Pro reader watches a date (docs/engineering/one-screen-plan.md O2b, D16; strip-back-plan.md SB3): "Watch this date"
+ * in an OPENED Further ahead row writes one favourite row (`POST /api/user/settings/favourites/dates/{key}`), and the row
+ * stays in its month, marked (the bookmark mark, "watching," in its name), still open with focus still on its toggle. There
+ * is no Watching group, and the date is never a chip in Your places. Un-watching leaves the panel open too.
  *
  * <p>Like the rating above it WRITES shared state (the `pro` reader's own list), so it lives in this serial project and
  * takes the watch straight back, even when an assertion fails, so a re-run (`--repeat-each`) finds the list as it began.
- * It does not depend on which dates the seeded almanac holds: it takes the LAST open entry that offers the toggle, the
- * one furthest beyond the forecast, so it has no lane in This week to graduate to.
+ * It does not depend on which dates the seeded almanac holds: it takes the LAST row, the one furthest beyond the forecast,
+ * so it has no lane in This week to graduate to.
  */
 test.describe('Pro reader watches a date', () => {
-  test('the watch moves into Watching, and un-watching moves it back', async ({ page }) => {
+  test('the watched row stays in its month, marked and open, and un-watching keeps it open', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'pro');
     await openFurtherAhead(page);
-    const openAll = page.getByTestId('coming-up-toggle-all');
-    await expect(openAll).toBeVisible();
-    if ((await openAll.textContent()).trim() === 'Open all') await openAll.click();
+
+    // Rows start closed (only watched ones open): open the last one by its own button.
+    const entries = page.getByTestId('coming-up-entry');
+    await expect(entries.last()).toBeVisible();
+    const entryId = await entries.last().getAttribute('data-entry-id');
+    const entry = page.locator(`[data-testid="coming-up-entry"][data-entry-id="${entryId}"]`);
+    const row = entry.getByTestId('coming-up-row');
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
 
     // By accessible name, never `aria-pressed` (screen-spec.md D1): an unwatched toggle is named "Watch this date", a
     // watched one "Watching".
-    const unwatched = page.getByTestId('coming-up-watch-toggle').and(page.getByRole('button', { name: 'Watch this date', exact: true }));
-    // The LAST entry that offers it: the furthest beyond the forecast. Fixed by id: once the toggle is pressed the
-    // locator above (which asks for an unwatched one) matches nothing.
-    const furthest = page.getByTestId('coming-up-entry').filter({ has: unwatched }).last();
-    await expect(furthest.getByTestId('coming-up-watch-toggle'), 'an open entry offers Watch this date to a Pro reader').toBeVisible();
-    const entryId = await furthest.getAttribute('data-entry-id');
-    const entry = page.locator(`[data-testid="coming-up-entry"][data-entry-id="${entryId}"]`);
     const toggle = entry.getByTestId('coming-up-watch-toggle');
-    const inWatching = page.getByTestId('watching-list').locator(`[data-entry-id="${entryId}"]`);
-    const inMonth = page.locator(`[data-testid="coming-up-list"] [data-entry-id="${entryId}"]`);
-    const title = (await entry.getByTestId('coming-up-title').textContent()).trim();
+    await expect(toggle, 'an opened row offers Watch this date to a Pro reader').toBeVisible();
+    await expect(toggle).toHaveAccessibleName('Watch this date');
     const dateChips = page.locator('[data-testid="your-places-chip"][data-kind="date"]');
-    await expect(inMonth).toHaveCount(1);
-    await expect(inWatching).toHaveCount(0);
 
     try {
       const saved = page.waitForResponse((r) => r.url().includes('/api/user/settings/favourites/dates/')
@@ -116,18 +113,14 @@ test.describe('Pro reader watches a date', () => {
       expect(key).toMatch(/^[a-z-]+:\d{4}-\d{2}-\d{2}$/);
       expect((await response.json()).dates.map((d) => d.key)).toContain(key);
 
-      // The same card moved: in Watching, no longer in its month, never in Your places, and focus went with it.
-      await expect(inWatching).toHaveCount(1);
-      // Under a month rule of its own: the watched card sits in a Watching month list, a `watching-month` rule before it.
-      await expect(page.locator(
-        `[data-testid="watching-month"] + [data-testid="watching-month-list"] [data-entry-id="${entryId}"]`,
-      )).toHaveCount(1);
-      await expect(inMonth).toHaveCount(0);
-      await expect(page.getByRole('heading', { level: 3, name: 'Watching' })).toBeVisible();
-      await expect(inWatching.getByTestId('coming-up-title')).toHaveText(title);
-      const moved = inWatching.getByTestId('coming-up-watch-toggle');
-      await expect(moved).toHaveAccessibleName('Watching');
-      await expect(moved).toBeFocused();
+      // The same row, in the same month list: marked, still open, focus never moved, no Watching group anywhere.
+      await expect(page.locator(`[data-testid="coming-up-list"] [data-entry-id="${entryId}"]`)).toHaveCount(1);
+      await expect(entry).toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(row).toHaveAccessibleName(/watching,/);
+      await expect(toggle).toHaveAccessibleName('Watching');
+      await expect(toggle).toBeFocused();
+      await expect(page.getByRole('heading', { level: 3, name: 'Watching' })).toHaveCount(0);
       await expect(dateChips).toHaveCount(0);
 
       // The list reads back from the reader's own endpoint.
@@ -135,19 +128,17 @@ test.describe('Pro reader watches a date', () => {
       expect(own.status()).toBe(200);
       expect((await own.json()).dates.map((d) => d.key)).toContain(key);
 
-      // And back: un-watching returns it to its month with focus on its toggle there.
-      await moved.click();
-      await expect(inMonth).toHaveCount(1);
-      await expect(inWatching).toHaveCount(0);
-      await expect(inMonth.getByTestId('coming-up-watch-toggle')).toHaveAccessibleName('Watch this date');
-      await expect(inMonth.getByTestId('coming-up-watch-toggle')).toBeFocused();
+      // And back: un-watching leaves the panel open (the press is stored first), focus still on its toggle.
+      await toggle.click();
+      await expect(entry).not.toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveAccessibleName('Watch this date');
+      await expect(toggle).toBeFocused();
     } finally {
-      const pressed = entry.getByTestId('coming-up-watch-toggle');
-      if ((await pressed.getAttribute('data-starred')) === 'true') {
-        await pressed.click();
-        await expect(pressed).toHaveAccessibleName('Watch this date');
+      if ((await toggle.getAttribute('data-starred')) === 'true') {
+        await toggle.click();
+        await expect(toggle).toHaveAccessibleName('Watch this date');
       }
     }
-    await expect(inWatching).toHaveCount(0);
   });
 });

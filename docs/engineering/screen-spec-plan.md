@@ -141,7 +141,7 @@ Paths are under `frontend/src` unless they say otherwise.
   - drawn only when it has a member.
 - Members are the listed entries with `watchKeysMatching(dates, entry)` non-empty. `buildChronology` leaves them out, so each entry appears once.
 - The filter chips do not apply to Watching.
-- Open all and `onOpenEntry` include Watching's entries.
+- Open all and `onOpenEntry` include Watching's entries. (Superseded 2026-12-02, strip-back-plan.md (SB3): Open all and Watching are deleted.)
 - An unlisted watch is a quiet row (`[mark] <title> · no longer listed`) with a real **Stop watching** button.
 - **Focus on a move:**
   - Pressing Watch in a month list moves the card into Watching, and focus goes to that card's toggle (found by entry id, scrolled into view).
@@ -392,7 +392,7 @@ Paths are under `frontend/src` unless they say otherwise.
 | PR #1935 open, contradictory handling | §2 opening line |
 | P3 deletion list incomplete | §4 D3 deleted |
 | Jump count for Lite/error | §3 |
-| Watching list markup, Open all, `onOpenEntry` | §3 |
+| Watching list markup, Open all, `onOpenEntry` | §3 (Superseded 2026-12-02, strip-back-plan.md, SB3: gone) |
 | D8 endpoint roles, tests | §4 D8 |
 | Licensed-list wording | §1 |
 | Activation under an async callback; callout focus; which closes animate | §6 tests, focus while arriving, close |

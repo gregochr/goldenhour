@@ -2,16 +2,22 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import FurtherAhead from '../components/FurtherAhead.jsx';
-import { COMING_UP_OPEN_KEY } from '../utils/comingUpOpen.js';
 import { mockOpenGuide } from './guideContextMock.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
 const TODAY = '2026-08-09';
 
-// An entry starting more than 30 days out starts CLOSED (collapse-and-topic-pips-plan.md §5); a session's
-// presses would leak between tests, so each starts clean.
+// Every row starts CLOSED unless the reader watches it (strip-back-plan.md, SB3); a session's presses would leak
+// between tests, so each starts clean.
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
+
+/** Presses every closed row open, as a reader would, so the panel's doors and lines are in the document. */
+const openRows = () => {
+  screen.getAllByTestId('coming-up-row')
+    .filter((row) => row.getAttribute('aria-expanded') === 'false')
+    .forEach((row) => fireEvent.click(row));
+};
 
 /** A `ComingUpEntry` as P2 actually serves one. */
 const wireEntry = (over = {}) => ({
@@ -31,6 +37,7 @@ const wireEntry = (over = {}) => ({
   ...over,
 });
 
+/** Renders the pane and presses every row open (the doors live in the panels). */
 const COUNTS = { fixed: 2, forecast: 0, byFamily: { 'night-sky': 1, coastal: 1 } };
 
 const ENTRIES = [
@@ -61,6 +68,12 @@ const renderPane = (props = {}) => {
     />,
   );
   return { ...result, onRetry, onGoToPlan, onShowOnMap };
+};
+
+const renderOpen = (props = {}) => {
+  const result = renderPane(props);
+  openRows();
+  return result;
 };
 
 describe('FurtherAhead — the section contract', () => {
@@ -259,28 +272,43 @@ describe('FurtherAhead — month rules', () => {
 });
 
 describe('FurtherAhead — filter chips (plan D6)', () => {
-  it('renders one chip per family plus All', () => {
+  it('renders a chip for every family that has entries, plus All, and none for an empty family', () => {
     renderPane();
     const chips = screen.getAllByTestId('coming-up-chip');
+    expect(chips.map((c) => c.getAttribute('data-chip'))).toEqual(['all', 'coastal', 'night-sky']);
     expect(chips.map((c) => c.textContent)).toEqual([
       expect.stringContaining('All'),
       expect.stringContaining('Coastal'),
       expect.stringContaining('Night sky'),
-      expect.stringContaining('Sun & moon'),
-      expect.stringContaining('Air & dust'),
     ]);
   });
 
-  it('renders the served count on each chip, not the family name alone', () => {
-    // COUNTS.byFamily = { 'night-sky': 1, coastal: 1 }, so All sums to 2; the two named families
-    // read their own count and the two absent ones read 0. A chip that renders `chip.id` or a
-    // hardcoded `0` for every family, or that drops the count element outright, would still pass
-    // the "one chip per family" test above — this pins the number itself reaching the screen.
+  it('prints only the label on a chip: no count element, no digit', () => {
     renderPane();
-    const chips = screen.getAllByTestId('coming-up-chip');
-    expect(within(chips[0]).getByText('2')).toBeInTheDocument(); // All
-    expect(within(chips[1]).getByText('1')).toBeInTheDocument(); // Coastal
-    expect(within(chips[4]).getByText('0')).toBeInTheDocument(); // Air & dust
+    for (const chip of screen.getAllByTestId('coming-up-chip')) {
+      expect(chip.querySelector('.wf-cu-chip-count')).toBeNull();
+      expect(chip.textContent).not.toMatch(/\d/);
+    }
+  });
+
+  it('puts the chips in a labelled group in the sticky bar, beside the heading and not inside it', () => {
+    renderPane();
+    const bar = screen.getByTestId('further-ahead-bar');
+    const group = screen.getByRole('group', { name: 'Filter Further ahead by topic' });
+    expect(group).toBe(screen.getByTestId('coming-up-chips'));
+    expect(bar).toContainElement(group);
+    expect(screen.getByTestId('further-ahead-heading')).not.toContainElement(group);
+  });
+
+  it('draws no chip until the feed is ready and has entries', () => {
+    for (const [status, events] of [
+      ['idle', null], ['loading', null], ['error', null],
+      ['ready', { entries: [], counts: { fixed: 0, forecast: 0, byFamily: {} } }],
+    ]) {
+      const { unmount } = renderPane({ status, events });
+      expect(screen.queryByTestId('coming-up-chips')).toBeNull();
+      unmount();
+    }
   });
 
   it('marks the All chip pressed by default, and no other', () => {
@@ -305,7 +333,7 @@ describe('FurtherAhead — filter chips (plan D6)', () => {
     expect(allChip).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('never changes a chip’s own count when a DIFFERENT chip is selected', () => {
+  it('never changes which chips are drawn when a DIFFERENT chip is selected', () => {
     renderPane();
     const before = screen.getAllByTestId('coming-up-chip').map((c) => c.textContent);
     const coastalChip = screen.getAllByTestId('coming-up-chip')
@@ -315,25 +343,120 @@ describe('FurtherAhead — filter chips (plan D6)', () => {
     expect(after).toEqual(before);
   });
 
-  it('names the filter, not just "nothing here", when the active filter matches no entry', () => {
-    // Distinct from the feed-is-genuinely-empty state: the feed has two entries, so silently
-    // showing nothing (as a zero-count family chip like Air & dust does at first ship, D9) would
-    // read as the pane having broken rather than as the filter being the reason.
+  it('scrolls the section to its top when a filter is pressed, so the shorter list is not read from the middle', () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      renderPane();
+      fireEvent.click(screen.getAllByTestId('coming-up-chip')[1]);
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(screen.getByTestId('further-ahead'));
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('does not fail where scrollIntoView does not exist (jsdom)', () => {
+    const original = Element.prototype.scrollIntoView;
+    delete Element.prototype.scrollIntoView;
+    try {
+      renderPane();
+      expect(() => fireEvent.click(screen.getAllByTestId('coming-up-chip')[1])).not.toThrow();
+    } finally {
+      if (original) Element.prototype.scrollIntoView = original;
+    }
+  });
+});
+
+describe('FurtherAhead — chips hidden at zero, and the remembered filter kept (SB3)', () => {
+  const chipIds = () => screen.getAllByTestId('coming-up-chip').map((c) => c.getAttribute('data-chip'));
+  const baseProps = {
+    id: 'further-ahead-section', headingId: 'further-ahead-h', status: 'ready', todayStr: TODAY,
+    onRetry: vi.fn(), onGoToPlan: vi.fn(), onShowOnMap: vi.fn(),
+  };
+  const EVENTS = { entries: ENTRIES, counts: COUNTS };
+  const GRADUATED = new Set([ENTRIES[1].id]);
+  const chipOf = (id) => screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === id);
+
+  it('hides a family chip the served counts give 0 and keeps All', () => {
+    renderPane({ events: { entries: ENTRIES, counts: { fixed: 9, forecast: 0, byFamily: { coastal: 7 } } } });
+    expect(chipIds()).toEqual(['all', 'coastal']);
+  });
+
+  it('counts over what is listed once entries are taken out, so a chip never promises a row that is not there', () => {
+    // Spring (coastal) graduates to a lane, so coastal has nothing behind it here even though the served counts say 1.
+    renderPane({ graduatedIds: GRADUATED });
+    expect(chipIds()).toEqual(['all', 'night-sky']);
+  });
+
+  it('keeps reading the served counts when the graduated ids name nothing in the feed (no source switch)', () => {
+    renderPane({
+      graduatedIds: new Set(['not-in-the-feed']),
+      events: { entries: ENTRIES, counts: { fixed: 9, forecast: 0, byFamily: { coastal: 7, 'night-sky': 2 } } },
+    });
+    expect(chipIds()).toEqual(['all', 'coastal', 'night-sky']);
+  });
+
+  it('reads the served counts when nothing has graduated: a served 0 hides the chip even if an entry exists', () => {
+    renderPane({ events: { entries: ENTRIES, counts: { fixed: 2, forecast: 0, byFamily: { coastal: 1 } } } });
+    expect(chipIds()).toEqual(['all', 'coastal']);
+  });
+
+  it('draws a remembered filter whose chip is hidden as All, without overwriting what is stored', () => {
+    localStorage.setItem('furtherAheadFilter', 'air-dust');
     renderPane();
-    const dustChip = screen.getAllByTestId('coming-up-chip')
-      .find((c) => within(c).queryByText('Air & dust'));
-    fireEvent.click(dustChip);
-    expect(screen.queryByTestId('coming-up-entry')).toBeNull();
-    expect(screen.queryByRole('list')).toBeNull();
-    expect(screen.queryByTestId('coming-up-empty')).toBeNull();
-    expect(screen.getByTestId('coming-up-filter-empty'))
-      .toHaveTextContent('Nothing matches the Air & dust filter.');
+    expect(chipIds()).not.toContain('air-dust');
+    expect(screen.getAllByTestId('coming-up-chip')[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(2);
+    expect(localStorage.getItem('furtherAheadFilter')).toBe('air-dust');
+  });
+
+  it('brings the remembered filter back when its chip returns', () => {
+    localStorage.setItem('furtherAheadFilter', 'coastal');
+    const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    expect(screen.getAllByTestId('coming-up-chip')[0]).toHaveAttribute('aria-pressed', 'true');
+    rerender(<FurtherAhead {...baseProps} events={EVENTS} />);
+    expect(chipOf('coastal')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(1);
+  });
+
+  it('moves focus to the All chip when the focused chip disappears, never to the body', () => {
+    const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} />);
+    chipOf('coastal').focus();
+    expect(chipOf('coastal')).toHaveFocus();
+    // The coastal entry graduates, so its chip goes; the chip that held focus is removed from the page.
+    rerender(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    expect(chipOf('coastal')).toBeUndefined();
+    expect(chipOf('all')).toHaveFocus();
+  });
+
+  it('leaves focus alone when a chip that is not the focused one disappears', () => {
+    const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} />);
+    chipOf('night-sky').focus();
+    rerender(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    expect(chipOf('coastal')).toBeUndefined();
+    expect(chipOf('night-sky')).toHaveFocus();
+  });
+
+  it('forgets the focused chip on blur, so a later disappearance moves nothing', () => {
+    const { rerender } = render(<FurtherAhead {...baseProps} events={EVENTS} />);
+    chipOf('coastal').focus();
+    chipOf('coastal').blur();
+    rerender(<FurtherAhead {...baseProps} events={EVENTS} graduatedIds={GRADUATED} />);
+    expect(chipOf('all')).not.toHaveFocus();
   });
 });
 
 describe('FurtherAhead — filter chip glyphs (G4, plan §4.2)', () => {
   it('renders a glyph on every family chip, after the existing dot', () => {
-    renderPane();
+    renderPane({
+      events: {
+        entries: ENTRIES,
+        counts: { fixed: 4, forecast: 0, byFamily: { coastal: 1, 'night-sky': 1, 'sun-moon': 1, air: 1 } },
+      },
+    });
     const chips = screen.getAllByTestId('coming-up-chip');
     const [, coastal, nightSky, sunMoon, airDust] = chips;
     expect(within(coastal).getByTestId('coming-up-chip-glyph')).toHaveTextContent('🌊');
@@ -372,24 +495,21 @@ describe('FurtherAhead — no kind tag and no footer', () => {
   });
 });
 
-describe('FurtherAhead — the head strip holds only Open all', () => {
-  const head = () => document.querySelector('.wf-cu-head');
-
-  it('is absent while loading, on error and when empty', () => {
-    const { unmount } = renderPane({ status: 'loading', events: null });
-    expect(head()).toBeNull();
-    unmount();
-    const err = renderPane({ status: 'error', events: null });
-    expect(head()).toBeNull();
-    err.unmount();
-    renderPane({ status: 'ready', events: { entries: [], counts: { fixed: 0, forecast: 0, byFamily: {} } } });
-    expect(head()).toBeNull();
-  });
-
-  it('is present, with Open all, when ready with entries', () => {
-    renderPane();
-    expect(head()).not.toBeNull();
-    expect(head()).toContainElement(screen.getByTestId('coming-up-toggle-all'));
+describe('FurtherAhead — no head strip, no Open all / Close all (SB3)', () => {
+  it('draws no Open all, Close all, group toggle or empty-filter note, in any state', () => {
+    for (const [status, events] of [
+      ['ready', { entries: ENTRIES, counts: COUNTS }],
+      ['loading', null],
+      ['ready', { entries: [], counts: { fixed: 0, forecast: 0, byFamily: {} } }],
+    ]) {
+      const { unmount } = renderPane({ status, events });
+      expect(document.querySelector('.wf-cu-head')).toBeNull();
+      expect(screen.queryByTestId('coming-up-toggle-all')).toBeNull();
+      expect(screen.queryByTestId('coming-up-toggle')).toBeNull();
+      expect(screen.queryByTestId('coming-up-filter-empty')).toBeNull();
+      expect(screen.queryByText(/Open all|Close all/)).toBeNull();
+      unmount();
+    }
   });
 });
 
@@ -462,8 +582,8 @@ describe('FurtherAhead — the jump\'s focus request', () => {
   });
 });
 
-describe('FurtherAhead — card-click fires the entry’s action', () => {
-  it('invokes onGoToPlan with the action’s own date on a plan-kind card', () => {
+describe('FurtherAhead — the opened panel’s door fires the entry’s action', () => {
+  it('invokes onGoToPlan with the action’s own date from a plan-kind door', () => {
     const { onGoToPlan } = renderPane({
       events: {
         // Over the day-chip cap: a short or one-day plan entry draws chips instead (§11.26), so
@@ -476,9 +596,10 @@ describe('FurtherAhead — card-click fires the entry’s action', () => {
         counts: { fixed: 1, forecast: 0, byFamily: { 'night-sky': 1 } },
       },
     });
-    // The accessible-name contract for this button is pinned in `WindowComingUpEntry.test.jsx`;
-    // this test is about dispatch, so it targets the card directly.
-    fireEvent.click(screen.getByTestId('coming-up-card'));
+    // The row is closed until pressed; the door is in the panel it opens.
+    expect(screen.queryByTestId('coming-up-action')).toBeNull();
+    fireEvent.click(screen.getByTestId('coming-up-row'));
+    fireEvent.click(screen.getByTestId('coming-up-action'));
     expect(onGoToPlan).toHaveBeenCalledWith('2026-08-12');
   });
 });
@@ -503,48 +624,43 @@ describe('FurtherAhead — map doors follow the reader’s forecast dates (plan 
   // can make the chronology recompute — a fresh `events` literal would recompute it regardless.
   const SPLIT_EVENTS = { entries: SPLIT_ENTRIES, counts: COUNTS };
   const renderSplit = (props = {}) => renderPane({ events: SPLIT_EVENTS, ...props });
-  // The October entry is past the 30-day default, so these tests open it as a reader would.
-  beforeEach(() => {
-    sessionStorage.setItem(COMING_UP_OPEN_KEY, JSON.stringify({ 'spring-tide:2026-10-11:2026-12-31': true }));
-  });
+  // Every row starts closed, so these tests open them as a reader would: the door lives in the panel.
+  const actions = () => screen.getAllByTestId('coming-up-action');
 
-  it('makes a button of the entry whose date is listed and a plain card of the one that is not', () => {
+  it('makes a button of the door whose date is listed and a plain note of the one that is not', () => {
     const { onShowOnMap } = renderSplit({ forecastDates: ['2026-08-12'] });
-    const perseids = screen.getByRole('button', { name: /Perseids/ });
-    expect(screen.queryByRole('button', { name: /Spring tide run/ })).toBeNull();
+    openRows();
+    const [perseids, spring] = actions();
+    expect(perseids.tagName).toBe('BUTTON');
+    expect(spring.tagName).toBe('SPAN');
+    expect(spring).toHaveTextContent('Coastal spots: no forecast for 11 Oct');
 
-    const spring = screen.getAllByTestId('coming-up-card')[1];
-    expect(spring.tagName).toBe('DIV');
-    expect(within(spring).getByTestId('coming-up-action'))
-      .toHaveTextContent('Coastal spots: no forecast for 11 Oct');
-
-    fireEvent.click(spring);
-    expect(onShowOnMap).not.toHaveBeenCalled();
     fireEvent.click(perseids);
     expect(onShowOnMap).toHaveBeenCalledWith(expect.objectContaining({ kind: 'further-ahead', date: '2026-08-12' }));
   });
 
   it('withholds every map door when the list is known to be empty, and draws no button', () => {
     renderSplit({ forecastDates: [] });
-    expect(screen.queryByRole('button', { name: /Perseids/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Spring tide run/ })).toBeNull();
-    for (const action of screen.getAllByTestId('coming-up-action')) {
+    openRows();
+    for (const action of actions()) {
+      expect(action.tagName).toBe('SPAN');
       expect(action).toHaveAttribute('data-withheld', 'true');
     }
   });
 
   it('leaves every map door live while the forecast dates are not known yet (none passed)', () => {
     renderSplit();
-    expect(screen.getByRole('button', { name: /Perseids/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Spring tide run/ })).toBeInTheDocument();
-    for (const action of screen.getAllByTestId('coming-up-action')) {
+    openRows();
+    expect(actions().map((a) => a.tagName)).toEqual(['BUTTON', 'BUTTON']);
+    for (const action of actions()) {
       expect(action).not.toHaveAttribute('data-withheld');
     }
   });
 
   it('re-decides the doors when only the list changes under a mounted pane', () => {
     const { rerender, onShowOnMap, onRetry, onGoToPlan } = renderSplit({ forecastDates: [] });
-    expect(screen.getAllByTestId('coming-up-card').map((c) => c.tagName)).toEqual(['DIV', 'DIV']);
+    openRows();
+    expect(actions().map((c) => c.tagName)).toEqual(['SPAN', 'SPAN']);
     rerender(
       <FurtherAhead
         id="further-ahead-section"
@@ -558,7 +674,7 @@ describe('FurtherAhead — map doors follow the reader’s forecast dates (plan 
         forecastDates={['2026-08-12', '2026-10-11']}
       />,
     );
-    expect(screen.getAllByTestId('coming-up-card').map((c) => c.tagName)).toEqual(['BUTTON', 'BUTTON']);
+    expect(actions().map((c) => c.tagName)).toEqual(['BUTTON', 'BUTTON']);
   });
 });
 
@@ -575,11 +691,10 @@ describe('FurtherAhead — a run’s day chips follow the reader’s forecast da
   const dayChip = (label) => screen.getByRole('button', { name: label });
 
   it('enables the chips for held dates, dims the rest and opens the map on the chip’s date', () => {
-    const { onShowOnMap } = renderPane({
+    const { onShowOnMap } = renderOpen({
       events: RUN_EVENTS, todayStr: '2026-10-07', forecastDates: ['2026-10-09', '2026-10-10'],
     });
     expect(screen.getAllByTestId('coming-up-day-chip')).toHaveLength(6);
-    expect(screen.getByTestId('coming-up-card').tagName).toBe('DIV');
     expect(dayChip('Sun 11, peak day, Oct — no forecast yet')).toBeDisabled();
     fireEvent.click(dayChip('Show coastal spots for Sat 10 Oct'));
     expect(onShowOnMap).toHaveBeenCalledWith(
@@ -588,7 +703,7 @@ describe('FurtherAhead — a run’s day chips follow the reader’s forecast da
   });
 
   it('leaves every chip live while the forecast dates are not known yet', () => {
-    renderPane({ events: RUN_EVENTS, todayStr: '2026-10-07' });
+    renderOpen({ events: RUN_EVENTS, todayStr: '2026-10-07' });
     for (const chip of screen.getAllByTestId('coming-up-day-chip')) {
       expect(chip).toBeEnabled();
     }
@@ -596,7 +711,7 @@ describe('FurtherAhead — a run’s day chips follow the reader’s forecast da
   });
 
   it('re-decides the chips when only the list changes under a mounted pane', () => {
-    const { rerender, onShowOnMap, onRetry, onGoToPlan } = renderPane({
+    const { rerender, onShowOnMap, onRetry, onGoToPlan } = renderOpen({
       events: RUN_EVENTS, todayStr: '2026-10-07', forecastDates: [],
     });
     for (const chip of screen.getAllByTestId('coming-up-day-chip')) {
@@ -631,14 +746,14 @@ describe('FurtherAhead — a run’s day chips follow the reader’s forecast da
       })],
       counts: COUNTS,
     };
-    const { onShowOnMap } = renderPane({
+    const { onShowOnMap } = renderOpen({
       events: overCap, todayStr: '2026-10-07', forecastDates: ['2026-10-08'],
     });
     expect(screen.queryByTestId('coming-up-day-chips')).toBeNull();
     expect(screen.getByTestId('coming-up-action'))
       .toHaveTextContent('Dark-sky spots: no forecast for 14 Oct');
-    expect(screen.queryByRole('button', { name: /Long season/ })).toBeNull();
-    fireEvent.click(screen.getByTestId('coming-up-card'));
+    expect(screen.getByTestId('coming-up-action').tagName).toBe('SPAN');
+    fireEvent.click(screen.getByTestId('coming-up-action'));
     expect(onShowOnMap).not.toHaveBeenCalled();
   });
 });
@@ -653,17 +768,17 @@ describe('FurtherAhead — a single-day map entry draws a one-box row (plan §11
     counts: COUNTS,
   };
 
-  it('draws the lead, one chip and the singular caption when its day has no forecast', () => {
-    renderPane({ events: METEOR_EVENTS, todayStr: '2026-10-07', forecastDates: ['2026-10-08'] });
+  it('draws the lead, one chip and the one short caption when its day has no forecast', () => {
+    renderOpen({ events: METEOR_EVENTS, todayStr: '2026-10-07', forecastDates: ['2026-10-08'] });
     expect(screen.getByRole('group', { name: 'Dark-sky spots' })).toBeInTheDocument();
     expect(screen.getAllByTestId('coming-up-day-chip')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Wed 21, peak day, Oct — no forecast yet' })).toBeDisabled();
-    expect(screen.getByTestId('coming-up-day-chips-note')).toHaveTextContent('no forecast for this day yet');
+    expect(screen.getByTestId('coming-up-day-chips-note')).toHaveTextContent('dimmed · no forecast yet');
     expect(screen.queryByTestId('coming-up-action')).toBeNull();
   });
 
   it('opens the map on the entry’s date from its one live chip', () => {
-    const { onShowOnMap } = renderPane({
+    const { onShowOnMap } = renderOpen({
       events: METEOR_EVENTS, todayStr: '2026-10-07', forecastDates: ['2026-10-21'],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Show dark-sky spots for Wed 21, peak day, Oct' }));
@@ -685,7 +800,7 @@ describe('FurtherAhead — a plan entry’s chips open the map, not the Plan tab
   };
 
   it('draws the All spots row and sends an unfiltered handoff with the chip’s date', () => {
-    const { onShowOnMap, onGoToPlan } = renderPane({
+    const { onShowOnMap, onGoToPlan } = renderOpen({
       events: SOLSTICE, todayStr: '2026-12-10', forecastDates: ['2026-12-19'],
     });
     expect(screen.getByRole('group', { name: 'All spots by day' })).toBeInTheDocument();
@@ -710,7 +825,7 @@ describe('FurtherAhead — a single-day plan entry draws a one-box All spots row
   };
 
   it('opens the map unfiltered on its date from the one live chip, never the Plan tab', () => {
-    const { onShowOnMap, onGoToPlan } = renderPane({
+    const { onShowOnMap, onGoToPlan } = renderOpen({
       events: ECLIPSE, todayStr: '2026-10-07', forecastDates: ['2026-10-21'],
     });
     expect(screen.getByRole('group', { name: 'All spots' })).toBeInTheDocument();
@@ -723,10 +838,10 @@ describe('FurtherAhead — a single-day plan entry draws a one-box All spots row
     expect(onGoToPlan).not.toHaveBeenCalled();
   });
 
-  it('dims the chip with the singular caption when its day has no forecast', () => {
-    renderPane({ events: ECLIPSE, todayStr: '2026-10-07', forecastDates: ['2026-10-08'] });
+  it('dims the chip with the one short caption when its day has no forecast', () => {
+    renderOpen({ events: ECLIPSE, todayStr: '2026-10-07', forecastDates: ['2026-10-08'] });
     expect(screen.getByRole('button', { name: 'Wed 21, peak day, Oct — no forecast yet' })).toBeDisabled();
-    expect(screen.getByTestId('coming-up-day-chips-note')).toHaveTextContent('no forecast for this day yet');
+    expect(screen.getByTestId('coming-up-day-chips-note')).toHaveTextContent('dimmed · no forecast yet');
   });
 });
 
@@ -734,19 +849,19 @@ describe('FurtherAhead — a single-day plan entry draws a one-box All spots row
 describe('FurtherAhead — guide doors (G3)', () => {
   beforeEach(() => mockOpenGuide.mockClear());
 
-  it('draws no ? for fixed / could-still-move in the head, only the Open all button', () => {
+  it('draws no ? for fixed / could-still-move in the entries, only the topics ? in the bar', () => {
     renderPane();
-    const head = document.querySelector('.wf-cu-head');
-    expect(within(head).queryByTestId('guide-link')).toBeNull();
-    expect(within(head).getByTestId('coming-up-toggle-all')).toBeInTheDocument();
+    expect(within(screen.getByTestId('further-ahead-bar')).getAllByTestId('guide-link')).toHaveLength(1);
+    expect(within(screen.getByTestId('coming-up-list')).queryByTestId('guide-link')).toBeNull();
   });
 
-  it('ends the filter chips with a ? that opens coming-up#topics and does not change the filter', () => {
+  it('puts the topics ? in the bar after the chips, and it opens coming-up#topics without changing the filter', () => {
     renderPane();
     const chips = screen.getByTestId('coming-up-chips');
-    const link = within(chips).getByTestId('guide-link');
+    const link = within(screen.getByTestId('further-ahead-bar')).getByTestId('guide-link');
     expect(link).toHaveAccessibleName('Every topic explained');
-    expect(chips.lastElementChild).toBe(link);
+    expect(chips.nextElementSibling).toBe(link);
+    expect(chips).not.toContainElement(link);
     const before = within(chips).getAllByTestId('coming-up-chip').map((c) => c.getAttribute('aria-pressed'));
     fireEvent.click(link);
     expect(mockOpenGuide).toHaveBeenCalledWith('further-ahead', 'topics', expect.any(Object));
@@ -768,32 +883,6 @@ describe('FurtherAhead — graduation: it lists what This week does not already 
     expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(1);
     expect(document.querySelector(`[data-entry-id="${SPRING}"]`)).toBeNull();
     expect(document.querySelector(`[data-entry-id="${PERSEIDS}"]`)).not.toBeNull();
-  });
-
-  it('counts the chips over what is listed, so a chip never promises a row that is not there', () => {
-    renderPane({ graduatedIds: new Set([SPRING]) });
-    const counts = Object.fromEntries(screen.getAllByTestId('coming-up-chip').map((chip) => [
-      chip.getAttribute('data-chip'),
-      chip.querySelector('.wf-cu-chip-count').textContent,
-    ]));
-    expect(counts).toMatchObject({ all: '1', coastal: '0', 'night-sky': '1' });
-  });
-
-  it('keeps reading the served counts when the graduated ids name nothing in the feed (no source switch)', () => {
-    renderPane({
-      graduatedIds: new Set(['not-in-the-feed']),
-      events: { entries: ENTRIES, counts: { fixed: 9, forecast: 0, byFamily: { coastal: 7, 'night-sky': 2 } } },
-    });
-    const count = (id) => screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === id)
-      .querySelector('.wf-cu-chip-count').textContent;
-    expect(count('all')).toBe('9');
-    expect(count('coastal')).toBe('7');
-  });
-
-  it('reads the served counts when nothing has graduated', () => {
-    renderPane();
-    const all = screen.getAllByTestId('coming-up-chip').find((chip) => chip.getAttribute('data-chip') === 'all');
-    expect(all.querySelector('.wf-cu-chip-count').textContent).toBe('2');
   });
 
   it('says so when every entry has graduated, naming no filter', () => {

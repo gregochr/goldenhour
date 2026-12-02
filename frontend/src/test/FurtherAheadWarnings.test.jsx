@@ -65,7 +65,14 @@ const POLLED = warning({
   furtherDetails: 'Winds ease on Thursday.',
 });
 
-const mount = async (served, events = FEED, props = {}) => {
+/** Presses every closed row open: a warning's full text and its plan door sit in the opened panel. */
+const openRows = () => {
+  screen.queryAllByTestId('coming-up-row')
+    .filter((row) => row.getAttribute('aria-expanded') === 'false')
+    .forEach((row) => fireEvent.click(row));
+};
+
+const mount = async (served, events = FEED, props = {}, { open = true } = {}) => {
   getWarnings.mockResolvedValue(served);
   const onGoToPlan = vi.fn();
   const result = render(
@@ -84,6 +91,7 @@ const mount = async (served, events = FEED, props = {}) => {
     </WarningsProvider>,
   );
   await act(async () => {});
+  if (open) openRows();
   return { ...result, onGoToPlan };
 };
 
@@ -114,7 +122,8 @@ describe('Coming up warning entries', () => {
     expect(within(entry).getByTestId('warning-source-link')).toHaveAttribute('href', METOFFICE_URL);
     // The card is neither a rating nor a map door: no stars, no day chips, not a button.
     expect(within(entry).queryByTestId('coming-up-day-chips')).toBeNull();
-    expect(within(entry).getByTestId('coming-up-card').tagName).toBe('DIV');
+    expect(within(entry).getByTestId('coming-up-row').tagName).toBe('BUTTON');
+    expect(within(entry).getByTestId('coming-up-row')).toHaveAttribute('aria-expanded', 'true');
     expect(within(entry).queryByTestId('coming-up-action')).toBeNull();
   });
 
@@ -135,8 +144,7 @@ describe('Coming up warning entries', () => {
 
   it('a closed card still carries the coloured chip, Updated, the raise note and the attribution', async () => {
     const polled = { ...POLLED, level: 'AMBER', updated: true, upgradedFrom: 'YELLOW' };
-    await mount(response([polled]));
-    fireEvent.click(within(card()).getByTestId('coming-up-toggle'));
+    await mount(response([polled]), FEED, {}, { open: false });
     const entry = card();
 
     expect(entry).toHaveAttribute('data-open', 'false');
@@ -148,6 +156,18 @@ describe('Coming up warning entries', () => {
     // The full text and the plan door wait for the card to be opened.
     expect(within(entry).queryByTestId('window-warning-expect')).toBeNull();
     expect(within(entry).queryByTestId('coming-up-warning-plan-door')).toBeNull();
+    expect(within(entry).queryByTestId('window-warning-headline')).toBeNull();
+    expect(within(entry).getByTestId('coming-up-warning-panel')).toHaveAttribute('hidden');
+
+    // Pressing the row brings the full text and the plan door.
+    fireEvent.click(within(entry).getByTestId('coming-up-row'));
+    expect(entry).toHaveAttribute('data-open', 'true');
+    expect(within(entry).getByTestId('coming-up-warning-panel')).not.toHaveAttribute('hidden');
+    expect(within(entry).getByTestId('window-warning-expect')).toBeInTheDocument();
+    expect(within(entry).getByTestId('coming-up-warning-plan-door')).toBeInTheDocument();
+    // The chip, the raise note and the attribution are still drawn once, not repeated by the panel.
+    expect(within(entry).getAllByTestId('warning-chip')).toHaveLength(1);
+    expect(within(entry).getAllByTestId('warning-attribution')).toHaveLength(1);
   });
 
   it('is never flagged New, even when it entered the window after the reader last looked', async () => {
@@ -192,8 +212,8 @@ describe('Coming up warning entries', () => {
 
     expect(screen.queryByTestId('warning-attribution')).toBeNull();
     expect(screen.getByText('Perseids')).toBeInTheDocument();
-    const all = screen.getAllByTestId('coming-up-chip').find((chip) => chip.dataset.chip === 'all');
-    expect(all).toHaveTextContent('1');
+    expect(screen.getAllByTestId('coming-up-chip').map((chip) => chip.dataset.chip)).toEqual(['all', 'night-sky']);
+    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(1);
   });
 
   it('with the feature off nothing is printed: no entry, no attribution, no stale line', async () => {
@@ -302,6 +322,7 @@ describe('Coming up warning entries', () => {
       { places: [8] },
     ));
     await act(async () => {});
+    openRows();
     expect(within(card()).getByTestId('window-warning-includes')).toHaveTextContent('Includes your place Bamburgh.');
   });
 });

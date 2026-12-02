@@ -271,8 +271,12 @@ describe('the watches the feed no longer lists', () => {
       todayStr: TODAY,
     });
     expect(rows).toEqual([
-      { key: 'meteor:2026-12-14', title: 'Meteor shower', name: 'Meteor shower · 14 Dec', date: '2026-12-14' },
-      { key: 'king-tide:2027-01-05', title: 'King tide', name: 'King tide · 5 Jan', date: '2027-01-05' },
+      {
+        key: 'meteor:2026-12-14', title: 'Meteor shower', name: 'Meteor shower · 14 Dec', date: '2026-12-14', dateText: 'Mon 14 Dec',
+      },
+      {
+        key: 'king-tide:2027-01-05', title: 'King tide', name: 'King tide · 5 Jan', date: '2027-01-05', dateText: 'Tue 5 Jan',
+      },
     ]);
   });
 
