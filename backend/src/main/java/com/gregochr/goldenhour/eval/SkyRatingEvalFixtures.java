@@ -25,8 +25,9 @@ import java.util.Set;
  * not under-rate good conditions) and flat/middling (proves it is not always-high) — because the
  * pass rate is only meaningful if both halves pass.
  *
- * <p><b>Real days, real bands.</b> Eight of the ten fixtures are real days ported verbatim from
- * the old {@code PromptRegressionTest}: real Open-Meteo / production input <em>and</em> the band Chris
+ * <p><b>Real days, real bands.</b> Nine of the eleven fixtures are real days: eight ported verbatim from
+ * the old {@code PromptRegressionTest}, and {@code copt-hill-2dec-cloudless}, captured from production on
+ * 2 December 2026. Each carries real Open-Meteo / production input <em>and</em> the band Chris
  * actually observed at that location. Real provenance is the most credible foundation, so
  * augmentation is taken as the day's reality, not forced — some real days carry full augmentation
  * (directional cloud + cloud-approach trend), others only what was persisted that run (Angel of the
@@ -207,7 +208,23 @@ public final class SkyRatingEvalFixtures {
                             + "coverage: a model that under-rates a good morning fails this fixture.",
                     RatingBand.exactly(4),
                     "steel-rigg-24oct-worth-going.json",
-                    new RegressionBounds(RatingBand.exactly(4), 60, 90, null, null)));
+                    new RegressionBounds(RatingBand.exactly(4), 60, 90, null, null)),
+            new SkyRatingEvalFixture(
+                    "copt-hill-2dec-cloudless",
+                    "Real day, captured from production (forecast_evaluation id 199369: Sonnet 5.5, "
+                            + "batch near-term run of 2026-12-02 13:23 UTC, T+0; the stored user message, "
+                            + "pinned by CoptHillCloudlessPromptFidelityTest). Copt Hill, sunset on "
+                            + "2 December 2026 under a completely cloudless sky (0% low / mid / high at the "
+                            + "observer point; 4% high at the solar horizon, nothing opposite). Production "
+                            + "rated it 3★ with fiery 30 and golden 68. Chris watched it and rated it 2★: "
+                            + "no colour, a clean yellow-orange fade. That gap is the error the 2026-12-02 "
+                            + "clear-sky rule fixes, and this fixture pins the rule: a cloudless sky scores "
+                            + "fiery 5-15 and rates 2 (3 only when golden_hour is 80 or more), so the band "
+                            + "is exactly {2} and fiery is capped at 19 to leave a little room above the "
+                            + "prompt's 5-15. Inland (no tide) — the plain prompt path.",
+                    RatingBand.exactly(2),
+                    "copt-hill-2dec-cloudless.json",
+                    new RegressionBounds(RatingBand.exactly(2), null, 19, null, null)));
 
     /** Separator of the fixture names stored on a subset run. Fixture names are kebab-case, never contain it. */
     public static final String NAME_SEPARATOR = ",";

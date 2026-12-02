@@ -71,8 +71,8 @@ The same captures show other models' results for context only; the page doesn't 
 - Sonnet 5.5's result over the same four weekly runs: "All within range". The source is the same capture, where
   every fixture shows 100% in "Last 4" with no misses or failed calls.
 
-**Where each real day's inputs came from** (reviewed 2026-11-29). The page says "for four of them, the check uses
-exactly the forecast PhotoCast received at the time" (10 Mar, 7 Apr, Low Hauxley and Steel Rigg). For the other
+**Where each real day's inputs came from** (reviewed 2026-11-29). The page says "for five of them, the check uses
+exactly the forecast PhotoCast received at the time" (10 Mar, 7 Apr, Low Hauxley, Steel Rigg and Copt Hill 2 Dec). For the other
 four (5, 11 and 15 March and the horizon strip, all from March) it says "I can't show that every figure is what PhotoCast received: some were put together afterwards
 to match the day":
 
@@ -83,6 +83,7 @@ to match the day":
 | 7 Apr | Production record id 3284 (Haiku, generated 6 Apr 20:45 UTC) |
 | Low Hauxley | Production record id 86677 |
 | Steel Rigg | Production record id 119939 |
+| Copt Hill 2 Dec | Production record id 199369 (Sonnet 5.5, batch near-term run of 2026-12-02 13:23 UTC); not yet in a weekly check |
 | 5 Mar | Built in `2ec0e791b` by `generate-regression-fixture.sh`, which pulls Open-Meteo `past_days` data after the event, so not PhotoCast's own forecast |
 | Horizon strip | Hand-written round figures in `310c1ceff` (2026-03-19), the commit that introduced the 226 km far sample, which production could not have sent before |
 | 15 Mar | Source not recorded (`5f70e7d8e`) |

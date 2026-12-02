@@ -77,7 +77,7 @@ Summaries must be exactly one sentence. Do not write two sentences even if separ
 
 Output your evaluation as JSON with these fields: rating (1-5; MAXIMUM 3 when the CLOUD APPROACH RISK block shows BOTH a [BUILDING] trend AND upwind current ≥60%), fiery_sky (0-100), golden_hour (0-100; 20-30 points LOWER than the conditions alone would give when that same combined approach signal is present), summary (1 sentence).
 
-fiery_sky: dramatic colour potential. Requires clouds (mid/high) to catch light. Clear sky = 20-40. Ideal cloud canvas with clear horizon = 70-90. Total overcast = 5-15.
+fiery_sky: dramatic colour potential. Requires clouds (mid/high) to catch light. Clear sky (no cloud at any level, all layers ≤5%, on both horizons and overhead; nothing to catch the light) = 5-15. A clear sky so defined rates 2 (poor: nothing in the sky to catch colour), or 3 only when golden_hour is 80 or more (exceptionally clean, dry air); never 1 unless something else also applies at the event itself (rain, fog or mist at event time, a blocked horizon); mist forecast to form after the event does not lower it. Ideal cloud canvas with clear horizon = 70-90. Total overcast = 5-15.
 golden_hour: overall light quality. Clear sky with good visibility scores well. Clear + low humidity + moderate aerosol = 65-85. Overcast = 10-30. Haze = varies.
 
 CLOUD APPROACH RISK: ONLY apply these rules when a 'CLOUD APPROACH RISK:' block is present in the data below. If no such block appears, ignore this section entirely.

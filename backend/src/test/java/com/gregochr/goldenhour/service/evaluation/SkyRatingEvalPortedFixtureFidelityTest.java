@@ -34,6 +34,15 @@ class SkyRatingEvalPortedFixtureFidelityTest {
         assertNull(loaded.tide(), "inland: production carried no tide");
     }
 
+    @Test
+    void coptHillCloudlessEvalFixtureBuildsTheStoredProductionPrompt() {
+        AtmosphericData loaded = load("copt-hill-2dec-cloudless");
+
+        assertEquals(CoptHillCloudlessFixture.storedProductionPrompt(),
+                CoptHillCloudlessFixture.userMessage(loaded));
+        assertNull(loaded.tide(), "inland: production carried no tide");
+    }
+
     private static AtmosphericData load(String name) {
         SkyRatingEvalFixture fixture = SkyRatingEvalFixtures.ALL.stream()
                 .filter(f -> f.name().equals(name))

@@ -26,7 +26,8 @@ class RegressionBoundsRegistryTest {
             "copt-hill-16mar-horizon-strip", new RegressionBounds(new RatingBand(3, 4), 25, null, null, null),
             "st-marys-7apr-clear-sky-cap", new RegressionBounds(new RatingBand(1, 3), null, 40, null, null),
             "low-hauxley-4oct-worth-going", new RegressionBounds(new RatingBand(4, 4), 55, 85, 55, null),
-            "steel-rigg-24oct-worth-going", new RegressionBounds(new RatingBand(4, 4), 60, 90, null, null));
+            "steel-rigg-24oct-worth-going", new RegressionBounds(new RatingBand(4, 4), 60, 90, null, null),
+            "copt-hill-2dec-cloudless", new RegressionBounds(new RatingBand(2, 2), null, 19, null, null));
 
     private static SkyRatingEvalFixture fixture(String name) {
         return SkyRatingEvalFixtures.ALL.stream()
@@ -50,7 +51,8 @@ class RegressionBoundsRegistryTest {
                 "copt-hill-16mar-horizon-strip",
                 "st-marys-7apr-clear-sky-cap",
                 "low-hauxley-4oct-worth-going",
-                "steel-rigg-24oct-worth-going");
+                "steel-rigg-24oct-worth-going",
+                "copt-hill-2dec-cloudless");
     }
 
     @Test
@@ -61,7 +63,7 @@ class RegressionBoundsRegistryTest {
 
     @Test
     void everyRegressionBound_isPinnedToTheOwnerObservedNumbers() {
-        assertThat(EXPECTED).hasSize(8);
+        assertThat(EXPECTED).hasSize(9);
         EXPECTED.forEach((name, expected) ->
                 assertThat(fixture(name).regression()).as(name).isEqualTo(expected));
     }
@@ -102,6 +104,6 @@ class RegressionBoundsRegistryTest {
         assertThat(displayed).containsExactlyInAnyOrderElementsOf(
                 SkyRatingEvalFixtures.ALL.stream().map(SkyRatingEvalFixture::name).toList());
         assertThat(displayed).containsAll(EXPECTED.keySet());
-        assertThat(displayed).hasSize(10);
+        assertThat(displayed).hasSize(11);
     }
 }
