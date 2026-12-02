@@ -251,7 +251,7 @@ describe('opening the view', () => {
     mount();
     await openView();
     const best = screen.getByTestId('map-screen-best');
-    expect(best).toHaveTextContent('no clear pick');
+    expect(best).toHaveTextContent('best: no clear pick');
     expect(best).not.toHaveTextContent('★');
     expect(best).toHaveClass('wf-map-screen-best-withheld');
   });
@@ -269,13 +269,13 @@ describe('opening the view', () => {
     };
     mount();
     await openView();
-    expect(screen.getByTestId('map-screen-best').querySelector('[aria-hidden="true"]').textContent).toBe('3★ Bamburgh');
+    expect(screen.getByTestId('map-screen-best').querySelector('[aria-hidden="true"]').textContent).toBe('best 3★ Bamburgh');
   });
 
   it('draws the best fact on a phone too', async () => {
     mount({ width: 375 });
     await openView();
-    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('4★ Sycamore Gap within 45 min');
+    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('best 4★ Sycamore Gap within 45 min');
   });
 
   it('puts initial focus on the title, which carries tabIndex -1', async () => {
@@ -292,7 +292,7 @@ describe('opening the view', () => {
     expect(screen.getByTestId('map-screen-title')).toHaveTextContent('Tonight Sunset');
     expect(screen.getByTestId('map-screen-verdict')).toHaveTextContent('Worth it');
     // The best fact is the best place within reach (4★, named), not the window's 5★.
-    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('4★ Sycamore Gap within 45 min');
+    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('best 4★ Sycamore Gap within 45 min');
     expect(screen.getByTestId('map-screen-best')).not.toHaveTextContent('5★');
     expect(screen.getByTestId('map-screen-best').querySelector('.sr-only')).toHaveTextContent('best Sycamore Gap, 4 stars');
     expect(screen.getByTestId('map-screen-confidence')).toHaveTextContent('high confidence');

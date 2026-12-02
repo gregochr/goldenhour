@@ -172,8 +172,8 @@ export default function MapScreen({
         <>
           <span aria-hidden="true">
             {best.withheld
-              ? best.text
-              : [`${best.rating}★`, best.text, best.within ? `within ${best.within}` : null].filter(Boolean).join(' ')}
+              ? `best: ${best.text}`
+              : ['best', `${best.rating}★`, best.text, best.within ? `within ${best.within}` : null].filter(Boolean).join(' ')}
           </span>
           <span className="sr-only">{best.spoken}</span>
         </>
