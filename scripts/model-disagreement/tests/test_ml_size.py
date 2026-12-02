@@ -470,12 +470,12 @@ class ValuesFileTest(unittest.TestCase):
                      cone_low_3=cones[2])
             return r
         values = {(1, "icon_eu", "primary"): row("icon_eu", "primary", "50", ("10", "20", "90")),      # L = max(50, 40)
-                  (1, "meteofrance_arome_france", "primary"): row("m", "primary", "10", ("60", "60", "62")),   # 60
+                  (1, "meteofrance_arpege_europe", "primary"): row("m", "primary", "10", ("60", "60", "62")),   # 60
                   (1, "gfs_global", "primary"): row("g", "primary", "10", ("", "", "")),                         # not voting
                   (1, "ukmo_uk_deterministic_2km", "next"): row("u", "next", "12", ("9", "10", "11")),
                   (1, "ecmwf_ifs025", "primary"): row("e", "primary", "70", ("", "", ""))}
         rec = sz.make_rec(f, u, values, VOTERS, "ukmo_uk_deterministic_2km", ["ecmwf_ifs025"])
-        self.assertEqual(rec.L, {"icon_eu": 50, "meteofrance_arome_france": 60, "gfs_global": None})
+        self.assertEqual(rec.L, {"icon_eu": 50, "meteofrance_arpege_europe": 60, "gfs_global": None})
         self.assertEqual(rec.uk_next, (12.0, 10))
         self.assertEqual(rec.e_obs, 70.0)
         self.assertIsNone(sz.sl2(rec))
@@ -501,7 +501,7 @@ class CliTest(unittest.TestCase):
             w = csv.DictWriter(f, fieldnames=ms.VALUES_COLUMNS)
             w.writeheader()
             for u in units:
-                for m, tag, low in (("icon_eu", "primary", 80), ("meteofrance_arome_france", "primary", 80),
+                for m, tag, low in (("icon_eu", "primary", 80), ("meteofrance_arpege_europe", "primary", 80),
                                     ("gfs_global", "primary", 10), ("ukmo_uk_deterministic_2km", "next", 5),
                                     ("ukmo_uk_deterministic_2km", "primary", 5), ("ecmwf_ifs025", "primary", 40)):
                     r = {c: "" for c in ms.VALUES_COLUMNS}

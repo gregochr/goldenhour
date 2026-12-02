@@ -171,7 +171,7 @@ Tests: `python3 -m unittest discover -s tests` (the `test_ml_*` files are Phase 
 ### Phase 1 (owner)
 
 Plan: section 3 of the same plan. Phase 0 passed, so `ml_models.json` is now the verified set (UKMO 2 km aligns,
-ICON-EU, AROME and GFS vote, ECMWF observes). Sampling is by **date** (Y-dates plus two clear-dates for each),
+ICON-EU, ARPEGE Europe and GFS vote, ECMWF observes; ARPEGE Europe replaced AROME France on 2026-12-02 because AROME's domain ends near 55N). Sampling is by **date** (Y-dates plus two clear-dates for each),
 every metric is weighted back to the population, and the decision is the plan's seven criteria with their minimum
 counts: a thin sample is INCONCLUSIVE, not a fail. Run from this directory; no Claude spend; outputs go to `out/`.
 ⚠️ **Never run `ml_fetch.py` on the same UTC day as a P1 or `md_fetch.py` fetch** (it prints a reminder and the

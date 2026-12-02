@@ -14,7 +14,7 @@ import ml_study as ms  # noqa: E402
 from helpers import raw_row  # noqa: E402
 
 D = datetime.fromisoformat
-VOTERS = ["icon_eu", "meteofrance_arome_france", "gfs_global"]
+VOTERS = ["icon_eu", "meteofrance_arpege_europe", "gfs_global"]
 HOME = list(ms.HOME_IDS)
 
 

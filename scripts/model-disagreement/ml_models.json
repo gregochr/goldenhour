@@ -1,9 +1,9 @@
 {
-  "_note": "Pinned models for the low-cloud study. Latencies for UKMO, AROME and ECMWF measured by ml_probe meta on 2026-11-30; ICON-EU and GFS from their meta.json. Run hours from Single Runs retention on 2026-11-30.",
+  "_note": "Pinned models for the low-cloud study. Latencies for UKMO and ECMWF measured by ml_probe meta on 2026-11-30; ICON-EU, GFS and ARPEGE Europe from their meta.json. Run hours from Single Runs retention on 2026-11-30. On 2026-12-02 ARPEGE Europe replaced AROME France as a voter, because AROME's domain ends near 55N and one out-of-domain coordinate fails a whole request.",
   "models": {
     "ukmo_uk_deterministic_2km": {"role": "align", "run_hours": [0, 3, 6, 9, 12, 15, 18, 21], "latency_h": 4.4, "max_forecast_h": 54, "fallback_ids": [], "verified": true, "note": "archived runs are 3-hourly"},
     "icon_eu": {"role": "voter", "run_hours": [0, 3, 6, 9, 12, 15, 18, 21], "latency_h": 3.5, "max_forecast_h": 120, "fallback_ids": [], "verified": true, "note": "ICON-D2 does not cover the whole cone"},
-    "meteofrance_arome_france": {"role": "voter", "run_hours": [0, 3, 6, 9, 12, 15, 18, 21], "latency_h": 3.9, "max_forecast_h": 42, "fallback_ids": ["meteofrance_arome_france_hd"], "verified": true, "note": ""},
+    "meteofrance_arpege_europe": {"role": "voter", "run_hours": [0, 6, 12, 18], "latency_h": 3.8, "max_forecast_h": 102, "fallback_ids": [], "verified": true, "note": "replaces AROME France, whose domain ends near 55N (2026-12-02, before any outcome data)"},
     "gfs_global": {"role": "voter", "run_hours": [0, 6, 12, 18], "latency_h": 6.8, "max_forecast_h": 384, "fallback_ids": ["gfs025"], "verified": true, "note": ""},
     "ecmwf_ifs025": {"role": "descriptive", "run_hours": [0, 6, 12, 18], "latency_h": 8.5, "max_forecast_h": 144, "fallback_ids": [], "verified": true, "note": "observer only, never votes"}
   }

@@ -18,7 +18,7 @@ from ml_fake import MlFake, make_client
 om = ml.om
 D = datetime.fromisoformat
 MODELS = ml.load_models()
-UK, ICON, AROME, GFS, ECMWF = ("ukmo_uk_deterministic_2km", "icon_eu", "meteofrance_arome_france", "gfs_global",
+UK, ICON, ARPEGE, GFS, ECMWF = ("ukmo_uk_deterministic_2km", "icon_eu", "meteofrance_arpege_europe", "gfs_global",
                               "ecmwf_ifs025")
 
 
@@ -40,9 +40,9 @@ class RunChoiceTest(unittest.TestCase):
 
     def test_voters_use_the_conservative_latency_and_no_next_run(self):
         self.assertEqual(self.reqs[(ICON, "primary")].run, D("2026-11-19T09:00"))      # 13:33 - 4.5 h
-        self.assertEqual(self.reqs[(AROME, "primary")].run, D("2026-11-19T06:00"))     # 13:33 - 4.9 h
+        self.assertEqual(self.reqs[(ARPEGE, "primary")].run, D("2026-11-19T06:00"))     # 13:33 - 4.8 h
         self.assertEqual(self.reqs[(GFS, "primary")].run, D("2026-11-19T00:00"))       # 13:33 - 7.8 h
-        for m in (ICON, AROME, GFS):
+        for m in (ICON, ARPEGE, GFS):
             self.assertNotIn((m, "next"), self.reqs)
             self.assertEqual(self.reqs[(m, "primary")].run, ml.lead_fair_run(MODELS[m], Unit.run_at, Unit.event))
 
@@ -55,11 +55,10 @@ class RunChoiceTest(unittest.TestCase):
         self.assertEqual(len(self.reqs), 6)
 
     def test_no_lead_fair_run(self):
-        class Far(Unit):                      # a T+3 event: AROME (42 h) and UKMO (54 h) runs end before the slot
+        class Far(Unit):                      # a T+3 event: the UKMO run (54 h) ends before the slot
             run_at = D("2026-11-19T01:00:00")
             event = D("2026-11-22T15:58:01")
         reqs = {(r.model, r.tag): r for r in ms.unit_requests(MODELS, Far)}
-        self.assertIsNone(reqs[(AROME, "primary")].run)
         self.assertIsNone(reqs[(UK, "primary")].run)
         self.assertIsNone(reqs[(UK, "next")].run)
         self.assertIsNotNone(reqs[(GFS, "primary")].run)
@@ -79,7 +78,7 @@ class RunChoiceTest(unittest.TestCase):
 
 
 def provider(model, var, la, lo, hour, url):
-    base = {UK: 40, ICON: 80, AROME: 70, GFS: 90, ECMWF: 55}[model]
+    base = {UK: 40, ICON: 80, ARPEGE: 70, GFS: 90, ECMWF: 55}[model]
     return {"cloud_cover_low": base, "cloud_cover_mid": 11, "cloud_cover_high": 22}[var]
 
 
@@ -134,7 +133,7 @@ class FetchCliTest(unittest.TestCase):
         ec = [r for r in rows if r["model"] == ECMWF][0]
         self.assertEqual((ec["obs_low"], ec["cone_low_1"], ec["l_value"]), ("55", "", ""))
         self.assertEqual(sorted({(r["model"], r["tag"]) for r in rows}),
-                         sorted([(UK, "primary"), (UK, "next"), (ICON, "primary"), (AROME, "primary"),
+                         sorted([(UK, "primary"), (UK, "next"), (ICON, "primary"), (ARPEGE, "primary"),
                                  (GFS, "primary"), (ECMWF, "primary")]))
         self.assertIn("same UTC day", text)                                     # the same-day warning
         self.assertIn("P1", text)
@@ -236,7 +235,7 @@ class FetchCliTest(unittest.TestCase):
             return 503, "Service Unavailable"
         code, _ = self.run_main(down)
         self.assertEqual(code, 2)
-        self.assertFalse([u for u in seen if "arome_france_hd" in u or "gfs025" in u])
+        self.assertFalse([u for u in seen if "arpege_europe_hd" in u or "gfs025" in u])
         asked = []
 
         class Boom:
@@ -246,8 +245,8 @@ class FetchCliTest(unittest.TestCase):
                 asked.append(model)
                 raise om.OpenMeteoError("HTTP 503: Service Unavailable")
         with self.assertRaises(ml.TransientError):
-            ml.get_with_fallback(Boom(), MODELS[AROME], "2026-11-19T06:00", [(54.8, -1.5)], ms.LAYERS, 1)
-        self.assertEqual(asked, [AROME])                                        # the fallback id was never tried
+            ml.get_with_fallback(Boom(), MODELS[GFS], "2026-11-19T06:00", [(54.8, -1.5)], ms.LAYERS, 1)
+        self.assertEqual(asked, [GFS])                                        # the fallback id was never tried
 
     def test_fallback_id_is_tried_on_a_definite_unavailable_answer(self):
         asked = []
@@ -258,9 +257,9 @@ class FetchCliTest(unittest.TestCase):
             def get(self, model, run, coords, hourly, days):
                 asked.append(model)
                 raise om.OpenMeteoError("The requested model run is not available. Model: %s" % model)
-        used, _, note = ml.get_with_fallback(Gone(), MODELS[AROME], "2026-11-19T06:00", [(54.8, -1.5)], ms.LAYERS, 1)
+        used, _, note = ml.get_with_fallback(Gone(), MODELS[GFS], "2026-11-19T06:00", [(54.8, -1.5)], ms.LAYERS, 1)
         self.assertIsNone(used)
-        self.assertEqual(asked, [AROME, "meteofrance_arome_france_hd"])
+        self.assertEqual(asked, [GFS, "gfs025"])
 
     def test_rate_limit_stops_cleanly_with_exit_2(self):
         def limited(url):
@@ -286,15 +285,15 @@ class FetchCliTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.out, "ml_values.csv")))
 
     def test_no_lead_fair_run_gives_blank_rows(self):
-        rows = [sy.urow(9, "9", "2026-11-22", "SUNSET", lead_h=72.0)]       # T+3: AROME and UKMO runs end too early
+        rows = [sy.urow(9, "9", "2026-11-22", "SUNSET", lead_h=72.0)]       # T+3: the UKMO run ends too early
         units, _ = ms.build_units(rows)
         ms.write_fetch_list(self.list, [ms.Sampled(units[0], "Y", 1.0, 1.0)])
         fake = MlFake(provider)
         code, _ = self.run_main(fake)
         self.assertEqual(code, 0)
         by = {(r["model"], r["tag"]): r for r in self.values()}
-        self.assertEqual(by[(AROME, "primary")]["note"], "no lead-fair run")
-        self.assertEqual(by[(AROME, "primary")]["l_value"], "")
+        self.assertEqual(by[(UK, "primary")]["note"], "no lead-fair run")
+        self.assertEqual(by[(UK, "primary")]["l_value"], "")
         self.assertEqual(by[(UK, "next")]["note"], "no lead-fair run")
         self.assertEqual(by[(GFS, "primary")]["note"], "")
 

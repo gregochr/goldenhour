@@ -188,7 +188,7 @@ class LoadModelsTest(unittest.TestCase):
 
     def test_shipped_file_loads_verified(self):
         models = ml.load_models()
-        self.assertEqual(set(models), {"ukmo_uk_deterministic_2km", "icon_eu", "meteofrance_arome_france",
+        self.assertEqual(set(models), {"ukmo_uk_deterministic_2km", "icon_eu", "meteofrance_arpege_europe",
                                        "gfs_global", "ecmwf_ifs025"})
         self.assertTrue(all(c["verified"] for c in models.values()))
         self.assertEqual(models["ecmwf_ifs025"]["role"], "descriptive")
@@ -197,7 +197,7 @@ class LoadModelsTest(unittest.TestCase):
         self.assertEqual(models["ukmo_uk_deterministic_2km"]["latency_h"], 4.4)
         self.assertEqual(models["gfs_global"]["run_hours"], [0, 6, 12, 18])
         self.assertEqual(sorted(m for m, c in models.items() if c["role"] == "voter"),
-                         ["gfs_global", "icon_eu", "meteofrance_arome_france"])
+                         ["gfs_global", "icon_eu", "meteofrance_arpege_europe"])
 
     def test_valid(self):
         m = ml.load_models(self.write(self.good()), base="/")
