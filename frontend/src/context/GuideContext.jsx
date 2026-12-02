@@ -22,6 +22,7 @@ const NO_GUIDE = Object.freeze({
   hash: '',
   nonce: 0,
   focusKey: 0,
+  note: null,
   tracked: null,
   guideModal: false,
   lastClose: NEVER_CLOSED,
@@ -39,7 +40,7 @@ const LAYER_SELECTOR = '[role="dialog"]';
  * The in-app guide's state and its three presentations (docs/engineering/user-guide-plan.md, G2).
  *
  * <p>{@code useGuide()} returns {@code { open, presentation, page, hash, guideModal, openGuide(page,
- * hash?, { returnFocus? }), closeGuide() }}. The presentation is chosen at PRESS time from the state
+ * hash?, { returnFocus?, note? }), closeGuide() }}. The presentation is chosen at PRESS time from the state
  * of the page:
  *
  * <ol>
@@ -118,7 +119,7 @@ export function GuideProvider({ children, activeScreen }) {
     }));
   }, [commit]);
 
-  const openGuide = useCallback((page, hash = '', { returnFocus } = {}) => {
+  const openGuide = useCallback((page, hash = '', { returnFocus, note } = {}) => {
     if (!Object.prototype.hasOwnProperty.call(GUIDE_PAGES, page)) return;
     const hashId = typeof hash === 'string' ? hash.replace(/^#/, '') : '';
     const current = guideRef.current;
@@ -127,7 +128,7 @@ export function GuideProvider({ children, activeScreen }) {
     if (current && current.presentation !== 'docked') {
       nonceRef.current += 1;
       commit({
-        ...current, page, hash: hashId, nonce: nonceRef.current, focusKey: nonceRef.current,
+        ...current, page, hash: hashId, nonce: nonceRef.current, focusKey: nonceRef.current, note: note ?? null,
       }, null);
       return;
     }
@@ -156,6 +157,9 @@ export function GuideProvider({ children, activeScreen }) {
       nonce: nonceRef.current,
       // Only an openGuide moves focus to the ✕; the tab-follow below reloads the frame without it.
       focusKey: nonceRef.current,
+      // A short line the opening door wants shown under the title (This week's `?` passes the forecast's age). Every
+      // open sets it, so a later open from another door never inherits it.
+      note: note ?? null,
       returnFocus: returnFocus ?? (() => press),
       doorInDock: Boolean(press?.closest?.('[data-ask-surface]')),
     });
@@ -202,6 +206,7 @@ export function GuideProvider({ children, activeScreen }) {
     hash: guide?.hash ?? '',
     nonce: guide?.nonce ?? 0,
     focusKey: guide?.focusKey ?? 0,
+    note: guide?.note ?? null,
     tracked,
     guideModal,
     lastClose,
@@ -220,6 +225,7 @@ export function GuideProvider({ children, activeScreen }) {
           hash={guide.hash}
           nonce={guide.nonce}
           focusKey={guide.focusKey}
+          note={guide.note}
           tracked={tracked}
           onTrack={trackGuide}
           onClose={() => closeGuide()}

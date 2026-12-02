@@ -10,7 +10,7 @@ import { VERDICT_LABEL } from '../utils/windowFirstCards.js';
 import { aspect, BBOX, bbox, drawGeo, land, load } from '../utils/heatField.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
-import { STOPS_VERDICT, STOPS_TEMP, setMode } from '../utils/scoreRamp.js';
+import { setMode } from '../utils/scoreRamp.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { favouritesValue, withFavourites } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
@@ -346,9 +346,9 @@ describe('WindowFirstHeatStrip — which windows it draws', () => {
       });
 
       expect(screen.getAllByTestId('wf-heat-card')).toHaveLength(7);
-      const holes = screen.getAllByTestId('wf-heat-empty');
-      expect(holes).toHaveLength(1);
-      expect(holes[0]).toHaveTextContent('this morning has gone');
+      // The morning is the one-line gone note (no dashed box), not a hole.
+      expect(screen.queryAllByTestId('wf-heat-empty')).toHaveLength(0);
+      expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise · , gone');
       expect(screen.queryByText('past the end of the forecast')).toBeNull();
     });
 
@@ -386,7 +386,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     // day heading and the sun word are aria-hidden because the hidden phrase says the same thing in
     // words. With an empty pool the best-reach clause is the design's own "nothing in reach".
     await renderStrip();
-    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach' }))
+    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach' }))
       .toBeInTheDocument();
   });
 
@@ -411,7 +411,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 5 locations within 45 min, 1 at 5 stars, 1 at 4 stars, 2 at 3 stars, 1 at 2 stars, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
@@ -430,7 +430,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     ];
     await renderStrip({ cards: [ratedCard({ pool })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 5 locations, 5 at 4 stars, best Bamburgh Beach, 4 stars, Northumberland & Tyneside',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside',
     })).toBeInTheDocument();
   });
 
@@ -448,21 +448,21 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 1 location within 45 min, 1 of 1 rated, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
     })).toBeInTheDocument();
   });
 
   it('adds "best bet" to the name of the window the forecast picked', async () => {
     await renderStrip({ cards: [stripCard({ pickKind: 'best' })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach, best bet',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, best bet',
     })).toBeInTheDocument();
   });
 
   it('adds "also good" for the runner-up, which P2\'s strip had no room to say', async () => {
     await renderStrip({ cards: [stripCard({ pickKind: 'also' })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach, also good',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, also good',
     })).toBeInTheDocument();
   });
 
@@ -505,18 +505,10 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       expect(screen.getByTestId('wf-heat-best')).not.toHaveTextContent('reach');
     });
 
-    it('says it the same way in the histogram tooltip', async () => {
-      await renderStrip({ cards: [stripCard({ pool: [], reachMeasured: false })] });
-      expect(screen.getByTestId('wf-heat-spread'))
-        .toHaveAttribute('title', 'Nothing to show for this one.');
-    });
-
     it('still says "in reach" where a drive time exists, which is the ordinary case', async () => {
       // The control, so neither branch can be deleted by making the other unconditional.
       await renderStrip({ cards: [stripCard({ pool: [], reachMeasured: true })] });
       expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('nothing in reach');
-      expect(screen.getByTestId('wf-heat-spread'))
-        .toHaveAttribute('title', 'Nothing within reach for this one.');
     });
   });
 
@@ -619,293 +611,6 @@ describe('WindowFirstHeatStrip — what a card says', () => {
   });
 });
 
-describe('WindowFirstHeatStrip — the spread histogram (bars mode, above the minimum-sample gate)', () => {
-  const pool = (...ratings) => ratings.map((rating, index) => poolSpot({
-    key: String(index + 1), locationId: index + 1, locationName: `Spot ${index + 1}`, rating,
-  }));
-
-  it('draws one bar per star band, lowest first, and fills only the bands that hold something', async () => {
-    // Six rated, all rated (clears the minimum-sample gate: rated ≥ 5 and rated·2 ≥ total), so the
-    // row reads as a distribution rather than as a variable-length list — an empty band is a
-    // hairline, not an absence. No sixth, unrated bar here: nothing in this pool is unrated.
-    await renderStrip({ cards: [ratedCard({ pool: pool(3, 3, 3, 3, 5, 5) })] });
-    expect(screen.queryByTestId('wf-heat-spread-bar-unrated')).toBeNull();
-    const bars = screen.getAllByTestId('wf-heat-spread-bar');
-    expect(bars.map((b) => b.getAttribute('data-star'))).toEqual(['1', '2', '3', '4', '5']);
-    // The 3★ band holds four and is the tallest, so it takes the full 13px; the 5★ band holds two
-    // of that four and takes half of it. An empty band is a 1px hairline rather than nothing.
-    // (The one-in-twenty case, where the proportion would round away and the floor catches it, is
-    // pinned in `windowFirstSpread.test.js`.)
-    expect(bars[2]).toHaveStyle({ height: '13px' });
-    expect(bars[4]).toHaveStyle({ height: '7px' });
-    expect(bars[0]).toHaveStyle({ height: '1px' });
-  });
-
-  it('counts the POOL in its tooltip, not the sum of the bars, and names the remainder', async () => {
-    // A10, and the property the copy exists to disclose. Five rated and two not: the bars sum to
-    // five, the count says seven, and the difference is stated rather than left to be noticed.
-    await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 3, 3, 3, null, null) })] });
-    expect(screen.getByTestId('wf-heat-spread')).toHaveAttribute(
-      'title',
-      '7 locations within reach — 2 at 5★, 0 at 4★, 3 at 3★, 0 at 2★, 0 at 1★ · 2 not yet rated',
-    );
-  });
-
-  it('never says "scored" of the pool count', async () => {
-    // Plan §3 rule 5: the count is places to go, which is the statement the lens readout already
-    // makes — never "N of M scored", a count of our own data dressed as a fact about the sky.
-    await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null) })] });
-    const title = screen.getByTestId('wf-heat-spread').getAttribute('title');
-    expect(title).toContain('6 locations within reach');
-    expect(title).not.toMatch(/scored\b(?! yet)/);
-  });
-
-  it('names the remainder in the accessible name too, via unratedPhrase, in bars mode', async () => {
-    // The one property `unratedPhrase` exists to protect (A10): the count `N > Σbars` has to reach
-    // the reader who cannot see the bars, not just the pointer-only tooltip. A mutant that dropped
-    // `unratedPhrase` from the bars-mode spoken sentence left the suite silent about it — this is the
-    // only accessible-name assertion in the file that would catch that specific deletion.
-    await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null) })] });
-    expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 7 locations within 45 min, 5 at 5 stars, 2 not yet rated, best Spot 1, 5 stars, Northumberland & Tyneside, 40 min, leave 20:11',
-    })).toBeInTheDocument();
-  });
-
-  it('draws no histogram at all on an away cell', async () => {
-    // There is no card behind an away window, so there is no pool — and an empty histogram beside
-    // "nothing in reach" would be a claim about a night nobody forecast.
-    await renderStrip({ cards: [stripCard({ away: true, verdict: null, verdictLabel: 'Not forecast' })] });
-    expect(screen.queryByTestId('wf-heat-spread')).toBeNull();
-  });
-
-  describe('the unrated remainder as a sixth, hatched bar (Part 2 of the minimum-sample rule)', () => {
-    it('draws the hatched bar with its own class', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null) })] });
-      expect(screen.getByTestId('wf-heat-spread-bar-unrated')).toHaveClass('wf-hc-hist-unrated');
-    });
-
-    it('draws it to the LEFT of the five bands, never the right', async () => {
-      // Under-reporting is this project's safe direction, and a tall bar at the reading's right
-      // edge would read as good news at a glance.
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null) })] });
-      const bar = screen.getByTestId('wf-heat-spread-bar-unrated');
-      const allBars = screen.getAllByTestId(/^wf-heat-spread-bar/);
-      expect(allBars[0]).toBe(bar);
-      expect(allBars.slice(1).map((b) => b.getAttribute('data-star'))).toEqual(['1', '2', '3', '4', '5']);
-    });
-
-    it('scales against the bands\' own tallest band when the unrated count is smaller', async () => {
-      // 2 unrated against a tallest band of 5 (the 5★ band) — smaller than the tallest band.
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null) })] });
-      expect(screen.getByTestId('wf-heat-spread-bar-unrated')).toHaveStyle({ height: '5px' });
-    });
-
-    it('has no footer note for the hatched bar — the legend\'s "not rated yet" swatch already says it', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null) })] });
-      expect(screen.getByTestId('wf-heat-spread-bar-unrated')).toBeInTheDocument();
-      expect(screen.queryByTestId('wf-heat-spread-unrated-note')).toBeNull();
-      expect(screen.getByTestId('wf-heat-foot')).not.toHaveTextContent('hatched bar');
-      expect(screen.getByTestId('wf-heat-key-hatch')).toHaveTextContent('not rated yet');
-    });
-
-    it('draws no sixth bar when nothing in the pool is unrated', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(3, 3, 3, 3, 5, 5) })] });
-      expect(screen.queryByTestId('wf-heat-spread-bar-unrated')).toBeNull();
-    });
-
-    it('shares the bands\' own scale rather than a scale of its own, so a big remainder shrinks the bands to match', async () => {
-      // 10 rated, split evenly across two bands (5 apiece, so the tallest BAND is 5) and 8 unrated
-      // — the unrated count is now the tallest thing on the row, so the bands must shrink against
-      // the SAME scale rather than each drawing at their own full height. Coverage still clears the
-      // gate (10·2 = 20 ≥ 18), which an unrated count larger than the total RATED count could not.
-      await renderStrip({
-        cards: [ratedCard({
-          pool: pool(
-            3, 3, 3, 3, 3, 4, 4, 4, 4, 4,
-            null, null, null, null, null, null, null, null,
-          ),
-        })],
-      });
-      const unrated = screen.getByTestId('wf-heat-spread-bar-unrated');
-      const bands = screen.getAllByTestId('wf-heat-spread-bar');
-      expect(unrated).toHaveStyle({ height: '13px' }); // the new scale's own maximum
-      // 5 of 8 on the shared scale (round(5/8*13) = 8px), not 5 of 5 on the bands' own (13px).
-      expect(bands[2]).toHaveStyle({ height: '8px' });
-      expect(bands[3]).toHaveStyle({ height: '8px' });
-    });
-
-    it('⚠️ draws no sixth bar for a BELOW-GATE card with real unrated places — `unratedBar` alone is not "is the bar drawn"', async () => {
-      // `unratedBar(spread)` answers non-null here (the pool has a real remainder), but `state.bars`
-      // is false (only 1 of 4 rated, below the absolute floor) — the render never draws the sixth bar.
-      await renderStrip({ cards: [ratedCard({ pool: pool(4, null, null, null) })] });
-      expect(screen.queryByTestId('wf-heat-spread-bar-unrated')).toBeNull();
-    });
-
-  });
-});
-
-describe('WindowFirstHeatStrip — below the minimum-sample gate: text instead of bars', () => {
-  const pool = (...ratings) => ratings.map((rating, index) => poolSpot({
-    key: String(index + 1), locationId: index + 1, locationName: `Spot ${index + 1}`, rating,
-  }));
-
-  it('⚠️ an empty pool is NOT a gate failure — it keeps the pre-existing five-hairline picture', async () => {
-    // Reverted after adversarial review: an earlier cut of this rule put NEW text on an empty pool
-    // ("nothing in reach"), which doubled the Best row's identical "nothing in reach" right below
-    // it. An empty pool has no sample to distrust — there is nothing to show, not too little of it —
-    // so `spreadRowState` answers `bars: true` for it exactly as it always did.
-    await renderStrip({ cards: [stripCard()] });
-    expect(screen.getByTestId('wf-heat-spread'))
-      .toHaveAttribute('title', 'Nothing within reach for this one.');
-    expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
-    expect(screen.getAllByTestId('wf-heat-spread-bar')).toHaveLength(5);
-    expect(screen.queryByTestId('wf-heat-spread-bar-unrated')).toBeNull();
-  });
-
-  it('says "nothing to show", not "nothing in reach", in the empty pool\'s tooltip when the tier had nothing to gate on', async () => {
-    await renderStrip({ cards: [stripCard({ pool: [], reachMeasured: false })] });
-    expect(screen.getByTestId('wf-heat-spread'))
-      .toHaveAttribute('title', 'Nothing to show for this one.');
-    expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
-    expect(screen.getAllByTestId('wf-heat-spread-bar')).toHaveLength(5);
-  });
-
-  it('says "none rated yet" for a real, non-empty pool with nothing rated in it', async () => {
-    // The ordinary far-horizon state — T+4 is never evaluated — not an edge case.
-    await renderStrip({
-      cards: [ratedCard({ pool: pool(null, null, null, null, null, null, null, null) })],
-    });
-    expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('none rated yet');
-    expect(screen.queryByTestId('wf-heat-spread-bar')).toBeNull();
-    expect(screen.queryByTestId('wf-heat-spread-bar-unrated')).toBeNull();
-  });
-
-  it('names both figures — the COMPACT "N/M rated", never "N of M rated" — for a real sample too small to trust', async () => {
-    // Production shape this rule exists for: one rated location in a much larger pool. Compact, not
-    // "1 of 11 rated": measured against the real card grid at 320/375/640px, the "of" form overflows
-    // the value column for a realistic large pool even at a reduced 10px type (plan-matrix-plan.md
-    // A27's measurement table).
-    await renderStrip({
-      cards: [ratedCard({ pool: pool(4, null, null, null, null, null, null, null, null, null, null) })],
-    });
-    expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('1/11 rated');
-  });
-
-  it('names both figures at the exact boundary — 4/4, one short of the absolute floor', async () => {
-    await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5) })] });
-    expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('4/4 rated');
-  });
-
-  it('draws bars once the fifth rated location clears the absolute floor', async () => {
-    await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5) })] });
-    expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
-    expect(screen.getAllByTestId('wf-heat-spread-bar')).toHaveLength(5);
-  });
-
-  it('names both figures at the coverage boundary — 5/11, one short of half', async () => {
-    await renderStrip({
-      cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null, null, null, null, null) })],
-    });
-    expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('5/11 rated');
-  });
-
-  it('draws bars once the pool reaches exactly half rated — the coverage boundary is inclusive', async () => {
-    await renderStrip({
-      cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null, null, null, null) })],
-    });
-    expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
-    expect(screen.getAllByTestId('wf-heat-spread-bar')).toHaveLength(5);
-  });
-
-  it('the note never wraps — `white-space: nowrap` on `.wf-hc-hist-note`', async () => {
-    // A4: the row reserves one line (`.wf-hc-pls > span`'s `min-height: 20px`), unlike the Best
-    // row's own `.wf-hc-pv2` slot, which is built to absorb a second line. A wrap here would push
-    // every row below it out of alignment with its neighbour. Asserted through the class, since
-    // jsdom computes no layout and cannot measure an actual line count — the real-grid width
-    // measurement lives in the browser-verification report, not in this suite.
-    await renderStrip({ cards: [ratedCard({ pool: pool(4, null, null, null, null, null, null, null, null, null, null) })] });
-    // The class rides the OUTER container (`wf-heat-spread`), which also carries the tooltip — the
-    // inner `wf-heat-spread-note` span is bare text with no class of its own.
-    expect(screen.getByTestId('wf-heat-spread')).toHaveClass('wf-hc-hist-note');
-  });
-
-  /**
-   * The row, the tooltip and the spoken sentence must agree on the STATE they describe — but below
-   * the gate the tooltip deliberately says MORE than the row (the pool size, and for a partial
-   * sample the rated count), so "agree" here means "consistent", never "identical text". One
-   * fixture per state, checked all three ways at once.
-   */
-  describe('the row, the tooltip and the spoken sentence are consistent', () => {
-    it('in the empty-pool state — bars, not text, and the ORIGINAL two tooltip sentences', async () => {
-      await renderStrip({ cards: [stripCard()] });
-      expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
-      expect(screen.getAllByTestId('wf-heat-spread-bar')).toHaveLength(5);
-      expect(screen.getByTestId('wf-heat-spread')).toHaveAttribute('title', 'Nothing within reach for this one.');
-      // The spoken sentence stays silent about the pool here — `bestReachLine`'s own "best, nothing
-      // in reach" clause already states the identical fact, and saying it twice would be the
-      // one-fact-said-twice defect this file's header comment warns against.
-      expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach' }))
-        .toBeInTheDocument();
-    });
-
-    it('in the none-rated state — the row is bare, the tooltip keeps its lead and period, the sentence keeps the pool phrase', async () => {
-      // `stripCard` directly, NOT `ratedCard` — `ratedCard`'s `bestReach: overrides.bestReach ??
-      // pool[0] ?? null` treats an explicit `null` override as absent (`??` does not distinguish
-      // "not provided" from "provided as null"), so it would still hand `bestReachLine` the pool's
-      // first (unrated) spot. `stripCard`'s own default `bestReach: null` is exactly what this
-      // state needs: a real, non-empty pool with nothing rated in it, and no best spot to name.
-      await renderStrip({
-        cards: [stripCard({ reachLimitMinutes: 45, pool: pool(null, null, null, null, null, null) })],
-      });
-      expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('none rated yet');
-      // The tooltip has room the row does not — it keeps the ORIGINAL "lead — none rated yet."
-      // sentence, unchanged since before this rule existed.
-      expect(screen.getByTestId('wf-heat-spread'))
-        .toHaveAttribute('title', '6 locations within reach — none rated yet.');
-      // The spoken sentence keeps the pool phrase (SC 2.5.3 — visible text must appear in the
-      // accessible name) and adds "none rated yet"; the best clause is suppressed because the
-      // pool's own rated count is zero, not because of `notScored` (this window IS scored — its
-      // `bestRating` is the fixture default 4 — the pool itself just holds no rated spot).
-      expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 6 locations within 45 min, none rated yet',
-      })).toBeInTheDocument();
-    });
-
-    it('in the partial-sample state — the row is compact, the tooltip names the rated count and remainder, the sentence keeps both', async () => {
-      // The local `pool()` names its spots `Spot N`, not `Bamburgh Beach` — unlike `poolSpot()`'s
-      // own default, used elsewhere in this file.
-      await renderStrip({ cards: [ratedCard({ pool: pool(4, null, null, null) })] });
-      expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('1/4 rated');
-      expect(screen.getByTestId('wf-heat-spread'))
-        .toHaveAttribute('title', '4 locations within reach — 1 rated · 3 not yet rated');
-      const button = screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 4 locations within 45 min, 1 of 4 rated, best Spot 1, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
-      });
-      expect(button).toBeInTheDocument();
-      // ⚠️ The defect this exact fixture was found with: the accessible name must never contain the
-      // row's own "/" separator — a screen reader voices "1/4" as a fraction or a date, never as
-      // the two counts it visually is. Read the name off the `aria-labelledby` target directly
-      // (the `sr-only` sentence) rather than trusting the exact-match above alone, so a future edit
-      // that reintroduces `facts.state.text` into the spoken sentence fails here even if some other
-      // clause happened to make the exact-match pass.
-      const nameId = button.getAttribute('aria-labelledby');
-      expect(document.getElementById(nameId).textContent).not.toContain('/');
-    });
-
-    it('in the bars-drawn state — unchanged by this rule', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5) })] });
-      expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
-      expect(screen.getByTestId('wf-heat-spread')).toHaveAttribute(
-        'title',
-        '5 locations within reach — 5 at 5★, 0 at 4★, 0 at 3★, 0 at 2★, 0 at 1★',
-      );
-      expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 5 locations within 45 min, 5 at 5 stars, best Spot 1, 5 stars, Northumberland & Tyneside, 40 min, leave 20:11',
-      })).toBeInTheDocument();
-    });
-  });
-});
-
 /**
  * The Spread row's wrapper, pool label and printed counts (docs/engineering/spread-row-plan.md S2).
  *
@@ -913,344 +618,12 @@ describe('WindowFirstHeatStrip — below the minimum-sample gate: text instead o
  * and the browser fixture's (plan §7); what is asserted here is the structure the stylesheet keys
  * on, the label's four tiers and its silences, the counts, and the sentence.
  */
-describe('WindowFirstHeatStrip — the Spread row names its pool and prints its counts', () => {
-  const pool = (...ratings) => ratings.map((rating, index) => poolSpot({
-    key: String(index + 1), locationId: index + 1, locationName: `Spot ${index + 1}`, rating,
-  }));
-  /** n spots, all the same rating — for the counts that outgrow one digit. */
-  const many = (count, rating) => pool(...Array.from({ length: count }, () => rating));
-  const hist = () => screen.getByTestId('wf-heat-spread');
-  const countsByStar = () => Object.fromEntries(
-    screen.getAllByTestId('wf-heat-spread-count').map((el) => [el.getAttribute('data-star'), el.textContent]),
-  );
-  /** The card's accessible sentence — the `aria-labelledby` target, whatever the button is named. */
-  const sentence = () => document.getElementById(
-    screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby'),
-  ).textContent;
-
-  describe('the wrapper', () => {
-    it('lifts the label out of the shared grid: the auto column keeps only the time, the pill and the Best label', async () => {
-      // The spec's own regression note: a longer label in the grid's shared `auto` column widens it
-      // and pushes the `5★ <name>` row below out of shape. Asserted by structure, because
-      // `getBoundingClientRect` reads 0 in jsdom — the wrapper is ONE grid child holding both the
-      // label and the value, so nothing of the Spread row is left in either column.
-      await renderStrip({ cards: [ratedCard({ pool: pool(3, 3, 3, 3, 5, 5) })] });
-      const grid = screen.getByTestId('wf-heat-value-grid');
-      const row = screen.getByTestId('wf-heat-spread-row');
-      expect(row.parentElement).toBe(grid);
-      expect(screen.getByTestId('wf-heat-spread-label').parentElement).toBe(row);
-      expect(screen.getByTestId('wf-heat-spread-value').parentElement).toBe(row);
-      expect(hist().parentElement).toBe(screen.getByTestId('wf-heat-spread-value'));
-      expect(Array.from(grid.children).map((child) => child.className)).toEqual([
-        'wf-hc-t', 'wf-hc-pv', 'wf-hc-sprow', 'wf-hc-rt', 'wf-hc-pv2', 'wf-hc-tps',
-      ]);
-    });
-
-    it('keeps the Best label the only label in the shared column when there is no rating to put there', async () => {
-      await renderStrip({ cards: [stripCard()] });
-      const grid = screen.getByTestId('wf-heat-value-grid');
-      expect(Array.from(grid.children).map((child) => child.className)).toEqual([
-        'wf-hc-t', 'wf-hc-pv', 'wf-hc-sprow', 'wf-hc-k', 'wf-hc-pv2', 'wf-hc-tps',
-      ]);
-      expect(Array.from(grid.children).find((child) => child.className === 'wf-hc-k'))
-        .toHaveTextContent('Best');
-    });
-
-    it('draws the label line in the below-gate text state too, inside the same wrapper', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(4, null, null, null) })] });
-      const row = screen.getByTestId('wf-heat-spread-row');
-      expect(screen.getByTestId('wf-heat-spread-label')).toHaveTextContent('Spread(within 45m)');
-      expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('1/4 rated');
-      expect(screen.getByTestId('wf-heat-spread-value').parentElement).toBe(row);
-      expect(screen.getByTestId('wf-heat-spread-value')).toContainElement(screen.getByTestId('wf-heat-spread-note'));
-    });
-  });
-
-  describe('the qualifier — which pool the bars were counted over', () => {
-    it.each([
-      [45, '(within 45m)'],
-      [90, '(within 1h30)'],
-      [150, '(within 2h30)'],
-    ])('names the %i-minute tier as %s when every drive in the pool is measured', async (reachLimitMinutes, text) => {
-      await renderStrip({ cards: [ratedCard({ reachLimitMinutes, pool: pool(3, 3, 3, 3, 5, 5) })] });
-      expect(screen.getByTestId('wf-heat-spread-qualifier').textContent).toBe(text);
-      // Parenthesised in the markup, so what a text assertion reads is what a sighted reader sees,
-      // and the label reads as the two lines the design stacks: the word, then its pool.
-      expect(screen.getByTestId('wf-heat-spread-label')).toHaveTextContent(`Spread${text}`);
-    });
-
-    it('says "(any drive)" under Any — a claim of no gate, so it needs no measured drive', async () => {
-      await renderStrip({
-        cards: [ratedCard({ reachLimitMinutes: null, pool: pool(3, 3, 3, 3, 5, 5) })],
-      });
-      expect(screen.getByTestId('wf-heat-spread-qualifier').textContent).toBe('(any drive)');
-    });
-
-    it('says "(any drive)" under Any even when no drive in the pool is measured', async () => {
-      // §4 #4: "(any drive)" is kept for every reader — it names no gate, so the unmeasured pool
-      // that silences a finite tier cannot make it false.
-      await renderStrip({
-        cards: [ratedCard({
-          reachLimitMinutes: null,
-          reachMeasured: false,
-          pool: pool(3, 3, 3, 3, 5, 5).map((s) => ({ ...s, driveMinutes: null })),
-        })],
-      });
-      expect(screen.getByTestId('wf-heat-spread-qualifier').textContent).toBe('(any drive)');
-    });
-
-    /**
-     * ⚠️ The pair a `card.reachMeasured` implementation fails. `reachMeasured` is true as soon as
-     * ANY spot in the window has a drive, so a pool holding one unknown drive would wear
-     * "(within 45m)" over bars that also count the place it never measured — and contradict its
-     * own tooltip, which reads the pool-wide predicate. An unknown drive passes every tier.
-     */
-    const poolWithFirstDrive = (driveMinutes) => pool(3, 3, 3, 3, 5, 5)
-      .map((spot, index) => (index === 0 ? { ...spot, driveMinutes } : spot));
-
-    it('draws NO qualifier element on a 45-minute pool holding one unmeasured drive, though reachMeasured is true', async () => {
-      await renderStrip({
-        cards: [ratedCard({ reachMeasured: true, pool: poolWithFirstDrive(null) })],
-      });
-      expect(screen.queryByTestId('wf-heat-spread-qualifier')).toBeNull();
-      expect(screen.getByTestId('wf-heat-spread-label').textContent).toBe('Spread');
-      // The tooltip agrees: it too declines to claim reach for that pool.
-      expect(hist().getAttribute('title')).toMatch(/^6 locations — /);
-    });
-
-    it('draws it on the same pool once every drive is measured', async () => {
-      await renderStrip({
-        cards: [ratedCard({ reachMeasured: true, pool: poolWithFirstDrive(35) })],
-      });
-      expect(screen.getByTestId('wf-heat-spread-qualifier').textContent).toBe('(within 45m)');
-      expect(hist().getAttribute('title')).toMatch(/^6 locations within reach — /);
-    });
-
-    it('stays silent for an unresolved lens (undefined is not Any)', async () => {
-      await renderStrip({ cards: [ratedCard({ reachLimitMinutes: undefined, pool: pool(3, 3, 3, 3, 5, 5) })] });
-      expect(screen.queryByTestId('wf-heat-spread-qualifier')).toBeNull();
-    });
-
-    it('labels an EMPTY pool by the same rule: the tier when a drive was measured, silence when none was', async () => {
-      await renderStrip({ cards: [stripCard({ reachLimitMinutes: 45, reachMeasured: true, pool: [] })] });
-      expect(screen.getByTestId('wf-heat-spread-qualifier').textContent).toBe('(within 45m)');
-      cleanup();
-      await renderStrip({ cards: [stripCard({ reachLimitMinutes: 45, reachMeasured: false, pool: [] })] });
-      expect(screen.queryByTestId('wf-heat-spread-qualifier')).toBeNull();
-    });
-  });
-
-  describe('the counts under the bars', () => {
-    it('prints each band\'s count in the column of its own bar', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(3, 3, 3, 3, 5, 5) })] });
-      expect(countsByStar()).toEqual({ 1: '0', 2: '0', 3: '4', 4: '0', 5: '2' });
-      screen.getAllByTestId('wf-heat-spread-bar').forEach((bar) => {
-        const star = bar.getAttribute('data-star');
-        const count = screen.getAllByTestId('wf-heat-spread-count')
-          .find((el) => el.getAttribute('data-star') === star);
-        expect(bar.parentElement).toBe(count.parentElement);
-        expect(bar.parentElement).toHaveClass('wf-hc-hb');
-      });
-    });
-
-    it('marks the zero-count columns — and only those — for the quieter weight', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(3, 3, 3, 3, 5, 5) })] });
-      const zeroStars = screen.getAllByTestId('wf-heat-spread-count')
-        .filter((el) => el.parentElement.classList.contains('wf-hc-hb-zero'))
-        .map((el) => el.getAttribute('data-star'));
-      expect(zeroStars).toEqual(['1', '2', '4']);
-    });
-
-    it('prints the unrated remainder under the hatched bar, in a column that carries the wider gap', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null) })] });
-      const count = screen.getByTestId('wf-heat-spread-count-unrated');
-      const bar = screen.getByTestId('wf-heat-spread-bar-unrated');
-      expect(count.textContent).toBe('2');
-      expect(bar.parentElement).toBe(count.parentElement);
-      // The COLUMN, not the bar: inside a fixed-width column the bar's own margin would be spent in
-      // the column and the hatched bar would lose the one spacing cue that marks it as another kind.
-      expect(count.parentElement).toHaveClass('wf-hc-hb', 'wf-hc-hb-unrated');
-      expect(bar).not.toHaveClass('wf-hc-hb-unrated');
-      expect(count.parentElement).not.toHaveClass('wf-hc-hb-zero');
-      // To the LEFT of the five bands, as before.
-      expect(hist().firstElementChild).toBe(count.parentElement);
-    });
-
-    it('prints thousands compactly: 1,200 in one band reads "1.2k"', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: many(1200, 3) })] });
-      expect(countsByStar()[3]).toBe('1.2k');
-    });
-
-    it('sizes the columns for the card\'s longest count: 9px for single digits, 15.6px at 999, 17px at 1.2k', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5) })] });
-      expect(hist().style.getPropertyValue('--cw')).toBe('9px');
-      cleanup();
-      await renderStrip({ cards: [ratedCard({ pool: many(999, 3) })] });
-      expect(hist().style.getPropertyValue('--cw')).toBe('15.6px');
-      cleanup();
-      await renderStrip({ cards: [ratedCard({ pool: many(1200, 3) })] });
-      expect(hist().style.getPropertyValue('--cw')).toBe('17px');
-    });
-
-    it('drops to the small count type only when some count is four characters', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5) })] });
-      expect(hist()).not.toHaveClass('sm');
-      cleanup();
-      await renderStrip({ cards: [ratedCard({ pool: many(999, 3) })] });
-      expect(hist()).not.toHaveClass('sm');
-      cleanup();
-      await renderStrip({ cards: [ratedCard({ pool: many(1200, 3) })] });
-      expect(hist()).toHaveClass('sm');
-    });
-
-    it('prints a thousand-plus remainder compactly too, and sizes the columns and the type for it', async () => {
-      // The hatched count goes through the same formatter as the bands: 1,100 unrated is "1.1k" in a
-      // column sized for four characters, not a raw "1100" overflowing one sized for three. Rated
-      // 1,100 of 2,200 is exactly half, which clears the gate's inclusive coverage boundary.
-      const rated = Array.from({ length: 1100 }, () => 3);
-      const unrated = Array.from({ length: 1100 }, () => null);
-      await renderStrip({ cards: [ratedCard({ pool: pool(...rated, ...unrated) })] });
-      expect(screen.getByTestId('wf-heat-spread-count-unrated').textContent).toBe('1.1k');
-      expect(hist().style.getPropertyValue('--cw')).toBe('17px');
-      expect(hist()).toHaveClass('sm');
-    });
-
-    it('lets the hatched bar\'s count size the columns: 200 unrated beside 40-a-band is three characters', async () => {
-      // Forty rated in each of the five bands (two characters) and 200 unrated (three): the
-      // remainder is the card's longest count, and sizing the columns without it would clip it.
-      // Rated 200 of 400 — exactly half, which clears the gate's inclusive coverage boundary.
-      const bands = [1, 2, 3, 4, 5].flatMap((star) => Array.from({ length: 40 }, () => star));
-      const unrated = Array.from({ length: 200 }, () => null);
-      await renderStrip({ cards: [ratedCard({ pool: pool(...bands, ...unrated) })] });
-      expect(screen.getByTestId('wf-heat-spread-count-unrated').textContent).toBe('200');
-      expect(countsByStar()[3]).toBe('40');
-      expect(hist().style.getPropertyValue('--cw')).toBe('15.6px');
-    });
-
-    describe('one column width across the whole strip', () => {
-      const SUNRISE_KEY = `${TODAY}:SUNRISE`;
-      const hists = () => screen.getAllByTestId('wf-heat-spread');
-      const widths = () => hists().map((el) => el.style.getPropertyValue('--cw'));
-
-      it('draws a 91 card and a 125 card at the same 15.6px, so neighbouring wells line up', async () => {
-        await renderStrip({
-          cards: [
-            ratedCard({ key: SUNRISE_KEY, targetType: 'SUNRISE', pool: many(91, 3) }),
-            ratedCard({ pool: many(125, 3) }),
-          ],
-        });
-        expect(widths()).toEqual(['15.6px', '15.6px']);
-      });
-
-      it('lets one four-character count widen and shrink the type on every card', async () => {
-        await renderStrip({
-          cards: [
-            ratedCard({ key: SUNRISE_KEY, targetType: 'SUNRISE', pool: pool(5, 5, 5, 5, 5) }),
-            ratedCard({ pool: many(1200, 3) }),
-          ],
-        });
-        expect(widths()).toEqual(['17px', '17px']);
-        hists().forEach((el) => expect(el).toHaveClass('sm'));
-      });
-
-      it('is not widened by a below-gate card, which draws no bars', async () => {
-        // 120 rated 3★ in a pool of 1,120: below the gate's half-rated coverage, so it prints text even
-        // though its band count ("120", three characters) would have widened the strip if counted.
-        await renderStrip({
-          cards: [
-            ratedCard({ key: SUNRISE_KEY, targetType: 'SUNRISE', pool: pool(5, 5, 5, 5, 5) }),
-            ratedCard({ pool: pool(...Array.from({ length: 120 }, () => 3), ...Array.from({ length: 1000 }, () => null)) }),
-          ],
-        });
-        const [drawn, text] = hists();
-        expect(drawn.style.getPropertyValue('--cw')).toBe('9px');
-        expect(drawn).not.toHaveClass('sm');
-        expect(text).not.toHaveAttribute('style');
-      });
-    });
-
-    it('prints no counts, no column width and no small type in the below-gate text state', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(4, null, null, null) })] });
-      expect(screen.queryByTestId('wf-heat-spread-count')).toBeNull();
-      expect(screen.queryByTestId('wf-heat-spread-count-unrated')).toBeNull();
-      expect(hist()).not.toHaveAttribute('style');
-      expect(hist()).not.toHaveClass('sm');
-    });
-  });
-
-  describe('the sentence — the grid is aria-hidden, so the pool and the counts are spoken', () => {
-    it('names the tier in the lens bar\'s own long form, not the compact "45m" a reader would hear as a letter', async () => {
-      await renderStrip({ cards: [ratedCard({ reachLimitMinutes: 90, pool: pool(5, 5, 5, 5, 5) })] });
-      expect(sentence()).toBe(
-        'Open Tonight Sunset on the map, 21:11, Worth it, 5 locations within 1h 30min, 5 at 5 stars, best Spot 1, 5 stars, Northumberland & Tyneside, 40 min, leave 20:11',
-      );
-    });
-
-    it('says "any drive" under Any with measured drives — never "within reach"', async () => {
-      await renderStrip({ cards: [ratedCard({ reachLimitMinutes: null, pool: pool(5, 5, 5, 5, 5) })] });
-      expect(sentence()).toBe(
-        'Open Tonight Sunset on the map, 21:11, Worth it, 5 locations, any drive, 5 at 5 stars, best Spot 1, 5 stars, Northumberland & Tyneside, 40 min, leave 20:11',
-      );
-      expect(sentence()).not.toContain('within reach');
-    });
-
-    it('voices only the non-zero bands, highest first, "star" in the singular for one', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(1, 3, 3, 3, 3, 5, 5) })] });
-      expect(sentence()).toContain('7 locations within 45 min, 2 at 5 stars, 4 at 3 stars, 1 at 1 star, best');
-      expect(sentence()).not.toMatch(/\b0 at\b/);
-    });
-
-    it('places the band counts before the unrated remainder', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 3, 3, 3, null, null) })] });
-      expect(sentence()).toContain('7 locations within 45 min, 2 at 5 stars, 3 at 3 stars, 2 not yet rated, best');
-    });
-
-    it('speaks no band counts below the gate — only the pool clause moves, and "1/4" is still never voiced', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(4, null, null, null) })] });
-      expect(sentence()).toBe(
-        'Open Tonight Sunset on the map, 21:11, Worth it, 4 locations within 45 min, 1 of 4 rated, best Spot 1, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11',
-      );
-      expect(sentence()).not.toMatch(/\bat \d stars?\b/);
-    });
-
-    it('voices the tier on an EMPTY pool — and keeps the Best row\'s own words beside it, in that order', async () => {
-      // The visible label reads "(within 45m)" over an empty well, so the sentence says so too
-      // (the empty-pool path used to short-circuit to silence). The Best clause STAYS: the
-      // sentence carries the visible best-reach words verbatim (SC 2.5.3), and "no locations
-      // within 45 min" is not those words.
-      await renderStrip({ cards: [stripCard({ reachLimitMinutes: 45, reachMeasured: true, pool: [] })] });
-      expect(sentence()).toBe(
-        'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach',
-      );
-    });
-
-    it('voices "no locations, any drive" on an empty pool under Any, with the unmeasured Best words', async () => {
-      await renderStrip({ cards: [stripCard({ reachLimitMinutes: null, reachMeasured: false, pool: [] })] });
-      expect(sentence()).toBe('Open Tonight Sunset on the map, 21:11, Worth it, no locations, any drive, best, nothing to show');
-    });
-
-    it('leaves an empty pool with no measured drive exactly as it was: no pool clause, "nothing to show"', async () => {
-      await renderStrip({ cards: [stripCard({ reachLimitMinutes: 45, reachMeasured: false, pool: [] })] });
-      expect(sentence()).toBe('Open Tonight Sunset on the map, 21:11, Worth it, best, nothing to show');
-    });
-
-    it('keeps the tooltip\'s own words — "within reach" — beside the label that names the tier', async () => {
-      await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5) })] });
-      expect(hist()).toHaveAttribute(
-        'title', '5 locations within reach — 5 at 5★, 0 at 4★, 0 at 3★, 0 at 2★, 0 at 1★',
-      );
-      cleanup();
-      await renderStrip({ cards: [stripCard({ reachLimitMinutes: 45, reachMeasured: true, pool: [] })] });
-      expect(hist()).toHaveAttribute('title', 'Nothing within reach for this one.');
-    });
-  });
-});
-
 describe('WindowFirstHeatStrip — the best you could actually reach', () => {
-  it('names the pool head and prints its rating in the ramp colour', async () => {
+  it('names the pool head and prints no rating chip: the star is the map\'s, and the name says it aloud', async () => {
     await renderStrip({ cards: [ratedCard()] });
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
-    expect(screen.getByTestId('wf-heat-best-rating')).toHaveTextContent('4★');
+    expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
+    expect(screen.getByRole('button', { name: /best Bamburgh Beach, 4 stars/ })).toBeInTheDocument();
   });
 
   it('carries region, drive and leave-by in the title, and only the parts it has', async () => {
@@ -1312,7 +685,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
         'Northumberland & Tyneside · 40 min · leave 20:11 · high water — the water it wants',
       );
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 1 location within 45 min, 1 of 1 rated, best Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, high water, right here',
       })).toBeInTheDocument();
     });
@@ -1329,7 +702,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(glyph).toHaveAttribute('data-wide', 'true');
       expect(glyph.querySelector('path[data-letter]')).toHaveAttribute('data-letter', 'M');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 1 location within 45 min, 1 of 1 rated, best Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11, mid tide, right here',
       })).toBeInTheDocument();
     });
@@ -1356,7 +729,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       expect(screen.getByTestId('wf-heat-best'))
         .toHaveAttribute('title', 'Northumberland & Tyneside · 40 min · leave 20:11');
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 1 location within 45 min, 1 of 1 rated, best Bamburgh Beach, 4 stars, '
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11',
       })).toBeInTheDocument();
     });
@@ -1536,7 +909,7 @@ describe('WindowFirstHeatStrip — topics on the card', () => {
         hotTopics: [LUNAR_ECLIPSE_TOPIC],
       });
       expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 1 location within 45 min, 1 of 1 rated, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
+        name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, Northumberland & Tyneside, 40 min, leave 20:11, Lunar eclipse at 05:13',
       })).toBeInTheDocument();
     });
   });
@@ -1603,271 +976,6 @@ describe('WindowFirstHeatStrip — topics on the card', () => {
    * client-derived mark rather than a served badge, so it is asserted here rather than as a member
    * of {@code facts.topics}.
    */
-  describe('the tide chip', () => {
-    it('renders nothing when the window is below the gate', async () => {
-      await renderStrip({
-        cards: [ratedCard({ tideFit: { coastal: 4, matched: 2, live: false, meanQuality: null } })],
-      });
-      expect(screen.queryByTestId('wf-heat-tide-chip')).toBeNull();
-    });
-
-    it('renders nothing when the card carries no tide fit at all', async () => {
-      await renderStrip({ cards: [ratedCard()] });
-      expect(screen.queryByTestId('wf-heat-tide-chip')).toBeNull();
-    });
-
-    it('names the matched count and the served window state in its tooltip when live', async () => {
-      await renderStrip({
-        cards: [ratedCard({
-          tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.8 },
-          tide: { state: 'MID', direction: 'FALLING' },
-          reachMeasured: true,
-        })],
-      });
-      const chip = screen.getByTestId('wf-heat-tide-chip');
-      expect(chip).toHaveTextContent('9 on tide');
-      expect(chip).not.toHaveAttribute('data-best');
-      expect(chip).toHaveAttribute(
-        'title',
-        '9 of 14 coastal locations in reach get the water they want — mid tide, falling',
-      );
-    });
-
-    it('drops "in reach" from the tooltip when the reach axis could not have acted', async () => {
-      await renderStrip({
-        cards: [ratedCard({
-          tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.8 },
-          tide: { state: 'HIGH', direction: 'RISING' },
-          reachMeasured: false,
-        })],
-      });
-      const title = screen.getByTestId('wf-heat-tide-chip').getAttribute('title');
-      expect(title).not.toContain('in reach');
-      expect(title).toContain('9 of 14 coastal locations get the water they want');
-    });
-
-    it('carries no emphasis and no run clause when it is the only live window', async () => {
-      await renderStrip({
-        cards: [ratedCard({
-          tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.8 },
-          tide: { state: 'HIGH', direction: 'RISING' },
-        })],
-      });
-      const chip = screen.getByTestId('wf-heat-tide-chip');
-      expect(chip).not.toHaveAttribute('data-best');
-      expect(chip).not.toHaveTextContent('best of');
-      const title = chip.getAttribute('title');
-      expect(title).not.toContain('windows in this run are live');
-      expect(title).not.toContain('the most of any of them');
-    });
-
-    it('emphasises only the run\'s ranked best when more than one window is live', async () => {
-      const lowerQuality = ratedCard({
-        key: `${TODAY}:SUNSET`,
-        tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.3 },
-        tide: { state: 'HIGH', direction: 'RISING' },
-      });
-      const higherQuality = ratedCard({
-        key: '2026-08-05:SUNRISE',
-        date: '2026-08-05',
-        targetType: 'SUNRISE',
-        sunrise: true,
-        dow: 'Wed',
-        label: 'Tomorrow sunrise',
-        time: '05:20',
-        tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.9 },
-        tide: { state: 'HIGH', direction: 'RISING' },
-      });
-      await renderStrip({ cards: [lowerQuality, higherQuality] });
-      const chips = screen.getAllByTestId('wf-heat-tide-chip');
-      expect(chips).toHaveLength(2);
-      const emphasised = chips.filter((c) => c.hasAttribute('data-best'));
-      expect(emphasised).toHaveLength(1);
-      expect(emphasised[0]).toHaveTextContent('best of 2');
-      expect(emphasised[0].getAttribute('title')).toContain('2 windows in this run are live');
-      expect(emphasised[0].getAttribute('title')).toContain('the most of any of them');
-      // The non-winning window states only its own count — already the comparison.
-      const other = chips.find((c) => c !== emphasised[0]);
-      expect(other).toHaveTextContent('9 on tide');
-      expect(other).not.toHaveTextContent('best of');
-      expect(other.getAttribute('title')).toContain('2 windows in this run are live');
-      expect(other.getAttribute('title')).not.toContain('the most of any of them');
-    });
-
-    it('adds its own clause to the accessible name, and only when live', async () => {
-      await renderStrip({
-        cards: [ratedCard({
-          key: `${TODAY}:SUNSET`,
-          pool: [poolSpot()],
-          tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.8 },
-          tide: { state: 'HIGH', direction: 'RISING' },
-        })],
-      });
-      expect(screen.getByRole('button', {
-        name: 'Open Tonight Sunset on the map, 21:11, Worth it, 1 location within 45 min, 1 of 1 rated, best Bamburgh Beach, 4 stars, '
-          + 'Northumberland & Tyneside, 40 min, leave 20:11, 9 on tide',
-      })).toBeInTheDocument();
-    });
-
-    it('says "9 on tide, best of 3" in the accessible name of the run\'s best live card', async () => {
-      const a = ratedCard({
-        key: `${TODAY}:SUNSET`,
-        tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.3 },
-        tide: { state: 'HIGH', direction: 'RISING' },
-      });
-      const b = ratedCard({
-        key: '2026-08-05:SUNRISE',
-        date: '2026-08-05',
-        targetType: 'SUNRISE',
-        sunrise: true,
-        dow: 'Wed',
-        label: 'Tomorrow sunrise',
-        time: '05:20',
-        tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.6 },
-        tide: { state: 'HIGH', direction: 'RISING' },
-      });
-      const c = ratedCard({
-        key: '2026-08-06:SUNRISE',
-        date: '2026-08-06',
-        targetType: 'SUNRISE',
-        sunrise: true,
-        dow: 'Thu',
-        label: 'Thursday sunrise',
-        time: '05:22',
-        tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.9 },
-        tide: { state: 'HIGH', direction: 'RISING' },
-      });
-      await renderStrip({ cards: [a, b, c] });
-      // Through the real accessible-name algorithm (`getByRole`'s own route via `aria-labelledby`),
-      // not `textContent` — the visible chip's own DOM has no comma between its two text runs, so a
-      // `textContent` match would prove less than it claims to.
-      expect(screen.getByRole('button', { name: /Thursday sunrise.*9 on tide, best of 3/ }))
-        .toBeInTheDocument();
-    });
-
-    it('never renders the timing phrase "on the light" anywhere on the card', async () => {
-      await renderStrip({
-        cards: [ratedCard({
-          pool: [poolSpot({ tideState: 'HIGH', tideAligned: true, tideQuality: 0.9 })],
-          tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.8 },
-          tide: { state: 'HIGH', direction: 'RISING' },
-        })],
-      });
-      expect(document.body.innerHTML).not.toContain('on the light');
-    });
-
-    it('places no sr-only element inside the aria-hidden value grid — only the one hidden sentence', async () => {
-      await renderStrip({
-        cards: [ratedCard({
-          pool: [poolSpot({ tideState: 'HIGH', tideAligned: true, tideQuality: 0.9 })],
-          tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.8 },
-          tide: { state: 'HIGH', direction: 'RISING' },
-        })],
-      });
-      const grid = screen.getByTestId('wf-heat-value-grid');
-      expect(grid.querySelector('.sr-only')).toBeNull();
-    });
-  });
-});
-
-describe('WindowFirstHeatStrip — the tide chip\'s gate across a six-card fixture (tide-plan-card-plan.md §7 checks 1 and 2)', () => {
-  const SIX = [
-    stripCard({
-      key: `${TODAY}:SUNRISE`, targetType: 'SUNRISE', sunrise: true, label: 'Today sunrise', time: '05:49',
-      tideFit: { coastal: 14, matched: 2, live: false, meanQuality: null },
-    }),
-    stripCard({
-      key: `${TODAY}:SUNSET`, targetType: 'SUNSET', label: 'Tonight Sunset', time: '21:11',
-      tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.3 },
-      tide: { state: 'HIGH', direction: 'RISING' },
-    }),
-    stripCard({
-      key: '2026-08-05:SUNRISE', date: '2026-08-05', targetType: 'SUNRISE', sunrise: true, dow: 'Wed',
-      label: 'Tomorrow sunrise', time: '05:51',
-      tideFit: { coastal: 14, matched: 1, live: false, meanQuality: null },
-    }),
-    stripCard({
-      key: '2026-08-05:SUNSET', date: '2026-08-05', targetType: 'SUNSET', dow: 'Wed',
-      label: 'Tomorrow sunset', time: '21:09',
-      tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.6 },
-      tide: { state: 'HIGH', direction: 'RISING' },
-    }),
-    stripCard({
-      key: '2026-08-06:SUNRISE', date: '2026-08-06', targetType: 'SUNRISE', sunrise: true, dow: 'Thu',
-      label: 'Thursday sunrise', time: '05:53',
-      tideFit: { coastal: 14, matched: 0, live: false, meanQuality: null },
-    }),
-    stripCard({
-      key: '2026-08-06:SUNSET', date: '2026-08-06', targetType: 'SUNSET', dow: 'Thu',
-      label: 'Thursday sunset', time: '21:07',
-      tideFit: { coastal: 14, matched: 9, live: true, meanQuality: 0.9 },
-      tide: { state: 'HIGH', direction: 'RISING' },
-    }),
-  ];
-
-  it('renders a chip count equal to the gate count — the spec\'s own 3-of-6 shape (§7 check 1)', async () => {
-    await renderStrip({ cards: SIX });
-    expect(screen.getAllByTestId('wf-heat-tide-chip')).toHaveLength(3);
-  });
-
-  it('emphasises exactly one of the three live chips (§7 check 2)', async () => {
-    await renderStrip({ cards: SIX });
-    const best = screen.getAllByTestId('wf-heat-tide-chip').filter((c) => c.hasAttribute('data-best'));
-    expect(best).toHaveLength(1);
-    expect(best[0]).toHaveTextContent('best of 3');
-  });
-});
-
-describe('WindowFirstHeatStrip — the tide chip and glyph leave scoring untouched (tide-plan-card-plan.md §7 check 5)', () => {
-  /**
-   * Identical ratings and pool either way — only the tide facts differ, and they differ enough to
-   * put BOTH marks on screen in the `matches` fixture and neither in the miss one: `coastal: 14,
-   * matched: 9` genuinely clears the live gate (`>= 4` coastal, `>= max(3, ceil(coastal*0.5))`
-   * matched), rather than a `coastal` too small for the gate to ever fire regardless of `matches` —
-   * the fixture found NOT to exercise the chip at all by adversarial review's first cut.
-   */
-  function fixture(matches) {
-    return ratedCard({
-      // Five rated, clearing the minimum-sample gate, so `wf-heat-spread-bar` actually renders —
-      // below the gate the row draws text instead and this test's own `getAllByTestId` would throw.
-      // The three added spots carry no tide fields at all (inland, no bearing on the chip/glyph
-      // this test is about) and are identical between the `matches`/`!matches` fixtures, so they
-      // add nothing for the byte-identical comparison to catch a difference in.
-      pool: [
-        poolSpot({ tideState: matches ? 'HIGH' : 'LOW', tideAligned: matches, tideQuality: matches ? 0.9 : null }),
-        poolSpot({
-          locationId: 2, locationName: 'Blyth', rating: 2,
-          tideState: matches ? 'HIGH' : 'LOW', tideAligned: matches, tideQuality: matches ? 0.8 : null,
-        }),
-        poolSpot({ locationId: 3, locationName: 'Alnmouth', rating: 3 }),
-        poolSpot({ locationId: 4, locationName: 'Amble', rating: 3 }),
-        poolSpot({ locationId: 5, locationName: 'Seahouses', rating: 5 }),
-      ],
-      tideFit: matches
-        ? { coastal: 14, matched: 9, live: true, meanQuality: 0.85 }
-        : { coastal: 14, matched: 0, live: false, meanQuality: null },
-      tide: { state: 'HIGH', direction: 'RISING' },
-    });
-  }
-
-  it('keeps the verdict word, the histogram bars and the star chip byte-identical whether the water matches or misses', async () => {
-    await renderStrip({ cards: [fixture(true)] });
-    // Both new marks are genuinely ON here — otherwise this test would prove nothing about them.
-    expect(screen.getByTestId('wf-heat-tide-chip')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-heat-best-tide')).toBeInTheDocument();
-    const verdict = screen.getByTestId('wf-heat-verdict').textContent;
-    const bars = screen.getAllByTestId('wf-heat-spread-bar').map((b) => b.getAttribute('style'));
-    const star = screen.getByTestId('wf-heat-best-rating').textContent;
-
-    cleanup();
-    await renderStrip({ cards: [fixture(false)] });
-    // And genuinely OFF here.
-    expect(screen.queryByTestId('wf-heat-tide-chip')).toBeNull();
-    expect(screen.queryByTestId('wf-heat-best-tide')).toBeNull();
-    expect(screen.getByTestId('wf-heat-verdict').textContent).toBe(verdict);
-    expect(screen.getAllByTestId('wf-heat-spread-bar').map((b) => b.getAttribute('style'))).toEqual(bars);
-    expect(screen.getByTestId('wf-heat-best-rating').textContent).toBe(star);
-  });
 });
 
 describe('WindowFirstHeatStrip — the grid it lays out', () => {
@@ -1930,8 +1038,9 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
 
   it('says why this morning is missing, and why the last evening is', async () => {
     await renderStrip({ cards: WEEK });
+    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise · , gone');
     expect(screen.getAllByTestId('wf-heat-empty').map((e) => e.textContent))
-      .toEqual(['this morning has gone', 'past the end of the forecast']);
+      .toEqual(['past the end of the forecast']);
   });
 
   it('renders a mid-span hole as a dashed cell with NO words', async () => {
@@ -1946,7 +1055,8 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
       ],
     });
     const holes = screen.getAllByTestId('wf-heat-empty');
-    expect(holes.map((e) => e.textContent)).toEqual(['this morning has gone', '']);
+    expect(screen.getByTestId('wf-heat-gone')).toBeInTheDocument();
+    expect(holes.map((e) => e.textContent)).toEqual(['']);
   });
 
   it('marks a day holding one window as solo', async () => {
@@ -1966,8 +1076,9 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
   it('phone: renders the empty cells with their desktop copy beside the lone cards', async () => {
     useIsMobile.mockReturnValue(true);
     await renderStrip({ cards: WEEK });
+    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise · , gone');
     expect(screen.getAllByTestId('wf-heat-empty').map((e) => e.textContent))
-      .toEqual(['this morning has gone', 'past the end of the forecast']);
+      .toEqual(['past the end of the forecast']);
     useIsMobile.mockReturnValue(false);
   });
 });
@@ -2096,7 +1207,7 @@ describe('WindowFirstHeatStrip — the movement channel', () => {
     const name = screen.getByTestId('wf-heat-card').textContent;
     expect(name).not.toContain('up 0.6');
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach',
     })).toBeInTheDocument();
   });
 
@@ -2185,12 +1296,12 @@ describe('WindowFirstHeatStrip — the movement channel', () => {
    * same `generatedAt`. The no-movement form also drops the verb — "Changed at the last forecast run"
    * over an empty list would assert a movement the same element has just declined to name.
    */
-  it('states the run age on its own when nothing moved, rather than losing it with the line', async () => {
+  it('prints no bare run-age line when nothing moved: the age is the This week ? panel\'s note (strip-back-plan.md SB1)', async () => {
     await renderStrip({ runAge: '52m ago', cards: [moved(0), moved(0)] });
 
-    const line = screen.getByTestId('wf-heat-runage');
-    expect(line).toHaveTextContent('Last forecast run 52m ago');
-    expect(line.textContent).not.toMatch(/moved/i);
+    expect(screen.queryByTestId('wf-heat-runage')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-change')).toBeNull();
+    expect(screen.getByTestId('wf-heat-strip')).not.toHaveTextContent(/forecast run/i);
   });
 
   it('⚠️ never draws both age forms at once', async () => {
@@ -2300,9 +1411,9 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
     // when there are no bars) but OMITS `spreadRowState`'s own "none rated yet" text: the window is
     // ALSO `notScored`, so "not scored" (already in the sentence) and "none rated yet" would be one
     // fact said twice.
-    expect(screen.getByRole('button', { name: 'Open Saturday sunrise on the map, 05:49, Poor, not scored, 1 location within 45 min' }))
+    expect(screen.getByRole('button', { name: 'Open Saturday sunrise on the map, 05:49, Poor, not scored' }))
       .toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Poor, no locations within 45 min, best, nothing in reach' }))
+    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Poor, best, nothing in reach' }))
       .toBeInTheDocument();
   });
 
@@ -2328,23 +1439,18 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
     // while its name said only "not scored". Two different claims; the reader who cannot see the
     // face was told the wrong one.
     await renderStrip({ cards: [BOTH[1]] });
-    expect(screen.getByRole('button', { name: 'Open Saturday sunrise on the map, 05:49, Poor, not scored, no locations within 45 min, best, nothing in reach' }))
+    expect(screen.getByRole('button', { name: 'Open Saturday sunrise on the map, 05:49, Poor, not scored, best, nothing in reach' }))
       .toBeInTheDocument();
   });
 
-  it('names the three grounds in the footer, always — and no longer says "unshaded"', async () => {
-    // Thin-sample F2: the old conditional "unshaded — not scored" note is replaced by two standing
-    // swatches (hatch = not rated yet, plain = no places), which hold with or without a hatched plate.
+  it('draws no key line under the cards: the key lives behind the This week ? (strip-back-plan.md SB1)', async () => {
     await renderStrip({ cards: BOTH });
     const foot = screen.getByTestId('wf-heat-foot');
-    expect(foot).not.toHaveTextContent('unshaded');
-    expect(screen.getByTestId('wf-heat-key-hatch')).toHaveTextContent('not rated yet');
-    expect(screen.getByTestId('wf-heat-key-plain')).toHaveTextContent('no places');
-
-    cleanup();
-    await renderStrip({ cards: [SCORED] });
-    expect(screen.getByTestId('wf-heat-key-hatch')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-heat-key-plain')).toBeInTheDocument();
+    expect(foot).toBeEmptyDOMElement();
+    expect(foot).not.toHaveTextContent(/unshaded|not rated yet|no places|poor → worth it|hazier/);
+    ['wf-heat-key-hatch', 'wf-heat-key-plain', 'wf-heat-key-standdown', 'wf-heat-legbar'].forEach((id) => {
+      expect(screen.queryByTestId(id)).toBeNull();
+    });
   });
 
   describe('the per-place "not rated yet" layer (thin-sample F2)', () => {
@@ -2511,37 +1617,24 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
       });
       const UNRATED_HERE = [{ id: 9, name: 'Alnmouth', lat: 55.4, lng: -1.6, rid: 'R', r: [0] }];
 
-      it('says "stood down" in the Spread note and tooltip and "stood down by the weather" in Best when every place stood', async () => {
+      it('says "stood down by the weather" in Best when every place stood', async () => {
         const card = POOLED();
         await renderStrip({ cards: [card], stoodSets: new Map([[card.key, STOOD]]) });
-        expect(screen.getByTestId('wf-heat-spread-note')).toHaveTextContent(/^stood down$/);
-        expect(screen.getByTestId('wf-heat-spread'))
-          .toHaveAttribute('title', '1 location within reach — stood down by the weather.');
         expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^stood down by the weather$/);
+        expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
         // The spoken name is exactly today's: the new visible words are substrings of it.
         expect(cardName()).toContain('stood down by the weather — no place rated');
         expect(cardName()).not.toContain('not scored');
         expect(cardName()).not.toContain('best, not scored yet');
       });
 
-      it('appends the no-route count to the stood-down tooltip too', async () => {
-        const card = POOLED({ reachUnroutableCount: 2, reachOriginName: 'Keswick' });
-        await renderStrip({ cards: [card], stoodSets: new Map([[card.key, STOOD]]) });
-        expect(screen.getByTestId('wf-heat-spread')).toHaveAttribute(
-          'title', '1 location within reach — stood down by the weather. · 2 places have no route from Keswick',
-        );
-      });
-
-      it('keeps "none rated yet" in the Spread note and says "some places stood down" in Best while unrated places remain', async () => {
+      it('says "some places stood down" in Best while unrated places remain', async () => {
         const card = POOLED();
         await renderStrip({
           cards: [card],
           stoodSets: new Map([[card.key, STOOD]]),
           unratedSets: new Map([[card.key, UNRATED_HERE]]),
         });
-        expect(screen.getByTestId('wf-heat-spread-note')).toHaveTextContent('none rated yet');
-        expect(screen.getByTestId('wf-heat-spread'))
-          .toHaveAttribute('title', '1 location within reach — none rated yet.');
         expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some places stood down$/);
         expect(cardName()).toContain('some places stood down by the weather — none rated yet');
       });
@@ -2549,7 +1642,6 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
       it('changes nothing where no ground stood down', async () => {
         const card = POOLED();
         await renderStrip({ cards: [card] });
-        expect(screen.getByTestId('wf-heat-spread-note')).toHaveTextContent('none rated yet');
         expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('not scored yet');
       });
 
@@ -2559,12 +1651,11 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
         expect(screen.getByTestId('wf-heat-best')).not.toHaveTextContent('stood down');
       });
 
-      it('leaves a rated window\'s rows alone when places stood down beside the rated ones', async () => {
+      it('leaves a rated window\'s place line alone when places stood down beside the rated ones', async () => {
         const card = ratedCard();
         await renderStrip({ cards: [card], stoodSets: new Map([[card.key, STOOD]]) });
         expect(screen.getByTestId('wf-heat-best')).not.toHaveTextContent('stood down');
-        expect(screen.getByTestId('wf-heat-best-rating')).toHaveTextContent('4★');
-        expect(screen.getByTestId('wf-heat-spread-note')).toHaveTextContent('1/1 rated');
+        expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
       });
     });
 
@@ -2609,29 +1700,12 @@ describe('WindowFirstHeatStrip — a window nobody rated', () => {
       drawGeo.mock.calls.forEach((c) => expect(c[5]).not.toHaveProperty('stood'));
     });
 
-    it('shows the legend\'s third swatch only while a visible thumbnail has stood ground', async () => {
+    it('draws no stood-down swatch key: the guide section behind the ? defines it', async () => {
       await renderStrip({
         cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, STOOD]]),
       });
-      const key = screen.getByTestId('wf-heat-key-standdown');
-      expect(key).toHaveTextContent('stood down — ruled out by the weather');
-      expect(screen.getByTestId('wf-heat-key-standdown-swatch').className).toContain('wf-legend-swatch-standdown');
-      // The two existing swatches are undisturbed.
-      expect(screen.getByTestId('wf-heat-key-hatch')).toHaveTextContent('not rated yet');
-      expect(screen.getByTestId('wf-heat-key-plain')).toHaveTextContent('no places');
-
-      cleanup();
-      await renderStrip({ cards: [stripCard({ bestRating: 4 })], stoodSets: new Map([[KEY, []]]) });
       expect(screen.queryByTestId('wf-heat-key-standdown')).toBeNull();
-
-      cleanup();
-      const away = stripCard({
-        key: '2026-08-06:SUNSET', date: '2026-08-06', bestRating: null, away: true,
-        verdict: null, verdictLabel: 'Not forecast',
-      });
-      await renderStrip({ cards: [away], stoodSets: new Map([[away.key, STOOD]]) });
-      expect(screen.queryByTestId('wf-heat-key-standdown')).toBeNull();
-      expect(cardName()).not.toContain('stood down by the weather');
+      expect(screen.queryByTestId('wf-heat-key-standdown-swatch')).toBeNull();
     });
 
     it('says how many places stood down in the hidden sentence, singular for one', async () => {
@@ -2711,7 +1785,6 @@ describe('WindowFirstHeatStrip — "in reach" words on an empty window need a ti
   it('says "nothing to show" under Any, though the reader is measured', async () => {
     await renderStrip({ cards: [emptyWindow({ reachLimitMinutes: null, reachTotal: 3 })] });
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('nothing to show');
-    expect(screen.getByTestId('wf-heat-spread')).toHaveAttribute('title', 'Nothing to show for this one.');
   });
 
   it('says "nothing to show" when a tier is active but the window held no places to gate', async () => {
@@ -2722,7 +1795,6 @@ describe('WindowFirstHeatStrip — "in reach" words on an empty window need a ti
   it('says "nothing in reach" under 45 min when the tier emptied a window that held places', async () => {
     await renderStrip({ cards: [emptyWindow({ reachLimitMinutes: 45, reachTotal: 3 })] });
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('nothing in reach');
-    expect(screen.getByTestId('wf-heat-spread')).toHaveAttribute('title', 'Nothing within reach for this one.');
   });
 });
 
@@ -2748,16 +1820,6 @@ describe('WindowFirstHeatStrip — the header, footer and beyond line', () => {
     expect(screen.getByTestId('wf-heat-strip').textContent).not.toMatch(/\d+\s+(rated )?locations/i);
   });
 
-  it('decodes the ramp and admits the haze, in the design\'s own words', async () => {
-    await renderStrip();
-    const foot = screen.getByTestId('wf-heat-foot');
-
-    expect(foot).toHaveTextContent('poor → worth it');
-    expect(foot).toHaveTextContent('later days look hazier — lower confidence');
-    // The old right-hand explainer clause is gone for good.
-    expect(foot).not.toHaveTextContent('Colour and hatch cover every place in the forecast');
-    expect(foot).not.toHaveTextContent('the cards allow for your drive');
-  });
 
   it('names the regions beyond the planning area, and only the measured ones', async () => {
     // `beyondRegions` withholds an unmeasured region on purpose: "beyond your planning area" is a
@@ -2998,52 +2060,6 @@ describe('WindowFirstHeatStrip — the confidence channel', () => {
   });
 });
 
-describe('WindowFirstHeatStrip — the legend', () => {
-  // MODE is scoreRamp module state, not a per-test fixture — a test that switches it and forgets
-  // to undo it leaks into every case that runs after it, in this file or another.
-  afterEach(() => {
-    setMode('verdict');
-  });
-
-  it('paints the ramp bar from the ramp module, not from a copied gradient', async () => {
-    // `scoreRamp.js` exists so the canvas and everything beside it read one set of literals. A
-    // hand-written CSS gradient here would be a second copy that drifts with nothing failing, which
-    // is the exact case the module's own header argues against — so the bar's stops must BE the
-    // ramp's stops. Compared as `rgb()` triples because that is what a browser (and jsdom) stores an
-    // inline hex as; comparing the source strings would pass on a stylesheet that never applied.
-    //
-    // MODE defaults to 'verdict' and this stage is provably zero-visual-change while it does, so
-    // this also pins today's rendered output byte-for-byte.
-    await renderStrip();
-
-    const painted = screen.getByTestId('wf-heat-legbar').style.background;
-    STOPS_VERDICT.forEach((stop) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(stop.hex.slice(i, i + 2), 16));
-      expect(painted).toContain(`rgb(${r}, ${g}, ${b})`);
-    });
-  });
-
-  it('repaints from the temperature stops once setMode(\'temp\') is called — proving the gradient is read live, not frozen at import', async () => {
-    // This bar used to be a module-level constant (`RAMP_GRADIENT`) computed once when this test
-    // file's first `import` of the component resolved — which already happened, above, before this
-    // test runs. Calling setMode here, well after that import, is exactly what a frozen-at-import
-    // value could not react to: if the fix regressed back to a constant, this test would still see
-    // the verdict ramp because the module loaded before `setMode('temp')` ever ran.
-    setMode('temp');
-    await renderStrip();
-
-    const painted = screen.getByTestId('wf-heat-legbar').style.background;
-    STOPS_TEMP.forEach((stop) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(stop.hex.slice(i, i + 2), 16));
-      expect(painted).toContain(`rgb(${r}, ${g}, ${b})`);
-    });
-    STOPS_VERDICT.forEach((stop) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(stop.hex.slice(i, i + 2), 16));
-      expect(painted).not.toContain(`rgb(${r}, ${g}, ${b})`);
-    });
-  });
-});
-
 describe('WindowFirstHeatStrip — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
   // MODE is scoreRamp module state — see the legend block's own note above.
   afterEach(() => {
@@ -3210,7 +2226,7 @@ describe('WindowFirstHeatStrip — the row-rails branch (matrix-axis plan §6, D
     // sunset. Today's own sunrise is the "gone" hole, not a card.
     const amCards = within(amGroup).getAllByTestId('wf-heat-card');
     expect(amCards).toHaveLength(3);
-    expect(within(amGroup).getByText('this morning has gone')).toBeInTheDocument();
+    expect(within(amGroup).getByTestId('wf-heat-gone')).toBeInTheDocument();
 
     // Sunset group: today, tomorrow, the away day — never a sunrise. Friday's own sunset is past
     // the end of the forecast, so it is the OTHER named hole, in the PM group this time.
@@ -3247,7 +2263,7 @@ describe('WindowFirstHeatStrip — the row-rails branch (matrix-axis plan §6, D
       .flatMap((el) => (el.classList.contains('wf-day-body') ? Array.from(el.children) : [el]))
       .map((el) => el.getAttribute('data-testid'));
     expect(kinds).toEqual([
-      'wf-heat-day', 'wf-heat-empty', 'wf-heat-card',
+      'wf-heat-day', 'wf-heat-gone', 'wf-heat-card',
       'wf-heat-day', 'wf-heat-card', 'wf-heat-card',
       'wf-heat-day', 'wf-heat-card', 'wf-heat-card',
       'wf-heat-day', 'wf-heat-card', 'wf-heat-empty',
@@ -3414,7 +2430,7 @@ describe('WindowFirstHeatStrip — what it hands the kernel', () => {
 
     expect(drawGeo).not.toHaveBeenCalled();
     expect(screen.queryAllByTestId('wf-heat-canvas')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach' }))
+    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach' }))
       .toBeInTheDocument();
   });
 
@@ -3513,9 +2529,9 @@ describe('WindowFirstHeatStrip — when the geometry cannot be fetched', () => {
     await renderStrip();
 
     expect(screen.queryAllByTestId('wf-heat-canvas')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach' }))
+    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach' }))
       .toBeInTheDocument();
-    expect(screen.getByTestId('wf-heat-foot')).toHaveTextContent('poor → worth it');
+    expect(screen.getByTestId('wf-heat-foot')).not.toHaveTextContent('poor → worth it');
     // The thumbnail geography overlay is a child of the well this gate removes wholesale — the
     // FIRST of the two absence mechanisms field-geography plan §2.7 asks for (the second, `drawGeo`
     // declining with the well still mounted, is its own test below).
@@ -3992,6 +3008,46 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
    */
   const readCss = () => readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
+  describe('the place line and the gone note (strip-back-plan.md SB1)', () => {
+    const css = () => readCss().replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = (selector) => {
+      const text = css();
+      const at = text.indexOf(`${selector} {`);
+      return at === -1 ? '' : text.slice(at, text.indexOf('}', at));
+    };
+
+    it('sizes the best-reach glyph smaller than its own viewBox, inline, on the badge ink', () => {
+      const r = rule('.wf-hc-best-tw');
+      expect(r).toContain('display: inline-block;');
+      expect(r).toContain('width: 13px;');
+      expect(r).toContain('height: 7px;');
+      expect(r).toContain('color: var(--color-badge-tide);');
+    });
+
+    it('spans the whole value grid, left-aligned, so a nearest-region line can wrap onto two lines', () => {
+      const r = rule('.wf-hc-pls > .wf-hc-pv2');
+      expect(r).toContain('grid-column: 1 / -1;');
+      expect(r).toContain('text-align: left;');
+      expect(r).not.toMatch(/min-height:\s*32px/);
+    });
+
+    it('draws the gone note as plain text: no border and no reserved height', () => {
+      const r = rule('.wf-hgone');
+      expect(r).toContain('align-self: start;');
+      expect(r).not.toMatch(/border|min-height/);
+    });
+
+    it('hides an empty foot rather than reserving its margin', () => {
+      expect(css()).toContain('.wf-hstrip-foot:empty { display: none; }');
+    });
+
+    it('has none of the deleted card rows left: spread, scope, thin count, rating chip, tide chip or key bar', () => {
+      const text = css();
+      ['.wf-hc-sprow', '.wf-hc-hist', '.wf-hc-scope', '.wf-hc-thin', '.wf-hc-rt ', '.wf-hc-tide', '.wf-hstrip-legbar',
+        '.wf-hstrip-sw-hatch'].forEach((selector) => expect(text, selector).not.toContain(selector));
+    });
+  });
+
   /** Index of the `}` that closes the block whose `{` is at `openBrace`. */
   function matchingClose(css, openBrace) {
     let depth = 0;
@@ -4099,47 +3155,6 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     expect(css).not.toMatch(/\[data-(?:verdict|tier)="UNRATED"\][^{]*\{[^}]*(?:badge-go|badge-maybe|badge-poor)/);
   });
 
-  describe('the spread histogram\'s minimum-sample CSS (A27, amended after adversarial review)', () => {
-    it('hatches the unrated bar at -45deg — matching the map\'s canvas hatch, NOT the mirrored 45deg', () => {
-      // Confirmed 2026-09-29 by rendering both directly: the map's own hatch (heatField.js's
-      // `moveTo(x, h)` → `lineTo(x + h, 0)`, canvas y=0 at the top) draws bottom-left to top-right
-      // ("/"), and CSS `repeating-linear-gradient(45deg, …)` draws the MIRROR image, top-left to
-      // bottom-right ("\"). `-45deg` is the form that matches.
-      const rule = flatRule('.wf-hc-hist .wf-hc-hist-unrated');
-      expect(rule).toContain('repeating-linear-gradient(');
-      expect(rule).toContain('-45deg');
-      expect(rule).not.toMatch(/[^-]45deg/);
-    });
-
-    it('gives every bar the spec\'s 7px, and the unrated COLUMN — not its bar — the wider gap than the 2px between bands', () => {
-      // S2 put each bar in a fixed-width column. The 4px margin used to sit on the hatched `<i>`;
-      // inside `width: var(--cw)` it would be spent in the column and the next column would stay the
-      // ordinary 2px away, losing the one spacing cue that marks the remainder as a different KIND
-      // of bar (A27 Part 2). So the bar's width is the SHARED rule's, the hatch rule sets neither
-      // width nor margin, and the column carries the margin.
-      expect(flatRule('.wf-hc-hist i')).toContain('width: 7px;');
-      const hatch = flatRule('.wf-hc-hist .wf-hc-hist-unrated');
-      expect(hatch).not.toMatch(/(^|[\s;{])width:/);
-      expect(hatch).not.toMatch(/\bmargin/);
-      expect(flatRule('.wf-hc-hist .wf-hc-hb-unrated')).toContain('margin-right: 4px;');
-    });
-
-    it('never gives the unrated bar a ramp colour — the hatch ink only', () => {
-      const rule = flatRule('.wf-hc-hist .wf-hc-hist-unrated');
-      expect(rule).toContain('rgba(242, 231, 211,');
-      expect(rule).not.toMatch(/var\(--color-heat-\d\)/);
-    });
-
-    it('never wraps the insufficient-sample note, and sets it a size down from the card\'s other value text', () => {
-      // A4: the row reserves one line; `.wf-hc-best`'s own `text-wrap: pretty` is a DIFFERENT slot
-      // (`.wf-hc-pv2`) built to absorb a second line, and does not transfer here.
-      const rule = flatRule('.wf-hc-hist-note');
-      expect(rule).toContain('white-space: nowrap;');
-      expect(rule).toContain('font-size: 10px;');
-      expect(rule).not.toContain('text-wrap');
-    });
-  });
-
   it('tints the sunrise chip — wash, ring and ink, not just the token name', () => {
     const am = flatRule('.wf-hc-sun.am');
     expect(am).toContain('color: var(--color-plex-dawn);');
@@ -4186,52 +3201,6 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
   });
 
   /** The tide chip and glyph's own rules (tide-plan-card-plan.md §3 C2 task 3). */
-  describe('the tide chip and glyph', () => {
-    it('gives the chip its own ink and a flex layout for the glyph and the two text runs', () => {
-      const rule = flatRule('.wf-hc-tide');
-      expect(rule).toContain('color: var(--color-badge-tide);');
-      expect(rule).toContain('display: inline-flex;');
-      expect(rule).toContain('align-items: center;');
-      expect(rule).toContain('gap: 6px;');
-    });
-
-    it('emphasises the run\'s best chip with weight and a hairline pill on the SAME tide hue', () => {
-      const rule = flatRule('.wf-hc-tide[data-best]');
-      expect(rule).toContain('font-weight: 700;');
-      expect(rule).toContain('border-radius: 999px;');
-      expect(rule).toContain('background: rgba(111, 168, 176, 0.15);');
-      expect(rule).toContain('box-shadow: inset 0 0 0 1px rgba(111, 168, 176, 0.42);');
-    });
-
-    it('⚠️ never adds a third tide tint — the spec\'s own emphasised-chip #B4DDE2 (§4 #4)', () => {
-      // Emphasis is weight and a hairline pill on the existing --color-badge-tide, the arm's
-      // established pattern — never a brighter hue of its own (§1 #5).
-      expect(readCss().toLowerCase()).not.toContain('#b4dde2');
-    });
-
-    it('sets the "best of N" divider on the same tide rgba, normal-styled against <em>\'s italic default', () => {
-      const rule = flatRule('.wf-hc-tide-best');
-      expect(rule).toContain('font-style: normal;');
-      expect(rule).toContain('font-weight: 600;');
-      expect(rule).toContain('border-left: 1px solid rgba(111, 168, 176, 0.45);');
-    });
-
-    it('sizes the best-reach glyph smaller than its own viewBox, on the badge ink', () => {
-      const rule = flatRule('.wf-hc-best-tw');
-      expect(rule).toContain('width: 13px;');
-      expect(rule).toContain('height: 7px;');
-      expect(rule).toContain('margin-right: 5px;');
-      expect(rule).toContain('vertical-align: 1px;');
-      expect(rule).toContain('color: var(--color-badge-tide);');
-    });
-
-    it('⚠️ keeps the glyph inline, against Tailwind\'s own svg-is-block preflight (found by adversarial review)', () => {
-      // `.wf-hc-best` is a plain `display: block` span, not a flex row (unlike `.wf-maplab-chip`,
-      // which is what lets `.wf-maplab-chip-tw` skip this) — without an explicit inline display the
-      // SVG drops onto its own line above the name and `vertical-align` becomes a no-op.
-      expect(flatRule('.wf-hc-best-tw')).toContain('display: inline-block;');
-    });
-  });
 });
 
 describe('WindowFirstHeatStrip — the region mean behind the verdict word (verdict-honesty H1)', () => {
@@ -4288,13 +3257,13 @@ describe('WindowFirstHeatStrip — the region mean behind the verdict word (verd
     // date to a screen reader).
     await renderStrip({ cards: [stripCard({ verdictMean: 3.53 })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 3.5 star average, no locations within 45 min, best, nothing in reach',
+      name: 'Open Tonight Sunset on the map, 21:11, Worth it, 3.5 star average, best, nothing in reach',
     })).toBeInTheDocument();
     expect(screen.getByTestId('wf-heat-value-grid')).toHaveAttribute('aria-hidden', 'true');
 
     cleanup();
     await renderStrip({ cards: [stripCard({ verdictMean: null })] });
-    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, no locations within 45 min, best, nothing in reach' }))
+    expect(screen.getByRole('button', { name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach' }))
       .toBeInTheDocument();
     expect(screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby')).toBeTruthy();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
@@ -4460,13 +3429,11 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
   it('names the verdict\'s region and the tier in place of "not scored yet", beside the Spread note', async () => {
     await renderStrip({ cards: [beyondCard()] });
 
-    expect(best()).toHaveTextContent(`${REGION} · beyond 45 min`);
+    expect(best()).toHaveTextContent(`Nearest: ${REGION}, beyond 45 min`);
     expect(best()).not.toHaveTextContent(/not scored yet|nothing in reach/);
-    // The Spread row still says what it said — the two together are the production state.
-    expect(screen.getByTestId('wf-heat-spread-note')).toHaveTextContent('none rated yet');
-    // The label is "Region", not "Best": the line no longer names a best place.
-    expect(screen.getByTestId('wf-heat-value-grid').textContent).toMatch(/Region/);
-    expect(screen.getByTestId('wf-heat-value-grid').textContent).not.toMatch(/Best/);
+    // The line is one string with no label word: it says "Nearest", not "Best", and not "Region".
+    expect(screen.getByTestId('wf-heat-value-grid').textContent).not.toMatch(/Best|Region/);
+    expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
     expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
   });
 
@@ -4484,7 +3451,7 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
     await renderStrip({ cards: [beyondCard()] });
 
     expect(screen.getByRole('button', {
-      name: `Open Tonight Sunset on the map, 21:11, Worth it, 3.5 star average, 1 location within 45 min, none rated yet, region ${REGION}, beyond 45 min`,
+      name: `Open Tonight Sunset on the map, 21:11, Worth it, 3.5 star average, nearest ${REGION}, beyond 45 min`,
     })).toBeInTheDocument();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
     expect(document.getElementById(nameId).textContent).not.toMatch(/not scored yet/);
@@ -4492,14 +3459,14 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
 
   it('prints the tier as the lens bar does: 1h 30min, 2h 30min', async () => {
     await renderStrip({ cards: [beyondCard({ reachLimitMinutes: 90 })] });
-    expect(best()).toHaveTextContent(`${REGION} · beyond 1h 30min`);
+    expect(best()).toHaveTextContent(`Nearest: ${REGION}, beyond 1h 30min`);
 
     cleanup();
     await renderStrip({ cards: [beyondCard({ reachLimitMinutes: 150 })] });
-    expect(best()).toHaveTextContent(`${REGION} · beyond 2h 30min`);
+    expect(best()).toHaveTextContent(`Nearest: ${REGION}, beyond 2h 30min`);
   });
 
-  it('leaves an ordinary rated pool alone: the best place, its chip, no region line', async () => {
+  it('leaves an ordinary rated pool alone: the best place, no nearest line', async () => {
     // Same card, but the tier kept a rated spot — the verdict is then reachable and Best is Best.
     await renderStrip({ cards: [ratedCard({
       verdictMean: 3.53, hotRegionName: REGION, reachLimitMinutes: 45, reachMeasured: true,
@@ -4508,7 +3475,7 @@ describe('WindowFirstHeatStrip — whose verdict it is when nothing in reach is 
     expect(best()).toHaveTextContent('Bamburgh Beach');
     expect(best()).not.toHaveTextContent('beyond');
     expect(best()).not.toHaveClass('beyond');
-    expect(screen.getByTestId('wf-heat-best-rating')).toHaveTextContent('4★');
+    expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
   });
 
   it('keeps "not scored yet" exactly when the window carries no mean', async () => {
@@ -4592,7 +3559,7 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
   it('voices word and average in the sentence', async () => {
     await renderStrip({ cards: [unratedCard()] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Too few rated, 3.6 star average, no locations within 45 min, best, nothing in reach',
+      name: 'Open Tonight Sunset on the map, 21:11, Too few rated, 3.6 star average, best, nothing in reach',
     })).toBeInTheDocument();
   });
 
@@ -4612,11 +3579,11 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     })] });
 
     expect(screen.getByTestId('wf-heat-best'))
-      .toHaveTextContent('Northumberland & Tyneside · beyond 45 min');
+      .toHaveTextContent('Nearest: Northumberland & Tyneside, beyond 45 min');
     expect(screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby')).toBeTruthy();
     const nameId = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
     expect(document.getElementById(nameId).textContent)
-      .toMatch(/Too few rated, 3\.6 star average.*region Northumberland & Tyneside, beyond 45 min/);
+      .toMatch(/Too few rated, 3\.6 star average.*nearest Northumberland & Tyneside, beyond 45 min/);
   });
 
   it('draws no Region line for an UNRATED card whose mean is null (a "Too few rated" with no ratings at all)', async () => {
@@ -4663,76 +3630,6 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
       expect(verdictTint('AWAITING')).toBeNull();
       expect(verdictTint('SPLENDID')).toBeNull();
     });
-  });
-});
-
-describe('WindowFirstHeatStrip — the verdict line count (thin-sample F3)', () => {
-  const count = () => screen.queryByTestId('wf-heat-thin');
-  const pool = (...ratings) => ratings.map((rating, index) => poolSpot({
-    key: String(index + 1), locationId: index + 1, locationName: `Spot ${index + 1}`, rating,
-  }));
-  const thinPool = () => pool(4, null, null, null, null, null, null, null, null, null, null);
-  const nameOf = () => document.getElementById(
-    screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby'),
-  ).textContent;
-
-  it('prints `· N rated` after the word and mean on a rated verdict over a thin pool', async () => {
-    await renderStrip({ cards: [ratedCard({ verdictMean: 4, pool: thinPool() })] });
-
-    expect(count()).toHaveTextContent('· 1 rated');
-    expect(count().parentElement).toBe(screen.getByTestId('wf-heat-verdict').parentElement);
-    expect(count()).toHaveClass('wf-hc-thin');
-    // The same figure the Spread row prints.
-    expect(screen.getByTestId('wf-heat-spread-note').textContent).toBe('1/11 rated');
-  });
-
-  it('is spoken once, by the spread clause: "N of M rated", never a separate "place rated"', async () => {
-    await renderStrip({ cards: [ratedCard({ verdictMean: 4, pool: thinPool() })] });
-    const name = nameOf();
-    expect(name.match(/1 of 11 rated/g)).toHaveLength(1);
-    expect(name).not.toMatch(/places? rated/);
-    expect(screen.getByTestId('wf-heat-value-grid')).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  it('is absent once the spread draws bars (a well-rated card)', async () => {
-    await renderStrip({ cards: [ratedCard({ pool: pool(5, 5, 5, 5, 5, null, null) })] });
-    expect(count()).toBeNull();
-  });
-
-  it.each([
-    ['UNRATED', 'Too few rated'],
-    ['STAND_DOWN', 'Poor'],
-    ['AWAITING', 'Not scored'],
-  ])('is absent on a %s verdict', async (verdict, verdictLabel) => {
-    await renderStrip({ cards: [ratedCard({ verdict, verdictLabel, pool: thinPool() })] });
-    expect(count()).toBeNull();
-  });
-
-  it('is absent on an away cell and on an unscored window', async () => {
-    await renderStrip({
-      cards: [stripCard({ away: true, verdict: null, verdictLabel: 'Not forecast', pool: thinPool() })],
-    });
-    expect(count()).toBeNull();
-
-    cleanup();
-    await renderStrip({ cards: [ratedCard({ bestRating: null, pool: pool(null, null, null) })] });
-    expect(count()).toBeNull();
-  });
-
-  it('is absent with nothing rated in the pool', async () => {
-    await renderStrip({ cards: [ratedCard({ pool: pool(null, null, null, null, null, null) })] });
-    expect(count()).toBeNull();
-  });
-
-  it('⚠️ never wraps: the figure is nowrap, and only drawn where the card is wide enough', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-    const rule = css.match(/\.wf-hc-thin \{[^}]*\}/)[0];
-    expect(rule).toContain('white-space: nowrap;');
-    expect(rule).toContain('display: none;');
-    expect(css).toMatch(/@container wf-card \(min-width: 190px\) \{\s*\.wf-hc-thin \{ display: inline; \}/);
-    const sep = css.match(/\.wf-hc-thin-sep \{[^}]*\}/)[0];
-    expect(sep).toContain('color: #857c70;');
-    expect(sep).toContain('font-weight: 400;');
   });
 });
 
@@ -5032,7 +3929,7 @@ describe('WindowFirstHeatStrip — the days-ahead lanes (days-ahead-lanes-plan.m
       .flatMap((el) => (el.classList.contains('wf-day-body') ? Array.from(el.children) : [el]))
       .map((el) => el.getAttribute('data-testid'));
     expect(kids).toEqual([
-      'wf-heat-day', 'wf-heat-empty', 'wf-heat-card',
+      'wf-heat-day', 'wf-heat-gone', 'wf-heat-card',
       'wf-heat-day', 'wf-glance-lanes-day', 'wf-heat-card', 'wf-heat-card',
       'wf-heat-day', 'wf-glance-lanes-day', 'wf-heat-card', 'wf-heat-empty',
       'wf-heat-day', 'wf-heat-card', 'wf-heat-empty',
@@ -5054,39 +3951,26 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     regionVerdict: 'WORTH_IT',
     regionVerdictMean: 3.9,
     regionHotRegionName: REGION,
-    scopedThinCount: null,
     hotRegionName: 'Lakes',
     pool: [poolSpot()],
     bestReach: poolSpot(),
     ...overrides,
   });
 
-  it('prints the scope on its own line directly under the verdict row, outside it', async () => {
+  it('prints and speaks no scope: the lens bar shows the tier, and the map view keeps it (strip-back-plan.md SB1)', async () => {
     await renderStrip({ cards: [scopedCard()] });
 
-    const scope = screen.getByTestId('wf-heat-scope');
-    const row = screen.getByTestId('wf-heat-verdict').parentElement;
-    expect(scope).toHaveTextContent(/^within 45m$/);
-    expect(scope).toHaveClass('wf-hc-scope');
-    // A sibling of the row, the very next element of the value grid: not inside the one-line row.
-    expect(row.contains(scope)).toBe(false);
-    expect(row.nextElementSibling).toBe(scope);
-    expect(row.className).toBe('wf-hc-pv');
-    expect(scope.parentElement).toBe(screen.getByTestId('wf-heat-value-grid'));
+    expect(screen.queryByTestId('wf-heat-scope')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-scope-reserved')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-thin')).toBeNull();
+    const sentence = document.getElementById(
+      screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby'),
+    ).textContent;
+    expect(sentence).toMatch(/Tonight Sunset on the map, 21:11, Poor, 2\.0 star average/);
+    expect(sentence).not.toMatch(/within|45m|rated/);
   });
 
-  it.each([[45, 'within 45m'], [90, 'within 1h30'], [150, 'within 2h30']])(
-    'spells the %s-minute tier as "%s", in the Spread qualifier\'s own compact form', async (tierMinutes, text) => {
-      await renderStrip({ cards: [scopedCard({ verdictScope: { tierMinutes }, reachLimitMinutes: tierMinutes })] });
-
-      expect(screen.getByTestId('wf-heat-scope')).toHaveTextContent(text);
-      expect(screen.getByTestId('wf-heat-spread-qualifier')).toHaveTextContent(`(${text})`);
-      expect(screen.getByRole('button', { name: new RegExp(`within ${{ 45: '45 min', 90: '1h 30min', 150: '2h 30min' }[tierMinutes]}`) }))
-        .toBeInTheDocument();
-    },
-  );
-
-  it('draws no scope line, and an unchanged grid, on a card with no scoped headline', async () => {
+  it('draws the same grid under a tier as under Any: no card carries a scope row, reserved or not', async () => {
     const shape = async (card) => {
       await renderStrip({ cards: [card] });
       const out = [...screen.getByTestId('wf-heat-value-grid').children].map((el) => el.dataset.testid);
@@ -5095,10 +3979,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     };
     const plain = await shape(scopedCard({ verdictScope: undefined }));
     const scoped = await shape(scopedCard());
-
-    expect(plain).not.toContain('wf-heat-scope');
-    expect(scoped).toContain('wf-heat-scope');
-    expect(scoped.filter((id) => id !== 'wf-heat-scope')).toEqual(plain);
+    expect(scoped).toEqual(plain);
   });
 
   it('draws none on an away cell', async () => {
@@ -5107,59 +3988,27 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
     expect(screen.queryByTestId('wf-heat-scope')).toBeNull();
   });
 
-  it('voices the scope straight after the verdict word, spelled exactly as printed', async () => {
-    await renderStrip({ cards: [scopedCard()] });
-
-    const name = screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby');
-    const sentence = document.getElementById(name).textContent;
-    // Printed short, spoken long: "45m" is voiced as a letter (the Spread qualifier's own precedent).
-    expect(sentence).toMatch(/Tonight Sunset on the map, 21:11, Poor, within 45 min, 2\.0 star average/);
-    expect(sentence).not.toContain('45m');
-  });
-
   it.each([
     ['a rated word', {}],
     ['an UNRATED word', { verdict: 'UNRATED', verdictLabel: 'Too few rated', verdictMean: 3.6 }],
     ['a blanked stand-down', { verdictMean: null, blankedReason: 'STOOD_DOWN' }],
-    ['a thin rated word', { verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3.1, scopedThinCount: 3 }],
+    ['a thin rated word', { verdict: 'MAYBE', verdictLabel: 'Maybe', verdictMean: 3.1 }],
   ])('WCAG 2.5.3: every visible string of %s is a substring of the spoken sentence', async (_n, overrides) => {
     await renderStrip({ cards: [scopedCard(overrides)] });
 
     const sentence = document.getElementById(
       screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby'),
     ).textContent;
-    const visible = ['wf-heat-verdict', 'wf-heat-scope', 'wf-heat-mean', 'wf-heat-thin', 'wf-heat-blanked']
+    const visible = ['wf-heat-verdict', 'wf-heat-mean', 'wf-heat-blanked', 'wf-heat-best']
       .map((id) => screen.queryByTestId(id))
       .filter(Boolean)
       // Glyphs and the separator dot are decoration; the words and figures are the label.
       .map((el) => el.textContent.replace('★', '').replace(/^· /, '').trim());
     expect(visible.length).toBeGreaterThanOrEqual(2);
-    const spokenOf = (text) => (text === 'within 45m' ? 'within 45 min' : text);
-    visible.forEach((text) => expect(sentence.toLowerCase()).toContain(spokenOf(text).toLowerCase()));
-    // The scope maps to its long form, as the qualifier's visible label maps to its `spoken`.
-    expect(screen.getByTestId('wf-heat-scope').textContent).toBe('within 45m');
-    expect(sentence).toContain('within 45 min');
+    visible.forEach((text) => expect(sentence.toLowerCase()).toContain(text.toLowerCase()));
   });
 
-  it('prints and voices the SERVER\'s thin count on a scoped word, and the pool\'s only on an unscoped one', async () => {
-    await renderStrip({ cards: [scopedCard({ verdict: 'MAYBE', verdictLabel: 'Maybe', scopedThinCount: 3 })] });
-
-    expect(screen.getByTestId('wf-heat-thin')).toHaveTextContent('· 3 rated');
-    const sentence = document.getElementById(
-      screen.getByTestId('wf-heat-card-button').getAttribute('aria-labelledby'),
-    ).textContent;
-    expect(sentence).toMatch(/2\.0 star average, 3 rated/);
-    cleanup();
-
-    // A scoped word with no server count prints none, whatever the pool's spread says.
-    const thinPool = [1, 2, 3].map((id) => poolSpot({ locationId: id, key: String(id), rating: 4 }));
-    await renderStrip({
-      cards: [scopedCard({ verdict: 'MAYBE', verdictLabel: 'Maybe', scopedThinCount: null, pool: thinPool })],
-    });
-    expect(screen.queryByTestId('wf-heat-thin')).toBeNull();
-  });
-
-  it('is identical on a phone and on desktop: the value grid under Any, and the scope line under a tier', async () => {
+  it('is identical on a phone and on desktop: the value grid under Any and under a tier', async () => {
     const gridOf = async (card, mobile) => {
       useIsMobile.mockReturnValue(mobile);
       await renderStrip({ cards: [card] });
@@ -5172,57 +4021,9 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
       expect(await gridOf(any, true)).toBe(await gridOf(any, false));
       const tier = scopedCard();
       expect(await gridOf(tier, true)).toBe(await gridOf(tier, false));
-      expect(await gridOf(tier, true)).toContain('within 45m');
     } finally {
       useIsMobile.mockReturnValue(false);
     }
-  });
-
-  it('reserves the scope row on a card with none of its own while a sibling wears one, and nowhere under Any', async () => {
-    const siblings = [
-      scopedCard(),
-      scopedCard({
-        key: `${TODAY}:SUNRISE`, targetType: 'SUNRISE', sunrise: true, label: 'Tonight Sunrise',
-        verdictScope: undefined, regionVerdict: undefined,
-      }),
-    ];
-    await renderStrip({ cards: siblings });
-
-    const reserved = screen.getAllByTestId('wf-heat-scope-reserved');
-    expect(reserved).toHaveLength(1);
-    expect(reserved[0]).toHaveClass('wf-hc-scope', 'reserved');
-    expect(reserved[0]).toHaveAttribute('aria-hidden', 'true');
-    // Hidden, not removed, and in the same place the real row takes: directly after the verdict row.
-    const grid = screen.getByTestId('wf-heat-scope-reserved').parentElement;
-    expect(screen.getByTestId('wf-heat-scope-reserved').previousElementSibling).toBe(
-      grid.querySelector('[data-testid="wf-heat-verdict"]').parentElement,
-    );
-    // Not announced: the sentence says nothing of it.
-    const names = screen.getAllByTestId('wf-heat-card-button')
-      .map((el) => document.getElementById(el.getAttribute('aria-labelledby')).textContent);
-    expect(names.find((name) => name.startsWith('Open Tonight Sunrise'))).not.toMatch(/Poor, within/);
-    cleanup();
-
-    const any = [
-      scopedCard({ verdictScope: undefined, reachLimitMinutes: null }),
-      scopedCard({ key: `${TODAY}:SUNRISE`, targetType: 'SUNRISE', verdictScope: undefined, reachLimitMinutes: null }),
-    ];
-    await renderStrip({ cards: any });
-    expect(screen.queryByTestId('wf-heat-scope-reserved')).toBeNull();
-    expect(screen.queryByTestId('wf-heat-scope')).toBeNull();
-  });
-
-  it('puts the ellipsis on an inner block, not on the flex container', async () => {
-    await renderStrip({ cards: [scopedCard()] });
-
-    const outer = screen.getByTestId('wf-heat-scope');
-    expect(outer.firstElementChild).toHaveClass('wf-hc-scope-t');
-    expect(outer.firstElementChild).toHaveTextContent('within 45m');
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
-    const rule = css.slice(css.indexOf('.wf-hc-scope-t {'));
-    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/overflow: hidden[\s\S]*text-overflow: ellipsis[\s\S]*white-space: nowrap/);
-    const outerRule = css.slice(css.indexOf('.wf-hc-pls > .wf-hc-scope {'));
-    expect(outerRule.slice(0, outerRule.indexOf('}'))).not.toMatch(/text-overflow|overflow:/);
   });
 
   describe('H2 under a scoped headline', () => {
@@ -5245,10 +4046,10 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
       await renderStrip({ cards: [pair()] });
 
       expect(screen.getByTestId('wf-heat-verdict')).toHaveTextContent('Too few');
-      expect(screen.getByTestId('wf-heat-scope')).toHaveTextContent('within 45m');
+      expect(screen.queryByTestId('wf-heat-scope')).toBeNull();
       expect(screen.queryByTestId('wf-heat-mean')).toBeNull();
       const best = screen.getByTestId('wf-heat-best');
-      expect(best).toHaveTextContent(`${REGION} · beyond 45 min`);
+      expect(best).toHaveTextContent(`Nearest: ${REGION}, beyond 45 min`);
       expect(best).toHaveClass('beyond');
       expect(best).toHaveAttribute(
         'title', `${REGION} is Worth it; its rated places are beyond 45 min`,
@@ -5280,7 +4081,7 @@ describe('WindowFirstHeatStrip — the reach-scoped headline (reach-scoped-card-
       expect(screen.getByTestId('wf-heat-best')).toHaveAttribute(
         'title', `${REGION} is Worth it; its rated places have no route from home`,
       );
-      expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(`${REGION} · no route`);
+      expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(`Nearest: ${REGION}, no route from home`);
     });
 
     it('leaves the UNSCOPED title exactly as it was', async () => {
@@ -5473,7 +4274,6 @@ describe('WindowFirstHeatStrip — Your places on the best-spot line (find-and-f
     await renderStrip({ cards: [ratedCard()], wrap: (node) => withFavourites(node, { places: [1] }) });
     expect(screen.getByTestId('wf-heat-best-fav')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh Beach');
-    expect(screen.getByTestId('wf-heat-best-rating')).toHaveTextContent('4★');
     expect(screen.getByTestId('wf-heat-card-button')).toHaveAccessibleName(/best Bamburgh Beach.*bookmarked/);
   });
 
@@ -6029,7 +4829,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(screen.getAllByTestId('wf-quiet-fold')).toHaveLength(1);
       expect(screen.getAllByTestId('wf-quiet-cell')).toHaveLength(2);
       const body = document.getElementById(screen.getByTestId('wf-quiet-fold').getAttribute('aria-controls').split(' ')[0]);
-      expect(body).toHaveTextContent('this morning has gone');
+      expect(body).toHaveTextContent('gone');
     });
   });
 

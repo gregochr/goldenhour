@@ -145,7 +145,6 @@ describe('bestReach under the guard', () => {
     const card = cardOf([CAW_GAP, CAWFIELDS, STEEL_RIGG]);
     expect(card.pool.map((s) => s.locationName)).toContain('Caw Gap');
     expect(card.pool).toHaveLength(3);
-    expect(card.reachedTotal).toBe(3);
     const spread = buildSpread(card.pool);
     expect(spread).toMatchObject({ total: 3, rated: 3 });
     // Index 0 is 1★: the 4★ outlier is the bar at index 3.

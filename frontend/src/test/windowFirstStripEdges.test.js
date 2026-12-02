@@ -94,14 +94,10 @@ describe('buildHeatStripCards — a window that has a card', () => {
     expect(build([{ date: TODAY, targetType: 'SUNSET' }], [card({ allBadges })])[0].badges).toBe(allBadges);
   });
 
-  it('carries the scoped thin count only on a scoped verdict, and null when the card gives none', () => {
+  it('carries the scope only on a scoped verdict', () => {
     const events = [{ date: TODAY, targetType: 'SUNSET' }];
-    const scoped = build(events, [card({ verdictScope: { kind: 'reach' }, scopedThinCount: 3 })])[0];
-    expect(scoped.scopedThinCount).toBe(3);
+    const scoped = build(events, [card({ verdictScope: { kind: 'reach' } })])[0];
     expect(scoped.verdictScope).toEqual({ kind: 'reach' });
-    const scopedNoCount = build(events, [card({ verdictScope: { kind: 'reach' } })])[0];
-    expect(scopedNoCount.scopedThinCount).toBeNull();
-    const unscoped = build(events, [card({ scopedThinCount: 3 })])[0];
-    expect('scopedThinCount' in unscoped).toBe(false);
+    expect('verdictScope' in build(events, [card()])[0]).toBe(false);
   });
 });

@@ -1953,6 +1953,18 @@
   text-align: center;
   text-wrap: pretty;
 }
+/* "Sunrise 07:58 · gone" (strip-back-plan.md SB1): this morning's cell says so in one line, with no border and no
+   reserved height, so it never sets its row's height (the row is its neighbours'). Mono, SECONDARY ink for the same
+   AA reason as the dashed boxes. */
+.wf-hgone {
+  align-self: start;
+  min-width: 0;
+  padding: 2px 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--color-plex-text-secondary);
+}
 /* Slim empty slots (days-ahead-lanes-plan.md §1.4): in the desktop / tablet card rows only — every rule scoped to
    `.wf-hstrip-rows .wf-hcards > …`, so the phone keeps today's look — an empty slot no longer stretches to the
    row's height. A row only gets shorter when EVERY slot in it is empty; otherwise the rated cards set its height
@@ -2516,7 +2528,7 @@ button.wf-wlane:focus-visible {
    (79.3), where the WORD ellipsises (the figure never does).
    If a future face narrows the column, the VERDICT WORD gives way, not the figure: `.wf-hc-vd` already ellipsises (`overflow: hidden`, so it may shrink below
    its content) while this is `flex: none`. A clipped word is the lesser failure: a wrapped row would push every row below it
-   out of alignment across the card grid (see `.wf-hc-hist-note`). Not a direct child of the grid,
+   out of alignment across the card grid. Not a direct child of the grid,
    so the (0,1,1) `.wf-hc-pls > span` rule does not reach it. */
 .wf-hc-mean {
   flex: none;
@@ -2550,415 +2562,19 @@ button.wf-wlane:focus-visible {
    width measured (66px is under 70.3px). "Not scored" stays in the spoken sentence and the element stays in the DOM. Without :has() (Firefox before 121) the rule is ignored and the card degrades to the old
    layout (word beside a clipped note); the sentence is the same either way. */
 .wf-hc-pv:has(.wf-hc-note) .wf-hc-vd[data-verdict="AWAITING"] { display: none; }
-/* The thin-sample count beside the verdict (thin-sample plan F3): separator ink-3 400, count ink 500,
-   solid colours, no opacity. ONE LINE or NOT AT ALL. The value column is 70-175px (see `.wf-hc-mean`)
-   and "Worth it 4.0★ · 6 rated" needs about 112px beside the time, so the figure is drawn only where
-   the CARD is wide enough to hold the whole line (`@container wf-card`, below); narrower, it is hidden.
-   It is never voiced on its own: the card's spoken sentence already says "N of M rated" below the gate. A wrapped verdict row would push this card's Spread and
-   Best rows out of line with its neighbours'. */
-.wf-hc-thin {
-  display: none;
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-plex-text);
-}
-.wf-hc-thin-sep {
-  font-weight: 400;
-  color: #857c70;
-}
-/* Known limit (accepted): on the narrowest phone cards the count is not drawn; the hatch and the
-   Spread row's own `N/M rated` directly below carry it, and the spread clause speaks it. */
-@container wf-card (min-width: 190px) {
-  .wf-hc-thin { display: inline; }
-}
-/* The scope of a tier-scoped verdict word ("within 45m"), on its OWN line under the verdict row
-   (reach-scoped-card-plan R2 step 9). Not inside the row: that row is one line with no wrap in a value column of
-   70-175px, and "Too few 3.6★" already fills 74px of it. In the value column, right-aligned under the word it
-   qualifies; 9px mono, so the longest spelling ("within 2h30", 11 characters, about 59px) fits the narrowest
-   column (70.3px at 320). Quiet ink like the Spread row's qualifier: the word above is the claim, this is its
-   frame. It exists only while the card wears the tier's headline, so under "Any" the card has no extra row. */
-.wf-hc-pls > .wf-hc-scope {
-  grid-column: 2;
-  justify-content: flex-end;
-  min-height: 0;
-  margin-top: -4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-plex-text-secondary);
-}
-/* The ellipsis lives on the inner span, not the flex container: `text-overflow` does not apply to a flex container's
-   own text, only to a block-level box that clips it. */
-.wf-hc-scope-t {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* A card with no scope of its own, in a grid whose other cards have one: the row is kept so every card's Spread and
-   Best rows share a baseline, and drawn as nothing. */
-.wf-hc-pls > .wf-hc-scope.reserved {
-  visibility: hidden;
-}
-/* "Too few 3.6★" — the UNRATED card's verdict row (unrated-verdict-plan.md U2, review F2). The mean
-   is the honest half of the card here: the region has ratings, the sample gate withheld a verdict
-   from them, and the word and the figure say so together.
-
-   ⚠️ THERE IS NO RULE HERE, ON PURPOSE — the row never wraps and nothing keys on the verdict. The
-   first cut wrapped the mean under the full word ("Too few rated" 85.8px + 4 + 24.0 = 113.8px) and
-   the review measured what that costs: a 31.5px row against 20.0px, pushing this card's Spread and
-   Best rows 11.5px below its neighbours' — rows that must align across the grid. So the card prints
-   the SHORT form (`VERDICT_LABEL_SHORT.UNRATED`, "Too few": 7 characters × 0.6 × 11px = 46.2px) and
-   the row is 46.2 + 4 + 24.0 = 74.2px, ONE line like every other verdict. The full word stays in the
-   card's spoken sentence (the value grid is `aria-hidden`).
-   Why short everywhere rather than full from some breakpoint: the full row needs 113.8px, and the
-   value column (see `.wf-hc-mean`) is 70.3 / 90.3 / 97.8 at 320 / 360 / 375, 79.3 / 111.3 at 640 /
-   768, 85.3 at a docked 1024, 124.3 at a docked 1180 and 175.3 at an undocked 1024 — the full row
-   fits at the last two but NOT at 640, 768 (by 2.5px) or a docked 1024, so no single breakpoint is
-   right and a non-monotonic one would be a rule nobody could predict. The short row fits every
-   column from 74.2px up (all of them but the 320px viewport, where the word ellipsises by 3.7px —
-   the same direction "Worth it" already takes at that width).
-   MEASURED (headless Chromium, the built stylesheet, the real faces): the row is 20.0px on one line
-   for WORTH_IT, MAYBE and UNRATED at every viewport above, and the Spread and Best rows sit at
-   y = 56 and y = 80 in an UNRATED card and in a WORTH_IT card alike, in the same row of cards. */
-/* ── The Spread row's wrapper (spread-row-plan.md §2 #2, S2) ────────────────────────────────
-   The label now has a second line — "Spread" over "(within 45m)" — and a longer label in the grid's
-   shared `auto` column would widen it and push the `5★ <name>` row below out of shape (the spec's own
-   regression note). So the row is one grid child spanning BOTH columns, and its two children are
-   laid out by the wrapper instead: label left, value right, 8px apart. Both states (bars, and the
-   below-gate note) live inside it, so the pool label is drawn in both.
-
-   ⚠️ SPECIFICITY, the trap this block already documents. `.wf-hc-pls > span` above is (0,1,1) and
-   reaches the WRAPPER (a direct child) but not its two children (grandchildren), which therefore lose
-   the `display: flex; align-items: center; min-width: 0` they used to inherit from it — the nested
-   `.wf-hc-pv` keeps its `justify-content: flex-end` only while it IS a flex container, and without
-   `display: flex` the histogram sits at the LEFT of its line in the stacked state. So every rule
-   here is written through `.wf-hc-pls > .wf-hc-sprow` ((0,2,0) for the wrapper, (0,2,1) for the
-   children's shared rule, (0,3,0) for the label's and the value cell's own overrides of it).
-
-   ⚠️ ONE FIGURE for the row's height. `--wf-hc-col` is the count column (25px: a 13px bar, the 2px
-   gap and the 9px count, with a pixel to spare) and `--wf-hc-well` is the dark well that holds it
-   (the column plus the well's 3px of vertical padding). The wrapper's `min-height`, the nested value
-   cell's `min-height` and the well's `height` all read `--wf-hc-well`, so the three cannot drift.
-   The value cell must reserve it in the text state too: `.wf-hc-hist-note` is one 10px line, and the
-   nested cell no longer inherits the grid's 20px minimum, so two neighbours on opposite sides of the
-   minimum-sample gate (one drawing bars, one printing `124/253 rated`) would otherwise differ by
-   ~15px and their Best rows would part. The note sits vertically centred in it, as the grid's own
-   `align-items: center` centred it before.
-
-   Two states, decided by the CARD's width (`@container wf-card`, below), never by content: side by
-   side where the card is wide enough, STACKED — label line, then the histogram on its own
-   right-aligned line — where it is not (§1 #7: this grid is 112–169px wide at eight of its ten
-   measured shell geometries — S2's §7 fixture — and the histogram plus the longest qualifier needs
-   155px at one-character counts). The query measures the container's CONTENT box (the card less its
-   1px border and 6px padding each side), which is the value grid's own width. 205px was sized for
-   the widest histogram the clamp allows before the `.sm` give-back below (four-character counts,
-   122px, beside the longest qualifier 73px and the 8px gap: 203px); with the give-back that card
-   needs 114px (195px beside the label), so 205 now carries about 10px of slack — deliberately left,
-   since the three-character case (113.6px, 194.6px beside the label) sits just under it. Retuning
-   `.sm`, the 17px column maximum or the type changes these figures; this threshold and its test
-   move with them. */
-.wf-hc-pls > .wf-hc-sprow {
-  --wf-hc-col: 25px;
-  --wf-hc-well: calc(var(--wf-hc-col) + 3px);
+/* The place line (strip-back-plan.md SB1): the whole width of the value grid, left-aligned, the name free to wrap to a
+   second line ("Nearest: North York Moors & Coast, beyond 45 min") rather than ellipsing. A muted state keeps its
+   `.wf-hc-k` label word ahead of the name.
+   ⚠️ SELECTED THROUGH THE PARENT, not on the class alone: `.wf-hc-pls > span` is (0,1,1) — a class plus a TYPE — so a
+   bare `.wf-hc-pv2` (0,1,0) loses every property they share regardless of source order. Any FUTURE override of a
+   `.wf-hc-pls` child must be written this way too. */
+.wf-hc-pls > .wf-hc-pv2 {
   grid-column: 1 / -1;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--wf-hc-well);
-}
-.wf-hc-pls > .wf-hc-sprow > span {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.wf-hc-pls > .wf-hc-sprow > .wf-hc-pv {
-  min-height: var(--wf-hc-well);
-}
-/* The two-line label: "Spread" over its qualifier, left-aligned, the pair centred in the row.
-   ⚠️ `min-height: 21px` is RESERVED whether or not the qualifier is drawn (two 8.5px lines at 1.15
-   plus the 1px gap), and `justify-content: center` keeps the lone word where its first line would
-   be. Two neighbours in one STACKED row can legitimately disagree on the qualifier (one pool wholly
-   measured, the other holding an unknown drive — `spreadQualifier`), and `.wf-hc` is a top-packed
-   flex column: a one-line label beside a two-line one would put their Best rows a line apart.
-   `flex: none` so the value cell gives way (it clips inside itself) and the label never wraps. */
-.wf-hc-pls > .wf-hc-sprow > .wf-hc-sk {
-  flex: none;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 1px;
-  min-height: 21px;
-  line-height: 1.15;
-}
-/* The qualifier — "(within 45m)" — the same type as "Spread" at a tighter tracking, never wrapped.
-   `font-size` is stated because Tailwind's preflight sets `small { font-size: 80% }`. The text is the
-   parenthesised string from the markup, uppercased by the inherited `text-transform` like its label. */
-.wf-hc-sk small {
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-/* STACKED (spread-row-plan.md §2 #2, §4 #10): below a 205px card the histogram takes its own line,
-   right-aligned. ON TOP OF the base rules above — the nested value cell keeps its
-   `justify-content: flex-end` only because `.wf-hc-pls > .wf-hc-sprow > span` made it a flex
-   container. The row-gap is 2px (the base `gap: 8px` is for the side-by-side column gap); the row
-   is then ~21 + 2 + 28px, and every card in a grid row grows together because they share a width. */
-@container wf-card (max-width: 205px) {
-  .wf-hc-pls > .wf-hc-sprow {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-  .wf-hc-pls > .wf-hc-sprow > .wf-hc-pv {
-    flex-basis: 100%;
-    margin-left: auto;
-  }
-}
-/* The spread histogram: five bars, one per star band, heights proportional to the tallest band.
-   A lone spike on the right reads "one good spot, drive to it"; a right-weighted block reads "the
-   whole area is on" — which two averaged digits could never say. Bar colours are the ramp's, set
-   inline from `scoreRamp.js` so the bars and the field above them are painted from one table.
-
-   ⚠️ IT SITS IN A WELL, and that is a contrast fix rather than a decoration. The design draws the
-   bars straight onto the card, where the ramp's bottom two stops measure 2.66:1 (1★) and 3.27:1
-   (2★) against the panel and 1.97:1 / 2.43:1 against a hovered green tint — under SC 1.4.11's 3:1
-   for a graphical object, on precisely the poor night when the whole reachable roster is 1–2★ and
-   the left-weighted shape is the reading a planner most needs. No ramp re-tint could fix it (D2:
-   one ramp, and it is the same table the canvas is painted from) and no bone-coloured track clears
-   3:1 against the card either — measured across all six grounds, the best any alpha reaches is
-   2.61:1 — and a light track is worse than useless, because against a bone track at the 0.40 it
-   needs the bars themselves fall to 1.07–2.46:1. Against `--color-heat-sea`, the kernel's own sea
-   colour and the ground of the canvas directly above, every stop clears at full opacity: 3.14 /
-   3.92 / 8.69 / 9.44 / 7.56, and the empty-band hairline lifted from 0.13 to 0.40 clears at 3.34.
-   So the bars keep the ramp and change what they are adjacent TO.
-
-   The well's own edge is 1.07–1.49:1 against the card and that is fine: a background is not a
-   graphical object conveying information, and what 1.4.11 measures here is the bar against what
-   surrounds it. Alphas are set inline in the component beside the ramp call that needs them.
-
-   `cursor: help` because the `title` still carries the full per-band sentence (the counts under the
-   bars are its short form, §2 #7); the pool total, the non-zero band counts, the remainder and the
-   best-reach figures are all in the card's own accessible sentence, so nothing a reader acts on is
-   pointer-only. */
-.wf-hc-hist {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: var(--wf-hc-well);
-  padding: 1px 3px 2px;
-  border-radius: 3px;
-  background: var(--color-heat-sea);
-  flex: none;
-  cursor: help;
-}
-/* One COLUMN per bar (spread-row-plan.md §2 #3): the bar over its count, bottom-aligned so every
-   bar's foot lands on one line whatever its height. The width is the STRIP's, `--cw`, set inline
-   from `spreadCountLayoutAcross` (one value for all six columns of every card, so the bars stay
-   evenly spaced and neighbouring wells line up whatever the longest count is; the design bundle
-   sized it per card, spread-row-plan.md §4 #15). The column is one flex item of the well, so the
-   well's 2px `gap` is the spacing between bands. (0,2,0) — `.wf-hc-hist i` below is (0,1,1) and these are different elements,
-   but the habit of this block is one specificity per property across a rule family. */
-.wf-hc-hist .wf-hc-hb {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  width: var(--cw, 9px);
-  height: var(--wf-hc-col);
-  flex: none;
-}
-/* The unrated remainder's COLUMN carries the wider gap, not its bar. `margin-right` stacks on the
-   well's own 2px `gap`, so the hatched column sits 6px from 1★ against 2px between bands — the one
-   spacing cue that marks it as a different KIND of bar (A27 Part 2). ⚠️ It used to sit on the `<i>`;
-   inside a fixed-width column the margin would be spent inside the column (absorbed by
-   `width: var(--cw)`) and the next column would stay the ordinary 2px away. Same two-class form as
-   the bar's own rule, for the same specificity reason. `spreadColumnWidthPx`'s arithmetic
-   (`6×cw + 5×2 + 4`) already counts this 4px between OUTER items. */
-.wf-hc-hist .wf-hc-hb-unrated {
-  margin-right: 4px;
-}
-/* The bar. 7px, up from 5px (§4 #1) — wide enough to read as a bar over a column of count text, and
-   the hatched bar's width too (it used to be set on the unrated rule alone). `min-height: 1px` is
-   the empty band's hairline floor. */
-.wf-hc-hist i {
-  width: 7px;
-  border-radius: 1px;
-  min-height: 1px;
-  display: block;
-}
-/* The counts (§2 #3, #4): mono, 9px/600, one line, tightened tracking so a three-digit count fits
-   the 15.6px column. SECONDARY ink for every count, zero included — the spec's muted `--ink-3` at
-   .6 maps to `--color-plex-text-muted` (rgba(242,231,211,.42)), which composites over the well at
-   ~3.55:1, under the 4.5:1 AA asks of 9px text, so a ZERO count is quietened by WEIGHT (400 against
-   600) and never by a lighter ink (§4 #6). `.sm` (set when some count is four characters, e.g.
-   `1.2k`) keeps the 9px size (U4: nothing under 9px) and tightens the tracking to -0.13em so the longest count
-   still fits the 17px column (4 x (5.4px advance - 1.17px) = 16.9px).
-   The specificities line up on purpose: the zero-count and `.sm` rules are (0,2,1), above the base
-   (0,1,1), and set disjoint properties, so a four-character zero count takes both. */
-.wf-hc-hist em {
-  font-family: var(--font-mono);
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.06em;
-  white-space: nowrap;
-  color: var(--color-plex-text-secondary);
-}
-.wf-hc-hist.sm em {
-  font-size: 9px;
-  letter-spacing: -0.13em;
-}
-/* ⚠️ The four-character card gives its edges back (plan §6 Q4's own remedy, applied because the §7
-   measurement showed the first estimate short): the well's 3px side padding and 2px of the hatched
-   column's 4px gap. The stacked histogram's line is only the card's content width — 112px at a 320px
-   viewport, not the 116 the plan first assumed — and a `1.2k` card needs 122px, so without this the
-   value cell (`overflow: hidden`, content pushed to its right edge) cuts 10px off the hatched
-   column's leading edge: the "1" goes and the count reads ".2k", a sixth of the figure it is. With it
-   the row needs 114px: 2px is still cut, from the hatched column's own leading edge — about 1px of
-   its blank margin (a 15px count in a 17px column) and a sliver of the "1", legible in the §7
-   screenshot. Only under `.sm`:
-   every card with counts up to three characters keeps the padding and the full 4px gap. (0,2,0) and
-   (0,3,0), above the base well rule and the unrated column's own (0,2,0). */
-.wf-hc-hist.sm {
-  padding-inline: 0;
-}
-.wf-hc-hist.sm .wf-hc-hb-unrated {
-  margin-right: 2px;
-}
-.wf-hc-hist .wf-hc-hb-zero em {
-  font-weight: 400;
-}
-/* The unrated remainder's own bar (minimum-sample rule Part 2, 2026-09-29) — to the LEFT of 1★, so
-   a tall bar never sits at the reading's right edge (under-reporting is this project's safe
-   direction: a bar that READS as good news at a glance belongs nowhere near "most of this pool is
-   unlooked-at"). The wider gap that marks it as a different KIND of bar rather than a sixth band
-   (6px against the 2px between bands) is carried by its COLUMN, `.wf-hc-hb-unrated` above, since
-   S2 put every bar inside a fixed-width column; its 7px width is the shared bar's.
-
-   ⚠️ THE SELECTOR IS `.wf-hc-hist .wf-hc-hist-unrated`, not the bare class, and this is load-bearing,
-   not decoration. `.wf-hc-hist i` (above) is a class-plus-type selector, specificity (0,1,1); the
-   bare class `.wf-hc-hist-unrated` is (0,1,0) — LOWER — so any property both rules set (it used to
-   be `width`, which lost to the bar's regardless of source order and did in the first cut of this
-   fix, caught by loading the page and reading `getComputedStyle`) would be decided by the wrong
-   rule. The two-class descendant form is (0,2,0), which clears it; today only `background` is set
-   here, uncontested, but the selector is written this way throughout for one rule rather than mixing
-   specificities across one element's properties.
-
-   ⚠️ THE ANGLE MUST MATCH THE CANVAS, and 45deg does not — verified 2026-09-29 with a side-by-side
-   canvas/CSS comparison (`moveTo(x, h)` → `lineTo(x + h, 0)`, `heatField.js`'s own hatchPlate loop):
-   canvas coordinates put y=0 at the TOP, so that call draws bottom-left to top-right ("/"), while
-   CSS `repeating-linear-gradient(45deg, …)` draws top-left to bottom-right ("\") — the mirror image.
-   `-45deg` is the form that matches "/": confirmed by rendering both directly rather than reasoned
-   from the angle convention alone, because the mismatch was exactly this kind of "the angle number
-   looked right" error.
-
-   Ink and alpha: the SAME bone the map's unscored plate uses (`HATCH_INK` in `heatField.js`,
-   rgba(242,231,211,·)), at a stronger alpha — it must read as the same convention at a different
-   strength, not a different mark. It cannot be the map's own 0.18: that measures only 1.60:1
-   against this well (`--color-heat-sea`, #13100e), not even the 3:1 SC 1.4.11 asks for a graphical
-   object, and lower still than the 1.67:1 it measures against the map's own land-plate ground
-   (#241d18). 0.45 measures 3.91:1 (sRGB relative-luminance formula) for a FULLY-COVERED pixel — the
-   centre of a stripe wide enough that anti-aliasing at its edges does not matter. That is not the
-   whole legibility question at this bar's minimum size: see `SPREAD_UNRATED_BAR_MIN_PX` in
-   `windowFirstSpread.js` (4px, taller than a rated band's 2px floor) and the 2px line / 2px gap
-   period below, both raised together after the 1px/3px form measured indistinguishable from the
-   1px empty-band hairline at a 2px bar height. ⚠️ Proven in the browser only at DPR 2 (this
-   project's dev host's own ratio — the available tooling could not force DPR 1); the 4px floor and
-   2px stripe are a defensive margin for a lower ratio's coarser rasterisation, reasoned rather than
-   screenshotted at DPR 1. See the plan-matrix-plan.md A27 update for what was actually seen. */
-.wf-hc-hist .wf-hc-hist-unrated {
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(242, 231, 211, 0.45) 0,
-    rgba(242, 231, 211, 0.45) 2px,
-    transparent 2px,
-    transparent 4px
-  );
-}
-/* The insufficient-sample state (minimum-sample rule Part 1, 2026-09-29) — no well, no bars, a
-   short disclosure instead ("none rated yet" / the COMPACT "N/M rated" — never the worded "N of M
-   rated", which is `spreadRowState`'s `spoken` string for the accessible sentence alone, not
-   visible text; see the font-size note below for why the row cannot carry the worded form), in the
-   SAME voice as the Best row's own "nothing in reach" / "not scored yet" (`.wf-hc-best.none`, four
-   rules down): same family, same size, same muted ink. Deliberately NOT `.wf-hc-best` itself — a
-   shared class would let an unrelated future edit to the Best row silently retint or reweight this
-   one, which is a different row answering a different question.
-
-   ⚠️ `white-space: nowrap`, never a wrap. The row reserves ONE line (and, since S2, the well's
-   height around it: `.wf-hc-sprow > .wf-hc-pv`'s `min-height`, so this note and a neighbour's bars
-   take the same room) — unlike `.wf-hc-best`'s own `text-wrap: pretty`, which lives in a slot
-   (`.wf-hc-pv2`) built to absorb a second line. A wrapped Spread row grows past its neighbours' and
-   pushes every row below it out of alignment across the card grid.
-
-   ⚠️ `font-size: 10px`, one size down from the card's other value text, and NEITHER escalation the
-   review offered was enough alone — both are applied together. Measured in the real card grid (not
-   estimated) at 320/375/640px (plan-matrix-plan.md A27 has the full table): at 320px the value
-   column is ~88px; "none rated yet" at 11px is 92.4px (over) and at 10px is 84px (fits); the worst
-   realistic partial sample, "124 of 253 rated", is 105.6px at 11px and STILL 96px at 10px (over
-   either way) — only the compact `N/M rated` form the code now returns (`windowFirstSpread.js`'s
-   `spreadRowState`) fits, at 78px (10px) with margin. 10px alone does not save the long form, and
-   the compact form alone does not save "none rated yet" (not an N/M string), so this class needed
-   both a smaller size and `spreadRowState`'s own wording change together, not one or the other. */
-.wf-hc-hist-note {
-  display: block;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 1.3;
-  text-align: right;
-  white-space: nowrap;
-  color: var(--color-plex-text-secondary);
-  cursor: help;
-}
-/* The best-in-reach rating takes the LABEL column, captionless, which hands the whole value column
-   to the name — the one thing on this card that actually needs the width.
-
-   ⚠️ A FILLED CHIP, not the design's bare digit in the ramp colour, and the reason is the same
-   measurement the verdict word two rules up records. As text on the card the ramp's bottom stops
-   give 1★ 2.94:1 and 2★ 3.66:1 on the panel, and 2.12:1 / 2.64:1 on a hovered green tint — under
-   AA's 4.5:1 for 11px type, on the nights when the best you can reach IS a 1 or a 2. The remedy is
-   the arm's existing one rather than a new lift: `spotBadgeStyle` pairs the ramp fill with
-   `readableInkOn`, which is derived per stop precisely because no single ink clears AA across the
-   ramp, and it is what the spot cards and the region rail already draw. So the ramp still says what
-   it says; it says it as a fill, where it is measured. */
-.wf-hc-rt {
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  align-self: start;
-  margin-top: 2px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-}
-/* The value cell for the name — taller than its siblings because the name may wrap to two lines
-   rather than ellipsing. A place you might drive an hour to deserves its whole name. */
-/* ⚠️ SELECTED THROUGH THE PARENT, not on the class alone, and that is a specificity fix rather than
-   a style. `.wf-hc-pls > span` above is (0,1,1) — a class plus a TYPE — so a bare `.wf-hc-pv2`
-   (0,1,0) loses every property they share regardless of source order, and this rule's `display`,
-   `min-height` and `align-items` were all silently defeated: the name row reserved 20px as a
-   centred flex box instead of 32px as a block, so the value grid's whole point (four rows on shared
-   baselines, however much any one card has to say) did not happen and the topic rows across a row of
-   cards sat at different heights. Verified in a browser, not reasoned about — jsdom's `css: false`
-   cannot see it. Any FUTURE override of a `.wf-hc-pls` child must be written this way too. */
-.wf-hc-pls > .wf-hc-pv2 {
-  grid-column: 2;
-  display: block;
-  text-align: right;
+  align-items: baseline;
+  gap: 6px;
+  text-align: left;
   overflow: hidden;
-  min-height: 32px;
 }
 .wf-hc-best {
   display: block;
@@ -2967,7 +2583,7 @@ button.wf-wlane:focus-visible {
   font-size: var(--fs-meta);
   font-weight: 400;
   line-height: 1.3;
-  text-align: right;
+  text-align: left;
   text-wrap: pretty;
   /* The place name sits back to the surrounding labels' voice (days-ahead-lanes-plan.md §1.3): mono 10.5px, 400,
      SECONDARY ink — the handoff's `--ink-2`; the star badge beside it carries the emphasis. */
@@ -3103,33 +2719,6 @@ button.wf-wlane:focus-visible {
   margin-left: 1px;
   border-left: 1px solid rgba(196, 120, 127, 0.45);
 }
-/* The tide chip (tide-plan-card-plan.md §3 C2 task 3) — a sibling of the served topic chips above,
-   sharing `.wf-hc-tw`'s type, clip and `[data-channel="tide"]` ink, with its own flex layout so the
-   glyph and the two text runs sit on one baseline. */
-.wf-hc-tide {
-  color: var(--color-badge-tide);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-/* The one live window a run's `best of N` names — the spec's own rule (§4 #4, §5 rejected note):
-   the SAME element, louder, never a third tide hue and never a new badge. Weight and a hairline
-   pill on the existing `--color-badge-tide`, exactly as the arm's other emphasis treatments do. */
-.wf-hc-tide[data-best] {
-  font-weight: 700;
-  padding: 1px 8px;
-  margin: -1px -2px;
-  border-radius: 999px;
-  background: rgba(111, 168, 176, 0.15);
-  box-shadow: inset 0 0 0 1px rgba(111, 168, 176, 0.42);
-}
-.wf-hc-tide-best {
-  font-style: normal;
-  font-weight: 600;
-  padding-left: 6px;
-  margin-left: 1px;
-  border-left: 1px solid rgba(111, 168, 176, 0.45);
-}
 /* The glyph before the best-reachable spot's name (tide-plan-card-plan.md §3 C2 task 1) — smaller
    than its own viewBox, the same "13×7 from a 14×8 box" convention `.wf-maplab-chip-tw` and
    `.wf-reg-tide` already draw. `--color-badge-tide`, not `--color-tide`: this is small text-weight
@@ -3243,6 +2832,7 @@ div.wf-hc:where([data-control]).best:hover {
 div.wf-hc:where([data-control]).also:hover {
   border-color: rgba(138, 174, 114, 0.5);
 }
+.wf-hstrip-foot:empty { display: none; }
 .wf-hstrip-foot {
   display: flex;
   align-items: center;
@@ -3253,14 +2843,7 @@ div.wf-hc:where([data-control]).also:hover {
   color: var(--color-plex-text-secondary);
   flex-wrap: wrap;
 }
-.wf-hstrip-legbar {
-  width: 60px;
-  height: 6px;
-  border-radius: 999px;
-  flex: none;
-}
-/* Legend swatches (thin-sample plan F2): plate fill, coastline ink inset, 26x13. The hatch ink is
-   brighter than the map's .18 so it survives at 13px. */
+/* The sub-regions key's swatches (S5b-1): plate fill, coastline ink inset, 26x13. */
 .wf-hstrip-key {
   display: inline-flex;
   align-items: center;
@@ -3274,9 +2857,6 @@ div.wf-hc:where([data-control]).also:hover {
   border-radius: 2px;
   background-color: #241d18;
   box-shadow: inset 0 0 0 1px rgba(242, 231, 211, 0.3);
-}
-.wf-hstrip-sw-hatch {
-  background-image: repeating-linear-gradient(-45deg, rgba(242, 231, 211, 0.32) 0 0.8px, transparent 0.8px 5px);
 }
 /* The sub-regions key (S5b-1), the Map legend's own two swatches at the strip's size: the veil's plate with the
    grey rim for the ground outside the picks, and the plate with a dashed bone line for the outline. */
@@ -3303,18 +2883,11 @@ div.wf-hc:where([data-control]).also:hover {
 @media (max-width: 639px) {
   .wf-hstrip-picks { flex: 0 0 100%; }
 }
-/* Forced colours drop background colours and box-shadows, so the plain swatch would vanish and the
-   hatch could not be told from it. Both get a real CanvasText border; the hatch swatch keeps its
-   gradient (`forced-color-adjust: none`) in CanvasText ink so the two stay distinguishable. */
+/* Forced colours drop background colours and box-shadows, so a swatch would vanish: it gets a real CanvasText border. */
 @media (forced-colors: active) {
   .wf-hstrip-sw {
     border: 1px solid CanvasText;
     box-shadow: none;
-  }
-  .wf-hstrip-sw-hatch {
-    forced-color-adjust: none;
-    background-color: Canvas;
-    background-image: repeating-linear-gradient(-45deg, CanvasText 0 1px, transparent 1px 5px);
   }
   .wf-hstrip-sw-picks {
     border-style: dashed;
@@ -5018,7 +4591,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      re-setting `right: 8px` eight lines later, which was dead CSS whose own comment described the
      rule above it as a different block. */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-region { display: none; }
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-count { display: none; }
+  /* The `· N rated` count stays drawn on a phone (strip-back-plan.md SB1): the Plan card's own `N rated` is gone, so the pill is
+     its one home. */
   /* The drive-tier scope words (reach-scoped-card-plan R3) take the hidden region line's slot: the region and its
      separator go, the scope stays (printed short, spoken long; the long form is in the accessible name). */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-scope-sep { display: none; }
@@ -10446,14 +10020,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     min-height: 28px;
   }
   .wf-lens-rule { display: none; }
-  /* The count owns the third row, below both controls, on a 14px line; the marks and the ? fold into it. */
-  .wf-lens-count { flex: 1 1 auto; line-height: 14px; }
-  .wf-lens-count--verdict { flex-basis: 100%; }
-  /* The ? is a 20px circle with a 24px-tall hit area, held to the 14px line by its margins, so the row does not grow. */
-  .wf-lens .wf-guide-link { margin-top: -1px; margin-bottom: -1px; }
+  /* The verdict (the readout's only content now) owns a row below both controls, on a 14px line. */
+  .wf-lens-count { flex: 1 1 100%; line-height: 14px; }
   .wf-lens-k { font-size: 10px; }
-  /* The override's marks (today only, Pro pill, Back to X): rendered after the count on a phone, so they fold into
-     the count's row rather than taking one. `flex: 0 0 auto` keeps them their natural width. */
+  /* The override's marks (today only, Pro pill, Back to X): rendered after the two chip rows on a phone. `flex: 0 0 auto`
+     keeps them their natural width. */
   .wf-lens-stick,
   .wf-lens-pro,
   .wf-lens-reset { flex: 0 0 auto; }
@@ -14807,6 +14378,18 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   letter-spacing: .04em;
   color: var(--color-plex-text);
 }
+/* The opening door's note ("Last forecast run 6h ago"): its own line under the title, in the header's quiet voice. SECONDARY ink
+   for AA at 10px. */
+.wf-guide-head { flex-wrap: wrap; }
+.wf-guide-note {
+  flex: 1 1 100%;
+  order: 9;
+  margin: -2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-plex-text-secondary);
+}
+.app-safe-sheet [data-testid="bottom-sheet-header"] > .wf-guide-note { margin-top: 2px; }
 .wf-guide-newtab {
   flex: none;
   font-family: var(--font-mono);
@@ -15323,8 +14906,10 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-warning-guide.wf-guide-link--compact::after { inset: -4px; }
 /* The ? that ends a Met Office warning source line (WarningFooter): inline with the 10px text, 8px clear of the link. */
 .wf-warning-guide { display: inline-flex; vertical-align: middle; margin-left: 8px; }
-/* On a phone the lens bar's ? ends the count line. */
-.wf-lens-count .wf-guide-link { display: inline-flex; vertical-align: middle; margin-left: 12px; }
+/* The lens bar's ? sits at the right end of its row on a desktop (there is no count readout to push it there). */
+.wf-lens-q { margin-left: auto; }
+/* On a phone the ? ends the Rated row, inside its group. */
+.wf-lens-rating > .wf-guide-link { flex: none; }
 /* The drive-time lock: segments (and the Pro pill) on one line, the guide link on its own beneath. */
 .wf-filters-drive-lock { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 
