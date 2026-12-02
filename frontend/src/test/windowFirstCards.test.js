@@ -5,7 +5,6 @@ import {
 } from '../utils/windowFirstCards.js';
 import { bestReachLine } from '../components/WindowFirstHeatStrip.jsx';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
-import { factsOf } from './tideFactsFixture.js';
 
 const TODAY = '2026-08-04';
 const TOMORROW = '2026-08-05';
@@ -632,59 +631,6 @@ describe('buildWindowCards', () => {
       expect(card.spots.filter((s) => s.far).map((s) => s.locationName)).toEqual(['Sycamore Gap']);
     });
 
-    describe('what the header may claim', () => {
-      it('counts what is within reach once the tier gated a fully measured set', () => {
-        const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: 45, defaultLimitMinutes: 45 });
-        expect(card.withinReachCount).toBe(2);
-      });
-
-      it('claims nothing under Any, where the word describes no act', () => {
-        const [card] = buildWithLens(THREE_SPOTS, REACH, { limitMinutes: null, defaultLimitMinutes: 45 });
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing when one drawn spot\'s drive time is unknown', () => {
-        // Rule 1 lets an unknown through every tier, so a drawn set can be part measured and part
-        // unknown. Calling the whole of it "within reach" is the same over-claim as counting a set
-        // nothing filtered — the one thing P5 and P6 both refused to do.
-        const partial = new Map([[1, { driveMinutes: 19, distanceMiles: 10 }]]);
-        const [card] = buildWithLens(THREE_SPOTS, partial, {
-          limitMinutes: 45, defaultLimitMinutes: 45,
-        });
-
-        expect(card.spots).toHaveLength(3);
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing when this user has no drive times at all', () => {
-        const [card] = buildWithLens(THREE_SPOTS, new Map(), {
-          limitMinutes: 45, defaultLimitMinutes: 45,
-        });
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing when the tier emptied the window', () => {
-        // Zero would render "0 within reach" beside a card that already says so at greater length,
-        // and `[].every()` is vacuously true, so the guard is load-bearing rather than cosmetic.
-        const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 5, defaultLimitMinutes: 45,
-        });
-        expect(card.spots).toHaveLength(0);
-        expect(card.withinReachCount).toBeNull();
-      });
-
-      it('claims nothing while a rating floor is also gating', () => {
-        // The clause names ONE axis and the drawn set was gated on two: "2 within reach" over a
-        // strip a 4★ floor trimmed to one counts neither what the reader can drive to nor what is
-        // on screen. Withholding it is the answer the other three conditions already give.
-        const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
-        });
-        expect(card.spots.map((s) => s.locationName)).toEqual(['Blyth Beach']);
-        expect(card.withinReachCount).toBeNull();
-      });
-    });
-
     describe('the pool the matrix measures, and its head', () => {
       /**
        * The reach-gated, pre-floor set the spread histogram and the best-reachable line read
@@ -712,13 +658,6 @@ describe('buildWindowCards', () => {
           limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: 'any', minRating: null,
         });
         expect(card.pool.map((s) => s.locationName)).toEqual(['Blyth Beach', 'Simonside']);
-      });
-
-      it('counts the same array the bar\'s denominator counts', () => {
-        const [card] = buildWithLens(THREE_SPOTS, REACH, {
-          limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
-        });
-        expect(card.pool).toHaveLength(card.reachedTotal);
       });
 
       it('excludes a canopy slot, so a rated wood never reaches the histogram', () => {
@@ -818,159 +757,6 @@ describe('buildWindowCards', () => {
       });
     });
 
-    describe('the tide fit summary (tide-plan-card-plan.md C1)', () => {
-      /** A slot with the served tide facts C0 adds, over `tideFit`'s own pool. */
-      function tideSlot(id, {
-        tideState = 'HIGH', tideAligned = false, tideAlignmentQuality = null,
-      } = {}) {
-        return {
-          locationId: id,
-          locationName: `Spot ${id}`,
-          claudeRating: 3,
-          canopy: false,
-          tideState,
-          tideAligned,
-          tideAlignmentQuality,
-        };
-      }
-
-      /** `coastalCount` coastal slots, the first `matchedCount` of them aligned. */
-      function coastalSlots(coastalCount, matchedCount, quality = null) {
-        return Array.from({ length: coastalCount }, (_, i) => {
-          const aligned = i < matchedCount;
-          return tideSlot(i + 1, {
-            tideAligned: aligned,
-            tideAlignmentQuality: aligned ? quality : null,
-          });
-        });
-      }
-
-      const inlandSlot = (id) => ({
-        locationId: id,
-        locationName: `Inland ${id}`,
-        claudeRating: 3,
-        canopy: false,
-        tideState: null,
-        tideAligned: false,
-        tideAlignmentQuality: null,
-      });
-
-      function buildWithSlots(slots, window = {}) {
-        const days = [day(TODAY, [{
-          targetType: 'SUNSET',
-          regions: [{ regionName: 'Northumberland & Tyneside', slots }],
-          unregioned: [],
-          window: {
-            verdict: 'WORTH_IT', badges: [], tideFacts: factsOf(slots), ...window,
-          },
-        }])];
-        return buildWindowCards(events([TODAY, 'SUNSET']), days, TODAY, TOMORROW, new Set());
-      }
-
-      describe('the gate — coastal >= 4 && matched >= max(3, ceil(coastal * 0.5))', () => {
-        it('is never live below four coastal spots, however many match', () => {
-          const [card] = buildWithSlots(coastalSlots(3, 3));
-          expect(card.tideFit).toMatchObject({ coastal: 3, matched: 3, live: false });
-        });
-
-        it('is not live at four coastal with only two matched — below the floor of three', () => {
-          const [card] = buildWithSlots(coastalSlots(4, 2));
-          expect(card.tideFit).toMatchObject({ coastal: 4, matched: 2, live: false });
-        });
-
-        it('is live at four coastal with three matched — the floor, not the share, governs', () => {
-          // ceil(4 * 0.5) = 2, so the flat floor of three is what fires here — the spec's own
-          // reason for a floor at all (a pure share put a chip on all six cards in the first build).
-          const [card] = buildWithSlots(coastalSlots(4, 3));
-          expect(card.tideFit).toMatchObject({ coastal: 4, matched: 3, live: true });
-        });
-
-        it('is not live at eight coastal with only three matched — the share now governs', () => {
-          // ceil(8 * 0.5) = 4, so three clears the floor but not the share.
-          const [card] = buildWithSlots(coastalSlots(8, 3));
-          expect(card.tideFit).toMatchObject({ coastal: 8, matched: 3, live: false });
-        });
-
-        it('is live at eight coastal with four matched — exactly half', () => {
-          const [card] = buildWithSlots(coastalSlots(8, 4));
-          expect(card.tideFit).toMatchObject({ coastal: 8, matched: 4, live: true });
-        });
-      });
-
-      describe('a pool whose per-location match is absent (F0)', () => {
-        it('counts no coastal spot, so no "0 of N" fit is ever stated', () => {
-          const slots = coastalSlots(7, 0).map((slot) => {
-            const stripped = { ...slot };
-            delete stripped.tideAligned;
-            return stripped;
-          });
-          const [card] = buildWithSlots(slots);
-          expect(card.pool.every((s) => s.tideState === 'HIGH' && s.tideAligned === null)).toBe(true);
-          expect(card.tideFit).toMatchObject({
-            coastal: 0, matched: 0, live: false, meanQuality: null,
-          });
-        });
-      });
-
-      describe('meanQuality', () => {
-        it('averages only the MATCHED spots\' quality, never the whole coastal pool', () => {
-          const slots = [
-            tideSlot(1, { tideAligned: true, tideAlignmentQuality: 0.4 }),
-            tideSlot(2, { tideAligned: true, tideAlignmentQuality: 0.8 }),
-            tideSlot(3, { tideAligned: false, tideAlignmentQuality: null }),
-          ];
-          const [card] = buildWithSlots(slots);
-          expect(card.tideFit.meanQuality).toBeCloseTo(0.6);
-        });
-
-        it('is null when no matched spot carries a quality at all', () => {
-          const slots = [
-            tideSlot(1, { tideAligned: true, tideAlignmentQuality: null }),
-            tideSlot(2, { tideAligned: true, tideAlignmentQuality: null }),
-          ];
-          const [card] = buildWithSlots(slots);
-          expect(card.tideFit.meanQuality).toBeNull();
-        });
-
-        it('tolerates a mix — C0\'s own documented cache-staleness case', () => {
-          // C0's phase log: a payload written before C0's build reads `tideAligned: true` with a
-          // null `tideAlignmentQuality` until the next briefing build. `meanQuality` must average
-          // over the matched spots that carry a figure, not fail or zero out the missing one.
-          const slots = [
-            tideSlot(1, { tideAligned: true, tideAlignmentQuality: 0.9 }),
-            tideSlot(2, { tideAligned: true, tideAlignmentQuality: null }),
-          ];
-          const [card] = buildWithSlots(slots);
-          expect(card.tideFit.meanQuality).toBeCloseTo(0.9);
-        });
-      });
-
-      it('counts an inland spot in neither coastal nor matched', () => {
-        const slots = coastalSlots(4, 4).concat([inlandSlot(99)]);
-        const [card] = buildWithSlots(slots);
-        expect(card.tideFit.coastal).toBe(4);
-        expect(card.tideFit.matched).toBe(4);
-      });
-
-      it('§7 #9 — coastal plus inland accounts for every spot in the pool', () => {
-        const slots = coastalSlots(4, 3).concat([inlandSlot(99), inlandSlot(100)]);
-        const [card] = buildWithSlots(slots);
-        const inland = card.pool.length - card.tideFit.coastal;
-        expect(inland).toBe(2);
-        expect(card.tideFit.coastal + inland).toBe(card.pool.length);
-      });
-
-      it('§7 #9 — leaves the served window tide (`card.tide`) untouched by this series', () => {
-        // `tideFit` is a new, separate field — `tide` (T6's served `BriefingWindowTide`, forwarded
-        // to the Map tab's strip) must still carry exactly what the window served.
-        const TIDE = { locationName: 'Bamburgh Beach', state: 'MID', curve: [0, 1] };
-        const [card] = buildWithSlots(coastalSlots(4, 3), { tide: TIDE });
-        expect(card.tide).toBe(TIDE);
-        expect(card.tideFit).not.toBe(card.tide);
-        expect(card.tideFit).toMatchObject({ coastal: 4, matched: 3, live: true });
-      });
-    });
-
     describe('the rating floor beside it', () => {
       it('drops a spot below the floor and keeps the one exactly on it', () => {
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
@@ -979,16 +765,14 @@ describe('buildWindowCards', () => {
         expect(card.spots.map((s) => s.locationName)).toEqual(['Sycamore Gap', 'Blyth Beach']);
       });
 
-      it('runs AFTER reach, and reports the pool it chose from', () => {
-        // The order is what makes the bar's "42 of 138" mean something: `reachedTotal` is what
-        // reach left, and `spots` is what the floor kept of it. Reversing them would give the bar a
-        // denominator no control on screen produced.
+      it('runs AFTER reach, and keeps the pool it chose from', () => {
+        // `pool` is what reach left, and `spots` is what the floor kept of it: the floor runs second.
         const [card] = buildWithLens(THREE_SPOTS, REACH, {
           limitMinutes: 45, defaultLimitMinutes: 45, tierId: '45', floorId: '4', minRating: 4,
         });
 
         expect(card.reachTotal).toBe(3);
-        expect(card.reachedTotal).toBe(2);
+        expect(card.pool).toHaveLength(2);
         expect(card.spots).toHaveLength(1);
       });
 
@@ -999,7 +783,7 @@ describe('buildWindowCards', () => {
           limitMinutes: null, defaultLimitMinutes: 45,
         });
         expect(card.spots).toHaveLength(3);
-        expect(card.reachedTotal).toBe(3);
+        expect(card.pool).toHaveLength(3);
       });
 
       it('drops an unrated spot, which the reach gate would have passed', () => {
@@ -1747,7 +1531,7 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
  * The origin's scope (plan §4.8, P7) — the frame of reference applied BEFORE either lens gate.
  *
  * <p><b>What breaks if these fail.</b> The scope decides what the page is about, so every count the
- * card prints — {@code reachTotal}, {@code reachedTotal}, the empty state's "N spots are further
+ * card prints — {@code reachTotal}, the empty state's "N spots are further
  * out" — is a count OF the scope. A scope applied after the gates, or not at all, would leave a
  * card in the Lake District counting Northumberland's spots in its own explanation.
  */
@@ -1819,7 +1603,7 @@ describe('buildWindowCards — the origin\'s scope', () => {
   it('⚠️ makes the card\'s own counts counts of the SCOPE, not of the roster', () => {
     const [card] = buildScoped({ limitMinutes: null, defaultLimitMinutes: 90, origin: ORIGIN });
     expect(card.reachTotal).toBe(1);
-    expect(card.reachedTotal).toBe(1);
+    expect(card.pool).toHaveLength(1);
     expect(card.allSpots.map((s) => s.locationName)).toEqual(['Derwentwater']);
   });
 
@@ -2036,7 +1820,7 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     expect(card.reachMeasured).toBe(true);
 
     expect(lineOf(card)).toMatchObject({
-      label: 'Region', value: `${REGION} · beyond 45 min`, muted: false, beyond: true,
+      label: null, value: `Nearest: ${REGION}, beyond 45 min`, muted: false, beyond: true,
     });
   });
 
@@ -2048,9 +1832,9 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
       [3, { driveMinutes: rated + 10, distanceMiles: 55 }],
     ]);
     expect(lineOf(buildWith(reachPast(100), { limitMinutes: 90, defaultLimitMinutes: 90 })).value)
-      .toBe(`${REGION} · beyond 1h 30min`);
+      .toBe(`Nearest: ${REGION}, beyond 1h 30min`);
     expect(lineOf(buildWith(reachPast(170), { limitMinutes: 150, defaultLimitMinutes: 150 })).value)
-      .toBe(`${REGION} · beyond 2h 30min`);
+      .toBe(`Nearest: ${REGION}, beyond 2h 30min`);
   });
 
   it('cannot arise with no measured drive: nothing is gated, so every rated spot is in the pool', () => {
@@ -2117,6 +1901,6 @@ describe('buildWindowCards — the reach tier behind "beyond 45 min" (verdict-ho
     expect(card.hotRegionName).toBe(REGION);
     expect(card.topMeanRating).toBe(3.5);
     expect(card.pool.every((s) => s.rating == null)).toBe(true);
-    expect(lineOf(card).value).toBe(`${REGION} · beyond 45 min`);
+    expect(lineOf(card).value).toBe(`Nearest: ${REGION}, beyond 45 min`);
   });
 });

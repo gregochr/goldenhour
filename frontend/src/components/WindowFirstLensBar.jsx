@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import { REACH_TIERS, formatLensCount } from '../utils/reachLens.js';
+import { REACH_TIERS } from '../utils/reachLens.js';
 import { LENS_RATING_FLOORS } from '../utils/ratingLens.js';
 import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
 
@@ -24,7 +24,7 @@ import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
  * alone (the 600 weight carries it). Recorded rather than silently skipped.
  */
 function LensSegment({
-  id, groupTestId, label, options, value, disabled, onSelect, className, segClassName = '',
+  id, groupTestId, label, options, value, disabled, onSelect, className, segClassName = '', after = null,
 }) {
   return (
     <div className={`wf-lens-group ${className}`} data-testid={groupTestId}>
@@ -50,6 +50,7 @@ function LensSegment({
           </button>
         ))}
       </div>
+      {after}
     </div>
   );
 }
@@ -68,6 +69,8 @@ LensSegment.propTypes = {
   className: PropTypes.string,
   /** Marks the axis, so the selected chip can take that axis's own colour. */
   segClassName: PropTypes.string,
+  /** A node after the chips, inside the group (the phone's `?`). */
+  after: PropTypes.node,
 };
 
 /**
@@ -102,26 +105,6 @@ function MarkedText({ text }) {
 }
 
 MarkedText.propTypes = { text: PropTypes.string.isRequired };
-
-/**
- * The count line ({@code 6 spots · 4 windows}): the lead number emphasised, and the {@code ·} separator hidden from
- * assistive tech so it is not read as "middle dot".
- */
-function CountText({ count }) {
-  if (!count) return null;
-  return (
-    <>
-      <b>{count.lead}</b>
-      {` ${count.rest}`}
-      <span aria-hidden="true"> · </span>
-      {count.tail}
-    </>
-  );
-}
-
-CountText.propTypes = {
-  count: PropTypes.shape({ lead: PropTypes.string, rest: PropTypes.string, tail: PropTypes.string }),
-};
 
 /**
  * The verdict's one action — a button inside the readout, outside the ellipsising span on desktop
@@ -240,13 +223,12 @@ VerdictAction.propTypes = {
  * boundary; the handoff says 620px, and a second breakpoint 19px away would be one more thing to
  * keep in step with {@code .wf-spots}, {@code .wf-lens} and the sheet for no gain.
  *
- * <h2>The readout is the count only, at every width</h2>
+ * <h2>The readout is the verdict only</h2>
  *
- * <p>The pressed chips already say what both controls are set to, so the readout does not repeat them
- * (screen-spec.md D7, amended 2026-11-24): {@code 6 spots · 4 windows}, or {@code 6 of 9 spots within reach ·
- * 4 windows} when the rating floor removed some. A
- * short list still has to read as "I asked for this" rather than "tonight is bad", and the count is the
- * half of the line that is not legible from the chips.
+ * <p>The pressed chips already say what both controls are set to, and the count line ({@code 6 spots · 4 windows}) that
+ * once sat beside them is deleted (screen-spec.md section 4, amended 2026-12-02, strip-back-plan.md SB2): per window the
+ * map's counts footer says {@code N of M shown}. With no verdict the readout renders nothing; on a phone the {@code ?}
+ * ends the Rated row and the override's marks follow the rows.
  *
  * <h2>The override is marked twice, and both marks are cheap</h2>
  *
@@ -274,12 +256,9 @@ VerdictAction.propTypes = {
  * @param {object}   props
  * @param {object}   props.lens         the value from {@code useReachLens}
  * @param {object}   props.ratingLens   the value from {@code useRatingLens}
- * @param {number}   props.spotCount    spots drawn across every window, after both gates
- * @param {number}   props.reachedCount spots the rating floor chose from — the "of N" denominator
- * @param {number}   props.windowCount  windows drawn
  * @param {?object}  [props.verdict] the plan-level conflict line from {@code buildPlanConflict}
  *        ({@code {lead, text, action, announce}}). Set, the readout is the verdict (amber lead, the
- *        sentence, one action) in place of the count; null leaves the readout unchanged. It was a card
+ *        sentence, one action); null draws no readout at all. It was a card
  *        above the matrix until lens-verdict-line-plan.md moved it here.
  * @param {?string}  [props.originBase] the away origin's base town. Present, the drive caption
  *        names it — the design's {@code DRIVE FROM KESWICK} — because every figure the control
@@ -287,7 +266,7 @@ VerdictAction.propTypes = {
  *        bar must not say. Null is home, and the caption names it.
  */
 export default function WindowFirstLensBar({
-  lens, ratingLens, spotCount, reachedCount = spotCount, windowCount, reachMeasured = true,
+  lens, ratingLens,
   originBase = null, stuck = false, hidden = false, attachLens = undefined, focusProps = undefined, verdict = null,
   onVerdictAction,
 }) {
@@ -295,10 +274,9 @@ export default function WindowFirstLensBar({
     tierId, defaultTier, overridden, locked, selectTier, resetToDefault,
   } = lens;
   const isMobile = useIsMobile();
-  const count = formatLensCount({ spotCount, reachedCount, windowCount, reachMeasured });
   // The override's marks and the Lite upsell. On a desktop they sit between the two controls, as they always have; on a
-  // phone they follow the count so they fold into ITS row instead of taking a row of their own (screen-spec.md section 4:
-  // the lens is two chip rows and a 14px count line), and the focus order stays the visual order.
+  // phone they follow the two chip rows (and wrap to a row of their own only while one is showing), so the focus order
+  // stays the visual order.
   const marks = (
     <>
       {overridden && (
@@ -379,54 +357,49 @@ export default function WindowFirstLensBar({
         value={ratingLens.floorId}
         onSelect={ratingLens.selectFloor}
         className="wf-lens-rating"
+        after={isMobile ? <GuideLink section="lens" size="compact" label="How the drive and rating bar works" /> : null}
       />
 
-      <span
-        data-testid="window-first-lens-readout"
-        data-variant={verdict ? 'verdict' : (isMobile ? 'count' : 'summary')}
-        className={`${isMobile ? 'wf-lens-count' : 'wf-lens-res'}${verdict ? ` ${isMobile ? 'wf-lens-count--verdict' : 'wf-lens-res--verdict'}` : ''}`}
-        // Focusable (never a tab stop) so the shell has somewhere to put focus when a verdict action
-        // leaves no card or verdict button to land on.
-        tabIndex={verdict ? -1 : undefined}
-      >
-        {isMobile ? (
-          <>
-            {verdict ? (
-              <>
+      {isMobile && marks}
+
+      {/* The readout is the plan-level verdict and nothing else: with none, no element is drawn. */}
+      {verdict && (
+        <span
+          data-testid="window-first-lens-readout"
+          data-variant="verdict"
+          className={isMobile ? 'wf-lens-count wf-lens-count--verdict' : 'wf-lens-res wf-lens-res--verdict'}
+          // Focusable (never a tab stop) so the shell has somewhere to put focus when a verdict action
+          // leaves no card or verdict button to land on.
+          tabIndex={-1}
+        >
+          {isMobile ? (
+            <>
+              <b>{verdict.lead}</b>
+              {' '}
+              <MarkedText text={verdict.text} />
+              {verdict.action && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <VerdictAction action={verdict.action} onAction={onVerdictAction} />
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {/* Wrapped, because `.wf-lens-res` is the flex BOX that right-aligns and this span is what
+                  ellipsises — see the stylesheet for why those cannot be one element. The verdict's
+                  button is a SIBLING of the span for the same reason: inside it, it would be clipped. */}
+              <span title={`${verdict.lead} ${verdict.text}`}>
                 <b>{verdict.lead}</b>
                 {' '}
                 <MarkedText text={verdict.text} />
-                {verdict.action && (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    <VerdictAction action={verdict.action} onAction={onVerdictAction} />
-                  </>
-                )}
-              </>
-            ) : <CountText count={count} />}
-            {/* On a phone the readout owns its row, so the ? ends that line rather than starting another. */}
-            <GuideLink section="lens" size="compact" label="How the drive and rating bar works" />
-          </>
-        ) : (
-          <>
-            {/* Wrapped, because `.wf-lens-res` is the flex BOX that right-aligns and this span is what
-                ellipsises — see the stylesheet for why those cannot be one element. The verdict's
-                button is a SIBLING of the span for the same reason: inside it, it would be clipped. */}
-            <span title={verdict ? `${verdict.lead} ${verdict.text}` : undefined}>
-              {verdict ? (
-                <>
-                  <b>{verdict.lead}</b>
-                  {' '}
-                  <MarkedText text={verdict.text} />
-                </>
-              ) : <CountText count={count} />}
-            </span>
-            {verdict?.action && <VerdictAction action={verdict.action} onAction={onVerdictAction} />}
-          </>
-        )}
-      </span>
-      {isMobile && marks}
-      {!isMobile && <GuideLink section="lens" label="How the drive and rating bar works" />}
+              </span>
+              {verdict.action && <VerdictAction action={verdict.action} onAction={onVerdictAction} />}
+            </>
+          )}
+        </span>
+      )}
+      {!isMobile && <GuideLink className="wf-lens-q" section="lens" label="How the drive and rating bar works" />}
     </div>
     {/* ⚠️ Always mounted, and a sibling of the bar, OUTSIDE its `inert` subtree: a `role` added to a node that mounts with
         its content is not announced, and the verdict appears in response to a chip press right
@@ -462,15 +435,6 @@ WindowFirstLensBar.propTypes = {
   }).isRequired,
   /** The away origin's base town, or null at home. */
   originBase: PropTypes.string,
-  spotCount: PropTypes.number.isRequired,
-  /** Defaults to {@code spotCount} — with no floor set the two are equal and no "of N" is drawn. */
-  reachedCount: PropTypes.number,
-  windowCount: PropTypes.number.isRequired,
-  /**
-   * Whether ANY drive time exists for the reach tier to gate on: false for a reader with no home postcode. Withholds
-   * "within reach" from the count, never the numbers (see {@code formatLensCount}). Defaults true.
-   */
-  reachMeasured: PropTypes.bool,
   /** Whether the bar has left its resting place — the shell's sentinel answers it (M3). */
   stuck: PropTypes.bool,
   /**

@@ -581,8 +581,7 @@ class ReachVerdictServiceTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    @DisplayName("thinCount, and a blanked region dropped at a tier: a forced thin sample "
-            + "wearing a rated word carries its rated count")
+    @DisplayName("a blanked region is dropped at a tier, and a forced thin sample keeps its rated word")
     void blankedAndThin() {
         BriefingRegion blankedRegion = new BriefingRegion("Blanked", Verdict.STANDDOWN, "s", List.of(), List.of(),
                 null, null, null, null, null, "detail", DisplayVerdict.STAND_DOWN, 0);
@@ -610,7 +609,6 @@ class ReachVerdictServiceTest {
 
         ReachVerdictResponse.Window sunrise = window(response, 45, TODAY, TargetType.SUNRISE);
         assertThat(sunrise.displayVerdict()).isEqualTo(DisplayVerdict.WORTH_IT);
-        assertThat(sunrise.thinCount()).isEqualTo(3);
         assertThat(sunrise.blanked()).isFalse();
         assertThat(sunrise.meanRating()).isEqualTo(4.7);
         assertThat(sunrise.confidence()).isNotNull();
@@ -622,7 +620,6 @@ class ReachVerdictServiceTest {
         assertThat(sunset.blanked()).isFalse();
         assertThat(sunset.topRegionName()).isNull();
         assertThat(sunset.meanRating()).isNull();
-        assertThat(sunset.thinCount()).isNull();
     }
 
     @Test

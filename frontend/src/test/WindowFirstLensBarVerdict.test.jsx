@@ -72,7 +72,7 @@ describe('WindowFirstLensBar — the verdict line', () => {
     expect(span).toHaveAttribute('title', '0 at 4★+ this week · best is 3★, Angel of the North');
   });
 
-  it('phone: the verdict and its button live in the count line, before the ?', () => {
+  it('phone: the verdict and its button live in the readout row, and the ? ends the Rated row', () => {
     asPhone();
     render(<Lens verdict={VERDICT} />);
     const readout = screen.getByTestId('window-first-lens-readout');
@@ -81,8 +81,8 @@ describe('WindowFirstLensBar — the verdict line', () => {
     expect(readout).toHaveTextContent('0 at 4★ stars+ this week · best is 3★ stars, Angel of the North');
     const button = within(readout).getByTestId('window-first-lens-verdict-act');
     expect(button).toHaveTextContent('Drop to 3★ stars+');
-    const guide = within(readout).getByTestId('guide-link');
-    expect(button.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(readout).queryByTestId('guide-link')).toBeNull();
+    expect(within(screen.getByTestId('window-first-lens-rating')).getByTestId('guide-link')).toBeInTheDocument();
     expect(screen.getAllByTestId('guide-link')).toHaveLength(1);
   });
 
@@ -93,10 +93,8 @@ describe('WindowFirstLensBar — the verdict line', () => {
 
   it('carries the amber modifier ONLY in the verdict state', () => {
     const { rerender } = render(<Lens verdict={null} />);
-    const readout = screen.getByTestId('window-first-lens-readout');
-    expect(readout).not.toHaveClass('wf-lens-res--verdict');
-    expect(readout).toHaveAttribute('data-variant', 'summary');
-    expect(readout).not.toHaveAttribute('tabindex');
+    // No verdict, no readout at all (the count line is deleted).
+    expect(screen.queryByTestId('window-first-lens-readout')).toBeNull();
     expect(screen.queryByTestId('window-first-lens-verdict-act')).toBeNull();
     rerender(<Lens verdict={VERDICT} />);
     expect(screen.getByTestId('window-first-lens-readout')).toHaveClass('wf-lens-res--verdict');

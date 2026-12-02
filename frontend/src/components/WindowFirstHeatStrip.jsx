@@ -16,31 +16,23 @@ import {
   shortVerdictLabel,
   VERDICT_LABEL,
 } from '../utils/windowFirstCards.js';
-import { verdictScopeSpoken, verdictScopeText } from '../utils/reachLens.js';
 import { beyondRegions, GLANCE_MINUTES } from '../utils/planningArea.js';
 import { placeWithNudges } from '../utils/labelPlacement.js';
 import { scopeRegions, scopeSpots } from '../utils/planOrigin.js';
-import { getMode, rampGradientCss, rampRgb, rgb } from '../utils/scoreRamp.js';
-import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
+import { getMode } from '../utils/scoreRamp.js';
 import { daysOut, fieldBloomAllowed, fieldConfidence, resolveConfidence } from '../utils/confidenceUtils.js';
 import { topMovers } from '../utils/movement.js';
-import { buildWindowMatrix, MATRIX_ROW } from '../utils/windowFirstMatrix.js';
+import { buildWindowMatrix, EMPTY_CELL_COPY, MATRIX_ROW } from '../utils/windowFirstMatrix.js';
 import {
   NO_QUIET_OPEN, isFoldedQuiet, isQuietDay, topicLaneCount,
 } from '../utils/quietDays.js';
 import StarFigure from './shared/StarFigure.jsx';
 import { buildFourDayTiles, buildGlanceLanes } from '../utils/fourDayTiles.js';
-import {
-  buildSpread, formatSpreadCount, noRouteClause, poolWithinReach, spokenPoolPhrase, spreadBandsSpoken,
-  spreadBars, spreadCountLayout, spreadCountLayoutAcross, spreadQualifier, spreadRowState, spreadTitle, stoodSpreadTitle,
-  unratedBar, unratedPhrase,
-} from '../utils/windowFirstSpread.js';
-import { thinVerdictCount } from '../utils/windowFirstThinSample.js';
+import { buildSpread } from '../utils/windowFirstSpread.js';
 import { buildTopicIndex, chipClock, windowTopics } from '../utils/windowFirstTopics.js';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { leaveBy } from '../utils/leaveBy.js';
-import { DIRECTION_WORD, STATE_WORD } from '../utils/windowFirstRows.js';
-import { tideRun } from '../utils/windowFirstTideRun.js';
+import { STATE_WORD } from '../utils/windowFirstRows.js';
 import { stoodFieldPointsFor, stoodPhrase } from '../utils/mapStandDown.js';
 import TideWave from './map/TideWave.jsx';
 import SkySymbol from './shared/SkySymbol.jsx';
@@ -121,13 +113,6 @@ const THUMB_BLOOM_BLUR = 0.9;
  * this component's own tests pin.
  */
 const MIN_THUMB_PX = 26;
-
-/**
- * What the Spread label names on a shaped body (S5b-1): the pool is the places in the reader's sub-regions. Shaped
- * like {@code spreadQualifier}'s answer; {@code spoken} does not start with "within ", so the sentence joins it
- * with a comma ("7 locations, in your sub-regions").
- */
-const PICKS_QUALIFIER = Object.freeze({ text: 'your sub-regions', spoken: 'in your sub-regions' });
 
 /** The dashed outline's width on a thumbnail, in CSS px (handoff task 6: 1px where the Map's is heavier). */
 const THUMB_OUTLINE_WIDTH = 1;
@@ -280,8 +265,9 @@ function verdictBeyondReach(card) {
   if (unroutable === 0) {
     return {
       rating: null,
-      label: 'Region',
-      value: `${region} · beyond ${tier}`,
+      label: null,
+      // The card's place line (strip-back-plan.md SB1): "Nearest: <region>, beyond 45 min", one string shown and spoken.
+      value: `Nearest: ${region}, beyond ${tier}`,
       muted: false,
       beyond: true,
       title: scopedWord
@@ -289,17 +275,17 @@ function verdictBeyondReach(card) {
         : `${lead} its rated places are all further than ${tier} away`,
       tideAligned: false,
       tideState: null,
-      // Starts with the visible label's own word (SC 2.5.3), then the same two facts in words.
-      spoken: `region ${region}, beyond ${tier}`,
+      // The visible words, said as written (SC 2.5.3): the colon is punctuation, not speech.
+      spoken: `nearest ${region}, beyond ${tier}`,
     };
   }
   // Some rated places have no route, and some may also be far. "Beyond" is said of the far ones only.
   const mixed = far > 0;
   return {
     rating: null,
-    label: 'Region',
-    // Short on purpose: the value column is ~70px at 320px. The origin rides the title and the spoken form.
-    value: mixed ? `${region} · beyond ${tier} / no route` : `${region} · no route`,
+    label: null,
+    // One string, shown and spoken (strip-back-plan.md SB1).
+    value: mixed ? `Nearest: ${region}, beyond ${tier} / no route from ${from}` : `Nearest: ${region}, no route from ${from}`,
     muted: false,
     beyond: true,
     title: scopedWord
@@ -312,8 +298,8 @@ function verdictBeyondReach(card) {
     tideAligned: false,
     tideState: null,
     spoken: mixed
-      ? `region ${region}, beyond ${tier} / no route from ${from}`
-      : `region ${region}, no route from ${from}`,
+      ? `nearest ${region}, beyond ${tier} / no route from ${from}`
+      : `nearest ${region}, no route from ${from}`,
   };
 }
 
@@ -469,35 +455,6 @@ export function bestReachLine(card) {
     // speech-input user reading "Best" off the row.
     spoken: empty ? `best, ${emptyWord}` : 'best, not scored yet',
   };
-}
-
-/**
- * The tide chip's tooltip — the reach-scoped count and how well served, the run size, and whether
- * this is the one to take (tide-plan-card-plan.md §3 C2 task 2).
- *
- * <p>The state phrase reads the served WINDOW tide (`card.tide.state`/`.direction`, through the
- * same {@link STATE_WORD}/{@link DIRECTION_WORD} tables `windowFirstRows.js` exports) — never a
- * level or a threshold computed here (§4 #1/#2). "In reach" only when {@code card.reachMeasured}
- * (§1 #11); the run clause only when more than one window is live; the "most of any of them"
- * clause only on the ranked best.
- *
- * @param {object} card the thumbnail descriptor
- * @param {{matched: number, coastal: number}} fit the card's tide-fit summary
- * @param {number} liveCount how many windows in the run are live
- * @param {boolean} isBest whether this window is the run's ranked best
- * @returns {string} the tooltip text
- */
-function tideChipTooltip(card, fit, liveCount, isBest) {
-  const state = STATE_WORD[card?.tide?.state];
-  const direction = DIRECTION_WORD[card?.tide?.direction];
-  const stateClause = [state, direction].filter(Boolean).join(', ');
-  const reachWord = card?.reachMeasured ? ' in reach' : '';
-  const head = `${fit.matched} of ${fit.coastal} coastal locations${reachWord} get the water they want`
-    + (stateClause ? ` — ${stateClause}` : '');
-  const clauses = [head];
-  if (liveCount > 1) clauses.push(`${liveCount} windows in this run are live`);
-  if (isBest) clauses.push('the most of any of them');
-  return clauses.join(' · ');
 }
 
 /**
@@ -798,9 +755,9 @@ function areaLabel(regionName, tiny) {
  * @param {string}   props.todayStr   today's ISO date in Europe/London, for the horizon fallback,
  *                                    the today column and the elapsed-morning cell
  * @param {?string}  [props.runAge]   the last forecast run's age, already formatted by the shell
- *                                    from {@code briefing.generatedAt} — passed rather than
- *                                    recomputed so the change line and the footer's stamp can
- *                                    never disagree by a rounding boundary
+ *                                    from {@code briefing.generatedAt}; only the change line prints it
+ *                                    (the bare age moved to the This week `?` panel)
+ * @param {?object}  [props.light]    today's light at HOME ({@code {sunrise}}), for the gone note's time
  * @param {Function} [props.onOpenWindow] `(key)` — a card press: opens the Map with that window selected
  * @param {?object}  [props.origin]   the away origin, or null for home — framing and scope
  * @param {Function} [props.onSearchRegion] opens search pre-filled with a region name
@@ -827,7 +784,7 @@ export default function WindowFirstHeatStrip({
   picksLocked = false, groundSets = null, picks = null,
   comingUpEntries = null, renderedEntryIds = null, openableKeys = null, forecastDates = null,
   onLaneEntryIds = undefined, onShowOnMap = undefined, onOpenLaneOnMap = undefined, onOpenWatched = undefined,
-  quietOpen = NO_QUIET_OPEN, onQuietToggle = undefined,
+  quietOpen = NO_QUIET_OPEN, onQuietToggle = undefined, light = null,
 }) {
   // Your places (F4): the Glance best-spot line marks a place the reader bookmarked itself, and says so. A mark only.
   const favourites = useFavourites();
@@ -863,12 +820,9 @@ export default function WindowFirstHeatStrip({
   const movers = useMemo(() => topMovers(cards), [cards]);
   // The grid itself. Days, their holes and the column count all fall out of the rendered windows.
   const matrix = useMemo(() => buildWindowMatrix(cards, todayStr), [cards, todayStr]);
-  // Whether any card wears a tier's headline: then every card reserves the scope row (hidden where it has no scope of
-  // its own) so Spread and Best keep one baseline across the grid. False under Any, or while nothing is held.
-  // The sky row is reserved on every live card only while some card in the strip has a sky, like `reserveScope`: a
+  // The sky row is reserved on every live card only while some card in the strip has a sky: a
   // briefing with no sky anywhere renders exactly as it did before.
   const anySky = useMemo(() => cards.some((card) => !card.away && commonSky(card.pool || []) != null), [cards]);
-  const reserveScope = useMemo(() => cards.some((card) => card.verdictScope != null), [cards]);
   // Indexed once for the whole matrix rather than scanned per card — `buildTopicIndex` records why.
   const topicIndex = useMemo(() => buildTopicIndex(hotTopics), [hotTopics]);
   // The day lanes (days-ahead-lanes-plan.md): the licensed `buildFourDayTiles` model over the SAME
@@ -1142,90 +1096,22 @@ export default function WindowFirstHeatStrip({
       });
     } else onOpenLaneOnMap(lane.target, lane.type);
   };
-  // The tide run across the WHOLE strip — which cards are live, and which of them is the one to
-  // take (tide-plan-card-plan.md §3 C1 task 3). Computed once here, over the served, non-away
-  // cards, rather than per card: `tideRun` itself ranks across the strip, so a per-card call would
-  // either recompute the same answer six times or, worse, six different ones if a card's own list
-  // slipped out of strip order.
-  const run = useMemo(() => tideRun(cards), [cards]);
-
   /**
    * Everything each card derives from its own pool, computed once per render rather than inline.
    *
-   * <p>Both figures read ONE list ({@code card.pool}) so the picture, the count and the name can
-   * never describe different populations — which is the design's own requirement that the map, the
-   * list and the line share a pool.
+   * <p>The sky, the best place and the clear line all read ONE list ({@code card.pool}), so the picture, the place and the
+   * sentence can never describe different populations. (The spread histogram, its counts and the tide chip that
+   * also read it left the card: strip-back-plan.md SB1.)
    */
   const derived = useMemo(() => {
     const byKey = new Map();
     for (const card of cards) {
       const pool = card.pool || [];
-      const spread = buildSpread(pool);
       const sky = commonSky(pool);
-      // ⚠️ `poolWithinReach([])` is TRUE by `Array.every`, so an empty pool would license the reach
-      // word on a card where nothing was gated by distance. `card.reachMeasured` is what actually
-      // answers "could the tier have acted", and it is the same field `bestReachLine` reads for its
-      // own empty word, so the tooltip and the visible line agree by construction.
-      const withinReach = pool.length === 0 ? reachActed(card) : poolWithinReach(pool);
-      // The ONE decision behind bars-vs-text (plan-matrix §4 row, minimum-sample rule) — the visible
-      // row and the spoken sentence's suppression rules both read `state` rather than testing the
-      // thresholds themselves, so they cannot disagree about which of a card's states this is. An
-      // empty pool answers `bars: true` (the pre-existing five-hairline treatment, unchanged by this
-      // rule), so `state` takes no `withinReach` argument — nothing below the gate needs it either.
-      const state = spreadRowState(spread);
-      const bars = spreadBars(spread);
-      const unrated = unratedBar(spread);
-      // The card's tide-fit chip, or null below the gate — `card.tideFit.live` alone, never a
-      // second read of the gate's own thresholds (tide-plan-card-plan.md §3 C2 task 2). `isBest` is
-      // this card's key against the strip-wide `run.bestKey`, so the emphasis and `best of N` can
-      // only ever land on the one window `tideRun` ranked first.
-      const isBest = run.bestKey === card.key;
-      const tideChip = card.tideFit?.live ? {
-        matched: card.tideFit.matched,
-        isBest,
-        liveCount: run.liveCount,
-        tooltip: tideChipTooltip(card, card.tideFit, run.liveCount, isBest),
-        // The accessible-name clause (§1 #2): `.wf-hc-tps` is `aria-hidden`, so this string is the
-        // chip's only route to a screen reader — the same discipline `bestReachLine`'s `spoken`
-        // already keeps for the glyph.
-        accessible: `${card.tideFit.matched} on tide${isBest ? `, best of ${run.liveCount}` : ''}`,
-      } : null;
       byKey.set(card.key, {
-        spread,
-        state,
-        bars,
-        // ⚠️ `unratedBar` is a function of `spread` ALONE — it does not know about `state.bars`, and
-        // answers non-null whenever the pool has a real remainder, including a pool BELOW the
-        // minimum-sample gate. The render is what ANDs this with `state.bars` before drawing
-        // anything; do not read a non-null value here as "the bar is drawn".
-        unratedBar: unrated,
-        // The "N places have no route from home" clause rides after the count it explains, when the tier
-        // dropped any (reach-scoped-card-plan D1); `noRouteClause` is '' otherwise.
-        title: `${spreadTitle(spread, withinReach)}${noRouteClause(card.reachUnroutableCount, card.reachOriginName)}`,
-        withinReach,
-        // The Spread row's second label line and the spoken pool clause both read this ONE answer
-        // (spread-row-plan.md §2 #5), so the label and the sentence cannot name different pools.
-        // ⚠️ `withinReach` is the pool-wide predicate computed above, at the top of this loop — the
-        // very one the tooltip's "within reach" reads — and NEVER `card.reachMeasured` alone: that is true as
-        // soon as ANY spot in the window has a drive, so a mixed pool (some measured, some unknown)
-        // would wear "(within 45m)" over bars that also count the unknown ones. `reachLimitMinutes`
-        // is null under "Any" (`buildHeatStripCards` folds it so); an `undefined` is an unresolved
-        // lens and the helper keeps it silent.
-        // On a shaped body the pool is the places in the reader's sub-regions, and that, not a drive tier, is what
-        // the label names (S5b-1): a Lite reader's lens is pinned to "Any", so the plain label would read "any drive".
-        qualifier: shaped
-          ? PICKS_QUALIFIER
-          : spreadQualifier({ reachLimitMinutes: card.reachLimitMinutes, withinReach }),
-        // This card's OWN count layout, from the bars that are actually DRAWN: the hatched bar's
-        // count takes part only when the row is in bars mode, because below the minimum-sample
-        // gate `unratedBar` is non-null for a real remainder and nothing is drawn for it (the
-        // `unratedBar` note above), and a text-state card draws no bars at all, so it is null and
-        // contributes nothing. It is NOT what the card renders: the pass after this loop replaces
-        // it with the strip-wide layout (spread-row-plan.md §4 #15).
-        countLayout: state.bars ? spreadCountLayout(bars, unrated) : null,
         best: bestReachLine(card),
-        // The most common sky across the SAME pool the spread counts, and whether the card closes with the friendly
-        // clear-morning line (sky-symbols-plan.md, SK2). Null when no place has a sky.
+        // The most common sky across the pool, and whether the card closes with the friendly clear-morning line
+        // (sky-symbols-plan.md, SK2). Null when no place has a sky.
         sky,
         clearLine: showsClearLine(card, sky, pool),
         // ⚠️ ONLY the clocked topics (an eclipse: `chipClock(badge)` non-null). A plain topic name is now said once
@@ -1233,18 +1119,10 @@ export default function WindowFirstHeatStrip({
         // one stays because its instant is this window's own fact, which the day header cannot carry. The visible
         // chips and the spoken sentence both read THIS list, so they lose exactly the same clauses.
         topics: windowTopics(card.key, card.badges, topicIndex, scopeNames).filter(({ badge }) => chipClock(badge)),
-        tideChip,
       });
     }
-    // One count-column width for the whole strip: neighbours in a row make the SAME decision, so
-    // their wells line up (`spreadCountLayoutAcross` records why). The entries are this pass's own
-    // objects, so overwriting the field is not a mutation anyone else can see.
-    const stripLayout = spreadCountLayoutAcross([...byKey.values()].map((facts) => facts.countLayout));
-    byKey.forEach((facts) => {
-      facts.countLayout = stripLayout;
-    });
     return byKey;
-  }, [cards, topicIndex, scopeNames, run, shaped]);
+  }, [cards, topicIndex, scopeNames]);
 
   /**
    * The windows the payload says carry no rating at all.
@@ -1317,10 +1195,6 @@ export default function WindowFirstHeatStrip({
     }
     return unratedSets?.get?.(card.key) ?? null;
   }, [shaped, unscored, stoodInFrame, groundSets, unratedSets]);
-  const stoodShown = useMemo(
-    () => cards.some((card) => !card.away && stoodInFrame(card.key).length > 0),
-    [cards, stoodInFrame],
-  );
 
   /**
    * Per-card geography for the thumbnail overlay's home marker and area names (field-geography
@@ -1780,47 +1654,7 @@ export default function WindowFirstHeatStrip({
     const measured = Boolean(placement && placement.frame === geoFrame);
     const tint = card.away ? null : verdictTint(card.verdict);
     const place = { '--c': column, '--r': row };
-    const poolTotal = facts.spread.total;
-    // ⚠️ `spokenPoolPhrase`/`unratedPhrase`/`facts.state`, never a second spelling of any of them. The
-    // pool count and the reach claim are VISIBLE TEXT nowhere else on the card once bars are not
-    // drawn, so SC 2.5.3 (label in name) requires this sentence to keep saying them — a below-gate
-    // clause that dropped straight to "1 of 4 rated" would read as a claim about the verdict rather
-    // than about the pool, and would say less than the card's own tooltip. `poolTotal === 0` stays
-    // silent here exactly as before: `bestReachLine`'s own "nothing in reach"/"nothing to show"
-    // clause already states the identical fact a few lines below, and saying it twice in one
-    // sentence is the defect this file's header comment warns against elsewhere. Below the gate,
-    // when the window is ALSO `notScored`, the pool phrase is said ALONE — "none rated yet" would
-    // restate what "not scored" (added below) already says about the same window.
-    //
-    // ⚠️ `facts.state.spoken`, NEVER `facts.state.text` — the row's own compact "1/4 rated" is a
-    // VISUAL space saving (`spreadRowState`'s own doc comment), and a screen reader voices a
-    // fraction-shaped string as a number or a date, not as two counts. `spoken` is the same fact in
-    // words ("1 of 4 rated"); the two strings agree for "none rated yet", where there is no count to
-    // mis-voice.
-    //
-    // ⚠️ The pool clause names the SAME pool the visible label names (spread-row-plan.md §2 #5,
-    // §6 Q1): `spokenPoolPhrase(poolTotal, facts.qualifier)` — "7 locations within 45 min" / "7
-    // locations, any drive" — and is the bare "7 locations" when the label is silent (an unmeasured
-    // pool), byte for byte what `poolPhrase(n, false)` said. The tooltip keeps "within reach"; it
-    // sits beside the label, speech has no such neighbour. In bars mode the NON-ZERO band counts
-    // follow (`spreadBandsSpoken`) because the grid is `aria-hidden` and the counts are now visible
-    // text — SC 1.3.1, the same principle `unratedPhrase` states; below the gate there are no
-    // visible counts to match, so only the pool clause moves.
-    //
-    // ⚠️ An EMPTY pool no longer short-circuits to null when the label names a tier: the visible
-    // label reads "(within 45m)" over an empty well, so the sentence says "no locations within 45
-    // min" too. The Best row's own empty clause stays beside it (below) — the sentence carries "the
-    // visible best-reach words verbatim" for speech control (SC 2.5.3), and the pool clause is not
-    // those words; the redundancy is the price of that contract. With no qualifier the pool clause
-    // is null, exactly as before.
-    // A reader with no pick has no pool to describe, and the Spread and Best rows are not drawn for them (S5b-1).
-    const poolClause = zeroPicks ? null : spokenPoolPhrase(poolTotal, facts.qualifier);
-    const bandsSpoken = facts.state.bars ? spreadBandsSpoken(facts.spread) : '';
-    const spokenPool = poolTotal === 0
-      ? poolClause
-      : (facts.state.bars
-        ? `${poolClause}${bandsSpoken ? `, ${bandsSpoken}` : ''}${unratedPhrase(facts.spread, ', ')}`
-        : `${poolClause}${notScored ? '' : `, ${facts.state.spoken}`}`);
+    const poolTotal = (card.pool || []).length;
     // Built once per card so the hidden sentence and the visible words cannot be assembled from
     // different values. The comma-separated form is what a screen reader pauses on.
     //
@@ -1841,21 +1675,6 @@ export default function WindowFirstHeatStrip({
     const blankedSpoken = blankedWords && !blankedWords.spoken.toLowerCase().includes(blankedWords.visible)
       ? `${blankedWords.spoken}, ${blankedWords.visible}`
       : blankedWords?.spoken;
-    // thin-sample plan F3: `· N rated` on a rated verdict over a thin reach pool. Read off the SAME
-    // `facts.spread` the Spread row draws, so "6/83 rated" and "· 6 rated" are one figure.
-    // The scope the verdict word is printed with (reach-scoped-card-plan D6): present only while the card wears the
-    // tier's headline, never on an away-day cell. ONE string, printed on its own line under the verdict row and
-    // spelled exactly so in the hidden sentence (WCAG 2.5.3).
-    const scopeText = card.away ? null : verdictScopeText(card.verdictScope);
-    // Printed short, spoken long (the Spread qualifier's own precedent): "45m" is voiced as a letter.
-    const scopeSpoken = card.away ? null : verdictScopeSpoken(card.verdictScope);
-    // A scoped word's `· N rated` is the server's: the rated count behind a verdict that stands on a forced sample,
-    // in the region the word is about. Unscoped, it is the pool's, read off the Spread row's own figures.
-    const thinCount = card.verdictScope != null
-      ? (card.away || notScored ? null : (card.scopedThinCount ?? null))
-      : thinVerdictCount({
-        verdict: card.verdict, away: card.away, notScored, spread: facts.spread,
-      });
     // A stood-down window is not "not scored": it was looked at (the Map's wording).
     const stoodHere = card.away ? [] : stoodInFrame(card.key);
     const stoodUnrated = ((shaped ? groundSets?.get?.(card.key)?.unrated : unratedSets?.get?.(card.key))?.length
@@ -1864,7 +1683,7 @@ export default function WindowFirstHeatStrip({
       : (stoodUnrated
         ? 'some places stood down by the weather — none rated yet'
         : 'stood down by the weather — no place rated');
-    // The VISIBLE Spread note and Best row say what the sentence above says (big-seas F4; Map parity:
+    // The VISIBLE Best row says what the sentence above says (big-seas F4; Map parity:
     // "Stood down by the weather — no place rated for this event"). "none rated yet" / "not scored yet"
     // read as a fault or "too far ahead" over a hatch that means the weather ruled the places out. Read off
     // the values just computed, never a second predicate; a non-empty pool only — an empty pool keeps
@@ -1872,7 +1691,6 @@ export default function WindowFirstHeatStrip({
     // own inside `stoodInFrame`, and its "some places stood down" test reads `ground.unrated`, so ground
     // outside the picks never makes it say "stood down". `derived` stays stood-blind; this overrides at render.
     const stoodWords = notScored && stoodHere.length > 0 && poolTotal > 0;
-    const spreadStood = stoodWords && !stoodUnrated && facts.spread.rated === 0 && !facts.state.bars;
     const bestStood = stoodWords && facts.best && facts.best.rating == null && !facts.best.beyond;
     const bestStarred = favourites.status === 'ready' && facts.best?.locationId != null
       && favourites.isPlaceStarred(facts.best.locationId);
@@ -1882,19 +1700,12 @@ export default function WindowFirstHeatStrip({
     // same words as before, so the visible time, verdict and pick words stay in the name (WCAG 2.5.3). An away cell
     // is a read-out and keeps the plain label.
     const bestSpoken = !(card.away || !facts.best || (shaped && notScored)
-      || ((notScored || facts.spread.rated === 0) && poolTotal > 0 && !facts.best.beyond));
+      || (notScored && poolTotal > 0 && !facts.best.beyond));
     const accessibleName = [card.away ? card.label : `Open ${card.label} on the map`, card.time,
       // "Not scored" is display:none beside a reason note (index.css), so the note's label stands for it.
       blankedNote && card.verdict === 'AWAITING' ? null : card.verdictLabel]
-      // The scope follows the verdict word directly, in the long form the qualifier speaks.
-      .concat(scopeSpoken ? [scopeSpoken] : [])
       .concat(blankedNote ? [blankedSpoken] : [])
       .concat(regionMean ? [`${regionMean} star average`] : [])
-      // A scoped `· N rated` has no pool clause to say it for it (the pool may be sound while the region is not),
-      // so it is voiced here, as printed.
-      .concat(scopeText && thinCount != null ? [`${thinCount} rated`] : [])
-      // The verdict line's `· N rated` is not voiced separately: below the gate the pool clause
-      // below already says "N of M rated" in words, the same fact with its denominator.
       .filter(Boolean)
       // Shaped, with places and none rated: the Best row's own words ("None of your sub-regions are rated for this
       // sunset yet.") say it, so "not scored" is not said as well. A stood-down window keeps its own wording.
@@ -1904,7 +1715,6 @@ export default function WindowFirstHeatStrip({
       .concat(notScored && !(blankedNote && stoodHere.length === 0 && !(shaped && facts.best))
         ? [shaped && facts.best && stoodHere.length === 0 ? facts.best.spoken : notScoredWords]
         : [])
-      .concat(card.away || !spokenPool ? [] : [spokenPool])
       // Big-seas plan F4: the hatch is a picture, so its count is said too (same list the canvas gets).
       .concat(card.away ? [] : stoodPhrase(stoodHere.length))
       // ⚠️ Suppressed when the window carries no rating anywhere — the pool then has no rated spot
@@ -1931,11 +1741,6 @@ export default function WindowFirstHeatStrip({
       // The sky row is an `aria-hidden` picture of a served word, so the sentence says it (sky-symbols-plan.md, SK2):
       // the common sky with its share, spelt with "places" (the visible row drops the noun).
       .concat(card.away || !facts.sky ? [] : [`${skyPhrase(facts.sky.sky)} at ${facts.sky.share}`])
-      // The tide chip's clause (tide-plan-card-plan.md §3 C2 task 2) — DOM order: the best-reach
-      // row's own tide clause lands just above, and this one sits where the chip itself sits, first
-      // in the topics line. Absent whenever the chip is (below the gate, or away), never a separate
-      // predicate from the one that gates the visible chip.
-      .concat(card.away || !facts.tideChip ? [] : [facts.tideChip.accessible])
       // A clocked topic (lunar-eclipse-plan.md §2.6) states its own instant here too — the chip's
       // divider is `aria-hidden`, so "Lunar eclipse at 05:13" is this sentence's only route to a
       // screen reader, built from the SAME `chipClock` read the visible chip renders from.
@@ -2074,12 +1879,6 @@ export default function WindowFirstHeatStrip({
             {regionMean && (
               <span data-testid="wf-heat-mean" className="wf-hc-mean">{regionMean}★</span>
             )}
-            {thinCount != null && (
-              <span data-testid="wf-heat-thin" className="wf-hc-thin">
-                <span className="wf-hc-thin-sep">{'· '}</span>
-                {`${thinCount} rated`}
-              </span>
-            )}
             {blankedNote && (
               <span
                 data-testid="wf-heat-blanked"
@@ -2091,27 +1890,6 @@ export default function WindowFirstHeatStrip({
               </span>
             )}
           </span>
-          {/* The scope of the word above, on its OWN short line: the verdict row is one line with no wrap and an
-              83-89px value column, so a scope inside it would clip the word or the figure. The compact spelling the
-              Spread row's qualifier uses; absent (no element) unless the card wears the tier's headline, so under
-              "Any" the card is exactly what it was. The sentence above voices the same string. */}
-          {scopeText && (
-            <span data-testid="wf-heat-scope" className="wf-hc-scope">
-              <span className="wf-hc-scope-t">{scopeText}</span>
-            </span>
-          )}
-          {/* While a finite tier is active and the tiers are held, a card with no scoped entry of its own keeps the
-              row anyway, hidden, so every card's Spread and Best rows sit on one baseline. Absent under Any and when
-              nothing is held, so those cards are exactly what they were. */}
-          {!scopeText && reserveScope && !card.away && (
-            <span
-              data-testid="wf-heat-scope-reserved"
-              className="wf-hc-scope reserved"
-              aria-hidden="true"
-            >
-              <span className="wf-hc-scope-t">{'\u00a0'}</span>
-            </span>
-          )}
           {/* The sky row (sky-symbols-plan.md, SK2): the card's most common sky and its share, under the verdict. Always
               drawn on a live card (empty and aria-hidden when no place has a sky) so neighbours keep one baseline, as
               the topics row is. An away window has no pool, so no row. */}
@@ -2132,121 +1910,17 @@ export default function WindowFirstHeatStrip({
               )}
             </span>
           )}
-          {/* An away window draws none of the three derived rows: there is no card behind it, so
-              there is no pool, and an empty histogram beside "Best — nothing in reach" would be
-              three claims about a night nobody forecast. */}
+          {/* An away window draws none of the derived rows: there is no card behind it, so there is no pool, and a
+              place line beside "Not forecast" would be a claim about a night nobody forecast. */}
           {!card.away && (
             <>
-              {/* The Spread row's WRAPPER (spread-row-plan.md §2 #2): a grid child spanning both
-                  columns, so the second label line can never widen the `auto` column the rating
-                  pill below sits in. Both states — bars and the below-gate note — live inside it,
-                  so the pool label is drawn in both. */}
-              {!zeroPicks && (
-              <span data-testid="wf-heat-spread-row" className="wf-hc-sprow">
-                <span data-testid="wf-heat-spread-label" className="wf-hc-k wf-hc-sk">
-                  Spread
-                  {/* Absent — no element, not an empty one — when the pool was not wholly gated by
-                      the active tier (`facts.qualifier`'s own note). Parenthesised in the markup,
-                      not by CSS `::before`, so a text assertion reads what a sighted reader sees. */}
-                  {facts.qualifier && (
-                    <small data-testid="wf-heat-spread-qualifier">({facts.qualifier.text})</small>
-                  )}
-                </span>
-                <span data-testid="wf-heat-spread-value" className="wf-hc-pv">
-                  {/* `title` carries the per-band breakdown when bars are drawn (the pool count
-                      itself is in the card's hidden sentence, so the figure a reader acts on is in
-                      the accessibility tree and only the detail is pointer-only); below the
-                      minimum-sample gate it carries the SAME short text the row and the sentence
-                      show, never a longer one (`spreadTitle`'s own doc comment). The counts under
-                      the bars are visible text now, and `accessibleName` voices them too. */}
-                  <span
-                    data-testid="wf-heat-spread"
-                    className={facts.state.bars
-                      ? `wf-hc-hist${facts.countLayout.small ? ' sm' : ''}`
-                      : 'wf-hc-hist-note'}
-                    style={facts.state.bars ? { '--cw': `${facts.countLayout.widthPx}px` } : undefined}
-                    title={spreadStood
-                      ? `${stoodSpreadTitle(facts.spread, facts.withinReach)}${noRouteClause(card.reachUnroutableCount, card.reachOriginName)}`
-                      : facts.title}
-                  >
-                    {facts.state.bars ? (
-                      <>
-                        {/* The unrated remainder (Part 2 of the minimum-sample rule) — a SIXTH,
-                            hatched bar to the LEFT of 1★, on the bands' own scale. Hatched, never a
-                            ramp colour: the map's own unscored plate already means "nothing was
-                            scored here" with this exact texture, and 1★ means "scored, and poorly"
-                            — giving the remainder a ramp colour would have this histogram
-                            contradict the map over the same fact. Absent entirely when nothing is
-                            unrated. Its COLUMN, not the bar, carries the wider gap
-                            (`wf-hc-hb-unrated`): the margin is spent between outer items, and
-                            inside a fixed-width column it would be swallowed (spread-row-plan.md
-                            §2 #3, S2 task 4). Its count IS the "not yet rated" figure the tooltip
-                            and the sentence already name. */}
-                        {facts.unratedBar && (
-                          <span className="wf-hc-hb wf-hc-hb-unrated">
-                            <i
-                              data-testid="wf-heat-spread-bar-unrated"
-                              className="wf-hc-hist-unrated"
-                              style={{ height: `${facts.unratedBar.heightPx}px` }}
-                            />
-                            <em data-testid="wf-heat-spread-count-unrated">
-                              {formatSpreadCount(facts.unratedBar.count)}
-                            </em>
-                          </span>
-                        )}
-                        {facts.bars.map((bar) => (
-                          <span
-                            key={bar.star}
-                            className={`wf-hc-hb${bar.count > 0 ? '' : ' wf-hc-hb-zero'}`}
-                          >
-                            <i
-                              data-testid="wf-heat-spread-bar"
-                              data-star={bar.star}
-                              style={{
-                                height: `${bar.heightPx}px`,
-                                // The band's own ramp colour, from the same module the canvas
-                                // above it is painted from — never a second table of five hexes.
-                                // Full opacity, and the empty band lifted to 0.40: both are
-                                // measured against the histogram's dark well rather than against
-                                // the card, which is what puts every stop over SC 1.4.11's 3:1 —
-                                // see the stylesheet's note for the whole table.
-                                background: bar.filled
-                                  ? rgb(rampRgb(bar.star), 1)
-                                  : 'rgba(242,231,211,0.40)',
-                              }}
-                            />
-                            <em data-testid="wf-heat-spread-count" data-star={bar.star}>
-                              {formatSpreadCount(bar.count)}
-                            </em>
-                          </span>
-                        ))}
-                      </>
-                    ) : (
-                      <span data-testid="wf-heat-spread-note">{spreadStood ? 'stood down' : facts.state.text}</span>
-                    )}
-                  </span>
-                </span>
-              </span>
-              )}
-              {facts.best && (facts.best.rating != null ? (
-                <span
-                  data-testid="wf-heat-best-rating"
-                  className="wf-hc-rt"
-                  // The ramp as a FILL with `readableInkOn`'s per-stop ink, not as text in the ramp
-                  // colour: the bottom two stops measure 2.9:1 and 3.7:1 as ink on this card and
-                  // would ship a rating below AA on exactly the nights the best you can reach is a
-                  // 1 or a 2. `spotBadgeStyle` is the arm's existing measured pair — see the
-                  // stylesheet's note, and `windowFirstSpots.readableInkOn` for why one ink cannot
-                  // serve five stops.
-                  style={spotBadgeStyle(facts.best.rating) ?? undefined}
-                >
-                  {`${facts.best.rating}★`}
-                </span>
-              ) : (
-                <span className="wf-hc-k">{facts.best.label}</span>
-              ))}
+              {/* The place line (strip-back-plan.md SB1): the best place this reader could drive to, or the nearest
+                  region when nothing is in reach. The star chip, the Spread row and the `N rated` counts left the
+                  card; the map the card opens carries them. A muted state ("nothing in reach") keeps its label word,
+                  so the words on screen are in the accessible name. */}
               {facts.best && (
               <span className="wf-hc-pv2">
+                {facts.best.label && <span className="wf-hc-k">{facts.best.label}</span>}
                 <span
                   data-testid="wf-heat-best"
                   className={`wf-hc-best${facts.best.muted ? ' none' : ''}${facts.best.beyond ? ' beyond' : ''}`}
@@ -2284,25 +1958,6 @@ export default function WindowFirstHeatStrip({
               {/* Reserved even when empty, so a topic-free card's rows land on the same baselines
                   as its neighbours' — the design's own reason. */}
               <span data-testid="wf-heat-topics" className="wf-hc-tps">
-                {/* The tide chip (tide-plan-card-plan.md §3 C2 task 2) — first in the line, as the
-                    spec places it, by DOM order (§1 #4). A client-derived mark rather than a served
-                    badge, so it is its own element rather than a member of `facts.topics`. Silent
-                    below the gate: no greyed chip, no zero (§2). */}
-                {facts.tideChip && (
-                  <span
-                    data-testid="wf-heat-tide-chip"
-                    data-channel="tide"
-                    className="wf-hc-tw wf-hc-tide"
-                    data-best={facts.tideChip.isBest || undefined}
-                    title={facts.tideChip.tooltip}
-                  >
-                    <TideWave />
-                    {`${facts.tideChip.matched} on tide`}
-                    {facts.tideChip.isBest && (
-                      <em className="wf-hc-tide-best">{`best of ${facts.tideChip.liveCount}`}</em>
-                    )}
-                  </span>
-                )}
                 {facts.topics.map(({ badge }) => {
                   // The clocked chip (lunar-eclipse-plan.md §2.6) — a badge whose own clock is a
                   // DIFFERENT instant from the window's (both eclipse types) prints it after a
@@ -2448,16 +2103,37 @@ export default function WindowFirstHeatStrip({
    * A hole the matrix explains, or leaves in silence — see {@code windowFirstMatrix.js} for why
    * only two of them get words.
    */
-  const renderEmpty = (copy, column, row, key) => (
-    <div
-      key={key}
-      data-testid="wf-heat-empty"
-      className="wf-hgap"
-      style={{ '--c': column, '--r': row }}
-    >
-      {copy && <span>{copy}</span>}
-    </div>
-  );
+  const renderEmpty = (copy, column, row, key) => {
+    // This morning has gone: a one-line note, no dashed box and no card height (strip-back-plan.md SB1). The time is the
+    // shell's own `light.sunrise`, verbatim, and only for home: the light is home's, so under an away origin (or with no
+    // light yet) the note says the word alone rather than another place's sunrise.
+    if (copy === EMPTY_CELL_COPY.morningGone) {
+      const sunrise = !origin && typeof light?.sunrise === 'string' ? light.sunrise : null;
+      return (
+        <div
+          key={key}
+          data-testid="wf-heat-gone"
+          className="wf-hgone"
+          style={{ '--c': column, '--r': row }}
+        >
+          {sunrise ? `Sunrise ${sunrise}` : 'Sunrise'}
+          <span aria-hidden="true">{' · '}</span>
+          <span className="sr-only">{', '}</span>
+          gone
+        </div>
+      );
+    }
+    return (
+      <div
+        key={key}
+        data-testid="wf-heat-empty"
+        className="wf-hgap"
+        style={{ '--c': column, '--r': row }}
+      >
+        {copy && <span>{copy}</span>}
+      </div>
+    );
+  };
 
   /**
    * The day, said once per column instead of once per card. The rule running to the right edge of
@@ -2654,37 +2330,8 @@ export default function WindowFirstHeatStrip({
             guide={{ section: 'bestBet' }}
           />
         )}
-        <span
-          data-testid="wf-heat-legbar"
-          className="wf-hstrip-legbar"
-          aria-hidden="true"
-          style={{ background: rampGradientCss() }}
-        />
-        <span>poor → worth it</span>
-        <span>later days look hazier — lower confidence</span>
-        {/* The picture's three grounds, named (thin-sample plan F2): colour is a rating, hatch is a
-            place nobody rated for this window, plain plate is no place at all. ALWAYS drawn — the
-            per-place hatch appears on any window with unrated places, so the key can no longer be
-            conditional the way the old "unshaded — not scored" note was (that note named only the
-            whole-plate hatch of an unscored window, which is "not rated yet" too). */}
-        <span className="wf-hstrip-key" data-testid="wf-heat-key-hatch">
-          <span className="wf-hstrip-sw wf-hstrip-sw-hatch" aria-hidden="true" />
-          not rated yet
-        </span>
-        {stoodShown && (
-          <span className="wf-hstrip-key" data-testid="wf-heat-key-standdown">
-            <span
-              className="wf-hstrip-sw wf-legend-swatch-standdown"
-              data-testid="wf-heat-key-standdown-swatch"
-              aria-hidden="true"
-            />
-            stood down — ruled out by the weather
-          </span>
-        )}
-        <span className="wf-hstrip-key" data-testid="wf-heat-key-plain">
-          <span className="wf-hstrip-sw" aria-hidden="true" />
-          no places
-        </span>
+        {/* The key (the colour ramp, "later days look hazier", the three grounds) is reference material, not furniture:
+            it lives in the This week `?` (guide section "fixed"), strip-back-plan.md SB1. */}
         {/* Outside your sub-regions (S5b-1, handoff task 6): the two grounds of a body shaped by the reader's picks,
             and the note under which the colour is drawn. "Outside your sub-regions" carries a plain Pro pill — a
             label, not a door (the one door on this surface is the best-bets one above). The dashed swatch names the
@@ -2714,45 +2361,14 @@ export default function WindowFirstHeatStrip({
         )}
       </div>
 
-      {/* Under the footer and above the beyond line: it is a statement about the whole matrix, so
-          it sits with the legend that decodes it rather than among the cards — and the beyond line
-          stays last, because that one is the tail about what is NOT drawn.
+      {/* Under the footer and above the beyond line: a statement about the whole matrix. Only when something moved: the
+          bare "Last forecast run 6h ago" moved into the This week `?` panel (strip-back-plan.md SB1), so this line is
+          the one place the age sits beside the movement it explains.
 
-          ⚠️ THE PREPOSITION IS "AT", NEVER "SINCE", and the two are not interchangeable here.
-          The delta's basis is the build BEFORE the one whose age this line prints — the interval
-          measured is [previous build, now], while `generatedAt` names the LAST build. "Since the
-          last forecast run 52m ago" (the design's own sample copy) therefore claims the one
-          interval in which almost none of the movement happened: with builds ~11h apart, a reader
-          at 14:52 would be told a ten-hour change occurred in fifty-two minutes. "Changed at"
-          attributes the change to the run rather than to the period after it, which is true of the
-          run-to-run component and honest about the rest. The VERB is free — this line read "Moved
-          at" until the copy pass, which is the same claim in clumsier English — the PREPOSITION is
-          not.
-
-          ⚠️ It is now the ONLY movement channel on this surface — the per-card chip died with the
-          old card face (deletion ledger, M1) — so the region names and the age it carries are the
-          whole of what a reader is told about change on the Plan screen until M2's popup header.
-
-          The age stays `generatedAt` (not the served `previousGeneratedAt`) because it is the
-          stamp the shell footer used to print, and two different ages for one forecast on one
-          screen is its own defect. The residual caveat is on the field itself
-          (`BriefingRegion.meanRatingDelta`): the current side is re-derived at serve time, so the
-          quantity includes post-build batch drift as well as run-to-run change.
-
-          ⚠️ THE AGE NOW HAS NOWHERE ELSE TO GO. M3 deleted the rail footer, so this is the page's
-          only statement of how old the forecast is (Rule 7's "one age per screen", finally true
-          rather than approximately so — the footer and this line both printed it before). That is
-          why the branch below exists: with no movement basis the change line is withheld, and
-          withholding the AGE with it would lose a fact that is not about movement at all. The two
-          forms are mutually exclusive by construction and a test pins that they are, because two
-          age lines is the defect this consolidation removes. The no-movement wording drops the
-          verb entirely — "Changed at the last forecast run" over an empty list would assert a
-          movement the same element has just declined to name. */}
-      {movers.length === 0 && runAge && (
-        <p data-testid="wf-heat-runage" className="wf-hstrip-change">
-          {`Last forecast run ${runAge}`}
-        </p>
-      )}
+          ⚠️ THE PREPOSITION IS "AT", NEVER "SINCE": the delta's basis is the build BEFORE the one whose age this line
+          prints, so "since the last forecast run 52m ago" would claim the one interval in which almost none of the
+          movement happened. "Changed at" attributes the change to the run, which is true of the run-to-run component and
+          honest about the rest. The age stays `generatedAt` (not `previousGeneratedAt`), the stamp the whole screen uses. */}
       {movers.length > 0 && (
         <p data-testid="wf-heat-change" className="wf-hstrip-change">
           {runAge
@@ -2856,6 +2472,11 @@ WindowFirstHeatStrip.propTypes = {
   onShowOnMap: PropTypes.func,
   /** `(windowKey, topicType)` — opens the Map on that window, with the topic selected when one is named. */
   onOpenLaneOnMap: PropTypes.func,
+  /**
+   * Today's light at the reader's HOME (the shell's own `light` prop), read only for the gone note's sunrise time.
+   * Undefined/null while unanswered or with no home saved.
+   */
+  light: PropTypes.shape({ sunrise: PropTypes.string }),
   /** True for a reader without best bets: draws the key row's one Pro door. */
   picksLocked: PropTypes.bool,
   /** The active scoreRamp mode — a repaint key only; see the paint callback's note. */
@@ -2919,11 +2540,8 @@ WindowFirstHeatStrip.propTypes = {
     regionVerdict: PropTypes.string,
     /** With `verdictScope`: the served region-wide printable mean; non-null exactly when H2 may fire. */
     regionVerdictMean: PropTypes.number,
-    /** With `verdictScope`: the server's `· N rated` for the in-reach region, or null. */
-    scopedThinCount: PropTypes.number,
     /** The active reach tier's threshold in minutes; null under "Any" (H2). */
     reachLimitMinutes: PropTypes.number,
-    reachUnroutableCount: PropTypes.number,
     reachUnroutableRemoved: PropTypes.number,
     reachFarRemoved: PropTypes.number,
     reachTotal: PropTypes.number,

@@ -29,7 +29,7 @@ The handoff is the owner's instruction of 2026-12-02 and overrides these records
 | `comingUpOpen.js`: entries within 30 days start open | Only watched entries start open (SB3). |
 | `roles-and-gating.md` :45/:54/:57 (Watch in an open entry; the locked tide row as the worded upsell; the S5b-2 line) | Reworded for closed-by-default rows (SB3). |
 
-## Accepted losses (named in the PR for the owner to confirm)
+## Accepted losses (owner, 2026-12-02: "accept those losses")
 
 The reviews found three facts with no exact home one level down. They are dropped deliberately, as the handoff deletes
 the surfaces that carried them:

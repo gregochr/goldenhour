@@ -61,7 +61,6 @@ function entry(overrides = {}) {
     topMeanRating: 2.0,
     confidence: 'medium',
     blanked: false,
-    thinCount: null,
     topRegionName: 'Lakes',
     pick: null,
     pickRegion: null,
@@ -76,7 +75,7 @@ const TIERS = {
     displayVerdict: 'WORTH_IT', meanRating: 4.1, topMeanRating: 4.1, confidence: 'high',
     pick: { ...SERVED_PICK, headline: 'In reach', averageRating: 4.1 },
   })],
-  150: [entry({ displayVerdict: 'MAYBE', meanRating: 3.0, topMeanRating: 3.0, thinCount: 3 })],
+  150: [entry({ displayVerdict: 'MAYBE', meanRating: 3.0, topMeanRating: 3.0, })],
 };
 
 const EV = [{ date: TODAY, targetType: 'SUNSET' }];
@@ -130,7 +129,6 @@ describe('buildWindowCards — the reach-scoped headline', () => {
     const maybe = cardWith({ limitMinutes: 150, reachVerdicts: TIERS });
     expect(maybe.verdict).toBe('MAYBE');
     expect(maybe.verdictLabel).toBe(VERDICT_LABEL.MAYBE);
-    expect(maybe.scopedThinCount).toBe(3);
 
     const unknown = cardWith({ reachVerdicts: { 45: [entry({ displayVerdict: 'SOMETHING_NEW' })] } });
     expect(unknown.verdict).toBe('SOMETHING_NEW');
@@ -211,11 +209,10 @@ describe('buildWindowCards — the reach-scoped headline', () => {
     expect(card.blankedReason).toBeNull();
   });
 
-  it('prints a blanked qualifier the server reports, and a thin count only from the server', () => {
+  it('prints a blanked qualifier the server reports', () => {
     const blanked = cardWith({ reachVerdicts: { 45: [entry({ blanked: true, meanRating: null })] } });
     expect(blanked.blankedReason).toBe('STOOD_DOWN');
     expect(blanked.verdictMean).toBeNull();
-    expect(blanked.scopedThinCount).toBeNull();
   });
 
   it('keeps the haze for a word that carries one, from the scoped entry and not the served tier', () => {
@@ -272,7 +269,6 @@ describe('the scope fold and the surfaces that print it', () => {
     expect(strip.regionVerdictMean).toBe(3.9);
     expect(strip.regionHotRegionName).toBe(REGION);
     expect(strip.hotRegionName).toBe('Lakes');
-    expect(strip.scopedThinCount).toBeNull();
     // The strip's own pick fields are the scoped ones, and the Map reads them (R3).
     expect(strip.pickKind).toBeNull();
   });
@@ -280,7 +276,7 @@ describe('the scope fold and the surfaces that print it', () => {
   it('adds none of it to a card with no scoped headline', () => {
     const strip = fold({});
 
-    for (const key of ['verdictScope', 'regionVerdict', 'regionVerdictMean', 'scopedThinCount']) {
+    for (const key of ['verdictScope', 'regionVerdict', 'regionVerdictMean']) {
       expect(strip).not.toHaveProperty(key);
     }
     expect(strip.verdict).toBe('WORTH_IT');

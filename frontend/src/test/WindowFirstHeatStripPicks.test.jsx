@@ -172,13 +172,6 @@ describe('B1: a shaped card is not "not scored" because the server stripped the 
     expect(document.getElementById(cardControl().getAttribute('aria-labelledby'))).not.toHaveTextContent(/not scored/i);
   });
 
-  it('shows the thin "· N rated" count again, over the reader\'s places only', async () => {
-    await renderStrip(shapedProps());
-
-    // One of two places is rated: the thin line says 1, never counting the two outside.
-    expect(screen.getByTestId('wf-heat-thin')).toHaveTextContent('· 1 rated');
-  });
-
   it('keeps the Best row\'s words in the name beside a reason note (shaped, none rated, no stood places)', async () => {
     const props = shapedProps({
       rated: false, summaryOverrides: { mine: [slot(1, 'Bamburgh', null), slot(7, 'Craster', null)] },
@@ -232,29 +225,22 @@ describe('B1: a shaped card is not "not scored" because the server stripped the 
 });
 
 describe('B2: a place outside the picks is in neither half of any count', () => {
-  it('counts the Spread, the pool phrase and the thin line over the places the reader holds', async () => {
+  it('draws no pool counts, spread or star chip on the card (strip-back-plan.md SB1)', async () => {
     await renderStrip(shapedProps());
 
     const name = document.getElementById(cardControl().getAttribute('aria-labelledby')).textContent;
-    expect(name).toContain('2 locations, in your sub-regions');
-    expect(name).not.toMatch(/4 locations/);
-    // Below the minimum sample the row is the plain "1/2 rated", over two places and never four.
-    expect(screen.getByTestId('wf-heat-spread-note')).toHaveTextContent('1/2 rated');
+    expect(name).not.toMatch(/locations|rated|sub-regions/);
+    expect(screen.queryByTestId('wf-heat-spread-row')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-spread-note')).toBeNull();
+    expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
   });
 
-  it('labels the Spread row (your sub-regions), not the drive tier it is pinned to', async () => {
+  it('names the best of the reader\'s own places, never one outside the picks', async () => {
     await renderStrip(shapedProps());
 
-    expect(screen.getByTestId('wf-heat-spread-label')).toHaveTextContent('Spread(your sub-regions)');
-    expect(screen.getByTestId('wf-heat-spread-qualifier')).toHaveTextContent('(your sub-regions)');
-    expect(screen.getByTestId('wf-heat-spread-label')).not.toHaveTextContent(/any drive/);
-  });
-
-  it('names the best of the reader\'s own places with its own star', async () => {
-    await renderStrip(shapedProps());
-
-    expect(screen.getByTestId('wf-heat-best-rating')).toHaveTextContent('4★');
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent('Bamburgh');
+    expect(screen.getByTestId('wf-heat-best')).not.toHaveTextContent('Malham');
+    expect(nameOf()).toContain('best Bamburgh, 4 stars');
   });
 
   it('says none of the sub-regions is rated, in the row and in the sentence, when places exist but none is', async () => {
@@ -272,15 +258,12 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
     await renderStrip(shapedProps({ rated: false, stood: [1, 7], summaryOverrides: NONE_RATED }));
 
     const best = screen.getByTestId('wf-heat-best').textContent;
-    const note = screen.getByTestId('wf-heat-spread-note').textContent;
     expect(best).toContain('stood down by the weather');
-    expect(note).toBe('stood down');
     const name = nameOf();
     expect(name).toContain('stood down by the weather — no place rated');
     expect(name).not.toContain('None of your sub-regions');
     // Label-in-name: every visible word set is inside the spoken sentence.
     expect(name).toContain(best);
-    expect(name).toContain(note);
   });
 
   it('says "some places stood down" when one own place stood down and the other is merely unrated', async () => {
@@ -288,7 +271,6 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
 
     const best = screen.getByTestId('wf-heat-best').textContent;
     expect(best).toContain('some places stood down');
-    expect(screen.getByTestId('wf-heat-spread-note').textContent).not.toContain('stood down');
     const name = nameOf();
     expect(name).toContain('some places stood down by the weather — none rated yet');
     expect(name).toContain(best);
@@ -320,13 +302,10 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
     expect(name).not.toMatch(/2 locations stood down/);
   });
 
-  it('omits the Spread and Best rows for a reader with no pick, and the thin line', async () => {
+  it('omits the place line for a reader with no pick', async () => {
     await renderStrip(shapedProps({ allowed: [], summaryOverrides: { mine: [] } }));
 
-    expect(screen.queryByTestId('wf-heat-spread-row')).toBeNull();
     expect(screen.queryByTestId('wf-heat-best')).toBeNull();
-    expect(screen.queryByTestId('wf-heat-best-rating')).toBeNull();
-    expect(screen.queryByTestId('wf-heat-thin')).toBeNull();
     const name = document.getElementById(cardControl().getAttribute('aria-labelledby')).textContent;
     expect(name).not.toMatch(/locations|rated|nothing in reach|nothing to show|not scored/i);
   });
