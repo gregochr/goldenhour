@@ -1,9 +1,50 @@
 // Illustrative content for the guide's screenshots, layered over the seeded E2E backend's real responses.
 // Nothing here is a forecast. capture.mjs intercepts the API and applies these.
 
-/** The browser clock for every shot: Sunday 29 November 2026, 06:30, before sunrise (UK = UTC in winter). */
-export const NOW = '2026-11-29T06:30:00Z';
-export const TODAY = '2026-11-29';
+// Day 0 is the backend's first served day: the seeded E2E backend builds every day from ForecastHorizon.today(clock), the UK
+// civil date (E2eLocalFixtureSeeder), and the browser's fixed clock below is set on that same date, so a card reads "Today",
+// "Tomorrow" and the weekday exactly as it would live. Every date in these mocks is a day offset from it.
+const UK = 'Europe/London';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const NBSP = ' ';
+
+/** The UK civil date of an instant, as YYYY-MM-DD. */
+const ukDate = (instant) => new Intl.DateTimeFormat('en-CA', { timeZone: UK }).format(instant);
+
+/** The UTC instant at which the UK wall clock reads `hhmm` on `iso` (UTC in winter, one hour earlier in British Summer Time). */
+function ukInstant(iso, hhmm) {
+  const guess = new Date(`${iso}T${hhmm}:00Z`);
+  const part = new Intl.DateTimeFormat('en-GB', { timeZone: UK, timeZoneName: 'longOffset' }).formatToParts(guess)
+    .find((x) => x.type === 'timeZoneName').value; // "GMT" in winter, "GMT+01:00" in summer
+  const m = /GMT([+-])(\d\d):(\d\d)/.exec(part);
+  const minutes = m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+  return new Date(guess.getTime() - minutes * 60000).toISOString();
+}
+
+/** Day 0: today's UK civil date. */
+export const TODAY = ukDate(new Date());
+
+/** YYYY-MM-DD for day `n` (0 = today). */
+export const dayIso = (n) => {
+  const [y, m, d] = TODAY.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+const dayUtc = (n) => new Date(`${dayIso(n)}T12:00:00Z`);
+/** The day of the month, no leading zero (29). */
+export const dayNum = (n) => dayUtc(n).getUTCDate();
+/** "29 Nov". */
+export const dayShort = (n) => `${dayNum(n)} ${MONTHS[dayUtc(n).getUTCMonth()]}`;
+/** The long weekday name ("Sunday"), which is what a card says for a day beyond tomorrow. */
+export const dayWeekday = (n) => dayUtc(n).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+/** "SUN 29", the tide run's own day label. */
+export const dayCaps = (n) => `${dayWeekday(n).slice(0, 3).toUpperCase()} ${dayNum(n)}`;
+/** "Fri 11" with a non-breaking space, as the almanac's facts print it. */
+export const dayDow = (n) => `${dayWeekday(n).slice(0, 3)}${NBSP}${dayNum(n)}`;
+
+/** The browser clock for every shot: today at 06:30 UK, before a winter sunrise. */
+export const NOW = ukInstant(TODAY, '06:30');
+/** The clock for shots that say "Tonight": 11:00 UK today, so today's sunset is still to come. */
+export const DAYTIME = ukInstant(TODAY, '11:00');
 
 const HOME = { lat: 55.4129, lon: -1.7068 };
 
@@ -63,7 +104,7 @@ export function renderedEventsFromNow(b) {
 
 /**
  * Edits the served briefing: today's sunset becomes a rendered window, and each `windows` entry
- * ("2026-11-29:SUNSET") merges its fields into that window (its `tide` merges one level down).
+ * (`${dayIso(0)}:SUNSET`) merges its fields into that window (its `tide` merges one level down).
  */
 export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {}, quietDays = [], skies = SKY_PLAN, verdicts = {} } = {}) {
   // Four days (today and three more), as the screen draws a week: the seed carries a fifth.
@@ -172,8 +213,8 @@ export function auroraStatus() {
   return {
     level: 'MODERATE', hexColour: '#ffcc00', description: 'Moderate activity', active: true, eligibleLocations: 6,
     darkSkyLocationCount: 6, clearLocationCount: 4, kp: null, forecastKp: 5, triggerType: 'forecast', ovationProbability: null,
-    bzNanoTesla: null, updatedAt: '2026-11-29T10:55:00Z', simulated: false, detectedAt: '2026-11-29T10:40:00Z', gScale: null,
-    currentNightDate: '2026-11-29', currentNightEndsAt: '2026-11-30T06:45:00Z',
+    bzNanoTesla: null, updatedAt: `${TODAY}T10:55:00Z`, simulated: false, detectedAt: `${TODAY}T10:40:00Z`, gScale: null,
+    currentNightDate: TODAY, currentNightEndsAt: `${dayIso(1)}T06:45:00Z`,
   };
 }
 

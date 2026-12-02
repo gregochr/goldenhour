@@ -1,4 +1,7 @@
-// Illustrative hot topics and tide fields (a king tide run Sun 29 - Mon 30 Nov and a supermoon on Sun 29).
+import { dayIso, dayCaps } from './mock-data.mjs';
+
+// Illustrative hot topics and tide fields (a king tide run over today and tomorrow, and a supermoon today; every date is a day
+// offset from the backend's first served day, see mock-data.mjs).
 // Shapes follow the backend's HotTopic and TideRunDay records.
 
 const COAST = ['Bamburgh Beach', 'Craster Rocks', 'Druridge Bay'];
@@ -11,11 +14,11 @@ function kingTideDay(date, dayNumber, peak) {
     eventType: 'SUNSET', eventTime: '15:42', locationNames: COAST,
     glance: { value: peak ? 'HW 15:42 · 4.4 m' : 'HW 16:31 · 4.3 m', badge: peak ? 'PEAK' : null, weather: false },
     tideRun: {
-      runLabel: 'KING RUN', dayNumber, dayCount: 2, dayLabel: dayNumber === 1 ? 'SUN 29' : 'MON 30',
+      runLabel: 'KING RUN', dayNumber, dayCount: 2, dayLabel: dayCaps(dayNumber - 1),
       locationName: 'Bamburgh Beach', range: '4.4 m', rangeAnomaly: '+0.6', highWater: '5.0 m',
       sunrise: '08:00', sunset: '15:42',
       tides: [{ type: 'HW', time: '03:51' }, { type: 'LW', time: '09:58' }, { type: 'HW', time: '15:42' }, { type: 'LW', time: '22:09' }],
-      verdict: 'HW 15:42 · at sunset', aligned: true, alignedEvent: 'sunset', peak, runStart: '2026-11-29', runEnd: '2026-11-30',
+      verdict: 'HW 15:42 · at sunset', aligned: true, alignedEvent: 'sunset', peak, runStart: dayIso(0), runEnd: dayIso(1),
     },
   };
 }
@@ -30,12 +33,12 @@ function supermoonDay(date) {
 }
 
 export function hotTopics() {
-  return [kingTideDay('2026-11-29', 1, true), kingTideDay('2026-11-30', 2, false), supermoonDay('2026-11-29')];
+  return [kingTideDay(dayIso(0), 1, true), kingTideDay(dayIso(1), 2, false), supermoonDay(dayIso(0))];
 }
 
-/** Window edits: today's sunset reads high water on the light and is the Best bet (the picks move off Monday). */
+/** Window edits: today's sunset reads high water on the light and is the Best bet (tomorrow's sunrise carries no pick). */
 export const WINDOWS = {
-  '2026-11-29:SUNSET': {
+  [`${dayIso(0)}:SUNSET`]: {
     tide: {
       lightAlignment: 'HW', nearestType: 'HW', nearestTime: '15:42', nearestOffset: 'at sunset', nearestHeight: '5.0 m',
       eventTime: '15:42', locationName: 'Bamburgh Beach',
@@ -45,11 +48,11 @@ export const WINDOWS = {
       detail: 'Thin cloud should catch the colour for a few minutes after sunset.', averageRating: 4.5, locationName: 'Coniston Old Man', locationId: 11,
     },
   },
-  '2026-11-30:SUNRISE': { pick: null },
+  [`${dayIso(1)}:SUNRISE`]: { pick: null },
 };
 
-/** A day of tide: high water 00:00 and 12:25, low water 06:10 and 18:35, the sunset at half tide on the way down, sampled hourly-ish as the served curve (0..1). */
-export function monday30Tide() {
+/** Tomorrow's tide: high water 00:00 and 12:25, low water 06:10 and 18:35, the sunset at half tide on the way down, sampled hourly-ish as the served curve (0..1). */
+export function tomorrowTide() {
   const ext = [[-6.25, 0], [0.0, 1], [6.167, 0], [12.417, 1], [18.583, 0], [24.83, 1]];
   const level = (h) => {
     for (let i = 0; i < ext.length - 1; i += 1) {
