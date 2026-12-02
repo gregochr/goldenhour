@@ -9,9 +9,9 @@
   },
   "weather": {
     "visibilityMetres": 16040,
-    "windSpeedMs": 1.9,
+    "windSpeedMs": 1.90,
     "windDirectionDegrees": 308,
-    "precipitationMm": 0.0,
+    "precipitationMm": 0.00,
     "humidityPercent": 82,
     "weatherCode": 0,
     "shortwaveRadiationWm2": 0,
@@ -25,9 +25,9 @@
     "precedingPrecipitationMm": null
   },
   "aerosol": {
-    "pm25": 3.5,
-    "dustUgm3": 0.0,
-    "aerosolOpticalDepth": 0.03,
+    "pm25": 3.50,
+    "dustUgm3": 0.00,
+    "aerosolOpticalDepth": 0.030,
     "boundaryLayerHeightMetres": 220
   },
   "comfort": {
