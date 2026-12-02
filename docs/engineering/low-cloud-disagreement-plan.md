@@ -171,6 +171,10 @@ calendar day, 2,000 draws (as built: see "Bootstrap, as built" below); the flag 
   date's within-date fraction (units), so precision, separation, recall and flag rate estimate P's values.
   The block bootstrap resamples dates within stratum. Weighted counts never reach `stats.wilson`.
 - Minimum counts are on **unweighted** sampled units and dates.
+- **Voter swap (2026-12-02, before any outcome data):** AROME France's domain ends near 55°N, so the first Phase 1
+  fetch failed for the northern locations. ARPEGE Europe (`meteofrance_arpege_europe`, 0/6/12/18 UTC runs, latency
+  3.8 h from `meta.json`, 102 h range, domain 20–72°N) replaces it as the third voter. Only the 19 Nov worked
+  example had used AROME; SL2's rule (≥ 2 of 3 voters at L ≥ 60) is unchanged.
 - **Bootstrap, as built (2026-11-30, before any Phase 1 data; four Codex rounds on #2036):** dates are resampled
   **within sampling stratum only**, over each stratum's own distinct sampled dates in calendar order across all
   months (a sunrise and a sunset on one date are one unit), by a circular moving-block bootstrap with block length

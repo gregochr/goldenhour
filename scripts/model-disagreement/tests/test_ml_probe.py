@@ -174,7 +174,7 @@ class RetentionTest(unittest.TestCase):
 
     def test_months_candidates_and_fallback(self):
         def provider(model, var, la, lo, hour, url):
-            if model == "meteofrance_arome_france":
+            if model == "gfs_global" and "run=2026-03" not in url:
                 return None
             if model in ("gfs_global", "gfs025") and "run=2026-03" in url:
                 return None
@@ -186,9 +186,9 @@ class RetentionTest(unittest.TestCase):
         self.assertEqual(sorted(months), ["2026-02", "2026-03", "2026-04", "2026-05"])    # 15 Jun is in the future
         self.assertEqual(months["2026-03"]["run"], "2026-03-15T00:00")
         self.assertTrue(months["2026-02"]["served"])
-        # AROME unserved, its HD id answers
-        self.assertEqual(res["models"]["meteofrance_arome_france"]["months"]["2026-02"]["id"], "meteofrance_arome_france_hd")
-        self.assertTrue(res["models"]["meteofrance_arome_france"]["months"]["2026-02"]["served"])
+        # gfs unserved under its primary id outside March, its fallback id answers
+        self.assertEqual(res["models"]["gfs_global"]["months"]["2026-02"]["id"], "gfs025")
+        self.assertTrue(res["models"]["gfs_global"]["months"]["2026-02"]["served"])
         # gfs unserved in March under both ids: reported
         self.assertFalse(res["models"]["gfs_global"]["months"]["2026-03"]["served"])
         cands = res["models"]["ukmo_uk_deterministic_2km"]["candidates"]
