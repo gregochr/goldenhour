@@ -165,7 +165,11 @@ pages and their `width`/`height` attributes stay as they are unless a shot's siz
 `pro` reader on the E2E-safe stack (`bash scripts/e2e-smoke-backend.sh` on :8083 and `vite preview` on :4173; the header
 comment has the exact commands) and intercepts the API to add what the seed lacks (hot topics, a tide curve, an
 aurora alert, a quiet day, a watched date), so every rating in the shots is illustrative. The mock content lives
-beside it in `mock-data.mjs` and `mock-topics.mjs`. It needs `cwebp` (libwebp), found at `$CWEBP` (an absolute path) or `/opt/homebrew/bin`, `/usr/local/bin` or `/usr/bin`; run `node scripts/guide-shots/capture.mjs
+beside it in `mock-data.mjs` and `mock-topics.mjs`. No date in it is fixed: day 0 is today's UK civil date (the
+backend's first served day), the browser clock is set to 06:30 or 11:00 UK on it, and every mock and every card label
+is a day offset from it (`dayIso(n)`, `dayShort(n)`, `cardLabel` in `shots.mjs`), so a shot opens the same window
+whatever day it is retaken. Alt text for a retaken shot should therefore name no date or weekday that would drift
+("Today", "Tomorrow"). It needs `cwebp` (libwebp), found at `$CWEBP` (an absolute path) or `/opt/homebrew/bin`, `/usr/local/bin` or `/usr/bin`; run `node scripts/guide-shots/capture.mjs
 name` for one shot. An annotated figure (`.anno`) is cropped by the script but pinned in `guide.css`: after a retake,
 check each numbered pin still sits on the element its key names and move it by its `xy-` class. The script is not
 part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges. `landing/map-phone.webp` (the home page's map phone) is a production capture and the script never retakes it.

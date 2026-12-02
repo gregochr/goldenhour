@@ -82,3 +82,7 @@ added in the browser. Their ratings are illustrative: keep "Example forecast." w
 boxes at the top (`this-week-phone`, `shot-ahead`) stay unticked: they are still made-up local captures, to be
 replaced by production captures when a photographic forecast arrives. The hero caption keeps "Example forecast." until
 `this-week-phone` is real too.
+
+Retaking since 2026-12-02: the script's dates are no longer fixed to 29 November. Day 0 is the backend's first served day
+(today's UK civil date) and every mock and card label is an offset from it, so any shot can be retaken on any day. The
+exception is wording that names a weekday or date in a shot's alt text or key: keep that generic ("Today") for a retaken shot.
