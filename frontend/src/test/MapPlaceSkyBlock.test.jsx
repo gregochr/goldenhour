@@ -126,7 +126,7 @@ describe('the sky block in the place panel', () => {
     await mount({ slotIndex: slotIndexOf({ ...CLEAR_SLOT, sky: 'DRIZZLE', precipitationMm: 2.5 }) });
     const rows = screen.getAllByTestId('map-sky-bar-row');
     expect(rows.map((row) => row.dataset.bar)).toEqual(['low', 'mid', 'high', 'rain']);
-    expect(rows.map((row) => row.textContent)).toEqual(['LOW4%', 'MID0%', 'HIGH8%', 'RAIN2.5 mm']);
+    expect(rows.map((row) => row.textContent)).toEqual(['Low4%', 'Mid0%', 'High8%', 'Rain2.5 mm']);
     expect(screen.getAllByTestId('map-sky-bar-fill').map((fill) => fill.style.width))
       .toEqual(['4%', '0%', '8%', '50%']);
   });
@@ -149,6 +149,18 @@ describe('the sky block in the place panel', () => {
     document.body.innerHTML = '';
     await mount({ slotIndex: slotIndexOf({}) });
     expect(screen.queryByTestId('map-sky-block')).toBeNull();
+  });
+
+  it('shows nothing on a travel day, whose slots were collected and never forecast', async () => {
+    await mount({ travelDay: true });
+    expect(screen.queryByTestId('map-sky-block')).toBeNull();
+  });
+
+  it('accepts a decimal served as a string, and writes the labels in sentence case', () => {
+    render(<MapSkyBlock slot={{ sky: 'DRIZZLE', precipitationMm: '2.5', lowCloudPercent: '40' }} eventType="SUNSET" />);
+    const rows = screen.getAllByTestId('map-sky-bar-row');
+    expect(rows.map((row) => row.textContent)).toEqual(['Low40%', 'Rain2.5 mm']);
+    expect(screen.getAllByTestId('map-sky-bar-fill')[1].style.width).toBe('50%');
   });
 
   it('shows nothing for a night event, even with a slot index', async () => {

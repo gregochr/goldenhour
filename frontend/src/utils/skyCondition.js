@@ -63,7 +63,8 @@ const MIN_PLACES_FOR_TENTHS = 10;
  * would overstate). Null when no place has a sky.
  *
  * @param {Array<{sky?: ?string}>} pool the card's spots
- * @returns {?{sky: string, count: number, total: number, share: string}} the answer, or null
+ * @returns {?{sky: string, count: number, total: number, share: string, short: string}} the answer, or null; `share`
+ *          is spoken ("9 in 10 places"), `short` printed ("9 in 10")
  */
 export function commonSky(pool) {
   const counts = new Map();
@@ -80,10 +81,12 @@ export function commonSky(pool) {
     const count = counts.get(sky) ?? 0;
     if (count > 0 && (best === null || count > best.count)) best = { sky, count };
   }
-  const share = total >= MIN_PLACES_FOR_TENTHS
-    ? `${Math.round((best.count / total) * 10)} in 10 places`
-    : `${best.count} of ${total} place${total === 1 ? '' : 's'}`;
-  return { sky: best.sky, count: best.count, total, share };
+  // "10 in 10" is a claim of every place, so a single odd one out (19 clear and 1 rain) caps at 9.
+  const tenths = best.count === total ? 10 : Math.min(9, Math.round((best.count / total) * 10));
+  const short = total >= MIN_PLACES_FOR_TENTHS ? `${tenths} in 10` : `${best.count} of ${total}`;
+  const noun = total >= MIN_PLACES_FOR_TENTHS || total !== 1 ? 'places' : 'place';
+  // `share` is the spoken form, `short` the visible one (the card has no room for the noun).
+  return { sky: best.sky, count: best.count, total, share: `${short} ${noun}`, short };
 }
 
 /**
@@ -104,7 +107,7 @@ export function showsClearLine(card, common, pool) {
 }
 
 /**
- * The closing line's words.
+ * The closing line's words, as printed.
  *
  * @param {boolean} sunrise true for a sunrise card
  * @returns {string} the sentence
@@ -113,8 +116,8 @@ export function clearLineText(sunrise) {
   return `Not one for the camera, but a lovely clear ${sunrise ? 'morning' : 'evening'}.`;
 }
 
-/** The cloud-ladder skies read "clear sky"; the rest (rain, fog, mist...) are their own word. */
-const SKY_SUFFIXED = ['HIGH_CLOUD', 'CLEAR', 'MOSTLY_CLEAR', 'PARTLY_CLOUDY', 'CLOUDY', 'OVERCAST'];
+/** The clear-to-overcast skies read "clear sky"; the rest (high cloud, rain, fog, mist...) are their own word. */
+const SKY_SUFFIXED = ['CLEAR', 'MOSTLY_CLEAR', 'PARTLY_CLOUDY', 'CLOUDY', 'OVERCAST'];
 
 /**
  * A sky as a spoken noun phrase: "clear sky", "rain", "partly cloudy sky".
@@ -125,4 +128,14 @@ const SKY_SUFFIXED = ['HIGH_CLOUD', 'CLEAR', 'MOSTLY_CLEAR', 'PARTLY_CLOUDY', 'C
 export function skyPhrase(sky) {
   const word = (SKY_LABEL[sky] ?? '').toLowerCase();
   return SKY_SUFFIXED.includes(sky) ? `${word} sky` : word;
+}
+
+/**
+ * The closing line as the card's spoken sentence carries it: lower-case, no full stop, so it reads as one more clause.
+ *
+ * @param {boolean} sunrise true for a sunrise card
+ * @returns {string} the clause
+ */
+export function clearLineSpoken(sunrise) {
+  return clearLineText(sunrise).replace(/^N/, 'n').replace(/\.$/, '');
 }

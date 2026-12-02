@@ -424,7 +424,7 @@ export default function MapPlaceBody({
         {/* The sky block (sky-symbols-plan.md, SK2): solar windows only, read off the served slot entry. A night
             window has no slot, so nothing shows; a hide's comfort day keeps its own temperature and wind, so it
             gets the header line alone. */}
-        {!isDay && event?.kind === 'solar' && (
+        {!isDay && event?.kind === 'solar' && !travelDay && (
           <MapSkyBlock slot={slotEntry} eventType={event.eventType} headerOnly={comfortDay} />
         )}
         {/* ⚠️ No status region here, deliberately: the failure line is announced by `MapView`'s

@@ -157,7 +157,8 @@ describe('WCAG 2.5.3, by the words (the rule is inapplicable in a browser, so th
       'wf-heat-sky-word', 'wf-heat-sky-share', 'wf-heat-clear-line']
       .map((id) => screen.queryByTestId(id))
       .filter(Boolean)
-      .map((el) => el.textContent.trim().toLowerCase());
+      // Trailing punctuation is not spoken (the friendly line's full stop), so it is not part of the label.
+      .map((el) => el.textContent.trim().toLowerCase().replace(/[.]$/, ''));
     // The time, the verdict word and the sun word are on EVERY card; the pick word only on a pick.
     expect(visible.length).toBeGreaterThanOrEqual(3);
     visible.forEach((text) => expect(name, `"${text}"`).toContain(text));

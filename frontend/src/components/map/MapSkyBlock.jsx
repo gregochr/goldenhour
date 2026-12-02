@@ -36,13 +36,13 @@ export default function MapSkyBlock({ slot, eventType, headerOnly = false }) {
   const temperature = Number.isFinite(slot.temperatureCelsius) ? `${Math.round(slot.temperatureCelsius)}°C` : null;
   const wind = formatWind(slot.windSpeedMs, null);
   const facts = [time, temperature, wind].filter(Boolean);
+  // A figure may arrive as a string (a decimal served as text); `Number(null)` is 0, so a missing one stays missing.
+  const num = (v) => (v == null || v === '' ? null : Number(v));
   const bars = [
-    { key: 'low', label: 'LOW', value: slot.lowCloudPercent, full: 100, text: `${slot.lowCloudPercent}%` },
-    { key: 'mid', label: 'MID', value: slot.midCloudPercent, full: 100, text: `${slot.midCloudPercent}%` },
-    { key: 'high', label: 'HIGH', value: slot.highCloudPercent, full: 100, text: `${slot.highCloudPercent}%` },
-    {
-      key: 'rain', label: 'RAIN', value: slot.precipitationMm, full: RAIN_FULL_MM, text: `${slot.precipitationMm} mm`,
-    },
+    { key: 'low', label: 'Low', value: num(slot.lowCloudPercent), full: 100, unit: '%' },
+    { key: 'mid', label: 'Mid', value: num(slot.midCloudPercent), full: 100, unit: '%' },
+    { key: 'high', label: 'High', value: num(slot.highCloudPercent), full: 100, unit: '%' },
+    { key: 'rain', label: 'Rain', value: num(slot.precipitationMm), full: RAIN_FULL_MM, unit: ' mm' },
   ].filter((bar) => Number.isFinite(bar.value));
   return (
     <div className="wf-sky-block" data-testid="map-sky-block">
@@ -60,14 +60,15 @@ export default function MapSkyBlock({ slot, eventType, headerOnly = false }) {
           {bars.map((bar) => (
             <div key={bar.key} className="wf-sky-bar-row" data-testid="map-sky-bar-row" data-bar={bar.key}>
               <span className="wf-sky-bar-k">{bar.label}</span>
-              <span className="wf-sky-bar" aria-hidden="true">
+              <span className="wf-sky-bar sky-bg-track" aria-hidden="true">
+                {/* A data-driven width as an inline style, the spread histogram's own mechanism (its bars' heights). */}
                 <i
                   className={bar.key === 'rain' ? 'rain' : undefined}
                   data-testid="map-sky-bar-fill"
                   style={{ width: `${fillPct(bar.value, bar.full)}%` }}
                 />
               </span>
-              <span className="wf-sky-bar-v">{bar.text}</span>
+              <span className="wf-sky-bar-v">{`${bar.value}${bar.unit}`}</span>
             </div>
           ))}
         </div>
@@ -80,10 +81,10 @@ MapSkyBlock.propTypes = {
   slot: PropTypes.shape({
     sky: PropTypes.string,
     eventTime: PropTypes.string,
-    lowCloudPercent: PropTypes.number,
-    midCloudPercent: PropTypes.number,
-    highCloudPercent: PropTypes.number,
-    precipitationMm: PropTypes.number,
+    lowCloudPercent: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    midCloudPercent: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    highCloudPercent: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    precipitationMm: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     temperatureCelsius: PropTypes.number,
     windSpeedMs: PropTypes.number,
   }),

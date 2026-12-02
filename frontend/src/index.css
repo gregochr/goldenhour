@@ -164,6 +164,8 @@
   --color-sky-snow: #E8EEF5;
   --color-sky-bolt: #F2D04B;
   --color-sky-moon: #DCD6EC;
+  /* The place panel's bar track (the empty part of a cloud or rain bar). */
+  --color-sky-track: rgba(242, 231, 211, 0.12);
 
   /* Status colours for the auth screens and Settings — error and success INK, nothing else. They
      are their own tokens and deliberately not --color-verdict-standdown / --color-verdict-go: the
@@ -15652,6 +15654,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .sky-fill-bolt { fill: var(--color-sky-bolt); }
 .sky-fill-moon { fill: var(--color-sky-moon); }
 .sky-symbol { flex: none; }
+.sky-bg-track { background: var(--color-sky-track); }
 
 /* The This week card's sky row: `[symbol] Clear · 9 in 10 places`, one line, full width under the verdict row. Always
    drawn (empty and aria-hidden when the card has no sky) so neighbours keep one baseline, as the topics row is. The
@@ -15661,19 +15664,31 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   gap: 6px;
   min-height: 20px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 400;
   line-height: 1.2;
   white-space: nowrap;
   color: var(--color-plex-text);
 }
+/* Nothing in the row ever ellipsises: the share is printed without its noun ("9 in 10"; the spoken sentence keeps
+   "places"), and on a phone, where the half-width card cannot hold the longest sky word beside it, the share is
+   dropped rather than clipped (the word never is). */
 .wf-hc-sky-word,
-.wf-hc-sky-sep { flex: none; }
-.wf-hc-sky-share {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--color-plex-text-secondary);
+.wf-hc-sky-sep,
+.wf-hc-sky-share { flex: none; }
+.wf-hc-sky-share { color: var(--color-plex-text-secondary); }
+/* Measured (headless Chromium, the card's content box, which is what `wf-card` queries): the row is 112px at a 320 phone,
+   147px at 390, 161px in the 800px four-column strip and 236px at 1100. "Partly cloudy · 10 in 10" needs 179px and the
+   longest short word ("Overcast · 10 in 10") 146px, which leaves nothing at 390 and does not fit a 375 phone's 135px, so
+   the share goes where it could not be sure to fit: every share under 155px (the phone), and a long word's (10
+   characters or more) under 176px. The word and symbol never go, and nothing ellipsises. */
+@container wf-card (max-width: 154px) {
+  .wf-hc-sky-sep,
+  .wf-hc-sky-share { display: none; }
+}
+@container wf-card (max-width: 175px) {
+  .wf-hc-sky[data-long='true'] .wf-hc-sky-sep,
+  .wf-hc-sky[data-long='true'] .wf-hc-sky-share { display: none; }
 }
 /* The named pick's own small symbol, before its name. */
 .wf-hc-best-sky {
@@ -15685,9 +15700,9 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-hc-pls > .wf-hc-clear-line {
   grid-column: 1 / -1;
   min-height: 0;
-  padding-top: 4px;
+  padding-top: 2px;
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--fs-row);
   line-height: 1.4;
   color: var(--color-plex-text-secondary);
 }
@@ -15714,13 +15729,13 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 }
 .wf-sky-head-text b {
   font-family: var(--font-sans);
-  font-size: var(--side-row, 13px);
+  font-size: var(--side-row, var(--fs-row));
   font-weight: 600;
   color: var(--color-plex-text);
 }
 .wf-sky-facts {
   font-family: var(--font-mono);
-  font-size: var(--side-val, 11px);
+  font-size: var(--side-val, var(--fs-meta));
   color: var(--color-plex-text-secondary);
 }
 .wf-sky-bars {
@@ -15735,12 +15750,12 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   font-size: var(--side-k, 10px);
   font-weight: 600;
   letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--color-plex-text-muted);
 }
 .wf-sky-bar {
   height: 6px;
   border-radius: var(--r-badge);
-  background: rgba(242, 231, 211, 0.12);
   overflow: hidden;
 }
 .wf-sky-bar > i {
@@ -15751,7 +15766,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-sky-bar > i.rain { background: var(--color-sky-rain); }
 .wf-sky-bar-v {
   font-family: var(--font-mono);
-  font-size: var(--side-val, 11px);
+  font-size: var(--side-val, var(--fs-meta));
   text-align: right;
   color: var(--color-plex-text-secondary);
 }

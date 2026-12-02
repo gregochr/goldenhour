@@ -942,7 +942,7 @@ describe('WindowFirstHeatStrip — the Spread row names its pool and prints its 
       expect(screen.getByTestId('wf-heat-spread-value').parentElement).toBe(row);
       expect(hist().parentElement).toBe(screen.getByTestId('wf-heat-spread-value'));
       expect(Array.from(grid.children).map((child) => child.className)).toEqual([
-        'wf-hc-t', 'wf-hc-pv', 'wf-hc-sky', 'wf-hc-sprow', 'wf-hc-rt', 'wf-hc-pv2', 'wf-hc-tps',
+        'wf-hc-t', 'wf-hc-pv', 'wf-hc-sprow', 'wf-hc-rt', 'wf-hc-pv2', 'wf-hc-tps',
       ]);
     });
 
@@ -950,7 +950,7 @@ describe('WindowFirstHeatStrip — the Spread row names its pool and prints its 
       await renderStrip({ cards: [stripCard()] });
       const grid = screen.getByTestId('wf-heat-value-grid');
       expect(Array.from(grid.children).map((child) => child.className)).toEqual([
-        'wf-hc-t', 'wf-hc-pv', 'wf-hc-sky', 'wf-hc-sprow', 'wf-hc-k', 'wf-hc-pv2', 'wf-hc-tps',
+        'wf-hc-t', 'wf-hc-pv', 'wf-hc-sprow', 'wf-hc-k', 'wf-hc-pv2', 'wf-hc-tps',
       ]);
       expect(Array.from(grid.children).find((child) => child.className === 'wf-hc-k'))
         .toHaveTextContent('Best');

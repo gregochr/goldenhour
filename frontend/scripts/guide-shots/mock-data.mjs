@@ -65,7 +65,7 @@ export function renderedEventsFromNow(b) {
  * Edits the served briefing: today's sunset becomes a rendered window, and each `windows` entry
  * ("2026-11-29:SUNSET") merges its fields into that window (its `tide` merges one level down).
  */
-export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {}, quietDays = [], skies = SKY_PLAN } = {}) {
+export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {}, quietDays = [], skies = SKY_PLAN, verdicts = {} } = {}) {
   // Four days (today and three more), as the screen draws a week: the seed carries a fifth.
   b.days = b.days.slice(0, 4);
   b.renderedEvents = renderedEventsFromNow(b);
@@ -84,8 +84,8 @@ export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {},
       }
       // Illustrative skies (sky-symbols-plan.md SK2): each window's places take the plan's skies in turn, so a card's
       // sky row and clear line have something to show. A quiet day is clear, which is what its friendly line is for.
-      // The two cards the sky symbols are about: a Poor morning that is clear, and a Maybe evening under high cloud.
-      const forced = VERDICT_PLAN[`${dayIndex(b, d)}:${e.targetType}`];
+      // Opt-in. The two cards the sky symbols are about: a Poor morning that is clear, and a Maybe evening under high cloud.
+      const forced = verdicts[`${dayIndex(b, d)}:${e.targetType}`];
       if (forced && !quietDays.includes(d.date)) {
         e.window = { ...e.window, verdict: forced.window, bestRating: forced.rating };
         for (const r of e.regions) {
@@ -153,7 +153,8 @@ const SKY_FIGURES = {
   RAIN: { lowCloudPercent: 95, midCloudPercent: 85, highCloudPercent: 60, precipitationMm: 2.6, temperatureCelsius: 5.2, windSpeedMs: 6.4 },
 };
 
-const VERDICT_PLAN = {
+/** Opt-in (`verdicts: VERDICT_PLAN`): forces a Poor day-0 sunrise and a Maybe day-0 sunset, so only the shots that need them change. */
+export const VERDICT_PLAN = {
   '0:SUNRISE': { window: 'STAND_DOWN', region: 'STANDDOWN', rating: 2 },
   '0:SUNSET': { window: 'MAYBE', region: 'GO', rating: 3 },
 };

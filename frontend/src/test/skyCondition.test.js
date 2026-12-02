@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  SKY_LABEL, SKY_ORDER, WET_SKIES, clearLineText, commonSky, showsClearLine, skyPhrase,
+  SKY_LABEL, SKY_ORDER, WET_SKIES, clearLineSpoken, clearLineText, commonSky, showsClearLine, skyPhrase,
 } from '../utils/skyCondition.js';
 
 /**
@@ -52,6 +52,17 @@ describe('commonSky', () => {
     expect(commonSky([...repeat('CLEAR', 6), ...repeat('CLOUDY', 5)]).share).toBe('5 in 10 places');
     expect(commonSky([...repeat('CLEAR', 7), ...repeat('CLOUDY', 5)]).share).toBe('6 in 10 places');
     expect(commonSky(repeat('CLEAR', 129)).share).toBe('10 in 10 places');
+  });
+
+  it('never says "10 in 10" while one place disagrees (19 clear and 1 rain caps at 9)', () => {
+    const answer = commonSky([...repeat('CLEAR', 19), ...repeat('RAIN', 1)]);
+    expect(answer).toMatchObject({ sky: 'CLEAR', share: '9 in 10 places', short: '9 in 10' });
+    expect(commonSky([...repeat('CLEAR', 99), ...repeat('CLOUDY', 1)]).short).toBe('9 in 10');
+  });
+
+  it('prints the share without its noun and speaks it with it', () => {
+    expect(commonSky(repeat('CLEAR', 10))).toMatchObject({ short: '10 in 10', share: '10 in 10 places' });
+    expect(commonSky(spots('CLEAR', 'CLEAR', 'CLOUDY'))).toMatchObject({ short: '2 of 3', share: '2 of 3 places' });
   });
 
   it('counts only the places that HAVE a sky in the share', () => {
@@ -109,9 +120,14 @@ describe('the words', () => {
     expect(clearLineText(false)).toBe('Not one for the camera, but a lovely clear evening.');
   });
 
+  it('speaks the line lower-case with no full stop', () => {
+    expect(clearLineSpoken(true)).toBe('not one for the camera, but a lovely clear morning');
+    expect(clearLineSpoken(false)).toBe('not one for the camera, but a lovely clear evening');
+  });
+
   it('adds "sky" to the cloud-ladder skies only', () => {
     expect(skyPhrase('CLEAR')).toBe('clear sky');
-    expect(skyPhrase('HIGH_CLOUD')).toBe('high cloud sky');
+    expect(skyPhrase('HIGH_CLOUD')).toBe('high cloud');
     expect(skyPhrase('RAIN')).toBe('rain');
     expect(skyPhrase('FOG')).toBe('fog');
   });
