@@ -14,13 +14,7 @@ import { act, render, screen, within } from '@testing-library/react';
 
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../api/warningsApi.js', () => ({ getWarnings: vi.fn() }));
-vi.mock('../api/outcomeRatingApi.js', () => ({
-  fetchMyRatings: vi.fn(),
-  putRating: vi.fn(),
-  fetchAllRatingsForSlot: vi.fn(),
-}));
 
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapSkyBlock from '../components/map/MapSkyBlock.jsx';
@@ -28,25 +22,7 @@ import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildSlotIndex } from '../utils/locationSheet.js';
 import { response } from './warningsFixture.js';
-
-function makeMap() {
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: 1000, configurable: true });
-  return {
-    zoom: 9,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 1000, y: 600 }),
-    getContainer: () => container,
-    latLngToContainerPoint: () => ({ x: 300, y: 300 }),
-    panBy() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
-}
+import { makeMap } from './placePanelKit.jsx';
 
 const NOW = new Date('2026-06-15T10:00:00Z');
 const TODAY = '2026-06-15';

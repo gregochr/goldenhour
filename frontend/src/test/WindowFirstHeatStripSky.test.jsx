@@ -14,15 +14,8 @@ import {
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import WindowFirstHeatStrip from '../components/WindowFirstHeatStrip.jsx';
 
-vi.mock('../utils/heatField.js', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    load: vi.fn(() => Promise.resolve({ type: 'FeatureCollection', features: [] })),
-    land: vi.fn(() => ({ type: 'FeatureCollection', features: [] })),
-    drawGeo: vi.fn(() => null),
-  };
-});
+vi.mock('../utils/heatField.js', async (importOriginal) => (await import('./heatStripMocks.js'))
+  .stubHeatField(await importOriginal()));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 
 const TODAY = '2026-10-05';
