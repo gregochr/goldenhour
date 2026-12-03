@@ -83,15 +83,16 @@ class ProjectionTest(unittest.TestCase):
         rows = sample_rows(2)
         self.assertEqual(len(rows), 4)
         with tempfile.TemporaryDirectory() as d:
-            w, n = sm.project(rows, ['best_match', 'icon_eu'], d)
+            proj = sm.project(rows, ['best_match', 'icon_eu'], d)
         # per date: 2 slots x 2 points = 4 coords; weight 4 per (model, date); 2 models, 2 dates
-        self.assertEqual((w, n), (16, 4))
+        self.assertEqual(proj['historical'], (16, 4))
+        self.assertEqual(proj['archive'], (8, 2))      # point ERA5: one source, 2 dates, counted separately
 
     def test_same_point_counts_once(self):
         r = sample_rows(1)[:1]
         r[0]['cv_horizon_sample_lat'], r[0]['cv_horizon_sample_lon'] = r[0]['loc_lat'], r[0]['loc_lon']
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(sm.project(r, ['best_match'], d), (1, 1))
+            self.assertEqual(sm.project(r, ['best_match'], d), {'historical': (1, 1), 'archive': (1, 1)})
 
 
 def hour_provider(var, lat, lon, hour, url):
@@ -107,7 +108,7 @@ class FetchTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             client = sm.om.Client(cache_dir=d, fetch=fake, pause_s=0)
             self.assertTrue(sm.fetch_all(rows, ['best_match', 'icon_eu'], client, 1000, lambda m: None))
-            self.assertEqual(len(fake.urls), 2)                    # one request per model for the one date
+            self.assertEqual(len(fake.urls), 3)                    # one request per source (ERA5 + 2 models), one date
             self.assertTrue(all('start_date=2026-06-01' in u and 'end_date=2026-06-01' in u for u in fake.urls))
             vals = sm.collect_values(rows, ['best_match', 'icon_eu'], d)
         sunset = [v for v in vals if v[0] == rows[0]['evaluation_id'] and v[1] == 'best_match']
@@ -137,7 +138,7 @@ class FetchTest(unittest.TestCase):
             sm.fetch_all(rows, ['icon_eu', 'best_match'], client, 1000, msgs.append)
             vals = sm.collect_values(rows, ['icon_eu', 'best_match'], d)
         self.assertTrue(any('dropped' in m for m in msgs))
-        self.assertEqual({v[1] for v in vals}, {'best_match'})
+        self.assertEqual({v[1] for v in vals}, {'best_match', 'era5'})
 
     def test_error_model_tolerated(self):
         rows = sample_rows(5)
@@ -153,7 +154,7 @@ class FetchTest(unittest.TestCase):
             sm.fetch_all(rows, ['bad_model', 'best_match'], client, 1000, msgs.append)
             vals = sm.collect_values(rows, ['bad_model', 'best_match'], d)
         self.assertTrue(any('dropped' in m for m in msgs))
-        self.assertEqual({v[1] for v in vals}, {'best_match'})
+        self.assertEqual({v[1] for v in vals}, {'best_match', 'era5'})
 
     def test_max_calls_stops_cleanly(self):
         rows = sample_rows(3)
@@ -177,28 +178,42 @@ class FetchTest(unittest.TestCase):
 
 
 class ReportTest(unittest.TestCase):
-    def test_math(self):
-        rows = sample_rows(2)
-        values = []
+    def values(self, rows):
+        out = []
         for r in rows:
             i = r['evaluation_id']
-            values += [{'evaluation_id': i, 'model': 'best_match', 'point': 'cone', 'low': 90.0},
-                       {'evaluation_id': i, 'model': 'best_match', 'point': 'observer', 'low': 50.0},
-                       {'evaluation_id': i, 'model': 'icon_eu', 'point': 'cone', 'low': 20.0}]
-        text, csv_rows = sm.report(rows, values)
+            out += [{'evaluation_id': i, 'model': 'era5', 'point': 'cone', 'low': 50.0},      # stored cone mean is 20
+                    {'evaluation_id': i, 'model': 'era5', 'point': 'observer', 'low': 32.0},  # stored observer is 30
+                    {'evaluation_id': i, 'model': 'best_match', 'point': 'cone', 'low': 90.0},
+                    {'evaluation_id': i, 'model': 'best_match', 'point': 'observer', 'low': 50.0},
+                    {'evaluation_id': i, 'model': 'icon_eu', 'point': 'cone', 'low': 20.0}]
+        return out
+
+    def test_bias_is_against_fetched_point_era5_not_the_cone_mean(self):
+        rows = sample_rows(2)
+        text, csv_rows = sm.report(rows, self.values(rows))
         by = {(r[0], r[1], r[2]): r for r in csv_rows}
         bm = by[('best_match', 'summer', 'cone')]
         self.assertEqual(bm[3], 4)
         self.assertEqual(bm[4], 2)
-        self.assertEqual(bm[5], 70.0)      # 90 - 20
-        self.assertEqual(bm[6], 70.0)
-        self.assertEqual(by[('best_match', 'summer', 'observer')][5], 20.0)   # 50 - 30
-        self.assertEqual(by[('icon_eu', 'summer', 'cone')][5], 0.0)
-        self.assertEqual(by[('production (stored)', 'summer', 'cone')][5], 70.0)
+        self.assertEqual(bm[5], 40.0)      # 90 - 50 (point ERA5); against the stored mean 20 it would be 70
+        self.assertEqual(by[('best_match', 'summer', 'observer')][5], 18.0)   # 50 - 32
+        self.assertEqual(by[('icon_eu', 'summer', 'cone')][5], -30.0)
+        self.assertEqual(by[('production (stored)', 'summer', 'cone')][5], 40.0)   # stored 90 - 50
+        self.assertEqual(by[('ERA5 stored (cone: 3-bearing mean)', 'summer', 'cone')][5], -30.0)  # 20 - 50
+        self.assertEqual(by[('ERA5 point (fetched)', 'summer', 'cone')][5], 0.0)
         self.assertIn('100.0% (4/4)', bm[9])
         self.assertIn('How to read this', text)
         self.assertIn('T+0 only', text)
         self.assertIn('archive minus stored', text)
+
+    def test_observer_check_row_and_dropped_count(self):
+        rows = sample_rows(2)
+        vals = [v for v in self.values(rows) if not (v['evaluation_id'] == rows[0]['evaluation_id']
+                                                     and v['model'] == 'era5' and v['point'] == 'cone')]
+        text, _ = sm.report(rows, vals)
+        self.assertIn('| observer | 4 | 2.0 | 2.0 | ', text)        # fetched 32 vs stored 30
+        self.assertIn('cone point (dropped from that comparison): 1 of 4', text)
 
 
 class PathTest(unittest.TestCase):

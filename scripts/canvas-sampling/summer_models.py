@@ -53,6 +53,12 @@ SAMPLE_COLUMNS = ['evaluation_id', 'date', 'event', 'solar_event_time', 'loc_lat
                   'solar_low_cloud', 'cv_observer_low_cloud', 'cv_horizon_low_cloud', 'cv_horizon_low_min',
                   'cv_horizon_low_max']
 VALUE_COLUMNS = ['evaluation_id', 'model', 'point', 'low', 'mid', 'high']
+REF = 'era5'   # the fetched point ERA5 reference (archive API, models=era5), same hour rule
+
+
+def sources(models: Sequence[str]) -> List[Tuple[str, str, Optional[str]]]:
+    """(name, API kind, models parameter): fetched point ERA5 first, then each model on Historical Forecast."""
+    return [(REF, 'archive', None)] + [(m, KIND, m) for m in models if m != REF]
 
 
 # ------------------------------------------------------------------ paths
@@ -155,13 +161,19 @@ def plan(sample_rows: Sequence[dict]) -> Dict[str, List[om.Coord]]:
     return {d: sorted(c) for d, c in sorted(acc.items())}
 
 
-def project(sample_rows: Sequence[dict], models: Sequence[str], cache_dir: str) -> Tuple[int, int]:
-    """(weighted calls, requests) still to fetch for the plan, with the cache honoured. No network."""
-    client = om.Client(cache_dir=cache_dir, dry_run=True)
-    for model in models:
-        for d, coords in plan(sample_rows).items():
-            client.get(KIND, coords, HOURLY, d, d, model)
-    return client.projected_weight, client.projected_requests
+def project(sample_rows: Sequence[dict], models: Sequence[str], cache_dir: str) -> Dict[str, Tuple[int, int]]:
+    """{'historical': (weighted calls, requests), 'archive': (...)} still to fetch, with the cache honoured. No
+    network. The archive (point ERA5 reference) is counted separately from the model fetch."""
+    out = {}
+    for kind_name, kind in (('historical', KIND), ('archive', 'archive')):
+        client = om.Client(cache_dir=cache_dir, dry_run=True)
+        for name, k, mp in sources(models):
+            if k != kind:
+                continue
+            for d, coords in plan(sample_rows).items():
+                client.get(k, coords, HOURLY, d, d, mp)
+        out[kind_name] = (client.projected_weight, client.projected_requests)
+    return out
 
 
 def pick_values(pt: om.Point, event: str, ttype: str) -> Optional[Dict[str, Optional[float]]]:
@@ -176,16 +188,16 @@ def pick_values(pt: om.Point, event: str, ttype: str) -> Optional[Dict[str, Opti
 
 def fetch_all(sample_rows: Sequence[dict], models: Sequence[str], client: om.Client, max_calls: int,
               say: Callable[[str], None] = print) -> bool:
-    """Fetch every (model, date) not yet cached. Returns True if everything is cached at the end. Stops cleanly on
-    the daily/hourly budget, a rate limit, a network failure or ``max_calls``; a model that errors or answers null
-    three times running is dropped for the rest of the run."""
+    """Fetch every (source, date) not yet cached, point ERA5 first. Returns True if nothing was dropped or cut short.
+    Stops cleanly on the daily/hourly budget, a rate limit, a network failure or ``max_calls``; a source that errors
+    or answers null three times running is dropped for the rest of the run."""
     streak: Dict[str, int] = defaultdict(int)
     disabled = set()
-    for model in models:
+    for name, kind, mp in sources(models):
         for d, coords in plan(sample_rows).items():
-            if model in disabled:
+            if name in disabled:
                 break
-            todo = [c for c in coords if not client.is_cached(om.build_url(KIND, [c], HOURLY, d, d, model))]
+            todo = [c for c in coords if not client.is_cached(om.build_url(kind, [c], HOURLY, d, d, mp))]
             if not todo:
                 continue
             if client.weight_spent + om.weight(len(todo), len(HOURLY), 1) > max_calls:
@@ -193,21 +205,21 @@ def fetch_all(sample_rows: Sequence[dict], models: Sequence[str], client: om.Cli
                     % (max_calls, client.weight_spent))
                 return False
             try:
-                pts = client.get(KIND, coords, HOURLY, d, d, model)
+                pts = client.get(kind, coords, HOURLY, d, d, mp)
             except (om.BudgetExhausted, om.RateLimited, om.NetworkError) as e:
                 say('stopped: %s; re-run to resume from cache' % e)
                 return False
             except om.OpenMeteoError as e:
-                streak[model] += 1
-                say('model %s, %s: %s' % (model, d, e))
+                streak[name] += 1
+                say('%s, %s: %s' % (name, d, e))
             else:
                 served = any(p.served(v) for p in pts for v in HOURLY)
-                streak[model] = 0 if served else streak[model] + 1
+                streak[name] = 0 if served else streak[name] + 1
                 if not served:
-                    say('model %s, %s: answered with no cloud data' % (model, d))
-            if streak[model] >= DISABLE_AFTER:
-                say('model %s dropped for this run after %d failures in a row' % (model, DISABLE_AFTER))
-                disabled.add(model)
+                    say('%s, %s: answered with no cloud data' % (name, d))
+            if streak[name] >= DISABLE_AFTER:
+                say('%s dropped for this run after %d failures in a row' % (name, DISABLE_AFTER))
+                disabled.add(name)
     return not disabled
 
 
@@ -218,10 +230,10 @@ def collect_values(sample_rows: Sequence[dict], models: Sequence[str], cache_dir
     by_date: Dict[str, List[dict]] = defaultdict(list)
     for s in sample_rows:
         by_date[event_date(s)].append(s)
-    for model in models:
+    for model, kind, mp in sources(models):
         for d, slots in sorted(by_date.items()):
             coords = plan(slots)[d]
-            got = dict(zip(coords, client.get(KIND, coords, HOURLY, d, d, model)))
+            got = dict(zip(coords, client.get(kind, coords, HOURLY, d, d, mp)))
             for s in slots:
                 for name, c in points_of(s).items():
                     v = pick_values(got[c], s['solar_event_time'], s['event'])
@@ -250,36 +262,50 @@ def share_80(vals: Sequence[float]) -> str:
 
 def report(sample_rows: Sequence[dict], values: Sequence[dict]) -> Tuple[str, List[list]]:
     by_id = {s['evaluation_id']: s for s in sample_rows}
-    era_key = {'observer': 'cv_observer_low_cloud', 'cone': 'cv_horizon_low_cloud'}
+    stored_era = {'observer': 'cv_observer_low_cloud', 'cone': 'cv_horizon_low_cloud'}
     prod_key = {'observer': 'low_cloud', 'cone': 'solar_low_cloud'}
-    models = sorted({v['model'] for v in values}, key=lambda m: (m != 'best_match', m))
+    ref = {(v['evaluation_id'], v['point']): v['low'] for v in values if v['model'] == REF and v['low'] is not None}
+    models = sorted({v['model'] for v in values if v['model'] != REF}, key=lambda m: (m != 'best_match', m))
     csv_rows: List[list] = []
-    lines = ['# Summer low-cloud bias: models against ERA5', '',
+    lines = ['# Summer low-cloud bias: models against point ERA5', '',
              '%d slots sampled (T+0 only: Historical Forecast is stitched short-lead forecasts, so it matches a T+0 '
-             'forecast, not T+1), %d on distinct dates. Bias = model low cloud minus ERA5 low cloud at the same '
-             'coordinate (observer = the location; cone = ERA5\'s own horizon sample point), in points. Summer = '
-             'May to August, rest = September to November. Interval: moving-block bootstrap over dates, %d-day '
-             'blocks, %d draws, seed %d.'
+             'forecast, not T+1), on %d distinct dates. Every model and ERA5 are read at the SAME coordinate and the '
+             'same hour: the observer (the location) and ERA5\'s horizon sample point (the centre cone bearing). '
+             'The reference is ERA5 fetched at that point (archive API, `models=era5`), never the stored '
+             '`cv_horizon_low_cloud`, which is a mean over three bearings. Bias = value minus point ERA5 low cloud, in '
+             'points. Summer = May to August, rest = September to November. Interval: moving-block bootstrap over '
+             'dates, %d-day blocks, %d draws, seed %d.'
              % (len(sample_rows), len({s['date'] for s in sample_rows}), cs1.BLOCK_DAYS, cs1.DRAWS, cs1.SEED), '']
+    for pt in ('cone', 'observer'):
+        missing = sum(1 for s in sample_rows if (s['evaluation_id'], pt) not in ref)
+        lines.append('- Slots with no point-ERA5 value at the %s point (dropped from that comparison): %d of %d.'
+                     % (pt, missing, len(sample_rows)))
+    lines.append('')
     rows = []
-    sources = [(m, None) for m in models] + [('production (stored)', 'prod'), ('ERA5', 'era')]
-    for name, kind in sources:
+    sources_ = [(m, 'model') for m in models] + [('production (stored)', 'prod'),
+                                                 ('ERA5 stored (cone: 3-bearing mean)', 'stored'),
+                                                 ('ERA5 point (fetched)', 'ref')]
+    for name, kind in sources_:
         for se in ('summer', 'rest'):
             for pt in ('cone', 'observer'):
                 items, vals = [], []
-                if kind is None:
+                if kind == 'model':
                     for v in values:
                         s = by_id.get(v['evaluation_id'])
+                        r = ref.get((v['evaluation_id'], pt))
                         if v['model'] == name and v['point'] == pt and s and v['low'] is not None \
-                                and s[era_key[pt]] is not None and season_of(s['date']) == se:
-                            items.append((s['date'], v['low'] - s[era_key[pt]]))
+                                and r is not None and season_of(s['date']) == se:
+                            items.append((s['date'], v['low'] - r))
                             vals.append(v['low'])
                 else:
-                    key = prod_key[pt] if kind == 'prod' else era_key[pt]
                     for s in sample_rows:
-                        if s[key] is not None and s[era_key[pt]] is not None and season_of(s['date']) == se:
-                            items.append((s['date'], s[key] - s[era_key[pt]]))
-                            vals.append(s[key])
+                        r = ref.get((s['evaluation_id'], pt))
+                        if r is None or season_of(s['date']) != se:
+                            continue
+                        x = {'prod': s[prod_key[pt]], 'stored': s[stored_era[pt]], 'ref': r}[kind]
+                        if x is not None:
+                            items.append((s['date'], x - r))
+                            vals.append(x)
                 st = q4split.bias_stats(items)
                 cells = q4split.cell(st)
                 rows.append([name, se, pt] + cells + [share_80(vals)])
@@ -288,8 +314,19 @@ def report(sample_rows: Sequence[dict], values: Sequence[dict]) -> Tuple[str, Li
                                  '' if st['mae'] is None else round(st['mae'], 2),
                                  '' if st['lo'] is None else round(st['lo'], 2),
                                  '' if st['hi'] is None else round(st['hi'], 2), share_80(vals)])
-    lines += premise.md_table(['model', 'season', 'point', 'slots', 'dates', 'bias', 'MAE', 'bias 95% interval',
+    lines += premise.md_table(['source', 'season', 'point', 'slots', 'dates', 'bias', 'MAE', 'bias 95% interval',
                                'readings 80-100'], rows)
+    lines += ['## Check: fetched point ERA5 against the stored verification', '',
+              'At the observer both are the same single point, so they should agree; this shows the fetch reproduces '
+              'verification. At the cone the stored value is a 3-bearing mean, so a difference is expected.', '']
+    chk = []
+    for pt in ('observer', 'cone'):
+        pairs = [(ref[(s['evaluation_id'], pt)], s[stored_era[pt]]) for s in sample_rows
+                 if (s['evaluation_id'], pt) in ref and s[stored_era[pt]] is not None]
+        d = [a - b for a, b in pairs]
+        chk.append([pt, len(pairs), cs1.fmt(cs1.mean(d)), cs1.fmt(cs1.mean([abs(x) for x in d])),
+                    cs1.fmt(cs1.pearson([a for a, _ in pairs], [b for _, b in pairs]), 2)])
+    lines += premise.md_table(['point', 'slots', 'fetched minus stored (bias)', 'MAE', 'correlation'], chk)
     lines += ['## best_match (historical) against the stored production forecast', '',
               'The archive should reproduce what production stored. Production\'s cone is a 3-cell mean; this is '
               'the single ERA5 sample point, so some difference is expected.', '']
@@ -304,8 +341,8 @@ def report(sample_rows: Sequence[dict], values: Sequence[dict]) -> Tuple[str, Li
     lines += premise.md_table(['point', 'slots', 'archive minus stored (bias)', 'MAE', 'correlation'], agree)
     lines += ['How to read this. If only the UKMO-led models (best_match, ukmo_seamless) show the summer 80-100 '
               'pattern, that points to a model over-call. If every model shows it, ERA5 is the outlier. If it is '
-              'mixed, say so and look at which models differ. The ERA5 and production rows show the reference '
-              'and what was stored. Nothing here decides anything.', '']
+              'mixed, say so and look at which models differ. The point-ERA5, stored-ERA5 and production rows show '
+              'the reference and what was stored. Nothing here decides anything.', '']
     return '\n'.join(lines) + '\n', csv_rows
 
 
@@ -350,7 +387,7 @@ def cmd_probe(args, fetch) -> int:
     return 0
 
 
-def cmd_sample(args) -> int:
+def cmd_sample(args) -> None:
     csv_path = cs1.safe_path(args.csv)
     out_dir = cs1.safe_path(args.out)
     rows = cs1.load_rows(csv_path)
@@ -359,35 +396,38 @@ def cmd_sample(args) -> int:
     write_rows(os.path.join(out_dir, SAMPLE_FILE), SAMPLE_COLUMNS, [[s[c] if s[c] is not None else ''
                                                                     for c in SAMPLE_COLUMNS] for s in picked])
     models = [m for m in args.models.split(',') if m]
-    w, n = project(picked, models, safe_cache(args.cache))
+    proj = project(picked, models, safe_cache(args.cache))
+    w, n = proj['historical']
+    aw, an = proj['archive']
     ns = sum(1 for s in picked if season_of(s['date']) == 'summer')
     print('sampled %d slots (%d summer, %d rest) on %d dates, T+0 only -> %s'
           % (len(picked), ns, len(picked) - ns, len({s['date'] for s in picked}), os.path.join(out_dir, SAMPLE_FILE)))
-    print('projected fetch with %d models: %d requests, %d weighted calls (cache honoured); at about %d a day '
-          'that is about %d day(s). Nothing fetched; run `fetch --go` from the Mac.'
-          % (len(models), n, w, DEFAULT_MAX_CALLS, -(-w // DEFAULT_MAX_CALLS)))
-    return 0
+    print('projected fetch with %d models: %d requests, %d weighted calls on Historical Forecast, plus %d requests, '
+          '%d weighted calls on the archive (point ERA5 reference); cache honoured. At about %d a day that is about '
+          '%d day(s). Nothing fetched; run `fetch --go` from the Mac.'
+          % (len(models), n, w, an, aw, DEFAULT_MAX_CALLS, -(-(w + aw) // DEFAULT_MAX_CALLS)))
 
 
-def cmd_fetch(args, fetch) -> int:
+def cmd_fetch(args, fetch) -> None:
     out_dir = cs1.safe_path(args.out)
     sample_rows = read_sample(os.path.join(out_dir, SAMPLE_FILE))
     models = [m for m in args.models.split(',') if m]
     cache = safe_cache(args.cache)
-    w, n = project(sample_rows, models, cache)
-    print('projected: %d requests, %d weighted calls still to fetch (cap this run: %d)' % (n, w, args.max_calls))
+    proj = project(sample_rows, models, cache)
+    print('projected: Historical Forecast %d requests, %d weighted calls; archive (point ERA5) %d requests, %d '
+          'weighted calls; still to fetch (cap this run: %d)'
+          % (proj['historical'][1], proj['historical'][0], proj['archive'][1], proj['archive'][0], args.max_calls))
     if not args.go:
         print('refusing to fetch without --go')
-        return 0
+        return
     client = om.Client(cache_dir=cache, fetch=fetch, pause_s=args.pause, budget=args.budget, wait_for_hour=False)
     complete = fetch_all(sample_rows, models, client, args.max_calls)
     print(client.summary())
     write_rows(os.path.join(out_dir, VALUES_FILE), VALUE_COLUMNS, collect_values(sample_rows, models, cache))
     print('%s %s' % ('complete:' if complete else 'partial (re-run to resume):', os.path.join(out_dir, VALUES_FILE)))
-    return 0
 
 
-def cmd_report(args) -> int:
+def cmd_report(args) -> None:
     out_dir = cs1.safe_path(args.out)
     text, csv_rows = report(read_sample(os.path.join(out_dir, SAMPLE_FILE)),
                             read_values(os.path.join(out_dir, VALUES_FILE)))
@@ -397,7 +437,6 @@ def cmd_report(args) -> int:
     write_rows(os.path.join(out_dir, 'summer_models.csv'),
                ['model', 'season', 'point', 'slots', 'dates', 'bias', 'mae', 'lo', 'hi', 'share_80_100'], csv_rows)
     print('wrote %s' % path)
-    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -438,10 +477,12 @@ def main(argv: Optional[Sequence[str]] = None, fetch=None) -> int:
         if args.cmd == 'probe':
             return cmd_probe(args, fetch)
         if args.cmd == 'sample':
-            return cmd_sample(args)
-        if args.cmd == 'fetch':
-            return cmd_fetch(args, fetch)
-        return cmd_report(args)
+            cmd_sample(args)
+        elif args.cmd == 'fetch':
+            cmd_fetch(args, fetch)
+        else:
+            cmd_report(args)
+        return 0
     except (ValueError, om.BudgetFileCorrupt) as e:
         print('error: %s' % e, file=sys.stderr)
         return 2

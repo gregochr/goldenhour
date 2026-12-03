@@ -62,7 +62,9 @@ verdict. Same inputs-under-the-working-directory rule as `cs1.py`.
 Is the summer over-forecast (cone low cloud far above ERA5) the model over-calling, or ERA5 under-calling? This
 fetches Open-Meteo's Historical Forecast for six models (`best_match`, `ukmo_seamless`, `icon_eu`,
 `meteofrance_arpege_europe`, `ecmwf_ifs025`, `gfs_global`) at the observer and at ERA5's own horizon sample point, and
-compares each with ERA5 at the same coordinate. The sample is T+0 only: Historical Forecast is stitched short-lead
+compares each with ERA5 fetched at that same coordinate (archive API, `models=era5`, same hour), never with the stored
+`cv_horizon_low_cloud`, which is a mean over three cone bearings. `sample` and `fetch` print the Historical Forecast and the
+archive request counts separately. The sample is T+0 only: Historical Forecast is stitched short-lead
 forecasts, so it matches a T+0 forecast, not T+1.
 
 **Run the fetch from the Mac, not the production host.** The host shares production's 10,000/day Open-Meteo
