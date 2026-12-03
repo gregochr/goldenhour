@@ -84,7 +84,7 @@ A new `scripts/canvas-sampling/export_canvas.sql` (the shared `export_forecasts.
   latest run per T+0/T+1 slot: bias, MAE, phantom and missed canopy rates (≥ 50 vs < 20), by event and rating band.
   Descriptive.
 - **Q2 Does overhead canvas predict the outcome better than the cone's?** The pre-registered test.
-  - Truth: outcome ratings with `seen`, good = ≥ 4★, bad = ≤ 2★, 3★ excluded, one vote per date-event (the mean
+  - Truth: outcome ratings with a star (a null star is 'didn't see it'; the `seen` tag is what was seen, recorded, not a filter), good = ≥ 4★, bad = ≤ 2★, 3★ excluded, one vote per date-event (the mean
     of that event's ratings, then classed).
   - Predictors: ERA5 `max(observer_mid, observer_high)` and ERA5 `max(horizon_mid, horizon_high)`; then the same
     pair from the forecast.

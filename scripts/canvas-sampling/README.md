@@ -27,7 +27,7 @@ head -1 outcome_ratings.csv
 
 `far_solar_cloud_250hpa` and `far_solar_cloud_200hpa` must be present and `loc_tide_types` must be the last
 column. `outcome_ratings.csv` must read `location_id,event_date,event_type,rating,seen,forecast_rating` (`rating` is
-empty for "didn't see it").
+empty for "didn't see it"; `seen` is a tag such as COLOUR, MIST, INVERSION or FLAT, kept as a label and never a filter).
 
 ## 3. Run
 
