@@ -162,3 +162,47 @@ An approach review and a plan review (both Fable, read-only) found, and this rev
 - Q3 needed two pressure-level columns the shared export lacks; a new export.
 - `case.py` is single-case; a cheap batch runner instead.
 - Process: Sonnet writes the scripts with tests; `scripts/canvas-sampling/` avoids a name clash.
+
+## 7. Results
+
+### Q4 summer low-cloud bias: model or ERA5? (`summer_models.py`, run 2026-12-03)
+
+**Why it was run.** Q4 and `q4split.py` found production's cone low cloud reads far above ERA5 in summer (May–August
++35.7 points, against +13.0 the rest of the year), with 87% of summer cone readings at 80–100. Land, sea, coast,
+sunrise and timing did not explain it, so the question was whether the forecast model over-calls or ERA5 under-calls.
+
+**Sample.** 160 T+0 slots (120 summer, 40 September–November) on 134 dates. Six models from Open-Meteo's Historical
+Forecast API, read at the observer and at ERA5's centre horizon sample point, against ERA5 fetched at the same point
+(`models=era5`). Bias in points; 95% interval by moving-block bootstrap over dates (3-day blocks, 2,000 draws, seed
+20261202). Cost 2,240 weighted calls from the owner's Mac, so production's allowance was untouched.
+
+Summer cone low-cloud bias against point ERA5:
+
+| source | bias | 95% interval | readings 80–100 |
+|---|---|---|---|
+| `best_match` = `ukmo_seamless` (identical rows) | +21.4 | [+16.0, +27.3] | 64% |
+| `icon_eu` | +13.5 | [+9.9, +18.0] | 42% |
+| `meteofrance_arpege_europe` | +5.1 | [−0.8, +11.9] | 46% |
+| `gfs_global` | +2.1 | [−6.9, +11.6] | 48% |
+| `ecmwf_ifs025` | −14.1 | [−18.6, −9.6] | 12.5% |
+| production stored (3-cell mean, T+0) | +29.4 | [+23.7, +35.5] | 87.5% |
+| point ERA5 itself | — | — | 32% |
+
+In the rest of the year every model's cone bias is near zero or negative (UKMO −0.5). At the observer, UKMO reads about
++10 in both seasons.
+
+**Reading (descriptive; decides nothing).**
+- Production's `best_match` is the Met Office model at these places.
+- The summer cone over-call is **mainly a UKMO effect**: about 20 points above the mean of the other four models.
+  ERA5 sits mid-pack, so it is not the outlier. ECMWF IFS reads below ERA5, which shares ECMWF's cloud scheme.
+- Production's stored values add about 8 points more than the archive's single point (+29.4 against +21.4). Production
+  rates from a run up to ~17 h old and averages three cells; the archive stitches 0–6 h leads.
+- **Caveat on the reference.** The stored verification (`OpenMeteoArchiveApi`) sends no `models` parameter, so it reads
+  the archive's default product, not `models=era5`. At the same observer point the two differ by MAE 20.6 points (r
+  0.68), so the earlier Q4 and `q4split.py` sizes are against that default: the direction holds, the size is softer.
+  Point cloud is noisy throughout (every source's MAE is 17–33 points).
+
+**Consequence.** No rating or prompt change: there are no summer outcome ratings to judge whether the over-call
+costs ratings, and none can exist before summer 2027. The finding feeds CS2 (low-cloud model disagreement): a summer
+evening where ICON-EU or ARPEGE disagrees with UKMO's full horizon deck is the case CS2 measures. Revisit with summer
+2027 outcome ratings.
