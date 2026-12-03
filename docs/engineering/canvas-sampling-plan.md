@@ -97,7 +97,7 @@ A new `scripts/canvas-sampling/export_canvas.sql` (the shared `export_forecasts.
 - **Q3 Unused far columns.** Forecast far mid/high and the dark-hour trio against ERA5's matches: bias and MAE.
   The eight far pressure levels have no ERA5 match: report what they add beyond far mid/high (their agreement,
   and whether they separate Q2's good and bad events). Q3 gates CS4a.
-- **Q4 Swept azimuth.** Cone low error (forecast against ERA5 `horizon_low_cloud`) by latitude band and month. Split by season, observer control, event, sea/land and more: `scripts/canvas-sampling/q4split.py`.
+- **Q4 Swept azimuth.** Cone low error (forecast against ERA5 `horizon_low_cloud`) by latitude band and month. Split by season, observer control, event, sea/land and more: `scripts/canvas-sampling/q4split.py`. Whether the summer gap is the model or ERA5: `scripts/canvas-sampling/summer_models.py` (multi-model Historical Forecast against ERA5; owner runs the fetch from the Mac).
   Descriptive.
 
 ### CS2 — finish the low-cloud model-disagreement Phase 1
