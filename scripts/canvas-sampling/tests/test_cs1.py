@@ -61,11 +61,11 @@ class ClassingTest(unittest.TestCase):
         self.assertIsNone(cs1.classify(3.99))
         self.assertIsNone(cs1.classify(2.01))
 
-    def test_units_mean_and_not_seen_excluded(self):
+    def test_units_mean_and_unstarred_excluded(self):
         rows = [mk(loc=1), mk(loc=2), mk(loc=3)]
-        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 5, 'seen': True}],
-                   (2, '2026-10-13', 'SUNSET'): [{'rating': 3, 'seen': True}],
-                   (3, '2026-10-13', 'SUNSET'): [{'rating': 1, 'seen': False}]}  # not seen: ignored
+        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 5, 'seen': 'COLOUR'}],
+                   (2, '2026-10-13', 'SUNSET'): [{'rating': 3, 'seen': 'COLOUR'}],
+                   (3, '2026-10-13', 'SUNSET'): [{'rating': None, 'seen': None}]}  # no star: ignored
         built = cs1.build_units(rows, slots_of(rows), ratings)
         self.assertEqual(len(built['units']), 1)
         self.assertEqual(built['units'][0]['mean_rating'], 4.0)
@@ -74,7 +74,7 @@ class ClassingTest(unittest.TestCase):
 
     def test_three_star_mean_is_excluded_and_counted(self):
         rows = [mk(loc=1)]
-        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 3, 'seen': True}]}
+        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 3, 'seen': 'COLOUR'}]}
         built = cs1.build_units(rows, slots_of(rows), ratings)
         self.assertEqual(built['units'], [])
         self.assertEqual(built['excluded3'], 1)
@@ -86,8 +86,8 @@ class ClassingTest(unittest.TestCase):
                 mk(loc=2, cv_observer_mid_cloud=50.0, cv_observer_high_cloud=20.0,
                    cv_horizon_mid_cloud=10.0, cv_horizon_high_cloud=0.0,
                    mid_cloud=80, high_cloud=20, solar_mid_cloud=25, solar_high_cloud=5)]
-        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 5, 'seen': True}],
-                   (2, '2026-10-13', 'SUNSET'): [{'rating': 5, 'seen': True}]}
+        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 5, 'seen': 'COLOUR'}],
+                   (2, '2026-10-13', 'SUNSET'): [{'rating': 5, 'seen': 'COLOUR'}]}
         u = cs1.build_units(rows, slots_of(rows), ratings)['units'][0]
         self.assertEqual(u['era5_oh'], 40.0)    # (30 + 50) / 2
         self.assertEqual(u['era5_cone'], 15.0)  # (20 + 10) / 2
@@ -137,7 +137,7 @@ class Q0Test(unittest.TestCase):
                 mk(loc=3, lead=1, low_cloud=59, rating=4),   # below 60
                 mk(loc=4, lead=2, low_cloud=90, rating=3),   # not a go
                 mk(loc=5, lead=3, low_cloud=90, rating=4)]
-        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 2, 'seen': True}]}
+        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 2, 'seen': 'COLOUR'}]}
         lines, table, matched = cs1.q0(slots_of(rows), ratings)
         by_lead = {r[0]: r for r in table}
         self.assertEqual(by_lead['T+0'][1], 1)
@@ -148,6 +148,37 @@ class Q0Test(unittest.TestCase):
         self.assertEqual(by_lead['T+1'][5], '0/1')
         self.assertEqual(len(matched), 1)
         self.assertEqual(matched[0][:3], [1, '2026-10-13', 'SUNSET'])
+
+
+class SeenTagTest(unittest.TestCase):
+    def test_load_ratings_counts_every_star_and_header_counts(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'r.csv')
+            with open(p, 'w') as f:
+                f.write('location_id,event_date,event_type,rating,seen,forecast_rating\n'
+                        '1,2026-10-13,SUNSET,5,COLOUR,4\n2,2026-10-13,SUNSET,2,FLAT,4\n'
+                        '3,2026-10-13,SUNSET,3,,4\n4,2026-10-13,SUNSET,,,4\n')
+            old = os.getcwd()
+            os.chdir(d)
+            try:
+                ratings = cs1.load_ratings('r.csv')
+            finally:
+                os.chdir(old)
+        self.assertEqual(ratings[(1, '2026-10-13', 'SUNSET')], [{'rating': 5, 'seen': 'COLOUR'}])
+        self.assertEqual(ratings[(3, '2026-10-13', 'SUNSET')], [{'rating': 3, 'seen': None}])
+        self.assertEqual(ratings[(4, '2026-10-13', 'SUNSET')], [{'rating': None, 'seen': None}])
+        head = '\n'.join(cs1.header([mk()], [], ratings))
+        self.assertIn('4 rows, 3 with a star (didn\'t-see-it: 1)', head)
+        self.assertIn('-  1, COLOUR 1, FLAT 1'.replace('-  1', '- 1'), head)
+
+    def test_unit_counts_flat_and_untagged_stars_and_lists_tags(self):
+        rows = [mk(loc=1), mk(loc=2), mk(loc=3)]
+        ratings = {(1, '2026-10-13', 'SUNSET'): [{'rating': 5, 'seen': 'COLOUR'}],
+                   (2, '2026-10-13', 'SUNSET'): [{'rating': 4, 'seen': 'FLAT'}],
+                   (3, '2026-10-13', 'SUNSET'): [{'rating': 4, 'seen': None}]}
+        u = cs1.build_units(rows, slots_of(rows), ratings)['units'][0]
+        self.assertEqual(u['locations'], 3)
+        self.assertEqual(u['tags'], '-, COLOUR, FLAT')
 
 
 class Q0AllLeadsTest(unittest.TestCase):
@@ -219,7 +250,7 @@ class Q2EndToEndTest(unittest.TestCase):
             rows.append(mk(date=date, loc=1, cv_observer_mid_cloud=oh, cv_observer_high_cloud=oh,
                            cv_horizon_mid_cloud=30.0, cv_horizon_high_cloud=30.0,
                            mid_cloud=oh, high_cloud=oh, solar_mid_cloud=30, solar_high_cloud=30))
-            ratings[(1, date, 'SUNSET')] = [{'rating': 5 if good else 1, 'seen': True}]
+            ratings[(1, date, 'SUNSET')] = [{'rating': 5 if good else 1, 'seen': 'COLOUR'}]
         return rows, ratings
 
     def test_small_sample_is_inconclusive_and_does_not_crash(self):
@@ -239,7 +270,7 @@ class Q2EndToEndTest(unittest.TestCase):
                 rows.append(mk(date=date, loc=1, event=ev, cv_observer_mid_cloud=oh, cv_observer_high_cloud=oh,
                                cv_horizon_mid_cloud=30.0, cv_horizon_high_cloud=30.0,
                                mid_cloud=oh, high_cloud=oh, solar_mid_cloud=30, solar_high_cloud=30))
-                ratings[(1, date, ev)] = [{'rating': 5 if good else 1, 'seen': True}]
+                ratings[(1, date, ev)] = [{'rating': 5 if good else 1, 'seen': 'COLOUR'}]
         built = cs1.build_units(rows, slots_of(rows), ratings)
         self.assertEqual(len(built['units']), 16)
         _, _, res = cs1.q2(built)
@@ -323,7 +354,7 @@ class CliSmokeTest(unittest.TestCase):
             _write_forecasts(fc, rows)
             with open(rt, 'w', newline='') as f:
                 f.write('location_id,event_date,event_type,rating,seen,forecast_rating\n'
-                        '1,2026-10-13,SUNSET,2,t,5\n1,2026-10-14,SUNSET,,f,2\n')
+                        '1,2026-10-13,SUNSET,2,COLOUR,5\n1,2026-10-14,SUNSET,,,2\n')
             out = os.path.join(d, 'out')
             old = os.getcwd()
             os.chdir(d)

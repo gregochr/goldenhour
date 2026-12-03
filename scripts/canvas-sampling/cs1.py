@@ -75,11 +75,12 @@ def load_rows(path: str) -> List[dict]:
 
 
 def load_ratings(path: str) -> Dict[tuple, List[dict]]:
-    """key (location_id, date, event) -> [{'rating': int|None, 'seen': bool}] (several readers may rate a slot)."""
+    """key (location_id, date, event) -> [{'rating': int|None, 'seen': tag|None}] (several readers may rate a slot).
+    A rating counts when the star is present; ``seen`` is the SeenTag name (COLOUR, MIST, ...) kept as a label only."""
     out: Dict[tuple, List[dict]] = {}
     for key, raws in canvas.load_ratings(safe_path(path)).items():
         for r in raws:
-            seen = (r.get('seen') or '').strip().lower() in ('t', 'true', '1')
+            seen = (r.get('seen') or '').strip() or None
             rv = r.get('rating')
             rating = int(float(rv)) if rv not in (None, '') else None
             out.setdefault(key, []).append({'rating': rating, 'seen': seen})
@@ -209,11 +210,11 @@ def q0(slots: Sequence[dict], ratings: Dict[tuple, List[dict]]) -> Tuple[List[st
     for s in hits:
         for rt in ratings.get(s['key'], []):
             matched.append([s['key'][0], s['date'], s['event'], 'T+%s' % s['lead'],
-                            rt['rating'] if rt['rating'] is not None else '', 'seen' if rt['seen'] else 'not seen'])
+                            rt['rating'] if rt['rating'] is not None else '', rt['seen'] or '-'])
     lines.append('Outcome ratings on these slots: %d.' % len(matched))
     lines.append('')
     if matched:
-        lines += premise.md_table(['location_id', 'date', 'event', 'lead', 'rating', 'seen'], matched)
+        lines += premise.md_table(['location_id', 'date', 'event', 'lead', 'star', 'tag'], matched)
     return lines, table, matched
 
 
@@ -280,10 +281,12 @@ def _latest(rows: Sequence[dict], pred: Callable[[dict], bool]) -> Optional[dict
 def build_units(rows: Sequence[dict], slots: Sequence[dict], ratings: Dict[tuple, List[dict]]) -> dict:
     """One unit per (event_date, event_type). Returns {'units', 'excluded3', 'groups'}."""
     groups: Dict[tuple, Dict[tuple, List[int]]] = defaultdict(lambda: defaultdict(list))
+    tags: Dict[tuple, set] = defaultdict(set)
     for key, rs in ratings.items():
         for rt in rs:
-            if rt['seen'] and rt['rating'] is not None:
+            if rt['rating'] is not None:
                 groups[(key[1], key[2])][key].append(rt['rating'])
+                tags[(key[1], key[2])].add(rt['seen'] or '-')
     by_key: Dict[tuple, List[dict]] = defaultdict(list)
     for r in rows:
         by_key[(r['location_id'], r['target_date'], r['target_type'])].append(r)
@@ -314,6 +317,7 @@ def build_units(rows: Sequence[dict], slots: Sequence[dict], ratings: Dict[tuple
                     f_cone.append(cone_fc(fr))
         units.append({'date': date, 'event': ev, 'good': cls == 'good', 'class': cls,
                       'mean_rating': sum(all_r) / len(all_r), 'locations': len(locs),
+                      'tags': ', '.join(sorted(tags[(date, ev)])),
                       'era5_oh': mean(e_oh), 'era5_cone': mean(e_cone),
                       'fc_oh': mean(f_oh), 'fc_cone': mean(f_cone),
                       'level_rows': verified_rows + [slot_by_key[k] for k in locs if k in slot_by_key]})
@@ -372,7 +376,7 @@ def _pair(units: Sequence[dict], oh: str, cone: str) -> Tuple[List[dict], int]:
 def q2(built: dict) -> Tuple[List[str], List[list], dict]:
     units = built['units']
     lines = ['## Q2. Does overhead canvas predict the outcome better than the cone\'s? (pre-registered)', '',
-             'Truth: outcome ratings with `seen` and a rating, one unit per (date, event): the mean rating, good if '
+             'Truth: outcome ratings with a star (a null star is "didn\'t see it"; the `seen` tag is only a label), one unit per (date, event): the mean rating, good if '
              '>= %g, bad if <= %g, otherwise excluded. Statistic: delta AUC = AUC(overhead) - AUC(cone), '
              'AUC = P(good > bad) + 0.5 P(tie), higher canvas read as good (not flipped). 95%% interval: moving-block '
              'bootstrap over dates, %d-day blocks, %d draws, seed %d. PASS needs delta AUC >= %.2f, lower bound > 0, '
@@ -411,11 +415,11 @@ def q2(built: dict) -> Tuple[List[str], List[list], dict]:
         lines.append('- Monotone, cone: %s.' % monotone(keep, cone))
         lines.append('')
     rows = [[u['date'], u['event'], u['class'], fmt(u['mean_rating'], 2), u['locations'],
-             fmt(u['era5_oh']), fmt(u['era5_cone']), fmt(u['fc_oh']), fmt(u['fc_cone'])] for u in units]
+             fmt(u['era5_oh']), fmt(u['era5_cone']), fmt(u['fc_oh']), fmt(u['fc_cone']), u['tags']] for u in units]
     lines.append('Units:')
     lines.append('')
     lines += premise.md_table(['date', 'event', 'class', 'mean rating', 'locations', 'ERA5 overhead',
-                               'ERA5 cone', 'forecast overhead', 'forecast cone'], rows)
+                               'ERA5 cone', 'forecast overhead', 'forecast cone', 'seen tags (decides nothing)'], rows)
     return lines, rows, res
 
 
@@ -497,7 +501,13 @@ def header(rows: Sequence[dict], slots: Sequence[dict], ratings: Dict[tuple, Lis
     dates = sorted({r['target_date'] for r in rows if r['target_date']})
     ver = sum(1 for r in rows if r['cv_id'] is not None)
     n_rt = sum(len(v) for v in ratings.values())
-    seen = sum(1 for v in ratings.values() for r in v if r['seen'] and r['rating'] is not None)
+    starred = sum(1 for v in ratings.values() for r in v if r['rating'] is not None)
+    tag_counts: Dict[str, int] = defaultdict(int)
+    for v in ratings.values():
+        for r in v:
+            if r['rating'] is not None:
+                tag_counts[r['seen'] or '-'] += 1
+    tags = ', '.join('%s %d' % (k, tag_counts[k]) for k in sorted(tag_counts)) or 'none'
     share = ver / len(rows) if rows else None
     return ['# Canvas sampling CS1', '',
             '- Forecast rows: %d (%d slots with an eligible latest run; %d at T+0/T+1).'
@@ -505,7 +515,8 @@ def header(rows: Sequence[dict], slots: Sequence[dict], ratings: Dict[tuple, Lis
             '- Date span: %s to %s (%d distinct dates).' % (dates[0] if dates else '-', dates[-1] if dates else '-',
                                                               len(dates)),
             '- Verified (ERA5) share of rows: %d/%d %s.' % (ver, len(rows), premise.pct(share)),
-            '- Outcome ratings: %d rows, %d seen with a rating.' % (n_rt, seen), '']
+            '- Outcome ratings: %d rows, %d with a star (didn\'t-see-it: %d).' % (n_rt, starred, n_rt - starred),
+            '- Seen tags among starred ratings: %s.' % tags, '']
 
 
 def render(rows: Sequence[dict], ratings: Dict[tuple, List[dict]], out_dir: Optional[str] = None) -> str:
@@ -524,12 +535,12 @@ def render(rows: Sequence[dict], ratings: Dict[tuple, List[dict]], out_dir: Opti
         write_csv(os.path.join(out_dir, 'q0_by_lead.csv'),
                   ['lead', 'slots', 'dates', 'verified', 'era5_low_median', 'era5_low_ge60'], t0)
         write_csv(os.path.join(out_dir, 'q0_ratings.csv'),
-                  ['location_id', 'date', 'event', 'lead', 'rating', 'seen'], m0)
+                  ['location_id', 'date', 'event', 'lead', 'star', 'tag'], m0)
         write_csv(os.path.join(out_dir, 'q1_overhead_error.csv'),
                   ['group', 'slots', 'dates', 'bias', 'mae', 'phantom', 'missed'], t1)
         write_csv(os.path.join(out_dir, 'q2_units.csv'),
                   ['date', 'event', 'class', 'mean_rating', 'locations', 'era5_overhead', 'era5_cone',
-                   'forecast_overhead', 'forecast_cone'], t2)
+                   'forecast_overhead', 'forecast_cone', 'seen_tags'], t2)
         write_csv(os.path.join(out_dir, 'q3_far.csv'), ['column', 'slots', 'dates', 'bias', 'mae'], far)
         write_csv(os.path.join(out_dir, 'q3_levels.csv'),
                   ['level', 'non_null', 'vs_far_mid', 'vs_far_high', 'median_good', 'median_bad'], lvl)
