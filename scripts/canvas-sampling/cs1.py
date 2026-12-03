@@ -478,9 +478,14 @@ def lat_band(lat: Optional[float]) -> str:
     return '<54' if lat < 54 else '54-55' if lat < 55 else '>=55'
 
 
+def q4_slots(slots: Sequence[dict]) -> List[dict]:
+    """Q4's population: latest run, T+0/T+1, forecast cone low and ERA5 horizon low both present."""
+    return [s for s in slots if s['lead'] in DECISION_LEADS and s['row']['solar_low_cloud'] is not None
+            and s['row']['cv_horizon_low_cloud'] is not None]
+
+
 def q4(slots: Sequence[dict]) -> Tuple[List[str], List[list]]:
-    sel = [s for s in slots if s['lead'] in DECISION_LEADS and s['row']['solar_low_cloud'] is not None
-           and s['row']['cv_horizon_low_cloud'] is not None]
+    sel = q4_slots(slots)
     lines = ['## Q4. Swept azimuth: cone low-cloud error', '',
              'Forecast `solar_low_cloud` against ERA5 `horizon_low_cloud`, latest run at T+0/T+1; '
              'bias = forecast minus ERA5. Descriptive.', '']

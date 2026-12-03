@@ -46,6 +46,17 @@ below that it prints INCONCLUSIVE with the reason (inconclusive counts as a fail
 decides; the forecast pair is reported alongside and decides nothing. Q3 gates CS4a. Every rate in the report is
 accompanied by its distinct-date count: the analysis counts dates, not slots.
 
+## Q4 split (summer low-cloud bias)
+
+```bash
+python3 q4split.py canvas_forecasts.csv --out out/
+```
+
+Writes `out/q4split.md` and `out/q4split.csv`: CS1's Q4 cone low-cloud bias split by season (summer is May to
+August) and then by observer control, event, region, coastal, azimuth band, sea or land at the ERA5 sample point
+(a coarse embedded coastline, roughly +-10 km near coasts), ERA5 cone min/max, lead and forecast level. It prints no
+verdict. Same inputs-under-the-working-directory rule as `cs1.py`.
+
 ## Tests
 
 ```bash
