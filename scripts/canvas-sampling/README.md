@@ -4,6 +4,10 @@ Phase CS1 of `docs/engineering/canvas-sampling-plan.md`: free re-cuts of stored 
 outcome ratings. Python 3 standard library only; it imports the loader, slot builder and statistics from
 `../far-cloud-p1`. No network, no Claude spend. CSVs and `out/` are not committed (`.gitignore`).
 
+Inputs and `out/` must sit under the directory you run `cs1.py` from; any other path is rejected.
+
+Inputs and `out/` must sit under the directory you run `cs1.py` from; any other path is rejected.
+
 ## 1. Export (on the production host, read-only)
 
 ```bash
@@ -37,7 +41,7 @@ python3 cs1.py canvas_forecasts.csv --ratings outcome_ratings.csv --out out/
 beside it: `q0_by_lead.csv`, `q0_ratings.csv`, `q1_overhead_error.csv`, `q2_units.csv`, `q3_far.csv`,
 `q3_levels.csv`, `q4_cone_low.csv`.
 
-Q2 is the pre-registered test and its verdict needs at least 15 rated date-events, with at least 5 good and 5 bad;
+Q2 is the pre-registered test and its verdict needs at least 15 distinct rated dates, with at least 5 good and 5 bad date-events;
 below that it prints INCONCLUSIVE with the reason (inconclusive counts as a fail for sequencing). The ERA5 pair
 decides; the forecast pair is reported alongside and decides nothing. Q3 gates CS4a. Every rate in the report is
 accompanied by its distinct-date count: the analysis counts dates, not slots.

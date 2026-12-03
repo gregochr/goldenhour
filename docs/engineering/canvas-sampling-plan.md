@@ -72,7 +72,7 @@ cell is in every prompt and in the clear-sky rule.
 ### CS1 — free re-cuts of stored data (no fetch, no Claude spend)
 
 Tooling: `scripts/canvas-sampling/` (`export_canvas.sql`, `cs1.py`, README runbook). Owner count on 2026-12-03:
-11 ratings on 8 date-events, so Q2 is inconclusive until 15.
+11 ratings on 8 dates (8 date-events), so Q2 is inconclusive until 15 rated dates.
 
 A new `scripts/canvas-sampling/export_canvas.sql` (the shared `export_forecasts.sql` stays unedited): the columns
 `export_forecasts.sql` has, plus `far_solar_cloud_250hpa` and `far_solar_cloud_200hpa`, plus `days_ahead`. Extend

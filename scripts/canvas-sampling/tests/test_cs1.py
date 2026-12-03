@@ -100,10 +100,10 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(cs1.decide(15, 5, 10, 0.10, 0.0001)[0], 'PASS')
         self.assertEqual(cs1.decide(15, 10, 5, 0.10, 0.0001)[0], 'PASS')
 
-    def test_one_unit_short(self):
+    def test_one_date_short(self):
         st, why = cs1.decide(14, 7, 7, 0.5, 0.2)
         self.assertEqual(st, 'INCONCLUSIVE')
-        self.assertIn('14 rated date-events, need 15', why)
+        self.assertIn('14 rated dates, need 15', why)
 
     def test_one_per_class_short(self):
         st, why = cs1.decide(20, 4, 16, 0.5, 0.2)
@@ -125,9 +125,9 @@ class VerdictTest(unittest.TestCase):
     def test_undefined_delta(self):
         self.assertEqual(cs1.decide(20, 10, 10, None, None)[0], 'INCONCLUSIVE')
 
-    def test_eight_date_events_reason_text(self):
+    def test_eight_dates_reason_text(self):
         _, why = cs1.decide(8, 3, 2, 0.4, 0.1)
-        self.assertEqual(why, '8 rated date-events, need 15; 3 good, 2 bad, need 5 each')
+        self.assertEqual(why, '8 rated dates, need 15; 3 good, 2 bad, need 5 each')
 
 
 class Q0Test(unittest.TestCase):
@@ -148,6 +148,38 @@ class Q0Test(unittest.TestCase):
         self.assertEqual(by_lead['T+1'][5], '0/1')
         self.assertEqual(len(matched), 1)
         self.assertEqual(matched[0][:3], [1, '2026-10-13', 'SUNSET'])
+
+
+class Q0AllLeadsTest(unittest.TestCase):
+    def test_earlier_lead_survives_a_later_t0_run(self):
+        rows = [mk(loc=1, lead=3, low_cloud=80, rating=4, forecast_run_at=datetime(2026, 10, 10, 10, 0)),
+                mk(loc=1, lead=0, low_cloud=10, rating=2)]
+        _, table, _ = cs1.q0(cs1.lead_slots(rows), {})
+        by = {r[0]: r for r in table}
+        self.assertEqual(by['T+3'][1], 1)
+        self.assertEqual(by['T+0'][1], 0)
+
+
+class PathConfinementTest(unittest.TestCase):
+    def setUp(self):
+        self.old = os.getcwd()
+        self.tmp = tempfile.TemporaryDirectory()
+        os.chdir(self.tmp.name)
+
+    def tearDown(self):
+        os.chdir(self.old)
+        self.tmp.cleanup()
+
+    def test_inside_ok_and_escape_rejected(self):
+        self.assertTrue(cs1.safe_path('a/b.csv').startswith(os.path.realpath(self.tmp.name)))
+        with self.assertRaises(SystemExit):
+            cs1.safe_path('../escape.csv')
+        with self.assertRaises(SystemExit):
+            cs1.safe_path('/etc/passwd')
+
+    def test_main_rejects_outside_path(self):
+        with self.assertRaises(SystemExit):
+            cs1.main(['../x.csv', '--ratings', 'r.csv', '--out', 'out'])
 
 
 class Q1Test(unittest.TestCase):
@@ -195,7 +227,31 @@ class Q2EndToEndTest(unittest.TestCase):
         built = cs1.build_units(rows, slots_of(rows), ratings)
         lines, _, res = cs1.q2(built)
         self.assertEqual(res['ERA5']['status'], 'INCONCLUSIVE')
-        self.assertIn('8 rated date-events, need 15', '\n'.join(lines))
+        self.assertIn('8 rated dates, need 15', '\n'.join(lines))
+
+    def test_sixteen_date_events_on_eight_dates_is_inconclusive(self):
+        rows, ratings = [], {}
+        for i in range(8):
+            date = '2026-10-%02d' % (i + 1)
+            good = i % 2 == 0
+            oh = 80.0 if good else 10.0
+            for ev in ('SUNRISE', 'SUNSET'):
+                rows.append(mk(date=date, loc=1, event=ev, cv_observer_mid_cloud=oh, cv_observer_high_cloud=oh,
+                               cv_horizon_mid_cloud=30.0, cv_horizon_high_cloud=30.0,
+                               mid_cloud=oh, high_cloud=oh, solar_mid_cloud=30, solar_high_cloud=30))
+                ratings[(1, date, ev)] = [{'rating': 5 if good else 1, 'seen': True}]
+        built = cs1.build_units(rows, slots_of(rows), ratings)
+        self.assertEqual(len(built['units']), 16)
+        _, _, res = cs1.q2(built)
+        self.assertEqual(res['ERA5']['status'], 'INCONCLUSIVE')
+        self.assertIn('8 rated dates, need 15', res['ERA5']['reason'])
+
+    def test_fifteen_dates_passes_the_date_gate(self):
+        rows, ratings = self._fixture(15)
+        built = cs1.build_units(rows, slots_of(rows), ratings)
+        _, _, res = cs1.q2(built)
+        self.assertNotIn('rated dates', res['ERA5']['reason'])
+        self.assertEqual(res['ERA5']['status'], 'PASS')
 
     def test_large_clean_sample_passes(self):
         rows, ratings = self._fixture(24)
@@ -269,13 +325,22 @@ class CliSmokeTest(unittest.TestCase):
                 f.write('location_id,event_date,event_type,rating,seen,forecast_rating\n'
                         '1,2026-10-13,SUNSET,2,t,5\n1,2026-10-14,SUNSET,,f,2\n')
             out = os.path.join(d, 'out')
-            self.assertEqual(cs1.main([fc, '--ratings', rt, '--out', out]), 0)
+            old = os.getcwd()
+            os.chdir(d)
+            try:
+                self.assertEqual(cs1.main([fc, '--ratings', rt, '--out', out]), 0)
+            finally:
+                os.chdir(old)
             text = open(os.path.join(out, 'cs1.md'), encoding='utf-8').read()
             for h in ('## Q0.', '## Q1.', '## Q2.', '## Q3.', '## Q4.', 'INCONCLUSIVE', 'Q3 gates CS4a',
                       'decides nothing'):
                 self.assertIn(h, text)
             self.assertTrue(os.path.exists(os.path.join(out, 'q2_units.csv')))
-            loaded = cs1.load_rows(fc)
+            os.chdir(d)
+            try:
+                loaded = cs1.load_rows(fc)
+            finally:
+                os.chdir(old)
             self.assertEqual(loaded[0]['far_solar_cloud_250hpa'], 55.0)
 
     def test_missing_column_is_error_not_crash(self):
@@ -286,7 +351,12 @@ class CliSmokeTest(unittest.TestCase):
             rt = os.path.join(d, 'r.csv')
             with open(rt, 'w') as f:
                 f.write('location_id,event_date,event_type,rating,seen\n')
-            self.assertEqual(cs1.main([fc, '--ratings', rt, '--out', os.path.join(d, 'o')]), 2)
+            old = os.getcwd()
+            os.chdir(d)
+            try:
+                self.assertEqual(cs1.main([fc, '--ratings', rt, '--out', os.path.join(d, 'o')]), 2)
+            finally:
+                os.chdir(old)
 
 
 if __name__ == '__main__':

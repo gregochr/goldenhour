@@ -36,7 +36,7 @@ DECISION_LEADS = (0, 1)
 GOOD_MEAN = 4.0        # Q2 truth classing
 BAD_MEAN = 2.0
 MIN_DAUC = 0.10        # Q2 verdict
-MIN_UNITS = 15
+MIN_DATES = 15         # distinct rated dates
 MIN_PER_CLASS = 5
 BLOCK_DAYS = 3
 DRAWS = 2000
@@ -45,8 +45,19 @@ SEED = 20261202
 
 # ------------------------------------------------------------------ loading
 
+def safe_path(p: str, base: Optional[str] = None) -> str:
+    """Resolve ``p`` and require it to be the working directory or under it; otherwise exit with a clear message."""
+    root = os.path.realpath(base or os.getcwd())
+    full = os.path.realpath(os.path.join(root, p))
+    if full != root and not full.startswith(root + os.sep):
+        raise SystemExit('error: %s is outside the working directory %s; run from a directory that holds it'
+                         % (p, root))
+    return full
+
+
 def load_rows(path: str) -> List[dict]:
     """premise.load_rows plus the two pressure levels premise does not know (matched by evaluation_id)."""
+    path = safe_path(path)
     rows = premise.load_rows(path)
     extra: Dict[int, dict] = {}
     with open(path, newline='', encoding='utf-8-sig') as f:
@@ -66,7 +77,7 @@ def load_rows(path: str) -> List[dict]:
 def load_ratings(path: str) -> Dict[tuple, List[dict]]:
     """key (location_id, date, event) -> [{'rating': int|None, 'seen': bool}] (several readers may rate a slot)."""
     out: Dict[tuple, List[dict]] = {}
-    for key, raws in canvas.load_ratings(path).items():
+    for key, raws in canvas.load_ratings(safe_path(path)).items():
         for r in raws:
             seen = (r.get('seen') or '').strip().lower() in ('t', 'true', '1')
             rv = r.get('rating')
@@ -158,7 +169,7 @@ def rate_txt(k: int, n: int) -> str:
 
 
 def write_csv(path: str, headers: Sequence[str], rows: Sequence[Sequence[object]]) -> None:
-    with open(path, 'w', newline='', encoding='utf-8') as f:
+    with open(safe_path(path), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(headers)
         w.writerows(rows)
@@ -169,6 +180,15 @@ def ndates(units: Sequence[dict]) -> int:
 
 
 # ------------------------------------------------------------------ Q0
+
+def lead_slots(rows: Sequence[dict]) -> List[dict]:
+    """Latest eligible run per (location, date, event, days_ahead): build_slots run once per lead, so an earlier
+    lead's forecast is not hidden by a later T+0 run."""
+    out: List[dict] = []
+    for lead in sorted({r['days_ahead'] for r in rows if r['days_ahead'] is not None}):
+        out += premise.build_slots([r for r in rows if r['days_ahead'] == lead])[0]
+    return out
+
 
 def q0(slots: Sequence[dict], ratings: Dict[tuple, List[dict]]) -> Tuple[List[str], List[list], List[list]]:
     """Forecast observer low >= 60 with a 4-5 star rating, by lead."""
@@ -308,12 +328,13 @@ def delta_auc(units: Sequence[dict], oh: str, cone: str) -> Optional[float]:
     return None if a1 is None or a2 is None else a1 - a2
 
 
-def decide(n_units: int, n_good: int, n_bad: int, dauc: Optional[float],
+def decide(n_dates: int, n_good: int, n_bad: int, dauc: Optional[float],
            lo: Optional[float]) -> Tuple[str, str]:
-    """The pre-registered verdict. PASS only if every threshold holds."""
+    """The pre-registered verdict. PASS only if every threshold holds: >= 15 distinct rated dates, and >= 5 good and
+    >= 5 bad date-event units."""
     short = []
-    if n_units < MIN_UNITS:
-        short.append('%d rated date-events, need %d' % (n_units, MIN_UNITS))
+    if n_dates < MIN_DATES:
+        short.append('%d rated dates, need %d' % (n_dates, MIN_DATES))
     if n_good < MIN_PER_CLASS or n_bad < MIN_PER_CLASS:
         short.append('%d good, %d bad, need %d each' % (n_good, n_bad, MIN_PER_CLASS))
     if short:
@@ -355,8 +376,8 @@ def q2(built: dict) -> Tuple[List[str], List[list], dict]:
              '>= %g, bad if <= %g, otherwise excluded. Statistic: delta AUC = AUC(overhead) - AUC(cone), '
              'AUC = P(good > bad) + 0.5 P(tie), higher canvas read as good (not flipped). 95%% interval: moving-block '
              'bootstrap over dates, %d-day blocks, %d draws, seed %d. PASS needs delta AUC >= %.2f, lower bound > 0, '
-             '>= %d units, >= %d good and >= %d bad; otherwise INCONCLUSIVE.'
-             % (GOOD_MEAN, BAD_MEAN, BLOCK_DAYS, DRAWS, SEED, MIN_DAUC, MIN_UNITS, MIN_PER_CLASS, MIN_PER_CLASS), '',
+             '>= %d distinct rated dates, >= %d good and >= %d bad date-events; otherwise INCONCLUSIVE.'
+             % (GOOD_MEAN, BAD_MEAN, BLOCK_DAYS, DRAWS, SEED, MIN_DAUC, MIN_DATES, MIN_PER_CLASS, MIN_PER_CLASS), '',
              '%d rated date-events; %d excluded (mean rating between 2 and 4); %d good, %d bad.'
              % (built['groups'], built['excluded3'], sum(1 for u in units if u['good']),
                 sum(1 for u in units if not u['good'])), '']
@@ -372,7 +393,7 @@ def q2(built: dict) -> Tuple[List[str], List[list], dict]:
                                           seed=SEED) if keep else None
         a_oh = auc([u[oh] for u in keep if u['good']], [u[oh] for u in keep if not u['good']])
         a_cone = auc([u[cone] for u in keep if u['good']], [u[cone] for u in keep if not u['good']])
-        status, reason = decide(len(keep), ng, nb, d, ci[0] if ci else None)
+        status, reason = decide(ndates(keep), ng, nb, d, ci[0] if ci else None)
         res[name] = {'status': status, 'reason': reason, 'dauc': d, 'ci': ci, 'n': len(keep)}
         tag = 'decides the verdict' if decides else 'reported, decides nothing'
         lines.append('### %s pair (%s)' % (name, tag))
@@ -490,7 +511,7 @@ def header(rows: Sequence[dict], slots: Sequence[dict], ratings: Dict[tuple, Lis
 def render(rows: Sequence[dict], ratings: Dict[tuple, List[dict]], out_dir: Optional[str] = None) -> str:
     slots, _ = premise.build_slots(rows)
     lines = header(rows, slots, ratings)
-    l0, t0, m0 = q0(slots, ratings)
+    l0, t0, m0 = q0(lead_slots(rows), ratings)
     l1, t1 = q1(slots)
     built = build_units(rows, slots, ratings)
     l2, t2, _res = q2(built)
@@ -498,6 +519,7 @@ def render(rows: Sequence[dict], ratings: Dict[tuple, List[dict]], out_dir: Opti
     l4, t4 = q4(slots)
     lines += l0 + l1 + l2 + l3 + l4
     if out_dir:
+        out_dir = safe_path(out_dir)
         os.makedirs(out_dir, exist_ok=True)
         write_csv(os.path.join(out_dir, 'q0_by_lead.csv'),
                   ['lead', 'slots', 'dates', 'verified', 'era5_low_median', 'era5_low_ge60'], t0)
@@ -522,16 +544,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--ratings', required=True, help='outcome_rating export (far-cloud-p1/export_outcome_ratings.sql)')
     ap.add_argument('--out', default='out')
     args = ap.parse_args(argv)
+    csv_path = safe_path(args.csv)
+    ratings_path = safe_path(args.ratings)
+    out_dir = safe_path(args.out)
     try:
-        rows = load_rows(args.csv)
-        ratings = load_ratings(args.ratings)
+        rows = load_rows(csv_path)
+        ratings = load_ratings(ratings_path)
     except ValueError as e:
         print('error: %s' % e, file=sys.stderr)
         return 2
-    report = render(rows, ratings, args.out)
-    with open(os.path.join(args.out, 'cs1.md'), 'w', encoding='utf-8') as f:
+    report = render(rows, ratings, out_dir)
+    report_path = safe_path(os.path.join(out_dir, 'cs1.md'))
+    with open(report_path, 'w', encoding='utf-8') as f:
         f.write(report)
-    print('wrote %s' % os.path.join(args.out, 'cs1.md'))
+    print('wrote %s' % report_path)
     return 0
 
 
