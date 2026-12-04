@@ -198,9 +198,7 @@
   },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 4,
-    "FileLength": 1,
-    "NPathComplexity": 2
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/EvaluationViewService.java": {
     "ClassFanOutComplexity": 1,
