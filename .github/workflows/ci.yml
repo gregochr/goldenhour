@@ -118,7 +118,26 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      # Maven dependency cache, restore AND save, with a prefix fallback. setup-java's `cache: maven`
+      # keys on the pom hash alone and never falls back: every PR that touches backend/pom.xml (every
+      # Dependabot bump) logged `maven cache is not found` and downloaded the whole tree cold, in
+      # several jobs at once, until Maven Central answered 429 (PR #2059, 2026-12-04). The key keeps
+      # setup-java's exact shape and hash so the restore-only jobs (e2e below; a11y, codeql, pitest)
+      # keep prefix-matching it. This job is the one SAVER: it runs the full surefire/JaCoCo/SpotBugs
+      # build, so its cache is complete. actions/cache's post-step saves only when the job succeeded,
+      # which is wanted here: a run killed mid-download must not pin a partial cache under this exact
+      # key, where it would be an exact hit for the rest of the pom's life.
+      # `runner.arch` renders `X64` where setup-java writes `x64`, so the restore-only jobs prefix-match on
+      # `setup-java-<OS>-` alone, which catches both.
+      - name: Cache Maven dependencies
+        if: needs.changes.outputs.docs_only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            setup-java-${{ runner.os }}-${{ runner.arch }}-maven-
 
       - name: Prepare Maven wrapper
         if: needs.changes.outputs.docs_only != 'true'
@@ -476,7 +495,17 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      # Restore-only Maven cache, prefix-matched to the cache the Backend job saves (see that job). This job
+      # runs two seeder test classes and a test-skipped package, so a cache it saved would lack JaCoCo,
+      # SpotBugs, Testcontainers and the rest of the verify build; never save from here.
+      - name: Restore Maven cache (restore-only)
+        if: needs.changes.outputs.docs_only != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
+          restore-keys: setup-java-${{ runner.os }}-
 
       - name: Prepare Maven wrapper
         if: needs.changes.outputs.docs_only != 'true'
