@@ -803,6 +803,14 @@ describe('stood-down place labels (stood-down-place-labels-plan.md)', () => {
     expect(stoodPlaceCandidates({ ...base, budgetLeft: 1 }).map((p) => p.name)).toEqual(['A']);
   });
 
+  it('offers a place inside a picked-out warning once, outside the budget, and spends the budget on the others', () => {
+    const stoodPlaces = [place('#1', 'A'), place('#2', 'B'), place('#3', 'C')];
+    const result = stoodPlaceCandidates({
+      stoodPlaces, zoom: 12, bounds: ALL_IN_VIEW, budgetLeft: 1, warnNames: new Set(['A']),
+    });
+    expect(result.map((p) => p.name)).toEqual(['A', 'B']);
+  });
+
   it('tolerates no places and no bounds', () => {
     expect(stoodPlaceCandidates({ stoodPlaces: null, zoom: 12, budgetLeft: 3 })).toEqual([]);
     expect(stoodPlaceCandidates({ stoodPlaces: [place('#1', 'A')], zoom: 12, budgetLeft: 3 })).toHaveLength(1);
