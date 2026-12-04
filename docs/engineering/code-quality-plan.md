@@ -74,14 +74,14 @@ Backend, Checkstyle metric checks over `src/main`:
 | `ParameterNumber` | 7, `tokens="METHOD_DEF"` | 59 | `OutcomeRatingRepository` (three 13-parameter queries), `ForecastService` (11). Counted on constructors too it is 199, almost all DTOs and records, so the gate counts **methods only**. |
 
 Backend total with methods-only `ParameterNumber`: **515**. `AskTools.java` alone carries 62 of them. Frontend total,
-non-test: **1,166** (550 files, 797 file-and-rule rows); the test tree adds 18 under the test override in §2.1
-(`complexity` 7, `max-depth` 3, `max-params` 8), so the frontend baseline sum is **1,184**.
+non-test: **465**; the test tree adds 18 under the test override in §2.1 (`complexity` 7, `max-depth` 3,
+`max-params` 8), so the frontend baseline sum is **483** (216 files, 366 file-and-rule rows; measured by 1F).
 
 ### 1.4 What is not measured yet
 
 - **Duplication.** jscpd could not be installed in the planning session (jscpd 5 ships platform binaries as optional
-  packages, which the sandbox refused). Phase 1 adds it as a pinned frontend devDependency and reports the first
-  number in its PR.
+  packages, which the sandbox refused). 1F adds it as a pinned frontend devDependency and measured 0.43% of lines
+  (521 of 120,365) in 34 clones; the ceiling is set at 0.5%.
 - **Mutation score.** Both weekly workflows are red: `PIT Mutation Testing` since 2026-11-23 (#1923; its *Plan shards*
   step fails: the shard list no longer covers the default targets exactly once) and `Stryker Mutation Testing` since
   2026-11-18 (#1826; shard 2 falls under its floor). Phase 1b repairs them so the programme has a mutation baseline.
@@ -200,7 +200,7 @@ prints §1.2's two tables). Not run in CI; §6 re-runs it at each release.
   sum is 515; `scripts/test/run-all.sh` passes. No change under `backend/src/main`.
 - 1F: `npm run lint` passes on `main` with the suppressions file and fails when one count is lowered by one by hand or
   one entry is deleted; `qualityDirectives.test.js` passes; `npm run dup` passes at its threshold; the suppressions sum
-  is 1,184. No change under `frontend/src` except the ESLint config and the new test file.
+  is 483. No change under `frontend/src` except the ESLint config and the new test file.
 - Each PR body reports its sums (and 1F the jscpd percentage) and links this plan.
 
 ### 2.7 Phase 1b: mutation workflows green (separate PR)
