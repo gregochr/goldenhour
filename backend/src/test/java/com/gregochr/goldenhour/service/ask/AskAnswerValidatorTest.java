@@ -1535,4 +1535,19 @@ class AskAnswerValidatorTest {
         assertThat(result.accepted()).isFalse();
         assertThat(result.reason()).contains("events question answered \"none\"");
     }
+
+    @Test
+    @DisplayName("ReadyContext.NONE reads as the seven-argument form with a null anchor and events question")
+    void readyContextNone_behavesAsTypedQuestion() {
+        AskSnapshot snapshot = snapshot(null, AskFixtures.slot(1L, "Whitby", 4));
+        Raw raw = answer("Whitby tonight.", rawPick(1L, "Clear west"));
+        AskEvidence evidence = evidenceOf(pair(1L));
+
+        Result viaNone = validator.validate(raw, snapshot, evidence, AskScope.ALL, false,
+                AskAnswerValidator.ReadyContext.NONE);
+        Result viaSeven = validator.validate(raw, snapshot, evidence, AskScope.ALL, null, null, false);
+
+        assertThat(viaNone.accepted()).isTrue();
+        assertThat(viaNone.answer().picks()).isEqualTo(viaSeven.answer().picks());
+    }
 }

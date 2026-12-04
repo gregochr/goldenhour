@@ -69,7 +69,8 @@ class AskNoPickAnswerTest {
             AskAnswerValidator.Raw raw) {
         ReadyQuestion.Offer offer = offerOf(question, snapshot, scope);
         return validator.validate(raw, snapshot, new AskEvidence(Set.of(), Set.of(), 1), scope,
-                question.anchor(offer), null, false, new AskAnswerValidator.ReadyBasis(question, offer));
+                false, new AskAnswerValidator.ReadyContext(question.anchor(offer), null,
+                        new AskAnswerValidator.ReadyBasis(question, offer)));
     }
 
     private static AskAnswer noPickAnswer() {
@@ -169,8 +170,8 @@ class AskNoPickAnswerTest {
 
         AskAnswerValidator.Result result = validator.validate(onSunday, snapshot,
                 new AskEvidence(Set.of(new AskEvidence.Pair(57L, SUN_SUNSET)), Set.of(), 1), AskScope.ALL,
-                ReadyQuestion.BEST_WEEKEND.anchor(offer), null, false,
-                new AskAnswerValidator.ReadyBasis(ReadyQuestion.BEST_WEEKEND, offer));
+                false, new AskAnswerValidator.ReadyContext(ReadyQuestion.BEST_WEEKEND.anchor(offer), null,
+                        new AskAnswerValidator.ReadyBasis(ReadyQuestion.BEST_WEEKEND, offer)));
 
         assertThat(result.accepted()).isFalse();
         assertThat(result.reason()).contains(SAT_SUNSET);

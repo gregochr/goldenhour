@@ -573,7 +573,7 @@ class ClaudeAskEngineTest {
             + "the question counted failed: nothing escapes the engine")
     void unexpectedErrorIsFailed() {
         AskAnswerValidator broken = mock(AskAnswerValidator.class);
-        when(broken.validate(any(), any(), any(), any(), any(), any(), anyBoolean(), any()))
+        when(broken.validate(any(), any(), any(), any(), anyBoolean(), any()))
                 .thenThrow(new IllegalStateException("boom"));
         engine = new ClaudeAskEngine(client, properties, modelSelection, jobRuns, driveTimes, broken,
                 new AskPromptBuilder(), new ObjectMapper(), clock, AskLocationNames.NONE);
