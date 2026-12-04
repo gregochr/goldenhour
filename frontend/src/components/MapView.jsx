@@ -137,7 +137,7 @@ import MapBackgroundClickController from './map/controllers/MapBackgroundClickCo
 import MapSizeSync from './map/controllers/MapSizeSync.jsx';
 import CentreOnHomeControl from './map/controllers/CentreOnHomeControl.jsx';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
-import { readMapFilter, writeMapFilter, clearMapFilter } from '../utils/mapFilterStorage.js';
+import { useMapFilters, DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
@@ -1085,21 +1085,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const placeOpenerRef = useRef(null);
   /** The place a Pick ‹ › step is moving to: the window-follow effect reads it as a fresh choice, not a stale one. */
   const stepPlaceRef = useRef(null);
-  const [activeTypeFilters, setActiveTypeFilters] = useState(new Set());
-  // Minimum-quality threshold (1–5). It's a true "this and above" control, so it
-  // always holds a value; persisted to localStorage as 'mapFilterMinStars', and
-  // defaults to 3★+ when unset (per the filter-bar tidy).
-  const DEFAULT_MIN_STARS = 3;
-  const [minStars, setMinStars] = useState(() => {
-    const saved = readMapFilter('mapFilterMinStars');
-    const n = saved !== null ? parseInt(saved, 10) : NaN;
-    return Number.isFinite(n) && n >= 1 && n <= 5 ? n : DEFAULT_MIN_STARS;
-  });
-  const [showUnrated, setShowUnrated] = useState(false);
-  // Stand-down filter — hidden by default; power users can reveal triaged locations
-  const [showStandDown, setShowStandDown] = useState(() => {
-    return readMapFilter('mapFilterShowStandDown') === '1';
-  });
+  // The reader's filters (place types, the persisted rating floor, unrated, the persisted stand-down lens and
+  // dark-sky) live in `hooks/useMapFilters.js`, which owns the state and the two storage keys.
+  const filters = useMapFilters();
+  const {
+    activeTypeFilters, minStars, showUnrated, showStandDown, darkSkyFilter,
+    setActiveTypeFilters, setShowUnrated, setDarkSkyFilter,
+  } = filters;
   /**
    * How far a location is, from wherever the caller is planning from.
    *
@@ -1199,7 +1191,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
   const [travelRanges, setTravelRanges] = useState([]);
   useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
-  const [darkSkyFilter, setDarkSkyFilter] = useState(false);
   /**
    * The door's TEMPORARY spot-set lens (overlay convergence C1, `planHandoff.focusNames`): the exact
    * spots a Coming up card named, as a Set of location names, or null. ⚠️ A NAMED lens, never a
@@ -1793,7 +1784,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         setLocalNightDate(null);
       })();
     }
-  }, [auroraAvailable, eventType]);
+  }, [auroraAvailable, eventType, setShowUnrated]);
 
   // Apply the auto-selected event type when forecast data arrives, unless the user
   // has already manually chosen an event type this session.
@@ -1913,8 +1904,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // review, P1). The same true-to-false reset is what this effect's own existence records.
       if (planHandoff.source !== 'map') {
         const nextMinStars = planHandoff.minRating ?? 1;
-        setMinStars(nextMinStars);
-        writeMapFilter('mapFilterMinStars', String(nextMinStars));
+        filters.setMinStarsPersisted(nextMinStars);
         // The drive tier is NOT copied from the door any more (reach-scoped-card-plan R3): the Map and the Plan bar
         // share one tier, so there is nothing to carry.
         // `focusPoints` is the multi-pin door's camera: it fits those pins through the same
@@ -2479,21 +2469,15 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   function handleMinStarsClick(star) {
     // Threshold control: selecting a level sets "this and above" and persists.
-    setMinStars(star);
-    writeMapFilter('mapFilterMinStars', String(star));
+    filters.setMinStarsPersisted(star);
   }
 
   function toggleShowUnrated() {
-    setShowUnrated((v) => !v);
+    filters.toggleShowUnrated();
   }
 
   function toggleShowStandDown() {
-    setShowStandDown((v) => {
-      const next = !v;
-      if (next) writeMapFilter('mapFilterShowStandDown', '1');
-      else clearMapFilter('mapFilterShowStandDown');
-      return next;
-    });
+    filters.toggleShowStandDown();
   }
 
   // Index briefing scores once per map so the per-location lookup is O(1), instead of scanning the
@@ -4342,8 +4326,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       const relaxed = [];
       const rating = getRatingForLocation(loc);
       if (rating != null && rating < minStars) {
-        // In memory only: `writeMapFilter` is what persists the floor, and this does not call it.
-        setMinStars(rating);
+        // In memory only: `setMinStarsInMemory` never writes `mapFilterMinStars`, so the reader's saved floor survives a reload.
+        filters.setMinStarsInMemory(rating);
         relaxed.push(`the ${minStars}★ floor`);
       }
       const types = loc.locationType ?? [];
@@ -5549,10 +5533,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   function clearAllMapFilters() {
     setActiveTypeFilters(new Set());
-    setMinStars(DEFAULT_MIN_STARS);
+    filters.resetMinStars();
     setDriveTimeFilter(0);
     setDarkSkyFilter(false);
-    clearMapFilter('mapFilterMinStars');
     // "Clear all" leaves nothing of the reader's filters to hand back, and the door's own filter is
     // gone with them, so the door's filter lens ends here: a stale snapshot would otherwise be
     // unioned back in by the breadcrumb's `clear` or by the next door, resurrecting a filter the
@@ -6150,7 +6133,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   /** The dark-sky toggle every surface shares, reporting a switch-OFF to {@link forgetDoorFilters}. */
   function toggleDarkSky() {
     if (darkSkyFilter) forgetDoorFilters({ dark: true });
-    setDarkSkyFilter((v) => !v);
+    filters.toggleDarkSky();
   }
   /**
    * The reader's subject filters and dark-sky toggle with the standing door's lens taken off, or
@@ -6492,11 +6475,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setUserHasOverriddenEvent(true);
     setEventType(row.eventType);
     if (typeChanged) {
-      setMinStars(DEFAULT_MIN_STARS);
+      filters.resetMinStars();
       setShowUnrated(false);
-      setShowStandDown(false);
-      clearMapFilter('mapFilterMinStars');
-      clearMapFilter('mapFilterShowStandDown');
+      filters.resetShowStandDown();
     }
     // ⚠️ <b>`App`'s own acceptance rule, stated on the row — never a looser one.</b>
     // `localNightDate` exists for "a row whose date `App` would reject", and `App` rejects a date
@@ -7254,8 +7235,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             onClick={() => {
               // ONE control, five resets in the retired breadcrumb's order (the sixth, the origin, has its own ⌂ in
               // the header): the rating floor, the reach tier, the scope, then the door's temporary lenses.
-              setMinStars(DEFAULT_MIN_STARS);
-              clearMapFilter('mapFilterMinStars');
+              filters.resetMinStars();
               setDriveTimeFilter(0);
               resetToMyArea();
               clearDoorLens();
