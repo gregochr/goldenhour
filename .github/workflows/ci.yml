@@ -188,6 +188,43 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$STATUS"
 
+      # Code-metrics budget (docs/engineering/code-quality-plan.md, section 2.2). The `metrics` Checkstyle
+      # execution in pom.xml writes backend/target/checkstyle-metrics.xml during `validate`; this counts its
+      # findings per file and check against backend/checkstyle-metrics-budget.json and fails on any count above
+      # its budget or any budget row the code no longer reaches. `always()` so a JaCoCo or SpotBugs failure in
+      # the same run does not hide a budget regression; skipped with a message when the XML is absent (the build
+      # died before `validate`, and that step has already failed the job).
+      - name: Check the Checkstyle metrics budget
+        if: always() && needs.changes.outputs.docs_only != 'true'
+        run: |
+          if [ ! -f backend/target/checkstyle-metrics.xml ]; then
+            echo "backend/target/checkstyle-metrics.xml is absent (the build never reached validate); budget check skipped."
+            exit 0
+          fi
+          python3 -I scripts/quality/checkstyle_budget.py check
+
+      # The budget's SUM may never rise (section 2.3). The per-file check above cannot stop a PR that re-baselines
+      # the whole file, so this compares the sum with the base branch's copy. A base without the file (the PR that
+      # adds it) passes, but only when the base commit verifiably has no such file: `git cat-file -e` decides that,
+      # so a failed fetch or a mistyped ref fails the step (set -e) instead of looking like a first PR. Pull
+      # requests only: a push to main has no base. Failure mode: someone edited the JSON upward by hand, or added
+      # debt and raised a row; fix the code instead.
+      - name: Metrics budget never rises
+        if: needs.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          BASE_FILE=/nonexistent
+          if git cat-file -e "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" 2>/dev/null; then
+            BASE_FILE="$RUNNER_TEMP/base-budget.json"
+            git show "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" > "$BASE_FILE"
+          else
+            echo "base has no budget file (first PR)"
+          fi
+          python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head backend/checkstyle-metrics-budget.json
+
       # NOTE: there is deliberately NO separate FindSecBugs step here.
       # `clean verify` above already runs the identical security analysis: backend/pom.xml
       # binds spotbugs-maven-plugin execution `spotbugs-check` to the verify phase
