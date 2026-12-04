@@ -25,6 +25,7 @@ import com.gregochr.goldenhour.service.ForecastStabilityClassifier;
 import com.gregochr.goldenhour.service.FreshnessResolver;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
@@ -286,6 +287,8 @@ public class ForecastTaskCollector {
                 modelSelectionService.getActiveModel(RunType.BATCH_NEAR_TERM);
         EvaluationModel farTermModel =
                 modelSelectionService.getActiveModel(RunType.BATCH_FAR_TERM);
+        PassContext context = new PassContext(nearTermModel, farTermModel, candidateStrategy,
+                eligibilityPolicy, ephemeral);
         LOG.warn("[BATCH DIAG] Starting forecast batch — nearTermModel={}, farTermModel={}, "
                         + "briefing days={}",
                 nearTermModel, farTermModel,
@@ -297,9 +300,8 @@ public class ForecastTaskCollector {
         if (candidates.isEmpty()) {
             LOG.warn("[BATCH DIAG] Forecast batch: no evaluable locations found after "
                     + "task collection, skipping submission");
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions));
+            // A null report becomes WeatherPrefetchReport.none(), as the 7-argument constructor did.
+            return emptyTasks(dispositions, null);
         }
 
         LOG.info("Forecast batch: {} candidate task(s) — bulk pre-fetching weather",
@@ -308,92 +310,285 @@ public class ForecastTaskCollector {
         // The pre-fetch's Open-Meteo calls ride out on every return below as a report, because the
         // job run they belong on does not exist yet. Accepted losses: an exception after this point
         // (stability classification, triage) propagates and the report goes with it.
+        Prefetch prefetch = prefetchWeather(candidates);
+        WeatherPrefetchReport abort = scheduledPrefetchAbort(prefetch);
+        if (abort != null) {
+            return emptyTasks(dispositions, abort);
+        }
+        CloudPointCache cloudCache = prefetchCloudPoints(prefetch, candidates,
+                "Forecast batch: cloud pre-fetch failed — continuing without cloud cache: {}");
+
+        ScheduledPass pass = new ScheduledPass(context, briefing, candidates, prefetch.weather(), cloudCache,
+                dispositions);
+        for (ForecastCandidate candidate : candidates) {
+            pass.place(candidate);
+        }
+        return pass.finish(prefetch.report());
+    }
+
+    /**
+     * Builds the all-empty scheduled result: no tasks in any bucket, the dispositions trail kept.
+     *
+     * @param dispositions the per-candidate outcome trail so far
+     * @param report       the pre-fetch report to carry; {@code null} becomes
+     *                     {@link WeatherPrefetchReport#none()} in the record's compact constructor
+     * @return the empty result
+     */
+    private static ScheduledBatchTasks emptyTasks(List<CandidateDisposition> dispositions,
+            WeatherPrefetchReport report) {
+        return new ScheduledBatchTasks(
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.copyOf(dispositions), report);
+    }
+
+    /**
+     * The weather pre-fetch stage's output: the Open-Meteo calls made, how many distinct locations
+     * were asked for, and what came back.
+     *
+     * @param calls               the Open-Meteo calls the pre-fetch recorded
+     * @param uniqueLocationCount distinct locations requested
+     * @param weather             the weather returned, keyed as the pre-fetcher keys it
+     */
+    private record Prefetch(List<PrefetchCall> calls, int uniqueLocationCount,
+            Map<String, WeatherExtractionResult> weather) {
+
+        /**
+         * @return the success-path report: calls made, locations asked for and returned, no abort
+         */
+        WeatherPrefetchReport report() {
+            return new WeatherPrefetchReport(calls, uniqueLocationCount, weather.size(), null);
+        }
+
+        /**
+         * @param reason  why the pre-fetch was abandoned
+         * @param coolOff the Open-Meteo cool-off in force, or {@code null}
+         * @return the abort report
+         */
+        WeatherPrefetchReport abortReport(String reason, OpenMeteoClient.CoolOffState coolOff) {
+            return new WeatherPrefetchReport(calls, uniqueLocationCount, weather.size(), reason, coolOff);
+        }
+    }
+
+    /**
+     * Runs the bulk weather pre-fetch. The cloud-point step is separate because both collect paths
+     * can abort between the two.
+     *
+     * @param candidates the candidates to pre-fetch weather for
+     * @return the calls, counts and weather
+     */
+    private Prefetch prefetchWeather(List<ForecastCandidate> candidates) {
         List<PrefetchCall> prefetchCalls = new ArrayList<>();
         int uniqueLocationCount = batchWeatherPrefetcher.countUniqueLocations(candidates);
         Map<String, WeatherExtractionResult> prefetchedWeather =
                 batchWeatherPrefetcher.prefetchBatchWeather(candidates, prefetchCalls::add);
-        double successRatio = uniqueLocationCount > 0
-                ? (double) prefetchedWeather.size() / uniqueLocationCount : 0.0;
-        if (prefetchedWeather.isEmpty()) {
+        return new Prefetch(prefetchCalls, uniqueLocationCount, prefetchedWeather);
+    }
+
+    /**
+     * Runs the cloud-point pre-fetch; a failure is logged and reads as "no cloud cache".
+     *
+     * @param prefetch   the weather stage's output
+     * @param candidates the candidates the cache covers
+     * @param failureLog the warning to log on failure, with one placeholder for the message
+     * @return the cloud cache, or {@code null} when the pre-fetch failed
+     */
+    private CloudPointCache prefetchCloudPoints(Prefetch prefetch, List<ForecastCandidate> candidates,
+            String failureLog) {
+        try {
+            return batchWeatherPrefetcher.prefetchBatchCloudPoints(
+                    candidates, prefetch.weather(), prefetch.calls()::add);
+        } catch (Exception e) {
+            LOG.warn(failureLog, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * The scheduled path's weather gate: abort on zero results, abort below the configured success
+     * ratio, warn (and carry on) on a partial result.
+     *
+     * @param prefetch the weather stage's output
+     * @return the abort report, or {@code null} when collection should continue
+     */
+    private WeatherPrefetchReport scheduledPrefetchAbort(Prefetch prefetch) {
+        int uniqueLocationCount = prefetch.uniqueLocationCount();
+        int returned = prefetch.weather().size();
+        double successRatio = uniqueLocationCount > 0 ? (double) returned / uniqueLocationCount : 0.0;
+        if (prefetch.weather().isEmpty()) {
             LOG.error("Forecast batch: weather pre-fetch returned 0/{} locations "
                     + "— aborting (likely Open-Meteo outage)", uniqueLocationCount);
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions),
-                    new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount, 0,
-                            "0/" + uniqueLocationCount + " locations returned",
-                            batchWeatherPrefetcher.currentCoolOff().orElse(null)));
+            return prefetch.abortReport("0/" + uniqueLocationCount + " locations returned",
+                    batchWeatherPrefetcher.currentCoolOff().orElse(null));
         }
         if (successRatio < minPrefetchSuccessRatio) {
             LOG.error("Forecast batch: weather pre-fetch too degraded — {}/{} locations "
                             + "(ratio {}, threshold {}) — aborting (likely Open-Meteo outage)",
-                    prefetchedWeather.size(), uniqueLocationCount,
+                    returned, uniqueLocationCount,
                     String.format("%.2f", successRatio),
                     String.format("%.2f", minPrefetchSuccessRatio));
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions),
-                    new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                            prefetchedWeather.size(),
-                            prefetchedWeather.size() + "/" + uniqueLocationCount
-                                    + " locations returned, ratio "
-                                    + String.format("%.2f", successRatio) + " below threshold "
-                                    + String.format("%.2f", minPrefetchSuccessRatio),
-                            batchWeatherPrefetcher.currentCoolOff().orElse(null)));
+            return prefetch.abortReport(
+                    returned + "/" + uniqueLocationCount
+                            + " locations returned, ratio "
+                            + String.format("%.2f", successRatio) + " below threshold "
+                            + String.format("%.2f", minPrefetchSuccessRatio),
+                    batchWeatherPrefetcher.currentCoolOff().orElse(null));
         }
-        if (prefetchedWeather.size() < uniqueLocationCount) {
+        if (returned < uniqueLocationCount) {
             LOG.warn("Forecast batch: weather pre-fetch partial — {}/{} locations fetched, "
                             + "continuing with available data",
-                    prefetchedWeather.size(), uniqueLocationCount);
+                    returned, uniqueLocationCount);
+        }
+        return null;
+    }
+
+    /**
+     * The scheduled loop's running tallies: what was skipped and why, and what was included in
+     * which lane.
+     */
+    private static final class TriageCounters {
+        int skippedTriage;
+        int skippedStability;
+        int skippedError;
+        int includedNear;
+        int includedFar;
+        int includedForced;
+        int includedBluebell;
+        int includedWoodland;
+
+        /**
+         * @return the tasks that entered a bucket (forced evaluations are already inside near/far)
+         */
+        int totalIncluded() {
+            return includedNear + includedFar + includedBluebell + includedWoodland;
         }
 
-        CloudPointCache cloudCache;
-        try {
-            cloudCache = batchWeatherPrefetcher.prefetchBatchCloudPoints(
-                    candidates, prefetchedWeather, prefetchCalls::add);
-        } catch (Exception e) {
-            LOG.warn("Forecast batch: cloud pre-fetch failed — continuing without cloud cache: {}",
-                    e.getMessage());
-            cloudCache = null;
+        /**
+         * Logs the triage summary and the eligibility summary.
+         *
+         * @param agg the eligibility aggregator whose summary follows the triage line
+         */
+        void logSummary(EligibilityAggregator agg) {
+            // Every skip is named, so included + skipped reconciles against the candidate count. A
+            // category missing from this line makes the cycle summary silently stop adding up.
+            LOG.warn("[BATCH DIAG] Triage complete — {} included (near={}, far={}, bluebell={}, "
+                            + "woodland={}, forced={}), {} skipped (triage={}, stability={}, "
+                            + "error={})",
+                    totalIncluded(), includedNear, includedFar, includedBluebell, includedWoodland,
+                    includedForced, skippedTriage + skippedStability + skippedError,
+                    skippedTriage, skippedStability, skippedError);
+            LOG.info("[BATCH ELIG] {}", agg.formatSummary());
+        }
+    }
+
+    /**
+     * The model, strategy and policy a scheduled pass runs under.
+     *
+     * @param nearTermModel     the model for near-term slots and for the triage fetch
+     * @param farTermModel      the model for far-term slots, including force-evaluated ones
+     * @param candidateStrategy the strategy deciding which event slots enter the candidate set and which defer
+     * @param eligibilityPolicy the per-candidate include or skip decision
+     * @param ephemeral         whether the stability snapshot write-through is suppressed
+     */
+    private record PassContext(EvaluationModel nearTermModel, EvaluationModel farTermModel,
+            CandidateCollectionStrategy candidateStrategy, EligibilityPolicy eligibilityPolicy,
+            boolean ephemeral) {
+    }
+
+    /**
+     * Which lane a candidate takes.
+     *
+     * @param bluebellScored       whether the bluebell condition score is present
+     * @param bluebellWoodInSeason whether this is a woodland-exposure bluebell site in season
+     * @param woodlandTask         whether this is a canopy site out of bluebell season
+     */
+    private record Lane(boolean bluebellScored, boolean bluebellWoodInSeason, boolean woodlandTask) {
+    }
+
+    /**
+     * An eligibility decision that let the candidate through.
+     *
+     * @param decision the include decision, with the model to evaluate on
+     * @param forced   whether the candidate was force-evaluated as a headline contender
+     */
+    private record Admission(EligibilityDecision decision, boolean forced) {
+    }
+
+    /** One scheduled collection pass: the stage inputs, the six buckets and the per-candidate placement. */
+    private final class ScheduledPass {
+        private final PassContext context;
+        private final Map<String, WeatherExtractionResult> prefetchedWeather;
+        private final CloudPointCache cloudCache;
+        private final Map<Long, InversionProfile> inversionProfiles;
+        private final Map<String, GridCellStabilityResult> stabilityByCell;
+        private final List<EvaluationTask.Forecast> nearInland = new ArrayList<>();
+        private final List<EvaluationTask.Forecast> nearCoastal = new ArrayList<>();
+        private final List<EvaluationTask.Forecast> farInland = new ArrayList<>();
+        private final List<EvaluationTask.Forecast> farCoastal = new ArrayList<>();
+        private final List<EvaluationTask.Forecast> bluebell = new ArrayList<>();
+        private final List<EvaluationTask.Forecast> woodland = new ArrayList<>();
+        private final TriageCounters counters = new TriageCounters();
+        private final EligibilityAggregator agg = new EligibilityAggregator();
+        private final Set<String> forceEvalKeys;
+        private int forcedCount = 0;
+        private final TideExtremeSnapshot tideSnapshot;
+        private final LiveRatings liveRatings;
+        private final List<CandidateDisposition> dispositions;
+
+        /**
+         * Runs the stage setup that sits between the pre-fetches and the per-candidate loop.
+         *
+         * @param context           the models, strategy and policy
+         * @param briefing          the cached briefing the force-eval headline keys come from
+         * @param candidates        the candidates of this pass
+         * @param prefetchedWeather the weather the pre-fetch returned
+         * @param cloudCache        the cloud-point cache, or {@code null} when its pre-fetch failed
+         * @param dispositions      the per-candidate outcome trail, appended to as candidates are placed
+         */
+        ScheduledPass(PassContext context, DailyBriefingResponse briefing, List<ForecastCandidate> candidates,
+                Map<String, WeatherExtractionResult> prefetchedWeather, CloudPointCache cloudCache,
+                List<CandidateDisposition> dispositions) {
+            this.context = context;
+            this.prefetchedWeather = prefetchedWeather;
+            this.cloudCache = cloudCache;
+            this.dispositions = dispositions;
+            this.inversionProfiles = prefetchInversionProfiles(candidates);
+            this.stabilityByCell = gridCellStabilityService.classifyGridCellsAndPublishSnapshot(
+                    candidates, prefetchedWeather, context.ephemeral());
+            // Best-bet headline contenders that would otherwise be stability-gated.
+            // Capped so the extra spend stays tiny; forced evals flow through the
+            // same far-term bucket as everything else (one path, not a fork).
+            this.forceEvalKeys = forceEvalHeadlineSelector.selectForceEvalKeys(briefing);
+            LOG.warn("[BATCH DIAG] Starting triage loop — {} candidate tasks "
+                            + "({} force-eval headline candidates, cap {})",
+                    candidates.size(), forceEvalKeys.size(), forceEvalCap);
+            this.tideSnapshot = loadTideSnapshot(candidates);
+            this.liveRatings = new LiveRatings(candidates);
         }
 
-        Map<Long, InversionProfile> inversionProfiles = prefetchInversionProfiles(candidates);
+        /**
+         * Logs the triage summary and builds the scheduled result.
+         *
+         * @param report the pre-fetch report to carry
+         * @return the bucketed tasks, or the all-empty result when nothing was included
+         */
+        ScheduledBatchTasks finish(WeatherPrefetchReport report) {
+            counters.logSummary(agg);
 
-        Map<String, GridCellStabilityResult> stabilityByCell =
-                gridCellStabilityService.classifyGridCellsAndPublishSnapshot(
-                        candidates, prefetchedWeather, ephemeral);
+            if (counters.totalIncluded() == 0) {
+                LOG.info("Forecast batch: no evaluable locations after triage, skipping submission");
+                return emptyTasks(dispositions, report);
+            }
 
-        List<EvaluationTask.Forecast> nearInland = new ArrayList<>();
-        List<EvaluationTask.Forecast> nearCoastal = new ArrayList<>();
-        List<EvaluationTask.Forecast> farInland = new ArrayList<>();
-        List<EvaluationTask.Forecast> farCoastal = new ArrayList<>();
-        List<EvaluationTask.Forecast> bluebell = new ArrayList<>();
-        List<EvaluationTask.Forecast> woodland = new ArrayList<>();
+            return new ScheduledBatchTasks(nearInland, nearCoastal, farInland, farCoastal,
+                    bluebell, woodland, List.copyOf(dispositions), report);
+        }
 
-        int skippedTriage = 0;
-        int skippedStability = 0;
-        int skippedError = 0;
-        int includedNear = 0;
-        int includedFar = 0;
-        int includedForced = 0;
-        int includedBluebell = 0;
-        int includedWoodland = 0;
-        EligibilityAggregator agg = new EligibilityAggregator();
-
-        // Best-bet headline contenders that would otherwise be stability-gated.
-        // Capped so the extra spend stays tiny; forced evals flow through the
-        // same far-term bucket as everything else (one path, not a fork).
-        Set<String> forceEvalKeys = forceEvalHeadlineSelector.selectForceEvalKeys(briefing);
-        int forcedCount = 0;
-
-        LOG.warn("[BATCH DIAG] Starting triage loop — {} candidate tasks "
-                        + "({} force-eval headline candidates, cap {})",
-                candidates.size(), forceEvalKeys.size(), forceEvalCap);
-
-        TideExtremeSnapshot tideSnapshot = loadTideSnapshot(candidates);
-        LiveRatings liveRatings = new LiveRatings(candidates);
-
-        for (ForecastCandidate candidate : candidates) {
+        /**
+         * Places one candidate: adds it to a bucket or records why it was skipped.
+         *
+         * @param candidate the candidate to place
+         */
+        void place(ForecastCandidate candidate) {
             // One horizon per candidate, used by the eligibility policy and by every
             // disposition row it produces. It was two values — this one and
             // preEval.daysAhead() — derived on Europe/London and UTC respectively, and which
@@ -404,251 +599,7 @@ public class ForecastTaskCollector {
             // sharing the variable makes them one value rather than two that agree.
             int daysAhead = ForecastHorizon.daysAhead(candidate.date(), clock);
             try {
-                ForecastPreEvalResult preEval = triageCandidate(candidate, nearTermModel,
-                        prefetchedWeather, cloudCache, tideSnapshot, inversionProfiles);
-                // Record conditions for every place this cycle fetched weather for — no longer a
-                // call made here. `ForecastService.fetchWeatherAndTriage` above now makes this
-                // write itself, immediately after assembling the atmospheric data and before its
-                // own triage check, so it covers this call site and every other caller of that
-                // method (collectRegionFilteredBatches below, ForceSubmitBatchService,
-                // BatchRetryService) with the one
-                // seam — see that method's own javadoc for the full reasoning (owner decision
-                // 2026-09-29 "record conditions for every place", Phase 1, and the P1 fix that
-                // moved the write off this collector's own three call sites and into the seam).
-
-                // Season is tested DIRECTLY against the configured window. It used to be
-                // inferred from a non-null bluebell condition score, which is a three-way
-                // conjunction the augmentor evaluates (in season AND typed BLUEBELL AND exposure
-                // set). A bluebell site whose exposure column was null therefore read as
-                // out-of-season, and once the woodland lane exists that routes it to the WOODLAND
-                // prompt in the middle of May — the wrong prompt, silently. Production has no
-                // such rows today; one admin edit would create one.
-                // The bluebell lane is gated on the condition score being PRESENT, not on the
-                // season alone. That is deliberate and load-bearing: BluebellPromptBuilder throws
-                // without one, and the augmentor populates it under a three-way conjunction (in
-                // season AND typed BLUEBELL AND exposure set). Routing on anything broader than
-                // what the augmentor actually populated would submit a task the builder cannot
-                // build.
-                boolean bluebellScored = preEval.atmosphericData() != null
-                        && preEval.atmosphericData().bluebellConditionScore() != null;
-                boolean canopySite = candidate.location().isWoodlandOnly();
-
-                // ...but the season is ALSO tested directly, purely so a misconfiguration is
-                // visible. Before the woodland lane existed, a BLUEBELL site with a null exposure
-                // simply got no bluebell evaluation. Now it silently falls through to the woodland
-                // prompt in the middle of May instead. Routing it there is the right fail-soft — a
-                // wood is still a wood, and the alternative is nothing — but it must not be quiet.
-                // Production has no such rows today; one admin edit would create one.
-                if (bluebellSeason.isActive(candidate.date())
-                        && candidate.location().getLocationType() != null
-                        && candidate.location().getLocationType().contains(LocationType.BLUEBELL)
-                        && candidate.location().getBluebellExposure() == null) {
-                    LOG.warn("[BATCH DIAG] {} is a BLUEBELL site in season with no "
-                                    + "bluebell_exposure set — it will take the woodland lane "
-                                    + "instead. Set its exposure to restore bluebell scoring.",
-                            candidate.location().getName());
-                }
-
-                boolean bluebellWoodInSeason = bluebellScored
-                        && candidate.location().getBluebellExposure() == BluebellExposure.WOODLAND;
-                boolean woodlandTask = canopySite && !bluebellWoodInSeason;
-
-                // A canopy site never belongs in the sky lane, in or out of season. The sky
-                // triage asks sky questions — is there too much cloud, is visibility poor — and
-                // for a wood the honest answers are inverted, so letting it run produces exactly
-                // the wrong selection: a wood is triaged OUT on the misty overcast morning it
-                // wants, and passed THROUGH on the clear day it does not, where it would then be
-                // rated for red-sky potential it structurally cannot have.
-                //
-                // A canopy site now HAS a prompt of its own, so it is routed rather than
-                // dropped: the woodland lane out of bluebell season, the bluebell lane in it.
-                // What has not changed is that it never enters the sky lane.
-
-                // Woodland bluebell sites in season are evaluated by the bluebell prompt ALONE,
-                // so the colour triage verdict does not gate them (bright overcast — ideal for a
-                // bluebell carpet — would otherwise stand them down as a poor sky). Every other
-                // candidate still respects the triage verdict.
-                // The woodland lane needs the same exemption for the same reason, and it is not
-                // optional: sky triage stands a slot down at heavy low cloud (over 60% today and
-                // tomorrow, over 80% beyond) and under 5 km visibility,
-                // which are precisely the overcast and the mist a wood wants. Without this the
-                // feature is born inverted — every good woodland morning triaged out.
-                if (preEval.triaged() && !bluebellWoodInSeason && !woodlandTask) {
-                    LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason=TRIAGED ({})",
-                            candidate.location().getName(), candidate.date(),
-                            candidate.targetType(), preEval.triageReason());
-                    dispositions.add(new CandidateDisposition(
-                            candidate.location().getId(), candidate.location().getName(),
-                            candidate.date(), candidate.targetType(), daysAhead,
-                            DispositionCategory.SKIPPED_TRIAGED, preEval.triageReason()));
-                    skippedTriage++;
-                    continue;
-                }
-                ForecastStability stability = gridCellStabilityService.stabilityFor(
-                        candidate.location(), preEval, stabilityByCell);
-                EligibilityDecision decision = eligibilityPolicy.resolve(
-                        daysAhead, candidate.targetType(), stability,
-                        nearTermModel, farTermModel);
-                boolean forced = false;
-                if (!decision.eligible()) {
-                    String forceKey = ForceEvalHeadlineSelector.forceEvalKey(
-                            candidate.location().getName(),
-                            candidate.date(), candidate.targetType());
-                    if (forcedCount < forceEvalCap && forceEvalKeys.contains(forceKey)) {
-                        // Headline contender the stability gate would drop — evaluate
-                        // it anyway, on the far-term model, so a clear far-out day can
-                        // be crowned with real Claude evidence behind it.
-                        LOG.warn("[BATCH DIAG] FORCE-EVAL {} | date={} event={} | "
-                                        + "headline candidate (gate would skip: {})",
-                                candidate.location().getName(), candidate.date(),
-                                candidate.targetType(), decision.skipReason());
-                        decision = EligibilityDecision.include(farTermModel);
-                        forced = true;
-                        forcedCount++;
-                    } else {
-                        LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason={} ({})",
-                                candidate.location().getName(), candidate.date(),
-                                candidate.targetType(), decision.skipDisposition(),
-                                decision.skipReason());
-                        dispositions.add(new CandidateDisposition(
-                                candidate.location().getId(), candidate.location().getName(),
-                                candidate.date(), candidate.targetType(), daysAhead,
-                                decision.skipDisposition(), decision.skipReason()));
-                        agg.recordExcluded(daysAhead, stability);
-                        skippedStability++;
-                        continue;
-                    }
-                }
-
-                // Evening-refresh deferral. Placed AFTER triage and eligibility on purpose: a slot
-                // that triage stands down must still record SKIPPED_TRIAGED (which retracts its
-                // stale stars), and the weather fetch, slot_atmosphere write and stability
-                // classification above all ran as usual. Only a slot that would otherwise be sent
-                // to Claude, in the sky lane, is left to tonight's evening refresh, and only when
-                // the location already holds a live rating for it.
-                if (!woodlandTask && !bluebellWoodInSeason
-                        && candidateStrategy.defersRatedSlot(candidate.date(), candidate.targetType())
-                        && liveRatings.hasLiveRating(candidate)) {
-                    LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason=NO_REFRESH_NEEDED ({})",
-                            candidate.location().getName(), candidate.date(),
-                            candidate.targetType(),
-                            IntradayCandidateCollectionStrategy.EVENING_DEFERRAL_REASON);
-                    dispositions.add(new CandidateDisposition(
-                            candidate.location().getId(), candidate.location().getName(),
-                            candidate.date(), candidate.targetType(), daysAhead,
-                            DispositionCategory.SKIPPED_NO_REFRESH_NEEDED,
-                            IntradayCandidateCollectionStrategy.EVENING_DEFERRAL_REASON));
-                    agg.recordExcluded(daysAhead, stability);
-                    skippedStability++;
-                    continue;
-                }
-
-                boolean isNearTerm = daysAhead <= NEAR_TERM_MAX_DAYS;
-
-                if (woodlandTask) {
-                    // Canopy site out of bluebell season: ONE woodland task, no sky task. Its own
-                    // homogeneous bucket, so the woodland system prompt caches across the batch.
-                    woodland.add(woodlandTaskFor(candidate, decision, preEval, forced));
-                    includedWoodland++;
-                    agg.recordIncluded(daysAhead, stability);
-                    if (forced) {
-                        includedForced++;
-                    }
-                    dispositions.add(includeDisposition(candidate, daysAhead, forced));
-                    LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=woodland "
-                                    + "type=canopy{}",
-                            candidate.location().getName(), candidate.date(),
-                            candidate.targetType(), forced ? " (forced)" : "");
-                    continue;
-                }
-
-                if (bluebellWoodInSeason) {
-                    // Bluebell-only: ONE bluebell task, no sky task, no colour bucket (the OQ3
-                    // exposure rule makes the bluebell score the rating for woodland).
-                    bluebell.add(bluebellTaskFor(candidate, decision, preEval, forced));
-                    includedBluebell++;
-                    agg.recordIncluded(daysAhead, stability);
-                    if (forced) {
-                        includedForced++;
-                    }
-                    dispositions.add(includeDisposition(candidate, daysAhead, forced));
-                    LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=bluebell "
-                                    + "type=woodland{}",
-                            candidate.location().getName(), candidate.date(),
-                            candidate.targetType(), forced ? " (forced)" : "");
-                    continue;
-                }
-
-                // R4: persist the PENDING row before submission — it is the durable carrier of
-                // this preEval's snapshot, and its id rides the batch custom_id (R3) so the
-                // result side can score it in place (R5).
-                Long evalRowId = forecastService.persistPendingEvaluation(preEval);
-                // `forced` rides the canonical nine-arg constructor so the fact reaches the batch
-                // custom id (CustomIdFactory) and survives to result time — see
-                // EvaluationTask.Forecast#forced's own javadoc for why a timestamp comparison at
-                // serve time could not be trusted instead.
-                EvaluationTask.Forecast eval = new EvaluationTask.Forecast(
-                        candidate.location(), candidate.date(), candidate.targetType(),
-                        decision.model(), preEval.atmosphericData(),
-                        EvaluationTask.Forecast.PromptKind.SKY, evalRowId, forced);
-                boolean isCoastal = preEval.atmosphericData().tide() != null;
-                String locationType = isCoastal ? "coastal" : "inland";
-
-                // Keyed on DATA, not on metadata — deliberately, and BatchRequestFactory
-                // .selectBuilder uses the same predicate, so the bucket and the prompt always
-                // agree and the batch stays homogeneous (which is what lets its system prompt
-                // cache). But that also means a genuinely coastal location whose tide_extreme rows
-                // are missing is evaluated by the inland prompt, with no tide and no surge, and
-                // looks identical to an inland one in every log line. Say so once per slot, or the
-                // degradation is invisible: it is what a location inserted by migration (V138), a
-                // failed eager fetch, or an expired tide window all look like.
-                if (!isCoastal && locationService.isCoastal(candidate.location())) {
-                    LOG.warn("[BATCH DIAG] TIDE-LESS COASTAL {} | date={} event={} — typed coastal "
-                                    + "but carries no tide data, so it is bucketed inland and gets "
-                                    + "the inland prompt. Run the tide_refresh job.",
-                            candidate.location().getName(), candidate.date(),
-                            candidate.targetType());
-                }
-
-                if (isNearTerm) {
-                    if (isCoastal) {
-                        nearCoastal.add(eval);
-                    } else {
-                        nearInland.add(eval);
-                    }
-                    includedNear++;
-                } else {
-                    if (isCoastal) {
-                        farCoastal.add(eval);
-                    } else {
-                        farInland.add(eval);
-                    }
-                    includedFar++;
-                }
-
-                // OPEN_FELL in season is scored by BOTH prompts: a sky task (above) and a paired
-                // bluebell task (golden light flatters fell and flowers alike, so the combiner
-                // averages the two). The bluebell result recombines with the sky at the
-                // cache-merge step (C3b).
-                boolean openFellPaired = bluebellScored
-                        && candidate.location().getBluebellExposure()
-                                == BluebellExposure.OPEN_FELL;
-                if (openFellPaired) {
-                    bluebell.add(bluebellTaskFor(candidate, decision, preEval, forced));
-                    includedBluebell++;
-                }
-
-                agg.recordIncluded(daysAhead, stability);
-                if (forced) {
-                    includedForced++;
-                }
-                dispositions.add(includeDisposition(candidate, daysAhead, forced));
-                LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier={} type={}{}{}",
-                        candidate.location().getName(), candidate.date(),
-                        candidate.targetType(),
-                        isNearTerm ? "near" : "far", locationType,
-                        openFellPaired ? "+bluebell" : "",
-                        forced ? " (forced)" : "");
+                placeTriaged(candidate, daysAhead);
             } catch (Exception e) {
                 LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason=ERROR ({})",
                         candidate.location().getName(), candidate.date(),
@@ -657,34 +608,383 @@ public class ForecastTaskCollector {
                         candidate.location().getId(), candidate.location().getName(),
                         candidate.date(), candidate.targetType(), daysAhead,
                         DispositionCategory.SKIPPED_ERROR, e.getMessage()));
-                skippedError++;
+                counters.skippedError++;
             }
         }
 
-        int totalIncluded = includedNear + includedFar + includedBluebell + includedWoodland;
-        // Every skip is named, so included + skipped reconciles against the candidate count. A
-        // category missing from this line makes the cycle summary silently stop adding up.
-        LOG.warn("[BATCH DIAG] Triage complete — {} included (near={}, far={}, bluebell={}, "
-                        + "woodland={}, forced={}), {} skipped (triage={}, stability={}, "
-                        + "error={})",
-                totalIncluded, includedNear, includedFar, includedBluebell, includedWoodland,
-                includedForced, skippedTriage + skippedStability + skippedError,
-                skippedTriage, skippedStability, skippedError);
-        LOG.info("[BATCH ELIG] {}", agg.formatSummary());
-
-        if (totalIncluded == 0) {
-            LOG.info("Forecast batch: no evaluable locations after triage, skipping submission");
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions),
-                    new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                            prefetchedWeather.size(), null));
+        /**
+         * Triages one candidate, then admits it, defers it or adds it to its lane.
+         *
+         * @param candidate the candidate to place
+         * @param daysAhead the candidate's UK civil-date horizon
+         */
+        private void placeTriaged(ForecastCandidate candidate, int daysAhead) {
+            ForecastPreEvalResult preEval = triageCandidate(candidate, context.nearTermModel(),
+                    prefetchedWeather, cloudCache, tideSnapshot, inversionProfiles);
+            // Record conditions for every place this cycle fetched weather for — no longer a
+            // call made here. `ForecastService.fetchWeatherAndTriage` above now makes this
+            // write itself, immediately after assembling the atmospheric data and before its
+            // own triage check, so it covers this call site and every other caller of that
+            // method (collectRegionFilteredBatches below, ForceSubmitBatchService,
+            // BatchRetryService) with the one
+            // seam — see that method's own javadoc for the full reasoning (owner decision
+            // 2026-09-29 "record conditions for every place", Phase 1, and the P1 fix that
+            // moved the write off this collector's own three call sites and into the seam).
+            Lane lane = laneFor(candidate, preEval);
+            if (skipIfTriaged(candidate, preEval, lane, daysAhead)) {
+                return;
+            }
+            ForecastStability stability = gridCellStabilityService.stabilityFor(
+                    candidate.location(), preEval, stabilityByCell);
+            Admission admission = admit(candidate, daysAhead, stability);
+            if (admission == null) {
+                return;
+            }
+            if (deferToEvening(candidate, lane, daysAhead, stability)) {
+                return;
+            }
+            if (lane.woodlandTask()) {
+                addWoodland(candidate, preEval, admission, daysAhead, stability);
+                return;
+            }
+            if (lane.bluebellWoodInSeason()) {
+                addBluebell(candidate, preEval, admission, daysAhead, stability);
+                return;
+            }
+            addSky(candidate, preEval, admission, daysAhead, stability, lane);
         }
 
-        return new ScheduledBatchTasks(nearInland, nearCoastal, farInland, farCoastal,
-                bluebell, woodland, List.copyOf(dispositions),
-                new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                        prefetchedWeather.size(), null));
+        /**
+         * Decides which lane a candidate belongs to, and warns when a bluebell site is misconfigured.
+         *
+         * @param candidate the candidate
+         * @param preEval   its fetched and triaged conditions
+         * @return the lane flags
+         */
+        private Lane laneFor(ForecastCandidate candidate, ForecastPreEvalResult preEval) {
+            // Season is tested DIRECTLY against the configured window. It used to be
+            // inferred from a non-null bluebell condition score, which is a three-way
+            // conjunction the augmentor evaluates (in season AND typed BLUEBELL AND exposure
+            // set). A bluebell site whose exposure column was null therefore read as
+            // out-of-season, and once the woodland lane exists that routes it to the WOODLAND
+            // prompt in the middle of May — the wrong prompt, silently. Production has no
+            // such rows today; one admin edit would create one.
+            // The bluebell lane is gated on the condition score being PRESENT, not on the
+            // season alone. That is deliberate and load-bearing: BluebellPromptBuilder throws
+            // without one, and the augmentor populates it under a three-way conjunction (in
+            // season AND typed BLUEBELL AND exposure set). Routing on anything broader than
+            // what the augmentor actually populated would submit a task the builder cannot
+            // build.
+            boolean bluebellScored = preEval.atmosphericData() != null
+                    && preEval.atmosphericData().bluebellConditionScore() != null;
+            boolean canopySite = candidate.location().isWoodlandOnly();
+
+            // ...but the season is ALSO tested directly, purely so a misconfiguration is
+            // visible. Before the woodland lane existed, a BLUEBELL site with a null exposure
+            // simply got no bluebell evaluation. Now it silently falls through to the woodland
+            // prompt in the middle of May instead. Routing it there is the right fail-soft — a
+            // wood is still a wood, and the alternative is nothing — but it must not be quiet.
+            // Production has no such rows today; one admin edit would create one.
+            if (bluebellSeason.isActive(candidate.date())
+                    && candidate.location().getLocationType() != null
+                    && candidate.location().getLocationType().contains(LocationType.BLUEBELL)
+                    && candidate.location().getBluebellExposure() == null) {
+                LOG.warn("[BATCH DIAG] {} is a BLUEBELL site in season with no "
+                                + "bluebell_exposure set — it will take the woodland lane "
+                                + "instead. Set its exposure to restore bluebell scoring.",
+                        candidate.location().getName());
+            }
+
+            boolean bluebellWoodInSeason = bluebellScored
+                    && candidate.location().getBluebellExposure() == BluebellExposure.WOODLAND;
+            boolean woodlandTask = canopySite && !bluebellWoodInSeason;
+            return new Lane(bluebellScored, bluebellWoodInSeason, woodlandTask);
+        }
+
+        /**
+         * Records a sky-triaged candidate as skipped, unless it is in a lane the sky triage does not gate.
+         *
+         * @param candidate the candidate
+         * @param preEval   its fetched and triaged conditions
+         * @param lane      its lane
+         * @param daysAhead the candidate's horizon
+         * @return {@code true} when the candidate was skipped
+         */
+        private boolean skipIfTriaged(ForecastCandidate candidate, ForecastPreEvalResult preEval, Lane lane,
+                int daysAhead) {
+            // A canopy site never belongs in the sky lane, in or out of season. The sky
+            // triage asks sky questions — is there too much cloud, is visibility poor — and
+            // for a wood the honest answers are inverted, so letting it run produces exactly
+            // the wrong selection: a wood is triaged OUT on the misty overcast morning it
+            // wants, and passed THROUGH on the clear day it does not, where it would then be
+            // rated for red-sky potential it structurally cannot have.
+            //
+            // A canopy site now HAS a prompt of its own, so it is routed rather than
+            // dropped: the woodland lane out of bluebell season, the bluebell lane in it.
+            // What has not changed is that it never enters the sky lane.
+
+            // Woodland bluebell sites in season are evaluated by the bluebell prompt ALONE,
+            // so the colour triage verdict does not gate them (bright overcast — ideal for a
+            // bluebell carpet — would otherwise stand them down as a poor sky). Every other
+            // candidate still respects the triage verdict.
+            // The woodland lane needs the same exemption for the same reason, and it is not
+            // optional: sky triage stands a slot down at heavy low cloud (over 60% today and
+            // tomorrow, over 80% beyond) and under 5 km visibility,
+            // which are precisely the overcast and the mist a wood wants. Without this the
+            // feature is born inverted — every good woodland morning triaged out.
+            if (preEval.triaged() && !lane.bluebellWoodInSeason() && !lane.woodlandTask()) {
+                LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason=TRIAGED ({})",
+                        candidate.location().getName(), candidate.date(),
+                        candidate.targetType(), preEval.triageReason());
+                dispositions.add(new CandidateDisposition(
+                        candidate.location().getId(), candidate.location().getName(),
+                        candidate.date(), candidate.targetType(), daysAhead,
+                        DispositionCategory.SKIPPED_TRIAGED, preEval.triageReason()));
+                counters.skippedTriage++;
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * Resolves eligibility, force-evaluating a capped headline contender the gate would drop.
+         *
+         * @param candidate the candidate
+         * @param daysAhead the candidate's horizon
+         * @param stability the grid cell's stability
+         * @return the admission, or {@code null} when the candidate was skipped
+         */
+        private Admission admit(ForecastCandidate candidate, int daysAhead, ForecastStability stability) {
+            EligibilityDecision decision = context.eligibilityPolicy().resolve(
+                    daysAhead, candidate.targetType(), stability,
+                    context.nearTermModel(), context.farTermModel());
+            boolean forced = false;
+            if (!decision.eligible()) {
+                String forceKey = ForceEvalHeadlineSelector.forceEvalKey(
+                        candidate.location().getName(),
+                        candidate.date(), candidate.targetType());
+                if (forcedCount < forceEvalCap && forceEvalKeys.contains(forceKey)) {
+                    // Headline contender the stability gate would drop — evaluate
+                    // it anyway, on the far-term model, so a clear far-out day can
+                    // be crowned with real Claude evidence behind it.
+                    LOG.warn("[BATCH DIAG] FORCE-EVAL {} | date={} event={} | "
+                                    + "headline candidate (gate would skip: {})",
+                            candidate.location().getName(), candidate.date(),
+                            candidate.targetType(), decision.skipReason());
+                    decision = EligibilityDecision.include(context.farTermModel());
+                    forced = true;
+                    forcedCount++;
+                } else {
+                    LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason={} ({})",
+                            candidate.location().getName(), candidate.date(),
+                            candidate.targetType(), decision.skipDisposition(),
+                            decision.skipReason());
+                    dispositions.add(new CandidateDisposition(
+                            candidate.location().getId(), candidate.location().getName(),
+                            candidate.date(), candidate.targetType(), daysAhead,
+                            decision.skipDisposition(), decision.skipReason()));
+                    agg.recordExcluded(daysAhead, stability);
+                    counters.skippedStability++;
+                    return null;
+                }
+            }
+            return new Admission(decision, forced);
+        }
+
+        /**
+         * Leaves a slot that already holds a live rating to tonight's evening refresh.
+         *
+         * @param candidate the candidate
+         * @param lane      its lane
+         * @param daysAhead the candidate's horizon
+         * @param stability the grid cell's stability
+         * @return {@code true} when the slot was deferred
+         */
+        private boolean deferToEvening(ForecastCandidate candidate, Lane lane, int daysAhead,
+                ForecastStability stability) {
+            // Evening-refresh deferral. Placed AFTER triage and eligibility on purpose: a slot
+            // that triage stands down must still record SKIPPED_TRIAGED (which retracts its
+            // stale stars), and the weather fetch, slot_atmosphere write and stability
+            // classification above all ran as usual. Only a slot that would otherwise be sent
+            // to Claude, in the sky lane, is left to tonight's evening refresh, and only when
+            // the location already holds a live rating for it.
+            if (!lane.woodlandTask() && !lane.bluebellWoodInSeason()
+                    && context.candidateStrategy().defersRatedSlot(candidate.date(), candidate.targetType())
+                    && liveRatings.hasLiveRating(candidate)) {
+                LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | reason=NO_REFRESH_NEEDED ({})",
+                        candidate.location().getName(), candidate.date(),
+                        candidate.targetType(),
+                        IntradayCandidateCollectionStrategy.EVENING_DEFERRAL_REASON);
+                dispositions.add(new CandidateDisposition(
+                        candidate.location().getId(), candidate.location().getName(),
+                        candidate.date(), candidate.targetType(), daysAhead,
+                        DispositionCategory.SKIPPED_NO_REFRESH_NEEDED,
+                        IntradayCandidateCollectionStrategy.EVENING_DEFERRAL_REASON));
+                agg.recordExcluded(daysAhead, stability);
+                counters.skippedStability++;
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * Adds the one woodland task of a canopy site out of bluebell season.
+         *
+         * @param candidate the candidate
+         * @param preEval   its fetched and triaged conditions
+         * @param admission the eligibility decision and whether it was forced
+         * @param daysAhead the candidate's horizon
+         * @param stability the grid cell's stability
+         */
+        private void addWoodland(ForecastCandidate candidate, ForecastPreEvalResult preEval, Admission admission,
+                int daysAhead, ForecastStability stability) {
+            // Canopy site out of bluebell season: ONE woodland task, no sky task. Its own
+            // homogeneous bucket, so the woodland system prompt caches across the batch.
+            woodland.add(woodlandTaskFor(candidate, admission.decision(), preEval, admission.forced()));
+            counters.includedWoodland++;
+            agg.recordIncluded(daysAhead, stability);
+            if (admission.forced()) {
+                counters.includedForced++;
+            }
+            dispositions.add(includeDisposition(candidate, daysAhead, admission.forced()));
+            LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=woodland "
+                            + "type=canopy{}",
+                    candidate.location().getName(), candidate.date(),
+                    candidate.targetType(), admission.forced() ? " (forced)" : "");
+        }
+
+        /**
+         * Adds the one bluebell task of a woodland site in bluebell season.
+         *
+         * @param candidate the candidate
+         * @param preEval   its fetched and triaged conditions
+         * @param admission the eligibility decision and whether it was forced
+         * @param daysAhead the candidate's horizon
+         * @param stability the grid cell's stability
+         */
+        private void addBluebell(ForecastCandidate candidate, ForecastPreEvalResult preEval, Admission admission,
+                int daysAhead, ForecastStability stability) {
+            // Bluebell-only: ONE bluebell task, no sky task, no colour bucket (the OQ3
+            // exposure rule makes the bluebell score the rating for woodland).
+            bluebell.add(bluebellTaskFor(candidate, admission.decision(), preEval, admission.forced()));
+            counters.includedBluebell++;
+            agg.recordIncluded(daysAhead, stability);
+            if (admission.forced()) {
+                counters.includedForced++;
+            }
+            dispositions.add(includeDisposition(candidate, daysAhead, admission.forced()));
+            LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=bluebell "
+                            + "type=woodland{}",
+                    candidate.location().getName(), candidate.date(),
+                    candidate.targetType(), admission.forced() ? " (forced)" : "");
+        }
+
+        /**
+         * Adds a sky task, and the paired bluebell task of an open-fell site in season.
+         *
+         * @param candidate the candidate
+         * @param preEval   its fetched and triaged conditions
+         * @param admission the eligibility decision and whether it was forced
+         * @param daysAhead the candidate's horizon
+         * @param stability the grid cell's stability
+         * @param lane      its lane
+         */
+        private void addSky(ForecastCandidate candidate, ForecastPreEvalResult preEval, Admission admission,
+                int daysAhead, ForecastStability stability, Lane lane) {
+            boolean isNearTerm = daysAhead <= NEAR_TERM_MAX_DAYS;
+
+            // R4: persist the PENDING row before submission — it is the durable carrier of
+            // this preEval's snapshot, and its id rides the batch custom_id (R3) so the
+            // result side can score it in place (R5).
+            Long evalRowId = forecastService.persistPendingEvaluation(preEval);
+            // `forced` rides the canonical nine-arg constructor so the fact reaches the batch
+            // custom id (CustomIdFactory) and survives to result time — see
+            // EvaluationTask.Forecast#forced's own javadoc for why a timestamp comparison at
+            // serve time could not be trusted instead.
+            EvaluationTask.Forecast eval = new EvaluationTask.Forecast(
+                    candidate.location(), candidate.date(), candidate.targetType(),
+                    admission.decision().model(), preEval.atmosphericData(),
+                    EvaluationTask.Forecast.PromptKind.SKY, evalRowId, admission.forced());
+            boolean isCoastal = preEval.atmosphericData().tide() != null;
+            String locationType = isCoastal ? "coastal" : "inland";
+
+            warnIfTideLess(candidate, isCoastal);
+
+            bucketSky(eval, isNearTerm, isCoastal);
+
+            // OPEN_FELL in season is scored by BOTH prompts: a sky task (above) and a paired
+            // bluebell task (golden light flatters fell and flowers alike, so the combiner
+            // averages the two). The bluebell result recombines with the sky at the
+            // cache-merge step (C3b).
+            boolean openFellPaired = lane.bluebellScored()
+                    && candidate.location().getBluebellExposure()
+                            == BluebellExposure.OPEN_FELL;
+            if (openFellPaired) {
+                bluebell.add(bluebellTaskFor(candidate, admission.decision(), preEval, admission.forced()));
+                counters.includedBluebell++;
+            }
+
+            agg.recordIncluded(daysAhead, stability);
+            if (admission.forced()) {
+                counters.includedForced++;
+            }
+            dispositions.add(includeDisposition(candidate, daysAhead, admission.forced()));
+            LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier={} type={}{}{}",
+                    candidate.location().getName(), candidate.date(),
+                    candidate.targetType(),
+                    isNearTerm ? "near" : "far", locationType,
+                    openFellPaired ? "+bluebell" : "",
+                    admission.forced() ? " (forced)" : "");
+        }
+
+        /**
+         * Says so when a location typed coastal carries no tide data and so takes the inland prompt.
+         *
+         * @param candidate the candidate
+         * @param isCoastal whether the slot carries tide data
+         */
+        private void warnIfTideLess(ForecastCandidate candidate, boolean isCoastal) {
+            // Keyed on DATA, not on metadata — deliberately, and BatchRequestFactory
+            // .selectBuilder uses the same predicate, so the bucket and the prompt always
+            // agree and the batch stays homogeneous (which is what lets its system prompt
+            // cache). But that also means a genuinely coastal location whose tide_extreme rows
+            // are missing is evaluated by the inland prompt, with no tide and no surge, and
+            // looks identical to an inland one in every log line. Say so once per slot, or the
+            // degradation is invisible: it is what a location inserted by migration (V138), a
+            // failed eager fetch, or an expired tide window all look like.
+            if (!isCoastal && locationService.isCoastal(candidate.location())) {
+                LOG.warn("[BATCH DIAG] TIDE-LESS COASTAL {} | date={} event={} — typed coastal "
+                                + "but carries no tide data, so it is bucketed inland and gets "
+                                + "the inland prompt. Run the tide_refresh job.",
+                        candidate.location().getName(), candidate.date(),
+                        candidate.targetType());
+            }
+        }
+
+        /**
+         * Puts a sky task in its near or far, inland or coastal bucket and counts it.
+         *
+         * @param eval       the sky task
+         * @param isNearTerm whether the slot is within the near-term horizon
+         * @param isCoastal  whether the slot carries tide data
+         */
+        private void bucketSky(EvaluationTask.Forecast eval, boolean isNearTerm, boolean isCoastal) {
+            if (isNearTerm) {
+                if (isCoastal) {
+                    nearCoastal.add(eval);
+                } else {
+                    nearInland.add(eval);
+                }
+                counters.includedNear++;
+            } else {
+                if (isCoastal) {
+                    farCoastal.add(eval);
+                } else {
+                    farInland.add(eval);
+                }
+                counters.includedFar++;
+            }
+        }
     }
 
     /**
@@ -863,24 +1163,17 @@ public class ForecastTaskCollector {
         // As on the scheduled path, the pre-fetch's calls ride out on the result as a report. A
         // partial pre-fetch followed by everything being triaged out returns no handle, and its
         // rows are not written (accepted loss).
-        List<PrefetchCall> prefetchCalls = new ArrayList<>();
-        int uniqueLocationCount = batchWeatherPrefetcher.countUniqueLocations(candidates);
-        Map<String, WeatherExtractionResult> prefetchedWeather =
-                batchWeatherPrefetcher.prefetchBatchWeather(candidates, prefetchCalls::add);
+        Prefetch prefetch = prefetchWeather(candidates);
+        Map<String, WeatherExtractionResult> prefetchedWeather = prefetch.weather();
         if (prefetchedWeather.isEmpty()) {
             LOG.error("[BATCH] Weather pre-fetch returned zero results — aborting");
-            return RegionFilteredBatchTasks.aborted(new WeatherPrefetchReport(prefetchCalls,
-                    uniqueLocationCount, 0, "0/" + uniqueLocationCount + " locations returned"));
+            return RegionFilteredBatchTasks.aborted(new WeatherPrefetchReport(prefetch.calls(),
+                    prefetch.uniqueLocationCount(), 0,
+                    "0/" + prefetch.uniqueLocationCount() + " locations returned"));
         }
 
-        CloudPointCache cloudCache;
-        try {
-            cloudCache = batchWeatherPrefetcher.prefetchBatchCloudPoints(
-                    candidates, prefetchedWeather, prefetchCalls::add);
-        } catch (Exception e) {
-            LOG.warn("[BATCH] Cloud pre-fetch failed — continuing without: {}", e.getMessage());
-            cloudCache = null;
-        }
+        CloudPointCache cloudCache = prefetchCloudPoints(prefetch, candidates,
+                "[BATCH] Cloud pre-fetch failed — continuing without: {}");
 
         Map<Long, InversionProfile> inversionProfiles = prefetchInversionProfiles(candidates);
 
@@ -950,9 +1243,7 @@ public class ForecastTaskCollector {
             }
         }
 
-        return new RegionFilteredBatchTasks(inland, coastal,
-                new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                        prefetchedWeather.size(), null));
+        return new RegionFilteredBatchTasks(inland, coastal, prefetch.report());
     }
 
     /**

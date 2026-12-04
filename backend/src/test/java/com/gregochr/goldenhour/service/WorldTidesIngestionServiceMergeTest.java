@@ -11,6 +11,8 @@ import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideFetchEntity;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
 import com.gregochr.goldenhour.model.WorldTidesResponse;
@@ -268,15 +270,17 @@ class WorldTidesIngestionServiceMergeTest {
                 location(), JobRunEntity.builder().id(9L).build());
 
         long startEpoch = START_OF_DAY.toEpochSecond(ZoneOffset.UTC);
-        ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
-        // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                url.capture(), anyLong(), eq(200), eq(true), isNull(), eq(3));
-        assertThat(url.getValue()).isEqualTo("https://www.worldtides.info/api/v3?extremes&lat=55.7702"
+        ArgumentCaptor<HttpExchange> exchange = ArgumentCaptor.forClass(HttpExchange.class);
+        // The captured exchange's duration is wall-clock; every other field is pinned below.
+        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+                exchange.capture(), eq(CallOutcome.ok()), eq(3));
+        assertThat(exchange.getValue().requestMethod()).isEqualTo("GET");
+        assertThat(exchange.getValue().statusCode()).isEqualTo(200);
+        assertThat(exchange.getValue().requestUrl()).isEqualTo("https://www.worldtides.info/api/v3?extremes&lat=55.7702"
                 + "&lon=-2.0054&start=" + startEpoch + "&length=8380800&key=test***");
         // any(): a never() verify - no call of any shape may happen.
-        verify(jobRunService, never()).logApiCall(anyLong(), any(), any(), any(), any(), anyLong(),
-                any(), any(), eq(false), any());
+        verify(jobRunService, never()).logApiCall(anyLong(), any(), any(),
+                argThat(o -> !o.succeeded()));
     }
 
     @Test
@@ -297,11 +301,13 @@ class WorldTidesIngestionServiceMergeTest {
         service(clientReturning(response())).fetchAndStoreTideExtremesWithOutcome(
                 location(), JobRunEntity.builder().id(9L).build());
 
-        ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
-        // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                url.capture(), anyLong(), eq(200), eq(true), isNull(), isNull());
-        assertThat(url.getValue()).endsWith("&key=***").doesNotContain("abcd");
+        ArgumentCaptor<HttpExchange> exchange = ArgumentCaptor.forClass(HttpExchange.class);
+        // The captured exchange's duration is wall-clock; every other field is pinned below.
+        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+                exchange.capture(), eq(CallOutcome.ok()), isNull());
+        assertThat(exchange.getValue().requestMethod()).isEqualTo("GET");
+        assertThat(exchange.getValue().statusCode()).isEqualTo(200);
+        assertThat(exchange.getValue().requestUrl()).endsWith("&key=***").doesNotContain("abcd");
     }
 
     // -------------------------------------------------------------------------
@@ -345,10 +351,11 @@ class WorldTidesIngestionServiceMergeTest {
 
         assertThat(result).isEqualTo(TideFetchResult.failed());
         // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                argThat(u -> u.startsWith("https://www.worldtides.info/api/v3?extremes&lat=55.7702")
-                        && u.endsWith("&key=test***")),
-                anyLong(), isNull(), eq(false), eq("WorldTides returned status=null"),
+        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+                argThat(e -> "GET".equals(e.requestMethod()) && e.statusCode() == null
+                        && e.requestUrl().startsWith("https://www.worldtides.info/api/v3?extremes&lat=55.7702")
+                        && e.requestUrl().endsWith("&key=test***")),
+                eq(CallOutcome.failed("WorldTides returned status=null")),
                 isNull());
         assertThat(recordedRow().isSuccess()).isFalse();
     }
@@ -471,10 +478,11 @@ class WorldTidesIngestionServiceMergeTest {
 
         assertThat(result.status()).isEqualTo(TideFetchResult.Status.STORED);
         // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                argThat(u -> u.startsWith("https://www.worldtides.info/api/v3?extremes&lat=55.7702")
-                        && u.endsWith("&key=test***")),
-                anyLong(), eq(200), eq(true), isNull(), isNull());
+        verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+                argThat(e -> "GET".equals(e.requestMethod()) && Integer.valueOf(200).equals(e.statusCode())
+                        && e.requestUrl().startsWith("https://www.worldtides.info/api/v3?extremes&lat=55.7702")
+                        && e.requestUrl().endsWith("&key=test***")),
+                eq(CallOutcome.ok()), isNull());
         assertThat(recordedRow().isSuccess()).isTrue();
         assertThat(logs.list).anyMatch(e -> e.getFormattedMessage().startsWith(
                 "Tide integrity check failed for Berwick-Upon-Tweed"));
@@ -779,11 +787,17 @@ class WorldTidesIngestionServiceMergeTest {
         assertThat(rows.getAllValues().get(1).getWindowFrom())
                 .isEqualTo(LocalDateTime.of(2026, 3, 19, 0, 0));
 
-        ArgumentCaptor<String> urls = ArgumentCaptor.forClass(String.class);
-        // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService, times(52)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                urls.capture(), isNull(), anyLong(), eq(200), isNull(), eq(true), isNull());
-        assertThat(urls.getAllValues().get(0)).isEqualTo(
+        ArgumentCaptor<HttpExchange> exchanges = ArgumentCaptor.forClass(HttpExchange.class);
+        // The captured exchanges' durations are wall-clock; every other field is pinned.
+        verify(jobRunService, times(52)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+                exchanges.capture(), eq(CallOutcome.ok()));
+        assertThat(exchanges.getAllValues()).allSatisfy(e -> {
+            assertThat(e.requestMethod()).isEqualTo("GET");
+            assertThat(e.requestBody()).isNull();
+            assertThat(e.statusCode()).isEqualTo(200);
+            assertThat(e.responseBody()).isNull();
+        });
+        assertThat(exchanges.getAllValues().get(0).requestUrl()).isEqualTo(
                 "https://www.worldtides.info/api/v3?extremes&date=2026-03-05&lat=55.7702"
                         + "&lon=-2.0054&days=7&key=test***");
     }
@@ -878,11 +892,12 @@ class WorldTidesIngestionServiceMergeTest {
         assertThat(service(clientReturning(noExtremes)).backfillTideExtremes(location(), jobRun)).isZero();
 
         // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService, times(53)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                argThat(u -> u.startsWith("https://www.worldtides.info/api/v3?extremes&date=")
-                        && u.endsWith("&key=test***")),
-                isNull(), anyLong(), eq(200), isNull(), eq(false),
-                eq("Non-200 status on backfill"));
+        verify(jobRunService, times(53)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestBody() == null
+                        && Integer.valueOf(200).equals(e.statusCode()) && e.responseBody() == null
+                        && e.requestUrl().startsWith("https://www.worldtides.info/api/v3?extremes&date=")
+                        && e.requestUrl().endsWith("&key=test***")),
+                eq(CallOutcome.failed("Non-200 status on backfill")));
         // any(): a never() verify - no call of any shape may happen.
         verify(tideExtremeRepository, never()).saveAll(anyList());
     }
@@ -907,11 +922,17 @@ class WorldTidesIngestionServiceMergeTest {
             assertThat(r.getAtlas()).isNull();
             assertThat(r.getCallCount()).isNull();
         });
-        ArgumentCaptor<String> urls = ArgumentCaptor.forClass(String.class);
-        // anyLong(): the call duration is wall-clock; every other argument is pinned.
-        verify(jobRunService, times(53)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                urls.capture(), isNull(), anyLong(), isNull(), isNull(), eq(false), eq("down"));
-        assertThat(urls.getAllValues()).allSatisfy(u -> assertThat(u).endsWith("&key=***"));
+        ArgumentCaptor<HttpExchange> exchanges = ArgumentCaptor.forClass(HttpExchange.class);
+        // The captured exchanges' durations are wall-clock; every other field is pinned.
+        verify(jobRunService, times(53)).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
+                exchanges.capture(), eq(CallOutcome.failed("down")));
+        assertThat(exchanges.getAllValues()).allSatisfy(e -> {
+            assertThat(e.requestMethod()).isEqualTo("GET");
+            assertThat(e.requestBody()).isNull();
+            assertThat(e.statusCode()).isNull();
+            assertThat(e.responseBody()).isNull();
+            assertThat(e.requestUrl()).endsWith("&key=***");
+        });
     }
 
     @Test

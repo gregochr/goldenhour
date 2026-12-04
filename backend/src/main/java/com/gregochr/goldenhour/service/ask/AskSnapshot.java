@@ -1380,7 +1380,7 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      * @param topics the topics, in the order they will be offered
      * @return one topic per kind and date, in first-seen order
      */
-    static List<Topic> onePerKindAndDay(List<Topic> topics) {
+    public static List<Topic> onePerKindAndDay(List<Topic> topics) {
         Map<String, Topic> byKindAndDay = new LinkedHashMap<>();
         for (Topic t : topics) {
             byKindAndDay.merge(AskEventType.key(t.type()) + "|" + t.date(), t, Topic::foldedWith);
@@ -1404,7 +1404,7 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
      * @param <T>     the item type
      * @return at most {@code limit} items, in their original relative order
      */
-    static <T> List<T> roundRobinLimit(List<T> items, Function<T, String> kindOf, int limit) {
+    public static <T> List<T> roundRobinLimit(List<T> items, Function<T, String> kindOf, int limit) {
         Map<String, Integer> seenOfKind = new HashMap<>();
         int[] rank = new int[items.size()];
         for (int i = 0; i < items.size(); i++) {

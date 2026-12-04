@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -12,6 +13,9 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
@@ -63,8 +67,8 @@ class JobRunServiceLoggingBranchTest {
         when(costCalculator.calculateMeteredCostMicroDollars(ServiceName.WORLD_TIDES, 14)).thenReturn(14_000L);
         when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
-        ApiCallLogEntity result = jobRunService.logMeteredApiCall(5L, ServiceName.WORLD_TIDES, "GET",
-                "https://tides.example/api", 320L, 200, true, null, 14);
+        ApiCallLogEntity result = jobRunService.logMeteredApiCall(5L, ServiceName.WORLD_TIDES,
+                HttpExchange.get("https://tides.example/api", 320L, 200), CallOutcome.ok(), 14);
 
         ApiCallLogEntity saved = captor.getValue();
         assertThat(result).isSameAs(saved);
@@ -80,43 +84,47 @@ class JobRunServiceLoggingBranchTest {
     }
 
     @Test
-    @DisplayName("the legacy overload records an Anthropic call at zero cost without asking the calculator")
-    void logApiCall_legacyAnthropic_zeroCost() {
+    @DisplayName("a model-only Anthropic call carries no tokens: it records the model at zero cost without "
+            + "asking the calculator")
+    void logApiCall_anthropicWithoutTokens_zeroCost() {
         ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
         when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
-        jobRunService.logApiCall(5L, ServiceName.ANTHROPIC, "POST", "messages", "{}", 90L, 200, null, true, null,
-                EvaluationModel.HAIKU, java.time.LocalDate.of(2026, 3, 2),
-                com.gregochr.goldenhour.entity.TargetType.SUNSET);
+        jobRunService.logApiCall(5L, ServiceName.ANTHROPIC,
+                HttpExchange.post("messages", "{}", 90L, 200, null), CallOutcome.ok(),
+                ModelUsage.live(EvaluationModel.HAIKU, null));
 
         assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(0L);
         assertThat(captor.getValue().getService()).isEqualTo(ServiceName.ANTHROPIC);
+        assertThat(captor.getValue().getEvaluationModel()).isEqualTo(EvaluationModel.HAIKU);
+        assertThat(captor.getValue().getInputTokens()).isNull();
+        verifyNoInteractions(costCalculator);
     }
 
     @Test
-    @DisplayName("the legacy overload prices a non-Anthropic call at the flat per-call cost")
-    void logApiCall_legacyFlatService_flatCost() {
+    @DisplayName("the four-argument form prices a non-Anthropic call at the flat per-call cost")
+    void logApiCall_noUsage_flatService_flatCost() {
         ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
         when(costCalculator.calculateFlatCostMicroDollars(ServiceName.OPEN_METEO_FORECAST)).thenReturn(7L);
         when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
-        jobRunService.logApiCall(5L, ServiceName.OPEN_METEO_FORECAST, "GET", "forecast", null, 90L, 200, null, true,
-                null,
-                null, java.time.LocalDate.of(2026, 3, 2), com.gregochr.goldenhour.entity.TargetType.SUNRISE);
+        jobRunService.logApiCall(5L, ServiceName.OPEN_METEO_FORECAST, HttpExchange.get("forecast", 90L, 200),
+                CallOutcome.ok());
 
         assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(7L);
+        assertThat(captor.getValue().getEvaluationModel()).isNull();
     }
 
     @Test
-    @DisplayName("the token-usage overload prices a non-Anthropic call at the flat per-call cost")
-    void logApiCall_tokenOverloadFlatService_flatCost() {
+    @DisplayName("a usage-carrying call prices a non-Anthropic service at the flat per-call cost")
+    void logApiCall_usageFlatService_flatCost() {
         ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
         when(costCalculator.calculateFlatCostMicroDollars(ServiceName.OPEN_METEO_FORECAST)).thenReturn(7L);
         when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
-        jobRunService.logApiCall(5L, ServiceName.OPEN_METEO_FORECAST, "GET", "forecast", null, 90L, 200, null, true,
-                null,
-                null, new TokenUsage(0, 0, 0, 0), CacheDiagnostics.EMPTY, null);
+        jobRunService.logApiCall(5L, ServiceName.OPEN_METEO_FORECAST, HttpExchange.get("forecast", 90L, 200),
+                CallOutcome.ok(),
+                ModelUsage.live(null, new TokenUsage(0, 0, 0, 0), CacheDiagnostics.EMPTY));
 
         assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(7L);
         assertThat(captor.getValue().getCacheDiagnostics()).isNull();
@@ -130,8 +138,9 @@ class JobRunServiceLoggingBranchTest {
         when(objectMapper.writeValueAsString(diagnostics)).thenThrow(new JsonProcessingException("boom") { });
         when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
-        jobRunService.logApiCall(5L, ServiceName.ANTHROPIC, "POST", "messages", "{}", 90L, 200, null, true, null,
-                EvaluationModel.HAIKU, null, diagnostics, null);
+        jobRunService.logApiCall(5L, ServiceName.ANTHROPIC,
+                HttpExchange.post("messages", "{}", 90L, 200, null), CallOutcome.ok(),
+                ModelUsage.live(EvaluationModel.HAIKU, null, diagnostics));
 
         assertThat(captor.getValue().getCacheDiagnostics()).isNull();
         assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(0L);

@@ -5,11 +5,14 @@ import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
-import com.gregochr.goldenhour.entity.TargetType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.PrefetchCall;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
@@ -147,90 +150,31 @@ public class JobRunService {
     }
 
     /**
-     * Records an Anthropic API call with token usage for accurate cost calculation.
-     *
-     * @param jobRunId       the job run ID
-     * @param durationMs     duration in milliseconds
-     * @param statusCode     HTTP status code
-     * @param responseBody   response body on error, or null on success
-     * @param succeeded      true if the call succeeded
-     * @param errorMessage   brief error message if failed, or null
-     * @param model          evaluation model (HAIKU, SONNET, or OPUS)
-     * @param tokenUsage     token counts from the API response
-     * @param isBatch        whether this was a batch API call
-     * @param targetDate     target date for forecast evaluations, or null
-     * @param targetType     target type (SUNRISE/SUNSET), or null
-     * @return the newly created API call log entity
-     */
-    public ApiCallLogEntity logAnthropicApiCall(Long jobRunId,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage, EvaluationModel model,
-            TokenUsage tokenUsage, boolean isBatch,
-            LocalDate targetDate, TargetType targetType) {
-        return logAnthropicApiCall(jobRunId, durationMs, statusCode, responseBody, succeeded,
-                errorMessage, model, tokenUsage, isBatch, targetDate, targetType, null);
-    }
-
-    /**
-     * Records an Anthropic API call with token usage and, for a failure, why it failed.
+     * Records an Anthropic Messages API call, with the model, token usage, failure reason and
+     * prompt-cache diagnostics, priced from the tokens.
      *
      * <p>{@code statusCode} is the HTTP status Anthropic answered with, or {@code null} when the
      * call failed without one (a connection failure, an unreadable reply, a refusal, a circuit breaker
-     * refusing the call); {@code succeeded} is what says whether the call failed. {@code errorType} is
-     * the {@code EvaluationFailure} vocabulary ({@code anthropic_401}, {@code circuit_open}, …),
-     * capped to the column's 100 characters.
+     * refusing the call); {@code outcome.succeeded()} is what says whether the call failed. The
+     * outcome's {@code errorType} is the {@code EvaluationFailure} vocabulary ({@code anthropic_401},
+     * {@code circuit_open}, …), capped to the column's 100 characters. The method is always
+     * {@code POST} to the Messages URL.
      *
-     * @param jobRunId       the job run ID
-     * @param durationMs     duration in milliseconds
-     * @param statusCode     HTTP status code, or null when the failure carried none
-     * @param responseBody   response body on error, or null on success
-     * @param succeeded      true if the call succeeded
-     * @param errorMessage   brief error message if failed, or null
-     * @param model          evaluation model (HAIKU, SONNET, or OPUS)
-     * @param tokenUsage     token counts from the API response
-     * @param isBatch        whether this was a batch API call
-     * @param targetDate     target date for forecast evaluations, or null
-     * @param targetType     target type (SUNRISE/SUNSET), or null
-     * @param errorType      short classification of the failure, or null on success
+     * @param jobRunId     the job run ID
+     * @param durationMs   duration in milliseconds
+     * @param statusCode   HTTP status code, or null when the failure carried none
+     * @param responseBody response body on error, or null on success
+     * @param outcome      whether the call succeeded, and the failure message and type if not
+     * @param usage        model, token counts, batch-or-live pricing and cache diagnostics
+     * @param target       the sunrise or sunset evaluated, or {@link TargetEvent#NONE}
      * @return the newly created API call log entity
      */
-    public ApiCallLogEntity logAnthropicApiCall(Long jobRunId,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage, EvaluationModel model,
-            TokenUsage tokenUsage, boolean isBatch,
-            LocalDate targetDate, TargetType targetType, String errorType) {
-        return logAnthropicApiCall(jobRunId, durationMs, statusCode, responseBody, succeeded,
-                errorMessage, model, tokenUsage, isBatch, targetDate, targetType, errorType,
-                CacheDiagnostics.EMPTY);
-    }
-
-    /**
-     * Records an Anthropic API call with token usage, the failure reason when it failed, and the
-     * prompt-cache diagnostics the response carried.
-     *
-     * @param jobRunId         the job run ID
-     * @param durationMs       duration in milliseconds
-     * @param statusCode       HTTP status code, or null when the failure carried none
-     * @param responseBody     response body on error, or null on success
-     * @param succeeded        true if the call succeeded
-     * @param errorMessage     brief error message if failed, or null
-     * @param model            evaluation model (HAIKU, SONNET, or OPUS)
-     * @param tokenUsage       token counts from the API response
-     * @param isBatch          whether this was a batch API call
-     * @param targetDate       target date for forecast evaluations, or null
-     * @param targetType       target type (SUNRISE/SUNSET), or null
-     * @param errorType        short classification of the failure, or null on success
-     * @param cacheDiagnostics the response's cache diagnostics; null or empty stores nothing
-     * @return the newly created API call log entity
-     */
-    public ApiCallLogEntity logAnthropicApiCall(Long jobRunId,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage, EvaluationModel model,
-            TokenUsage tokenUsage, boolean isBatch,
-            LocalDate targetDate, TargetType targetType, String errorType,
-            CacheDiagnostics cacheDiagnostics) {
+    public ApiCallLogEntity logAnthropicApiCall(Long jobRunId, long durationMs, Integer statusCode,
+            String responseBody, CallOutcome outcome, ModelUsage usage, TargetEvent target) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        long costMicroDollars = costCalculator.calculateCostMicroDollars(model, tokenUsage, isBatch);
+        TokenUsage tokenUsage = usage.tokenUsage();
+        long costMicroDollars = costCalculator.calculateCostMicroDollars(
+                usage.model(), tokenUsage, usage.batch());
 
         ApiCallLogEntity log = ApiCallLogEntity.builder()
                 .jobRunId(jobRunId)
@@ -242,20 +186,20 @@ public class JobRunService {
                 .requestUrl("https://api.anthropic.com/v1/messages")
                 .statusCode(statusCode)
                 .responseBody(responseBody)
-                .succeeded(succeeded)
-                .errorMessage(truncate(errorMessage, 500))
+                .succeeded(outcome.succeeded())
+                .errorMessage(truncate(outcome.errorMessage(), 500))
                 .createdAt(now)
-                .evaluationModel(model)
-                .targetDate(targetDate)
-                .targetType(targetType)
+                .evaluationModel(usage.model())
+                .targetDate(target.date())
+                .targetType(target.type())
                 .inputTokens(tokenUsage.inputTokens())
                 .outputTokens(tokenUsage.outputTokens())
                 .cacheCreationInputTokens(tokenUsage.cacheCreationInputTokens())
                 .cacheReadInputTokens(tokenUsage.cacheReadInputTokens())
-                .isBatch(isBatch)
+                .isBatch(usage.batch())
                 .costMicroDollars(costMicroDollars)
-                .errorType(truncate(errorType, ERROR_TYPE_MAX_CHARS))
-                .cacheDiagnostics(serialise(cacheDiagnostics))
+                .errorType(truncate(outcome.errorType(), ERROR_TYPE_MAX_CHARS))
+                .cacheDiagnostics(serialise(usage.cacheDiagnostics()))
                 .build();
         return apiCallLogRepository.save(log);
     }
@@ -263,84 +207,35 @@ public class JobRunService {
     /**
      * Records a single batch result row in {@code api_call_log}.
      *
-     * <p>Called once per request in a completed Anthropic batch — both for succeeded and
+     * <p>Called once per request in a completed Anthropic batch, both for succeeded and
      * errored/expired/canceled results. The resulting rows provide durable, queryable
      * forensic data that survives log rotation.
      *
-     * @param jobRunId      the linked job run ID
-     * @param batchId       the Anthropic batch ID (e.g. {@code "msgbatch_01..."})
-     * @param customId      the per-request custom ID (e.g. {@code "fc-42-2026-04-16-SUNRISE"})
-     * @param succeeded     true if the request succeeded, false otherwise
-     * @param errorType     Anthropic error type (e.g. "overloaded_error"), or null on success
-     * @param errorMessage  Anthropic error message, or null on success
-     * @param model         evaluation model, or null if unknown
-     * @param tokenUsage    token counts, or null for failed requests
-     * @param targetDate    target date decoded from customId, or null
-     * @param targetType    target type decoded from customId, or null
-     */
-    public void logBatchResult(Long jobRunId, String batchId, String customId,
-            boolean succeeded,
-            String errorType, String errorMessage,
-            EvaluationModel model, TokenUsage tokenUsage,
-            LocalDate targetDate, TargetType targetType) {
-        logBatchResult(jobRunId, batchId, customId, succeeded, errorType, errorMessage,
-                model, tokenUsage, targetDate, targetType, null);
-    }
-
-    /**
-     * Records a batch result with an optional raw {@code response_body}.
+     * <p>The row is a batch row by definition and is priced at the batch rate, so
+     * {@code usage.batch()} is not consulted. When the model is unknown but tokens are present, the
+     * cost is priced as SONNET.
      *
-     * <p>The raw response is persisted ONLY for diagnostic cases — currently when the JSON
-     * regex fallback was used (Bug B capture), where {@code errorType} is set to a findable
+     * <p>The raw {@code responseBody} is persisted ONLY for diagnostic cases, currently when the JSON
+     * regex fallback was used (Bug B capture), where the outcome's {@code errorType} is a findable
      * marker (e.g. {@code "regex_fallback"}) even though {@code succeeded} may be {@code true}.
-     * Happy-path calls pass {@code responseBody == null}, so {@code response_body} stays NULL and
-     * storage remains trivial. The body is capped at {@value #RESPONSE_BODY_MAX_CHARS} chars.
+     * Happy-path calls pass {@code null}, so {@code response_body} stays NULL. The body is capped at
+     * {@value #RESPONSE_BODY_MAX_CHARS} chars.
      *
-     * @param jobRunId      the linked job run ID
-     * @param batchId       the Anthropic batch ID
-     * @param customId      the per-request custom ID
-     * @param succeeded     true if the request succeeded
-     * @param errorType     error type / diagnostic marker, or null
-     * @param errorMessage  error message, or null
-     * @param model         evaluation model, or null if unknown
-     * @param tokenUsage    token counts, or null
-     * @param targetDate    target date decoded from customId, or null
-     * @param targetType    target type decoded from customId, or null
-     * @param responseBody  raw response text to persist for diagnosis, or null to store nothing
+     * @param jobRunId     the linked job run ID
+     * @param batchId      the Anthropic batch ID (e.g. {@code "msgbatch_01..."})
+     * @param customId     the per-request custom ID (e.g. {@code "fc-42-2026-04-16-SUNRISE"})
+     * @param outcome      whether the request succeeded; its error type is Anthropic's (e.g.
+     *                     "overloaded_error") or a diagnostic marker, stored as given
+     * @param usage        model (or null if unknown), token counts (or null) and the message's cache
+     *                     diagnostics
+     * @param target       the target date and type decoded from the custom ID, or
+     *                     {@link TargetEvent#NONE}
+     * @param responseBody raw response text to persist for diagnosis, or null to store nothing
      */
     public void logBatchResult(Long jobRunId, String batchId, String customId,
-            boolean succeeded,
-            String errorType, String errorMessage,
-            EvaluationModel model, TokenUsage tokenUsage,
-            LocalDate targetDate, TargetType targetType, String responseBody) {
-        logBatchResult(jobRunId, batchId, customId, succeeded, errorType, errorMessage,
-                model, tokenUsage, targetDate, targetType, responseBody, CacheDiagnostics.EMPTY);
-    }
-
-    /**
-     * Records a batch result with an optional raw {@code response_body} and the prompt-cache
-     * diagnostics the succeeded message carried.
-     *
-     * @param jobRunId         the linked job run ID
-     * @param batchId          the Anthropic batch ID
-     * @param customId         the per-request custom ID
-     * @param succeeded        true if the request succeeded
-     * @param errorType        error type / diagnostic marker, or null
-     * @param errorMessage     error message, or null
-     * @param model            evaluation model, or null if unknown
-     * @param tokenUsage       token counts, or null
-     * @param targetDate       target date decoded from customId, or null
-     * @param targetType       target type decoded from customId, or null
-     * @param responseBody     raw response text to persist for diagnosis, or null to store nothing
-     * @param cacheDiagnostics the message's cache diagnostics; null or empty stores nothing
-     */
-    public void logBatchResult(Long jobRunId, String batchId, String customId,
-            boolean succeeded,
-            String errorType, String errorMessage,
-            EvaluationModel model, TokenUsage tokenUsage,
-            LocalDate targetDate, TargetType targetType, String responseBody,
-            CacheDiagnostics cacheDiagnostics) {
+            CallOutcome outcome, ModelUsage usage, TargetEvent target, String responseBody) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        TokenUsage tokenUsage = usage.tokenUsage();
 
         long costMicroDollars = 0;
         Long inputTokens = null;
@@ -354,7 +249,7 @@ public class JobRunService {
             cacheCreationTokens = tokenUsage.cacheCreationInputTokens();
             cacheReadTokens = tokenUsage.cacheReadInputTokens();
             costMicroDollars = costCalculator.calculateCostMicroDollars(
-                    model != null ? model : EvaluationModel.SONNET, tokenUsage, true);
+                    usage.model() != null ? usage.model() : EvaluationModel.SONNET, tokenUsage, true);
         }
 
         ApiCallLogEntity log = ApiCallLogEntity.builder()
@@ -362,22 +257,22 @@ public class JobRunService {
                 .service(ServiceName.ANTHROPIC)
                 .calledAt(now)
                 .completedAt(now)
-                .succeeded(succeeded)
-                .errorMessage(truncate(errorMessage, 2000))
+                .succeeded(outcome.succeeded())
+                .errorMessage(truncate(outcome.errorMessage(), 2000))
                 .responseBody(truncateRaw(responseBody, RESPONSE_BODY_MAX_CHARS))
                 .isBatch(true)
                 .costMicroDollars(costMicroDollars)
-                .evaluationModel(model)
-                .targetDate(targetDate)
-                .targetType(targetType)
+                .evaluationModel(usage.model())
+                .targetDate(target.date())
+                .targetType(target.type())
                 .inputTokens(inputTokens)
                 .outputTokens(outputTokens)
                 .cacheCreationInputTokens(cacheCreationTokens)
                 .cacheReadInputTokens(cacheReadTokens)
                 .customId(customId)
-                .errorType(errorType)
+                .errorType(outcome.errorType())
                 .batchId(batchId)
-                .cacheDiagnostics(serialise(cacheDiagnostics))
+                .cacheDiagnostics(serialise(usage.cacheDiagnostics()))
                 .build();
         apiCallLogRepository.save(log);
     }
@@ -388,34 +283,30 @@ public class JobRunService {
      * <p>Exists because a flat per-call price cannot describe a service that bills by the size of
      * the request. WorldTides charges one credit per seven days of tide data, so the same endpoint
      * costs 2 credits for a fortnight and 14 for a quarter — and the flat figure logged for both
-     * was out by roughly 6x before the fetch horizon changed.
+     * was out by roughly 6x before the fetch horizon changed. The error message is stored as given,
+     * untruncated.
      *
-     * @param jobRunId      the job run ID
-     * @param service       the service name
-     * @param requestMethod HTTP method, or null
-     * @param requestUrl    full request URL
-     * @param durationMs    duration in milliseconds
-     * @param statusCode    HTTP status code, or null
-     * @param succeeded     true if the call succeeded
-     * @param errorMessage  brief error message if failed, or null
-     * @param credits       credits the provider reported, or null to fall back to the flat estimate
+     * @param jobRunId the job run ID
+     * @param service  the service name
+     * @param exchange the request and what came back (its bodies are not stored)
+     * @param outcome  whether the call succeeded, and the error message if not
+     * @param credits  credits the provider reported, or null to fall back to the flat estimate
      * @return the newly created API call log entity
      */
     public ApiCallLogEntity logMeteredApiCall(Long jobRunId, ServiceName service,
-            String requestMethod, String requestUrl, long durationMs, Integer statusCode,
-            boolean succeeded, String errorMessage, Integer credits) {
+            HttpExchange exchange, CallOutcome outcome, Integer credits) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         ApiCallLogEntity log = ApiCallLogEntity.builder()
                 .jobRunId(jobRunId)
                 .service(service)
                 .calledAt(now)
                 .completedAt(now)
-                .durationMs(durationMs)
-                .requestMethod(requestMethod)
-                .requestUrl(requestUrl)
-                .statusCode(statusCode)
-                .succeeded(succeeded)
-                .errorMessage(errorMessage)
+                .durationMs(exchange.durationMs())
+                .requestMethod(exchange.requestMethod())
+                .requestUrl(exchange.requestUrl())
+                .statusCode(exchange.statusCode())
+                .succeeded(outcome.succeeded())
+                .errorMessage(outcome.errorMessage())
                 .costMicroDollars(
                         costCalculator.calculateMeteredCostMicroDollars(service, credits))
                 .build();
@@ -423,77 +314,19 @@ public class JobRunService {
     }
 
     /**
-     * Records a single API call made during a job run (legacy method, for non-Anthropic services).
+     * Records a single API call made during a job run that used no Claude model: the flat rate
+     * for a non-Anthropic service, and {@code 0} for an Anthropic call (which has no tokens to
+     * price).
      *
-     * @param jobRunId       the job run ID
-     * @param service        the service name
-     * @param requestMethod  HTTP method (GET, POST, etc.) or null
-     * @param requestUrl     full request URL
-     * @param requestBody    request body (JSON) or null
-     * @param durationMs     duration in milliseconds
-     * @param statusCode     HTTP status code or null
-     * @param responseBody   response body on error, or null on success
-     * @param succeeded      true if the call succeeded
-     * @param errorMessage   brief error message if failed, or null
-     * @param model          evaluation model for Anthropic calls, or null
-     * @param targetDate     target date for forecast evaluations, or null
-     * @param targetType     target type (SUNRISE/SUNSET) for forecast evaluations, or null
+     * @param jobRunId the job run ID
+     * @param service  the service name
+     * @param exchange the request and what came back
+     * @param outcome  whether the call succeeded, and the error message if not
      * @return the newly created API call log entity
      */
     public ApiCallLogEntity logApiCall(Long jobRunId, ServiceName service,
-            String requestMethod, String requestUrl, String requestBody,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage, EvaluationModel model,
-            LocalDate targetDate, TargetType targetType) {
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        long costMicroDollars = (service == ServiceName.ANTHROPIC)
-                ? 0 : costCalculator.calculateFlatCostMicroDollars(service);
-
-        ApiCallLogEntity log = ApiCallLogEntity.builder()
-                .jobRunId(jobRunId)
-                .service(service)
-                .calledAt(now)
-                .completedAt(now)
-                .durationMs(durationMs)
-                .requestMethod(requestMethod)
-                .requestUrl(requestUrl)
-                .requestBody(requestBody)
-                .statusCode(statusCode)
-                .responseBody(responseBody)
-                .succeeded(succeeded)
-                .errorMessage(truncate(errorMessage, 500))
-                .createdAt(now)
-                .evaluationModel(model)
-                .targetDate(targetDate)
-                .targetType(targetType)
-                .costMicroDollars(costMicroDollars)
-                .build();
-        return apiCallLogRepository.save(log);
-    }
-
-    /**
-     * Records a single API call made during a job run (overload without target date/type).
-     *
-     * @param jobRunId       the job run ID
-     * @param service        the service name
-     * @param requestMethod  HTTP method (GET, POST, etc.) or null
-     * @param requestUrl     full request URL
-     * @param requestBody    request body (JSON) or null
-     * @param durationMs     duration in milliseconds
-     * @param statusCode     HTTP status code or null
-     * @param responseBody   response body on error, or null on success
-     * @param succeeded      true if the call succeeded
-     * @param errorMessage   brief error message if failed, or null
-     * @param model          evaluation model for Anthropic calls, or null
-     * @return the newly created API call log entity
-     */
-    public ApiCallLogEntity logApiCall(Long jobRunId, ServiceName service,
-            String requestMethod, String requestUrl, String requestBody,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage, EvaluationModel model) {
-        return logApiCall(jobRunId, service, requestMethod, requestUrl, requestBody,
-                durationMs, statusCode, responseBody, succeeded, errorMessage, model,
-                (LocalDate) null, (TargetType) null);
+            HttpExchange exchange, CallOutcome outcome) {
+        return logApiCall(jobRunId, service, exchange, outcome, ModelUsage.NONE);
     }
 
     /**
@@ -501,66 +334,28 @@ public class JobRunService {
      * the call is an Anthropic call carrying usage.
      *
      * <p>Callers that must persist a custom request URL and request body (for the replay harness)
-     * cannot use {@link #logAnthropicApiCall}; this overload lets them keep that flexibility while
-     * still recording the true micro-dollar cost and token columns from {@code tokenUsage}. When
-     * {@code tokenUsage} is {@code null}, the cost is {@code 0} for Anthropic and the token columns
-     * are left null (parity with the failed-call path); non-Anthropic services use the flat rate.
+     * cannot use {@link #logAnthropicApiCall}; this method lets them keep that flexibility while
+     * still recording the true micro-dollar cost and token columns from {@code usage}. When the
+     * usage carries no tokens, the cost is {@code 0} for Anthropic and the token columns are left
+     * null (parity with the failed-call path); non-Anthropic services use the flat rate. The
+     * outcome's error message is truncated to 500 characters; its error type is truncated to 100.
      *
-     * @param jobRunId       the job run ID
-     * @param service        the service name
-     * @param requestMethod  HTTP method (GET, POST, etc.) or null
-     * @param requestUrl     full request URL
-     * @param requestBody    request body (JSON) or null
-     * @param durationMs     duration in milliseconds
-     * @param statusCode     HTTP status code or null
-     * @param responseBody   response body on error, or null on success
-     * @param succeeded      true if the call succeeded
-     * @param errorMessage   brief error message if failed, or null
-     * @param model          evaluation model for Anthropic calls, or null
-     * @param tokenUsage     token counts from the Anthropic response, or null
+     * @param jobRunId the job run ID
+     * @param service  the service name
+     * @param exchange the request and what came back
+     * @param outcome  whether the call succeeded, and the error message if not
+     * @param usage    model, token counts (priced at the live rate unless {@code batch}) and the
+     *                 response's cache diagnostics; an empty diagnostic stores nothing
      * @return the newly created API call log entity
      */
     public ApiCallLogEntity logApiCall(Long jobRunId, ServiceName service,
-            String requestMethod, String requestUrl, String requestBody,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage, EvaluationModel model,
-            TokenUsage tokenUsage) {
-        return logApiCall(jobRunId, service, requestMethod, requestUrl, requestBody, durationMs,
-                statusCode, responseBody, succeeded, errorMessage, model, tokenUsage,
-                CacheDiagnostics.EMPTY, null);
-    }
-
-    /**
-     * As the overload taking a {@link TokenUsage}, also recording the prompt-cache diagnostics the
-     * Anthropic response carried.
-     *
-     * @param jobRunId         the job run ID
-     * @param service          the service name
-     * @param requestMethod    HTTP method (GET, POST, etc.) or null
-     * @param requestUrl       full request URL
-     * @param requestBody      request body (JSON) or null
-     * @param durationMs       duration in milliseconds
-     * @param statusCode       HTTP status code or null
-     * @param responseBody     response body on error, or null on success
-     * @param succeeded        true if the call succeeded
-     * @param errorMessage     brief error message if failed, or null
-     * @param model            evaluation model for Anthropic calls, or null
-     * @param tokenUsage       token counts from the Anthropic response, or null
-     * @param cacheDiagnostics the response's cache diagnostics; null or empty stores nothing
-     * @param errorType        short classification of the failure (for example
-     *                         {@code anthropic_400_contract_spend_limit_reached}), clipped to
-     *                         {@value #ERROR_TYPE_MAX_CHARS} characters, or null on success
-     * @return the newly created API call log entity
-     */
-    public ApiCallLogEntity logApiCall(Long jobRunId, ServiceName service,
-            String requestMethod, String requestUrl, String requestBody,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage, EvaluationModel model,
-            TokenUsage tokenUsage, CacheDiagnostics cacheDiagnostics, String errorType) {
+            HttpExchange exchange, CallOutcome outcome, ModelUsage usage) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        TokenUsage tokenUsage = usage.tokenUsage();
         long costMicroDollars = (service == ServiceName.ANTHROPIC)
                 ? (tokenUsage != null
-                        ? costCalculator.calculateCostMicroDollars(model, tokenUsage, false) : 0L)
+                        ? costCalculator.calculateCostMicroDollars(
+                                usage.model(), tokenUsage, usage.batch()) : 0L)
                 : costCalculator.calculateFlatCostMicroDollars(service);
 
         ApiCallLogEntity log = ApiCallLogEntity.builder()
@@ -568,49 +363,26 @@ public class JobRunService {
                 .service(service)
                 .calledAt(now)
                 .completedAt(now)
-                .durationMs(durationMs)
-                .requestMethod(requestMethod)
-                .requestUrl(requestUrl)
-                .requestBody(requestBody)
-                .statusCode(statusCode)
-                .responseBody(responseBody)
-                .succeeded(succeeded)
-                .errorMessage(truncate(errorMessage, 500))
-                .errorType(truncate(errorType, ERROR_TYPE_MAX_CHARS))
+                .durationMs(exchange.durationMs())
+                .requestMethod(exchange.requestMethod())
+                .requestUrl(exchange.requestUrl())
+                .requestBody(exchange.requestBody())
+                .statusCode(exchange.statusCode())
+                .responseBody(exchange.responseBody())
+                .succeeded(outcome.succeeded())
+                .errorMessage(truncate(outcome.errorMessage(), 500))
+                .errorType(truncate(outcome.errorType(), ERROR_TYPE_MAX_CHARS))
                 .createdAt(now)
-                .evaluationModel(model)
+                .evaluationModel(usage.model())
                 .inputTokens(tokenUsage != null ? tokenUsage.inputTokens() : null)
                 .outputTokens(tokenUsage != null ? tokenUsage.outputTokens() : null)
                 .cacheCreationInputTokens(
                         tokenUsage != null ? tokenUsage.cacheCreationInputTokens() : null)
                 .cacheReadInputTokens(tokenUsage != null ? tokenUsage.cacheReadInputTokens() : null)
                 .costMicroDollars(costMicroDollars)
-                .cacheDiagnostics(serialise(cacheDiagnostics))
+                .cacheDiagnostics(serialise(usage.cacheDiagnostics()))
                 .build();
         return apiCallLogRepository.save(log);
-    }
-
-    /**
-     * Records a single API call made during a job run (for non-Anthropic services).
-     *
-     * @param jobRunId       the job run ID
-     * @param service        the service name
-     * @param requestMethod  HTTP method (GET, POST, etc.) or null
-     * @param requestUrl     full request URL
-     * @param requestBody    request body (JSON) or null
-     * @param durationMs     duration in milliseconds
-     * @param statusCode     HTTP status code or null
-     * @param responseBody   response body on error, or null on success
-     * @param succeeded      true if the call succeeded
-     * @param errorMessage   brief error message if failed, or null
-     * @return the newly created API call log entity
-     */
-    public ApiCallLogEntity logApiCall(Long jobRunId, ServiceName service,
-            String requestMethod, String requestUrl, String requestBody,
-            long durationMs, Integer statusCode, String responseBody,
-            boolean succeeded, String errorMessage) {
-        return logApiCall(jobRunId, service, requestMethod, requestUrl, requestBody,
-                durationMs, statusCode, responseBody, succeeded, errorMessage, null);
     }
 
     /**

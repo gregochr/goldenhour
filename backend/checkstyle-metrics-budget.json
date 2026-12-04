@@ -198,9 +198,7 @@
   },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 4,
-    "FileLength": 1,
-    "NPathComplexity": 2
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/EvaluationViewService.java": {
     "ClassFanOutComplexity": 1,
@@ -250,8 +248,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/JobRunService.java": {
-    "FileLength": 1,
-    "ParameterNumber": 12
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/KingTideHotTopicStrategy.java": {
     "ClassFanOutComplexity": 1,
@@ -493,10 +490,7 @@
   },
   "com/gregochr/goldenhour/service/ask/AskTools.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 9,
-    "FileLength": 1,
-    "MethodLength": 4,
-    "NPathComplexity": 9
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ask/AskWindowId.java": {
     "NPathComplexity": 1
@@ -518,6 +512,33 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
+    "NPathComplexity": 1
+  },
+  "com/gregochr/goldenhour/service/ask/tools/LookUpPlaceTool.java": {
+    "CyclomaticComplexity": 3,
+    "MethodLength": 1,
+    "NPathComplexity": 3
+  },
+  "com/gregochr/goldenhour/service/ask/tools/NamedAreaLookup.java": {
+    "CyclomaticComplexity": 1,
+    "MethodLength": 1,
+    "NPathComplexity": 1
+  },
+  "com/gregochr/goldenhour/service/ask/tools/PlaceMatching.java": {
+    "NPathComplexity": 1
+  },
+  "com/gregochr/goldenhour/service/ask/tools/PlaceSpellings.java": {
+    "CyclomaticComplexity": 2,
+    "NPathComplexity": 2
+  },
+  "com/gregochr/goldenhour/service/ask/tools/RankNightSpotsTool.java": {
+    "CyclomaticComplexity": 2,
+    "MethodLength": 1,
+    "NPathComplexity": 1
+  },
+  "com/gregochr/goldenhour/service/ask/tools/RankSpotsTool.java": {
+    "CyclomaticComplexity": 1,
+    "MethodLength": 1,
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java": {
@@ -580,10 +601,10 @@
   },
   "com/gregochr/goldenhour/service/batch/ForecastTaskCollector.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 2,
+    "CyclomaticComplexity": 1,
     "FileLength": 1,
-    "MethodLength": 2,
-    "NPathComplexity": 2
+    "MethodLength": 1,
+    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "ClassFanOutComplexity": 1,
