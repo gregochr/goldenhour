@@ -174,11 +174,11 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   `MapPlacePanel` runs it **once per newly selected place** (keyed on the place's id), with `panelWidth = min(384, size.x / 2)`
   computed (never read), obstacles = the right-hand controls at their RESTING positions (width and height from the live box, the
   horizontal place computed from the stylesheet's `right` offset plus the panel, so a pick inside the 350ms slide never reads a
-  half-way rect), each inflated by 24px (the ring's radius and a gap) before the test so a ring never sits against a control. It is held, not spent, on a zero-width container or while a door's fly is in flight (`flyInFlightRef`), and
+  half-way rect), each inflated by 24px (the ring's radius and a gap) before the test so a ring never sits against a control. It is held, not spent, on a zero-width container or while a door's fly is in flight (`flyInFlightRef`, from `hooks/useMapCamera.js`), and
   runs on the map's next `moveend`/`resize` or when the container shows (a ResizeObserver). A door's own fly aims half the
-  panel's width to the right of the place (`FlyToController`'s `placePanelOpen`) so it lands in the clear centre. It
-  stamps `ownCameraMoveRef` (`onProgrammaticMove`) so the tide upsell does not close on our own move. Never on a re-render, a
-  resize or a close; the map does not jump back. Other camera fits (`HeatBoundsController`, `FitBoundsController`, and so
+  panel's width to the right of the place (`components/map/camera/FlyToController.jsx`'s `placePanelOpen`) so it lands in the clear centre. It
+  stamps `ownCameraMoveRef` (`onProgrammaticMove` = `stampOwnCameraMove`, both in `hooks/useMapCamera.js`) so the tide upsell does not close on our own move. Never on a re-render, a
+  resize or a close; the map does not jump back. Other camera fits (`HeatBoundsController`, `FitBoundsController`, both in `components/map/camera/`, and so
   the home-and-place door and Regions jumps) pad their right edge by the panel width while it is open (`panelFitPadding`).
 - **Narrow frames.** Under 932px (`placePanelNarrow`: `100% - 308px - panel` under the top-left group's 240px floor, which
   takes in a 768px tablet and the 664px an Ask dock leaves a 1024px window) `MapView` sets `data-place-narrow` on the pane
