@@ -22,6 +22,7 @@ import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.model.Verdict;
+import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.SlotCloud;
@@ -337,8 +338,10 @@ public class BriefingGlossService {
                     item.region.regionName(), item.day.date(), item.eventSummary.targetType(),
                     e.getMessage());
             jobRunService.logApiCall(jobRunId, ServiceName.ANTHROPIC,
-                    HttpExchange.post("briefing-gloss", userMessage, durationMs, null, null),
-                    CallOutcome.failed(e.getMessage()), ModelUsage.live(model, null));
+                    HttpExchange.post("briefing-gloss", userMessage, durationMs,
+                            EvaluationFailure.httpStatusOf(e), null),
+                    CallOutcome.failed(e.getMessage(), EvaluationFailure.errorTypeOf(e)),
+                    ModelUsage.live(model, null));
         }
     }
 

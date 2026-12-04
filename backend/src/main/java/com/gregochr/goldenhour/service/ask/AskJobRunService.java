@@ -251,9 +251,29 @@ public class AskJobRunService {
      * @param error      why not, or null
      * @param usage      the tokens the API reported, or null when it reported none
      * @param cacheDiagnostics the prompt-cache diagnostics the response carried, or null
+     * @param errorType  the failure's short classification (see {@code EvaluationFailure#errorTypeOf}), or null
      */
     public record Turn(long runId, boolean ready, EvaluationModel model, long durationMs, Integer status,
-            boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics) {
+            boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics,
+            String errorType) {
+
+        /**
+         * A turn with no failure classification.
+         *
+         * @param runId      the job run it is billed to
+         * @param ready      true for a Ready (user-less) conversation
+         * @param model      the model that answered
+         * @param durationMs how long the call took
+         * @param status     the HTTP status, or null when none was received
+         * @param succeeded  whether the turn was a usable one
+         * @param error      why not, or null
+         * @param usage      the tokens the API reported, or null
+         * @param cacheDiagnostics the prompt-cache diagnostics the response carried, or null
+         */
+        public Turn(long runId, boolean ready, EvaluationModel model, long durationMs, Integer status,
+                boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics) {
+            this(runId, ready, model, durationMs, status, succeeded, error, usage, cacheDiagnostics, null);
+        }
 
         /**
          * A turn whose response carried no cache diagnostics.
@@ -297,7 +317,7 @@ public class AskJobRunService {
     private ApiCallLogEntity writeRow(Turn t) {
         return jobRunService.logApiCall(t.runId(), ServiceName.ANTHROPIC,
                 HttpExchange.post(t.ready() ? URL_READY : URL_TYPED, null, t.durationMs(), t.status(), null),
-                CallOutcome.of(t.succeeded(), t.error()),
+                new CallOutcome(t.succeeded(), t.error(), t.errorType()),
                 ModelUsage.live(t.model(), t.usage(), t.cacheDiagnostics()));
     }
 

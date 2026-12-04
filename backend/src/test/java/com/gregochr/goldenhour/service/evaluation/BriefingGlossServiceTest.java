@@ -1,6 +1,8 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import java.util.Optional;
+import com.anthropic.errors.BadRequestException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
@@ -335,7 +337,29 @@ class BriefingGlossServiceTest {
                         && e.requestBody() != null
                         && e.requestBody().contains("\"region\":\"Northumberland\"")
                         && e.statusCode() == null && e.responseBody() == null),
-                eq(CallOutcome.failed("Connection timeout")),
+                eq(CallOutcome.failed("Connection timeout", "RuntimeException")),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, null)));
+    }
+
+    @Test
+    @DisplayName("A failed gloss call that Anthropic rejected records the status and the error type with its code")
+    void failedCallLogged_anthropicRejection_recordsStatusAndType() {
+        stubModelSelection();
+        BadRequestException rejection =
+                AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
+        when(anthropicApiClient.createMessage(argThat(params -> requestNamesRegion(params, "Northumberland")
+                && EvaluationModel.HAIKU.getModelId().equals(params.model().asString())
+                && params.system().get().asTextBlockParams().get(0).text()
+                        .equals(BriefingGlossService.systemPrompt())))).thenThrow(rejection);
+
+        glossService.generateGlosses(List.of(dayWith(region("Northumberland", Verdict.GO))), 42L);
+
+        verify(jobRunService).logApiCall(
+                eq(42L),
+                eq(ServiceName.ANTHROPIC),
+                argThat(e -> "briefing-gloss".equals(e.requestUrl()) && e.statusCode() != null
+                        && e.statusCode() == 400 && e.responseBody() == null && e.durationMs() >= 0L),
+                eq(CallOutcome.failed(rejection.getMessage(), "anthropic_400_contract_spend_limit_reached")),
                 eq(ModelUsage.live(EvaluationModel.HAIKU, null)));
     }
 

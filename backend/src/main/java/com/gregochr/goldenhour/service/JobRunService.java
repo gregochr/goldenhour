@@ -338,7 +338,7 @@ public class JobRunService {
      * still recording the true micro-dollar cost and token columns from {@code usage}. When the
      * usage carries no tokens, the cost is {@code 0} for Anthropic and the token columns are left
      * null (parity with the failed-call path); non-Anthropic services use the flat rate. The
-     * outcome's error message is truncated to 500 characters; its error type is not stored.
+     * outcome's error message is truncated to 500 characters; its error type is truncated to 100.
      *
      * @param jobRunId the job run ID
      * @param service  the service name
@@ -371,6 +371,7 @@ public class JobRunService {
                 .responseBody(exchange.responseBody())
                 .succeeded(outcome.succeeded())
                 .errorMessage(truncate(outcome.errorMessage(), 500))
+                .errorType(truncate(outcome.errorType(), ERROR_TYPE_MAX_CHARS))
                 .createdAt(now)
                 .evaluationModel(usage.model())
                 .inputTokens(tokenUsage != null ? tokenUsage.inputTokens() : null)

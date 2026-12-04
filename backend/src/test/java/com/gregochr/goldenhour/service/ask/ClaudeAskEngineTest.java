@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service.ask;
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.RequestOptions;
 import com.anthropic.errors.AnthropicServiceException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
@@ -91,7 +92,7 @@ class ClaudeAskEngineTest {
 
     /** One turn the engine handed to {@link AskJobRunService#recordTurn}. */
     private record Logged(long runId, boolean ready, Integer status, boolean succeeded, String error,
-            EvaluationModel model, TokenUsage usage) {
+            EvaluationModel model, TokenUsage usage, String errorType) {
     }
 
     @BeforeEach
@@ -104,7 +105,7 @@ class ClaudeAskEngineTest {
         doAnswer(inv -> {
             AskJobRunService.Turn t = inv.getArgument(0);
             logged.add(new Logged(t.runId(), t.ready(), t.status(), t.succeeded(), t.error(), t.model(),
-                    t.usage()));
+                    t.usage(), t.errorType()));
             return null;
         }).when(jobRuns).recordTurn(any());
     }
@@ -564,8 +565,27 @@ class ClaudeAskEngineTest {
             assertThat(l.status()).isEqualTo(529);
             assertThat(l.succeeded()).isFalse();
             assertThat(l.usage()).isNull();
+            assertThat(l.errorType()).isEqualTo("anthropic_529");
         });
         verify(jobRuns).recordQuestion(RUN_ID, false);
+    }
+
+    @Test
+    @DisplayName("a real 400 carrying an error code is logged with the code in its error type")
+    void modelCallFailureWithErrorCode() {
+        when(client.createAskMessage(argThat(p -> isAskTo(p, "Best spot tonight?", EvaluationModel.HAIKU)),
+                argThat(o -> o != null && o.timeout().isPresent()
+                        && Duration.ofSeconds(properties.getCallTimeoutSeconds()).equals(o.timeout().get().request())),
+                argThat(g -> g != null && g.mayCall())))
+                .thenThrow(AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached"));
+
+        AskRun run = engine.run(question(), snapshot(null), USER, AskRunOptions.none());
+
+        assertThat(run.outcome().status()).isEqualTo(AskOutcome.Status.FAILED);
+        assertThat(logged).singleElement().satisfies(l -> {
+            assertThat(l.status()).isEqualTo(400);
+            assertThat(l.errorType()).isEqualTo("anthropic_400_contract_spend_limit_reached");
+        });
     }
 
     @Test

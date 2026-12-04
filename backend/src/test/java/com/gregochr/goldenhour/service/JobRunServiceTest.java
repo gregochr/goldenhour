@@ -610,6 +610,23 @@ class JobRunServiceTest {
         }
 
         @Test
+        @DisplayName("logApiCall with an error type stores it, clipped to the column's 100 characters")
+        void logApiCall_storesErrorType() {
+            ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "x".repeat(150)),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getErrorType()).isEqualTo("x".repeat(100));
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom"), ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getErrorType()).isNull();
+        }
+
+        @Test
         @DisplayName("logBatchResult stores the diagnostics as compact JSON")
         void logBatchResult_storesDiagnostics() {
             ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
