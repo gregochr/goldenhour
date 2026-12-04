@@ -634,3 +634,16 @@ describe('doorFromTrigger edges', () => {
     ['minRating', 'limitMinutes', 'inPlace', 'night'].forEach((k) => expect(k in plain).toBe(false));
   });
 });
+
+describe('resolveDoor — an event door over places with no rating', () => {
+  it('names the region of the first place, not of the last, when the later place has no region', () => {
+    const unrated = (name, regionName) => ({
+      name, regionName, lat: 54, lon: -1, enabled: true, locationType: ['LANDSCAPE'], forecastsByDate: new Map(),
+    });
+    const door = resolveDoor(
+      { kind: 'event', date: DATE, eventType: 'SUNSET' },
+      ctx([unrated('First', 'North'), unrated('Second', undefined)]),
+    );
+    expect(door.title).toBe('North');
+  });
+});

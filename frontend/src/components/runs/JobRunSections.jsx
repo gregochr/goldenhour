@@ -263,6 +263,14 @@ function FailedCalls({ calls }) {
         <div key={call.id} className="min-w-0 rounded-sm bg-plex-coral/10 p-2 text-xs text-plex-coral">
           <div className="font-medium" data-testid="failed-call-heading">{failedCallHeading(call)}</div>
           <div className="[overflow-wrap:anywhere]">{call.errorMessage}</div>
+          {call.requestId && (
+            <div
+              className="mt-0.5 font-mono text-plex-text-muted [overflow-wrap:anywhere]"
+              data-testid="failed-call-request-id"
+            >
+              Request {call.requestId}
+            </div>
+          )}
         </div>
       ))}
     </div>

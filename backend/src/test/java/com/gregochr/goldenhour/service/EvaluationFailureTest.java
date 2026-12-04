@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service;
 
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import io.github.resilience4j.bulkhead.Bulkhead;
@@ -48,6 +49,51 @@ class EvaluationFailureTest {
                 .isEqualTo("content_filter");
         assertThat(EvaluationFailure.errorTypeOf(serviceError(400, "max_tokens must be positive")))
                 .isEqualTo("anthropic_400");
+    }
+
+    @Test
+    @DisplayName("errorTypeOf carries the API's error code after the status")
+    void errorTypeOf_withErrorCode_hasSuffix() {
+        assertThat(EvaluationFailure.errorTypeOf(
+                AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached")))
+                .isEqualTo("anthropic_400_contract_spend_limit_reached");
+    }
+
+    @Test
+    @DisplayName("errorTypeOf leaves a real 400 with no error code as the bare status")
+    void errorTypeOf_withoutErrorCode_isBareStatus() {
+        assertThat(EvaluationFailure.errorTypeOf(AnthropicErrorFixtures.badRequest("bad", null)))
+                .isEqualTo("anthropic_400");
+    }
+
+    @Test
+    @DisplayName("errorTypeOf lowercases an error code and replaces characters outside [a-z0-9_]")
+    void errorTypeOf_oddErrorCode_isSanitised() {
+        assertThat(EvaluationFailure.errorTypeOf(AnthropicErrorFixtures.badRequest("x", "Org On-Hold!")))
+                .isEqualTo("anthropic_400_org_on_hold_");
+    }
+
+    @Test
+    @DisplayName("requestIdOf reads the request-id header of an Anthropic service error")
+    void requestIdOf_serviceError_isTheHeader() {
+        assertThat(EvaluationFailure.requestIdOf(AnthropicErrorFixtures.badRequest("bad", null)))
+                .isEqualTo("req_test");
+    }
+
+    @Test
+    @DisplayName("requestIdOf is null for a service error with no request-id header and for any other throwable")
+    void requestIdOf_noHeaderOrNotServiceError_isNull() {
+        // A mock's final Optional accessor returns Optional.empty(): no header was present.
+        assertThat(EvaluationFailure.requestIdOf(mock(AnthropicServiceException.class))).isNull();
+        assertThat(EvaluationFailure.requestIdOf(new AnthropicIoException("timed out"))).isNull();
+    }
+
+    @Test
+    @DisplayName("errorTypeOf names a content-filter 400 content_filter even when it carries an error code")
+    void errorTypeOf_contentFilterWithCode_stillContentFilter() {
+        assertThat(EvaluationFailure.errorTypeOf(
+                AnthropicErrorFixtures.badRequest("blocked by content filtering", "some_code")))
+                .isEqualTo("content_filter");
     }
 
     @Test

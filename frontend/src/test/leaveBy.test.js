@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { SETUP_MINUTES, arrivalTime, leaveBy } from '../utils/leaveBy.js';
 
 /**
@@ -135,5 +135,16 @@ describe('arrivalTime', () => {
   it('is null for an absent or unparseable event', () => {
     expect(arrivalTime(null)).toBeNull();
     expect(arrivalTime('not a time')).toBeNull();
+  });
+});
+
+describe('leaveBy on a freshly loaded module', () => {
+  it('prints the departure as a two-digit 24-hour clock, with the minutes padded', async () => {
+    // The clock's field set is built when the module is first evaluated, so it is read on a fresh load.
+    vi.resetModules();
+    const { leaveBy: fresh } = await import('../utils/leaveBy.js');
+
+    expect(fresh(AUGUST_SUNRISE, 66)).toBe('03:14');
+    expect(fresh(AUGUST_SUNSET, 66)).toBe('19:45');
   });
 });

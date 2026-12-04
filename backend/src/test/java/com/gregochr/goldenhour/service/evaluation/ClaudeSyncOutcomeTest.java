@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.evaluation;
 
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.model.TokenUsage;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +51,26 @@ class ClaudeSyncOutcomeTest {
         assertThat(outcome.durationMs()).isEqualTo(1500L);
         assertThat(outcome.rawText()).isNull();
         assertThat(outcome.tokenUsage()).isNull();
+    }
+
+    @Test
+    @DisplayName("a failure built from a real service error carries its request ID, apart from the message")
+    void failureFromServiceError_carriesRequestId() {
+        ClaudeSyncOutcome outcome = ClaudeSyncOutcome.failure(
+                AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached"),
+                EvaluationModel.SONNET, 1500L);
+
+        assertThat(outcome.requestId()).isEqualTo("req_test");
+        assertThat(outcome.errorMessage()).doesNotContain("req_test");
+    }
+
+    @Test
+    @DisplayName("a success, a classified-string failure and a non-Anthropic failure carry no request ID")
+    void otherOutcomes_haveNoRequestId() {
+        assertThat(ClaudeSyncOutcome.success("t", TokenUsage.EMPTY, EvaluationModel.HAIKU, 5L).requestId()).isNull();
+        assertThat(ClaudeSyncOutcome.failure("parse_error", "bad", EvaluationModel.HAIKU, 5L).requestId()).isNull();
+        assertThat(ClaudeSyncOutcome.failure(new AnthropicIoException("timed out"), EvaluationModel.HAIKU, 5L)
+                .requestId()).isNull();
     }
 
     @Test

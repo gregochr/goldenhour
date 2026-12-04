@@ -84,4 +84,19 @@ describe('weekBestOf (screen-spec.md D3)', () => {
   it('ignores a window that is neither sunrise nor sunset', () => {
     expect(weekBestOf([card({ ...BEST, targetType: 'AURORA' })], null)).toBeNull();
   });
+
+  it('skips an empty slot in the card list rather than throwing on it', () => {
+    expect(weekBestOf([null, undefined, BEST], null).place).toBe('Crimdon Beach');
+  });
+
+  it('has no best for an absent card list when the screen names its days', () => {
+    expect(weekBestOf(null, ['2026-11-27'])).toBeNull();
+    expect(weekBestOf(undefined, [])).toBeNull();
+  });
+
+  it('prints no stars for a pick rating that is absent or not a number', () => {
+    expect(weekBestOf([card({ ...BEST, pickRating: undefined })], null).rating).toBeNull();
+    expect(weekBestOf([card({ ...BEST, pickRating: '4' })], null).rating).toBeNull();
+    expect(weekBestOf([card({ ...BEST, pickRating: 0 })], null).rating).toBe(0);
+  });
 });

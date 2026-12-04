@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   evaluationRows, failedCallHeading, formatIsoDay, scopeItems, strategyTags,
 } from '../utils/jobRunPanel.js';
@@ -166,5 +166,29 @@ describe('scopeItems: the mono rows', () => {
     const result = scopeItems({ run: { notes: 'hello', locationsProcessed: 4 } });
     expect(item(result, 'job-run-notes').mono).toBeUndefined();
     expect(item(result, 'job-run-locations').mono).toBeUndefined();
+  });
+});
+
+// Loaded afresh in each test: the tables and constants below are built when the module is first evaluated, so a
+// test that only reads a once-imported module cannot tell a wrong table from the right one (the pattern of
+// windowFirstTopicsEdges.test.js).
+let isBatchRunType;
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ isBatchRunType } = await import('../utils/jobRunPanel.js'));
+});
+
+describe('isBatchRunType', () => {
+  it('counts the scheduled, near-term and far-term batch runs as Anthropic batches', () => {
+    expect(isBatchRunType('SCHEDULED_BATCH')).toBe(true);
+    expect(isBatchRunType('BATCH_NEAR_TERM')).toBe(true);
+    expect(isBatchRunType('BATCH_FAR_TERM')).toBe(true);
+  });
+
+  it('does not count a per-call run, an unknown run type or none', () => {
+    expect(isBatchRunType('SCHEDULED')).toBe(false);
+    expect(isBatchRunType('MANUAL')).toBe(false);
+    expect(isBatchRunType(undefined)).toBe(false);
   });
 });

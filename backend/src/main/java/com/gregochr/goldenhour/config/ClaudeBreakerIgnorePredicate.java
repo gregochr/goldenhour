@@ -21,7 +21,8 @@ import java.util.function.Predicate;
  * ANY HTTP answer (401 and 403 included) as reachable, so a revoked key shows Claude as UP there. A rejected key is
  * visible where it is actually reported: the failure is logged as an ERROR
  * and a failed call's {@code api_call_log} row carries the status and an
- * {@code anthropic_401} / {@code anthropic_403} error type, which the Job Runs detail shows.
+ * {@code anthropic_401} / {@code anthropic_403} error type (with a {@code _<code>} suffix when the API body
+ * names an error code), which the Job Runs detail shows.
  * Another consequence: callers with no stop-on-rejected-key rule of their own (the briefing's gloss
  * calls) used to be cut off by the open breaker after about ten calls and now attempt every call.
  *

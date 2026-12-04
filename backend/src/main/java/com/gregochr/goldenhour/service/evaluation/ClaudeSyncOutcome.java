@@ -26,6 +26,8 @@ import com.gregochr.goldenhour.service.EvaluationFailure;
  * @param durationMs    wall-clock time in milliseconds for the Anthropic call
  * @param cacheDiagnostics the prompt-cache diagnostics the response carried, else {@code null} or
  *                      {@link CacheDiagnostics#EMPTY}; kept beside the token counts, never in them
+ * @param requestId     Anthropic's {@code request-id} on a failed call that carried one, else {@code null};
+ *                      never part of {@code errorMessage}
  */
 public record ClaudeSyncOutcome(
         boolean succeeded,
@@ -36,7 +38,8 @@ public record ClaudeSyncOutcome(
         TokenUsage tokenUsage,
         EvaluationModel model,
         long durationMs,
-        CacheDiagnostics cacheDiagnostics
+        CacheDiagnostics cacheDiagnostics,
+        String requestId
 ) {
 
     /**
@@ -54,7 +57,8 @@ public record ClaudeSyncOutcome(
     public ClaudeSyncOutcome(boolean succeeded, String errorType, Integer statusCode,
             String errorMessage, String rawText, TokenUsage tokenUsage, EvaluationModel model,
             long durationMs) {
-        this(succeeded, errorType, statusCode, errorMessage, rawText, tokenUsage, model, durationMs, null);
+        this(succeeded, errorType, statusCode, errorMessage, rawText, tokenUsage, model, durationMs, null,
+                null);
     }
 
     /** The HTTP status a successful call is logged with. */
@@ -87,7 +91,7 @@ public record ClaudeSyncOutcome(
     public static ClaudeSyncOutcome success(String rawText, TokenUsage tokenUsage,
             EvaluationModel model, long durationMs, CacheDiagnostics cacheDiagnostics) {
         return new ClaudeSyncOutcome(true, null, null, null, rawText, tokenUsage, model, durationMs,
-                cacheDiagnostics);
+                cacheDiagnostics, null);
     }
 
     /**
@@ -108,6 +112,6 @@ public record ClaudeSyncOutcome(
     public static ClaudeSyncOutcome failure(Exception cause, EvaluationModel model, long durationMs) {
         return new ClaudeSyncOutcome(false, EvaluationFailure.errorTypeOf(cause),
                 EvaluationFailure.httpStatusOf(cause), cause.getMessage(),
-                null, null, model, durationMs);
+                null, null, model, durationMs, null, EvaluationFailure.requestIdOf(cause));
     }
 }

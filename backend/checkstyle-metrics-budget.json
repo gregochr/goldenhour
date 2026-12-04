@@ -248,8 +248,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/JobRunService.java": {
-    "FileLength": 1,
-    "ParameterNumber": 12
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/KingTideHotTopicStrategy.java": {
     "ClassFanOutComplexity": 1,
@@ -290,12 +289,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/OpenMeteoClient.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 2,
-    "NPathComplexity": 3,
-    "ParameterNumber": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/OpenMeteoResponseParser.java": {
     "FileLength": 1,
@@ -532,16 +526,6 @@
     "CyclomaticComplexity": 2,
     "NPathComplexity": 2
   },
-  "com/gregochr/goldenhour/service/ask/tools/RankNightSpotsTool.java": {
-    "CyclomaticComplexity": 2,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/tools/RankSpotsTool.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java": {
     "ClassFanOutComplexity": 1,
     "CyclomaticComplexity": 1,
@@ -602,10 +586,7 @@
   },
   "com/gregochr/goldenhour/service/batch/ForecastTaskCollector.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "ClassFanOutComplexity": 1,

@@ -1,0 +1,66 @@
+package com.gregochr.goldenhour.service;
+
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.net.SocketTimeoutException;
+
+/**
+ * Classifiers for a failed Open-Meteo request: which HTTP status it carried, whether it timed out and
+ * whether it is worth retrying. Pure static functions over the exception and its cause chain, so they
+ * hold no state and read nothing from {@link OpenMeteoClient}.
+ */
+final class OpenMeteoFailures {
+
+    /** HTTP status Open-Meteo answers a refused request with. */
+    static final int HTTP_TOO_MANY_REQUESTS = 429;
+
+    /** Maximum depth walked down a cause chain when classifying a failure. */
+    static final int MAX_CAUSE_DEPTH = 10;
+
+    private OpenMeteoFailures() {
+    }
+
+    /** HTTP status of a failed chunk: the response status in the cause chain, else 429 by message. */
+    static Integer chunkStatusCode(Throwable failure, String message) {
+        Throwable t = failure;
+        for (int depth = 0; t != null && depth < MAX_CAUSE_DEPTH; depth++) {
+            if (t instanceof RestClientResponseException rex) {
+                return rex.getStatusCode().value();
+            }
+            t = t.getCause();
+        }
+        return message.contains("429") ? HTTP_TOO_MANY_REQUESTS : null;
+    }
+
+    /**
+     * Classifies whether an exception represents a transient failure worth retrying.
+     *
+     * <p>Returns {@code true} for I/O errors (timeouts, connection resets) and HTTP 5xx
+     * server errors. Returns {@code false} for rate limits (429), client errors, and
+     * parse failures. It reads no instance state, so it is static here.
+     */
+    static boolean isTransientFailure(Exception e) {
+        String message = e.getMessage() != null ? e.getMessage() : "";
+        if (message.contains("429")) {
+            return false;
+        }
+        if (e instanceof ResourceAccessException || isTimeout(e)) {
+            return true;
+        }
+        return e instanceof HttpServerErrorException;
+    }
+
+    /** True when a {@link SocketTimeoutException} (read or connect) is anywhere in the cause chain. */
+    static boolean isTimeout(Throwable failure) {
+        Throwable t = failure;
+        for (int depth = 0; t != null && depth < MAX_CAUSE_DEPTH; depth++) {
+            if (t instanceof SocketTimeoutException) {
+                return true;
+            }
+            t = t.getCause();
+        }
+        return false;
+    }
+}

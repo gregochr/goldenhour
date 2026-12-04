@@ -10,15 +10,21 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.anthropic.errors.AnthropicServiceException;
+import com.anthropic.errors.BadRequestException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.exception.WeatherDataFetchException;
 import com.gregochr.goldenhour.model.AtmosphericData;
+import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.EvaluationDetail;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.JobRunService;
 
@@ -96,10 +102,10 @@ class MetricsLoggingDecoratorTest {
         decorator.evaluateWithDetails(atmosphericData);
 
         verify(jobRunService).logAnthropicApiCall(
-                eq(42L), eq(350L), eq(200), eq(null), eq(true), eq(null),
-                eq(EvaluationModel.SONNET), eq(withDiagnostics.tokenUsage()), eq(false),
-                eq(LocalDate.of(2026, 6, 21)), eq(TargetType.SUNSET), eq(null),
-                eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+                eq(42L), eq(350L), eq(200), eq(null), eq(CallOutcome.ok()),
+                eq(ModelUsage.live(EvaluationModel.SONNET, withDiagnostics.tokenUsage(),
+                        CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ)),
+                eq(new TargetEvent(LocalDate.of(2026, 6, 21), TargetType.SUNSET)));
     }
 
     @Test
@@ -123,22 +129,21 @@ class MetricsLoggingDecoratorTest {
 
         decorator.evaluateWithDetails(atmosphericData);
 
-        ArgumentCaptor<TokenUsage> tokenCaptor = ArgumentCaptor.forClass(TokenUsage.class);
+        ArgumentCaptor<ModelUsage> usageCaptor = ArgumentCaptor.forClass(ModelUsage.class);
         verify(jobRunService).logAnthropicApiCall(
                 eq(42L),
                 eq(350L),
                 eq(200),
                 eq(null),
-                eq(true),
-                eq(null),
-                eq(EvaluationModel.SONNET),
-                tokenCaptor.capture(),
-                eq(false),
-                eq(LocalDate.of(2026, 6, 21)),
-                eq(TargetType.SUNSET),
-                eq(null), eq(null));
+                eq(CallOutcome.ok()),
+                usageCaptor.capture(),
+                eq(new TargetEvent(LocalDate.of(2026, 6, 21), TargetType.SUNSET)));
 
-        TokenUsage captured = tokenCaptor.getValue();
+        ModelUsage usage = usageCaptor.getValue();
+        assertThat(usage.model()).isEqualTo(EvaluationModel.SONNET);
+        assertThat(usage.batch()).isFalse();
+        assertThat(usage.cacheDiagnostics()).isEqualTo(CacheDiagnostics.EMPTY);
+        TokenUsage captured = usage.tokenUsage();
         assertThat(captured.inputTokens()).isEqualTo(500);
         assertThat(captured.outputTokens()).isEqualTo(80);
         assertThat(captured.cacheCreationInputTokens()).isEqualTo(200);
@@ -162,26 +167,27 @@ class MetricsLoggingDecoratorTest {
                 eq(0L),
                 eq(429),
                 eq("rate limit exceeded"),
-                eq(false),
-                eq("rate limit exceeded"),
-                eq(EvaluationModel.SONNET),
-                eq(TokenUsage.EMPTY),
-                eq(false),
-                eq(LocalDate.of(2026, 6, 21)),
-                eq(TargetType.SUNSET),
-                eq("anthropic_429"), eq(null));
+                eq(new CallOutcome(false, "rate limit exceeded", "anthropic_429")),
+                eq(ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY)),
+                eq(new TargetEvent(LocalDate.of(2026, 6, 21), TargetType.SUNSET)));
     }
 
     /** Runs a failing evaluation through the decorator and verifies the one failed row it wrote. */
     private void assertFailedRow(Exception failure, Integer status, String errorType, String message) {
+        assertFailedRow(failure, status, errorType, message, null);
+    }
+
+    private void assertFailedRow(Exception failure, Integer status, String errorType, String message,
+            String requestId) {
         when(delegate.evaluateWithDetails(atmosphericData)).thenThrow(failure);
 
         assertThatThrownBy(() -> decorator.evaluateWithDetails(atmosphericData)).isSameAs(failure);
 
         verify(jobRunService).logAnthropicApiCall(
-                eq(42L), eq(0L), eq(status), eq(message), eq(false), eq(message),
-                eq(EvaluationModel.SONNET), eq(TokenUsage.EMPTY), eq(false),
-                eq(LocalDate.of(2026, 6, 21)), eq(TargetType.SUNSET), eq(errorType), eq(null));
+                eq(42L), eq(0L), eq(status), eq(message),
+                eq(new CallOutcome(false, message, errorType, requestId)),
+                eq(ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY)),
+                eq(new TargetEvent(LocalDate.of(2026, 6, 21), TargetType.SUNSET)));
     }
 
     @Test
@@ -275,6 +281,23 @@ class MetricsLoggingDecoratorTest {
         when(ex.getMessage()).thenReturn("Output blocked by content filtering policy");
 
         assertFailedRow(ex, 400, "content_filter", "Output blocked by content filtering policy");
+    }
+
+    @Test
+    @DisplayName("a real 400 carrying an error code is recorded with the code in its error type and its request ID")
+    void failure_400WithErrorCode_recordsCodeInType() {
+        BadRequestException ex = AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
+
+        assertFailedRow(ex, 400, "anthropic_400_contract_spend_limit_reached", ex.getMessage(), "req_test");
+        assertThat(ex.getMessage()).doesNotContain("req_test");
+    }
+
+    @Test
+    @DisplayName("a real 400 naming content filtering in its API message is recorded as content_filter")
+    void failure_realContentFilter400_recordsContentFilter() {
+        BadRequestException ex = AnthropicErrorFixtures.badRequest("Blocked by content filtering", null);
+
+        assertFailedRow(ex, 400, "content_filter", ex.getMessage(), "req_test");
     }
 
     @Test

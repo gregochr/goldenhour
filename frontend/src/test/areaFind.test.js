@@ -96,6 +96,25 @@ describe('buildAreaSheet', () => {
 
     expect(buildAreaSheet(named, SPOTS, WINDOWS, { scoreIndex })).toMatchObject({ kindLabel: 'Named area', rows: [], count: 1 });
   });
+
+  it('lists the nearer of two unrated places first, whatever order the catalogue holds them in', () => {
+    const spots = [
+      { id: 1, name: 'Zulu Point', regionName: 'North East' },
+      { id: 2, name: 'Yankee Point', regionName: 'North East' },
+      { id: 3, name: 'X-ray Point', regionName: 'North East' },
+    ];
+    const near = new Map([[1, { driveMinutes: 10 }], [2, { driveMinutes: 20 }], [3, { driveMinutes: 30 }]]);
+
+    const sheet = buildAreaSheet({ ...AREA, locationIds: [1, 2, 3] }, spots, WINDOWS, { reachById: near });
+
+    expect(sheet.rows.map((r) => r.spot.name)).toEqual(['Zulu Point', 'Yankee Point', 'X-ray Point']);
+  });
+
+  it('reads an area that names no places, and a catalogue that has not arrived, as an empty sheet', () => {
+    expect(buildAreaSheet({ name: 'Nowhere', kind: 'NAMED' }, null, null)).toMatchObject({
+      name: 'Nowhere', count: 0, rows: [], driveRange: null, ratedCount: 0, gatedCount: 0, regionName: null,
+    });
+  });
 });
 
 describe('areaMapWindow', () => {

@@ -38,6 +38,12 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 4b (15) | `refactor/dynamic-scheduler-fires-installers` | #2091 | 2026-12-04 | DynamicSchedulerService: fire arithmetic (`calculateNextFireTime`, `scheduleFires`) to `ScheduleFires` split by schedule type; `prepare` and the `Installer` to `ScheduleInstallers` over a `ScheduleSpec` record (the 7-parameter overload gone); `updateSchedule` → `resolveScheduleChange` / `persistScheduleChange`. Messages and ordering unchanged. Budget 468 → 462. |
 | 2b | `refactor/mapview-2b-camera` | #2085 | 2026-12-04 | Camera: `HeatBoundsController`, `FlyToController`, `FitBoundsController` to `components/map/camera/`, the geometry helpers to `camera/cameraGeometry.js` (plus a shared `holdUntilResize`), the fly/fit targets, heat-fit nonce, jump-fit sequence, in-flight flag and own-move stamp into `hooks/useMapCamera.js`; one test file per new file. MapView.jsx 8,781 → 8,441 lines; suppressions sum 483 → 481. |
 | 2e | `refactor/mapview-2e-use-night-answers` | #2087 | 2026-12-04 | Night answers, fetch layer: `askNightUntilAnswered`, `nightScoresFor`, `mergePreviewRun` and their constants, the aurora/astro answer and retry state, the live aurora scores, the available-dates fetches, the Lite nights poll and the preview runs into `hooks/useNightAnswers.js` (composed of `useLiveAuroraScores`, `useNightAnswer`, `useAvailableNightDates`, `useAuroraNightsServed`, `useNightPreviewRuns`); the heat-point memos stay. MapView.jsx 8,441 → 8,029 lines; suppressions sum 481 → 481. |
+| 2f-1 | `refactor/mapview-2f1-footer-toast-pills` | #2090 | 2026-12-04 | JSX: the counts footer, the scored toast (with its `toastGone` fade state and `toastShown` gate) and the two empty pills into `components/map/MapCountsFooter.jsx`, `MapScoredToast.jsx`, `MapEmptyPills.jsx`; §4.1's 2f cluster table added. MapView.jsx 8,029 → 7,884 lines; suppressions sum 481 → 481. |
+| 4b (12) | `refactor/job-run-service-call-records` | #2088 | 2026-12-04 | JobRunService: the twelve 9–13-parameter logging overloads → five methods over `model/HttpExchange`, `CallOutcome`, `ModelUsage`, `TargetEvent`; the unused legacy `logApiCall(…, model, targetDate, targetType)` deleted; all callers and 25 test classes updated. Budget 448 → 436. |
+| 4a (2) | `refactor/ask-tools-rank-steps` | #2092 | 2026-12-04 | Golden-JSON characterisation tests for all six Ask tools (`AskToolsGoldenJsonTest`, `src/test/resources/ask/golden/`); `rankSpots` and `rankNightSpots` decomposed into named steps, golden files unchanged. Budget 436 → 429 (448 → 441 measured before #2088 landed). |
+| 4b (14) | `refactor/forecast-task-collector-region-pass` | #2094 | 2026-12-04 | ForecastTaskCollector, region-filtered admin path: `collectRegionFilteredBatches` → `regionFilteredCandidates`, `RegionPass` record, `admitRegionCandidate`; every log line, call order and the canopy exclusion unchanged. Budget 429 → 426 (448 → 445 measured before #2088 and #2092 landed). |
+| 5 (1) | `test/stryker-shards-10-and-4` | #2093 | 2026-12-04 | Stryker shards 10 and 4: 8 and 31 survivors killed with direct util tests (`windowFirstRows`, `weekBest`, `windowFirstStrip`, `windowFirstTopics`; `locationAdmin`, `locationEdit`, `locationSheet`, `jobRunPanel`, `leaveBy`); 58 listed as equivalent. Projected 95.65 → 96.85 (floor 96) and 96.51 → 98.10 (floor 97). Module-level tables are only killable by a test that loads the module inside the test (`vi.resetModules()` + `await import`): `ignoreStatic` activates mutants in `beforeAll`, after a static import has run. |
+| 5 (2) | `test/stryker-shards-1-and-5` | #2096 | 2026-12-04 | Stryker shards 1 and 5: 47 and 43 survivors killed with direct util tests (askConversation, auroraRamp, askModel, bigSeas, auroraBannerScores, areaFind, askTypeahead, askNights, askPeek, auroraChipLevel, askMapContext, bigSeasChips; mapMotion, mapCallout, mapDoor, mapEvents, mapLanding, mapLabels, mapChunk, mapDates, mapListReason); the 140 left in those files are listed as equivalent. Projected 94.24 → 96.79 (floor 96) and 93.70 → 95.43 (floor 95). |
 
 ---
 
@@ -287,10 +293,55 @@ with `AttributionToggle.test.jsx` (the model for a controller file and its suite
 | 2c | Filters | `activeTypeFilters`, `minStars` and `showStandDown` (the two read from storage, keys `mapFilterMinStars`, `mapFilterShowStandDown`), `showUnrated`, `darkSkyFilter`. **Not** `warnFilter` (the warning lens, #2017/#2030, not persisted) and not `localTierId`/`driveRelaxedFor`/`travelRanges` (reach state tied to the `reachLens` props) | `hooks/useMapFilters.js` | ~120 | low: test by storage key |
 | 2d | Measurements | `paneWidth` (ResizeObserver), `footerLift` (layout effect, `isMobile`-gated), `tideStripHeight`, `topicStripHeight`, `ringsEnabled`. **Not** `openMapMenu`, `panelRegion`, `panelReturnTo` (dialog state under the Dialog/Back rules; Phase 2f) | `hooks/useMapMeasurements.js` | ~150 | medium: phone-only rule; desktop provably unchanged |
 | 2e | Night answers, fetch layer only | `nightScoresFor`, `askNightUntilAnswered`, `mergePreviewRun` and their constants; the aurora and astro answer state, the fetch and retry effects, the preview runs, the `useVisiblePoll` Lite path and the retry ladder. **Not** the heat-point memos (they stay in `MapView` and read the hook's outputs) | `hooks/useNightAnswers.js`, stating how it relates to `useAskNights.js` and `useAuroraScores.js` (reuse `askNightUntilAnswered` across them, or say why not) | ~400 | higher: polling and retry with fake timers. Characterisation suites: `MapViewNightScoresLoading`, `MapViewAuroraNight`, `MapViewAuroraLiveFetch`, `MapViewAuroraLiveNight`, `MapViewAstroNightFetch`, `MapViewPastNights`, `MapViewAuroraUnavailableFloor` |
-| 2f | JSX and dialog state into child components, along the prop groups (the strips, the Ask hand-off, outcome rating, older day, the menu and panel state) | planned after 2e | several PRs | six-lens cadence each |
+| 2f | JSX and dialog state into child components, along the prop groups (the strips, the Ask hand-off, outcome rating, older day, the menu and panel state) | §4.1 | several PRs | six-lens cadence each |
 
 Order: 2a, 2c, 2d, 2b, 2e, then 2f. Each PR starts from `main` after the previous merged. Reference docs touched:
 `map-tab.md`; `ask-photocast.md` and `aurora.md` for 2e.
+
+### 4.1 Phase 2f: the JSX into child components (table written after 2e, from `MapView.jsx` at 8,029 lines)
+
+After 2e the file is: module helpers 1–477, the `MapView` body 478–6321 (5,844 lines, of which 3,230 are doc comments),
+the returned JSX 6322–7622 (1,301 lines) and `MapView.propTypes` 7625–8027 (403). The JSX is cut along the chrome
+corners and the two overlays, one cluster per PR, in the order below (smallest and desktop-only first; the phone focus
+web and the canvas mount order last). Every new file lives under `components/map/`, takes grouped prop objects where
+the raw count would pass about 15, and gets its own suite; the pinning suites named are the existing ones that must
+pass unchanged (`git diff --stat origin/main -- frontend/src/test` shows only new files).
+
+**What stays in `MapView` through 2f.** `openMapMenu` (the one exclusivity switch: `window`, `filters`, `legend`,
+`jump`, `tideUpsell`, `window-panel`, `peek:*`; 85 references, eight effects), `panelRegion`/`panelReturnTo`,
+`openWarningId`/`bestBetKey`, the tide-upsell functions, `sheetSection`/`askMode`/`handlePeekPress`, and the Escape
+ladder `closeInnerLayer` that reads all of them in one fixed order (`panelRegionRow` → warning → best bet → menu →
+callout → topic → warn lens) and is published to the map view through `escapeCloseRef`. Children keep today's
+`open`/`onOpenChange` contract, so no dialog behaviour moves. None of the Map's own layers is a Back layer
+(`map-tab.md`, "Back and the Map tab"); the only history client in the subtree is `BottomSheet.useBackLayer`, already
+inside `RegionsJump`/`FiltersPopover`. The `regionsJumpProps`/`filtersPopoverProps` bundles stay too: the desktop bar
+and the phone hosts both spread them.
+
+| PR | cluster | what moves | destination | lines out | pinning suites | risk |
+|---|---|---|---|---|---|---|
+| 2f-1 | Counts footer, scored toast, empty pills | JSX 7568–7614, 7524–7561, 6827–6849; body `toastShown` memo, `toastGone` state and its 3 s phone fade effect | `MapCountsFooter.jsx`, `MapScoredToast.jsx`, `MapEmptyPills.jsx` | ~140 | `wf-map-counts-footer` in 22 suites (`MapViewHeat`, `MapViewStandDown`, `MapViewShaped`, `MapViewStaleWindow`, `MapViewGlanceToMap`, `MapViewTopicStrip`, `hwEventSweep`, `mapChromeZLadderCascade`…), `photocast-scored-legend` in 5, `wf-map-no-forecast` in 3, `wf-map-no-places` in 1 | low: presentational; the fade class is phone-only by construction |
+| 2f-2 | The strips (bottom-left chrome) | JSX 7404–7516 (viewline upsell, `MapLegendPanel`, `MapTopicStrip`, `TideUpsellPopover`, `MapTideStrip`); body `tideStripCollapsed`, `topicStripOpen` (JSX-only state) | `MapBottomLeftChrome.jsx` with `legend`, `topicStrip`, `tideStrip`, `tideUpsell`, `viewlineUpsell` prop objects | ~125 | `wf-map-chrome-bl` in 13 (`MapViewTopicStrip`, `MapViewHeat`, `MapViewTideStripCalloutWiring`, `MapTideLocked`, `viewlineDoorCascade`…), `viewline-upsell` in 4, `MapViewFillerTideStrip` | low–medium: every mount but the upsell chip is `!isMobile`-gated |
+| 2f-3 | Top-right chrome (desktop) | JSX 7051–7110 (`RegionsJump`, List button, toolbar cluster, `FiltersPopover`) | `MapTopRightChrome.jsx` | ~60 | `wf-map-chrome-tr` in 13, `map-list-button` in 3, `wf-map-toolbar`/`heat-legend`/`heat-unscored` suites | low: desktop only |
+| 2f-4 | The menu and panel state (drilldown) | JSX 6976–7045 (`MapBestBetPanel`, `MapRegionPanel`, `MapWindowPanel`); body `panelLocations`, `regionPanelSlots`, `panelGloss` | `MapDrilldown.jsx` with `region` and `window` prop objects; the state itself stays in `MapView` | ~140 | `MapViewHeat`, `MapPanelsShaped`, `MapTideLocked`, `MapReachScopeWords`, `WindowFirstBriefingPicksLock`, `mapWindowPanelCascade`, `MapViewGlancePanels`; E2E `drilldown-map.spec.js` | medium: Escape rung 1 and `onBack` must keep writing the same two setters; `panelRows` stays `EMPTY_ROWS` when closed (mutation-tested) |
+| 2f-5 | Top-left chrome and the window control (+ older day) | JSX 6851–6948 and the `windowControl` element 6106–6221 with its portal; the older-day labels become one `olderDay` prop object shared with 2f-6 | `MapTopLeftChrome.jsx` (and `MapTopLeftRows.jsx` if over 800 lines or 15 props) | ~215 | `wf-map-chrome-tl` in 16, `MapViewOlderDay`, `MapViewFind`, `MapViewWarningLens`, `MapViewTopics`, `MapViewMapScreen`, the `WindowControl*` suites | medium: `createPortal(windowControl, mapScreen.windowSlot)` must keep bubbling into the pane for the `defaultPrevented` Escape check; `MapWarningChips key={activeMapEventId}` and `chromeTlRef` travel verbatim |
+| 2f-6 | The Ask hand-off (phone side) and the peek sheet | JSX 7118–7380; body `tideSegment`, `askPlanActions`, `askSeenError`, `askEntryFocusRef`, `tidePulse`, `openAskSection`/`toggleAskSection` (`handlePeekPress`, `handleTideModePress` stay: read by `windowControl`, `statusLine` and the close-gate effect) | `MapPhonePeek.jsx` with `ask`, `tide`, `windows`, `layers` prop objects | ~390 | `wf-map-peek-lay` in 8, `wf-map-peek-tide-mode`, `wf-map-peek-picks`, `wf-map-peek-ground`, `wf-map-peek-bigseas`, `MapPeekAuroraDoor`, `AskPeekChain`, `mapPhoneChromeCascade`; E2E `map-phone-overflow.spec.js`, `back.spec.js` | high: the focus-return web (hidden-chip hosts, `fallbackFocusRef`, `useDialogFocus`); phone-only, so desktop is unchanged by construction; six lenses |
+| 2f-7 | The canvas (field layers, camera and dismiss controllers, viewline), then the selection card | (a) JSX 6448–6714 with the `lazy()` declarations; (b) JSX 6716–6804 (`PlaceCard`, `map-status`, `AskPlaceDoors`) | (a) `MapCanvasLayers.jsx` as a `MapContainer` child; (b) `MapSelectionCard.jsx` | (a) ~280, (b) ~85 | `MapLabels` probe suites, `MapViewHeat`, `MapViewCameraHeldWhileHidden`, `MapViewCentreOnHome`, `MapViewBackgroundClick`, `MapViewViewline`, `SheetDismissOnMapTouch`, `TideUpsellDismissOnMapMove`; `MapCallout*`, `MapPlacePanel*`, `MapViewAsk`, `AskMapLinkage`; E2E `map-motion`, `map-glance`, `drilldown-map` | medium–high: controller mount order is load-bearing (heat bounds, fly, fit); the two `Suspense` boundaries stay separate; `PlaceCard = isMobile ? MapCallout : MapPlacePanel` is a phone/desktop fork |
+
+The laptop half of the Ask hand-off (`backToAsk`, `handleSelectAskPick`, `panelPickNav`, `dockPickOn`, `stackNode`) is
+body logic with thin JSX and becomes a later `useAskHandoff` hook, not a child; outcome rating is already in
+`MapPlaceBody.jsx`/`OutcomeRatingBlock.jsx` (`MapView` only forwards `outcomeRatings`, `ratedCounts`, `role`).
+
+**The 4,000 target needs the body too.** 2f-1…2f-7 take about 575 lines of JSX and body and leave `MapView` near
+6,550. The remaining body clusters, largest first, are hook candidates for a Phase 2g: hot topics, High-water row and
+big seas (~455 lines), the heat-field memos and ratings filtering (~740), doors, lenses and scope (~475), the dialog
+state with its release effects and the Escape ladder (~517, `useMapDialogs`, which is what lets `panelRegion`,
+`openWarningId` and `bestBetKey` leave together), the tide cues and strip model (~367), and `MapView.propTypes`
+(403, a pure move to `MapView.propTypes.js`). Together they reach about 3,650.
+
+Suppressions: JSX moves do not lower `MapView.jsx`'s function-level rows (`complexity`, `max-lines-per-function`,
+`max-statements`) until the body shrinks; 2f PRs hold the sum equal, never raise it, and a new file over 80 lines in
+one function (2f-6, 2f-7a) is split internally rather than suppressed. Each PR's reviewer diffs a desktop and a
+phone snapshot (`MapViewResponsivePhone`, `MapViewMobilePeekSheet` against `MapViewHeat`).
 
 ## 5. Phase 3: the rest of the frontend top eight; Phase 4: backend
 
@@ -328,6 +379,19 @@ backend warm-up without contention.
   `PipelineOrchestrator`, `BriefingSlot`. These touch the two-question rule, the three rating stores and
   `ServedBriefingEpoch`; each gets a plan section of its own before it is built, and the six-lens review.
 
+### 5.1 Phase 4d: `OpenMeteoClient.java` → package-private helpers, in two PRs
+
+Measured with Checkstyle against `checkstyle-metrics.xml` (FileLength 500, MethodLength 60, CC 12, ClassFanOut 25, ParameterNumber 7, NPath 200). Today's nine rows: ClassFanOut (35), MethodLength ×2 (`fetchForecastBriefingBatchBody` 73, `fetchAirQualityBatchResilientBody` 74), NPath ×3 (those two at 392, `fetchForecastBatchInternal` 452), CC (`fetchForecastBatchInternal` 13), ParameterNumber (`recordChunk` 11), FileLength (1,443). FileLength stays after both PRs (it would need the test-referenced constants or the public Javadoc to move); the 1,000-line §6 target is met by PR B.
+
+**What stays on `OpenMeteoClient`.** Every public method (callers: `OpenMeteoService`, `BriefingWeatherLoader`, `AstroConditionsService`, `NorthwardTransectSampler`, `OverheadCloudSampler`, `WildlifeComfortRefreshJob`, `InversionProfileFetcher`, `SnowStateRefreshJob`, `AuroraWeatherEnricher`, `OpenMeteoHealthIndicator`), the public nested `CoolOffReason`/`CoolOffState` (named in six main classes and seven tests), the package-private constants and `batchRequestFactory()`/`snowStatePointCost()`, both constructors (28 test call sites), the test seams (`interChunkDelayMs`, `rateLimitBackoffMs`, `chunkRetryBackoffMs`, `timeoutRetryBackoffMs`, `sleeper`, `elapsedClockMs`, all assigned after construction), the `rateLimiterRegistry` field set by `ReflectionTestUtils` and the `@PostConstruct`. Helpers are plain package-private `final` classes the client builds in its constructor (a `@Component` would change 28 test sites); they read the client's seams lazily (`() -> elapsedClockMs.getAsLong()`), keep "the clock is read only while a cool-off is set", keep `PrefetchCall` timing on the wall clock, and log through `LoggerFactory.getLogger(OpenMeteoClient.class)`. No existing test file is edited.
+
+| PR | what moves | rows | risk |
+|---|---|---|---|
+| A | `OpenMeteoCoolOff` (state and decisions: `COOL_OFF_MS`, `TIMEOUT_CHUNKS_BEFORE_COOL_OFF`, `COOL_OFF_END_TIME`, the volatile state, `isConcurrentRefusal`, `requireNoCoolOff`, `coolOffInForce`, `activeCoolOff`, `startCoolOff(Until)`, `noteRefusal`, `noteExhaustedTimeout`, `stopForCoolOff`, new `countTimeouts`, the summary and the snow-skip WARN text) and `OpenMeteoFailures` (static: `HTTP_TOO_MANY_REQUESTS`, `MAX_CAUSE_DEPTH`, `chunkStatusCode`, `isTransientFailure`, `isTimeout`); `isCoolingOff`/`coolOffSummary`/`currentCoolOff` become delegates; the 429 WARN in `fetchForecastBatchInternal` becomes `noteRateLimit`; the fully-qualified `@Autowired` becomes an import | −2 (CC and NPath on `fetchForecastBatchInternal`); fan-out 35 → 27 | low: verbatim moves; the `synchronized` lock moves from the client to the tracker (nothing else locks on the client) |
+| B | `OpenMeteoChunkRunner` (one resilient chunk loop with `Spec<T>`, `Pacing` and a `Chunk` carrier) replaces the briefing and air-quality copies (`fetch*Body`, `fetch*ChunkWithRetry`, `NO_SINK`, `countNonNull`, `recordChunk`, `retryBackoffMs`, `CHUNK_MAX_RETRIES`, `sleepQuietly`) | −6 (MethodLength ×2, NPath ×2, ParameterNumber, ClassFanOut); client ~970 lines | medium: log and exception text per copy must survive exactly (service name, prefetch kind, batch label, retry noun, exhausted prefix); check order, backoff, inter-chunk pacing, single-chunk passthrough and the unguarded multi-chunk copy are kept as they are |
+
+The pressure-level, inversion and snow loops (L437–580) are deferred: they remove no row. If ever merged, their differences (log noun, budgets 90/90/150 s, elevation handling, `past_days` none/1/7, snow's pre-check, cost line and quiet concurrent refusal) must survive.
+
 ## 6. Steady state
 
 - Each cleanup PR lowers the suppressions sum or the budget sum; no PR may raise either (the §2.3 step enforces it
@@ -348,3 +412,34 @@ backend warm-up without contention.
 4. `PlaceMatching` moves in 4a PR 1 rather than PR 2, because `LookUpPlaceTool` would otherwise exceed the 500-line
    FileLength threshold and raise the budget; PR 2 keeps the golden-JSON characterisation tests and the
    `rankSpots`/`rankNightSpots` decompositions.
+
+## 8. Phase 5: the Stryker survivors (frontend `src/utils`)
+
+`Stryker Mutation Testing` (`.github/workflows/stryker.yml`) is red on main: nine of its ten shards score under
+their floors (§1.4 has the figures from run 47329031581). The floors are never lowered. The survivors are killed
+with better tests, read from the per-shard survivor inventory (the clear-text reporter output in each shard's job
+log; artifacts are not needed), under these rules:
+
+- **Tests only.** A Phase 5 PR adds or extends suites under `frontend/src/test/`; it never edits `src/utils/`. A
+  mutant that only a source change could kill (dead code, an unreachable branch) is listed in the PR as a
+  candidate for the file's decomposition PR, not fixed here.
+- **Behaviour, not mutants.** Every new assertion is one a reader of the util would recognise as its contract (the
+  standards in `frontend-test-standards.md`): a module table has these entries, a boundary input lands on this
+  side, an absent list yields this shape. No test is named for a mutant, and no test asserts an implementation
+  detail only to make a mutant die.
+- **Equivalent mutants are named, not chased.** `|| []` and `?? []` fallbacks the callers can never reach,
+  optional chains on values the type guarantees, and boundaries no input can sit on are reported with the reason;
+  the shard's margin comes from the real gaps.
+- **One shard, or two small ones, per PR**, cheapest first, and only shards whose files no planned decomposition
+  (§4, §5) touches: a decomposition can add survivors, so the kills come after it. The margin target is at least
+  one point above the floor so a routine change does not re-redden the shard.
+- **Proof before the push**: Stryker run locally on the touched files only (`npx stryker run --mutate <files>
+  --incremental false`, no `STRYKER_BREAK`), the per-file survivor counts before and after in the PR body, and the
+  projected shard score ((killed + the new kills) / the shard's mutant total from the inventory). The weekly run,
+  or a `workflow_dispatch`, is the confirmation; it never blocks the merge.
+- **Order** (kills needed to reach the floor, from the inventory): shard 10 (3), shard 4 (10), shards 1 and 5
+  (33 each), shard 6 (41), shard 7 (63), shard 9 (79; `windowFirstCards.js` is a Phase 3 file, so this shard waits
+  for its decomposition), shard 2 (83; `dialogHistory.js` holds 102), shard 8 (194; `warnings.js` holds 86, which
+  is a PR of its own). Shard 3 passes with 141 survivors; it is worked last and its floor raised when it is.
+- **Done when** every shard passes its floor with the margin, after which each shard's floor is raised to its
+  rounded-down score (the ratchet) in a PR of its own.
