@@ -1,0 +1,11 @@
+personal=true
+uncacheable=false
+charsUsed=1121
+hasWarningFacts=false
+trace=[ToolCall[tool=rank_spots, error=false, chars=1121]]
+pairs=[Pair[locationId=1, windowId=2026-10-05_sunset], Pair[locationId=2, windowId=2026-10-05_sunset], Pair[locationId=5, windowId=2026-10-05_sunset]]
+events=[]
+listedWindows=[]
+warningIds=[]
+nightsConsulted=[]
+lastCompanion=CompanionPairing[lead=SpotInfo[locationId=1, name=Alnmouth, region=Coast, windowId=2026-10-05_sunset, rating=4, verdict=WORTH_IT, tideState=HIGH, tideAligned=true, tideFitPhrase=Tide suits this spot, headline=null, pick=BEST, driveMinutes=null, fierySky=null, goldenHour=null, favourite=null, favouriteArea=null], companion=SpotInfo[locationId=2, name=Bamburgh, region=Coast, windowId=2026-10-05_sunset, rating=4, verdict=WORTH_IT, tideState=LOW, tideAligned=false, tideFitPhrase=Wrong water, headline=null, pick=null, driveMinutes=null, fierySky=null, goldenHour=null, favourite=true, favouriteArea=null], companionKind=YOUR_FAVOURITE]

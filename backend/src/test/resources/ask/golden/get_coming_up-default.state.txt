@@ -1,0 +1,11 @@
+personal=false
+uncacheable=false
+charsUsed=466
+hasWarningFacts=false
+trace=[ToolCall[tool=get_coming_up, error=false, chars=466]]
+pairs=[]
+events=[EventFact[type=AURORA, label=Aurora, date=2026-10-05, safetyNote=null], EventFact[type=ECLIPSE, label=Partial solar eclipse, date=2026-10-06, safetyNote=Certified solar filter on the lens.], EventFact[type=KING_TIDE, label=King tide, date=2026-10-06, safetyNote=null], EventFact[type=SUPERMOON, label=Supermoon, date=2026-10-08, safetyNote=null]]
+listedWindows=[]
+warningIds=[]
+nightsConsulted=[]
+lastCompanion=none

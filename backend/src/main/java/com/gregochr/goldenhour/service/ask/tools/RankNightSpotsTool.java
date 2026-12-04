@@ -50,6 +50,7 @@ import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.placeWords
 public final class RankNightSpotsTool {
 
     private static final String RANK_NIGHT = AskToolSchemas.RANK_NIGHT_SPOTS;
+    private static final Set<String> KINDS = Set.of("astro", "aurora", "any");
 
     private final AskToolContext ctx;
 
@@ -86,59 +87,155 @@ public final class RankNightSpotsTool {
             return ctx.finish(RANK_NIGHT, new RankNightSpotsResult(null, null, List.of(),
                     "No night forecast is available yet.", null, null, null, null), () -> { });
         }
-        LocalDate date = nightDate(a.night(), nights);
-        if (date == null) {
-            return ctx.fail(RANK_NIGHT, "Unknown night '" + cap(a.night(), 40)
-                    + "'. Use tonight, tomorrow, or the date of a night list_windows names.");
+        Step<Query> parsed = parse(a, nights);
+        if (parsed.stopped()) {
+            return parsed.stop();
         }
-        String kind = a.kind() == null || a.kind().isBlank() ? "any" : a.kind().strip().toLowerCase(Locale.ROOT);
-        if (!Set.of("astro", "aurora", "any").contains(kind)) {
-            return ctx.fail(RANK_NIGHT, "kind must be astro, aurora or any.");
+        Query q = parsed.value();
+        NightView view = viewOf(q.date(), q.kind(), nights);
+        AskToolResult<RankNightSpotsResult> unanswerable = unanswerable(q, view);
+        if (unanswerable != null) {
+            return unanswerable;
         }
-        Set<String> regionFilter = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        if (a.regionNames() != null) {
-            for (String name : a.regionNames()) {
-                String canonical = ctx.canonicalRegion(name);
-                if (canonical == null) {
-                    return ctx.fail(RANK_NIGHT, ctx.unknownRegionMessage(name));
-                }
-                if (!ctx.scope.contains(canonical)) {
-                    return ctx.fail(RANK_NIGHT, "Region '" + canonical
-                            + "' is outside the scope of this question.");
-                }
-                regionFilter.add(canonical);
-            }
-        }
-        AskSnapshot.Area area = null;
-        if (a.areaName() != null && !a.areaName().isBlank()) {
-            // The Ready test is "no user" (ClaudeAskEngine); a named area is a typed-conversation filter only.
-            if (!ctx.user.hasUser()) {
-                return ctx.fail(RANK_NIGHT, "areaName is not available in this conversation.");
-            }
-            area = matchArea(ctx.snapshot.areas(), placeWords(a.areaName()));
-            if (area == null) {
-                return ctx.fail(RANK_NIGHT, ctx.unknownAreaMessage(a.areaName()) + " Or use regionNames.");
-            }
-        }
-        Set<Long> areaIds = area == null ? null : area.locationIds();
-        Integer maxDrive = a.maxDriveMinutes();
-        if (maxDrive != null) {
-            if (!ctx.user.hasUser()) {
-                return ctx.fail(RANK_NIGHT, "maxDriveMinutes is not available in this conversation.");
-            }
-            if (maxDrive < 1) {
-                return ctx.fail(RANK_NIGHT, "maxDriveMinutes must be at least 1.");
-            }
-            ctx.personal = true;
-        }
-        boolean nearHome = Boolean.TRUE.equals(a.nearHome());
-        if (nearHome) {
-            if (!ctx.user.hasUser()) {
-                return ctx.fail(RANK_NIGHT, "nearHome is not available in this conversation.");
-            }
-            ctx.personal = true;
+        List<NightRow> inScope = inScope(q, view);
+        String emptyNote = emptyNote(q, view, inScope);
+        List<NightSpotInfo> spots = ranked(q, view, inScope);
+        Integer radius = q.nearHome() ? ctx.user.home().radiusMiles() : null;
+        String note = note(q, view, spots, emptyNote, radius);
+        return ctx.finish(RANK_NIGHT, nightResult(q.date(), view.when(), spots, note, view.canSeeAurora(),
+                view.auroraState(), radius), () -> recordEvidence(q.date(), spots));
+    }
+
+    /** One validation step's outcome: a value to carry on with, or the finished result that stops the call. */
+    private record Step<T>(T value, AskToolResult<RankNightSpotsResult> stop) {
+
+        static <T> Step<T> ok(T value) {
+            return new Step<>(value, null);
         }
 
+        static <T> Step<T> halt(AskToolResult<RankNightSpotsResult> result) {
+            return new Step<>(null, result);
+        }
+
+        boolean stopped() {
+            return stop != null;
+        }
+    }
+
+    /** What the arguments resolved to, once every one has been validated. */
+    private record Query(LocalDate date, String kind, Set<String> regionFilter, AskSnapshot.Area area,
+            Integer maxDrive, boolean nearHome, int minStars, Integer maxBortle, int limit) {
+    }
+
+    /** What the night asked about holds: the two kinds' nights, the label, and what is missing or the aurora state. */
+    private record NightView(String when, boolean canSeeAurora, boolean wantAstro, boolean wantAurora,
+            Optional<AskSnapshot.Night> astroNight, Optional<AskSnapshot.Night> auroraNight, String missing,
+            String auroraState) {
+    }
+
+    private AskToolResult<RankNightSpotsResult> fail(String message) {
+        return ctx.fail(RANK_NIGHT, message);
+    }
+
+    /** Validates every argument in the order the model is told about them; the first bad one stops the call. */
+    private Step<Query> parse(RankNightSpotsArgs a, AskSnapshot.Nights nights) {
+        Step<LocalDate> date = resolveDate(a, nights);
+        if (date.stopped()) {
+            return Step.halt(date.stop());
+        }
+        Step<String> kind = resolveKind(a);
+        if (kind.stopped()) {
+            return Step.halt(kind.stop());
+        }
+        Step<Set<String>> regions = resolveRegions(a);
+        if (regions.stopped()) {
+            return Step.halt(regions.stop());
+        }
+        Step<AskSnapshot.Area> area = resolveArea(a);
+        if (area.stopped()) {
+            return Step.halt(area.stop());
+        }
+        boolean nearHome = Boolean.TRUE.equals(a.nearHome());
+        AskToolResult<RankNightSpotsResult> refused = personalRefusal(a.maxDriveMinutes(), nearHome);
+        if (refused != null) {
+            return Step.halt(refused);
+        }
+        return Step.ok(query(a, date.value(), kind.value(), regions.value(), area.value(), nearHome));
+    }
+
+    private Step<LocalDate> resolveDate(RankNightSpotsArgs a, AskSnapshot.Nights nights) {
+        LocalDate date = nightDate(a.night(), nights);
+        return date == null ? Step.halt(fail("Unknown night '" + cap(a.night(), 40)
+                + "'. Use tonight, tomorrow, or the date of a night list_windows names.")) : Step.ok(date);
+    }
+
+    private Step<String> resolveKind(RankNightSpotsArgs a) {
+        String kind = a.kind() == null || a.kind().isBlank() ? "any" : a.kind().strip().toLowerCase(Locale.ROOT);
+        return KINDS.contains(kind) ? Step.ok(kind) : Step.halt(fail("kind must be astro, aurora or any."));
+    }
+
+    private static Query query(RankNightSpotsArgs a, LocalDate date, String kind, Set<String> regionFilter,
+            AskSnapshot.Area area, boolean nearHome) {
+        return new Query(date, kind, regionFilter, area, a.maxDriveMinutes(), nearHome,
+                a.minStars() == null ? DEFAULT_MIN_NIGHT_STARS : Math.clamp(a.minStars(), 1, MAX_NIGHT_STARS),
+                a.maxBortle() == null ? null : Math.clamp(a.maxBortle(), 1, MAX_BORTLE),
+                clamp(a.limit(), DEFAULT_LIMIT, MAX_NIGHT_SPOTS));
+    }
+
+    private Step<Set<String>> resolveRegions(RankNightSpotsArgs a) {
+        Set<String> regionFilter = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (a.regionNames() == null) {
+            return Step.ok(regionFilter);
+        }
+        for (String name : a.regionNames()) {
+            String canonical = ctx.canonicalRegion(name);
+            if (canonical == null) {
+                return Step.halt(fail(ctx.unknownRegionMessage(name)));
+            }
+            if (!ctx.scope.contains(canonical)) {
+                return Step.halt(fail("Region '" + canonical + "' is outside the scope of this question."));
+            }
+            regionFilter.add(canonical);
+        }
+        return Step.ok(regionFilter);
+    }
+
+    private Step<AskSnapshot.Area> resolveArea(RankNightSpotsArgs a) {
+        if (a.areaName() == null || a.areaName().isBlank()) {
+            return Step.ok(null);
+        }
+        // The Ready test is "no user" (ClaudeAskEngine); a named area is a typed-conversation filter only.
+        if (!ctx.user.hasUser()) {
+            return Step.halt(fail("areaName is not available in this conversation."));
+        }
+        AskSnapshot.Area area = matchArea(ctx.snapshot.areas(), placeWords(a.areaName()));
+        if (area == null) {
+            return Step.halt(fail(ctx.unknownAreaMessage(a.areaName()) + " Or use regionNames."));
+        }
+        return Step.ok(area);
+    }
+
+    /** The filters that depend on who asked, each marking the answer personal; the first one refused, else null. */
+    private AskToolResult<RankNightSpotsResult> personalRefusal(Integer maxDrive, boolean nearHome) {
+        if (maxDrive != null) {
+            if (!ctx.user.hasUser()) {
+                return fail("maxDriveMinutes is not available in this conversation.");
+            }
+            if (maxDrive < 1) {
+                return fail("maxDriveMinutes must be at least 1.");
+            }
+            ctx.personal = true;
+        }
+        if (nearHome) {
+            if (!ctx.user.hasUser()) {
+                return fail("nearHome is not available in this conversation.");
+            }
+            ctx.personal = true;
+        }
+        return null;
+    }
+
+    private NightView viewOf(LocalDate date, String kind, AskSnapshot.Nights nights) {
         boolean canSeeAurora = ctx.user.canSeeAurora();
         boolean wantAstro = !"aurora".equals(kind);
         boolean wantAurora = canSeeAurora && !"astro".equals(kind);
@@ -146,85 +243,109 @@ public final class RankNightSpotsTool {
         Optional<AskSnapshot.Night> auroraNight = canSeeAurora
                 ? nights.night(date, AskWindowKind.AURORA) : Optional.empty();
         String when = nightLabel(date, nights);
-        Runnable consulted = () -> ctx.nightsConsulted.add(date);
         String missing = missingNote(when, wantAstro && astroNight.isEmpty(), wantAurora && auroraNight.isEmpty(),
                 wantAstro, wantAurora);
         String auroraState = auroraState(date, nights, wantAurora, auroraNight.isPresent());
+        return new NightView(when, canSeeAurora, wantAstro, wantAurora, astroNight, auroraNight, missing,
+                auroraState);
+    }
 
-        if (maxDrive != null && !ctx.user.hasDriveTimes()) {
-            return ctx.finish(RANK_NIGHT, nightResult(date, when, List.of(), NO_DRIVE_TIMES_NOTE, canSeeAurora,
-                    auroraState, null), consulted);
+    /** The answers that need no ranking: no drive times, no home, or a kind the asker may not see; else null. */
+    private AskToolResult<RankNightSpotsResult> unanswerable(Query q, NightView v) {
+        String note = null;
+        if (q.maxDrive() != null && !ctx.user.hasDriveTimes()) {
+            note = NO_DRIVE_TIMES_NOTE;
+        } else if (q.nearHome() && !ctx.user.hasHome()) {
+            note = NO_HOME_NOTE;
+        } else if (!v.wantAstro() && !v.wantAurora()) {
+            // A kind the asker may not see: nothing is listed and the result says why (no note of its own).
+            return finishEmpty(q, v, null);
         }
-        if (nearHome && !ctx.user.hasHome()) {
-            return ctx.finish(RANK_NIGHT, nightResult(date, when, List.of(), NO_HOME_NOTE, canSeeAurora, auroraState,
-                    null), consulted);
-        }
+        return note == null ? null : finishEmpty(q, v, note);
+    }
 
+    private AskToolResult<RankNightSpotsResult> finishEmpty(Query q, NightView v, String note) {
+        return ctx.finish(RANK_NIGHT, nightResult(q.date(), v.when(), List.of(), note, v.canSeeAurora(),
+                v.auroraState(), null), () -> ctx.nightsConsulted.add(q.date()));
+    }
+
+    /** The night's places of the kinds asked about, in scope, never a wood, and in the named area when one is. */
+    private List<NightRow> inScope(Query q, NightView v) {
         Map<Long, NightRow> pool = new LinkedHashMap<>();
-        if (wantAstro) {
-            astroNight.ifPresent(n -> n.spots().forEach(s -> pool.put(s.locationId(),
-                    new NightRow(s, astroNight.get().id(), null))));
+        if (v.wantAstro()) {
+            v.astroNight().ifPresent(n -> n.spots().forEach(s -> pool.put(s.locationId(),
+                    new NightRow(s, n.id(), null))));
         }
-        if (wantAurora) {
-            auroraNight.ifPresent(n -> n.spots().forEach(s -> pool.put(s.locationId(), new NightRow(s,
-                    s.astroStars() == null ? null : astroNight.map(AskSnapshot.Night::id).orElse(null),
+        if (v.wantAurora()) {
+            v.auroraNight().ifPresent(n -> n.spots().forEach(s -> pool.put(s.locationId(), new NightRow(s,
+                    s.astroStars() == null ? null : v.astroNight().map(AskSnapshot.Night::id).orElse(null),
                     n.id()))));
-        } else if (!wantAstro) {
-            // A kind the asker may not see: nothing is listed and the result says why.
-            return ctx.finish(RANK_NIGHT, nightResult(date, when, List.of(), null, canSeeAurora, auroraState, null),
-                    consulted);
         }
+        Set<Long> areaIds = q.area() == null ? null : q.area().locationIds();
         // A wood's star is the light under the trees, never a sky star: defence only, as the builder drops woods.
-        List<NightRow> inScope = pool.values().stream().filter(r -> ctx.scope.contains(r.spot().regionName()))
+        return pool.values().stream().filter(r -> ctx.scope.contains(r.spot().regionName()))
                 .filter(r -> !r.spot().canopy())
                 .filter(r -> areaIds == null || areaIds.contains(r.spot().locationId())).toList();
+    }
 
-        String emptyNote = missing;
-        if (!regionFilter.isEmpty() && inScope.stream().noneMatch(r -> regionFilter.contains(r.spot().regionName()))) {
-            emptyNote = "no night-scored places in " + String.join(", ", regionFilter);
-        } else if (area != null && inScope.isEmpty()) {
-            emptyNote = "no night-scored places in " + area.name();
+    /** What the answer says when a region or the named area holds no night-scored place, else what is missing. */
+    private static String emptyNote(Query q, NightView v, List<NightRow> inScope) {
+        if (!q.regionFilter().isEmpty()
+                && inScope.stream().noneMatch(r -> q.regionFilter().contains(r.spot().regionName()))) {
+            return "no night-scored places in " + String.join(", ", q.regionFilter());
         }
-        int minStars = a.minStars() == null ? DEFAULT_MIN_NIGHT_STARS : Math.clamp(a.minStars(), 1, MAX_NIGHT_STARS);
-        Integer maxBortle = a.maxBortle() == null ? null : Math.clamp(a.maxBortle(), 1, MAX_BORTLE);
-        Map<Long, Integer> minutes = maxDrive == null ? Map.of() : ctx.driveMinutesByLocation();
-        int limit = clamp(a.limit(), DEFAULT_LIMIT, MAX_NIGHT_SPOTS);
-        List<NightSpotInfo> spots = inScope.stream()
-                .filter(r -> regionFilter.isEmpty() || regionFilter.contains(r.spot().regionName()))
-                .filter(r -> r.best() >= minStars)
-                .filter(r -> maxBortle == null || r.spot().bortleClass() != null && r.spot().bortleClass() <= maxBortle)
-                .filter(r -> maxDrive == null || minutes.get(r.spot().locationId()) != null
-                        && minutes.get(r.spot().locationId()) <= maxDrive)
-                .filter(r -> !nearHome || withinHomeRadius(r.spot()))
+        if (q.area() != null && inScope.isEmpty()) {
+            return "no night-scored places in " + q.area().name();
+        }
+        return v.missing();
+    }
+
+    /** Applies the star, Bortle, drive and home filters, orders best first and renders the places kept. */
+    private List<NightSpotInfo> ranked(Query q, NightView v, List<NightRow> inScope) {
+        Map<Long, Integer> minutes = q.maxDrive() == null ? Map.of() : ctx.driveMinutesByLocation();
+        return inScope.stream()
+                .filter(r -> q.regionFilter().isEmpty() || q.regionFilter().contains(r.spot().regionName()))
+                .filter(r -> r.best() >= q.minStars())
+                .filter(r -> q.maxBortle() == null
+                        || r.spot().bortleClass() != null && r.spot().bortleClass() <= q.maxBortle())
+                .filter(r -> q.maxDrive() == null || minutes.get(r.spot().locationId()) != null
+                        && minutes.get(r.spot().locationId()) <= q.maxDrive())
+                .filter(r -> !q.nearHome() || withinHomeRadius(r.spot()))
                 .sorted(nightOrder(minutes))
-                .limit(limit)
-                .map(r -> nightSpotInfo(r, astroNight.orElse(null),
-                        maxDrive == null ? null : minutes.get(r.spot().locationId())))
+                .limit(q.limit())
+                .map(r -> nightSpotInfo(r, v.astroNight().orElse(null),
+                        q.maxDrive() == null ? null : minutes.get(r.spot().locationId())))
                 .toList();
-        Integer radius = nearHome ? ctx.user.home().radiusMiles() : null;
-        String note;
+    }
+
+    /** The note: what is missing beside the places, or why there are none. */
+    private static String note(Query q, NightView v, List<NightSpotInfo> spots, String emptyNote, Integer radius) {
         if (!spots.isEmpty()) {
-            note = missing;
-        } else if (emptyNote != null) {
-            note = emptyNote;
-        } else if (nearHome) {
-            note = "Nothing within " + radius + " miles of home matches those filters.";
-        } else if (area != null) {
-            note = "Nothing in " + area.name() + " matches those filters. Try fewer filters or a lower minStars.";
-        } else {
-            note = NOTHING_NIGHT_MATCHES_NOTE;
+            return v.missing();
         }
-        return ctx.finish(RANK_NIGHT, nightResult(date, when, spots, note, canSeeAurora, auroraState, radius), () -> {
-            consulted.run();
-            for (NightSpotInfo s : spots) {
-                if (s.astroWindowId() != null) {
-                    ctx.pairs.add(new AskEvidence.Pair(s.locationId(), s.astroWindowId()));
-                }
-                if (s.auroraWindowId() != null) {
-                    ctx.pairs.add(new AskEvidence.Pair(s.locationId(), s.auroraWindowId()));
-                }
+        if (emptyNote != null) {
+            return emptyNote;
+        }
+        if (q.nearHome()) {
+            return "Nothing within " + radius + " miles of home matches those filters.";
+        }
+        if (q.area() != null) {
+            return "Nothing in " + q.area().name() + " matches those filters. Try fewer filters or a lower minStars.";
+        }
+        return NOTHING_NIGHT_MATCHES_NOTE;
+    }
+
+    /** What an accepted result adds to the conversation: the night consulted and each place's windows as evidence. */
+    private void recordEvidence(LocalDate date, List<NightSpotInfo> spots) {
+        ctx.nightsConsulted.add(date);
+        for (NightSpotInfo s : spots) {
+            if (s.astroWindowId() != null) {
+                ctx.pairs.add(new AskEvidence.Pair(s.locationId(), s.astroWindowId()));
             }
-        });
+            if (s.auroraWindowId() != null) {
+                ctx.pairs.add(new AskEvidence.Pair(s.locationId(), s.auroraWindowId()));
+            }
+        }
     }
 
     /** The night a {@code night} argument names: tonight by default, tomorrow, or an ISO date of one of the two. */
@@ -324,15 +445,23 @@ public final class RankNightSpotsTool {
         AskSnapshot.NightSpot s = row.spot();
         boolean astro = row.astroWindowId() != null && s.astroStars() != null;
         boolean aurora = row.auroraWindowId() != null && s.auroraStars() != null;
-        return new NightSpotInfo(s.locationId(), s.name(), s.regionName(), astro ? row.astroWindowId() : null,
-                aurora ? row.auroraWindowId() : null,
+        return new NightSpotInfo(s.locationId(), s.name(), s.regionName(), only(astro, row.astroWindowId()),
+                only(aurora, row.auroraWindowId()),
                 astroNight == null ? null : AskClock.londonHHmm(astroNight.start()),
                 astroNight == null ? null : AskClock.londonHHmm(astroNight.end()),
                 s.bortleClass() == null ? 0 : s.bortleClass(),
-                astro ? s.astroStars() : null, astro ? cap(s.cloudExplanation(), CLEAR_SKY_CAP) : null,
-                astro ? cap(s.astroSummary(), NIGHT_SUMMARY_CAP) : null, astro ? moonText(s) : null,
-                aurora ? s.auroraStars() : null, aurora ? cap(s.auroraSummary(), NIGHT_SUMMARY_CAP) : null,
-                aurora ? s.alertLevel() : null, aurora ? s.maxKp() : null, minutes);
+                only(astro, s.astroStars()), only(astro, cap(s.cloudExplanation(), CLEAR_SKY_CAP)),
+                only(astro, cap(s.astroSummary(), NIGHT_SUMMARY_CAP)), (astro ? moonText(s) : null),
+                only(aurora, s.auroraStars()), only(aurora, cap(s.auroraSummary(), NIGHT_SUMMARY_CAP)),
+                only(aurora, s.alertLevel()), only(aurora, s.maxKp()), minutes);
+    }
+
+    /**
+     * The value when the figure it belongs to is shown, else null. The value is evaluated eagerly, so it must be
+     * pure and null-safe.
+     */
+    private static <T> T only(boolean shown, T value) {
+        return shown ? value : null;
     }
 
     /** {@code Waxing gibbous, 85% lit}, from the served phase name and illumination. */

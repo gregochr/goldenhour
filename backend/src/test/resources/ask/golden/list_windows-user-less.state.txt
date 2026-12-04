@@ -1,0 +1,11 @@
+personal=false
+uncacheable=false
+charsUsed=957
+hasWarningFacts=false
+trace=[ToolCall[tool=list_windows, error=false, chars=957]]
+pairs=[]
+events=[]
+listedWindows=[2026-10-05_sunset, 2026-10-06_sunset]
+warningIds=[]
+nightsConsulted=[]
+lastCompanion=none
