@@ -1,0 +1,132 @@
+/**
+ * `FitBoundsController` — the animated fit for a door's handoff, once per target key, held while the pane is
+ * hidden or the container has no box.
+ */
+import React from 'react';
+import {
+  describe, it, expect, beforeEach, vi,
+} from 'vitest';
+import { render, act } from '@testing-library/react';
+
+let fakeMap;
+vi.mock('react-leaflet', () => ({
+  useMap: () => fakeMap,
+}));
+
+import FitBoundsController from '../components/map/camera/FitBoundsController.jsx';
+
+function makeMap() {
+  const listeners = {};
+  const box = { clientWidth: 1000, clientHeight: 600 };
+  return {
+    box,
+    getSize: () => ({ x: box.clientWidth, y: box.clientHeight }),
+    getContainer: () => box,
+    fitBounds: vi.fn(),
+    invalidateSize: vi.fn(),
+    once: vi.fn((ev, fn) => { listeners[ev] = fn; }),
+    off: vi.fn((ev, fn) => { if (listeners[ev] === fn) delete listeners[ev]; }),
+    fire(ev) {
+      const fn = listeners[ev];
+      delete listeners[ev];
+      if (fn) fn();
+    },
+  };
+}
+
+beforeEach(() => {
+  fakeMap = makeMap();
+});
+
+function mount(props) {
+  const view = render(<FitBoundsController {...props} />);
+  return {
+    ...view,
+    update: (next) => view.rerender(<FitBoundsController {...props} {...next} />),
+  };
+}
+
+const POINTS = [[54, -3], [55, -2]];
+const TARGET = { key: 'a', points: POINTS };
+
+describe('FitBoundsController', () => {
+  it('fits the points once per key with the default padding and the zoom-12 cap, stamping first', () => {
+    const order = [];
+    const onProgrammaticMove = vi.fn(() => order.push('stamp'));
+    fakeMap.fitBounds.mockImplementation(() => order.push('fit'));
+    const { update } = mount({ target: TARGET, onProgrammaticMove });
+
+    expect(order).toEqual(['stamp', 'fit']);
+    expect(fakeMap.invalidateSize).toHaveBeenCalledWith({ animate: false });
+    const [bounds, options] = fakeMap.fitBounds.mock.calls[0];
+    expect(bounds.getSouth()).toBe(54);
+    expect(bounds.getEast()).toBe(-2);
+    expect(options).toEqual({ padding: [60, 60], maxZoom: 12, animate: true });
+    update({ target: { ...TARGET } });
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+    update({ target: { key: 'b', points: POINTS } });
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing without points, or while inactive, and fits once active', () => {
+    const { update } = mount({ target: null });
+    update({ target: { key: 'a', points: [] } });
+    expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+
+    update({ target: TARGET, active: false });
+    expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+    update({ target: TARGET, active: true });
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it('pads the right edge by the docked place panel while it is open', () => {
+    mount({ target: TARGET, placePanelOpen: true });
+
+    const options = fakeMap.fitBounds.mock.calls[0][1];
+    expect(options.paddingTopLeft).toEqual([60, 60]);
+    expect(options.paddingBottomRight[0]).toBeGreaterThan(60);
+    expect(options.maxZoom).toBe(12);
+    expect(options.animate).toBe(true);
+  });
+
+  it('uses a door-supplied frame, adding the panel inset to its right padding', () => {
+    const target = {
+      key: 'home', points: POINTS, maxZoom: 11, paddingTopLeft: [80, 90], paddingBottomRight: [80, 90],
+    };
+    mount({ target });
+    expect(fakeMap.fitBounds.mock.calls[0][1]).toEqual({
+      paddingTopLeft: [80, 90], paddingBottomRight: [80, 90], maxZoom: 11, animate: true,
+    });
+
+    fakeMap = makeMap();
+    mount({ target, placePanelOpen: true });
+    const options = fakeMap.fitBounds.mock.calls[0][1];
+    expect(options.paddingBottomRight[0]).toBeGreaterThan(80);
+    expect(options.paddingBottomRight[1]).toBe(90);
+  });
+
+  it('holds on a 0x0 container, fits on Leaflet resize, and removes its listener on unmount', () => {
+    fakeMap.box.clientWidth = 0;
+    fakeMap.box.clientHeight = 0;
+    const { unmount } = mount({ target: TARGET });
+    expect(fakeMap.once).toHaveBeenCalledWith('resize', expect.any(Function));
+    expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+
+    fakeMap.box.clientWidth = 1000;
+    fakeMap.box.clientHeight = 600;
+    act(() => fakeMap.fire('resize'));
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(fakeMap.off).toHaveBeenCalledWith('resize', expect.any(Function));
+  });
+
+  it('holds on a 0x0 container without crashing when the map cannot listen', () => {
+    fakeMap.once = undefined;
+    fakeMap.box.clientWidth = 0;
+    fakeMap.box.clientHeight = 0;
+
+    expect(() => mount({ target: TARGET })).not.toThrow();
+    expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+  });
+});

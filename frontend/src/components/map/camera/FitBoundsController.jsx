@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+import L from 'leaflet';
+import { useMap } from 'react-leaflet';
+import { panelFitPadding } from '../../../utils/mapCallout.js';
+import { containerIsUnsized, holdUntilResize, panelPx } from './cameraGeometry.js';
+
+/**
+ * Fits the map to a region's locations when handed off from a Plan-tab bet card.
+ * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps.
+ */
+export default function FitBoundsController({
+  target, active = true, onProgrammaticMove = undefined, placePanelOpen = false,
+}) {
+  const map = useMap();
+  const appliedKey = useRef(null);
+  // Bumped by Leaflet's own `resize` while a fit is held at 0x0 (see `HeatBoundsController`'s `sizeTick`).
+  const [sizeTick, setSizeTick] = useState(0);
+  useEffect(() => {
+    // `active` is `panelShown`. A fit on a hidden pane reads Leaflet's cached 0x0 size, whose zoom is NaN,
+    // then Infinity, then clamped to `maxZoom` (12): the door landed zoomed right in. So hold the target
+    // until the pane shows, and re-measure right before fitting. `invalidateSize` may pan from the stale
+    // size; harmless, the absolute fit that follows overrides it.
+    if (!active || !target?.points?.length || target.key === appliedKey.current) return undefined;
+    // `active` (`panelShown`) starts true and falls only on the pane's first ResizeObserver tick, so a pane
+    // mounted behind `hidden` (the reader closed the view before the lazy chunk landed) is "active" at 0x0 for
+    // a moment. Hold, leaving `appliedKey` alone, and wake on Leaflet's `resize` once the box is real.
+    if (containerIsUnsized(map)) return holdUntilResize(map, setSizeTick);
+    appliedKey.current = target.key;
+    onProgrammaticMove?.();
+    map.invalidateSize?.({ animate: false });
+    // A door that frames two points (home and its best place) brings its own insets and a lower zoom cap, so two
+    // close points do not crop in and neither sits under the callout, the header or the phone's peek sheet.
+    const rightInset = panelPx(map, placePanelOpen);
+    const options = target.paddingTopLeft
+      ? {
+        paddingTopLeft: target.paddingTopLeft,
+        paddingBottomRight: [target.paddingBottomRight[0] + rightInset, target.paddingBottomRight[1]],
+        maxZoom: target.maxZoom,
+        animate: true,
+      }
+      : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate: true };
+    map.fitBounds(L.latLngBounds(target.points), options);
+    return undefined;
+    // Only re-fit when the handoff key changes (or the pane shows), not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.key, active, sizeTick]);
+  return null;
+}
+
+FitBoundsController.propTypes = {
+  placePanelOpen: PropTypes.bool,
+  target: PropTypes.shape({
+    points: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
+    key: PropTypes.string,
+    maxZoom: PropTypes.number,
+    paddingTopLeft: PropTypes.arrayOf(PropTypes.number),
+    paddingBottomRight: PropTypes.arrayOf(PropTypes.number),
+  }),
+  active: PropTypes.bool,
+  onProgrammaticMove: PropTypes.func,
+};

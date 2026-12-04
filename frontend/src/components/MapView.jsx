@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Suspense, lazy } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
-import { MapContainer, TileLayer, Polyline, useMap } from 'react-leaflet';
-import L from 'leaflet';
+import { MapContainer, TileLayer, Polyline } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
@@ -104,7 +103,7 @@ import {
 } from '../utils/regionsJump.js';
 import { landingRows, landingHeader, betterNextWindow } from '../utils/mapLanding.js';
 import {
-  NIGHT_RETRY_LINE, isCoastalTidalLocation, panelFitPadding, placePanelNarrow, placePanelWidth,
+  NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
 import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
 import { bestReachLine } from './WindowFirstHeatStrip.jsx';
@@ -131,6 +130,13 @@ import AttributionToggle from './map/AttributionToggle.jsx';
 import ZoomTracker from './map/controllers/ZoomTracker.jsx';
 import ZoomControlPositioner from './map/controllers/ZoomControlPositioner.jsx';
 import BoundsTracker from './map/controllers/BoundsTracker.jsx';
+import HeatBoundsController from './map/camera/HeatBoundsController.jsx';
+import FlyToController from './map/camera/FlyToController.jsx';
+import FitBoundsController from './map/camera/FitBoundsController.jsx';
+import {
+  destinationPoint, HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding, lineKmForZoom,
+} from './map/camera/cameraGeometry.js';
+import { useMapCamera } from '../hooks/useMapCamera.js';
 import SheetDismissOnMapTouch from './map/controllers/SheetDismissOnMapTouch.jsx';
 import TideUpsellDismissOnMapMove from './map/controllers/TideUpsellDismissOnMapMove.jsx';
 import MapBackgroundClickController from './map/controllers/MapBackgroundClickController.jsx';
@@ -211,131 +217,6 @@ const MapLabels = lazy(() => import('./map/MapLabels.jsx'));
  */
 
 /**
- * How much of the map's right edge the docked place panel covers while it is open, for the camera fits to pad by
- * (map-place-panel-plan.md section 6 #8): the panel's width on this map, or 0 with none open.
- *
- * @param {object} map the Leaflet map
- * @param {boolean} open whether the panel is open
- * @returns {number} px
- */
-function panelPx(map, open) {
-  if (!open) return 0;
-  const size = map?.getSize?.();
-  return size?.x > 0 ? placePanelWidth(size.x) : 0;
-}
-
-/** Baseline marker: the map was constructed inside a hidden (0x0) pane, so its opening fit is not trusted. */
-const OPENED_UNSIZED = Symbol('opened-unsized');
-
-/**
- * Fits the map to a bounds box, once per nonce, WITHOUT animating.
- *
- * <p>⚠️ `{animate: false}` is the bundle's own trap and it is not a preference. A heavy field
- * paint in the same frame as an animated `fitBounds` forces layout mid-transition and strands
- * Leaflet at the old view — so the toolbar's labels would change while the map never moved. A jump
- * is honest; a silent no-op is not.
- *
- * <p>Separate from `FitBoundsController` rather than a flag on it: that one answers a Plan-tab
- * handoff, animates deliberately, and caps the zoom at 12 so a one-location region does not slam to
- * street level. This one answers a framing control, where an animation is the defect and a cap
- * would stop "My area" actually showing your area.
- *
- * <p>`padding` defaults to the area/whole-catalogue segment's own `[28, 28]` — unchanged from
- * before this prop existed. The Regions jump list (map-tab-v2-plan.md §3 P11) passes `[40, 40]`
- * instead, matching the design bundle's own `jumpTo` (`docs/design/map-tab-v2/map-tab-v2.js`), which
- * pads a region's own, generally tighter box more generously than the wider area/catalogue box needs.
- */
-function HeatBoundsController({
-  bounds, nonce, padding = [28, 28], onProgrammaticMove = undefined, active = true, fallbackBounds = null,
-  placePanelOpen = false,
-}) {
-  const map = useMap();
-  /**
-   * The framing already applied, as a value rather than a "have I run yet" boolean.
-   *
-   * <p>Two things follow, and both were review findings. A `useRef(false)` armed flag is NOT
-   * StrictMode-safe — dev double-invokes the effect and the ref survives, so the second run fires
-   * the very camera move the guard exists to skip. And keying on the nonce alone made the opening
-   * framing depend on a race: `heat.areaBounds` is null until the briefing and the reach matrix have
-   * both landed, so a reader who opened the Map tab first got the whole-of-Britain box for the rest
-   * of the session, with the only correction hidden behind a segment that is itself absent without a
-   * home. Comparing the applied VALUE fixes both: the first run records what `MapContainer` already
-   * opened on, and any later change — the area arriving, or a segment press bumping the nonce —
-   * re-frames exactly once.
-   */
-  const applied = useRef(null);
-  const key = `${nonce}|${JSON.stringify(bounds)}`;
-  /**
-   * Bumped by Leaflet's own `resize` while a fit is held at 0x0, so the effect re-runs without relying on the
-   * pane's ResizeObserver flipping `active` (a browser may skip that initial 0x0 observation).
-   */
-  const [sizeTick, setSizeTick] = useState(0);
-  useEffect(() => {
-    if (applied.current === null) {
-      // MapContainer fitted its opening bounds at construction against whatever box Leaflet measured then.
-      // Built inside a hidden panel that box was 0x0 and the fit clamped to maxZoom: never adopt it as the
-      // baseline, so the current key replays once the pane is shown.
-      const opened = map?.getSize?.();
-      if (!opened || opened.x > 0 || opened.y > 0) {
-        applied.current = key;
-        return undefined;
-      }
-      applied.current = OPENED_UNSIZED;
-    }
-    if (applied.current === key) return undefined;
-    // Hidden pane: Leaflet holds a cached 0x0 size, so a fit now would clamp to the map's maxZoom. Leave
-    // `applied` alone so the change replays once `active` turns true.
-    if (!active) return undefined;
-    // `panelShown` starts true and only falls on the pane's first ResizeObserver tick, so read the box too.
-    // Never make a view move (fit, fly, zoom) on a 0x0 container: Leaflet computes NaN and clamps or throws.
-    const box = map?.getContainer?.();
-    if (box && box.clientWidth === 0 && box.clientHeight === 0) {
-      // Hold, and wake on Leaflet's `resize`, which `invalidateSize` fires once the box really changes.
-      if (typeof map?.once !== 'function') return undefined;
-      const wake = () => setSizeTick((n) => n + 1);
-      map.once('resize', wake);
-      return () => map.off?.('resize', wake);
-    }
-    const wasUnsized = applied.current === OPENED_UNSIZED;
-    applied.current = key;
-    if (typeof map?.fitBounds !== 'function') return undefined;
-    if (!bounds) {
-      // No heat field, but the map was built unsized and sits at maxZoom: refit to the catalogue box
-      // MapContainer itself was given.
-      if (wasUnsized && fallbackBounds) {
-        onProgrammaticMove?.();
-        map.invalidateSize?.({ animate: false });
-        map.fitBounds(fallbackBounds, { ...panelFitPadding([60, 60], panelPx(map, placePanelOpen)), animate: false });
-      }
-      return undefined;
-    }
-    // A programmatic move: the tide upsell's map-move close must not read its zoom as a hand's.
-    onProgrammaticMove?.();
-    // Re-measure first (see `FitBoundsController`); the optional call keeps size-less test maps working.
-    map.invalidateSize?.({ animate: false });
-    map.fitBounds(bounds, { ...panelFitPadding(padding, panelPx(map, placePanelOpen)), animate: false });
-    return undefined;
-    // Keyed on the composed value, not on the bounds ARRAY identity, which is rebuilt on every poll.
-    // `padding` is deliberately NOT a dependency either: it always changes in lockstep with `bounds`
-    // (both are derived from the SAME `jumpFitOverride` presence one level up), so the closure read
-    // here is never stale at the moment `key` actually changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, active, sizeTick]);
-  return null;
-}
-
-HeatBoundsController.propTypes = {
-  bounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
-  nonce: PropTypes.number,
-  padding: PropTypes.arrayOf(PropTypes.number),
-  onProgrammaticMove: PropTypes.func,
-  placePanelOpen: PropTypes.bool,
-  active: PropTypes.bool,
-  fallbackBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
-};
-
-
-/**
  * One empty point array, shared.
  *
  * <p>A fresh `[]` per render would change `MapHeatLayer`'s `points` identity, which is a dependency
@@ -395,8 +276,6 @@ const NO_HOT_TOPICS = [];
  */
 const TIDE_TOPIC_TYPES = ['SPRING_TIDE', 'KING_TIDE'];
 const NO_LOCKED_TOPIC_TYPES = [];
-/** A Leaflet move this close after the camera's own move is the camera's, not a hand (the upsell's map-move close). */
-const TIDE_UPSELL_OWN_MOVE_MS = 1500;
 /** How long a topic announcement stays in the status region before it is cleared (one-shot). */
 const TOPIC_ANNOUNCE_MS = 6000;
 /**
@@ -587,28 +466,6 @@ const SUNSET_LINE_COLOUR  = '#a855f7';
 const REFERENCE_LAYER_MIN_ZOOM = 11.8;
 
 /**
- * Maps Leaflet zoom level to azimuth line length in km.
- * Zoomed out (zoom 7-8) → long lines; zoomed in (zoom 13+) → short lines.
- */
-const ZOOM_TO_LINE_KM = {
-  7: 200, 8: 150, 9: 100, 10: 70, 11: 40, 12: 20, 13: 10, 14: 5,
-};
-
-function lineKmForZoom(zoom) {
-  const keys = Object.keys(ZOOM_TO_LINE_KM).map(Number).sort((a, b) => a - b);
-  if (zoom <= keys[0]) return ZOOM_TO_LINE_KM[keys[0]];
-  if (zoom >= keys[keys.length - 1]) return ZOOM_TO_LINE_KM[keys[keys.length - 1]];
-
-  // Interpolate between two zoom levels
-  const z = Math.floor(zoom);
-  const nextZ = z + 1;
-  if (!ZOOM_TO_LINE_KM[z] || !ZOOM_TO_LINE_KM[nextZ]) return 50;
-
-  const frac = zoom - z;
-  return ZOOM_TO_LINE_KM[z] + (ZOOM_TO_LINE_KM[nextZ] - ZOOM_TO_LINE_KM[z]) * frac;
-}
-
-/**
  * The Tide peek button's value: the wave and the state word stay whole; only the trailing "· N dim" clause may
  * ellipsise when the 390px row is tight (C2 review), never the word that says what the tide is doing.
  *
@@ -632,185 +489,6 @@ TideButtonValue.propTypes = {
   summary: PropTypes.string,
 };
 
-/**
- * Whether Leaflet's container has no box right now (a pane mounted or kept behind the `hidden` attribute). Any view
- * move made against it computes NaN or Infinity and clamps to the map's cap: the door landed zoomed right in.
- * `panelShown` cannot say this on its own, because it starts true and only falls on the pane's first
- * ResizeObserver tick; a size-less test map (no `clientWidth`) reads as sized.
- *
- * @param {object} map the Leaflet map
- * @returns {boolean}
- */
-function containerIsUnsized(map) {
-  const box = map?.getContainer?.();
-  return Boolean(box && box.clientWidth === 0 && box.clientHeight === 0);
-}
-
-/** The zoom cap of a window door's home-and-place frame: two close points must not crop in to street level. */
-const HOME_AND_PLACE_MAX_ZOOM = 11;
-
-/**
- * The insets of a window door's home-and-place frame, so neither point sits under the top header, the callout or the
- * phone's resting peek sheet (74px, `--psh`).
- *
- * @param {boolean} isMobile the phone layout
- * @returns {{paddingTopLeft: number[], paddingBottomRight: number[]}}
- */
-function homeAndPlacePadding(isMobile) {
-  return isMobile
-    ? { paddingTopLeft: [48, 90], paddingBottomRight: [48, 150] }
-    : { paddingTopLeft: [80, 90], paddingBottomRight: [80, 90] };
-}
-
-/**
- * Programmatically flies the map to a target lat/lon when `target` changes.
- *
- * <p>`active` is the shell showing this pane (`panelShown`): the pane is only hidden between visits, so
- * Leaflet keeps a cached 0x0 size and a move made now computes against it. A target set while hidden is
- * held and flies once, on becoming active. `invalidateSize` may pan from that stale size; harmless, the
- * absolute fly that follows overrides it.
- */
-function FlyToController({
-  target, active = true, onProgrammaticMove = undefined, placePanelOpen = false, onFlightChange = undefined,
-}) {
-  const map = useMap();
-  const applied = useRef(null);
-  // Bumped by Leaflet's own `resize` while a fly is held at 0x0 (see `HeatBoundsController`'s `sizeTick`).
-  const [sizeTick, setSizeTick] = useState(0);
-  useEffect(() => {
-    if (!active || !target || applied.current === target) return undefined;
-    // Held, not spent: `applied` is left alone so the fly replays once the box is real.
-    if (containerIsUnsized(map)) {
-      if (typeof map.once !== 'function') return undefined;
-      const wake = () => setSizeTick((n) => n + 1);
-      map.once('resize', wake);
-      return () => map.off?.('resize', wake);
-    }
-    applied.current = target;
-    onProgrammaticMove?.();
-    map.invalidateSize?.({ animate: false });
-    const zoom = Math.max(map.getZoom(), 11);
-    let destination = [target.lat, target.lon];
-    // With the docked place panel up, "centred" would put the place at (or under) its edge on a modest map: fly so the
-    // place lands at the centre of what the panel leaves clear, i.e. aim half the panel's width to its right.
-    if (placePanelOpen && typeof map.project === 'function' && typeof map.unproject === 'function'
-      && map.getSize?.()?.x > 0) {
-      const pixel = map.project(destination, zoom);
-      destination = map.unproject([pixel.x + placePanelWidth(map.getSize().x) / 2, pixel.y], zoom);
-    }
-    // The panel's own pan waits while this fly moves the camera, and runs after its `moveend` if it is still needed.
-    if (onFlightChange) {
-      onFlightChange(true);
-      if (typeof map.once === 'function') map.once('moveend', () => onFlightChange(false));
-      else onFlightChange(false);
-    }
-    map.flyTo(destination, zoom);
-    return undefined;
-    // `onProgrammaticMove` is a fresh closure each render; the applied ref is the once-only guard.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, map, active, sizeTick]);
-  return null;
-}
-
-FlyToController.propTypes = {
-  target: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),
-  active: PropTypes.bool,
-  onProgrammaticMove: PropTypes.func,
-  placePanelOpen: PropTypes.bool,
-  onFlightChange: PropTypes.func,
-};
-
-/**
- * Fits the map to a region's locations when handed off from a Plan-tab bet card.
- * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps.
- */
-function FitBoundsController({
-  target, active = true, onProgrammaticMove = undefined, placePanelOpen = false,
-}) {
-  const map = useMap();
-  const appliedKey = useRef(null);
-  // Bumped by Leaflet's own `resize` while a fit is held at 0x0 (see `HeatBoundsController`'s `sizeTick`).
-  const [sizeTick, setSizeTick] = useState(0);
-  useEffect(() => {
-    // `active` is `panelShown`. A fit on a hidden pane reads Leaflet's cached 0x0 size, whose zoom is NaN,
-    // then Infinity, then clamped to `maxZoom` (12): the door landed zoomed right in. So hold the target
-    // until the pane shows, and re-measure right before fitting. `invalidateSize` may pan from the stale
-    // size; harmless, the absolute fit that follows overrides it.
-    if (!active || !target?.points?.length || target.key === appliedKey.current) return undefined;
-    // `active` (`panelShown`) starts true and falls only on the pane's first ResizeObserver tick, so a pane
-    // mounted behind `hidden` (the reader closed the view before the lazy chunk landed) is "active" at 0x0 for
-    // a moment. Hold, leaving `appliedKey` alone, and wake on Leaflet's `resize` once the box is real.
-    if (containerIsUnsized(map)) {
-      if (typeof map.once !== 'function') return undefined;
-      const wake = () => setSizeTick((n) => n + 1);
-      map.once('resize', wake);
-      return () => map.off?.('resize', wake);
-    }
-    appliedKey.current = target.key;
-    onProgrammaticMove?.();
-    map.invalidateSize?.({ animate: false });
-    // A door that frames two points (home and its best place) brings its own insets and a lower zoom cap, so two
-    // close points do not crop in and neither sits under the callout, the header or the phone's peek sheet.
-    const rightInset = panelPx(map, placePanelOpen);
-    const options = target.paddingTopLeft
-      ? {
-        paddingTopLeft: target.paddingTopLeft,
-        paddingBottomRight: [target.paddingBottomRight[0] + rightInset, target.paddingBottomRight[1]],
-        maxZoom: target.maxZoom,
-        animate: true,
-      }
-      : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate: true };
-    map.fitBounds(L.latLngBounds(target.points), options);
-    return undefined;
-    // Only re-fit when the handoff key changes (or the pane shows), not on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target?.key, active, sizeTick]);
-  return null;
-}
-
-FitBoundsController.propTypes = {
-  placePanelOpen: PropTypes.bool,
-  target: PropTypes.shape({
-    points: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
-    key: PropTypes.string,
-    maxZoom: PropTypes.number,
-    paddingTopLeft: PropTypes.arrayOf(PropTypes.number),
-    paddingBottomRight: PropTypes.arrayOf(PropTypes.number),
-  }),
-  active: PropTypes.bool,
-  onProgrammaticMove: PropTypes.func,
-};
-
-/**
- * Calculates a destination lat/lon given a start point, bearing and distance.
- * Uses the spherical law of cosines (accurate enough for distances under 500km).
- *
- * @param {number} lat - Start latitude in decimal degrees.
- * @param {number} lon - Start longitude in decimal degrees.
- * @param {number} bearingDeg - Bearing in degrees clockwise from North.
- * @param {number} distanceKm - Distance in kilometres.
- * @returns {[number, number]} [lat, lon] of the destination point.
- */
-function destinationPoint(lat, lon, bearingDeg, distanceKm) {
-  const R = 6371;
-  const d = distanceKm / R;
-  const bearing = (bearingDeg * Math.PI) / 180;
-  const lat1 = (lat * Math.PI) / 180;
-  const lon1 = (lon * Math.PI) / 180;
-
-  const lat2 = Math.asin(
-    Math.sin(lat1) * Math.cos(d) +
-    Math.cos(lat1) * Math.sin(d) * Math.cos(bearing),
-  );
-  const lon2 =
-    lon1 +
-    Math.atan2(
-      Math.sin(bearing) * Math.sin(d) * Math.cos(lat1),
-      Math.cos(d) - Math.sin(lat1) * Math.sin(lat2),
-    );
-
-  return [lat2 * (180 / Math.PI), lon2 * (180 / Math.PI)];
-}
 
 /**
  * Map view showing all locations as a score field with label chips for a given date.
@@ -1249,7 +927,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * open on the whole of Britain.
    */
   const [heatArea, setHeatArea] = useState(true);
-  const [heatFitNonce, setHeatFitNonce] = useState(0);
+  const {
+    flyTarget, setFlyTarget, fitBoundsTarget, setFitBoundsTarget, heatFitNonce, bumpHeatFit,
+    nextJumpFitNonce, flyInFlightRef, setFlyInFlight, ownCameraMoveRef, stampOwnCameraMove,
+  } = useMapCamera();
   /**
    * The scope segment of a SHAPED body (sub-regions S5a-2): which frame the camera was last asked for, 'picks'
    * (the allowed places' box) or 'all' (the roster's). Null until the reader presses it, so the camera opens on
@@ -1307,17 +988,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * changed on their behalf.
    */
   const [jumpFitOverride, setJumpFitOverride] = useState(null);
-  /** Monotonic source for {@code jumpFitOverride.nonce} — a ref, not state, since bumping it is
-   *  always paired with a `setJumpFitOverride` call that already triggers the re-render. */
-  const jumpFitSeq = useRef(0);
   /**
    * This pane's own root, read by {@link handleMapPaneKeyDown} alone — see that function's ⚠️ for
    * why "is the open modal one of MINE" has to be answered by containment rather than by a flag.
    */
   const mapPaneRef = useRef(null);
-  // True while a door's fly-to moves the camera: the docked place panel's pan waits for it (it would fight the fly).
-  const flyInFlightRef = useRef(false);
-  const setFlyInFlight = useCallback((flying) => { flyInFlightRef.current = flying; }, []);
   const hasPane = Boolean(date) && locations.length > 0;
   const {
     tideStripHeight, setTideStripHeight, topicStripHeight, setTopicStripHeight,
@@ -1369,13 +1044,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * (writes it) and the peek sheet's map-touch listener (reads it) — see `SheetDismissOnMapTouch`.
    */
   const askMoveClockRef = useRef(0);
-  /**
-   * The end of the map's own fly-to / fit-bounds move (a {@code Date.now()} stamp), written in a layout
-   * effect BEFORE the controllers' passive effects move the camera; read by the tide upsell's map-move
-   * close so a programmatic zoom is not mistaken for a hand.
-   */
-  const ownCameraMoveRef = useRef(0);
-  const tideUpsellMoveClocks = useMemo(() => [askMoveClockRef, ownCameraMoveRef], []);
+  const tideUpsellMoveClocks = useMemo(() => [askMoveClockRef, ownCameraMoveRef], [ownCameraMoveRef]);
   /** The tide upsell popover's root (the outside-press root), and the element focus returns to when it closes. */
   const tideUpsellRootRef = useRef(null);
   const tideUpsellOpenerRef = useRef(null);
@@ -1703,8 +1372,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // derived from it too.
   const [astroConditionsByDate, setAstroConditionsByDate] = useState(new Map());
   const [auroraResultsByDate, setAuroraResultsByDate] = useState(new Map());
-  const [flyTarget, setFlyTarget] = useState(null);
-  const [fitBoundsTarget, setFitBoundsTarget] = useState(null);
   // Aurora is available when the user is ADMIN/PRO and either the live alert is active or this map's
   // list of stored aurora nights is non-empty. The list names every night that held a real
   // (non-simulated) stored result when this map asked, and is asked for once, when this map mounts
@@ -4555,12 +4222,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (isMobile) setOpenMapMenu((cur) => (cur === 'tideUpsell' ? null : cur));
   }, [isMobile]);
-  // The map's own fly-to and fit-bounds are programmatic moves: each camera controller stamps right before it
-  // moves (a move held while the pane is hidden fires later, so stamping when the target is set would expire
-  // first), so the upsell's map-move close can tell their zoom from a hand's.
-  function stampOwnCameraMove() {
-    ownCameraMoveRef.current = Date.now() + TIDE_UPSELL_OWN_MOVE_MS;
-  }
 
   /**
    * The teaser went away (a window change, no coast in view, or the strip unmounting): an open upsell goes
@@ -5969,7 +5630,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setJumpFitOverride(null);
     setPicksView(null);
     setHeatArea(true);
-    setHeatFitNonce((n) => n + 1);
+    bumpHeatFit();
   }
   /**
    * The breadcrumb's `clear` for the door's TEMPORARY lenses (overlay convergence C1): the named
@@ -6151,10 +5812,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setHeatArea(false);
       restoreArea = true;
     }
-    jumpFitSeq.current += 1;
     setJumpFitOverride({
       bounds: latLngBounds(regionSpots, 0.06),
-      nonce: jumpFitSeq.current,
+      nonce: nextJumpFitNonce(),
       restoreArea,
       // The door breadcrumb's region clause (D2, plan-to-map-doors-plan.md §3 D2 task 3, §5
       // rule 3) reads THIS field to answer "is the carried region's jump still the scope in
@@ -6224,7 +5884,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   function clearRegionJump() {
     setJumpFitOverride(null);
     setHeatArea(jumpResetScope);
-    setHeatFitNonce((n) => n + 1);
+    bumpHeatFit();
     setOpenMapMenu(null);
   }
 
@@ -6829,7 +6489,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setJumpFitOverride(null);
       setPicksView(null);
       setHeatArea(false);
-      setHeatFitNonce((n) => n + 1);
+      bumpHeatFit();
     },
     areaLabel: heat?.areaLabel,
     // Sub-regions S5a-2: the shaped body's own scope segment, with at least one pick; camera only.
@@ -6838,7 +6498,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       onSelect: (next) => {
         setJumpFitOverride(null);
         setPicksView(next);
-        setHeatFitNonce((n) => n + 1);
+        bumpHeatFit();
       },
     } : null,
     isAuroraMode,

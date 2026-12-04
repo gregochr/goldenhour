@@ -165,7 +165,7 @@
   },
   "src/components/MapView.jsx": {
     "complexity": {
-      "count": 12
+      "count": 10
     },
     "max-lines": {
       "count": 1
