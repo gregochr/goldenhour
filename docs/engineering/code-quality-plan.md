@@ -23,6 +23,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 4b (3) | `refactor/worldtides-ingestion-methods` | #2071 | 2026-12-04 | WorldTidesIngestionService: the forward fetch and the backfill share `toExtremeEntities`/`unusable`/`maskKey`; both split into call, store and failure steps; `recordFetch` takes the `FetchWindow`; `describeSourceChange`'s guards named. Budget 515 → 504. |
 | 4b (4) | `refactor/location-service-add-update` | #2072 | 2026-12-04 | LocationService: `add` → validation, `TypeSets`, entity builder; `update` → one `apply*` step per field group, `PreviousPosition`, `propagateUpdate`; the valley-floor and tide-point clear/placement checks named. Budget −9 (515 → 506). |
 | 2a | `refactor/mapview-2a-leaf-controllers` | #2073 | 2026-12-04 | Eight Leaflet leaf controllers to `components/map/controllers/`, the filter storage helpers to `utils/mapFilterStorage.js`, `paneIsOffScreen` to `utils/paneIsOffScreen.js`; one test file per new file. MapView.jsx 9,348 → 8,898 lines. Suppressions sum 483 → 483 (MapView.jsx row unchanged: none of the moved code carried a suppression). |
+| 4b (5) | `refactor/ask-answer-validator-steps` | #2074 | 2026-12-04 | `AskAnswerValidator.validate` split into named steps (cleanText, noneWhileOffered, unanswerable, turnedDownExit, nothingSurvivesExit, leadMismatch); the 8-parameter overload becomes 6 with `ReadyContext`; `validPicks` per-pick decision extracted. Budget 515 → 510. FileLength row stays (`clean` is called directly by eleven tests). |
 
 ---
 

@@ -441,11 +441,7 @@
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ask/AskAnswerValidator.java": {
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 2,
-    "ParameterNumber": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ask/AskCompanionLine.java": {
     "CyclomaticComplexity": 1,
