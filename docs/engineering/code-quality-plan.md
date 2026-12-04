@@ -394,3 +394,34 @@ backend warm-up without contention.
 4. `PlaceMatching` moves in 4a PR 1 rather than PR 2, because `LookUpPlaceTool` would otherwise exceed the 500-line
    FileLength threshold and raise the budget; PR 2 keeps the golden-JSON characterisation tests and the
    `rankSpots`/`rankNightSpots` decompositions.
+
+## 8. Phase 5: the Stryker survivors (frontend `src/utils`)
+
+`Stryker Mutation Testing` (`.github/workflows/stryker.yml`) is red on main: nine of its ten shards score under
+their floors (§1.4 has the figures from run 47329031581). The floors are never lowered. The survivors are killed
+with better tests, read from the per-shard survivor inventory (the clear-text reporter output in each shard's job
+log; artifacts are not needed), under these rules:
+
+- **Tests only.** A Phase 5 PR adds or extends suites under `frontend/src/test/`; it never edits `src/utils/`. A
+  mutant that only a source change could kill (dead code, an unreachable branch) is listed in the PR as a
+  candidate for the file's decomposition PR, not fixed here.
+- **Behaviour, not mutants.** Every new assertion is one a reader of the util would recognise as its contract (the
+  standards in `frontend-test-standards.md`): a module table has these entries, a boundary input lands on this
+  side, an absent list yields this shape. No test is named for a mutant, and no test asserts an implementation
+  detail only to make a mutant die.
+- **Equivalent mutants are named, not chased.** `|| []` and `?? []` fallbacks the callers can never reach,
+  optional chains on values the type guarantees, and boundaries no input can sit on are reported with the reason;
+  the shard's margin comes from the real gaps.
+- **One shard, or two small ones, per PR**, cheapest first, and only shards whose files no planned decomposition
+  (§4, §5) touches: a decomposition can add survivors, so the kills come after it. The margin target is at least
+  one point above the floor so a routine change does not re-redden the shard.
+- **Proof before the push**: Stryker run locally on the touched files only (`npx stryker run --mutate <files>
+  --incremental false`, no `STRYKER_BREAK`), the per-file survivor counts before and after in the PR body, and the
+  projected shard score ((killed + the new kills) / the shard's mutant total from the inventory). The weekly run,
+  or a `workflow_dispatch`, is the confirmation; it never blocks the merge.
+- **Order** (kills needed to reach the floor, from the inventory): shard 10 (3), shard 4 (10), shards 1 and 5
+  (33 each), shard 6 (41), shard 7 (63), shard 9 (79; `windowFirstCards.js` is a Phase 3 file, so this shard waits
+  for its decomposition), shard 2 (83; `dialogHistory.js` holds 102), shard 8 (194; `warnings.js` holds 86, which
+  is a PR of its own). Shard 3 passes with 141 survivors; it is worked last and its floor raised when it is.
+- **Done when** every shard passes its floor with the margin, after which each shard's floor is raised to its
+  rounded-down score (the ratchet) in a PR of its own.

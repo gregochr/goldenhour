@@ -1,0 +1,11 @@
+personal=false
+uncacheable=false
+charsUsed=243
+hasWarningFacts=false
+trace=[ToolCall[tool=rank_spots, error=false, chars=243]]
+pairs=[Pair[locationId=7, windowId=2026-10-05_sunset], Pair[locationId=8, windowId=2026-10-05_sunset]]
+events=[]
+listedWindows=[]
+warningIds=[]
+nightsConsulted=[]
+lastCompanion=none

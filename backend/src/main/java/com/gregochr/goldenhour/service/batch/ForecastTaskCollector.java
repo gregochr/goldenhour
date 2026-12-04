@@ -1136,24 +1136,8 @@ public class ForecastTaskCollector {
             return RegionFilteredBatchTasks.empty();
         }
 
-        Set<Long> regionFilter = (regionIds != null && !regionIds.isEmpty())
-                ? new HashSet<>(regionIds) : null;
-
         EvaluationModel model = modelSelectionService.getActiveModel(RunType.BATCH_NEAR_TERM);
-        // Admin region-filtered path does not persist dispositions — the cycle
-        // they belong to is the overnight scheduled batch, not these ad-hoc
-        // admin triggers. The throwaway list keeps the helper signature uniform.
-        List<CandidateDisposition> unusedDispositions = new ArrayList<>();
-        List<ForecastCandidate> candidates =
-                collectForecastCandidates(briefing, unusedDispositions,
-                        NightlyCandidateCollectionStrategy.INSTANCE);
-
-        if (regionFilter != null) {
-            candidates = candidates.stream()
-                    .filter(c -> c.location().getRegion() != null
-                            && regionFilter.contains(c.location().getRegion().getId()))
-                    .toList();
-        }
+        List<ForecastCandidate> candidates = regionFilteredCandidates(briefing, regionIds);
 
         if (candidates.isEmpty()) {
             LOG.warn("[BATCH] No evaluable locations after region filtering");
@@ -1183,67 +1167,131 @@ public class ForecastTaskCollector {
 
         TideExtremeSnapshot tideSnapshot = loadTideSnapshot(candidates);
 
+        RegionPass pass = new RegionPass(model, prefetchedWeather, cloudCache, tideSnapshot,
+                inversionProfiles, stabilityByCell);
         for (ForecastCandidate candidate : candidates) {
-            try {
-                // fetchWeatherAndTriage records this candidate's atmospheric readings itself
-                // (the one seam every caller shares — see its own javadoc), including a slot
-                // this admin path is about to triage, Gate-4-skip, or route away below. A
-                // canopy candidate must reach this call too, exactly like the scheduled loop
-                // (collectScheduledBatches above) — excluding it BEFORE this call, as this
-                // method used to, fetches its weather (the prefetch above already covers it)
-                // and then records nothing for it, while the scheduled loop, which decides the
-                // woodland lane strictly AFTER this same call, does.
-                ForecastPreEvalResult preEval = triageCandidate(candidate, model,
-                        prefetchedWeather, cloudCache, tideSnapshot, inversionProfiles);
-
-                // Canopy sites never belong in the sky lane, and this path has no woodland
-                // bucket to route them to (unlike the scheduled loop's own `woodland` list) —
-                // so a canopy candidate is now recorded (above) and then excluded here, the
-                // same outcome as before, just after the fetch instead of before it. This
-                // exclusion is UNCONDITIONAL — it must not consult `preEval.triaged()` first.
-                // The scheduled loop's own woodland lane ignores the sky triage verdict
-                // entirely (`woodlandTask` is one of the exemptions on its `preEval.triaged()`
-                // check), because a wood wants exactly the overcast, misty conditions sky
-                // triage stands a slot down for; treating a canopy site's own triage verdict
-                // as meaningful here — e.g. by testing `preEval.triaged()` before this check —
-                // would silently make this path agree with the sky triage the scheduled loop
-                // deliberately disregards for the same kind of site.
-                if (candidate.location().isWoodlandOnly()) {
-                    continue;
-                }
-                if (preEval.triaged()) {
-                    continue;
-                }
-                int daysAhead = preEval.daysAhead();
-                ForecastStability stability = gridCellStabilityService.stabilityFor(
-                        candidate.location(), preEval, stabilityByCell);
-                // Region-filtered admin batches only ever use the near-term model
-                // (legacy contract). Pass `model` as both tiers so the policy's
-                // include branch lands with the right model regardless of horizon.
-                EligibilityDecision decision = NightlyEligibilityPolicy.INSTANCE.resolve(
-                        daysAhead, candidate.targetType(), stability, model, model);
-                if (!decision.eligible()) {
-                    continue;
-                }
-                // R4: persist the PENDING row before submission (see the sibling scheduled-flow
-                // call site above for why).
-                Long evalRowId = forecastService.persistPendingEvaluation(preEval);
-                EvaluationTask.Forecast eval = new EvaluationTask.Forecast(
-                        candidate.location(), candidate.date(), candidate.targetType(),
-                        decision.model(), preEval.atmosphericData(),
-                        EvaluationTask.Forecast.PromptKind.SKY, evalRowId);
-                if (preEval.atmosphericData().tide() != null) {
-                    coastal.add(eval);
-                } else {
-                    inland.add(eval);
-                }
-            } catch (Exception e) {
-                LOG.warn("[BATCH] Failed data assembly for {}: {}",
-                        candidate.location().getName(), e.getMessage());
+            EvaluationTask.Forecast eval = admitRegionCandidate(candidate, pass);
+            if (eval == null) {
+                continue;
+            }
+            if (eval.data().tide() != null) {
+                coastal.add(eval);
+            } else {
+                inland.add(eval);
             }
         }
 
         return new RegionFilteredBatchTasks(inland, coastal, prefetch.report());
+    }
+
+    /**
+     * Collects the nightly candidates from the briefing and keeps only those in the given regions.
+     *
+     * @param briefing  the cached briefing
+     * @param regionIds region IDs to keep — null or empty means all regions
+     * @return the region-filtered candidates (possibly empty)
+     */
+    private List<ForecastCandidate> regionFilteredCandidates(DailyBriefingResponse briefing,
+            List<Long> regionIds) {
+        Set<Long> regionFilter = (regionIds != null && !regionIds.isEmpty())
+                ? new HashSet<>(regionIds) : null;
+
+        // Admin region-filtered path does not persist dispositions — the cycle
+        // they belong to is the overnight scheduled batch, not these ad-hoc
+        // admin triggers. The throwaway list keeps the helper signature uniform.
+        List<CandidateDisposition> unusedDispositions = new ArrayList<>();
+        List<ForecastCandidate> candidates =
+                collectForecastCandidates(briefing, unusedDispositions,
+                        NightlyCandidateCollectionStrategy.INSTANCE);
+
+        if (regionFilter != null) {
+            candidates = candidates.stream()
+                    .filter(c -> c.location().getRegion() != null
+                            && regionFilter.contains(c.location().getRegion().getId()))
+                    .toList();
+        }
+        return candidates;
+    }
+
+    /**
+     * The region-filtered pass's shared inputs, built once per collection.
+     *
+     * @param model             the near-term model used for every task
+     * @param prefetchedWeather the pre-fetched weather
+     * @param cloudCache        the cloud-point cache, or {@code null} when its pre-fetch failed
+     * @param tideSnapshot      the tide snapshot, or {@code null} when its load failed
+     * @param inversionProfiles the pre-fetched inversion profiles
+     * @param stabilityByCell   the per-grid-cell stability memo, filled as candidates are admitted
+     */
+    private record RegionPass(EvaluationModel model,
+            Map<String, WeatherExtractionResult> prefetchedWeather, CloudPointCache cloudCache,
+            TideExtremeSnapshot tideSnapshot, Map<Long, InversionProfile> inversionProfiles,
+            Map<String, GridCellStabilityResult> stabilityByCell) {
+    }
+
+    /**
+     * Triages one candidate on the admin region-filtered path and builds its sky task.
+     *
+     * @param candidate the candidate to admit
+     * @param pass      the pass's shared inputs
+     * @return the sky task, or {@code null} when the candidate is excluded, triaged out, ineligible
+     *         or fails data assembly
+     */
+    private EvaluationTask.Forecast admitRegionCandidate(ForecastCandidate candidate, RegionPass pass) {
+        try {
+            // fetchWeatherAndTriage records this candidate's atmospheric readings itself
+            // (the one seam every caller shares — see its own javadoc), including a slot
+            // this admin path is about to triage, Gate-4-skip, or route away below. A
+            // canopy candidate must reach this call too, exactly like the scheduled loop
+            // (collectScheduledBatches above) — excluding it BEFORE this call, as this
+            // method used to, fetches its weather (the prefetch above already covers it)
+            // and then records nothing for it, while the scheduled loop, which decides the
+            // woodland lane strictly AFTER this same call, does.
+            ForecastPreEvalResult preEval = triageCandidate(candidate, pass.model(),
+                    pass.prefetchedWeather(), pass.cloudCache(), pass.tideSnapshot(), pass.inversionProfiles());
+
+            // Canopy sites never belong in the sky lane, and this path has no woodland
+            // bucket to route them to (unlike the scheduled loop's own `woodland` list) —
+            // so a canopy candidate is now recorded (above) and then excluded here, the
+            // same outcome as before, just after the fetch instead of before it. This
+            // exclusion is UNCONDITIONAL — it must not consult `preEval.triaged()` first.
+            // The scheduled loop's own woodland lane ignores the sky triage verdict
+            // entirely (`woodlandTask` is one of the exemptions on its `preEval.triaged()`
+            // check), because a wood wants exactly the overcast, misty conditions sky
+            // triage stands a slot down for; treating a canopy site's own triage verdict
+            // as meaningful here — e.g. by testing `preEval.triaged()` before this check —
+            // would silently make this path agree with the sky triage the scheduled loop
+            // deliberately disregards for the same kind of site.
+            if (candidate.location().isWoodlandOnly()) {
+                return null;
+            }
+            if (preEval.triaged()) {
+                return null;
+            }
+            int daysAhead = preEval.daysAhead();
+            ForecastStability stability = gridCellStabilityService.stabilityFor(
+                    candidate.location(), preEval, pass.stabilityByCell());
+            // Region-filtered admin batches only ever use the near-term model
+            // (legacy contract). Pass `model` as both tiers so the policy's
+            // include branch lands with the right model regardless of horizon.
+            EligibilityDecision decision = NightlyEligibilityPolicy.INSTANCE.resolve(
+                    daysAhead, candidate.targetType(), stability, pass.model(), pass.model());
+            if (!decision.eligible()) {
+                return null;
+            }
+            // R4: persist the PENDING row before submission (see the sibling scheduled-flow
+            // call site above for why).
+            Long evalRowId = forecastService.persistPendingEvaluation(preEval);
+            EvaluationTask.Forecast eval = new EvaluationTask.Forecast(
+                    candidate.location(), candidate.date(), candidate.targetType(),
+                    decision.model(), preEval.atmosphericData(),
+                    EvaluationTask.Forecast.PromptKind.SKY, evalRowId);
+            return eval;
+        } catch (Exception e) {
+            LOG.warn("[BATCH] Failed data assembly for {}: {}",
+                    candidate.location().getName(), e.getMessage());
+            return null;
+        }
     }
 
     /**
