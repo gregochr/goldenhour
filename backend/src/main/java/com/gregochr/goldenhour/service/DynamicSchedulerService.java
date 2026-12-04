@@ -20,7 +20,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.support.CronExpression;
-import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -28,10 +27,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.DateTimeException;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -56,12 +52,6 @@ public class DynamicSchedulerService {
     /** Minimum allowed fixed delay to prevent accidental tight loops. */
     private static final long MIN_FIXED_DELAY_MS = 10_000;
 
-    /**
-     * The zone a cron is evaluated in when the row names none, pinned so behaviour never depends on
-     * the JVM default.
-     */
-    private static final ZoneOffset DEFAULT_SCHEDULE_ZONE = ZoneOffset.UTC;
-
     /** The latest UK wall-clock time a fire counts as "later today" for {@link #firesLaterTodayUk}. */
     private static final java.time.LocalTime LAST_RELIABLE_FIRE = java.time.LocalTime.of(23, 59);
 
@@ -76,9 +66,6 @@ public class DynamicSchedulerService {
 
     /** The one named zone a cron may be evaluated in besides UTC. */
     public static final String UK_ZONE_ID = "Europe/London";
-
-    /** Longest offset a solar job may use, in minutes before the event. */
-    private static final int MAX_SOLAR_OFFSET_MINUTES = 720;
 
     /** Longest fire-log summary stored; the column is {@code VARCHAR(200)}. */
     static final int MAX_SUMMARY_LENGTH = 200;
@@ -101,7 +88,8 @@ public class DynamicSchedulerService {
     private final AuroraProperties auroraProperties;
     private final WarningsProperties warningsProperties;
     private final CiSpendProperties ciSpendProperties;
-    private final SolarTriggerFactory solarTriggers;
+    private final ScheduleFires fires;
+    private final ScheduleInstallers installers;
     private final SolarCatchUpPolicy solarCatchUp;
     private final Clock clock;
 
@@ -187,7 +175,8 @@ public class DynamicSchedulerService {
         this.auroraProperties = auroraProperties;
         this.warningsProperties = warningsProperties;
         this.ciSpendProperties = ciSpendProperties;
-        this.solarTriggers = solarTriggers;
+        this.fires = new ScheduleFires(solarTriggers, clock);
+        this.installers = new ScheduleInstallers(taskScheduler, solarTriggers);
         this.solarCatchUp = solarCatchUp;
         this.clock = clock;
     }
@@ -356,10 +345,36 @@ public class DynamicSchedulerService {
     public SchedulerJobConfigEntity updateSchedule(String jobKey, String cronExpression,
             Long fixedDelayMs, ZoneChange zoneChange) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
+        ScheduleType type = config.getScheduleType();
+        ScheduleInstallers.ScheduleSpec spec = resolveScheduleChange(config, cronExpression, fixedDelayMs, zoneChange);
+        // Build the replacement now, before touching the entity or the live schedule.
+        ScheduleInstallers.Installer replacement = installers.prepare(spec);
 
+        SchedulerJobConfigEntity stored = persistScheduleChange(config, spec, zoneChange != null);
+
+        if (stored.getStatus() == SchedulerJobStatus.ACTIVE) {
+            install(stored, replacement);
+        }
+
+        // jobKey is an admin request path variable and the cron arrives in the request body —
+        // both reach the log verbatim, so neither may carry line breaks into the audit trail.
+        LOG.info("Updated schedule for '{}': type={}, cron={}, delay={}ms, zone={}",
+                LogSanitizer.sanitize(jobKey), type,
+                LogSanitizer.sanitize(stored.getCronExpression()), stored.getFixedDelayMs(),
+                LogSanitizer.sanitize(stored.getTimeZone()));
+        return stored;
+    }
+
+    /**
+     * Applies a requested change to the stored schedule and validates it, writing nothing.
+     *
+     * @return the schedule the job would have after the change
+     */
+    private ScheduleInstallers.ScheduleSpec resolveScheduleChange(SchedulerJobConfigEntity config,
+            String cronExpression, Long fixedDelayMs, ZoneChange zoneChange) {
         ScheduleType type = config.getScheduleType();
         if (type == null) {
-            throw new IllegalArgumentException("Job '" + jobKey + "' has a schedule type this "
+            throw new IllegalArgumentException("Job '" + config.getJobKey() + "' has a schedule type this "
                     + "version does not recognise ('" + config.getScheduleTypeRaw()
                     + "'); its schedule cannot be changed here");
         }
@@ -384,36 +399,32 @@ public class DynamicSchedulerService {
             validateFixedDelay(fixedDelayMs);
             newDelay = fixedDelayMs;
         }
-        // Build the replacement now, before touching the entity or the live schedule.
-        Installer replacement = prepare(jobKey, type, newCron, newDelay, config.getSolarEvent(),
-                config.getSolarOffsetMinutes(), newZone);
+        return ScheduleInstallers.ScheduleSpec.of(config).withSchedule(newCron, newDelay, newZone);
+    }
 
+    /**
+     * Writes a resolved schedule (the zone by its scoped statement when it changed) and marks the schedule changed.
+     *
+     * @return the stored config
+     */
+    private SchedulerJobConfigEntity persistScheduleChange(SchedulerJobConfigEntity config,
+            ScheduleInstallers.ScheduleSpec spec, boolean zoneChanged) {
+        String jobKey = config.getJobKey();
         SchedulerJobConfigEntity stored = config;
-        if (zoneChange != null) {
-            int updated = repository.updateScheduleAndTimeZone(config.getId(), newCron, newDelay, newZone,
-                    Instant.now());
+        if (zoneChanged) {
+            int updated = repository.updateScheduleAndTimeZone(config.getId(), spec.cron(), spec.delay(),
+                    spec.timeZone(), Instant.now());
             if (updated != 1) {
                 throw new IllegalStateException("Job '" + jobKey + "' schedule was not updated");
             }
             stored = repository.findByJobKey(jobKey).orElseThrow();
         } else {
-            config.setCronExpression(newCron);
-            config.setFixedDelayMs(newDelay);
+            config.setCronExpression(spec.cron());
+            config.setFixedDelayMs(spec.delay());
             config.setUpdatedAt(Instant.now());
             repository.save(config);
         }
         markScheduleChanged(jobKey);
-
-        if (stored.getStatus() == SchedulerJobStatus.ACTIVE) {
-            install(stored, replacement);
-        }
-
-        // jobKey is an admin request path variable and the cron arrives in the request body —
-        // both reach the log verbatim, so neither may carry line breaks into the audit trail.
-        LOG.info("Updated schedule for '{}': type={}, cron={}, delay={}ms, zone={}",
-                LogSanitizer.sanitize(jobKey), type,
-                LogSanitizer.sanitize(stored.getCronExpression()), stored.getFixedDelayMs(),
-                LogSanitizer.sanitize(stored.getTimeZone()));
         return stored;
     }
 
@@ -455,7 +466,7 @@ public class DynamicSchedulerService {
         } else if (type == ScheduleType.FIXED_DELAY && delay != null) {
             validateFixedDelay(delay);
         }
-        prepare(jobKey, type, cron, delay, event, offset, timeZone);
+        installers.prepare(new ScheduleInstallers.ScheduleSpec(jobKey, type, cron, delay, event, offset, timeZone));
     }
 
     /**
@@ -514,8 +525,9 @@ public class DynamicSchedulerService {
         }
         // Validates everything (solar fields, the stored cron) and builds the trigger; no side
         // effect on the row or the live schedule has happened yet.
-        Installer replacement = prepare(jobKey, newType, config.getCronExpression(),
-                config.getFixedDelayMs(), newEvent, newOffset, config.getTimeZone());
+        ScheduleInstallers.Installer replacement = installers.prepare(new ScheduleInstallers.ScheduleSpec(jobKey,
+                newType, config.getCronExpression(), config.getFixedDelayMs(), newEvent, newOffset,
+                config.getTimeZone()));
 
         String previousType = config.getScheduleTypeRaw();
         String previousEvent = config.getSolarEventRaw();
@@ -741,7 +753,7 @@ public class DynamicSchedulerService {
      * @throws IllegalArgumentException if the stored zone id is not recognised
      */
     static ZoneId cronZone(SchedulerJobConfigEntity config) {
-        return cronZone(config.getTimeZone());
+        return ScheduleFires.cronZone(config);
     }
 
     /**
@@ -752,15 +764,7 @@ public class DynamicSchedulerService {
      * @throws IllegalArgumentException if the id is not recognised
      */
     static ZoneId cronZone(String timeZone) {
-        if (timeZone == null || timeZone.isBlank()) {
-            return DEFAULT_SCHEDULE_ZONE;
-        }
-        try {
-            return ZoneId.of(timeZone.trim());
-        } catch (DateTimeException e) {
-            throw new IllegalArgumentException(
-                    "unknown time zone '" + LogSanitizer.sanitize(timeZone) + "'", e);
-        }
+        return ScheduleFires.cronZone(timeZone);
     }
 
     /**
@@ -775,46 +779,7 @@ public class DynamicSchedulerService {
      * @return the computed next fire time, or null
      */
     public Instant calculateNextFireTime(SchedulerJobConfigEntity config) {
-        if (config.getStatus() != SchedulerJobStatus.ACTIVE) {
-            return null;
-        }
-
-        ScheduleType type = config.getScheduleType();
-        if (type == ScheduleType.CRON && config.getCronExpression() != null) {
-            try {
-                CronExpression cron = CronExpression.parse(config.getCronExpression());
-                ZonedDateTime next = cron.next(ZonedDateTime.now(clock.withZone(cronZone(config))));
-                return next != null ? next.toInstant() : null;
-            } catch (IllegalArgumentException e) {
-                return null;
-            }
-        }
-
-        if (type == ScheduleType.FIXED_DELAY && config.getFixedDelayMs() != null) {
-            if (config.getLastCompletionTime() != null) {
-                return config.getLastCompletionTime()
-                        .plusMillis(config.getFixedDelayMs());
-            }
-            // Not yet run — next fire is approximately now + initial delay
-            long initialDelay = config.getInitialDelayMs() != null
-                    ? config.getInitialDelayMs() : config.getFixedDelayMs();
-            return clock.instant().plusMillis(initialDelay);
-        }
-
-        if (type == ScheduleType.SOLAR_OFFSET && config.getSolarEvent() != null
-                && config.getSolarOffsetMinutes() != null) {
-            try {
-                // The trigger's own arithmetic, so the displayed time can never disagree with the
-                // time the scheduler will use.
-                return solarTriggers.create(config.getJobKey(), config.getSolarEvent(),
-                        config.getSolarOffsetMinutes(), config.getCronExpression())
-                        .nextAfter(clock.instant(), null).instant();
-            } catch (IllegalArgumentException e) {
-                return null;
-            }
-        }
-
-        return null;
+        return config.getStatus() != SchedulerJobStatus.ACTIVE ? null : fires.nextFireTime(config);
     }
 
     /**
@@ -857,12 +822,12 @@ public class DynamicSchedulerService {
         if (config.getStatus() != SchedulerJobStatus.ACTIVE) {
             return List.of();
         }
-        return scheduleFires(config, afterExcl, beforeExcl);
+        return fires.fires(config, afterExcl, beforeExcl);
     }
 
     /**
      * The fires a job's schedule describes, whatever its status: {@link #firesWithFallback}'s arithmetic (it is the
-     * same {@code scheduleFires}) without the "only an ACTIVE job fires" guard. For the Day picture's paused
+     * same {@code ScheduleFires.fires}) without the "only an ACTIVE job fires" guard. For the Day picture's paused
      * would-be fires and a repeating job's ticks. Callers decide which statuses they ask about; a job that is off in
      * config is theirs to leave out.
      *
@@ -873,7 +838,7 @@ public class DynamicSchedulerService {
      */
     public List<ScheduledFire> firesIgnoringStatus(SchedulerJobConfigEntity config, Instant afterExcl,
             Instant beforeExcl) {
-        return scheduleFires(config, afterExcl, beforeExcl);
+        return fires.fires(config, afterExcl, beforeExcl);
     }
 
     /**
@@ -890,7 +855,7 @@ public class DynamicSchedulerService {
         if (config.getScheduleType() == ScheduleType.FIXED_DELAY) {
             return true;
         }
-        return exceedsRepeatingThreshold(scheduleFires(config, afterExcl, beforeExcl).size());
+        return exceedsRepeatingThreshold(fires.fires(config, afterExcl, beforeExcl).size());
     }
 
     /**
@@ -901,44 +866,6 @@ public class DynamicSchedulerService {
      */
     public static boolean exceedsRepeatingThreshold(int firesInADay) {
         return firesInADay > REPEATING_FIRES_PER_DAY;
-    }
-
-    private List<ScheduledFire> scheduleFires(SchedulerJobConfigEntity config, Instant afterExcl,
-            Instant beforeExcl) {
-        List<ScheduledFire> fires = new java.util.ArrayList<>();
-        try {
-            ScheduleType type = config.getScheduleType();
-            if (type == ScheduleType.CRON && config.getCronExpression() != null) {
-                CronExpression cron = CronExpression.parse(config.getCronExpression());
-                ZoneId zone = cronZone(config);
-                ZonedDateTime cursor = afterExcl.atZone(zone);
-                while (fires.size() < MAX_FIRES_LISTED) {
-                    cursor = cron.next(cursor);
-                    if (cursor == null || !cursor.toInstant().isBefore(beforeExcl)) {
-                        break;
-                    }
-                    fires.add(new ScheduledFire(cursor.toInstant(), false));
-                }
-            } else if (type == ScheduleType.SOLAR_OFFSET && config.getSolarEvent() != null
-                    && config.getSolarOffsetMinutes() != null) {
-                SolarOffsetTrigger trigger = solarTriggers.create(config.getJobKey(), config.getSolarEvent(),
-                        config.getSolarOffsetMinutes(), config.getCronExpression());
-                Instant cursor = afterExcl;
-                while (fires.size() < MAX_FIRES_LISTED) {
-                    SolarOffsetTrigger.Next next = trigger.nextAfter(cursor, null);
-                    if (!next.instant().isAfter(cursor) || !next.instant().isBefore(beforeExcl)) {
-                        break;
-                    }
-                    fires.add(new ScheduledFire(next.instant(), next.fallback()));
-                    cursor = next.instant();
-                }
-            }
-        } catch (IllegalArgumentException e) {
-            LOG.debug("Could not list the fires of job '{}': {}", LogSanitizer.sanitize(config.getJobKey()),
-                    LogSanitizer.sanitize(String.valueOf(e.getMessage())));
-            return List.of();
-        }
-        return fires;
     }
 
     /**
@@ -1007,7 +934,7 @@ public class DynamicSchedulerService {
             return;
         }
 
-        Installer installer;
+        ScheduleInstallers.Installer installer;
         try {
             installer = prepare(config);
         } catch (IllegalArgumentException e) {
@@ -1021,96 +948,15 @@ public class DynamicSchedulerService {
         install(config, installer);
     }
 
-    /** Installs a prepared schedule for a job. */
-    @FunctionalInterface
-    private interface Installer {
-
-        /**
-         * Hands the wrapped job to the task scheduler.
-         *
-         * @param wrapped the job body
-         * @return the future that controls it
-         */
-        ScheduledFuture<?> install(Runnable wrapped);
-    }
-
-    private Installer prepare(SchedulerJobConfigEntity config) {
-        return prepare(config.getJobKey(), config.getScheduleType(), config.getCronExpression(),
-                config.getFixedDelayMs(), config.getSolarEvent(), config.getSolarOffsetMinutes(),
-                config.getTimeZone());
-    }
-
-    /**
-     * Builds and validates a schedule without scheduling anything.
-     *
-     * @param jobKey the job key, for the solar trigger's logs
-     * @param type   the schedule type, {@code null} when unrecognised
-     * @param cron   the cron expression (CRON; the fallback for SOLAR_OFFSET)
-     * @param delay  the fixed delay in ms (FIXED_DELAY)
-     * @param event  the solar event (SOLAR_OFFSET)
-     * @param offset the minutes before the event (SOLAR_OFFSET)
-     * @param timeZone the zone id the CRON expression is evaluated in, {@code null} for UTC
-     * @return the installer for the schedule
-     * @throws IllegalArgumentException if the schedule cannot be built
-     */
-    private Installer prepare(String jobKey, ScheduleType type, String cron, Long delay,
-            SolarEvent event, Integer offset, String timeZone) {
-        if (type == null) {
-            throw new IllegalArgumentException("unrecognised schedule type");
-        }
-        return switch (type) {
-            case CRON -> {
-                if (cron == null || cron.isBlank()) {
-                    throw new IllegalArgumentException("CRON job has no cron expression");
-                }
-                ZoneId zone = cronZone(timeZone);
-                CronTrigger trigger;
-                try {
-                    trigger = new CronTrigger(cron, zone);
-                } catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException("unparseable cron expression", e);
-                }
-                yield wrapped -> taskScheduler.schedule(wrapped, trigger);
-            }
-            case FIXED_DELAY -> {
-                if (delay == null || delay <= 0) {
-                    throw new IllegalArgumentException("FIXED_DELAY job has no positive delay");
-                }
-                Duration fixedDelay = Duration.ofMillis(delay);
-                yield wrapped -> taskScheduler.scheduleWithFixedDelay(wrapped, fixedDelay);
-            }
-            case SOLAR_OFFSET -> {
-                if (event == null || offset == null) {
-                    throw new IllegalArgumentException(
-                            "SOLAR_OFFSET job needs a solar event and an offset");
-                }
-                if (offset < 0 || offset > MAX_SOLAR_OFFSET_MINUTES) {
-                    throw new IllegalArgumentException("solar offset must be 0.."
-                            + MAX_SOLAR_OFFSET_MINUTES + " minutes, got " + offset);
-                }
-                // The stored cron is the trigger's fallback and the revert target: a solar job
-                // without a valid one could, in the worst case, be left with no fire time at all.
-                if (cron == null || cron.isBlank()) {
-                    throw new IllegalArgumentException(
-                            "SOLAR_OFFSET job needs a stored cron expression as its fallback");
-                }
-                try {
-                    CronExpression.parse(cron);
-                } catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException(
-                            "SOLAR_OFFSET job's fallback cron expression is unparseable", e);
-                }
-                SolarOffsetTrigger trigger = solarTriggers.create(jobKey, event, offset, cron);
-                yield wrapped -> taskScheduler.schedule(wrapped, trigger);
-            }
-        };
+    private ScheduleInstallers.Installer prepare(SchedulerJobConfigEntity config) {
+        return installers.prepare(ScheduleInstallers.ScheduleSpec.of(config));
     }
 
     /**
      * Installs the new future and only then cancels the one it replaces, so a failure to install
      * leaves the previous schedule running.
      */
-    private void install(SchedulerJobConfigEntity config, Installer installer) {
+    private void install(SchedulerJobConfigEntity config, ScheduleInstallers.Installer installer) {
         Consumer<Boolean> target = jobTargets.get(config.getJobKey());
         if (target == null) {
             LOG.warn("No registered target for job '{}' — skipping schedule",
