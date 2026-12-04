@@ -7,15 +7,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useAuroraStatus } from '../hooks/useAuroraStatus.js';
 import { useAuroraViewline } from '../hooks/useAuroraViewline.js';
-import { useVisiblePoll } from '../hooks/useVisiblePoll.js';
 import {
-  getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates, getAuroraNights,
-} from '../api/auroraApi.js';
+  useNightAnswers, useNightPreviewRuns, useNightScores, ALERT_WORTHY_LEVELS,
+} from '../hooks/useNightAnswers.js';
 import ProUpsellDoor, {
   auroraUpsellLabel, AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING,
 } from './shared/ProUpsell.jsx';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
-import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { isTravelDate, formatEventTimeUk, parseUtcInstant } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
@@ -70,6 +68,9 @@ import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './map/Map
 import MapPeekTideSection from './map/MapPeekTideSection.jsx';
 import { otherWindow, tideSummary, tideVisible } from '../utils/mapPeek.js';
 import TideWave from './map/TideWave.jsx';
+import MapCountsFooter from './map/MapCountsFooter.jsx';
+import MapScoredToast from './map/MapScoredToast.jsx';
+import MapEmptyPills from './map/MapEmptyPills.jsx';
 import { fadeAt, LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import {
   buildMapEvents, findEvIndex, isForwardableRow, isPastSolarWindow, nightPreviewDates, solarHorizonDates,
@@ -293,159 +294,6 @@ const NO_ASK_PICKS = [];
  */
 const NO_PAST_WINDOWS = [];
 
-/**
- * One night's served rows (astro conditions or stored aurora results), keyed by location name —
- * the shape both night readers draw from, built the same way from a night's own answer and from
- * the window control's preview of it.
- *
- * <p>⚠️ Throws on a non-array, deliberately. A request's `.then` hands its body straight here, so a
- * malformed body throws into that request's `.catch` and is handled as the failure it is — it
- * answers nothing (see `ratingKnown`), which is how the inline loop this replaced behaved. The
- * render-time caller, {@link nightScoresFor}, checks `Array.isArray` first, because a throw there
- * would take the whole map down. A row with no name is skipped rather than dereferenced, the same
- * tolerance `mapEvents.js` and `MapCallout.jsx` give these rows.
- */
-function byLocationName(rows) {
-  const byName = {};
-  rows.forEach((r) => { if (r?.locationName != null) byName[r.locationName] = r; });
-  return byName;
-}
-
-/** One shared empty score set, so a night with nothing to draw keeps a stable identity. */
-const NO_NIGHT_ROWS = {};
-
-/**
- * What a night reader draws for the night on screen: that night's own ANSWER once it has landed,
- * and until then the window control's PREVIEW rows for it — or nothing.
- *
- * <p>Derived at render rather than written into state on each night step, and that is the design,
- * not a shortcut. Resetting state on the step (the shape #814 and its astro twin took) left a
- * window of a frame in which the old night's rows answered for the new one, drew nothing at all for
- * the round trip, and could not take a preview that arrived after the step. Asked at render, the
- * rows are this night's by construction: an answer is used only when it names this night, and a
- * preview that lands later, or after the night's own request has failed, fills the night in on the
- * next render. The preview is the same endpoint asked about the same night, so it cannot answer for
- * the wrong one.
- *
- * @param {?string} night the night on screen when this reader's mode is active, else null
- * @param {?{night: string, byName: object}} answer the last answer that landed for this reader
- * @param {Map<string, Array>} preview the window control's preview, date → that night's rows
- */
-function nightScoresFor(night, answer, preview) {
-  if (!night) return NO_NIGHT_ROWS;
-  if (answer?.night === night) return answer.byName;
-  const rows = preview.get(night);
-  return Array.isArray(rows) ? byLocationName(rows) : NO_NIGHT_ROWS;
-}
-
-/**
- * When a night's own request is asked again after it fails: 2s, 10s and a minute after the first
- * three failures, for the blip that clears in seconds, and from then on every ten minutes — the same
- * interval as the briefing's poll (`WindowFirstBriefingContext`'s `POLL_INTERVAL_MS`, which fetches
- * the SOLAR scores again), though on this request's own timer, from its own failures — for as long
- * as that night stays selected in this pane, which includes while the pane is hidden behind another
- * tab (it is hidden, never unmounted). And sooner than any of these whenever the reader comes back
- * to the page — see {@link askNightUntilAnswered}.
- */
-const NIGHT_RETRY_DELAYS_MS = [2000, 10000, 60000];
-const NIGHT_RETRY_STEADY_MS = 10 * 60 * 1000;
-/** How often a Lite reader's served aurora nights are re-read: the aurora status poll's cadence. */
-const AURORA_NIGHTS_POLL_MS = 5 * 60 * 1000;
-
-/**
- * Asks for one night's own served rows, and asks again after each failure on the
- * {@link NIGHT_RETRY_DELAYS_MS} schedule until one answers. Returns the stop function a fetch
- * effect hands back as its cleanup.
- *
- * <p>Why re-ask at all: a failed request is not evidence that nothing was rated, so it leaves the
- * night unanswered (`ratingKnown`). With nothing re-asking, the callout's "Loading…" stood until the
- * reader moved — a claim that something was loading when nothing was.
- *
- * <p><b>And the tab says so once one has failed</b> — "Couldn’t load — trying again", from
- * {@code onRetrying} (`ratingRetrying`), rather than "Loading…". "Loading…" claims a load under way,
- * and between the ten-minute asks of a long outage nothing is in flight; "trying again" claims only
- * that the asking goes on — a retry waiting or in flight — which is true while the night is on
- * screen.
- *
- * <p><b>Back on the page, a waiting retry goes at once</b> — on the window's `focus`, or its
- * `visibilitychange` to visible — the way `createEventSource`'s `handleVisible` reconnects, and for
- * its reason: a background tab's timers are throttled, and the briefing the reader returns to is
- * refetched on focus, so a night still waiting out the ten-minute beat would lag everything around
- * it. Only a WAITING retry goes early: while a request is in flight `timer` is null, so a focus
- * never sends a second request beside the first.
- *
- * <p>⚠️ <b>The retry timer is armed after an await, and that is safe HERE for one reason: `stop`.</b>
- * The hazard `SchedulerView`'s timer fix (#818 — the same hole #809 closed in `ModelSelectionView`)
- * records is a timer armed after an await by code with no way to know its owner had gone. This one
- * checks `stopped` before arming — and JavaScript runs the two orders one at a time: if the effect's
- * cleanup ran first, the failure arms nothing; if the failure ran first, the timer is already in
- * `timer` when the cleanup clears it. Either way no retry outlives the night it was asking about,
- * and no answer lands for it: `onAnswer` is never called after `stop`, which is the same late-
- * response guard the effects carried as `cancelled` — and nor is `onRetrying`, so a night the
- * reader has left is heard from no more by its failure than by its answer. (A request already in
- * flight is not aborted — nothing here can abort one — only what it says is dropped.)
- *
- * @param {() => Promise<Array>} request sends one request for the night
- * @param {(results: Array) => void} onAnswer called with a successful response, never after `stop`
- * @param {{onRetrying?: ?Function}} [options] `onRetrying()` is called each time a failure arms a
- *        retry - so never after `stop`
- * @returns {() => void} stop
- */
-function askNightUntilAnswered(request, onAnswer, { onRetrying = null } = {}) {
-  let stopped = false;
-  let timer = null;
-  let failures = 0;
-  const ask = () => {
-    timer = null;
-    request()
-      .then((results) => { if (!stopped) onAnswer(results); })
-      .catch(() => {
-        if (stopped) return;
-        timer = setTimeout(ask, NIGHT_RETRY_DELAYS_MS[failures] ?? NIGHT_RETRY_STEADY_MS);
-        failures += 1;
-        onRetrying?.();
-      });
-  };
-  const askNowIfWaiting = () => {
-    if (timer === null || document.visibilityState !== 'visible') return;
-    clearTimeout(timer);
-    ask();
-  };
-  window.addEventListener('focus', askNowIfWaiting);
-  document.addEventListener('visibilitychange', askNowIfWaiting);
-  ask();
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    timer = null;
-    window.removeEventListener('focus', askNowIfWaiting);
-    document.removeEventListener('visibilitychange', askNowIfWaiting);
-  };
-}
-
-/**
- * The preview's next map from one run's results: a night that answered takes its new rows; a night
- * whose request FAILED keeps the rows it already had, and stays out of the map if it had none.
- *
- * <p>⚠️ Out, never `[]`. An empty list is this endpoint's answer "nothing is rated that night", and
- * a failed request is not evidence of that — the distinction `pendingNightRowIds` draws for the
- * callout's strip. And a failure keeps what it had rather than throwing it away, the rule
- * `WindowFirstBriefingContext`'s scores fetch already keeps ("a dropped request is not evidence that
- * the ratings went away"). That matters more than it looks: the preview re-runs on every briefing
- * beat and window focus, so most of its failures happen with good rows already on screen.
- *
- * @param {Map<string, Array>} prev the preview as it stood before this run
- * @param {Array<{d: string, rows?: Array, failed?: boolean}>} results one entry per night asked for
- */
-function mergePreviewRun(prev, results) {
-  const next = new Map();
-  for (const { d, rows, failed } of results) {
-    if (!failed) next.set(d, rows);
-    else if (prev.has(d)) next.set(d, prev.get(d));
-  }
-  return next;
-}
-
 import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import Caret from './shared/Caret.jsx';
@@ -531,11 +379,6 @@ function getNextEventType(locations, date) {
   }
   return 'SUNSET';
 }
-
-const ALERT_WORTHY_LEVELS = new Set(['MODERATE', 'STRONG']);
-
-/** The no-alert aurora scores, one shared object so clearing an already-empty map is a no-op state write. */
-const EMPTY_AURORA_SCORES = Object.freeze({});
 
 /**
  * The selection callout's five new props (map-tab-v2-plan.md §3 P9):
@@ -670,25 +513,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const mapTideIndex = tideLocked ? null : tideAlignmentIndex;
   const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
   const [eventType, setEventType] = useState(() => getNextEventType(locations, date));
-  /**
-   * The scored-locations toast's phone fade (map-mobile-sheet-plan.md §3 M1 task 2,
-   * `docs/design/map-mobile-sheet/README.md` "Frame" — "Fades out after 3000 ms"). Phone only:
-   * desktop keeps the standing legend (§5 D-4), so this state and its effect are inert there —
-   * {@code toastGone} never turns true because the effect below returns before starting a timer.
-   *
-   * <p>Keyed on the SAME {@code |date|eventType|} pair the toast's own gate reads off
-   * {@code briefingScores} (below), so a window change restarts the 3 s clock and the reader sees
-   * the toast again for the new window — "a window change re-shows it for 3 s; a re-mount re-shows
-   * it" (§3 M1). The cleanup clears the pending timer on every change, so an in-flight fade from the
-   * PREVIOUS window can never fire after this one has already reset {@code toastGone} to false.
-   *
-   * <p>⚠️ The clock starts when the toast is SHOWN, not when the window changes — the effect lives
-   * further down, beside {@code toastShown}, and keys on it. A review of M1 found the gap: keyed on
-   * the window alone, a toast whose gate opened more than 3 s after mount (a slow {@code
-   * /api/briefing} landing on an already-open Map tab) was born with the class already applied —
-   * invisible from its first render, {@code aria-hidden} and all.
-   */
-  const [toastGone, setToastGone] = useState(false);
   /**
    * The EV-ownership forwarding rule's local half (map-tab-v2-plan.md §3 P6). A night (astro or
    * aurora) EV row `App` would reject cannot be forwarded through `onSelectDate` — one whose date is
@@ -1346,32 +1170,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // What the legend may say about the line: the viewline overlay is eligible AND its own test says
   // it will draw (`viewlineDrawable`, shared with the overlay so the two cannot drift).
   const viewlineShown = viewlineEligible && viewlineDrawable(viewline);
-  const [auroraScores, setAuroraScores] = useState(EMPTY_AURORA_SCORES);
-  // The last stored-aurora ANSWER that landed, tagged with the night it answers for —
-  // `{night, byName}`, or null before any has. Set by a successful response and by nothing else.
-  // `storedAuroraResults`, what every reader draws, is derived from it below (`nightScoresFor`).
-  const [storedAuroraAnswer, setStoredAuroraAnswer] = useState(null);
-  // The night whose stored-aurora request has FAILED on this visit and is being asked again —
-  // `{night}`, or null. Set by a failure that arms a retry; taken back when the reader leaves the
-  // night (the fetch effect's cleanup). `ratingRetrying` reads it. Tagged with its night for the
-  // answer's reason: a step renders the new night before the old one's cleanup has run, and read
-  // untagged, the old night's failure would speak for the new one in that frame.
-  const [storedAuroraRetry, setStoredAuroraRetry] = useState(null);
-  const [auroraAvailableDates, setAuroraAvailableDates] = useState([]); // ISO date strings
-  // Whether that list has been ASKED FOR AND ANSWERED (or failed) at least once. The list starts empty,
-  // so "the night is not in it" is only a fact once this is true; the live night's row reads it so it is
-  // never offered for a night that is about to turn out to have a stored run (C3).
-  const [auroraDatesLoaded, setAuroraDatesLoaded] = useState(false);
-  // The astro twins of `storedAuroraAnswer` (from which `astroScores` is derived) and of
-  // `storedAuroraRetry`.
-  const [astroAnswer, setAstroAnswer] = useState(null);
-  const [astroRetry, setAstroRetry] = useState(null);
-  const [astroAvailableDates, setAstroAvailableDates] = useState([]); // ISO date strings
-  // The window control's multi-night preview (date → that night's served rows) — fetched and
-  // documented beside its own effects below, and declared up here because the night scores are
-  // derived from it too.
-  const [astroConditionsByDate, setAstroConditionsByDate] = useState(new Map());
-  const [auroraResultsByDate, setAuroraResultsByDate] = useState(new Map());
+  // The night answers (live aurora scores, the stored-aurora and astro answers and retry records, the
+  // available-dates lists, the Lite reader's served nights): `hooks/useNightAnswers.js`. The preview
+  // maps and the rows derived from them come from `useNightPreviewRuns`/`useNightScores` below, where
+  // the dates they ask about are computed.
+  const {
+    auroraScores, storedAuroraAnswer, storedAuroraRetry, astroAnswer, astroRetry,
+    auroraAvailableDates, auroraDatesLoaded, astroAvailableDates, auroraNightsServed,
+  } = useNightAnswers({ role, eventType, nightDate, auroraStatus });
   // Aurora is available when the user is ADMIN/PRO and either the live alert is active or this map's
   // list of stored aurora nights is non-empty. The list names every night that held a real
   // (non-simulated) stored result when this map asked, and is asked for once, when this map mounts
@@ -1720,210 +1526,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     return undefined;
   }, [panelShown, askOffered, isMobile]);
 
-  // Fetch per-location aurora scores when an alert is active (MODERATE or STRONG).
-  // Scores are keyed by location name for O(1) lookup in popup render.
-  //
-  // ⚠️ Only the LATEST status may write. `auroraStatus` is a fresh object whenever the provider
-  // applies an answer — every successful 5-minute poll and window focus, bar one it drops for being
-  // older than an answer already applied — so this effect re-runs and re-requests on each, and with
-  // no cancellation every one of those requests could land whenever it liked:
-  //   - AFTER THE ALERT ENDED. A poll saying the alert is over clears the scores below; a request
-  //     the previous poll made, landing after that, wrote the ended alert's stars straight back into
-  //     every live reader (the rating's live fallback),
-  //     where they stood until the next poll or focus.
-  //   - OUT OF ORDER. Two refreshes close together each make a request, and the older one landing
-  //     last replaced the newer answer with its own.
-  // Hence `cancelled`, which drops any response whose status has since been superseded. That the
-  // provider now applies statuses in request order does not make it redundant: both cases above are
-  // races between locations requests, which no order of statuses prevents.
-  //
-  // ⚠️ Deliberately NO clear before the request, and a failed refetch keeps the last answer. The
-  // stored-results fetch below clears nothing either, since the night-aware loading fix, but it can
-  // stop a stale answer the moment the night changes, because its answer names the night the reader
-  // selected (`nightScoresFor`); this is the backend's live cache, and nothing on the status marks a
-  // change in it. `detectedAt` moves on an
-  // escalation while the backend still holds the pre-escalation list (it re-scores after the
-  // NOTIFY), so a clear keyed on it would blank the map and redraw the same list; the night can roll
-  // while the backend still holds last night's, so one keyed on the night gains nothing; and one on
-  // every re-poll would blank every reader for a round trip each five minutes. Any clear also turns
-  // a place kept on the map by tonight's stored result into a false "not suitable" (the false
-  // negative #814 refused, in the retired overlay popup). The residual accepted: a device that missed the gap between two alerts, and whose
-  // first refetch after it then fails, shows the earlier alert's answer until the next poll or focus.
-  useEffect(() => {
-    if (!auroraStatus || !ALERT_WORTHY_LEVELS.has(auroraStatus.level)) {
-      (async () => setAuroraScores(EMPTY_AURORA_SCORES))();
-      return undefined;
-    }
-    let cancelled = false;
-    getAuroraLocations({ maxBortle: 9, minStars: 1 })
-      .then((scores) => {
-        if (cancelled) return;
-        const byName = {};
-        scores.forEach((s) => { byName[s.location.name] = s; });
-        setAuroraScores(byName);
-      })
-      .catch(() => {
-        // Deliberately not a clear — see above — so there is nothing here for `cancelled` to guard.
-      });
-    return () => { cancelled = true; };
-    // Keyed on the status object: an unchanged poll hands back the identical object (`jsonMemo`) and asks
-    // nothing, while a reply that differs in any field (Kp, timestamps, level) is a new object and refetches.
-  }, [auroraStatus]);
-
-  // Fetch available dates for stored aurora forecast results (ADMIN/PRO only).
-  // Determines whether the Aurora toggle should be shown when no live alert is active.
-  useEffect(() => {
-    if (role === 'LITE_USER') return;
-    getAuroraForecastAvailableDates()
-      .then((dates) => { setAuroraAvailableDates(dates); setAuroraDatesLoaded(true); })
-      .catch(() => { setAuroraDatesLoaded(true); });
-  }, [role]);
-
-  // The nights a Pro reader would get an aurora row for, served to every role (docs/engineering/
-  // aurora-pro-door-plan.md §2.2). Fetched for LITE ONLY — Pro and Admin have their own rows and never call
-  // it — on mount, on a role change and every 5 minutes (the aurora status poll's cadence; the ETag makes an
-  // unchanged answer a 304). It feeds the Pro door under the window list, never `buildMapEvents`.
-  const [auroraNightsServed, setAuroraNightsServed] = useState({ nights: [], currentNightEndsAt: null });
-  const isLiteReader = role === 'LITE_USER';
-  // Which role the poll was last (re)started under: a request from a superseded run drops its answer. Declared
-  // BEFORE the poll so its effect runs first.
-  const nightsRunRef = useRef(0);
-  useEffect(() => {
-    nightsRunRef.current += 1;
-    return () => { nightsRunRef.current += 1; };
-  }, [isLiteReader]);
-  const loadAuroraNights = useCallback(() => {
-    const run = nightsRunRef.current;
-    getAuroraNights()
-      .then((answer) => {
-        if (run !== nightsRunRef.current) return;
-        // Same nights and same end: keep the held object, so an unchanged poll re-renders nothing.
-        setAuroraNightsServed((prev) => (
-          prev.currentNightEndsAt === answer.currentNightEndsAt
-          && prev.nights.length === answer.nights.length
-          && prev.nights.every((n, i) => n === answer.nights[i]) ? prev : answer));
-      })
-      .catch(() => {});
-  }, []);
-  // Polled while visible; a stale answer never draws because the door below is role-gated too.
-  useVisiblePoll(loadAuroraNights, AURORA_NIGHTS_POLL_MS, { enabled: isLiteReader });
-
-  // Fetch stored aurora results when in Aurora mode and the selected NIGHT changes — `nightDate`,
-  // not `date`: they diverge only when the window control's EV-ownership rule has kept a night
-  // row local because its date is not in `forecastDates` (map-tab-v2-plan.md §3 P6).
-  //
-  // ⚠️ Keyed to the night it was asked for, in both directions (Codex, #814). These results answer
-  // for ONE night, and since the live-state gate (`liveAuroraOnScreen`) the rating accessors
-  // read them on every non-live night — so a result standing in for the wrong night
-  // is the exact defect that gate exists to stop. Two ways it could:
-  //   - A STALE WINDOW. Switch night A → B and, until B's request resolves, the results on hand are
-  //     still A's. Hence the answer carries its night, and `storedAuroraResults` (derived below)
-  //     uses it only for that night — B draws B's own preview rows meanwhile, or nothing.
-  //   - A LATE RESPONSE. With no cancellation, A's request finishing after B's wrote A's stars in as
-  //     B's answer, replacing B's own. Hence the stop `askNightUntilAnswered` hands back as this
-  //     effect's cleanup, after which no response for that night is applied.
-  // The same fetch-cancel shape this file's multi-date astro/aurora preview effects already use.
-  //
-  // ⚠️ A FAILURE writes nothing to the scores. A dropped request is not evidence that the ratings
-  // went away — the rule `WindowFirstBriefingContext`'s scores fetch already keeps — so the night
-  // goes on drawing its preview rows, or nothing, and stays unanswered (`ratingKnown`) while the
-  // request is asked again (`NIGHT_RETRY_DELAYS_MS`), until it answers or the night changes. What
-  // it does write is that it failed (`storedAuroraRetry`), so the callout can say so rather than
-  // "Loading…" — and the cleanup takes that back, so the failure line belongs to the visit. It
-  // used to be taken back only by the night's own next answer, which was false twice over (review
-  // B2/C3): an answer that lands after the reader has left is dropped by the same guard as any late
-  // response, so a night whose last request LOADED read "Couldn’t load" on the return; and one
-  // record per kind meant another night's failure overwrote it anyway. Back on a night, the fresh
-  // request reads "Loading…", which is true, until it fails in turn. Kept as the same `{night}`
-  // while failures repeat, so a retry that fails again re-renders nothing.
-  useEffect(() => {
-    if (eventType !== 'AURORA' || !nightDate) return undefined;
-    const stop = askNightUntilAnswered(
-      () => getAuroraForecastResults(nightDate),
-      (results) => setStoredAuroraAnswer({ night: nightDate, byName: byLocationName(results) }),
-      {
-        onRetrying: () => setStoredAuroraRetry((prev) => (
-          prev?.night === nightDate ? prev : { night: nightDate })),
-      },
-    );
-    return () => {
-      stop();
-      setStoredAuroraRetry(null);
-    };
-  }, [eventType, nightDate]);
-
-  // Fetch available dates for astro conditions (available to everyone).
-  useEffect(() => {
-    getAstroAvailableDates()
-      .then(setAstroAvailableDates)
-      .catch(() => {});
-  }, []);
-
-  // Fetch astro condition scores when in Astro mode and the selected NIGHT changes — see the
-  // stored-aurora fetch above for why this is `nightDate` rather than `date`.
-  //
-  // ⚠️ Keyed to the night it was asked for, in both directions — the stored-aurora fetch above's two
-  // failure modes, which this effect shared line for line until it took the same fix. These scores
-  // answer for ONE night, and every astro reader takes them as the night on screen's: the rating
-  // accessor and everything drawn from it, the astro heat points. So:
-  //   - A STALE WINDOW. Switch night A → B and, until B's request resolves, the scores on hand are
-  //     still A's. Hence the answer carries its night, and `astroScores` (derived below) uses it
-  //     only for that night — B draws B's own preview rows meanwhile, or nothing.
-  //   - A LATE RESPONSE. With no cancellation, A's request finishing after B's wrote A's stars in as
-  //     B's answer, replacing B's own. Hence the stop `askNightUntilAnswered` hands back as this
-  //     effect's cleanup, after which no response for that night is applied.
-  // A failure writes nothing to the scores, only that it failed — for this visit — and is asked
-  // again — all for the reasons the stored-aurora fetch above records.
-  useEffect(() => {
-    if (eventType !== 'ASTRO' || !nightDate) return undefined;
-    const stop = askNightUntilAnswered(
-      () => getAstroConditions(nightDate),
-      (results) => setAstroAnswer({ night: nightDate, byName: byLocationName(results) }),
-      {
-        onRetrying: () => setAstroRetry((prev) => (
-          prev?.night === nightDate ? prev : { night: nightDate })),
-      },
-    );
-    return () => {
-      stop();
-      setAstroRetry(null);
-    };
-  }, [eventType, nightDate]);
-
-  /**
-   * What every stored-aurora and astro reader draws for the night on screen — the rating accessor
-   * and everything drawn from it, the astro heat points — derived at render by
-   * {@link nightScoresFor}: the night's own answer once it has landed, and until then the window
-   * control's preview rows for that night, or nothing.
-   *
-   * <p><b>Why the preview at all.</b> Drawing nothing until the answer landed left the tab with
-   * nothing rated for one request round trip on every night step: the pins, the labels, the counts,
-   * the astro field, and a callout reading "Not scored yet" directly above a strip cell that was
-   * already showing the night's star — because the strip and the window control's `N★ best` read
-   * this same preview.
-   *
-   * <p>⚠️ <b>The preview is never a dependency of the fetch effects above, only of these memos.</b>
-   * A preview landing re-renders the night; it never re-requests it. (This was a ref read inside
-   * those effects in the first cut, and before that a {@code useEffectEvent}, which could not work
-   * here under the react-dom of the time: 19.2.8 swapped an Effect Event's implementation in during
-   * the commit only for a plain function-component fiber, and `React.memo(MapView)` renders as a
-   * simple-memo fiber, so the event kept its mount-time closure and never saw a preview at all.
-   * 19.3.0 swaps it for memo and forwardRef fibers too; the derived shape stands on its own merits.)
-   *
-   * <p>⚠️ <b>A preview row is not an answer.</b> {@code ratingKnown} reads the answer's night alone,
-   * so a place the preview does not rate reads "Loading…" until the night's own response lands,
-   * never "Not scored yet" on the preview's word.
-   *
-   */
-  const storedAuroraResults = useMemo(
-    () => nightScoresFor(eventType === 'AURORA' ? nightDate : null, storedAuroraAnswer, auroraResultsByDate),
-    [eventType, nightDate, storedAuroraAnswer, auroraResultsByDate],
-  );
-  const astroScores = useMemo(
-    () => nightScoresFor(eventType === 'ASTRO' ? nightDate : null, astroAnswer, astroConditionsByDate),
-    [eventType, nightDate, astroAnswer, astroConditionsByDate],
-  );
-
   /**
    * This render's UK civil today — <b>one</b> clock reading, shared by the three things on this tab
    * that compare a date against "now": the horizon bound, the rating gate's predicate, and the EV
@@ -2038,44 +1640,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const astroPreviewDates = boundedAstroAvailableDates;
   const auroraPreviewDates = boundedAuroraAvailableDates;
 
-  // (`astroConditionsByDate`/`auroraResultsByDate` are declared with the night-answer state above,
-  // because the night scores are derived from them too.)
-  //
-  // ⚠️ Each run is merged into what the preview already had (`mergePreviewRun`): a night whose
-  // request FAILED keeps its earlier rows, and one that never answered stays out of the map rather
-  // than being stored as `[]`. Every reader but `pendingNightRowIds` treats an absent night exactly
-  // as it treated `[]`: `buildMapEvents` reads `get(date) || []`, the strip and `nightScoresFor` take
-  // a non-array as nothing, and the Regions jump list finds no best either way.
-  useEffect(() => {
-    if (astroPreviewDates.length === 0) {
-      // Inline async wrapper satisfies react-hooks/set-state-in-effect while the setState still
-      // applies synchronously this tick — the same idiom the aurora-availability effect above uses.
-      (async () => setAstroConditionsByDate(new Map()))();
-      return undefined;
-    }
-    let cancelled = false;
-    Promise.all(astroPreviewDates.map((d) => (
-      getAstroConditions(d).then((rows) => ({ d, rows })).catch(() => ({ d, failed: true }))
-    ))).then((results) => {
-      if (!cancelled) setAstroConditionsByDate((prev) => mergePreviewRun(prev, results));
-    });
-    return () => { cancelled = true; };
-  }, [astroPreviewDates]);
-
-  // The aurora twin, merged the same way.
-  useEffect(() => {
-    if (auroraPreviewDates.length === 0) {
-      (async () => setAuroraResultsByDate(new Map()))();
-      return undefined;
-    }
-    let cancelled = false;
-    Promise.all(auroraPreviewDates.map((d) => (
-      getAuroraForecastResults(d).then((rows) => ({ d, rows })).catch(() => ({ d, failed: true }))
-    ))).then((results) => {
-      if (!cancelled) setAuroraResultsByDate((prev) => mergePreviewRun(prev, results));
-    });
-    return () => { cancelled = true; };
-  }, [auroraPreviewDates]);
+  // The window control's multi-night preview (date → that night's served rows), and the rows each night
+  // reader draws from it and from its own answer: `hooks/useNightAnswers.js`.
+  const { astroConditionsByDate, auroraResultsByDate } = useNightPreviewRuns({
+    astroPreviewDates, auroraPreviewDates,
+  });
+  const { storedAuroraResults, astroScores } = useNightScores({
+    eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate,
+  });
 
   const lineKm = lineKmForZoom(zoom);
 
@@ -2619,32 +2191,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     solarRowExists, forecastDates, solarWindows: heat?.windows || [],
   }), [solarRowExists, forecastDates, heat]);
 
-  /**
-   * Whether the scored-locations toast is on screen for this window — the ONE gate its render
-   * and its phone fade both read (map-mobile-sheet-plan.md §3 M1 task 2), so the 3 s clock can only
-   * start once there is a toast to fade.
-   */
-  const toastShown = useMemo(() => {
-    if (isAuroraMode || isAstroMode || briefingScores.size === 0) return false;
-    if (!solarWindowOnScreen()) return false;
-    const suffix = `|${date}|${eventType}|`;
-    for (const key of briefingScores.keys()) {
-      if (key.includes(suffix)) return true;
-    }
-    return false;
-  }, [isAuroraMode, isAstroMode, briefingScores, solarWindowOnScreen, date, eventType]);
-  useEffect(() => {
-    if (!isMobile) return undefined;
-    // Inline async wrapper satisfies react-hooks/set-state-in-effect while the setState still
-    // applies synchronously this tick (the same idiom this file already uses above, for the
-    // aurora-unavailable and auto-event-type effects).
-    (async () => {
-      setToastGone(false);
-    })();
-    if (!toastShown) return undefined;
-    const timer = setTimeout(() => setToastGone(true), 3000);
-    return () => clearTimeout(timer);
-  }, [isMobile, toastShown, date, eventType]);
 
   /** True when this location's forecast for the current event was triaged (stand-down). */
   const isStandDownLocation = useCallback((loc) => {
@@ -7224,41 +6770,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             bottom-left (P10 — shares its corner with the LITE
             viewline-upsell chip, which never coexists with it); scored-locations chip
             bottom-right; counts footer bottom-centre. */}
-        {/* The tab's empty state, CENTRE-BODY (owner call) — see `noForecastLineShown` for
-            why the pill alone stopped being enough, and `.wf-map-empty` for why it sits on
-            this rung of the z-ladder and cannot swallow a map gesture. It began in the
-            top-right key slot beside "This event is not scored yet"; on a map that is
-            genuinely blank the corner is not where the eye goes, which is the whole reason
-            this surface has to speak at all. */}
-        {/* Not while a day-mode card is up (`hideDayCard`): the reader has the comfort forecast in
-            front of them, the sentence is for the UNSELECTED state, and the card paints over a
-            centred or low pill and leaves its two ends sticking out from behind it. It returns
-            when the selection closes. No live region is involved either way — the pill is a plain
-            div, and the one status region on this tab is `map-status` (`statusLine`), which this
-            never touches — and it is a `MapLabels` obstacle only while it is in the DOM. */}
-        {noForecastLineShown && !hideDayCard && (
-          <div className={hidesOnlyForecast ? 'wf-map-empty wf-map-empty-low' : 'wf-map-empty'}>
-            <div
-              data-testid="wf-map-no-forecast"
-              className={hidesOnlyForecast ? 'wf-map-key wf-map-key-wrap' : 'wf-map-key'}
-            >
-              {hidesOnlyForecast
-                ? 'No sunrise or sunset forecast to show. Wildlife hides still carry a comfort forecast.'
-                : 'No forecast to show.'}
-            </div>
-          </div>
-        )}
-
-        {/* The zero-joinable state: locations exist but none joins a region, so no field is
-            offered (`heatOffered` false) and — with the medallions gone — nothing would draw. The
-            same centre pill as above, never stacked on it. */}
-        {!heatOffered && visibleLocations.length > 0 && !noForecastLineShown && !hideDayCard && (
-          <div className="wf-map-empty">
-            <div data-testid="wf-map-no-places" className="wf-map-key">
-              No places to draw on the map yet
-            </div>
-          </div>
-        )}
+        {/* The two centre-body empty-state pills: `components/map/MapEmptyPills.jsx`. */}
+        <MapEmptyPills
+          noForecastLineShown={noForecastLineShown}
+          hideDayCard={hideDayCard}
+          hidesOnlyForecast={hidesOnlyForecast}
+          heatOffered={heatOffered}
+          placesCount={visibleLocations.length}
+        />
 
         <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
           {/* Inside the map view the ONE window control is portalled up into the view's header (one-screen-plan.md
@@ -7927,103 +7446,27 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           </div>
         )}
 
-        {/* ⚠️ Gated on {@code solarWindowOnScreen()} as well as on the score map. This chip
-            reads `briefingScores` by `|date|eventType|` — the SAME index the rating accessor
-            does, carrying rows for windows the EV list excludes — so left ungated it went on
-            asserting "scored locations shown" over the map the gate had just emptied. It is
-            the fixed defect one chip over, and it is visible in the production capture that
-            reported it. */}
-        {toastShown && (() => {
-          const suffix = `|${date}|${eventType}|`;
-          for (const key of briefingScores.keys()) {
-            if (key.includes(suffix)) {
-              return (
-                // `right-[54px]`, not `right-2`: Leaflet's own bottom-right corner stack now
-                // holds the zoom control PLUS `CentreOnHomeControl` (map-tab-v2-plan.md §3 P7
-                // moved both there from top-left), so this chip sits BESIDE that column rather
-                // than under it — the same "clear the native stack" reasoning the old top-left
-                // toolbar's `left: 60px` already used, mirrored to the opposite corner. The
-                // exact clearance is a browser-verified concern like every other pixel offset
-                // in this class (CLAUDE.md: a CSS claim is a browser claim).
-                <div
-                  data-testid="photocast-scored-legend"
-                  // `wf-map-scored-legend` is a pure CSS hook (PR #741 review) — the phone
-                  // media query lifts this clear of the new bottom bar the same way it lifts
-                  // `.wf-map-chrome-bl`; every Tailwind class above it is unmodified.
-                  //
-                  // ⚠️ `wf-map-scored-legend-gone` (map-mobile-sheet-plan.md §3 M1 task 2) only
-                  // ever lands on the PHONE mount: `toastGone` starts false and the effect that
-                  // flips it true returns before starting a timer whenever `!isMobile`, so a
-                  // desktop/tablet render's class list is exactly what it was before this phase.
-                  className={`absolute bottom-2 z-[1100] bg-plex-surface/80 backdrop-blur-sm
-                    text-plex-text-secondary rounded-full px-3 py-1 border border-plex-border/30 wf-map-scored-legend
-                    text-meta ${isMobile && toastGone ? 'wf-map-scored-legend-gone' : ''}`}
-                  // Once faded, a screen-reader user has no reason to keep hearing a toast the
-                  // sighted reader can no longer see — `aria-hidden` only once `wf-map-scored-
-                  // legend-gone` is actually applied, never merely because the timer fired on a
-                  // WIDER viewport where the class itself never lands (see the className note).
-                  aria-hidden={isMobile && toastGone ? 'true' : undefined}
-                >
-                  ★ PhotoCast-scored locations shown
-                </div>
-              );
-            }
-          }
-          return null;
-        })()}
+        {/* The scored-locations toast and its phone fade: `components/map/MapScoredToast.jsx`. */}
+        <MapScoredToast
+          isMobile={isMobile}
+          briefingScores={briefingScores}
+          date={date}
+          eventType={eventType}
+          isAuroraMode={isAuroraMode}
+          isAstroMode={isAstroMode}
+          solarWindowOnScreen={solarWindowOnScreen}
+        />
 
-        {/* Counts footer (README "§9 Count footer") — bottom-centre, the one thing on this
-            chrome that reports on the CATALOGUE rather than controlling it. Withheld entirely
-            without a catalogue at all (`heatOffered` false), so a fresh install with nothing
-            scored yet shows no footer rather than "0 of 0 shown". The rated clause beside it
-            is conditional — see its own note. */}
-        {heatOffered && (
-          <div
-            data-testid="wf-map-counts-footer"
-            className="wf-map-counts-footer"
-            style={footerLift != null ? { bottom: `${footerLift}px` } : undefined}
-          >
-            {isHighWaterRow(activeMapEvent) ? (
-              // The daylight High-water row rates nothing, so "0 of N shown" would read as a failure and the
-              // rated and stood-down clauses have nothing to count: say what IS drawn, and why no score.
-              <span data-testid="wf-map-counts-hw">
-                <b>{bigSeasChips.length}</b>
-                {` big-seas ${bigSeasChips.length === 1 ? 'structure' : 'structures'} · high water has no light score`}
-                {filterActiveCount > 0 && (
-                  <span data-testid="wf-map-counts-filtered" className="wf-map-counts-flag"> filtered</span>
-                )}
-              </span>
-            ) : noPicks ? null : (
-            <span>
-              <b>{scopedOwnCount}</b> of {scopeOwnCount} shown
-              {/* ⚠️ Only when it DIFFERS, which is this codebase's own rule for a second
-                  number: with nothing trimmed, "138 of 138" is a count dressed as a comparison. In the default map every
-                  drawn location is rated by construction — the rating filter hides the
-                  unrated — so an unconditional figure would repeat the one beside it on
-                  almost every view. It earns its place exactly where something drawn has no
-                  rating: pure wildlife (no sky rating by design) and, for an admin, the
-                  unrated and stand-down locations the two debug toggles reveal. */}
-              {scopedRatedCount < scopedOwnCount && (
-                <span data-testid="wf-map-counts-rated">
-                  {` · ${scopedRatedCount} rated`}
-                </span>
-              )}
-              {/* Big-seas plan F3: the weather stand-downs among the pool, omitted at 0. */}
-              {standFooterCount > 0 && (
-                <span data-testid="wf-map-counts-standdown" className="wf-map-counts-standdown">
-                  {` · ${standFooterCount} stood down`}
-                </span>
-              )}
-              {filterActiveCount > 0 && (
-                <span data-testid="wf-map-counts-filtered" className="wf-map-counts-flag"> filtered</span>
-              )}
-            </span>
-            )}
-            {countsSecondLine && (
-              <span data-testid="wf-map-counts-second" className="wf-map-counts-second">{countsSecondLine}</span>
-            )}
-          </div>
-        )}
+        {/* The counts footer: `components/map/MapCountsFooter.jsx`. */}
+        <MapCountsFooter
+          heatOffered={heatOffered}
+          footerLift={footerLift}
+          activeMapEvent={activeMapEvent}
+          bigSeasCount={bigSeasChips.length}
+          filterActiveCount={filterActiveCount}
+          counts={{ noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, standFooterCount }}
+          secondLine={countsSecondLine}
+        />
 
         {/* ⚠️ The phone MapTideStrip mount that used to live here (tide-window-plan.md §3 T7)
             is RETIRED (map-mobile-sheet-plan.md §3 M3 task 5) — its content is now the peek
