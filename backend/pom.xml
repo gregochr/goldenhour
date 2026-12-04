@@ -245,12 +245,27 @@
         </dependency>
 
         <!-- OkHttp — the transport under the SDK's own client (no application code touches okhttp3
-             any more). Pinned to the 4.x line the SDK declares: Spring Boot's BOM manages a 5.x
-             that would otherwise replace it. -->
+             any more). The SDK declares 4.12.0; this pin lifts it to 4.12.1. Spring Boot 4.2.0's BOM
+             manages no com.squareup.* artifact, so this stays the one place the okhttp line is chosen. -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
             <version>4.12.1</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Okio — pinned beside okhttp for the Dependency-Check gate. okhttp 4.12.1 declares okio
+             3.6.0, whose okio-jvm drags kotlin-stdlib-common 1.9.10, the one Kotlin jar inside
+             CVE-2026-53914's range (every other Kotlin jar is 2.4.21 from the Boot BOM). okio 3.18.2
+             depends on kotlin-stdlib alone, which the BOM manages at 2.4.21, so the flagged jar leaves
+             the tree. The Anthropic SDK (anthropic-java-client-okhttp) declares no okio version, so
+             nothing fights this pin. Remove it when okhttp moves to a release declaring an okio whose
+             tree has no kotlin-stdlib-common; check with
+             ./mvnw dependency:tree -Dincludes=org.jetbrains.kotlin:* -->
+        <dependency>
+            <groupId>com.squareup.okio</groupId>
+            <artifactId>okio</artifactId>
+            <version>3.18.2</version>
             <scope>runtime</scope>
         </dependency>
 
