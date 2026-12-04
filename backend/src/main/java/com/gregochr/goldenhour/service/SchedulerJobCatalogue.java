@@ -264,7 +264,30 @@ public final class SchedulerJobCatalogue {
         return ENTRIES.keySet();
     }
 
+    /** Declares every job, one contiguous run at a time, so the declaration order is unchanged. */
     private static void declare() {
+        declareForecastCycle();
+        declareAuroraBatch();
+        declareSkyEval();
+        declareBatchPlumbing();
+        declareRunProgressCleanup();
+        declareAuroraPolling();
+        declareWeatherWarnings();
+        declareCiSpend();
+        declareNightSkyFeeds();
+        declareWildlifeAndSnow();
+        declareTides();
+        declareMeteorCalendar();
+        declareCloudVerification();
+        declareAccounts();
+        declareTravel();
+        declareGridCells();
+        declareTopicLog();
+        declareHousekeeping();
+    }
+
+    /** Declares the overnight, afternoon and evening forecast cycle jobs. */
+    private static void declareForecastCycle() {
         add(draft("near_term_batch_evaluation", "The overnight forecast cycle", Purpose.FORECAST, true,
                 List.of("Open-Meteo", "Anthropic Batch API", "WorldTides (cached)"),
                 "The main forecast. Sends every short-term location's coming sunrises and sunsets to Claude"
@@ -290,12 +313,20 @@ public final class SchedulerJobCatalogue {
                 "At a set bedtime hour in UK time all year (it follows the clocks, unlike most jobs, which "
                         + "run on GMT).")
                 .resultsCollectedBy("batch_result_polling"));
+    }
+
+    /** Declares the overnight aurora batch job. */
+    private static void declareAuroraBatch() {
         add(draft("aurora_batch_evaluation", "Overnight aurora ratings", Purpose.NIGHT_SKY, true,
                 List.of("Anthropic Batch API"),
                 "Sends the aurora viewing locations to Claude through the Batch API overnight and stores "
                         + "how good each one looks for aurora.",
                 "In the quiet overnight slot after the main forecast has been submitted.")
                 .resultsCollectedBy("batch_result_polling"));
+    }
+
+    /** Declares the weekly sky-rating check. */
+    private static void declareSkyEval() {
         add(draft("sky_rating_eval", "The weekly sky-rating check", Purpose.TESTING, true,
                 List.of("Anthropic Batch API"),
                 "Runs the frozen test fixtures through the real scorer with each model and records how many"
@@ -303,6 +334,10 @@ public final class SchedulerJobCatalogue {
                 "Weekly, because calibration drifts slowly. Its slot keeps it away from the forecast "
                         + "cycles.")
                 .resultsCollectedBy("sky_rating_eval_batch_poll"));
+    }
+
+    /** Declares the batch collection, sweep and watchdog jobs. */
+    private static void declareBatchPlumbing() {
         add(draft("batch_result_polling", "Collects forecast results", Purpose.BATCH_PLUMBING, false,
                 List.of("Anthropic Batch API"),
                 "Asks Anthropic whether any submitted forecast batches have finished, and "
@@ -327,16 +362,28 @@ public final class SchedulerJobCatalogue {
                 "Runs frequently, so a late cycle is caught soon. The deadlines it checks are drawn as red "
                         + "ticks on the cycles in the day picture.")
                 .watches("near_term_batch_evaluation", "intraday_forecast_refresh", "evening_sunrise_refresh"));
+    }
+
+    /** Declares the stuck progress bar cleanup job. */
+    private static void declareRunProgressCleanup() {
         add(draft("run_progress_cleanup", "Clears stuck progress bars", Purpose.HOUSEKEEPING, false,
                 List.of(),
                 "Removes progress entries for forecast runs that stalled more than 30 minutes ago, so the "
                         + "progress display doesn't show runs that died.",
                 "On a short repeating interval."));
+    }
+
+    /** Declares the aurora alert polling job. */
+    private static void declareAuroraPolling() {
         add(draft("aurora_polling", "Aurora alerts", Purpose.NIGHT_SKY, false,
                 List.of("NOAA SWPC", "Email / push"),
                 "Checks NOAA's space-weather feed for aurora activity and starts, updates or ends aurora "
                         + "alerts for users.",
                 "On a repeating interval."));
+    }
+
+    /** Declares the Met Office weather warning poll. */
+    private static void declareWeatherWarnings() {
         add(draft("weather_warning_poll", "Met Office weather warnings", Purpose.FORECAST, false,
                 List.of("Met Office"),
                 "Reads the Met Office's weather-warnings feed and stores any warning it hasn't seen, so a "
@@ -345,6 +392,10 @@ public final class SchedulerJobCatalogue {
                         + "switched on.",
                 "On a repeating interval, because the Met Office publishes no push and warnings can be issued or "
                         + "cancelled at any time."));
+    }
+
+    /** Declares the CI prompt-test spend poll. */
+    private static void declareCiSpend() {
         add(draft("ci_spend_poll", "CI prompt-test spend", Purpose.TESTING, false,
                 List.of("GitHub"),
                 "Reads the token counts the paid CI prompt-regression tests upload to GitHub, prices them with the "
@@ -352,6 +403,10 @@ public final class SchedulerJobCatalogue {
                         + "apart from the app's own spend. Changes no rating and costs nothing in Claude. Off until "
                         + "a GitHub token is set and the switch is on.",
                 "On a repeating interval, because CI runs follow pull requests, not the clock."));
+    }
+
+    /** Declares the noctilucent cloud and stargazing feeds. */
+    private static void declareNightSkyFeeds() {
         add(draft("nlc_sighting_scrape", "Noctilucent cloud sightings", Purpose.NIGHT_SKY, false,
                 List.of("NLCNET"),
                 "Checks NLCNET for fresh noctilucent-cloud reports from observers, to drive the NLC "
@@ -362,6 +417,10 @@ public final class SchedulerJobCatalogue {
                 "Scores tonight's and tomorrow night's stargazing conditions (cloud, visibility, moonlight)"
                         + " for every place with a Bortle rating. Open-Meteo only, no Claude.",
                 "Mid-afternoon: after the afternoon refresh, and before dusk at every time of year."));
+    }
+
+    /** Declares the wildlife comfort and snow state refreshes. */
+    private static void declareWildlifeAndSnow() {
         add(draft("wildlife_comfort_refresh", "Hourly comfort at wildlife hides", Purpose.FORECAST, false,
                 List.of("Open-Meteo"),
                 "Refreshes the hourly comfort forecast (temperature, feels-like, wind, rain) for wildlife "
@@ -374,17 +433,29 @@ public final class SchedulerJobCatalogue {
                         + "topics read these figures. Open-Meteo only, no Claude.",
                 "Three times a day, the middle run half an hour after the afternoon refresh because both share "
                         + "Open-Meteo's rate limit."));
+    }
+
+    /** Declares the weekly tide tables refresh. */
+    private static void declareTides() {
         add(draft("tide_refresh", "Weekly tide tables", Purpose.PLACES, false,
                 List.of("WorldTides"),
                 "Fetches 97 days of high and low tides from WorldTides for seascape locations that have a "
                         + "tide preference.",
                 "Weekly. 97 days covers the 90-day Coming up feed plus a week of slack."));
+    }
+
+    /** Declares the meteor shower calendar refresh. */
+    private static void declareMeteorCalendar() {
         add(draft("imo_calendar_refresh", "Meteor shower calendar", Purpose.NIGHT_SKY, false,
                 List.of("International Meteor Organization"),
                 "Reads the International Meteor Organization's calendar for this year and next, and keeps "
                         + "the meteor shower peak nights and rates current. Changes nothing it cannot read "
                         + "cleanly, and emails an admin if the calendar changes shape or goes missing.",
                 "Weekly, because a calendar can be revised ahead of an outburst."));
+    }
+
+    /** Declares the old-forecast verification backfill. */
+    private static void declareCloudVerification() {
         add(draft("cloud_verification_backfill", "Checks old forecasts against reality", Purpose.FORECAST, false,
                 List.of("Open-Meteo archive (ERA5)"),
                 "Checks past forecasts against what the sky actually did (ERA5 reanalysis). Works through "
@@ -392,6 +463,10 @@ public final class SchedulerJobCatalogue {
                         + "once caught up.",
                 "Regularly, shortly after the top of the hour, once Open-Meteo's hourly allowance has "
                         + "reset."));
+    }
+
+    /** Declares the unverified and dormant account sweeps. */
+    private static void declareAccounts() {
         add(draft("pending_registration_sweep", "Unverified sign-ups", Purpose.ACCOUNTS, false,
                 List.of("Email"),
                 "Emails people who signed up but never verified, 3 days and 1 day before their place "
@@ -403,6 +478,10 @@ public final class SchedulerJobCatalogue {
                         + "grace period if they don't sign in.",
                 "It only logs what it would do, until photocast.dormancy.dry-run "
                         + "is turned off."));
+    }
+
+    /** Declares the user and region drive time refreshes. */
+    private static void declareTravel() {
         add(draft("drive_time_refresh", "Drive times from users' homes", Purpose.TRAVEL, false,
                 List.of("OpenRouteService"),
                 "Works out drive times from each user's home to every location, but only for users whose "
@@ -417,18 +496,30 @@ public final class SchedulerJobCatalogue {
                         + "'Plan from here'. Skips regions without a base town.",
                 "Half an hour after the user drive-time refresh, because both share the routing service's "
                         + "rate limit."));
+    }
+
+    /** Declares the missing weather cell backfill. */
+    private static void declareGridCells() {
         add(draft("grid_cell_backfill", "Fixes locations missing a weather cell", Purpose.PLACES, false,
                 List.of("Open-Meteo"),
                 "Gives any location without an Open-Meteo grid cell one, so it can be grouped with "
                         + "neighbours in the same ~2 km cell. Locations added by database migrations arrive without "
                         + "one. Usually finds nothing to do.",
                 "Nightly, so a location added by a migration is fixed the next night."));
+    }
+
+    /** Declares the daily notable-conditions log. */
+    private static void declareTopicLog() {
         add(draft("topic_daily_log", "Yesterday's notable conditions", Purpose.FORECAST, false,
                 List.of(),
                 "Records which Coming up topics (Saharan dust, inversions, big tides, storm surge, snow, "
                         + "aurora, noctilucent cloud) happened yesterday in each region. A history for later rarity "
                         + "scoring; nothing reads it yet.",
                 "In the overnight slot, clear of the main cluster of housekeeping jobs."));
+    }
+
+    /** Declares the nightly table cleanups. */
+    private static void declareHousekeeping() {
         add(draft("refresh_token_cleanup", "Expired sign-in tokens", Purpose.HOUSEKEEPING, false,
                 List.of(),
                 "Deletes expired sign-in refresh tokens.",

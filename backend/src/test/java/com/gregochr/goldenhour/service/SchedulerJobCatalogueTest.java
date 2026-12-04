@@ -222,4 +222,42 @@ class SchedulerJobCatalogueTest {
         assertThat(Purpose.values()).extracting(Purpose::label).containsExactly("Forecast", "Night sky",
                 "Batch plumbing", "Housekeeping", "Accounts", "Travel", "Places", "Testing");
     }
+
+    @Test
+    @DisplayName("the catalogue's 32 keys keep their declaration order")
+    void keys_declarationOrderIsPinned() {
+        assertThat(SchedulerJobCatalogue.keys()).containsExactly(
+                "near_term_batch_evaluation",
+                "intraday_forecast_refresh",
+                "evening_sunrise_refresh",
+                "aurora_batch_evaluation",
+                "sky_rating_eval",
+                "batch_result_polling",
+                "sky_rating_eval_batch_poll",
+                "evaluation_abandonment_sweep",
+                "forecast_cycle_watchdog",
+                "run_progress_cleanup",
+                "aurora_polling",
+                "weather_warning_poll",
+                "ci_spend_poll",
+                "nlc_sighting_scrape",
+                "astro_conditions_refresh",
+                "wildlife_comfort_refresh",
+                "snow_state_refresh",
+                "tide_refresh",
+                "imo_calendar_refresh",
+                "cloud_verification_backfill",
+                "pending_registration_sweep",
+                "dormant_account_sweep",
+                "drive_time_refresh",
+                "region_drive_time_refresh",
+                "grid_cell_backfill",
+                "topic_daily_log",
+                "refresh_token_cleanup",
+                "disposition_cleanup",
+                "slot_atmosphere_cleanup",
+                "forecast_prompt_cleanup",
+                "ask_log_cleanup",
+                "scheduler_fire_log_cleanup");
+    }
 }
