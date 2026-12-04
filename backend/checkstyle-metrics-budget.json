@@ -635,10 +635,7 @@
     "ParameterNumber": 1
   },
   "com/gregochr/goldenhour/service/evaluation/PromptBuilder.java": {
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/evaluation/PromptUtils.java": {
     "CyclomaticComplexity": 1,
