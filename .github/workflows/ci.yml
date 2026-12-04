@@ -211,13 +211,15 @@ jobs:
       # debt and raised a row; fix the code instead.
       - name: Metrics budget never rises
         if: needs.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "${{ github.base_ref }}"
+          git fetch --no-tags origin "$BASE_REF"
           BASE_FILE=/nonexistent
-          if git cat-file -e "origin/${{ github.base_ref }}:backend/checkstyle-metrics-budget.json" 2>/dev/null; then
+          if git cat-file -e "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" 2>/dev/null; then
             BASE_FILE="$RUNNER_TEMP/base-budget.json"
-            git show "origin/${{ github.base_ref }}:backend/checkstyle-metrics-budget.json" > "$BASE_FILE"
+            git show "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" > "$BASE_FILE"
           else
             echo "base has no budget file (first PR)"
           fi
