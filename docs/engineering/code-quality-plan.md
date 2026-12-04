@@ -33,6 +33,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 4b (7) | `refactor/woodland-user-message-helpers` | #2077 | 2026-12-04 | WoodlandPromptBuilder.buildUserMessage: the null-tolerant formatting ternaries become named helpers; a byte-for-byte golden test (`WoodlandUserMessageGoldenTest`) pins three inputs first. Budget 496 → 495. |
 | 4b (13) | `refactor/stub-ask-engine-scripts` | #2089 | 2026-12-04 | StubAskEngine: keyword layer to `StubQuestionWords` (`asksAboutEarlierPicks` split into `pointsBack`/`namesNewPlaces`), the three scripts to `StubSpotsScript` (`askedWindows`, `leadSpots`, `choose`, `quotedWindows`, `framing` split), `StubNightScript`, `StubEventsScript`; `StubFailure` its own file; strings unchanged. Budget 468 → 457. |
 | 2d | `refactor/mapview-2d-use-map-measurements` | #2082 | 2026-12-04 | `paneWidth` (ResizeObserver), the two strip heights and the rings toggle into `useMapMeasurements`, `footerLift` and its layout effect into `useFooterLift` (same file; two hooks because the effect's inputs are computed later in the body); MapView.jsx 8,878 → 8,781 lines; suppressions sum 483 → 483. |
+| 4a (1) | `refactor/ask-tools-per-tool-classes` | #2086 | 2026-12-04 | AskTools → façade over `tools/AskToolContext` (accumulators, finish/fail/withWarnings, shared helpers) and six tool classes (`ListWindowsTool`, `RankSpotsTool`, `LookUpPlaceTool`, `RankNightSpotsTool`, `HotTopicsTool`, `ComingUpTool`); the pure matching statics to `tools/PlaceMatching` behind shims (pulled forward from PR 2 for FileLength). Also `PlaceSpellings`, `NamedAreaLookup` (look_up_place helpers), `AskPickOrder`, `WarningFactsBuilder`, split out to keep every new file under 500 lines and `AskToolContext` under the fan-out threshold. Public records, constants and the test-visible statics stay on `AskTools`. Budget 457 → 457 (the old `AskTools` rows moved with their methods; the long methods keep their rows in the tool classes for PR 2). |
 
 ---
 
@@ -340,3 +341,6 @@ backend warm-up without contention.
    (`map-place-panel-plan.md` P3, `screen-spec-plan.md` P5) rebase onto the moved files when they are built, and 2a's
    module-level moves conflict with none of them. 4b's `declare()` split runs in parallel as the first backend PR.
 3. `App.jsx` joins Phase 3; `UserSettingsModal.jsx` waits for the second hotspot run.
+4. `PlaceMatching` moves in 4a PR 1 rather than PR 2, because `LookUpPlaceTool` would otherwise exceed the 500-line
+   FileLength threshold and raise the budget; PR 2 keeps the golden-JSON characterisation tests and the
+   `rankSpots`/`rankNightSpots` decompositions.
