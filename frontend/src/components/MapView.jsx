@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Suspense, lazy } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { MapContainer, TileLayer, Polyline } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -30,11 +30,8 @@ import AuroraViewlineOverlay from './AuroraViewlineOverlay.jsx';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { rampHex, rampGradientCss } from '../utils/scoreRamp.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
-import WindowControl from './map/WindowControl.jsx';
-import BigSeasLine from './map/BigSeasLine.jsx';
-import MapTopicChips from './map/MapTopicChips.jsx';
-import MapWarningChips, { useMapWarnings } from './map/MapWarningChips.jsx';
-import MapWarningLens from './map/MapWarningLens.jsx';
+import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
+import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
   entryWindow, hiddenByFilters, lensCoverage, lensStripModel, regionWarningLines,
 } from '../utils/warningLens.js';
@@ -86,7 +83,6 @@ import { windowKey } from '../utils/windowKeys.js';
 import { ANY_TYPE_ID, browseSpots } from '../utils/windowSpotBrowse.js';
 import { placesOf } from '../utils/windowFirstSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
-import MapBestBetWhy from './map/MapBestBetWhy.jsx';
 import {
   GATED_STATE, hasRatedState, isGatedIn, isOutsidePicks, splitGround,
 } from '../utils/pickScope.js';
@@ -120,7 +116,6 @@ import { picksNoteText } from '../utils/pickGeography.js';
 import { SubRegionActionButton } from './subregions/SubRegionActions.jsx';
 import AskCameraController from './map/AskCameraController.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './map/MapPeekAsk.jsx';
-import CloseButton from './shared/CloseButton.jsx';
 import AttributionToggle from './map/AttributionToggle.jsx';
 import ZoomTracker from './map/controllers/ZoomTracker.jsx';
 import ZoomControlPositioner from './map/controllers/ZoomControlPositioner.jsx';
@@ -5998,74 +5993,76 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * is this pane's own "which popover is open" — shared with `FiltersPopover` below so a press on
    * either closes the other, and with the map-background click controller inside `MapContainer`.
    */
-  const windowControl = (
-    <WindowControl
-      flashKey={windowFlashKey}
-      shaped={shaped}
-      auroraAlertNight={auroraAlertNight}
-      auroraAlertLevel={auroraAlertLevel}
-      events={mapEvents}
-      activeIndex={activeEvIndex}
-      onSelect={selectEvRow}
-      open={openMapMenu === 'window'}
-      // ⚠️ **Closing the MENU must not close the drilldown**, and until L6 it did. `WindowControl`
-      // calls `setOpen(false)` from four places — Escape, an outside press, picking a row, and the
-      // ‹ › STEPPERS — and each landed here as an unconditional `setOpenMapMenu(null)`, so an 11px
-      // stepper beside the pill silently discarded both levels of a panel that is not its dropdown.
-      // The design's rule is explicit ("Panels ... close on their own chip, their close button, or
-      // Escape"), and a stepper is none of the three. A functional update so a close only clears
-      // the value the control actually owns; opening still replaces whatever was up, which is the
-      // exclusivity rule P7 asks for. Found by an adversarial review, which also caught the
-      // `panelRegion` doc claiming the opposite of what shipped.
-      onOpenChange={(next) => setOpenMapMenu((cur) => {
-        if (next) return 'window';
-        return cur === 'window' ? null : cur;
-      })}
-      verdicts={evVerdicts}
-      // Only the all-in-scope wording turns on this: "everywhere in your area" versus "everywhere".
-      // `heatArea` IS the scope segment, so the words and the tally can never describe two
-      // different pools.
-      //
-      // ⚠️ `heat.hasHome` is the second term, and without it the phrase lies to the reader it most
-      // affects. `heatArea` initialises to `true` and the scope SEGMENT is withheld entirely when
-      // there is no home to scope from (`FiltersPopover`'s own rule, and `WindowFirstMapPane` sets
-      // `hasHome` false precisely when the area IS the whole catalogue) — so a reader with no
-      // postcode saw "everywhere in your area" over every region there is, with no control on
-      // screen that could have said otherwise. With no area, the honest word is "everywhere".
-      scopeIsArea={heatArea && Boolean(heat?.hasHome)}
-      // The drilldown's entry (map-landing-plan.md §3 L5). Withheld when the map is on a date the
-      // EV list has no row for at all — there would be no window for the panel to be about.
-      // ⚠️ `served`, not merely "there is a row". A D-13 filler is a window the briefing served
-      // nothing for, so the drilldown has nothing to open onto: `buildPanelRegionRows` reads the
-      // index directly and would still print each region's served verdict beside `0 of N at 4★+`,
-      // which is the same false claim the pill's own `served` gate removes one line up. Withholding
-      // the entry is the honest form — there is no answer to drill into.
-      onOpenWindowPanel={activeMapEvent && activeMapEvent.served !== false ? openDrilldown : null}
-      pillRef={winPillRef}
-      registerStep={(step) => { stepControlRef.current = step; }}
-      // The older-day fetch (outcome-rating-plan.md §2 #2, O3b): `‹` on the oldest window and the
-      // Load row fetch the next older stored day; the pill says so while it is out.
-      canLoadOlder={canLoadOlder}
-      olderDayLabel={olderDayLabel}
-      emptyOlderDayLabel={emptyOlderDayLabel}
-      olderDayLoadingLabel={olderDayLoadingLabel}
-      onLoadOlderDay={startOlderLoad}
-      ratedCounts={ratedCounts}
-      thinCounts={thinCounts}
-      betterNext={betterNext}
-      // Desktop only: the phone's menu never opens (`pillOverride`), its door is in the peek sheet.
-      auroraDoor={isMobile ? null : auroraDoor}
-      // Phone only (map-mobile-sheet-plan.md §3 M2 task 4) — the pill body toggles the peek
-      // sheet's Windows section instead of this control's own dropdown, which stays permanently
-      // closed there (`open` is `openMapMenu === 'window'`, a value the phone never sets). See
-      // `WindowControl`'s own doc on the prop for why the popup semantics travel with it.
-      pillOverride={isMobile ? {
-        onPress: () => handlePeekPress('win'),
-        expanded: sheetSection === 'win',
-        controlsId: 'wf-map-peek-body',
-      } : null}
-    />
-  );
+  const windowControlProps = {
+    flashKey: windowFlashKey,
+    shaped,
+    auroraAlertNight,
+    auroraAlertLevel,
+    events: mapEvents,
+    activeIndex: activeEvIndex,
+    onSelect: selectEvRow,
+    open: openMapMenu === 'window',
+    // ⚠️ **Closing the MENU must not close the drilldown**, and until L6 it did. `WindowControl`
+    // calls `setOpen(false)` from four places — Escape, an outside press, picking a row, and the
+    // ‹ › STEPPERS — and each landed here as an unconditional `setOpenMapMenu(null)`, so an 11px
+    // stepper beside the pill silently discarded both levels of a panel that is not its dropdown.
+    // The design's rule is explicit ("Panels ... close on their own chip, their close button, or
+    // Escape"), and a stepper is none of the three. A functional update so a close only clears
+    // the value the control actually owns; opening still replaces whatever was up, which is the
+    // exclusivity rule P7 asks for. Found by an adversarial review, which also caught the
+    // `panelRegion` doc claiming the opposite of what shipped.
+    onOpenChange: (next) => setOpenMapMenu((cur) => {
+      if (next) return 'window';
+      return cur === 'window' ? null : cur;
+    }),
+    verdicts: evVerdicts,
+    // Only the all-in-scope wording turns on this: "everywhere in your area" versus "everywhere".
+    // `heatArea` IS the scope segment, so the words and the tally can never describe two
+    // different pools.
+    //
+    // ⚠️ `heat.hasHome` is the second term, and without it the phrase lies to the reader it most
+    // affects. `heatArea` initialises to `true` and the scope SEGMENT is withheld entirely when
+    // there is no home to scope from (`FiltersPopover`'s own rule, and `WindowFirstMapPane` sets
+    // `hasHome` false precisely when the area IS the whole catalogue) — so a reader with no
+    // postcode saw "everywhere in your area" over every region there is, with no control on
+    // screen that could have said otherwise. With no area, the honest word is "everywhere".
+    scopeIsArea: heatArea && Boolean(heat?.hasHome),
+    // The drilldown's entry (map-landing-plan.md §3 L5). Withheld when the map is on a date the
+    // EV list has no row for at all — there would be no window for the panel to be about.
+    // ⚠️ `served`, not merely "there is a row". A D-13 filler is a window the briefing served
+    // nothing for, so the drilldown has nothing to open onto: `buildPanelRegionRows` reads the
+    // index directly and would still print each region's served verdict beside `0 of N at 4★+`,
+    // which is the same false claim the pill's own `served` gate removes one line up. Withholding
+    // the entry is the honest form — there is no answer to drill into.
+    onOpenWindowPanel: activeMapEvent && activeMapEvent.served !== false ? openDrilldown : null,
+    pillRef: winPillRef,
+    registerStep: (step) => { stepControlRef.current = step; },
+    // The older-day fetch (outcome-rating-plan.md §2 #2, O3b): `‹` on the oldest window and the
+    // Load row fetch the next older stored day; the pill says so while it is out.
+    onLoadOlderDay: startOlderLoad,
+    ratedCounts,
+    thinCounts,
+    betterNext,
+    // Desktop only: the phone's menu never opens (`pillOverride`), its door is in the peek sheet.
+    auroraDoor: isMobile ? null : auroraDoor,
+    // Phone only (map-mobile-sheet-plan.md §3 M2 task 4) — the pill body toggles the peek
+    // sheet's Windows section instead of this control's own dropdown, which stays permanently
+    // closed there (`open` is `openMapMenu === 'window'`, a value the phone never sets). See
+    // `WindowControl`'s own doc on the prop for why the popup semantics travel with it.
+    pillOverride: isMobile ? {
+      onPress: () => handlePeekPress('win'),
+      expanded: sheetSection === 'win',
+      controlsId: 'wf-map-peek-body',
+    } : null,
+  };
+
+  // The four older-day values (one object, shared with the peek sheet's Windows section in a later phase).
+  const olderDay = {
+    canLoad: canLoadOlder,
+    label: olderDayLabel,
+    emptyLabel: emptyOlderDayLabel,
+    loadingLabel: olderDayLoadingLabel,
+  };
 
   /**
    * `Esc` closes menus, THEN the callout (map-tab-v2-plan.md §3 P9, README "Interactions"
@@ -6710,104 +6707,61 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           placesCount={visibleLocations.length}
         />
 
-        <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
-          {/* Inside the map view the ONE window control is portalled up into the view's header (one-screen-plan.md
-              D12); React events still bubble through the portal to this pane, and `foreignModalOverPaneOf` finds the
-              pane from the header through the view's root. Standing alone it draws here, as it always did. */}
-          {mapScreen?.windowSlot ? createPortal(windowControl, mapScreen.windowSlot) : windowControl}
-          {/* "Best bet · why" (glance-to-map-plan.md G1): a row of its own, outside the control's flex row. The window
-              card's served pick, nothing when it has none. Only the pill lives in the group; its reason is the panel below. */}
-          <MapBestBetWhy pick={selectedCard?.pick ?? null} open={bestBetShown} onToggle={toggleBestBet} />
-          {/* The big-seas line (big-seas plan F1): its own row under the control, inside the
-              group so it shares the control's 504px bound and the label obstacle. All roles. */}
-          <BigSeasLine
-            bigSeas={bigSeas}
-            evRow={activeMapEvent}
-            events={mapEvents}
-            onSelectEv={selectEvRow}
-          />
-          {/* The hot-topic chips (hot-topics-by-day-plan M1): the row under the big-seas line, so it
-              shares the control's 504px bound and the group's label obstacle. */}
-          <MapTopicChips
-            chips={topicChips}
-            selectedType={activeTopicChip?.type ?? null}
-            onToggle={toggleTopic}
-            lockedTopicTypes={lockedTopicTypes}
-            upsellOpen={isMobile ? openMapMenu === 'peek:tide' : tideUpsellOpen}
-            upsellId={tideUpsellOpen ? tideUpsellId : undefined}
-            doorPopup={!isMobile}
-            doorDisabled={isMobile && !tidePeekShown}
-            isMobile={isMobile}
-            hasWindow={activeMapEvent != null}
-            suppressed={topicsSuppressed}
-            fallbackFocus={() => mapPaneRef.current?.focus({ preventScroll: true })}
-          />
-          {/* The Met Office warning chips (weather-warnings-plan.md W4): a row of their own under the topic
-              chips, never inside that bar. Chips only: no outline, polygon or shading on the map (style guide
-              v1.4). The group's height observer re-places the labels when this row appears or changes. */}
-          <MapWarningChips
-            key={activeMapEventId ?? 'none'}
-            event={activeMapEvent}
-            locations={locations}
-            slotIndex={slotIndex}
-            scoreIndex={scoreIndex}
-            openId={openWarningId}
-            openPlaceId={selectedLoc?.id ?? undefined}
-            onToggle={toggleWarning}
-            onPickPlaces={pickOutWarning}
-            lensWarningId={warnFilter?.warningId ?? null}
-            hiddenById={warnHiddenById}
-            onToggleLens={toggleWarnLens}
-          />
-          {/* The warning lens's strip (weather-warnings-plan.md section 16.6, WW3): one 36px row after the warning rows,
-              which may stand with the Find-area row below it. It carries the attribution itself when the warning rows'
-              box is not on screen (the warning does not apply to this window). */}
-          {lensWarning && (
-            <MapWarningLens
-              ref={warnStripRef}
-              warning={lensWarning}
-              regionId={warnFilter.regionId}
-              applies={warnApplies}
-              hidden={warnHidden}
-              showFooter={!(mapWarningsApply && (mapWarnings.length > 0 || mapServed.stale))}
-              onClear={clearWarnLens}
-            />
-          )}
-          {/* What a Find pick relaxed so its place could be seen (find-and-favourites-plan.md F1): a row of its own
-              under the chips, shown while that place is the selection, with a way to dismiss it. The words are also
-              spoken through the tab's one status region (`topicAnnounce`), so this is the sighted half. */}
-          {findAreaShown && (
-            <div data-testid="map-find-area" className="wf-map-key flex-wrap !rounded-xl leading-snug max-w-full">
-              <span>{`Showing ${findAreaShown.name}`}</span>
-              <button
-                type="button"
-                data-testid="map-find-area-clear"
-                className="font-mono px-1 text-plex-text-muted hover:text-plex-text"
-                onClick={() => { setFocusLensNames(null); setFindAreaLens(null); }}
-              >
-                · clear
-              </button>
-            </div>
-          )}
-          {findNoteShown && (
-            <div
-              data-testid="map-find-note"
-              className="wf-map-key flex-wrap !rounded-xl leading-snug max-w-full"
-            >
-              <span>{findNoteShown.text}</span>
-              <CloseButton
-                size="s"
-                label="Dismiss Find note"
-                testId="map-find-note-dismiss"
-                onClick={() => {
-                  // The ✕ unmounts with the note: focus goes to the pane's own node, where its Escape rule still hears.
-                  mapPaneRef.current?.focus({ preventScroll: true });
-                  setFindNote(null);
-                }}
-              />
-            </div>
-          )}
-        </div>
+        <MapTopLeftChrome
+          chromeTlRef={chromeTlRef}
+          windowSlot={mapScreen?.windowSlot}
+          windowControl={windowControlProps}
+          olderDay={olderDay}
+          bestBet={{ pick: selectedCard?.pick ?? null, open: bestBetShown, onToggle: toggleBestBet }}
+          bigSeas={{ bigSeas, evRow: activeMapEvent, events: mapEvents, onSelectEv: selectEvRow }}
+          topics={{
+            chips: topicChips,
+            selectedType: activeTopicChip?.type ?? null,
+            onToggle: toggleTopic,
+            lockedTopicTypes,
+            upsellOpen: isMobile ? openMapMenu === 'peek:tide' : tideUpsellOpen,
+            upsellId: tideUpsellOpen ? tideUpsellId : undefined,
+            doorPopup: !isMobile,
+            doorDisabled: isMobile && !tidePeekShown,
+            isMobile,
+            hasWindow: activeMapEvent != null,
+            suppressed: topicsSuppressed,
+            fallbackFocus: () => mapPaneRef.current?.focus({ preventScroll: true }),
+          }}
+          warnings={{
+            eventKey: activeMapEventId ?? 'none',
+            event: activeMapEvent,
+            locations,
+            slotIndex,
+            scoreIndex,
+            openId: openWarningId,
+            openPlaceId: selectedLoc?.id ?? undefined,
+            onToggle: toggleWarning,
+            onPickPlaces: pickOutWarning,
+            lensWarningId: warnFilter?.warningId ?? null,
+            hiddenById: warnHiddenById,
+            onToggleLens: toggleWarnLens,
+          }}
+          lens={lensWarning ? {
+            stripRef: warnStripRef,
+            warning: lensWarning,
+            regionId: warnFilter.regionId,
+            applies: warnApplies,
+            hidden: warnHidden,
+            showFooter: !(mapWarningsApply && (mapWarnings.length > 0 || mapServed.stale)),
+            onClear: clearWarnLens,
+          } : null}
+          find={{
+            area: findAreaShown,
+            onClearArea: () => { setFocusLensNames(null); setFindAreaLens(null); },
+            note: findNoteShown,
+            onDismissNote: () => {
+              // The ✕ unmounts with the note: focus goes to the pane's own node, where its Escape rule still hears.
+              mapPaneRef.current?.focus({ preventScroll: true });
+              setFindNote(null);
+            },
+          }}
+        />
 
       {/* The drilldown, at whichever of its two levels is in force (map-landing-plan.md §3 L5,
           L6) — a FRAME-level sibling of the chrome corners, at z-index 1150: above the chrome
