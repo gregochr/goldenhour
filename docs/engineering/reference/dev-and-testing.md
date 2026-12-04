@@ -610,13 +610,13 @@ Plan: `docs/engineering/code-quality-plan.md` §2.2 to §2.3. `backend/checkstyl
 cd frontend && npm run test -- --reporter=dot   # ~8-10 min for the full suite (15.6k tests); coverage overhead was within run-to-run noise in one local measurement
 ```
 
-⚠️ **`npm run test` is NOT the frontend CI job.** That job is lint → Vitest with the coverage floor → **`npm audit
+⚠️ **`npm run test` is NOT the frontend CI job.** That job is lint → jscpd duplication ceiling (`npm run dup`) → Vitest with the coverage floor → **`npm audit
 --audit-level=high`** → build, and the audit step is the one nothing local runs. It blocks on a
 *transitive* advisory nobody in this repo introduced, so the PR goes red on a change that touches no
-dependency file — which is exactly how P11 lost a CI round. Run all four before pushing:
+dependency file — which is exactly how P11 lost a CI round. Run all five before pushing:
 
 ```bash
-cd frontend && npm run lint && npm run test:coverage && npm audit --audit-level=high && npm run build
+cd frontend && npm run lint && npm run dup && npm run test:coverage && npm audit --audit-level=high && npm run build
 ```
 
 And when `npm audit` does fire, prefer a **surgical lockfile edit** to `npm audit fix`. The fix
@@ -646,7 +646,23 @@ dependency or have the owner renew the line. Never add an entry without the owne
 logic lives in `scripts/npm-audit-allowlist.js`, tested by `scripts/test/npm-audit.test.sh`. First entry:
 GHSA-fc5q-39xc-vjpf (picomatch ReDoS, build-time tooling only), expires 2026-12-17.
 
-**Gate values are published.** When a gate value changes (`vite.config.js` coverage thresholds, the JaCoCo minimum, the SpotBugs threshold, `failBuildOnCVSS`, PIT `mutationThreshold`, the ZAP gate's risk level, or the required checks on `main`), update `landing/engineering.html` and its "Last checked" date in the same PR.
+### Size and complexity rules (ESLint) and the suppressions ratchet
+
+Six rules run at `error` in `frontend/eslint.config.js` over `src`: `complexity` 15, `max-lines` 500, `max-lines-per-function` 80
+(both skip blanks and comments), `max-statements` 40, `max-depth` 4, `max-params` 5. In `src/test/**` the three length rules are
+off (a `describe` is one long function by design). They are `error` because ESLint's bulk suppressions count only severity-2
+messages. The debt that existed on 2026-12-04 is the baseline `frontend/eslint-suppressions.json` (`{file: {rule: {count}}}`,
+generated once with `--suppress-all`); the rules are in `docs/engineering/code-quality-plan.md` and the short rulebook is
+`frontend/eslint-suppressions.README.md`.
+
+- A violation beyond a file's count fails `npm run lint`, and ESLint then reports **every** violation of that file and rule, not only the new one.
+- A suppression that is no longer needed fails lint with exit 2: run `npx eslint src --prune-suppressions` and commit the smaller file. Every cleanup PR does this.
+- A **moved** violation is re-homed: prune, then `npx eslint src --suppress-rule <rule>`; the sum stays equal. `--suppress-all` is never run again.
+- **The sum ratchet.** CI's PR-only step `Lint suppressions never rise` runs `scripts/quality/ratchet_sum.py` over the base branch's copy of the file and the PR's; the sum of the `count` fields may not rise. A missing base file passes.
+- **No inline disables** of the six rules: `src/test/qualityDirectives.test.js` scans all of `src` (tests included) for a directive naming one, or a bare disable, and fails naming file and line.
+- **jscpd** (`npm run dup`, pinned `5.4.3`, run after lint in CI): `src`, javascript and jsx, tests ignored, strict mode, 70 tokens and 8 lines minimum. The `--threshold` is a percentage of duplicated lines and a **ceiling** (0.1% is about a hundred lines here): set at the measured 0.43% rounded up to 0.5, lowered when a cleanup removes duplication, never raised. Console reporter only, so it writes nothing to disk.
+
+**Gate values are published.** When a gate value changes (`vite.config.js` coverage thresholds, the ESLint suppressions baseline, the jscpd threshold, the JaCoCo minimum, the SpotBugs threshold, `failBuildOnCVSS`, PIT `mutationThreshold`, the ZAP gate's risk level, or the required checks on `main`), update `landing/engineering.html` and its "Last checked" date in the same PR.
 
 The core rule: `compile → single-class test → checkstyle:check → full verify` as a ladder. Only climb to `clean verify` when you're confident everything is clean — and gate each rung on the exit code, not on what the output appears to say. ⚠️ Every rung that reaches the full `test` phase must carry `-Dtest='!**/integration/**'`, because there is no local Docker and never will be; without it you get a Testcontainers stack trace instead of a test failure. The integration classes run in CI.
 
