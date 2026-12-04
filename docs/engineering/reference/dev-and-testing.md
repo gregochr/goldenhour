@@ -373,6 +373,12 @@ several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every 
 `security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
 the one remaining saver of a non-Backend cache.
 
+The Backend job also warms the `local-dev` profile (`dependency:go-offline -Plocal-dev`, right after `clean verify`), because
+the restore-only jobs build with `-Plocal-dev` and its `build-helper-maven-plugin` is not part of the plain verify build. The
+2026-12-04 E2E failure proved it: the cache restored (a hit), then `build-helper-maven-plugin-3.8.0.pom` returned HTTP 429
+three times and the job died. Any new profile a restore-only job builds with must be warmed in the Backend job the same way. Adding artifacts to the saved cache needs a key bump (the Backend key carries a
+`-localdev-` segment for this), because an exact hit never re-saves; the restore-only jobs prefix-match and are unaffected.
+
 Every real Maven command in CI runs through `scripts/mvn-retry.sh`: up to 3 attempts, waiting 60 s then 120 s, and only when
 the failure is a transient repository transfer error (429/5xx/timeout/reset). A compile or test failure is never re-run.
 

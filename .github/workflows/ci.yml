@@ -130,12 +130,15 @@ jobs:
       # key, where it would be an exact hit for the rest of the pom's life.
       # `runner.arch` renders `X64` where setup-java writes `x64`, so the restore-only jobs prefix-match on
       # `setup-java-<OS>-` alone, which catches both.
+      # An exact hit never re-saves, so adding content to the cache (the local-dev warm step below)
+      # needs a key segment bump: `-localdev-` is that bump. The restore-keys prefix still restores the
+      # older cache as a warm start, and the restore-only jobs' prefix match is unaffected.
       - name: Cache Maven dependencies
         if: needs.changes.outputs.docs_only != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.m2/repository
-          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-localdev-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             setup-java-${{ runner.os }}-${{ runner.arch }}-maven-
 
@@ -153,6 +156,18 @@ jobs:
         run: |
           chmod +x backend/mvnw
           cd backend && ../scripts/mvn-retry.sh ./mvnw clean verify --batch-mode --no-transfer-progress
+
+      # The E2E, a11y and real-api-smoke jobs restore this job's ~/.m2 cache and then build with
+      # -Plocal-dev, whose build-helper-maven-plugin (and its dependencies) the plain `clean verify`
+      # above never resolves. Without this step those profile-only artifacts were never cached, every
+      # run fetched them cold from Maven Central, and that is where the recurring HTTP 429 came from.
+      # dependency:go-offline resolves everything the active profile needs; with the main build already
+      # cached only the local-dev extras hit Central. If this step fails the cache is not saved and the
+      # next run is cold again, which is the correct outcome.
+      - name: Warm the local-dev profile into the Maven cache
+        if: needs.changes.outputs.docs_only != 'true'
+        run: |
+          cd backend && ../scripts/mvn-retry.sh ./mvnw -Plocal-dev dependency:go-offline --batch-mode --no-transfer-progress -q
 
       # Changed-lines coverage: at least 90% of the lines a PR adds or changes under backend/src/main
       # must be covered (the per-class and bundle floors cannot see a PR that adds untested code to an
