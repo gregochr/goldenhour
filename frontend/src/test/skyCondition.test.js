@@ -132,3 +132,13 @@ describe('the words', () => {
     expect(skyPhrase('FOG')).toBe('fog');
   });
 });
+
+describe('commonSky and showsClearLine: a hole in the pool', () => {
+  it('counts past a missing spot instead of throwing', () => {
+    expect(commonSky([null, { sky: 'RAIN' }, undefined])).toMatchObject({ sky: 'RAIN', count: 1, total: 1 });
+  });
+
+  it('prints the clear line past a missing spot in the pool', () => {
+    expect(showsClearLine({ verdict: 'STAND_DOWN' }, { sky: 'CLEAR' }, [null, { sky: 'CLEAR' }])).toBe(true);
+  });
+});

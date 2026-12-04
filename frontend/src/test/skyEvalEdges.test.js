@@ -299,3 +299,18 @@ describe('skyEval edges — the rating-history chart', () => {
     });
   });
 });
+
+describe('skyEval edges — a short session list', () => {
+  const make = (n) => Array.from({ length: n }, (_, i) => ({ id: i }));
+
+  it('holds nothing back when there are fewer sessions than the page shows', () => {
+    const sessions = make(3);
+
+    expect(paginateSessions(sessions, false)).toEqual({ shown: sessions, hidden: 0 });
+  });
+
+  it('holds nothing back at exactly the number the page shows, and one back for one more', () => {
+    expect(paginateSessions(make(SESSIONS_SHOWN), false).hidden).toBe(0);
+    expect(paginateSessions(make(SESSIONS_SHOWN + 1), false)).toEqual({ shown: make(SESSIONS_SHOWN), hidden: 1 });
+  });
+});

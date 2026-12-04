@@ -77,3 +77,11 @@ describe('areaRegions and beyondRegions — the region list itself', () => {
     expect(areaRegions(spots, reach)).toEqual(['Gamma', 'Alpha', 'Beta', 'Unmeasured']);
   });
 });
+
+describe('regionDriveMinutes — a hole in the spot list', () => {
+  it('skips a missing spot and still measures the others', () => {
+    const reach = new Map([[1, { driveMinutes: 25 }]]);
+
+    expect(regionDriveMinutes([null, undefined, { id: 1, regionName: 'A' }], reach).get('A')).toBe(25);
+  });
+});
