@@ -138,6 +138,7 @@ import MapSizeSync from './map/controllers/MapSizeSync.jsx';
 import CentreOnHomeControl from './map/controllers/CentreOnHomeControl.jsx';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 import { useMapFilters, DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
+import { useMapMeasurements, useFooterLift } from '../hooks/useMapMeasurements.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
@@ -1284,31 +1285,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [tideYieldRowId, setTideYieldRowId] = useState(null);
   /**
-   * The tide strip's own real, measured height (T7 follow-up, Codex P1) — written from
-   * `MapTideStrip`'s `onHeightChange`, its `ResizeObserver` callback. `null` while the strip is not on screen. Exists ONLY to retrigger
-   * `MapCallout`'s repaint when the strip's own rect changes (open ⇄ collapsed, or it appearing/
-   * disappearing) — `MapCallout` treats the strip as one of its placement-band bars
-   * (`BAND_BAR_SELECTOR`, T7) and re-measures it fresh off the DOM every time it repaints, but
-   * nothing in that component's own trigger list ever fired on the strip's OWN resize, so the
-   * card kept a stale band until an unrelated pan/zoom forced a re-measure. `MapView` is the one
-   * place both components already meet, so it is the one place this can be wired without either
-   * importing the other or a second `ResizeObserver` duplicating the one `MapTideStrip` already
-   * runs. ⚠️ **Desktop/tablet-only since map-mobile-sheet-plan.md §3 M3 task 5** — the phone's own
-   * `<MapTideStrip>` mount (T7 #16) is retired; its content is the peek sheet's Tide section
-   * instead, which reads no live-measured height at all (the sheet publishes a fixed `--psh`,
-   * §5 D-7). The desktop/tablet mount nested in `.wf-map-chrome-bl` is therefore the ONLY caller
-   * left that ever sets this state.
-   */
-  const [tideStripHeight, setTideStripHeight] = useState(null);
-  /**
-   * The four-day hot-topics strip's own measured height (hot-topics-by-day-plan §3 M2), written from
-   * {@code MapTopicStrip}'s {@code onHeightChange}: the {@code tideStripHeight} precedent, for the same
-   * reason. {@code MapCallout} treats the strip as a placement-band bar and re-measures it off the DOM,
-   * but nothing in its trigger list noticed the strip opening or collapsing, so this value's identity
-   * changing is the repaint trigger. {@code null} while the strip is not on screen.
-   */
-  const [topicStripHeight, setTopicStripHeight] = useState(null);
-  /**
    * The Regions jump list's own camera target (map-tab-v2-plan.md §3 P11) — an OVERRIDE of the
    * ordinary `heatArea`-derived bounds below, not a second `HeatBoundsController`.
    *
@@ -1342,30 +1318,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // True while a door's fly-to moves the camera: the docked place panel's pan waits for it (it would fight the fly).
   const flyInFlightRef = useRef(false);
   const setFlyInFlight = useCallback((flying) => { flyInFlightRef.current = flying; }, []);
-  // The map pane's width, from a ResizeObserver: the docked panel narrows the room the top-left group has beside the
-  // top-right controls, and which side of that line the pane is on decides whether they stack.
-  const [paneWidth, setPaneWidth] = useState(0);
-  const placeBeside = usePlaceBesideAsk(placeSlot?.band ?? null, paneWidth);
   const hasPane = Boolean(date) && locations.length > 0;
-  useEffect(() => {
-    const pane = mapPaneRef.current;
-    if (!hasPane || !pane) return undefined;
-    setPaneWidth(pane.getBoundingClientRect().width);
-    if (typeof ResizeObserver !== 'function') return undefined;
-    const observer = new ResizeObserver((entries) => {
-      const width = Array.isArray(entries) ? entries[entries.length - 1]?.contentRect?.width : undefined;
-      if (width != null) setPaneWidth(width);
-    });
-    observer.observe(pane);
-    return () => observer.disconnect();
-  }, [hasPane]);
-  /**
-   * The reach-rings toggle (map-tab-v2-plan.md §3 P8) — read by both {@code MapHeatLayer} (the
-   * dashed canvas circles) and {@code MapLabels} (their duration/distance labels), so the two can
-   * never disagree about whether rings are on. Defaults true; {@code MapLegendPanel} (P10) is the
-   * first and only writer.
-   */
-  const [ringsEnabled, setRingsEnabled] = useState(true);
+  const {
+    tideStripHeight, setTideStripHeight, topicStripHeight, setTopicStripHeight,
+    paneWidth, ringsEnabled, toggleRings,
+  } = useMapMeasurements({ mapPaneRef, hasPane });
+  const placeBeside = usePlaceBesideAsk(placeSlot?.band ?? null, paneWidth);
   /**
    * Which of the map tab's own popovers is open — map-tab-v2-plan.md §3 P7's exclusivity
    * rule ("opening one popover closes the others"). `'window'`, `'filters'`, `'legend'` (P10) and
@@ -5224,64 +5182,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setSelectedTopic(next);
     setTopicAnnounce(topicAnnouncement(chip, next != null, ringsAvailable && (chip?.places?.length ?? 0) > 0));
   }
-  // The counts footer clears the bottom-left stack (the four-day strip and/or the desktop tide strip),
-  // and only where it would otherwise sit across it. It is centred, so on a wide frame it is nowhere
-  // near the stack (440px at the left) and must not move at all; on a narrower frame their horizontal
-  // spans meet, and it lifts by exactly the stack's height (topic strip + tide strip + the gap between
-  // them, never the legend chip above). With no overlap this is null and the footer sits at its 8px
-  // base. Measured, because no class can know. Only the horizontal span is compared, and the footer's
-  // own `bottom` does not change it, so measuring lifted or unlifted gives the same answer: no
-  // oscillation.
-  const [footerLift, setFooterLift] = useState(null);
-  // A layout effect, so a lift is applied before paint: no frame of the footer sitting over the strip.
-  useLayoutEffect(() => {
-    const pane = mapPaneRef.current;
-    if (isMobile || !pane) {
-      // Nothing to clear (the phone clips the footer away): the one-shot reset of a stale measurement.
-      setFooterLift(null);
-      return undefined;
-    }
-    const measure = () => {
-      const footer = pane.querySelector('[data-testid="wf-map-counts-footer"]');
-      const strips = ['wf-topic-strip', 'wf-tide-strip']
-        .map((id) => pane.querySelector(`[data-testid="${id}"]`))
-        .filter(Boolean);
-      let next = null;
-      if (footer && strips.length > 0) {
-        const f = footer.getBoundingClientRect();
-        // The stack's horizontal span is the union of the mounted strips that have a real width.
-        let left = Infinity;
-        let right = -Infinity;
-        for (const el of strips) {
-          const r = el.getBoundingClientRect();
-          if (r.width <= 1) continue;
-          left = Math.min(left, r.left);
-          right = Math.max(right, r.right);
-        }
-        if (f.left < right && f.right > left) {
-          const gap = 6;
-          const height = strips.reduce((sum, el) => sum + el.offsetHeight, 0);
-          next = Math.round(height + (strips.length > 1 ? gap : 0)) + 16;
-        }
-      }
-      setFooterLift((prev) => (prev === next ? prev : next));
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    let observer = null;
-    if (typeof ResizeObserver === 'function') {
-      observer = new ResizeObserver(measure);
-      observer.observe(pane);
-      for (const id of ['wf-map-counts-footer', 'wf-topic-strip', 'wf-tide-strip']) {
-        const el = pane.querySelector(`[data-testid="${id}"]`);
-        if (el) observer.observe(el);
-      }
-    }
-    return () => {
-      window.removeEventListener('resize', measure);
-      observer?.disconnect();
-    };
-  }, [isMobile, heatOffered, topicStripMounted, topicStripHeight, tideStripHeight]);
+  const footerLift = useFooterLift({
+    mapPaneRef, isMobile, heatOffered, topicStripMounted, topicStripHeight, tideStripHeight,
+  });
   /**
    * A press on the four-day strip that selects a topic (a bar, or a label whose topic is not on this
    * window): the topic is selected and, when the press names a window, the reader moves to it through the
@@ -8284,7 +8187,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 onOpenChange={(next) => setOpenMapMenu(next ? 'legend' : null)}
                 handoverFraction={legendHandoverFraction}
                 ringsEnabled={ringsEnabled}
-                onToggleRings={() => setRingsEnabled((v) => !v)}
+                onToggleRings={toggleRings}
                 hasHome={hasHomeCoords}
                 reachMeasured={mapReachMeasured}
                 variant={isAuroraMode ? 'aurora' : 'solar'}
