@@ -68,6 +68,9 @@ import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './map/Map
 import MapPeekTideSection from './map/MapPeekTideSection.jsx';
 import { otherWindow, tideSummary, tideVisible } from '../utils/mapPeek.js';
 import TideWave from './map/TideWave.jsx';
+import MapCountsFooter from './map/MapCountsFooter.jsx';
+import MapScoredToast from './map/MapScoredToast.jsx';
+import MapEmptyPills from './map/MapEmptyPills.jsx';
 import { fadeAt, LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import {
   buildMapEvents, findEvIndex, isForwardableRow, isPastSolarWindow, nightPreviewDates, solarHorizonDates,
@@ -510,25 +513,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const mapTideIndex = tideLocked ? null : tideAlignmentIndex;
   const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
   const [eventType, setEventType] = useState(() => getNextEventType(locations, date));
-  /**
-   * The scored-locations toast's phone fade (map-mobile-sheet-plan.md §3 M1 task 2,
-   * `docs/design/map-mobile-sheet/README.md` "Frame" — "Fades out after 3000 ms"). Phone only:
-   * desktop keeps the standing legend (§5 D-4), so this state and its effect are inert there —
-   * {@code toastGone} never turns true because the effect below returns before starting a timer.
-   *
-   * <p>Keyed on the SAME {@code |date|eventType|} pair the toast's own gate reads off
-   * {@code briefingScores} (below), so a window change restarts the 3 s clock and the reader sees
-   * the toast again for the new window — "a window change re-shows it for 3 s; a re-mount re-shows
-   * it" (§3 M1). The cleanup clears the pending timer on every change, so an in-flight fade from the
-   * PREVIOUS window can never fire after this one has already reset {@code toastGone} to false.
-   *
-   * <p>⚠️ The clock starts when the toast is SHOWN, not when the window changes — the effect lives
-   * further down, beside {@code toastShown}, and keys on it. A review of M1 found the gap: keyed on
-   * the window alone, a toast whose gate opened more than 3 s after mount (a slow {@code
-   * /api/briefing} landing on an already-open Map tab) was born with the class already applied —
-   * invisible from its first render, {@code aria-hidden} and all.
-   */
-  const [toastGone, setToastGone] = useState(false);
   /**
    * The EV-ownership forwarding rule's local half (map-tab-v2-plan.md §3 P6). A night (astro or
    * aurora) EV row `App` would reject cannot be forwarded through `onSelectDate` — one whose date is
@@ -2207,32 +2191,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     solarRowExists, forecastDates, solarWindows: heat?.windows || [],
   }), [solarRowExists, forecastDates, heat]);
 
-  /**
-   * Whether the scored-locations toast is on screen for this window — the ONE gate its render
-   * and its phone fade both read (map-mobile-sheet-plan.md §3 M1 task 2), so the 3 s clock can only
-   * start once there is a toast to fade.
-   */
-  const toastShown = useMemo(() => {
-    if (isAuroraMode || isAstroMode || briefingScores.size === 0) return false;
-    if (!solarWindowOnScreen()) return false;
-    const suffix = `|${date}|${eventType}|`;
-    for (const key of briefingScores.keys()) {
-      if (key.includes(suffix)) return true;
-    }
-    return false;
-  }, [isAuroraMode, isAstroMode, briefingScores, solarWindowOnScreen, date, eventType]);
-  useEffect(() => {
-    if (!isMobile) return undefined;
-    // Inline async wrapper satisfies react-hooks/set-state-in-effect while the setState still
-    // applies synchronously this tick (the same idiom this file already uses above, for the
-    // aurora-unavailable and auto-event-type effects).
-    (async () => {
-      setToastGone(false);
-    })();
-    if (!toastShown) return undefined;
-    const timer = setTimeout(() => setToastGone(true), 3000);
-    return () => clearTimeout(timer);
-  }, [isMobile, toastShown, date, eventType]);
 
   /** True when this location's forecast for the current event was triaged (stand-down). */
   const isStandDownLocation = useCallback((loc) => {
@@ -6812,41 +6770,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             bottom-left (P10 — shares its corner with the LITE
             viewline-upsell chip, which never coexists with it); scored-locations chip
             bottom-right; counts footer bottom-centre. */}
-        {/* The tab's empty state, CENTRE-BODY (owner call) — see `noForecastLineShown` for
-            why the pill alone stopped being enough, and `.wf-map-empty` for why it sits on
-            this rung of the z-ladder and cannot swallow a map gesture. It began in the
-            top-right key slot beside "This event is not scored yet"; on a map that is
-            genuinely blank the corner is not where the eye goes, which is the whole reason
-            this surface has to speak at all. */}
-        {/* Not while a day-mode card is up (`hideDayCard`): the reader has the comfort forecast in
-            front of them, the sentence is for the UNSELECTED state, and the card paints over a
-            centred or low pill and leaves its two ends sticking out from behind it. It returns
-            when the selection closes. No live region is involved either way — the pill is a plain
-            div, and the one status region on this tab is `map-status` (`statusLine`), which this
-            never touches — and it is a `MapLabels` obstacle only while it is in the DOM. */}
-        {noForecastLineShown && !hideDayCard && (
-          <div className={hidesOnlyForecast ? 'wf-map-empty wf-map-empty-low' : 'wf-map-empty'}>
-            <div
-              data-testid="wf-map-no-forecast"
-              className={hidesOnlyForecast ? 'wf-map-key wf-map-key-wrap' : 'wf-map-key'}
-            >
-              {hidesOnlyForecast
-                ? 'No sunrise or sunset forecast to show. Wildlife hides still carry a comfort forecast.'
-                : 'No forecast to show.'}
-            </div>
-          </div>
-        )}
-
-        {/* The zero-joinable state: locations exist but none joins a region, so no field is
-            offered (`heatOffered` false) and — with the medallions gone — nothing would draw. The
-            same centre pill as above, never stacked on it. */}
-        {!heatOffered && visibleLocations.length > 0 && !noForecastLineShown && !hideDayCard && (
-          <div className="wf-map-empty">
-            <div data-testid="wf-map-no-places" className="wf-map-key">
-              No places to draw on the map yet
-            </div>
-          </div>
-        )}
+        {/* The two centre-body empty-state pills: `components/map/MapEmptyPills.jsx`. */}
+        <MapEmptyPills
+          noForecastLineShown={noForecastLineShown}
+          hideDayCard={hideDayCard}
+          hidesOnlyForecast={hidesOnlyForecast}
+          heatOffered={heatOffered}
+          placesCount={visibleLocations.length}
+        />
 
         <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
           {/* Inside the map view the ONE window control is portalled up into the view's header (one-screen-plan.md
@@ -7515,103 +7446,27 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           </div>
         )}
 
-        {/* ⚠️ Gated on {@code solarWindowOnScreen()} as well as on the score map. This chip
-            reads `briefingScores` by `|date|eventType|` — the SAME index the rating accessor
-            does, carrying rows for windows the EV list excludes — so left ungated it went on
-            asserting "scored locations shown" over the map the gate had just emptied. It is
-            the fixed defect one chip over, and it is visible in the production capture that
-            reported it. */}
-        {toastShown && (() => {
-          const suffix = `|${date}|${eventType}|`;
-          for (const key of briefingScores.keys()) {
-            if (key.includes(suffix)) {
-              return (
-                // `right-[54px]`, not `right-2`: Leaflet's own bottom-right corner stack now
-                // holds the zoom control PLUS `CentreOnHomeControl` (map-tab-v2-plan.md §3 P7
-                // moved both there from top-left), so this chip sits BESIDE that column rather
-                // than under it — the same "clear the native stack" reasoning the old top-left
-                // toolbar's `left: 60px` already used, mirrored to the opposite corner. The
-                // exact clearance is a browser-verified concern like every other pixel offset
-                // in this class (CLAUDE.md: a CSS claim is a browser claim).
-                <div
-                  data-testid="photocast-scored-legend"
-                  // `wf-map-scored-legend` is a pure CSS hook (PR #741 review) — the phone
-                  // media query lifts this clear of the new bottom bar the same way it lifts
-                  // `.wf-map-chrome-bl`; every Tailwind class above it is unmodified.
-                  //
-                  // ⚠️ `wf-map-scored-legend-gone` (map-mobile-sheet-plan.md §3 M1 task 2) only
-                  // ever lands on the PHONE mount: `toastGone` starts false and the effect that
-                  // flips it true returns before starting a timer whenever `!isMobile`, so a
-                  // desktop/tablet render's class list is exactly what it was before this phase.
-                  className={`absolute bottom-2 z-[1100] bg-plex-surface/80 backdrop-blur-sm
-                    text-plex-text-secondary rounded-full px-3 py-1 border border-plex-border/30 wf-map-scored-legend
-                    text-meta ${isMobile && toastGone ? 'wf-map-scored-legend-gone' : ''}`}
-                  // Once faded, a screen-reader user has no reason to keep hearing a toast the
-                  // sighted reader can no longer see — `aria-hidden` only once `wf-map-scored-
-                  // legend-gone` is actually applied, never merely because the timer fired on a
-                  // WIDER viewport where the class itself never lands (see the className note).
-                  aria-hidden={isMobile && toastGone ? 'true' : undefined}
-                >
-                  ★ PhotoCast-scored locations shown
-                </div>
-              );
-            }
-          }
-          return null;
-        })()}
+        {/* The scored-locations toast and its phone fade: `components/map/MapScoredToast.jsx`. */}
+        <MapScoredToast
+          isMobile={isMobile}
+          briefingScores={briefingScores}
+          date={date}
+          eventType={eventType}
+          isAuroraMode={isAuroraMode}
+          isAstroMode={isAstroMode}
+          solarWindowOnScreen={solarWindowOnScreen}
+        />
 
-        {/* Counts footer (README "§9 Count footer") — bottom-centre, the one thing on this
-            chrome that reports on the CATALOGUE rather than controlling it. Withheld entirely
-            without a catalogue at all (`heatOffered` false), so a fresh install with nothing
-            scored yet shows no footer rather than "0 of 0 shown". The rated clause beside it
-            is conditional — see its own note. */}
-        {heatOffered && (
-          <div
-            data-testid="wf-map-counts-footer"
-            className="wf-map-counts-footer"
-            style={footerLift != null ? { bottom: `${footerLift}px` } : undefined}
-          >
-            {isHighWaterRow(activeMapEvent) ? (
-              // The daylight High-water row rates nothing, so "0 of N shown" would read as a failure and the
-              // rated and stood-down clauses have nothing to count: say what IS drawn, and why no score.
-              <span data-testid="wf-map-counts-hw">
-                <b>{bigSeasChips.length}</b>
-                {` big-seas ${bigSeasChips.length === 1 ? 'structure' : 'structures'} · high water has no light score`}
-                {filterActiveCount > 0 && (
-                  <span data-testid="wf-map-counts-filtered" className="wf-map-counts-flag"> filtered</span>
-                )}
-              </span>
-            ) : noPicks ? null : (
-            <span>
-              <b>{scopedOwnCount}</b> of {scopeOwnCount} shown
-              {/* ⚠️ Only when it DIFFERS, which is this codebase's own rule for a second
-                  number: with nothing trimmed, "138 of 138" is a count dressed as a comparison. In the default map every
-                  drawn location is rated by construction — the rating filter hides the
-                  unrated — so an unconditional figure would repeat the one beside it on
-                  almost every view. It earns its place exactly where something drawn has no
-                  rating: pure wildlife (no sky rating by design) and, for an admin, the
-                  unrated and stand-down locations the two debug toggles reveal. */}
-              {scopedRatedCount < scopedOwnCount && (
-                <span data-testid="wf-map-counts-rated">
-                  {` · ${scopedRatedCount} rated`}
-                </span>
-              )}
-              {/* Big-seas plan F3: the weather stand-downs among the pool, omitted at 0. */}
-              {standFooterCount > 0 && (
-                <span data-testid="wf-map-counts-standdown" className="wf-map-counts-standdown">
-                  {` · ${standFooterCount} stood down`}
-                </span>
-              )}
-              {filterActiveCount > 0 && (
-                <span data-testid="wf-map-counts-filtered" className="wf-map-counts-flag"> filtered</span>
-              )}
-            </span>
-            )}
-            {countsSecondLine && (
-              <span data-testid="wf-map-counts-second" className="wf-map-counts-second">{countsSecondLine}</span>
-            )}
-          </div>
-        )}
+        {/* The counts footer: `components/map/MapCountsFooter.jsx`. */}
+        <MapCountsFooter
+          heatOffered={heatOffered}
+          footerLift={footerLift}
+          activeMapEvent={activeMapEvent}
+          bigSeasCount={bigSeasChips.length}
+          filterActiveCount={filterActiveCount}
+          counts={{ noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, standFooterCount }}
+          secondLine={countsSecondLine}
+        />
 
         {/* ⚠️ The phone MapTideStrip mount that used to live here (tide-window-plan.md §3 T7)
             is RETIRED (map-mobile-sheet-plan.md §3 M3 task 5) — its content is now the peek
