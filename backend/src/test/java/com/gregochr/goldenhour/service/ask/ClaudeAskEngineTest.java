@@ -573,8 +573,11 @@ class ClaudeAskEngineTest {
     @Test
     @DisplayName("a real 400 carrying an error code is logged with the code in its error type")
     void modelCallFailureWithErrorCode() {
-        when(client.createAskMessage(argThat(p -> true), argThat(o -> true), argThat(g -> true))).thenThrow(
-                AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached"));
+        when(client.createAskMessage(argThat(p -> isAskTo(p, "Best spot tonight?", EvaluationModel.HAIKU)),
+                argThat(o -> o != null && o.timeout().isPresent()
+                        && Duration.ofSeconds(properties.getCallTimeoutSeconds()).equals(o.timeout().get().request())),
+                argThat(g -> g != null && g.mayCall())))
+                .thenThrow(AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached"));
 
         AskRun run = engine.run(question(), snapshot(null), USER, AskRunOptions.none());
 

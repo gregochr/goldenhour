@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.UserRole;
+import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.JobRunRepository;
@@ -76,7 +77,7 @@ class ClaudeAskEngineLatchTest {
         when(costCalculator.calculateCostMicroDollars(any(), any(), anyBoolean())).thenReturn(1_000L);
         when(jobRunService.logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
                 anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                argThat(d -> true), isNull())).thenAnswer(inv -> {
+                argThat(d -> d == null || CacheDiagnostics.EMPTY.equals(d)), isNull())).thenAnswer(inv -> {
                     if (!databaseUp.get()) {
                         throw new IllegalStateException("db down");
                     }

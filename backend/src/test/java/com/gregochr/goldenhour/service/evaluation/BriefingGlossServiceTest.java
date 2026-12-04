@@ -356,7 +356,10 @@ class BriefingGlossServiceTest {
         stubModelSelection();
         BadRequestException rejection =
                 AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
-        when(anthropicApiClient.createMessage(argThat(p -> true))).thenThrow(rejection);
+        when(anthropicApiClient.createMessage(argThat(params -> requestNamesRegion(params, "Northumberland")
+                && EvaluationModel.HAIKU.getModelId().equals(params.model().asString())
+                && params.system().get().asTextBlockParams().get(0).text()
+                        .equals(BriefingGlossService.systemPrompt())))).thenThrow(rejection);
 
         glossService.generateGlosses(List.of(dayWith(region("Northumberland", Verdict.GO))), 42L);
 

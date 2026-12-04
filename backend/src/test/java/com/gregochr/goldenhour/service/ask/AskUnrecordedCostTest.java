@@ -34,7 +34,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.eq;
@@ -78,7 +77,7 @@ class AskUnrecordedCostTest {
                 .thenAnswer(inv -> inv.getArgument(1) == null ? 0L : COST);
         when(jobRunService.logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
                 anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                argThat(d -> true), isNull())).thenAnswer(inv -> {
+                isNull(), isNull())).thenAnswer(inv -> {
                     if (!databaseUp.get()) {
                         throw new IllegalStateException("db down");
                     }
@@ -236,7 +235,7 @@ class AskUnrecordedCostTest {
             return ApiCallLogEntity.builder().costMicroDollars(COST).build();
         }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
                 anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                argThat(d -> true), isNull());
+                isNull(), isNull());
 
         assertThat(service.accountingAvailable()).isFalse();
 
@@ -444,7 +443,7 @@ class AskUnrecordedCostTest {
             return ApiCallLogEntity.builder().costMicroDollars(COST).build();
         }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
                 anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                argThat(d -> true), isNull());
+                isNull(), isNull());
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             Future<Boolean> flush = pool.submit(service::accountingAvailable);
