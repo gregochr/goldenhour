@@ -74,6 +74,21 @@ class EvaluationFailureTest {
     }
 
     @Test
+    @DisplayName("requestIdOf reads the request-id header of an Anthropic service error")
+    void requestIdOf_serviceError_isTheHeader() {
+        assertThat(EvaluationFailure.requestIdOf(AnthropicErrorFixtures.badRequest("bad", null)))
+                .isEqualTo("req_test");
+    }
+
+    @Test
+    @DisplayName("requestIdOf is null for a service error with no request-id header and for any other throwable")
+    void requestIdOf_noHeaderOrNotServiceError_isNull() {
+        // A mock's final Optional accessor returns Optional.empty(): no header was present.
+        assertThat(EvaluationFailure.requestIdOf(mock(AnthropicServiceException.class))).isNull();
+        assertThat(EvaluationFailure.requestIdOf(new AnthropicIoException("timed out"))).isNull();
+    }
+
+    @Test
     @DisplayName("errorTypeOf names a content-filter 400 content_filter even when it carries an error code")
     void errorTypeOf_contentFilterWithCode_stillContentFilter() {
         assertThat(EvaluationFailure.errorTypeOf(

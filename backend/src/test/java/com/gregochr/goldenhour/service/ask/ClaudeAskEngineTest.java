@@ -92,7 +92,7 @@ class ClaudeAskEngineTest {
 
     /** One turn the engine handed to {@link AskJobRunService#recordTurn}. */
     private record Logged(long runId, boolean ready, Integer status, boolean succeeded, String error,
-            EvaluationModel model, TokenUsage usage, String errorType) {
+            EvaluationModel model, TokenUsage usage, String errorType, String requestId) {
     }
 
     @BeforeEach
@@ -105,7 +105,7 @@ class ClaudeAskEngineTest {
         doAnswer(inv -> {
             AskJobRunService.Turn t = inv.getArgument(0);
             logged.add(new Logged(t.runId(), t.ready(), t.status(), t.succeeded(), t.error(), t.model(),
-                    t.usage(), t.errorType()));
+                    t.usage(), t.errorType(), t.requestId()));
             return null;
         }).when(jobRuns).recordTurn(any());
     }
@@ -566,12 +566,13 @@ class ClaudeAskEngineTest {
             assertThat(l.succeeded()).isFalse();
             assertThat(l.usage()).isNull();
             assertThat(l.errorType()).isEqualTo("anthropic_529");
+            assertThat(l.requestId()).isNull();
         });
         verify(jobRuns).recordQuestion(RUN_ID, false);
     }
 
     @Test
-    @DisplayName("a real 400 carrying an error code is logged with the code in its error type")
+    @DisplayName("a real 400 carrying an error code is logged with the code in its error type and its request ID")
     void modelCallFailureWithErrorCode() {
         when(client.createAskMessage(argThat(p -> isAskTo(p, "Best spot tonight?", EvaluationModel.HAIKU)),
                 argThat(o -> o != null && o.timeout().isPresent()
@@ -585,6 +586,7 @@ class ClaudeAskEngineTest {
         assertThat(logged).singleElement().satisfies(l -> {
             assertThat(l.status()).isEqualTo(400);
             assertThat(l.errorType()).isEqualTo("anthropic_400_contract_spend_limit_reached");
+            assertThat(l.requestId()).isEqualTo("req_test");
         });
     }
 

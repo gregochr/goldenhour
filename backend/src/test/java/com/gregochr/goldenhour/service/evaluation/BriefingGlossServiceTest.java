@@ -359,7 +359,8 @@ class BriefingGlossServiceTest {
                 eq(ServiceName.ANTHROPIC),
                 argThat(e -> "briefing-gloss".equals(e.requestUrl()) && e.statusCode() != null
                         && e.statusCode() == 400 && e.responseBody() == null && e.durationMs() >= 0L),
-                eq(CallOutcome.failed(rejection.getMessage(), "anthropic_400_contract_spend_limit_reached")),
+                eq(CallOutcome.failed(rejection.getMessage(), "anthropic_400_contract_spend_limit_reached",
+                        "req_test")),
                 eq(ModelUsage.live(EvaluationModel.HAIKU, null)));
     }
 

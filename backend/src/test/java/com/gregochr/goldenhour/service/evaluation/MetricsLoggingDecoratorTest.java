@@ -174,13 +174,18 @@ class MetricsLoggingDecoratorTest {
 
     /** Runs a failing evaluation through the decorator and verifies the one failed row it wrote. */
     private void assertFailedRow(Exception failure, Integer status, String errorType, String message) {
+        assertFailedRow(failure, status, errorType, message, null);
+    }
+
+    private void assertFailedRow(Exception failure, Integer status, String errorType, String message,
+            String requestId) {
         when(delegate.evaluateWithDetails(atmosphericData)).thenThrow(failure);
 
         assertThatThrownBy(() -> decorator.evaluateWithDetails(atmosphericData)).isSameAs(failure);
 
         verify(jobRunService).logAnthropicApiCall(
                 eq(42L), eq(0L), eq(status), eq(message),
-                eq(new CallOutcome(false, message, errorType)),
+                eq(new CallOutcome(false, message, errorType, requestId)),
                 eq(ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY)),
                 eq(new TargetEvent(LocalDate.of(2026, 6, 21), TargetType.SUNSET)));
     }
@@ -279,11 +284,12 @@ class MetricsLoggingDecoratorTest {
     }
 
     @Test
-    @DisplayName("a real 400 carrying an error code is recorded with the code in its error type")
+    @DisplayName("a real 400 carrying an error code is recorded with the code in its error type and its request ID")
     void failure_400WithErrorCode_recordsCodeInType() {
         BadRequestException ex = AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
 
-        assertFailedRow(ex, 400, "anthropic_400_contract_spend_limit_reached", ex.getMessage());
+        assertFailedRow(ex, 400, "anthropic_400_contract_spend_limit_reached", ex.getMessage(), "req_test");
+        assertThat(ex.getMessage()).doesNotContain("req_test");
     }
 
     @Test
@@ -291,7 +297,7 @@ class MetricsLoggingDecoratorTest {
     void failure_realContentFilter400_recordsContentFilter() {
         BadRequestException ex = AnthropicErrorFixtures.badRequest("Blocked by content filtering", null);
 
-        assertFailedRow(ex, 400, "content_filter", ex.getMessage());
+        assertFailedRow(ex, 400, "content_filter", ex.getMessage(), "req_test");
     }
 
     @Test

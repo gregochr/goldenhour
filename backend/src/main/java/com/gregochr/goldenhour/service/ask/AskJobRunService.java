@@ -252,10 +252,11 @@ public class AskJobRunService {
      * @param usage      the tokens the API reported, or null when it reported none
      * @param cacheDiagnostics the prompt-cache diagnostics the response carried, or null
      * @param errorType  the failure's short classification (see {@code EvaluationFailure#errorTypeOf}), or null
+     * @param requestId  Anthropic's {@code request-id} for a failed call, or null
      */
     public record Turn(long runId, boolean ready, EvaluationModel model, long durationMs, Integer status,
             boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics,
-            String errorType) {
+            String errorType, String requestId) {
 
         /**
          * A turn with no failure classification.
@@ -272,7 +273,7 @@ public class AskJobRunService {
          */
         public Turn(long runId, boolean ready, EvaluationModel model, long durationMs, Integer status,
                 boolean succeeded, String error, TokenUsage usage, CacheDiagnostics cacheDiagnostics) {
-            this(runId, ready, model, durationMs, status, succeeded, error, usage, cacheDiagnostics, null);
+            this(runId, ready, model, durationMs, status, succeeded, error, usage, cacheDiagnostics, null, null);
         }
 
         /**
@@ -317,7 +318,7 @@ public class AskJobRunService {
     private ApiCallLogEntity writeRow(Turn t) {
         return jobRunService.logApiCall(t.runId(), ServiceName.ANTHROPIC,
                 HttpExchange.post(t.ready() ? URL_READY : URL_TYPED, null, t.durationMs(), t.status(), null),
-                new CallOutcome(t.succeeded(), t.error(), t.errorType()),
+                new CallOutcome(t.succeeded(), t.error(), t.errorType(), t.requestId()),
                 ModelUsage.live(t.model(), t.usage(), t.cacheDiagnostics()));
     }
 

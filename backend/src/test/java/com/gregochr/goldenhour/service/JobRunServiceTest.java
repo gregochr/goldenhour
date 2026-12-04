@@ -627,6 +627,45 @@ class JobRunServiceTest {
         }
 
         @Test
+        @DisplayName("logApiCall stores a request ID in its own column, clipped to 100 characters")
+        void logApiCall_storesRequestId() {
+            ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "anthropic_400", "req_011CXabc"),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getRequestId()).isEqualTo("req_011CXabc");
+            assertThat(captor.getValue().getErrorMessage()).isEqualTo("boom");
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "anthropic_400", "r".repeat(150)),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getRequestId()).isEqualTo("r".repeat(100));
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "anthropic_400"), ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getRequestId()).isNull();
+        }
+
+        @Test
+        @DisplayName("logAnthropicApiCall stores a request ID in its own column")
+        void logAnthropicApiCall_storesRequestId() {
+            ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
+
+            jobRunService.logAnthropicApiCall(1L, 0L, 400, "boom",
+                    CallOutcome.failed("boom", "anthropic_400", "req_011CXabc"),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY), TargetEvent.NONE);
+            assertThat(captor.getValue().getRequestId()).isEqualTo("req_011CXabc");
+
+            jobRunService.logAnthropicApiCall(1L, 0L, 400, "boom", CallOutcome.failed("boom", "anthropic_400"),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY), TargetEvent.NONE);
+            assertThat(captor.getValue().getRequestId()).isNull();
+        }
+
+        @Test
         @DisplayName("logBatchResult stores the diagnostics as compact JSON")
         void logBatchResult_storesDiagnostics() {
             ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();

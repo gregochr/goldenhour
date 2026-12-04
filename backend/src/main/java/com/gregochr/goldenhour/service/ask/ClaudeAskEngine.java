@@ -638,7 +638,7 @@ public class ClaudeAskEngine implements AskEngine {
     private void logTurn(long runId, boolean ready, EvaluationModel model, Instant started,
             Integer status, boolean succeeded, String error, TokenUsage usage, Message response) {
         jobRuns.recordTurn(new AskJobRunService.Turn(runId, ready, model, elapsedMs(started), status, succeeded,
-                error, usage, CacheDiagnostics.from(response), null));
+                error, usage, CacheDiagnostics.from(response), null, null));
     }
 
     /**
@@ -649,7 +649,7 @@ public class ClaudeAskEngine implements AskEngine {
     private void logFailedTurn(long runId, boolean ready, EvaluationModel model, Instant started, Exception e) {
         jobRuns.recordTurn(new AskJobRunService.Turn(runId, ready, model, elapsedMs(started),
                 EvaluationFailure.httpStatusOf(e), false, describe(e), null, null,
-                EvaluationFailure.errorTypeOf(e)));
+                EvaluationFailure.errorTypeOf(e), EvaluationFailure.requestIdOf(e)));
     }
 
     private long elapsedMs(Instant started) {

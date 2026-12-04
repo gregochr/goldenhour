@@ -143,6 +143,19 @@ describe('DiagnosticsSection branches', () => {
     expect(screen.queryByTestId('failed-call-heading')).toBeNull();
   });
 
+  it('shows Anthropic\'s request ID under a failed call that has one, and nothing for one that has none', () => {
+    const calls = [
+      call({ id: 1, succeeded: false, errorType: 'anthropic_400', errorMessage: 'bad', requestId: 'req_011CXabc' }),
+      call({ id: 2, succeeded: false, errorType: 'timeout', errorMessage: 'slow' }),
+    ];
+    render(<DiagnosticsSection apiCalls={calls} />);
+    fireEvent.click(screen.getByTestId('diagnostics-failed-toggle'));
+    const ids = screen.getAllByTestId('failed-call-request-id');
+    expect(ids).toHaveLength(1);
+    expect(ids[0].textContent).toBe('Request req_011CXabc');
+    expect(ids[0]).toHaveClass('font-mono');
+  });
+
   it('shows cache diagnostics: tally, rows with ids, fallbacks to date/type, and the more counter', () => {
     const diag = (reason) => JSON.stringify({ status: 'MISS', reason, missedInputTokens: 10 });
     const calls = [

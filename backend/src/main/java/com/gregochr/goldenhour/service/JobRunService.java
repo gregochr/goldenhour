@@ -44,6 +44,7 @@ public class JobRunService {
 
     /** {@code api_call_log.error_type} is {@code VARCHAR(100)} (V99). */
     private static final int ERROR_TYPE_MAX_CHARS = 100;
+    private static final int REQUEST_ID_MAX_CHARS = 100;
 
     private final JobRunRepository jobRunRepository;
     private final ApiCallLogRepository apiCallLogRepository;
@@ -199,6 +200,7 @@ public class JobRunService {
                 .isBatch(usage.batch())
                 .costMicroDollars(costMicroDollars)
                 .errorType(truncate(outcome.errorType(), ERROR_TYPE_MAX_CHARS))
+                .requestId(truncate(outcome.requestId(), REQUEST_ID_MAX_CHARS))
                 .cacheDiagnostics(serialise(usage.cacheDiagnostics()))
                 .build();
         return apiCallLogRepository.save(log);
@@ -372,6 +374,7 @@ public class JobRunService {
                 .succeeded(outcome.succeeded())
                 .errorMessage(truncate(outcome.errorMessage(), 500))
                 .errorType(truncate(outcome.errorType(), ERROR_TYPE_MAX_CHARS))
+                .requestId(truncate(outcome.requestId(), REQUEST_ID_MAX_CHARS))
                 .createdAt(now)
                 .evaluationModel(usage.model())
                 .inputTokens(tokenUsage != null ? tokenUsage.inputTokens() : null)

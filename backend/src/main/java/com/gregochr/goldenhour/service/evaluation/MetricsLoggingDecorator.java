@@ -78,7 +78,7 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
                     detail.tokenUsage().totalTokens());
 
             logApiCall(detail.durationMs(), 200, null, null, true, detail.tokenUsage(), data,
-                    detail.cacheDiagnostics());
+                    detail.cacheDiagnostics(), null);
             return detail;
         } catch (WeatherDataFetchException e) {
             LOG.error("Skipping Anthropic evaluation — weather data unavailable: {}",
@@ -114,9 +114,14 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
             }
         }
 
-        LOG.error("Anthropic evaluation failed: {}", e.getMessage(), e);
+        String requestId = EvaluationFailure.requestIdOf(e);
+        if (requestId != null) {
+            LOG.error("Anthropic evaluation failed (request {}): {}", requestId, e.getMessage(), e);
+        } else {
+            LOG.error("Anthropic evaluation failed: {}", e.getMessage(), e);
+        }
         logApiCall(0, statusCode, EvaluationFailure.errorTypeOf(e), errorMessage, false,
-                TokenUsage.EMPTY, data, null);
+                TokenUsage.EMPTY, data, null, requestId);
     }
 
     /**
@@ -124,11 +129,11 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
      */
     private void logApiCall(long durationMs, Integer statusCode, String errorType, String errorMessage,
             boolean succeeded, TokenUsage tokenUsage, AtmosphericData data,
-            CacheDiagnostics cacheDiagnostics) {
+            CacheDiagnostics cacheDiagnostics, String requestId) {
         if (jobRun != null && jobRunService != null) {
             jobRunService.logAnthropicApiCall(jobRun.getId(),
                     durationMs, statusCode, errorMessage,
-                    new CallOutcome(succeeded, errorMessage, errorType),
+                    new CallOutcome(succeeded, errorMessage, errorType, requestId),
                     ModelUsage.live(getEvaluationModel(), tokenUsage, cacheDiagnostics),
                     new TargetEvent(data.solarEventTime().toLocalDate(), data.targetType()));
         }
