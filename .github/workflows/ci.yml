@@ -311,13 +311,15 @@ jobs:
       # added an entry: remove the new violation, or prune and re-home a moved one (eslint-suppressions.README.md).
       - name: Lint suppressions never rise
         if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "${{ github.base_ref }}"
+          git fetch --no-tags origin "$BASE_REF"
           BASE_FILE=/nonexistent
-          if git cat-file -e "origin/${{ github.base_ref }}:frontend/eslint-suppressions.json" 2>/dev/null; then
+          if git cat-file -e "origin/$BASE_REF:frontend/eslint-suppressions.json" 2>/dev/null; then
             BASE_FILE="$RUNNER_TEMP/base-suppressions.json"
-            git show "origin/${{ github.base_ref }}:frontend/eslint-suppressions.json" > "$BASE_FILE"
+            git show "origin/$BASE_REF:frontend/eslint-suppressions.json" > "$BASE_FILE"
           else
             echo "base has no suppressions file (first PR)"
           fi
