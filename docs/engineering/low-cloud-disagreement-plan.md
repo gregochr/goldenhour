@@ -1,6 +1,6 @@
 # Low-cloud disagreement: would "the other models see a low deck" have caught the forecast's false clears?
 
-**Status:** revised after adversarial review, 2026-11-28 (§7). **Measurement only.** Nothing in production
+**Status: CLOSED 2026-12-04.** Phase 1 was INCONCLUSIVE on its alignment gate, and criteria 1 and 2 failed as well (§3, "Phase 1 result"). Revised after adversarial review, 2026-11-28 (§7). **Measurement only.** Nothing in production
 changes; no migration, no prompt change, no Claude spend (Open-Meteo calls only, run by the owner: this
 session cannot reach open-meteo.com). Phase 0 is a **feasibility** check; Phase 1, the sizing study, runs
 only if Phase 0 shows the replay reproduces production. A pass leads to a separate capture plan, never
@@ -210,6 +210,47 @@ the same ratio and the new Y-dates verified since, and the decision is evaluated
 **Outcomes.** Pass → a capture plan (record the voters' low cloud at runtime as data only, with its
 Open-Meteo cost; then a separate plan for any use). Fail or not powered → record here and in
 `claude-cost-ledger.md`; close. Inconclusive → record with the power table.
+
+### Phase 1 result (owner, 2026-12-04): INCONCLUSIVE, closed
+
+Run from the owner's Mac (`ml_sample.py`, `ml_fetch.py`, `ml_size.py`): P = 3,909 units (267 Y, 6.8%); a sample
+of 501 units on 35 Y-date and 28 clear-date cells; about 6,465 weighted calls over two fetches on 2026-12-04,
+every (model, run) served. Clear-date shortfalls in five (event, month) groups were drawn in full, so their weights
+are exact; 85 units sat in groups with no Y-date (not covered, as built).
+
+**Verdict: INCONCLUSIVE, "replay does not reproduce production".** The UKMO next-run rule was within 20 points of
+production on both points for 342 of 501 units (68.3%; the bar is 70%; October 60.8%). MAE overhead 12.0, cone 10.1.
+
+**Criteria 1 and 2 also failed, with every minimum count met**, so the result would have been FAIL with full alignment:
+
+| # | criterion | point | one-sided 95% lower bound | needs | holds |
+|---|---|---|---|---|---|
+| 1 | It matters: P(Y \| P, stored ≥ 4★) | 8.5% | 4.0% | ≥ 5% | no |
+| 2 | Precision P(Y \| SL2) | 45.0% | 30.1% | ≥ 50% | no |
+| 3 | Separation | +40.7 pp | +25.0 pp | ≥ +20 pp | yes |
+| 4 | Recall P(SL2 \| Y) | 49.9% | 30.4% | ≥ 30% | yes |
+| 5 | Flag rate | 8.8% | – | ≤ 20% | yes |
+| 6 | Separation where `B_any` does not flag | +70.9 pp | +56.8 pp | > 0 | yes |
+| 7 | Mantel–Haenszel within month | +41.0 pp | +25.2 pp | > 0 | yes |
+
+Minimums: 68 SL2 and 424 not-SL2 units, 24 SL2 dates, 69 Y units, 23 Y units rated ≥ 4★ (all met).
+
+**Not extended.** Precision is below 50% as a point estimate, so the one permitted extension could not plausibly
+lift its lower bound to 50%, and it would not repair the alignment gate.
+
+**Descriptive only (cannot change the verdict; any of these is a new pre-registered plan on new data, never a
+re-cut of this one):**
+- The signal is real but noisy: precision 45% against a 7.9% base rate, and it catches decks the stored trend
+  and upwind fields miss (criterion 6).
+- It is better outside fronts: with ERA5 mid < 60, precision 62.9% at a 5.2% flag rate; with mid ≥ 60, 27.0%.
+- ARPEGE Europe alone (L ≥ 60): precision 49.4%, recall 42.1%, flag rate 6.7%, close to the three-model vote.
+- Horizon agreement (2 of 3 cone lows ≥ 60 against ERA5 horizon low ≥ 60): precision 70.6%, recall 75.0%, but a
+  1.9% flag rate.
+- UKMO itself flags almost nothing here (precision 11%), as expected: P is UKMO's own clear calls.
+- 19 November: SL2 fires at Copt Hill, Penshaw, Lambley, Walltown and Simonside (GFS and ARPEGE at L ≥ 69).
+
+**Outcome.** No capture plan. Recorded in `claude-cost-ledger.md` ("Rejected or shelved"). No Claude spend was
+involved; the Open-Meteo calls came from the owner's Mac, not production's allowance.
 
 ---
 
