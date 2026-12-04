@@ -31,11 +31,11 @@ import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { rampHex, rampGradientCss } from '../utils/scoreRamp.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
 import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
+import MapPhonePeek from './map/MapPhonePeek.jsx';
 import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
   entryWindow, hiddenByFilters, lensCoverage, lensStripModel, regionWarningLines,
 } from '../utils/warningLens.js';
-import MapTopicStrip from './map/MapTopicStrip.jsx';
 import MapTopicRings from './map/MapTopicRings.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
@@ -44,24 +44,19 @@ import {
 } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { scopeRegions } from '../utils/planOrigin.js';
-import BoltIcon from './map/BoltIcon.jsx';
 import { bigSeasCopy, bigSeasFor } from '../utils/bigSeas.js';
 import {
   bigSeasChipItems, dropProtectedBigSeasChips, NO_BIG_SEAS_CHIPS,
 } from '../utils/bigSeasChips.js';
-import FiltersPopover, { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
+import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapCallout from './map/MapCallout.jsx';
 import MapPlacePanel from './map/MapPlacePanel.jsx';
 import AskPlaceDoors from './map/AskPlaceDoors.jsx';
-import RegionsJump from './map/RegionsJump.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import usePlaceBesideAsk from '../hooks/usePlaceBesideAsk.js';
 import { markEscapeAnswered } from '../utils/mapEscape.js';
-import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './map/MapPeekSheet.jsx';
-import MapPeekTideSection from './map/MapPeekTideSection.jsx';
-import { otherWindow, tideSummary, tideVisible } from '../utils/mapPeek.js';
-import TideWave from './map/TideWave.jsx';
+import { otherWindow, tideVisible } from '../utils/mapPeek.js';
 import MapCountsFooter from './map/MapCountsFooter.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
@@ -97,7 +92,7 @@ import { latLngBounds } from '../utils/heatGeometry.js';
 import {
   buildJumpRows, regionBestRatingFor, buildNightRegionBest, sortBestFirst,
 } from '../utils/regionsJump.js';
-import { landingRows, landingHeader, betterNextWindow } from '../utils/mapLanding.js';
+import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
   NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
@@ -112,10 +107,7 @@ import MapDrilldown from './map/MapDrilldown.jsx';
 import {
   buildPanelRegionRows,
 } from '../utils/mapDrilldown.js';
-import { picksNoteText } from '../utils/pickGeography.js';
-import { SubRegionActionButton } from './subregions/SubRegionActions.jsx';
 import AskCameraController from './map/AskCameraController.jsx';
-import MapPeekAsk, { MapPeekAskButton } from './map/MapPeekAsk.jsx';
 import AttributionToggle from './map/AttributionToggle.jsx';
 import ZoomTracker from './map/controllers/ZoomTracker.jsx';
 import ZoomControlPositioner from './map/controllers/ZoomControlPositioner.jsx';
@@ -140,7 +132,6 @@ import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
 import { multiRankLabel } from '../utils/askPickChip.js';
 import { ASK_HEAT_DIM, NO_INSET } from '../utils/askCamera.js';
-import { GuideWhy } from './guide/GuideLink.jsx';
 
 
 /**
@@ -281,7 +272,6 @@ const NO_PAST_WINDOWS = [];
 
 import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
-import Caret from './shared/Caret.jsx';
 
 const SUNRISE_LINE_COLOUR = '#f97316';
 const SUNSET_LINE_COLOUR  = '#a855f7';
@@ -297,31 +287,6 @@ const SUNSET_LINE_COLOUR  = '#a855f7';
  * back on under our control, not baked into the tile at every scale.
  */
 const REFERENCE_LAYER_MIN_ZOOM = 11.8;
-
-/**
- * The Tide peek button's value: the wave and the state word stay whole; only the trailing "· N dim" clause may
- * ellipsise when the 390px row is tight (C2 review), never the word that says what the tide is doing.
- *
- * @param {object} props
- * @param {?string} props.summary {@code mapPeek.tideSummary}'s string, e.g. "Mid ↑ · 17 dim"
- */
-function TideButtonValue({ summary = null }) {
-  const at = summary ? summary.indexOf(' · ') : -1;
-  const state = at < 0 ? summary : summary.slice(0, at);
-  const dim = at < 0 ? null : summary.slice(at);
-  return (
-    <>
-      <TideWave />
-      <span className="wf-map-peek-v-state">{state}</span>
-      {dim && <span className="wf-map-peek-v-dim">{dim}</span>}
-    </>
-  );
-}
-
-TideButtonValue.propTypes = {
-  summary: PropTypes.string,
-};
-
 
 /**
  * Map view showing all locations as a score field with label chips for a given date.
@@ -912,26 +877,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const layersPeekBtnRef = useRef(null);
   const windowsPeekBtnRef = useRef(null);
   /**
-   * Where focus lands when a peek section's body unmounts holding it and no answer is minimised: the Ask
-   * button, unless it is DISABLED (unreachable, `down`; a locked button is live) or not drawn (Ask off) —
-   * `.focus()` on a disabled button does nothing and focus would fall to `<body>` — in which case the Other
-   * windows button, which is the one peek button guaranteed to stay mounted. A stable object with a getter,
-   * so it reads the button's state at the moment focus is handed on.
-   */
-  const askEntryFocusRef = useMemo(() => ({
-    get current() {
-      const button = askButtonRef.current;
-      return button && !button.disabled ? button : windowsPeekBtnRef.current;
-    },
-  }), []);
-  /**
    * The peek sheet's Other windows and Tide buttons — the LATTER's own close-and-rescue rule
    * (map-mobile-sheet-plan.md §3 M3 task 4) needs both: `tidePeekBtnRef` to test whether IT held
    * focus when its gate turned false, and `windowsPeekBtnRef` as the rescue target, since Other
    * windows is the one peek button guaranteed to stay mounted whatever the tide gate does.
    * `tidePeekBtnRef` is also `MapPeekTideSection`'s own next-fit jump's stable focus target (§3 M3
    * task 3) — the same button, one ref, two callers. (`windowsPeekBtnRef` is declared above
-   * `askEntryFocusRef`, which falls back to it.)
+   * `askEntryFocusRef`, which falls back to it — now `MapPhonePeek`'s `useAskEntryFocusRef`, built from this ref.)
    */
   const tidePeekBtnRef = useRef(null);
   /**
@@ -5727,32 +5679,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }
 
   /**
-   * The minimised line, or the Ask peek button (via {@link toggleAskSection}), was pressed: open the Ask section. It is
-   * `handlePeekPress('ask')`'s write without its toggle — same gate, same clearing of the selection (the
-   * callout and an EXPANDED sheet must never coexist; only the minimised line may) — behind the one refusal
-   * every Ask entry makes: it never opens over a dialog (`foreignModalOver`, the predicate every Escape
-   * rule on this tab and the shell's own `openAskSheet` apply).
-   */
-  function openAskSection() {
-    if (foreignModalOver(mapPaneRef.current)) return;
-    // Not `handlePeekPress`'s toggle: this only ever OPENS (the minimised line is not drawn while the
-    // section is open), and a second press landing before the first has re-rendered must not shut it.
-    setSelectedLocationName(null);
-    setOpenMapMenu('peek:ask');
-  }
-
-  /**
-   * The Ask peek button was pressed: open the Ask section, or close it when it is open — the toggle every
-   * other peek button has (C2 step 2). Closing is `setOpenMapMenu(null)`; the conversation, not the sheet,
-   * decides whether the reader is left with the four buttons or the minimised line. Opening keeps
-   * {@link openAskSection}'s refusal over a dialog; closing never needs one.
-   */
-  function toggleAskSection() {
-    if (openMapMenu === 'peek:ask') setOpenMapMenu(null);
-    else openAskSection();
-  }
-
-  /**
    * A pick chip (or its pin) was pressed: choose the pick's card, and — on the phone — open the pick's own
    * callout over the minimised answer (docs/engineering/phone-pick-callout-plan.md §3 P1, which supersedes
    * the F4 rule that expanded the answer). Tablet and desktop choose the card and nothing else:
@@ -5831,20 +5757,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     };
   })();
 
-  const askPlanActions = {
-    openInPlan: onOpenLocationSheet
-      ? (card) => onOpenLocationSheet({
-        id: card.locationId ?? null,
-        name: card.name,
-        regionName: card.regionName ?? null,
-        inPlan: true,
-        date: card.date,
-        targetType: card.targetType,
-      })
-      : undefined,
-    setPostcode: onOpenSettings ? () => onOpenSettings() : undefined,
-  };
-
   /**
    * The Layers Tide segment's press handler (map-mobile-sheet-plan.md §3 M5 task 4) — the segment
    * moves at once (`saveTideMode` sets `mapTideMode` synchronously before its own save resolves,
@@ -5863,29 +5775,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setTideModeSaveFailed(outcome === 'failed');
     });
   }
-
-  /**
-   * The Layers Tide Auto/Always/Off segment. A locked (LITE) reader's saved mode is not in force, so
-   * no button is drawn pressed or `.on` and each is really `disabled`.
-   */
-  const shownTideMode = tideLocked ? null : mapTideMode;
-  const tideSegment = (
-    <div className="wf-seg" role="group" aria-label="Tide">
-      {[['auto', 'Auto'], ['always', 'Always'], ['off', 'Off']].map(([mode, label]) => (
-        <button
-          key={mode}
-          type="button"
-          data-testid={`wf-map-peek-tide-mode-${mode}`}
-          aria-pressed={shownTideMode === mode}
-          disabled={tideLocked}
-          onClick={() => handleTideModePress(mode)}
-          className={`wf-seg-btn${shownTideMode === mode ? ' on' : ''}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
 
   /**
    * The Tide section's close-and-rescue gate, freshly written every render (map-mobile-sheet-
@@ -6825,274 +6714,90 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         />
         )}
 
-        {/* Phone only — the two hosts stay mounted OUTSIDE the peek body with their chip
-            withheld (a Codex finding on the plan's M0, gregochr/goldenhour#923): the peek body
-            unmounts the moment `openMapMenu` leaves `'peek:lay'`, so a host mounted INSIDE the
-            Layers section would be torn down by the very press that opens its sheet. The
-            restore target is the Layers peek button, which stays mounted while the sheet is
-            collapsed (map-mobile-sheet-plan.md §3 M2 task 6). */}
+        {/* Phone only: the peek sheet and its two chip-hidden hosts mount from `components/map/MapPhonePeek.jsx`
+            (code-quality-plan.md Phase 2f-6; the ⚠️ on why the hosts sit outside the peek body lives there). The
+            section state, `handlePeekPress` and the Escape order stay here. */}
         {isMobile && (
-          <>
-            {/* The Layers button is not drawn while the minimised line has replaced the buttons (F4), so the
-                return address falls back to the line's Layers door, then to the Ask button. */}
-            <RegionsJump {...regionsJumpProps} chipHidden restoreFallback={() => layersPeekBtnRef.current ?? askDoorRef.current ?? askButtonRef.current} />
-            <FiltersPopover {...filtersPopoverProps} chipHidden restoreFallback={() => layersPeekBtnRef.current ?? askDoorRef.current ?? askButtonRef.current} />
-            {/* The peek sheet itself (map-mobile-sheet-plan.md §3 M2, Tide wired at M3, its
-                fuller Auto/Always/Off gate and pulse wired at M5). The Tide button is gated on
-                `tideCuesOn` — the SAME one gate the spot-build site's `tideTier` null reads
-                (§1 #6) — never a second flag. */}
-            <MapPeekSheet
-              section={sheetSection}
-              askMode={askMode}
-              /* The door while an answer is minimised (the buttons or the open section's body unmount
-                 holding focus onto the line); the Ask button otherwise — still reachable: a section
-                 closing with no answer standing (Escape in the Layers body) leaves the four buttons. */
-              fallbackFocusRef={askMode === 'minimised' ? askDoorRef : askEntryFocusRef}
-              askButton={askRowOn ? (
-                <MapPeekAskButton
-                  mode={askMode}
-                  onPress={toggleAskSection}
-                  buttonRef={askButtonRef}
-                  seenError={askSeenError}
-                />
-              ) : null}
-              ask={askRowOn ? (
-                <MapPeekAsk
-                  mode={askMode}
-                  onOpen={openAskSection}
-                  onClose={() => setOpenMapMenu(null)}
-                  onOpenLayers={() => handlePeekPress('lay')}
-                  buttonRef={askButtonRef}
-                  seenError={askSeenError}
-                  onSeenError={setAskSeenError}
-                  windowsRef={windowsPeekBtnRef}
-                  doorRef={askDoorRef}
-                  layersRef={layersPeekBtnRef}
-                  planActions={askPlanActions}
-                />
-              ) : null}
-              onPressWindows={() => handlePeekPress('win')}
-              onPressLayers={() => handlePeekPress('lay')}
-              onPressTide={() => handlePeekPress('tide')}
-              tideVisible={tidePeekShown}
-              tidePulse={tidePulse}
-              onTidePulseEnd={clearTidePulse}
-              layersButtonRef={layersPeekBtnRef}
-              windowsButtonRef={windowsPeekBtnRef}
-              tideButtonRef={tidePeekBtnRef}
-              onTideButtonFocus={handleTideButtonFocus}
-              onTideButtonBlur={handleTideButtonBlur}
-              tideButtonContent={(
-                <TideButtonValue
-                  summary={tideSummary(activeMapEvent?.tide, tideLocked ? 0 : tideStripModel.dimmed.length)}
-                />
-              )}
-              tideBody={(
-                <MapPeekTideSection
-                  tide={activeMapEvent?.tide ?? null}
-                  activeRow={activeMapEvent}
-                  sunriseTime={tideStripSunriseTime}
-                  sunsetTime={tideStripSunsetTime}
-                  model={tideStripModel}
-                  locked={tideLocked}
-                  onSelectEv={selectEvRow}
-                  focusTargetRef={tidePeekBtnRef}
-                />
-              )}
-              otherWindowContent={(
-                <OtherWindowValue row={peekOtherWindow} verdict={peekOtherWindowVerdict} />
-              )}
-              windowsBody={(
-                <MapPeekWindowsSection
-                  shaped={shaped}
-                  auroraAlertNight={auroraAlertNight}
-                  auroraAlertLevel={auroraAlertLevel}
-                  // A night-only list (the aurora-only tab) has no solar rows for the landing header to
-                  // name, which left an empty heading: fall back to the first row's own label ("Tonight").
-                  heading={landingHeader(nextTwo) || (noSolarEvent ? (mapEvents[0]?.label ?? '') : '')}
-                  rows={mapEvents}
-                  verdicts={evVerdicts}
-                  activeId={activeMapEvent?.id ?? null}
-                  onSelect={selectEvRow}
-                  onOpenDrilldown={activeMapEvent && activeMapEvent.served !== false ? openDrilldown : null}
-                  listDoor={onOpenList && selectedCard && sheetSection === 'win'
-                    ? { count: mapListSpotCount(), onOpen: pressMapList }
-                    : null}
-                  canLoadOlder={canLoadOlder}
-                  olderDayLabel={olderDayLabel}
-                  emptyOlderDayLabel={emptyOlderDayLabel}
-                  olderDayLoadingLabel={olderDayLoadingLabel}
-                  onLoadOlderDay={loadOlderFromPeek}
-                  ratedCounts={ratedCounts}
-                  auroraDoor={auroraDoor}
-                  topics={phoneTopicsMounted ? (
-                    <MapTopicStrip
-                      variant="sheet"
-                      grid={topicGrid}
-                      selectedType={activeTopicChip?.type ?? null}
-                      currentTypes={topicChipTypes}
-                      openByDefault={topicsSuppressed}
-                      fallbackFocus={() => (windowsPeekBtnRef.current ?? mapPaneRef.current)?.focus({ preventScroll: true })}
-                      onToggleType={toggleTopicFromSheet}
-                      lockedTopicTypes={lockedTopicTypes}
-                      upsellOpen={openMapMenu === 'peek:tide'}
-                      doorPopup={false}
-                      doorDisabled={!tidePeekShown}
-                      onPick={pickTopicFromSheet}
-                      onSelectHw={selectHwFromSheet}
-                    />
-                  ) : null}
-                />
-              )}
-              layersBody={(
-                <div data-testid="wf-map-peek-layers" className="wf-map-peek-pane">
-                  <button
-                    type="button"
-                    data-testid="wf-map-peek-lay-regions"
-                    className="wf-map-peek-lay-row wf-map-peek-lay-trigger"
-                    onClick={() => setOpenMapMenu('jump')}
-                  >
-                    <span className="wf-map-peek-lay-label">Regions</span>
-                    <Caret />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="wf-map-peek-lay-filters"
-                    className="wf-map-peek-lay-row wf-map-peek-lay-trigger"
-                    onClick={() => setOpenMapMenu('filters')}
-                  >
-                    <span className="wf-map-peek-lay-label">
-                      Filters{filterActiveCount > 0 && ` (${filterActiveCount})`}
-                    </span>
-                    <Caret />
-                  </button>
-                  {/* The persisted Tide mode (map-mobile-sheet-plan.md §3 M5 task 4) — Auto is
-                      the default (never-chosen server value), Always/Off override it. The
-                      segment moves at once (`saveTideMode` sets `mapTideMode` synchronously);
-                      a failed save is announced through the tab's one status region, below. */}
-                  <div className="wf-map-peek-lay-row wf-map-peek-lay-tide-row">
-                    <span className="wf-map-peek-lay-label">Tide</span>
-                    {tideLocked ? (
-                      <div className="wf-lens-controls">
-                        <div
-                          data-testid="wf-map-peek-tide-mode-wrap"
-                          className="wf-map-peek-tide-seg-wrap wf-lens-locked"
-                        >
-                          {tideSegment}
-                        </div>
-                        <span data-testid="wf-map-peek-tide-mode-upsell" className="wf-lens-pro">Pro</span>
-                      </div>
-                    ) : tideSegment}
-                  </div>
-                  {!tideLocked && (
-                    <p data-testid="wf-map-peek-tide-hint" className="wf-map-peek-tide-hint">
-                      Auto: shown when the light is Maybe or better and the coast is in view.
-                    </p>
-                  )}
-                  {heatOffered && unscoredLineShown && (
-                    <div data-testid="wf-map-peek-heat-unscored" className="wf-map-peek-lay-row">
-                      <span className="wf-map-peek-lay-label">{unscoredLineText}</span>
-                    </div>
-                  )}
-                  {heatOffered && !windowUnscored && (
-                    <div
-                      data-testid="wf-map-peek-legend"
-                      className="wf-map-peek-lay-row"
-                      role="img"
-                      aria-label={colourKey.label}
-                    >
-                      <span className="wf-map-peek-lay-label">Legend</span>
-                      <span className="wf-map-peek-legend-scale">
-                        <span aria-hidden="true">{colourKey.low}</span>
-                        <span
-                          aria-hidden="true"
-                          data-testid="wf-map-peek-legend-ramp"
-                          className="wf-map-key-ramp"
-                          style={{ background: colourKey.gradient }}
-                        />
-                        <span aria-hidden="true">{colourKey.high}</span>
-                      </span>
-                    </div>
-                  )}
-                  {/* The big-seas key (big-seas plan F2), while chips are drawn. */}
-                  {bigSeasShown && (
-                    <div data-testid="wf-map-peek-bigseas" className="wf-map-peek-lay-row">
-                      <span className="wf-map-peek-lay-label">Big seas</span>
-                      <span className="wf-legend-ground">
-                        <span className="wf-legend-ground-item">
-                          <i aria-hidden="true" className="wf-legend-swatch-seas">
-                            <BoltIcon />
-                          </i>
-                          waves onto a pier or lighthouse at high water &middot; ringed when high water is on the light
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                  {/* Sub-regions S5a-2: the desktop legend is not mounted on the phone, so a shaped body's key (the grey
-                      "outside your sub-regions" swatch with its Pro pill, the dashed "your sub-regions" row) and its
-                      note live here, in the Layers section that already carries the colour key and the ground key.
-                      Not a door: the pill is a label. Unshaped phones draw nothing new. */}
-                  {legendPicks && !isAuroraMode && (
-                    <div data-testid="wf-map-peek-picks" className="wf-map-peek-lay-row">
-                      <span className="wf-map-peek-lay-label">Your sub-regions</span>
-                      <span className="wf-legend-ground">
-                        <span className="wf-legend-ground-item" data-testid="wf-map-peek-picks-outside">
-                          <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-outside" />
-                          outside your sub-regions
-                          <span className="wf-lens-pro">Pro</span>
-                          <GuideWhy section="subRegions" testId="guide-why-outside" />
-                        </span>
-                        {legendPicks.allowed > 0 && (
-                          <span className="wf-legend-ground-item" data-testid="wf-map-peek-picks-yours">
-                            <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-picks" />
-                            your sub-regions
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  )}
-                  {legendPicks && !isAuroraMode && (
-                    <p data-testid="wf-map-peek-picks-note" className="wf-map-peek-tide-hint">
-                      {picksNoteText(legendPicks)}
-                    </p>
-                  )}
-                  {legendPicks && !isAuroraMode && legendPicks.allowed === 0 && (
-                    <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="wf-map-peek-picks-action" />
-                  )}
-                  {/* The ground key (thin-sample plan F4), solar and rated windows only: the hatch is
-                      not drawn on a night or an unscored window, so neither is its key. */}
-                  {/* Big-seas plan F3: the row also opens for a stand-down hatch, on a whole-window
-                       stand-down (`windowUnscored`), each item on its own gate. */}
-                  {heatOffered && !isAstroMode && !isAuroraMode
-                    && ((heatOffered && !windowUnscored) || stoodPoints.length > 0) && (
-                    <div data-testid="wf-map-peek-ground" className="wf-map-peek-lay-row">
-                      <span className="wf-map-peek-lay-label">Ground</span>
-                      <span className="wf-legend-ground">
-                        {heatOffered && !windowUnscored && (
-                          <>
-                            <span className="wf-legend-ground-item">
-                              <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-hatch" />
-                              not rated yet
-                            </span>
-                            <span className="wf-legend-ground-item">
-                              <i aria-hidden="true" className="wf-legend-swatch" />
-                              no places
-                            </span>
-                          </>
-                        )}
-                        {stoodPoints.length > 0 && (
-                          <span data-testid="wf-map-peek-standdown" className="wf-legend-ground-item">
-                            <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-standdown" />
-                            stood down by the weather
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            />
-          </>
+          <MapPhonePeek
+            hosts={{ regionsJumpProps, filtersPopoverProps }}
+            refs={{ layersPeekBtnRef, askDoorRef, askButtonRef, windowsPeekBtnRef, tidePeekBtnRef, mapPaneRef }}
+            section={sheetSection}
+            askMode={askMode}
+            openMapMenu={openMapMenu}
+            setOpenMapMenu={setOpenMapMenu}
+            onPeekPress={handlePeekPress}
+            activeEvent={activeMapEvent}
+            ask={{
+              rowOn: askRowOn,
+              seenError: askSeenError,
+              onSeenError: setAskSeenError,
+              onOpenLocationSheet,
+              onOpenSettings,
+              setSelectedLocationName,
+            }}
+            tide={{
+              shown: tidePeekShown,
+              pulse: tidePulse,
+              onPulseEnd: clearTidePulse,
+              onButtonFocus: handleTideButtonFocus,
+              onButtonBlur: handleTideButtonBlur,
+              model: tideStripModel,
+              sunriseTime: tideStripSunriseTime,
+              sunsetTime: tideStripSunsetTime,
+              locked: tideLocked,
+              onSelectEv: selectEvRow,
+              mode: mapTideMode,
+              onModePress: handleTideModePress,
+            }}
+            windows={{
+              otherRow: peekOtherWindow,
+              otherVerdict: peekOtherWindowVerdict,
+              shaped,
+              auroraAlertNight,
+              auroraAlertLevel,
+              nextTwo,
+              noSolarEvent,
+              rows: mapEvents,
+              verdicts: evVerdicts,
+              onSelect: selectEvRow,
+              onOpenDrilldown: openDrilldown,
+              onOpenList,
+              selectedCard,
+              listSpotCount: mapListSpotCount,
+              onPressList: pressMapList,
+              canLoadOlder,
+              olderDayLabel,
+              emptyOlderDayLabel,
+              olderDayLoadingLabel,
+              onLoadOlder: loadOlderFromPeek,
+              ratedCounts,
+              auroraDoor,
+            }}
+            topics={{
+              mounted: phoneTopicsMounted,
+              grid: topicGrid,
+              activeChip: activeTopicChip,
+              chipTypes: topicChipTypes,
+              suppressed: topicsSuppressed,
+              lockedTypes: lockedTopicTypes,
+              onToggleType: toggleTopicFromSheet,
+              onPick: pickTopicFromSheet,
+              onSelectHw: selectHwFromSheet,
+            }}
+            layers={{
+              filterActiveCount,
+              heatOffered,
+              unscoredLineShown,
+              unscoredLineText,
+              windowUnscored,
+              colourKey,
+              bigSeasShown,
+              legendPicks,
+              isAuroraMode,
+              isAstroMode,
+              stoodPoints,
+            }}
+          />
         )}
 
         {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the
