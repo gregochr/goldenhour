@@ -106,6 +106,10 @@ Already planned (`low-cloud-disagreement-plan.md` §3; Phase 0 passed 2026-11-30
 19 November false clear, which more cells of the same model would not catch. Run in this order so its result is
 known before any capture is designed.
 
+**Result (2026-12-04): INCONCLUSIVE, closed.** The replay matched production on 68.3% of units (needs 70%), and
+precision (45%, lower bound 30%, needs 50%) and "it matters" (lower bound 4.0%, needs 5%) failed with every
+minimum met. No capture plan follows. Details: `low-cloud-disagreement-plan.md` §3, "Phase 1 result".
+
 ### CS3 — archive transects (owner runs; only after a Q2 pass)
 
 `case.py` is a single-case tool (about 200–250 weighted calls a case: three hours, 17 points, ERA5, four models,
@@ -203,6 +207,6 @@ In the rest of the year every model's cone bias is near zero or negative (UKMO �
   Point cloud is noisy throughout (every source's MAE is 17–33 points).
 
 **Consequence.** No rating or prompt change: there are no summer outcome ratings to judge whether the over-call
-costs ratings, and none can exist before summer 2027. The finding feeds CS2 (low-cloud model disagreement): a summer
-evening where ICON-EU or ARPEGE disagrees with UKMO's full horizon deck is the case CS2 measures. Revisit with summer
-2027 outcome ratings.
+costs ratings, and none can exist before summer 2027. CS2 measured the opposite error (UKMO clear, a deck
+happened) and closed inconclusive, so a UKMO summer over-call would need its own study. Revisit with summer 2027
+outcome ratings.

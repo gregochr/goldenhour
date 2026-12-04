@@ -55,6 +55,14 @@ To get today's figures, run `measured-costs.sql`, or open Operations → Run Con
 
 Read these before re-proposing any of them.
 
+- **Low-cloud model disagreement as a false-clear warning ("two of ICON-EU, ARPEGE and GFS see a low deck").
+  CLOSED 2026-12-04, INCONCLUSIVE** (`low-cloud-disagreement-plan.md` §3, "Phase 1 result"). The replay matched
+  production on 68.3% of units (the bar is 70%), and with every minimum count met, two criteria failed outright:
+  precision 45% (lower bound 30%, needs 50%) and "it matters" (decks under a ≥ 4★ forecast, lower bound 4.0%,
+  needs 5%). The signal separates (+41 pp) but is too noisy to demote a rating. No Claude spend; Open-Meteo calls
+  from the owner's Mac only. Not to be re-cut: any follow-up (non-frontal regime, horizon agreement, ARPEGE alone)
+  needs its own pre-registered plan on new data.
+
 - **Far-shut canvas rule (demote a clear horizon under a canvas when the 226 km corridor is shut). CLOSED
   2026-11-28 before drafting** (`far-shut-canvas-plan.md`). Its one trigger, 19 Nov at Copt Hill (4★, owner
   1★), failed the plan's own first check: ERA5 had 100% low cloud overhead and 73–82% at the 113 km horizon,
