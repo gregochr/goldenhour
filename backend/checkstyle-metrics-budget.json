@@ -289,11 +289,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/OpenMeteoClient.java": {
-    "ClassFanOutComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 2,
-    "NPathComplexity": 2,
-    "ParameterNumber": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/OpenMeteoResponseParser.java": {
     "FileLength": 1,
