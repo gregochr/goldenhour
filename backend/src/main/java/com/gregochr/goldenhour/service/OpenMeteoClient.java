@@ -18,22 +18,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestClient;
 
-import java.net.SocketTimeoutException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
@@ -199,18 +192,6 @@ public class OpenMeteoClient {
      */
     private static final long TIMEOUT_RETRY_BASE_BACKOFF_MS = 30_000;
 
-    /** How long the client stays quiet after a concurrent-requests refusal or repeated timeouts. */
-    private static final long COOL_OFF_MS = Duration.ofMinutes(10).toMillis();
-
-    /** Consecutive timed-out chunks, in a loop with no in-method retry, that start a cool-off. */
-    private static final int TIMEOUT_CHUNKS_BEFORE_COOL_OFF = 2;
-
-    /** HTTP status Open-Meteo answers a refused request with. */
-    private static final int HTTP_TOO_MANY_REQUESTS = 429;
-
-    /** Maximum depth walked down a cause chain when classifying a failure. */
-    private static final int MAX_CAUSE_DEPTH = 10;
-
     /** Why the client is cooling off, each with the fixed label used in logs, alerts and the health probe. */
     public enum CoolOffReason {
         /** Open-Meteo refused a request for too many concurrent requests (10 minutes). */
@@ -245,9 +226,6 @@ public class OpenMeteoClient {
      * @param until  when the cool-off ends
      */
     public record CoolOffState(CoolOffReason reason, Instant until) { }
-
-    private static final DateTimeFormatter COOL_OFF_END_TIME =
-            DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
 
     private final OpenMeteoForecastApi forecastApi;
     private final OpenMeteoAirQualityApi airQualityApi;
@@ -285,12 +263,6 @@ public class OpenMeteoClient {
      */
     LongConsumer sleeper = OpenMeteoClient::sleepQuietly;
 
-    /**
-     * The client-wide cool-off, or {@code null} when none has been started. In memory only: a restart
-     * clears it. Read on every request, but the clock is read only while this is non-null.
-     */
-    private volatile CoolOffState coolOff;
-
     /** Counts every weighted call actually sent, per UTC day. */
     private final OpenMeteoUsage usage;
 
@@ -299,6 +271,9 @@ public class OpenMeteoClient {
      * production code always reads the wall clock.
      */
     LongSupplier elapsedClockMs = System::currentTimeMillis;
+
+    /** The cool-off rules: when one starts, extends and ends. Reads {@link #elapsedClockMs} lazily. */
+    private final OpenMeteoCoolOff coolOff = new OpenMeteoCoolOff(() -> elapsedClockMs.getAsLong());
 
     @Autowired(required = false)
     private RateLimiterRegistry rateLimiterRegistry;
@@ -329,7 +304,7 @@ public class OpenMeteoClient {
      * @param objectMapper  Jackson object mapper for batch response parsing
      * @param usage         the per-UTC-day weighted call counter
      */
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public OpenMeteoClient(OpenMeteoForecastApi forecastApi, OpenMeteoAirQualityApi airQualityApi,
             ObjectMapper objectMapper, OpenMeteoUsage usage) {
         this(forecastApi, airQualityApi, objectMapper, usage,
@@ -364,12 +339,12 @@ public class OpenMeteoClient {
     @CircuitBreaker(name = "open-meteo")
     @RateLimiter(name = "open-meteo")
     public OpenMeteoForecastResponse fetchForecast(double lat, double lon) {
-        requireNoCoolOff();
+        coolOff.requireNoCoolOff();
         usage.record(1, FORECAST_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             return forecastApi.getForecast(lat, lon, FORECAST_PARAMS, "ms", "UTC");
         } catch (RuntimeException e) {
-            noteRefusal(e);
+            coolOff.noteRefusal(e);
             throw e;
         }
     }
@@ -385,12 +360,12 @@ public class OpenMeteoClient {
     @CircuitBreaker(name = "open-meteo")
     @RateLimiter(name = "open-meteo")
     public OpenMeteoAirQualityResponse fetchAirQuality(double lat, double lon) {
-        requireNoCoolOff();
+        coolOff.requireNoCoolOff();
         usage.record(1, AIR_QUALITY_VARIABLES, DEFAULT_FORECAST_DAYS);
         try {
             return airQualityApi.getAirQuality(lat, lon, AIR_QUALITY_PARAMS, "UTC");
         } catch (RuntimeException e) {
-            noteRefusal(e);
+            coolOff.noteRefusal(e);
             throw e;
         }
     }
@@ -536,11 +511,7 @@ public class OpenMeteoClient {
     public List<OpenMeteoForecastResponse> fetchSnowStateBatch(List<double[]> points) {
         List<OpenMeteoForecastResponse> results =
                 new ArrayList<>(Collections.nCopies(points.size(), null));
-        CoolOffState active = activeCoolOff();
-        if (active != null) {
-            LOG.warn("Snow state fetch skipped: Open-Meteo cooling off until {} UTC ({}), {} points not fetched",
-                    COOL_OFF_END_TIME.format(active.until()), active.reason().label(),
-                    points.size());
+        if (coolOff.skipSnowFetch(points.size())) {
             return results;
         }
         long startMs = elapsedClockMs.getAsLong();
@@ -582,16 +553,6 @@ public class OpenMeteoClient {
     /** Open-Meteo's weighting of one snow fetch point: {@code max(1, variables/10 x max(1, days/14))}. */
     static double snowStatePointCost() {
         return OpenMeteoUsage.weight(SNOW_STATE_VARIABLES, SNOW_STATE_DAYS);
-    }
-
-    /** True when {@code e} is a 429 naming concurrent requests. */
-    private boolean isConcurrentRefusal(Throwable e) {
-        String message = e.getMessage() != null ? e.getMessage() : "";
-        if (!Integer.valueOf(HTTP_TOO_MANY_REQUESTS).equals(chunkStatusCode(e, message))) {
-            return false;
-        }
-        String body = e instanceof RestClientResponseException rex ? rex.getResponseBodyAsString() : "";
-        return (message + " " + body).toLowerCase(Locale.ROOT).contains("too many concurrent requests");
     }
 
     /**
@@ -712,7 +673,7 @@ public class OpenMeteoClient {
                 String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 LOG.warn("Open-Meteo briefing batch chunk {}/{} failed ({} coords): {}",
                         chunkIndex, totalChunks, chunk.size(), reason);
-                if (stopForCoolOff("briefing batch", totalChunks - chunkIndex)) {
+                if (coolOff.stopForCoolOff("briefing batch", totalChunks - chunkIndex)) {
                     break;
                 }
                 if (reason.contains("429")) {
@@ -773,18 +734,18 @@ public class OpenMeteoClient {
                 }
 
                 // Non-transient — no point retrying
-                if (!isTransientFailure(e)) {
+                if (!OpenMeteoFailures.isTransientFailure(e)) {
                     throw e;
                 }
 
                 // Last attempt exhausted
                 if (attempt == CHUNK_MAX_RETRIES) {
-                    noteExhaustedTimeout(e);
+                    coolOff.noteExhaustedTimeout(e);
                     break;
                 }
 
                 // A cool-off started meanwhile (another thread's refusal): stop retrying
-                if (coolOffInForce()) {
+                if (coolOff.coolOffInForce()) {
                     throw e;
                 }
 
@@ -824,44 +785,11 @@ public class OpenMeteoClient {
                 String message = failure.getMessage() != null ? failure.getMessage()
                         : failure.getClass().getSimpleName();
                 sink.accept(new PrefetchCall(service, label, requested, 0, calledAt, durationMs,
-                        chunkStatusCode(failure, message), false, message, attempts));
+                        OpenMeteoFailures.chunkStatusCode(failure, message), false, message, attempts));
             }
         } catch (RuntimeException sinkFailure) {
             LOG.warn("Open-Meteo pre-fetch call could not be recorded: {}", sinkFailure.getMessage());
         }
-    }
-
-    /** HTTP status of a failed chunk: the response status in the cause chain, else 429 by message. */
-    private static Integer chunkStatusCode(Throwable failure, String message) {
-        Throwable t = failure;
-        for (int depth = 0; t != null && depth < 10; depth++) {
-            if (t instanceof RestClientResponseException rex) {
-                return rex.getStatusCode().value();
-            }
-            t = t.getCause();
-        }
-        return message.contains("429") ? 429 : null;
-    }
-
-    /**
-     * Classifies whether an exception represents a transient failure worth retrying.
-     *
-     * <p>Returns {@code true} for I/O errors (timeouts, connection resets) and HTTP 5xx
-     * server errors. Returns {@code false} for rate limits (429), client errors, and
-     * parse failures.
-     */
-    private boolean isTransientFailure(Exception e) {
-        String message = e.getMessage() != null ? e.getMessage() : "";
-        if (message.contains("429")) {
-            return false;
-        }
-        if (e instanceof ResourceAccessException || isTimeout(e)) {
-            return true;
-        }
-        if (e instanceof HttpServerErrorException) {
-            return true;
-        }
-        return false;
     }
 
     /**
@@ -989,7 +917,7 @@ public class OpenMeteoClient {
                         : e.getClass().getSimpleName();
                 LOG.warn("Open-Meteo air quality batch chunk {}/{} failed ({} coords): {}",
                         chunkIndex, totalChunks, chunk.size(), reason);
-                if (stopForCoolOff("air quality batch", totalChunks - chunkIndex)) {
+                if (coolOff.stopForCoolOff("air quality batch", totalChunks - chunkIndex)) {
                     break;
                 }
                 if (reason.contains("429")) {
@@ -1035,14 +963,14 @@ public class OpenMeteoClient {
                 if (reason.contains("429")) {
                     throw e;
                 }
-                if (!isTransientFailure(e)) {
+                if (!OpenMeteoFailures.isTransientFailure(e)) {
                     throw e;
                 }
                 if (attempt == CHUNK_MAX_RETRIES) {
-                    noteExhaustedTimeout(e);
+                    coolOff.noteExhaustedTimeout(e);
                     break;
                 }
-                if (coolOffInForce()) {
+                if (coolOff.coolOffInForce()) {
                     throw e;
                 }
 
@@ -1065,7 +993,7 @@ public class OpenMeteoClient {
         String longitudes = coords.stream()
                 .map(c -> String.valueOf(c[1])).collect(Collectors.joining(","));
 
-        requireNoCoolOff();
+        coolOff.requireNoCoolOff();
         usage.record(coords.size(), AIR_QUALITY_VARIABLES, DEFAULT_FORECAST_DAYS);
         LOG.debug("Open-Meteo batch air-quality chunk: {} points", coords.size());
         String json;
@@ -1081,7 +1009,7 @@ public class OpenMeteoClient {
                     .retrieve()
                     .body(String.class);
         } catch (RuntimeException e) {
-            noteRefusal(e);
+            coolOff.noteRefusal(e);
             throw e;
         }
 
@@ -1141,21 +1069,12 @@ public class OpenMeteoClient {
                 LOG.warn("Open-Meteo batch chunk {}/{} failed ({} coords): {}",
                         chunkIndex, totalChunks, chunk.size(), reason);
                 // This loop has no in-method retry, so back-to-back timeouts are the "exhausted" signal.
-                if (isTimeout(e)) {
-                    consecutiveTimeouts++;
-                    if (consecutiveTimeouts >= TIMEOUT_CHUNKS_BEFORE_COOL_OFF) {
-                        startCoolOff(CoolOffReason.TIMEOUTS, COOL_OFF_MS);
-                    }
-                } else {
-                    consecutiveTimeouts = 0;
-                }
-                if (stopForCoolOff("forecast batch", totalChunks - chunkIndex)) {
+                consecutiveTimeouts = coolOff.countTimeouts(e, consecutiveTimeouts);
+                if (coolOff.stopForCoolOff("forecast batch", totalChunks - chunkIndex)) {
                     break;
                 }
-                if (reason.contains("429")) {
+                if (noteRateLimit(reason)) {
                     hitRateLimit = true;
-                    LOG.warn("Rate limit detected — applying {}s backoff before next chunk",
-                            rateLimitBackoffMs / 1000);
                 }
             }
         }
@@ -1196,7 +1115,7 @@ public class OpenMeteoClient {
         String longitudes = coords.stream()
                 .map(c -> String.valueOf(c[1])).collect(Collectors.joining(","));
 
-        requireNoCoolOff();
+        coolOff.requireNoCoolOff();
         usage.record(coords.size(), hourlyParams.split(",").length,
                 DEFAULT_FORECAST_DAYS + (pastDays == null ? 0 : pastDays));
         LOG.debug("Open-Meteo batch forecast chunk: {} points, params={}",
@@ -1223,8 +1142,8 @@ public class OpenMeteoClient {
                     .retrieve()
                     .body(String.class);
         } catch (RuntimeException e) {
-            if (!quietConcurrentRefusal || !isConcurrentRefusal(e)) {
-                noteRefusal(e);
+            if (!quietConcurrentRefusal || !coolOff.isConcurrentRefusal(e)) {
+                coolOff.noteRefusal(e);
             }
             throw e;
         }
@@ -1249,12 +1168,16 @@ public class OpenMeteoClient {
 
     // ──────────────────────────────── Cool-off ────────────────────────────────
 
-    /** Fails fast with {@link OpenMeteoCoolOffException} while a cool-off is in force. */
-    private void requireNoCoolOff() {
-        CoolOffState active = activeCoolOff();
-        if (active != null) {
-            throw new OpenMeteoCoolOffException(active.reason().label(), active.until());
+    /**
+     * True when a failed chunk's message names a 429; logs the backoff the loop will apply next.
+     */
+    private boolean noteRateLimit(String reason) {
+        if (!reason.contains("429")) {
+            return false;
         }
+        LOG.warn("Rate limit detected — applying {}s backoff before next chunk",
+                rateLimitBackoffMs / 1000);
+        return true;
     }
 
     /**
@@ -1270,7 +1193,7 @@ public class OpenMeteoClient {
      * @return whether Open-Meteo requests are currently being refused locally
      */
     public boolean isCoolingOff() {
-        return coolOffInForce();
+        return coolOff.coolOffInForce();
     }
 
     /**
@@ -1280,12 +1203,7 @@ public class OpenMeteoClient {
      * @return for example {@code until 00:00 UTC (daily limit)}, or empty when no cool-off is in force
      */
     public Optional<String> coolOffSummary() {
-        CoolOffState active = activeCoolOff();
-        if (active == null) {
-            return Optional.empty();
-        }
-        return Optional.of("until " + COOL_OFF_END_TIME.format(active.until())
-                + " UTC (" + active.reason().label() + ")");
+        return coolOff.summary();
     }
 
     /**
@@ -1295,116 +1213,13 @@ public class OpenMeteoClient {
      * @return the in-force cool-off, or empty when none is
      */
     public Optional<CoolOffState> currentCoolOff() {
-        return Optional.ofNullable(activeCoolOff());
-    }
-
-    /** True while a cool-off is in force. */
-    private boolean coolOffInForce() {
-        return activeCoolOff() != null;
-    }
-
-    /**
-     * The cool-off in force, or {@code null}. The clock is read only when a cool-off has been set, so
-     * the common path costs one volatile read and the budget tests' clock sequences are undisturbed.
-     * An expired cool-off is cleared here.
-     */
-    private CoolOffState activeCoolOff() {
-        CoolOffState current = coolOff;
-        if (current == null) {
-            return null;
-        }
-        if (elapsedClockMs.getAsLong() < current.until().toEpochMilli()) {
-            return current;
-        }
-        synchronized (this) {
-            if (coolOff == current) {
-                coolOff = null;
-            }
-        }
-        return null;
-    }
-
-    /** Starts (or extends, never shortens) a cool-off lasting {@code durationMs} from now. */
-    private void startCoolOff(CoolOffReason reason, long durationMs) {
-        startCoolOffUntil(reason, elapsedClockMs.getAsLong() + durationMs);
-    }
-
-    private synchronized void startCoolOffUntil(CoolOffReason reason, long untilMs) {
-        CoolOffState existing = coolOff;
-        if (existing != null && existing.until().toEpochMilli() >= untilMs) {
-            return;
-        }
-        coolOff = new CoolOffState(reason, Instant.ofEpochMilli(untilMs));
-        LOG.warn("Open-Meteo cool-off until {} UTC: {}",
-                COOL_OFF_END_TIME.format(Instant.ofEpochMilli(untilMs)), reason.label());
-    }
-
-    /**
-     * Starts a cool-off when {@code e} is a refusal that says Open-Meteo will keep refusing: a 429
-     * naming concurrent requests (10 minutes), the hourly limit (to the next whole UTC hour) or the
-     * daily limit (to the next UTC midnight). Any other 429, the minutely limit included, starts
-     * nothing: the loops' 61 second backoff handles it. The exception itself is never altered.
-     */
-    private void noteRefusal(Throwable e) {
-        String message = e.getMessage() != null ? e.getMessage() : "";
-        if (e instanceof OpenMeteoCoolOffException || !Integer.valueOf(HTTP_TOO_MANY_REQUESTS)
-                .equals(chunkStatusCode(e, message))) {
-            return;
-        }
-        // The message normally carries the response body; read the body too in case it does not.
-        String body = e instanceof RestClientResponseException rex ? rex.getResponseBodyAsString() : "";
-        String lower = (message + " " + body).toLowerCase(Locale.ROOT);
-        if (lower.contains("too many concurrent requests")) {
-            startCoolOff(CoolOffReason.CONCURRENT, COOL_OFF_MS);
-        } else if (lower.contains("hourly api request limit")) {
-            Instant now = Instant.ofEpochMilli(elapsedClockMs.getAsLong());
-            startCoolOffUntil(CoolOffReason.HOURLY_LIMIT,
-                    now.truncatedTo(ChronoUnit.HOURS).plus(1, ChronoUnit.HOURS).toEpochMilli());
-        } else if (lower.contains("daily api request limit")) {
-            Instant now = Instant.ofEpochMilli(elapsedClockMs.getAsLong());
-            startCoolOffUntil(CoolOffReason.DAILY_LIMIT,
-                    now.truncatedTo(ChronoUnit.DAYS).plus(1, ChronoUnit.DAYS).toEpochMilli());
-        }
-    }
-
-    /** A chunk that used every attempt and last failed on a timeout starts a ten minute cool-off. */
-    private void noteExhaustedTimeout(Exception lastFailure) {
-        if (isTimeout(lastFailure)) {
-            startCoolOff(CoolOffReason.TIMEOUTS, COOL_OFF_MS);
-        }
-    }
-
-    /**
-     * Called after a chunk failure inside a batch loop. When a cool-off is in force, logs one WARN
-     * and returns true so the loop stops, leaving the unfetched positions null.
-     */
-    private boolean stopForCoolOff(String batch, int chunksLeft) {
-        CoolOffState active = activeCoolOff();
-        if (active == null) {
-            return false;
-        }
-        LOG.warn("Open-Meteo {} stopping early: cooling off until {} UTC ({}), {} chunk(s) left unfetched",
-                batch, COOL_OFF_END_TIME.format(active.until()),
-                active.reason().label(), chunksLeft);
-        return true;
+        return Optional.ofNullable(coolOff.activeCoolOff());
     }
 
     /** Wait before retry number {@code attempt + 1}: 2 s, 4 s; 30 s, 60 s after a timeout. */
     private long retryBackoffMs(Exception failure, int attempt) {
-        long base = isTimeout(failure) ? timeoutRetryBackoffMs : chunkRetryBackoffMs;
+        long base = OpenMeteoFailures.isTimeout(failure) ? timeoutRetryBackoffMs : chunkRetryBackoffMs;
         return base * (1L << attempt);
-    }
-
-    /** True when a {@link SocketTimeoutException} (read or connect) is anywhere in the cause chain. */
-    private static boolean isTimeout(Throwable failure) {
-        Throwable t = failure;
-        for (int depth = 0; t != null && depth < MAX_CAUSE_DEPTH; depth++) {
-            if (t instanceof SocketTimeoutException) {
-                return true;
-            }
-            t = t.getCause();
-        }
-        return false;
     }
 
     /**
