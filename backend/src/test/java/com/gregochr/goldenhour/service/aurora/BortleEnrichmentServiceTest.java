@@ -228,8 +228,10 @@ class BortleEnrichmentServiceTest {
         service.enrichAll("key", stubJobRun);
 
         verify(jobRunService, never()).logApiCall(
-                anyLong(), eq(ServiceName.LIGHT_POLLUTION), any(HttpExchange.class),
-                any(CallOutcome.class));
+                anyLong(), eq(ServiceName.LIGHT_POLLUTION),
+                argThat(e -> e.requestMethod() != null && e.requestUrl() != null
+                        && e.requestBody() == null && e.responseBody() == null),
+                argThat(o -> o.errorMessage() != null));
     }
 
     @Test

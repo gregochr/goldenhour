@@ -407,7 +407,8 @@ class BatchResultProcessorTest {
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_fail"), eq("fc-42-2026-04-07-SUNRISE"),
                 eq(new CallOutcome(false, "busy", "overloaded_error")),
-                any(ModelUsage.class), any(TargetEvent.class), eq(null));
+                argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
+                any(TargetEvent.class), eq(null));
     }
 
     @Test
@@ -536,7 +537,8 @@ class BatchResultProcessorTest {
         verify(jobRunService).logBatchResult(
                 eq(77L), eq("msgbatch_fail"), eq("fc-99-2026-04-07-SUNRISE"),
                 argThat(o -> !o.succeeded() && "lookup_error".equals(o.errorType())),
-                any(ModelUsage.class), any(TargetEvent.class), eq(null));
+                argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
+                any(TargetEvent.class), eq(null));
     }
 
     @Test
@@ -559,7 +561,8 @@ class BatchResultProcessorTest {
         verify(jobRunService).logBatchResult(
                 eq(88L), eq("msgbatch_fail"), eq("garbage-prefix-123"),
                 argThat(o -> !o.succeeded() && "parse_error".equals(o.errorType())),
-                any(ModelUsage.class), any(TargetEvent.class), eq(null));
+                argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
+                any(TargetEvent.class), eq(null));
     }
 
     @Test
@@ -582,7 +585,8 @@ class BatchResultProcessorTest {
         verify(jobRunService).logBatchResult(
                 eq(33L), eq("msgbatch_fail"), eq("au-MODERATE-2026-04-07"),
                 eq(new CallOutcome(false, "aurora customId in forecast batch", "parse_error")),
-                any(ModelUsage.class), any(TargetEvent.class), eq(null));
+                argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
+                any(TargetEvent.class), eq(null));
     }
 
     @Test
@@ -688,7 +692,8 @@ class BatchResultProcessorTest {
         verify(jobRunService).logBatchResult(
                 eq(78L), eq("msgbatch_fail"), eq("fc-99-2026-04-07-SUNRISE"),
                 eq(new CallOutcome(false, "location 99 not found", "lookup_error")),
-                any(ModelUsage.class), any(TargetEvent.class), eq(null));
+                argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
+                any(TargetEvent.class), eq(null));
     }
 
     @Test

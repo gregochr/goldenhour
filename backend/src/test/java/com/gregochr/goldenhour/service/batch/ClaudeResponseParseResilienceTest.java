@@ -301,7 +301,7 @@ class ClaudeResponseParseResilienceTest {
                 eq(JOB_RUN_ID), eq(BATCH_ID), eq(CUSTOM_ID),
                 argThat(o -> o.succeeded() == testCase.loggedSucceeded()
                         && java.util.Objects.equals(o.errorType(), testCase.loggedErrorType())),
-                any(ModelUsage.class),
+                argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
                 eq(new TargetEvent(DATE, SUNSET)), any());
     }
 
