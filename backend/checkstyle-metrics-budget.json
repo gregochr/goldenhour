@@ -520,12 +520,6 @@
   "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/ask/StubAskEngine.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 5,
-    "FileLength": 1,
-    "NPathComplexity": 4
-  },
   "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java": {
     "ClassFanOutComplexity": 1,
     "CyclomaticComplexity": 1,

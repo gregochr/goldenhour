@@ -30,6 +30,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 2c | `refactor/mapview-2c-use-map-filters` | #2080 | 2026-12-04 | Filter state (`activeTypeFilters`, `minStars`, `showUnrated`, `showStandDown`, `darkSkyFilter`) and the two storage keys into `hooks/useMapFilters.js` with named actions; MapView.jsx 8,898 → 8,878 lines; suppressions sum 483 → 483. |
 | 4b (10) | `refactor/batch-result-processor-forecast-pass` | #2083 | 2026-12-04 | BatchResultProcessor: `processForecastBatch` → inner `ForecastBatchPass` (`handle` → `recordFailedResult`, `rejectedStopReason`, `parseCustomId`, `route`, `locationOf`, `parseAndSink`; `failStream`, `logErrorSummary`, `complete`), `UsageTotals`, `Routing`; every log line and failure row unchanged. Budget 482 → 479. |
 | 4b (7) | `refactor/woodland-user-message-helpers` | #2077 | 2026-12-04 | WoodlandPromptBuilder.buildUserMessage: the null-tolerant formatting ternaries become named helpers; a byte-for-byte golden test (`WoodlandUserMessageGoldenTest`) pins three inputs first. Budget 496 → 495. |
+| 4b (13) | `refactor/stub-ask-engine-scripts` | #2089 | 2026-12-04 | StubAskEngine: keyword layer to `StubQuestionWords` (`asksAboutEarlierPicks` split into `pointsBack`/`namesNewPlaces`), the three scripts to `StubSpotsScript` (`askedWindows`, `leadSpots`, `choose`, `quotedWindows`, `framing` split), `StubNightScript`, `StubEventsScript`; `StubFailure` its own file; strings unchanged. Budget 468 → 457. |
 
 ---
 
@@ -98,9 +99,7 @@ non-test: **465**; the test tree adds 18 under the test override in §2.1 (`comp
 - **Duplication.** jscpd could not be installed in the planning session (jscpd 5 ships platform binaries as optional
   packages, which the sandbox refused). 1F adds it as a pinned frontend devDependency and measured 0.43% of lines
   (521 of 120,365) in 34 clones; the ceiling is set at 0.5%.
-- **Mutation score.** Both weekly workflows are red: `PIT Mutation Testing` since 2026-11-23 (#1923; its *Plan shards*
-  step fails: the shard list no longer covers the default targets exactly once) and `Stryker Mutation Testing` since
-  2026-11-18 (#1826; shard 2 falls under its floor). Phase 1b repairs them so the programme has a mutation baseline.
+- **Mutation score (baseline recorded 2026-12-04, after Phase 1b).** `PIT Mutation Testing` run 47311736748 on main `f376ed0f`: green, five shards at 90 / 89 / 88 / 86 / 88 % killed. `Stryker Mutation Testing` run 47329031581 on main `21b2be8e`: red, nine of ten shards under their floors (`.github/workflows/stryker.yml` matrix): shard 1 94.24 (floor 96), 2 91.06 (95), 3 94.44 (94, passed), 4 96.51 (97), 5 93.70 (95), 6 94.39 (96), 7 93.41 (96), 8 90.81 (97), 9 92.91 (96), 10 95.65 (96). The floors are never lowered: the survivors are killed with better tests, one shard (or two small ones) per PR, planned from the per-shard survivor inventory as a Phase 5 once the Phase 2–4 decompositions that touch `utils/` have landed (a decomposition can only add survivors; the kills come after it).
 
 Footnotes (scratch commands used for §1): frontend counts came from an ESLint API script over `src/**/*.{js,jsx}` with
 the §1.3 rules at `warn`, skipping paths matching `.test.` or `/test/`; backend counts from `maven-checkstyle-plugin`
