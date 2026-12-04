@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId, Suspense, lazy } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
-import { MapContainer, TileLayer, Polyline, useMapEvents, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -128,6 +128,16 @@ import AskCameraController from './map/AskCameraController.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './map/MapPeekAsk.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import AttributionToggle from './map/AttributionToggle.jsx';
+import ZoomTracker from './map/controllers/ZoomTracker.jsx';
+import ZoomControlPositioner from './map/controllers/ZoomControlPositioner.jsx';
+import BoundsTracker from './map/controllers/BoundsTracker.jsx';
+import SheetDismissOnMapTouch from './map/controllers/SheetDismissOnMapTouch.jsx';
+import TideUpsellDismissOnMapMove from './map/controllers/TideUpsellDismissOnMapMove.jsx';
+import MapBackgroundClickController from './map/controllers/MapBackgroundClickController.jsx';
+import MapSizeSync from './map/controllers/MapSizeSync.jsx';
+import CentreOnHomeControl from './map/controllers/CentreOnHomeControl.jsx';
+import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
+import { readMapFilter, writeMapFilter, clearMapFilter } from '../utils/mapFilterStorage.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
@@ -135,57 +145,6 @@ import { multiRankLabel } from '../utils/askPickChip.js';
 import { ASK_HEAT_DIM, NO_INSET } from '../utils/askCamera.js';
 import { GuideWhy } from './guide/GuideLink.jsx';
 
-/**
- * Whether this pane is not on screen — detached, or inside a hidden tab panel.
- *
- * <p>⚠️ <b>The Map pane is never unmounted, only hidden.</b> `WindowFirstShell` renders every
- * opened tab's panel and sets `hidden={effectiveTab !== tab.id}` on it, so a pane the reader
- * navigated away from is still mounted, still holding state, and still running any `document`
- * listener it registered. `WindowControl`'s own class doc states this hazard as its reason for
- * refusing a document listener. The one reader left is the drilldown-close focus restore, which must
- * not pull focus onto a pane the reader cannot see.
- *
- * <p>The `hidden` ATTRIBUTE rather than a computed style or a Tailwind class name: it is what the
- * shell actually sets, it is what `role="tabpanel"` semantics require, and an attribute selector is
- * one of the few visibility questions jsdom can answer — so the rule is testable rather than a
- * browser-only claim.
- *
- * @param {?Element} paneRoot this pane's root node
- * @returns {boolean}
- */
-function paneIsOffScreen(paneRoot) {
-  return !paneRoot || !paneRoot.isConnected || Boolean(paneRoot.closest('[hidden]'));
-}
-
-
-/**
- * The map's own localStorage filter keys, read/written fail-soft — a storage-denied browser
- * (Safari "Block all cookies", an enterprise site-data policy) throws `SecurityError` on bare
- * access, and several of these reads happen inside `useState` initializers, i.e. during render:
- * an unguarded throw there would crash the whole app, not just the map. Matches
- * the convention of the since-deleted `useLocalStorageState.js`.
- */
-function readMapFilter(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function writeMapFilter(key, value) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage unavailable — the in-memory state still holds the value for this session.
-  }
-}
-function clearMapFilter(key) {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // Storage unavailable — nothing to clear.
-  }
-}
 
 /**
  * The heat field, behind a `lazy()` boundary — and the boundary is load-bearing, not tidiness.
@@ -649,80 +608,6 @@ function lineKmForZoom(zoom) {
 }
 
 /**
- * Invisible component that tracks map zoom and calls onZoom when it changes — including the
- * INITIAL zoom at mount, not only the zoom after the first `zoomend`.
- *
- * <p>⚠️ PR #728 review (Codex, confirmed after our own review wrongly refuted the same charge):
- * without the mount effect below, `onZoom`'s consumer state seeds at whatever `useState` default
- * the caller chose (`MapView`'s `zoom` starts at `9`) and stays there until the reader's first
- * zoom gesture fires a real `zoomend`. React-leaflet applies the construction-time `bounds` fit
- * BEFORE children render, and this component's `zoomend` listener attaches AFTER — so a map whose
- * initial fit lands somewhere else entirely never corrects the guess until the user zooms. This is
- * reachable whenever a construction `bounds` fits tight on a few locations, easily landing past
- * 11.8. And it is wrong regardless of reachability, since
- * the seed is a guess where the truth (`map.getZoom()`) is one call away.
- *
- * <p>The reference-layer gate (map-tab-v2-plan.md §3 P3) was the first consumer for which this
- * guess was VISIBLE — a whole extra tile layer either mounted or not — but every other reader of
- * the same `zoom` state had the identical gap, silently: the azimuth-length interpolation
- * (`lineKmForZoom`) drew wrong-length lines for the same pre-first-zoom window, and any later
- * phase's own zoom threshold would have inherited it too. This fixes the state at its one source
- * rather than patching each consumer.
- *
- * <p>`useMapEvents` returns the map instance (the same contract as `useMap()`), so no second hook
- * is needed to read the truth once, on mount.
- */
-function ZoomTracker({ onZoom }) {
-  const map = useMapEvents({ zoomend: (e) => onZoom(e.target.getZoom()) });
-  useEffect(() => {
-    // Guarded the same way `MapSizeSync` guards `invalidateSize` above — several test harnesses
-    // across this file stub `useMapEvents`/`useMap` returning `null` (they exercise a `zoomend`
-    // handler directly rather than a real map instance), and calling `getZoom` on that would throw
-    // on every one of them. `onZoom` is `setZoom` from `useState`, stable across renders, so this
-    // fires once per real `map` instance (once per MapView mount) rather than on every render.
-    if (typeof map?.getZoom !== 'function') return;
-    onZoom(map.getZoom());
-  }, [map, onZoom]);
-  return null;
-}
-
-ZoomTracker.propTypes = {
-  onZoom: PropTypes.func.isRequired,
-};
-
-/**
- * Moves Leaflet's OWN zoom control to a different corner after mount — the design's `+ − ⌂`
- * bottom-right (map-tab-v2-plan.md §3 P7's chrome enumeration), stacked above the (also
- * bottom-right) `CentreOnHomeControl`.
- *
- * <p>Imperative repositioning rather than react-leaflet's documented `zoomControl={false}` +
- * `<ZoomControl position="bottomright" />` swap — deliberately, because that swap changes the
- * COMPONENT the zoom control renders through, and every one of the eighteen test files in this
- * suite that mocks `react-leaflet` mocks it down to the handful of exports each one actually
- * uses; none exports `ZoomControl`. Adding it to the JSX tree would have broken all eighteen for
- * a corner that changes on one mount. `map.zoomControl` is the real Leaflet `Map`'s own reference
- * to the control its `zoomControl: true` construction option already created (`L.Control.Zoom`'s
- * init hook sets it), and `.setPosition` is Leaflet's own public API for moving an existing
- * control between corners — so this needs no new import from `react-leaflet` and touches no mock.
- *
- * <p>Guarded with optional chaining throughout: the JSDOM test harness's `useMap()` stubs return a
- * plain object with only the methods each file happens to need, so `map.zoomControl` is usually
- * `undefined` there — exactly like `CentreOnHomeControl`'s own guard on `L.Control` one component
- * up, and for the identical reason.
- */
-function ZoomControlPositioner({ position }) {
-  const map = useMap();
-  useEffect(() => {
-    map?.zoomControl?.setPosition?.(position);
-  }, [map, position]);
-  return null;
-}
-
-ZoomControlPositioner.propTypes = {
-  position: PropTypes.string.isRequired,
-};
-
-/**
  * The Tide peek button's value: the wave and the state word stay whole; only the trailing "· N dim" clause may
  * ellipsise when the 390px row is tight (C2 review), never the word that says what the tide is doing.
  *
@@ -744,180 +629,6 @@ function TideButtonValue({ summary = null }) {
 
 TideButtonValue.propTypes = {
   summary: PropTypes.string,
-};
-
-/**
- * Invisible component that reports the map's viewport as `[south, west, north, east]`.
- *
- * <p>Mounted only where the viewport is read (the tide strip's in-view coastal count).
- */
-function BoundsTracker({ onBounds }) {
-  const map = useMap();
-  // The initial read, before any pan or zoom has fired. Guarded because the test harness stubs
-  // `useMap` with the two methods it needs and no more.
-  useEffect(() => {
-    const bounds = map?.getBounds?.();
-    if (bounds) onBounds(bounds);
-  }, [map, onBounds]);
-  useMapEvents({
-    moveend: (e) => onBounds(e.target.getBounds()),
-    zoomend: (e) => onBounds(e.target.getBounds()),
-  });
-  return null;
-}
-
-BoundsTracker.propTypes = {
-  onBounds: PropTypes.func.isRequired,
-};
-
-/**
- * The peek sheet's map-touch collapse (map-mobile-sheet-plan.md §3 M2 task 7, README rule 4 — "Any
- * map interaction closes the sheet"). A `useMapEvents` child, deliberately NOT
- * `useOutsideDismiss` (§1 #11): that hook skips any press inside the map frame ON PURPOSE (the
- * drilldown panels' own persistence rule), which is the exact opposite of what the peek sheet
- * needs — it is chrome, not a panel, and the whole point of collapsing on a map touch is that the
- * touch WAS inside the frame.
- *
- * <p>Listens to Leaflet's own {@code mousedown}/{@code touchstart}/{@code dragstart}/
- * {@code zoomstart} rather than a DOM listener on the pane, so a press that starts on the MAP
- * itself (panning, a pinch-zoom) collapses the sheet while a press inside the sheet's own DOM
- * subtree — outside the Leaflet container entirely — never reaches these handlers at all.
- *
- * <p>⚠️ This listener alone is not sufficient (a Codex finding on the plan's M0): a chip or pin
- * press calls {@code L.DomEvent.disableClickPropagation} and invokes {@code selectMapLocation}
- * directly, so it never reaches Leaflet's own {@code mousedown}. The SECOND half of rule 4 is the
- * {@code selectedLocationName} effect above this component, which collapses the sheet whenever a
- * selection is installed, whatever installed it.
- *
- * <p><b>With Ask's section expanded this is "minimise", and it is the same write</b> (F4, plan §2.7's
- * table): the section closes ({@code openMapMenu → null}) and the conversation, not this listener,
- * decides whether the reader is left with the four buttons (nothing settled) or the minimised line (an answer).
- * The one exemption {@code open} carries is an answer still being fetched — the table is silent on it
- * and the mock leaves it open: collapsing then would hide the only sign the question is out.
- */
-function SheetDismissOnMapTouch({ open, onCollapse, ownMoveUntil }) {
-  // ⚠️ A `zoomstart` is not always a hand. Leaflet fires one for ANY zoom, programmatic included, and
-  // Ask's camera flies to a new answer's picks and to a chosen pick's card — which, ungated, minimised
-  // the very answer that had just landed (and the card the reader had just chosen) the instant the
-  // camera moved. The camera stamps the end of each of its own moves into `ownMoveUntil`; a zoom
-  // inside that window is its, and says nothing about the reader. A press, a touch and a drag are
-  // only ever a hand, so those are never gated (the camera's own `dragstart` reasoning).
-  const ownZoom = () => Date.now() < ownMoveUntil.current;
-  useMapEvents({
-    mousedown: () => { if (open) onCollapse(); },
-    touchstart: () => { if (open) onCollapse(); },
-    dragstart: () => { if (open) onCollapse(); },
-    zoomstart: () => { if (open && !ownZoom()) onCollapse(); },
-  });
-  return null;
-}
-
-SheetDismissOnMapTouch.propTypes = {
-  open: PropTypes.bool.isRequired,
-  onCollapse: PropTypes.func.isRequired,
-  ownMoveUntil: PropTypes.shape({ current: PropTypes.number }).isRequired,
-};
-
-/**
- * Closes the tide upsell popover on a HAND pan or zoom (tide-pro-gate-plan.md §6.1): the
- * {@link SheetDismissOnMapTouch} pattern, minus the press listeners (a plain click has its own route,
- * {@code MapBackgroundClickController}). A {@code dragstart} is only ever a hand; a {@code zoomstart}
- * is a hand only outside the stamped windows of the programmatic moves ({@code ownMoveUntil}: Ask's
- * camera, and {@code MapView}'s own fly-to / fit-bounds), so a window change or Ask's camera never
- * closes it.
- */
-function TideUpsellDismissOnMapMove({ open, onClose, ownMoveUntil }) {
-  const ownMove = () => ownMoveUntil.some((clock) => Date.now() < clock.current);
-  useMapEvents({
-    dragstart: () => { if (open) onClose(); },
-    zoomstart: () => { if (open && !ownMove()) onClose(); },
-  });
-  return null;
-}
-
-TideUpsellDismissOnMapMove.propTypes = {
-  open: PropTypes.bool.isRequired,
-  onClose: PropTypes.func.isRequired,
-  ownMoveUntil: PropTypes.arrayOf(PropTypes.shape({ current: PropTypes.number })).isRequired,
-};
-
-/**
- * Deselects the current location when the reader clicks empty map — and does nothing else.
- *
- * <p>⚠️ **It no longer closes popovers**, which inverts what map-tab-v2-plan.md §3 P7 and
- * `docs/design/map-tab-v2/README.md`'s interactions table both still say ("Click map background →
- * Close menus"). Those two are stale as of map-landing L3; `docs/design/map-landing/README.md` §5
- * is the live rule. The label chips stop click propagation before it reaches the map's own `click`
- * event, so this never fires for a chip tap — only genuine empty-map ground.
- *
- * <p>⚠️ **It reacts on `click`, never on `mousedown`, and that has always been load-bearing.**
- * `click` is Leaflet's own pan-vs-tap distinction — a `mousedown` that turns into a drag never
- * fires one — so reacting on `mousedown` would clear the selection at the START of every pan.
- *
- * <p><b>Historical note, kept because it explains a `mousedown` handler that is no longer here.</b>
- * Until map-landing L3 this controller also closed whichever map popover was open, and did so under
- * an ordering rule (map-tab-v2-plan.md §3 P9, whose own words are "closes the callout (after
- * closing any open popover)" — the snappier "never both on one press" is this codebase's gloss and
- * appears nowhere in that document).
- * That needed a second event: the panels each close themselves on a `document`-level `mousedown`
- * which fires — and commits — before the `click` this controller answers, so a plain closure read at
- * click time already saw the popover closed and the ordering collapsed to "close everything at
- * once". A live regression, caught in the browser rather than by any test, since every test invoked
- * the captured `click` handler by hand and never alongside a real `mousedown`. It was fixed by
- * snapshotting on Leaflet's own `mousedown`, which reaches this controller before `document` does.
- *
- * <p>⚠️ L3 removed the branch that read the snapshot AND the race that made it necessary — an
- * earlier draft of this note claimed only the former, and a reviewer was right that the claim would
- * send someone to restore machinery that is no longer needed. `useOutsideDismiss` now returns early
- * for any press inside the map frame, and a Leaflet ground press IS inside it, so no panel commits
- * anything on that `mousedown` any more: a plain closure over `openMapMenu` read at `click` time
- * would now see the correct pre-press value. The timeline is only still live for a press OUTSIDE
- * the frame, which this controller never sees.
- *
- * <p><b>One layer per click, like Escape.</b> While the tide upsell popover is open (F2), the caller closes
- * ONLY the popover and does not deselect the place: a ground click is the popover's "click outside" and
- * the selection is a second layer under it.
- */
-function MapBackgroundClickController({ onBackgroundClick }) {
-  useMapEvents({
-    click: () => onBackgroundClick(),
-  });
-  return null;
-}
-
-MapBackgroundClickController.propTypes = {
-  onBackgroundClick: PropTypes.func.isRequired,
-};
-
-/**
- * Keeps Leaflet's idea of its own size in step with a container whose height is animating.
- *
- * <p>Leaflet caches the container size and only recomputes it on `invalidateSize`, so without this
- * the tiles keep the old geometry: grey bands at the bottom on a grow, and a centre that has
- * silently moved on a shrink. Polled across the transition rather than fired once at the end,
- * because a single call at `transitionend` leaves the map wrong for the whole transition the user
- * is watching. (It was written for the retired Plan-tab overlay's animated filter drawer; the Map
- * pane's `resizeNonce` is its one caller now.)
- *
- * <p><b>The Map pane needs it for a different reason.</b> Its panel is hidden with
- * `display: none` rather than unmounted, so a viewport change while the reader is on another tab
- * — a phone rotating, most obviously — leaves Leaflet holding a size for a container that no
- * longer has it, and the map paints grey on return. That pane bumps `resizeNonce` from a
- * `ResizeObserver`; the sync runs unconditionally.
- */
-function MapSizeSync({ trigger }) {
-  const map = useMap();
-  useEffect(() => {
-    if (typeof map?.invalidateSize !== 'function') return undefined;
-    const tick = setInterval(() => map.invalidateSize({ animate: false }), 60);
-    const stop = setTimeout(() => clearInterval(tick), 340);
-    return () => { clearInterval(tick); clearTimeout(stop); };
-  }, [map, trigger]);
-  return null;
-}
-
-MapSizeSync.propTypes = {
-  trigger: PropTypes.any,
 };
 
 /**
@@ -1146,167 +857,6 @@ const ALERT_WORTHY_LEVELS = new Set(['MODERATE', 'STRONG']);
 
 /** The no-alert aurora scores, one shared object so clearing an already-empty map is a no-op state write. */
 const EMPTY_AURORA_SCORES = Object.freeze({});
-
-/**
- * "⌂" — a Leaflet control, because it is a map action.
- *
- * <p>Bottom-right (map-tab-v2-plan.md §3 P7's chrome enumeration: "zoom + ⌂ bottom-right"),
- * directly above the zoom box in that same corner stack, in its OWN control container rather than
- * as a third button in the zoom bar: this is not a zoom step, and putting it in that bar would make
- * it read as one. Leaflet's corner container handles the stacking and the gap, so nothing here
- * hardcodes an offset. There is no position to parameterise here.
- *
- * <h2>Reconciled with map-tab-v2-plan.md §3 P11's own line: "resets scope to My area and refits"</h2>
- *
- * <p>Before P11 this button flew to the home COORDINATE at a zoom derived from the reader's
- * Close-to-home radius (`homeRadiusMiles`) — a narrower, single-purpose gesture from before the
- * Filters popover's "My area / Everywhere" scope segment (P7) existed at all. The design
- * bundle's own `zhome` never centred on a point: it reset {@code S.area} and refit to the scoped
- * spot set's bounds, and P11 states the same for this control in as many words. The two are not
- * additive — refitting to a fixed-radius disc around the coordinate AND to the (generally larger,
- * differently-shaped) planning-area bounds in one click would leave the SECOND fit as the only one
- * the reader ever sees, making the radius-framing dead weight — so the old behaviour is retired
- * rather than layered under the new one. What survives is the button's OTHER identity, which this
- * phase treats as the more general form of "take me home": resetting to My area already centres
- * near home, because My area is itself drive-time-scoped from it. The old {@code zoomForHomeRadius}
- * maths (and the {@code homeRadiusMiles} prop that fed it) are retired with it — nothing else in
- * this component read either.
- *
- * <p><b>Only when a home coordinate exists.</b> With no postcode, {@code heatArea} already reads
- * the same box either way (`FiltersPopover`'s own scope row is withheld entirely for the identical
- * reason: "a control whose every press does nothing is banned outright"), so a reset would be a
- * genuine no-op — the pre-P11 "open Settings on the postcode field" fallback stays exactly as it
- * was, because THAT still does something.
- *
- * <p>The refit goes through the SAME `onResetScope` path `FiltersPopover`'s own "My area" segment
- * button uses (`MapView`'s `resetToMyArea`), so the two controls can never disagree about what
- * resetting scope means, and both inherit {@code animate: false} from the identical reasoning: a
- * heavy field repaint in the same frame as an animated `fitBounds` strands Leaflet at the old view
- * (`HeatBoundsController`'s own class doc; map-tab-v2-plan.md §3 P7's recorded Leaflet-strand trap).
- *
- * <p>Home coordinates are NOT geocoded here. The postcode was resolved once, on the server, when
- * the user saved it — `GET /api/user/settings` returns the stored lat/lon.
- *
- * <p>With no postcode saved AND no origin in force, the button stays visible and disabled rather
- * than disappearing: a control that is absent explains nothing, and this one's whole job when unset
- * is to say where the missing setting lives. Clicking it opens Settings on the postcode field.
- *
- * <p><b>"No postcode" is {@code null}, and only {@code null}.</b> {@code undefined} means the home
- * is not known — `App`'s one read of the settings has not answered yet, or it failed and the
- * settings dialog has not answered since (`useReaderSettings`) — and that is no evidence the reader
- * has not saved one, so with no origin in force the control makes no claim at all: it renders
- * nothing, and `index.css` keeps its empty container's box without painting it, until an answer
- * arrives. The prompt used to show to a reader who reached the Map tab before the read answered,
- * and after a read that failed, until the settings dialog was next closed or the page reloaded.
- * Nothing on the way down may default the prop to {@code null} — `WindowFirstMapPane` and
- * `MapView` both take it bare for that reason. Under an
- * origin the control is actionable either way (below), so an unknown home changes nothing there.
- *
- * <p><b>O-D5 (D1, plan-to-map-doors-plan.md §3/§6):</b> unlike the HOME marker and the reach rings,
- * this control deliberately keeps reading the RAW {@code homeCoords} prop, never the origin-gated
- * {@code homeGeo} `MapView` derives for the drawn geography — but it also takes `origin` directly,
- * because {@code onResetScope} (`resetToMyArea`) needs no home coordinate at ALL: it refits to
- * whichever area is currently framed, and `heat.areaBounds` is already ORIGIN-scoped whenever an
- * origin is set (never home-framed while away). So the button is {@code actionable} — enabled,
- * labelled "Reset to My area", `onClick` calling {@code onResetScope} — whenever EITHER a home
- * coordinate exists OR an origin is in force, regardless of which. ⚠️ The first cut of this gate
- * read `homeCoords` alone even here, so a reader planning from a base who had NEVER saved a home
- * postcode saw the disabled "Set your home postcode in Settings" prompt and a click opened Settings
- * — for a control whose actual action (refit to the origin's own region) needed no postcode at all.
- * That is precisely the failure the plan's own task 2 names ("do not surface a 'set your postcode'
- * prompt from it while away") — caught by adversarial review before this phase's commit, fixed here
- * rather than left as a known gap.
- *
- * @param {Object}    props
- * @param {?Object}   [props.homeCoords]  `{ lat, lon }`, null when no postcode is saved, or
- *        `undefined` while that is not known (see above) — the RAW value, not gated on origin (see
- *        O-D5 above). Deliberately no default.
- * @param {?Object}   props.origin `{id, name, baseName}` of the origin in force, or null at home —
- *        makes the control actionable while away even with no home coordinate (see O-D5 above)
- * @param {?Function} props.onResetScope resets scope to My area and refits (animate:false) — called
- *        whenever the control is {@code actionable} (a home coordinate exists, OR an origin is in
- *        force — never only the former, since D1)
- * @param {?Function} props.onOpenSettings opens the settings dialog focused on the postcode field
- */
-function CentreOnHomeControl({
-  homeCoords, origin = null, onResetScope = null, onOpenSettings = null,
-}) {
-  const map = useMap();
-  // The container is made once, in a state initialiser rather than in the effect, so it exists on
-  // the first render and the portal has somewhere to go without a second render pass. Leaflet's
-  // `Control.addTo` adds `leaflet-control` itself, which is what earns the corner spacing.
-  const [container] = useState(() => {
-    if (typeof document === 'undefined') return null;
-    const el = document.createElement('div');
-    el.className = 'leaflet-bar map-home-control';
-    return el;
-  });
-
-  useEffect(() => {
-    // Guarded rather than assumed: the JSDOM test harness stubs `leaflet` down to the two icon
-    // factories. Unattached, the portal's contents simply never reach the page.
-    if (!container || !map?.addControl || !L?.Control || !L?.DomEvent) return undefined;
-    // Leaflet listens natively on the map container, so a React `stopPropagation` would fire too
-    // late — a click would recentre AND start a map drag.
-    L.DomEvent.disableClickPropagation(container);
-    L.DomEvent.disableScrollPropagation(container);
-    const control = new L.Control({ position: 'bottomright' });
-    control.onAdd = () => container;
-    control.addTo(map);
-    return () => control.remove();
-  }, [container, map]);
-
-  // Home not known and no origin to reset to: no claim either way (see the doc above). The portal
-  // renders nothing, and `index.css` keeps the `:empty` container's box without painting it, so the
-  // zoom bar above it never moves and a press there reaches the map: collapsed, the bar dropped
-  // 50px and rose again when the ⌂ came back, putting the ⌂ where "−" had just been. It stays
-  // attached rather than being taken off and re-added for the same reason: Leaflet puts a re-added
-  // bottom-corner control ABOVE the zoom bar, not below it.
-  const unknown = homeCoords === undefined && !origin;
-  if (!container || unknown) return null;
-
-  const hasHome = homeCoords?.lat != null && homeCoords?.lon != null;
-  // O-D5 (D1): actionable while EITHER a home coordinate exists OR an origin is in force — never
-  // `hasHome` alone, which would show "Set your home postcode in Settings" (and open Settings on
-  // click) to a reader who is away and has simply never saved a postcode, for a reset action that
-  // needs no postcode at all. See this component's own doc block for the finding.
-  const actionable = hasHome || Boolean(origin);
-  return createPortal(
-    <button
-      type="button"
-      data-testid="centre-on-home"
-      // ⚠️ State-truthful, mirroring `title` exactly — the same accname-drift bug class this phase
-      // fixed on `MastheadTickLine`'s own origin control (adversarial review finding, live browser
-      // pass): the name must describe what a click NOW does (reset scope to My area and refit, or
-      // open Settings), not what the pre-P11 `flyTo` used to do. A stale "Centre on home" here would
-      // have been pinned by a green test forever, exactly like the masthead's own near-miss.
-      aria-label={actionable ? 'Reset to My area' : 'Set your home postcode in Settings'}
-      title={actionable ? 'Reset to My area' : 'Set your home postcode in Settings'}
-      onClick={() => {
-        if (!actionable) {
-          onOpenSettings?.();
-          return;
-        }
-        onResetScope?.();
-      }}
-      data-disabled={actionable ? undefined : 'true'}
-    >
-      <span aria-hidden="true">⌂</span>
-    </button>,
-    container,
-  );
-}
-
-CentreOnHomeControl.propTypes = {
-  homeCoords: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),
-  origin: PropTypes.shape({
-    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    name: PropTypes.string,
-    baseName: PropTypes.string,
-  }),
-  onResetScope: PropTypes.func,
-  onOpenSettings: PropTypes.func,
-};
 
 /**
  * The selection callout's five new props (map-tab-v2-plan.md §3 P9):
