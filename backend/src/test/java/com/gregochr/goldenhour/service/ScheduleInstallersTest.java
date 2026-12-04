@@ -20,7 +20,6 @@ import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -118,19 +117,22 @@ class ScheduleInstallersTest {
 
         installers.prepare(solar(CRON, SolarEvent.SUNSET, 250)).install(wrapped);
 
+        verify(solarTriggers).create("job", SolarEvent.SUNSET, 250, CRON);
         verify(taskScheduler).schedule(wrapped, trigger);
     }
 
     @Test
     @DisplayName("the solar offset bounds 0 and the maximum are accepted")
     void solarOffsetBoundsAccepted() {
-        when(solarTriggers.create(any(), any(), eq(0), any())).thenReturn(mock(SolarOffsetTrigger.class));
-        when(solarTriggers.create(any(), any(), eq(ScheduleInstallers.MAX_SOLAR_OFFSET_MINUTES), any()))
+        when(solarTriggers.create("job", SolarEvent.SUNRISE, 0, CRON)).thenReturn(mock(SolarOffsetTrigger.class));
+        when(solarTriggers.create("job", SolarEvent.SUNRISE, ScheduleInstallers.MAX_SOLAR_OFFSET_MINUTES, CRON))
                 .thenReturn(mock(SolarOffsetTrigger.class));
 
         assertThat(installers.prepare(solar(CRON, SolarEvent.SUNRISE, 0))).isNotNull();
         assertThat(installers.prepare(solar(CRON, SolarEvent.SUNRISE, ScheduleInstallers.MAX_SOLAR_OFFSET_MINUTES)))
                 .isNotNull();
+        verify(solarTriggers).create("job", SolarEvent.SUNRISE, 0, CRON);
+        verify(solarTriggers).create("job", SolarEvent.SUNRISE, ScheduleInstallers.MAX_SOLAR_OFFSET_MINUTES, CRON);
     }
 
     @Test

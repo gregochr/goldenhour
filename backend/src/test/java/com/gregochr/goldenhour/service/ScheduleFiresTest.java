@@ -19,9 +19,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -117,15 +116,17 @@ class ScheduleFiresTest {
         when(trigger.nextAfter(NOW, null)).thenReturn(next(at, false));
 
         assertThat(fires.nextFireTime(solar())).isEqualTo(at);
+        verify(solarTriggers).create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *");
     }
 
     @Test
     @DisplayName("a solar job whose trigger cannot be built has no next fire")
     void solarNextFireBroken() {
-        when(solarTriggers.create(anyString(), any(), anyInt(), any()))
+        when(solarTriggers.create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *"))
                 .thenThrow(new IllegalArgumentException("bad cron"));
 
         assertThat(fires.nextFireTime(solar())).isNull();
+        verify(solarTriggers).create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *");
     }
 
     @Test
@@ -186,25 +187,28 @@ class ScheduleFiresTest {
         assertThat(fires.fires(solar(), NOW, END)).containsExactly(
                 new DynamicSchedulerService.ScheduledFire(first, false),
                 new DynamicSchedulerService.ScheduledFire(second, true));
+        verify(solarTriggers).create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *");
     }
 
     @Test
     @DisplayName("a solar trigger that does not advance ends the list")
     void solarFiresNonAdvancing() {
-        when(solarTriggers.create(anyString(), any(), anyInt(), any())).thenReturn(trigger);
+        when(solarTriggers.create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *")).thenReturn(trigger);
         when(trigger.nextAfter(NOW, null)).thenReturn(next(NOW, false));
 
         assertThat(fires.fires(solar(), NOW, END)).isEmpty();
+        verify(solarTriggers).create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *");
     }
 
     @Test
     @DisplayName("a solar trigger that always advances is capped at the listing maximum")
     void solarFiresCapped() {
-        when(solarTriggers.create(anyString(), any(), anyInt(), any())).thenReturn(trigger);
+        when(solarTriggers.create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *")).thenReturn(trigger);
         when(trigger.nextAfter(any(Instant.class), eq(null)))
                 .thenAnswer(inv -> next(((Instant) inv.getArgument(0)).plusSeconds(1), false));
 
         List<DynamicSchedulerService.ScheduledFire> listed = fires.fires(solar(), NOW, END);
+        verify(solarTriggers).create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *");
 
         assertThat(listed).hasSize(DynamicSchedulerService.MAX_FIRES_LISTED);
     }
@@ -212,10 +216,11 @@ class ScheduleFiresTest {
     @Test
     @DisplayName("a solar job whose trigger cannot be built lists no fires")
     void solarFiresBroken() {
-        when(solarTriggers.create(anyString(), any(), anyInt(), any()))
+        when(solarTriggers.create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *"))
                 .thenThrow(new IllegalArgumentException("bad cron"));
 
         assertThat(fires.fires(solar(), NOW, END)).isEmpty();
+        verify(solarTriggers).create("job", SolarEvent.SUNSET, 250, "0 0 12 * * *");
     }
 
     @Test
