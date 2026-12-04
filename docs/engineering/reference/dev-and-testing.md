@@ -685,6 +685,7 @@ Stryker (`@stryker-mutator/core` + `@stryker-mutator/vitest-runner`, pinned to t
 so Dependabot bumps them together as the `stryker` group) mutates `frontend/src/utils/*.js` and checks
 that some test notices each fault. Config: `frontend/stryker.config.mjs`; workflow:
 `.github/workflows/stryker.yml`; plan and review record: `docs/engineering/frontend-mutation-testing-plan.md`.
+The dry run is the whole suite run serially under `bail 1`, so a test that races a 0 ms timer against React's async `act` fails there first (and fails every shard); `npx stryker run --dryRunOnly --mutate <one file>` reproduces it locally.
 It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run opens a report through
 `ci-failure-issue.yml`, as `pitest.yml` does. Each shard has a mutation-score floor (`thresholds.break`).
 

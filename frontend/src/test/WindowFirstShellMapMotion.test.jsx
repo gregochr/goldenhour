@@ -58,18 +58,35 @@ const viewIsOpen = () => !view().hasAttribute('hidden');
 const thumb = () => screen.getByTestId('thumb');
 const hit = () => screen.getByTestId('card-hit');
 const layers = () => __inspectForTests().layers;
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+/**
+ * The transition's update callbacks the stub has been given and the test has not yet run. A callback runs only when the
+ * test lets a frame pass (`settle`), never on a timer: a 0 ms timer would race React's async `act`, which yields to the
+ * event loop while work is queued, and under a slow (instrumented) run the update would land before the click returned.
+ */
+let pendingFrames = [];
 
-/** A browser with View Transitions: the callback runs a frame (a macrotask) later, `finished` waits for the test. */
+/** Lets one frame pass: runs the held update callbacks (the browser's frame), then the 0 ms timer the rAF stub rides. */
+const settle = () => act(async () => {
+  const frames = pendingFrames;
+  pendingFrames = [];
+  frames.forEach((run) => run());
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+});
+
+/** The update-callback promise of a stubbed transition: resolves with the callback's result when the test runs the frame. */
+const frameOf = (callback) => new Promise((resolve, reject) => {
+  pendingFrames.push(() => {
+    try { resolve(callback()); } catch (error) { reject(error); }
+  });
+});
+
+/** A browser with View Transitions: the callback runs a frame later (when the test settles), `finished` waits for the test. */
 function installTransitions() {
   document.startViewTransition = vi.fn((callback) => {
     let release;
     const finished = new Promise((resolve) => { release = resolve; });
     finishTransition = release;
-    const updateCallbackDone = new Promise((resolve) => {
-      setTimeout(() => { resolve(callback()); }, 0);
-    });
-    return { finished, updateCallbackDone };
+    return { finished, updateCallbackDone: frameOf(callback) };
   });
 }
 
@@ -122,6 +139,7 @@ beforeEach(() => {
   fetchAreaDirectory.mockResolvedValue([]);
   fetchAreaOutlook.mockResolvedValue({ outlook: [] });
   browser = installBackBrowser();
+  pendingFrames = [];
   installTransitions();
   vi.stubGlobal('requestAnimationFrame', (callback) => setTimeout(callback, 0));
 });
@@ -226,8 +244,7 @@ describe('opening from a card', () => {
   it('a skipped transition still ends with the pane drawn: finished rejecting cleans up', async () => {
     mount();
     document.startViewTransition = vi.fn((callback) => {
-      const updateCallbackDone = new Promise((resolve) => { setTimeout(() => resolve(callback()), 0); });
-      return { finished: Promise.reject(new Error('skipped')), updateCallbackDone };
+      return { finished: Promise.reject(new Error('skipped')), updateCallbackDone: frameOf(callback) };
     });
     await act(async () => { fireEvent.click(hit()); });
     await settle();
