@@ -101,3 +101,22 @@ describe('buildHeatStripCards — a window that has a card', () => {
     expect('verdictScope' in build(events, [card()])[0]).toBe(false);
   });
 });
+
+describe('buildHeatStripCards — the warning overlay ids a card may not carry', () => {
+  it('folds a card with no warning or place ids as two empty lists, never undefined', () => {
+    const [thumb] = build([{ date: TODAY, targetType: 'SUNSET' }], [card()]);
+
+    expect(thumb.warningIds).toEqual([]);
+    expect(thumb.placeIds).toEqual([]);
+  });
+
+  it('carries the ids the card does name through untouched', () => {
+    const [thumb] = build(
+      [{ date: TODAY, targetType: 'SUNSET' }],
+      [card({ warningIds: ['w1'], placeIds: [7, 9] })],
+    );
+
+    expect(thumb.warningIds).toEqual(['w1']);
+    expect(thumb.placeIds).toEqual([7, 9]);
+  });
+});

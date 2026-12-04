@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   applyEditChange, buildEditValues, coordinatesChanged, coordsValid, crossesInversionThreshold, emptyAddForm,
-  parseMetres, planAdd, planEditSave, storedDrivePoint, tidePointBaseline, typesOrDefault, withSavedBaselines,
+  parseMetres, planAdd, planEditSave, storedDrivePoint, tidePointBaseline, tidePointPayload, typesOrDefault,
+  withSavedBaselines,
 } from '../utils/locationEdit.js';
 
 const LOC = {
@@ -446,5 +447,79 @@ describe('planAdd: manual coordinate edges', () => {
   it.each([['90.5', '0', 'lat'], ['-90.5', '0', 'lat'], ['x', '0', 'lat'], ['0', '180.5', 'lon'],
     ['0', '-180.5', 'lon'], ['0', 'x', 'lon']])('refuses %s, %s on the %s field', (manualLat, manualLon, field) => {
     expect(planAdd(manual({ manualLat, manualLon })).field).toBe(field);
+  });
+});
+
+// Loaded afresh in each test: the tables and constants below are built when the module is first evaluated, so a
+// test that only reads a once-imported module cannot tell a wrong table from the right one (the pattern of
+// windowFirstTopicsEdges.test.js).
+let fresh;
+
+beforeEach(async () => {
+  vi.resetModules();
+  fresh = await import('../utils/locationEdit.js');
+});
+
+describe('the option lists and limits the editor offers', () => {
+  it('offers each assignable type with its value and its label', () => {
+    expect(fresh.LOCATION_TYPES.map((type) => type.value))
+      .toEqual(['LANDSCAPE', 'WILDLIFE', 'SEASCAPE', 'WOODLAND', 'WATERFALL']);
+    expect(fresh.LOCATION_TYPES.map((type) => type.label))
+      .toEqual(['Landscape', 'Wildlife', 'Seascape', 'Woodland', 'Waterfall']);
+  });
+
+  it('offers high, mid and low water as the tide states, with a short and a full label', () => {
+    expect(fresh.TIDE_TYPES).toEqual([
+      { value: 'HIGH', label: 'H', fullLabel: 'High' },
+      { value: 'MID', label: 'M', fullLabel: 'Mid' },
+      { value: 'LOW', label: 'L', fullLabel: 'Low' },
+    ]);
+  });
+
+  it('preselects all three tides for a new seascape and sunrise and sunset for a new location', () => {
+    expect(fresh.ALL_TIDE_TYPES).toEqual(['HIGH', 'MID', 'LOW']);
+    expect(fresh.DEFAULT_SOLAR_EVENTS).toEqual(['SUNRISE', 'SUNSET']);
+  });
+
+  it('allows a site as low as 50 m below sea level', () => {
+    expect(fresh.MIN_HEIGHT_M).toBe(-50);
+  });
+
+  it('words each coordinate and tide error for the field that shows it', () => {
+    expect(fresh.EDIT_ERROR_FIELDS).toEqual({
+      name: 'Name cannot be blank.',
+      lat: 'Latitude must be between -90 and 90.',
+      lon: 'Longitude must be between -180 and 180.',
+      tides: 'Coastal locations require at least one tide preference (High, Mid, or Low).',
+      types: 'A location must have at least one type.',
+    });
+  });
+
+  it('reads a failed enrichment lookup as every field absent', () => {
+    expect(fresh.EMPTY_ENRICHMENT).toEqual({
+      bortleClass: null, skyBrightnessSqm: null, elevationMetres: null, gridLat: null, gridLng: null,
+    });
+  });
+});
+
+describe('tidePointPayload: the fields it sends', () => {
+  it('sends no tide fields for a location that is not coastal, whatever the hidden pair holds', () => {
+    expect(tidePointPayload({ locationTypes: ['LANDSCAPE'], tideLat: '55', tideLng: '' })).toEqual({ fields: {} });
+  });
+
+  it('sends no tide fields when the pair still matches the stored point', () => {
+    const values = {
+      locationTypes: ['SEASCAPE'], tideLat: '55', tideLng: '-1', tideBaseline: { lat: 55, lng: -1 },
+    };
+
+    expect(tidePointPayload(values)).toEqual({ fields: {} });
+  });
+
+  it('sends the pair when it differs from the stored point', () => {
+    const values = {
+      locationTypes: ['SEASCAPE'], tideLat: '56', tideLng: '-1', tideBaseline: { lat: 55, lng: -1 },
+    };
+
+    expect(tidePointPayload(values)).toEqual({ fields: { tideLat: 56, tideLng: -1 } });
   });
 });

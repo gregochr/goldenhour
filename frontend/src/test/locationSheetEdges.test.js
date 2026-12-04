@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildEclipseIndex, buildLocationSheet, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex,
-  lookupForWindow, slotsOf, windowsOf,
+  lookupForWindow, slotsOf, warningInputsFor, windowsOf,
 } from '../utils/locationSheet.js';
 
 /**
@@ -252,5 +252,55 @@ describe('buildLocationSheet meta row', () => {
       { key: 'topic:Mist', text: 'Mist' },
       { key: 'topic:Eclipse', text: 'Eclipse' },
     ]);
+  });
+});
+
+describe('warningInputsFor: a place whose stored forecast cannot be read', () => {
+  const EVENT = { date: '2026-08-19', eventType: 'SUNSET' };
+
+  it('has no stored row when the place carries no forecast map', () => {
+    const place = { id: 1, name: 'Bamburgh', forecastsByDate: {} };
+
+    expect(warningInputsFor(place, EVENT, null, null)).toEqual({ row: null, eventIso: null });
+  });
+
+  it('has no stored row for a day the place has no forecast on, and reads the event instant from its score row', () => {
+    const place = { id: 1, name: 'Bamburgh', forecastsByDate: new Map() };
+    const scoreIndex = buildScoreIndex([scoreRow({ goldenHourEnd: '2026-08-19T19:40:00' })]);
+
+    expect(warningInputsFor(place, EVENT, null, scoreIndex).row).toBeNull();
+    expect(warningInputsFor(place, EVENT, null, scoreIndex).eventIso).toBe('2026-08-19T19:40:00');
+  });
+});
+
+describe('buildLocationSheet: the event instant a row names', () => {
+  it('recovers a window\'s instant from the place\'s own score row when its briefing slot names none', () => {
+    const scoreIndex = buildScoreIndex([scoreRow({ goldenHourEnd: '2026-08-19T19:40:00' })]);
+    const sheet = buildLocationSheet(SPOT, [card()], { scoreIndex, scoresKnown: true });
+
+    expect(sheet.rows[0].eventInstant).toBe('2026-08-19T19:40:00');
+  });
+
+  it('prefers the briefing slot\'s own instant to the one recovered from the score row', () => {
+    const scoreIndex = buildScoreIndex([scoreRow({ goldenHourEnd: '2026-08-19T19:40:00' })]);
+    const slotIndex = buildSlotIndex([day(sunset({
+      regions: [{ regionName: 'North East', slots: [{ locationId: 1, locationName: 'Bamburgh', solarEventTime: '2026-08-19T19:42:00' }] }],
+    }))]);
+    const sheet = buildLocationSheet(SPOT, [card()], { scoreIndex, slotIndex, scoresKnown: true });
+
+    expect(sheet.rows[0].eventInstant).toBe('2026-08-19T19:42:00');
+  });
+
+  it('names no instant for a window with neither a slot nor a score row', () => {
+    expect(buildLocationSheet(SPOT, [card()], { scoresKnown: true }).rows[0].eventInstant).toBeNull();
+  });
+});
+
+describe('buildLocationSheet: a sheet with no windows list', () => {
+  it('still states the place\'s own facts, and no week\'s topics', () => {
+    const location = { id: 1, name: 'Bamburgh', locationType: ['SEASCAPE'], bortleClass: 3, tideType: ['HIGH'] };
+    const meta = buildLocationSheet(SPOT, null, { location }).meta;
+
+    expect(meta.map((fact) => fact.key)).toEqual(['subjects', 'darksky', 'coastal']);
   });
 });

@@ -1,7 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  LOCATION_SORT_ACCESSORS, attentionSummary, coordinatesText, lightWords, locationRowLabel, regionFromHash,
-  tideTokensText, tideWords,
+  LOCATION_SORT_ACCESSORS, attentionSummary, coordinatesText, lightWords, locationRowLabel, regionFromHash, tideTokensText, tideWords,
 } from '../utils/locationAdmin.js';
 
 // Edge pins for the Locations tab's view-model: absent inputs to the light and tide words, the row label's joining,
@@ -144,5 +143,79 @@ describe('regionFromHash', () => {
     ['no query', '#manage/locations'],
   ])('is null for %s', (_why, hash) => {
     expect(regionFromHash(hash)).toBeNull();
+  });
+});
+
+// Loaded afresh in each test: the tables and constants below are built when the module is first evaluated, so a
+// test that only reads a once-imported module cannot tell a wrong table from the right one (the pattern of
+// windowFirstTopicsEdges.test.js).
+let freshAdmin;
+
+beforeEach(async () => {
+  vi.resetModules();
+  freshAdmin = await import('../utils/locationAdmin.js');
+});
+
+describe('failureThresholdWord', () => {
+  it('says the third failure turns a place off', () => {
+    expect(freshAdmin.failureThresholdWord()).toBe('third');
+  });
+});
+
+describe('the sort accessors of a freshly loaded module', () => {
+  it('sorts by name, as the place is named', () => {
+    expect(freshAdmin.LOCATION_SORT_ACCESSORS.name(loc({ name: 'Bamburgh' }))).toBe('Bamburgh');
+  });
+
+  it('sorts by type, as the words the row prints', () => {
+    const { type } = freshAdmin.LOCATION_SORT_ACCESSORS;
+
+    expect(type(loc({ locationType: ['SEASCAPE', 'LANDSCAPE'] }))).toBe('Landscape, Seascape');
+    expect(type(loc({ locationType: null }))).toBe('Landscape');
+  });
+
+  it('sorts by Bortle class, null for none', () => {
+    const { bortle } = freshAdmin.LOCATION_SORT_ACCESSORS;
+
+    expect(bortle(loc({ bortleClass: 3 }))).toBe(3);
+    expect(bortle(loc())).toBeNull();
+  });
+
+  it('sorts by status severity: active, then off by hand, then failing by count, then turned off', () => {
+    const { status } = freshAdmin.LOCATION_SORT_ACCESSORS;
+    const active = status(loc());
+    const byHand = status(loc({ enabled: false }));
+    const failing = status(loc({ consecutiveFailures: 2 }));
+    const turnedOff = status(loc({ enabled: false, disabledReason: 'failures' }));
+
+    expect([active, byHand, failing, turnedOff]).toEqual([0, 1, 1002, 1_000_000]);
+  });
+
+  it('offers the four columns the header and the sort chip sort by', () => {
+    expect(Object.keys(freshAdmin.LOCATION_SORT_ACCESSORS).sort()).toEqual(['bortle', 'name', 'status', 'type']);
+  });
+});
+
+describe('the light and tide tokens a row draws', () => {
+  it('draws Rise, Set and Day for sunrise, sunset and all day', () => {
+    expect(freshAdmin.LIGHT_TOKENS).toEqual([
+      { value: 'SUNRISE', label: 'Rise', word: 'Sunrise' },
+      { value: 'SUNSET', label: 'Set', word: 'Sunset' },
+      { value: 'ALLDAY', label: 'Day', word: 'All day' },
+    ]);
+  });
+
+  it('draws H, M and L for high, mid and low water', () => {
+    expect(freshAdmin.TIDE_TOKENS).toEqual([
+      { value: 'HIGH', label: 'H', word: 'High' },
+      { value: 'MID', label: 'M', word: 'Mid' },
+      { value: 'LOW', label: 'L', word: 'Low' },
+    ]);
+  });
+});
+
+describe('STATUS_FILTERS', () => {
+  it('names the three status chips', () => {
+    expect(freshAdmin.STATUS_FILTERS).toEqual({ NONE: 'none', ATTENTION: 'attention', DISABLED: 'disabled' });
   });
 });
