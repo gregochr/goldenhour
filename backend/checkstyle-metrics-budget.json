@@ -532,16 +532,6 @@
     "CyclomaticComplexity": 2,
     "NPathComplexity": 2
   },
-  "com/gregochr/goldenhour/service/ask/tools/RankNightSpotsTool.java": {
-    "CyclomaticComplexity": 2,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/tools/RankSpotsTool.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java": {
     "ClassFanOutComplexity": 1,
     "CyclomaticComplexity": 1,

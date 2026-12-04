@@ -40,6 +40,7 @@ import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.placeWords
  */
 public final class RankSpotsTool {
 
+    private static final String TOOL = "rank_spots";
     private static final Set<String> TIDE_STATES = Set.of("HIGH", "MID", "LOW");
 
     private final AskToolContext ctx;
@@ -65,189 +66,306 @@ public final class RankSpotsTool {
         ctx.lastCompanion = null;
         RankSpotsArgs a = args == null ? new RankSpotsArgs(null, null, null, null, null, null, null, null)
                 : args;
-        int limit = clamp(a.limit(), DEFAULT_LIMIT, MAX_SPOTS);
+        Step<Query> parsed = parse(a);
+        if (parsed.stopped()) {
+            return parsed.stop();
+        }
+        Query q = parsed.value();
+        List<AskSnapshot.Candidate> pool = poolOf(q);
+        String heldBackNote = heldBackNote(q.windows(), q.regionFilter(), q.areaIds());
+        if (pool.isEmpty()) {
+            return ctx.finish(TOOL, new RankSpotsResult(List.of(),
+                    joinNotes(NOTHING_ELIGIBLE_NOTE, heldBackNote)), () -> { });
+        }
+        RankSpotsResult result = assemble(q, select(q, pool), heldBackNote);
+        return ctx.finish(TOOL, result, () -> recordEvidence(result));
+    }
 
+    /** One validation step's outcome: a value to carry on with, or the finished result that stops the call. */
+    private record Step<T>(T value, AskToolResult<RankSpotsResult> stop) {
+
+        static <T> Step<T> ok(T value) {
+            return new Step<>(value, null);
+        }
+
+        static <T> Step<T> halt(AskToolResult<RankSpotsResult> result) {
+            return new Step<>(null, result);
+        }
+
+        boolean stopped() {
+            return stop != null;
+        }
+    }
+
+    /** What the arguments resolved to, once every one has been validated. */
+    private record Query(List<AskSnapshot.Window> windows, Set<String> regionFilter, Set<Long> areaIds,
+            String tideState, Integer maxDrive, boolean nearHome, boolean favouritesAsked, boolean coastalOnly,
+            int limit) {
+    }
+
+    /** The places the call keeps, as the model reads them, with the lead and companion of a favourites result. */
+    private record Selection(List<SpotInfo> spots, SpotInfo lead, SpotInfo companion, CompanionKind kind) {
+    }
+
+    private AskToolResult<RankSpotsResult> fail(String message) {
+        return ctx.fail(TOOL, message);
+    }
+
+    private AskToolResult<RankSpotsResult> noResult(String note) {
+        return ctx.finish(TOOL, new RankSpotsResult(List.of(), note), () -> { });
+    }
+
+    /** Validates every argument in the order the model is told about them; the first bad one stops the call. */
+    private Step<Query> parse(RankSpotsArgs a) {
+        Step<List<AskSnapshot.Window>> windows = resolveWindows(a);
+        if (windows.stopped()) {
+            return Step.halt(windows.stop());
+        }
+        Step<Set<String>> regions = resolveRegions(a);
+        if (regions.stopped()) {
+            return Step.halt(regions.stop());
+        }
+        Step<Set<Long>> area = resolveArea(a);
+        if (area.stopped()) {
+            return Step.halt(area.stop());
+        }
+        Step<String> tide = resolveTide(a);
+        if (tide.stopped()) {
+            return Step.halt(tide.stop());
+        }
+        boolean nearHome = Boolean.TRUE.equals(a.nearHome());
+        boolean favouritesAsked = Boolean.TRUE.equals(a.favourites());
+        AskToolResult<RankSpotsResult> gate = personalGate(a.maxDriveMinutes(), nearHome, favouritesAsked);
+        if (gate != null) {
+            return Step.halt(gate);
+        }
+        return Step.ok(new Query(windows.value(), regions.value(), area.value(), tide.value(), a.maxDriveMinutes(),
+                nearHome, favouritesAsked, Boolean.TRUE.equals(a.coastalOnly()),
+                clamp(a.limit(), DEFAULT_LIMIT, MAX_SPOTS)));
+    }
+
+    /** The windows asked about (every window when none is named), confined to a Ready question's own offer. */
+    private Step<List<AskSnapshot.Window>> resolveWindows(RankSpotsArgs a) {
         List<AskSnapshot.Window> windows = ctx.snapshot.windows();
         boolean windowsNamed = a.windowIds() != null && !a.windowIds().isEmpty();
         if (windowsNamed) {
-            List<AskSnapshot.Window> picked = new ArrayList<>();
-            for (String id : a.windowIds()) {
-                AskSnapshot.Window w = ctx.snapshot.window(id).orElse(null);
-                if (w == null) {
-                    if (ctx.snapshot.laterWindow(id).isPresent()) {
-                        return ctx.fail("rank_spots", cap(id, 40) + " is not rated: use look_up_place for its tide.");
-                    }
-                    return ctx.fail("rank_spots", "Unknown window id '" + id
-                            + "'. Call list_windows for the valid ids.");
-                }
-                picked.add(w);
+            Step<List<AskSnapshot.Window>> picked = namedWindows(a.windowIds());
+            if (picked.stopped()) {
+                return picked;
             }
-            windows = picked;
+            windows = picked.value();
         }
-        if (ctx.windowBound != null) {
-            // A Ready pick question may only pick from its own offer's windows (ReadyRelevance.admitsPick),
-            // so the tool ranks only those. Ids outside the bound are dropped, not refused: the prompt
-            // names a superset of the bound, so a model passing the ids it was given must still be served.
-            List<AskSnapshot.Window> inBound = windows.stream()
-                    .filter(w -> ctx.windowBound.contains(w.id())).toList();
-            if (inBound.isEmpty() && windowsNamed) {
-                return ctx.fail("rank_spots", "None of those windows has a place this question can pick."
-                        + " Rank within: " + String.join(", ", ctx.windowBound) + ".");
-            }
-            windows = inBound;
-        }
+        return ctx.windowBound == null ? Step.ok(windows) : confineToBound(windows, windowsNamed);
+    }
 
+    private Step<List<AskSnapshot.Window>> namedWindows(List<String> ids) {
+        List<AskSnapshot.Window> picked = new ArrayList<>();
+        for (String id : ids) {
+            AskSnapshot.Window w = ctx.snapshot.window(id).orElse(null);
+            if (w == null) {
+                return Step.halt(ctx.snapshot.laterWindow(id).isPresent()
+                        ? fail(cap(id, 40) + " is not rated: use look_up_place for its tide.")
+                        : fail("Unknown window id '" + id + "'. Call list_windows for the valid ids."));
+            }
+            picked.add(w);
+        }
+        return Step.ok(picked);
+    }
+
+    private Step<List<AskSnapshot.Window>> confineToBound(List<AskSnapshot.Window> windows, boolean windowsNamed) {
+        // A Ready pick question may only pick from its own offer's windows (ReadyRelevance.admitsPick),
+        // so the tool ranks only those. Ids outside the bound are dropped, not refused: the prompt
+        // names a superset of the bound, so a model passing the ids it was given must still be served.
+        List<AskSnapshot.Window> inBound = windows.stream()
+                .filter(w -> ctx.windowBound.contains(w.id())).toList();
+        if (inBound.isEmpty() && windowsNamed) {
+            return Step.halt(fail("None of those windows has a place this question can pick."
+                    + " Rank within: " + String.join(", ", ctx.windowBound) + "."));
+        }
+        return Step.ok(inBound);
+    }
+
+    private Step<Set<String>> resolveRegions(RankSpotsArgs a) {
         Set<String> regionFilter = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        if (a.regionNames() != null) {
-            for (String name : a.regionNames()) {
-                String canonical = ctx.canonicalRegion(name);
-                if (canonical == null) {
-                    return ctx.fail("rank_spots", ctx.unknownRegionMessage(name));
-                }
-                if (!ctx.scope.contains(canonical)) {
-                    return ctx.fail("rank_spots", "Region '" + canonical
-                            + "' is outside the scope of this question.");
-                }
-                regionFilter.add(canonical);
-            }
+        if (a.regionNames() == null) {
+            return Step.ok(regionFilter);
         }
-
-        Set<Long> areaIds = null;
-        if (a.areaName() != null && !a.areaName().isBlank()) {
-            // The Ready test is "no user" (ClaudeAskEngine); a named area is a typed-conversation filter only.
-            if (!ctx.user.hasUser()) {
-                return ctx.fail("rank_spots", "areaName is not available in this conversation.");
+        for (String name : a.regionNames()) {
+            String canonical = ctx.canonicalRegion(name);
+            if (canonical == null) {
+                return Step.halt(fail(ctx.unknownRegionMessage(name)));
             }
-            AskSnapshot.Area area = matchArea(ctx.snapshot.areas(), placeWords(a.areaName()));
-            if (area == null) {
-                return ctx.fail("rank_spots", ctx.unknownAreaMessage(a.areaName()));
+            if (!ctx.scope.contains(canonical)) {
+                return Step.halt(fail("Region '" + canonical + "' is outside the scope of this question."));
             }
-            areaIds = area.locationIds();
+            regionFilter.add(canonical);
         }
+        return Step.ok(regionFilter);
+    }
 
-        String tideState = null;
-        if (a.tideState() != null && !a.tideState().isBlank()) {
-            tideState = a.tideState().strip().toUpperCase(Locale.ROOT);
-            if (!TIDE_STATES.contains(tideState)) {
-                return ctx.fail("rank_spots", "tideState must be HIGH, MID or LOW.");
-            }
+    private Step<Set<Long>> resolveArea(RankSpotsArgs a) {
+        if (a.areaName() == null || a.areaName().isBlank()) {
+            return Step.ok(null);
         }
-
-        Integer maxDrive = a.maxDriveMinutes();
-        if (maxDrive != null) {
-            if (!ctx.user.hasUser()) {
-                return ctx.fail("rank_spots", "maxDriveMinutes is not available in this conversation.");
-            }
-            if (maxDrive < 1) {
-                return ctx.fail("rank_spots", "maxDriveMinutes must be at least 1.");
-            }
-            // The answer now depends on who asked, so it must never be shared.
-            ctx.personal = true;
-            if (!ctx.user.hasDriveTimes()) {
-                return ctx.finish("rank_spots", new RankSpotsResult(List.of(), NO_DRIVE_TIMES_NOTE),
-                        () -> { });
-            }
+        // The Ready test is "no user" (ClaudeAskEngine); a named area is a typed-conversation filter only.
+        if (!ctx.user.hasUser()) {
+            return Step.halt(fail("areaName is not available in this conversation."));
         }
-
-        boolean nearHome = Boolean.TRUE.equals(a.nearHome());
-        if (nearHome) {
-            if (!ctx.user.hasUser()) {
-                return ctx.fail("rank_spots", "nearHome is not available in this conversation.");
-            }
-            // The answer depends on who asked (their home and radius), so it must never be shared.
-            ctx.personal = true;
-            if (!ctx.user.hasHome()) {
-                return ctx.finish("rank_spots", new RankSpotsResult(List.of(), NO_HOME_NOTE), () -> { });
-            }
+        AskSnapshot.Area area = matchArea(ctx.snapshot.areas(), placeWords(a.areaName()));
+        if (area == null) {
+            return Step.halt(fail(ctx.unknownAreaMessage(a.areaName())));
         }
+        return Step.ok(area.locationIds());
+    }
 
-        boolean favouritesAsked = Boolean.TRUE.equals(a.favourites());
-        if (favouritesAsked) {
-            if (!ctx.user.hasUser()) {
-                return ctx.fail("rank_spots", "favourites is not available in this conversation.");
-            }
-            // The answer depends on who asked (their stars), so it must never be shared.
-            ctx.personal = true;
-            if (!ctx.user.hasFavourites()) {
-                return ctx.finish("rank_spots", new RankSpotsResult(List.of(), NO_FAVOURITES_NOTE), () -> { });
-            }
+    private Step<String> resolveTide(RankSpotsArgs a) {
+        if (a.tideState() == null || a.tideState().isBlank()) {
+            return Step.ok(null);
         }
+        String tideState = a.tideState().strip().toUpperCase(Locale.ROOT);
+        return TIDE_STATES.contains(tideState) ? Step.ok(tideState)
+                : Step.halt(fail("tideState must be HIGH, MID or LOW."));
+    }
 
+    /**
+     * The filters that depend on who asked, each marking the answer personal so it is never shared: the first one
+     * that cannot be applied (no user, no drive times, no home, no favourites) finishes the call, else null.
+     */
+    private AskToolResult<RankSpotsResult> personalGate(Integer maxDrive, boolean nearHome,
+            boolean favouritesAsked) {
+        AskToolResult<RankSpotsResult> gate = driveGate(maxDrive);
+        if (gate == null && nearHome) {
+            gate = homeGate();
+        }
+        if (gate == null && favouritesAsked) {
+            gate = favouritesGate();
+        }
+        return gate;
+    }
+
+    private AskToolResult<RankSpotsResult> driveGate(Integer maxDrive) {
+        if (maxDrive == null) {
+            return null;
+        }
+        if (!ctx.user.hasUser()) {
+            return fail("maxDriveMinutes is not available in this conversation.");
+        }
+        if (maxDrive < 1) {
+            return fail("maxDriveMinutes must be at least 1.");
+        }
+        // The answer now depends on who asked, so it must never be shared.
+        ctx.personal = true;
+        return ctx.user.hasDriveTimes() ? null : noResult(NO_DRIVE_TIMES_NOTE);
+    }
+
+    private AskToolResult<RankSpotsResult> homeGate() {
+        if (!ctx.user.hasUser()) {
+            return fail("nearHome is not available in this conversation.");
+        }
+        // The answer depends on who asked (their home and radius), so it must never be shared.
+        ctx.personal = true;
+        return ctx.user.hasHome() ? null : noResult(NO_HOME_NOTE);
+    }
+
+    private AskToolResult<RankSpotsResult> favouritesGate() {
+        if (!ctx.user.hasUser()) {
+            return fail("favourites is not available in this conversation.");
+        }
+        // The answer depends on who asked (their stars), so it must never be shared.
+        ctx.personal = true;
+        return ctx.user.hasFavourites() ? null : noResult(NO_FAVOURITES_NOTE);
+    }
+
+    /** Every in-scope candidate of the windows, narrowed to the regions and the named area. */
+    private List<AskSnapshot.Candidate> poolOf(Query q) {
         List<AskSnapshot.Candidate> pool = new ArrayList<>();
-        for (AskSnapshot.Window w : windows) {
+        for (AskSnapshot.Window w : q.windows()) {
             // The same in-scope set the BEST anchor consults (AskSnapshot#candidates with a scope).
             for (AskSnapshot.Candidate c : ctx.snapshot.candidates(w, ctx.scope)) {
-                if ((regionFilter.isEmpty() || regionFilter.contains(c.region().name()))
-                        && (areaIds == null || areaIds.contains(c.slot().locationId()))) {
+                if ((q.regionFilter().isEmpty() || q.regionFilter().contains(c.region().name()))
+                        && (q.areaIds() == null || q.areaIds().contains(c.slot().locationId()))) {
                     pool.add(c);
                 }
             }
         }
-        String heldBackNote = heldBackNote(windows, regionFilter, areaIds);
-        if (pool.isEmpty()) {
-            return ctx.finish("rank_spots", new RankSpotsResult(List.of(),
-                    joinNotes(NOTHING_ELIGIBLE_NOTE, heldBackNote)), () -> { });
-        }
+        return pool;
+    }
 
-        boolean coastalOnly = Boolean.TRUE.equals(a.coastalOnly());
-        String wantedTide = tideState;
-        Map<Long, Integer> minutes = maxDrive == null ? Map.of() : ctx.driveMinutesByLocation();
-        Set<Long> nearIds = nearHome ? ctx.locationsNearHome() : Set.of();
-        List<AskSnapshot.Candidate> matching = pool.stream()
-                .filter(c -> !coastalOnly || c.slot().coastal())
-                .filter(c -> wantedTide == null || wantedTide.equals(c.slot().tideState()))
-                .filter(c -> maxDrive == null || withinDrive(minutes, c, maxDrive))
-                .filter(c -> !nearHome || nearIds.contains(c.slot().locationId()))
-                .toList();
+    /** Applies the drive, tide, coastal and home filters, ranks, and renders the places the call keeps. */
+    private Selection select(Query q, List<AskSnapshot.Candidate> pool) {
+        Map<Long, Integer> minutes = q.maxDrive() == null ? Map.of() : ctx.driveMinutesByLocation();
+        List<AskSnapshot.Candidate> matching = matching(q, pool, minutes);
         // Both orders over the whole matching set (find-and-favourites-plan D4b): the favourite key breaks ties
         // only, so the two differ solely among places the ratings, picks and tide fit leave level.
         List<AskSnapshot.Candidate> keyed = matching.stream().sorted(rank(ctx.user)).toList();
         List<AskSnapshot.Candidate> blind = matching.stream().sorted(BLIND).toList();
-        List<AskSnapshot.Candidate> kept = (favouritesAsked
+        List<AskSnapshot.Candidate> kept = (q.favouritesAsked()
                 ? keyed.stream().filter(c -> ctx.user.isFavourite(c.slot().locationId())) : keyed.stream())
-                .limit(limit).toList();
-        boolean keyChangedList = !favouritesAsked && !samePlaces(kept, blind.stream().limit(limit).toList());
-        Pairing pairing = pairing(favouritesAsked, keyed, blind);
+                .limit(q.limit()).toList();
+        boolean keyChangedList = !q.favouritesAsked()
+                && !samePlaces(kept, blind.stream().limit(q.limit()).toList());
+        Pairing pairing = pairing(q.favouritesAsked(), keyed, blind);
         // The favourite key changed what the reader is shown, or a favourite of theirs must be named beside the
         // lead (find-and-favourites-plan D4b): either way the answer is theirs alone, and only then.
         boolean favouritesShown = keyChangedList || pairing.companion() != null;
         if (favouritesShown) {
             ctx.personal = true;
         }
-        boolean marks = favouritesAsked || favouritesShown;
+        return render(q, kept, pairing, minutes, q.favouritesAsked() || favouritesShown);
+    }
 
-        List<SpotInfo> spots = kept.stream().map(c -> ctx.spotInfo(c, maxDrive == null ? null
-                : minutes.get(c.slot().locationId()), marks)).toList();
+    private List<AskSnapshot.Candidate> matching(Query q, List<AskSnapshot.Candidate> pool,
+            Map<Long, Integer> minutes) {
+        Set<Long> nearIds = q.nearHome() ? ctx.locationsNearHome() : Set.of();
+        return pool.stream()
+                .filter(c -> !q.coastalOnly() || c.slot().coastal())
+                .filter(c -> q.tideState() == null || q.tideState().equals(c.slot().tideState()))
+                .filter(c -> q.maxDrive() == null || withinDrive(minutes, c, q.maxDrive()))
+                .filter(c -> !q.nearHome() || nearIds.contains(c.slot().locationId()))
+                .toList();
+    }
+
+    private Selection render(Query q, List<AskSnapshot.Candidate> kept, Pairing pairing,
+            Map<Long, Integer> minutes, boolean marks) {
+        List<SpotInfo> spots = kept.stream()
+                .map(c -> ctx.spotInfo(c, minutesFor(minutes, q.maxDrive(), c), marks)).toList();
         SpotInfo lead = null;
         SpotInfo companion = null;
         if (marks && pairing.lead() != null) {
-            lead = ctx.spotInfo(pairing.lead(), minutesFor(minutes, maxDrive, pairing.lead()), true);
+            lead = ctx.spotInfo(pairing.lead(), minutesFor(minutes, q.maxDrive(), pairing.lead()), true);
         }
         if (marks && pairing.companion() != null) {
-            companion = ctx.spotInfo(pairing.companion(), minutesFor(minutes, maxDrive, pairing.companion()), true);
+            companion = ctx.spotInfo(pairing.companion(), minutesFor(minutes, q.maxDrive(), pairing.companion()),
+                    true);
         }
-        CompanionKind companionKind = companion == null ? null : pairing.kind();
-        Integer radius = nearHome ? ctx.user.home().radiusMiles() : null;
-        String note = spots.isEmpty()
-                ? (nearHome ? "Nothing pick-eligible within " + radius + " miles of home matches those filters."
+        return new Selection(spots, lead, companion, companion == null ? null : pairing.kind());
+    }
+
+    /** The result the model reads: the places, the notes, the radius asked about and the pairing. */
+    private RankSpotsResult assemble(Query q, Selection selection, String heldBackNote) {
+        Integer radius = q.nearHome() ? ctx.user.home().radiusMiles() : null;
+        String note = selection.spots().isEmpty()
+                ? (q.nearHome() ? "Nothing pick-eligible within " + radius + " miles of home matches those filters."
                         : NOTHING_MATCHES_NOTE)
                 : null;
-        RankSpotsResult result = new RankSpotsResult(spots, joinNotes(note, heldBackNote), radius, lead,
-                companion, companionKind);
-        return ctx.finish("rank_spots", result, () -> {
-            for (SpotInfo s : spots) {
+        return new RankSpotsResult(selection.spots(), joinNotes(note, heldBackNote), radius, selection.lead(),
+                selection.companion(), selection.kind());
+    }
+
+    /** What an accepted result adds to the conversation: its places as evidence, and the pairing it names. */
+    private void recordEvidence(RankSpotsResult result) {
+        for (SpotInfo s : result.spots()) {
+            ctx.pairs.add(new AskEvidence.Pair(s.locationId(), s.windowId()));
+        }
+        // The pair is named to the reader, so each of its places is evidence the answer may pick.
+        for (SpotInfo s : Arrays.asList(result.lead(), result.companion())) {
+            if (s != null) {
                 ctx.pairs.add(new AskEvidence.Pair(s.locationId(), s.windowId()));
             }
-            // The pair is named to the reader, so each of its places is evidence the answer may pick.
-            for (SpotInfo s : Arrays.asList(result.lead(), result.companion())) {
-                if (s != null) {
-                    ctx.pairs.add(new AskEvidence.Pair(s.locationId(), s.windowId()));
-                }
-            }
-            if (result.lead() != null && result.companion() != null && result.companionKind() != null) {
-                ctx.lastCompanion = new CompanionPairing(result.lead(), result.companion(), result.companionKind());
-            }
-        });
+        }
+        if (result.lead() != null && result.companion() != null && result.companionKind() != null) {
+            ctx.lastCompanion = new CompanionPairing(result.lead(), result.companion(), result.companionKind());
+        }
     }
 
     /** The lead and the one companion of a result that shows favourites, and why the companion is named. */
