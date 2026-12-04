@@ -319,114 +319,179 @@ public class WorldTidesIngestionService {
             LOG.info("WorldTides ← {} ({}, {}) — {} to {} ({})",
                     location.getName(), point.lat(), point.lng(),
                     window.from().toLocalDate(), window.to().toLocalDate(), window.reason());
-            String tideUrl = "https://" + WORLDTIDES_HOST + "/api/v3?extremes&lat=" + point.lat()
-                    + "&lon=" + point.lng() + "&start=" + startEpoch
-                    + "&length=" + fetchLengthSeconds + "&key=" + (apiKey.length() > 4
-                    ? apiKey.substring(0, 4) + "***" : "***");
-
-            WorldTidesResponse response = restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .scheme("https").host(WORLDTIDES_HOST).path("/api/v3")
-                            .queryParam("extremes")
-                            .queryParam("lat", point.lat())
-                            .queryParam("lon", point.lng())
-                            .queryParam("start", startEpoch)
-                            .queryParam("length", fetchLengthSeconds)
-                            .queryParam("key", apiKey)
-                            .build())
-                    .retrieve()
-                    .body(WorldTidesResponse.class);
-
+            String tideUrl = forwardUrl(point, startEpoch, fetchLengthSeconds, apiKey);
+            WorldTidesResponse response = callForward(point, startEpoch, fetchLengthSeconds, apiKey);
             long durationMs = System.currentTimeMillis() - callStartMs;
 
-            if (response == null || response.getStatus() != 200
-                    || response.getExtremes() == null) {
-                String errorMsg = "WorldTides returned status=" + (response != null ? response.getStatus() : "null");
-                if (jobRun != null) {
-                    jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                            "GET", tideUrl, durationMs,
-                            response != null ? response.getStatus() : null, false, errorMsg,
-                            response != null ? response.getCallCount() : null);
-                }
-                LOG.warn("WorldTides returned no usable data for {} (status={})",
-                        location.getName(), response != null ? response.getStatus() : "null");
-                recordFetch(location, window.code(), window.from(), window.to(), point, response,
-                        false, 0);
-                return TideFetchResult.failed();
+            if (unusable(response)) {
+                return forwardUnusable(location, window, point, response, jobRun, tideUrl, durationMs);
             }
-
-            LocalDateTime fetchedAt = LocalDateTime.now(clock);
-            List<TideExtremeEntity> entities = response.getExtremes().stream()
-                    .filter(e -> e.getType() != null
-                            && ("High".equalsIgnoreCase(e.getType())
-                                    || "Low".equalsIgnoreCase(e.getType())))
-                    .map(e -> TideExtremeEntity.builder()
-                            .locationId(location.getId())
-                            .eventTime(Instant.ofEpochSecond(e.getDt())
-                                    .atZone(ZoneOffset.UTC)
-                                    .toLocalDateTime())
-                            .heightMetres(BigDecimal.valueOf(e.getHeight())
-                                    .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP))
-                            .type("High".equalsIgnoreCase(e.getType())
-                                    ? TideExtremeType.HIGH : TideExtremeType.LOW)
-                            .fetchedAt(fetchedAt)
-                            .build())
-                    .toList();
-
-            // Both reads happen before the delete: the stored values are about to be replaced, and
-            // the previous forward row is still the latest because this fetch's own is written
-            // only after the merge.
-            Optional<TideFetchEntity> previous = previousForwardFetch(location);
-            TideDiff diff = diffAgainstStored(location, window, entities);
-
-            // Delete only the span just fetched, preserving both historical data and the
-            // forward days this fetch did not ask for. window.from() is never before
-            // startOfDay, so backfilled history can never fall inside this range.
-            tideExtremeRepository.deleteByLocationIdAndEventTimeBetween(
-                    location.getId(), window.from(), window.to());
-            tideExtremeRepository.saveAll(entities);
-            // The delete above is a write even when the batch saved nothing.
-            onExtremesWritten.accept(location.getId());
-
-            checkTideIntegrity(location, window);
-
-            // After the merge has returned, so a merge that throws leaves no success row behind.
-            recordFetch(location, window.code(), window.from(), window.to(), point, response, true,
-                    entities.size(), diff);
-
-            if (jobRun != null) {
-                // Priced from the credits WorldTides itself reports, not a flat per-call figure:
-                // this endpoint bills one credit per seven days of data, so the cost moves with
-                // FETCH_LENGTH_SECONDS and a fixed price cannot follow it.
-                jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                        "GET", tideUrl, durationMs, 200, true, null, response.getCallCount());
-            }
-
-            LOG.info("Stored {} tide extremes for {} ({} to {}, {} credit(s)) — atlas={} station={} "
-                            + "answered for ({}, {})",
-                    entities.size(), location.getName(), window.from().toLocalDate(),
-                    window.to().toLocalDate(),
-                    response.getCallCount() != null ? response.getCallCount() : "?",
-                    response.getAtlas(), response.getStation(),
-                    response.getResponseLat(), response.getResponseLon());
-
-            return TideFetchResult.stored(
-                    detectChange(location, point, response, previous.orElse(null), diff));
+            return storeForwardFetch(location, window, point, response, jobRun, tideUrl, durationMs);
 
         } catch (Exception e) {
             long durationMs = System.currentTimeMillis() - callStartMs;
-            String errorMsg = SecretRedactor.redactKeys(
-                    e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-            if (jobRun != null) {
-                Integer statusCode = getStatusCode(e);
-                jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                        "GET", "https://" + WORLDTIDES_HOST + "/api/v3", null, durationMs,
-                        statusCode, null, false, errorMsg);
-            }
-            LOG.warn("Failed to fetch tide extremes for {}: {}", location.getName(), errorMsg);
-            recordFetch(location, window.code(), window.from(), window.to(), point, null, false, 0);
-            return TideFetchResult.failed();
+            return forwardFailed(location, window, point, jobRun, durationMs, e);
         }
+    }
+
+    /**
+     * The forward fetch's request URL as it is logged to {@code job_run} metrics, with the API key
+     * masked to its first four characters. The real request is built separately in
+     * {@link #callForward}, so the key never appears in a stored URL.
+     */
+    private String forwardUrl(LocationEntity.TidePoint point, long startEpoch, long lengthSeconds,
+            String apiKey) {
+        return "https://" + WORLDTIDES_HOST + "/api/v3?extremes&lat=" + point.lat()
+                + "&lon=" + point.lng() + "&start=" + startEpoch
+                + "&length=" + lengthSeconds + "&key=" + maskKey(apiKey);
+    }
+
+    /** Makes the forward {@code extremes} call for the window starting at {@code startEpoch}. */
+    private WorldTidesResponse callForward(LocationEntity.TidePoint point, long startEpoch,
+            long lengthSeconds, String apiKey) {
+        return restClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .scheme("https").host(WORLDTIDES_HOST).path("/api/v3")
+                        .queryParam("extremes")
+                        .queryParam("lat", point.lat())
+                        .queryParam("lon", point.lng())
+                        .queryParam("start", startEpoch)
+                        .queryParam("length", lengthSeconds)
+                        .queryParam("key", apiKey)
+                        .build())
+                .retrieve()
+                .body(WorldTidesResponse.class);
+    }
+
+    /**
+     * Merges a usable forward response into {@code tide_extreme}: reads the previous fetch and the
+     * stored diff, replaces only the span just fetched, checks integrity, records provenance and
+     * logs the metered call.
+     */
+    private TideFetchResult storeForwardFetch(LocationEntity location, FetchWindow window,
+            LocationEntity.TidePoint point, WorldTidesResponse response, JobRunEntity jobRun,
+            String tideUrl, long durationMs) {
+        List<TideExtremeEntity> entities = toExtremeEntities(location.getId(), response);
+
+        // Both reads happen before the delete: the stored values are about to be replaced, and
+        // the previous forward row is still the latest because this fetch's own is written
+        // only after the merge.
+        Optional<TideFetchEntity> previous = previousForwardFetch(location);
+        TideDiff diff = diffAgainstStored(location, window, entities);
+
+        // Delete only the span just fetched, preserving both historical data and the
+        // forward days this fetch did not ask for. window.from() is never before
+        // startOfDay, so backfilled history can never fall inside this range.
+        tideExtremeRepository.deleteByLocationIdAndEventTimeBetween(
+                location.getId(), window.from(), window.to());
+        tideExtremeRepository.saveAll(entities);
+        // The delete above is a write even when the batch saved nothing.
+        onExtremesWritten.accept(location.getId());
+
+        checkTideIntegrity(location, window);
+
+        // After the merge has returned, so a merge that throws leaves no success row behind.
+        recordFetch(location, window, point, response, true, entities.size(), diff);
+
+        if (jobRun != null) {
+            // Priced from the credits WorldTides itself reports, not a flat per-call figure:
+            // this endpoint bills one credit per seven days of data, so the cost moves with
+            // FETCH_LENGTH_SECONDS and a fixed price cannot follow it.
+            jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
+                    "GET", tideUrl, durationMs, 200, true, null, response.getCallCount());
+        }
+
+        LOG.info("Stored {} tide extremes for {} ({} to {}, {} credit(s)) — atlas={} station={} "
+                        + "answered for ({}, {})",
+                entities.size(), location.getName(), window.from().toLocalDate(),
+                window.to().toLocalDate(),
+                response.getCallCount() != null ? response.getCallCount() : "?",
+                response.getAtlas(), response.getStation(),
+                response.getResponseLat(), response.getResponseLon());
+
+        return TideFetchResult.stored(
+                detectChange(location, point, response, previous.orElse(null), diff));
+    }
+
+    /**
+     * Handles a forward response that arrived but carried no usable data (no body, non-200 status
+     * or no extremes): logs the metered call with the status, warns, records a failure row and
+     * returns {@link TideFetchResult#failed()}. Nothing is deleted or written, so existing data is
+     * preserved.
+     */
+    private TideFetchResult forwardUnusable(LocationEntity location, FetchWindow window,
+            LocationEntity.TidePoint point, WorldTidesResponse response, JobRunEntity jobRun,
+            String tideUrl, long durationMs) {
+        String errorMsg = "WorldTides returned status=" + statusOf(response);
+        if (jobRun != null) {
+            jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
+                    "GET", tideUrl, durationMs,
+                    statusOf(response), false, errorMsg,
+                    response != null ? response.getCallCount() : null);
+        }
+        LOG.warn("WorldTides returned no usable data for {} (status={})",
+                location.getName(), statusOf(response));
+        recordFetch(location, window, point, response, false, 0, null);
+        return TideFetchResult.failed();
+    }
+
+    /**
+     * Handles an exception thrown by the forward call or its merge: logs the failed call with a
+     * key-redacted message, warns, records a failure row and returns {@link TideFetchResult#failed()}.
+     */
+    private TideFetchResult forwardFailed(LocationEntity location, FetchWindow window,
+            LocationEntity.TidePoint point, JobRunEntity jobRun, long durationMs, Exception e) {
+        String errorMsg = SecretRedactor.redactKeys(
+                e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+        if (jobRun != null) {
+            Integer statusCode = getStatusCode(e);
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
+                    "GET", "https://" + WORLDTIDES_HOST + "/api/v3", null, durationMs,
+                    statusCode, null, false, errorMsg);
+        }
+        LOG.warn("Failed to fetch tide extremes for {}: {}", location.getName(), errorMsg);
+        recordFetch(location, window, point, null, false, 0, null);
+        return TideFetchResult.failed();
+    }
+
+    /**
+     * Maps the High and Low extremes of a response to entities for one location, stamping them all
+     * with a single {@code fetchedAt} read so one fetch's rows share one timestamp. Entries of any
+     * other type, or with none, are dropped.
+     */
+    private List<TideExtremeEntity> toExtremeEntities(Long locationId, WorldTidesResponse response) {
+        LocalDateTime fetchedAt = LocalDateTime.now(clock);
+        return response.getExtremes().stream()
+                .filter(e -> e.getType() != null
+                        && ("High".equalsIgnoreCase(e.getType())
+                                || "Low".equalsIgnoreCase(e.getType())))
+                .map(e -> TideExtremeEntity.builder()
+                        .locationId(locationId)
+                        .eventTime(Instant.ofEpochSecond(e.getDt())
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDateTime())
+                        .heightMetres(BigDecimal.valueOf(e.getHeight())
+                                .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP))
+                        .type("High".equalsIgnoreCase(e.getType())
+                                ? TideExtremeType.HIGH : TideExtremeType.LOW)
+                        .fetchedAt(fetchedAt)
+                        .build())
+                .toList();
+    }
+
+    /** Whether a response carries nothing to store: no body, a non-200 status or no extremes list. */
+    private static boolean unusable(WorldTidesResponse response) {
+        return response == null || response.getStatus() != 200 || response.getExtremes() == null;
+    }
+
+    /** The response's status, or {@code null} when there was no response; logs print it as "null". */
+    private static Integer statusOf(WorldTidesResponse response) {
+        return response != null ? response.getStatus() : null;
+    }
+
+    /** Masks an API key to its first four characters for the URL logged to {@code job_run} metrics. */
+    private static String maskKey(String apiKey) {
+        return apiKey.length() > 4 ? apiKey.substring(0, 4) + "***" : "***";
     }
 
     /**
@@ -493,11 +558,7 @@ public class WorldTidesIngestionService {
      */
     private static String describeSourceChange(TideFetchEntity previous, LocationEntity.TidePoint point,
             WorldTidesResponse response) {
-        if (previous == null || previous.getRequestLat() == null || previous.getRequestLng() == null
-                || !samePoint(new LocationEntity.TidePoint(previous.getRequestLat(), previous.getRequestLng()),
-                        point)
-                || (previous.getAtlas() == null && previous.getStation() == null
-                        && previous.getResponseLat() == null)) {
+        if (!comparableSource(previous, point)) {
             return null;
         }
         List<String> parts = new ArrayList<>();
@@ -507,14 +568,34 @@ public class WorldTidesIngestionService {
         if (!Objects.equals(previous.getStation(), response.getStation())) {
             parts.add("station " + previous.getStation() + " -> " + response.getStation());
         }
-        if (previous.getResponseLat() != null && previous.getResponseLng() != null
-                && response.getResponseLat() != null && response.getResponseLon() != null
-                && !samePoint(new LocationEntity.TidePoint(previous.getResponseLat(), previous.getResponseLng()),
-                        new LocationEntity.TidePoint(response.getResponseLat(), response.getResponseLon()))) {
+        if (responsePointMoved(previous, response)) {
             parts.add("response point (" + previous.getResponseLat() + ", " + previous.getResponseLng()
                     + ") -> (" + response.getResponseLat() + ", " + response.getResponseLon() + ")");
         }
         return parts.isEmpty() ? null : String.join("; ", parts);
+    }
+
+    /**
+     * Whether the previous forward fetch can be compared with this one: it exists, was made at the
+     * same request point, and recorded a source (atlas, station or response point) at all.
+     */
+    private static boolean comparableSource(TideFetchEntity previous, LocationEntity.TidePoint point) {
+        return previous != null && previous.getRequestLat() != null && previous.getRequestLng() != null
+                && samePoint(new LocationEntity.TidePoint(previous.getRequestLat(), previous.getRequestLng()),
+                        point)
+                && (previous.getAtlas() != null || previous.getStation() != null
+                        || previous.getResponseLat() != null);
+    }
+
+    /**
+     * Whether both fetches recorded a response point and the two differ by more than the point
+     * tolerance. A missing coordinate on either side is not a move.
+     */
+    private static boolean responsePointMoved(TideFetchEntity previous, WorldTidesResponse response) {
+        return previous.getResponseLat() != null && previous.getResponseLng() != null
+                && response.getResponseLat() != null && response.getResponseLon() != null
+                && !samePoint(new LocationEntity.TidePoint(previous.getResponseLat(), previous.getResponseLng()),
+                        new LocationEntity.TidePoint(response.getResponseLat(), response.getResponseLon()));
     }
 
     private static String describePair(TideDiff.Pair pair) {
@@ -533,53 +614,46 @@ public class WorldTidesIngestionService {
      * describes. The worst case is one extra {@code POINT_CHANGE} re-seed next week, because the
      * next refresh will not find the row it expected.
      *
-     * @param location   the location fetched
-     * @param reason     the {@link TideFetchEntity} reason code
-     * @param from       start of the requested window
-     * @param to         end of the requested window
-     * @param point      the coordinates sent to WorldTides
-     * @param response   the response, or {@code null} when none was received
-     * @param success    whether the call returned usable data and it was merged
-     * @param stored     how many extremes were stored
-     */
-    private void recordFetch(LocationEntity location, String reason, LocalDateTime from,
-            LocalDateTime to, LocationEntity.TidePoint point, WorldTidesResponse response,
-            boolean success, int stored) {
-        recordFetch(location, reason, from, to, point, response, success, stored, null);
-    }
-
-    /**
-     * As above, also recording the diff-on-write outcome.
+     * <p>The window supplies the reason code and the requested span; a backfill chunk builds its
+     * own {@link FetchWindow} with {@link TideFetchEntity#BACKFILL}.
      *
-     * @param diff the comparison made before the delete, or {@code null} when none was
+     * @param location the location fetched
+     * @param window   the span requested, whose code is recorded as the reason
+     * @param point    the coordinates sent to WorldTides
+     * @param response the response, or {@code null} when none was received
+     * @param success  whether the call returned usable data and it was merged
+     * @param stored   how many extremes were stored
+     * @param diff     the diff-on-write comparison made before the delete, or {@code null} when none was
      */
-    private void recordFetch(LocationEntity location, String reason, LocalDateTime from,
-            LocalDateTime to, LocationEntity.TidePoint point, WorldTidesResponse response,
-            boolean success, int stored, TideDiff diff) {
+    private void recordFetch(LocationEntity location, FetchWindow window, LocationEntity.TidePoint point,
+            WorldTidesResponse response, boolean success, int stored, TideDiff diff) {
+        // Optional, not ternaries: the nine null-guards would otherwise multiply into an unreadable branch count.
+        Optional<WorldTidesResponse> resp = Optional.ofNullable(response);
+        Optional<TideDiff> delta = Optional.ofNullable(diff);
         try {
             tideFetchRecorder.record(TideFetchEntity.builder()
                     .locationId(location.getId())
                     .fetchedAt(LocalDateTime.now(clock))
-                    .windowFrom(from)
-                    .windowTo(to)
-                    .reason(reason)
+                    .windowFrom(window.from())
+                    .windowTo(window.to())
+                    .reason(window.code())
                     .success(success)
                     .requestLat(point.lat())
                     .requestLng(point.lng())
-                    .responseLat(response != null ? response.getResponseLat() : null)
-                    .responseLng(response != null ? response.getResponseLon() : null)
-                    .atlas(response != null ? response.getAtlas() : null)
-                    .station(response != null ? response.getStation() : null)
-                    .responseDatum(response != null ? response.getResponseDatum() : null)
-                    .callCount(response != null ? response.getCallCount() : null)
+                    .responseLat(resp.map(WorldTidesResponse::getResponseLat).orElse(null))
+                    .responseLng(resp.map(WorldTidesResponse::getResponseLon).orElse(null))
+                    .atlas(resp.map(WorldTidesResponse::getAtlas).orElse(null))
+                    .station(resp.map(WorldTidesResponse::getStation).orElse(null))
+                    .responseDatum(resp.map(WorldTidesResponse::getResponseDatum).orElse(null))
+                    .callCount(resp.map(WorldTidesResponse::getCallCount).orElse(null))
                     .extremesStored(stored)
-                    .overlapPairs(diff != null ? diff.pairs() : null)
-                    .maxLagDeltaMin(diff != null ? diff.maxLagMinutes() : null)
-                    .maxHeightDeltaM(diff != null ? diff.maxHeightMetres() : null)
+                    .overlapPairs(delta.map(TideDiff::pairs).orElse(null))
+                    .maxLagDeltaMin(delta.map(TideDiff::maxLagMinutes).orElse(null))
+                    .maxHeightDeltaM(delta.map(TideDiff::maxHeightMetres).orElse(null))
                     .build());
         } catch (RuntimeException e) {
             LOG.warn("Could not record the {} WorldTides fetch of {} — the fetch itself is unaffected",
-                    reason, location.getName(), e);
+                    window.code(), location.getName(), e);
         }
     }
 
@@ -750,104 +824,119 @@ public class WorldTidesIngestionService {
 
         for (LocalDate chunkStart = startDate; chunkStart.isBefore(today);
                 chunkStart = chunkStart.plusDays(BACKFILL_CHUNK_DAYS)) {
-            LocalDate chunkEnd = chunkStart.plusDays(BACKFILL_CHUNK_DAYS);
-            LocalDateTime windowFrom = chunkStart.atStartOfDay();
-            LocalDateTime windowTo = chunkEnd.atStartOfDay();
-
-            if (tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
-                    location.getId(), windowFrom, windowTo)) {
-                LOG.debug("Backfill skip {} {} — data exists", location.getName(), chunkStart);
-                continue;
-            }
-
-            long callStartMs = System.currentTimeMillis();
-            String maskedKey = apiKey.length() > 4
-                    ? apiKey.substring(0, 4) + "***" : "***";
-            String tideUrl = "https://" + WORLDTIDES_HOST + "/api/v3?extremes&date="
-                    + chunkStart + "&lat=" + point.lat() + "&lon=" + point.lng()
-                    + "&days=" + BACKFILL_CHUNK_DAYS + "&key=" + maskedKey;
-            final String dateParam = chunkStart.toString();
-
-            try {
-                WorldTidesResponse response = restClient.get()
-                        .uri(uriBuilder -> uriBuilder
-                                .scheme("https").host(WORLDTIDES_HOST).path("/api/v3")
-                                .queryParam("extremes")
-                                .queryParam("date", dateParam)
-                                .queryParam("lat", point.lat())
-                                .queryParam("lon", point.lng())
-                                .queryParam("days", BACKFILL_CHUNK_DAYS)
-                                .queryParam("key", apiKey)
-                                .build())
-                        .retrieve()
-                        .body(WorldTidesResponse.class);
-
-                long durationMs = System.currentTimeMillis() - callStartMs;
-
-                if (response == null || response.getStatus() != 200
-                        || response.getExtremes() == null) {
-                    if (jobRun != null) {
-                        jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                                "GET", tideUrl, null, durationMs,
-                                response != null ? response.getStatus() : null,
-                                null, false, "Non-200 status on backfill");
-                    }
-                    LOG.warn("Backfill failed for {} at {} — status={}",
-                            location.getName(), chunkStart,
-                            response != null ? response.getStatus() : "null");
-                    recordFetch(location, TideFetchEntity.BACKFILL, windowFrom, windowTo, point, response,
-                            false, 0);
-                    continue;
-                }
-
-                LocalDateTime fetchedAt = LocalDateTime.now(clock);
-                List<TideExtremeEntity> entities = response.getExtremes().stream()
-                        .filter(e -> e.getType() != null
-                                && ("High".equalsIgnoreCase(e.getType())
-                                        || "Low".equalsIgnoreCase(e.getType())))
-                        .map(e -> TideExtremeEntity.builder()
-                                .locationId(location.getId())
-                                .eventTime(Instant.ofEpochSecond(e.getDt())
-                                        .atZone(ZoneOffset.UTC).toLocalDateTime())
-                                .heightMetres(BigDecimal.valueOf(e.getHeight())
-                                        .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP))
-                                .type("High".equalsIgnoreCase(e.getType())
-                                        ? TideExtremeType.HIGH : TideExtremeType.LOW)
-                                .fetchedAt(fetchedAt)
-                                .build())
-                        .toList();
-
-                tideExtremeRepository.saveAll(entities);
-                onExtremesWritten.accept(location.getId());
+            if (backfillChunk(location, point, chunkStart, apiKey, jobRun)) {
                 chunksFetched++;
-                recordFetch(location, TideFetchEntity.BACKFILL, windowFrom, windowTo, point, response, true,
-                        entities.size());
-
-                if (jobRun != null) {
-                    jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                            "GET", tideUrl, null, durationMs, 200, null, true, null);
-                }
-
-                LOG.info("Backfill {} {} — {} extremes stored",
-                        location.getName(), chunkStart, entities.size());
-
-            } catch (Exception e) {
-                long durationMs = System.currentTimeMillis() - callStartMs;
-                if (jobRun != null) {
-                    Integer statusCode = getStatusCode(e);
-                    jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                            "GET", tideUrl, null, durationMs, statusCode, null, false,
-                            SecretRedactor.redactKeys(e.getMessage()));
-                }
-                LOG.warn("Backfill failed for {} at {}: {}",
-                        location.getName(), chunkStart, SecretRedactor.redactKeys(e.getMessage()));
-                recordFetch(location, TideFetchEntity.BACKFILL, windowFrom, windowTo, point, null, false, 0);
             }
         }
 
         LOG.info("Backfill complete for {} — {} chunks fetched",
                 location.getName(), chunksFetched);
         return chunksFetched;
+    }
+
+    /**
+     * Backfills one 7-day chunk starting at {@code chunkStart}. Returns {@code false} when the chunk
+     * was skipped because data already exists, or when the call failed or returned nothing usable
+     * (recorded as a failure row and logged); returns {@code true} once the chunk is stored. A
+     * backfill only inserts, so nothing is deleted and no integrity check runs. A chunk counts as
+     * fetched once its rows are saved, even if recording or logging it then throws (the old loop
+     * incremented at that point).
+     */
+    private boolean backfillChunk(LocationEntity location, LocationEntity.TidePoint point,
+            LocalDate chunkStart, String apiKey, JobRunEntity jobRun) {
+        LocalDateTime windowFrom = chunkStart.atStartOfDay();
+        LocalDateTime windowTo = chunkStart.plusDays(BACKFILL_CHUNK_DAYS).atStartOfDay();
+
+        if (tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
+                location.getId(), windowFrom, windowTo)) {
+            LOG.debug("Backfill skip {} {} — data exists", location.getName(), chunkStart);
+            return false;
+        }
+
+        FetchWindow window = new FetchWindow(windowFrom, windowTo, TideFetchEntity.BACKFILL, "backfill");
+        long callStartMs = System.currentTimeMillis();
+        String tideUrl = backfillUrl(chunkStart, point, apiKey);
+        boolean stored = false;
+
+        try {
+            WorldTidesResponse response = callBackfill(point, chunkStart.toString(), apiKey);
+            long durationMs = System.currentTimeMillis() - callStartMs;
+
+            if (unusable(response)) {
+                if (jobRun != null) {
+                    jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
+                            "GET", tideUrl, null, durationMs,
+                            statusOf(response),
+                            null, false, "Non-200 status on backfill");
+                }
+                LOG.warn("Backfill failed for {} at {} — status={}",
+                        location.getName(), chunkStart, statusOf(response));
+                recordFetch(location, window, point, response, false, 0, null);
+                return false;
+            }
+
+            List<TideExtremeEntity> entities = toExtremeEntities(location.getId(), response);
+            tideExtremeRepository.saveAll(entities);
+            onExtremesWritten.accept(location.getId());
+            stored = true;
+            recordFetch(location, window, point, response, true, entities.size(), null);
+
+            if (jobRun != null) {
+                jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
+                        "GET", tideUrl, null, durationMs, 200, null, true, null);
+            }
+
+            LOG.info("Backfill {} {} — {} extremes stored",
+                    location.getName(), chunkStart, entities.size());
+            return true;
+
+        } catch (Exception e) {
+            long durationMs = System.currentTimeMillis() - callStartMs;
+            backfillFailed(location, window, point, jobRun, tideUrl, durationMs, e);
+            return stored;
+        }
+    }
+
+    /** The backfill request URL as logged to {@code job_run} metrics, with the API key masked. */
+    private String backfillUrl(LocalDate chunkStart, LocationEntity.TidePoint point, String apiKey) {
+        return "https://" + WORLDTIDES_HOST + "/api/v3?extremes&date="
+                + chunkStart + "&lat=" + point.lat() + "&lon=" + point.lng()
+                + "&days=" + BACKFILL_CHUNK_DAYS + "&key=" + maskKey(apiKey);
+    }
+
+    /** Makes the backfill {@code extremes} call for the 7-day chunk starting at the ISO date. */
+    private WorldTidesResponse callBackfill(LocationEntity.TidePoint point, String dateParam,
+            String apiKey) {
+        return restClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .scheme("https").host(WORLDTIDES_HOST).path("/api/v3")
+                        .queryParam("extremes")
+                        .queryParam("date", dateParam)
+                        .queryParam("lat", point.lat())
+                        .queryParam("lon", point.lng())
+                        .queryParam("days", BACKFILL_CHUNK_DAYS)
+                        .queryParam("key", apiKey)
+                        .build())
+                .retrieve()
+                .body(WorldTidesResponse.class);
+    }
+
+    /**
+     * Handles an exception thrown by a backfill chunk: logs the failed call and a warning with
+     * key-redacted messages and records a failure row. The chunk date is the window's start, which
+     * is the chunk's first day at midnight.
+     */
+    private void backfillFailed(LocationEntity location, FetchWindow window, LocationEntity.TidePoint point,
+            JobRunEntity jobRun, String tideUrl, long durationMs, Exception e) {
+        if (jobRun != null) {
+            Integer statusCode = getStatusCode(e);
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
+                    "GET", tideUrl, null, durationMs, statusCode, null, false,
+                    SecretRedactor.redactKeys(e.getMessage()));
+        }
+        LOG.warn("Backfill failed for {} at {}: {}",
+                location.getName(), window.from().toLocalDate(), SecretRedactor.redactKeys(e.getMessage()));
+        recordFetch(location, window, point, null, false, 0, null);
     }
 
     /**
