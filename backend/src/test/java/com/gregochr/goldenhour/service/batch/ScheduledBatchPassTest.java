@@ -13,7 +13,12 @@ import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.CandidateDisposition;
+import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
+import com.gregochr.goldenhour.model.GridCellStabilityResult;
+import com.gregochr.goldenhour.model.InversionProfile;
+import com.gregochr.goldenhour.model.WeatherExtractionResult;
+import com.gregochr.goldenhour.service.TideExtremeSnapshot;
 import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TideSnapshot;
@@ -38,8 +43,10 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -64,6 +71,15 @@ class ScheduledBatchPassTest {
     private final LocationService locationService = mock(LocationService.class);
     private final EvaluationViewService viewService = mock(EvaluationViewService.class);
     private final List<CandidateDisposition> dispositions = new ArrayList<>();
+
+    private static final DailyBriefingResponse BRIEFING = mock(DailyBriefingResponse.class);
+    private static final Map<String, WeatherExtractionResult> WEATHER =
+            Map.of("grid", mock(WeatherExtractionResult.class));
+    private static final CloudPointCache CLOUD = mock(CloudPointCache.class);
+    private static final TideExtremeSnapshot TIDE = mock(TideExtremeSnapshot.class);
+    private static final Map<Long, InversionProfile> PROFILES = Map.of(1L, mock(InversionProfile.class));
+    private static final Map<String, GridCellStabilityResult> CELLS =
+            Map.of("cell", mock(GridCellStabilityResult.class));
 
     private static LocationEntity location(long id, String name, Set<LocationType> types) {
         LocationEntity loc = new LocationEntity();
@@ -116,12 +132,11 @@ class ScheduledBatchPassTest {
         ScheduledPassDeps deps = new ScheduledPassDeps(triage, forecastService, gridCells, selector,
                 forceEvalCap, clock, SEASON, locationService, viewService);
         PassContext context = new PassContext(NEAR, FAR_MODEL, strategy, policy, false);
-        when(gridCells.classifyGridCellsAndPublishSnapshot(any(), any(), org.mockito.ArgumentMatchers.anyBoolean()))
-                .thenReturn(Map.of());
-        when(gridCells.stabilityFor(any(), any(), any())).thenReturn(ForecastStability.SETTLED);
-        when(forecastService.persistPendingEvaluation(any())).thenReturn(55L);
-        return new ScheduledBatchPass(deps, context, mock(DailyBriefingResponse.class), candidates,
-                Map.of(), null, dispositions);
+        when(gridCells.classifyGridCellsAndPublishSnapshot(eq(candidates), eq(WEATHER), eq(false)))
+                .thenReturn(CELLS);
+        when(triage.loadTideSnapshot(candidates)).thenReturn(TIDE);
+        when(triage.prefetchInversionProfiles(candidates)).thenReturn(PROFILES);
+        return new ScheduledBatchPass(deps, context, BRIEFING, candidates, WEATHER, CLOUD, dispositions);
     }
 
     private ScheduledBatchPass nightlyPass(List<ForecastCandidate> candidates) {
@@ -129,9 +144,12 @@ class ScheduledBatchPassTest {
                 NightlyEligibilityPolicy.INSTANCE, 0);
     }
 
+    /** Stubs the exact triage call (near-term model, the pass's prefetched inputs) and the calls on its result. */
     private void triageReturns(ForecastCandidate c, ForecastPreEvalResult result) {
-        when(triage.triageCandidate(org.mockito.ArgumentMatchers.eq(c), any(), any(), any(), any(), any()))
+        when(triage.triageCandidate(eq(c), eq(NEAR), eq(WEATHER), eq(CLOUD), eq(TIDE), eq(PROFILES)))
                 .thenReturn(result);
+        when(gridCells.stabilityFor(eq(c.location()), eq(result), eq(CELLS))).thenReturn(ForecastStability.SETTLED);
+        when(forecastService.persistPendingEvaluation(eq(result))).thenReturn(55L);
     }
 
     @Test
@@ -192,6 +210,28 @@ class ScheduledBatchPassTest {
 
         assertThat(result.farInland()).hasSize(1);
         assertThat(result.farInland().get(0).model()).isEqualTo(FAR_MODEL);
+        // the triage fetch of a far-dated slot still runs on the NEAR-term model, never the far-term one
+        verify(triage).triageCandidate(c, NEAR, WEATHER, CLOUD, TIDE, PROFILES);
+        verify(triage, never()).triageCandidate(c, FAR_MODEL, WEATHER, CLOUD, TIDE, PROFILES);
+    }
+
+    @Test
+    void place_policyReceivesTheNearThenFarModelAndAnIncludedNearSlotCarriesTheNearModel() {
+        LocationEntity loc = location(1L, "Inland", Set.of(LocationType.LANDSCAPE));
+        ForecastCandidate c = candidate(loc, TODAY);
+        triageReturns(c, preEval(loc, TODAY, sky(loc), false));
+        List<EvaluationModel> seen = new ArrayList<>();
+        ScheduledBatchPass pass = pass(List.of(c), NightlyCandidateCollectionStrategy.INSTANCE,
+                (days, type, stability, near, far) -> {
+                    seen.add(near);
+                    seen.add(far);
+                    return EligibilityDecision.include(near);
+                }, 0);
+
+        pass.place(c);
+
+        assertThat(seen).containsExactly(NEAR, FAR_MODEL);
+        assertThat(pass.finish(null).nearInland().get(0).model()).isEqualTo(NEAR);
     }
 
     @Test
@@ -227,7 +267,7 @@ class ScheduledBatchPassTest {
     void place_aThrowingTriageIsRecordedAsSkippedError() {
         LocationEntity loc = location(1L, "Broken", Set.of(LocationType.LANDSCAPE));
         ForecastCandidate c = candidate(loc, TODAY);
-        when(triage.triageCandidate(org.mockito.ArgumentMatchers.eq(c), any(), any(), any(), any(), any()))
+        when(triage.triageCandidate(eq(c), eq(NEAR), eq(WEATHER), eq(CLOUD), eq(TIDE), eq(PROFILES)))
                 .thenThrow(new IllegalStateException("weather gone"));
         ScheduledBatchPass pass = nightlyPass(List.of(c));
 
@@ -262,7 +302,7 @@ class ScheduledBatchPassTest {
         ForecastCandidate c2 = candidate(second, FAR);
         triageReturns(c1, preEval(first, FAR, sky(first), false));
         triageReturns(c2, preEval(second, FAR, sky(second), false));
-        when(selector.selectForceEvalKeys(any())).thenReturn(Set.of(
+        when(selector.selectForceEvalKeys(eq(BRIEFING))).thenReturn(Set.of(
                 ForceEvalHeadlineSelector.forceEvalKey("First", FAR, TargetType.SUNRISE),
                 ForceEvalHeadlineSelector.forceEvalKey("Second", FAR, TargetType.SUNRISE)));
         ScheduledBatchPass pass = pass(List.of(c1, c2), NightlyCandidateCollectionStrategy.INSTANCE,
@@ -337,7 +377,8 @@ class ScheduledBatchPassTest {
         triageReturns(c, preEval(loc, TODAY, sky(loc), false));
         CandidateCollectionStrategy strategy = mock(CandidateCollectionStrategy.class);
         when(strategy.defersRatedSlot(TODAY, TargetType.SUNRISE)).thenReturn(true);
-        when(viewService.getLiveScoresForEnrichmentBulk(any(), any(), any())).thenReturn(Map.of(
+        when(viewService.getLiveScoresForEnrichmentBulk(
+                eq(TODAY), eq(TODAY), eq(Set.of(TargetType.SUNRISE, TargetType.SUNSET)))).thenReturn(Map.of(
                 CacheKeyFactory.build("North East", TODAY, TargetType.SUNRISE),
                 Map.of("Rated", new BriefingEvaluationResult("Rated", 4, null, null, null, null, null, null))));
         ScheduledBatchPass pass = pass(List.of(c), strategy, NightlyEligibilityPolicy.INSTANCE, 0);

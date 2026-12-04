@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -30,6 +29,8 @@ class LiveRatingsTest {
 
     private static final LocalDate D1 = LocalDate.of(2026, 6, 1);
     private static final LocalDate D2 = LocalDate.of(2026, 6, 4);
+
+    private static final Set<TargetType> BOTH = Set.of(TargetType.SUNRISE, TargetType.SUNSET);
 
     private final EvaluationViewService view = mock(EvaluationViewService.class);
 
@@ -69,7 +70,7 @@ class LiveRatingsTest {
     void hasLiveRating_ratedUnretractedEntryIsLive_andTheViewIsLoadedOnceOverTheDateSpan() {
         ForecastCandidate a = new ForecastCandidate(location("Alpha", true), D1, TargetType.SUNRISE);
         ForecastCandidate b = new ForecastCandidate(location("Beta", true), D2, TargetType.SUNRISE);
-        when(view.getLiveScoresForEnrichmentBulk(any(), any(), any()))
+        when(view.getLiveScoresForEnrichmentBulk(D1, D2, BOTH))
                 .thenReturn(viewWith(D1, rated("Alpha", 4)));
         LiveRatings ratings = new LiveRatings(view, List.of(b, a));
 
@@ -84,7 +85,7 @@ class LiveRatingsTest {
     @Test
     void hasLiveRating_triageOnlyEntryWithNoRatingIsNotLive() {
         ForecastCandidate a = new ForecastCandidate(location("Alpha", true), D1, TargetType.SUNRISE);
-        when(view.getLiveScoresForEnrichmentBulk(any(), any(), any()))
+        when(view.getLiveScoresForEnrichmentBulk(D1, D1, BOTH))
                 .thenReturn(viewWith(D1, rated("Alpha", null)));
 
         assertThat(new LiveRatings(view, List.of(a)).hasLiveRating(a)).isFalse();
@@ -93,7 +94,7 @@ class LiveRatingsTest {
     @Test
     void hasLiveRating_retractedEntryIsNotLive() {
         ForecastCandidate a = new ForecastCandidate(location("Alpha", true), D1, TargetType.SUNRISE);
-        when(view.getLiveScoresForEnrichmentBulk(any(), any(), any()))
+        when(view.getLiveScoresForEnrichmentBulk(D1, D1, BOTH))
                 .thenReturn(viewWith(D1, BriefingEvaluationResult.retracted("Alpha")));
 
         assertThat(new LiveRatings(view, List.of(a)).hasLiveRating(a)).isFalse();
@@ -102,12 +103,12 @@ class LiveRatingsTest {
     @Test
     void hasLiveRating_aFailedLoadReadsAsNoRating() {
         ForecastCandidate a = new ForecastCandidate(location("Alpha", true), D1, TargetType.SUNRISE);
-        when(view.getLiveScoresForEnrichmentBulk(any(), any(), any()))
+        when(view.getLiveScoresForEnrichmentBulk(D1, D1, BOTH))
                 .thenThrow(new IllegalStateException("db down"));
         LiveRatings ratings = new LiveRatings(view, List.of(a));
 
         assertThat(ratings.hasLiveRating(a)).isFalse();
         assertThat(ratings.hasLiveRating(a)).isFalse();
-        verify(view, times(1)).getLiveScoresForEnrichmentBulk(any(), any(), any());
+        verify(view, times(1)).getLiveScoresForEnrichmentBulk(D1, D1, BOTH);
     }
 }

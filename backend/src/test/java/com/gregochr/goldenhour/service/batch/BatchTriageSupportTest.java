@@ -13,13 +13,11 @@ import com.gregochr.goldenhour.service.TideExtremeSnapshot;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,11 +44,10 @@ class BatchTriageSupportTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void loadTideSnapshot_passesTheLocationsAndDistinctDates() {
         TideExtremeSnapshot snapshot = mock(TideExtremeSnapshot.class);
-        when(forecastService.tideSnapshotFor(any(), any())).thenReturn(snapshot);
         LocationEntity loc = location("Bamburgh");
+        when(forecastService.tideSnapshotFor(List.of(loc, loc, loc), List.of(D1, D2))).thenReturn(snapshot);
         List<ForecastCandidate> candidates = List.of(
                 new ForecastCandidate(loc, D1, TargetType.SUNRISE),
                 new ForecastCandidate(loc, D1, TargetType.SUNSET),
@@ -58,19 +55,17 @@ class BatchTriageSupportTest {
 
         assertThat(support.loadTideSnapshot(candidates)).isSameAs(snapshot);
 
-        verify(forecastService).tideSnapshotFor(
-                org.mockito.ArgumentMatchers.<Collection<LocationEntity>>argThat(
-                        c -> c.size() == 3 && c.stream().allMatch(l -> l == loc)),
-                org.mockito.ArgumentMatchers.<Collection<LocalDate>>argThat(
-                        c -> List.copyOf(c).equals(List.of(D1, D2))));
+        verify(forecastService).tideSnapshotFor(List.of(loc, loc, loc), List.of(D1, D2));
     }
 
     @Test
     void loadTideSnapshot_aFailureReturnsNull() {
-        when(forecastService.tideSnapshotFor(any(), any())).thenThrow(new IllegalStateException("boom"));
+        LocationEntity loc = location("A");
+        when(forecastService.tideSnapshotFor(List.of(loc), List.of(D1)))
+                .thenThrow(new IllegalStateException("boom"));
 
         assertThat(support.loadTideSnapshot(
-                List.of(new ForecastCandidate(location("A"), D1, TargetType.SUNRISE)))).isNull();
+                List.of(new ForecastCandidate(loc, D1, TargetType.SUNRISE)))).isNull();
     }
 
     @Test
@@ -79,7 +74,7 @@ class BatchTriageSupportTest {
 
         assertThat(support.prefetchInversionProfiles(List.of())).isEmpty();
 
-        verify(prefetcher, never()).prefetchInversionProfiles(any());
+        verify(prefetcher, never()).prefetchInversionProfiles(List.of());
     }
 
     @Test
