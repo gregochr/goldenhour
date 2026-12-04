@@ -54,8 +54,8 @@ jobs:
              targets:([range(77;83)|[$s+"."+([.]|implode)+"*"]|.[0]] + [$s+".batch.*"] | join(","))},
             {shard:"4", name:"service S-Z + comingup",
              targets:([range(83;91)|[$s+"."+([.]|implode)+"*"]|.[0]] + [$s+".comingup.*"] | join(","))},
-            {shard:"5", name:"evaluation + notification + pipeline + runs",
-             targets:([$s+".evaluation.*", $s+".notification.*", $s+".pipeline.*", $s+".runs.*"] | join(","))}
+            {shard:"5", name:"evaluation + notification + pipeline + runs + ci + warnings",
+             targets:([$s+".evaluation.*", $s+".notification.*", $s+".pipeline.*", $s+".runs.*", $s+".ci.*", $s+".warnings.*"] | join(","))}
           ]}')
           echo "$matrix" | jq -r '.include[] | "shard \(.shard): \(.targets)"'
 
