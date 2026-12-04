@@ -157,6 +157,39 @@ describe('reconcileFeed', () => {
     const levelless = warning({ level: '' });
     expect(reconcileFeed({ entries: [wireWarning()], counts: null }, served([levelless]), NOW).entries).toEqual([]);
   });
+
+  it('never pairs an entry that names no warning with a polled warning that has no id either', () => {
+    const idless = warning({ warningId: undefined });
+    const events = { entries: [wireWarning({ meta: {} }), wireWarning({ meta: { warningId: null } })], counts: null };
+    expect(reconcileFeed(events, served([idless]), NOW).entries).toEqual([]);
+  });
+
+  it('never pairs a blank entry id with a polled warning whose id is blank too', () => {
+    const blankPolled = warning({ warningId: '' });
+    const events = { entries: [wireWarning({ meta: { warningId: '' } })], counts: null };
+    expect(reconcileFeed(events, served([blankPolled]), NOW).entries).toEqual([]);
+  });
+
+  it('drops an entry whose id is not among the polled warnings, whatever else is polled', () => {
+    const other = warning({ warningId: 'w-other' });
+    const events = { entries: [wireWarning()], counts: null };
+    expect(reconcileFeed(events, served([other]), NOW).entries).toEqual([]);
+  });
+
+  it('finds its warning past a null element in the polled list', () => {
+    const polled = warning();
+    const events = { entries: [wireWarning()], counts: null };
+    const out = reconcileFeed(events, served([null, polled]), NOW);
+    expect(out.entries).toHaveLength(1);
+    expect(out.entries[0].warning).toBe(polled);
+  });
+
+  it('leaves the served counts exactly as they came when no warning entry was dropped', () => {
+    const counts = { fixed: 1, forecast: 2 };
+    const out = reconcileFeed({ entries: [wireWarning()], counts }, served([warning()]), NOW);
+    expect(out.entries).toHaveLength(1);
+    expect(out.counts).toBe(counts);
+  });
 });
 
 describe('buildEntryView for a warning entry', () => {
