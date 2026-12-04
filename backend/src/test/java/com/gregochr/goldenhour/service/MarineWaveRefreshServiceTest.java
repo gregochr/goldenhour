@@ -5,6 +5,8 @@ import com.gregochr.goldenhour.entity.MarineWaveEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.MarineWaveSample;
 import com.gregochr.goldenhour.model.OpenMeteoMarineResponse;
 import com.gregochr.goldenhour.repository.MarineWaveRepository;
@@ -23,13 +25,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -122,8 +124,8 @@ class MarineWaveRefreshServiceTest {
         assertThat(saved.getSwellWaveHeightMetres()).isEqualTo(1.1);
         assertThat(saved.getWaveDirectionDegrees()).isEqualTo(250);
         assertThat(saved.getEvaluatedAt()).isEqualTo(NOW);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE), eq("GET"),
-                eq(MARINE_LABEL), isNull(), anyLong(), eq(200), isNull(), eq(true), isNull());
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE),
+                anyGet(MARINE_LABEL, 200), eq(CallOutcome.ok()));
     }
 
     @Test
@@ -143,8 +145,8 @@ class MarineWaveRefreshServiceTest {
 
         service.refresh(List.of(coastal()), List.of(DATE), JOB_RUN_ID);
 
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE), eq("GET"),
-                eq(MARINE_LABEL), isNull(), anyLong(), isNull(), isNull(), eq(false), eq("boom"));
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_MARINE),
+                anyGet(MARINE_LABEL, null), eq(CallOutcome.failed("boom")));
         verifyNoInteractions(marineWaveRepository, tideExtremeRepository, highWaterWriter);
     }
 
@@ -164,5 +166,12 @@ class MarineWaveRefreshServiceTest {
         verify(marineWaveRepository).findByLocation_IdInAndEvaluationDateIn(List.of(1L), List.of(DATE));
         verifyNoMoreInteractions(marineWaveRepository);
         verifyNoInteractions(tideExtremeRepository, highWaterWriter);
+    }
+
+    /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
+    private static HttpExchange anyGet(String url, Integer status) {
+        return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())
+                && e.requestBody() == null && Objects.equals(status, e.statusCode())
+                && e.responseBody() == null);
     }
 }
