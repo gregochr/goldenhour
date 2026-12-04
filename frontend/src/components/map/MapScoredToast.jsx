@@ -56,8 +56,8 @@ export default function MapScoredToast({
     if (!isMobile) return undefined;
     // Inline async wrapper satisfies react-hooks/set-state-in-effect while the setState still
     // applies synchronously this tick (the same idiom this file already uses above, for the
-    // aurora-unavailable and auto-event-type effects).
-    (async () => {
+    // aurora-unavailable and auto-event-type effects); the `void` marks the dropped promise for Sonar S9383.
+    void (async () => {
       setToastGone(false);
     })();
     if (!toastShown) return undefined;
