@@ -68,6 +68,7 @@ import TideWave from './map/TideWave.jsx';
 import MapCountsFooter from './map/MapCountsFooter.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
+import MapTopRightChrome from './map/MapTopRightChrome.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import { fadeAt, LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import {
@@ -6961,64 +6962,16 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             below — `RegionsJump`/`FiltersPopover` themselves stay mounted (chip withheld)
             so their `BottomSheet`s remain reachable from a Layers row. */}
         {!isMobile && (
-        <div className="wf-map-chrome-tr" data-testid="wf-map-chrome-tr">
-          <RegionsJump {...regionsJumpProps} />
-          {/* The ranked spot list for this window (glance-to-map-plan.md G1), the shell's own dialog. Drawn only with a
-              shell to open it; greyed (aria-disabled, never a dead hover) with the reason said where no card exists. */}
-          {onOpenList && (() => {
-            const reason = listUnavailableReason(activeMapEvent, selectedCard);
-            return (
-              <>
-                <button
-                  type="button"
-                  data-testid="map-list-button"
-                  className="wf-list-chip"
-                  aria-haspopup="dialog"
-                  aria-disabled={reason ? 'true' : undefined}
-                  aria-describedby={reason ? 'wf-map-list-why' : undefined}
-                  title={reason ?? undefined}
-                  onClick={reason ? undefined : pressMapList}
-                >
-                  <span aria-hidden="true">&#9776; </span>
-                  List
-                </button>
-                {reason && <span id="wf-map-list-why" data-testid="map-list-why" className="sr-only">{reason}</span>}
-              </>
-            );
-          })()}
-          {/* The toolbar cluster holds the unscored line and the colour key. A High-water row is
-              unscored with no line to show, so neither child renders: gate the box itself, never
-              leave an empty bordered cluster. */}
-          {heatOffered && (unscoredLineShown || !windowUnscored) && (
-            <div data-testid="wf-map-toolbar" className="wf-map-toolbar-cluster">
-              {/* The ramp's key. "This event is not scored yet" REPLACES the key rather than
-                  sitting beside it. */}
-              {unscoredLineShown && (
-                <div data-testid="wf-map-heat-unscored" className="wf-map-key">
-                  {unscoredLineText}
-                </div>
-              )}
-              {heatOffered && !windowUnscored && (
-                <div
-                  data-testid="wf-map-heat-legend"
-                  className="wf-map-key"
-                  role="img"
-                  aria-label={colourKey.label}
-                >
-                  <span aria-hidden="true">{colourKey.low}</span>
-                  <span
-                    aria-hidden="true"
-                    data-testid="wf-map-heat-legend-ramp"
-                    className="wf-map-key-ramp"
-                    style={{ background: colourKey.gradient }}
-                  />
-                  <span aria-hidden="true">{colourKey.high}</span>
-                </div>
-              )}
-            </div>
-          )}
-          <FiltersPopover {...filtersPopoverProps} />
-        </div>
+        <MapTopRightChrome
+          regionsJumpProps={regionsJumpProps}
+          filtersPopoverProps={filtersPopoverProps}
+          list={{
+            offered: Boolean(onOpenList),
+            reason: onOpenList ? listUnavailableReason(activeMapEvent, selectedCard) : null,
+            onPress: pressMapList,
+          }}
+          toolbar={{ heatOffered, unscoredLineShown, unscoredLineText, windowUnscored, colourKey }}
+        />
         )}
 
         {/* Phone only — the two hosts stay mounted OUTSIDE the peek body with their chip
