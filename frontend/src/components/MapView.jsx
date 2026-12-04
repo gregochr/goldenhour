@@ -10,9 +10,7 @@ import { useAuroraViewline } from '../hooks/useAuroraViewline.js';
 import {
   useNightAnswers, useNightPreviewRuns, useNightScores, ALERT_WORTHY_LEVELS,
 } from '../hooks/useNightAnswers.js';
-import ProUpsellDoor, {
-  auroraUpsellLabel, AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING,
-} from './shared/ProUpsell.jsx';
+import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { isTravelDate, formatEventTimeUk, parseUtcInstant } from '../utils/conversions.js';
@@ -58,7 +56,6 @@ import FiltersPopover, { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapCallout from './map/MapCallout.jsx';
 import MapPlacePanel from './map/MapPlacePanel.jsx';
 import AskPlaceDoors from './map/AskPlaceDoors.jsx';
-import MapLegendPanel from './map/MapLegendPanel.jsx';
 import RegionsJump from './map/RegionsJump.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
@@ -70,6 +67,7 @@ import { otherWindow, tideSummary, tideVisible } from '../utils/mapPeek.js';
 import TideWave from './map/TideWave.jsx';
 import MapCountsFooter from './map/MapCountsFooter.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
+import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import { fadeAt, LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import {
@@ -111,8 +109,6 @@ import { bestReachLine } from './WindowFirstHeatStrip.jsx';
 import {
   tierOf, stripModel, siblingEventTime, coastalInView, tideViewSignature,
 } from '../utils/mapTideFit.js';
-import MapTideStrip from './map/MapTideStrip.jsx';
-import TideUpsellPopover from './map/TideUpsell.jsx';
 import { useOutsideDismiss } from '../hooks/useOutsideDismiss.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
 import MapWindowPanel from './map/MapWindowPanel.jsx';
@@ -762,21 +758,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * no pool and not `heatArea`.
    */
   const [picksView, setPicksView] = useState(null);
-  /**
-   * The tide strip's own collapse state (tide-window-plan.md T6 §4 #12) — `MapView` state, not
-   * `sessionStorage`: the pane is never unmounted (`plan-to-map-doors-plan.md`'s D2 note), so
-   * "persists for the session" needs no storage and no try/catch, and it must survive a window
-   * change on purpose (design §2's own "does not reset on window change"). Starts COLLAPSED
-   * (collapse-and-topic-pips-plan.md §1): both bottom panels open as one-line rows.
-   */
-  const [tideStripCollapsed, setTideStripCollapsed] = useState(true);
-  /**
-   * The four-day Hot topics panel's open state: the same session-only {@code MapView} state as
-   * {@code tideStripCollapsed}, and for the same reason (the pane is never unmounted). It replaces the
-   * panel's old {@code localStorage} preference and tall-frame default; starts collapsed. The phone's
-   * sheet variant keeps its own stored preference.
-   */
-  const [topicStripOpen, setTopicStripOpen] = useState(false);
   /**
    * Bumped on each day-dot jump from the collapsed Hot topics row; {@code WindowControl} flashes for 700ms
    * when it changes (collapse-and-topic-pips-plan.md §2). Zero means no jump yet.
@@ -7310,141 +7291,69 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           </>
         )}
 
-        {/* Bottom-left chrome (map-tab-v2-plan.md §3 P10) — the LITE viewline-upsell chip and
-            the Legend chip STACK here rather than one suppressing the other. ⚠️ They are NOT
-            mutually exclusive: `showViewlineUpsell` is keyed on `liteAlert`'s ALERT LEVEL
-            (a background poll, live regardless of which event type is on screen), while the
-            Legend chip is keyed on `heatOffered` and, until A3, excludes AURORA MODE
-            (`eventType === 'AURORA'`) by name — and a LITE reader can never enter aurora
-            mode in the first place (`viewlineEnabled` above is PRO/ADMIN-only), so an alert can
-            fire while a LITE reader sits on an ordinary Heat-view sunset. An earlier revision
-            of this comment conflated those two different "aurora" axes and claimed the chips
-            never coexist; a live browser pass proved otherwise (adversarial review C1/C3).
-            Both chips are plain flex children of ONE positioned wrapper now — neither carries
-            its own `absolute` placement any more — so they can only ever stack with a gap,
-            never overlap.
-
-            ⚠️ The tide strip (tide-window-plan.md T6) is a THIRD reason this wrapper renders —
-            added to the condition below rather than left implicit, since a viewport holding
-            coast on a solar window can be true with NEITHER other chip showing (a
-            LITE reader with no alert). It mounts as the LAST child so the two chips above it
-            clear it by flex order alone (§4 #6) — never `position: absolute` and never its own
-            entry in the obstacle list, since `.wf-map-chrome-bl` already carries that seed. It is
-            `!isMobile` because the phone gets its OWN mount below (T7, full width, above the bar,
-            never nested in this column). */}
-        {(showViewlineUpsell || topicStripMounted || (heatOffered && !isMobile)
-          || (!isMobile && tideStripModel.visible) || tideUpsellOpen) && (
-          <div ref={chromeBlRef} className="wf-map-chrome-bl" data-testid="wf-map-chrome-bl">
-            {showViewlineUpsell && (
-              <div data-testid="viewline-upsell-chip" className="wf-viewline-upsell">
-                {/* The door's popover opens UPWARD (this column hugs the map's bottom edge). If the alert
-                    ends while focus is inside the door, or the cross is pressed, focus goes to the map pane
-                    root (tabIndex -1), not <body>, where the pane's Escape handler would never hear it. */}
-                <ProUpsellDoor
-                  label="Viewline"
-                  heading={AURORA_UPSELL_HEADING}
-                  body={AURORA_UPSELL_BODY}
-                  testIdPrefix="viewline-upsell"
-                  className="wf-pro-upsell-door--up"
-                  unmountFocusRef={mapPaneRef}
-                  guide={{ section: 'auroraMap' }}
-                />
-                <CloseButton
-                  size="s"
-                  label="Dismiss viewline offer"
-                  testId="viewline-upsell-close"
-                  onClick={() => {
-                    setViewlineUpsellDismissed(true);
-                    mapPaneRef.current?.focus({ preventScroll: true });
-                  }}
-                />
-              </div>
-            )}
-            {heatOffered && !isMobile && (
-              <MapLegendPanel
-                open={openMapMenu === 'legend'}
-                onOpenChange={(next) => setOpenMapMenu(next ? 'legend' : null)}
-                handoverFraction={legendHandoverFraction}
-                ringsEnabled={ringsEnabled}
-                onToggleRings={toggleRings}
-                hasHome={hasHomeCoords}
-                reachMeasured={mapReachMeasured}
-                variant={isAuroraMode ? 'aurora' : 'solar'}
-                viewlineShown={viewlineShown}
-                groundKey={!isAstroMode && !isAuroraMode && !windowUnscored}
-                stoodKey={stoodPoints.length > 0}
-                seasKey={bigSeasShown}
-                // Sub-regions S5a: the picks rows and note, for a shaped body only, and only while the veil and
-                // outline are actually drawn (the land clip is live below LAND_CLIP_MAX_ZOOM).
-                picks={legendPicks}
-              />
-            )}
-            {/* The four-day hot-topics strip (hot-topics-by-day-plan §3 M2): a flex child BEFORE the tide
-                strip, so the legend chip above clears it by flex order. While the tide strip shows it is
-                HELD (Q8): drawn closed, header pressable; a press yields the tide strip to its collapsed
-                row for this window only (topic-strip-tide-yield-plan); the stored preference is untouched. */}
-            {topicStripMounted && (
-              <MapTopicStrip
-                grid={topicGrid}
-                selectedType={activeTopicChip?.type ?? null}
-                currentTypes={topicChipTypes}
-                open={topicStripOpen}
-                onOpenChange={setTopicStripOpen}
-                onJumpToDay={jumpToTopicDay}
-                // An OPEN tide strip holds the grid; a collapsed one (the default now) leaves both free.
-                held={tideStripModel.visible && !tideStripCollapsed && !tideYielded}
-                heldReason="the tide strip"
-                onOpenHeld={() => setTideYieldRowId(activeMapEvent?.id ?? null)}
-                onCloseYielded={() => setTideYieldRowId(null)}
-                fallbackFocus={() => mapPaneRef.current?.focus({ preventScroll: true })}
-                onToggleType={toggleTopic}
-                lockedTopicTypes={lockedTopicTypes}
-                upsellOpen={tideUpsellOpen}
-                upsellId={tideUpsellOpen ? tideUpsellId : undefined}
-                onPick={pickTopicFromStrip}
-                onSelectHw={selectHwFromStrip}
-                onHeightChange={setTopicStripHeight}
-              />
-            )}
-            {tideUpsellOpen && (
-              <TideUpsellPopover
-                id={tideUpsellId}
-                rootRef={tideUpsellRootRef}
-                onClose={closeTideUpsell}
-                onFocusAway={closeTideUpsellQuietly}
-                doorSelector="[data-tide-door]"
-                returnFocus={() => tideUpsellOpenerRef.current}
-              />
-            )}
-            {!isMobile && (
-              <MapTideStrip
-                model={tideStripModel}
-                locked={tideLocked}
-                onOpenUpsell={openTideUpsell}
-                onTeaserGone={closeTideUpsellForGoneTeaser}
-                upsellOpen={tideUpsellOpen}
-                upsellId={tideUpsellOpen ? tideUpsellId : undefined}
-                tide={activeMapEvent?.tide ?? null}
-                activeRow={activeMapEvent}
-                sunriseTime={tideStripSunriseTime}
-                sunsetTime={tideStripSunsetTime}
-                collapsed={tideStripCollapsed || tideYielded}
-                onToggleCollapse={() => {
-                  if (tideYielded) {
-                    // "Open ▴" while the grid holds it collapsed: the tide strip opens, the grid is held again.
-                    setTideYieldRowId(null);
-                    setTideStripCollapsed(false);
-                    return;
-                  }
-                  setTideStripCollapsed((v) => !v);
-                }}
-                onSelectEv={selectEvRow}
-                mapPaneRef={mapPaneRef}
-                onHeightChange={setTideStripHeight}
-              />
-            )}
-          </div>
-        )}
+        {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the
+            tide strip's and the topic strip's session state and decides itself whether the corner is occupied. */}
+        <MapBottomLeftChrome
+          isMobile={isMobile}
+          chromeBlRef={chromeBlRef}
+          mapPaneRef={mapPaneRef}
+          heatOffered={heatOffered}
+          topicStripMounted={topicStripMounted}
+          legend={{
+            open: openMapMenu === 'legend',
+            onOpenChange: (next) => setOpenMapMenu(next ? 'legend' : null),
+            handoverFraction: legendHandoverFraction,
+            ringsEnabled,
+            onToggleRings: toggleRings,
+            hasHome: hasHomeCoords,
+            reachMeasured: mapReachMeasured,
+            variant: isAuroraMode ? 'aurora' : 'solar',
+            viewlineShown,
+            groundKey: !isAstroMode && !isAuroraMode && !windowUnscored,
+            stoodKey: stoodPoints.length > 0,
+            seasKey: bigSeasShown,
+            picks: legendPicks,
+          }}
+          topicStrip={{
+            grid: topicGrid,
+            selectedType: activeTopicChip?.type ?? null,
+            currentTypes: topicChipTypes,
+            onJumpToDay: jumpToTopicDay,
+            onOpenHeld: () => setTideYieldRowId(activeMapEvent?.id ?? null),
+            onCloseYielded: () => setTideYieldRowId(null),
+            onToggleType: toggleTopic,
+            lockedTopicTypes,
+            onPick: pickTopicFromStrip,
+            onSelectHw: selectHwFromStrip,
+            onHeightChange: setTopicStripHeight,
+          }}
+          tideStrip={{
+            model: tideStripModel,
+            locked: tideLocked,
+            tide: activeMapEvent?.tide ?? null,
+            activeRow: activeMapEvent,
+            sunriseTime: tideStripSunriseTime,
+            sunsetTime: tideStripSunsetTime,
+            yielded: tideYielded,
+            onClearYield: () => setTideYieldRowId(null),
+            onSelectEv: selectEvRow,
+            onHeightChange: setTideStripHeight,
+          }}
+          tideUpsell={{
+            open: tideUpsellOpen,
+            id: tideUpsellId,
+            rootRef: tideUpsellRootRef,
+            openerRef: tideUpsellOpenerRef,
+            onOpen: openTideUpsell,
+            onTeaserGone: closeTideUpsellForGoneTeaser,
+            onClose: closeTideUpsell,
+            onFocusAway: closeTideUpsellQuietly,
+          }}
+          viewlineUpsell={{
+            show: showViewlineUpsell,
+            onDismiss: () => setViewlineUpsellDismissed(true),
+          }}
+        />
 
         {/* The scored-locations toast and its phone fade: `components/map/MapScoredToast.jsx`. */}
         <MapScoredToast
