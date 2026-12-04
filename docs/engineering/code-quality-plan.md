@@ -21,6 +21,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 1b | `chore/mutation-workflows-green` | #2069 | 2026-12-04 | PIT plan step: `service.ci` and `service.warnings` had no shard (now shard 5). Stryker plan step: `quietDays.js`, `weekBest.js` matched no shard (now 7 and 10); no Stryker shard had run since 2026-11-25. Shard 2's score (93.3% on 11-11, floor 95; `dialogHistory.js` 82%) is NOT fixed here: it needs a fresh run against today's code, then tests. |
 | 4b (2) | `refactor/scheduled-batch-submit-buckets` | #2070 | 2026-12-04 | ScheduledBatchEvaluationService: six identical bucket blocks folded into one loop over buildNonEmptyBuckets; applySubmissionFailures and doSubmitAuroraBatch split into named steps; persistOnOrphan takes the tasks record. Budget 515 → 507. |
 | 4b (3) | `refactor/worldtides-ingestion-methods` | #2071 | 2026-12-04 | WorldTidesIngestionService: the forward fetch and the backfill share `toExtremeEntities`/`unusable`/`maskKey`; both split into call, store and failure steps; `recordFetch` takes the `FetchWindow`; `describeSourceChange`'s guards named. Budget 515 → 504. |
+| 4b (4) | `refactor/location-service-add-update` | #2072 | 2026-12-04 | LocationService: `add` → validation, `TypeSets`, entity builder; `update` → one `apply*` step per field group, `PreviousPosition`, `propagateUpdate`; the valley-floor and tide-point clear/placement checks named. Budget −9 (515 → 506). |
 
 ---
 
