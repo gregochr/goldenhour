@@ -31,6 +31,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 4b (10) | `refactor/batch-result-processor-forecast-pass` | #2083 | 2026-12-04 | BatchResultProcessor: `processForecastBatch` → inner `ForecastBatchPass` (`handle` → `recordFailedResult`, `rejectedStopReason`, `parseCustomId`, `route`, `locationOf`, `parseAndSink`; `failStream`, `logErrorSummary`, `complete`), `UsageTotals`, `Routing`; every log line and failure row unchanged. Budget 482 → 479. |
 | 4b (7) | `refactor/woodland-user-message-helpers` | #2077 | 2026-12-04 | WoodlandPromptBuilder.buildUserMessage: the null-tolerant formatting ternaries become named helpers; a byte-for-byte golden test (`WoodlandUserMessageGoldenTest`) pins three inputs first. Budget 496 → 495. |
 | 4b (13) | `refactor/stub-ask-engine-scripts` | #2089 | 2026-12-04 | StubAskEngine: keyword layer to `StubQuestionWords` (`asksAboutEarlierPicks` split into `pointsBack`/`namesNewPlaces`), the three scripts to `StubSpotsScript` (`askedWindows`, `leadSpots`, `choose`, `quotedWindows`, `framing` split), `StubNightScript`, `StubEventsScript`; `StubFailure` its own file; strings unchanged. Budget 468 → 457. |
+| 2d | `refactor/mapview-2d-use-map-measurements` | #2082 | 2026-12-04 | `paneWidth` (ResizeObserver), the two strip heights and the rings toggle into `useMapMeasurements`, `footerLift` and its layout effect into `useFooterLift` (same file; two hooks because the effect's inputs are computed later in the body); MapView.jsx 8,878 → 8,781 lines; suppressions sum 483 → 483. |
 
 ---
 
