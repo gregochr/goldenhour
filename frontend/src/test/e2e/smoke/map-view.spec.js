@@ -111,8 +111,9 @@ test.describe('The map view over the screen', () => {
     await page.getByTestId('screen-note-dismiss').click();
     await expect(page.getByTestId('screen-note')).toHaveCount(0);
     // Pressing the note's button was the first gesture, so the layer registered and the view now owns an entry and the
-    // address of the window it landed on (the map's own window, since the asked one had passed).
-    expect(await page.evaluate(() => window.location.hash)).toMatch(/^#map\/\d{4}-\d{2}-\d{2}\//);
+    // address of the window it landed on (the map's own window, since the asked one had passed). The entry is pushed in
+    // a microtask and the address is written once the map's own window has resolved, so it is polled, not read once.
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#map\/\d{4}-\d{2}-\d{2}\//);
   });
 
   test('Back after an address-opened view: the first gesture registers the layer, and Back closes the view', async ({ page }) => {
