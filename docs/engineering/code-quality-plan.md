@@ -1,6 +1,6 @@
 # Whole-codebase cleanup: measure, gate, decompose
 
-**Status: Phase 1 landed (#2063, #2064, #2065); Phase 1b and 4b (2) in build (2026-12-04).** Written against `main` at `026807ea`.
+**Status: Phase 1 and 1b landed (#2063, #2064, #2065, #2069); 2a and 4b (2–4) in PR (2026-12-04).** Written against `main` at `026807ea`.
 
 Owner goal (2026-12-04): "really clean up the whole code base". The owner strives for really good clean code; growth in
 Ask PhotoCast is accepted as a new feature's growth, the rest is debt to pay down.
@@ -22,6 +22,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 4b (2) | `refactor/scheduled-batch-submit-buckets` | #2070 | 2026-12-04 | ScheduledBatchEvaluationService: six identical bucket blocks folded into one loop over buildNonEmptyBuckets; applySubmissionFailures and doSubmitAuroraBatch split into named steps; persistOnOrphan takes the tasks record. Budget 515 → 507. |
 | 4b (3) | `refactor/worldtides-ingestion-methods` | #2071 | 2026-12-04 | WorldTidesIngestionService: the forward fetch and the backfill share `toExtremeEntities`/`unusable`/`maskKey`; both split into call, store and failure steps; `recordFetch` takes the `FetchWindow`; `describeSourceChange`'s guards named. Budget 515 → 504. |
 | 4b (4) | `refactor/location-service-add-update` | #2072 | 2026-12-04 | LocationService: `add` → validation, `TypeSets`, entity builder; `update` → one `apply*` step per field group, `PreviousPosition`, `propagateUpdate`; the valley-floor and tide-point clear/placement checks named. Budget −9 (515 → 506). |
+| 2a | `refactor/mapview-2a-leaf-controllers` | #2073 | 2026-12-04 | Eight Leaflet leaf controllers to `components/map/controllers/`, the filter storage helpers to `utils/mapFilterStorage.js`, `paneIsOffScreen` to `utils/paneIsOffScreen.js`; one test file per new file. MapView.jsx 9,348 → 8,898 lines. Suppressions sum 483 → 483 (MapView.jsx row unchanged: none of the moved code carried a suppression). |
 
 ---
 
