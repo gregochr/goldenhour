@@ -649,9 +649,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/evaluation/WoodlandPromptBuilder.java": {
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1

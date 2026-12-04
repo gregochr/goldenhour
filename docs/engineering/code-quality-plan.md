@@ -29,6 +29,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 4b (11) | `refactor/prompt-builder-user-message-steps` | #2084 | 2026-12-04 | PromptBuilder: `buildUserMessage` → `appendCoreReadings`, `appendDirectionalCloud`, `appendCloudApproach` (`appendSolarTrend` with `appendTrendDirection`, `appendUpwindSample`), `appendMistTrend`, `appendDustContext`, `appendInversionForecast`, `appendForecastReliability`; user message byte-identical (golden master). Budget 482 → 479. |
 | 2c | `refactor/mapview-2c-use-map-filters` | #2080 | 2026-12-04 | Filter state (`activeTypeFilters`, `minStars`, `showUnrated`, `showStandDown`, `darkSkyFilter`) and the two storage keys into `hooks/useMapFilters.js` with named actions; MapView.jsx 8,898 → 8,878 lines; suppressions sum 483 → 483. |
 | 4b (10) | `refactor/batch-result-processor-forecast-pass` | #2083 | 2026-12-04 | BatchResultProcessor: `processForecastBatch` → inner `ForecastBatchPass` (`handle` → `recordFailedResult`, `rejectedStopReason`, `parseCustomId`, `route`, `locationOf`, `parseAndSink`; `failStream`, `logErrorSummary`, `complete`), `UsageTotals`, `Routing`; every log line and failure row unchanged. Budget 482 → 479. |
+| 4b (7) | `refactor/woodland-user-message-helpers` | #2077 | 2026-12-04 | WoodlandPromptBuilder.buildUserMessage: the null-tolerant formatting ternaries become named helpers; a byte-for-byte golden test (`WoodlandUserMessageGoldenTest`) pins three inputs first. Budget 496 → 495. |
 
 ---
 
