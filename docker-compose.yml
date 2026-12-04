@@ -8,8 +8,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - /home/gregochr/goldenhour-data/postgres:/var/lib/postgresql/data
+    # Loopback only (2026-12-04). Publishing "5432:5432" exposed Postgres on every host interface, the whole
+    # LAN. Nothing needs it: the scripts use `docker exec goldenhour-db psql/pg_dump` and the backend reaches
+    # the db over the compose network. 127.0.0.1 keeps on-host tools and an SSH tunnel working.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     restart: always
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U goldenhour"]
@@ -41,6 +44,10 @@ services:
   goldenhour-backend:
     image: ghcr.io/gregochr/goldenhour-backend:latest
     container_name: goldenhour-backend
+    # Memory cap (2026-12-04). With no limit the JVM sized its default max heap at 25% of the 16 GB host
+    # (about 3.9 GB) and could grow to starve the other containers. Measured steady-state RSS is ~940 MB,
+    # so 2 GB leaves headroom; MaxRAMPercentage=70 below sizes the heap against this cap, not the host.
+    mem_limit: 2g
     ports:
       - "8082:8082"
     env_file:
@@ -53,6 +60,7 @@ services:
       JAVA_TOOL_OPTIONS: >-
         -Djdk.virtualThreadScheduler.maxPoolSize=256
         -Djdk.tracePinnedThreads=short
+        -XX:MaxRAMPercentage=70
     volumes:
       - /home/gregochr/goldenhour-data/logs:/app/logs
     depends_on:
