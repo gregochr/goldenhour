@@ -518,6 +518,43 @@
                             <goal>check</goal>
                         </goals>
                     </execution>
+                    <!-- The code-metrics gate (docs/engineering/code-quality-plan.md, section 2.2): a second
+                         Checkstyle run with checkstyle-metrics.xml whose findings are WARNINGS, written to
+                         target/checkstyle-metrics.xml and counted against checkstyle-metrics-budget.json by
+                         scripts/quality/checkstyle_budget.py (a CI step), never failing the build here.
+                         Maven merges the plugin-level <configuration> above into every execution, so each
+                         value below overrides something that would otherwise leak in:
+                         - configLocation: the metrics rules, not the hard gate's;
+                         - suppressionsLocation: an EMPTY suppressions file (Maven cannot blank a value), so the
+                           hard gate's test-source javadoc exemption does not apply;
+                         - failsOnError=false: plugin-level true would fail the build on any warning before
+                           failOnViolation is even read;
+                         - failOnViolation=false, consoleOutput=false, logViolationsToConsole=false: hundreds of
+                           counted findings must not flood or fail the build log;
+                         - outputFile / outputFileFormat: the XML the budget script reads;
+                         - cacheFile: must differ from the hard gate's, or the two runs poison each other;
+                         - includeTestSourceDirectory=false: the budget covers src/main only.
+                         -Dcheckstyle.* properties do NOT override explicit pom values, so a local run is
+                         `./mvnw checkstyle:check@metrics`. -->
+                    <execution>
+                        <id>metrics</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <configLocation>checkstyle-metrics.xml</configLocation>
+                            <suppressionsLocation>checkstyle-metrics-suppressions.xml</suppressionsLocation>
+                            <failsOnError>false</failsOnError>
+                            <failOnViolation>false</failOnViolation>
+                            <consoleOutput>false</consoleOutput>
+                            <logViolationsToConsole>false</logViolationsToConsole>
+                            <outputFile>${project.build.directory}/checkstyle-metrics.xml</outputFile>
+                            <outputFileFormat>xml</outputFileFormat>
+                            <cacheFile>${project.build.directory}/checkstyle-metrics-cache</cacheFile>
+                            <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
 
