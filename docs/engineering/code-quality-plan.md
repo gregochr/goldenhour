@@ -1,6 +1,6 @@
 # Whole-codebase cleanup: measure, gate, decompose
 
-**Status: PLAN REVIEWED, DECISIONS TAKEN (2026-12-04, §7). Phase 1 and 4b in build.** Written against `main` at `026807ea`.
+**Status: Phase 1 landed (#2063, #2064, #2065); Phase 1b and 4b (2) in build (2026-12-04).** Written against `main` at `026807ea`.
 
 Owner goal (2026-12-04): "really clean up the whole code base". The owner strives for really good clean code; growth in
 Ask PhotoCast is accepted as a new feature's growth, the rest is debt to pay down.
@@ -14,6 +14,11 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | phase | branch | PR | date | notes |
 |---|---|---|---|---|
 | plan | `chore/code-quality-plan` | — | 2026-12-04 | Baseline measured (§1). Review: two lenses (gate mechanics; decomposition risk), about 30 charges, all folded in: the ratchet is a **sum** compared with the base branch (§2.3), not a per-file count; `failsOnError` leaks into a second Checkstyle execution; `ParameterNumber` on methods only is 59, not 0; MapView's JSX needs its own phase (§4). |
+| 4b (1) | `refactor/scheduler-catalogue-declare-split` | #2063 | 2026-12-04 | `SchedulerJobCatalogue.declare()` split into 18 `declareX()` methods; declaration order pinned by `keys_declarationOrderIsPinned`. |
+| 1B | `chore/checkstyle-metrics-budget` | #2065 | 2026-12-04 | Second Checkstyle execution `metrics`, counted budget (sum 515), `ratchet_sum.py` (sum vs base), `hotspots.py`. SonarCloud flagged the CLI path arguments (S8707); stood down on the PR. |
+| 1F | `chore/eslint-size-complexity-ratchet` | #2064 | 2026-12-04 | Six ESLint rules at error with a bulk-suppressions file (sum 483), jscpd ceiling 0.5% (baseline 0.43%), directive guard test. Frontend gate is now five commands. |
+| CI | `fix/ci-warm-local-dev-maven-cache` | #2067 | 2026-12-04 | Not a phase: the Backend job warms `-Plocal-dev` into the Maven cache (key bumped `-localdev-`), the root cause of the E2E job's Maven Central 429s. |
+| 1b | `chore/mutation-workflows-green` | — | 2026-12-04 | PIT plan step: `service.ci` and `service.warnings` had no shard (now shard 5). Stryker plan step: `quietDays.js`, `weekBest.js` matched no shard (now 7 and 10); no Stryker shard had run since 2026-11-25. Shard 2's score (93.3% on 11-11, floor 95; `dialogHistory.js` 82%) is NOT fixed here: it needs a fresh run against today's code, then tests. |
 
 ---
 
