@@ -8,7 +8,9 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.HourlyComfort;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import jakarta.annotation.PostConstruct;
@@ -162,15 +164,17 @@ public class WildlifeComfortRefreshJob {
         long startMs = System.currentTimeMillis();
         try {
             responses = openMeteoClient.fetchForecastBriefingBatch(coords);
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST, "GET",
-                    "wildlife-comfort-forecast-batch(" + coords.size() + ")", null,
-                    System.currentTimeMillis() - startMs, 200, null, true, null);
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("wildlife-comfort-forecast-batch(" + coords.size() + ")",
+                            System.currentTimeMillis() - startMs, 200),
+                    CallOutcome.ok());
         } catch (Exception e) {
             LOG.warn("Wildlife comfort refresh: forecast batch failed — previous rows kept: {}",
                     e.getMessage());
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST, "GET",
-                    "wildlife-comfort-forecast-batch(" + coords.size() + ")", null,
-                    System.currentTimeMillis() - startMs, null, null, false, e.getMessage());
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("wildlife-comfort-forecast-batch(" + coords.size() + ")",
+                            System.currentTimeMillis() - startMs, null),
+                    CallOutcome.failed(e.getMessage()));
             jobRunService.completeRun(jobRun, 0, hides.size() * dates.size(), dates);
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
                     "Open-Meteo forecast failed: " + e.getMessage());

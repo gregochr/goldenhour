@@ -19,7 +19,9 @@ import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.Confidence;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -40,10 +42,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -290,16 +290,11 @@ class BriefingGlossServiceTest {
         verify(jobRunService).logApiCall(
                 eq(42L),
                 eq(ServiceName.ANTHROPIC),
-                eq("POST"),
-                eq("briefing-gloss"),
-                isNull(),
-                anyLong(),
-                eq(200),
-                eq("Good colour potential"),
-                eq(true),
-                isNull(),
-                eq(EvaluationModel.HAIKU),
-                eq(STUB_USAGE), eq(CacheDiagnostics.EMPTY));
+                argThat(e -> "POST".equals(e.requestMethod()) && "briefing-gloss".equals(e.requestUrl())
+                        && e.requestBody() == null && Integer.valueOf(200).equals(e.statusCode())
+                        && "Good colour potential".equals(e.responseBody())),
+                eq(CallOutcome.ok()),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, STUB_USAGE, CacheDiagnostics.EMPTY)));
     }
 
     @Test
@@ -314,10 +309,13 @@ class BriefingGlossServiceTest {
         glossService.generateGlosses(List.of(dayWith(region("Northumberland", Verdict.GO))), 42L);
 
         verify(jobRunService).logApiCall(
-                eq(42L), eq(ServiceName.ANTHROPIC), eq("POST"), eq("briefing-gloss"), isNull(),
-                anyLong(), eq(200), eq("Good colour potential"), eq(true), isNull(),
-                eq(EvaluationModel.HAIKU), eq(STUB_USAGE),
-                eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+                eq(42L), eq(ServiceName.ANTHROPIC),
+                argThat(e -> "POST".equals(e.requestMethod()) && "briefing-gloss".equals(e.requestUrl())
+                        && e.requestBody() == null && Integer.valueOf(200).equals(e.statusCode())
+                        && "Good colour potential".equals(e.responseBody())),
+                eq(CallOutcome.ok()),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, STUB_USAGE,
+                        CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ)));
     }
 
     @Test
@@ -333,15 +331,12 @@ class BriefingGlossServiceTest {
         verify(jobRunService).logApiCall(
                 eq(42L),
                 eq(ServiceName.ANTHROPIC),
-                eq("POST"),
-                eq("briefing-gloss"),
-                argThat(body -> body != null && body.contains("\"region\":\"Northumberland\"")),
-                anyLong(),
-                isNull(),
-                isNull(),
-                eq(false),
-                eq("Connection timeout"),
-                eq(EvaluationModel.HAIKU));
+                argThat(e -> "POST".equals(e.requestMethod()) && "briefing-gloss".equals(e.requestUrl())
+                        && e.requestBody() != null
+                        && e.requestBody().contains("\"region\":\"Northumberland\"")
+                        && e.statusCode() == null && e.responseBody() == null),
+                eq(CallOutcome.failed("Connection timeout")),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, null)));
     }
 
     // ── API call params (model, maxTokens, system prompt) ────────────────────

@@ -11,6 +11,9 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.BluebellEvaluation;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.WoodlandEvaluation;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
@@ -877,11 +880,10 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         try {
             jobRunService.logBatchResult(
                     context.jobRunId(), context.batchId(), outcome.customId(),
-                    outcome.succeeded(),
-                    errorTypeOverride != null ? errorTypeOverride : outcome.errorType(),
-                    outcome.errorMessage(),
-                    model, outcome.tokenUsage(),
-                    targetDate, targetType, responseBody, outcome.cacheDiagnostics());
+                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(),
+                            errorTypeOverride != null ? errorTypeOverride : outcome.errorType()),
+                    ModelUsage.batch(model, outcome.tokenUsage(), outcome.cacheDiagnostics()),
+                    new TargetEvent(targetDate, targetType), responseBody);
         } catch (Exception e) {
             LOG.warn("Forecast batch: failed to persist api_call_log for customId={}: {}",
                     outcome.customId(), e.getMessage());

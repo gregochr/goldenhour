@@ -7,6 +7,8 @@ import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.SnowStateEntity;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.util.PointSnowpack;
@@ -177,19 +179,20 @@ public class SnowStateRefreshJob {
             responses = openMeteoClient.fetchSnowStateBatch(request);
         } catch (Exception e) {
             LOG.warn("Snow state refresh: fetch failed — previous rows kept: {}", e.getMessage());
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST, "GET",
-                    "snow-state-batch(" + points.size() + ")", null,
-                    System.currentTimeMillis() - startMs, null, null, false, e.getMessage());
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("snow-state-batch(" + points.size() + ")",
+                            System.currentTimeMillis() - startMs, null),
+                    CallOutcome.failed(e.getMessage()));
             jobRunService.completeRun(jobRun, 0, total, dates);
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, "Open-Meteo fetch failed: " + e.getMessage());
             return;
         }
 
         int fetched = (int) responses.stream().filter(r -> r != null).count();
-        jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST, "GET",
-                "snow-state-batch(" + points.size() + ")", null, System.currentTimeMillis() - startMs,
-                fetched > 0 ? 200 : null, null, fetched > 0,
-                fetched > 0 ? null : "no point fetched (cool-off, refusal or failure)");
+        jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                HttpExchange.get("snow-state-batch(" + points.size() + ")",
+                        System.currentTimeMillis() - startMs, fetched > 0 ? 200 : null),
+                CallOutcome.of(fetched > 0, fetched > 0 ? null : "no point fetched (cool-off, refusal or failure)"));
 
         List<SnowStateWriter.Slot> slots = new ArrayList<>();
         for (int i = 0; i < points.size(); i++) {
@@ -292,9 +295,9 @@ public class SnowStateRefreshJob {
                     heightCache.put(place.getId(), new Height(place.getLat(), place.getLon(), metres));
                 }
             }
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST, "GET",
-                    "elevation-lookup(" + (to - from) + ")", null, durationMs, ok ? 200 : null, null, ok,
-                    ok ? null : "elevation lookup failed for part of the chunk");
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("elevation-lookup(" + (to - from) + ")", durationMs, ok ? 200 : null),
+                    CallOutcome.of(ok, ok ? null : "elevation lookup failed for part of the chunk"));
         }
     }
 

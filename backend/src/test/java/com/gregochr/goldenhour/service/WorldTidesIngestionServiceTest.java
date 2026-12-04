@@ -4,6 +4,7 @@ import com.gregochr.goldenhour.config.WorldTidesProperties;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.WorldTidesResponse;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TideFetchRepository;
@@ -26,7 +27,7 @@ import org.springframework.web.client.RestClientResponseException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
@@ -90,7 +91,10 @@ class WorldTidesIngestionServiceTest {
         service.fetchAndStoreTideExtremes(location(), JobRunEntity.builder().id(9L).build());
 
         verify(jobRunService).logMeteredApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
-                eq("GET"), anyString(), anyLong(), eq(400), eq(false), anyString(), isNull());
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && Integer.valueOf(400).equals(e.statusCode())),
+                argThat(o -> !o.succeeded() && o.errorMessage() != null && o.errorType() == null),
+                isNull());
     }
 
     @Test
@@ -110,8 +114,10 @@ class WorldTidesIngestionServiceTest {
         service.fetchAndStoreTideExtremes(location(), JobRunEntity.builder().id(9L).build());
 
         verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
-                eq("GET"), anyString(), isNull(), anyLong(), eq(503), isNull(), eq(false),
-                anyString());
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && e.requestBody() == null && Integer.valueOf(503).equals(e.statusCode())
+                        && e.responseBody() == null),
+                argThat(o -> !o.succeeded() && o.errorMessage() != null && o.errorType() == null));
     }
 
     // -------------------------------------------------------------------------
@@ -135,8 +141,11 @@ class WorldTidesIngestionServiceTest {
 
         assertThat(fetched).isZero();
         verify(jobRunService, atLeastOnce()).logApiCall(eq(9L),
-                eq(ServiceName.WORLD_TIDES), eq("GET"), anyString(), isNull(), anyLong(), eq(400),
-                isNull(), eq(false), eq("Non-200 status on backfill"));
+                eq(ServiceName.WORLD_TIDES),
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && e.requestBody() == null && Integer.valueOf(400).equals(e.statusCode())
+                        && e.responseBody() == null),
+                eq(CallOutcome.failed("Non-200 status on backfill")));
     }
 
     @Test
@@ -156,8 +165,11 @@ class WorldTidesIngestionServiceTest {
         service.backfillTideExtremes(location(), JobRunEntity.builder().id(9L).build());
 
         verify(jobRunService, atLeastOnce()).logApiCall(eq(9L),
-                eq(ServiceName.WORLD_TIDES), eq("GET"), anyString(), isNull(), anyLong(), isNull(),
-                isNull(), eq(false), eq("connection reset"));
+                eq(ServiceName.WORLD_TIDES),
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && e.requestBody() == null && e.statusCode() == null
+                        && e.responseBody() == null),
+                eq(CallOutcome.failed("connection reset")));
     }
 
     @Test
@@ -175,10 +187,15 @@ class WorldTidesIngestionServiceTest {
 
         service.fetchAndStoreTideExtremes(location(), JobRunEntity.builder().id(9L).build());
 
-        org.mockito.ArgumentCaptor<String> msg = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<CallOutcome> outcome =
+                org.mockito.ArgumentCaptor.forClass(CallOutcome.class);
         verify(jobRunService).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
-                eq("GET"), anyString(), isNull(), anyLong(), isNull(), isNull(), eq(false), msg.capture());
-        assertThat(msg.getValue()).doesNotContain("SECRETKEY").contains("key=***");
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && e.requestBody() == null && e.statusCode() == null
+                        && e.responseBody() == null),
+                outcome.capture());
+        assertThat(outcome.getValue().succeeded()).isFalse();
+        assertThat(outcome.getValue().errorMessage()).doesNotContain("SECRETKEY").contains("key=***");
     }
 
     @Test
@@ -198,10 +215,17 @@ class WorldTidesIngestionServiceTest {
 
         service.backfillTideExtremes(location(), JobRunEntity.builder().id(9L).build());
 
-        org.mockito.ArgumentCaptor<String> msg = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<CallOutcome> outcome =
+                org.mockito.ArgumentCaptor.forClass(CallOutcome.class);
         verify(jobRunService, atLeastOnce()).logApiCall(eq(9L), eq(ServiceName.WORLD_TIDES),
-                eq("GET"), anyString(), isNull(), anyLong(), isNull(), isNull(), eq(false), msg.capture());
-        assertThat(msg.getAllValues()).allSatisfy(m -> assertThat(m).doesNotContain("SECRETKEY"));
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && e.requestBody() == null && e.statusCode() == null
+                        && e.responseBody() == null),
+                outcome.capture());
+        assertThat(outcome.getAllValues()).allSatisfy(o -> {
+            assertThat(o.succeeded()).isFalse();
+            assertThat(o.errorMessage()).doesNotContain("SECRETKEY");
+        });
     }
 
     // -------------------------------------------------------------------------

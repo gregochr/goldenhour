@@ -6,6 +6,8 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome.Report;
 import com.gregochr.goldenhour.service.SnowStateWriter.Slot;
@@ -35,8 +37,6 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.ArgumentMatchers.longThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -237,8 +237,8 @@ class SnowStateRefreshJobTest {
         assertThat(points.get(SUMMITS)).containsExactly(PLACE_LAT, PLACE_LON, 59.0);
         assertThat(points.get(SUMMITS + 1)).containsExactly(PLACE_LAT, PLACE_LON, 94.6);
         assertThat(points).allSatisfy(p -> assertThat(p[2]).isNotNaN());
-        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("elevation-lookup(1)"), isNull(), longThat(d -> d >= 0), eq(200), isNull(), eq(true), isNull());
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("elevation-lookup(1)", 200), eq(CallOutcome.ok()));
     }
 
     @Test
@@ -317,9 +317,9 @@ class SnowStateRefreshJobTest {
         verify(jobRunService).completeRun(eq(jobRun), eq(1), eq(SUMMITS + 1), eq(DATES));
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
         assertThat(report.summary()).isEqualTo("1 of 17 points fetched · 0 rows written");
-        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("elevation-lookup(1)"), isNull(), longThat(d -> d >= 0), isNull(), isNull(), eq(false),
-                eq("elevation lookup failed for part of the chunk"));
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("elevation-lookup(1)", null),
+                eq(CallOutcome.failed("elevation lookup failed for part of the chunk")));
     }
 
     @Test
@@ -357,12 +357,11 @@ class SnowStateRefreshJobTest {
 
         SchedulerFireOutcome.capture(() -> job.run(false));
 
-        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("elevation-lookup(100)"), isNull(), longThat(d -> d >= 0), eq(200), isNull(), eq(true),
-                isNull());
-        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("elevation-lookup(20)"), isNull(), longThat(d -> d >= 0), isNull(), isNull(), eq(false),
-                eq("elevation lookup failed for part of the chunk"));
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("elevation-lookup(100)", 200), eq(CallOutcome.ok()));
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("elevation-lookup(20)", null),
+                eq(CallOutcome.failed("elevation lookup failed for part of the chunk")));
         assertThat(jobRun.getLocationsProcessed()).isEqualTo(SUMMITS + 120);
     }
 
@@ -391,8 +390,8 @@ class SnowStateRefreshJobTest {
                 eq(DATES));
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
         assertThat(report.summary()).isEqualTo("2 of 16 points fetched · 20 rows written");
-        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("snow-state-batch(16)"), isNull(), longThat(d -> d >= 0), eq(200), isNull(), eq(true), isNull());
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("snow-state-batch(16)", 200), eq(CallOutcome.ok()));
     }
 
     @Test
@@ -530,9 +529,8 @@ class SnowStateRefreshJobTest {
         verifyNoInteractions(writer);
         verify(servedEpoch, never()).bump();
         verify(jobRunService).completeRun(eq(jobRun), eq(0), eq(SUMMITS + 1), eq(DATES));
-        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("snow-state-batch(16)"), isNull(), longThat(d -> d >= 0), isNull(), isNull(), eq(false),
-                eq("limiter"));
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("snow-state-batch(16)", null), eq(CallOutcome.failed("limiter")));
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
         assertThat(report.summary()).isEqualTo("Open-Meteo fetch failed: limiter");
     }
@@ -549,9 +547,9 @@ class SnowStateRefreshJobTest {
         assertThat(writtenSlots()).isEmpty();
         verify(servedEpoch, never()).bump();
         verify(jobRunService).completeRun(eq(jobRun), eq(0), eq(SUMMITS + 1), eq(DATES));
-        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("snow-state-batch(16)"), isNull(), longThat(d -> d >= 0), isNull(), isNull(), eq(false),
-                eq("no point fetched (cool-off, refusal or failure)"));
+        verify(jobRunService).logApiCall(eq(RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                getCall("snow-state-batch(16)", null),
+                eq(CallOutcome.failed("no point fetched (cool-off, refusal or failure)")));
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
     }
 
@@ -609,5 +607,12 @@ class SnowStateRefreshJobTest {
         assertThat(inner[0].status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(inner[0].summary()).isEqualTo("Already running — skipped");
         verify(jobRunService, org.mockito.Mockito.times(1)).startRun(RunType.SNOW_STATE, false, null);
+    }
+
+    /** Matches a body-less {@code GET} exchange for the URL and status with a non-negative duration. */
+    private static HttpExchange getCall(String url, Integer status) {
+        return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())
+                && e.requestBody() == null && java.util.Objects.equals(status, e.statusCode())
+                && e.responseBody() == null && e.durationMs() >= 0);
     }
 }
