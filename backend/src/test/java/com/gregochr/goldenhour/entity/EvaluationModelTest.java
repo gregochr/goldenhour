@@ -274,9 +274,10 @@ class EvaluationModelTest {
     }
 
     @Test
-    @DisplayName("the SDK marks Claude Sonnet 4.5 deprecated, which is what the check exists to catch")
-    void sdkConstants_sonnet45_isDeprecated() {
-        List<Field> constants = sdkConstantsFor("claude-sonnet-4-5-20250929");
+    @DisplayName("the SDK marks Claude Opus 4.5 deprecated, which is what the check exists to catch")
+    void sdkConstants_opus45_isDeprecated() {
+        // When the SDK removes this constant too, the canary moves to whatever the SDK then marks deprecated.
+        List<Field> constants = sdkConstantsFor("claude-opus-4-5-20251101");
         assertThat(constants).isNotEmpty();
         assertThat(constants).allMatch(EvaluationModelTest::isDeprecated);
     }
