@@ -1,11 +1,10 @@
 /**
  * `FlyToController` — flies to a lat/lon target once, held while the pane is hidden or the container has no box.
  */
-import React from 'react';
 import {
   describe, it, expect, beforeEach, vi,
 } from 'vitest';
-import { render, act } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { placePanelWidth } from '../utils/mapCallout.js';
 
 let fakeMap;
@@ -14,40 +13,13 @@ vi.mock('react-leaflet', () => ({
 }));
 
 import FlyToController from '../components/map/camera/FlyToController.jsx';
+import { makeCameraMap, mountController } from './cameraMapHarness.js';
 
-function makeMap(zoom = 8) {
-  const listeners = {};
-  const box = { clientWidth: 1000, clientHeight: 600 };
-  return {
-    box,
-    getSize: () => ({ x: box.clientWidth, y: box.clientHeight }),
-    getContainer: () => box,
-    getZoom: () => zoom,
-    flyTo: vi.fn(),
-    invalidateSize: vi.fn(),
-    project: vi.fn(() => ({ x: 100, y: 200 })),
-    unproject: vi.fn(() => [9, 9]),
-    once: vi.fn((ev, fn) => { listeners[ev] = fn; }),
-    off: vi.fn((ev, fn) => { if (listeners[ev] === fn) delete listeners[ev]; }),
-    fire(ev) {
-      const fn = listeners[ev];
-      delete listeners[ev];
-      if (fn) fn();
-    },
-  };
-}
+const mount = mountController(FlyToController);
 
 beforeEach(() => {
-  fakeMap = makeMap();
+  fakeMap = makeCameraMap();
 });
-
-function mount(props) {
-  const view = render(<FlyToController {...props} />);
-  return {
-    ...view,
-    update: (next) => view.rerender(<FlyToController {...props} {...next} />),
-  };
-}
 
 const TARGET = { lat: 54.5, lon: -3.1 };
 
@@ -66,7 +38,7 @@ describe('FlyToController', () => {
   });
 
   it('keeps a closer zoom, and flies again for a new target', () => {
-    fakeMap = makeMap(13);
+    fakeMap = makeCameraMap({ zoom: 13 });
     const { update } = mount({ target: TARGET });
     expect(fakeMap.flyTo).toHaveBeenCalledWith([54.5, -3.1], 13);
 

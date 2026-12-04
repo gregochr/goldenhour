@@ -2,11 +2,10 @@
  * `FitBoundsController` — the animated fit for a door's handoff, once per target key, held while the pane is
  * hidden or the container has no box.
  */
-import React from 'react';
 import {
   describe, it, expect, beforeEach, vi,
 } from 'vitest';
-import { render, act } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
 let fakeMap;
 vi.mock('react-leaflet', () => ({
@@ -14,37 +13,13 @@ vi.mock('react-leaflet', () => ({
 }));
 
 import FitBoundsController from '../components/map/camera/FitBoundsController.jsx';
+import { makeCameraMap, mountController } from './cameraMapHarness.js';
 
-function makeMap() {
-  const listeners = {};
-  const box = { clientWidth: 1000, clientHeight: 600 };
-  return {
-    box,
-    getSize: () => ({ x: box.clientWidth, y: box.clientHeight }),
-    getContainer: () => box,
-    fitBounds: vi.fn(),
-    invalidateSize: vi.fn(),
-    once: vi.fn((ev, fn) => { listeners[ev] = fn; }),
-    off: vi.fn((ev, fn) => { if (listeners[ev] === fn) delete listeners[ev]; }),
-    fire(ev) {
-      const fn = listeners[ev];
-      delete listeners[ev];
-      if (fn) fn();
-    },
-  };
-}
+const mount = mountController(FitBoundsController);
 
 beforeEach(() => {
-  fakeMap = makeMap();
+  fakeMap = makeCameraMap();
 });
-
-function mount(props) {
-  const view = render(<FitBoundsController {...props} />);
-  return {
-    ...view,
-    update: (next) => view.rerender(<FitBoundsController {...props} {...next} />),
-  };
-}
 
 const POINTS = [[54, -3], [55, -2]];
 const TARGET = { key: 'a', points: POINTS };
@@ -98,7 +73,7 @@ describe('FitBoundsController', () => {
       paddingTopLeft: [80, 90], paddingBottomRight: [80, 90], maxZoom: 11, animate: true,
     });
 
-    fakeMap = makeMap();
+    fakeMap = makeCameraMap();
     mount({ target, placePanelOpen: true });
     const options = fakeMap.fitBounds.mock.calls[0][1];
     expect(options.paddingBottomRight[0]).toBeGreaterThan(80);

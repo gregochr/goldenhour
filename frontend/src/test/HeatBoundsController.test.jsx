@@ -2,11 +2,10 @@
  * `HeatBoundsController` — the non-animated framing fit, once per nonce/bounds value, held while the pane is
  * hidden or the container has no box.
  */
-import React from 'react';
 import {
   describe, it, expect, beforeEach, vi,
 } from 'vitest';
-import { render, act } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
 let fakeMap;
 vi.mock('react-leaflet', () => ({
@@ -14,41 +13,17 @@ vi.mock('react-leaflet', () => ({
 }));
 
 import HeatBoundsController from '../components/map/camera/HeatBoundsController.jsx';
+import { makeCameraMap, mountController } from './cameraMapHarness.js';
+
+const mount = mountController(HeatBoundsController);
 
 const BOUNDS = [[50, -3], [52, -1]];
 const OTHER = [[54, -4], [56, -2]];
 const FALLBACK = [[49, -8], [59, 2]];
 
-function makeMap(size = { w: 800, h: 600 }) {
-  const listeners = {};
-  const box = { clientWidth: size.w, clientHeight: size.h };
-  return {
-    box,
-    getSize: () => ({ x: box.clientWidth, y: box.clientHeight }),
-    getContainer: () => box,
-    fitBounds: vi.fn(),
-    invalidateSize: vi.fn(),
-    once: vi.fn((ev, fn) => { listeners[ev] = fn; }),
-    off: vi.fn((ev, fn) => { if (listeners[ev] === fn) delete listeners[ev]; }),
-    fire(ev) {
-      const fn = listeners[ev];
-      delete listeners[ev];
-      if (fn) fn();
-    },
-  };
-}
-
 beforeEach(() => {
-  fakeMap = makeMap();
+  fakeMap = makeCameraMap({ width: 800, height: 600 });
 });
-
-function mount(props) {
-  const view = render(<HeatBoundsController {...props} />);
-  return {
-    ...view,
-    update: (next) => view.rerender(<HeatBoundsController {...props} {...next} />),
-  };
-}
 
 describe('HeatBoundsController', () => {
   it('adopts the opening framing without moving, then re-frames once per new nonce', () => {
@@ -129,7 +104,7 @@ describe('HeatBoundsController', () => {
   });
 
   it('holds on a 0x0 container without crashing when the map cannot listen', () => {
-    fakeMap = { ...makeMap(), once: undefined };
+    fakeMap = { ...makeCameraMap({ width: 800, height: 600 }), once: undefined };
     const { update } = mount({ bounds: BOUNDS, nonce: 0 });
     fakeMap.box.clientWidth = 0;
     fakeMap.box.clientHeight = 0;
@@ -140,7 +115,7 @@ describe('HeatBoundsController', () => {
   });
 
   it('does not adopt a map opened at 0x0: the first sized pass fits the current bounds', () => {
-    fakeMap = makeMap({ w: 0, h: 0 });
+    fakeMap = makeCameraMap({ width: 0, height: 0 });
     mount({ bounds: BOUNDS, nonce: 0, onProgrammaticMove: vi.fn() });
     expect(fakeMap.once).toHaveBeenCalledWith('resize', expect.any(Function));
     expect(fakeMap.fitBounds).not.toHaveBeenCalled();
@@ -153,7 +128,7 @@ describe('HeatBoundsController', () => {
   });
 
   it('refits the catalogue box when opened unsized and there is no heat field', () => {
-    fakeMap = makeMap({ w: 0, h: 0 });
+    fakeMap = makeCameraMap({ width: 0, height: 0 });
     const onProgrammaticMove = vi.fn();
     mount({ bounds: null, nonce: 0, fallbackBounds: FALLBACK, onProgrammaticMove });
 
@@ -170,7 +145,7 @@ describe('HeatBoundsController', () => {
     update({ bounds: null, nonce: 1 });
     expect(fakeMap.fitBounds).not.toHaveBeenCalled();
 
-    fakeMap = makeMap({ w: 0, h: 0 });
+    fakeMap = makeCameraMap({ width: 0, height: 0 });
     mount({ bounds: null, nonce: 0 });
     fakeMap.box.clientWidth = 800;
     fakeMap.box.clientHeight = 600;
