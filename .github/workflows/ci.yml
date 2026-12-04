@@ -128,6 +128,8 @@ jobs:
       # build, so its cache is complete. actions/cache's post-step saves only when the job succeeded,
       # which is wanted here: a run killed mid-download must not pin a partial cache under this exact
       # key, where it would be an exact hit for the rest of the pom's life.
+      # `runner.arch` renders `X64` where setup-java writes `x64`, so the restore-only jobs prefix-match on
+      # `setup-java-<OS>-` alone, which catches both.
       - name: Cache Maven dependencies
         if: needs.changes.outputs.docs_only != 'true'
         uses: actions/cache@v4
@@ -503,7 +505,7 @@ jobs:
         with:
           path: ~/.m2/repository
           key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
-          restore-keys: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-
+          restore-keys: setup-java-${{ runner.os }}-
 
       - name: Prepare Maven wrapper
         if: needs.changes.outputs.docs_only != 'true'

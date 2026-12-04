@@ -365,9 +365,9 @@ uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
 
 The dependency cache (`~/.m2/repository`) has one saver: `ci.yml`'s Backend job, which runs `actions/cache@v4` under
 setup-java's own key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`) with a prefix `restore-keys`, and saves only when
-the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, same prefix),
-because none of them runs the full verify build and a cache they saved would be partial yet an exact hit for every later
-job on that pom. The reason: setup-java's `cache: maven` keys on the pom hash alone and never falls back, so every PR that
+the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, prefix-matching
+on `setup-java-<OS>-` alone, because `runner.arch` renders `X64` while setup-java writes `x64`), because none of them runs
+the full verify build and a cache they saved would be partial yet an exact hit for every later job on that pom. The reason: setup-java's `cache: maven` keys on the pom hash alone and never falls back, so every PR that
 changed `backend/pom.xml` (every Dependabot bump) logged `maven cache is not found` and downloaded the whole tree cold in
 several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every retry and the E2E job died before any test.
 `security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is

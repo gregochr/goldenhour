@@ -69,7 +69,7 @@ jobs:
         with:
           path: ~/.m2/repository
           key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
-          restore-keys: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-
+          restore-keys: setup-java-${{ runner.os }}-
 
       - name: Prepare Maven wrapper
         uses: ./.github/actions/maven-wrapper
