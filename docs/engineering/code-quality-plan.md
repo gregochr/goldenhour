@@ -163,61 +163,92 @@ when green.
 
 1. **Pure refactor.** No behaviour change, no wire-format change, no copy change, no CSS change. A bug found on the
    way is written up and fixed in its own PR afterwards.
-2. **One cluster per PR, at most about 1,500 lines moved.** The PR names the metric lines it reduces (ESLint
-   suppressions removed; budget lines lowered) and the suppressions or budget file shrinks in the same PR.
+2. **One cluster per PR, at most about 800 lines moved** (smaller still where the six-lens cadence applies). The PR
+   names the metric lines it reduces (ESLint suppressions removed; budget lines lowered) and the suppressions or budget
+   file shrinks in the same PR.
 3. **Characterisation first.** Where the moved unit has no direct tests, write tests against today's behaviour before
-   moving it. The existing tests of the host file must pass **unchanged** apart from import paths and `vi.mock` paths;
-   a test that needs rewording to pass is a behaviour change, and stops the PR.
-4. **Coverage floors apply to the new files** (frontend per-file 95/90, backend per-class 95/90 and the changed-lines
-   90%). Extracting code is what makes it testable; use that.
-5. **Sonnet builds in a worktree; the planner reviews read-only; adversarial review before the PR** (two lenses for a
-   move-only PR; the six-lens UI cadence in `dev-and-testing.md` whenever rendering or interaction code moves).
-   Reviewers never write to the working tree.
+   moving it. The existing tests of the host file pass **unchanged**: the planner's check is
+   `git diff --stat origin/main -- frontend/src/test` (or `backend/src/test`) showing only **new** files. Nearly every
+   `MapView*` suite mocks `react-leaflet` and `leaflet` module-wide, so a component moved under `components/map/` keeps
+   seeing the stubs with no path edit; any edit to an existing test is therefore a signal that behaviour moved, and it
+   stops the PR.
+4. **Coverage floors apply to the new files** (frontend per-file 95/90 from `vite.config.js`, backend per-class 95/90
+   from `jacoco:check`, and the changed-lines 90% on both sides, which counts every moved line as added). Extracting
+   code is what makes it testable: every new file gets its own test file, and the builder reads the per-file coverage
+   report before opening the PR. No new entries in either side's exclusion list (`dev-and-testing.md`: "Do not add a
+   file to that list to dodge writing a test").
+5. **Sonnet builds in its own worktree (`model: "sonnet"`, never `subagent_type: "fork"`); the planner reviews
+   read-only; adversarial review before the PR** (two lenses for a move-only PR; the six-lens UI cadence in
+   `dev-and-testing.md` whenever rendering or interaction code moves). Reviewers never write to the working tree.
 6. **Invariants are re-read before each PR**: `CLAUDE.md`'s cross-cutting list, `screen-spec.md` for anything on the
    one screen, the phone-only rule, the Dialog/Back rules for anything under `MapView`.
 7. **Docs move with code.** Any `docs/engineering/reference/*.md` that names a moved file or function is updated in
-   the PR.
-8. **Never**: change prompt-regression assertions; restore mutated files with `git restore`; disable or skip a test to
-   reach a floor; widen the PR with a feature.
+   the PR, and the PR adds its `changelog.d/YYYYMMDD-<slug>.md` entry.
+8. **Gates before the PR**: the frontend's four commands plus `npm run test:e2e:smoke` for any PR touching `MapView`
+   or the shell; the backend build ladder to `clean verify`. **Merge gates** are `CLAUDE.md` steps 5 and 6 (CI green,
+   Codex 👍 on the exact head; the `run-prompt-regression` label for any Ask PR, as a smoke).
+9. **Never**: change prompt-regression assertions (`backend/src/test/java/.../service/ask/Ask*RegressionTest.java`);
+   restore mutated files with `git restore`; disable or skip a test to reach a floor; widen the PR with a feature.
 
 ---
 
-## 4. Phase 2: `MapView.jsx` (frontend, five PRs)
+## 4. Phase 2: `MapView.jsx` (frontend)
 
-Target: `MapView.jsx` under 2,500 lines at the end of the phase, no new file over 800 lines, every extracted hook with
-its own test file. Order is lowest risk first; each PR starts from `main` after the previous merged.
+`MapView.jsx` has three parts: module-level helpers (lines 1–1408), the `MapView` function body (1409–7639, about
+6,230 lines of hooks and derived state) and the returned JSX (7640–9347, about 1,708 lines). Phases 2a–2e move helpers
+and slices of body state into hooks and files under `components/map/`; they remove roughly 1,700–2,300 lines and leave
+the component at about 7,000. The JSX and the dialog state that drives it are **Phase 2f**, a child-component split
+whose cluster table is written once 2e has landed (its boundaries depend on what state remains). Phase 2 is done when
+`MapView.jsx` is under 4,000 lines, no new file is over 800 lines, and every extracted hook has its own test file.
 
-| PR | cluster | what moves | destination | risk |
-|---|---|---|---|---|
-| 2a | Leaflet leaf controllers | `ZoomTracker`, `ZoomControlPositioner`, `BoundsTracker`, `SheetDismissOnMapTouch`, `TideUpsellDismissOnMapMove`, `MapBackgroundClickController`, `MapSizeSync`, `CentreOnHomeControl`, `containerIsUnsized`, `paneIsOffScreen` | `components/map/controllers/*.jsx`, one file each | low: these are already self-contained components |
-| 2b | Camera | `FlyToController`, `FitBoundsController`, `HeatBoundsController`, `homeAndPlacePadding`, `panelPx`, `destinationPoint`, `lineKmForZoom`, and the `flyTarget`, `fitBoundsTarget`, `jumpFitOverride`, `heatArea`, `heatFitNonce` state | `components/map/camera/` plus `hooks/useMapCamera.js` | medium: the fit and fly rules are visible behaviour; E2E smoke must stay green |
-| 2c | Filters and persisted preferences | `readMapFilter`/`writeMapFilter`/`clearMapFilter`, `activeTypeFilters`, `minStars`, `showUnrated`, `showStandDown`, `darkSkyFilter`, `warnFilter`, `localTierId`, `driveRelaxedFor`, `travelRanges` | `hooks/useMapFilters.js` | medium: storage keys are part of the contract; test them by key |
-| 2d | Strips and panel layout | `tideStrip*`, `topicStrip*`, `paneWidth`, `footerLift`, `panelRegion`, `panelReturnTo`, `openMapMenu`, `ringsEnabled` | `hooks/useMapPanels.js` | medium: phone-only rules; desktop must be provably unchanged |
-| 2e | Night answers | `nightScoresFor`, `askNightUntilAnswered`, `mergePreviewRun`, the `aurora*` and `astro*` state and effects | `hooks/useNightAnswers.js` | higher: polling and retry; Ask's night tool contract (`ask-photocast.md`, `aurora.md`) |
+Already extracted and **not to be duplicated**: `components/map/AskCameraController.jsx` (own-move window logic),
+`hooks/useAskNights.js` and `hooks/useAuroraScores.js` (night fetches for Ask), `components/map/AttributionToggle.jsx`
+with `AttributionToggle.test.jsx` (the model for a controller file and its suite).
 
-A sixth PR, if the target is not met, splits what remains along `MapView`'s prop groups (the Ask hand-off props, the
-outcome-rating props, the older-day props) into child components. Reference docs touched: `map-tab.md`, and
-`ask-photocast.md` for 2e.
+| PR | cluster | what moves | destination | lines | risk |
+|---|---|---|---|---|---|
+| 2a | Leaflet leaf controllers and the filter storage helpers | `ZoomTracker`, `ZoomControlPositioner`, `BoundsTracker`, `SheetDismissOnMapTouch`, `TideUpsellDismissOnMapMove`, `MapBackgroundClickController`, `MapSizeSync`, `CentreOnHomeControl`; `readMapFilter`/`writeMapFilter`/`clearMapFilter`; `paneIsOffScreen` | `components/map/controllers/<Name>.jsx`, one file each with its own test (a `useMap` stub carrying the methods that controller calls; `MapViewSizeSync.test.jsx` explains why the shared stubs leave these inert); `utils/mapFilterStorage.js`; `utils/paneIsOffScreen.js` | ~460 | low: self-contained already; the risk is per-file coverage, met by the dedicated suites |
+| 2b | Camera | `HeatBoundsController` with `OPENED_UNSIZED`, `FlyToController`, `FitBoundsController`, `containerIsUnsized`, `destinationPoint`, `lineKmForZoom`, `panelPx`, `homeAndPlacePadding`; body state `flyTarget`, `fitBoundsTarget`, `heatFitNonce`, `jumpFitSeq`, `flyInFlightRef`/`setFlyInFlight`, `stampOwnCameraMove`. **Not** `heatArea` (it is the tab's scope, read by filtering, Ask scoping, reach and the JSX; it stays until 2f) | `components/map/camera/*.jsx` plus `hooks/useMapCamera.js` | ~450 | medium: fit and fly rules are visible behaviour; E2E smoke must stay green; shares `mapPaneRef` and the own-move clocks with 2d's measurements and the dismiss controllers |
+| 2c | Filters | `activeTypeFilters`, `minStars` and `showStandDown` (the two read from storage, keys `mapFilterMinStars`, `mapFilterShowStandDown`), `showUnrated`, `darkSkyFilter`. **Not** `warnFilter` (the warning lens, #2017/#2030, not persisted) and not `localTierId`/`driveRelaxedFor`/`travelRanges` (reach state tied to the `reachLens` props) | `hooks/useMapFilters.js` | ~120 | low: test by storage key |
+| 2d | Measurements | `paneWidth` (ResizeObserver), `footerLift` (layout effect, `isMobile`-gated), `tideStripHeight`, `topicStripHeight`, `ringsEnabled`. **Not** `openMapMenu`, `panelRegion`, `panelReturnTo` (dialog state under the Dialog/Back rules; Phase 2f) | `hooks/useMapMeasurements.js` | ~150 | medium: phone-only rule; desktop provably unchanged |
+| 2e | Night answers, fetch layer only | `nightScoresFor`, `askNightUntilAnswered`, `mergePreviewRun` and their constants; the aurora and astro answer state, the fetch and retry effects, the preview runs, the `useVisiblePoll` Lite path and the retry ladder. **Not** the heat-point memos (they stay in `MapView` and read the hook's outputs) | `hooks/useNightAnswers.js`, stating how it relates to `useAskNights.js` and `useAuroraScores.js` (reuse `askNightUntilAnswered` across them, or say why not) | ~400 | higher: polling and retry with fake timers. Characterisation suites: `MapViewNightScoresLoading`, `MapViewAuroraNight`, `MapViewAuroraLiveFetch`, `MapViewAuroraLiveNight`, `MapViewAstroNightFetch`, `MapViewPastNights`, `MapViewAuroraUnavailableFloor` |
+| 2f | JSX and dialog state into child components, along the prop groups (the strips, the Ask hand-off, outcome rating, older day, the menu and panel state) | planned after 2e | several PRs | six-lens cadence each |
+
+Order: 2a, 2c, 2d, 2b, 2e, then 2f. Each PR starts from `main` after the previous merged. Reference docs touched:
+`map-tab.md`; `ask-photocast.md` and `aurora.md` for 2e.
 
 ## 5. Phase 3: the rest of the frontend top eight; Phase 4: backend
 
 **Phase 3** applies §4's method to `WindowFirstShell.jsx` (3,428), `WindowFirstHeatStrip.jsx` (2,602),
 `utils/heatField.js` (the single worst file for `complexity`, 17 findings), `App.jsx`, then `MapLabels.jsx` and
-`WindowControl.jsx`. One PR per file, clusters chosen at planning time from the file's hook and helper groups.
+`WindowControl.jsx`. One PR per file, clusters chosen at planning time from the file's hook and helper groups, with
+the same structure note (helpers / body / JSX) and line estimates as §4.
 
-**Phase 4** is the backend, in this order:
+**Phase 4** is the backend. Its cheapest PR (4b's `SchedulerJobCatalogue`) can run in parallel with Phase 2 as a
+backend warm-up without contention.
 
-- **4a `AskTools.java` → one class per tool.** `ListWindowsTool`, `RankSpotsTool`, `LookUpPlaceTool`,
-  `RankNightSpotsTool`, `HotTopicsTool`, `ComingUpTool` under `service/ask/tools/`, sharing an `AskToolContext`
-  (snapshot, user context, clock, the trace, evidence and `charsUsed` accumulators) and a pure `PlaceMatching`
-  (`matchPlace`, `matchArea`, `matchingAreas`, `placeWords`, `containsRun`, already `static`). `AskTools` stays as the
-  façade `ClaudeAskEngine` and `StubAskEngine` call, so neither engine nor `AskToolSchemas` changes in 4a, and the
-  prompt-regression tests are untouched. Then, in 4a's own second PR, `rankSpots` (CC 64) and `rankNightSpots`
-  (CC 56) are decomposed into named steps.
-- **4b the long methods**: `SchedulerJobCatalogue.declare` (193 lines, a table that wants to be data),
-  `ScheduledBatchEvaluationService.submitBuckets` (129), the two `WorldTidesIngestionService` methods (110, 101),
-  `PromptBuilder` (CC 47), `ForecastTaskCollector` (CC 47), `AskAnswerValidator` (CC 37), `LocationService` (CC 36).
-  One PR per class.
+- **4a `AskTools.java` → one class per tool, in two PRs.** PR 1 moves `listWindows`, `rankSpots`, `lookUpPlace`,
+  `rankNightSpots`, `getHotTopics`, `getComingUp` into `service/ask/tools/<Name>Tool.java`, stateless over one
+  `AskToolContext` that **owns every accumulator and the shared finishing logic**: `pairs`, `events`, `listedWindows`,
+  `trace`, `nightsConsulted`, `warningsShown`, `warningFacts`, `lastCompanion`, `warningsDelivered`, `charsUsed`,
+  `personal`, `uncacheable`, `driveMinutes`, and `finish`/`fail`/`withWarnings` (today lines 2715–2757: the
+  `RESULT_CHAR_CAP`, warnings prepended on the **first** result of any tool, the `uncacheable` flip). Six copies of
+  `finish` would be a behaviour change. `AskTools` stays as the façade `ClaudeAskEngine` and `StubAskEngine` call and
+  **keeps its public records and `MAX_*` constants** (14 external references: `AskToolSchemas`, `StubAskEngine`,
+  `AskConversation`, `AskPromptBuilder`) and its package-private statics (`matchArea`, `matchPlace`, `cap`,
+  `placeWords`, `dayWord`, `classify`, `matchingAreas`), which the 5,197 lines of `AskTools*Test` call directly.
+  PR 2 moves the pure matching statics to `PlaceMatching` behind delegating shims and decomposes `rankSpots` (CC 64)
+  and `rankNightSpots` (CC 56) into named steps, **after** adding a golden-JSON characterisation test per tool (the
+  serialised result for a fixed snapshot), because the note strings and the field order `withWarnings` preserves are
+  what the model reads and what the regression tests may assert on. Both PRs: read `target/site/jacoco` per new class
+  before opening (the small tools, `HotTopicsTool` and `ComingUpTool`, are exercised mostly through `StubAskEngine`
+  today); run the regression smoke with the label.
+- **4b the long methods**: `SchedulerJobCatalogue.declare` (193 lines) is split into `declareForecastCycle()`,
+  `declareNightSky()`, `declareHousekeeping()` and so on, **not** turned into a data file (it is already a builder table
+  guarded by `SchedulerJobCatalogueAgreementTest` and the CI-only `SchedulerJobCatalogueSeedTest`; a resource would
+  trade compile-time checking for a Jackson load). Then `ScheduledBatchEvaluationService.submitBuckets` (129), the two
+  `WorldTidesIngestionService` methods (110, 101), `PromptBuilder` (CC 47), `ForecastTaskCollector` (CC 47),
+  `AskAnswerValidator` (CC 37), `LocationService` (CC 36). One PR per class.
 - **4c the churn leaders**: `BriefingService` (60 commits), `EvaluationViewService` (1,789 lines),
   `PipelineOrchestrator`, `BriefingSlot`. These touch the two-question rule, the three rating stores and
   `ServedBriefingEpoch`; each gets a plan section of its own before it is built, and the six-lens review.
@@ -231,10 +262,10 @@ outcome-rating props, the older-day props) into child components. Reference docs
 - Programme done when: no frontend file over 1,500 lines, no backend class over 1,000, both mutation workflows green
   with their floors, and the top eight of §1.2 each below their own §1.3 thresholds.
 
-## 7. Owner decisions wanted
+## 7. Decisions taken (owner, 2026-12-04: "no product decisions; pick the right thing, not the quickest")
 
-1. The thresholds in §1.3 and §2.1 (recommended as written; they are the common defaults, and the ratchet means a
-   stricter number costs nothing today).
-2. Phase order: frontend first (§4) because `MapView.jsx` dwarfs everything else, then backend. Recommended.
-3. Whether `App.jsx` and `UserSettingsModal.jsx` join Phase 3 or wait (recommended: `App.jsx` joins; it is the
-   fourth hotspot).
+1. Thresholds as in §1.3 and §2.1. The ratchet means a stricter number costs nothing today.
+2. Frontend first, 2a first: no open branch touches `MapView.jsx`; the unbuilt UI plan phases
+   (`map-place-panel-plan.md` P3, `screen-spec-plan.md` P5) rebase onto the moved files when they are built, and 2a's
+   module-level moves conflict with none of them. 4b's `declare()` split runs in parallel as the first backend PR.
+3. `App.jsx` joins Phase 3; `UserSettingsModal.jsx` waits for the second hotspot run.
