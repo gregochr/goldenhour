@@ -448,10 +448,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/ask/AskPromptBuilder.java": {
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1,
-    "ParameterNumber": 5
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ask/AskQuestionSanitiser.java": {
     "CyclomaticComplexity": 2,
