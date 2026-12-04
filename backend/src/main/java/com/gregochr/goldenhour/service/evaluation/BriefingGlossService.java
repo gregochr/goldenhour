@@ -17,6 +17,9 @@ import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -325,17 +328,17 @@ public class BriefingGlossService {
             TokenUsage tokenUsage = usage == null ? null : TokenUsage.from(usage);
             // Pass the token usage so the successful gloss call records its real cost, not £0.
             jobRunService.logApiCall(jobRunId, ServiceName.ANTHROPIC,
-                    "POST", "briefing-gloss", null,
-                    durationMs, 200, raw, true, null, model, tokenUsage,
-                    CacheDiagnostics.from(response));
+                    HttpExchange.post("briefing-gloss", null, durationMs, 200, raw),
+                    CallOutcome.ok(),
+                    ModelUsage.live(model, tokenUsage, CacheDiagnostics.from(response)));
         } catch (Exception e) {
             long durationMs = System.currentTimeMillis() - callStart;
             LOG.warn("Gloss failed for {} {} {}: {}",
                     item.region.regionName(), item.day.date(), item.eventSummary.targetType(),
                     e.getMessage());
             jobRunService.logApiCall(jobRunId, ServiceName.ANTHROPIC,
-                    "POST", "briefing-gloss", userMessage,
-                    durationMs, null, null, false, e.getMessage(), model);
+                    HttpExchange.post("briefing-gloss", userMessage, durationMs, null, null),
+                    CallOutcome.failed(e.getMessage()), ModelUsage.live(model, null));
         }
     }
 

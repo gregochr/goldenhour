@@ -4,8 +4,10 @@ import com.gregochr.goldenhour.entity.ApiCallLogEntity;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.RunType;
-import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.JobRunRepository;
@@ -35,7 +37,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -75,14 +77,13 @@ class AskUnrecordedCostTest {
                 AskModelFixtures.haiku(), clock);
         when(costCalculator.calculateCostMicroDollars(any(), any(), anyBoolean()))
                 .thenAnswer(inv -> inv.getArgument(1) == null ? 0L : COST);
-        when(jobRunService.logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
-                anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                nullable(CacheDiagnostics.class))).thenAnswer(inv -> {
+        when(jobRunService.logApiCall(anyLong(), any(), any(), any(), any(ModelUsage.class)))
+                .thenAnswer(inv -> {
                     if (!databaseUp.get()) {
                         throw new IllegalStateException("db down");
                     }
-                    long cost = inv.getArgument(11) == null ? 0L : COST;
-                    String tag = inv.getArgument(3);
+                    long cost = ((ModelUsage) inv.getArgument(4)).tokenUsage() == null ? 0L : COST;
+                    String tag = ((HttpExchange) inv.getArgument(2)).requestUrl();
                     rowsWritten.incrementAndGet();
                     if ("ask".equals(tag)) {
                         persistedTyped.addAndGet(cost);
@@ -138,9 +139,13 @@ class AskUnrecordedCostTest {
 
         service.recordTurn(turn);
 
-        verify(jobRunService).logApiCall(eq(RUN), eq(ServiceName.ANTHROPIC), eq("POST"), any(), eq(null),
-                eq(12L), eq(200), eq(null), eq(true), eq(null), eq(EvaluationModel.HAIKU),
-                eq(new TokenUsage(10, 5, 0, 0)), eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+        verify(jobRunService).logApiCall(eq(RUN), eq(ServiceName.ANTHROPIC),
+                argThat(e -> "POST".equals(e.requestMethod()) && e.requestBody() == null
+                        && e.durationMs() == 12L && Integer.valueOf(200).equals(e.statusCode())
+                        && e.responseBody() == null),
+                eq(CallOutcome.ok()),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, new TokenUsage(10, 5, 0, 0),
+                        CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ)));
     }
 
     @Test
@@ -220,9 +225,7 @@ class AskUnrecordedCostTest {
             persistedTyped.addAndGet(COST);
             rowsWritten.incrementAndGet();
             return ApiCallLogEntity.builder().costMicroDollars(COST).build();
-        }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
-                anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                nullable(CacheDiagnostics.class));
+        }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(ModelUsage.class));
 
         assertThat(service.accountingAvailable()).isFalse();
 
@@ -428,9 +431,7 @@ class AskUnrecordedCostTest {
             persistedTyped.addAndGet(COST);
             rowsWritten.incrementAndGet();
             return ApiCallLogEntity.builder().costMicroDollars(COST).build();
-        }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
-                anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                nullable(CacheDiagnostics.class));
+        }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(ModelUsage.class));
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             Future<Boolean> flush = pool.submit(service::accountingAvailable);

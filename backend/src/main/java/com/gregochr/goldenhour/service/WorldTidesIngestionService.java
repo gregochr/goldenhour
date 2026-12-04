@@ -7,6 +7,8 @@ import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideFetchEntity;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.TideDiff;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
@@ -398,7 +400,8 @@ public class WorldTidesIngestionService {
             // this endpoint bills one credit per seven days of data, so the cost moves with
             // FETCH_LENGTH_SECONDS and a fixed price cannot follow it.
             jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    "GET", tideUrl, durationMs, 200, true, null, response.getCallCount());
+                    HttpExchange.get(tideUrl, durationMs, 200), CallOutcome.ok(),
+                    response.getCallCount());
         }
 
         LOG.info("Stored {} tide extremes for {} ({} to {}, {} credit(s)) — atlas={} station={} "
@@ -425,8 +428,8 @@ public class WorldTidesIngestionService {
         String errorMsg = "WorldTides returned status=" + statusOf(response);
         if (jobRun != null) {
             jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    "GET", tideUrl, durationMs,
-                    statusOf(response), false, errorMsg,
+                    HttpExchange.get(tideUrl, durationMs, statusOf(response)),
+                    CallOutcome.failed(errorMsg),
                     response != null ? response.getCallCount() : null);
         }
         LOG.warn("WorldTides returned no usable data for {} (status={})",
@@ -446,8 +449,8 @@ public class WorldTidesIngestionService {
         if (jobRun != null) {
             Integer statusCode = getStatusCode(e);
             jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    "GET", "https://" + WORLDTIDES_HOST + "/api/v3", null, durationMs,
-                    statusCode, null, false, errorMsg);
+                    HttpExchange.get("https://" + WORLDTIDES_HOST + "/api/v3", durationMs, statusCode),
+                    CallOutcome.failed(errorMsg));
         }
         LOG.warn("Failed to fetch tide extremes for {}: {}", location.getName(), errorMsg);
         recordFetch(location, window, point, null, false, 0, null);
@@ -865,9 +868,8 @@ public class WorldTidesIngestionService {
             if (unusable(response)) {
                 if (jobRun != null) {
                     jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                            "GET", tideUrl, null, durationMs,
-                            statusOf(response),
-                            null, false, "Non-200 status on backfill");
+                            HttpExchange.get(tideUrl, durationMs, statusOf(response)),
+                            CallOutcome.failed("Non-200 status on backfill"));
                 }
                 LOG.warn("Backfill failed for {} at {} — status={}",
                         location.getName(), chunkStart, statusOf(response));
@@ -883,7 +885,8 @@ public class WorldTidesIngestionService {
 
             if (jobRun != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                        "GET", tideUrl, null, durationMs, 200, null, true, null);
+                        HttpExchange.get(tideUrl, durationMs, 200),
+                        CallOutcome.ok());
             }
 
             LOG.info("Backfill {} {} — {} extremes stored",
@@ -931,8 +934,8 @@ public class WorldTidesIngestionService {
         if (jobRun != null) {
             Integer statusCode = getStatusCode(e);
             jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    "GET", tideUrl, null, durationMs, statusCode, null, false,
-                    SecretRedactor.redactKeys(e.getMessage()));
+                    HttpExchange.get(tideUrl, durationMs, statusCode),
+                    CallOutcome.failed(SecretRedactor.redactKeys(e.getMessage())));
         }
         LOG.warn("Backfill failed for {} at {}: {}",
                 location.getName(), window.from().toLocalDate(), SecretRedactor.redactKeys(e.getMessage()));
