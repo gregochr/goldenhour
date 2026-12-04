@@ -25,6 +25,7 @@ import com.gregochr.goldenhour.service.ForecastStabilityClassifier;
 import com.gregochr.goldenhour.service.FreshnessResolver;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
@@ -297,9 +298,8 @@ public class ForecastTaskCollector {
         if (candidates.isEmpty()) {
             LOG.warn("[BATCH DIAG] Forecast batch: no evaluable locations found after "
                     + "task collection, skipping submission");
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions));
+            // A null report becomes WeatherPrefetchReport.none(), as the 7-argument constructor did.
+            return emptyTasks(dispositions, null);
         }
 
         LOG.info("Forecast batch: {} candidate task(s) — bulk pre-fetching weather",
@@ -308,54 +308,14 @@ public class ForecastTaskCollector {
         // The pre-fetch's Open-Meteo calls ride out on every return below as a report, because the
         // job run they belong on does not exist yet. Accepted losses: an exception after this point
         // (stability classification, triage) propagates and the report goes with it.
-        List<PrefetchCall> prefetchCalls = new ArrayList<>();
-        int uniqueLocationCount = batchWeatherPrefetcher.countUniqueLocations(candidates);
-        Map<String, WeatherExtractionResult> prefetchedWeather =
-                batchWeatherPrefetcher.prefetchBatchWeather(candidates, prefetchCalls::add);
-        double successRatio = uniqueLocationCount > 0
-                ? (double) prefetchedWeather.size() / uniqueLocationCount : 0.0;
-        if (prefetchedWeather.isEmpty()) {
-            LOG.error("Forecast batch: weather pre-fetch returned 0/{} locations "
-                    + "— aborting (likely Open-Meteo outage)", uniqueLocationCount);
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions),
-                    new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount, 0,
-                            "0/" + uniqueLocationCount + " locations returned",
-                            batchWeatherPrefetcher.currentCoolOff().orElse(null)));
+        Prefetch prefetch = prefetchWeather(candidates);
+        WeatherPrefetchReport abort = scheduledPrefetchAbort(prefetch);
+        if (abort != null) {
+            return emptyTasks(dispositions, abort);
         }
-        if (successRatio < minPrefetchSuccessRatio) {
-            LOG.error("Forecast batch: weather pre-fetch too degraded — {}/{} locations "
-                            + "(ratio {}, threshold {}) — aborting (likely Open-Meteo outage)",
-                    prefetchedWeather.size(), uniqueLocationCount,
-                    String.format("%.2f", successRatio),
-                    String.format("%.2f", minPrefetchSuccessRatio));
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions),
-                    new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                            prefetchedWeather.size(),
-                            prefetchedWeather.size() + "/" + uniqueLocationCount
-                                    + " locations returned, ratio "
-                                    + String.format("%.2f", successRatio) + " below threshold "
-                                    + String.format("%.2f", minPrefetchSuccessRatio),
-                            batchWeatherPrefetcher.currentCoolOff().orElse(null)));
-        }
-        if (prefetchedWeather.size() < uniqueLocationCount) {
-            LOG.warn("Forecast batch: weather pre-fetch partial — {}/{} locations fetched, "
-                            + "continuing with available data",
-                    prefetchedWeather.size(), uniqueLocationCount);
-        }
-
-        CloudPointCache cloudCache;
-        try {
-            cloudCache = batchWeatherPrefetcher.prefetchBatchCloudPoints(
-                    candidates, prefetchedWeather, prefetchCalls::add);
-        } catch (Exception e) {
-            LOG.warn("Forecast batch: cloud pre-fetch failed — continuing without cloud cache: {}",
-                    e.getMessage());
-            cloudCache = null;
-        }
+        Map<String, WeatherExtractionResult> prefetchedWeather = prefetch.weather();
+        CloudPointCache cloudCache = prefetchCloudPoints(prefetch, candidates,
+                "Forecast batch: cloud pre-fetch failed — continuing without cloud cache: {}");
 
         Map<Long, InversionProfile> inversionProfiles = prefetchInversionProfiles(candidates);
 
@@ -370,14 +330,7 @@ public class ForecastTaskCollector {
         List<EvaluationTask.Forecast> bluebell = new ArrayList<>();
         List<EvaluationTask.Forecast> woodland = new ArrayList<>();
 
-        int skippedTriage = 0;
-        int skippedStability = 0;
-        int skippedError = 0;
-        int includedNear = 0;
-        int includedFar = 0;
-        int includedForced = 0;
-        int includedBluebell = 0;
-        int includedWoodland = 0;
+        TriageCounters counters = new TriageCounters();
         EligibilityAggregator agg = new EligibilityAggregator();
 
         // Best-bet headline contenders that would otherwise be stability-gated.
@@ -481,7 +434,7 @@ public class ForecastTaskCollector {
                             candidate.location().getId(), candidate.location().getName(),
                             candidate.date(), candidate.targetType(), daysAhead,
                             DispositionCategory.SKIPPED_TRIAGED, preEval.triageReason()));
-                    skippedTriage++;
+                    counters.skippedTriage++;
                     continue;
                 }
                 ForecastStability stability = gridCellStabilityService.stabilityFor(
@@ -515,7 +468,7 @@ public class ForecastTaskCollector {
                                 candidate.date(), candidate.targetType(), daysAhead,
                                 decision.skipDisposition(), decision.skipReason()));
                         agg.recordExcluded(daysAhead, stability);
-                        skippedStability++;
+                        counters.skippedStability++;
                         continue;
                     }
                 }
@@ -539,7 +492,7 @@ public class ForecastTaskCollector {
                             DispositionCategory.SKIPPED_NO_REFRESH_NEEDED,
                             IntradayCandidateCollectionStrategy.EVENING_DEFERRAL_REASON));
                     agg.recordExcluded(daysAhead, stability);
-                    skippedStability++;
+                    counters.skippedStability++;
                     continue;
                 }
 
@@ -549,10 +502,10 @@ public class ForecastTaskCollector {
                     // Canopy site out of bluebell season: ONE woodland task, no sky task. Its own
                     // homogeneous bucket, so the woodland system prompt caches across the batch.
                     woodland.add(woodlandTaskFor(candidate, decision, preEval, forced));
-                    includedWoodland++;
+                    counters.includedWoodland++;
                     agg.recordIncluded(daysAhead, stability);
                     if (forced) {
-                        includedForced++;
+                        counters.includedForced++;
                     }
                     dispositions.add(includeDisposition(candidate, daysAhead, forced));
                     LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=woodland "
@@ -566,10 +519,10 @@ public class ForecastTaskCollector {
                     // Bluebell-only: ONE bluebell task, no sky task, no colour bucket (the OQ3
                     // exposure rule makes the bluebell score the rating for woodland).
                     bluebell.add(bluebellTaskFor(candidate, decision, preEval, forced));
-                    includedBluebell++;
+                    counters.includedBluebell++;
                     agg.recordIncluded(daysAhead, stability);
                     if (forced) {
-                        includedForced++;
+                        counters.includedForced++;
                     }
                     dispositions.add(includeDisposition(candidate, daysAhead, forced));
                     LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=bluebell "
@@ -616,14 +569,14 @@ public class ForecastTaskCollector {
                     } else {
                         nearInland.add(eval);
                     }
-                    includedNear++;
+                    counters.includedNear++;
                 } else {
                     if (isCoastal) {
                         farCoastal.add(eval);
                     } else {
                         farInland.add(eval);
                     }
-                    includedFar++;
+                    counters.includedFar++;
                 }
 
                 // OPEN_FELL in season is scored by BOTH prompts: a sky task (above) and a paired
@@ -635,12 +588,12 @@ public class ForecastTaskCollector {
                                 == BluebellExposure.OPEN_FELL;
                 if (openFellPaired) {
                     bluebell.add(bluebellTaskFor(candidate, decision, preEval, forced));
-                    includedBluebell++;
+                    counters.includedBluebell++;
                 }
 
                 agg.recordIncluded(daysAhead, stability);
                 if (forced) {
-                    includedForced++;
+                    counters.includedForced++;
                 }
                 dispositions.add(includeDisposition(candidate, daysAhead, forced));
                 LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier={} type={}{}{}",
@@ -657,34 +610,173 @@ public class ForecastTaskCollector {
                         candidate.location().getId(), candidate.location().getName(),
                         candidate.date(), candidate.targetType(), daysAhead,
                         DispositionCategory.SKIPPED_ERROR, e.getMessage()));
-                skippedError++;
+                counters.skippedError++;
             }
         }
 
-        int totalIncluded = includedNear + includedFar + includedBluebell + includedWoodland;
-        // Every skip is named, so included + skipped reconciles against the candidate count. A
-        // category missing from this line makes the cycle summary silently stop adding up.
-        LOG.warn("[BATCH DIAG] Triage complete — {} included (near={}, far={}, bluebell={}, "
-                        + "woodland={}, forced={}), {} skipped (triage={}, stability={}, "
-                        + "error={})",
-                totalIncluded, includedNear, includedFar, includedBluebell, includedWoodland,
-                includedForced, skippedTriage + skippedStability + skippedError,
-                skippedTriage, skippedStability, skippedError);
-        LOG.info("[BATCH ELIG] {}", agg.formatSummary());
+        counters.logSummary(agg);
 
-        if (totalIncluded == 0) {
+        if (counters.totalIncluded() == 0) {
             LOG.info("Forecast batch: no evaluable locations after triage, skipping submission");
-            return new ScheduledBatchTasks(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.copyOf(dispositions),
-                    new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                            prefetchedWeather.size(), null));
+            return emptyTasks(dispositions, prefetch.report());
         }
 
         return new ScheduledBatchTasks(nearInland, nearCoastal, farInland, farCoastal,
-                bluebell, woodland, List.copyOf(dispositions),
-                new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                        prefetchedWeather.size(), null));
+                bluebell, woodland, List.copyOf(dispositions), prefetch.report());
+    }
+
+    /**
+     * Builds the all-empty scheduled result: no tasks in any bucket, the dispositions trail kept.
+     *
+     * @param dispositions the per-candidate outcome trail so far
+     * @param report       the pre-fetch report to carry; {@code null} becomes
+     *                     {@link WeatherPrefetchReport#none()} in the record's compact constructor
+     * @return the empty result
+     */
+    private static ScheduledBatchTasks emptyTasks(List<CandidateDisposition> dispositions,
+            WeatherPrefetchReport report) {
+        return new ScheduledBatchTasks(
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.copyOf(dispositions), report);
+    }
+
+    /**
+     * The weather pre-fetch stage's output: the Open-Meteo calls made, how many distinct locations
+     * were asked for, and what came back.
+     *
+     * @param calls               the Open-Meteo calls the pre-fetch recorded
+     * @param uniqueLocationCount distinct locations requested
+     * @param weather             the weather returned, keyed as the pre-fetcher keys it
+     */
+    private record Prefetch(List<PrefetchCall> calls, int uniqueLocationCount,
+            Map<String, WeatherExtractionResult> weather) {
+
+        /**
+         * @return the success-path report: calls made, locations asked for and returned, no abort
+         */
+        WeatherPrefetchReport report() {
+            return new WeatherPrefetchReport(calls, uniqueLocationCount, weather.size(), null);
+        }
+
+        /**
+         * @param reason  why the pre-fetch was abandoned
+         * @param coolOff the Open-Meteo cool-off in force, or {@code null}
+         * @return the abort report
+         */
+        WeatherPrefetchReport abortReport(String reason, OpenMeteoClient.CoolOffState coolOff) {
+            return new WeatherPrefetchReport(calls, uniqueLocationCount, weather.size(), reason, coolOff);
+        }
+    }
+
+    /**
+     * Runs the bulk weather pre-fetch. The cloud-point step is separate because both collect paths
+     * can abort between the two.
+     *
+     * @param candidates the candidates to pre-fetch weather for
+     * @return the calls, counts and weather
+     */
+    private Prefetch prefetchWeather(List<ForecastCandidate> candidates) {
+        List<PrefetchCall> prefetchCalls = new ArrayList<>();
+        int uniqueLocationCount = batchWeatherPrefetcher.countUniqueLocations(candidates);
+        Map<String, WeatherExtractionResult> prefetchedWeather =
+                batchWeatherPrefetcher.prefetchBatchWeather(candidates, prefetchCalls::add);
+        return new Prefetch(prefetchCalls, uniqueLocationCount, prefetchedWeather);
+    }
+
+    /**
+     * Runs the cloud-point pre-fetch; a failure is logged and reads as "no cloud cache".
+     *
+     * @param prefetch   the weather stage's output
+     * @param candidates the candidates the cache covers
+     * @param failureLog the warning to log on failure, with one placeholder for the message
+     * @return the cloud cache, or {@code null} when the pre-fetch failed
+     */
+    private CloudPointCache prefetchCloudPoints(Prefetch prefetch, List<ForecastCandidate> candidates,
+            String failureLog) {
+        try {
+            return batchWeatherPrefetcher.prefetchBatchCloudPoints(
+                    candidates, prefetch.weather(), prefetch.calls()::add);
+        } catch (Exception e) {
+            LOG.warn(failureLog, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * The scheduled path's weather gate: abort on zero results, abort below the configured success
+     * ratio, warn (and carry on) on a partial result.
+     *
+     * @param prefetch the weather stage's output
+     * @return the abort report, or {@code null} when collection should continue
+     */
+    private WeatherPrefetchReport scheduledPrefetchAbort(Prefetch prefetch) {
+        int uniqueLocationCount = prefetch.uniqueLocationCount();
+        int returned = prefetch.weather().size();
+        double successRatio = uniqueLocationCount > 0 ? (double) returned / uniqueLocationCount : 0.0;
+        if (prefetch.weather().isEmpty()) {
+            LOG.error("Forecast batch: weather pre-fetch returned 0/{} locations "
+                    + "— aborting (likely Open-Meteo outage)", uniqueLocationCount);
+            return prefetch.abortReport("0/" + uniqueLocationCount + " locations returned",
+                    batchWeatherPrefetcher.currentCoolOff().orElse(null));
+        }
+        if (successRatio < minPrefetchSuccessRatio) {
+            LOG.error("Forecast batch: weather pre-fetch too degraded — {}/{} locations "
+                            + "(ratio {}, threshold {}) — aborting (likely Open-Meteo outage)",
+                    returned, uniqueLocationCount,
+                    String.format("%.2f", successRatio),
+                    String.format("%.2f", minPrefetchSuccessRatio));
+            return prefetch.abortReport(
+                    returned + "/" + uniqueLocationCount
+                            + " locations returned, ratio "
+                            + String.format("%.2f", successRatio) + " below threshold "
+                            + String.format("%.2f", minPrefetchSuccessRatio),
+                    batchWeatherPrefetcher.currentCoolOff().orElse(null));
+        }
+        if (returned < uniqueLocationCount) {
+            LOG.warn("Forecast batch: weather pre-fetch partial — {}/{} locations fetched, "
+                            + "continuing with available data",
+                    returned, uniqueLocationCount);
+        }
+        return null;
+    }
+
+    /**
+     * The scheduled loop's running tallies: what was skipped and why, and what was included in
+     * which lane.
+     */
+    private static final class TriageCounters {
+        int skippedTriage;
+        int skippedStability;
+        int skippedError;
+        int includedNear;
+        int includedFar;
+        int includedForced;
+        int includedBluebell;
+        int includedWoodland;
+
+        /**
+         * @return the tasks that entered a bucket (forced evaluations are already inside near/far)
+         */
+        int totalIncluded() {
+            return includedNear + includedFar + includedBluebell + includedWoodland;
+        }
+
+        /**
+         * Logs the triage summary and the eligibility summary.
+         *
+         * @param agg the eligibility aggregator whose summary follows the triage line
+         */
+        void logSummary(EligibilityAggregator agg) {
+            // Every skip is named, so included + skipped reconciles against the candidate count. A
+            // category missing from this line makes the cycle summary silently stop adding up.
+            LOG.warn("[BATCH DIAG] Triage complete — {} included (near={}, far={}, bluebell={}, "
+                            + "woodland={}, forced={}), {} skipped (triage={}, stability={}, "
+                            + "error={})",
+                    totalIncluded(), includedNear, includedFar, includedBluebell, includedWoodland,
+                    includedForced, skippedTriage + skippedStability + skippedError,
+                    skippedTriage, skippedStability, skippedError);
+            LOG.info("[BATCH ELIG] {}", agg.formatSummary());
+        }
     }
 
     /**
@@ -863,24 +955,17 @@ public class ForecastTaskCollector {
         // As on the scheduled path, the pre-fetch's calls ride out on the result as a report. A
         // partial pre-fetch followed by everything being triaged out returns no handle, and its
         // rows are not written (accepted loss).
-        List<PrefetchCall> prefetchCalls = new ArrayList<>();
-        int uniqueLocationCount = batchWeatherPrefetcher.countUniqueLocations(candidates);
-        Map<String, WeatherExtractionResult> prefetchedWeather =
-                batchWeatherPrefetcher.prefetchBatchWeather(candidates, prefetchCalls::add);
+        Prefetch prefetch = prefetchWeather(candidates);
+        Map<String, WeatherExtractionResult> prefetchedWeather = prefetch.weather();
         if (prefetchedWeather.isEmpty()) {
             LOG.error("[BATCH] Weather pre-fetch returned zero results — aborting");
-            return RegionFilteredBatchTasks.aborted(new WeatherPrefetchReport(prefetchCalls,
-                    uniqueLocationCount, 0, "0/" + uniqueLocationCount + " locations returned"));
+            return RegionFilteredBatchTasks.aborted(new WeatherPrefetchReport(prefetch.calls(),
+                    prefetch.uniqueLocationCount(), 0,
+                    "0/" + prefetch.uniqueLocationCount() + " locations returned"));
         }
 
-        CloudPointCache cloudCache;
-        try {
-            cloudCache = batchWeatherPrefetcher.prefetchBatchCloudPoints(
-                    candidates, prefetchedWeather, prefetchCalls::add);
-        } catch (Exception e) {
-            LOG.warn("[BATCH] Cloud pre-fetch failed — continuing without: {}", e.getMessage());
-            cloudCache = null;
-        }
+        CloudPointCache cloudCache = prefetchCloudPoints(prefetch, candidates,
+                "[BATCH] Cloud pre-fetch failed — continuing without: {}");
 
         Map<Long, InversionProfile> inversionProfiles = prefetchInversionProfiles(candidates);
 
@@ -950,9 +1035,7 @@ public class ForecastTaskCollector {
             }
         }
 
-        return new RegionFilteredBatchTasks(inland, coastal,
-                new WeatherPrefetchReport(prefetchCalls, uniqueLocationCount,
-                        prefetchedWeather.size(), null));
+        return new RegionFilteredBatchTasks(inland, coastal, prefetch.report());
     }
 
     /**
