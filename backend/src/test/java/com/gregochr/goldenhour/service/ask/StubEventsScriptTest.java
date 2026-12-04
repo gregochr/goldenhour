@@ -1,7 +1,9 @@
 package com.gregochr.goldenhour.service.ask;
 
+import com.gregochr.goldenhour.service.ask.AskTools.ComingUpArgs;
 import com.gregochr.goldenhour.service.ask.AskTools.ComingUpInfo;
 import com.gregochr.goldenhour.service.ask.AskTools.ComingUpResult;
+import com.gregochr.goldenhour.service.ask.AskTools.HotTopicsArgs;
 import com.gregochr.goldenhour.service.ask.AskTools.HotTopicsResult;
 import com.gregochr.goldenhour.service.ask.AskTools.TopicInfo;
 import org.junit.jupiter.api.DisplayName;
@@ -12,12 +14,16 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** Unit tests for {@link StubEventsScript} against a stubbed {@link AskTools}. */
 class StubEventsScriptTest {
+
+    private static final HotTopicsArgs HOT_REQUEST = new HotTopicsArgs(null, AskTools.MAX_EVENTS);
+    private static final ComingUpArgs COMING_REQUEST =
+            new ComingUpArgs(AskSnapshot.MAX_COMING_UP_DAYS, AskTools.MAX_EVENTS);
 
     private final AskTools tools = mock(AskTools.class);
 
@@ -30,20 +36,20 @@ class StubEventsScriptTest {
     }
 
     private void hot(TopicInfo... topics) {
-        when(tools.getHotTopics(any())).thenReturn(new AskToolResult<>(false, "ok",
+        when(tools.getHotTopics(HOT_REQUEST)).thenReturn(new AskToolResult<>(false, "ok",
                 new HotTopicsResult(List.of(topics))));
     }
 
     private void coming(ComingUpInfo... entries) {
-        when(tools.getComingUp(any())).thenReturn(new AskToolResult<>(false, "ok",
+        when(tools.getComingUp(COMING_REQUEST)).thenReturn(new AskToolResult<>(false, "ok",
                 new ComingUpResult(List.of(entries))));
     }
 
     @Test
     @DisplayName("both event tools erroring stops the stub with the hot-topics content")
     void bothToolsErrorFails() {
-        when(tools.getHotTopics(any())).thenReturn(AskToolResult.error("hot down"));
-        when(tools.getComingUp(any())).thenReturn(AskToolResult.error("coming down"));
+        when(tools.getHotTopics(HOT_REQUEST)).thenReturn(AskToolResult.error("hot down"));
+        when(tools.getComingUp(COMING_REQUEST)).thenReturn(AskToolResult.error("coming down"));
 
         assertThatThrownBy(() -> StubEventsScript.eventsAnswer("any events", tools))
                 .isInstanceOf(StubFailure.class)
@@ -53,11 +59,13 @@ class StubEventsScriptTest {
     @Test
     @DisplayName("one tool erroring still answers from the other")
     void oneToolErroringStillAnswers() throws StubFailure {
-        when(tools.getHotTopics(any())).thenReturn(AskToolResult.error("hot down"));
+        when(tools.getHotTopics(HOT_REQUEST)).thenReturn(AskToolResult.error("hot down"));
         coming(entry("METEOR_SHOWER", "Geminids", "Peak night. Dark skies.", "2026-12-14"));
 
         AskAnswerValidator.Raw raw = StubEventsScript.eventsAnswer("any events", tools);
 
+        verify(tools).getHotTopics(HOT_REQUEST);
+        verify(tools).getComingUp(COMING_REQUEST);
         assertThat(raw.summary()).isEqualTo("Coming up in the forecast: Geminids.");
         assertThat(raw.events()).singleElement().satisfies(e -> {
             assertThat(e.date()).isEqualTo(LocalDate.of(2026, 12, 14));
@@ -69,7 +77,7 @@ class StubEventsScriptTest {
     @DisplayName("the other tool erroring leaves the coming-up entries out")
     void comingUpErroringStillAnswersFromTopics() throws StubFailure {
         hot(topic("AURORA", "Aurora tonight", "Kp 6", "2026-10-05"));
-        when(tools.getComingUp(any())).thenReturn(AskToolResult.error("coming down"));
+        when(tools.getComingUp(COMING_REQUEST)).thenReturn(AskToolResult.error("coming down"));
 
         AskAnswerValidator.Raw raw = StubEventsScript.eventsAnswer("any events", tools);
 
