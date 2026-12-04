@@ -22,8 +22,6 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -172,13 +170,6 @@ public class OpenMeteoClient {
     private static final long RATE_LIMIT_BACKOFF_MS = 61_000;
 
     /**
-     * Maximum number of retry attempts for a briefing chunk that fails with a transient error
-     * (timeout, connection reset, 5xx). Rate-limit (429) failures are not retried — they use
-     * the existing inter-chunk backoff instead.
-     */
-    private static final int CHUNK_MAX_RETRIES = 2;
-
-    /**
      * Base backoff in milliseconds before retrying a transiently failed briefing chunk.
      * Doubles on each subsequent attempt: 2 s → 4 s.
      */
@@ -261,7 +252,7 @@ public class OpenMeteoClient {
      * Every sleep in this class goes through here, so unit tests can record the waits instead of
      * sleeping. Production code always sleeps for real.
      */
-    LongConsumer sleeper = OpenMeteoClient::sleepQuietly;
+    LongConsumer sleeper = OpenMeteoChunkRunner::sleepQuietly;
 
     /** Counts every weighted call actually sent, per UTC day. */
     private final OpenMeteoUsage usage;
@@ -274,6 +265,9 @@ public class OpenMeteoClient {
 
     /** The cool-off rules: when one starts, extends and ends. Reads {@link #elapsedClockMs} lazily. */
     private final OpenMeteoCoolOff coolOff = new OpenMeteoCoolOff(() -> elapsedClockMs.getAsLong());
+
+    /** The resilient chunk loop of the briefing and air-quality batches; reads the seam fields per run. */
+    private final OpenMeteoChunkRunner chunkRunner = new OpenMeteoChunkRunner(coolOff, this::chunkPacing);
 
     @Autowired(required = false)
     private RateLimiterRegistry rateLimiterRegistry;
@@ -589,7 +583,7 @@ public class OpenMeteoClient {
     @CircuitBreaker(name = "open-meteo-briefing")
     @RateLimiter(name = "open-meteo")
     public List<OpenMeteoForecastResponse> fetchForecastBriefingBatch(List<double[]> coords) {
-        return fetchForecastBriefingBatchBody(coords, NO_SINK);
+        return fetchForecastBriefingBatchBody(coords, OpenMeteoChunkRunner.NO_SINK);
     }
 
     /**
@@ -611,185 +605,9 @@ public class OpenMeteoClient {
 
     private List<OpenMeteoForecastResponse> fetchForecastBriefingBatchBody(List<double[]> coords,
             Consumer<PrefetchCall> sink) {
-        if (coords.isEmpty()) {
-            return new ArrayList<>();
-        }
-        if (coords.size() <= BATCH_COORD_LIMIT) {
-            long startMs = System.currentTimeMillis();
-            LocalDateTime calledAt = LocalDateTime.now(ZoneOffset.UTC);
-            int[] retries = {0};
-            try {
-                List<OpenMeteoForecastResponse> single =
-                        fetchBriefingChunkWithRetry(coords, 1, 1, retries);
-                recordChunk(sink, ServiceName.OPEN_METEO_FORECAST, "forecast", 1, 1, coords.size(),
-                        countNonNull(single), calledAt, startMs, retries[0] + 1, null);
-                return single;
-            } catch (RuntimeException e) {
-                recordChunk(sink, ServiceName.OPEN_METEO_FORECAST, "forecast", 1, 1, coords.size(),
-                        0, calledAt, startMs, retries[0] + 1, e);
-                throw e;
-            }
-        }
-
-        int totalChunks = (int) Math.ceil((double) coords.size() / BATCH_COORD_LIMIT);
-        int succeededChunks = 0;
-        int failedChunks = 0;
-        int totalRetries = 0;
-        boolean hitRateLimit = false;
-
-        // Pre-fill with nulls — failed chunk positions remain null
-        List<OpenMeteoForecastResponse> results =
-                new ArrayList<>(Collections.nCopies(coords.size(), null));
-
-        for (int i = 0; i < coords.size(); i += BATCH_COORD_LIMIT) {
-            int chunkIndex = i / BATCH_COORD_LIMIT + 1;
-
-            if (i > 0) {
-                long delay = hitRateLimit ? rateLimitBackoffMs : interChunkDelayMs;
-                sleeper.accept(delay);
-            }
-
-            int end = Math.min(i + BATCH_COORD_LIMIT, coords.size());
-            List<double[]> chunk = coords.subList(i, end);
-            int[] retries = {0};
-            long chunkStartMs = System.currentTimeMillis();
-            LocalDateTime chunkCalledAt = LocalDateTime.now(ZoneOffset.UTC);
-            try {
-                List<OpenMeteoForecastResponse> chunkResults =
-                        fetchBriefingChunkWithRetry(chunk, chunkIndex, totalChunks, retries);
-                for (int j = 0; j < chunkResults.size(); j++) {
-                    results.set(i + j, chunkResults.get(j));
-                }
-                succeededChunks++;
-                totalRetries += retries[0];
-                hitRateLimit = false;
-                recordChunk(sink, ServiceName.OPEN_METEO_FORECAST, "forecast", chunkIndex, totalChunks,
-                        chunk.size(), countNonNull(chunkResults), chunkCalledAt, chunkStartMs,
-                        retries[0] + 1, null);
-            } catch (Exception e) {
-                failedChunks++;
-                recordChunk(sink, ServiceName.OPEN_METEO_FORECAST, "forecast", chunkIndex, totalChunks,
-                        chunk.size(), 0, chunkCalledAt, chunkStartMs, retries[0] + 1, e);
-                String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                LOG.warn("Open-Meteo briefing batch chunk {}/{} failed ({} coords): {}",
-                        chunkIndex, totalChunks, chunk.size(), reason);
-                if (coolOff.stopForCoolOff("briefing batch", totalChunks - chunkIndex)) {
-                    break;
-                }
-                if (reason.contains("429")) {
-                    hitRateLimit = true;
-                    LOG.warn("Rate limit detected — applying {}s backoff before next chunk",
-                            rateLimitBackoffMs / 1000);
-                }
-                // Null entries remain for this chunk's positions
-            }
-        }
-
-        long populated = results.stream().filter(r -> r != null).count();
-        LOG.info("Open-Meteo briefing batch: {}/{} chunks succeeded ({} retries used), "
-                        + "{}/{} responses populated",
-                succeededChunks, totalChunks, totalRetries, populated, coords.size());
-
-        return results;
-    }
-
-    /**
-     * Attempts to fetch a single briefing chunk, retrying up to {@value #CHUNK_MAX_RETRIES}
-     * times on transient failures (timeouts, connection errors, 5xx).
-     *
-     * <p>Rate-limit (429) and non-transient errors are re-thrown immediately for the caller
-     * to handle.
-     *
-     * @param chunk        coordinate pairs for this chunk
-     * @param chunkIndex   1-based chunk index (for logging)
-     * @param totalChunks  total number of chunks in the batch (for logging)
-     * @param retryCounter single-element array; incremented on each retry attempt
-     * @return parsed forecast responses for the chunk
-     */
-    private List<OpenMeteoForecastResponse> fetchBriefingChunkWithRetry(
-            List<double[]> chunk, int chunkIndex, int totalChunks, int[] retryCounter) {
-
-        Exception lastFailure = null;
-        for (int attempt = 0; attempt <= CHUNK_MAX_RETRIES; attempt++) {
-            try {
-                List<OpenMeteoForecastResponse> result =
-                        fetchForecastChunk(chunk, FORECAST_PARAMS, forecastRestClient);
-                if (attempt > 0) {
-                    LOG.info("Open-Meteo chunk {}/{} succeeded on retry attempt {}",
-                            chunkIndex, totalChunks, attempt + 1);
-                }
-                return result;
-            } catch (Exception e) {
-                lastFailure = e;
-                String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-
-                // Cooling off — never retry into a refusal
-                if (e instanceof OpenMeteoCoolOffException) {
-                    throw e;
-                }
-
-                // 429 — propagate immediately; caller handles rate-limit backoff
-                if (reason.contains("429")) {
-                    throw e;
-                }
-
-                // Non-transient — no point retrying
-                if (!OpenMeteoFailures.isTransientFailure(e)) {
-                    throw e;
-                }
-
-                // Last attempt exhausted
-                if (attempt == CHUNK_MAX_RETRIES) {
-                    coolOff.noteExhaustedTimeout(e);
-                    break;
-                }
-
-                // A cool-off started meanwhile (another thread's refusal): stop retrying
-                if (coolOff.coolOffInForce()) {
-                    throw e;
-                }
-
-                retryCounter[0]++;
-                long backoffMs = retryBackoffMs(e, attempt); // 2s, 4s; 30s, 60s after a timeout
-                LOG.warn("Open-Meteo chunk {}/{} attempt {} failed ({}) — retrying in {}ms",
-                        chunkIndex, totalChunks, attempt + 1, reason, backoffMs);
-                sleeper.accept(backoffMs);
-            }
-        }
-        throw new RuntimeException(
-                "Chunk " + chunkIndex + "/" + totalChunks + " failed after "
-                + (CHUNK_MAX_RETRIES + 1) + " attempts", lastFailure);
-    }
-
-    /** Sink used by the one-argument batch methods, which record nothing. */
-    private static final Consumer<PrefetchCall> NO_SINK = call -> { };
-
-    private static int countNonNull(List<?> list) {
-        return list == null ? 0 : (int) list.stream().filter(r -> r != null).count();
-    }
-
-    /**
-     * Reports one chunk of a batch pre-fetch to the sink. Never throws: a faulty sink must not
-     * change what the fetch returns or throws.
-     */
-    private void recordChunk(Consumer<PrefetchCall> sink, ServiceName service, String kind,
-            int chunkIndex, int totalChunks, int requested, int returned, LocalDateTime calledAt,
-            long startMs, int attempts, Exception failure) {
-        try {
-            String label = "batch-prefetch " + kind + " chunk " + chunkIndex + "/" + totalChunks;
-            long durationMs = System.currentTimeMillis() - startMs;
-            if (failure == null) {
-                sink.accept(new PrefetchCall(service, label, requested, returned, calledAt,
-                        durationMs, 200, true, null, attempts));
-            } else {
-                String message = failure.getMessage() != null ? failure.getMessage()
-                        : failure.getClass().getSimpleName();
-                sink.accept(new PrefetchCall(service, label, requested, 0, calledAt, durationMs,
-                        OpenMeteoFailures.chunkStatusCode(failure, message), false, message, attempts));
-            }
-        } catch (RuntimeException sinkFailure) {
-            LOG.warn("Open-Meteo pre-fetch call could not be recorded: {}", sinkFailure.getMessage());
-        }
+        return chunkRunner.run(new OpenMeteoChunkRunner.Spec<>(ServiceName.OPEN_METEO_FORECAST,
+                "forecast", "briefing batch", "chunk", "Chunk",
+                chunk -> fetchForecastChunk(chunk, FORECAST_PARAMS, forecastRestClient)), coords, sink);
     }
 
     /**
@@ -834,7 +652,7 @@ public class OpenMeteoClient {
     @CircuitBreaker(name = "open-meteo-briefing")
     @RateLimiter(name = "open-meteo")
     public List<OpenMeteoAirQualityResponse> fetchAirQualityBatchResilient(List<double[]> coords) {
-        return fetchAirQualityBatchResilientBody(coords, NO_SINK);
+        return fetchAirQualityBatchResilientBody(coords, OpenMeteoChunkRunner.NO_SINK);
     }
 
     /**
@@ -855,136 +673,9 @@ public class OpenMeteoClient {
 
     private List<OpenMeteoAirQualityResponse> fetchAirQualityBatchResilientBody(
             List<double[]> coords, Consumer<PrefetchCall> sink) {
-        if (coords.isEmpty()) {
-            return new ArrayList<>();
-        }
-        if (coords.size() <= BATCH_COORD_LIMIT) {
-            long startMs = System.currentTimeMillis();
-            LocalDateTime calledAt = LocalDateTime.now(ZoneOffset.UTC);
-            int[] retries = {0};
-            try {
-                List<OpenMeteoAirQualityResponse> single =
-                        fetchAirQualityChunkWithRetry(coords, 1, 1, retries);
-                recordChunk(sink, ServiceName.OPEN_METEO_AIR_QUALITY, "air-quality", 1, 1,
-                        coords.size(), countNonNull(single), calledAt, startMs, retries[0] + 1, null);
-                return single;
-            } catch (RuntimeException e) {
-                recordChunk(sink, ServiceName.OPEN_METEO_AIR_QUALITY, "air-quality", 1, 1,
-                        coords.size(), 0, calledAt, startMs, retries[0] + 1, e);
-                throw e;
-            }
-        }
-
-        int totalChunks = (int) Math.ceil((double) coords.size() / BATCH_COORD_LIMIT);
-        int succeededChunks = 0;
-        int failedChunks = 0;
-        int totalRetries = 0;
-        boolean hitRateLimit = false;
-
-        List<OpenMeteoAirQualityResponse> results =
-                new ArrayList<>(Collections.nCopies(coords.size(), null));
-
-        for (int i = 0; i < coords.size(); i += BATCH_COORD_LIMIT) {
-            int chunkIndex = i / BATCH_COORD_LIMIT + 1;
-
-            if (i > 0) {
-                long delay = hitRateLimit ? rateLimitBackoffMs : interChunkDelayMs;
-                sleeper.accept(delay);
-            }
-
-            int end = Math.min(i + BATCH_COORD_LIMIT, coords.size());
-            List<double[]> chunk = coords.subList(i, end);
-            int[] retries = {0};
-            long chunkStartMs = System.currentTimeMillis();
-            LocalDateTime chunkCalledAt = LocalDateTime.now(ZoneOffset.UTC);
-            try {
-                List<OpenMeteoAirQualityResponse> chunkResults =
-                        fetchAirQualityChunkWithRetry(chunk, chunkIndex, totalChunks, retries);
-                for (int j = 0; j < chunkResults.size(); j++) {
-                    results.set(i + j, chunkResults.get(j));
-                }
-                succeededChunks++;
-                totalRetries += retries[0];
-                hitRateLimit = false;
-                recordChunk(sink, ServiceName.OPEN_METEO_AIR_QUALITY, "air-quality", chunkIndex,
-                        totalChunks, chunk.size(), countNonNull(chunkResults), chunkCalledAt,
-                        chunkStartMs, retries[0] + 1, null);
-            } catch (Exception e) {
-                failedChunks++;
-                recordChunk(sink, ServiceName.OPEN_METEO_AIR_QUALITY, "air-quality", chunkIndex,
-                        totalChunks, chunk.size(), 0, chunkCalledAt, chunkStartMs, retries[0] + 1, e);
-                String reason = e.getMessage() != null ? e.getMessage()
-                        : e.getClass().getSimpleName();
-                LOG.warn("Open-Meteo air quality batch chunk {}/{} failed ({} coords): {}",
-                        chunkIndex, totalChunks, chunk.size(), reason);
-                if (coolOff.stopForCoolOff("air quality batch", totalChunks - chunkIndex)) {
-                    break;
-                }
-                if (reason.contains("429")) {
-                    hitRateLimit = true;
-                    LOG.warn("Rate limit detected — applying {}s backoff before next chunk",
-                            rateLimitBackoffMs / 1000);
-                }
-            }
-        }
-
-        long populated = results.stream().filter(r -> r != null).count();
-        LOG.info("Open-Meteo air quality batch: {}/{} chunks succeeded ({} retries used), "
-                        + "{}/{} responses populated",
-                succeededChunks, totalChunks, totalRetries, populated, coords.size());
-
-        return results;
-    }
-
-    /**
-     * Attempts to fetch a single air quality chunk, retrying up to
-     * {@value #CHUNK_MAX_RETRIES} times on transient failures.
-     */
-    private List<OpenMeteoAirQualityResponse> fetchAirQualityChunkWithRetry(
-            List<double[]> chunk, int chunkIndex, int totalChunks, int[] retryCounter) {
-
-        Exception lastFailure = null;
-        for (int attempt = 0; attempt <= CHUNK_MAX_RETRIES; attempt++) {
-            try {
-                List<OpenMeteoAirQualityResponse> result = fetchAirQualityChunk(chunk);
-                if (attempt > 0) {
-                    LOG.info("Open-Meteo air quality chunk {}/{} succeeded on retry attempt {}",
-                            chunkIndex, totalChunks, attempt + 1);
-                }
-                return result;
-            } catch (Exception e) {
-                lastFailure = e;
-                String reason = e.getMessage() != null ? e.getMessage()
-                        : e.getClass().getSimpleName();
-
-                if (e instanceof OpenMeteoCoolOffException) {
-                    throw e;
-                }
-                if (reason.contains("429")) {
-                    throw e;
-                }
-                if (!OpenMeteoFailures.isTransientFailure(e)) {
-                    throw e;
-                }
-                if (attempt == CHUNK_MAX_RETRIES) {
-                    coolOff.noteExhaustedTimeout(e);
-                    break;
-                }
-                if (coolOff.coolOffInForce()) {
-                    throw e;
-                }
-
-                retryCounter[0]++;
-                long backoffMs = retryBackoffMs(e, attempt);
-                LOG.warn("Open-Meteo air quality chunk {}/{} attempt {} failed ({}) "
-                                + "— retrying in {}ms",
-                        chunkIndex, totalChunks, attempt + 1, reason, backoffMs);
-                sleeper.accept(backoffMs);
-            }
-        }
-        throw new RuntimeException(
-                "Air quality chunk " + chunkIndex + "/" + totalChunks + " failed after "
-                + (CHUNK_MAX_RETRIES + 1) + " attempts", lastFailure);
+        return chunkRunner.run(new OpenMeteoChunkRunner.Spec<>(ServiceName.OPEN_METEO_AIR_QUALITY,
+                "air-quality", "air quality batch", "air quality chunk", "Air quality chunk",
+                this::fetchAirQualityChunk), coords, sink);
     }
 
     private List<OpenMeteoAirQualityResponse> fetchAirQualityChunk(List<double[]> coords) {
@@ -1216,23 +907,10 @@ public class OpenMeteoClient {
         return Optional.ofNullable(coolOff.activeCoolOff());
     }
 
-    /** Wait before retry number {@code attempt + 1}: 2 s, 4 s; 30 s, 60 s after a timeout. */
-    private long retryBackoffMs(Exception failure, int attempt) {
-        long base = OpenMeteoFailures.isTimeout(failure) ? timeoutRetryBackoffMs : chunkRetryBackoffMs;
-        return base * (1L << attempt);
-    }
-
-    /**
-     * Sleeps for the given number of milliseconds, swallowing {@code InterruptedException}.
-     * Used to add a small pause between batch chunks so we do not burst Open-Meteo with many
-     * back-to-back requests within a single decorated method call.
-     */
-    private static void sleepQuietly(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-        }
+    /** The client's current waits, read from the overridable seam fields at the start of each run. */
+    private OpenMeteoChunkRunner.Pacing chunkPacing() {
+        return new OpenMeteoChunkRunner.Pacing(interChunkDelayMs, rateLimitBackoffMs, chunkRetryBackoffMs,
+                timeoutRetryBackoffMs, sleeper);
     }
 
     /**
