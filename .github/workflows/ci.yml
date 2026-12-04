@@ -205,14 +205,23 @@ jobs:
 
       # The budget's SUM may never rise (section 2.3). The per-file check above cannot stop a PR that re-baselines
       # the whole file, so this compares the sum with the base branch's copy. A base without the file (the PR that
-      # adds it) passes. Pull requests only: a push to main has no base. Failure mode: someone ran `write` after
-      # editing the JSON up by hand, or added debt and raised a row; fix the code instead.
+      # adds it) passes, but only when the base commit verifiably has no such file: `git cat-file -e` decides that,
+      # so a failed fetch or a mistyped ref fails the step (set -e) instead of looking like a first PR. Pull
+      # requests only: a push to main has no base. Failure mode: someone edited the JSON upward by hand, or added
+      # debt and raised a row; fix the code instead.
       - name: Metrics budget never rises
         if: needs.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
         run: |
+          set -euo pipefail
           git fetch --no-tags origin "${{ github.base_ref }}"
-          git show "origin/${{ github.base_ref }}:backend/checkstyle-metrics-budget.json" > /tmp/base-budget.json 2>/dev/null || :
-          python3 -I scripts/quality/ratchet_sum.py --base /tmp/base-budget.json --head backend/checkstyle-metrics-budget.json
+          BASE_FILE=/nonexistent
+          if git cat-file -e "origin/${{ github.base_ref }}:backend/checkstyle-metrics-budget.json" 2>/dev/null; then
+            BASE_FILE="$RUNNER_TEMP/base-budget.json"
+            git show "origin/${{ github.base_ref }}:backend/checkstyle-metrics-budget.json" > "$BASE_FILE"
+          else
+            echo "base has no budget file (first PR)"
+          fi
+          python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head backend/checkstyle-metrics-budget.json
 
       # NOTE: there is deliberately NO separate FindSecBugs step here.
       # `clean verify` above already runs the identical security analysis: backend/pom.xml

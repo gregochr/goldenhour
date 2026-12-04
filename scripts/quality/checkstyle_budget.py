@@ -43,10 +43,18 @@ def check_name(source):
     return simple[:-len("Check")] if simple.endswith("Check") else simple
 
 
+class BudgetError(Exception):
+    """A result or budget file that cannot be read or has the wrong shape."""
+
+
 def read_result(path):
     """Counts from a Checkstyle XML report as {file: {check: n}}."""
     counts = collections.defaultdict(lambda: collections.defaultdict(int))
-    for node in ET.parse(path).getroot().iter("file"):
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise BudgetError(f"cannot read the Checkstyle result {path}: {exc}") from exc
+    for node in root.iter("file"):
         key = file_key(node.get("name", ""))
         for error in node.iter("error"):
             counts[key][check_name(error.get("source"))] += 1
@@ -57,8 +65,18 @@ def read_budget(path):
     """The budget, or an empty one when the file does not exist (so a first run fails loudly)."""
     if not os.path.exists(path):
         return {}
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise BudgetError(f"cannot read the budget {path}: {exc}") from exc
+    valid = isinstance(data, dict) and all(
+        isinstance(checks, dict)
+        and all(isinstance(rule, str) and type(n) is int and n >= 0 for rule, n in checks.items())
+        for checks in data.values())
+    if not valid:
+        raise BudgetError(f"the budget {path} must be {{file: {{check: non-negative integer}}}}")
+    return data
 
 
 def total(counts):
@@ -106,7 +124,11 @@ def main(argv):
     parser.add_argument("--result", default=DEFAULT_RESULT)
     parser.add_argument("--budget", default=DEFAULT_BUDGET)
     args = parser.parse_args(argv)
-    result, budget = read_result(args.result), read_budget(args.budget)
+    try:
+        result, budget = read_result(args.result), read_budget(args.budget)
+    except BudgetError as exc:
+        print(exc)
+        return 2
     return check(result, budget) if args.mode == "check" else write(result, budget, args.budget)
 
 

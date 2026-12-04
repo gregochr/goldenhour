@@ -74,4 +74,28 @@ echo "-- missing head"
 ratchet "$WORK/budget-base.json" "$WORK/never-created.json"
 assert_eq "missing head fails" "1" "$RC"
 
+# ── non-integer counts are rejected, not summed as zero ──────────────────────────────────────────────────────
+echo "-- malformed files"
+put float.json '{"a.java": {"FileLength": 3.0}}'
+ratchet "$WORK/budget-base.json" "$WORK/float.json"
+assert_eq "float count exits 2" "2" "$RC"
+put bool.json '{"a.java": {"FileLength": true}}'
+ratchet "$WORK/budget-base.json" "$WORK/bool.json"
+assert_eq "bool count exits 2" "2" "$RC"
+put string.json '{"a.java": {"FileLength": "3"}}'
+ratchet "$WORK/budget-base.json" "$WORK/string.json"
+assert_eq "string count exits 2" "2" "$RC"
+put eslint-float.json '{"src/A.js": {"complexity": {"count": 1.5}}}'
+ratchet "$WORK/budget-base.json" "$WORK/eslint-float.json"
+assert_eq "float suppression count exits 2" "2" "$RC"
+put list.json '[1, 2]'
+ratchet "$WORK/budget-base.json" "$WORK/list.json"
+assert_eq "top-level list exits 2" "2" "$RC"
+ratchet "$WORK/float.json" "$WORK/budget-base.json"
+assert_eq "a malformed base exits 2" "2" "$RC"
+put bad.json '{not json'
+ratchet "$WORK/budget-base.json" "$WORK/bad.json"
+assert_eq "invalid JSON exits 2" "2" "$RC"
+assert_not_contains "no traceback" "$OUT" "Traceback"
+
 finish_tests

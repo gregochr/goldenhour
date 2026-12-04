@@ -17,17 +17,22 @@ import os
 import sys
 
 
+def is_count(value):
+    """A non-negative integer that is not a bool (True and 3.0 must not pass as counts)."""
+    return type(value) is int and value >= 0
+
+
 def leaf_sum(node):
-    """Sum a leaf: an int, a {"count": n} object, or a mapping of either."""
-    if isinstance(node, bool):
-        return 0
-    if isinstance(node, int):
+    """Sum a leaf: an int, a {"count": n} object, or a mapping of either. Anything else raises ValueError."""
+    if is_count(node):
         return node
     if isinstance(node, dict):
-        if isinstance(node.get("count"), int):
+        if "count" in node:
+            if not is_count(node["count"]):
+                raise ValueError(f"count must be a non-negative integer, got {node['count']!r}")
             return node["count"]
         return sum(leaf_sum(child) for child in node.values())
-    return 0
+    raise ValueError(f"expected a count or an object, got {node!r}")
 
 
 def file_sum(path):
@@ -35,7 +40,10 @@ def file_sum(path):
     if not os.path.isfile(path) or os.path.getsize(path) == 0:
         return None
     with open(path, encoding="utf-8") as handle:
-        return leaf_sum(json.load(handle))
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise ValueError("the top level must be an object")
+    return leaf_sum(data)
 
 
 def main(argv):
@@ -44,11 +52,14 @@ def main(argv):
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)
     args = parser.parse_args(argv)
-    head = file_sum(args.head)
+    try:
+        head, base = file_sum(args.head), file_sum(args.base)
+    except (OSError, ValueError) as exc:
+        print(f"cannot sum the budget files: {exc}")
+        return 2
     if head is None:
         print(f"head file {args.head} is missing or empty")
         return 1
-    base = file_sum(args.base)
     if base is None:
         print(f"no base file at {args.base} (first PR): head={head}")
         return 0

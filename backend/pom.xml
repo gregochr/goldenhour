@@ -535,7 +535,13 @@
                          - cacheFile: must differ from the hard gate's, or the two runs poison each other;
                          - includeTestSourceDirectory=false: the budget covers src/main only.
                          -Dcheckstyle.* properties do NOT override explicit pom values, so a local run is
-                         `./mvnw checkstyle:check@metrics`. -->
+                         `./mvnw checkstyle:check@metrics`.
+                         backend/Dockerfile must COPY both checkstyle-metrics.xml and
+                         checkstyle-metrics-suppressions.xml, as CLAUDE.md's Code Standards says for the hard
+                         gate's suppressions, or `mvn package` inside the image fails on this execution.
+                         Both executions also write target/checkstyle-checker.xml and
+                         target/checkstyle-suppressions.xml, so after `validate` those two files hold the
+                         METRICS config, not the hard gate's. -->
                     <execution>
                         <id>metrics</id>
                         <phase>validate</phase>

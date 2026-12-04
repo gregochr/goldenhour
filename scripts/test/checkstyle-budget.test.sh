@@ -116,6 +116,30 @@ echo "-- write creates a missing budget"
 assert_eq "exits 0" "0" "$RC"
 assert_file_has "has the rows" "$WORK/created.json" '"FileLength": 1'
 
+# ── malformed budgets and unreadable inputs are rejected, not summed ─────────────────────────────────────────
+echo "-- malformed budgets"
+write_budget float.json '{"com/x/Foo.java": {"MethodLength": 3.0}}'
+run_script check "$WORK/result.xml" "$WORK/float.json"
+assert_eq "float count exits 2" "2" "$RC"
+write_budget bool.json '{"com/x/Foo.java": {"MethodLength": true}}'
+run_script check "$WORK/result.xml" "$WORK/bool.json"
+assert_eq "bool count exits 2" "2" "$RC"
+write_budget string.json '{"com/x/Foo.java": {"MethodLength": "3"}}'
+run_script check "$WORK/result.xml" "$WORK/string.json"
+assert_eq "string count exits 2" "2" "$RC"
+write_budget list.json '[1, 2]'
+run_script check "$WORK/result.xml" "$WORK/list.json"
+assert_eq "non-object budget exits 2" "2" "$RC"
+write_budget bad.json '{not json'
+run_script check "$WORK/result.xml" "$WORK/bad.json"
+assert_eq "invalid JSON exits 2" "2" "$RC"
+assert_contains "one line" "$OUT" "cannot read the budget"
+assert_not_contains "no traceback" "$OUT" "Traceback"
+run_script check "$WORK/missing-result.xml" "$WORK/equal.json"
+assert_eq "missing result exits 2" "2" "$RC"
+run_script check "$WORK/result.xml" "$WORK"
+assert_eq "a directory as the budget exits 2" "2" "$RC"
+
 # ── the committed budget is well-formed ──────────────────────────────────────────────────────────────────────
 echo "-- the committed budget"
 python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); assert all(isinstance(n,int) and n>0 for c in d.values() for n in c.values())" \
