@@ -1,6 +1,6 @@
 # Whole-codebase cleanup: measure, gate, decompose
 
-**Status: Phase 1 and 1b landed (#2063, #2064, #2065, #2069); 2a and 4b (2–4) in PR (2026-12-04).** Written against `main` at `026807ea`.
+**Status: Phases 1, 1b, 2a–2f-5, 4a, 4b, 4d and 4e (A) landed; 2f-6, 4e (B) and Phase 5 in progress (2026-12-04).** Written against `main` at `026807ea`.
 
 Owner goal (2026-12-04): "really clean up the whole code base". The owner strives for really good clean code; growth in
 Ask PhotoCast is accepted as a new feature's growth, the rest is debt to pay down.
@@ -45,6 +45,14 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 | 5 (1) | `test/stryker-shards-10-and-4` | #2093 | 2026-12-04 | Stryker shards 10 and 4: 8 and 31 survivors killed with direct util tests (`windowFirstRows`, `weekBest`, `windowFirstStrip`, `windowFirstTopics`; `locationAdmin`, `locationEdit`, `locationSheet`, `jobRunPanel`, `leaveBy`); 58 listed as equivalent. Projected 95.65 → 96.85 (floor 96) and 96.51 → 98.10 (floor 97). Module-level tables are only killable by a test that loads the module inside the test (`vi.resetModules()` + `await import`): `ignoreStatic` activates mutants in `beforeAll`, after a static import has run. |
 | 5 (2) | `test/stryker-shards-1-and-5` | #2096 | 2026-12-04 | Stryker shards 1 and 5: 47 and 43 survivors killed with direct util tests (askConversation, auroraRamp, askModel, bigSeas, auroraBannerScores, areaFind, askTypeahead, askNights, askPeek, auroraChipLevel, askMapContext, bigSeasChips; mapMotion, mapCallout, mapDoor, mapEvents, mapLanding, mapLabels, mapChunk, mapDates, mapListReason); the 140 left in those files are listed as equivalent. Projected 94.24 → 96.79 (floor 96) and 93.70 → 95.43 (floor 95). |
 
+| 2f-2 | `refactor/mapview-2f-2-bottom-left-chrome` | #2099 | 2026-12-04 | The viewline offer chip, `MapLegendPanel`, the desktop four-day `MapTopicStrip`, `TideUpsellPopover` and `MapTideStrip` (with `tideStripCollapsed` and `topicStripOpen`) into `components/map/MapBottomLeftChrome.jsx`. |
+| 4d (A) | `refactor/openmeteo-cool-off-tracker` | #2100 | 2026-12-04 | §5.1 PR A: `OpenMeteoCoolOff` (cool-off state and decisions) and `OpenMeteoFailures` (static failure classification) out of `OpenMeteoClient`. |
+| 5 (3) | `test/stryker-shards-6-and-7` | #2101 | 2026-12-04 | Stryker shards 6 and 7: 54 and 62 survivors killed (fresh-load suites for the module tables, edge cases in the map and plan utils). Projected 94.39 → ~96.54 and 93.41 → ~96.08 (floors 96; shard 7's margin is thin). |
+| 4d (B) | `refactor/openmeteo-chunk-runner` | #2102 | 2026-12-04 | §5.1 PR B: `OpenMeteoChunkRunner`, one resilient chunk loop, replaces the briefing and air-quality copies; log and exception text per copy kept exactly. |
+| 2f-3 | `refactor/mapview-2f-3-top-right-chrome` | #2103 | 2026-12-04 | Desktop top-right chrome (region jump, List button, colour key, filters) into `components/map/MapTopRightChrome.jsx`; the phone hosts stay in MapView. |
+| 2f-4 | `refactor/mapview-2f-4-drilldown` | #2104 | 2026-12-04 | The region and window drilldown panels into `components/map/MapDrilldown.jsx` (`RegionLevel`, `WindowLevel`, `buildRegionPanelSlots`). |
+| 2f-5 | `refactor/mapview-2f-5-top-left-chrome` | #2106 | 2026-12-04 | Top-left chrome and the window-control host (portal or inline) into `components/map/MapTopLeftChrome.jsx`. MapView 7,597 lines. |
+| 4e (A) | `refactor/forecast-task-collector-scheduled-pass-file` | #2105 | 2026-12-04 | ForecastTaskCollector 1,420 → 596 lines: the scheduled pass into `ScheduledBatchPass` with `ScheduledPassDeps`, `CandidateLane`, `ScheduledTaskFactory`, `LiveRatings`, `TriageCounters`, `EligibilityAggregator`, `BatchTriageSupport`. Move-only, budget held at 418 (fan-out still 44; PR B removes the rows). |
 ---
 
 ## 1. Baseline (main `026807ea`, 2026-12-04)
@@ -398,6 +406,20 @@ The pressure-level, inversion and snow loops (L437–580) are deferred: they rem
   against the base branch), and the jscpd ceiling is lowered, never raised.
 - When a rule's suppressions reach zero, tighten the threshold one step (`complexity` 15 → 12 → 10;
   `max-lines-per-function` 80 → 60; `MethodLength` 60 → 40) and start again.
+- **The tightening PR is the one PR that raises a sum, on purpose.** A stricter limit turns code that passed into new
+  suppressions (frontend) or budget entries (backend). So each tightening is its own PR: it changes one rule's
+  threshold, regenerates that rule's baseline (`eslint --suppress-rule <rule>`; `checkstyle_budget.py write`), changes
+  no source, and states in its title and body that the sum rises by N for that one rule. It needs the owner's approval
+  before merge, because the §2.3 step fails it by design; the next PR is compared against the new base and the sum only
+  falls again. A tightening never rides with a code change.
+- **One further step for each rule the list above does not name**, taken only when that rule reaches zero (values on
+  `main` at 2026-12-04, from `frontend/eslint.config.js` and `backend/checkstyle-metrics.xml`): `max-depth` 4 → 3,
+  `max-params` 5 → 4, `max-statements` 40 → 30, `max-lines` 500 → 400; `CyclomaticComplexity` 12 → 10,
+  `NPathComplexity` 200 → 150, `ClassFanOutComplexity` 25 → 20, `ParameterNumber` 7 → 5, `FileLength` 500 → 400.
+- **Where tightening stops.** One step per rule after the programme is done, then stop and judge by evidence before
+  any second step: regressions caught in CI against escapes to production, how often parallel PRs conflict, and how
+  long changes in the cleaned areas take to land. Past a point, smaller functions make logic harder to follow, not
+  easier; a second step needs that evidence, written into this section.
 - Re-run `scripts/quality/hotspots.py` at each release and append the top five to this plan's log.
 - Programme done when: no frontend file over 1,500 physical lines, no backend class over 1,000, both mutation workflows
   green with their floors, and the top eight of §1.2 each below their own §1.3 thresholds.
