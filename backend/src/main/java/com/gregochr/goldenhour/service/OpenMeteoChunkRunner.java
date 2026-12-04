@@ -206,8 +206,7 @@ final class OpenMeteoChunkRunner {
      */
     private <T> List<T> fetchWithRetry(Spec<T> spec, List<double[]> chunk, int chunkIndex,
             int totalChunks, int[] retryCounter, Pacing p) {
-        Exception lastFailure = null;
-        for (int attempt = 0; attempt <= CHUNK_MAX_RETRIES; attempt++) {
+        for (int attempt = 0; ; attempt++) {
             try {
                 List<T> result = spec.fetch().apply(chunk);
                 if (attempt > 0) {
@@ -216,13 +215,14 @@ final class OpenMeteoChunkRunner {
                 }
                 return result;
             } catch (Exception e) {
-                lastFailure = e;
                 if (isNotRetryable(e)) {
                     throw e;
                 }
                 if (attempt == CHUNK_MAX_RETRIES) {
                     coolOff.noteExhaustedTimeout(e);
-                    break;
+                    throw new RuntimeException(
+                            spec.exhaustedPrefix() + " " + chunkIndex + "/" + totalChunks + " failed after "
+                            + (CHUNK_MAX_RETRIES + 1) + " attempts", e);
                 }
                 // A cool-off started meanwhile (another thread's refusal): stop retrying
                 if (coolOff.coolOffInForce()) {
@@ -235,9 +235,6 @@ final class OpenMeteoChunkRunner {
                 p.sleeper().accept(backoffMs);
             }
         }
-        throw new RuntimeException(
-                spec.exhaustedPrefix() + " " + chunkIndex + "/" + totalChunks + " failed after "
-                + (CHUNK_MAX_RETRIES + 1) + " attempts", lastFailure);
     }
 
     /**
