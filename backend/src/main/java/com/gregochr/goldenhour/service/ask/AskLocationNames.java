@@ -10,7 +10,7 @@ import java.util.Map;
  * per conversation: {@link #memoised} is what a conversation hands to both readers.
  */
 @FunctionalInterface
-interface AskLocationNames {
+public interface AskLocationNames {
 
     /** Knows no places: every dropped pick reads as {@code a place no longer listed}. */
     AskLocationNames NONE = Map::of;
