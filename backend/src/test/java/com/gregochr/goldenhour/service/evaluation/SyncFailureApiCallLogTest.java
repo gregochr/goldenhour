@@ -13,7 +13,10 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.SpaceWeatherData;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
@@ -195,10 +198,10 @@ class SyncFailureApiCallLogTest {
         assertThat(result).isInstanceOf(EvaluationResult.Errored.class);
         verify(jobRunService).logAnthropicApiCall(
                 eq(JOB_RUN_ID), duration.capture(), eq(401),
-                eq("invalid x-api-key"), eq(false), eq("invalid x-api-key"),
-                eq(EvaluationModel.HAIKU), eq(TokenUsage.EMPTY),
-                eq(false),
-                eq(null), eq(null), eq("anthropic_401"), eq(null));
+                eq("invalid x-api-key"),
+                eq(new CallOutcome(false, "invalid x-api-key", "anthropic_401")),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, TokenUsage.EMPTY)),
+                eq(TargetEvent.NONE));
     }
 
     @Test
@@ -213,10 +216,10 @@ class SyncFailureApiCallLogTest {
 
         verify(jobRunService).logAnthropicApiCall(
                 eq(JOB_RUN_ID), duration.capture(), eq(null),
-                eq("timed out"), eq(false), eq("timed out"),
-                eq(EvaluationModel.HAIKU), eq(TokenUsage.EMPTY),
-                eq(false),
-                eq(null), eq(null), eq("AnthropicIoException"), eq(null));
+                eq("timed out"),
+                eq(new CallOutcome(false, "timed out", "AnthropicIoException")),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, TokenUsage.EMPTY)),
+                eq(TargetEvent.NONE));
     }
 
     @Test
@@ -234,9 +237,9 @@ class SyncFailureApiCallLogTest {
 
         verify(jobRunService).logAnthropicApiCall(
                 eq(JOB_RUN_ID), duration.capture(), eq(null),
-                eq(refused.getMessage()), eq(false), eq(refused.getMessage()),
-                eq(EvaluationModel.HAIKU), eq(TokenUsage.EMPTY),
-                eq(false),
-                eq(null), eq(null), eq("circuit_open"), eq(null));
+                eq(refused.getMessage()),
+                eq(new CallOutcome(false, refused.getMessage(), "circuit_open")),
+                eq(ModelUsage.live(EvaluationModel.HAIKU, TokenUsage.EMPTY)),
+                eq(TargetEvent.NONE));
     }
 }

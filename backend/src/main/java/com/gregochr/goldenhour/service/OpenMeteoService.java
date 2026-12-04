@@ -5,10 +5,12 @@ import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.model.AtmosphericData;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.CloudPointCache;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.ForecastRequest;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
@@ -160,9 +162,11 @@ public class OpenMeteoService {
             long durationMs = System.currentTimeMillis() - startMs;
             if (jobRun != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", forecastUrl, null, durationMs, 200, null, true, null);
+                        HttpExchange.get(forecastUrl, durationMs, 200),
+                        CallOutcome.ok());
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_AIR_QUALITY,
-                        "GET", airQualityUrl, null, durationMs, 200, null, true, null);
+                        HttpExchange.get(airQualityUrl, durationMs, 200),
+                        CallOutcome.ok());
             }
 
             LOG.info("Open-Meteo -> {} {}: {}ms", request.locationName(), request.targetType(),
@@ -173,11 +177,11 @@ public class OpenMeteoService {
             if (jobRun != null) {
                 String errorMsg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", forecastUrl, null, durationMs,
-                        getStatusCode(e), null, false, errorMsg);
+                        HttpExchange.get(forecastUrl, durationMs, getStatusCode(e)),
+                        CallOutcome.failed(errorMsg));
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_AIR_QUALITY,
-                        "GET", airQualityUrl, null, durationMs,
-                        getStatusCode(e), null, false, errorMsg);
+                        HttpExchange.get(airQualityUrl, durationMs, getStatusCode(e)),
+                        CallOutcome.failed(errorMsg));
             }
             throw e;
         }
@@ -508,7 +512,8 @@ public class OpenMeteoService {
             Integer status, boolean succeeded, String error) {
         if (jobRun != null) {
             jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                    "GET", endpoint, null, durationMs, status, null, succeeded, error);
+                    HttpExchange.get(endpoint, durationMs, status),
+                    CallOutcome.of(succeeded, error));
         }
     }
 
@@ -625,9 +630,11 @@ public class OpenMeteoService {
             long durationMs = System.currentTimeMillis() - startMs;
             if (jobRun != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", forecastUrl, null, durationMs, 200, null, true, null);
+                        HttpExchange.get(forecastUrl, durationMs, 200),
+                        CallOutcome.ok());
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_AIR_QUALITY,
-                        "GET", airQualityUrl, null, durationMs, 200, null, true, null);
+                        HttpExchange.get(airQualityUrl, durationMs, 200),
+                        CallOutcome.ok());
             }
 
             LOG.info("Open-Meteo (hourly) -> {}: {} slots, {}ms",
@@ -638,11 +645,11 @@ public class OpenMeteoService {
             if (jobRun != null) {
                 String errorMsg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", forecastUrl, null, durationMs,
-                        getStatusCode(e), null, false, errorMsg);
+                        HttpExchange.get(forecastUrl, durationMs, getStatusCode(e)),
+                        CallOutcome.failed(errorMsg));
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_AIR_QUALITY,
-                        "GET", airQualityUrl, null, durationMs,
-                        getStatusCode(e), null, false, errorMsg);
+                        HttpExchange.get(airQualityUrl, durationMs, getStatusCode(e)),
+                        CallOutcome.failed(errorMsg));
             }
             throw e;
         }
@@ -751,8 +758,8 @@ public class OpenMeteoService {
             long durationMs = System.currentTimeMillis() - startMs;
             if (jobRun != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", "directional-cloud-batch(5)", null, durationMs, 200,
-                        null, true, null);
+                        HttpExchange.get("directional-cloud-batch(5)", durationMs, 200),
+                        CallOutcome.ok());
             }
 
             // Pressure-level cloud at the far point: one separate best-effort call, never fatal.
@@ -795,8 +802,8 @@ public class OpenMeteoService {
                     durationMs, e.getMessage());
             if (jobRun != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", "directional-cloud-batch(5)", null, durationMs,
-                        getStatusCode(e), null, false, e.getMessage());
+                        HttpExchange.get("directional-cloud-batch(5)", durationMs, getStatusCode(e)),
+                        CallOutcome.failed(e.getMessage()));
             }
             return null;
         }
@@ -897,8 +904,8 @@ public class OpenMeteoService {
             long durationMs = System.currentTimeMillis() - startMs;
             if (jobRun != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", "cloud-approach-batch(" + coords.size() + ")", null,
-                        durationMs, 200, null, true, null);
+                        HttpExchange.get("cloud-approach-batch(" + coords.size() + ")", durationMs, 200),
+                        CallOutcome.ok());
             }
 
             List<SolarCloudTrend> coneTrends = new ArrayList<>(conePoints.size());
@@ -924,8 +931,8 @@ public class OpenMeteoService {
             LOG.warn("Cloud approach data fetch failed, continuing without: {}", e.getMessage());
             if (jobRun != null) {
                 jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
-                        "GET", "cloud-approach-batch", null, 0L,
-                        getStatusCode(e), null, false, e.getMessage());
+                        HttpExchange.get("cloud-approach-batch", 0L, getStatusCode(e)),
+                        CallOutcome.failed(e.getMessage()));
             }
             return null;
         }

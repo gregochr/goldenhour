@@ -6,8 +6,11 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.exception.WeatherDataFetchException;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.EvaluationDetail;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -124,10 +127,10 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
             CacheDiagnostics cacheDiagnostics) {
         if (jobRun != null && jobRunService != null) {
             jobRunService.logAnthropicApiCall(jobRun.getId(),
-                    durationMs, statusCode, errorMessage, succeeded, errorMessage,
-                    getEvaluationModel(), tokenUsage, false,
-                    data.solarEventTime().toLocalDate(), data.targetType(), errorType,
-                    cacheDiagnostics);
+                    durationMs, statusCode, errorMessage,
+                    new CallOutcome(succeeded, errorMessage, errorType),
+                    ModelUsage.live(getEvaluationModel(), tokenUsage, cacheDiagnostics),
+                    new TargetEvent(data.solarEventTime().toLocalDate(), data.targetType()));
         }
     }
 }

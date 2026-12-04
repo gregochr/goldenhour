@@ -16,6 +16,10 @@ import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
@@ -64,7 +68,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -295,10 +299,10 @@ class ClaudeResponseParseResilienceTest {
         // (iii) the disposition lands on the api_call_log row, joinable to the slot it was for.
         verify(jobRunService).logBatchResult(
                 eq(JOB_RUN_ID), eq(BATCH_ID), eq(CUSTOM_ID),
-                eq(testCase.loggedSucceeded()),
-                eq(testCase.loggedErrorType()), any(),
-                any(), any(),
-                eq(DATE), eq(SUNSET), any(), eq(null));
+                argThat(o -> o.succeeded() == testCase.loggedSucceeded()
+                        && java.util.Objects.equals(o.errorType(), testCase.loggedErrorType())),
+                argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
+                eq(new TargetEvent(DATE, SUNSET)), any());
     }
 
     // ── The gap assertion (iii) cannot make ──────────────────────────────────
@@ -327,10 +331,11 @@ class ClaudeResponseParseResilienceTest {
         // joined back to the slot it was for.
         verify(jobRunService).logBatchResult(
                 eq(JOB_RUN_ID), eq(BATCH_ID), eq(CUSTOM_ID),
-                eq(false),
-                eq("parse_error"), contains("Failed to parse evaluation response"),
-                eq((EvaluationModel) null), eq((TokenUsage) null),
-                eq(DATE), eq(SUNSET), eq((String) null), eq(null));
+                argThat(o -> !o.succeeded() && "parse_error".equals(o.errorType())
+                        && o.errorMessage() != null
+                        && o.errorMessage().contains("Failed to parse evaluation response")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(new TargetEvent(DATE, SUNSET)), eq((String) null));
     }
 
     @Test
@@ -375,10 +380,10 @@ class ClaudeResponseParseResilienceTest {
         // And the log row is a clean success, indistinguishable from a scored slot.
         verify(jobRunService).logBatchResult(
                 eq(JOB_RUN_ID), eq(BATCH_ID), eq(CUSTOM_ID),
-                eq(true),
-                eq(null), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(DATE), eq(SUNSET), any(String.class), eq(null));
+                eq(CallOutcome.ok()),
+                argThat(u -> u.model() == EvaluationModel.HAIKU && u.tokenUsage() != null && u.batch()
+                        && CacheDiagnostics.EMPTY.equals(u.cacheDiagnostics())),
+                eq(new TargetEvent(DATE, SUNSET)), any(String.class));
     }
 
     @Test
@@ -413,10 +418,10 @@ class ClaudeResponseParseResilienceTest {
         // response stays diagnosable in api_call_log.
         verify(jobRunService).logBatchResult(
                 eq(JOB_RUN_ID), eq(BATCH_ID), eq(CUSTOM_ID),
-                eq(true),
-                eq(null), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(DATE), eq(SUNSET), any(String.class), eq(null));
+                eq(CallOutcome.ok()),
+                argThat(u -> u.model() == EvaluationModel.HAIKU && u.tokenUsage() != null && u.batch()
+                        && CacheDiagnostics.EMPTY.equals(u.cacheDiagnostics())),
+                eq(new TargetEvent(DATE, SUNSET)), any(String.class));
     }
 
     // ── f55ed200: an unknown custom-id prefix discards a perfectly good answer ──
@@ -461,10 +466,9 @@ class ClaudeResponseParseResilienceTest {
         // slots they were for.
         verify(batchJobRunService).logBatchResult(
                 eq(JOB_RUN_ID), eq(BATCH_ID), eq("xyz-42-2026-07-26-SUNSET"),
-                eq(false),
-                eq("parse_error"), eq("malformed customId"),
-                eq((EvaluationModel) null), eq((TokenUsage) null),
-                eq((LocalDate) null), eq((TargetType) null), eq(null), eq(null));
+                eq(new CallOutcome(false, "malformed customId", "parse_error")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(TargetEvent.NONE), eq(null));
 
         ArgumentCaptor<ForecastBatchEntity> saved =
                 ArgumentCaptor.forClass(ForecastBatchEntity.class);

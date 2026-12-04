@@ -8,6 +8,8 @@ import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
@@ -39,7 +42,6 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -316,9 +318,9 @@ class WildlifeComfortRefreshJobTest {
         assertThat(report.summary()).isEqualTo("Open-Meteo forecast failed: Open-Meteo unreachable");
         verifyNoInteractions(writer);
         verify(jobRunService).completeRun(jobRun, 0, 12, DATES);
-        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("wildlife-comfort-forecast-batch(2)"), isNull(), anyLong(), isNull(), isNull(),
-                eq(false), eq("Open-Meteo unreachable"));
+        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST),
+                anyGet("wildlife-comfort-forecast-batch(2)", null),
+                eq(CallOutcome.failed("Open-Meteo unreachable")));
     }
 
     @Test
@@ -335,12 +337,10 @@ class WildlifeComfortRefreshJobTest {
 
         job.run(false);
 
-        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("wildlife-comfort-forecast-batch(1)"), isNull(), anyLong(), eq(200), isNull(),
-                eq(true), isNull());
+        verify(jobRunService).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_FORECAST),
+                anyGet("wildlife-comfort-forecast-batch(1)", 200), eq(CallOutcome.ok()));
         verify(jobRunService, never()).logApiCall(eq(77L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                eq("GET"), eq("wildlife-comfort-forecast-batch(1)"), isNull(), anyLong(), eq(200),
-                isNull(), eq(true), isNull());
+                anyGet("wildlife-comfort-forecast-batch(1)", 200), eq(CallOutcome.ok()));
     }
 
     @Test
@@ -484,5 +484,12 @@ class WildlifeComfortRefreshJobTest {
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
         assertThat(report.summary()).isEqualTo("Already running — skipped");
         verifyNoInteractions(jobRunService, locationService, openMeteoClient, writer);
+    }
+
+    /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
+    private static HttpExchange anyGet(String url, Integer status) {
+        return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())
+                && e.requestBody() == null && Objects.equals(status, e.statusCode())
+                && e.responseBody() == null);
     }
 }
