@@ -86,7 +86,7 @@ import { windowKey } from '../utils/windowKeys.js';
 import { ANY_TYPE_ID, browseSpots } from '../utils/windowSpotBrowse.js';
 import { placesOf } from '../utils/windowFirstSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
-import MapBestBetWhy, { MapBestBetPanel } from './map/MapBestBetWhy.jsx';
+import MapBestBetWhy from './map/MapBestBetWhy.jsx';
 import {
   GATED_STATE, hasRatedState, isGatedIn, isOutsidePicks, splitGround,
 } from '../utils/pickScope.js';
@@ -112,15 +112,12 @@ import {
 } from '../utils/mapTideFit.js';
 import { useOutsideDismiss } from '../hooks/useOutsideDismiss.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
-import MapWindowPanel from './map/MapWindowPanel.jsx';
+import MapDrilldown from './map/MapDrilldown.jsx';
 import {
-  buildPanelRegionRows, buildRegionLocationRows, windowPanelNote, shapedWindowPanelNote, shapedNoteLead, REGION_PANEL_LOCATIONS,
+  buildPanelRegionRows,
 } from '../utils/mapDrilldown.js';
-import MapRegionPanel from './map/MapRegionPanel.jsx';
 import { picksNoteText } from '../utils/pickGeography.js';
-import { SubRegionActionButton, SubRegionStatusLine } from './subregions/SubRegionActions.jsx';
-import { AllDoor, RegionDoor } from './subregions/SubRegionDoors.jsx';
-import { regionGlossEntry } from '../utils/regionGloss.js';
+import { SubRegionActionButton } from './subregions/SubRegionActions.jsx';
 import AskCameraController from './map/AskCameraController.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './map/MapPeekAsk.jsx';
 import CloseButton from './shared/CloseButton.jsx';
@@ -235,10 +232,6 @@ const STOOD_DOWN_UNSCORED_LINE = 'Stood down by the weather — no place rated f
 /** The same line when the window still has places nobody has looked at. */
 const STOOD_DOWN_SOME_UNRATED_LINE = 'Some places stood down by the weather — none rated yet';
 /** Stable empty rows — the window panel's fallback while it is closed (map-landing-plan.md §3 L5). */
-/** A region the served roster has no place in (so no summary): every count is nil. */
-const EMPTY_REGION_PICKS = Object.freeze({
-  places: 0, allowedPlaces: 0, outsidePlaces: [], subRegions: [], pickedNames: [],
-});
 const EMPTY_ROWS = [];
 
 /**
@@ -4884,50 +4877,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const panelRegionRow = panelRegion
     ? (panelRows.find((r) => r.name === panelRegion) ?? null) : null;
-  const panelLocations = panelRegionRow ? buildRegionLocationRows({
-    regionName: panelRegionRow.name,
-    points: panelPoints,
-    driveMap: activeDriveMap,
-    scoreIndex,
-    tideIndex: mapTideIndex,
-    date: activeMapEvent?.date ?? null,
-    targetType: activeMapEvent?.eventType ?? null,
-    // Passed rather than defaulted: how many places the panel names is a fact about this surface,
-    // and stating it here is what keeps the constant from being an export only its test reads.
-    limit: REGION_PANEL_LOCATIONS,
-  }) : EMPTY_ROWS;
-  /**
-   * The region panel's S5a-3 slots, for a shaped body: with no pick in the region, the S4 status line and the region
-   * door above the sub-region list and the S4 button in the actions; with picks, the every-sub-region door under the
-   * actions. One door either way. Empty for everyone else, so the panel is what it was.
-   */
-  let regionPanelSlots = {};
-  if (panelRegionRow && regionPicks && doorFacts) {
-    const summary = regionPicks.get(panelRegionRow.name) ?? EMPTY_REGION_PICKS;
-    if (summary.allowedPlaces === 0 && summary.places > 0) {
-      regionPanelSlots = {
-        outsideSlot: (
-          <>
-            <SubRegionStatusLine className="wf-reg-outside-line wf-subregion-line" testId="wf-reg-panel-status-line" />
-            <div className="wf-reg-door" data-testid="wf-reg-panel-door-row">
-              <RegionDoor
-                regionName={panelRegionRow.name}
-                places={summary.places}
-                subRegionCount={summary.subRegions.length}
-              />
-            </div>
-          </>
-        ),
-        actionsSlot: <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="wf-reg-panel-subregion-action" />,
-      };
-    } else if (summary.allowedPlaces > 0) {
-      regionPanelSlots = { footerSlot: <AllDoor {...doorFacts} /> };
-    }
-  }
-  const panelGloss = panelRegionRow && activeMapEvent
-    ? regionGlossEntry(
-      regionGlossIndex, activeMapEvent.date, activeMapEvent.eventType, panelRegionRow.name,
-    ) : null;
 
   /**
    * Whether the "This event is not scored yet" line is drawn — {@code windowUnscored} plus the
@@ -6872,90 +6821,38 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           scrollbar to reach them; and the bottom chrome (counts footer, scored-legend chip,
           Legend chip, phone bar — all 1100 and later in DOM order) painted straight over the
           last rows. Out here `100%` is the frame and 1150 beats the lot.
-
-          ⚠️ The two levels are mutually exclusive — the design gives the second a BACK arrow,
-          not a second frame — so `panelRegionRow` gates one out rather than painting over the
-          other. One panel means one z-index and one `useOutsideDismiss` root, and it is what
-          keeps anyone from reaching for a `Modal` to stack them (O-20).
-
-          ⚠️ `activeMapEvent` is a second term on BOTH, not decoration: with a panel open the
-          map can lose its EV row — the briefing poll withdraws an elapsed window, or a handoff
-          moves the date — and it goes null. `isSolar` then read false, so the window panel
-          printed the NIGHT note over a solar map and an empty line saying no region had a
-          "night" answer. */}
-        {/* The Best bet reason (glance-to-map-plan.md G1): a frame-level sibling of the chrome, never inside the
-            group (its height would re-place the labels). A warning opens in place under its row instead
-            (map-warning-row-plan.md M2), so it has no panel here. */}
-        {bestBetShown && <MapBestBetPanel pick={selectedCard.pick} onClose={closeBestBet} />}
-
-        {windowPanelOpen && activeMapEvent && panelRegionRow && (
-          <MapRegionPanel
-            key={panelRegionRow.name}
-            row={activeMapEvent}
-            region={panelRegionRow}
-            locations={panelLocations}
-            gloss={panelGloss}
-            // A shaped body (S5a-2): this region's picks facts; null for everyone else.
-            picks={regionPicks ? (regionPicks.get(panelRegionRow.name) ?? EMPTY_REGION_PICKS) : null}
-            // The S4 status line and the region door in the no-picks block, the change button in the actions, and the
-            // every-sub-region door under them for a region with picks (S5a-3): one door per panel.
-            {...regionPanelSlots}
-            onBack={() => { setPanelReturnTo(panelRegionRow.name); setPanelRegion(null); }}
-            // ⚠️ Neither of these clears the LEVEL, and mutation testing is why. Both close the
-            // drilldown, `panelRows` is `EMPTY_ROWS` the moment it is closed, and `openDrilldown`
-            // is the only writer of `'window-panel'` — so a stale name is unreachable, and a
-            // clear here is a write no test can distinguish. `jumpToRegion` closes it itself
-            // (`setOpenMapMenu(null)`): a jump is a completed navigation, and a panel left over
-            // the ground the reader just asked to see is the defect its own doc records.
-            onClose={closeDrilldown}
-            // ⚠️ The THIRD exit that unmounts its own trigger, and the batch that fixed the ✕
-            // and the sheet handoff missed it: `jumpToRegion` ends with `setOpenMapMenu(null)`,
-            // so the pressed button goes with the panel and focus falls to `<body>`. Same
-            // survivor, same reason.
-            onZoomToRegion={(name) => { winPillRef.current?.focus(); jumpToRegion(name); }}
-            // ⚠️ `inPlan: false` — the sheet opens OVER the map with the panel's own window
-            // focused, the same peek route the callout's `Four days here ›` takes since O-18,
-            // so the sheet's footer map door is stamped `inPlace` and cannot import the Plan's
-            // lens onto the map this reader is already looking at. The region is added here
-            // rather than carried on the row: the panel IS one region, so a row repeating it
-            // would be a second place for the same string to be wrong.
-            onOpenLocationSheet={(spot) => handleOpenLocationSheet(
-              false, { ...spot, regionName: panelRegionRow.name },
-            )}
-          />
-        )}
-
-        {windowPanelOpen && activeMapEvent && !panelRegionRow && (
-          <MapWindowPanel
-            row={activeMapEvent}
-            verdict={activeMapEvent ? (evVerdicts.get(activeMapEvent.id) ?? null) : null}
-            note={regionPicks && activeMapEvent?.kind === EVENT_KIND.SOLAR
-              // A shaped body (S5a-2): the lead-outside note, or none at all for a reader with no pick.
-              ? shapedWindowPanelNote({
-                rows: panelRows,
-                leadRegion: evVerdicts.get(activeMapEvent.id)?.regionName ?? null,
-              })
-              : windowPanelNote({
-                verdict: activeMapEvent ? (evVerdicts.get(activeMapEvent.id) ?? null) : null,
-                isSolar: activeMapEvent?.kind === EVENT_KIND.SOLAR,
-                scopeIsArea: heatArea && Boolean(heat?.hasHome),
-                // A window the tier's answer names but with nothing in reach in the scope has no verdict: its own note.
-                emptyScope: reachVerdictSource?.windowKeys.has(`${activeMapEvent?.date}|${activeMapEvent?.eventType}`)
-                  ? { tierMinutes: reachVerdictSource.tierMinutes } : null,
-              })}
-            rows={panelRows}
-            noteStrong={regionPicks && activeMapEvent?.kind === EVENT_KIND.SOLAR
-              ? shapedNoteLead({ rows: panelRows, leadRegion: evVerdicts.get(activeMapEvent.id)?.regionName ?? null }) : null}
-            scopeIsArea={heatArea && Boolean(heat?.hasHome)}
-            onClose={closeDrilldown}
-            // ⚠️ The row's NAME is stored, keyed to the window it was pressed on — never the
-            // row object. The region panel re-finds it every render off `panelRows`, so its
-            // header prints the figures this panel is printing right now rather than a snapshot
-            // taken a press ago; see `panelRegion`'s own doc for the window half of the key.
-            onSelectRegion={(region) => setPanelRegion(region.name)}
-            focusRegion={panelReturnTo}
-          />
-        )}
+          */}
+        <MapDrilldown
+          activeMapEvent={activeMapEvent}
+          windowPanelOpen={windowPanelOpen}
+          bestBet={{ shown: bestBetShown, pick: selectedCard?.pick ?? null, onClose: closeBestBet }}
+          region={{
+            row: panelRegionRow,
+            points: panelPoints,
+            driveMap: activeDriveMap,
+            scoreIndex,
+            tideIndex: mapTideIndex,
+            glossIndex: regionGlossIndex,
+            picks: regionPicks,
+            doorFacts,
+            winPillRef,
+            onSetRegion: setPanelRegion,
+            onSetReturnTo: setPanelReturnTo,
+            onClose: closeDrilldown,
+            onJumpToRegion: jumpToRegion,
+            onOpenLocationSheet: handleOpenLocationSheet,
+          }}
+          window={{
+            rows: panelRows,
+            verdicts: evVerdicts,
+            regionPicks,
+            scopeIsArea: heatArea && Boolean(heat?.hasHome),
+            reachVerdictSource,
+            focusRegion: panelReturnTo,
+            onClose: closeDrilldown,
+            onSetRegion: setPanelRegion,
+          }}
+        />
 
         {/* ⚠️ Desktop/tablet only (map-mobile-sheet-plan.md §3 M2 task 1, §1 #1). On the
             phone this whole bar is replaced by the peek sheet's Layers section, mounted
