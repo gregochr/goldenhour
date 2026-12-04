@@ -188,7 +188,7 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   `prefers-reduced-motion`; re-projected on move/zoom/resize through `hooks/useMapPoint`. The phone ring is unchanged.
 - **Chrome follows `--wf-place-w`.** While the panel is open the pane carries `data-place-panel="open"`, which defines
   `--wf-place-w: min(384px, 50%)`. `.wf-map-chrome-tr`, Leaflet's right corner (`.leaflet-right`), the scored-locations
-  toast (`.wf-map-scored-legend`, no longer a Tailwind `right-[54px]`), the counts footer and `.wf-map-empty` move by it
+  toast (`.wf-map-scored-legend`, no longer a Tailwind `right-[54px]`; `components/map/MapScoredToast.jsx`), the counts footer (`MapCountsFooter.jsx`) and `.wf-map-empty` (`MapEmptyPills.jsx`) move by it
   with a 350ms transition (none under reduced motion); `.wf-map-chrome-tl`, the left drilldown panels and the bottom-left
   strips subtract it from their width bounds. `MapLabels` treats the panel as an obstacle (`OBSTACLE_SELECTOR`) and its
   `chromeKey` carries the open flag and a nonce bumped when a `right` transition ends. The tooltip (z 1400) may paint over
