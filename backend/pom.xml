@@ -305,7 +305,7 @@
                 ⚠️ Do not re-add the -ui starter: it brings the swagger-ui webjar, and its JS,
                 back into the jar.
             -->
-            <version>3.2.0</version>
+            <version>3.2.1</version>
         </dependency>
 
         <!-- ==================== Security ==================== -->
