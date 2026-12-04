@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service.evaluation;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.EvaluationModel;
@@ -351,6 +352,28 @@ class AuroraResultHandlerTest {
         verify(jobRunService).logAnthropicApiCall(
                 eq(99L), eq(1500L), eq(null),
                 eq("busy"), eq(new CallOutcome(false, "busy", "overloaded_error")),
+                liveUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
+                eq(TargetEvent.NONE));
+    }
+
+    @Test
+    @DisplayName("handleSyncResult: a failure from a real Anthropic error writes its request ID to the row")
+    void handleSyncResult_anthropicFailure_logsRequestId() {
+        LocationEntity viable = loc(1L, "X");
+        EvaluationTask.Aurora task = new EvaluationTask.Aurora(
+                AlertLevel.MODERATE, DATE, EvaluationModel.HAIKU,
+                List.of(viable), Map.of(viable, 30),
+                SPACE_WEATHER, TriggerType.REALTIME, null);
+        var rejection = AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
+        ClaudeSyncOutcome outcome = ClaudeSyncOutcome.failure(rejection, EvaluationModel.HAIKU, 1500);
+
+        handler.handleSyncResult(task, outcome, ResultContext.forSync(99L, BatchTriggerSource.SCHEDULED));
+
+        verify(jobRunService).logAnthropicApiCall(
+                eq(99L), eq(1500L), eq(400),
+                eq(rejection.getMessage()),
+                eq(new CallOutcome(false, rejection.getMessage(), "anthropic_400_contract_spend_limit_reached",
+                        "req_test")),
                 liveUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
                 eq(TargetEvent.NONE));
     }

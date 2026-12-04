@@ -149,17 +149,17 @@ class AskUnrecordedCostTest {
     }
 
     @Test
-    @DisplayName("a failed turn's error type is written with its api_call_log row")
+    @DisplayName("a failed turn's error type and request ID are written with its api_call_log row")
     void turnErrorTypeIsWrittenWithTheRow() {
         AskJobRunService.Turn turn = new AskJobRunService.Turn(RUN, false, EvaluationModel.HAIKU, 12, 400, false,
-                "boom", null, null, "anthropic_400_contract_spend_limit_reached");
+                "boom", null, null, "anthropic_400_contract_spend_limit_reached", "req_011CXabc");
 
         service.recordTurn(turn);
 
         verify(jobRunService).logApiCall(eq(RUN), eq(ServiceName.ANTHROPIC),
                 argThat(e -> "POST".equals(e.requestMethod()) && "ask".equals(e.requestUrl())
                         && e.durationMs() == 12L && Integer.valueOf(400).equals(e.statusCode())),
-                eq(CallOutcome.failed("boom", "anthropic_400_contract_spend_limit_reached")),
+                eq(CallOutcome.failed("boom", "anthropic_400_contract_spend_limit_reached", "req_011CXabc")),
                 eq(ModelUsage.live(EvaluationModel.HAIKU, null, null)));
     }
 

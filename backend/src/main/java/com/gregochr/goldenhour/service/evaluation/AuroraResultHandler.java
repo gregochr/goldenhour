@@ -253,7 +253,8 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
                     context.jobRunId(), outcome.durationMs(),
                     outcome.loggedStatusCode(),
                     outcome.succeeded() ? null : outcome.errorMessage(),
-                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType()),
+                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType(),
+                            outcome.requestId()),
                     ModelUsage.live(task.model(), tokens, outcome.cacheDiagnostics()),
                     TargetEvent.NONE);
         } catch (Exception e) {

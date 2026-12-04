@@ -50,6 +50,19 @@ class CallOutcomeTest {
     }
 
     @Test
+    @DisplayName("failed(message, type, requestId) carries the request ID; the shorter forms carry none")
+    void failedWithRequestId() {
+        CallOutcome outcome = CallOutcome.failed("boom", "anthropic_500", "req_1");
+
+        assertThat(outcome.succeeded()).isFalse();
+        assertThat(outcome.requestId()).isEqualTo("req_1");
+        assertThat(CallOutcome.failed("boom", "anthropic_500").requestId()).isNull();
+        assertThat(CallOutcome.ok().requestId()).isNull();
+        assertThat(new CallOutcome(false, "boom", "anthropic_500"))
+                .isEqualTo(CallOutcome.failed("boom", "anthropic_500"));
+    }
+
+    @Test
     @DisplayName("of(flag, message) keeps the message whatever the flag says")
     void ofKeepsTheMessage() {
         assertThat(CallOutcome.of(true, "partial")).isEqualTo(new CallOutcome(true, "partial", null));

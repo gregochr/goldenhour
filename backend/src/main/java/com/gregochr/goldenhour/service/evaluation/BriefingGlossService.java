@@ -340,7 +340,8 @@ public class BriefingGlossService {
             jobRunService.logApiCall(jobRunId, ServiceName.ANTHROPIC,
                     HttpExchange.post("briefing-gloss", userMessage, durationMs,
                             EvaluationFailure.httpStatusOf(e), null),
-                    CallOutcome.failed(e.getMessage(), EvaluationFailure.errorTypeOf(e)),
+                    CallOutcome.failed(e.getMessage(), EvaluationFailure.errorTypeOf(e),
+                            EvaluationFailure.requestIdOf(e)),
                     ModelUsage.live(model, null));
         }
     }

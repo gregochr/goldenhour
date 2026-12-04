@@ -102,4 +102,14 @@ public final class EvaluationFailure {
     public static Integer httpStatusOf(Throwable e) {
         return e instanceof AnthropicServiceException svc ? svc.statusCode() : null;
     }
+
+    /**
+     * Anthropic's {@code request-id} for the failed call, the reference its support asks for.
+     *
+     * @param e what the Claude call or its reply handling threw
+     * @return the request ID when {@code e} is an Anthropic service error that carried one, else {@code null}
+     */
+    public static String requestIdOf(Throwable e) {
+        return e instanceof AnthropicServiceException svc ? svc.requestId().orElse(null) : null;
+    }
 }
