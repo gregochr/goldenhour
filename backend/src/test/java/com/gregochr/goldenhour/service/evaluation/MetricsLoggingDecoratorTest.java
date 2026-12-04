@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.anthropic.errors.AnthropicServiceException;
+import com.anthropic.errors.BadRequestException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -275,6 +277,22 @@ class MetricsLoggingDecoratorTest {
         when(ex.getMessage()).thenReturn("Output blocked by content filtering policy");
 
         assertFailedRow(ex, 400, "content_filter", "Output blocked by content filtering policy");
+    }
+
+    @Test
+    @DisplayName("a real 400 carrying an error code is recorded with the code in its error type")
+    void failure_400WithErrorCode_recordsCodeInType() {
+        BadRequestException ex = AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
+
+        assertFailedRow(ex, 400, "anthropic_400_contract_spend_limit_reached", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("a real 400 naming content filtering in its API message is recorded as content_filter")
+    void failure_realContentFilter400_recordsContentFilter() {
+        BadRequestException ex = AnthropicErrorFixtures.badRequest("Blocked by content filtering", null);
+
+        assertFailedRow(ex, 400, "content_filter", ex.getMessage());
     }
 
     @Test

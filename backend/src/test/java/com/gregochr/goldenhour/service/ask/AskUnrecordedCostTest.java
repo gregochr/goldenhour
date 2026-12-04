@@ -4,7 +4,6 @@ import com.gregochr.goldenhour.entity.ApiCallLogEntity;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.RunType;
-import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
@@ -35,6 +34,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -77,7 +78,7 @@ class AskUnrecordedCostTest {
                 .thenAnswer(inv -> inv.getArgument(1) == null ? 0L : COST);
         when(jobRunService.logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
                 anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                nullable(CacheDiagnostics.class))).thenAnswer(inv -> {
+                argThat(d -> true), isNull())).thenAnswer(inv -> {
                     if (!databaseUp.get()) {
                         throw new IllegalStateException("db down");
                     }
@@ -138,9 +139,22 @@ class AskUnrecordedCostTest {
 
         service.recordTurn(turn);
 
-        verify(jobRunService).logApiCall(eq(RUN), eq(ServiceName.ANTHROPIC), eq("POST"), any(), eq(null),
+        verify(jobRunService).logApiCall(eq(RUN), eq(ServiceName.ANTHROPIC), eq("POST"), eq("ask"), eq(null),
                 eq(12L), eq(200), eq(null), eq(true), eq(null), eq(EvaluationModel.HAIKU),
-                eq(new TokenUsage(10, 5, 0, 0)), eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+                eq(new TokenUsage(10, 5, 0, 0)), eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ), eq(null));
+    }
+
+    @Test
+    @DisplayName("a failed turn's error type is written with its api_call_log row")
+    void turnErrorTypeIsWrittenWithTheRow() {
+        AskJobRunService.Turn turn = new AskJobRunService.Turn(RUN, false, EvaluationModel.HAIKU, 12, 400, false,
+                "boom", null, null, "anthropic_400_contract_spend_limit_reached");
+
+        service.recordTurn(turn);
+
+        verify(jobRunService).logApiCall(eq(RUN), eq(ServiceName.ANTHROPIC), eq("POST"), eq("ask"), eq(null),
+                eq(12L), eq(400), eq(null), eq(false), eq("boom"), eq(EvaluationModel.HAIKU),
+                eq(null), eq(null), eq("anthropic_400_contract_spend_limit_reached"));
     }
 
     @Test
@@ -222,7 +236,7 @@ class AskUnrecordedCostTest {
             return ApiCallLogEntity.builder().costMicroDollars(COST).build();
         }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
                 anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                nullable(CacheDiagnostics.class));
+                argThat(d -> true), isNull());
 
         assertThat(service.accountingAvailable()).isFalse();
 
@@ -430,7 +444,7 @@ class AskUnrecordedCostTest {
             return ApiCallLogEntity.builder().costMicroDollars(COST).build();
         }).when(jobRunService).logApiCall(anyLong(), any(), any(), any(), any(), anyLong(), any(), any(),
                 anyBoolean(), any(), any(), nullable(TokenUsage.class),
-                nullable(CacheDiagnostics.class));
+                argThat(d -> true), isNull());
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             Future<Boolean> flush = pool.submit(service::accountingAvailable);

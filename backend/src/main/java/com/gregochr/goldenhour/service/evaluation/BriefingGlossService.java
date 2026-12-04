@@ -19,6 +19,7 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.model.Verdict;
+import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.SlotCloud;
@@ -327,7 +328,7 @@ public class BriefingGlossService {
             jobRunService.logApiCall(jobRunId, ServiceName.ANTHROPIC,
                     "POST", "briefing-gloss", null,
                     durationMs, 200, raw, true, null, model, tokenUsage,
-                    CacheDiagnostics.from(response));
+                    CacheDiagnostics.from(response), null);
         } catch (Exception e) {
             long durationMs = System.currentTimeMillis() - callStart;
             LOG.warn("Gloss failed for {} {} {}: {}",
@@ -335,7 +336,8 @@ public class BriefingGlossService {
                     e.getMessage());
             jobRunService.logApiCall(jobRunId, ServiceName.ANTHROPIC,
                     "POST", "briefing-gloss", userMessage,
-                    durationMs, null, null, false, e.getMessage(), model);
+                    durationMs, EvaluationFailure.httpStatusOf(e), null, false, e.getMessage(), model,
+                    null, null, EvaluationFailure.errorTypeOf(e));
         }
     }
 

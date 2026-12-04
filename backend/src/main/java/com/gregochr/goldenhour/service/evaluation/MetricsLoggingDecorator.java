@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import com.anthropic.errors.AnthropicServiceException;
+import com.gregochr.goldenhour.config.ClaudeRetryPredicate;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.exception.WeatherDataFetchException;
@@ -101,8 +102,7 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
         Integer statusCode = EvaluationFailure.httpStatusOf(e);
 
         if (e instanceof AnthropicServiceException serviceEx) {
-            if (serviceEx.statusCode() == 400 && errorMessage != null
-                    && errorMessage.contains("content filtering")) {
+            if (ClaudeRetryPredicate.isContentFilter(serviceEx)) {
                 LOG.warn("Anthropic content filter — final failure. "
                         + "Location: {}, Target: {}, Date: {}, Model: {}",
                         data.locationName(), data.targetType(),

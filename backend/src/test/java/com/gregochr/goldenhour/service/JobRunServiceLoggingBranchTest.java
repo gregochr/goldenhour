@@ -116,7 +116,7 @@ class JobRunServiceLoggingBranchTest {
 
         jobRunService.logApiCall(5L, ServiceName.OPEN_METEO_FORECAST, "GET", "forecast", null, 90L, 200, null, true,
                 null,
-                null, new TokenUsage(0, 0, 0, 0), CacheDiagnostics.EMPTY);
+                null, new TokenUsage(0, 0, 0, 0), CacheDiagnostics.EMPTY, null);
 
         assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(7L);
         assertThat(captor.getValue().getCacheDiagnostics()).isNull();
@@ -131,7 +131,7 @@ class JobRunServiceLoggingBranchTest {
         when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
         jobRunService.logApiCall(5L, ServiceName.ANTHROPIC, "POST", "messages", "{}", 90L, 200, null, true, null,
-                EvaluationModel.HAIKU, null, diagnostics);
+                EvaluationModel.HAIKU, null, diagnostics, null);
 
         assertThat(captor.getValue().getCacheDiagnostics()).isNull();
         assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(0L);

@@ -1,6 +1,8 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import java.util.Optional;
+import com.anthropic.errors.BadRequestException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
@@ -44,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.longThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -299,7 +302,7 @@ class BriefingGlossServiceTest {
                 eq(true),
                 isNull(),
                 eq(EvaluationModel.HAIKU),
-                eq(STUB_USAGE), eq(CacheDiagnostics.EMPTY));
+                eq(STUB_USAGE), eq(CacheDiagnostics.EMPTY), isNull());
     }
 
     @Test
@@ -317,7 +320,7 @@ class BriefingGlossServiceTest {
                 eq(42L), eq(ServiceName.ANTHROPIC), eq("POST"), eq("briefing-gloss"), isNull(),
                 anyLong(), eq(200), eq("Good colour potential"), eq(true), isNull(),
                 eq(EvaluationModel.HAIKU), eq(STUB_USAGE),
-                eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+                eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ), isNull());
     }
 
     @Test
@@ -341,7 +344,28 @@ class BriefingGlossServiceTest {
                 isNull(),
                 eq(false),
                 eq("Connection timeout"),
-                eq(EvaluationModel.HAIKU));
+                eq(EvaluationModel.HAIKU),
+                isNull(),
+                isNull(),
+                eq("RuntimeException"));
+    }
+
+    @Test
+    @DisplayName("A failed gloss call that Anthropic rejected records the status and the error type with its code")
+    void failedCallLogged_anthropicRejection_recordsStatusAndType() {
+        stubModelSelection();
+        BadRequestException rejection =
+                AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
+        when(anthropicApiClient.createMessage(argThat(p -> true))).thenThrow(rejection);
+
+        glossService.generateGlosses(List.of(dayWith(region("Northumberland", Verdict.GO))), 42L);
+
+        verify(jobRunService).logApiCall(
+                eq(42L), eq(ServiceName.ANTHROPIC), eq("POST"), eq("briefing-gloss"),
+                argThat(body -> body != null && body.contains("\"region\":\"Northumberland\"")),
+                longThat(d -> d >= 0L), eq(400), isNull(), eq(false), eq(rejection.getMessage()),
+                eq(EvaluationModel.HAIKU), isNull(), isNull(),
+                eq("anthropic_400_contract_spend_limit_reached"));
     }
 
     // ── API call params (model, maxTokens, system prompt) ────────────────────

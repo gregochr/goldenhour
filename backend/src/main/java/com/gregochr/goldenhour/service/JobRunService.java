@@ -527,7 +527,7 @@ public class JobRunService {
             TokenUsage tokenUsage) {
         return logApiCall(jobRunId, service, requestMethod, requestUrl, requestBody, durationMs,
                 statusCode, responseBody, succeeded, errorMessage, model, tokenUsage,
-                CacheDiagnostics.EMPTY);
+                CacheDiagnostics.EMPTY, null);
     }
 
     /**
@@ -547,13 +547,16 @@ public class JobRunService {
      * @param model            evaluation model for Anthropic calls, or null
      * @param tokenUsage       token counts from the Anthropic response, or null
      * @param cacheDiagnostics the response's cache diagnostics; null or empty stores nothing
+     * @param errorType        short classification of the failure (for example
+     *                         {@code anthropic_400_contract_spend_limit_reached}), clipped to
+     *                         {@value #ERROR_TYPE_MAX_CHARS} characters, or null on success
      * @return the newly created API call log entity
      */
     public ApiCallLogEntity logApiCall(Long jobRunId, ServiceName service,
             String requestMethod, String requestUrl, String requestBody,
             long durationMs, Integer statusCode, String responseBody,
             boolean succeeded, String errorMessage, EvaluationModel model,
-            TokenUsage tokenUsage, CacheDiagnostics cacheDiagnostics) {
+            TokenUsage tokenUsage, CacheDiagnostics cacheDiagnostics, String errorType) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         long costMicroDollars = (service == ServiceName.ANTHROPIC)
                 ? (tokenUsage != null
@@ -573,6 +576,7 @@ public class JobRunService {
                 .responseBody(responseBody)
                 .succeeded(succeeded)
                 .errorMessage(truncate(errorMessage, 500))
+                .errorType(truncate(errorType, ERROR_TYPE_MAX_CHARS))
                 .createdAt(now)
                 .evaluationModel(model)
                 .inputTokens(tokenUsage != null ? tokenUsage.inputTokens() : null)
