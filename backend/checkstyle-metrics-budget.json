@@ -350,7 +350,7 @@
     "NPathComplexity": 2
   },
   "com/gregochr/goldenhour/service/SchedulerJobCatalogue.java": {
-    "MethodLength": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ServedBriefingAssembler.java": {
     "ClassFanOutComplexity": 1
