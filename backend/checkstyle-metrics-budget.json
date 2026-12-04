@@ -580,10 +580,10 @@
   },
   "com/gregochr/goldenhour/service/batch/ForecastTaskCollector.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 2,
+    "CyclomaticComplexity": 1,
     "FileLength": 1,
-    "MethodLength": 2,
-    "NPathComplexity": 2
+    "MethodLength": 1,
+    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "ClassFanOutComplexity": 1,
