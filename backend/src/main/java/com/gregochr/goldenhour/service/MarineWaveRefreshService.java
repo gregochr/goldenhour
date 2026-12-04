@@ -6,6 +6,8 @@ import com.gregochr.goldenhour.entity.MarineWaveEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideExtremeType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.MarineWavePeak;
 import com.gregochr.goldenhour.model.MarineWaveSample;
 import com.gregochr.goldenhour.model.OpenMeteoMarineResponse;
@@ -171,12 +173,14 @@ public class MarineWaveRefreshService {
             List<OpenMeteoMarineResponse> fetched = marineClient.fetchMarineBatch(chunk.stream()
                     .map(l -> new MarineClient.Point(l.getLat(), l.getLon()))
                     .toList());
-            jobRunService.logApiCall(jobRunId, ServiceName.OPEN_METEO_MARINE, "GET", label, null,
-                    System.currentTimeMillis() - startMs, 200, null, true, null);
+            jobRunService.logApiCall(jobRunId, ServiceName.OPEN_METEO_MARINE,
+                    HttpExchange.get(label, System.currentTimeMillis() - startMs, 200),
+                    CallOutcome.ok());
             return fetched;
         } catch (Exception e) {
-            jobRunService.logApiCall(jobRunId, ServiceName.OPEN_METEO_MARINE, "GET", label, null,
-                    System.currentTimeMillis() - startMs, null, null, false, e.getMessage());
+            jobRunService.logApiCall(jobRunId, ServiceName.OPEN_METEO_MARINE,
+                    HttpExchange.get(label, System.currentTimeMillis() - startMs, null),
+                    CallOutcome.failed(e.getMessage()));
             LOG.warn("Marine fetch failed for chunk {}/{} ({} locations): {}",
                     chunkNumber, totalChunks, chunk.size(), e.getMessage());
             return null;

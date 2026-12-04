@@ -5,8 +5,12 @@ import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 
 import com.gregochr.goldenhour.model.AtmosphericData;
+import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.EvaluationDetail;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.evaluation.EvaluationStrategy;
 import org.junit.jupiter.api.BeforeEach;
@@ -240,14 +244,10 @@ class EvaluationServiceTest {
                 org.mockito.ArgumentMatchers.eq(600L),
                 org.mockito.ArgumentMatchers.eq(200),
                 org.mockito.ArgumentMatchers.isNull(),
-                org.mockito.ArgumentMatchers.eq(true),
-                org.mockito.ArgumentMatchers.isNull(),
-                org.mockito.ArgumentMatchers.eq(EvaluationModel.OPUS),
-                org.mockito.ArgumentMatchers.eq(new TokenUsage(200, 100, 500, 100)),
-                org.mockito.ArgumentMatchers.eq(false),
-                org.mockito.ArgumentMatchers.eq(data.solarEventTime().toLocalDate()),
-                org.mockito.ArgumentMatchers.eq(data.targetType()),
-                org.mockito.ArgumentMatchers.isNull(),
-                org.mockito.ArgumentMatchers.isNull());
+                org.mockito.ArgumentMatchers.eq(CallOutcome.ok()),
+                org.mockito.ArgumentMatchers.eq(ModelUsage.live(EvaluationModel.OPUS,
+                        new TokenUsage(200, 100, 500, 100), CacheDiagnostics.EMPTY)),
+                org.mockito.ArgumentMatchers.eq(
+                        new TargetEvent(data.solarEventTime().toLocalDate(), data.targetType())));
     }
 }

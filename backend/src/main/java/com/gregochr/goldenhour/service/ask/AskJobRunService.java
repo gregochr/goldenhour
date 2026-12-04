@@ -6,6 +6,9 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.JobRunRepository;
@@ -292,9 +295,10 @@ public class AskJobRunService {
     }
 
     private ApiCallLogEntity writeRow(Turn t) {
-        return jobRunService.logApiCall(t.runId(), ServiceName.ANTHROPIC, "POST",
-                t.ready() ? URL_READY : URL_TYPED, null, t.durationMs(), t.status(), null, t.succeeded(),
-                t.error(), t.model(), t.usage(), t.cacheDiagnostics());
+        return jobRunService.logApiCall(t.runId(), ServiceName.ANTHROPIC,
+                HttpExchange.post(t.ready() ? URL_READY : URL_TYPED, null, t.durationMs(), t.status(), null),
+                CallOutcome.of(t.succeeded(), t.error()),
+                ModelUsage.live(t.model(), t.usage(), t.cacheDiagnostics()));
     }
 
     /** The holder's window onto this service: the retried writes, and the memo drop on settle. */
