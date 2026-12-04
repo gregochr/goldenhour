@@ -6,13 +6,15 @@
 # transfer failed transiently (Maven Central HTTP 429 / 5xx, a timeout or a connection reset).
 # Maven's own wagon retry gives up after four quick attempts, which is not enough when Central is
 # rate-limiting a shared GitHub runner IP (PR 1890: surefire-junit-platform:pom 429).
+# 20 s and 40 s retried straight back into Central's throttle window on PR #2059 (2026-12-04), so
+# attempts now wait 60 s then 120 s.
 #
 # A real failure is never re-run: a build that shows a compilation error or a test failure, or
 # fails with no transfer error, exits at once with Maven's own code and output.
 #
 # Environment:
 #   MVN_RETRY_ATTEMPTS  maximum runs, default 3
-#   MVN_RETRY_DELAY     seconds of backoff per attempt (attempt N waits N x this), default 20
+#   MVN_RETRY_DELAY     seconds of backoff per attempt (attempt N waits N x this), default 60
 #   MVN_RETRY_SLEEP     the sleep command, default "sleep" (the tests stub it)
 # ============================================================================
 
@@ -24,7 +26,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 ATTEMPTS="${MVN_RETRY_ATTEMPTS:-3}"
-DELAY="${MVN_RETRY_DELAY:-20}"
+DELAY="${MVN_RETRY_DELAY:-60}"
 SLEEPER="${MVN_RETRY_SLEEP:-sleep}"
 
 LOG="$(mktemp)"

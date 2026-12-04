@@ -353,16 +353,28 @@ nginx-served stack as the smoke gate. ⚠️ It is **its own workflow, not a job
   reported in the PR summary. That includes the PR that adds the job. The exception ends when the owner adds it to branch
   protection.
 
-### The Maven wrapper in CI (download resilience)
+### Maven in CI: wrapper, dependency cache and retry
 
 `backend/.mvn/wrapper/maven-wrapper.properties` is `only-script`, so `mvnw` downloads the Maven distribution with a single
-`wget`/`curl` and no retry; `actions/setup-java`'s `cache: maven` caches only `~/.m2/repository`. A transient
-`repo.maven.apache.org` failure used to fail a job in seconds with `wget: Failed to fetch ...apache-maven-<v>-bin.zip`.
-Every workflow job that runs `./mvnw` therefore runs the composite action `.github/actions/maven-wrapper` right after
-`actions/setup-java` (and after checkout): it caches `~/.m2/wrapper` (key: hash of `maven-wrapper.properties`) and warms
-the distribution with `./mvnw -v`, up to 3 attempts with a 10 s / 20 s backoff, then fails with a clear `::error::`. Only
-that download warm-up retries; the real Maven command that follows is never retried. A new workflow job that calls
-`./mvnw` must add the same step. `backend/Dockerfile` uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
+`wget`/`curl` and no retry. A transient `repo.maven.apache.org` failure used to fail a job in seconds with
+`wget: Failed to fetch ...apache-maven-<v>-bin.zip`. Every workflow job that runs `./mvnw` therefore runs the composite
+action `.github/actions/maven-wrapper` right after the JDK setup (and after checkout): it caches `~/.m2/wrapper` (key: hash
+of `maven-wrapper.properties`) and warms the distribution with `./mvnw -v`, up to 3 attempts with a 10 s / 20 s backoff,
+then fails with a clear `::error::`. A new workflow job that calls `./mvnw` must add the same step. `backend/Dockerfile`
+uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
+
+The dependency cache (`~/.m2/repository`) has one saver: `ci.yml`'s Backend job, which runs `actions/cache@v4` under
+setup-java's own key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`) with a prefix `restore-keys`, and saves only when
+the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, same prefix),
+because none of them runs the full verify build and a cache they saved would be partial yet an exact hit for every later
+job on that pom. The reason: setup-java's `cache: maven` keys on the pom hash alone and never falls back, so every PR that
+changed `backend/pom.xml` (every Dependabot bump) logged `maven cache is not found` and downloaded the whole tree cold in
+several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every retry and the E2E job died before any test.
+`security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
+the one remaining saver of a non-Backend cache.
+
+Every real Maven command in CI runs through `scripts/mvn-retry.sh`: up to 3 attempts, waiting 60 s then 120 s, and only when
+the failure is a transient repository transfer error (429/5xx/timeout/reset). A compile or test failure is never re-run.
 
 ### Prompt regression in CI (a label-triggered smoke, never required)
 

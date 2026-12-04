@@ -61,7 +61,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      # Restore-only Maven cache. This workflow runs one test class daily, so a cache it saved would be partial
+      # and, under setup-java's exact key, an exact hit for every later job on that pom; never save from here.
+      - name: Restore Maven cache (restore-only)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
+          restore-keys: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-
 
       - name: Prepare Maven wrapper
         uses: ./.github/actions/maven-wrapper
