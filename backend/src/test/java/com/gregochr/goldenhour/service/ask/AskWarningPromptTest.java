@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,8 +23,8 @@ class AskWarningPromptTest {
     private final AskPromptBuilder builder = new AskPromptBuilder();
 
     private AskPromptBuilder.SystemPrompt blocks(boolean hasUser, boolean hasThread, boolean warnings) {
-        return builder.systemPromptBlocks(TODAY, AskScope.ALL, null, null, null, hasUser, hasThread, List.of(),
-                warnings);
+        return builder.systemPromptBlocks(AskPromptBuilder.SystemPromptRequest.of(TODAY, AskScope.ALL, hasUser)
+                .withThread(hasThread).withWarningsInForce(warnings));
     }
 
     /**

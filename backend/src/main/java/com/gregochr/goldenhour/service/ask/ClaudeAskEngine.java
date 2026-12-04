@@ -338,10 +338,15 @@ public class ClaudeAskEngine implements AskEngine {
         AskSnapshot.Night contextNight = question.windowId() == null ? null
                 : snapshot.nights().night(question.windowId())
                         .filter(n -> n.kind() != AskWindowKind.AURORA || user.canSeeAurora()).orElse(null);
-        AskPromptBuilder.SystemPrompt system = promptBuilder.systemPromptBlocks(snapshot.today(),
-                conversation.scope(), contextWindow, contextNight, snapshot.nights().tonight(), user.hasUser(),
-                !thread.isEmpty(), coveredWindows(conversation), conversation.tools().hasWarningFacts(),
-                emptyCoveredDates(conversation, snapshot), allStayHome(conversation, snapshot));
+        AskPromptBuilder.SystemPrompt system = promptBuilder.systemPromptBlocks(
+                AskPromptBuilder.SystemPromptRequest.of(snapshot.today(), conversation.scope(), user.hasUser())
+                        .withContextWindow(contextWindow)
+                        .withContextNight(contextNight, snapshot.nights().tonight())
+                        .withThread(!thread.isEmpty())
+                        .covering(coveredWindows(conversation))
+                        .withWarningsInForce(conversation.tools().hasWarningFacts())
+                        .withEmptyDates(emptyCoveredDates(conversation, snapshot))
+                        .withAllStayHome(allStayHome(conversation, snapshot)));
         // Built once: re-joining the thread reads the asker's drive times and, for a place that has left
         // the forecast, one query for names, neither of which should repeat each turn.
         String userMessage = promptBuilder.userMessage(question.sanitised(), thread);
