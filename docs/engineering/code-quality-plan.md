@@ -160,11 +160,11 @@ Cost: about 15 to 20 s on top of the hard gate's run.
 `{"<path from src/main/java/>": {"<CheckSimpleName>": n}}` (the XML carries absolute paths that differ between the
 runner and a laptop, and `source` is the fully qualified `...Check` class; the script normalises both). In **check**
 mode (CI) it exits non-zero when any `(file, check)` count **exceeds** its budget (a pair not in the budget has budget
-0) or when the budget lists a count the result no longer reaches, and names each offending pair. In **`--write`** mode
+0) or when the budget lists a count the result no longer reaches, and names each offending pair. In **`write`** mode
 it rewrites the budget from the result, refusing when the new **sum** would exceed the current file's sum, so a cleanup
 lowers rows and a pure move re-homes rows at an equal sum, but nothing raises the total. Tests follow the precedent in
 `scripts/test/` (`prompt-regression-summary.test.sh`: fixture files, `helpers.sh`): `scripts/test/checkstyle-budget.test.sh`
-with fixtures for over budget, stale budget row, `--write` lowering, `--write` refusing a raise; `run-all.sh` already
+with fixtures for over budget, stale budget row, `write` lowering, `write` refusing a raise; `run-all.sh` already
 runs in CI as `Shell — script tests`. The scripts are `python3 -I`, no pip, as `prompt-regression.yml` already does;
 nothing lints `scripts/quality/*.py`, which is accepted. The CI step runs in the Backend job with
 `if: always() && needs.changes.outputs.docs_only != 'true'`, guarded on the XML existing (it is written in `validate`,
@@ -189,14 +189,14 @@ prints §1.2's two tables). Not run in CI; §6 re-runs it at each release.
 - `CLAUDE.md` "The build ladder": the frontend's four commands become five (`npm run dup` after lint), and the backend
   paragraph names the metrics execution and the budget check.
 - `docs/engineering/reference/dev-and-testing.md`: the frontend CI order, the backend ladder, the suppressions and budget
-  workflow (prune, re-home a move, `--write`), the sum ratchet.
+  workflow (prune, re-home a move, `write`), the sum ratchet.
 - `landing/engineering.html`: the gates table (a row each for the metrics gate and the suppressions ratchet) and its
   "Last checked" date, as `dev-and-testing.md` requires when a gate changes (read `website-editorial-guide.md` first).
 
 ### 2.6 Acceptance
 
 - 1B: `./mvnw clean verify` passes on `main` with `target/checkstyle-metrics.xml` written; the budget check passes on
-  `main` and fails when one budget row is lowered by one by hand; `--write` refuses a hand-raised row; the budget's
+  `main` and fails when one budget row is lowered by one by hand; `write` refuses a hand-raised row; the budget's
   sum is 515; `scripts/test/run-all.sh` passes. No change under `backend/src/main`.
 - 1F: `npm run lint` passes on `main` with the suppressions file and fails when one count is lowered by one by hand or
   one entry is deleted; `qualityDirectives.test.js` passes; `npm run dup` passes at its threshold; the suppressions sum
