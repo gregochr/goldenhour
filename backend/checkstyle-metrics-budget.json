@@ -607,11 +607,7 @@
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 2,
-    "FileLength": 1,
-    "MethodLength": 2,
-    "NPathComplexity": 3,
-    "ParameterNumber": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ci/CiSpendPollService.java": {
     "ClassFanOutComplexity": 1,
