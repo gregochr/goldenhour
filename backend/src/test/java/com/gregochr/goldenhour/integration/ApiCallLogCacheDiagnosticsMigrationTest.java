@@ -5,6 +5,9 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogCacheDiagnosticsPersistenceTest;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -55,12 +58,15 @@ class ApiCallLogCacheDiagnosticsMigrationTest extends IntegrationTestBase {
     void diagnosticsAreWrittenAndQueryable() {
         JobRunEntity run = jobRunService.startRun(RunType.SCHEDULED_BATCH, false, EvaluationModel.HAIKU);
         TokenUsage usage = new TokenUsage(1_000, 100, 0, 4_726);
-        jobRunService.logBatchResult(run.getId(), "msgbatch_v168", "fc-1-2026-10-08-SUNRISE", true,
-                null, null, EvaluationModel.HAIKU, usage, LocalDate.of(2026, 10, 8), TargetType.SUNRISE, null,
-                new CacheDiagnostics(CacheDiagnostics.Status.MISS, "messages_changed", 1234L));
-        jobRunService.logBatchResult(run.getId(), "msgbatch_v168", "fc-2-2026-10-08-SUNRISE", true,
-                null, null, EvaluationModel.HAIKU, usage, LocalDate.of(2026, 10, 8), TargetType.SUNRISE, null,
-                CacheDiagnostics.EMPTY);
+        TargetEvent target = new TargetEvent(LocalDate.of(2026, 10, 8), TargetType.SUNRISE);
+        jobRunService.logBatchResult(run.getId(), "msgbatch_v168", "fc-1-2026-10-08-SUNRISE",
+                CallOutcome.ok(),
+                ModelUsage.batch(EvaluationModel.HAIKU, usage,
+                        new CacheDiagnostics(CacheDiagnostics.Status.MISS, "messages_changed", 1234L)),
+                target, null);
+        jobRunService.logBatchResult(run.getId(), "msgbatch_v168", "fc-2-2026-10-08-SUNRISE",
+                CallOutcome.ok(), ModelUsage.batch(EvaluationModel.HAIKU, usage, CacheDiagnostics.EMPTY),
+                target, null);
 
         List<String> stored = jdbc.queryForList(
                 "SELECT cache_diagnostics FROM api_call_log WHERE batch_id = 'msgbatch_v168' "

@@ -4,6 +4,8 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.util.GeoUtils;
@@ -23,7 +25,6 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -150,11 +151,17 @@ class BriefingWeatherLoaderTest {
 
     /** Verifies the briefing batch's one api-call row, capturing (not matching) its measured duration. */
     private void verifyBriefingRow(String url, Integer status, boolean succeeded, String error) {
-        ArgumentCaptor<Long> duration = ArgumentCaptor.forClass(Long.class);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq(url), isNull(), duration.capture(), status == null ? isNull() : eq(status), isNull(),
-                eq(succeeded), error == null ? isNull() : eq(error));
-        assertThat(duration.getValue()).isGreaterThanOrEqualTo(0L);
+        ArgumentCaptor<HttpExchange> exchange = ArgumentCaptor.forClass(HttpExchange.class);
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                exchange.capture(), eq(CallOutcome.of(succeeded, error)));
+        assertThat(exchange.getValue()).satisfies(e -> {
+            assertThat(e.requestMethod()).isEqualTo("GET");
+            assertThat(e.requestUrl()).isEqualTo(url);
+            assertThat(e.requestBody()).isNull();
+            assertThat(e.statusCode()).isEqualTo(status);
+            assertThat(e.responseBody()).isNull();
+        });
+        assertThat(exchange.getValue().durationMs()).isGreaterThanOrEqualTo(0L);
     }
 
     @Test
@@ -336,11 +343,17 @@ class BriefingWeatherLoaderTest {
         assertThat(data.getForLocation(2L, TargetType.SUNSET)).isSameAs(responses.get(6));
         assertThat(data.getAntiSunForLocation(2L, TargetType.SUNSET)).isSameAs(responses.get(7));
         verify(openMeteoClient, times(1)).fetchCloudOnlyBatch(coords.getValue());
-        ArgumentCaptor<Long> duration = ArgumentCaptor.forClass(Long.class);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("horizon-cloud-batch(8)"), isNull(), duration.capture(), eq(200), isNull(), eq(true),
-                isNull());
-        assertThat(duration.getValue()).isGreaterThanOrEqualTo(0L);
+        ArgumentCaptor<HttpExchange> exchange = ArgumentCaptor.forClass(HttpExchange.class);
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                exchange.capture(), eq(CallOutcome.ok()));
+        assertThat(exchange.getValue()).satisfies(e -> {
+            assertThat(e.requestMethod()).isEqualTo("GET");
+            assertThat(e.requestUrl()).isEqualTo("horizon-cloud-batch(8)");
+            assertThat(e.requestBody()).isNull();
+            assertThat(e.statusCode()).isEqualTo(200);
+            assertThat(e.responseBody()).isNull();
+        });
+        assertThat(exchange.getValue().durationMs()).isGreaterThanOrEqualTo(0L);
     }
 
     @Test
@@ -461,10 +474,16 @@ class BriefingWeatherLoaderTest {
         BriefingWeatherLoader.HorizonCloudData data = loader.fetchHorizonCloud(List.of(a), DATE, jobRun);
 
         assertThat(data.getForLocation(1L, TargetType.SUNRISE)).isNull();
-        ArgumentCaptor<Long> duration = ArgumentCaptor.forClass(Long.class);
-        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST), eq("GET"),
-                eq("horizon-cloud-batch(4)"), isNull(), duration.capture(), isNull(),
-                isNull(), eq(false), eq("429"));
-        assertThat(duration.getValue()).isGreaterThanOrEqualTo(0L);
+        ArgumentCaptor<HttpExchange> exchange = ArgumentCaptor.forClass(HttpExchange.class);
+        verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
+                exchange.capture(), eq(CallOutcome.failed("429")));
+        assertThat(exchange.getValue()).satisfies(e -> {
+            assertThat(e.requestMethod()).isEqualTo("GET");
+            assertThat(e.requestUrl()).isEqualTo("horizon-cloud-batch(4)");
+            assertThat(e.requestBody()).isNull();
+            assertThat(e.statusCode()).isNull();
+            assertThat(e.responseBody()).isNull();
+        });
+        assertThat(exchange.getValue().durationMs()).isGreaterThanOrEqualTo(0L);
     }
 }

@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service.aurora;
 
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.service.ServedBriefingEpoch;
 import com.gregochr.goldenhour.client.LightPollutionClient;
 import com.gregochr.goldenhour.client.LightPollutionClient.SkyBrightnessResult;
@@ -23,12 +25,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -156,23 +157,21 @@ class BortleEnrichmentServiceTest {
 
         service.enrichAll("key", stubJobRun);
 
-        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<Long> durationCaptor = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<HttpExchange> exchangeCaptor = ArgumentCaptor.forClass(HttpExchange.class);
         verify(jobRunService).logApiCall(
                 eq(1L),
                 eq(ServiceName.LIGHT_POLLUTION),
-                eq("GET"),
-                urlCaptor.capture(),
-                isNull(),
-                durationCaptor.capture(),
-                eq(200),
-                isNull(),
-                eq(true),
-                isNull());
+                exchangeCaptor.capture(),
+                eq(CallOutcome.ok()));
+        HttpExchange exchange = exchangeCaptor.getValue();
+        assertThat(exchange.requestMethod()).isEqualTo("GET");
+        assertThat(exchange.requestBody()).isNull();
+        assertThat(exchange.statusCode()).isEqualTo(200);
+        assertThat(exchange.responseBody()).isNull();
         // Longitude (-1.7) must appear before latitude (55.6) — API requires lon,lat order
-        assertThat(urlCaptor.getValue()).contains("qd=-1.700000,55.600000");
-        assertThat(urlCaptor.getValue()).doesNotContain("qd=55.600000,-1.700000");
-        assertThat(durationCaptor.getValue()).isGreaterThanOrEqualTo(0L);
+        assertThat(exchange.requestUrl()).contains("qd=-1.700000,55.600000");
+        assertThat(exchange.requestUrl()).doesNotContain("qd=55.600000,-1.700000");
+        assertThat(exchange.durationMs()).isGreaterThanOrEqualTo(0L);
     }
 
     @Test
@@ -185,21 +184,19 @@ class BortleEnrichmentServiceTest {
 
         service.enrichAll("key", stubJobRun);
 
-        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<Long> durationCaptor = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<HttpExchange> exchangeCaptor = ArgumentCaptor.forClass(HttpExchange.class);
         verify(jobRunService).logApiCall(
                 eq(1L),
                 eq(ServiceName.LIGHT_POLLUTION),
-                eq("GET"),
-                urlCaptor.capture(),
-                isNull(),
-                durationCaptor.capture(),
-                isNull(),
-                isNull(),
-                eq(false),
-                eq("API returned no data"));
-        assertThat(urlCaptor.getValue()).contains("qd=-2.200000,53.500000");
-        assertThat(durationCaptor.getValue()).isGreaterThanOrEqualTo(0L);
+                exchangeCaptor.capture(),
+                eq(CallOutcome.failed("API returned no data")));
+        HttpExchange exchange = exchangeCaptor.getValue();
+        assertThat(exchange.requestMethod()).isEqualTo("GET");
+        assertThat(exchange.requestBody()).isNull();
+        assertThat(exchange.statusCode()).isNull();
+        assertThat(exchange.responseBody()).isNull();
+        assertThat(exchange.requestUrl()).contains("qd=-2.200000,53.500000");
+        assertThat(exchange.durationMs()).isGreaterThanOrEqualTo(0L);
     }
 
     @Test
@@ -216,8 +213,11 @@ class BortleEnrichmentServiceTest {
         service.enrichAll("key", stubJobRun);
 
         verify(jobRunService, times(2)).logApiCall(
-                eq(1L), eq(ServiceName.LIGHT_POLLUTION), eq("GET"),
-                anyString(), isNull(), anyLong(), eq(200), isNull(), eq(true), isNull());
+                eq(1L), eq(ServiceName.LIGHT_POLLUTION),
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && e.requestBody() == null && Integer.valueOf(200).equals(e.statusCode())
+                        && e.responseBody() == null),
+                eq(CallOutcome.ok()));
     }
 
     @Test
@@ -228,8 +228,8 @@ class BortleEnrichmentServiceTest {
         service.enrichAll("key", stubJobRun);
 
         verify(jobRunService, never()).logApiCall(
-                anyLong(), eq(ServiceName.LIGHT_POLLUTION), anyString(),
-                anyString(), isNull(), anyLong(), any(), isNull(), anyBoolean(), anyString());
+                anyLong(), eq(ServiceName.LIGHT_POLLUTION), any(HttpExchange.class),
+                any(CallOutcome.class));
     }
 
     @Test

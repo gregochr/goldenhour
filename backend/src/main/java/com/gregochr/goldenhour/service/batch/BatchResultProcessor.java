@@ -19,6 +19,9 @@ import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.service.EvaluationFailure;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.LocationRepository;
@@ -837,8 +840,9 @@ public class BatchResultProcessor {
         try {
             jobRunService.logBatchResult(
                     context.jobRunId(), context.batchId(), customId,
-                    false, errorType, errorMessage,
-                    model, tokenUsage, targetDate, targetType, null, cacheDiagnostics);
+                    CallOutcome.failed(errorMessage, errorType),
+                    ModelUsage.batch(model, tokenUsage, cacheDiagnostics),
+                    new TargetEvent(targetDate, targetType), null);
         } catch (Exception e) {
             LOG.warn("Forecast batch: failed to persist api_call_log for customId={}: {}",
                     customId, e.getMessage());
@@ -1086,10 +1090,10 @@ public class BatchResultProcessor {
         if (batch.getJobRunId() != null) {
             try {
                 jobRunService.logBatchResult(batch.getJobRunId(), batch.getAnthropicBatchId(),
-                        customId, false, errorType, reason,
-                        resolveEvaluationModel(message.model().asString()),
-                        TokenUsage.from(message.usage()), null, null, null,
-                        CacheDiagnostics.from(message));
+                        customId, CallOutcome.failed(reason, errorType),
+                        ModelUsage.batch(resolveEvaluationModel(message.model().asString()),
+                                TokenUsage.from(message.usage()), CacheDiagnostics.from(message)),
+                        TargetEvent.NONE, null);
             } catch (Exception e) {
                 LOG.warn("Aurora batch: failed to persist api_call_log for customId={}: {}",
                         customId, e.getMessage());

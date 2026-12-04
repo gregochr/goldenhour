@@ -4,6 +4,9 @@ import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AuroraForecastScore;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -221,10 +224,9 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
         try {
             jobRunService.logBatchResult(
                     context.jobRunId(), context.batchId(), outcome.customId(),
-                    outcome.succeeded(),
-                    outcome.errorType(), outcome.errorMessage(),
-                    model, outcome.tokenUsage(),
-                    null, null, null, outcome.cacheDiagnostics());
+                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType()),
+                    ModelUsage.batch(model, outcome.tokenUsage(), outcome.cacheDiagnostics()),
+                    TargetEvent.NONE, null);
         } catch (Exception e) {
             LOG.warn("Aurora batch: failed to persist api_call_log for customId={}: {}",
                     outcome.customId(), e.getMessage());
@@ -251,11 +253,9 @@ public class AuroraResultHandler implements ResultHandler<EvaluationTask.Aurora>
                     context.jobRunId(), outcome.durationMs(),
                     outcome.loggedStatusCode(),
                     outcome.succeeded() ? null : outcome.errorMessage(),
-                    outcome.succeeded(), outcome.errorMessage(),
-                    task.model(), tokens,
-                    false,
-                    null, null,
-                    outcome.errorType(), outcome.cacheDiagnostics());
+                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(), outcome.errorType()),
+                    ModelUsage.live(task.model(), tokens, outcome.cacheDiagnostics()),
+                    TargetEvent.NONE);
         } catch (Exception e) {
             LOG.warn("Aurora sync: failed to persist api_call_log for {}: {}",
                     task.taskKey(), e.getMessage());

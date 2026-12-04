@@ -11,6 +11,7 @@ import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.TideData;
 import com.gregochr.goldenhour.model.TideStats;
 import com.gregochr.goldenhour.model.WorldTidesResponse;
@@ -43,7 +44,7 @@ import org.mockito.ArgumentCaptor;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -777,8 +778,10 @@ class TideServiceTest {
 
         service.fetchAndStoreTideExtremes(locationEntity(), JobRunEntity.builder().id(7L).build());
 
-        verify(jobRunService).logMeteredApiCall(eq(7L), eq(ServiceName.WORLD_TIDES), eq("GET"),
-                anyString(), anyLong(), eq(200), eq(true), isNull(), isNull());
+        verify(jobRunService).logMeteredApiCall(eq(7L), eq(ServiceName.WORLD_TIDES),
+                argThat(e -> "GET".equals(e.requestMethod()) && e.requestUrl() != null
+                        && Integer.valueOf(200).equals(e.statusCode())),
+                eq(CallOutcome.ok()), isNull());
         // Nothing else at all: any logApiCall overload here would be the failure record.
         verifyNoMoreInteractions(jobRunService);
         // And the merge is reported as what it was — succeeded, with the check itself named as the
