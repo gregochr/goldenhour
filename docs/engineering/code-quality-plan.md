@@ -1,6 +1,6 @@
 # Whole-codebase cleanup: measure, gate, decompose
 
-**Status: PLAN, AWAITING REVIEW (2026-12-04).** Written against `main` at `026807ea`.
+**Status: PLAN REVIEWED, DECISIONS TAKEN (2026-12-04, §7). Phase 1 and 4b in build.** Written against `main` at `026807ea`.
 
 Owner goal (2026-12-04): "really clean up the whole code base". The owner strives for really good clean code; growth in
 Ask PhotoCast is accepted as a new feature's growth, the rest is debt to pay down.
@@ -13,7 +13,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 
 | phase | branch | PR | date | notes |
 |---|---|---|---|---|
-| plan | `chore/code-quality-plan` | — | 2026-12-04 | Baseline measured (§1). Review: two lenses (gate mechanics; decomposition risk). |
+| plan | `chore/code-quality-plan` | — | 2026-12-04 | Baseline measured (§1). Review: two lenses (gate mechanics; decomposition risk), about 30 charges, all folded in: the ratchet is a **sum** compared with the base branch (§2.3), not a per-file count; `failsOnError` leaks into a second Checkstyle execution; `ParameterNumber` on methods only is 59, not 0; MapView's JSX needs its own phase (§4). |
 
 ---
 
@@ -22,7 +22,7 @@ protocol in §3 and the owner rule in `CLAUDE.md` ("How every code change is mad
 Measured with the tools Phase 1 commits. Reproduce with the commands in §2 once Phase 1 lands; until then the scratch
 commands are in this section's footnotes.
 
-### 1.1 Size
+### 1.1 Size (physical lines, `wc -l`; the gated rules in §1.3 skip blanks and comments, so their counts are lower)
 
 | side | files over 500 lines | largest |
 |---|---|---|
@@ -71,14 +71,17 @@ Backend, Checkstyle metric checks over `src/main`:
 | `FileLength` | 500 | 65 | |
 | `ClassFanOutComplexity` | 25 | 57 | |
 | `MethodLength` | 60 (no blanks) | 51 | `SchedulerJobCatalogue.declare` 193 · `ScheduledBatchEvaluationService.submitBuckets` 129 · `WorldTidesIngestionService.fetchAndStoreTideExtremesWithOutcome` 110 and `.backfillTideExtremes` 101 |
-| `ParameterNumber` | 7 | 199 | every sampled finding is a constructor or record (DTOs, DI). The gate counts **methods only**. |
+| `ParameterNumber` | 7, `tokens="METHOD_DEF"` | 59 | `OutcomeRatingRepository` (three 13-parameter queries), `ForecastService` (11). Counted on constructors too it is 199, almost all DTOs and records, so the gate counts **methods only**. |
 
-`AskTools.java` alone carries 62 of the backend findings.
+Backend total with methods-only `ParameterNumber`: **515**. `AskTools.java` alone carries 62 of them. Frontend total,
+non-test: **1,166** (550 files, 797 file-and-rule rows); the test tree adds 18 under the test override in §2.1
+(`complexity` 7, `max-depth` 3, `max-params` 8), so the frontend baseline sum is **1,184**.
 
 ### 1.4 What is not measured yet
 
-- **Duplication.** jscpd could not be installed in the planning session (the sandbox refused the install). Phase 1
-  adds it as a frontend devDependency and reports the first number in its PR.
+- **Duplication.** jscpd could not be installed in the planning session (jscpd 5 ships platform binaries as optional
+  packages, which the sandbox refused). Phase 1 adds it as a pinned frontend devDependency and reports the first
+  number in its PR.
 - **Mutation score.** Both weekly workflows are red: `PIT Mutation Testing` since 2026-11-23 (#1923; its *Plan shards*
   step fails: the shard list no longer covers the default targets exactly once) and `Stryker Mutation Testing` since
   2026-11-18 (#1826; shard 2 falls under its floor). Phase 1b repairs them so the programme has a mutation baseline.
@@ -90,13 +93,16 @@ the §1.3 rules at `warn`, skipping paths matching `.test.` or `/test/`; backend
 
 ---
 
-## 2. Phase 1: gates and measurement (one PR, no behaviour change)
+## 2. Phase 1: gates and measurement (two PRs, no behaviour change)
 
 Goal: make the §1.3 numbers **unable to grow** and **easy to shrink**, in CI, with no change to production code.
+Two PRs because they touch different toolchains: **1B** (backend budget, the shared ratchet script, the hotspot script)
+merges first; **1F** (frontend rules, suppressions, jscpd) uses the shared script and rebases onto 1B.
 
-### 2.1 Frontend: ESLint rules with a bulk-suppressions ratchet
+### 2.1 Frontend (PR 1F): ESLint rules with a bulk-suppressions file
 
-Add to `frontend/eslint.config.js`, at `error`, for `src/**/*.{js,jsx}`:
+Add to `frontend/eslint.config.js`, at `error` (bulk suppressions count only severity-2 messages; a later `warn`
+would make every entry "unused" and fail lint), in the existing `src/**/*.{js,jsx}` block:
 
 ```js
 complexity: ['error', 15],
@@ -107,50 +113,97 @@ complexity: ['error', 15],
 'max-params': ['error', 5],
 ```
 
-Test files (`src/test/**`, `*.test.{js,jsx}`) switch `max-lines`, `max-lines-per-function` and `max-statements` **off**
-(a `describe` block is one long function by design) and keep `complexity`, `max-depth` and `max-params`.
+In the existing `src/test/**/*.{js,jsx}` block (every test lives there; 941 files, none colocated; `src/test/e2e/**`
+is in scope of `eslint src` too) switch `max-lines`, `max-lines-per-function` and `max-statements` **off** (a `describe`
+block is one long function by design) and keep `complexity`, `max-depth` and `max-params`.
 
-The ratchet is ESLint's own bulk suppressions (ESLint 10.15 is installed): the PR runs
-`npx eslint src --suppress-all` once, commits `frontend/eslint-suppressions.json`, and from then on `npm run lint`
-fails on any **new** violation and also fails when a suppression is **no longer needed** ("unused suppressions"), which
-forces every cleanup PR to run `npx eslint src --prune-suppressions` and commit the smaller file. The suppressions file
-is the budget; its line count only goes down. Add a `README` paragraph beside it and a sentence in
-`docs/engineering/reference/dev-and-testing.md`.
+Baseline the debt with ESLint 10.15's bulk suppressions: run `npx eslint src --suppress-all` **once**, in `frontend/`,
+and commit `frontend/eslint-suppressions.json` (shape `{file: {rule: {count}}}`, keyed on file, rule and count).
+From then on `npm run lint` fails on a violation beyond a file's count (and then reports **every** violation of that
+file and rule, not only the new one; the README says so) and fails with exit 2 when a suppression is no longer needed,
+which forces every cleanup PR to run `npx eslint src --prune-suppressions` and commit the smaller file. `--max-warnings 0`
+and `lint:fix` are unaffected (none of the six rules is fixable).
 
-Also add `jscpd` (devDependency, `npm run dup`: `--min-tokens 70 --min-lines 8`, tests excluded, `--threshold` set to the
-measured percentage rounded up to one decimal) and run it in the Frontend CI job after lint. The threshold is lowered
-in the same PR as any cleanup that reduces it.
+Rules for the file, written in `frontend/eslint-suppressions.README.md` and `dev-and-testing.md`:
+- `--suppress-all` and `--suppress-rule` are never run again except to re-home a **moved** violation: prune first, then
+  `--suppress-rule <rule>`, and the sum (§2.3) stays equal. Nothing else may raise a count.
+- No inline `eslint-disable` for the six rules. `frontend/src/test/qualityDirectives.test.js` (modelled on
+  `controlsStandard.test.js`) scans `src` for a directive naming any of them and fails on the first; today there are none.
 
-### 2.2 Backend: a second Checkstyle configuration with a counted budget
+Also add `jscpd` pinned at `5.4.3` (a Rust binary via optional platform packages, hence the pin), with
+`npm run dup` = `jscpd frontend-relative src --format javascript,jsx --ignore "**/src/test/**" --mode strict
+--min-tokens 70 --min-lines 8 --reporters console --threshold <measured, one decimal up>`, run in the Frontend CI job
+after lint. A percentage threshold is a **ceiling** (about 0.1% is a hundred lines on this tree), so jscpd is reported
+in PR bodies and lowered when a cleanup reduces it, never part of the sum ratchet; it follows the coverage rule, lower
+and never raise. `--reporters console` writes no `report/` directory, so nothing to ignore.
 
-`backend/checkstyle.xml` stays as the hard gate it is. Add `backend/checkstyle-metrics.xml` with the §1.3 modules
-(`ParameterNumber` with `tokens="METHOD_DEF"`, `MethodLength` with `countEmpty="false"`), run as a second
-`maven-checkstyle-plugin` execution (`id=metrics`, `failOnViolation=false`, `outputFile`
-`target/checkstyle-metrics.xml`, `includeTestSourceDirectory=false`) bound to `validate` with the existing one.
+### 2.2 Backend (PR 1B): a second Checkstyle configuration with a counted budget
 
-`scripts/quality/checkstyle_budget.py` reads that XML and `backend/checkstyle-metrics-budget.json`
-(`{"<path>": {"<Check>": n}}`), and exits non-zero when any `(file, check)` count **exceeds** its budget line or when
-the budget lists a count the result no longer reaches (the ratchet down; `--write` rewrites the file from the result,
-lower only, and refuses to raise any line). A `(file, check)` not in the budget has budget 0. CI's Backend job runs it
-after `verify`. Tests: `scripts/test/` already has a shell test harness; the Python script gets a `pytest`-free
-self-test runnable as `python3 scripts/quality/checkstyle_budget.py --self-test` and the shell test calls it.
+`backend/checkstyle.xml` stays the hard gate it is. Add `backend/checkstyle-metrics.xml` with the §1.3 modules
+(`ParameterNumber` with `tokens="METHOD_DEF"`, `MethodLength` with `countEmpty="false"`; **no**
+`SuppressWarningsFilter` or `SuppressionCommentFilter`, so `@SuppressWarnings("checkstyle:…")` and `CHECKSTYLE:OFF`
+stay inert as they are in the hard gate), run as a second `maven-checkstyle-plugin` execution, `id=metrics`, bound to
+`validate` with the existing one. Maven merges the plugin-level `<configuration>` (`failsOnError=true`,
+`consoleOutput=true`, the hard-gate `configLocation` and `suppressionsLocation`) into every execution, and
+`failsOnError` fails the build before any violation check, so the execution's own configuration must set all of:
+`configLocation=checkstyle-metrics.xml`, `suppressionsLocation` empty, `failsOnError=false`, `failOnViolation=false`,
+`consoleOutput=false`, `logViolationsToConsole=false`, `outputFile=${project.build.directory}/checkstyle-metrics.xml`,
+`cacheFile=${project.build.directory}/checkstyle-metrics-cache` (the two executions must not share the default cache),
+`includeTestSourceDirectory=false`. `-Dcheckstyle.*` properties do **not** override the pom's explicit values (a scratch
+run with `-Dcheckstyle.config.location` silently ran the hard gate), so local reproduction runs the execution by id,
+`./mvnw checkstyle:check@metrics`. Plugin 3.6.0 bundles Checkstyle 9.3 with no override in the pom; it parses the
+current tree (the hard gate already does, including the `case Instant instant ->` pattern in `TimestampColumns`), and
+a future Java construct it cannot parse breaks both gates alike and gets a `<dependency>` override on the plugin.
+Cost: about 15 to 20 s on top of the hard gate's run.
 
-Why a budget file rather than Checkstyle suppressions: a suppression silences a whole `(file, check)` pair, so the
-second long method in a file would pass; a count catches it.
+`scripts/quality/checkstyle_budget.py` reads that XML and `backend/checkstyle-metrics-budget.json`, shape
+`{"<path from src/main/java/>": {"<CheckSimpleName>": n}}` (the XML carries absolute paths that differ between the
+runner and a laptop, and `source` is the fully qualified `...Check` class; the script normalises both). In **check**
+mode (CI) it exits non-zero when any `(file, check)` count **exceeds** its budget (a pair not in the budget has budget
+0) or when the budget lists a count the result no longer reaches, and names each offending pair. In **`--write`** mode
+it rewrites the budget from the result, refusing when the new **sum** would exceed the current file's sum, so a cleanup
+lowers rows and a pure move re-homes rows at an equal sum, but nothing raises the total. Tests follow the precedent in
+`scripts/test/` (`prompt-regression-summary.test.sh`: fixture files, `helpers.sh`): `scripts/test/checkstyle-budget.test.sh`
+with fixtures for over budget, stale budget row, `--write` lowering, `--write` refusing a raise; `run-all.sh` already
+runs in CI as `Shell — script tests`. The scripts are `python3 -I`, no pip, as `prompt-regression.yml` already does;
+nothing lints `scripts/quality/*.py`, which is accepted. The CI step runs in the Backend job with
+`if: always() && needs.changes.outputs.docs_only != 'true'`, guarded on the XML existing (it is written in `validate`,
+so it exists whenever compile ran), so a JaCoCo or SpotBugs failure in the same run does not hide a budget regression.
 
-### 2.3 Hotspot script
+### 2.3 The ratchet: the sum, compared with the base branch (PR 1B, used by both)
+
+Per-file counts stop new debt in any file; they cannot by themselves stop a re-baseline, and they block moves. The
+ratchet is therefore the **sum** of counts, enforced by `scripts/quality/ratchet_sum.py --base <file> --head <file>`,
+which reads either file shape (the ESLint suppressions' `count` fields or the budget's integers), prints both sums and
+exits non-zero when the head's exceeds the base's. A PR-only CI step on each side fetches the base's copy
+(`git show origin/$GITHUB_BASE_REF:<path>`; `fetch-depth: 0` is already set) and runs it; a missing base file (the
+first PR) passes. `scripts/test/ratchet-sum.test.sh` covers both shapes, equal, lower, higher and missing base.
+
+### 2.4 Hotspot script (PR 1B)
 
 Commit the planning script as `scripts/quality/hotspots.py` (`python3 -I scripts/quality/hotspots.py 2026-06-01`
-prints §1.2's two tables). Not run in CI; the plan's §6 re-runs it quarterly.
+prints §1.2's two tables). Not run in CI; §6 re-runs it at each release.
 
-### 2.4 Phase 1 acceptance
+### 2.5 Documentation the gates change (each PR edits its side)
 
-- `npm run lint` passes on `main` with the suppressions file and fails when any one suppression is deleted by hand.
-- Backend `verify` passes; the budget script passes on `main` and fails when one budget line is lowered by hand.
-- No change under `frontend/src` except the ESLint config, and none under `backend/src/main`.
-- The PR body reports the jscpd percentage, both sides' totals, and links this plan.
+- `CLAUDE.md` "The build ladder": the frontend's four commands become five (`npm run dup` after lint), and the backend
+  paragraph names the metrics execution and the budget check.
+- `docs/engineering/reference/dev-and-testing.md`: the frontend CI order, the backend ladder, the suppressions and budget
+  workflow (prune, re-home a move, `--write`), the sum ratchet.
+- `landing/engineering.html`: the gates table (a row each for the metrics gate and the suppressions ratchet) and its
+  "Last checked" date, as `dev-and-testing.md` requires when a gate changes (read `website-editorial-guide.md` first).
 
-### 2.5 Phase 1b: mutation workflows green (separate PR)
+### 2.6 Acceptance
+
+- 1B: `./mvnw clean verify` passes on `main` with `target/checkstyle-metrics.xml` written; the budget check passes on
+  `main` and fails when one budget row is lowered by one by hand; `--write` refuses a hand-raised row; the budget's
+  sum is 515; `scripts/test/run-all.sh` passes. No change under `backend/src/main`.
+- 1F: `npm run lint` passes on `main` with the suppressions file and fails when one count is lowered by one by hand or
+  one entry is deleted; `qualityDirectives.test.js` passes; `npm run dup` passes at its threshold; the suppressions sum
+  is 1,184. No change under `frontend/src` except the ESLint config and the new test file.
+- Each PR body reports its sums (and 1F the jscpd percentage) and links this plan.
+
+### 2.7 Phase 1b: mutation workflows green (separate PR)
 
 Repair `pitest.yml`'s shard plan (#1923) and the failing Stryker shard (#1826): diagnose from the two run logs first;
 the fix is either shard definitions catching up with moved or new classes, or a floor that a legitimate test change
@@ -164,8 +217,8 @@ when green.
 1. **Pure refactor.** No behaviour change, no wire-format change, no copy change, no CSS change. A bug found on the
    way is written up and fixed in its own PR afterwards.
 2. **One cluster per PR, at most about 800 lines moved** (smaller still where the six-lens cadence applies). The PR
-   names the metric lines it reduces (ESLint suppressions removed; budget lines lowered) and the suppressions or budget
-   file shrinks in the same PR.
+   names the counts it reduces (ESLint suppressions pruned; budget rows lowered). A move-only PR re-homes rows at an
+   **equal** sum (§2.3) and says so; the decomposition PR that follows lowers it.
 3. **Characterisation first.** Where the moved unit has no direct tests, write tests against today's behaviour before
    moving it. The existing tests of the host file pass **unchanged**: the planner's check is
    `git diff --stat origin/main -- frontend/src/test` (or `backend/src/test`) showing only **new** files. Nearly every
@@ -255,12 +308,13 @@ backend warm-up without contention.
 
 ## 6. Steady state
 
-- Each cleanup PR shrinks the suppressions file or the budget; a feature PR may not grow either (CI enforces).
+- Each cleanup PR lowers the suppressions sum or the budget sum; no PR may raise either (the §2.3 step enforces it
+  against the base branch), and the jscpd ceiling is lowered, never raised.
 - When a rule's suppressions reach zero, tighten the threshold one step (`complexity` 15 → 12 → 10;
   `max-lines-per-function` 80 → 60; `MethodLength` 60 → 40) and start again.
 - Re-run `scripts/quality/hotspots.py` at each release and append the top five to this plan's log.
-- Programme done when: no frontend file over 1,500 lines, no backend class over 1,000, both mutation workflows green
-  with their floors, and the top eight of §1.2 each below their own §1.3 thresholds.
+- Programme done when: no frontend file over 1,500 physical lines, no backend class over 1,000, both mutation workflows
+  green with their floors, and the top eight of §1.2 each below their own §1.3 thresholds.
 
 ## 7. Decisions taken (owner, 2026-12-04: "no product decisions; pick the right thing, not the quickest")
 
