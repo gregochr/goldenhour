@@ -220,7 +220,7 @@ export function useLiveAuroraScores(auroraStatus) {
   // first refetch after it then fails, shows the earlier alert's answer until the next poll or focus.
   useEffect(() => {
     if (!auroraStatus || !ALERT_WORTHY_LEVELS.has(auroraStatus.level)) {
-      (async () => setAuroraScores(EMPTY_AURORA_SCORES))();
+      void (async () => setAuroraScores(EMPTY_AURORA_SCORES))();
       return undefined;
     }
     let cancelled = false;
@@ -360,11 +360,11 @@ function usePreviewRun(dates, request) {
     if (dates.length === 0) {
       // Inline async wrapper satisfies react-hooks/set-state-in-effect while the setState still
       // applies synchronously this tick — the same idiom the aurora-availability effect uses.
-      (async () => setByDate(new Map()))();
+      void (async () => setByDate(new Map()))();
       return undefined;
     }
     let cancelled = false;
-    Promise.all(dates.map((d) => (
+    void Promise.all(dates.map((d) => (
       request(d).then((rows) => ({ d, rows })).catch(() => ({ d, failed: true }))
     ))).then((results) => {
       if (!cancelled) setByDate((prev) => mergePreviewRun(prev, results));
