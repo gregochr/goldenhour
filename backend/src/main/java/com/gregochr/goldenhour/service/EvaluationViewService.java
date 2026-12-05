@@ -347,57 +347,115 @@ public class EvaluationViewService {
 
     private ServeTriage loadServeTriage(LocalDate start, LocalDate end, Set<TargetType> types,
             boolean withCycles) {
-        Map<String, Set<String>> dispositionsByKey = new HashMap<>();
-        Map<String, Set<Long>> jobRunsByKey = new HashMap<>();
-        Map<String, Boolean> lowVisibilityByKey = new HashMap<>();
+        DispositionRows rows = readDispositionRows(start, end);
+        if (rows == null) {
+            return ServeTriage.EMPTY;
+        }
+        SettledSlots settled = SettledSlots.settle(rows, withCycles);
+        Set<Long> endedJobRuns = withCycles ? endedCycles(settled.submittedJobRuns()) : Set.of();
+        return new ServeTriage(triagedByKey(settled.triagedKeys(), start, end, types),
+                latestBySlot(rows, settled.categoryByKey(), endedJobRuns));
+    }
+
+    /**
+     * Reads the latest non-cached disposition rows for the range into per-slot accumulators.
+     *
+     * @return the folded rows, or {@code null} (warned) when the repository failed
+     */
+    private DispositionRows readDispositionRows(LocalDate start, LocalDate end) {
+        DispositionRows rows = new DispositionRows(new HashMap<>(), new HashMap<>(), new HashMap<>());
         try {
             for (Object[] row : forecastRunDispositionRepository
                     .findLatestNonCachedDispositions(start, end)) {
-                String key = stabilitySkipKey((String) row[0], (LocalDate) row[1], (String) row[2]);
-                dispositionsByKey.computeIfAbsent(key, k -> new HashSet<>()).add((String) row[3]);
-                Long jobRunId = row.length > 5 ? (Long) row[5] : null;
-                jobRunsByKey.computeIfAbsent(key, k -> new HashSet<>()).add(jobRunId);
-                // Free-text reason of the same row; a tie between rows only counts as low
-                // visibility when every one of them says so (the safe, under-claiming direction).
-                String detail = row.length > 6 ? (String) row[6] : null;
-                lowVisibilityByKey.merge(key, WeatherTriageEvaluator.isLowVisibilityReason(detail),
-                        Boolean::logicalAnd);
+                rows.accept(row);
             }
         } catch (RuntimeException e) {
             LOG.warn("[EXAMINED] Could not load batch dispositions for {}..{} - every slot in "
                     + "range reads as not examined-by-triage and carries no coverage reason this "
                     + "serve: {}", start, end, e.toString());
-            return ServeTriage.EMPTY;
+            return null;
         }
-        Set<String> triagedKeys = new HashSet<>();
-        Map<String, DispositionCategory> categoryByKey = new HashMap<>();
-        Set<Long> submittedJobRuns = new HashSet<>();
-        dispositionsByKey.forEach((key, dispositions) -> {
-            if (dispositions.size() != 1) {
-                return;
-            }
-            String only = dispositions.iterator().next();
+        return rows;
+    }
+
+    /**
+     * Each settled slot's latest disposition, with whether its submitting cycle has ended and
+     * whether its stand-down is a visibility one.
+     */
+    static Map<String, LatestDisposition> latestBySlot(DispositionRows rows,
+            Map<String, DispositionCategory> categoryByKey, Set<Long> endedJobRuns) {
+        Map<String, LatestDisposition> latestBySlot = new HashMap<>();
+        categoryByKey.forEach((key, category) -> {
+            boolean ended = submitted(category)
+                    && !rows.jobRunsByKey().get(key).contains(null)
+                    && endedJobRuns.containsAll(rows.jobRunsByKey().get(key));
+            boolean lowVisibility = category == DispositionCategory.SKIPPED_TRIAGED
+                    && Boolean.TRUE.equals(rows.lowVisibilityByKey().get(key));
+            latestBySlot.put(key, new LatestDisposition(category, ended, lowVisibility));
+        });
+        return latestBySlot;
+    }
+
+    /**
+     * The serve's one disposition read, folded per slot key: the distinct dispositions, the
+     * submitting job-run ids (a null id for a row that carries none) and whether every row's
+     * free-text reason says low visibility.
+     *
+     * @param dispositionsByKey  slot key to the distinct disposition names
+     * @param jobRunsByKey       slot key to the distinct job-run ids (null included)
+     * @param lowVisibilityByKey slot key to whether every row of the slot says low visibility
+     */
+    record DispositionRows(Map<String, Set<String>> dispositionsByKey,
+            Map<String, Set<Long>> jobRunsByKey, Map<String, Boolean> lowVisibilityByKey) {
+
+        /** Folds one {@code findLatestNonCachedDispositions} row into the accumulators. */
+        void accept(Object[] row) {
+            String key = stabilitySkipKey((String) row[0], (LocalDate) row[1], (String) row[2]);
+            dispositionsByKey.computeIfAbsent(key, k -> new HashSet<>()).add((String) row[3]);
+            Long jobRunId = row.length > 5 ? (Long) row[5] : null;
+            jobRunsByKey.computeIfAbsent(key, k -> new HashSet<>()).add(jobRunId);
+            // Free-text reason of the same row; a tie between rows only counts as low
+            // visibility when every one of them says so (the safe, under-claiming direction).
+            String detail = row.length > 6 ? (String) row[6] : null;
+            lowVisibilityByKey.merge(key, WeatherTriageEvaluator.isLowVisibilityReason(detail),
+                    Boolean::logicalAnd);
+        }
+    }
+
+    /**
+     * The slots a record can settle: the stood-down keys, each settled slot's category and the
+     * job runs behind submitted ones.
+     *
+     * @param triagedKeys      slot keys whose only disposition is {@code SKIPPED_TRIAGED}
+     * @param categoryByKey    slot key to its category, only where the record is unambiguous
+     * @param submittedJobRuns job-run ids behind submitted slots (filled only when cycles are read)
+     */
+    record SettledSlots(Set<String> triagedKeys, Map<String, DispositionCategory> categoryByKey,
+            Set<Long> submittedJobRuns) {
+
+        /** Settles every slot of {@code rows}; a slot whose rows disagree is left out. */
+        static SettledSlots settle(DispositionRows rows, boolean withCycles) {
+            SettledSlots settled = new SettledSlots(new HashSet<>(), new HashMap<>(), new HashSet<>());
+            rows.dispositionsByKey().forEach((key, dispositions) -> {
+                if (dispositions.size() == 1) {
+                    settled.settleSlot(key, dispositions.iterator().next(),
+                            withCycles ? rows.jobRunsByKey().get(key) : null);
+                }
+            });
+            return settled;
+        }
+
+        private void settleSlot(String key, String only, Set<Long> jobRunsWhenCycles) {
             if ("SKIPPED_TRIAGED".equals(only)) {
                 triagedKeys.add(key);
             }
             DispositionCategory.fromString(only).ifPresent(category -> {
                 categoryByKey.put(key, category);
-                if (withCycles && submitted(category)) {
-                    submittedJobRuns.addAll(jobRunsByKey.get(key));
+                if (jobRunsWhenCycles != null && submitted(category)) {
+                    submittedJobRuns.addAll(jobRunsWhenCycles);
                 }
             });
-        });
-        Set<Long> endedJobRuns = withCycles ? endedCycles(submittedJobRuns) : Set.of();
-        Map<String, LatestDisposition> latestBySlot = new HashMap<>();
-        categoryByKey.forEach((key, category) -> {
-            boolean ended = submitted(category)
-                    && !jobRunsByKey.get(key).contains(null)
-                    && endedJobRuns.containsAll(jobRunsByKey.get(key));
-            boolean lowVisibility = category == DispositionCategory.SKIPPED_TRIAGED
-                    && Boolean.TRUE.equals(lowVisibilityByKey.get(key));
-            latestBySlot.put(key, new LatestDisposition(category, ended, lowVisibility));
-        });
-        return new ServeTriage(triagedByKey(triagedKeys, start, end, types), latestBySlot);
+        }
     }
 
     private static boolean submitted(DispositionCategory category) {
@@ -696,7 +754,7 @@ public class EvaluationViewService {
                 .findFirst()
                 .orElse(null);
         if (loc == null) {
-            return emptyView(locationId, null, null, null, date, targetType);
+            return emptyView(new SlotId(locationId, null, null, null, date, targetType));
         }
 
         BriefingEvaluationResult cachedResult = null;
@@ -873,8 +931,8 @@ public class EvaluationViewService {
 
                     // Apply merge rule
                     LocationEvaluationView view = mergeToView(
-                            loc.getId(), loc.getName(), regionId, regionName,
-                            date, type, cachedResult, cachedEvaluatedAt, forecastRow,
+                            new SlotId(loc.getId(), loc.getName(), regionId, regionName, date, type),
+                            cachedResult, cachedEvaluatedAt, forecastRow,
                             stabilitySkips.get(stabilitySkipKey(loc.getName(), date, type)));
 
                     if (view.source() != Source.NONE) {
@@ -1038,6 +1096,21 @@ public class EvaluationViewService {
         // exists to protect. Callers that need it call that method directly, keyed the same way
         // this method's own return value is.
 
+        CachedWindow cachedWindow = loadCachedWindow(locations, start, end, types);
+        Map<Long, Map<String, ForecastEvaluationEntity>> latestByLocationId =
+                latestForecastsByLocationId(locations, start, end, types);
+        Map<String, Map<String, BriefingEvaluationResult>> byKey = resolveWindow(
+                locations, cachedWindow, latestByLocationId, stabilitySkips, start, end, types);
+        carryForwardUnrostered(byKey, cachedWindow.cachedByKey());
+        return byKey;
+    }
+
+    /**
+     * Step 1 of {@link #getScoresForEnrichmentBulk}: the in-memory cached scores of every
+     * region/date/type in the window, with the write-time stamp of each key that has any.
+     */
+    private CachedWindow loadCachedWindow(List<LocationEntity> locations, LocalDate start,
+            LocalDate end, Set<TargetType> types) {
         // 1. In-memory cached scores for every region/date/type in the window — no DB round trip.
         //    Bulk-loaded once here (rather than once per location) because
         //    BriefingEvaluationService.getCachedScores already answers for a whole region, and its
@@ -1063,7 +1136,15 @@ public class EvaluationViewService {
                 }
             }
         }
+        return new CachedWindow(cachedByKey, cachedEvaluatedAtByKey);
+    }
 
+    /**
+     * Step 2 of {@link #getScoresForEnrichmentBulk}: the latest forecast row per
+     * (location, date, type) for every region-assigned location, one query.
+     */
+    private Map<Long, Map<String, ForecastEvaluationEntity>> latestForecastsByLocationId(
+            List<LocationEntity> locations, LocalDate start, LocalDate end, Set<TargetType> types) {
         // 2. forecast_evaluation — ONE bulk query for every region-assigned location, reduced in
         //    memory to the latest row per (location, date, type). Previously this issued a range
         //    query per location, each pulling every historical run over the window from an
@@ -1078,20 +1159,33 @@ public class EvaluationViewService {
         if (!regionLocationIds.isEmpty()) {
             for (ForecastEvaluationEntity row : forecastEvaluationRepository
                     .findLatestRunPerSlotByLocationIds(regionLocationIds, start, end)) {
-                if (!types.contains(row.getTargetType())) {
-                    continue;
-                }
-                Map<String, ForecastEvaluationEntity> latest = latestByLocationId
-                        .computeIfAbsent(row.getLocation().getId(), k -> new HashMap<>());
-                String fk = row.getTargetDate() + "|" + row.getTargetType();
-                ForecastEvaluationEntity existing = latest.get(fk);
-                if (existing == null
-                        || row.getForecastRunAt().isAfter(existing.getForecastRunAt())) {
-                    latest.put(fk, row);
+                if (types.contains(row.getTargetType())) {
+                    keepLatest(latestByLocationId
+                            .computeIfAbsent(row.getLocation().getId(), k -> new HashMap<>()), row);
                 }
             }
         }
+        return latestByLocationId;
+    }
 
+    /** Keeps {@code row} in {@code latest} unless a strictly newer row for its slot is already there. */
+    static void keepLatest(Map<String, ForecastEvaluationEntity> latest, ForecastEvaluationEntity row) {
+        String fk = row.getTargetDate() + "|" + row.getTargetType();
+        ForecastEvaluationEntity existing = latest.get(fk);
+        if (existing == null || row.getForecastRunAt().isAfter(existing.getForecastRunAt())) {
+            latest.put(fk, row);
+        }
+    }
+
+    /**
+     * Step 3 of {@link #getScoresForEnrichmentBulk}: one pass over every
+     * (location, date, type) through the single-key decision.
+     */
+    private static Map<String, Map<String, BriefingEvaluationResult>> resolveWindow(
+            List<LocationEntity> locations, CachedWindow cachedWindow,
+            Map<Long, Map<String, ForecastEvaluationEntity>> latestByLocationId,
+            Map<String, Instant> stabilitySkips, LocalDate start, LocalDate end,
+            Set<TargetType> types) {
         // 3. ONE pass, per (location, date, type), through the SAME decision
         //    (resolveForEnrichmentRetractionAware) the single-key getScoresForEnrichment calls —
         //    never a separate cache-then-forecast reconciliation. That two-phase shape used to
@@ -1115,9 +1209,9 @@ public class EvaluationViewService {
             for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
                 for (TargetType type : types) {
                     String key = regionName + "|" + date + "|" + type;
-                    BriefingEvaluationResult cachedResult = cachedByKey
+                    BriefingEvaluationResult cachedResult = cachedWindow.cachedByKey()
                             .getOrDefault(key, Map.of()).get(loc.getName());
-                    Instant cachedEvaluatedAt = cachedEvaluatedAtByKey.get(key);
+                    Instant cachedEvaluatedAt = cachedWindow.cachedEvaluatedAtByKey().get(key);
                     ForecastEvaluationEntity forecastRow = latestForLoc.get(date + "|" + type);
                     String slotKey = stabilitySkipKey(loc.getName(), date, type);
                     Instant skipAt = stabilitySkips.get(slotKey);
@@ -1130,7 +1224,15 @@ public class EvaluationViewService {
                 }
             }
         }
+        return byKey;
+    }
 
+    /**
+     * The last stage of {@link #getScoresForEnrichmentBulk}: cached entries for locations that are
+     * not in the enabled roster ride through unchanged.
+     */
+    static void carryForwardUnrostered(Map<String, Map<String, BriefingEvaluationResult>> byKey,
+            Map<String, Map<String, BriefingEvaluationResult>> cachedByKey) {
         // Cached entries whose location is not in the enabled roster — renamed, disabled, or moved
         // to another region since the batch wrote them. Same fail-open carry-forward
         // getScoresForEnrichment documents and for the identical reason: by definition they have
@@ -1145,8 +1247,17 @@ public class EvaluationViewService {
                     byKey.computeIfAbsent(entry.getKey(), k -> new HashMap<>());
             entry.getValue().forEach(regionMap::putIfAbsent);
         }
+    }
 
-        return byKey;
+    /**
+     * Step 1's result: the cached scores per "region|date|type" key and the write-time stamp of
+     * each key that has one.
+     *
+     * @param cachedByKey            key to locationName → cached result
+     * @param cachedEvaluatedAtByKey key to the cache write instant
+     */
+    record CachedWindow(Map<String, Map<String, BriefingEvaluationResult>> cachedByKey,
+            Map<String, Instant> cachedEvaluatedAtByKey) {
     }
 
     /**
@@ -1440,9 +1551,9 @@ public class EvaluationViewService {
                 : null;
         Instant latestStabilitySkipAt =
                 stabilitySkips.get(stabilitySkipKey(loc.getName(), date, targetType));
-        return withLight(mergeToView(loc.getId(), loc.getName(), regionId, regionName, date,
-                targetType, cachedResult, cachedEvaluatedAt, forecastRow, latestStabilitySkipAt),
-                loc);
+        SlotId slot = new SlotId(loc.getId(), loc.getName(), regionId, regionName, date, targetType);
+        return withLight(mergeToView(slot, cachedResult, cachedEvaluatedAt, forecastRow,
+                latestStabilitySkipAt), loc);
     }
 
     /**
@@ -1537,8 +1648,7 @@ public class EvaluationViewService {
      *                              instant, or {@code null} when it has none — see
      *                              {@link #retractStaleEvidence}
      */
-    private LocationEvaluationView mergeToView(Long locationId, String locationName,
-            Long regionId, String regionName, LocalDate date, TargetType targetType,
+    private LocationEvaluationView mergeToView(SlotId slot,
             BriefingEvaluationResult cachedResult, Instant cachedEvaluatedAt,
             ForecastEvaluationEntity forecastRow, Instant latestStabilitySkipAt) {
 
@@ -1551,7 +1661,7 @@ public class EvaluationViewService {
         // already got right by construction — it removes the risk that they stop agreeing by
         // accident the next time either is touched.
         if (isSlotRetracted(cachedResult, cachedEvaluatedAt, forecastRow, latestStabilitySkipAt)) {
-            return emptyView(locationId, locationName, regionId, regionName, date, targetType);
+            return emptyView(slot);
         }
 
         // A nightly stability skip decided after this evidence was written outdates it, applied to
@@ -1566,7 +1676,8 @@ public class EvaluationViewService {
                     cachedResult.rating(),
                     cachedResult.triageReason() != null ? Verdict.STANDDOWN : null);
             return new LocationEvaluationView(
-                    locationId, locationName, regionId, regionName, date, targetType,
+                    slot.locationId(), slot.locationName(), slot.regionId(), slot.regionName(),
+                    slot.date(), slot.targetType(),
                     Source.CACHED_EVALUATION,
                     cachedResult.rating(), cachedResult.summary(),
                     cachedResult.fierySkyPotential(), cachedResult.goldenHourPotential(),
@@ -1584,7 +1695,8 @@ public class EvaluationViewService {
         if (forecastRow != null && forecastRow.getRating() != null) {
             DisplayVerdict displayVerdict = DisplayVerdict.resolve(forecastRow.getRating(), null);
             return new LocationEvaluationView(
-                    locationId, locationName, regionId, regionName, date, targetType,
+                    slot.locationId(), slot.locationName(), slot.regionId(), slot.regionName(),
+                    slot.date(), slot.targetType(),
                     Source.FORECAST_EVALUATION_SCORED,
                     forecastRow.getRating(), forecastRow.getSummary(),
                     forecastRow.getFierySkyPotential(), forecastRow.getGoldenHourPotential(),
@@ -1601,7 +1713,8 @@ public class EvaluationViewService {
                 && forecastRow.getTriage().getReason() != null) {
             DisplayVerdict displayVerdict = DisplayVerdict.resolve(null, Verdict.STANDDOWN);
             return new LocationEvaluationView(
-                    locationId, locationName, regionId, regionName, date, targetType,
+                    slot.locationId(), slot.locationName(), slot.regionId(), slot.regionName(),
+                    slot.date(), slot.targetType(),
                     Source.FORECAST_EVALUATION_TRIAGE,
                     null, null, null, null,
                     forecastRow.getTriage().getReason(), forecastRow.getTriage().getMessage(),
@@ -1612,7 +1725,7 @@ public class EvaluationViewService {
         }
 
         // 4. Nothing
-        return emptyView(locationId, locationName, regionId, regionName, date, targetType);
+        return emptyView(slot);
     }
 
     /**
@@ -1702,13 +1815,28 @@ public class EvaluationViewService {
         return forecastRow.getForecastRunAt().toInstant(ZoneOffset.UTC);
     }
 
-    private LocationEvaluationView emptyView(Long locationId, String locationName,
-            Long regionId, String regionName, LocalDate date, TargetType targetType) {
+    private LocationEvaluationView emptyView(SlotId slot) {
         return new LocationEvaluationView(
-                locationId, locationName, regionId, regionName, date, targetType,
+                slot.locationId(), slot.locationName(), slot.regionId(), slot.regionName(),
+                slot.date(), slot.targetType(),
                 Source.NONE, null, null, null, null, null, null, null, null,
                 DisplayVerdict.AWAITING,
                 null, null, null, null);
+    }
+
+    /**
+     * The identity of the slot a view describes: which location, in which region, for which date
+     * and event. The two ids and names are null for a location the roster does not hold.
+     *
+     * @param locationId   the location primary key
+     * @param locationName the location name, or null
+     * @param regionId     the region primary key, or null
+     * @param regionName   the region name, or null
+     * @param date         the forecast date
+     * @param targetType   the event
+     */
+    private record SlotId(Long locationId, String locationName, Long regionId, String regionName,
+            LocalDate date, TargetType targetType) {
     }
 
     /**
