@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.model;
 
 import com.gregochr.goldenhour.entity.CloudApproachDetails;
 import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.InversionDetails;
 import com.gregochr.goldenhour.entity.LocationEntity;
@@ -47,29 +48,45 @@ class ForecastEvaluationDtoAssemblerTest {
         e.setTargetDate(LocalDate.of(2026, 6, 17));
         e.setTargetType(TargetType.SUNSET);
         e.setForecastRunAt(LocalDateTime.of(2026, 6, 16, 21, 0));
-        e.setDaysAhead(1);
-        e.setRating(4);
+        e.setDaysAhead(12);
+        e.setRating(13);
         e.setFierySkyPotential(81);
         e.setGoldenHourPotential(66);
         e.setSummary("Broken high cloud lights up.");
         e.setHeadline("Worth the early start.");
         e.setSolarEventTime(LocalDateTime.of(2026, 6, 17, 20, 30));
         e.setAzimuthDeg(305);
-        e.setLowCloud(10);
-        e.setMidCloud(20);
-        e.setHighCloud(70);
+        e.setLowCloud(21);
+        e.setMidCloud(22);
+        e.setHighCloud(23);
+        e.setVisibility(24000);
+        e.setWindSpeed(new BigDecimal("5.5"));
+        e.setWindDirection(270);
+        e.setPrecipitation(new BigDecimal("0.7"));
+        e.setHumidity(63);
+        e.setWeatherCode(61);
+        e.setBoundaryLayerHeight(850);
+        e.setShortwaveRadiation(new BigDecimal("312.5"));
+        e.setPm25(new BigDecimal("8.4"));
+        e.setDust(new BigDecimal("15.2"));
+        e.setAerosolOpticalDepth(new BigDecimal("0.31"));
+        e.setTemperatureCelsius(14.2);
+        e.setApparentTemperatureCelsius(12.8);
+        e.setPrecipitationProbabilityPercent(37);
+        e.setDewPointCelsius(9.6);
+        e.setEvaluationModel(EvaluationModel.HAIKU);
         e.setMistPotential("LIKELY");
         e.setTide(TideDetails.builder().state(TideState.HIGH).nextHighTime(HIGH_TIDE)
                 .nextHighHeightMetres(new BigDecimal("4.80")).nextLowTime(LOW_TIDE)
                 .nextLowHeightMetres(new BigDecimal("0.60")).aligned(true).build());
-        e.setDirectionalCloud(DirectionalCloudDetails.builder().solarLow(1).solarMid(2).solarHigh(3)
-                .antisolarLow(4).antisolarMid(5).antisolarHigh(6).build());
-        e.setCloudApproach(CloudApproachDetails.builder().solarTrendEventLowCloud(7)
-                .solarTrendEarliestLowCloud(8).solarTrendBuilding(true).upwindCurrentLowCloud(9)
-                .upwindEventLowCloud(10).upwindDistanceKm(35).build());
-        e.setSurge(StormSurgeDetails.builder().totalMetres(0.4).pressureMetres(0.3).windMetres(0.1)
+        e.setDirectionalCloud(DirectionalCloudDetails.builder().solarLow(31).solarMid(32).solarHigh(33)
+                .antisolarLow(34).antisolarMid(35).antisolarHigh(36).build());
+        e.setCloudApproach(CloudApproachDetails.builder().solarTrendEventLowCloud(41)
+                .solarTrendEarliestLowCloud(42).solarTrendBuilding(true).upwindCurrentLowCloud(43)
+                .upwindEventLowCloud(44).upwindDistanceKm(45).build());
+        e.setSurge(StormSurgeDetails.builder().totalMetres(0.41).pressureMetres(0.32).windMetres(0.13)
                 .riskLevel("LOW").adjustedRangeMetres(5.1).astronomicalRangeMetres(4.7).build());
-        e.setInversion(InversionDetails.builder().score(6).potential("MODERATE").build());
+        e.setInversion(InversionDetails.builder().score(51).potential("MODERATE").build());
         e.setTriage(triage);
         return e;
     }
@@ -91,17 +108,17 @@ class ForecastEvaluationDtoAssemblerTest {
         assertThat(dto.targetDate()).isEqualTo(LocalDate.of(2026, 6, 17));
         assertThat(dto.targetType()).isEqualTo(TargetType.SUNSET);
         assertThat(dto.forecastRunAt()).isEqualTo(LocalDateTime.of(2026, 6, 16, 21, 0));
-        assertThat(dto.daysAhead()).isEqualTo(1);
-        assertThat(dto.rating()).isEqualTo(4);
+        assertThat(dto.daysAhead()).isEqualTo(12);
+        assertThat(dto.rating()).isEqualTo(13);
         assertThat(dto.fierySkyPotential()).isEqualTo(81);
         assertThat(dto.goldenHourPotential()).isEqualTo(66);
         assertThat(dto.summary()).isEqualTo("Broken high cloud lights up.");
         assertThat(dto.headline()).isEqualTo("Worth the early start.");
         assertThat(dto.solarEventTime()).isEqualTo(LocalDateTime.of(2026, 6, 17, 20, 30));
         assertThat(dto.azimuthDeg()).isEqualTo(305);
-        assertThat(dto.lowCloud()).isEqualTo(10);
-        assertThat(dto.midCloud()).isEqualTo(20);
-        assertThat(dto.highCloud()).isEqualTo(70);
+        assertThat(dto.lowCloud()).isEqualTo(21);
+        assertThat(dto.midCloud()).isEqualTo(22);
+        assertThat(dto.highCloud()).isEqualTo(23);
         assertThat(dto.mistPotential()).isEqualTo("LIKELY");
     }
 
@@ -119,29 +136,52 @@ class ForecastEvaluationDtoAssemblerTest {
     }
 
     @Test
+    @DisplayName("every weather, air-quality and model pass-through field lands in its own DTO field")
+    void assemble_weatherPassThroughFields_landInTheirOwnFields() {
+        ForecastEvaluationDto dto = assemble(entity(null), false);
+
+        assertThat(dto.evaluationModel()).isEqualTo(EvaluationModel.HAIKU);
+        assertThat(dto.visibility()).isEqualTo(24000);
+        assertThat(dto.windSpeed()).isEqualByComparingTo("5.5");
+        assertThat(dto.windDirection()).isEqualTo(270);
+        assertThat(dto.precipitation()).isEqualByComparingTo("0.7");
+        assertThat(dto.humidity()).isEqualTo(63);
+        assertThat(dto.weatherCode()).isEqualTo(61);
+        assertThat(dto.boundaryLayerHeight()).isEqualTo(850);
+        assertThat(dto.shortwaveRadiation()).isEqualByComparingTo("312.5");
+        assertThat(dto.pm25()).isEqualByComparingTo("8.4");
+        assertThat(dto.dust()).isEqualByComparingTo("15.2");
+        assertThat(dto.aerosolOpticalDepth()).isEqualByComparingTo("0.31");
+        assertThat(dto.temperatureCelsius()).isEqualTo(14.2);
+        assertThat(dto.apparentTemperatureCelsius()).isEqualTo(12.8);
+        assertThat(dto.precipitationProbabilityPercent()).isEqualTo(37);
+        assertThat(dto.dewPointCelsius()).isEqualTo(9.6);
+    }
+
+    @Test
     @DisplayName("a row maps the directional cloud, approach, surge and inversion groups to their own fields")
     void assemble_detailGroups_mapToTheirOwnFields() {
         ForecastEvaluationDto dto = assemble(entity(null), false);
 
-        assertThat(dto.solarLowCloud()).isEqualTo(1);
-        assertThat(dto.solarMidCloud()).isEqualTo(2);
-        assertThat(dto.solarHighCloud()).isEqualTo(3);
-        assertThat(dto.antisolarLowCloud()).isEqualTo(4);
-        assertThat(dto.antisolarMidCloud()).isEqualTo(5);
-        assertThat(dto.antisolarHighCloud()).isEqualTo(6);
-        assertThat(dto.solarTrendEventLowCloud()).isEqualTo(7);
-        assertThat(dto.solarTrendEarliestLowCloud()).isEqualTo(8);
+        assertThat(dto.solarLowCloud()).isEqualTo(31);
+        assertThat(dto.solarMidCloud()).isEqualTo(32);
+        assertThat(dto.solarHighCloud()).isEqualTo(33);
+        assertThat(dto.antisolarLowCloud()).isEqualTo(34);
+        assertThat(dto.antisolarMidCloud()).isEqualTo(35);
+        assertThat(dto.antisolarHighCloud()).isEqualTo(36);
+        assertThat(dto.solarTrendEventLowCloud()).isEqualTo(41);
+        assertThat(dto.solarTrendEarliestLowCloud()).isEqualTo(42);
         assertThat(dto.solarTrendBuilding()).isTrue();
-        assertThat(dto.upwindCurrentLowCloud()).isEqualTo(9);
-        assertThat(dto.upwindEventLowCloud()).isEqualTo(10);
-        assertThat(dto.upwindDistanceKm()).isEqualTo(35);
-        assertThat(dto.surgeTotalMetres()).isEqualTo(0.4);
-        assertThat(dto.surgePressureMetres()).isEqualTo(0.3);
-        assertThat(dto.surgeWindMetres()).isEqualTo(0.1);
+        assertThat(dto.upwindCurrentLowCloud()).isEqualTo(43);
+        assertThat(dto.upwindEventLowCloud()).isEqualTo(44);
+        assertThat(dto.upwindDistanceKm()).isEqualTo(45);
+        assertThat(dto.surgeTotalMetres()).isEqualTo(0.41);
+        assertThat(dto.surgePressureMetres()).isEqualTo(0.32);
+        assertThat(dto.surgeWindMetres()).isEqualTo(0.13);
         assertThat(dto.surgeRiskLevel()).isEqualTo("LOW");
         assertThat(dto.surgeAdjustedRangeMetres()).isEqualTo(5.1);
         assertThat(dto.surgeAstronomicalRangeMetres()).isEqualTo(4.7);
-        assertThat(dto.inversionScore()).isEqualTo(6);
+        assertThat(dto.inversionScore()).isEqualTo(51);
         assertThat(dto.inversionPotential()).isEqualTo("MODERATE");
     }
 
@@ -175,7 +215,7 @@ class ForecastEvaluationDtoAssemblerTest {
         assertThat(dto.nextHighTideHeightMetres()).isNull();
         assertThat(dto.nextLowTideHeightMetres()).isNull();
         assertThat(dto.tideAligned()).isNull();
-        assertThat(dto.rating()).isEqualTo(4);
+        assertThat(dto.rating()).isEqualTo(13);
         assertThat(dto.tideState()).isEqualTo(TideState.HIGH);
         assertThat(dto.nextHighTideTime()).isEqualTo(HIGH_TIDE);
         assertThat(dto.nextLowTideTime()).isEqualTo(LOW_TIDE);
