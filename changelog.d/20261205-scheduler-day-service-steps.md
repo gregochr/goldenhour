@@ -1,0 +1,3 @@
+### Changed — SchedulerDayService's long methods become named steps
+
+The Scheduler "Day's jobs" builder (`SchedulerDayService.day`, the scheduled-job and repeating-job assemblers, the expected-fire count) is now a short method calling named steps. A scheduled job's fire list moved to the package-private `ScheduledJobFires` and a repeating job's schedule, counts, problems, ticks and expected count to `RepeatingJobView`, which brings the file under the 500-line limit. Nothing visible changes. The Checkstyle code-metrics budget falls by 6 (337 to 331): both complexity findings, both NPath findings, the file-length finding and the class fan-out finding on that file are gone.
