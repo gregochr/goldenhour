@@ -83,7 +83,7 @@ public final class LookUpPlaceTool {
             return ctx.fail(LOOK_UP, "name is required.");
         }
         Requested requested = requestedWindows(args.windowIds());
-        if (requested.unknownId() != null) {
+        if (requested.unknown()) {
             return ctx.fail(LOOK_UP, "Unknown window id '" + cap(requested.unknownId(), 40)
                     + "'. Call list_windows for the valid ids.");
         }
@@ -94,15 +94,18 @@ public final class LookUpPlaceTool {
         return closestSpelling(args.name(), wanted, requested.windows(), requested.later());
     }
 
-    /** The windows a call asked about, or the first id that names none of them (then the other fields are unused). */
+    /**
+     * The windows a call asked about, or the first id that names none of them (then {@code unknown} is set, the
+     * id may be null, and the window lists are unused).
+     */
     private record Requested(List<AskSnapshot.Window> windows, List<AskSnapshot.LaterWindow> later,
-            String unknownId) {
+            boolean unknown, String unknownId) {
     }
 
     /** Every rated window and no later one when no ids are given, else the named ones, in the order they are named. */
     private Requested requestedWindows(List<String> windowIds) {
         if (windowIds == null || windowIds.isEmpty()) {
-            return new Requested(ctx.snapshot.windows(), List.of(), null);
+            return new Requested(ctx.snapshot.windows(), List.of(), false, null);
         }
         List<AskSnapshot.Window> picked = new ArrayList<>();
         List<AskSnapshot.LaterWindow> pickedLater = new ArrayList<>();
@@ -110,7 +113,7 @@ public final class LookUpPlaceTool {
             AskSnapshot.Window w = ctx.snapshot.window(id).orElse(null);
             AskSnapshot.LaterWindow l = w == null ? ctx.snapshot.laterWindow(id).orElse(null) : null;
             if (w == null && l == null) {
-                return new Requested(null, null, id);
+                return new Requested(null, null, true, id);
             }
             if (w != null && !picked.contains(w)) {
                 picked.add(w);
@@ -122,7 +125,7 @@ public final class LookUpPlaceTool {
         List<AskSnapshot.LaterWindow> sortedLater = pickedLater.stream()
                 .sorted(Comparator.comparing(AskSnapshot.LaterWindow::date)
                         .thenComparing(AskSnapshot.LaterWindow::targetType)).toList();
-        return new Requested(picked, sortedLater, null);
+        return new Requested(picked, sortedLater, false, null);
     }
 
     /** What one exact-and-area pass found: the result, or null when it found nothing in the question's scope. */
