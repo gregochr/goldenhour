@@ -5,15 +5,9 @@ import com.gregochr.goldenhour.model.InversionClearance;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.InversionRegime;
 import com.gregochr.goldenhour.model.InversionV2Result;
+import com.gregochr.goldenhour.service.InversionLayerFinder.Layer;
 
-import com.gregochr.goldenhour.util.ForecastHorizon;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -203,21 +197,8 @@ public final class InversionScoreCalculatorV2 {
     /** Wind points at the breezy step. */
     static final double WIND_BREEZY = 1.0;
 
-    private static final double TENTH = 10.0;
 
     private InversionScoreCalculatorV2() {
-    }
-
-    /**
-     * The night's reading: the unrounded mean measure and mean mid cloud over the counted hours.
-     */
-    private record Night(double percent, double midPercent) {
-    }
-
-    /**
-     * The wind across the top of an elevated layer: its speed and the pressure level it was read at.
-     */
-    private record SummitWind(double metresPerSecond, int levelHpa) {
     }
 
     /**
@@ -227,16 +208,16 @@ public final class InversionScoreCalculatorV2 {
     }
 
     /**
-     * One point on the walk.
+     * The viewpoint in its profile: the slice, the valley floor and the viewpoint height.
      */
-    private record Point(double height, double temperature) {
+    private record Site(InversionProfile profile, int valleyFloorMetres, int elevationMetres) {
     }
 
     /**
-     * The warm layer found at one hour.
+     * What the cap steps settled: the capped score and the facts the result reports about how it got there.
      */
-    private record Layer(InversionProfile.Hour hour, InversionRegime regime, Point base, Point top,
-            double strength, Double nextLevelHeight) {
+    private record Scored(double score, Standing standing, boolean nightCapBound, InversionSummitWind summitWind,
+            boolean windCapBound) {
     }
 
     /**
@@ -249,124 +230,124 @@ public final class InversionScoreCalculatorV2 {
      *         lacks the valley readings the surface terms need
      */
     public static InversionV2Result calculate(AtmosphericData data, Integer elevationMetres) {
+        InversionProfile profile = profileOf(data, elevationMetres);
+        if (profile == null) {
+            return null;
+        }
+        InversionProfile.Hour slot = profile.slotHour();
+        if (!slotReadable(data, slot)) {
+            return null;
+        }
+        Site site = new Site(profile, profile.valleyFloorMetres(), elevationMetres);
+        InversionLayerFinder.Scan scan = InversionLayerFinder.scan(profile, site.valleyFloorMetres());
+        if (!scan.usable()) {
+            return null;
+        }
+        Layer best = scan.best();
+        InversionNightReading night = InversionNightReading.of(profile);
+        boolean optionB = night != null && night.percent() < NIGHT_PARTLY_PERCENT
+                && InversionNightReading.calm(profile) && InversionNightReading.moist(profile);
+        List<String> caps = new ArrayList<>();
+        Scored scored = capScore(data, slot, site, best, night, optionB, caps);
+        return result(site, best, night, optionB, caps, scored);
+    }
+
+    /** The profile slice to score, or null when the data, the elevation or the profile is missing. */
+    private static InversionProfile profileOf(AtmosphericData data, Integer elevationMetres) {
         if (data == null || elevationMetres == null || data.inversionV2() == null
                 || data.inversionV2().profile() == null) {
             return null;
         }
-        InversionProfile profile = data.inversionV2().profile();
-        InversionProfile.Hour slot = profile.slotHour();
-        if (slot == null || data.targetType() == null || slot.temperatureCelsius() == null
-                || slot.dewPointCelsius() == null || slot.windSpeedMs() == null) {
-            return null;
-        }
-        int h0 = profile.valleyFloorMetres();
+        return data.inversionV2().profile();
+    }
 
-        boolean usable = false;
-        Layer best = null;
-        for (InversionProfile.Hour hour : profile.hours()) {
-            Layer layer = walk(hour, h0);
-            if (layer == null) {
-                continue;
-            }
-            usable = true;
-            if (layer.regime() != InversionRegime.NONE && isBetter(layer, best, profile)) {
-                best = layer;
-            }
-        }
-        if (!usable) {
-            return null;
-        }
+    /** Whether the event slot carries the valley readings the surface terms need. */
+    private static boolean slotReadable(AtmosphericData data, InversionProfile.Hour slot) {
+        return slot != null && data.targetType() != null && slot.temperatureCelsius() != null
+                && slot.dewPointCelsius() != null && slot.windSpeedMs() != null;
+    }
 
+    /** The surface terms before any cap: moisture, wind and sea evidence from the valley at the event slot. */
+    private static double surfaceScore(InversionProfile.Hour slot, InversionProfile profile) {
         double moisture = MoistureScoring.gapScore(slot.temperatureCelsius() - slot.dewPointCelsius());
         double wind = windScore(slot.windSpeedMs());
         Double minVisibility = minVisibility(profile);
         double sea = seaScore(slot, minVisibility);
-        double score = moisture + wind + sea;
+        return moisture + wind + sea;
+    }
 
-        Night night = night(profile);
-        boolean optionB = night != null && night.percent() < NIGHT_PARTLY_PERCENT && calmNight(profile)
-                && moistNight(profile);
-        List<String> caps = new ArrayList<>();
-        InversionClearance clearance;
-        boolean byNightFog = false;
-        boolean nightCapBound = false;
-        SummitWind summitWind = null;
-        boolean windCapBound = false;
-        if (best == null) {
-            clearance = InversionClearance.NO_LAYER;
-            score = applyCap(score, InversionScoreCalculator.VETOED_CEILING, "none", caps);
-        } else {
-            Standing standing = clearanceFor(best, elevationMetres, h0, profile, optionB);
-            clearance = standing.clearance();
-            byNightFog = standing.byNightFog();
-            score = applyClearanceCap(score, clearance, byNightFog, caps);
-            if (best.strength() < InversionScoreCalculator.STRONG_REVERSAL_CELSIUS) {
-                score = applyCap(score, InversionScoreCalculator.MARGINAL_CEILING, "weak", caps);
-            }
-        }
+    /**
+     * Applies every cap in order (layer and clearance, in-cloud, night, summit wind, then the score ceiling),
+     * recording each one that applies in {@code caps}.
+     */
+    private static Scored capScore(AtmosphericData data, InversionProfile.Hour slot, Site site, Layer best,
+            InversionNightReading night, boolean optionB, List<String> caps) {
+        double score = surfaceScore(slot, site.profile());
+        Standing standing = standingFor(best, site, optionB);
+        score = applyLayerCaps(score, best, standing, caps);
         if (viewpointInCloud(data)) {
             score = applyCap(score, InversionScoreCalculator.VETOED_CEILING, "in-cloud", caps);
         }
-        if (best != null && night != null) {
-            double before = score;
-            score = applyNightCap(score, best.regime(), night, caps);
-            nightCapBound = score < before;
-        }
-        if (best != null && best.regime() == InversionRegime.ELEVATED) {
-            summitWind = summitWind(slot, best.base().height(), h0);
-            if (summitWind != null) {
-                double before = score;
-                score = applyWindCap(score, summitWind.metresPerSecond(), caps);
-                windCapBound = score < before;
-            }
-        }
-        score = Math.min(score, MAX_SCORE);
+        double afterNight = applyNightStep(score, best, night, caps);
+        InversionSummitWind summitWind = summitWindFor(best, slot, site);
+        double afterWind = summitWind == null
+                ? afterNight
+                : applyWindCap(afterNight, summitWind.metresPerSecond(), caps);
+        return new Scored(Math.min(afterWind, MAX_SCORE), standing, afterNight < score, summitWind,
+                afterWind < afterNight);
+    }
 
-        return new InversionV2Result(profile, null, score, null,
+    /** Where the viewpoint stands against the layer; no layer is its own standing. */
+    private static Standing standingFor(Layer best, Site site, boolean optionB) {
+        if (best == null) {
+            return new Standing(InversionClearance.NO_LAYER, false);
+        }
+        return clearanceFor(best, site.elevationMetres(), site.valleyFloorMetres(), site.profile(), optionB);
+    }
+
+    /** The clearance cap, then the weak-layer cap; with no layer the only cap is {@code none}. */
+    private static double applyLayerCaps(double score, Layer best, Standing standing, List<String> caps) {
+        if (best == null) {
+            return applyCap(score, InversionScoreCalculator.VETOED_CEILING, "none", caps);
+        }
+        double capped = applyClearanceCap(score, standing.clearance(), standing.byNightFog(), caps);
+        if (best.strength() < InversionScoreCalculator.STRONG_REVERSAL_CELSIUS) {
+            capped = applyCap(capped, InversionScoreCalculator.MARGINAL_CEILING, "weak", caps);
+        }
+        return capped;
+    }
+
+    /** The night cap, which needs both a layer and a night reading. */
+    private static double applyNightStep(double score, Layer best, InversionNightReading night,
+            List<String> caps) {
+        if (best == null || night == null) {
+            return score;
+        }
+        return applyNightCap(score, best.regime(), night, caps);
+    }
+
+    /** The wind at the top of an elevated layer, or null for any other regime or when no level has wind. */
+    private static InversionSummitWind summitWindFor(Layer best, InversionProfile.Hour slot, Site site) {
+        if (best == null || best.regime() != InversionRegime.ELEVATED) {
+            return null;
+        }
+        return InversionSummitWind.at(slot, best.base().height(), site.valleyFloorMetres());
+    }
+
+    private static InversionV2Result result(Site site, Layer best, InversionNightReading night, boolean optionB,
+            List<String> caps, Scored scored) {
+        InversionSummitWind summitWind = scored.summitWind();
+        return new InversionV2Result(site.profile(), null, scored.score(), null,
                 best == null ? InversionRegime.NONE : best.regime(),
                 best == null ? null : best.base().height(),
                 best == null ? null : best.top().height(),
                 best == null ? null : best.strength(),
-                h0, elevationMetres, clearance, caps.isEmpty() ? "-" : String.join(",", caps), false,
+                site.valleyFloorMetres(), site.elevationMetres(), scored.standing().clearance(),
+                caps.isEmpty() ? "-" : String.join(",", caps), false,
                 night == null ? null : night.percent(), night == null ? null : night.midPercent(), optionB,
-                nightCapBound, byNightFog, summitWind == null ? null : summitWind.metresPerSecond(),
-                summitWind == null ? null : summitWind.levelHpa(), windCapBound);
-    }
-
-    /**
-     * The wind across the top of an elevated layer at the event slot: the larger of the wind at the level
-     * nearest the layer's base height and at the next valid level above it.
-     *
-     * @param slot       the event slot's valley hour, whose levels are read
-     * @param baseHeight the chosen layer's base height in metres (the layer may come from another hour)
-     * @param h0         the valley floor, for the walk's {@value #MIN_LEVEL_ABOVE_FLOOR_M} m level filter
-     * @return the wind and its level, or null when neither level has a wind reading
-     */
-    private static SummitWind summitWind(InversionProfile.Hour slot, double baseHeight, int h0) {
-        List<InversionProfile.Level> valid = slot.levels().stream()
-                .filter(l -> l.heightMetres() != null && l.heightMetres() >= h0 + MIN_LEVEL_ABOVE_FLOOR_M)
-                .sorted(Comparator.comparingDouble(InversionProfile.Level::heightMetres))
-                .toList();
-        if (valid.isEmpty()) {
-            return null;
-        }
-        int baseIndex = 0;
-        for (int i = 1; i < valid.size(); i++) {
-            // Ascending, so <= lets a tie go to the higher level.
-            if (Math.abs(valid.get(i).heightMetres() - baseHeight)
-                    <= Math.abs(valid.get(baseIndex).heightMetres() - baseHeight)) {
-                baseIndex = i;
-            }
-        }
-        SummitWind found = null;
-        for (int i = baseIndex; i <= Math.min(baseIndex + 1, valid.size() - 1); i++) {
-            InversionProfile.Level level = valid.get(i);
-            // Strictly larger only, so a tie keeps the lower level.
-            if (level.windSpeedMs() != null && (found == null || level.windSpeedMs() > found.metresPerSecond())) {
-                found = new SummitWind(level.windSpeedMs(), level.pressureHpa());
-            }
-        }
-        return found;
+                scored.nightCapBound(), scored.standing().byNightFog(),
+                summitWind == null ? null : summitWind.metresPerSecond(),
+                summitWind == null ? null : summitWind.levelHpa(), scored.windCapBound());
     }
 
     /** The summit-wind cap: 8 from the marginal wind, 6 from the veto wind, recorded only when it binds. */
@@ -381,59 +362,10 @@ public final class InversionScoreCalculatorV2 {
     }
 
     /**
-     * The night's cloud reading from {@link InversionProfile#nightHours()}.
-     *
-     * @return the unrounded mean measure and mean mid cloud, or null for "no night data": fewer than
-     *         {@value #NIGHT_MIN_HOURS} hours with both mid and high cloud, or none of them before local
-     *         midnight on the event date
-     */
-    private static Night night(InversionProfile profile) {
-        if (profile.nightHours() == null || profile.slotTime() == null) {
-            return null;
-        }
-        LocalDate eventDate = ForecastHorizon.civilDate(profile.slotTime().toInstant(ZoneOffset.UTC));
-        Instant midnight = eventDate.atStartOfDay(InversionProfile.LONDON).toInstant();
-        int counted = 0;
-        boolean beforeMidnight = false;
-        double sum = 0.0;
-        double midSum = 0.0;
-        for (InversionProfile.Hour hour : profile.nightHours()) {
-            if (hour.midCloudPercent() == null || hour.highCloudPercent() == null) {
-                continue;
-            }
-            counted++;
-            beforeMidnight |= hour.time().toInstant(ZoneOffset.UTC).isBefore(midnight);
-            boolean lidded = hour.lowCloudPercent() != null && hour.visibilityMetres() != null
-                    && hour.visibilityMetres() >= FOG_VISIBILITY_METRES;
-            double lid = lidded ? hour.lowCloudPercent() : 0.0;
-            sum += Math.max(Math.max(hour.midCloudPercent(), NIGHT_HIGH_WEIGHT * hour.highCloudPercent()), lid);
-            midSum += hour.midCloudPercent();
-        }
-        if (counted < NIGHT_MIN_HOURS || !beforeMidnight) {
-            return null;
-        }
-        return new Night(sum / counted, midSum / counted);
-    }
-
-    /** Option B's wind condition: calm in at least half the night hours that have a wind reading. */
-    private static boolean calmNight(InversionProfile profile) {
-        long read = profile.nightHours().stream().filter(h -> h.windSpeedMs() != null).count();
-        long calm = profile.nightHours().stream()
-                .filter(h -> h.windSpeedMs() != null && h.windSpeedMs() <= WIND_LIGHT_MS).count();
-        return read > 0 && 2 * calm >= read;
-    }
-
-    /** Option B's moisture condition: a valley gap of at most {@value #FOG_GAP_CELSIUS} degC in one night hour. */
-    private static boolean moistNight(InversionProfile profile) {
-        return profile.nightHours().stream().anyMatch(h -> h.temperatureCelsius() != null
-                && h.dewPointCelsius() != null
-                && h.temperatureCelsius() - h.dewPointCelsius() <= FOG_GAP_CELSIUS);
-    }
-
-    /**
      * Applies the night cap for the layer's regime, recording it only when it lowers the score.
      */
-    private static double applyNightCap(double score, InversionRegime regime, Night night, List<String> caps) {
+    private static double applyNightCap(double score, InversionRegime regime, InversionNightReading night,
+            List<String> caps) {
         if (regime == InversionRegime.SURFACE_BASED) {
             if (night.percent() >= NIGHT_OVERCAST_PERCENT) {
                 return applyBindingCap(score, InversionScoreCalculator.VETOED_CEILING, "overcast-night", caps);
@@ -453,88 +385,6 @@ public final class InversionScoreCalculatorV2 {
             return score;
         }
         return applyCap(score, cap, name, caps);
-    }
-
-    /**
-     * Walks one hour from the valley floor upward.
-     *
-     * @return the layer (regime {@link InversionRegime#NONE} when the profile never rises), or null when the
-     *         hour has no 2 m temperature or no valid level
-     */
-    private static Layer walk(InversionProfile.Hour hour, int h0) {
-        if (hour.temperatureCelsius() == null) {
-            return null;
-        }
-        List<Point> points = new ArrayList<>();
-        points.add(new Point(h0, hour.temperatureCelsius()));
-        hour.levels().stream()
-                .filter(l -> l.temperatureCelsius() != null && l.heightMetres() != null
-                        && l.heightMetres() >= h0 + MIN_LEVEL_ABOVE_FLOOR_M)
-                .sorted(Comparator.comparingDouble(InversionProfile.Level::heightMetres))
-                .forEach(l -> points.add(new Point(l.heightMetres(), l.temperatureCelsius())));
-        if (points.size() < 2) {
-            return null;
-        }
-
-        Layer best = null;
-        int i = 0;
-        while (i < points.size() - 1) {
-            if (points.get(i + 1).temperature() <= points.get(i).temperature()) {
-                i++;
-                continue;
-            }
-            int top = i + 1;
-            while (top + 1 < points.size()
-                    && points.get(top + 1).temperature() > points.get(top).temperature()) {
-                top++;
-            }
-            Layer segment = segment(hour, points, i, top);
-            // Strictly stronger only, so a tie between segments keeps the lower one.
-            if (segment.strength() >= MIN_LAYER_STRENGTH_C && (best == null || segment.strength() > best.strength())) {
-                best = segment;
-            }
-            i = top;
-        }
-        return best != null ? best : new Layer(hour, InversionRegime.NONE, null, null, 0.0, null);
-    }
-
-    /**
-     * Builds the layer for one rising run from {@code start} to {@code top}. A run that starts at the valley
-     * floor and tops out at the first valid level is surface-based (base h0). A run that starts at the floor and
-     * goes on past the first level is elevated with base = the first valid level. Any other run is elevated with
-     * base at its start.
-     */
-    private static Layer segment(InversionProfile.Hour hour, List<Point> points, int start, int top) {
-        InversionRegime regime;
-        int baseIndex;
-        if (start == 0 && top == 1) {
-            regime = InversionRegime.SURFACE_BASED;
-            baseIndex = 0;
-        } else {
-            regime = InversionRegime.ELEVATED;
-            baseIndex = start == 0 ? 1 : start;
-        }
-        Point base = points.get(baseIndex);
-        Point topPoint = points.get(top);
-        double strength = Math.round((topPoint.temperature() - base.temperature()) * TENTH) / TENTH;
-        Double next = baseIndex + 1 < points.size() ? points.get(baseIndex + 1).height() : null;
-        return new Layer(hour, regime, base, topPoint, strength, next);
-    }
-
-    /** Strongest layer wins; a tie goes to the hour nearest the event slot. */
-    private static boolean isBetter(Layer candidate, Layer current, InversionProfile profile) {
-        if (current == null) {
-            return true;
-        }
-        int byStrength = Double.compare(candidate.strength(), current.strength());
-        if (byStrength != 0) {
-            return byStrength > 0;
-        }
-        return distanceToSlot(candidate, profile).compareTo(distanceToSlot(current, profile)) < 0;
-    }
-
-    private static Duration distanceToSlot(Layer layer, InversionProfile profile) {
-        return Duration.between(layer.hour().time(), profile.slotTime()).abs();
     }
 
     private static Standing clearanceFor(Layer layer, int elevation, int h0, InversionProfile profile,
