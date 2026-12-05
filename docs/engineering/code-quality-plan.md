@@ -1,6 +1,6 @@
 # Whole-codebase cleanup: measure, gate, decompose
 
-**Status: Phases 1, 1b, 2a–2f-5, 4a, 4b, 4d and 4e (A) landed; 2f-6, 4e (B) and Phase 5 in progress (2026-12-04).** Written against `main` at `026807ea`.
+**Status: Phases 1, 1b, 2a–2f-7b, 3a, 4a, 4b, 4d, 4e and 4f landed; Phase 3 (the heat strip, 3b on) and Phase 5 (Stryker survivors) in progress (2026-12-05).** Written against `main` at `026807ea`.
 
 Owner goal (2026-12-04): "really clean up the whole code base". The owner strives for really good clean code; growth in
 Ask PhotoCast is accepted as a new feature's growth, the rest is debt to pay down.
