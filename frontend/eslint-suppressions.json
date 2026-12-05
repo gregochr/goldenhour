@@ -1383,14 +1383,6 @@
       "count": 1
     }
   },
-  "src/utils/planSearch.js": {
-    "complexity": {
-      "count": 5
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/utils/regionGloss.js": {
     "complexity": {
       "count": 1
