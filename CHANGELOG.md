@@ -5,6 +5,60 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.1] - 2026-12-05
+
+### Changed — TideRunBuilder's long methods become named steps
+
+The tide-run builder (`TideRunBuilder.buildWithEventWaters` and the row it assembles) is now a short method calling named steps. The row's fields moved to the package-private `TideRunDayAssembler` (its ten-argument builder now takes a small `RunFrame` record), the day-reduction and drawability rule to `TideDayExtremes`, the sunrise/sunset geometry, verdict wording and per-event high water to `TideSolarAlignment`, and the roster tally to `TideRosterAlignment`, which brings the file under the 500-line limit. Nothing visible changes: an equivalence run against the previous class over 25,000 seeded inputs (results, JSON and every repository and solar call) matched exactly. The Checkstyle code-metrics budget falls by 5 (318 to 313 on main as of this change): the cyclomatic, NPath, parameter-count, file-length and class fan-out findings on that file are all gone.
+
+### Changed — SchedulerDayService's long methods become named steps
+
+The Scheduler "Day's jobs" builder (`SchedulerDayService.day`, the scheduled-job and repeating-job assemblers, the expected-fire count) is now a short method calling named steps. A scheduled job's fire list moved to the package-private `ScheduledJobFires` and a repeating job's schedule, counts, problems, ticks and expected count to `RepeatingJobView`, which brings the file under the 500-line limit. Nothing visible changes. The Checkstyle code-metrics budget falls by 6 (337 to 331): both complexity findings, both NPath findings, the file-length finding and the class fan-out finding on that file are gone.
+
+### Refactor — MapView.jsx's long functions become named steps
+
+The nested memos, callbacks and effects in `MapView.jsx` that were over the complexity and length limits (the rating accessor, the stand-down ground, one label spot, the Ask-pick and topic-ring additions to the label list, the plan-door landing, a Find pick, the topic door and the warning lens's camera) now call small named steps, and their pure decisions moved into `utils/mapViewModel.js` and `utils/mapDoorPlans.js`. No visible change.
+
+### Refactor — MapLabels.jsx's long functions become named steps
+
+The map label layer's pure computation (the frame a paint builds, chip and region wording, the measure-then-place pass) moved into `utils/mapLabelLayout.js` and `utils/mapLabelPlacement.js`, and its component body split into hooks and small label components under `components/map/`. No visible change.
+
+### Refactor — mapEvents.js's long functions become named steps
+
+The map's event-list builder (`buildMapEvents`), the past-window builder, the solar-row predicate and the clock-boundary scan are now short functions calling named steps; the pure lookups moved to `utils/mapEventSteps.js`, and two row builders take an options object instead of six or seven positional arguments. Nothing visible changes.
+
+### Changed — InversionScoreCalculatorV2's long methods become named steps
+
+The v2 cloud inversion score (`InversionScoreCalculatorV2.calculate`, and the hour walk it calls) is now a short method calling named steps: the profile and slot guards, the surface terms, the layer and clearance caps, the night step and the summit-wind step. The layer walk (`InversionLayerFinder`), the clear-night reading and Option B's two conditions (`InversionNightReading`) and the wind across an elevated layer's top (`InversionSummitWind`) moved to package-private classes of their own, which brings the file under the 500-line limit. Every score, cap string and reading is bit-identical (checked against the previous class on 120,000 seeded inputs, including the JSON). Nothing visible changes. The Checkstyle code-metrics budget falls by 5 (326 to 321 on main as of this change): the cyclomatic-complexity findings on `calculate` and `walk`, the method-length finding, the NPath finding and the file-length finding on that file are gone.
+
+### Changed — the forecast DTO mapper is split into named steps
+
+`ForecastDtoMapper`'s long `toDto` and `toSparseListDto` are now short methods that call named steps, and the coastal sea-state and bluebell lookups and the DTO assembly moved into package-private collaborators (`ForecastWaveLookup`, `ForecastBluebellLookup`, `ForecastEvaluationDtoAssembler`). The mapped DTOs and the JSON are unchanged, field for field, and the public signatures and bean wiring are as before. The code-metrics budget falls by 6 (354 to 348): all five of the mapper's findings are cleared.
+
+### Changed — EvaluationViewService's long methods get names
+
+`EvaluationViewService.loadServeTriage` is split into `readDispositionRows`, `DispositionRows.accept`, `SettledSlots.settle` and `latestBySlot`; `getScoresForEnrichmentBulk` into `loadCachedWindow`, `latestForecastsByLocationId` (with `keepLatest`), `resolveWindow` and `carryForwardUnrostered`; and the ten-parameter `mergeToView` and `emptyView` take a private `SlotId` record. Behaviour is unchanged: the same repository calls in the same order, the same log lines, results and JSON, proved against the previous class over 2,500 seeded random worlds through nine entry points (22,500 comparisons). The code-metrics budget falls by 5 (348 to 343 on main as of this change); `FileLength` and `ClassFanOutComplexity` stay, because the file is mostly the retraction rules' prose and no family of methods in it is a natural collaborator.
+
+### Fixed — the E2E rating steps no longer fail just after sunrise or sunset
+
+The smoke specs that rate a past window now step back to an earlier day (`stepIntoPastDay`), where every place is ratable, instead of stopping on today's window in the minutes after the first place's sunrise or sunset. Test helper only; no app change.
+
+### Changed — the briefing slot builder is split into named steps
+
+`BriefingSlotBuilder`'s long `buildSlot` is now a short method that calls named steps (sampling the hour, the horizon layers, the verdict chain, slot assembly), the 12-argument woodland builder takes one small record, and all tide derivation moved into a package-private collaborator (`BriefingSlotTideFacts`) the builder constructs itself, so its constructor and bean wiring are as before. The slots and their JSON are unchanged, field for field. The code-metrics budget falls by 6 (343 to 337 on main as of this change): the class's method findings and its file length are cleared; only its class fan-out remains.
+
+### Changed — the briefing service's long methods are split into named steps
+
+`BriefingService`'s long `doRefreshBriefing` and the branchy `getCachedBriefingForApi` are now short methods that call named steps: the briefed dates, colour-candidate filter, slot loop, enrichment and gloss, the three optional cache refreshes, and publication (healthy, stale last-known-good, partial) on the build side; claiming, joining and running a served-briefing flight and storing the memo on the serve side. Behaviour, ordering, log messages and the served and persisted JSON are unchanged, and no public signature or bean wiring changed. The code-metrics budget falls by 5 (331 to 326 on main as of this change): the class's five method-level findings are cleared, while its file length and fan-out findings stay because no cohesive split of the class exists yet.
+
+### Changed — AuroraForecastRunService's long method becomes named steps
+
+The manual aurora forecast run (`AuroraForecastRunService.runForecast`) is now a short method that reads the run's shared values once and calls one named step per night: skip a closed night, clear a quiet night, clear a night with no eligible location, or triage, score and persist. The same repository, Claude and writer calls happen in the same order, with the same rows, log lines and exceptions. The result rows, status and summary wording moved to the package-private `AuroraNightRows`, and the simulated Kp forecast and space-weather builders to `AuroraSimulatedSpaceWeather`. Nothing visible changes. The Checkstyle code-metrics budget falls by 3 (321 to 318 on main as of this change): the cyclomatic-complexity, method-length and NPath findings on that file are gone; its file-length and class fan-out findings remain.
+
+### Refactor — AuroraBanner.jsx's long functions become named steps
+
+The aurora banner's wording, gating and door logic moved into `utils/auroraBannerModel.js`, its focus bookkeeping into `hooks/useAuroraBannerFocus.js`, and its card, strip and small parts into `AuroraBanner*.jsx` files. No visible change.
+
 ## [v2.44.0] - 2026-12-05
 
 ### Refactor — the warning lanes place each run without a dead search
