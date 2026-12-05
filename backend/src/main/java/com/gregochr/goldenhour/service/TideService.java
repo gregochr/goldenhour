@@ -54,6 +54,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * {@code sameKindAdjacencies}/{@code Adjacency} stay defined here (rather than moving with
  * {@code checkTideIntegrity}) because {@code TideServiceTest} references them by this class's
  * name directly.
+ *
+ * <p>The tide-stats arithmetic now lives in the package-private {@link TideStatsCalculator} and the
+ * HIGH/LOW/MID classification, mid-point geometry and next/nearest-extreme rules in the package-private
+ * {@link TideClassifier}; this class keeps its public and package-private entry points and delegates to them.
  */
 @Service
 public class TideService {
@@ -581,7 +585,7 @@ public class TideService {
      * linear interpolation between nearest ranks.
      *
      * @param sorted ascending-sorted list of values (must not be empty)
-     * @param p      percentile (0-100)
+     * @param p      percentile (0–100)
      * @return the interpolated percentile value
      */
     static BigDecimal percentile(List<BigDecimal> sorted, double p) {
