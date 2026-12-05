@@ -348,21 +348,14 @@ export function buildWarningLanes(days, warningsOfCard) {
       const startCol = run[0] + 1;
       const endCol = run[run.length - 1] + 1;
       // Never above a more severe warning it shares a column with: warnings are placed most severe first, so every
-      // lane already placed that overlaps this run is at least as severe, and the search starts below the lowest of them.
+      // lane already placed that overlaps this run is at least as severe, and the run goes below the lowest of them.
+      // No row at or below `floor` overlaps the run, so the run takes row `floor`.
       let floor = 0;
       rows.forEach((taken, index) => {
         for (let c = startCol; c <= endCol; c += 1) if (taken.has(c)) floor = Math.max(floor, index + 1);
       });
-      let row = -1;
-      for (let index = floor; index < rows.length && row < 0; index += 1) {
-        let free = true;
-        for (let c = startCol; c <= endCol; c += 1) if (rows[index].has(c)) free = false;
-        if (free) row = index;
-      }
-      if (row < 0) {
-        while (rows.length <= floor) rows.push(new Set());
-        row = floor;
-      }
+      while (rows.length <= floor) rows.push(new Set());
+      const row = floor;
       for (let c = startCol; c <= endCol; c += 1) rows[row].add(c);
       lanes.push({
         key: `${warning.warningId}@${days[run[0]].date}`,
