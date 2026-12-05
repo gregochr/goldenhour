@@ -303,12 +303,6 @@
   "com/gregochr/goldenhour/service/RunProgressTracker.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/SchedulerDayService.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 2,
-    "FileLength": 1,
-    "NPathComplexity": 2
-  },
   "com/gregochr/goldenhour/service/SchedulerJobCatalogue.java": {
     "FileLength": 1
   },
