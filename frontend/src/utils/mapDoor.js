@@ -53,6 +53,8 @@ function outlierKey(locationName, date, eventType) {
  * @param {?Array} slots the region's slots
  * @param {string} date the day's date
  * @param {string} targetType the event summary's target type
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function addOutlierKeys(keys, slots, date, targetType) {
   for (const slot of slots || []) {
@@ -68,6 +70,8 @@ export function addOutlierKeys(keys, slots, date, targetType) {
  * @param {Set<string>} keys the set to add to
  * @param {?{regions: ?Array, targetType: string}} es the event summary
  * @param {string} date the day's date
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function addEventSummaryOutlierKeys(keys, es, date) {
   for (const region of es?.regions || []) {
@@ -150,6 +154,8 @@ export function spotsNamed(spots, names) {
  * @param {*} date the trigger's date
  * @param {*} eventType the trigger's event type
  * @returns {?object} a {@link resolveDoor} result, or null
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function resolveFixedKindDoor(trigger, date, eventType) {
   if (trigger.kind === 'warning') {
@@ -179,6 +185,8 @@ export function resolveFixedKindDoor(trigger, date, eventType) {
  * @param {object} trigger a `further-ahead` trigger
  * @param {Array<object>} enabled the enabled, placed locations
  * @returns {Array<object>} the matching locations, in roster order
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function furtherAheadMatches(trigger, enabled) {
   if (trigger.darkSky) {
@@ -195,6 +203,8 @@ export function furtherAheadMatches(trigger, enabled) {
  *
  * @param {object} trigger a `further-ahead` trigger
  * @returns {string} the title
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function furtherAheadTitle(trigger) {
   return trigger.label || (trigger.darkSky ? 'Dark-sky spots' : trigger.filterAction) || 'Further ahead';
@@ -205,6 +215,8 @@ export function furtherAheadTitle(trigger) {
  *
  * @param {Array<object>} matches the selected locations
  * @returns {?string} e.g. "1 region", "3 regions"
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function regionCountLine(matches) {
   const regions = new Set(matches.map((l) => l.regionName).filter(Boolean));
@@ -224,6 +236,8 @@ export function regionCountLine(matches) {
  * @param {Array<object>} enabled the enabled, placed locations
  * @param {*} date the trigger's date
  * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function resolveFurtherAheadDoor(trigger, enabled, date) {
   const unfiltered = !trigger.darkSky && !trigger.filterAction;
@@ -251,6 +265,8 @@ function clockSuffix(time) {
  * @param {?string} eventType SUNRISE, SUNSET or another event
  * @param {string} time the "HH:MM" clock or ''
  * @returns {string} the sub-line
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function dayEventLine(dl, eventType, time) {
   return [dl, eventWord(eventType), clockSuffix(time)].filter(Boolean).join(' ');
@@ -262,6 +278,8 @@ export function dayEventLine(dl, eventType, time) {
  * @param {?string} label the trigger's label
  * @param {string} dl the day label
  * @returns {string} the sub-line ('' when both are empty)
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function labelDayLine(label, dl) {
   return [label, dl].filter(Boolean).join(' · ');
@@ -275,6 +293,8 @@ export function labelDayLine(label, dl) {
  * @param {{date: *, eventType: *}} slot the door's slot
  * @param {string} dl the day label
  * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function resolveLocationDoor(trigger, enabled, slot, dl) {
   const { date, eventType } = slot;
@@ -299,6 +319,8 @@ export function resolveLocationDoor(trigger, enabled, slot, dl) {
  * @param {object} trigger a `region` or `event` trigger
  * @param {Array<object>} enabled the enabled, placed locations
  * @returns {Array<object>} the candidate spots, in roster order
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function gatherCandidates(trigger, enabled) {
   const candidates = trigger.kind === 'region' && trigger.region
@@ -316,6 +338,8 @@ export function gatherCandidates(trigger, enabled) {
  * @param {Array<object>} candidates the gathered spots
  * @param {{date: *, eventType: *, briefingScores: Map}} slot the door window and score source
  * @returns {Array<{loc: object, rating: ?number}>} the pool, never empty unless {@code candidates} is
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function ratedPool(candidates, slot) {
   const rated = candidates
@@ -332,6 +356,8 @@ export function ratedPool(candidates, slot) {
  * @param {string} dl the day label
  * @param {object} g the gathered pool: `{pool, titleRegion, filterAction, qualifyingNames}`
  * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function qualifyingSetDoor(trigger, slot, dl, g) {
   return {
@@ -349,6 +375,8 @@ export function qualifyingSetDoor(trigger, slot, dl, g) {
  * @param {string} dl the day label
  * @param {object} g the gathered pool: `{pool, time, regionsInvolved}`
  * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function multiRegionDoor(slot, dl, g) {
   const { date, eventType } = slot;
@@ -368,6 +396,8 @@ export function multiRegionDoor(slot, dl, g) {
  *
  * @param {{date: *, eventType: *, outlierKeys: ?Set<string>}} slot the door's slot and marks
  * @returns {function(object): boolean} the predicate over a location
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function isMarkedOutlier(slot) {
   return (loc) => !!slot.outlierKeys?.has(outlierKey(loc.name, slot.date, slot.eventType));
@@ -379,6 +409,8 @@ export function isMarkedOutlier(slot) {
  *
  * @param {Array<{loc: object, rating: ?number}>} pool the rated pool
  * @returns {?{loc: object, rating: ?number}} the best entry
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function bestRated(pool) {
   return pool.reduce((b, r) => (b == null || (r.rating ?? -1) > (b.rating ?? -1) ? r : b), null);
@@ -391,6 +423,8 @@ export function bestRated(pool) {
  * @param {Array<{loc: object, rating: ?number}>} pool the rated pool
  * @param {function(object): boolean} marked the outlier predicate
  * @returns {?{loc: object, rating: ?number}} the best unmarked entry
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function bestUnmarkedRated(pool, marked) {
   return pool.reduce(
@@ -411,6 +445,8 @@ export function bestUnmarkedRated(pool, marked) {
  * @param {?{rating: ?number}} bestUnmarked the best unmarked pool entry
  * @param {{date: *, eventType: *, briefingScores: Map}} slot the door window and score source
  * @returns {boolean} true when an outlier was skipped
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function skippedAnOutlier(candidates, marked, bestUnmarked, slot) {
   return candidates.some((l) => {
@@ -429,6 +465,8 @@ export function skippedAnOutlier(candidates, marked, bestUnmarked, slot) {
  * @param {Array<{loc: object, rating: ?number}>} pool the rated pool
  * @param {{date: *, eventType: *, briefingScores: Map, outlierKeys: ?Set<string>}} slot the slot
  * @returns {?{loc: object, rating: ?number}} the pool entry to name, or null
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function topNamedSpot(candidates, pool, slot) {
   const marked = isMarkedOutlier(slot);
@@ -451,6 +489,8 @@ export function topNamedSpot(candidates, pool, slot) {
  * @param {object} g the gathered pool:
  *   `{candidates, pool, titleRegion, filterAction, qualifyingNames, time}`
  * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function singleRegionDoor(trigger, slot, dl, g) {
   const { date, eventType } = slot;
@@ -474,6 +514,8 @@ export function singleRegionDoor(trigger, slot, dl, g) {
  * @param {{date: *, eventType: *, briefingScores: Map, outlierKeys: ?Set<string>}} slot the slot
  * @param {string} dl the day label
  * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function resolveRegionOrEventDoor(trigger, enabled, slot, dl) {
   const candidates = gatherCandidates(trigger, enabled);
@@ -538,6 +580,8 @@ export function resolveDoor(trigger, ctx) {
  *
  * @param {object} h the handoff object (truthy, `typeof 'object'`)
  * @returns {?object} a trigger for {@link resolveDoor}, or null
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function normalizeHandoffObject(h) {
   switch (h.kind) {
@@ -652,6 +696,8 @@ export function normalizeMapTrigger(dateOrHandoff, eventType, locationName = nul
  * @param {object} trigger a normalised trigger
  * @param {object} h the resolved `handoff` (empty object when absent)
  * @returns {{date: *, targetType: ?string, region: ?string, locationName: ?string}}
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function doorBase(trigger, h) {
   return {
@@ -668,6 +714,8 @@ export function doorBase(trigger, h) {
  *
  * @param {object} trigger a normalised trigger
  * @returns {object} `{night}`, `{warnFilter}` or `{}`
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function doorKindFields(trigger) {
   if (trigger.kind === 'aurora') return { night: { kind: 'aurora', date: trigger.date } };
@@ -688,6 +736,8 @@ export function doorKindFields(trigger) {
  * @param {object} h the resolved `handoff`
  * @param {?string} locationName the door's resolved location name
  * @returns {object} the fields that apply, in `filterAction`, `topicType`, `darkSky`, `frame` order
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function doorHandoffFields(trigger, h, locationName) {
   const fields = {};
@@ -705,6 +755,8 @@ export function doorHandoffFields(trigger, h, locationName) {
  *
  * @param {?{names?: string[], points?: number[][]}} focus `resolveDoor`'s focus
  * @returns {object} `{focusNames?, focusPoints?}`
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function doorFocusFields(focus) {
   const fields = {};
@@ -720,6 +772,8 @@ export function doorFocusFields(focus) {
  *
  * @param {object} trigger a normalised trigger
  * @returns {object} the passthrough keys the trigger carries
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
  */
 export function doorPassthroughFields(trigger) {
   const fields = {};

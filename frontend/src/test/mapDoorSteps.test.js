@@ -8,7 +8,7 @@ import {
   gatherCandidates, ratedPool, qualifyingSetDoor, multiRegionDoor, isMarkedOutlier, bestRated,
   bestUnmarkedRated, skippedAnOutlier, topNamedSpot, singleRegionDoor, resolveRegionOrEventDoor,
   normalizeHandoffObject, doorBase, doorKindFields, doorHandoffFields, doorFocusFields,
-  doorPassthroughFields,
+  doorPassthroughFields, doorFromTrigger,
 } from '../utils/mapDoor.js';
 
 const DATE = '2026-07-04';
@@ -35,7 +35,7 @@ describe('addOutlierKeys', () => {
   it('adds a name|date|targetType key for a slot marked exactly true', () => {
     const keys = new Set();
     addOutlierKeys(keys, [{ neighbourOutlier: true, locationName: 'A' }], DATE, 'SUNSET');
-    expect([...keys]).toEqual(['A|2026-07-04|SUNSET']);
+    expect([...keys]).toStrictEqual(['A|2026-07-04|SUNSET']);
   });
 
   it('skips slots that are not exactly true, have no name, or are null', () => {
@@ -48,7 +48,7 @@ describe('addOutlierKeys', () => {
       { neighbourOutlier: true },
       null,
     ], DATE, 'SUNSET');
-    expect([...keys]).toEqual([]);
+    expect([...keys]).toStrictEqual([]);
   });
 
   it('does nothing for a null or undefined slot list', () => {
@@ -70,7 +70,7 @@ describe('addEventSummaryOutlierKeys', () => {
         { slots: [{ neighbourOutlier: true, locationName: 'B' }] },
       ],
     }, DATE);
-    expect([...keys]).toEqual(['A|2026-07-04|SUNRISE', 'B|2026-07-04|SUNRISE']);
+    expect([...keys]).toStrictEqual(['A|2026-07-04|SUNRISE', 'B|2026-07-04|SUNRISE']);
   });
 
   it('does nothing for a null summary or one without regions', () => {
@@ -83,19 +83,19 @@ describe('addEventSummaryOutlierKeys', () => {
 
 describe('resolveFixedKindDoor', () => {
   it('resolves a warning to a bare window handoff', () => {
-    expect(resolveFixedKindDoor({ kind: 'warning' }, DATE, 'SUNSET')).toEqual({
+    expect(resolveFixedKindDoor({ kind: 'warning' }, DATE, 'SUNSET')).toStrictEqual({
       title: null, subLine: null, focus: null, handoff: { eventType: 'SUNSET', date: DATE },
     });
   });
 
   it('resolves an astro night to the ASTRO event, ignoring the trigger\'s own event type', () => {
-    expect(resolveFixedKindDoor({ kind: 'astro' }, DATE, 'SUNSET')).toEqual({
+    expect(resolveFixedKindDoor({ kind: 'astro' }, DATE, 'SUNSET')).toStrictEqual({
       title: null, subLine: null, focus: null, handoff: { eventType: 'ASTRO', date: DATE },
     });
   });
 
   it('resolves aurora to the "Aurora tonight" headline with the AURORA event', () => {
-    expect(resolveFixedKindDoor({ kind: 'aurora' }, DATE, 'SUNSET')).toEqual({
+    expect(resolveFixedKindDoor({ kind: 'aurora' }, DATE, 'SUNSET')).toStrictEqual({
       title: 'Aurora tonight', subLine: null, focus: null, handoff: { eventType: 'AURORA', date: DATE },
     });
   });
@@ -116,15 +116,15 @@ describe('furtherAheadMatches', () => {
   const all = [dark, bright, unknown, sea, noType];
 
   it('keeps spots at or under the Bortle threshold for a dark-sky trigger, dropping unknown classes', () => {
-    expect(furtherAheadMatches({ darkSky: true }, all)).toEqual([dark]);
+    expect(furtherAheadMatches({ darkSky: true }, all)).toStrictEqual([dark]);
   });
 
   it('lets darkSky win over filterAction', () => {
-    expect(furtherAheadMatches({ darkSky: true, filterAction: 'SEASCAPE' }, all)).toEqual([dark]);
+    expect(furtherAheadMatches({ darkSky: true, filterAction: 'SEASCAPE' }, all)).toStrictEqual([dark]);
   });
 
   it('keeps spots whose location types include the filter, tolerating a missing type list', () => {
-    expect(furtherAheadMatches({ filterAction: 'SEASCAPE' }, all)).toEqual([sea]);
+    expect(furtherAheadMatches({ filterAction: 'SEASCAPE' }, all)).toStrictEqual([sea]);
   });
 
   it('returns the enabled list itself when nothing filters', () => {
@@ -172,7 +172,7 @@ describe('resolveFurtherAheadDoor', () => {
   const b = spot('B', 'South', 4, { lat: 55.1, lon: -2.1, locationType: ['LANDSCAPE'] });
 
   it('fits every spot without naming any when nothing filters', () => {
-    expect(resolveFurtherAheadDoor({ kind: 'further-ahead', filterAction: null }, [a, b], DATE)).toEqual({
+    expect(resolveFurtherAheadDoor({ kind: 'further-ahead', filterAction: null }, [a, b], DATE)).toStrictEqual({
       title: 'Further ahead',
       subLine: '2 regions',
       focus: { points: [[54.1, -1.1], [55.1, -2.1]] },
@@ -181,7 +181,7 @@ describe('resolveFurtherAheadDoor', () => {
   });
 
   it('names the matching spots for a filterAction', () => {
-    expect(resolveFurtherAheadDoor({ kind: 'further-ahead', filterAction: 'SEASCAPE' }, [a, b], DATE)).toEqual({
+    expect(resolveFurtherAheadDoor({ kind: 'further-ahead', filterAction: 'SEASCAPE' }, [a, b], DATE)).toStrictEqual({
       title: 'SEASCAPE',
       subLine: '1 region',
       focus: { points: [[54.1, -1.1]], names: ['A'] },
@@ -192,7 +192,7 @@ describe('resolveFurtherAheadDoor', () => {
   it('has no focus and no sub-line when nothing matches, and nulls the filterAction for dark sky', () => {
     expect(resolveFurtherAheadDoor(
       { kind: 'further-ahead', darkSky: true, filterAction: 'SEASCAPE' }, [a, b], DATE,
-    )).toEqual({
+    )).toStrictEqual({
       title: 'Dark-sky spots',
       subLine: null,
       focus: null,
@@ -234,7 +234,7 @@ describe('resolveLocationDoor', () => {
   const a = spot('A', 'North', 4);
 
   it('names the spot and gives its day, event and London clock time', () => {
-    expect(resolveLocationDoor({ locationName: 'A' }, [a], slotOf(), 'Sat')).toEqual({
+    expect(resolveLocationDoor({ locationName: 'A' }, [a], slotOf(), 'Sat')).toStrictEqual({
       title: 'A',
       subLine: 'Sat sunset · 20:49',
       focus: null,
@@ -243,7 +243,7 @@ describe('resolveLocationDoor', () => {
   });
 
   it('omits the clock for a spot that is not on the roster', () => {
-    expect(resolveLocationDoor({ locationName: 'Gone' }, [a], slotOf(), 'Sat')).toEqual({
+    expect(resolveLocationDoor({ locationName: 'Gone' }, [a], slotOf(), 'Sat')).toStrictEqual({
       title: 'Gone',
       subLine: 'Sat sunset',
       focus: null,
@@ -259,7 +259,7 @@ describe('gatherCandidates', () => {
   const all = [n1, s1, n2];
 
   it('narrows a region trigger to its region', () => {
-    expect(gatherCandidates({ kind: 'region', region: 'North' }, all)).toEqual([n1, n2]);
+    expect(gatherCandidates({ kind: 'region', region: 'North' }, all)).toStrictEqual([n1, n2]);
   });
 
   it('keeps every spot for an event trigger and for a region trigger with no region', () => {
@@ -268,7 +268,7 @@ describe('gatherCandidates', () => {
   });
 
   it('restricts to the named spots, in roster order', () => {
-    expect(gatherCandidates({ kind: 'event', locationNames: ['N2', 'S1'] }, all)).toEqual([s1, n2]);
+    expect(gatherCandidates({ kind: 'event', locationNames: ['N2', 'S1'] }, all)).toStrictEqual([s1, n2]);
   });
 
   it('falls back to the whole pool when none of the named spots is on the roster', () => {
@@ -287,24 +287,24 @@ describe('ratedPool', () => {
   const c = spot('C', 'North', 2);
 
   it('keeps only the rated spots, with their ratings, in order', () => {
-    expect(ratedPool([a, b, c], slotOf())).toEqual([{ loc: a, rating: 4 }, { loc: c, rating: 2 }]);
+    expect(ratedPool([a, b, c], slotOf())).toStrictEqual([{ loc: a, rating: 4 }, { loc: c, rating: 2 }]);
   });
 
   it('keeps every spot with a null rating when none is rated', () => {
-    expect(ratedPool([b], slotOf())).toEqual([{ loc: b, rating: null }]);
+    expect(ratedPool([b], slotOf())).toStrictEqual([{ loc: b, rating: null }]);
   });
 
   it('prefers the briefing score over the forecast rating', () => {
     const briefingScores = new Map([[`k|${DATE}|SUNSET|B`, { rating: 5 }]]);
-    expect(ratedPool([a, b], slotOf({ briefingScores }))).toEqual([{ loc: a, rating: 4 }, { loc: b, rating: 5 }]);
+    expect(ratedPool([a, b], slotOf({ briefingScores }))).toStrictEqual([{ loc: a, rating: 4 }, { loc: b, rating: 5 }]);
   });
 
   it('never rates the daylight High-water row', () => {
-    expect(ratedPool([a], slotOf({ eventType: 'HIGH_WATER' }))).toEqual([{ loc: a, rating: null }]);
+    expect(ratedPool([a], slotOf({ eventType: 'HIGH_WATER' }))).toStrictEqual([{ loc: a, rating: null }]);
   });
 
   it('is empty for no candidates', () => {
-    expect(ratedPool([], slotOf())).toEqual([]);
+    expect(ratedPool([], slotOf())).toStrictEqual([]);
   });
 });
 
@@ -319,7 +319,7 @@ describe('qualifyingSetDoor', () => {
   };
 
   it('titles with the region, subtitles with label and day, and fits the named spots', () => {
-    expect(qualifyingSetDoor({ label: 'Coastal' }, slotOf(), 'Sat', g)).toEqual({
+    expect(qualifyingSetDoor({ label: 'Coastal' }, slotOf(), 'Sat', g)).toStrictEqual({
       title: 'North',
       subLine: 'Coastal · Sat',
       focus: { points: [[54.1, -1.1], [54.2, -1.2]], names: ['A', 'B'] },
@@ -348,7 +348,7 @@ describe('multiRegionDoor', () => {
   };
 
   it('counts the regions, carries the clock and fits every pin without naming any', () => {
-    expect(multiRegionDoor(slotOf(), 'Sat', g)).toEqual({
+    expect(multiRegionDoor(slotOf(), 'Sat', g)).toStrictEqual({
       title: 'Sat sunset',
       subLine: '2 regions · 20:49',
       focus: { points: [[54.1, -1.1], [55.1, -2.1]] },
@@ -529,7 +529,7 @@ describe('topNamedSpot', () => {
     const b = spot('B', 'North', 4);
     const c = spot('C', 'North', 2);
     const outlierKeys = new Set([key('A')]);
-    expect(topNamedSpot([a, b], [entry(b)], slotOf({ outlierKeys }))).toEqual(entry(b));
+    expect(topNamedSpot([a, b], [entry(b)], slotOf({ outlierKeys }))).toStrictEqual(entry(b));
     expect(topNamedSpot([a, c], [entry(c)], slotOf({ outlierKeys }))).toBeNull();
   });
 
@@ -556,7 +556,7 @@ describe('singleRegionDoor', () => {
   };
 
   it('opens the top spot, titled by the region, with the day, event and clock sub-line', () => {
-    expect(singleRegionDoor({ label: null }, slotOf(), 'Sat', g)).toEqual({
+    expect(singleRegionDoor({ label: null }, slotOf(), 'Sat', g)).toStrictEqual({
       title: 'North',
       subLine: 'Sat sunset · 20:49',
       focus: null,
@@ -570,7 +570,7 @@ describe('singleRegionDoor', () => {
 
   it('restricts the markers to the qualifying names when it has them', () => {
     expect(singleRegionDoor({}, slotOf(), 'Sat', { ...g, qualifyingNames: ['A'] }).focus)
-      .toEqual({ names: ['A'] });
+      .toStrictEqual({ names: ['A'] });
   });
 
   it('titles by the best spot\'s region when the trigger names none', () => {
@@ -580,7 +580,7 @@ describe('singleRegionDoor', () => {
   it('falls back to the region handoff when no spot may be named', () => {
     const outlierKeys = new Set([`A|${DATE}|SUNSET`]);
     expect(singleRegionDoor({}, slotOf({ outlierKeys }), 'Sat', { ...g, filterAction: 'SEASCAPE' }).handoff)
-      .toEqual({ eventType: 'SUNSET', region: 'North', date: DATE, filterAction: 'SEASCAPE' });
+      .toStrictEqual({ eventType: 'SUNSET', region: 'North', date: DATE, filterAction: 'SEASCAPE' });
   });
 
   it('titles by the top spot\'s name when there is no region anywhere', () => {
@@ -589,7 +589,7 @@ describe('singleRegionDoor', () => {
       ...g, candidates: [lone], pool: [{ loc: lone, rating: 4 }], titleRegion: null,
     });
     expect(door.title).toBe('Lone');
-    expect(door.handoff).toEqual({ eventType: 'SUNSET', locationName: 'Lone', date: DATE, filterAction: null });
+    expect(door.handoff).toStrictEqual({ eventType: 'SUNSET', locationName: 'Lone', date: DATE, filterAction: null });
   });
 
   it('titles "On the map" when there is no region and no spot to name', () => {
@@ -597,7 +597,7 @@ describe('singleRegionDoor', () => {
       ...g, candidates: [], pool: [], titleRegion: null,
     });
     expect(door.title).toBe('On the map');
-    expect(door.handoff).toEqual({ eventType: 'SUNSET', region: '', date: DATE, filterAction: null });
+    expect(door.handoff).toStrictEqual({ eventType: 'SUNSET', region: '', date: DATE, filterAction: null });
   });
 });
 
@@ -611,7 +611,7 @@ describe('resolveRegionOrEventDoor', () => {
     const trigger = {
       kind: 'region', region: 'North', locationNames: ['A', 'B'], label: 'Elevated', filterAction: 'SEASCAPE',
     };
-    expect(resolveRegionOrEventDoor(trigger, roster, slotOf(), 'Sat')).toEqual({
+    expect(resolveRegionOrEventDoor(trigger, roster, slotOf(), 'Sat')).toStrictEqual({
       title: 'North',
       subLine: 'Elevated · Sat',
       focus: { points: [[54.1, -1.1], [54.2, -1.2]], names: ['A', 'B'] },
@@ -620,7 +620,7 @@ describe('resolveRegionOrEventDoor', () => {
   });
 
   it('fits every rated pin of a multi-region event without opening a spot', () => {
-    expect(resolveRegionOrEventDoor({ kind: 'event' }, roster, slotOf(), 'Sat')).toEqual({
+    expect(resolveRegionOrEventDoor({ kind: 'event' }, roster, slotOf(), 'Sat')).toStrictEqual({
       title: 'Sat sunset',
       subLine: '2 regions · 20:49',
       focus: { points: [[54.1, -1.1], [54.2, -1.2], [55.1, -2.1]] },
@@ -629,7 +629,7 @@ describe('resolveRegionOrEventDoor', () => {
   });
 
   it('opens the top spot of a single region', () => {
-    expect(resolveRegionOrEventDoor({ kind: 'region', region: 'North' }, roster, slotOf(), 'Sat')).toEqual({
+    expect(resolveRegionOrEventDoor({ kind: 'region', region: 'North' }, roster, slotOf(), 'Sat')).toStrictEqual({
       title: 'North',
       subLine: 'Sat sunset · 20:49',
       focus: null,
@@ -639,9 +639,9 @@ describe('resolveRegionOrEventDoor', () => {
 
   it('restricts the markers to one qualifying spot without fitting points', () => {
     const door = resolveRegionOrEventDoor({ kind: 'event', locationNames: ['C'] }, roster, slotOf(), 'Sat');
-    expect(door.focus).toEqual({ names: ['C'] });
+    expect(door.focus).toStrictEqual({ names: ['C'] });
     expect(door.title).toBe('South');
-    expect(door.handoff).toEqual({ eventType: 'SUNSET', locationName: 'C', date: DATE, filterAction: null });
+    expect(door.handoff).toStrictEqual({ eventType: 'SUNSET', locationName: 'C', date: DATE, filterAction: null });
   });
 
   it('keeps a region trigger single-region even when the rest of the roster spans regions', () => {
@@ -651,7 +651,7 @@ describe('resolveRegionOrEventDoor', () => {
 
   it('falls back to unrated spots when nothing is rated, with no clock when the first has no time', () => {
     const bare = spot('Bare', 'North', null, { forecastsByDate: new Map() });
-    expect(resolveRegionOrEventDoor({ kind: 'event' }, [bare], slotOf(), 'Sat')).toEqual({
+    expect(resolveRegionOrEventDoor({ kind: 'event' }, [bare], slotOf(), 'Sat')).toStrictEqual({
       title: 'North',
       subLine: 'Sat sunset',
       focus: null,
@@ -663,26 +663,26 @@ describe('resolveRegionOrEventDoor', () => {
 describe('normalizeHandoffObject', () => {
   it('turns kind aurora and astro into a date-only trigger', () => {
     expect(normalizeHandoffObject({ kind: 'aurora', date: DATE, eventType: 'X' }))
-      .toEqual({ kind: 'aurora', date: DATE });
+      .toStrictEqual({ kind: 'aurora', date: DATE });
     expect(normalizeHandoffObject({ kind: 'astro', date: DATE, eventType: 'X' }))
-      .toEqual({ kind: 'astro', date: DATE });
+      .toStrictEqual({ kind: 'astro', date: DATE });
   });
 
   it('carries a warning\'s id, region and window, defaulting the region to null', () => {
     expect(normalizeHandoffObject({
       kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 7, regionId: 3,
-    })).toEqual({ kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 7, regionId: 3 });
+    })).toStrictEqual({ kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 7, regionId: 3 });
     expect(normalizeHandoffObject({ kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 7 }))
-      .toEqual({ kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 7, regionId: null });
+      .toStrictEqual({ kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 7, regionId: null });
   });
 
   it('turns further-ahead into a trigger with null defaults and a boolean darkSky', () => {
-    expect(normalizeHandoffObject({ kind: 'further-ahead', date: DATE })).toEqual({
+    expect(normalizeHandoffObject({ kind: 'further-ahead', date: DATE })).toStrictEqual({
       kind: 'further-ahead', filterAction: null, darkSky: false, label: null, date: DATE,
     });
     expect(normalizeHandoffObject({
       kind: 'further-ahead', date: DATE, filterAction: 'SEASCAPE', darkSky: 1, label: 'Coastal',
-    })).toEqual({ kind: 'further-ahead', filterAction: 'SEASCAPE', darkSky: true, label: 'Coastal', date: DATE });
+    })).toStrictEqual({ kind: 'further-ahead', filterAction: 'SEASCAPE', darkSky: true, label: 'Coastal', date: DATE });
   });
 
   it('turns an event object into an event trigger with topicType and frame only when truthy', () => {
@@ -698,7 +698,7 @@ describe('normalizeHandoffObject', () => {
   });
 
   it('turns a bare region object into a region trigger with null defaults', () => {
-    expect(normalizeHandoffObject({ region: 'North', date: DATE, eventType: 'SUNSET' })).toEqual({
+    expect(normalizeHandoffObject({ region: 'North', date: DATE, eventType: 'SUNSET' })).toStrictEqual({
       kind: 'region',
       region: 'North',
       date: DATE,
@@ -709,7 +709,7 @@ describe('normalizeHandoffObject', () => {
     });
     expect(normalizeHandoffObject({
       region: 'North', date: DATE, eventType: 'SUNSET', locationNames: ['A'], label: 'Hot', filterAction: 'X',
-    })).toEqual({
+    })).toStrictEqual({
       kind: 'region',
       region: 'North',
       date: DATE,
@@ -722,7 +722,7 @@ describe('normalizeHandoffObject', () => {
 
   it('lets a named kind win over a region field', () => {
     expect(normalizeHandoffObject({ kind: 'aurora', region: 'North', date: DATE }))
-      .toEqual({ kind: 'aurora', date: DATE });
+      .toStrictEqual({ kind: 'aurora', date: DATE });
   });
 
   it('is null for an object with no recognised kind and no region', () => {
@@ -735,7 +735,7 @@ describe('normalizeHandoffObject', () => {
 describe('doorBase', () => {
   it('carries the window and the handoff\'s event and spot', () => {
     expect(doorBase({ date: DATE, kind: 'event' }, { eventType: 'SUNSET', locationName: 'A' }))
-      .toEqual({ date: DATE, targetType: 'SUNSET', region: null, locationName: 'A' });
+      .toStrictEqual({ date: DATE, targetType: 'SUNSET', region: null, locationName: 'A' });
   });
 
   it('defaults an empty handoff to nulls and keeps the trigger date', () => {
@@ -756,13 +756,13 @@ describe('doorBase', () => {
 
 describe('doorKindFields', () => {
   it('gives aurora and astro triggers a night', () => {
-    expect(doorKindFields({ kind: 'aurora', date: DATE })).toEqual({ night: { kind: 'aurora', date: DATE } });
-    expect(doorKindFields({ kind: 'astro', date: DATE })).toEqual({ night: { kind: 'astro', date: DATE } });
+    expect(doorKindFields({ kind: 'aurora', date: DATE })).toStrictEqual({ night: { kind: 'aurora', date: DATE } });
+    expect(doorKindFields({ kind: 'astro', date: DATE })).toStrictEqual({ night: { kind: 'astro', date: DATE } });
   });
 
   it('gives a warning its filter, defaulting the region id to null', () => {
     expect(doorKindFields({ kind: 'warning', warningId: 7, regionId: 3 }))
-      .toEqual({ warnFilter: { warningId: 7, regionId: 3 } });
+      .toStrictEqual({ warnFilter: { warningId: 7, regionId: 3 } });
     expect(doorKindFields({ kind: 'warning', warningId: 7 }))
       .toStrictEqual({ warnFilter: { warningId: 7, regionId: null } });
   });
@@ -800,7 +800,7 @@ describe('doorHandoffFields', () => {
     const fields = doorHandoffFields(
       { kind: 'event', topicType: 'T', frame: 'home' }, { filterAction: 'F', darkSky: true }, 'A',
     );
-    expect(Object.keys(fields)).toEqual(['filterAction', 'topicType', 'darkSky', 'frame']);
+    expect(Object.keys(fields)).toStrictEqual(['filterAction', 'topicType', 'darkSky', 'frame']);
   });
 });
 
@@ -838,5 +838,51 @@ describe('doorPassthroughFields', () => {
   it('copies one key on its own', () => {
     expect(doorPassthroughFields({ inPlace: true })).toStrictEqual({ inPlace: true });
     expect(doorPassthroughFields({ limitMinutes: 45 })).toStrictEqual({ limitMinutes: 45 });
+  });
+});
+
+describe('doorFromTrigger key order', () => {
+  const ctx = {
+    locations: [spot('A', 'North', 4), spot('C', 'South', 5)],
+    briefingScores: new Map(),
+    todayStr: '2026-07-01',
+    tomorrowStr: '2026-07-02',
+  };
+
+  it('orders a single-spot event door: base, handoff fields, focus, then the wrapper passthrough', () => {
+    const door = doorFromTrigger({
+      kind: 'event',
+      date: DATE,
+      eventType: 'SUNSET',
+      locationNames: ['C'],
+      topicType: 'INVERSION',
+      frame: 'home',
+      minRating: 3,
+      limitMinutes: null,
+      inPlace: true,
+    }, ctx);
+    expect(Object.keys(door)).toStrictEqual([
+      'date', 'targetType', 'region', 'locationName', 'topicType', 'frame', 'focusNames',
+      'minRating', 'limitMinutes', 'inPlace',
+    ]);
+  });
+
+  it('has only the four base keys for a plain region door', () => {
+    const door = doorFromTrigger({ kind: 'region', region: 'North', date: DATE, eventType: 'SUNSET' }, ctx);
+    expect(Object.keys(door)).toStrictEqual(['date', 'targetType', 'region', 'locationName']);
+  });
+
+  it('puts the night right after the base for an aurora door, and the filter for a warning door', () => {
+    expect(Object.keys(doorFromTrigger({ kind: 'aurora', date: DATE }, ctx)))
+      .toStrictEqual(['date', 'targetType', 'region', 'locationName', 'night']);
+    expect(Object.keys(doorFromTrigger({ kind: 'warning', date: DATE, eventType: 'SUNSET', warningId: 1 }, ctx)))
+      .toStrictEqual(['date', 'targetType', 'region', 'locationName', 'warnFilter']);
+  });
+
+  it('orders a further-ahead door: base, filterAction, darkSky, focusNames, focusPoints', () => {
+    const door = doorFromTrigger({ kind: 'further-ahead', date: DATE, filterAction: 'LANDSCAPE' }, ctx);
+    expect(Object.keys(door)).toStrictEqual([
+      'date', 'targetType', 'region', 'locationName', 'filterAction', 'focusNames', 'focusPoints',
+    ]);
   });
 });
