@@ -81,4 +81,20 @@ class AuroraSimulatedSpaceWeatherTest {
         assertThat(AuroraSimulatedSpaceWeather.spaceWeather(
                 new AuroraStateCache.SimulatedNoaaData(5.0, 50.0, -5.0, "   "), CLOCK).activeAlerts()).isEmpty();
     }
+
+    @Test
+    @DisplayName("reading and alert times come from the system clock while the Kp windows come from the injected one")
+    void spaceWeather_readingTimesAreSystemClock_kpWindowsAreInjectedClock() {
+        AuroraStateCache.SimulatedNoaaData sim = new AuroraStateCache.SimulatedNoaaData(6.0, 70.0, -4.0, "G2");
+
+        Instant before = Instant.now();
+        SpaceWeatherData data = AuroraSimulatedSpaceWeather.spaceWeather(sim, CLOCK);
+        Instant after = Instant.now();
+
+        assertThat(data.recentKp().get(0).timestamp().toInstant()).isBetween(before, after);
+        assertThat(data.ovation().forecastTime().toInstant()).isBetween(before, after);
+        assertThat(data.recentSolarWind().get(0).timestamp().toInstant()).isBetween(before, after);
+        assertThat(data.activeAlerts().get(0).issueDatetime().toInstant()).isBetween(before, after);
+        assertThat(data.kpForecast().get(0).from()).isEqualTo(ZonedDateTime.parse("2027-02-10T22:00:00Z"));
+    }
 }

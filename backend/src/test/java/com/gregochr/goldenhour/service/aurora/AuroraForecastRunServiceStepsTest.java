@@ -36,12 +36,14 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -60,6 +62,10 @@ class AuroraForecastRunServiceStepsTest {
     private static final LocalDate FEB_9 = LocalDate.of(2027, 2, 9);
     private static final LocalDate FEB_10 = LocalDate.of(2027, 2, 10);
     private static final LocalDate FEB_11 = LocalDate.of(2027, 2, 11);
+
+    /** The night of the 11th, same shape as {@link #WINDOW_10}. */
+    private static final TonightWindow WINDOW_11 = new TonightWindow(
+            ZonedDateTime.of(2027, 2, 11, 20, 35, 0, 0, UTC), ZonedDateTime.of(2027, 2, 12, 3, 25, 0, 0, UTC));
 
     /** The night of the 10th: civil dusk 20:00 + 35 min to civil dawn 04:00 - 35 min next morning. */
     private static final TonightWindow WINDOW_10 = new TonightWindow(
@@ -193,8 +199,10 @@ class AuroraForecastRunServiceStepsTest {
 
         AuroraForecastRunResponse response = service.runForecast(request(FEB_10));
 
-        assertThat(response.nights().get(0).summary())
-                .isEqualTo("No dark-sky locations available (Bortle threshold = 5)");
+        assertThat(response.nights()).containsExactly(new AuroraForecastRunResponse.NightResult(
+                FEB_10, "no_eligible_locations", 0, 0, 8.0,
+                "No dark-sky locations available (Bortle threshold = 5)"));
+        verify(resultWriter).replaceNightResults(FEB_10, List.of(), false);
         verify(locationRepository, never()).findByBortleClassLessThanEqualAndEnabledTrue(4);
     }
 
@@ -249,22 +257,19 @@ class AuroraForecastRunServiceStepsTest {
     void runForecast_futureNight_usesOptimisticTriage() {
         stubDusk(FEB_11);
         stubDawn(FEB_10, FEB_11, LocalDate.of(2027, 2, 12));
-        when(noaaClient.fetchAll()).thenReturn(
-                weather(block("2027-02-11T21:00:00Z", "2027-02-12T00:00:00Z", 7.0)));
+        SpaceWeatherData spaceWeather = weather(block("2027-02-11T21:00:00Z", "2027-02-12T00:00:00Z", 7.0));
+        when(noaaClient.fetchAll()).thenReturn(spaceWeather);
         LocationEntity loc = place("Loc");
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5)).thenReturn(List.of(loc));
-        TonightWindow window11 = new TonightWindow(
-                ZonedDateTime.of(2027, 2, 11, 20, 35, 0, 0, UTC), ZonedDateTime.of(2027, 2, 12, 3, 25, 0, 0, UTC));
-        when(claudeInterpreter.interpret(eq(AlertLevel.STRONG), eq(List.of(loc)), eq(Map.of(loc, 50)),
-                argThat(d -> d.kpForecast().size() == 1), eq(TriggerType.FORECAST_LOOKAHEAD), eq(window11)))
-                .thenReturn(List.of());
+        when(claudeInterpreter.interpret(AlertLevel.STRONG, List.of(loc), Map.of(loc, 50), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_11)).thenReturn(List.of());
 
         AuroraForecastRunResponse response = service.runForecast(request(FEB_11));
 
         assertThat(response.nights()).containsExactly(new AuroraForecastRunResponse.NightResult(
                 FEB_11, "scored", 0, 0, 7.0, "0 location(s) overcast — no clear skies"));
         assertThat(response.totalClaudeCalls()).isEqualTo(1);
-        verify(weatherTriage, never()).triage(List.of(loc));
+        verifyNoInteractions(weatherTriage);
         verify(resultWriter).replaceNightResults(FEB_11, List.of(), false);
     }
 
@@ -317,62 +322,161 @@ class AuroraForecastRunServiceStepsTest {
     }
 
     @Test
-    @DisplayName("a simulated run skips NOAA, hands Claude synthetic weather and marks every write simulated")
+    @DisplayName("a simulated run skips NOAA, hands Claude synthetic weather and marks every row simulated")
     void runForecast_simulated_skipsNoaaAndMarksWritesSimulated() {
         stubDusk(FEB_10);
         stubDawn(FEB_10, FEB_11);
         when(stateCache.getSimulatedData())
                 .thenReturn(new AuroraStateCache.SimulatedNoaaData(5.0, 60.0, -6.0, "G1"));
         LocationEntity loc = place("Loc");
-        List<LocationEntity> candidates = List.of(loc);
+        LocationEntity bad = place("Bad");
+        List<LocationEntity> candidates = List.of(loc, bad);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
         when(weatherTriage.triage(candidates)).thenReturn(
-                new WeatherTriageService.TriageResult(candidates, List.of(), Map.of(loc, 20)));
-        when(claudeInterpreter.interpret(eq(AlertLevel.MODERATE), eq(candidates), eq(Map.of(loc, 20)),
-                argThat(d -> d.kpForecast().size() == 24 && d.activeAlerts().size() == 1),
+                new WeatherTriageService.TriageResult(List.of(loc), List.of(bad), Map.of(loc, 20, bad, 99)));
+        // The synthetic reading is built inside the run, so it cannot be named here: pin its shape.
+        when(claudeInterpreter.interpret(eq(AlertLevel.MODERATE), eq(List.of(loc)), eq(Map.of(loc, 20, bad, 99)),
+                argThat(d -> d.kpForecast().size() == 24 && d.activeAlerts().size() == 1
+                        && d.activeAlerts().get(0).message().equals(
+                                "SIMULATION: Geomagnetic Storm G1 Alert Issued")),
                 eq(TriggerType.FORECAST_LOOKAHEAD), eq(WINDOW_10)))
                 .thenReturn(List.of(new AuroraForecastScore(loc, 3, AlertLevel.MODERATE, 20, "ok", "fine")));
 
         AuroraForecastRunResponse response = service.runForecast(request(FEB_10));
 
-        assertThat(response.nights().get(0).status()).isEqualTo("scored");
-        assertThat(response.nights().get(0).summary()).isEqualTo("Loc ★★★☆☆");
+        assertThat(response.nights()).containsExactly(new AuroraForecastRunResponse.NightResult(
+                FEB_10, "scored", 1, 1, 5.0, "Loc ★★★☆☆"));
         verifyNoInteractions(noaaClient);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<AuroraForecastResultEntity>> rows = ArgumentCaptor.forClass(List.class);
         verify(resultWriter).replaceNightResults(eq(FEB_10), rows.capture(), eq(true));
-        assertThat(rows.getValue()).extracting(AuroraForecastResultEntity::isSimulated).containsExactly(true);
+        assertThat(rows.getValue()).extracting(AuroraForecastResultEntity::getSource)
+                .containsExactly("triage_template", "claude");
+        assertThat(rows.getValue()).extracting(AuroraForecastResultEntity::isSimulated).containsExactly(true, true);
     }
 
     @Test
-    @DisplayName("several nights keep request order and sum their Claude calls")
+    @DisplayName("several nights keep request order, sum their Claude calls and write in order")
     void runForecast_severalNights_keepOrderAndSumCalls() {
         stubDusk(FEB_9, FEB_10, FEB_11);
         stubDawn(FEB_10, FEB_11, LocalDate.of(2027, 2, 12));
-        when(noaaClient.fetchAll()).thenReturn(weather(
+        SpaceWeatherData spaceWeather = weather(
                 block("2027-02-10T21:00:00Z", "2027-02-11T00:00:00Z", 5.0),
-                block("2027-02-11T21:00:00Z", "2027-02-12T00:00:00Z", 5.0)));
+                block("2027-02-11T21:00:00Z", "2027-02-12T00:00:00Z", 5.0));
+        when(noaaClient.fetchAll()).thenReturn(spaceWeather);
         LocationEntity loc = place("Loc");
         List<LocationEntity> candidates = List.of(loc);
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
         when(weatherTriage.triage(candidates)).thenReturn(
                 new WeatherTriageService.TriageResult(candidates, List.of(), Map.of(loc, 30)));
-        when(claudeInterpreter.interpret(eq(AlertLevel.MODERATE), eq(candidates), eq(Map.of(loc, 30)),
-                argThat(d -> d.kpForecast().size() == 2), eq(TriggerType.FORECAST_LOOKAHEAD), eq(WINDOW_10)))
-                .thenReturn(List.of());
-        TonightWindow window11 = new TonightWindow(
-                ZonedDateTime.of(2027, 2, 11, 20, 35, 0, 0, UTC), ZonedDateTime.of(2027, 2, 12, 3, 25, 0, 0, UTC));
-        when(claudeInterpreter.interpret(eq(AlertLevel.MODERATE), eq(candidates), eq(Map.of(loc, 50)),
-                argThat(d -> d.kpForecast().size() == 2), eq(TriggerType.FORECAST_LOOKAHEAD), eq(window11)))
-                .thenReturn(List.of());
+        when(claudeInterpreter.interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 30), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_10)).thenReturn(List.of(
+                    new AuroraForecastScore(loc, 2, AlertLevel.MODERATE, 30, "meh", "cloudy")));
+        when(claudeInterpreter.interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 50), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_11)).thenReturn(List.of());
 
         AuroraForecastRunResponse response = service.runForecast(request(FEB_9, FEB_10, FEB_11));
 
-        assertThat(response.nights()).extracting(AuroraForecastRunResponse.NightResult::date)
-                .containsExactly(FEB_9, FEB_10, FEB_11);
-        assertThat(response.nights()).extracting(AuroraForecastRunResponse.NightResult::status)
-                .containsExactly("window_closed", "scored", "scored");
+        assertThat(response.nights()).containsExactly(
+                new AuroraForecastRunResponse.NightResult(FEB_9, "window_closed", 0, 0, 0.0,
+                        "That night has already ended — its stored results were left untouched"),
+                new AuroraForecastRunResponse.NightResult(FEB_10, "scored", 1, 0, 5.0, "Loc ★★☆☆☆"),
+                new AuroraForecastRunResponse.NightResult(FEB_11, "scored", 0, 0, 5.0,
+                        "0 location(s) overcast — no clear skies"));
         assertThat(response.totalClaudeCalls()).isEqualTo(2);
         assertThat(response.estimatedCost()).isEqualTo("~$0.02");
+
+        InOrder order = inOrder(claudeInterpreter, resultWriter);
+        order.verify(claudeInterpreter).interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 30), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_10);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AuroraForecastResultEntity>> night10 = ArgumentCaptor.forClass(List.class);
+        order.verify(resultWriter).replaceNightResults(eq(FEB_10), night10.capture(), eq(false));
+        order.verify(claudeInterpreter).interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 50), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_11);
+        order.verify(resultWriter).replaceNightResults(FEB_11, List.of(), false);
+        assertThat(night10.getValue()).extracting(AuroraForecastResultEntity::getStars).containsExactly(2);
+        verifyNoMoreInteractions(resultWriter);
+    }
+
+    @Test
+    @DisplayName("every row of every night carries the one instant the run started at")
+    void runForecast_everyRowOfEveryNight_sharesOneRunTimestamp() {
+        stubDusk(FEB_10, FEB_11);
+        stubDawn(FEB_10, FEB_11, LocalDate.of(2027, 2, 12));
+        SpaceWeatherData spaceWeather = weather(
+                block("2027-02-10T21:00:00Z", "2027-02-11T00:00:00Z", 5.0),
+                block("2027-02-11T21:00:00Z", "2027-02-12T00:00:00Z", 5.0));
+        when(noaaClient.fetchAll()).thenReturn(spaceWeather);
+        LocationEntity good = place("Good");
+        LocationEntity bad = place("Bad");
+        List<LocationEntity> candidates = List.of(good, bad);
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
+        Map<LocationEntity, Integer> cloud = Map.of(good, 10, bad, 95);
+        when(weatherTriage.triage(candidates)).thenReturn(
+                new WeatherTriageService.TriageResult(List.of(good), List.of(bad), cloud, List.of()));
+        when(claudeInterpreter.interpret(AlertLevel.MODERATE, List.of(good), cloud, spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_10)).thenReturn(List.of(
+                    new AuroraForecastScore(good, 4, AlertLevel.MODERATE, 10, "a", "b")));
+        when(claudeInterpreter.interpret(AlertLevel.MODERATE, candidates, Map.of(good, 50, bad, 50), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_11)).thenReturn(List.of(
+                    new AuroraForecastScore(bad, 3, AlertLevel.MODERATE, 50, "c", "d")));
+
+        Instant before = Instant.now();
+        service.runForecast(request(FEB_10, FEB_11));
+        Instant after = Instant.now();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AuroraForecastResultEntity>> night10 = ArgumentCaptor.forClass(List.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AuroraForecastResultEntity>> night11 = ArgumentCaptor.forClass(List.class);
+        verify(resultWriter).replaceNightResults(eq(FEB_10), night10.capture(), eq(false));
+        verify(resultWriter).replaceNightResults(eq(FEB_11), night11.capture(), eq(false));
+        assertThat(night10.getValue()).extracting(AuroraForecastResultEntity::getSource)
+                .containsExactly("triage_template", "claude");
+        assertThat(night11.getValue()).extracting(AuroraForecastResultEntity::getSource).containsExactly("claude");
+        Instant stamp = night10.getValue().get(0).getRunTimestamp();
+        assertThat(stamp).isBetween(before, after);
+        assertThat(night10.getValue().get(1).getRunTimestamp()).isEqualTo(stamp);
+        assertThat(night11.getValue().get(0).getRunTimestamp()).isEqualTo(stamp);
+    }
+
+    @Test
+    @DisplayName("a Claude failure on night 2 propagates after night 1 was written and before night 2 writes")
+    void runForecast_claudeFailsOnSecondNight_propagatesAfterFirstNightWritten() {
+        stubDusk(FEB_10, FEB_11);
+        stubDawn(FEB_10, FEB_11, LocalDate.of(2027, 2, 12));
+        SpaceWeatherData spaceWeather = weather(
+                block("2027-02-10T21:00:00Z", "2027-02-11T00:00:00Z", 5.0),
+                block("2027-02-11T21:00:00Z", "2027-02-12T00:00:00Z", 5.0));
+        when(noaaClient.fetchAll()).thenReturn(spaceWeather);
+        LocationEntity loc = place("Loc");
+        List<LocationEntity> candidates = List.of(loc);
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(candidates);
+        when(weatherTriage.triage(candidates)).thenReturn(
+                new WeatherTriageService.TriageResult(candidates, List.of(), Map.of(loc, 30)));
+        when(claudeInterpreter.interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 30), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_10)).thenReturn(List.of(
+                    new AuroraForecastScore(loc, 5, AlertLevel.MODERATE, 30, "great", "clear")));
+        when(claudeInterpreter.interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 50), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_11)).thenThrow(new IllegalStateException("claude failed"));
+
+        assertThatThrownBy(() -> service.runForecast(request(FEB_10, FEB_11)))
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("claude failed");
+
+        InOrder order = inOrder(claudeInterpreter, resultWriter);
+        order.verify(claudeInterpreter).interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 30), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_10);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AuroraForecastResultEntity>> night10 = ArgumentCaptor.forClass(List.class);
+        order.verify(resultWriter).replaceNightResults(eq(FEB_10), night10.capture(), eq(false));
+        order.verify(claudeInterpreter).interpret(AlertLevel.MODERATE, candidates, Map.of(loc, 50), spaceWeather,
+                TriggerType.FORECAST_LOOKAHEAD, WINDOW_11);
+        assertThat(night10.getValue()).hasSize(1);
+        assertThat(night10.getValue().get(0).getLocation()).isSameAs(loc);
+        assertThat(night10.getValue().get(0).getStars()).isEqualTo(5);
+        assertThat(night10.getValue().get(0).getSource()).isEqualTo("claude");
+        verifyNoMoreInteractions(resultWriter);
     }
 }
