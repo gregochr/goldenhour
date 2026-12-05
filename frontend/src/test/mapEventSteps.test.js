@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bigSeasEndInstants,
+  byCodeUnit,
   earliestAfter,
   foldPastDay,
   foldPastRow,
@@ -251,6 +252,13 @@ describe('foldPastRow', () => {
     expect(byKey.get('2026-12-04:SUNRISE').earliestEventTime).toBe('2026-12-04T07:40:00');
   });
 
+  it('keeps the first spelling when a later row names the same instant spelled differently', () => {
+    const byKey = new Map();
+    foldPastRow(byKey, '2026-12-05', 'SUNRISE', { solarEventTime: '2026-12-05T07:40:00' });
+    foldPastRow(byKey, '2026-12-05', 'SUNRISE', { solarEventTime: '2026-12-05T07:40:00Z' });
+    expect(byKey.get('2026-12-05:SUNRISE').earliestEventTime).toBe('2026-12-05T07:40:00');
+  });
+
   it('fills a window\'s missing time from a later row, and keeps the same window object', () => {
     const byKey = new Map();
     foldPastRow(byKey, '2026-12-04', 'SUNRISE', {});
@@ -404,5 +412,29 @@ describe('earliestAfter', () => {
 
   it('returns null when now is not a number', () => {
     expect(earliestAfter([4000], NaN)).toBeNull();
+  });
+});
+
+describe('byCodeUnit', () => {
+  it('orders strings by UTF-16 code units', () => {
+    expect(['b', 'B', 'a', '2026-12-05', '2026-12-04'].sort(byCodeUnit))
+      .toEqual(['2026-12-04', '2026-12-05', 'B', 'a', 'b']);
+  });
+
+  it('answers -1, 1 and 0 for less, greater and equal', () => {
+    expect(byCodeUnit('2026-12-04', '2026-12-05')).toBe(-1);
+    expect(byCodeUnit('2026-12-05', '2026-12-04')).toBe(1);
+    expect(byCodeUnit('2026-12-05', '2026-12-05')).toBe(0);
+  });
+
+  it('compares the string form, as the default sort does', () => {
+    expect(byCodeUnit(10, 9)).toBe(-1);
+    expect(byCodeUnit(9, 10)).toBe(1);
+  });
+
+  it('puts undefined last, as the default sort does', () => {
+    expect(byCodeUnit(undefined, 'a')).toBe(1);
+    expect(byCodeUnit('a', undefined)).toBe(-1);
+    expect(byCodeUnit(undefined, undefined)).toBe(0);
   });
 });

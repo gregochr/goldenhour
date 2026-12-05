@@ -236,3 +236,23 @@ export function earliestAfter(candidates, nowMs) {
   }
   return next;
 }
+
+/**
+ * The default {@code Array.prototype.sort} order, spelled out: undefined last, everything else by
+ * the UTF-16 code units of its string form. The dates {@link buildMapEvents} orders are ISO strings,
+ * so this is plain chronological order; it is not {@code localeCompare}, whose collation could reorder.
+ *
+ * @param {*} a
+ * @param {*} b
+ * @returns {number}
+ */
+export function byCodeUnit(a, b) {
+  if (a === undefined || b === undefined) {
+    if (a === b) return 0;
+    return a === undefined ? 1 : -1;
+  }
+  const x = String(a);
+  const y = String(b);
+  if (x < y) return -1;
+  return x > y ? 1 : 0;
+}

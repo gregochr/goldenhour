@@ -6,7 +6,7 @@ import { appNow } from './rewind.js';
 import { bigSeasWindowAhead } from './bigSeasWindow.js';
 import { heatPointsFor, POINT_SCORE_INDEX } from './heatSpots.js';
 import {
-  bigSeasEndInstants, earliestAfter, foldPastDay, indexHighWaterDays, indexPastWindows,
+  bigSeasEndInstants, byCodeUnit, earliestAfter, foldPastDay, indexHighWaterDays, indexPastWindows,
   indexServedSolar, makeLendFor, pastDayEntries, pastWindowFlipInstants, pastWindowKeys,
   servedSolarKeys, sortPastWindows, tideFlipInstants,
 } from './mapEventSteps.js';
@@ -861,7 +861,7 @@ export function buildMapEvents({
     ...solarByDate.keys(),
     ...nights.astroDates,
     ...nights.auroraDates,
-  ])).sort();
+  ])).sort(byCodeUnit);
   const env = rowEnv(rest, { todayStr, tomorrowStr, pastSolarWindows, bigSeas, now });
 
   const rows = [];
