@@ -20,6 +20,13 @@ import { MapListContext } from '../context/MapListContext.jsx';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import AskBar from './ask/AskBar.jsx';
 import { ASK_DOCK_ID, ASK_SHEET_LABEL } from './ask/askIds.js';
+import AskDockFallback from './shell/AskDockFallback.jsx';
+import {
+  ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, NIGHT_KIND_TYPE, loadRouteFocus, loadRouteNote,
+} from '../utils/shellTables.js';
+import {
+  askHighlightOf, comingUpEntryIdsOf, mapFindWindowsOf, picksFactsOf, planSafetyOf, sheetLocationOf, sheetPlanFromOf,
+} from '../utils/shellDerivations.js';
 import ChunkErrorBoundary from './shared/ChunkErrorBoundary.jsx';
 import { warmSettingsModal } from '../utils/settingsModalChunk.js';
 import AskField from './ask/AskField.jsx';
@@ -35,8 +42,8 @@ import { warningsKey } from '../utils/comingUpWarnings.js';
 import { isOutsidePicks } from '../utils/pickScope.js';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { buildLocationTypeMap } from '../utils/locationTypes.js';
-import { originAction, scopeRegions } from '../utils/planOrigin.js';
-import { buildTopicIndex, windowTopics } from '../utils/windowFirstTopics.js';
+import { scopeRegions } from '../utils/planOrigin.js';
+import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { buildPlanConflict } from '../utils/planConflicts.js';
 import {
   buildEclipseIndex, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex,
@@ -136,34 +143,6 @@ const warmAskDock = () => { loadAskDock().catch(() => {}); };
 const warmAskSheet = () => { loadAskSheet().catch(() => {}); };
 
 /**
- * The dock's stand-in while its chunk loads: the same `aside` box (same band width, same sticky
- * or stretch rule), empty, inert and hidden from assistive tech, so the page beside it does not jump
- * when the real dock replaces it.
- *
- * @param {object} props
- * @param {'desktop'|'wide'} props.band
- * @param {boolean} props.sticky
- */
-function AskDockFallback({ band, sticky }) {
-  return (
-    <aside
-      id={ASK_DOCK_ID}
-      aria-hidden="true"
-      inert
-      data-testid="ask-dock-fallback"
-      data-band={band}
-      data-sticky={sticky ? '' : undefined}
-      className="wf-ask-dock"
-    />
-  );
-}
-
-AskDockFallback.propTypes = {
-  band: PropTypes.oneOf(['desktop', 'wide']).isRequired,
-  sticky: PropTypes.bool.isRequired,
-};
-
-/**
  * Warms the three lazy dialog chunks that can be STACKED over another layer.
  *
  * <h2>⚠️ This is a correctness mitigation, not a speed one</h2>
@@ -198,9 +177,6 @@ function warmStackedChunks() {
   import('./AreaSheet.jsx').catch(() => {});
 }
 
-/** The matrix's Ask highlight when there is none to show: one shared, empty map, so nothing re-renders for it. */
-const NO_HIGHLIGHT = new Map();
-
 /**
  * How long the first fetch has to run before the Plan pane's pending line admits it is taking a
  * while (2026-10-01, the 2026-09-30 incident — a `GET /api/briefing` request that never completed
@@ -221,37 +197,6 @@ const LENS_GUESS_WIDE = 54;
 
 /** No lane carries an almanac entry: the starting value of the graduated set, shared so it costs no allocation. */
 const NO_ENTRY_IDS = new Set();
-
-/**
- * What the view chip says, and what the question is sent with, by tab. Map reads "all regions" here
- * because the shell cannot see the Map's own scope segment or window (they are `MapView` state): the
- * chip names what is SENT, and until F3/F4 carry the Map's scope to a surface, a question from the
- * sheet OR the dock is sent with no region and no window.
- */
-const ASK_VIEW = {
-  plan: { view: 'plan', label: 'This week · all regions' },
-  map: { view: 'map', label: 'Map · all regions' },
-};
-// (One-screen-plan.md D8: the view is 'map' while the map VIEW is open, otherwise the screen's own. Further ahead is
-// part of the screen now, so it asks as 'plan' and the Ready questions that were Coming up's are offered there.)
-
-/** What the dock's header says it is beside: the screen, or the map view. */
-const ASK_DOCK_CONTEXT = {
-  plan: 'on This week',
-  map: 'on Map',
-};
-
-/**
- * The field's width by band: 340px with the `/` hint from 1180px, 260px from 1024 to 1179 where the
- * dock (360px) leaves the masthead too little room for more, and the tablet's 260px below it.
- */
-const ASK_FIELD_WIDTH = { tablet: 260, desktop: 260, wide: 340 };
-
-/** The word a load-time route's event type is spoken as in "That sunrise has passed". */
-/** The served `targetType` a night trigger's `kind` stands for (a seed for the layer's address until the pane's own). */
-const NIGHT_KIND_TYPE = { aurora: 'AURORA', astro: 'ASTRO' };
-const LOAD_WORD = { SUNRISE: 'sunrise', SUNSET: 'sunset', ASTRO: 'night', AURORA: 'aurora' };
-
 
 /**
  * The one screen's shell — the masthead and the frame the screen sits in.
@@ -408,8 +353,7 @@ export default function WindowFirstShell({
   // What the strip's key and note need on a body shaped by the reader's sub-region picks (S5b-1): the places the picks
   // cover (the served list) and the roster. Null for every other reader. Memoised so the strip's props are stable.
   const picksFacts = useMemo(
-    () => (Array.isArray(allowedLocationIds)
-      ? { allowed: allowedLocationIds.length, total: heatSpots.length } : null),
+    () => picksFactsOf(allowedLocationIds, heatSpots.length),
     [allowedLocationIds, heatSpots.length],
   );
   /**
@@ -593,9 +537,7 @@ export default function WindowFirstShell({
   // (glance-topic-strip-plan.md R1/R4). Empty unless the feed is READY: a stale `events` while a retry loads, or
   // after a failure, names rows that are not on screen.
   const comingUpEntryIds = useMemo(
-    () => (comingUp.status === 'ready'
-      ? new Set((comingUp.events?.entries ?? []).map((entry) => entry.id))
-      : new Set()),
+    () => comingUpEntryIdsOf(comingUp.status, comingUp.events),
     [comingUp.status, comingUp.events],
   );
   /**
@@ -1266,12 +1208,7 @@ export default function WindowFirstShell({
     [sheetSpot, briefing?.days],
   );
 
-  const sheetLocation = useMemo(() => {
-    if (!sheetSpot || !Array.isArray(locations)) return null;
-    return locations.find((l) => (sheetSpot.id != null && l?.id === sheetSpot.id))
-      || locations.find((l) => l?.name === sheetSpot.name)
-      || null;
-  }, [sheetSpot, locations]);
+  const sheetLocation = useMemo(() => sheetLocationOf(sheetSpot, locations), [sheetSpot, locations]);
   // Back closes the Plan dialogs (back-closes-dialogs-plan.md, PR 2b). Each registers from the shell's DERIVED open
   // state, outside every `Suspense`, never from the lazy dialog's mount: a cold chunk neither delays the entry nor
   // turns a swap into a pop and a push, and a card that leaves `windowCards` on a data refresh unregisters (the engine
@@ -1767,16 +1704,9 @@ export default function WindowFirstShell({
    */
   const askActiveRank = ask.selectedPick;
   const askAvailable = ask.availability === 'on' || ask.availability === 'down';
-  const askHighlight = useMemo(() => {
-    // Off the moment Ask is: a server that answered 404 hides every surface but keeps the conversation, and a
-    // ring with no surface left to clear it would be stuck on the card for the session.
-    if (!askAvailable || operationsShown || mapOpen || askSheetShown || askActiveRank == null) return NO_HIGHLIGHT;
-    const card = ask.pickCards.find((c) => c.rank === askActiveRank);
-    // ⚠️ A NIGHT pick highlights no card: the matrix is a grid of solar windows, and no card of it is an
-    // astro or aurora night (`docs/engineering/ask-night-plan.md` §2.6). Its `date:ASTRO` key would match
-    // nothing and harm nothing — it is left out so that "nothing" is said here and not by a lookup that fails.
-    return card && !card.night ? new Map([[card.windowKey, card.rank]]) : NO_HIGHLIGHT;
-  }, [askAvailable, operationsShown, mapOpen, askSheetShown, askActiveRank, ask.pickCards]);
+  const askHighlight = useMemo(() => askHighlightOf({
+    askAvailable, operationsShown, mapOpen, askSheetShown, askActiveRank, pickCards: ask.pickCards,
+  }), [askAvailable, operationsShown, mapOpen, askSheetShown, askActiveRank, ask.pickCards]);
   /**
    * Where the dock's focus goes if the dock stops being somewhere focus can be while it holds it
    * (it turns {@code inert} under a dialog or a dead backend, or is released because the window
@@ -1971,14 +1901,10 @@ export default function WindowFirstShell({
     const win = date && status === 'ok' ? { date, eventType } : null;
     const place = win && locationId != null && Array.isArray(locations)
       ? locations.find((l) => l?.id === locationId) : null;
-    let note = null;
-    if (status === 'past') note = `That ${LOAD_WORD[eventType] ?? 'window'} has passed`;
-    else if (status === 'unforecast') note = 'Not forecast yet';
+    const note = loadRouteNote(status, eventType);
     // Responding to an address that arrives from OUTSIDE this component is the effect's whole purpose, once.
     // A night's address names the night, not a place: the aurora door and the astro night door reopen it.
-    let focus = place ? { kind: 'location', id: place.id, name: place.name } : null;
-    if (win?.eventType === 'AURORA') focus = { kind: 'aurora' };
-    else if (win?.eventType === 'ASTRO') focus = { kind: 'astro' };
+    const focus = loadRouteFocus(win, place);
     openMap({
       window: win,
       focus,
@@ -2028,24 +1954,7 @@ export default function WindowFirstShell({
    * folds it through {@code toOrigin} itself, so converting here would be a second conversion able
    * to disagree with the one the provider does.
    */
-  const sheetPlanFrom = useMemo(() => {
-    const name = sheetSpot?.regionName || null;
-    if (!name) return null;
-    const record = (regions || []).find((r) => r?.name === name) || null;
-    if (!record) return null;
-    const { can, off, based, current } = originAction(record, origin?.id ?? null);
-    // ⚠️ THE SHEET'S OWN WORDS, naming the region — never the search dropdown's. That box's subject
-    // is a region, so "you are already planning from here" is unambiguous there; this dialog's
-    // subject is a PLACE, and the same sentence under a heading reading "Bamburgh" claims the
-    // origin is Bamburgh. It is also the commonest of the three here, since every local place a
-    // reader opens after moving the origin hits it. Precedence, not subsumption: a region can be
-    // off, baseless and current at once, and this order is the one `originAction` documents.
-    let reason = null;
-    if (off) reason = `${name} is switched off`;
-    else if (!based) reason = `${name} has no base town to plan from`;
-    else if (current) reason = `Already planning from ${name}`;
-    return { name, reason, region: can ? record : null };
-  }, [sheetSpot, regions, origin]);
+  const sheetPlanFrom = useMemo(() => sheetPlanFromOf(sheetSpot, regions, origin), [sheetSpot, regions, origin]);
   /**
    * Find — the masthead's labelled button, ⌘K / Ctrl K, and what a pick does on the screen and on the map view
    * (find-and-favourites-plan.md F1).
@@ -2116,9 +2025,7 @@ export default function WindowFirstShell({
   }, [searchSeed]);
   /** The windows Find offers on the Map: only those the map's own window control can reach. */
   const mapFindWindows = useMemo(
-    () => (Array.isArray(forecastDates)
-      ? heatStripCards.filter((card) => forecastDates.includes(card.date))
-      : heatStripCards),
+    () => mapFindWindowsOf(heatStripCards, forecastDates),
     [heatStripCards, forecastDates],
   );
   /**
@@ -2349,19 +2256,10 @@ export default function WindowFirstShell({
    * <p>One line rather than one per badge: a warning is about the hazard, not about the chip, and
    * the card's own rule was already "whichever badge carries one".
    */
-  const safety = useMemo(() => {
-    // ⚠️ Through the SAME A8 filter the cards and the deleted window popup use, not over the raw badge list. A
-    // region-scoped hazard the scope drops shows on no card and in no popup, so a banner naming its
-    // window would point at a window that says nothing about it when opened.
-    const hit = windowCards
-      .flatMap((card) => windowTopics(card.key, card.allBadges, topicIndex, planScopeNames)
-        .map((row) => ({ card, badge: row.badge })))
-      .find((pair) => pair.badge?.safetyNote);
-    return hit == null ? null : {
-      note: hit.badge.safetyNote,
-      window: [hit.card.kicker, hit.card.when].filter(Boolean).join(' '),
-    };
-  }, [windowCards, topicIndex, planScopeNames]);
+  const safety = useMemo(
+    () => planSafetyOf(windowCards, topicIndex, planScopeNames),
+    [windowCards, topicIndex, planScopeNames],
+  );
 
   /**
    * The Ask entry fields and the Lite upsell popover: one set, drawn in the masthead while the screen is showing and in
