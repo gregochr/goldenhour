@@ -1,11 +1,15 @@
 import { dayLabelFor, eventWord, pastDayLabel } from './windowFirstCards.js';
 import { resolveConfidence, daysOut } from './confidenceUtils.js';
 import { isNightOver, ukDateStr } from './mapDates.js';
-import { parseUtcInstant } from './conversions.js';
 import { windowKey } from './windowKeys.js';
 import { appNow } from './rewind.js';
 import { bigSeasWindowAhead } from './bigSeasWindow.js';
 import { heatPointsFor, POINT_SCORE_INDEX } from './heatSpots.js';
+import {
+  bigSeasEndInstants, earliestAfter, foldPastDay, indexHighWaterDays, indexPastWindows,
+  indexServedSolar, makeLendFor, pastDayEntries, pastWindowFlipInstants, pastWindowKeys,
+  servedSolarKeys, sortPastWindows, tideFlipInstants,
+} from './mapEventSteps.js';
 
 /**
  * The Map tab's single chronological event list ("EV") — map-tab-v2-plan.md §3 P6.
@@ -255,9 +259,9 @@ function dayOnly(label) {
  * doc comment states why the night rows are held to the identical, unfiltered rule rather than
  * independently scope-filtered.
  */
-function solarRow(
-  date, targetType, served, todayStr, tomorrowStr, inForecastDomain, lent = null,
-) {
+function solarRow(date, targetType, served, {
+  todayStr, tomorrowStr, inForecastDomain, lent = null,
+}) {
   const eventType = targetType;
   if (served) {
     const label = served.label;
@@ -429,27 +433,9 @@ function highWaterRow(day, todayStr, tomorrowStr, inForecastDomain, formatTimeUk
 export function buildPastSolarWindows(locations, todayStr) {
   const byKey = new Map();
   for (const loc of Array.isArray(locations) ? locations : []) {
-    const days = loc?.forecastsByDate;
-    if (!(days instanceof Map)) continue;
-    for (const [date, entry] of days) {
-      if (!date || date > todayStr) continue;
-      for (const [slot, targetType] of [['sunrise', 'SUNRISE'], ['sunset', 'SUNSET']]) {
-        const row = entry?.[slot];
-        if (!row) continue;
-        const key = windowKey(date, targetType);
-        const known = byKey.get(key) ?? { date, targetType, earliestEventTime: null };
-        const raw = row.solarEventTime ?? null;
-        const at = parseUtcInstant(raw);
-        if (at && (known.earliestEventTime == null
-          || at < parseUtcInstant(known.earliestEventTime))) {
-          known.earliestEventTime = raw;
-        }
-        byKey.set(key, known);
-      }
-    }
+    for (const [date, entry] of pastDayEntries(loc, todayStr)) foldPastDay(byKey, date, entry);
   }
-  const order = (w) => `${w.date}${w.targetType === 'SUNRISE' ? 0 : 1}`;
-  return Array.from(byKey.values()).sort((a, b) => (order(a) < order(b) ? -1 : 1));
+  return sortPastWindows(byKey);
 }
 
 /**
@@ -498,12 +484,13 @@ function pastSolarRow(date, targetType, pastWindow, todayStr, formatTimeUk) {
  * @param {string} date
  * @param {Array<{locationName: string, stars: ?number, nightStart: ?string}>} rows the night's
  *        served results — astro conditions or aurora forecast results, whichever this row is for
- * @param {string} todayStr
- * @param {string} tomorrowStr
- * @param {boolean} inForecastDomain whether `date` is one of the forecast endpoint's own dates —
+ * @param {object} env
+ * @param {string} env.todayStr
+ * @param {string} env.tomorrowStr
+ * @param {boolean} env.inForecastDomain whether `date` is one of the forecast endpoint's own dates —
  *        the EV-ownership forwarding rule (plan §3 P6) reads this directly
  */
-function nightRow(kind, date, rows, todayStr, tomorrowStr, inForecastDomain) {
+function nightRow(kind, date, rows, { todayStr, tomorrowStr, inForecastDomain }) {
   const eventType = kind === EVENT_KIND.ASTRO ? 'ASTRO' : 'AURORA';
   const first = (Array.isArray(rows) ? rows : []).find((r) => r?.nightStart);
   const best = bestOfNight(rows);
@@ -750,14 +737,8 @@ export function isPastSolarWindow({
 export function solarRowPredicate({
   solarWindows = [], forecastDates = [], pastSolarWindows = [], todayStr,
 }) {
-  const served = new Set();
-  for (const w of solarWindows) {
-    if (w?.date && w?.targetType && !w.past) served.add(`${w.date}:${w.targetType}`);
-  }
-  const past = new Set();
-  for (const w of pastSolarWindows) {
-    if (w?.date && w?.targetType) past.add(windowKey(w.date, w.targetType));
-  }
+  const served = servedSolarKeys(solarWindows);
+  const past = pastWindowKeys(pastSolarWindows);
   const domain = new Set(forecastDates);
   const domainKnown = served.size > 0 || domain.size > 0;
   return (date, targetType) => !domainKnown || hasSolarRow(
@@ -867,142 +848,245 @@ export function buildMapEvents({
   tomorrowStr,
   currentNightDate = null,
   nightOnScreen = null,
-  astroAvailableDates = [],
-  astroConditionsByDate = new Map(),
-  auroraAvailableDates = [],
-  auroraResultsByDate = new Map(),
-  isLite = false,
-  formatTimeUk = () => null,
-  tideByWindow = new Map(),
-  isEventTimePast = () => false,
   pastSolarWindows = [],
   bigSeas = null,
   now = appNow(),
+  ...rest
 }) {
   const forecastDateSet = new Set(forecastDates);
-  const pastByKey = new Map();
-  for (const w of Array.isArray(pastSolarWindows) ? pastSolarWindows : []) {
-    if (w?.date && w?.targetType) pastByKey.set(windowKey(w.date, w.targetType), w);
-  }
-  const tides = tideByWindow instanceof Map ? tideByWindow : new Map();
-  const lendFor = (date, type) => {
-    const entry = tides.get(windowKey(date, type));
-    return entry && !isEventTimePast(entry.eventTime) ? entry : null;
-  };
-  const solarByDate = new Map();
-  for (const w of solarWindows) {
-    // A window flagged `past` is not SERVED (outcome-rating-plan.md §2 #3: the pane may list past windows
-    // in `heat.windows` for the field) — "served" means the briefing rendered it.
-    if (!w?.date || !w?.targetType || w.past) continue;
-    const entry = solarByDate.get(w.date) || {};
-    entry[w.targetType] = w;
-    solarByDate.set(w.date, entry);
-  }
-
-  // D-14: both lists are every night ever stored, so this is where the history is dropped — before
-  // the date set is built, so a past date contributes nothing at all rather than an empty day group.
-  const offered = { todayStr, currentNightDate, nightOnScreen };
-  const astroDates = new Set(astroAvailableDates.filter((d) => isNightOffered('ASTRO', d, offered)));
-  const auroraDates = new Set((isLite ? [] : auroraAvailableDates)
-    .filter((d) => isNightOffered('AURORA', d, offered)));
-
-  const allDatesSet = new Set([
+  const solarByDate = indexServedSolar(solarWindows);
+  const nights = storedNights(rest, { todayStr, currentNightDate, nightOnScreen });
+  const orderedDates = Array.from(new Set([
     ...forecastDates,
     ...solarByDate.keys(),
-    ...astroDates,
-    ...auroraDates,
-  ]);
-  const orderedDates = Array.from(allDatesSet).sort();
-
-  // The served days that get a daylight High-water row: the flag, and a window still ahead (the line's
-  // own test, `bigSeasWindowAhead`). One per date.
-  const hwDayByDate = new Map();
-  for (const day of Array.isArray(bigSeas) ? bigSeas : []) {
-    if (day?.date && day.daylightHighWater === true && bigSeasWindowAhead(day, now)
-      && !hwDayByDate.has(day.date)) {
-      hwDayByDate.set(day.date, day);
-    }
-  }
+    ...nights.astroDates,
+    ...nights.auroraDates,
+  ])).sort();
+  const env = rowEnv(rest, { todayStr, tomorrowStr, pastSolarWindows, bigSeas, now });
 
   const rows = [];
   for (const date of orderedDates) {
     const served = solarByDate.get(date) || {};
     const inForecastDomain = forecastDateSet.has(date);
-    const dateStart = rows.length;
-
-    // Solar: sunrise then sunset, in the order they occur.
-    //
-    // ⚠️ A SERVED row's own domain flag is `inForecastDomain || Boolean(served.X)`, not
-    // `inForecastDomain` alone (adversarial review finding against #7's symmetric-forwarding
-    // fix). `served` comes from `heat.windows` — the briefing's own rendered events — and a
-    // window the briefing actually rendered is, definitionally, a real forecast date: the
-    // briefing IS built from `GET /api/forecast`'s data. `forecastDates` is a SEPARATE prop the
-    // pane also happens to hand down, and the two can genuinely be out of sync (most visibly in a
-    // test fixture that supplies one and not the other, but nothing in the data model actually
-    // guarantees they always agree either). Gating a served row on `forecastDates` membership
-    // ALONE would silently make some real, rendered windows non-forwardable. Never applied to
-    // night rows below: an astro/aurora result existing for a date is NOT evidence that date has
-    // a colour forecast — that is exactly the gap D-13/the EV-ownership rule exists to name.
-    // ⚠️ D-13's FILLER branch (no served window) additionally requires `date >= todayStr` —
-    // browser-pass finding: right after UK midnight, `forecastDates` can still carry yesterday's
-    // date (a stale/leftover key from a `forecastsByDate` map the pane has not yet refreshed), and
-    // without this gate that produced a leading "Tuesday Sunrise / Sunset —" pair for an event
-    // already hours in the past. `todayStr` is the caller's UK-civil "today" (`ukDateStr()` in
-    // `MapView.jsx`) — this module never reads the wall clock itself, so the comparison is exactly
-    // as UK-civil as whatever the caller passed, never the browser's own calendar. Plain ISO
-    // (`YYYY-MM-DD`) string comparison sorts correctly with no parsing. A SERVED window is never
-    // gated by this: the briefing only ever renders current/future events, so `served.X` being
-    // present is already evidence the date belongs on screen regardless of this check.
-    //
-    // ⚠️ A PAST window (outcome-rating-plan.md §2 #2) is a third kind of unserved row: forecast rows
-    // exist for it and its earliest event time has elapsed by the afterglow rule
-    // (`isPastSolarWindow`), so it is the elapsed twin of the filler — same `served: false`, but
-    // `past: true` and a label in the past vocabulary. It never borrows a lent tide or time: both
-    // are withheld for an elapsed window by `lendFor` already.
-    for (const type of ['SUNRISE', 'SUNSET']) {
-      if (type === 'SUNSET' && hwDayByDate.has(date)) {
-        // The daylight High-water row sits between the date's sunrise and sunset, and inherits the
-        // domain of the date's own solar rows (computed as `solarRow` does when it has none).
-        const sibling = rows.slice(dateStart).find((r) => r.kind === EVENT_KIND.SOLAR);
-        const hwDomain = sibling
-          ? sibling.inForecastDomain
-          : inForecastDomain || Boolean(served.SUNRISE) || Boolean(served.SUNSET);
-        // A date only a night contributed (outside the forecast domain, no solar window) has no day to
-        // hang a High-water row on: `App` would refuse the date, so the row is not offered at all.
-        if (hwDomain) {
-          rows.push(highWaterRow(hwDayByDate.get(date), todayStr, tomorrowStr, hwDomain, formatTimeUk));
-        }
-      }
-      const pastWindow = pastByKey.get(windowKey(date, type)) ?? null;
-      if (!hasSolarRow(served[type], inForecastDomain, date, todayStr, pastWindow)) continue;
-      if (isPastSolarWindow({
-        servedWindow: served[type], pastWindow, inForecastDomain, date, todayStr, isEventTimePast,
-      })) {
-        rows.push(pastSolarRow(date, type, pastWindow, todayStr, formatTimeUk));
-        continue;
-      }
-      const inDomain = inForecastDomain || Boolean(served[type]);
-      rows.push(solarRow(
-        date, type, served[type], todayStr, tomorrowStr, inDomain, lendFor(date, type),
-      ));
-    }
-
+    rows.push(...solarRowsForDate(date, served, inForecastDomain, env));
     // Night — after that day's sunset (README "The window control").
-    if (astroDates.has(date)) {
-      const nightRows = astroConditionsByDate.get(date) || [];
-      const row = nightRow(EVENT_KIND.ASTRO, date, nightRows, todayStr, tomorrowStr, inForecastDomain);
-      row.time = formatNightTime(row.nightStart, formatTimeUk);
-      rows.push(row);
-    }
-    if (auroraDates.has(date)) {
-      const nightRows = auroraResultsByDate.get(date) || [];
-      const row = nightRow(EVENT_KIND.AURORA, date, nightRows, todayStr, tomorrowStr, inForecastDomain);
-      row.time = formatNightTime(row.nightStart, formatTimeUk);
-      rows.push(row);
-    }
+    rows.push(...nightRowsForDate(date, inForecastDomain, nights, env));
   }
   stampBigSeasAligned(rows, bigSeas, now);
   return rows;
+}
+
+/**
+ * The stored astro and aurora nights {@link buildMapEvents} offers, with their rows by date.
+ *
+ * <p>D-14: both date lists are every night ever stored, so this is where the history is dropped —
+ * before the date set is built, so a past date contributes nothing at all rather than an empty day
+ * group. A LITE account's aurora list is read as empty.
+ *
+ * @param {object} args the night-related arguments of {@link buildMapEvents}
+ * @param {object} offered {@link isNightOffered}'s third argument
+ * @returns {{astroDates: Set<string>, auroraDates: Set<string>, astroConditionsByDate: Map<string, Array>,
+ *   auroraResultsByDate: Map<string, Array>}}
+ */
+function storedNights({
+  astroAvailableDates = [],
+  astroConditionsByDate = new Map(),
+  auroraAvailableDates = [],
+  auroraResultsByDate = new Map(),
+  isLite = false,
+}, offered) {
+  return {
+    astroDates: offeredNights('ASTRO', astroAvailableDates, offered),
+    auroraDates: offeredNights('AURORA', isLite ? [] : auroraAvailableDates, offered),
+    astroConditionsByDate,
+    auroraResultsByDate,
+  };
+}
+
+/**
+ * The per-call inputs every row of {@link buildMapEvents} reads, built once: the clock-free
+ * lookups ({@code pastByKey}, {@code lendFor}, {@code hwDayByDate}) and the injected formatter and
+ * elapsed test.
+ *
+ * @param {object} args the tide/clock-related arguments of {@link buildMapEvents}
+ * @param {object} base {@code todayStr}, {@code tomorrowStr}, {@code pastSolarWindows},
+ *   {@code bigSeas} and {@code now}
+ * @returns {object}
+ */
+function rowEnv({
+  formatTimeUk = () => null,
+  tideByWindow = new Map(),
+  isEventTimePast = () => false,
+}, {
+  todayStr, tomorrowStr, pastSolarWindows, bigSeas, now,
+}) {
+  return {
+    todayStr,
+    tomorrowStr,
+    formatTimeUk,
+    isEventTimePast,
+    pastByKey: indexPastWindows(pastSolarWindows),
+    lendFor: makeLendFor(tideByWindow, isEventTimePast),
+    // The served days that get a daylight High-water row: the flag, and a window still ahead (the
+    // line's own test, `bigSeasWindowAhead`). One per date.
+    hwDayByDate: indexHighWaterDays(bigSeas, now),
+  };
+}
+
+/**
+ * One date's night EV rows: the astro night, then the aurora night, each when stored and offered.
+ *
+ * @param {string} date
+ * @param {boolean} inForecastDomain
+ * @param {object} nights {@link storedNights}' result
+ * @param {object} env {@link rowEnv}'s result
+ * @returns {Array<object>} the EV rows
+ */
+function nightRowsForDate(date, inForecastDomain, nights, env) {
+  const out = [];
+  if (nights.astroDates.has(date)) {
+    out.push(nightEvRow(
+      EVENT_KIND.ASTRO, date, nights.astroConditionsByDate.get(date) || [], inForecastDomain, env,
+    ));
+  }
+  if (nights.auroraDates.has(date)) {
+    out.push(nightEvRow(
+      EVENT_KIND.AURORA, date, nights.auroraResultsByDate.get(date) || [], inForecastDomain, env,
+    ));
+  }
+  return out;
+}
+
+/**
+ * The stored nights of one kind that become EV rows ({@link isNightOffered}), as a Set.
+ *
+ * @param {'ASTRO'|'AURORA'} kind
+ * @param {string[]} availableDates every night of that kind ever stored
+ * @param {object} offered {@link isNightOffered}'s third argument
+ * @returns {Set<string>}
+ */
+function offeredNights(kind, availableDates, offered) {
+  return new Set(availableDates.filter((d) => isNightOffered(kind, d, offered)));
+}
+
+/**
+ * One night (astro or aurora) EV row with its clock time filled in from {@code nightStart}.
+ *
+ * @param {'astro'|'aur'} kind
+ * @param {string} date
+ * @param {Array<object>} nightRows the night's served results
+ * @param {boolean} inForecastDomain
+ * @param {{todayStr: string, tomorrowStr: string, formatTimeUk: Function}} env
+ * @returns {object} the EV row
+ */
+function nightEvRow(kind, date, nightRows, inForecastDomain, env) {
+  const row = nightRow(kind, date, nightRows, {
+    todayStr: env.todayStr, tomorrowStr: env.tomorrowStr, inForecastDomain,
+  });
+  row.time = formatNightTime(row.nightStart, env.formatTimeUk);
+  return row;
+}
+
+/**
+ * The daylight High-water row between a date's sunrise and sunset, or null when the date has no
+ * solar row and no domain of its own to hang one on.
+ *
+ * @param {string} date
+ * @param {Array<object>} dayRows this date's solar rows built so far
+ * @param {object} served this date's served windows by targetType
+ * @param {boolean} inForecastDomain
+ * @param {object} env the per-call inputs {@link buildMapEvents} builds once
+ * @returns {?object} the EV row
+ */
+function daylightHighWaterRow(date, dayRows, served, inForecastDomain, env) {
+  // The row inherits the domain of the date's own solar rows (computed as `solarRow` does when it has none).
+  const sibling = dayRows.find((r) => r.kind === EVENT_KIND.SOLAR);
+  const hwDomain = sibling
+    ? sibling.inForecastDomain
+    : inForecastDomain || Boolean(served.SUNRISE) || Boolean(served.SUNSET);
+  // A date only a night contributed (outside the forecast domain, no solar window) has no day to
+  // hang a High-water row on: `App` would refuse the date, so the row is not offered at all.
+  if (!hwDomain) return null;
+  return highWaterRow(env.hwDayByDate.get(date), env.todayStr, env.tomorrowStr, hwDomain, env.formatTimeUk);
+}
+
+/**
+ * One date's solar EV row of a type — served, past, or D-13 filler — or null when the date has none.
+ *
+ * @param {string} date
+ * @param {'SUNRISE'|'SUNSET'} type
+ * @param {?object} servedWindow the served window of this date and type, if any
+ * @param {boolean} inForecastDomain
+ * @param {object} env the per-call inputs {@link buildMapEvents} builds once
+ * @returns {?object} the EV row
+ */
+function solarEvRow(date, type, servedWindow, inForecastDomain, env) {
+  const { todayStr, tomorrowStr } = env;
+  const pastWindow = env.pastByKey.get(windowKey(date, type)) ?? null;
+  if (!hasSolarRow(servedWindow, inForecastDomain, date, todayStr, pastWindow)) return null;
+  if (isPastSolarWindow({
+    servedWindow, pastWindow, inForecastDomain, date, todayStr, isEventTimePast: env.isEventTimePast,
+  })) {
+    return pastSolarRow(date, type, pastWindow, todayStr, env.formatTimeUk);
+  }
+  return solarRow(date, type, servedWindow, {
+    todayStr,
+    tomorrowStr,
+    inForecastDomain: inForecastDomain || Boolean(servedWindow),
+    lent: env.lendFor(date, type),
+  });
+}
+
+/**
+ * One date's solar EV rows in the order they occur: sunrise, the daylight High-water row if the date
+ * has one, then sunset.
+ *
+ * @param {string} date
+ * @param {object} served this date's served windows by targetType
+ * @param {boolean} inForecastDomain
+ * @param {object} env the per-call inputs {@link buildMapEvents} builds once
+ * @returns {Array<object>} the EV rows
+ */
+function solarRowsForDate(date, served, inForecastDomain, env) {
+  // Solar: sunrise then sunset, in the order they occur.
+  //
+  // ⚠️ A SERVED row's own domain flag is `inForecastDomain || Boolean(served.X)`, not
+  // `inForecastDomain` alone (adversarial review finding against #7's symmetric-forwarding
+  // fix). `served` comes from `heat.windows` — the briefing's own rendered events — and a
+  // window the briefing actually rendered is, definitionally, a real forecast date: the
+  // briefing IS built from `GET /api/forecast`'s data. `forecastDates` is a SEPARATE prop the
+  // pane also happens to hand down, and the two can genuinely be out of sync (most visibly in a
+  // test fixture that supplies one and not the other, but nothing in the data model actually
+  // guarantees they always agree either). Gating a served row on `forecastDates` membership
+  // ALONE would silently make some real, rendered windows non-forwardable. Never applied to
+  // night rows below: an astro/aurora result existing for a date is NOT evidence that date has
+  // a colour forecast — that is exactly the gap D-13/the EV-ownership rule exists to name.
+  // ⚠️ D-13's FILLER branch (no served window) additionally requires `date >= todayStr` —
+  // browser-pass finding: right after UK midnight, `forecastDates` can still carry yesterday's
+  // date (a stale/leftover key from a `forecastsByDate` map the pane has not yet refreshed), and
+  // without this gate that produced a leading "Tuesday Sunrise / Sunset —" pair for an event
+  // already hours in the past. `todayStr` is the caller's UK-civil "today" (`ukDateStr()` in
+  // `MapView.jsx`) — this module never reads the wall clock itself, so the comparison is exactly
+  // as UK-civil as whatever the caller passed, never the browser's own calendar. Plain ISO
+  // (`YYYY-MM-DD`) string comparison sorts correctly with no parsing. A SERVED window is never
+  // gated by this: the briefing only ever renders current/future events, so `served.X` being
+  // present is already evidence the date belongs on screen regardless of this check.
+  //
+  // ⚠️ A PAST window (outcome-rating-plan.md §2 #2) is a third kind of unserved row: forecast rows
+  // exist for it and its earliest event time has elapsed by the afterglow rule
+  // (`isPastSolarWindow`), so it is the elapsed twin of the filler — same `served: false`, but
+  // `past: true` and a label in the past vocabulary. It never borrows a lent tide or time: both
+  // are withheld for an elapsed window by `lendFor` already.
+  const dayRows = [];
+  for (const type of ['SUNRISE', 'SUNSET']) {
+    if (type === 'SUNSET' && env.hwDayByDate.has(date)) {
+      const hw = daylightHighWaterRow(date, dayRows, served, inForecastDomain, env);
+      if (hw) dayRows.push(hw);
+    }
+    const row = solarEvRow(date, type, served[type], inForecastDomain, env);
+    if (row) dayRows.push(row);
+  }
+  return dayRows;
 }
 
 /**
@@ -1113,24 +1197,10 @@ function nextUkMidnightMs(nowMs) {
 export function nextClockBoundary({
   tideByWindow = null, pastSolarWindows = [], bigSeas = [], nowMs, afterglowMs,
 }) {
-  let next = null;
-  const consider = (ms) => {
-    if (Number.isFinite(ms) && ms > nowMs && (next == null || ms < next)) next = ms;
-  };
-  if (tideByWindow instanceof Map) {
-    for (const entry of tideByWindow.values()) {
-      const at = parseUtcInstant(entry?.eventTime);
-      if (at) consider(at.getTime() + afterglowMs);
-    }
-  }
-  for (const w of Array.isArray(pastSolarWindows) ? pastSolarWindows : []) {
-    const at = parseUtcInstant(w?.earliestEventTime);
-    if (at) consider(at.getTime() + afterglowMs);
-  }
-  for (const day of Array.isArray(bigSeas) ? bigSeas : []) {
-    const end = parseUtcInstant(day?.windowEnd);
-    if (end) consider(end.getTime());
-  }
-  consider(nextUkMidnightMs(nowMs));
-  return next;
+  return earliestAfter([
+    ...tideFlipInstants(tideByWindow, afterglowMs),
+    ...pastWindowFlipInstants(pastSolarWindows, afterglowMs),
+    ...bigSeasEndInstants(bigSeas),
+    nextUkMidnightMs(nowMs),
+  ], nowMs);
 }
