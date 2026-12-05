@@ -358,7 +358,7 @@
   },
   "src/components/WindowFirstHeatStrip.jsx": {
     "complexity": {
-      "count": 6
+      "count": 4
     },
     "max-lines": {
       "count": 1
