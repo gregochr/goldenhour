@@ -1,3 +1,0 @@
-### Engineering — Ask PhotoCast: AskTools split into one class per tool
-
-The six Ask tools (`list_windows`, `rank_spots`, `look_up_place`, `rank_night_spots`, `get_hot_topics`, `get_coming_up`) now live in one class each under `service/ask/tools`, over a shared `AskToolContext` that owns every accumulator and the single `finish`, `fail` and `withWarnings`. `AskTools` stays as the façade the engines call and keeps its public records, constants and test-visible statics; the pure place and area matching moved to `PlaceMatching` behind delegating shims. Results, notes and evidence are unchanged. The code-metrics budget sum is unchanged: the long methods keep their rows in the new classes for the follow-up decomposition.
