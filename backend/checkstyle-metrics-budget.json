@@ -339,12 +339,6 @@
   "com/gregochr/goldenhour/service/TideWording.java": {
     "ParameterNumber": 1
   },
-  "com/gregochr/goldenhour/service/TopicDailyLogJob.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/UserFavouritesService.java": {
     "FileLength": 1
   },
