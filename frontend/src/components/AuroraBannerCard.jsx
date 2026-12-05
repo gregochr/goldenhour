@@ -109,9 +109,11 @@ export default function AuroraCard({
         data-layout="card"
         style={rootVars(m, METER_VARS)}
         className={rootClassName('wf-aurora-card', m)}
+        // Deliberate jsx-a11y exemption: the clickable role="alert" root (no-noninteractive-element-interactions,
+        // no-noninteractive-tabindex were disabled here before); this spread hides the props from those rules.
         {...activationProps(onActivate)}
       >
-          <div className="wf-aurora-thumb" data-testid="aurora-banner-thumb">
+        <div className="wf-aurora-thumb" data-testid="aurora-banner-thumb">
           <ThumbSlot
             kp={m.kp}
             simulated={m.simulated}

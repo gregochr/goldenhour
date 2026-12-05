@@ -87,10 +87,13 @@ describe('useAuroraBannerFocusRestore', () => {
     const refs = makeRefs({ heldFocusRef: { current: 'dismiss' } });
     const other = document.createElement('input');
     document.body.appendChild(other);
-    other.focus();
-    render(<Harness refs={refs} expanded rendering />);
-    expect(document.activeElement).toBe(other);
-    other.remove();
+    try {
+      other.focus();
+      render(<Harness refs={refs} expanded rendering />);
+      expect(document.activeElement).toBe(other);
+    } finally {
+      other.remove();
+    }
   });
 
   it('does not move focus when nothing held it', () => {
@@ -104,5 +107,54 @@ describe('useAuroraBannerFocusRestore', () => {
     render(<Harness refs={refs} expanded={false} rendering={false} />);
     expect(refs.heldFocusRef.current).toBeNull();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('re-runs when the card expands: restores the held button after the swap', () => {
+    const refs = makeRefs();
+    const { rerender } = render(<Harness refs={refs} expanded={false} rendering />);
+    expect(document.activeElement).toBe(document.body);
+    refs.heldFocusRef.current = 'dismiss';
+    rerender(<Harness refs={refs} expanded rendering />);
+    expect(document.activeElement).toBe(screen.getByTestId('d'));
+  });
+
+  it('re-runs when rendering flips off: forgets the held button', () => {
+    const refs = makeRefs();
+    const { rerender } = render(<Harness refs={refs} expanded rendering />);
+    refs.heldFocusRef.current = 'toggle';
+    rerender(<Harness refs={refs} expanded rendering={false} />);
+    expect(refs.heldFocusRef.current).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('re-runs when rendering flips on: restores the held button', () => {
+    const refs = makeRefs();
+    const { rerender } = render(<Harness refs={refs} expanded rendering={false} />);
+    refs.heldFocusRef.current = 'toggle';
+    rerender(<Harness refs={refs} expanded rendering />);
+    expect(refs.heldFocusRef.current).toBe('toggle');
+    expect(document.activeElement).toBe(screen.getByTestId('t'));
+  });
+
+  it('a reader\'s press lands on the toggle even when another element already has focus', () => {
+    const refs = makeRefs({ focusPendingRef: { current: true } });
+    const other = document.createElement('input');
+    document.body.appendChild(other);
+    try {
+      other.focus();
+      render(<Harness refs={refs} expanded rendering />);
+      expect(document.activeElement).toBe(screen.getByTestId('t'));
+      expect(refs.focusPendingRef.current).toBe(false);
+    } finally {
+      other.remove();
+    }
+  });
+
+  it('a reader\'s press beats a held dismiss: focus goes to the toggle', () => {
+    const refs = makeRefs({ focusPendingRef: { current: true }, heldFocusRef: { current: 'dismiss' } });
+    render(<Harness refs={refs} expanded rendering />);
+    expect(document.activeElement).toBe(screen.getByTestId('t'));
+    expect(refs.focusPendingRef.current).toBe(false);
+    expect(refs.heldFocusRef.current).toBe('dismiss');
   });
 });

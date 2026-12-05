@@ -70,9 +70,11 @@ export default function AuroraStrip({
         data-layout="strip"
         style={rootVars(m)}
         className={rootClassName('wf-aurora-strip', m)}
+        // Deliberate jsx-a11y exemption: the clickable role="alert" root (no-noninteractive-element-interactions,
+        // no-noninteractive-tabindex were disabled here before); this spread hides the props from those rules.
         {...activationProps(onActivate)}
       >
-          <span className="wf-aurora-glyph" aria-hidden="true">
+        <span className="wf-aurora-glyph" aria-hidden="true">
           {m.simulated ? '🧪' : <AuroraGlyph />}
         </span>
         <div className="wf-aurora-strip-text">

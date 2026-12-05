@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  LEVEL_WORDS, METER_BARS, METER_GLOW_FROM, SEVERITY, activates, activationProps, alertKeyFor, buildMeterVars,
+  SEVERITY, activates, activationProps, alertKeyFor, buildMeterVars,
   bzFacts, cardWhenLabel, ctaText, deriveModel, doorKind, formatBz, formatDetectedAt, hiddenByOvercast,
   isAllOvercast, isBannerRendering, isExpanded, isViewlineEnabled, levelWordFor, mapLens, rootClassName,
   rootVars, siteFacts, siteNoun, spokenViewline, stripDetail, stripHeadline, viewlineSummaryFor,
@@ -26,12 +26,6 @@ describe('severity tables (fresh load)', () => {
     expect(fresh.METER_GLOW_FROM).toBe(6);
   });
 
-  it('exposes the same tables from the ordinary import', () => {
-    expect(SEVERITY.MODERATE.fill).toBe(62);
-    expect(LEVEL_WORDS.STRONG).toBe('Strong');
-    expect(METER_BARS).toHaveLength(9);
-    expect(METER_GLOW_FROM).toBe(6);
-  });
 });
 
 describe('buildMeterVars', () => {
@@ -40,11 +34,17 @@ describe('buildMeterVars', () => {
     expect(Object.keys(vars)).toEqual([
       '--bar-0', '--bar-1', '--bar-2', '--bar-3', '--bar-4', '--bar-5', '--bar-6', '--bar-7', '--bar-8',
     ]);
-    expect(vars['--bar-0']).toBe('#384262');
-    expect(vars['--bar-2']).toBe('#2C5470');
-    expect(vars['--bar-4']).toBe('#1F7F78');
-    expect(vars['--bar-6']).toBe('#3AC884');
-    expect(vars['--bar-8']).toBe('#76FFA0');
+    expect(vars).toEqual({
+      '--bar-0': '#384262',
+      '--bar-1': '#324B69',
+      '--bar-2': '#2C5470',
+      '--bar-3': '#266A74',
+      '--bar-4': '#1F7F78',
+      '--bar-5': '#2DA47E',
+      '--bar-6': '#3AC884',
+      '--bar-7': '#58E492',
+      '--bar-8': '#76FFA0',
+    });
   });
 });
 
@@ -236,23 +236,42 @@ describe('deriveModel', () => {
     });
   });
 
-  it('marks a forecast alert and prefers the forecast Kp', () => {
-    const m = deriveModel({ ...live, triggerType: 'forecast', forecastKp: 7.5 }, null);
-    expect(m.forecast).toBe(true);
-    expect(m.kp).toBe(8);
-    expect(m.bzText).toBeNull();
-    expect(m.detected).toBeNull();
-    expect(m.best).toBeNull();
+  it('marks a forecast alert, prefers the forecast Kp, drops Bz and detection, and keeps the best site', () => {
+    expect(deriveModel({ ...live, triggerType: 'forecast', forecastKp: 7.5 }, field)).toEqual({
+      simulated: false,
+      forecast: true,
+      sev: SEVERITY.STRONG,
+      levelWord: 'Strong',
+      pillText: 'Strong · G3',
+      kp: 8,
+      allOvercast: false,
+      siteCount: 4,
+      sitesClear: true,
+      bzText: null,
+      breathing: false,
+      description: 'Aurora likely',
+      detected: null,
+      best: { name: 'Kielder', stars: 4 },
+    });
   });
 
   it('falls back to the MODERATE row and a title-cased word for an unknown level', () => {
-    const m = deriveModel({ level: 'WEIRD' }, null);
-    expect(m.sev).toBe(SEVERITY.MODERATE);
-    expect(m.levelWord).toBe('Weird');
-    expect(m.pillText).toBe('Weird');
-    expect(m.kp).toBeNull();
-    expect(m.siteCount).toBeNull();
-    expect(m.sitesClear).toBe(false);
+    expect(deriveModel({ level: 'WEIRD' }, null)).toEqual({
+      simulated: false,
+      forecast: false,
+      sev: SEVERITY.MODERATE,
+      levelWord: 'Weird',
+      pillText: 'Weird',
+      kp: null,
+      allOvercast: false,
+      siteCount: null,
+      sitesClear: false,
+      bzText: null,
+      breathing: false,
+      description: undefined,
+      detected: null,
+      best: null,
+    });
   });
 
   it('flags full overcast', () => {
@@ -359,6 +378,17 @@ describe('activationProps', () => {
     expect(props.tabIndex).toBe(0);
     expect(props['data-actionable']).toBe('true');
     expect(Object.keys(props)).toEqual(['onClick', 'onKeyDown', 'tabIndex', 'data-actionable']);
+    expect(typeof props.onKeyDown).toBe('function');
+  });
+
+  it('opens the door on Space but not on another key', () => {
+    const door = vi.fn();
+    const root = {};
+    const onKeyDown = activationProps(door).onKeyDown;
+    onKeyDown({ target: root, currentTarget: root, key: ' ', preventDefault: vi.fn() });
+    expect(door).toHaveBeenCalledTimes(1);
+    onKeyDown({ target: root, currentTarget: root, key: 'a', preventDefault: vi.fn() });
+    expect(door).toHaveBeenCalledTimes(1);
   });
 
   it('opens the door on Enter at the root and prevents the default', () => {
