@@ -1,3 +1,0 @@
-### Changed — the Ask question sanitiser's long methods get names
-
-`AskQuestionSanitiser`'s thread-summary precondition, `normalise` and the shared `clean` pass were split into named package-private steps (`isUnusableRawSummary`, `spaceOutPunctuation`, `appendStarRun`, `joinWithoutFiller`, `isInvisible`, `strippedByLenientPass`, `refusedByStrictPass`). Behaviour is unchanged: the character classes, order of checks, trimming, length limits, Unicode handling, messages and public API are the same, proved against the previous class over 30,000 seeded random inputs through all five entry points. The code-metrics budget falls by 5.
