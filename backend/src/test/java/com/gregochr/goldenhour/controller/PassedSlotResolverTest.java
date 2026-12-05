@@ -172,23 +172,49 @@ class PassedSlotResolverTest {
     }
 
     @Test
+    @DisplayName("resolve with a range ending yesterday never looks at today, even when today has passed")
+    void resolve_toYesterday_neverIncludesPassedToday() {
+        LocalDateTime past = LocalDateTime.of(2026, 10, 1, 6, 0);
+        when(solarEventFreshness.eventTime(alpha, YESTERDAY, TargetType.SUNRISE)).thenReturn(past);
+        when(solarEventFreshness.eventTime(alpha, YESTERDAY, TargetType.SUNSET)).thenReturn(null);
+        when(asOfEventResolver.resolveAll(eq(List.of(alpha)), eq(YESTERDAY), eq(TargetType.SUNRISE),
+                isA(Function.class))).thenReturn(Map.of());
+
+        Map<String, PassedSlot> out = resolver().resolve(List.of(alpha), YESTERDAY, YESTERDAY);
+
+        assertThat(out.keySet()).containsExactly("Alpha|2026-10-14|SUNRISE");
+        verify(solarEventFreshness, never()).eventTime(alpha, TODAY, TargetType.SUNRISE);
+        verify(solarEventFreshness, never()).eventTime(alpha, TODAY, TargetType.SUNSET);
+    }
+
+    @Test
     @DisplayName("resolve orders by date, then type, then roster")
     void resolve_ordersByDateThenType() {
-        LocalDate dayBefore = YESTERDAY.minusDays(1);
+        LocalDate first = YESTERDAY.minusDays(2);
         LocalDateTime anyPast = LocalDateTime.of(2026, 10, 1, 6, 0);
-        for (LocalDate date : List.of(dayBefore, YESTERDAY)) {
+        LocationEntity zulu = LocationEntity.builder().id(11L).name("Zulu").build();
+        LocationEntity mike = LocationEntity.builder().id(12L).name("Mike").build();
+        LocationEntity kilo = LocationEntity.builder().id(13L).name("Kilo").build();
+        List<LocationEntity> roster = List.of(zulu, mike, kilo);
+        for (LocalDate date : List.of(first, first.plusDays(1), YESTERDAY)) {
             for (TargetType type : List.of(TargetType.SUNRISE, TargetType.SUNSET)) {
-                when(solarEventFreshness.eventTime(alpha, date, type)).thenReturn(anyPast);
-                when(asOfEventResolver.resolveAll(eq(List.of(alpha)), eq(date), eq(type),
-                        isA(Function.class))).thenReturn(Map.of());
+                for (LocationEntity place : roster) {
+                    when(solarEventFreshness.eventTime(place, date, type)).thenReturn(anyPast);
+                }
+                when(asOfEventResolver.resolveAll(eq(roster), eq(date), eq(type), isA(Function.class)))
+                        .thenReturn(Map.of());
             }
         }
 
-        Map<String, PassedSlot> out = resolver().resolve(List.of(alpha), dayBefore, YESTERDAY);
+        Map<String, PassedSlot> out = resolver().resolve(roster, first, YESTERDAY);
 
-        assertThat(out.keySet()).containsExactly(
-                "Alpha|2026-10-13|SUNRISE", "Alpha|2026-10-13|SUNSET",
-                "Alpha|2026-10-14|SUNRISE", "Alpha|2026-10-14|SUNSET");
+        assertThat(List.copyOf(out.keySet())).isEqualTo(List.of(
+                "Zulu|2026-10-12|SUNRISE", "Mike|2026-10-12|SUNRISE", "Kilo|2026-10-12|SUNRISE",
+                "Zulu|2026-10-12|SUNSET", "Mike|2026-10-12|SUNSET", "Kilo|2026-10-12|SUNSET",
+                "Zulu|2026-10-13|SUNRISE", "Mike|2026-10-13|SUNRISE", "Kilo|2026-10-13|SUNRISE",
+                "Zulu|2026-10-13|SUNSET", "Mike|2026-10-13|SUNSET", "Kilo|2026-10-13|SUNSET",
+                "Zulu|2026-10-14|SUNRISE", "Mike|2026-10-14|SUNRISE", "Kilo|2026-10-14|SUNRISE",
+                "Zulu|2026-10-14|SUNSET", "Mike|2026-10-14|SUNSET", "Kilo|2026-10-14|SUNSET"));
     }
 
     @Test

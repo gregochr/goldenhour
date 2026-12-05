@@ -9,10 +9,9 @@ import com.gregochr.goldenhour.model.ForecastEvaluationDto;
 import com.gregochr.goldenhour.model.ForecastListDto;
 import com.gregochr.goldenhour.model.LocationEvaluationView;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
-import com.gregochr.goldenhour.service.AsOfEventResolver;
-import com.gregochr.goldenhour.service.SolarEventFreshness;
-import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
 import com.gregochr.goldenhour.controller.PassedSlotResolver.PassedSlot;
+import com.gregochr.goldenhour.service.AsOfEventResolver;
+import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
 import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.service.LitePickShaper;
@@ -20,6 +19,7 @@ import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.PickScope;
 import com.gregochr.goldenhour.service.RunProgressTracker;
 import com.gregochr.goldenhour.service.ScheduledForecastService;
+import com.gregochr.goldenhour.service.SolarEventFreshness;
 import com.gregochr.goldenhour.util.Authorities;
 import com.gregochr.goldenhour.service.warnings.WarningOverlay;
 import com.gregochr.goldenhour.util.ForecastHorizon;
@@ -38,8 +38,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import static com.gregochr.goldenhour.controller.PassedSlotResolver.slotKey;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,6 +51,8 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
+
+import static com.gregochr.goldenhour.controller.PassedSlotResolver.slotKey;
 
 /**
  * REST controller for forecast evaluation data.
@@ -367,7 +367,7 @@ public class ForecastController {
     }
 
     /**
-     * Enforcement (sub-regions-plan S3): after the role shaping above, a reader whose picks do not cover a
+     * Enforcement (sub-regions-plan S3): after the rows are role-shaped and assembled, a reader whose picks do not cover a
      * place gets that row gated, past days included; the body is then no-store (it reveals the picks).
      */
     private List<ForecastListDto> shapeForReader(List<ForecastListDto> dtos, List<LocationEntity> enabled,
