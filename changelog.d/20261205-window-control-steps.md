@@ -1,0 +1,3 @@
+### Refactor — WindowControl.jsx's long component becomes named parts become named steps
+
+The map's window control no longer lives in one 1,300-line file: its view-model steps are pure functions in `windowControlModel.js`, its hooks are in `useWindowControl.js`, and its pill, menu and row parts are named components in `WindowControlParts.jsx` and `WindowControlMenu.jsx`, with the PropTypes in `windowControlPropTypes.js`. Nothing visible changes; the rendered markup, keys, focus handling and callbacks are the same, and the six size and complexity suppressions for `WindowControl.jsx` are gone (403 to 397).
