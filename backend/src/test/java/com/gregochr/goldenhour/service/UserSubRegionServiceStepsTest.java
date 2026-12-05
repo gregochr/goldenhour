@@ -30,8 +30,9 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -100,7 +101,14 @@ class UserSubRegionServiceStepsTest {
                 .isInstanceOfSatisfying(SubRegionsLockedException.class,
                         e -> assertThat(e.getNextChangeOn()).isEqualTo(LocalDate.of(2027, 1, 9)));
 
-        verify(pickRepository, never()).deletePicks(USER_ID, Set.of(BERWICK));
+        verify(userRepository).findIdByUsername("anna");
+        verify(userRepository).findByIdForUpdate(USER_ID);
+        verify(userRepository).stampSubRegionsChangedIfUnlocked(USER_ID, NOW_LOCAL,
+                LocalDateTime.of(2026, 11, 11, 0, 0));
+        verify(userRepository).findById(USER_ID);
+        verifyNoMoreInteractions(userRepository);
+        verify(pickRepository).findAreaIdsByUserId(USER_ID);
+        verifyNoMoreInteractions(pickRepository);
     }
 
     @Test
@@ -117,7 +125,11 @@ class UserSubRegionServiceStepsTest {
         order.verify(userRepository).startSubRegionGraceIfUnset(USER_ID, LocalDate.of(2026, 12, 16));
         order.verify(userRepository).stampSubRegionsChanged(USER_ID, NOW_LOCAL);
         order.verify(pickRepository).insertPick(USER_ID, BAMBURGH, NOW_LOCAL);
-        verify(pickRepository, never()).deletePicks(USER_ID, Set.of());
+        verify(userRepository).findIdByUsername("anna");
+        verify(userRepository).findById(USER_ID);
+        verifyNoMoreInteractions(userRepository);
+        verify(pickRepository, times(2)).findAreaIdsByUserId(USER_ID);
+        verifyNoMoreInteractions(pickRepository);
     }
 
     @Test
@@ -132,8 +144,12 @@ class UserSubRegionServiceStepsTest {
         order.verify(userRepository).stampSubRegionsChanged(USER_ID, NOW_LOCAL);
         order.verify(pickRepository).deletePicks(USER_ID, Set.of(BERWICK));
         order.verify(pickRepository).insertPick(USER_ID, BAMBURGH, NOW_LOCAL);
-        verify(userRepository, never()).stampSubRegionsChangedIfUnlocked(USER_ID, NOW_LOCAL,
-                LocalDateTime.of(2026, 11, 11, 0, 0));
+        verify(userRepository).findIdByUsername("anna");
+        verify(userRepository).findByIdForUpdate(USER_ID);
+        verify(userRepository).findById(USER_ID);
+        verifyNoMoreInteractions(userRepository);
+        verify(pickRepository, times(2)).findAreaIdsByUserId(USER_ID);
+        verifyNoMoreInteractions(pickRepository);
     }
 
     @Test
@@ -148,6 +164,6 @@ class UserSubRegionServiceStepsTest {
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class)
                 .hasMessage("Only a Lite account picks sub-regions");
 
-        verify(pickRepository, never()).findAreaIdsByUserId(USER_ID);
+        verifyNoMoreInteractions(pickRepository);
     }
 }
