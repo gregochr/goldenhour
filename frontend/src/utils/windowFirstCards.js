@@ -766,347 +766,500 @@ export function buildWindowCards(
   lens = { limitMinutes: null, defaultLimitMinutes: null },
   picksLocked = false,
 ) {
+  const ctx = readLensContext(lens, reachById);
+  const input = { briefingDays, todayStr, tomorrowStr, reachById, picksLocked };
+  const live = (upcomingEvents || []).filter((e) => !travelDayDates?.has(e.date));
+  const cards = live.map((event, index) => buildWindowCard(event, index, input, ctx));
+  return dropOrphanAlsos(cards);
+}
+
+/**
+ * The lens, read once for every card of one {@link buildWindowCards} call.
+ *
+ * @param {?object} lens      the page-wide lens (see {@link buildWindowCards})
+ * @param {?Map}    reachById per-user drive minutes and distance, keyed by location id
+ * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object, defaultLimitMinutes: ?number,
+ *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set}}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function readLensContext(lens, reachById) {
   const limitMinutes = lens?.limitMinutes ?? null;
-  const minRating = lens?.minRating ?? null;
-  const origin = lens?.origin ?? null;
   // Whether this READER's drive times are measured for the active origin (reach-scoped-card-plan D2): one
   // answer for every card, computed once in `WindowFirstBriefingContext` and passed as `lens.reachMeasured`.
   // Asked of the whole reach map here only for a caller that does not pass it, and never of a card's own
   // spots: a region with no measured spot is not a reader with no measured drive.
   const measured = lens?.reachMeasured ?? reachIsMeasured(reachById);
-  // The server's headline at the active tier, when one is held (reach-scoped-card-plan R2): swaps the verdict word,
-  // its mean, the haze confidence, the blanked note, the thin count and the pick for the in-reach ones. Null leaves
-  // every card exactly what it was.
-  const scopedWindows = indexScopedWindows(lens?.reachVerdicts, limitMinutes, measured);
-  // The served `allowedLocationIds` as a Set, on a body the server SHAPED by the reader's sub-region picks only
-  // (S5b-1); null for every Pro, Admin and flag-off reader, which leaves every spot exactly as it was.
-  const allowedIds = lens?.allowedIds instanceof Set ? lens.allowedIds : null;
-  const live = (upcomingEvents || []).filter((e) => !travelDayDates?.has(e.date));
+  return {
+    limitMinutes,
+    minRating: lens?.minRating ?? null,
+    origin: lens?.origin ?? null,
+    defaultLimitMinutes: lens?.defaultLimitMinutes ?? null,
+    measured,
+    // The server's headline at the active tier, when one is held (reach-scoped-card-plan R2): swaps the verdict
+    // word, its mean, the haze confidence, the blanked note, the thin count and the pick for the in-reach ones.
+    // Null leaves every card exactly what it was.
+    scopedWindows: indexScopedWindows(lens?.reachVerdicts, limitMinutes, measured),
+    // The served `allowedLocationIds` as a Set, on a body the server SHAPED by the reader's sub-region picks only
+    // (S5b-1); null for every Pro, Admin and flag-off reader, which leaves every spot exactly as it was.
+    allowedIds: lens?.allowedIds instanceof Set ? lens.allowedIds : null,
+  };
+}
 
-  const cards = live.map(({ date, targetType }, index) => {
-    const day = (briefingDays || []).find((d) => d.date === date);
-    const es = (day?.eventSummaries || []).find((e) => e.targetType === targetType);
-    const win = es?.window;
+/**
+ * The window's served event summary for one date and event, or undefined.
+ *
+ * @param {?Array} briefingDays briefing.days
+ * @param {string} date         the window's ISO date
+ * @param {string} targetType   {@code SUNRISE} | {@code SUNSET}
+ * @returns {?object}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function findEventSummary(briefingDays, date, targetType) {
+  const day = (briefingDays || []).find((d) => d.date === date);
+  return (day?.eventSummaries || []).find((e) => e.targetType === targetType);
+}
 
-    // Lead is TODAY'S first window, not simply the first card. Both terms are load-bearing:
-    // `date === todayStr` alone fires twice before dawn (today's sunrise AND its sunset are both
-    // upcoming), and `index === 0` alone moves the gold onto tomorrow's sunrise the moment today's
-    // last event passes — at which point the rail's gold tile has already gone, so the two surfaces
-    // would contradict each other. Together they yield exactly one lead card, or none, and always
-    // agree with the rail.
-    const lead = index === 0 && date === todayStr;
+/**
+ * Whether a card leads, and the kicker it wears.
+ *
+ * <p>Lead is TODAY'S first window, not simply the first card. Both terms are load-bearing:
+ * {@code date === todayStr} alone fires twice before dawn (today's sunrise AND its sunset are both
+ * upcoming), and {@code index === 0} alone moves the gold onto tomorrow's sunrise the moment today's
+ * last event passes — at which point the rail's gold tile has already gone, so the two surfaces
+ * would contradict each other. Together they yield exactly one lead card, or none, and always
+ * agree with the rail.
+ *
+ * <p>"Tonight" only where it is true. A lead card can be today's SUNRISE, where the word is simply
+ * wrong, and the alternative ("This morning") is vocabulary the product speaks nowhere else —
+ * §6 bans inventing any. So the warmest word on the screen stays where it is honest, and the
+ * day moves into the title everywhere else.
+ *
+ * @param {number} index      the card's position in the live event list
+ * @param {string} date       the window's ISO date
+ * @param {string} targetType {@code SUNRISE} | {@code SUNSET}
+ * @param {string} todayStr   today's ISO date in Europe/London
+ * @returns {{lead: boolean, kicker: ?string}}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function leadAndKicker(index, date, targetType, todayStr) {
+  const lead = index === 0 && date === todayStr;
+  return { lead, kicker: lead && targetType === 'SUNSET' ? 'Tonight' : null };
+}
 
-    // "Tonight" only where it is true. A lead card can be today's SUNRISE, where the word is simply
-    // wrong, and the alternative ("This morning") is vocabulary the product speaks nowhere else —
-    // §6 bans inventing any. So the warmest word on the screen stays where it is honest, and the
-    // day moves into the title everywhere else.
-    const kicker = lead && targetType === 'SUNSET' ? 'Tonight' : null;
+/**
+ * The verdict word the served record wears: the origin's own region when away, else the window.
+ *
+ * <p>A scoped region with no served verdict is AWAITING, not the window's: falling back to the
+ * roster's word would put "Worth it" on a card about a region nothing was said about.
+ *
+ * <p>⚠️ <b>Through {@code resolveRegionDisplay}, not the raw field</b> — map-landing-plan.md §3 L5
+ * step 6b asked for BOTH raw readers to converge on the helper and only {@code windowFirstRegions}
+ * moved, which left the two disagreeing where before they had at least agreed by both being raw.
+ * The helper prefers the served {@code displayVerdict} and MAPS the legacy triage {@code verdict}
+ * where the cached payload carries only that; reading raw here dropped to {@code AWAITING} while
+ * the region rail beside it said {@code Worth it}. Found by the cross-phase review on #792 (§4 #39).
+ *
+ * @param {?object} scopedRegion the origin's region record, or null
+ * @param {?object} win          the served window projection
+ * @returns {string}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function servedVerdictOf(scopedRegion, win) {
+  const verdictSource = scopedRegion ? resolveRegionDisplay(scopedRegion) : null;
+  return verdictSource || win?.verdict || 'AWAITING';
+}
 
-    // The origin's own served record, when the page is scoped to one region. Everything below that
-    // would otherwise describe the whole roster reads from it instead — see `originRegion`.
-    const scopedRegion = originRegion(es, origin);
-    // A scoped region with no served verdict is AWAITING, not the window's: falling back to the
-    // roster's word would put "Worth it" on a card about a region nothing was said about.
-    //
-    // ⚠️ **Through `resolveRegionDisplay`, not the raw field** — map-landing-plan.md §3 L5 step 6b
-    // asked for BOTH raw readers to converge on the helper and only `windowFirstRegions` moved,
-    // which left the two disagreeing where before they had at least agreed by both being raw. The
-    // helper prefers the served `displayVerdict` and MAPS the legacy triage `verdict` where the
-    // cached payload carries only that; reading raw here dropped to `AWAITING` while the region rail
-    // beside it — built by `buildRegionRows`, converged at L5 — said `Worth it`. Found by the
-    // cross-phase review on #792 (§4 #39).
-    const verdictSource = scopedRegion ? resolveRegionDisplay(scopedRegion) : null;
-    const servedVerdict = verdictSource || win?.verdict || 'AWAITING';
-    // The tier's headline for this window, when the server has one (R2). The word stays a LOOKUP on the served
-    // `displayVerdict`; no comparison enters this path. Home: the top in-reach region's own word. Away: the
-    // origin region's own word over its in-reach places.
-    const scoped = scopedWindows?.get(`${date}:${targetType}`) ?? null;
-    const verdict = scoped ? (scoped.displayVerdict || 'AWAITING') : servedVerdict;
+/**
+ * The verdict a card wears: the tier's headline word when one is held (R2), else the served one. The word
+ * stays a LOOKUP on the served {@code displayVerdict}; no comparison enters this path.
+ *
+ * @param {?object} scoped        the tier's entry for this window, or null
+ * @param {string}  servedVerdict the served word
+ * @returns {string}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function wornVerdictOf(scoped, servedVerdict) {
+  return scoped ? (scoped.displayVerdict || 'AWAITING') : servedVerdict;
+}
 
-    // Derived from the SAME event summary the window projection was, so the strip's top card and
-    // the header's `best N★` read one population — see `buildWindowSpots` for the two filters
-    // that keep them in step. The gate runs after, so `reachTotal` is the set the lens chose from
-    // and the card can say how many it left without either number describing a different thing.
-    // The origin's scope runs FIRST, before either lens gate. Away, the page is about one
-    // region — "a region is Plan with the origin moved" — so the lens chooses within that region
-    // rather than across the roster, and the counts the card prints ("12 spots are further out")
-    // are counts of the scope the reader asked for. Applied here rather than inside
-    // `buildWindowSpots` so that everything downstream, `allSpots` included, sees one population.
-    const windowSpots = buildWindowSpots(es, reachById, lens?.defaultLimitMinutes ?? null, allowedIds);
-    const allSpots = gateSpotsByOrigin(windowSpots, origin);
-    // Reach first, then rating — the order the two counts describe. `reached` is what the floor
-    // chose from, so the bar can say "42 of 138" without either number naming a different thing.
-    const reached = gateSpotsByReach(allSpots, limitMinutes, { measured });
-    const spots = gateSpotsByRating(reached, minRating);
-    // ⚠️ The pool a Lite reader's counts, spread, thin-sample line, best place and tide fit read is the places
-    // INSIDE their sub-regions (S5b-1, B2): a gated place is in neither half of any count. `allSpots`, `reached`
-    // and `spots` keep the gated places (the Map and the eclipse
-    // race read them), so only the pool is filtered. With nothing gated `placesOf` hands `reached` back untouched,
-    // so a Pro, Admin or flag-off card's `pool` is the very array it always was.
-    const pool = placesOf(reached);
-    const outsideCount = allSpots.length - placesOf(allSpots).length;
-    const reachPick = bestReachOf(pool);
-    // The places a finite tier removed because ORS has no route to them (not because they are far), counted over
-    // the reader's own places so the figure matches `reachTotal`. `reachUnroutableRemoved` is the rated ones, and
-    // `reachFarRemoved` the rated places the tier removed for distance: the Best row's "beyond" line needs both,
-    // so that it never calls an unroutable place far (and says nothing about distance when none was).
-    const ownSpots = placesOf(allSpots);
-    const unroutableDropped = ownSpots.filter((spot) => isUnroutableDropped(spot, limitMinutes, measured));
-    const unroutableRated = unroutableDropped.filter((spot) => spot.rating != null).length;
-    const farRated = ownSpots.filter((spot) => spot.rating != null).length
-      - pool.filter((spot) => spot.rating != null).length - unroutableRated;
+/**
+ * A region's served mean when it is a finite number, else null.
+ *
+ * @param {?object} region a served region record
+ * @returns {?number}
+ */
+function finiteMeanOf(region) {
+  return typeof region.meanRating === 'number' && Number.isFinite(region.meanRating) ? region.meanRating : null;
+}
 
-    // The served (roster-wide, or the origin's own) figures. Computed unconditionally: they are the card when no
-    // scoped headline is held, and the `region*` fields beside the scoped one when it is.
-    const servedHotRegionName = scopedRegion
-      ? (typeof scopedRegion.meanRating === 'number' && Number.isFinite(scopedRegion.meanRating)
-        ? (scopedRegion.regionName ?? null) : null)
-      : (topRegion(es)?.regionName ?? null);
-    const servedVerdictMean = verdictMeanOf(scopedRegion, scopedRegion ? null : topRegion(es));
-    const servedPick = !picksLocked && win?.pick && (!origin || win.pick.regionName === origin.name)
-      ? cardPick(win.pick, es)
-      : null;
+/**
+ * The window's spot populations, in the order the gates run.
+ *
+ * <p>Derived from the SAME event summary the window projection was, so the strip's top card and the header's
+ * {@code best N★} read one population — see {@code buildWindowSpots} for the two filters that keep them in
+ * step. The origin's scope runs FIRST, before either lens gate: away, the page is about one region, so the lens
+ * chooses within that region rather than across the roster, and every downstream count sees one population.
+ * Reach first, then rating — the order the two counts describe. {@code reached} is what the floor chose from.
+ *
+ * <p>⚠️ The pool a Lite reader's counts, spread, thin-sample line, best place and tide fit read is the places
+ * INSIDE their sub-regions (S5b-1, B2): a gated place is in neither half of any count. {@code allSpots},
+ * {@code reached} and {@code spots} keep the gated places (the Map and the eclipse race read them), so only the
+ * pool is filtered. With nothing gated {@code placesOf} hands {@code reached} back untouched.
+ *
+ * @param {?object} es        the window's served event summary
+ * @param {?Map}    reachById per-user drive minutes and distance
+ * @param {object}  ctx       the lens context ({@link readLensContext})
+ * @returns {{windowSpots: Array, allSpots: Array, spots: Array, pool: Array, ownSpots: Array}}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function spotPopulationsOf(es, reachById, ctx) {
+  const windowSpots = buildWindowSpots(es, reachById, ctx.defaultLimitMinutes, ctx.allowedIds);
+  const allSpots = gateSpotsByOrigin(windowSpots, ctx.origin);
+  const reached = gateSpotsByReach(allSpots, ctx.limitMinutes, { measured: ctx.measured });
+  return {
+    windowSpots,
+    allSpots,
+    spots: gateSpotsByRating(reached, ctx.minRating),
+    pool: placesOf(reached),
+    ownSpots: placesOf(allSpots),
+  };
+}
 
-    return {
-      key: `${date}:${targetType}`,
-      date,
-      targetType,
-      lead,
-      kicker,
-      // With a kicker the day is already stated, so the title is the event alone. Without one it
-      // carries both, exactly as every non-lead card in the design does.
-      when: kicker ? eventTitle(targetType) : `${dayLabelFor(date, todayStr, tomorrowStr)} ${eventWord(targetType)}`,
-      // The window's own time is the projection's answer; the slot scan is the fallback for a
-      // payload cached before windows existed.
-      time: formatTime(win?.eventTime || (es ? getEventTime(es) : null)) || '',
-      verdict,
-      verdictLabel: VERDICT_LABEL[verdict] || VERDICT_LABEL.AWAITING,
-      // Null is "nothing in this window is rated", which is a different statement from a low one:
-      // the header omits the star rather than printing a placeholder.
-      // ⚠️ Null for EVERY window of a shaped (Lite) body: the server strips `BriefingWindow.bestRating`
-      // (`LitePickShaper.shapeWindow`), so null here does NOT say nothing is rated. The strip reads "is anything
-      // rated" off the place states for such a body (`hasRatedState`, S5b-1 B1), never off this field.
-      bestRating: scopedRegion ? (scopedRegion.bestRating ?? null) : (win?.bestRating ?? null),
-      // The best of the window's REGION means, for the Order control's `Best` ranking (plan §2.12
-      // and §4.3). Deliberately a different quantity from `bestRating` above, which is one
-      // location's score: ranking six windows by a single best spot would put a window with one
-      // exceptional location above one where a whole region is good, which is the opposite of what
-      // "which window is the best bet" means. Null when nothing in the window carries a mean, and
-      // A window with no mean sorts last rather than as a zero — "not scored" and "scored
-      // badly" are different statements, the rule `windowFirstRegions.js` states for regions.
-      // Scoped (R2): the active tier's top-region mean, so the Order control's `Best` ranks the windows by what
-      // is within reach, not by a region the tier has dropped.
-      topMeanRating: scoped
-        ? (scoped.topMeanRating ?? null)
-        : (scopedRegion
-          ? (typeof scopedRegion.meanRating === 'number' && Number.isFinite(scopedRegion.meanRating)
-            ? scopedRegion.meanRating : null)
-          : topMeanRating(es)),
-      // The mean the card may PRINT beside its verdict word (plan-card-verdict-honesty-plan.md H1,
-      // review F1) — `topMeanRating` only when the region it belongs to is verdict-eligible. An
-      // INELIGIBLE region (sample gate failed, no force-evaluation exemption) is still ranked and
-      // still carries a served mean, but its `displayVerdict` is the weather-triage fallback, not a
-      // reading of that mean — so "Worth it 2.0★" would print a figure the word does not come from.
-      // `topMeanRating` stays untouched for the Order control; this is the honesty channel. The
-      // away arm tests the SCOPED region, which is the one whose word `verdict` above wears.
-      verdictMean: scoped ? (scoped.meanRating ?? null) : servedVerdictMean,
-      // Why nothing was scored, read off the served record the word comes from (the tier window, the origin's
-      // region, else the window): `STOOD_DOWN` | `FOG` | `NOT_ATTEMPTED` | `FAILED`, else null. The card prints the
-      // table's visible word in the mean's own slot (H4, unscored-reason-card-plan.md). A lookup, never derived.
-      blankedReason: blankedReasonOf(verdict, scoped, scopedRegion, win, es),
-      // The same region `topMeanRating` names, carrying how far it has moved since the previous
-      // forecast run. Null — never a zero — when there is nothing to compare against; see
-      // `topRegionMovement` for why the two must stay distinguishable.
-      //
-      // ⚠️ Null while a scoped headline is worn (R2): the served movement is the SERVED top region's, and beside
-      // the tier's word it would name a region the word is no longer about, and a change in places the reader has
-      // excluded. The server serves no in-reach movement, so the honest answer is silence.
-      movement: scoped ? null : (scopedRegion ? regionMovement(scopedRegion) : topRegionMovement(es)),
-      // The window's leading region, for the strip's thumbnail (field-geography plan §2.3). The
-      // SAME argmax `movement` reads two lines up — never a fresh one, and never recomputed from the
-      // heat-spot catalogue (backend-heavy rule) — so the brightened area name and the change line's
-      // named mover can never point at two different regions. Away re-points like every sibling
-      // field here; null when nothing in scope carries a mean, which is a deliberate deviation from
-      // the prototype's seeded `reduce` (that would brighten the first region on an all-null window).
-      //
-      // Scoped (R2): the in-reach top region the server named, so the brightened area matches the word beside it.
-      // The served one rides `regionHotRegionName` for H2, which is about the region-wide verdict.
-      hotRegionName: scoped ? (scoped.topRegionName ?? null) : servedHotRegionName,
-      // The TOP REGION's confidence. Through P14 this was "the single render site", because the
-      // retired day rail derived a day-level tier and deliberately rendered nothing from it. That is
-      // no longer true and the change is deliberate: the heat strip reads this same field per window
-      // and feeds it to the kernel's haze through `confidenceScalar`, so the picture and the badge
-      // decay by ONE number (plan D3). Two renderings of one value, never two derivations.
-      // Scoped too, and this one is not merely a label: the strip and the row map feed it to the
-      // kernel's haze through `confidenceScalar`, so a roster-wide tier would paint a field drawn
-      // for one region at another region's certainty — D3's "one number" broken by two.
-      //
-      // ⚠️ The HAZE and the BADGE are different channels and gate differently (unrated-verdict-plan.md
-      // U2, review F5). Poor and Awaiting carry null (the haze then falls back to the horizon's
-      // inferred tier, as it always has). UNRATED keeps the server's tier — an ineligible region is
-      // floored LOW there, and a field drawn for a window nothing has called should be the hazy one,
-      // not the horizon's MEDIUM — while the BADGE decay and `ProvisionalMark` stay gated on
-      // `CONFIDENCE_VERDICTS` at their own mounts,
-      // so "Too few rated" is never also a faded or marked word: it already says the provisional thing.
-      confidence: HAZE_VERDICTS.has(verdict)
-        ? (scoped ? (scoped.confidence ?? null) : servedConfidenceOf(scopedRegion, win))
-        : null,
-      spots,
-      // The set BEFORE the reach gate, carried for P11's drill-down — which owns its own reach
-      // control and must be able to widen past the bar's tier, so handing it the gated list would
-      // give it a control with nothing to reveal. It is the same array `reachTotal` counts, so the
-      // sheet and the strip footer can never describe two different populations.
-      allSpots,
-      // Met Office weather warnings (weather-warnings-plan.md W3): the window's event instant (as served, bare UTC),
-      // and the served overlay ids and per-region place counts. Carried verbatim and never read by a rating or a
-      // verdict: the warning surfaces match the polled `GET /api/warnings` list against `allSpots`, and use the served
-      // ids and counts only for the "N of M places" line. A rating never reads these.
-      eventIso: win?.eventTime || (es ? getEventTime(es) : null) || null,
-      // The window's OWN listed places, before the origin scope: the server's warning rule covers every region the
-      // window lists, so a page scoped to one region must not make another region's warning come and go between
-      // briefing fetches (the client place route and the served ids then agree).
-      placeIds: windowSpots.map((spot) => spot.locationId).filter((id) => id != null),
-      warningIds: Array.isArray(win?.warningIds) ? win.warningIds : [],
-      /**
-       * Whether the reach axis COULD act on this window — is there a drive time anywhere in scope.
-       *
-       * <h3>⚠️ It is a claim about the READER, not about this window's survivors</h3>
-       *
-       * <p>An unknown drive passes every tier (plan §2.5: absence means unknown, never out of
-       * reach), so a reader with no home postcode has every gate open and {@code pool === allSpots}
-       * whatever the tier says. Every surface that then prints "within reach" is naming a filter
-       * that never ran — §6 clause 7's own sentence, "no count describes a set that was never
-       * filtered". M5 fixed that in one footer and an adversarial review found the same
-       * claim still standing on five other surfaces, so the answer is computed ONCE here and folded
-       * outward like everything else on this descriptor.
-       *
-       * <p>Measured over the reader's whole reach map for the active origin, once
-       * ({@code lens.reachMeasured}, reach-scoped-card-plan D2), rather than over this window's
-       * {@code allSpots} or its drawn set, deliberately: asking a subset would make the wording flicker by
-       * window, printing the reach clause on one card and withholding it on its neighbour, which is
-       * a stranger claim than one that is simply true of the account. It is also a WEAKER test than
-       * {@code poolWithinReach}, which needs EVERY spot measured: that one licenses a COUNT ("9 in
-       * reach"), this one only licenses naming a filter that did something. It is also the
-       * {@code measured} the unroutable rule gates with: a reader with no measured drive loses nothing.
-       */
-      reachMeasured: measured,
-      // How many of the reader's places the finite tier removed as UNROUTABLE (no route from the origin), and how
-      // many of the RATED places it removed as unroutable and as far. All zero under "Any" and for a reader with
-      // no measured drive. The Best row's "beyond" line reads them; null `reachOriginName`
-      // is home, otherwise the base town the drives are measured from.
-      reachUnroutableRemoved: unroutableRated,
-      reachFarRemoved: farRated,
-      reachOriginName: origin?.baseName ?? null,
-      // The active reach tier's threshold in minutes, null under "Any" (plan-card-verdict-honesty-plan.md
-      // H2). Carried so the Best row can say "beyond 45 min" in the tier's own words when every rated
-      // spot of the verdict's region was gated out: it is the lens's served-to-us input, not a
-      // derivation, and null is what keeps "beyond" unsayable when no tier acted.
-      reachLimitMinutes: limitMinutes,
-      // The set the reach gate LEFT, before the rating floor — the matrix's spread histogram and
-      // its best-reachable line are both measured over this (plan-matrix A10/A11).
-      //
-      // ⚠️ It is `reached` itself rather than a copy, and under the "Any" tier `gateSpotsByReach`
-      // returns its input untouched — so `pool === allSpots` there, the SAME array `reachTotal`
-      // counts and `WindowSpotSheet` browses. Nothing downstream mutates any of them (the sheet
-      // sorts a `slice()`), and nothing may start: an in-place sort in a future consumer would
-      // silently reorder the sheet's list from the card's own chip placer.
-      //
-      // ⚠️ The floor is deliberately NOT applied, and the design says why: "an average of things
-      // that already passed a 4★ filter always reads 4-something". The histogram's whole job is to
-      // show the shape of what is out there, which a floor would flatten to one band.
-      //
-            pool,
-      // How many of this window's places lie outside the reader's sub-regions, and whether the body was shaped by
-      // them at all (S5b-1). Present ONLY on a shaped body's card, so every Pro, Admin and flag-off card is the
-      // object it always was. The strip's Best row reads them; the places
-      // themselves stay on `allSpots`/`spots`, flagged `gated`.
-      ...(allowedIds ? { outsideCount, picksScoped: true } : {}),
-      // The best location this reader could actually drive to for this window, NAMED.
-      //
-      // ⚠️ It is `bestReachOf(reached)`: the pool's first rated spot that is not a served
-      // `neighbourOutlier` (neighbour-guard-plan.md G3), over the PRE-floor pool `reached`, never
-      // `spots`. The pool arrives ordered by `compareSpots` (rating desc, then drive, then name)
-      // from `buildWindowSpots` and both gates are order-preserving filters, so with no outlier
-      // this is the head and nothing else — there is no second "pick the best" comparator here, only
-      // a skip of the server's flag plus the client twin of the server's named floor
-      // (`NEIGHBOUR_NAMED_FLOOR`), applied only after a skip.
-      //
-      // Null when the head carries no rating, which is the ordinary state on a far-horizon window
-      // (T+4 is never evaluated). `compareSpots` sorts unrated last, so a rated head means every
-      // rating in the pool was compared — and an UNRATED head means nothing in the pool is rated
-      // at all, and the order that chose it was alphabetical. Naming that spot "the best you could
-      // reach" would claim a ranking that never ran, so the caller says "not scored yet" instead.
-      bestReach: reachPick.bestReach,
-      // True when a neighbour outlier was skipped and the next rated spot is below the named floor
-      // (or there is none): the card then says "no clear pick" rather than naming a place or
-      // claiming nothing is scored. Absent from the pool's histogram and every count — the outlier
-      // keeps its star everywhere a star is shown.
-      bestReachWithheld: reachPick.withheld,
-      // How many the lens chose from. Equal to `spots.length` whenever nothing was gated, which is
-      // exactly when the strip footer keeps P6's plain count rather than the design's "N of M".
-      reachTotal: allSpots.length - outsideCount,
-      // The raw served `BriefingWindowTide`, which the Map tab's tide strip (tide-window-plan.md T6) needs whole:
-      // its curve, positions and extremes.
-      // Without this, `WindowFirstMapPane`'s `heat.windows` mapper (built from `buildHeatStripCards`,
-      // itself folded from THIS card) has no `tide` field to copy onto the EV row `mapEvents.js`
-      // reads from — `MapView`'s tide strip would receive a served, correct `window.tide` from
-      // `GET /api/briefing` and never see it, since the whole chain between the payload and the map
-      // runs through this card. Found in browser verification: T3's unit tests fed `solarRow` a
-      // hand-built `served` object that already had `.tide`, so the gap in this real pipeline never
-      // surfaced until the strip was actually rendered against a live payload.
-      tide: win?.tide ?? null,
-      // ⚠️ ONE badge list: a second list nothing renders is how two surfaces come to disagree about which topics a
-      // window has.
-      //
-      // ⚠️ `topRarityRank` — the payload's own `min(rarityRank)` for the window — was carried here
-      // beside it and went at M5 with the promoted strip, its only consumer. The backend field
-      // itself was removed in the dead-code sweep phase D (nothing read it), so there is no
-      // window-level minimum to read. Every surface that orders topics today
-      // (`windowFirstTopics.windowTopics`) ranks the BADGES on
-      // their own `rarityRank`, and a window-level minimum kept alive beside them would be a second
-      // answer waiting to disagree with the first.
-      allBadges: win?.badges || [],
-      // ⚠️ Withheld when the pick names a region the origin has scoped away. The pick is the
-      // forecast's own recommendation over the whole roster, and its badge opens a dialog naming
-      // that region — on a page framed to the Lakes, a `BEST BET` flag for Northumberland (which
-      // the matrix card folds straight off this field) recommends somewhere the reader has just said
-      // they are not. Withheld rather than re-derived: choosing a "best in this region" would be a
-      // client-side pick, and picks are server-owned (plan §2.12).
-      // Best bets are Pro (pro-features-gate-plan.md §7): a locked reader gets no pick even when the payload
-      // still carries one (the server strips it in P2). Every downstream surface reads this one field.
-      //
-      // Scoped (R2): the server's pick among the windows within reach, which for an away origin it has already
-      // withheld unless it names the origin's region. Still withheld for a locked reader.
-      pick: scoped
-        ? (picksLocked ? null : cardPick(scoped.pick, es))
-        : servedPick,
-      // The tier's scope and the SERVED figures it replaced, present only when a scoped headline is worn. The scope
-      // line, the spoken sentence and the dialog badge print `verdictScope`; H2's "beyond the tier" line needs the
-      // region-wide word and mean (`regionVerdict`, `regionVerdictMean`) because the scoped mean is null exactly
-      // when nothing rated is within reach; the Map's window control keeps reading the served confidence and pick
-      // (`regionConfidence`, `regionPick`) until R3 moves the Map. Absent keys, not nulls, so a card without a
-      // scoped headline is the object it always was.
-      ...(scoped ? {
-        verdictScope: { tierMinutes: limitMinutes },
-        regionVerdict: servedVerdict,
-        regionVerdictMean: servedVerdictMean,
-        regionHotRegionName: servedHotRegionName,
-        regionConfidence: HAZE_VERDICTS.has(servedVerdict) ? servedConfidenceOf(scopedRegion, win) : null,
-        regionPick: servedPick,
-      } : {}),
-    };
-  });
+/**
+ * How many RATED places the finite tier removed, split by why.
+ *
+ * <p>Counted over the reader's own places so the figure matches {@code reachTotal}. {@code unroutableRated}
+ * is the rated ones the tier removed because ORS has no route to them, and {@code farRated} the rated places
+ * it removed for distance: the Best row's "beyond" line needs both, so that it never calls an unroutable
+ * place far (and says nothing about distance when none was).
+ *
+ * @param {Array}  ownSpots the places inside the reader's sub-regions, before the reach gate
+ * @param {Array}  pool     the places the reach gate left
+ * @param {object} ctx      the lens context ({@link readLensContext})
+ * @returns {{unroutableRated: number, farRated: number}}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function removedRatedCountsOf(ownSpots, pool, ctx) {
+  const unroutableDropped = ownSpots.filter((spot) => isUnroutableDropped(spot, ctx.limitMinutes, ctx.measured));
+  const unroutableRated = unroutableDropped.filter((spot) => spot.rating != null).length;
+  const farRated = ownSpots.filter((spot) => spot.rating != null).length
+    - pool.filter((spot) => spot.rating != null).length - unroutableRated;
+  return { unroutableRated, farRated };
+}
 
-  // Belt-and-braces: an Also with no surviving Best badges a runner-up to a plan nobody on screen
-  // can see. This explicit check is now the ONLY protection — the day rail had an emergent one (a
-  // RAIL_MAX_DAYS=4 date window narrow enough that both picks' dates almost always fell inside it)
-  // and the rail went at P2, taking it with it. It was never a rule this file could lean on. The backend's own pick pool is scoped to the
-  // rendered event set (plan-verdict-consolidation-plan.md Phase 1), so this should be a no-op
-  // against a fresh payload — it exists for the payload that is not fresh: an SWR-cached response
-  // can sit for up to 12h, during which the window the BEST pick named can fall out of
-  // `upcomingEvents` (passed, or pushed beyond the horizon by newer events) while the Also's window
-  // survives. Kept even after the backend fix, since staleness is a client-side fact no backend fix
-  // can reach.
+/**
+ * The served (roster-wide, or the origin's own) region name the strip may brighten.
+ *
+ * @param {?object} scopedRegion the origin's region record, or null
+ * @param {?object} es           the window's served event summary
+ * @returns {?string}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function servedHotRegionNameOf(scopedRegion, es) {
+  if (scopedRegion) return finiteMeanOf(scopedRegion) !== null ? (scopedRegion.regionName ?? null) : null;
+  return topRegion(es)?.regionName ?? null;
+}
+
+/**
+ * The served pick a card carries: withheld for a locked reader, for a window with none, and when the pick names
+ * a region the origin has scoped away.
+ *
+ * <p>The pick is the forecast's own recommendation over the whole roster, and its badge opens a dialog naming
+ * that region — on a page framed to the Lakes, a {@code BEST BET} flag for Northumberland recommends somewhere
+ * the reader has just said they are not. Withheld rather than re-derived: choosing a "best in this region"
+ * would be a client-side pick, and picks are server-owned (plan §2.12). Best bets are Pro
+ * (pro-features-gate-plan.md §7): a locked reader gets no pick even when the payload still carries one.
+ *
+ * @param {?object}  win         the served window projection
+ * @param {?object}  es          the window's served event summary
+ * @param {?object}  origin      the origin descriptor, or null for home
+ * @param {boolean}  picksLocked true for a reader without best bets
+ * @returns {?object}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function servedPickOf(win, es, origin, picksLocked) {
+  return !picksLocked && win?.pick && (!origin || win.pick.regionName === origin.name)
+    ? cardPick(win.pick, es)
+    : null;
+}
+
+/**
+ * The best of the window's REGION means, for the Order control's {@code Best} ranking (plan §2.12 and §4.3).
+ *
+ * <p>Deliberately a different quantity from {@code bestRating}, which is one location's score: ranking six
+ * windows by a single best spot would put a window with one exceptional location above one where a whole region
+ * is good. Null when nothing in the window carries a mean — a window with no mean sorts last rather than as a
+ * zero. Scoped (R2): the active tier's top-region mean, so {@code Best} ranks the windows by what is within reach.
+ *
+ * @param {?object} scoped       the tier's entry for this window, or null
+ * @param {?object} scopedRegion the origin's region record, or null
+ * @param {?object} es           the window's served event summary
+ * @returns {?number}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function windowTopMeanOf(scoped, scopedRegion, es) {
+  if (scoped) return scoped.topMeanRating ?? null;
+  return scopedRegion ? finiteMeanOf(scopedRegion) : topMeanRating(es);
+}
+
+/**
+ * The leading region's movement the card carries — null while a scoped headline is worn (R2): the served
+ * movement is the SERVED top region's, and beside the tier's word it would name a region the word is no longer
+ * about. The server serves no in-reach movement, so the honest answer is silence.
+ *
+ * @param {?object} scoped       the tier's entry for this window, or null
+ * @param {?object} scopedRegion the origin's region record, or null
+ * @param {?object} es           the window's served event summary
+ * @returns {?{regionName: string, delta: number}}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function cardMovementOf(scoped, scopedRegion, es) {
+  if (scoped) return null;
+  return scopedRegion ? regionMovement(scopedRegion) : topRegionMovement(es);
+}
+
+/**
+ * The TOP REGION's confidence for the card.
+ *
+ * <p>The HAZE and the BADGE are different channels and gate differently (unrated-verdict-plan.md U2, review
+ * F5). Poor and Awaiting carry null (the haze then falls back to the horizon's inferred tier). UNRATED keeps the
+ * server's tier — an ineligible region is floored LOW there — while the BADGE decay and {@code ProvisionalMark}
+ * stay gated on {@code CONFIDENCE_VERDICTS} at their own mounts. Scoped too (R2): the strip feeds it to the
+ * kernel's haze, so a roster-wide tier would paint a field drawn for one region at another region's certainty.
+ *
+ * @param {string}  verdict      the verdict the card wears
+ * @param {?object} scoped       the tier's entry for this window, or null
+ * @param {?string} servedTier   the served confidence ({@link servedConfidenceOf})
+ * @returns {?string}
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function cardConfidenceOf(verdict, scoped, servedTier) {
+  if (!HAZE_VERDICTS.has(verdict)) return null;
+  return scoped ? (scoped.confidence ?? null) : servedTier;
+}
+
+/**
+ * The card's identity, day label, time and verdict word.
+ *
+ * @param {object} k the card's working record ({@link buildWindowCard})
+ * @returns {object}
+ */
+function headFields(k) {
+  const { date, targetType, kicker, win, es, verdict } = k;
+  return {
+    key: `${date}:${targetType}`,
+    date,
+    targetType,
+    lead: k.lead,
+    kicker,
+    // With a kicker the day is already stated, so the title is the event alone. Without one it
+    // carries both, exactly as every non-lead card in the design does.
+    when: kicker
+      ? eventTitle(targetType)
+      : `${dayLabelFor(date, k.input.todayStr, k.input.tomorrowStr)} ${eventWord(targetType)}`,
+    // The window's own time is the projection's answer; the slot scan is the fallback for a
+    // payload cached before windows existed.
+    time: formatTime(win?.eventTime || (es ? getEventTime(es) : null)) || '',
+    verdict,
+    verdictLabel: VERDICT_LABEL[verdict] || VERDICT_LABEL.AWAITING,
+  };
+}
+
+/**
+ * The card's rating-side figures: best spot, region means, blanked reason, movement, hot region and confidence.
+ *
+ * <p>{@code bestRating} is null for EVERY window of a shaped (Lite) body: the server strips
+ * {@code BriefingWindow.bestRating}, so null there does NOT say nothing is rated. {@code verdictMean} is the
+ * mean the card may PRINT beside its word (plan-card-verdict-honesty-plan.md H1, review F1): an INELIGIBLE
+ * region is still ranked and still carries a mean, but its word is the weather-triage fallback, so printing the
+ * figure would claim a reading the word does not come from. {@code hotRegionName} is the SAME argmax
+ * {@code movement} reads, never a fresh one; scoped (R2) it is the in-reach top region the server named.
+ *
+ * @param {object} k the card's working record ({@link buildWindowCard})
+ * @returns {object}
+ */
+function ratingFields(k) {
+  const { scoped, scopedRegion, win, es, verdict, served } = k;
+  return {
+    bestRating: scopedRegion ? (scopedRegion.bestRating ?? null) : (win?.bestRating ?? null),
+    topMeanRating: windowTopMeanOf(scoped, scopedRegion, es),
+    verdictMean: scoped ? (scoped.meanRating ?? null) : served.verdictMean,
+    // Why nothing was scored, read off the served record the word comes from (the tier window, the origin's
+    // region, else the window). A lookup, never derived.
+    blankedReason: blankedReasonOf(verdict, scoped, scopedRegion, win, es),
+    movement: cardMovementOf(scoped, scopedRegion, es),
+    hotRegionName: scoped ? (scoped.topRegionName ?? null) : served.hotRegionName,
+    confidence: cardConfidenceOf(verdict, scoped, servedConfidenceOf(scopedRegion, win)),
+  };
+}
+
+/**
+ * The card's spot populations and the window's served places and warnings.
+ *
+ * <p>{@code allSpots} is the set BEFORE the reach gate, carried for the drill-down, which owns its own reach
+ * control and must be able to widen past the bar's tier. {@code eventIso} and the served warning ids are
+ * carried verbatim for the weather-warning surfaces (weather-warnings-plan.md W3); {@code placeIds} is the
+ * window's OWN listed places, before the origin scope, so a page scoped to one region cannot make another
+ * region's warning come and go between briefing fetches.
+ *
+ * @param {object} k the card's working record ({@link buildWindowCard})
+ * @returns {object}
+ */
+function populationFields(k) {
+  const { win, es, pops } = k;
+  return {
+    spots: pops.spots,
+    allSpots: pops.allSpots,
+    eventIso: win?.eventTime || (es ? getEventTime(es) : null) || null,
+    placeIds: pops.windowSpots.map((spot) => spot.locationId).filter((id) => id != null),
+    warningIds: Array.isArray(win?.warningIds) ? win.warningIds : [],
+  };
+}
+
+/**
+ * The card's reach claims: whether the axis could act, what the tier removed, the pool, and the best place.
+ *
+ * <p>{@code reachMeasured} is a claim about the READER, not about this window's survivors: an unknown drive
+ * passes every tier (plan §2.5), so a reader with no home postcode has every gate open and every surface that
+ * prints "within reach" would name a filter that never ran. {@code pool} is {@code reached} itself rather than a
+ * copy, and the rating floor is deliberately NOT applied to it. {@code bestReach} is the pool's first rated spot
+ * that is not a served {@code neighbourOutlier} (neighbour-guard-plan.md G3); there is no second "pick the best"
+ * comparator here, only a skip of the server's flag plus the client twin of the named floor.
+ *
+ * @param {object} k the card's working record ({@link buildWindowCard})
+ * @returns {object}
+ */
+function reachFields(k) {
+  const { ctx, pops, counts } = k;
+  const outsideCount = pops.allSpots.length - pops.ownSpots.length;
+  const reachPick = bestReachOf(pops.pool);
+  return {
+    reachMeasured: ctx.measured,
+    reachUnroutableRemoved: counts.unroutableRated,
+    reachFarRemoved: counts.farRated,
+    reachOriginName: ctx.origin?.baseName ?? null,
+    // Null under "Any" (plan-card-verdict-honesty-plan.md H2): what keeps "beyond" unsayable when no tier acted.
+    reachLimitMinutes: ctx.limitMinutes,
+    pool: pops.pool,
+    // Present ONLY on a shaped body's card (S5b-1), so every Pro, Admin and flag-off card is the object it
+    // always was.
+    ...(ctx.allowedIds ? { outsideCount, picksScoped: true } : {}),
+    bestReach: reachPick.bestReach,
+    bestReachWithheld: reachPick.withheld,
+    reachTotal: pops.allSpots.length - outsideCount,
+  };
+}
+
+/**
+ * The card's served tide, badges and pick.
+ *
+ * <p>{@code tide} is the raw served {@code BriefingWindowTide}, which the Map tab's tide strip needs whole.
+ * {@code allBadges} is the ONE badge list: a second list nothing renders is how two surfaces come to disagree
+ * about which topics a window has. Scoped (R2) the pick is the server's among the windows within reach, still
+ * withheld for a locked reader.
+ *
+ * @param {object} k the card's working record ({@link buildWindowCard})
+ * @returns {object}
+ */
+function tailFields(k) {
+  const { win, es, scoped, served } = k;
+  return {
+    tide: win?.tide ?? null,
+    allBadges: win?.badges || [],
+    pick: scoped ? (k.input.picksLocked ? null : cardPick(scoped.pick, es)) : served.pick,
+    ...scopedHeadlineFields(k),
+  };
+}
+
+/**
+ * The tier's scope and the SERVED figures it replaced, present only when a scoped headline is worn. Absent keys,
+ * not nulls, so a card without a scoped headline is the object it always was.
+ *
+ * <p>The scope line, the spoken sentence and the dialog badge print {@code verdictScope}; H2's "beyond the tier"
+ * line needs the region-wide word and mean because the scoped mean is null exactly when nothing rated is within
+ * reach; the Map's window control keeps reading the served confidence and pick until R3 moves the Map.
+ *
+ * @param {object} k the card's working record ({@link buildWindowCard})
+ * @returns {object}
+ */
+function scopedHeadlineFields(k) {
+  if (!k.scoped) return {};
+  return {
+    verdictScope: { tierMinutes: k.ctx.limitMinutes },
+    regionVerdict: k.servedVerdict,
+    regionVerdictMean: k.served.verdictMean,
+    regionHotRegionName: k.served.hotRegionName,
+    regionConfidence: HAZE_VERDICTS.has(k.servedVerdict) ? servedConfidenceOf(k.scopedRegion, k.win) : null,
+    regionPick: k.served.pick,
+  };
+}
+
+/**
+ * One window's card descriptor.
+ *
+ * @param {{date: string, targetType: string}} event the upcoming event
+ * @param {number} index the event's position in the live list
+ * @param {{briefingDays: ?Array, todayStr: string, tomorrowStr: string, reachById: ?Map,
+ *          picksLocked: boolean}} input the call's shared inputs
+ * @param {object} ctx the lens context ({@link readLensContext})
+ * @returns {object}
+ */
+function buildWindowCard(event, index, input, ctx) {
+  const { date, targetType } = event;
+  const es = findEventSummary(input.briefingDays, date, targetType);
+  const win = es?.window;
+  // The origin's own served record, when the page is scoped to one region. Everything that would otherwise
+  // describe the whole roster reads from it instead — see `originRegion`.
+  const scopedRegion = originRegion(es, ctx.origin);
+  const scoped = ctx.scopedWindows?.get(`${date}:${targetType}`) ?? null;
+  const servedVerdict = servedVerdictOf(scopedRegion, win);
+  const pops = spotPopulationsOf(es, input.reachById, ctx);
+  // The served (roster-wide, or the origin's own) figures. Computed unconditionally: they are the card when no
+  // scoped headline is held, and the `region*` fields beside the scoped one when it is.
+  const served = {
+    hotRegionName: servedHotRegionNameOf(scopedRegion, es),
+    verdictMean: verdictMeanOf(scopedRegion, scopedRegion ? null : topRegion(es)),
+    pick: servedPickOf(win, es, ctx.origin, input.picksLocked),
+  };
+  const k = {
+    ...leadAndKicker(index, date, targetType, input.todayStr),
+    date,
+    targetType,
+    es,
+    win,
+    scopedRegion,
+    scoped,
+    servedVerdict,
+    verdict: wornVerdictOf(scoped, servedVerdict),
+    pops,
+    counts: removedRatedCountsOf(pops.ownSpots, pops.pool, ctx),
+    served,
+    input,
+    ctx,
+  };
+  return {
+    ...headFields(k),
+    ...ratingFields(k),
+    ...populationFields(k),
+    ...reachFields(k),
+    ...tailFields(k),
+  };
+}
+
+/**
+ * Belt-and-braces: an Also with no surviving Best badges a runner-up to a plan nobody on screen can see. This
+ * explicit check is now the ONLY protection — the day rail had an emergent one and the rail went at P2. The
+ * backend's own pick pool is scoped to the rendered event set (plan-verdict-consolidation-plan.md Phase 1), so
+ * this should be a no-op against a fresh payload — it exists for the payload that is not fresh: an SWR-cached
+ * response can sit for up to 12h, during which the window the BEST pick named can fall out of
+ * {@code upcomingEvents} while the Also's window survives. Staleness is a client-side fact no backend fix can
+ * reach.
+ *
+ * @param {Array<object>} cards the window cards
+ * @returns {Array<object>} the cards, with every Also's pick nulled when no Best survived
+ * @internal Exported for tests; callers use buildWindowCards.
+ */
+export function dropOrphanAlsos(cards) {
   if (!cards.some((c) => c.pick?.kind === 'best')) {
     return cards.map((c) => (c.pick?.kind === 'also' ? { ...c, pick: null } : c));
   }
