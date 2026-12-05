@@ -501,6 +501,36 @@ export async function stepIntoPast(page) {
 }
 
 /**
+ * Steps the Map's window control back until the active window is a past window on an EARLIER DAY than today's UK
+ * date (the pill reads "Past" and the window id `solar:YYYY-MM-DD:TYPE` carries an earlier date). Use it, not
+ * `stepIntoPast`, at every "How was it?" step.
+ *
+ * Why: two clocks disagree. The window's "Past" pill flips 30 min after the EARLIEST place's event, but each place
+ * opens its rating block 30 min after ITS OWN event, and the seeder's real sunrise and sunset times spread its places
+ * over about 14 minutes. In that gap `stepIntoPast` stops on today's window while most places are not yet ratable,
+ * and the middle chip often has no rating block. Every place's event on an earlier day is more than 30 min old, so
+ * every chip is ratable whatever the time of day. Each step waits for the pill to change, so no press is lost.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function stepIntoPastDay(page) {
+  const pill = page.getByTestId('wf-win-pill');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const isEarlierDay = async () => {
+    const id = await activeWindowId(page);
+    const date = id === undefined ? null : SOLAR_ID.exec(id)?.[1];
+    return date !== null && date !== undefined && date < today;
+  };
+  for (let i = 0; i < 12 && !(await isEarlierDay()); i += 1) {
+    const before = await pill.innerText();
+    await page.getByTestId('wf-win-prev').click();
+    await expect(pill).not.toHaveText(before);
+  }
+  expect(await isEarlierDay(), 'the active window is on an earlier day than today').toBe(true);
+  await expect(page.getByTestId('wf-win-past')).toBeVisible();
+}
+
+/**
  * A served JSON body, read with the signed-in reader's own token through `page.request`, which the page's
  * hygiene recorder never sees (so a refusal can be asserted without being a finding).
  *
