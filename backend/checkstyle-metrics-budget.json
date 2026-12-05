@@ -1,8 +1,4 @@
 {
-  "com/gregochr/goldenhour/client/NlcSightingClient.java": {
-    "CyclomaticComplexity": 2,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/client/NoaaSwpcClient.java": {
     "FileLength": 1,
     "NPathComplexity": 1
