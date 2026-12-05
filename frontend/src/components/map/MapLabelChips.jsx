@@ -1,0 +1,242 @@
+import PropTypes from 'prop-types';
+import { hasRatedBadge } from '../../utils/mapLabels.js';
+import { rankBadge, rankOnPress } from '../../utils/askPickChip.js';
+import { pickChipModel, placeChipModel } from '../../utils/mapLabelLayout.js';
+import RatedBadge from './RatedBadge.jsx';
+import TideWave from './TideWave.jsx';
+import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
+
+/**
+ * The label layer's location chip (code-quality-plan.md §4.1): an Ask PhotoCast pick or an ordinary place.
+ * Each variant renders exactly the button `MapLabels` used to render inline, with its ref, inline position and
+ * handlers handed in; none holds state.
+ *
+ * <p>⚠️ ONE component, one root `<button>`: a place whose `askPick` appears or disappears keeps the same DOM
+ * node (as it did when both variants were one inline `<button key={spot.name}>`), so focus stays on it and a
+ * resting pointer does not re-enter it and reopen a tooltip. Never split the variants into two component types.
+ */
+
+/**
+ * Ask PhotoCast's pick chip (F3): built from the PICK'S OWN window — its rank circle, name, short window and
+ * that window's rating in its verdict colour — with no tide glyph and no tooltip, because both would speak for
+ * the window on screen, which is not necessarily this pick's. The accessible name is the card's own, so a pick
+ * is one thing to a screen reader on the map and in the answer; it opens with the chip's visible run (label in
+ * name). {@code data-compact} (set only once placed) is the bare circle.
+ *
+ * @param {object} props
+ * @param {object} props.spot the place, carrying {@code askPick}
+ * @param {Function} props.refCallback files the node under its name
+ * @param {object} props.style the inline position
+ * @param {boolean} props.compact whether the pick is drawn as its bare rank circle
+ * @param {?string} props.selectedName the selected place's name
+ * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
+ * @param {?Function} props.onSelect called with the place's name when no pick handler is given
+ * @param {?Function} props.onSelectAskPick called with the pick's rank
+ * @returns {import('react').ReactElement} the chip's button
+ */
+function pickButton({
+  spot, refCallback, style, compact, selectedName, warnCovered, onSelect, onSelectAskPick,
+}) {
+  const pick = spot.askPick;
+  const model = pickChipModel({ spot, selectedName, warnCovered });
+  return (
+    <button
+      type="button"
+      ref={refCallback}
+      className="wf-maplab-chip wf-maplab-pick"
+      data-testid="map-label-chip"
+      data-ask="pick"
+      data-ask-rank={pick.rank}
+      data-ask-ranks={model.dataAskRanks}
+      data-ask-selected={model.dataAskSelected}
+      data-topic-ring={model.dataTopicRing}
+      data-warn={model.dataWarn}
+      data-compact={compact ? 'true' : undefined}
+      data-selected={model.dataSelected}
+      style={style}
+      aria-label={model.ariaLabel}
+      aria-current={model.ariaCurrent}
+      onClick={(pressEvent) => {
+        // ⚠️ Focuses itself first: macOS and iOS Safari do not focus a tapped <button>, and on the phone a pick
+        // press no longer expands the Ask section (whose `park()` used to rescue focus), so without this focus
+        // is on <body> and the pane's Escape rule never fires. The `MapCallout` pattern. `preventScroll`: the
+        // map frame must not jump.
+        pressEvent.currentTarget.focus({ preventScroll: true });
+        if (onSelectAskPick) onSelectAskPick(rankOnPress(pick));
+        else onSelect?.(spot.name);
+      }}
+    >
+      <span
+        className="wf-maplab-pick-rk"
+        data-multi={model.dataMulti}
+        aria-hidden="true"
+      >
+        {rankBadge(pick)}
+      </span>
+      {/* Separators for axe's label-in-name (WCAG 2.5.3), which glues sibling text ("Whitby
+          Sat AM"); the chip is inline-flex, so they are not drawn. */}
+      {' '}
+      <b className="wf-maplab-chip-n wf-maplab-pick-n" aria-hidden="true">{spot.name}</b>
+      {' '}
+      <span className="wf-maplab-pick-w" aria-hidden="true">{pick.shortWindow}</span>
+      {' '}
+      {Number.isFinite(pick.rating) && (
+        <em className="wf-maplab-pick-r" data-tier={pick.verdict} aria-hidden="true">
+          {`${pick.rating}★`}
+        </em>
+      )}
+    </button>
+  );
+}
+
+/**
+ * The mark ahead of a chip's name: a grey dot for a place outside the reader's sub-regions, else the rating's
+ * swatch (the no-data grey without a rating).
+ *
+ * @param {object} props
+ * @param {boolean} props.outside whether the place is outside the reader's sub-regions
+ * @param {boolean} props.hasRating whether the place has a rating
+ * @param {?number} props.rating the rating
+ * @param {Function} props.rampHex score to {@code '#rrggbb'}
+ * @returns {import('react').ReactElement} the mark
+ */
+function ChipMark({
+  outside, hasRating, rating, rampHex,
+}) {
+  if (outside) {
+    return <i className="wf-maplab-chip-m" data-gated="true" data-testid="map-label-chip-outside" />;
+  }
+  return (
+    <i
+      className="wf-maplab-chip-m"
+      style={{ background: hasRating ? rampHex(rating) : 'var(--color-plex-border-light)' }}
+    />
+  );
+}
+
+ChipMark.propTypes = {
+  outside: PropTypes.bool.isRequired,
+  hasRating: PropTypes.bool.isRequired,
+  rating: PropTypes.number,
+  rampHex: PropTypes.func.isRequired,
+};
+
+/**
+ * An ordinary location chip: the rating swatch, the bookmark mark, the name, the tide glyph, the star rating
+ * and, on a past window the reader rated, the rated badge.
+ *
+ * @param {object} props
+ * @param {object} props.spot the place
+ * @param {Function} props.refCallback files the node under its name
+ * @param {object} props.style the inline position
+ * @param {?string} props.selectedName the selected place's name
+ * @param {boolean} props.askActive whether an answer's picks are on the map (every other chip steps back)
+ * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
+ * @param {boolean} props.bookmarked whether the reader bookmarked the place
+ * @param {Function} props.rampHex score to {@code '#rrggbb'}
+ * @param {Function} props.onPress called when the chip is pressed (hides any tooltip, then selects)
+ * @param {Function} props.onTipEnter called with the pointer-enter event
+ * @param {Function} props.onTipMove called with the pointer-move event
+ * @param {Function} props.onTipLeave called on pointer-leave
+ * @returns {import('react').ReactElement} the chip's button
+ */
+function placeButton({
+  spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, rampHex, onPress, onTipEnter,
+  onTipMove, onTipLeave,
+}) {
+  const model = placeChipModel({
+    spot, selectedName, askActive, warnCovered, bookmarked,
+  });
+  const { tideTier } = model;
+  return (
+    <button
+      type="button"
+      ref={refCallback}
+      className="wf-maplab-chip"
+      data-testid="map-label-chip"
+      data-selected={model.dataSelected}
+      data-gated={model.dataGated}
+      data-tide={model.dataTide}
+      // A place the selected hot topic rings keeps full strength while the rest step back (index.css's topic
+      // dim rule excludes it).
+      data-topic-ring={model.dataTopicRing}
+      // While an answer's picks are on the map every OTHER chip steps back (opacity .25, which beats the tide
+      // rule's .72 — see the cascade in index.css).
+      data-ask={model.dataAsk}
+      // Inside or outside the picked-out warning (index.css's warning fade; absent while no lens is on).
+      data-warn={model.dataWarn}
+      style={style}
+      aria-label={model.ariaLabel}
+      onClick={onPress}
+      onPointerEnter={onTipEnter}
+      onPointerMove={onTipMove}
+      onPointerLeave={onTipLeave}
+    >
+      <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} rampHex={rampHex} />
+      {/* Your places (F4): a mark and nothing more, for a place the reader bookmarked itself. No z-order, no
+          ranking: chip selection above never reads it. */}
+      <FavouriteMark id={spot.id} />
+      <b className="wf-maplab-chip-n">{spot.name}</b>
+      {/* A text separator between the flex items: axe's label-in-name check glues sibling text
+          ("Ridge4"), and a space between flex items renders nothing. Do not remove. */}
+      {' '}
+      {tideTier && (
+        // A glyph, not a second number: `shortfall` is null for a match, so the plain wave still draws there;
+        // for a miss it is the served `HIGHER`/`LOWER` direction, or null for a straddling want, which
+        // `TideWave` itself draws as the plain wave rather than guessing.
+        <TideWave
+          className="wf-maplab-chip-tw"
+          testId="map-label-chip-tide"
+          shortfall={tideTier === 'miss' ? spot.tideShortfall : null}
+          state={tideTier === 'match' ? spot.tideState : null}
+        />
+      )}
+      {model.hasRating && <em className="wf-maplab-chip-r">{spot.rating}★</em>}
+      {' '}
+      {!model.outside && hasRatedBadge(spot) && <RatedBadge value={spot.myRating} />}
+    </button>
+  );
+}
+
+/**
+ * One location chip: the pick's button when the place carries an Ask pick, else the ordinary place's button. The
+ * props of the variant not drawn are ignored.
+ *
+ * @param {object} props the props of {@code pickButton} (when {@code spot.askPick}) or of {@code placeButton}
+ * @returns {import('react').ReactElement} the chip's button
+ */
+export function LocationChip(props) {
+  const { spot } = props;
+  return spot.askPick ? pickButton(props) : placeButton(props);
+}
+
+LocationChip.propTypes = {
+  spot: PropTypes.shape({
+    name: PropTypes.string.isRequired,
+    id: PropTypes.number,
+    rating: PropTypes.number,
+    tideShortfall: PropTypes.string,
+    tideState: PropTypes.string,
+    myRating: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    askPick: PropTypes.shape({
+      rank: PropTypes.number.isRequired,
+      shortWindow: PropTypes.string,
+      rating: PropTypes.number,
+      verdict: PropTypes.string,
+    }),
+  }).isRequired,
+  refCallback: PropTypes.func.isRequired,
+  style: PropTypes.shape({}).isRequired,
+  compact: PropTypes.bool,
+  selectedName: PropTypes.string,
+  askActive: PropTypes.bool,
+  warnCovered: PropTypes.instanceOf(Set),
+  bookmarked: PropTypes.bool,
+  rampHex: PropTypes.func,
+  onSelect: PropTypes.func,
+  onSelectAskPick: PropTypes.func,
+  onPress: PropTypes.func,
+  onTipEnter: PropTypes.func,
+  onTipMove: PropTypes.func,
+  onTipLeave: PropTypes.func,
+};
