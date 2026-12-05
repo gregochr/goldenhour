@@ -252,7 +252,7 @@ final class BriefingSlotTideFacts {
 
     /**
      * Map tab tide-alignment glyph/tiebreaker: the nearest extreme of EITHER kind vs the
-     * light, type-blind on purpose — matching TideRunBuilder.waterInTheLight's shape. Never
+     * light, type-blind on purpose — matching TideSolarAlignment.waterInTheLight's shape. Never
      * tideAligned, which is gated on this location's configured TideType PREFERENCE, a
      * different question (CLAUDE.md's tide-axis rule: "never OR the height test / preference
      * test into an astronomical one").
@@ -412,7 +412,7 @@ final class BriefingSlotTideFacts {
      * The extreme of EITHER kind sitting closest to a solar event.
      *
      * <p>Ties break toward the earlier water, not toward a type — the same rule
-     * {@code TideRunBuilder.nearestSolar} uses, so two surfaces asking "which water is nearest"
+     * {@code TideSolarAlignment.nearestSolar} uses, so two surfaces asking "which water is nearest"
      * cannot disagree on a tie.
      *
      * @param highTime  the nearest HIGH extreme to the event (within the ±12h search window
