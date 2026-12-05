@@ -41,17 +41,6 @@
       "count": 2
     }
   },
-  "src/components/AuroraBanner.jsx": {
-    "complexity": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
   "src/components/AuroraForecastModal.jsx": {
     "complexity": {
       "count": 1
