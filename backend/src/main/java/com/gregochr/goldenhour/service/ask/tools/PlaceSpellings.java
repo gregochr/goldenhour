@@ -39,7 +39,21 @@ final class PlaceSpellings {
      */
     Reach reach(List<String> wanted, List<AskSnapshot.LaterWindow> later) {
         Set<Long> seen = new HashSet<>();
-        boolean outOfScope = false;
+        Reach inLater = reachInLaterWindows(wanted, later, seen);
+        if (inLater == Reach.IN_SCOPE) {
+            return Reach.IN_SCOPE;
+        }
+        Reach inWindows = reachInWindows(wanted, seen);
+        if (inWindows == Reach.IN_SCOPE) {
+            return Reach.IN_SCOPE;
+        }
+        return inLater == Reach.OUT_OF_SCOPE_ONLY || inWindows == Reach.OUT_OF_SCOPE_ONLY
+                ? Reach.OUT_OF_SCOPE_ONLY : Reach.NONE;
+    }
+
+    /** The reach of the words over the later windows' tides, each location counted once through {@code seen}. */
+    private Reach reachInLaterWindows(List<String> wanted, List<AskSnapshot.LaterWindow> later, Set<Long> seen) {
+        Reach reach = Reach.NONE;
         for (AskSnapshot.LaterWindow lw : later) {
             for (AskSnapshot.LaterTide tide : lw.tides()) {
                 if (!seen.add(tide.locationId()) || matchPlace(tide.name(),
@@ -49,26 +63,50 @@ final class PlaceSpellings {
                 if (ctx.scope.contains(tide.region())) {
                     return Reach.IN_SCOPE;
                 }
-                outOfScope = true;
+                reach = Reach.OUT_OF_SCOPE_ONLY;
             }
         }
+        return reach;
+    }
+
+    /** The reach of the words over the requested windows' slots, each location counted once through {@code seen}. */
+    private Reach reachInWindows(List<String> wanted, Set<Long> seen) {
+        Reach reach = Reach.NONE;
         for (AskSnapshot.Window w : ctx.snapshot.windows()) {
             for (AskSnapshot.Region r : w.regions()) {
-                boolean visible = ctx.scope.contains(r.name());
-                for (AskSnapshot.Slot slot : r.slots()) {
-                    if (slot.locationId() == null || slot.name() == null || !seen.add(slot.locationId())
-                            || matchPlace(slot.name(), ctx.snapshot.locationAliases()
-                                    .getOrDefault(slot.locationId(), List.of()), wanted) == null) {
-                        continue;
-                    }
-                    if (visible) {
-                        return Reach.IN_SCOPE;
-                    }
-                    outOfScope = true;
+                Reach inRegion = reachInRegion(r, wanted, seen);
+                if (inRegion == Reach.IN_SCOPE) {
+                    return Reach.IN_SCOPE;
+                }
+                if (inRegion == Reach.OUT_OF_SCOPE_ONLY) {
+                    reach = Reach.OUT_OF_SCOPE_ONLY;
                 }
             }
         }
-        return outOfScope ? Reach.OUT_OF_SCOPE_ONLY : Reach.NONE;
+        return reach;
+    }
+
+    /** The reach of the words over one region's slots: in scope when the region is visible and a slot matches. */
+    private Reach reachInRegion(AskSnapshot.Region r, List<String> wanted, Set<Long> seen) {
+        boolean visible = ctx.scope.contains(r.name());
+        Reach reach = Reach.NONE;
+        for (AskSnapshot.Slot slot : r.slots()) {
+            if (!isNewMatchingSlot(slot, wanted, seen)) {
+                continue;
+            }
+            if (visible) {
+                return Reach.IN_SCOPE;
+            }
+            reach = Reach.OUT_OF_SCOPE_ONLY;
+        }
+        return reach;
+    }
+
+    /** Whether the slot has an id and a name, is the first of its location to be seen, and matches the words. */
+    private boolean isNewMatchingSlot(AskSnapshot.Slot slot, List<String> wanted, Set<Long> seen) {
+        return slot.locationId() != null && slot.name() != null && seen.add(slot.locationId())
+                && matchPlace(slot.name(), ctx.snapshot.locationAliases()
+                        .getOrDefault(slot.locationId(), List.of()), wanted) != null;
     }
 
     /** One spelling in the snapshot near the reader's: its distance, and the in-scope places that carry it. */
@@ -91,29 +129,15 @@ final class PlaceSpellings {
         Set<Long> seen = new HashSet<>();
         for (AskSnapshot.LaterWindow lw : later) {
             for (AskSnapshot.LaterTide tide : lw.tides()) {
-                if (!seen.add(tide.locationId())) {
-                    continue;
-                }
-                String suggestable = ctx.scope.contains(tide.region()) ? tide.name() : null;
-                addSpelling(out, tide.name(), wanted, allowed, suggestable);
-                for (String alias : ctx.snapshot.locationAliases().getOrDefault(tide.locationId(), List.of())) {
-                    addSpelling(out, alias, wanted, allowed, suggestable);
+                if (seen.add(tide.locationId())) {
+                    String suggestable = ctx.scope.contains(tide.region()) ? tide.name() : null;
+                    addPlaceSpellings(out, tide.name(), tide.locationId(), wanted, allowed, suggestable);
                 }
             }
         }
         for (AskSnapshot.Window w : ctx.snapshot.windows()) {
             for (AskSnapshot.Region r : w.regions()) {
-                boolean visible = ctx.scope.contains(r.name());
-                for (AskSnapshot.Slot slot : r.slots()) {
-                    if (slot.locationId() == null || slot.name() == null || !seen.add(slot.locationId())) {
-                        continue;
-                    }
-                    String suggestable = visible ? slot.name() : null;
-                    addSpelling(out, slot.name(), wanted, allowed, suggestable);
-                    for (String alias : ctx.snapshot.locationAliases().getOrDefault(slot.locationId(), List.of())) {
-                        addSpelling(out, alias, wanted, allowed, suggestable);
-                    }
-                }
+                addRegionSpellings(out, r, wanted, allowed, seen);
             }
         }
         for (AskSnapshot.Area area : ctx.snapshot.areas()) {
@@ -123,6 +147,31 @@ final class PlaceSpellings {
             }
         }
         return out;
+    }
+
+    /** Records the spellings of one region's slots, each location once through {@code seen}. */
+    private void addRegionSpellings(Map<String, Spelling> out, AskSnapshot.Region r, List<String> wanted,
+            int allowed, Set<Long> seen) {
+        boolean visible = ctx.scope.contains(r.name());
+        for (AskSnapshot.Slot slot : r.slots()) {
+            if (slot.locationId() == null || slot.name() == null || !seen.add(slot.locationId())) {
+                continue;
+            }
+            String suggestable = visible ? slot.name() : null;
+            addPlaceSpellings(out, slot.name(), slot.locationId(), wanted, allowed, suggestable);
+        }
+    }
+
+    /**
+     * Records the place's name, then (looked up only after that) each of its aliases, all carrying the same
+     * suggestable place name.
+     */
+    private void addPlaceSpellings(Map<String, Spelling> out, String name, long locationId, List<String> wanted,
+            int allowed, String placeName) {
+        addSpelling(out, name, wanted, allowed, placeName);
+        for (String alias : ctx.snapshot.locationAliases().getOrDefault(locationId, List.of())) {
+            addSpelling(out, alias, wanted, allowed, placeName);
+        }
     }
 
     /** Records {@code name}'s closest leading run when it is within {@code allowed} edits of the query. */
