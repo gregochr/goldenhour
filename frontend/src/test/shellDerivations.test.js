@@ -68,9 +68,9 @@ describe('sheetLocationOf', () => {
     expect(sheetLocationOf({ name: 'Bamburgh' }, roster)).toBe(roster[0]);
   });
 
-  it('does not let a spot with no id match a roster entry that has no id under another name', () => {
+  it('does not let a spot with no id match a roster entry that has no id', () => {
     const noId = [{ id: null, name: 'Other' }, { id: 1, name: 'Bamburgh' }];
-    expect(sheetLocationOf({ id: null, name: 'Bamburgh' }, noId)).toBe(noId[1]);
+    expect(sheetLocationOf({ id: null, name: 'Nowhere' }, noId)).toBeNull();
   });
 
   it('is null when neither id nor name matches', () => {
@@ -109,9 +109,13 @@ describe('askHighlightOf', () => {
     expect(askHighlightOf({ ...on, askActiveRank: 3 })).toBe(NO_HIGHLIGHT);
   });
 
-  it('highlights nothing with no selected pick even when a card carries no rank', () => {
-    const unranked = { ...on, askActiveRank: undefined, pickCards: [{ windowKey: '2026-01-01|SUNSET' }] };
-    expect(askHighlightOf(unranked)).toBe(NO_HIGHLIGHT);
+  it('joins the selected rank to the card that carries it, skipping a card with no rank', () => {
+    const mixed = {
+      ...on,
+      askActiveRank: 2,
+      pickCards: [{ windowKey: '2026-01-01|SUNRISE' }, { rank: 2, windowKey: '2026-01-01|SUNSET' }],
+    };
+    expect([...askHighlightOf(mixed).entries()]).toEqual([['2026-01-01|SUNSET', 2]]);
   });
 
   it('highlights nothing when the selected rank joins to no card', () => {

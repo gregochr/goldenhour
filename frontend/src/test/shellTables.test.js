@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, LOAD_WORD, NIGHT_KIND_TYPE, loadRouteFocus, loadRouteNote,
 } from '../utils/shellTables.js';
@@ -25,23 +25,6 @@ describe('shellTables lookup tables', () => {
 
   it('speaks each event type as a word for the passed-window note', () => {
     expect(LOAD_WORD).toEqual({ SUNRISE: 'sunrise', SUNSET: 'sunset', ASTRO: 'night', AURORA: 'aurora' });
-  });
-
-  it('holds the same tables after a fresh module load', async () => {
-    // The tables are module-level statics; a fresh load proves the values come from the module, not from test state.
-    vi.resetModules();
-    const fresh = await import('../utils/shellTables.js');
-    expect(fresh.ASK_FIELD_WIDTH).toEqual({ tablet: 260, desktop: 260, wide: 340 });
-    expect(fresh.ASK_VIEW.map.label).toBe('Map · all regions');
-    expect(fresh.ASK_VIEW.plan.label).toBe('This week · all regions');
-    expect(fresh.ASK_DOCK_CONTEXT.plan).toBe('on This week');
-    expect(fresh.ASK_DOCK_CONTEXT.map).toBe('on Map');
-    expect(fresh.NIGHT_KIND_TYPE.astro).toBe('ASTRO');
-    expect(fresh.NIGHT_KIND_TYPE.aurora).toBe('AURORA');
-    expect(fresh.LOAD_WORD.SUNRISE).toBe('sunrise');
-    expect(fresh.LOAD_WORD.SUNSET).toBe('sunset');
-    expect(fresh.LOAD_WORD.ASTRO).toBe('night');
-    expect(fresh.LOAD_WORD.AURORA).toBe('aurora');
   });
 });
 
