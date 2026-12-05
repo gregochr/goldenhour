@@ -30,7 +30,6 @@ import com.gregochr.goldenhour.service.CostCalculator;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.ServedBriefingEpoch;
 import com.gregochr.goldenhour.service.evaluation.AuroraResultHandler;
-import com.gregochr.goldenhour.service.evaluation.AuroraResultHandler.AuroraBatchOutcome;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
 import com.gregochr.goldenhour.service.evaluation.CustomIdFactory;
 import com.gregochr.goldenhour.service.evaluation.EvaluationAbandonmentService;
@@ -70,7 +69,7 @@ import java.util.stream.Collectors;
 @Service
 public class BatchResultProcessor {
 
-    private static final Logger LOG = LoggerFactory.getLogger(BatchResultProcessor.class);
+    static final Logger LOG = LoggerFactory.getLogger(BatchResultProcessor.class);
 
     private final AnthropicClient anthropicClient;
     private final ForecastBatchRepository batchRepository;
@@ -370,7 +369,7 @@ public class BatchResultProcessor {
                         "truncation_error",
                         "Claude's response was truncated at the max_tokens limit "
                                 + "(stop_reason=max_tokens)", null, null,
-                        responseModel, responseUsage, CacheDiagnostics.from(message));
+                        ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
                 return true;
             }
 
@@ -383,7 +382,8 @@ public class BatchResultProcessor {
                 inlineFailureLog(context, customId,
                         EvaluationFailure.TYPE_REFUSAL,
                         "Claude refused to evaluate this forecast (stop_reason=refusal)",
-                        null, null, responseModel, responseUsage, CacheDiagnostics.from(message));
+                        null, null,
+                        ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
                 return true;
             }
             return false;
@@ -649,126 +649,8 @@ public class BatchResultProcessor {
      * Processes a completed AURORA batch via {@link AuroraResultHandler}.
      */
     private void processAuroraBatch(ForecastBatchEntity batch) {
-        // Above every early return: the billed-but-rejected path drops its cost row too.
-        if (batch.getJobRunId() == null) {
-            LOG.warn("Aurora batch {} has no jobRunId: no api_call_log cost rows will be recorded "
-                    + "for it because api_call_log.job_run_id is NOT NULL", batch.getAnthropicBatchId());
-        }
-        String rawResponse = null;
-        com.gregochr.goldenhour.entity.AlertLevel level =
-                com.gregochr.goldenhour.entity.AlertLevel.QUIET;
-        String auroraModelId = null;
-        CacheDiagnostics auroraDiagnostics = CacheDiagnostics.EMPTY;
-        String customId = null;
-        long totalInput = 0;
-        long totalOutput = 0;
-        long totalCacheRead = 0;
-        long totalCacheCreate = 0;
-        long totalCacheCreate1h = 0;
-
-        try (var streamResp = anthropicClient.messages().batches()
-                .resultsStreaming(batch.getAnthropicBatchId())) {
-            for (MessageBatchIndividualResponse response : (Iterable<MessageBatchIndividualResponse>)
-                    streamResp.stream()::iterator) {
-                customId = response.customId();
-
-                if (!response.result().isSucceeded()) {
-                    String[] detail = describeFailedResult(response.result());
-                    LOG.warn("Aurora batch: request '{}' {} — {}", customId,
-                            detail[0], detail[1]);
-                    LOG.info("Aurora batch: error detail — resultObject={}",
-                            response.result());
-                    markFailed(batch, "Aurora batch request " + detail[0]
-                            + ": " + detail[1]);
-                    return;
-                }
-
-                Message message = extractMessage(response);
-                if (message != null) {
-                    rawResponse = extractTextFromMessage(message);
-                    auroraModelId = message.model().asString();
-                    auroraDiagnostics = CacheDiagnostics.from(message);
-
-                    Usage usage = message.usage();
-                    totalInput = usage.inputTokens();
-                    totalOutput = usage.outputTokens();
-                    totalCacheRead = usage.cacheReadInputTokens().orElse(0L);
-                    totalCacheCreate = usage.cacheCreationInputTokens().orElse(0L);
-                    totalCacheCreate1h = TokenUsage.oneHourCacheWrite(usage);
-                    LOG.info("Batch token usage [{}]: input={}, output={}, cacheRead={}, "
-                            + "cacheCreate={}", customId, totalInput, totalOutput,
-                            totalCacheRead, totalCacheCreate);
-
-                    // A refused or truncated aurora answer was still billed, so its usage is
-                    // costed on the batch and logged on a failed row before the batch is
-                    // failed. A truncated array must never reach the parser, for any model.
-                    StopReason stop = message.stopReason().orElse(null);
-                    if (StopReason.REFUSAL.equals(stop) || StopReason.MAX_TOKENS.equals(stop)) {
-                        failAuroraRejectedResponse(batch, customId, message, stop,
-                                totalInput, totalOutput, totalCacheRead, totalCacheCreate,
-                                totalCacheCreate1h);
-                        return;
-                    }
-                }
-
-                String[] parts = customId.split("-", 3);
-                if (parts.length >= 2) {
-                    try {
-                        level = com.gregochr.goldenhour.entity.AlertLevel.valueOf(parts[1]);
-                    } catch (IllegalArgumentException e) {
-                        LOG.warn("Aurora batch: unrecognised alert level '{}', defaulting to QUIET",
-                                parts[1]);
-                    }
-                }
-                break;
-            }
-        } catch (Exception e) {
-            LOG.error("Aurora batch: failed to stream results for {}: {}",
-                    batch.getAnthropicBatchId(), e.getMessage(), e);
-            markFailed(batch, "Failed to stream results: " + e.getMessage());
-            return;
-        }
-
-        if (rawResponse == null) {
-            markFailed(batch, "Aurora batch returned no text content");
-            return;
-        }
-
-        ResultContext context = ResultContext.forBatch(
-                batch.getJobRunId(), batch.getAnthropicBatchId(), null);
-        EvaluationModel model = resolveEvaluationModel(auroraModelId);
-        TokenUsage tokens = new TokenUsage(totalInput, totalOutput, totalCacheCreate, totalCacheRead,
-                totalCacheCreate1h);
-        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                customId, rawResponse, tokens, model, auroraDiagnostics);
-
-        AuroraBatchOutcome handlerResult =
-                auroraResultHandler.processBatchResponse(level, outcome, context);
-        if (!handlerResult.success()) {
-            // The response was billed whatever the handler made of it.
-            persistTokenUsage(batch, totalInput, totalOutput, totalCacheRead, totalCacheCreate,
-                    totalCacheCreate1h, auroraModelId);
-            markFailed(batch, handlerResult.failureReason());
-            return;
-        }
-
-        LOG.info("Aurora batch complete: batchId={}, {} scores written to state cache",
-                batch.getAnthropicBatchId(), handlerResult.scoredCount());
-
-        batch.setSucceededCount(handlerResult.scoredCount());
-        batch.setErroredCount(0);
-        batch.setEndedAt(Instant.now());
-        batch.setStatus(BatchStatus.COMPLETED);
-
-        persistTokenUsage(batch, totalInput, totalOutput, totalCacheRead, totalCacheCreate,
-                totalCacheCreate1h, auroraModelId);
-
-        batchRepository.save(batch);
-        if (batch.getJobRunId() != null) {
-            jobRunService.completeBatchRun(batch.getJobRunId(),
-                    handlerResult.scoredCount(), 0,
-                    toMicroDollars(batch.getEstimatedCostUsd()));
-        }
+        new AuroraBatchPass(this, anthropicClient, batchRepository, jobRunService,
+                auroraResultHandler, batch).run();
     }
 
     /**
@@ -817,7 +699,7 @@ public class BatchResultProcessor {
             String errorType, String errorMessage,
             LocalDate targetDate, TargetType targetType) {
         inlineFailureLog(context, customId, errorType, errorMessage,
-                targetDate, targetType, null, null, null);
+                targetDate, targetType, ModelUsage.batch(null, null, null));
     }
 
     /**
@@ -826,8 +708,7 @@ public class BatchResultProcessor {
      */
     private void inlineFailureLog(ResultContext context, String customId,
             String errorType, String errorMessage,
-            LocalDate targetDate, TargetType targetType,
-            EvaluationModel model, TokenUsage tokenUsage, CacheDiagnostics cacheDiagnostics) {
+            LocalDate targetDate, TargetType targetType, ModelUsage usage) {
         // Deliberately one combined guard, unlike the handlers' two-arm split: every caller passes
         // the per-batch context, so a null context is unreachable here, and not reading
         // context.batchId() keeps this safe regardless. The batch id is named by the per-batch
@@ -841,7 +722,7 @@ public class BatchResultProcessor {
             jobRunService.logBatchResult(
                     context.jobRunId(), context.batchId(), customId,
                     CallOutcome.failed(errorMessage, errorType),
-                    ModelUsage.batch(model, tokenUsage, cacheDiagnostics),
+                    usage,
                     new TargetEvent(targetDate, targetType), null);
         } catch (Exception e) {
             LOG.warn("Forecast batch: failed to persist api_call_log for customId={}: {}",
@@ -852,7 +733,7 @@ public class BatchResultProcessor {
     /**
      * Extracts the {@link Message} from a succeeded batch individual response.
      */
-    private Message extractMessage(MessageBatchIndividualResponse response) {
+    static Message extractMessage(MessageBatchIndividualResponse response) {
         return response.result().succeeded()
                 .map(succeeded -> succeeded.message())
                 .orElse(null);
@@ -861,7 +742,7 @@ public class BatchResultProcessor {
     /**
      * Extracts the text content from a {@link Message}.
      */
-    private String extractTextFromMessage(Message message) {
+    static String extractTextFromMessage(Message message) {
         return message.content().stream()
                 .filter(ContentBlock::isText)
                 .map(ContentBlock::asText)
@@ -873,7 +754,7 @@ public class BatchResultProcessor {
     /**
      * Persists token usage totals and estimated cost on the batch entity.
      */
-    private void persistTokenUsage(ForecastBatchEntity batch, long totalInput, long totalOutput,
+    void persistTokenUsage(ForecastBatchEntity batch, long totalInput, long totalOutput,
             long totalCacheRead, long totalCacheCreate, long totalCacheCreate1h, String modelId) {
         if (totalInput == 0 && totalOutput == 0) {
             return;
@@ -951,68 +832,14 @@ public class BatchResultProcessor {
      * Resolves the Anthropic error type string from an {@link ErrorObject}.
      */
     static String resolveErrorType(ErrorObject err) {
-        if (err.isOverloadedError()) {
-            return "overloaded_error";
-        }
-        if (err.isInvalidRequestError()) {
-            return "invalid_request_error";
-        }
-        if (err.isRateLimitError()) {
-            return "rate_limit_error";
-        }
-        if (err.isAuthenticationError()) {
-            return "authentication_error";
-        }
-        if (err.isBillingError()) {
-            return "billing_error";
-        }
-        if (err.isPermissionError()) {
-            return "permission_error";
-        }
-        if (err.isNotFoundError()) {
-            return "not_found_error";
-        }
-        if (err.isTimeoutError()) {
-            return "timeout_error";
-        }
-        if (err.isApiError()) {
-            return "api_error";
-        }
-        return "unknown";
+        return AnthropicErrorKinds.type(err);
     }
 
     /**
      * Extracts the error message from an {@link ErrorObject}.
      */
     static String resolveErrorMessage(ErrorObject err) {
-        if (err.isOverloadedError()) {
-            return err.asOverloadedError().message();
-        }
-        if (err.isInvalidRequestError()) {
-            return err.asInvalidRequestError().message();
-        }
-        if (err.isRateLimitError()) {
-            return err.asRateLimitError().message();
-        }
-        if (err.isAuthenticationError()) {
-            return err.asAuthenticationError().message();
-        }
-        if (err.isBillingError()) {
-            return err.asBillingError().message();
-        }
-        if (err.isPermissionError()) {
-            return err.asPermissionError().message();
-        }
-        if (err.isNotFoundError()) {
-            return err.asNotFoundError().message();
-        }
-        if (err.isTimeoutError()) {
-            return err.asTimeoutError().message();
-        }
-        if (err.isApiError()) {
-            return err.asApiError().message();
-        }
-        return err.toString();
+        return AnthropicErrorKinds.message(err);
     }
 
     /**
@@ -1021,7 +848,7 @@ public class BatchResultProcessor {
      * @param costUsd the cost in USD, or null
      * @return cost in micro-dollars, or 0 if null
      */
-    private static long toMicroDollars(BigDecimal costUsd) {
+    static long toMicroDollars(BigDecimal costUsd) {
         if (costUsd == null) {
             return 0L;
         }
@@ -1066,43 +893,7 @@ public class BatchResultProcessor {
         return byKey.size() + bluebellByKey.size() + woodlandByKey.size();
     }
 
-    /**
-     * Fails an aurora batch whose single response was refused or cut off at max_tokens: logs a
-     * failed {@code api_call_log} row (error type {@link EvaluationFailure#TYPE_REFUSAL} or
-     * {@code truncation_error}) carrying the response's real usage, costs the batch, and marks
-     * it FAILED.
-     */
-    private void failAuroraRejectedResponse(ForecastBatchEntity batch, String customId,
-            Message message, StopReason stop, long input, long output, long cacheRead,
-            long cacheCreate, long cacheCreate1h) {
-        boolean refusal = StopReason.REFUSAL.equals(stop);
-        String errorType = refusal ? EvaluationFailure.TYPE_REFUSAL : "truncation_error";
-        String reason = refusal
-                ? "Claude refused to interpret the aurora conditions (stop_reason=refusal)"
-                : "Claude's aurora response was truncated at the max_tokens limit "
-                        + "(stop_reason=max_tokens)";
-        LOG.warn("Aurora batch: {} for '{}'", refusal ? "Claude refused" : "response truncated",
-                customId);
-        persistTokenUsage(batch, input, output, cacheRead, cacheCreate, cacheCreate1h,
-                message.model().asString());
-        // A null jobRunId skips the row silently here: that drop is announced by the per-batch
-        // WARN at the top of processAuroraBatch.
-        if (batch.getJobRunId() != null) {
-            try {
-                jobRunService.logBatchResult(batch.getJobRunId(), batch.getAnthropicBatchId(),
-                        customId, CallOutcome.failed(reason, errorType),
-                        ModelUsage.batch(resolveEvaluationModel(message.model().asString()),
-                                TokenUsage.from(message.usage()), CacheDiagnostics.from(message)),
-                        TargetEvent.NONE, null);
-            } catch (Exception e) {
-                LOG.warn("Aurora batch: failed to persist api_call_log for customId={}: {}",
-                        customId, e.getMessage());
-            }
-        }
-        markFailed(batch, "Aurora batch request failed: " + reason);
-    }
-
-    private void markFailed(ForecastBatchEntity batch, String reason) {
+    void markFailed(ForecastBatchEntity batch, String reason) {
         batch.setStatus(BatchStatus.FAILED);
         batch.setErrorMessage(reason);
         batch.setEndedAt(Instant.now());
