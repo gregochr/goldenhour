@@ -328,9 +328,7 @@
   },
   "com/gregochr/goldenhour/service/TideService.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/TideWording.java": {
     "ParameterNumber": 1
