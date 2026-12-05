@@ -134,6 +134,8 @@ runs it through the production `nginx.conf` in an `nginx:alpine` container; a lo
 state (the admin's postcode prompt dismissal, and the Coming up "seen" mark for all three accounts). The older `src/test/e2e/forecast.spec.js` (run by
 `playwright.config.js`, which ignores `smoke/`) is manual.
 
+**Rating steps use `stepIntoPastDay`, never `stepIntoPast`.** The window's "Past" pill flips 30 min after the earliest place's event but each place opens "How was it?" 30 min after its own, and the seeded places' real sunrise and sunset times spread over about 14 minutes; in that gap `stepIntoPast` lands on a window where the middle chip has no rating block. `stepIntoPastDay` steps to an earlier UK day, where every chip is ratable at any time of day.
+
 **The `deploy-smoke` project (Phase 4)** is the last of the four projects (`smoke`, `roles-write`, `logout`, `deploy-smoke`; it depends on all three). Its one spec, `deploy-smoke.spec.js`, runs `scripts/post-deploy-smoke.sh` (the production post-deploy probe) against the seeded stack as `pro`, and against a tiny Node stub site (`deploy-smoke-stub.js`, a free port) that breaks one thing at a time, asserting the exit codes (0 pass, 1 release broken, 3 inconclusive, 4 misconfigured). It spawns the script **asynchronously** (a blocking spawn would stop the stub answering). It logs in as `pro` and logs out, which is account-wide, hence last. The shell-script tests (`scripts/test/*.test.sh`, CI job `Shell — script tests`) are described in `platform.md`, "Automatic rollback".
 
 **The seeded fixture** (`E2eLocalFixtureSeeder` in `backend/src/local/java`, with its readiness bean
