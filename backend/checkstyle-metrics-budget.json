@@ -559,11 +559,7 @@
   },
   "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 3,
-    "ParameterNumber": 2
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/batch/BatchRetryService.java": {
     "ClassFanOutComplexity": 1
