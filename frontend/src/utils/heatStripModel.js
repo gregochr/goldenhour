@@ -182,10 +182,8 @@ export function decorateLanes(glanceLanes, watched) {
  * @returns {Map<string, Array<object>>} the warnings of each card, by card key; empty while the feature is off
  */
 export function cardWarningsFor(servedWarnings, cards) {
-  const byKey = new Map();
-  if (!servedWarnings.enabled) return byKey;
-  cards.forEach((card) => byKey.set(card.key, warningsForCard(servedWarnings, card)));
-  return byKey;
+  if (!servedWarnings.enabled) return new Map();
+  return new Map(cards.map((card) => [card.key, warningsForCard(servedWarnings, card)]));
 }
 
 /**
