@@ -305,7 +305,18 @@
                 ⚠️ Do not re-add the -ui starter: it brings the swagger-ui webjar, and its JS,
                 back into the jar.
             -->
-            <version>3.2.0</version>
+            <version>3.2.1</version>
+        </dependency>
+
+        <!--
+            Jackson 2 (com.fasterxml), used internally by AppConfig.objectMapper() and many classes;
+            the HTTP layer uses Jackson 3 (tools.jackson). springdoc 3.2.0 brought jsr310 in
+            transitively at compile scope; 3.2.1 does not (anthropic-java only supplies it at
+            runtime), so it is declared directly. Versions are managed by Spring Boot.
+        -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
         <!-- ==================== Security ==================== -->
