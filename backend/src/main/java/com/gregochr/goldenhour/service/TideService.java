@@ -25,11 +25,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -71,26 +69,10 @@ public class TideService {
      */
     private static final long HIGH_LOW_THRESHOLD_MINUTES = 60;
 
-    /** Decimal precision for stored tide heights. */
-    private static final int HEIGHT_SCALE = 3;
-
-    /** A HIGH tide exceeding 125% of average high is classified as a spring tide. */
-    private static final BigDecimal SPRING_TIDE_FACTOR = new BigDecimal("1.25");
-
-    /**
-     * Fewest past high waters from which a spring or king threshold may be derived.
-     *
-     * <p>One spring–neap cycle is 14.77 days and a semidiurnal coast has about 1.93 high waters a
-     * day, so a full cycle is ~28. Below that the sample has not seen both a spring and a neap and
-     * cannot say what is unusual for the port: the mean sits wherever the fortnight happened to
-     * fall. This is a floor on the <em>threshold</em> only — the mean, max and min are reported
-     * from whatever history exists, because those describe the sample honestly at any size.
-     */
-    private static final long MIN_HIGHS_FOR_THRESHOLDS = 28;
-
     private final TideExtremeRepository tideExtremeRepository;
     private final WorldTidesIngestionService ingestionService;
     private final Clock clock;
+    private final TideStatsCalculator statsCalculator;
 
     /**
      * Each location's {@link #getTideStats} answer for the current UTC day, keyed by location id.
@@ -163,6 +145,7 @@ public class TideService {
             WorldTidesProperties worldTidesProperties, JobRunService jobRunService, Clock clock) {
         this.tideExtremeRepository = tideExtremeRepository;
         this.clock = clock;
+        this.statsCalculator = new TideStatsCalculator(tideExtremeRepository);
         this.ingestionService = new WorldTidesIngestionService(
                 restClient, tideExtremeRepository, tideFetchRepository, tideFetchRecorder, worldTidesProperties,
                 jobRunService,
@@ -574,7 +557,7 @@ public class TideService {
      * attributes a moved badge to it.
      *
      * <p><strong>Thresholds need a whole cycle; averages do not.</strong> The spring and king
-     * thresholds are withheld until {@value #MIN_HIGHS_FOR_THRESHOLDS} past high waters exist
+     * thresholds are withheld until {@value TideStatsCalculator#MIN_HIGHS_FOR_THRESHOLDS} past high waters exist
      * — one spring–neap cycle — while the mean, max and min are reported from whatever history
      * there is. Without that floor, bounding the sample would have replaced one silent failure
      * with a louder one: a location fetched forward-only reports two high waters on its second
@@ -590,90 +573,7 @@ public class TideService {
      */
     public Optional<TideStats> getTideStats(Long locationId) {
         LocalDate cutoffDate = LocalDate.now(clock);
-        return statsMemo.get(cutoffDate, locationId, () -> computeTideStats(locationId, cutoffDate));
-    }
-
-    private Optional<TideStats> computeTideStats(Long locationId, LocalDate cutoffDate) {
-        LocalDateTime statsCutoff = cutoffDate.atStartOfDay();
-
-        Object[] highStats = tideExtremeRepository.findHeightStatsByLocationIdAndTypeBefore(
-                locationId, TideExtremeType.HIGH, statsCutoff);
-        Object[] lowStats = tideExtremeRepository.findHeightStatsByLocationIdAndTypeBefore(
-                locationId, TideExtremeType.LOW, statsCutoff);
-
-        // H2 may return Object[1]{Object[4]{avg,max,min,count}} — unwrap if nested
-        if (highStats.length == 1 && highStats[0] instanceof Object[]) {
-            highStats = (Object[]) highStats[0];
-        }
-        if (lowStats.length == 1 && lowStats[0] instanceof Object[]) {
-            lowStats = (Object[]) lowStats[0];
-        }
-
-        long highCount = highStats.length > 3 && highStats[3] != null ? (Long) highStats[3] : 0;
-        long lowCount = lowStats.length > 3 && lowStats[3] != null ? (Long) lowStats[3] : 0;
-
-        if (highCount == 0 && lowCount == 0) {
-            return Optional.empty();
-        }
-
-        // A sample too short to contain a spring–neap cycle cannot describe one. Bounding the
-        // sample to past extremes removed an accidental floor: the forward fetch window used to
-        // guarantee roughly a fortnight of high waters even for a location with no history, and
-        // taking that away left nothing in its place. Two neap samples put the spring threshold
-        // under almost every subsequent high water — a standing king-tide flag on ordinary days,
-        // not an occasional false positive — and two spring samples put it above the port's own
-        // maximum so nothing fires at all. Both reach a persisted column and the Claude prompt.
-        boolean cycleObserved = highCount >= MIN_HIGHS_FOR_THRESHOLDS;
-
-        BigDecimal avgHigh = highCount > 0 ? toBigDecimal(highStats[0]) : null;
-        BigDecimal maxHigh = highCount > 0 ? toBigDecimal(highStats[1]) : null;
-        BigDecimal avgLow = lowCount > 0 ? toBigDecimal(lowStats[0]) : null;
-        BigDecimal minLow = lowCount > 0 ? toBigDecimal(lowStats[2]) : null;
-
-        BigDecimal avgRange = (avgHigh != null && avgLow != null)
-                ? avgHigh.subtract(avgLow).setScale(HEIGHT_SCALE, RoundingMode.HALF_UP) : null;
-
-        // Percentile and spring tide calculations require the full sorted height list
-        BigDecimal p75 = null;
-        BigDecimal p90 = null;
-        BigDecimal p95 = null;
-        long springCount = 0;
-        BigDecimal springFreq = null;
-        BigDecimal springThreshold = null;
-        long kingCount = 0;
-
-        if (cycleObserved) {
-            List<BigDecimal> highHeights = tideExtremeRepository
-                    .findHeightsByLocationIdAndTypeBeforeOrderByHeightAsc(
-                            locationId, TideExtremeType.HIGH, statsCutoff);
-
-            p75 = percentile(highHeights, 75);
-            p90 = percentile(highHeights, 90);
-            p95 = percentile(highHeights, 95);
-
-            // Spring tide: HIGH tide exceeding 125% of average high
-            springThreshold = avgHigh.multiply(SPRING_TIDE_FACTOR)
-                    .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP);
-            final BigDecimal springThresholdFinal = springThreshold;
-            springCount = highHeights.stream()
-                    .filter(h -> h.compareTo(springThresholdFinal) > 0)
-                    .count();
-            springFreq = BigDecimal.valueOf(springCount)
-                    .divide(BigDecimal.valueOf(highCount), HEIGHT_SCALE, RoundingMode.HALF_UP);
-
-            // King tide: HIGH tide exceeding P95
-            final BigDecimal kingThreshold = p95;
-            kingCount = highHeights.stream()
-                    .filter(h -> h.compareTo(kingThreshold) > 0)
-                    .count();
-        }
-
-        return Optional.of(new TideStats(
-                avgHigh, maxHigh, avgLow, minLow,
-                highCount + lowCount,
-                avgRange, p75, p90, p95,
-                springCount, springFreq,
-                springThreshold, p95, kingCount));
+        return statsMemo.get(cutoffDate, locationId, () -> statsCalculator.compute(locationId, cutoffDate));
     }
 
     /**
@@ -681,20 +581,11 @@ public class TideService {
      * linear interpolation between nearest ranks.
      *
      * @param sorted ascending-sorted list of values (must not be empty)
-     * @param p      percentile (0–100)
+     * @param p      percentile (0-100)
      * @return the interpolated percentile value
      */
     static BigDecimal percentile(List<BigDecimal> sorted, double p) {
-        if (sorted.size() == 1) {
-            return sorted.getFirst();
-        }
-        double rank = (p / 100.0) * (sorted.size() - 1);
-        int lower = (int) Math.floor(rank);
-        int upper = Math.min(lower + 1, sorted.size() - 1);
-        BigDecimal fraction = BigDecimal.valueOf(rank - lower);
-        BigDecimal diff = sorted.get(upper).subtract(sorted.get(lower));
-        return sorted.get(lower).add(diff.multiply(fraction))
-                .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP);
+        return TideStatsCalculator.percentile(sorted, p);
     }
 
     /**
@@ -712,36 +603,15 @@ public class TideService {
 
     /**
      * Builds a tide data snapshot using an elevation-based window.
+     *
+     * @param extremes      stored tide extremes in chronological order
+     * @param eventTime     UTC time of the solar event
+     * @param windowMinutes the alignment window half-width in minutes
+     * @return tide data snapshot
      */
     TideData buildTideData(List<TideExtremeEntity> extremes, LocalDateTime eventTime,
             long windowMinutes) {
-        TideState state = classifyTideState(extremes, eventTime, windowMinutes);
-        boolean nearMid = isMidPointAligned(extremes, eventTime, windowMinutes);
-
-        TideExtremeEntity nextHigh = extremes.stream()
-                .filter(e -> e.getType() == TideExtremeType.HIGH
-                        && e.getEventTime().isAfter(eventTime))
-                .findFirst()
-                .orElse(null);
-
-        TideExtremeEntity nextLow = extremes.stream()
-                .filter(e -> e.getType() == TideExtremeType.LOW
-                        && e.getEventTime().isAfter(eventTime))
-                .findFirst()
-                .orElse(null);
-
-        LocalDateTime nearestHigh = findNearestExtreme(extremes, TideExtremeType.HIGH, eventTime);
-        LocalDateTime nearestLow = findNearestExtreme(extremes, TideExtremeType.LOW, eventTime);
-
-        return new TideData(
-                state,
-                nearMid,
-                nextHigh != null ? nextHigh.getEventTime() : null,
-                nextHigh != null ? nextHigh.getHeightMetres() : null,
-                nextLow != null ? nextLow.getEventTime() : null,
-                nextLow != null ? nextLow.getHeightMetres() : null,
-                nearestHigh,
-                nearestLow);
+        return TideClassifier.buildTideData(extremes, eventTime, windowMinutes);
     }
 
     /**
@@ -757,15 +627,7 @@ public class TideService {
      */
     LocalDateTime findNearestExtreme(List<TideExtremeEntity> extremes,
             TideExtremeType type, LocalDateTime eventTime) {
-        final long windowMinutes = 12 * 60;
-        return extremes.stream()
-                .filter(e -> e.getType() == type)
-                .filter(e -> Math.abs(ChronoUnit.MINUTES.between(e.getEventTime(), eventTime))
-                        <= windowMinutes)
-                .min(java.util.Comparator.comparingLong(e ->
-                        Math.abs(ChronoUnit.MINUTES.between(e.getEventTime(), eventTime))))
-                .map(TideExtremeEntity::getEventTime)
-                .orElse(null);
+        return TideClassifier.findNearestExtreme(extremes, type, eventTime);
     }
 
     /**
@@ -784,50 +646,25 @@ public class TideService {
     }
 
     /**
-     * Classifies the tide state using an elevation-based window width.
+     * Classifies the tide state using an elevation-based window width; the single tide-state rule,
+     * documented on {@link TideClassifier#classifyTideState}.
      *
-     * <p><b>This overload is the single tide-state rule</b>, and the width is the caller's to
-     * choose. Two production callers pass the same one: {@code TideFactDeriver} for the per-slot
-     * tide facts, and {@code WindowTideRollupBuilder} for the Plan tab's per-window tide row. Both
-     * size it with {@code TideFactDeriver.tightAlignmentWindowMinutes}, so a row and the
-     * drill-down beneath it cannot call the same water HIGH and MID.
+     * @param extremes      stored tide extremes around the event time
+     * @param eventTime     UTC time of the solar event
+     * @param windowMinutes the alignment window half-width in minutes
+     * @return HIGH, LOW, or MID
      */
     TideState classifyTideState(List<TideExtremeEntity> extremes, LocalDateTime eventTime,
             long windowMinutes) {
-        boolean nearHigh = extremes.stream()
-                .filter(e -> e.getType() == TideExtremeType.HIGH)
-                .anyMatch(e -> Math.abs(ChronoUnit.MINUTES.between(e.getEventTime(), eventTime))
-                        <= windowMinutes);
-        if (nearHigh) {
-            return TideState.HIGH;
-        }
-
-        boolean nearLow = extremes.stream()
-                .filter(e -> e.getType() == TideExtremeType.LOW)
-                .anyMatch(e -> Math.abs(ChronoUnit.MINUTES.between(e.getEventTime(), eventTime))
-                        <= windowMinutes);
-        if (nearLow) {
-            return TideState.LOW;
-        }
-
-        return TideState.MID;
-    }
-
-    private boolean isMidPointAligned(List<TideExtremeEntity> extremes, LocalDateTime eventTime,
-            long windowMinutes) {
-        Long offset = computeMidpointOffsetMinutes(extremes, eventTime);
-        return offset != null && Math.abs(offset) <= windowMinutes;
+        return TideClassifier.classifyTideState(extremes, eventTime, windowMinutes);
     }
 
     /**
      * Signed minutes from {@code eventTime} to the midpoint of whichever consecutive pair of
      * stored extremes brackets it most closely, or {@code null} when fewer than two extremes are
-     * given. Positive when the midpoint falls after {@code eventTime}.
-     *
-     * <p>The same bracketing geometry {@link #isMidPointAligned} tests for a MID-preference
-     * location — that method now delegates here and compares the magnitude against its window,
-     * so the two can never disagree about which pair is "the" bracketing one. Package-private and
-     * static so {@code TideServiceTest} can exercise the geometry directly, without a database.
+     * given. Positive when the midpoint falls after {@code eventTime}. Package-private and static
+     * so {@code TideServiceTest} can exercise the geometry directly, without a database; the
+     * rule itself lives in {@link TideClassifier#computeMidpointOffsetMinutes}.
      *
      * @param extremes  stored tide extremes, in chronological order
      * @param eventTime UTC time of the solar event
@@ -836,18 +673,7 @@ public class TideService {
      */
     static Long computeMidpointOffsetMinutes(List<TideExtremeEntity> extremes,
             LocalDateTime eventTime) {
-        Long best = null;
-        for (int i = 0; i < extremes.size() - 1; i++) {
-            LocalDateTime t1 = extremes.get(i).getEventTime();
-            LocalDateTime t2 = extremes.get(i + 1).getEventTime();
-            long halfSeconds = ChronoUnit.SECONDS.between(t1, t2) / 2;
-            LocalDateTime midpoint = t1.plusSeconds(halfSeconds);
-            long offset = ChronoUnit.MINUTES.between(eventTime, midpoint);
-            if (best == null || Math.abs(offset) < Math.abs(best)) {
-                best = offset;
-            }
-        }
-        return best;
+        return TideClassifier.computeMidpointOffsetMinutes(extremes, eventTime);
     }
 
     /**
@@ -892,29 +718,5 @@ public class TideService {
             return Optional.empty();
         }
         return Optional.ofNullable(computeMidpointOffsetMinutes(extremes, eventTime));
-    }
-
-    /**
-     * Safely converts an aggregate query result value to {@link BigDecimal}.
-     *
-     * <p>H2 may return {@code Double} for {@code AVG()} and {@code BigDecimal} for
-     * {@code MAX()}/{@code MIN()}, so a direct cast is unsafe.
-     *
-     * @param value the query result value
-     * @return the value as a BigDecimal, or null if the input is null
-     */
-    private static BigDecimal toBigDecimal(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof BigDecimal bd) {
-            return bd;
-        }
-        if (value instanceof Number num) {
-            return BigDecimal.valueOf(num.doubleValue())
-                    .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP);
-        }
-        return new BigDecimal(value.toString())
-                .setScale(HEIGHT_SCALE, RoundingMode.HALF_UP);
     }
 }
