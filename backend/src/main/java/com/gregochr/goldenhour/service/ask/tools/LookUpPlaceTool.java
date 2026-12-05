@@ -82,35 +82,47 @@ public final class LookUpPlaceTool {
         if (wanted.isEmpty()) {
             return ctx.fail(LOOK_UP, "name is required.");
         }
-        List<AskSnapshot.Window> windows = ctx.snapshot.windows();
-        List<AskSnapshot.LaterWindow> later = List.of();
-        if (args.windowIds() != null && !args.windowIds().isEmpty()) {
-            List<AskSnapshot.Window> picked = new ArrayList<>();
-            List<AskSnapshot.LaterWindow> pickedLater = new ArrayList<>();
-            for (String id : args.windowIds()) {
-                AskSnapshot.Window w = ctx.snapshot.window(id).orElse(null);
-                AskSnapshot.LaterWindow l = w == null ? ctx.snapshot.laterWindow(id).orElse(null) : null;
-                if (w == null && l == null) {
-                    return ctx.fail(LOOK_UP, "Unknown window id '" + cap(id, 40)
-                            + "'. Call list_windows for the valid ids.");
-                }
-                if (w != null && !picked.contains(w)) {
-                    picked.add(w);
-                }
-                if (l != null && !pickedLater.contains(l)) {
-                    pickedLater.add(l);
-                }
-            }
-            windows = picked;
-            later = pickedLater.stream().sorted(Comparator.comparing(AskSnapshot.LaterWindow::date)
-                    .thenComparing(AskSnapshot.LaterWindow::targetType)).toList();
+        Requested requested = requestedWindows(args.windowIds());
+        if (requested.unknownId() != null) {
+            return ctx.fail(LOOK_UP, "Unknown window id '" + cap(requested.unknownId(), 40)
+                    + "'. Call list_windows for the valid ids.");
         }
-
-        Attempt first = attempt(wanted, windows, later, null);
+        Attempt first = attempt(wanted, requested.windows(), requested.later(), null);
         if (first.result() != null) {
             return first.result();
         }
-        return closestSpelling(args.name(), wanted, windows, later);
+        return closestSpelling(args.name(), wanted, requested.windows(), requested.later());
+    }
+
+    /** The windows a call asked about, or the first id that names none of them (then the other fields are unused). */
+    private record Requested(List<AskSnapshot.Window> windows, List<AskSnapshot.LaterWindow> later,
+            String unknownId) {
+    }
+
+    /** Every rated window and no later one when no ids are given, else the named ones, in the order they are named. */
+    private Requested requestedWindows(List<String> windowIds) {
+        if (windowIds == null || windowIds.isEmpty()) {
+            return new Requested(ctx.snapshot.windows(), List.of(), null);
+        }
+        List<AskSnapshot.Window> picked = new ArrayList<>();
+        List<AskSnapshot.LaterWindow> pickedLater = new ArrayList<>();
+        for (String id : windowIds) {
+            AskSnapshot.Window w = ctx.snapshot.window(id).orElse(null);
+            AskSnapshot.LaterWindow l = w == null ? ctx.snapshot.laterWindow(id).orElse(null) : null;
+            if (w == null && l == null) {
+                return new Requested(null, null, id);
+            }
+            if (w != null && !picked.contains(w)) {
+                picked.add(w);
+            }
+            if (l != null && !pickedLater.contains(l)) {
+                pickedLater.add(l);
+            }
+        }
+        List<AskSnapshot.LaterWindow> sortedLater = pickedLater.stream()
+                .sorted(Comparator.comparing(AskSnapshot.LaterWindow::date)
+                        .thenComparing(AskSnapshot.LaterWindow::targetType)).toList();
+        return new Requested(picked, sortedLater, null);
     }
 
     /** What one exact-and-area pass found: the result, or null when it found nothing in the question's scope. */
@@ -125,51 +137,9 @@ public final class LookUpPlaceTool {
             List<AskSnapshot.LaterWindow> later, String closestTo) {
         // Matches by location id, in first-seen order; the same place in several windows is one match.
         Map<Long, PlaceMatch> inScope = new LinkedHashMap<>();
-        boolean outOfScope = false;
-        for (AskSnapshot.Window w : windows) {
-            for (AskSnapshot.Region r : w.regions()) {
-                boolean visible = ctx.scope.contains(r.name());
-                for (AskSnapshot.Slot slot : r.slots()) {
-                    if (slot.locationId() == null || slot.name() == null) {
-                        continue;
-                    }
-                    NameMatch found = matchPlace(slot.name(),
-                            ctx.snapshot.locationAliases().getOrDefault(slot.locationId(), List.of()), wanted);
-                    if (found == null) {
-                        continue;
-                    }
-                    if (!visible) {
-                        outOfScope = true;
-                        continue;
-                    }
-                    PlaceMatch match = inScope.computeIfAbsent(slot.locationId(),
-                            id -> new PlaceMatch(slot.name()));
-                    match.exact |= found.exact();
-                    match.matchedAlias = found.matchedAlias();
-                    match.rows.add(new PlaceRow(w, r, slot));
-                }
-            }
-        }
+        boolean outOfScope = scanWindows(wanted, windows, inScope);
         // The requested later windows' tides, merged by location id into the same match (ask-place-tide plan T2-7).
-        for (AskSnapshot.LaterWindow lw : later) {
-            for (AskSnapshot.LaterTide tide : lw.tides()) {
-                NameMatch found = matchPlace(tide.name(),
-                        ctx.snapshot.locationAliases().getOrDefault(tide.locationId(), List.of()), wanted);
-                if (found == null) {
-                    continue;
-                }
-                if (!ctx.scope.contains(tide.region())) {
-                    outOfScope = true;
-                    continue;
-                }
-                PlaceMatch match = inScope.computeIfAbsent(tide.locationId(), id -> new PlaceMatch(tide.name()));
-                match.exact |= found.exact();
-                match.matchedAlias = found.matchedAlias();
-                if (tide.tideState() != null) {
-                    match.laterRows.add(new LaterRow(lw, tide));
-                }
-            }
-        }
+        outOfScope |= scanLaterWindows(wanted, later, inScope);
         // An exact place match, by name or alias, always beats a named area, so a place is never hidden by one.
         boolean exactPlace = inScope.values().stream().anyMatch(m -> m.exact);
         List<AskSnapshot.Area> matchedAreas = exactPlace ? List.of() : matchingAreas(ctx.snapshot.areas(), wanted);
@@ -181,78 +151,182 @@ public final class LookUpPlaceTool {
         if (inScope.isEmpty()) {
             return new Attempt(null, outOfScope);
         }
+        return new Attempt(placeRowsResult(orderMatches(inScope), closestTo), outOfScope);
+    }
 
-        List<Map.Entry<Long, PlaceMatch>> ordered = inScope.entrySet().stream()
+    /** Adds the places the rated windows' slots match to {@code inScope}; true when one matched outside the scope. */
+    private boolean scanWindows(List<String> wanted, List<AskSnapshot.Window> windows,
+            Map<Long, PlaceMatch> inScope) {
+        boolean outOfScope = false;
+        for (AskSnapshot.Window w : windows) {
+            for (AskSnapshot.Region r : w.regions()) {
+                outOfScope |= scanRegion(wanted, w, r, inScope);
+            }
+        }
+        return outOfScope;
+    }
+
+    /** One region's slots: the matches go to {@code inScope} when the region is in scope; true when one did not. */
+    private boolean scanRegion(List<String> wanted, AskSnapshot.Window w, AskSnapshot.Region r,
+            Map<Long, PlaceMatch> inScope) {
+        boolean visible = ctx.scope.contains(r.name());
+        boolean outOfScope = false;
+        for (AskSnapshot.Slot slot : r.slots()) {
+            if (slot.locationId() == null || slot.name() == null) {
+                continue;
+            }
+            NameMatch found = matchPlace(slot.name(),
+                    ctx.snapshot.locationAliases().getOrDefault(slot.locationId(), List.of()), wanted);
+            if (found == null) {
+                continue;
+            }
+            if (!visible) {
+                outOfScope = true;
+                continue;
+            }
+            matchOf(inScope, slot.locationId(), slot.name(), found).rows.add(new PlaceRow(w, r, slot));
+        }
+        return outOfScope;
+    }
+
+    /** Adds the places the requested later windows' tides match to {@code inScope}; true when one is out of scope. */
+    private boolean scanLaterWindows(List<String> wanted, List<AskSnapshot.LaterWindow> later,
+            Map<Long, PlaceMatch> inScope) {
+        boolean outOfScope = false;
+        for (AskSnapshot.LaterWindow lw : later) {
+            for (AskSnapshot.LaterTide tide : lw.tides()) {
+                NameMatch found = matchPlace(tide.name(),
+                        ctx.snapshot.locationAliases().getOrDefault(tide.locationId(), List.of()), wanted);
+                if (found == null) {
+                    continue;
+                }
+                if (!ctx.scope.contains(tide.region())) {
+                    outOfScope = true;
+                    continue;
+                }
+                PlaceMatch match = matchOf(inScope, tide.locationId(), tide.name(), found);
+                if (tide.tideState() != null) {
+                    match.laterRows.add(new LaterRow(lw, tide));
+                }
+            }
+        }
+        return outOfScope;
+    }
+
+    /** The place's match, created on first sight, with this spelling's exactness and alias recorded on it. */
+    private static PlaceMatch matchOf(Map<Long, PlaceMatch> inScope, long locationId, String name, NameMatch found) {
+        PlaceMatch match = inScope.computeIfAbsent(locationId, id -> new PlaceMatch(name));
+        match.exact |= found.exact();
+        match.matchedAlias = found.matchedAlias();
+        return match;
+    }
+
+    /** The matched places, exact ones first, then by name and id. */
+    private static List<Map.Entry<Long, PlaceMatch>> orderMatches(Map<Long, PlaceMatch> inScope) {
+        return inScope.entrySet().stream()
                 .sorted(Comparator.<Map.Entry<Long, PlaceMatch>>comparingInt(e -> e.getValue().exact ? 0 : 1)
                         .thenComparing(e -> e.getValue().name, String.CASE_INSENSITIVE_ORDER)
                         .thenComparingLong(Map.Entry::getKey))
                 .toList();
-        // The exact match's rows first, then the others', each place's in window order; then the row cap.
-        List<PlaceInfo> all = new ArrayList<>();
-        List<PlaceStatus> statuses = new ArrayList<>();
-        List<AskSnapshot.Region> regions = new ArrayList<>();
+    }
+
+    /** The rows of the matched places, each a (place, window) with the lists the answer's caps and reasons read. */
+    private static final class Rows {
+        final List<PlaceInfo> all = new ArrayList<>();
+        final List<PlaceStatus> statuses = new ArrayList<>();
+        final List<AskSnapshot.Region> regions = new ArrayList<>();
+        boolean anyDetail;
+        int detailRows;
+    }
+
+    /** The answer for the matched places: the capped rows, the reasons, the notes and the later tides. */
+    private AskToolResult<LookUpPlaceResult> placeRowsResult(List<Map.Entry<Long, PlaceMatch>> ordered,
+            String closestTo) {
         // The forecast's reason goes only on the rows of the one place the answer is about: the first when it is
         // exact, or when it is the only place matched (ask-place-explain plan X5).
         boolean aboutOnePlace = ordered.getFirst().getValue().exact || ordered.size() == 1;
-        boolean anyDetail = false;
-        int detailRows = 0;
-        boolean firstPlace = true;
-        for (Map.Entry<Long, PlaceMatch> entry : ordered.stream().limit(MAX_PLACE_MATCHES).toList()) {
-            for (PlaceRow row : entry.getValue().rows) {
-                PlaceStatus status = classify(row.region(), row.slot());
-                PlaceDetail detail = null;
-                String nearestTide = null;
-                if (firstPlace && aboutOnePlace && detailRows < MAX_DETAIL_ROWS) {
-                    detail = detail(row.slot(), status);
-                    if (detail != null) {
-                        detailRows++;
-                        anyDetail = true;
-                    }
-                }
-                // The nearest high or low water goes only on a tide miss of the one place the answer is about: a
-                // match's fit sentence already carries it (ask-place-tide plan T-2).
-                if (firstPlace && aboutOnePlace && row.slot().coastal() && !row.slot().tideAligned()
-                        && row.slot().nearestTide() != null && !row.slot().nearestTide().isBlank()) {
-                    nearestTide = cap(row.slot().nearestTide(), NEAREST_TIDE_CAP);
-                    anyDetail = true;
-                }
-                all.add(placeInfo(entry.getKey(), row, status, entry.getValue().matchedAlias, detail, nearestTide));
-                statuses.add(status);
-                regions.add(row.region());
-            }
-            firstPlace = false;
-        }
+        // The exact match's rows first, then the others', each place's in window order; then the row cap.
+        Rows rows = collectRows(ordered, aboutOnePlace);
         // The first place's later tides, chronological, at most MAX_LATER_TIDE_ROWS; they are kept first, so the
         // rated rows are cut to leave room (ask-place-tide plan T2-9).
         List<LaterTideInfo> laterTides = aboutOnePlace ? laterTideInfos(ordered.getFirst().getValue()) : List.of();
-        int rowCap = anyDetail || !laterTides.isEmpty() ? MAX_PLACE_ROWS_WITH_DETAIL : MAX_PLACE_ROWS;
+        int rowCap = rows.anyDetail || !laterTides.isEmpty() ? MAX_PLACE_ROWS_WITH_DETAIL : MAX_PLACE_ROWS;
         rowCap -= laterTides.size();
-        Map<String, String> reasons = new LinkedHashMap<>();
-        for (int i = 0; i < Math.min(all.size(), rowCap); i++) {
-            String reason = statusReason(statuses.get(i), regions.get(i));
-            if (reason != null) {
-                reasons.putIfAbsent(statuses.get(i).name(), reason);
-            }
-        }
-        List<PlaceInfo> places = all.stream().limit(rowCap).toList();
-        String note = null;
-        int more = ordered.size() - MAX_PLACE_MATCHES;
-        if (more > 0) {
-            note = more + " more places match; use a longer name.";
-        }
-        if (all.size() > rowCap) {
-            note = joinNotes(note, "Showing " + rowCap + " of " + all.size()
-                    + " place-windows; pass windowIds to narrow.");
-        }
+        Map<String, String> reasons = statusReasons(rows, rowCap);
+        List<PlaceInfo> places = rows.all.stream().limit(rowCap).toList();
+        String note = rowNote(ordered.size(), rows.all.size(), rowCap);
         // Deliberately nothing recorded as evidence: a looked-up place is explained, never offered as a pick.
         // A later window becomes rated when its sunrise passes and the horizon shifts, so an answer built from a
         // later tide is never stored (ask-place-tide plan T2-10).
-        return new Attempt(ctx.finish(LOOK_UP, new LookUpPlaceResult(places, reasons.isEmpty() ? null : reasons, note,
+        return ctx.finish(LOOK_UP, new LookUpPlaceResult(places, reasons.isEmpty() ? null : reasons, note,
                 null, closestTo, null, laterTides.isEmpty() ? null : laterTides), () -> {
                     if (!laterTides.isEmpty()) {
                         ctx.uncacheable = true;
                     }
-                }), outOfScope);
+                });
+    }
+
+    /** The rows of the first {@code MAX_PLACE_MATCHES} places; detail and the nearest tide only on the first. */
+    private Rows collectRows(List<Map.Entry<Long, PlaceMatch>> ordered, boolean aboutOnePlace) {
+        Rows rows = new Rows();
+        boolean firstPlace = true;
+        for (Map.Entry<Long, PlaceMatch> entry : ordered.stream().limit(MAX_PLACE_MATCHES).toList()) {
+            for (PlaceRow row : entry.getValue().rows) {
+                addRow(rows, entry, row, firstPlace && aboutOnePlace);
+            }
+            firstPlace = false;
+        }
+        return rows;
+    }
+
+    /** One row, with the reason and the nearest tide when it is a row of the one place the answer is about. */
+    private void addRow(Rows rows, Map.Entry<Long, PlaceMatch> entry, PlaceRow row, boolean aboutThisPlace) {
+        PlaceStatus status = classify(row.region(), row.slot());
+        PlaceDetail detail = null;
+        String nearestTide = null;
+        if (aboutThisPlace && rows.detailRows < MAX_DETAIL_ROWS) {
+            detail = detail(row.slot(), status);
+            if (detail != null) {
+                rows.detailRows++;
+                rows.anyDetail = true;
+            }
+        }
+        // The nearest high or low water goes only on a tide miss of the one place the answer is about: a
+        // match's fit sentence already carries it (ask-place-tide plan T-2).
+        if (aboutThisPlace && row.slot().coastal() && !row.slot().tideAligned()
+                && row.slot().nearestTide() != null && !row.slot().nearestTide().isBlank()) {
+            nearestTide = cap(row.slot().nearestTide(), NEAREST_TIDE_CAP);
+            rows.anyDetail = true;
+        }
+        rows.all.add(placeInfo(entry.getKey(), row, status, entry.getValue().matchedAlias, detail, nearestTide));
+        rows.statuses.add(status);
+        rows.regions.add(row.region());
+    }
+
+    /** Each status's reason, once, over the rows that survive the cap. */
+    private static Map<String, String> statusReasons(Rows rows, int rowCap) {
+        Map<String, String> reasons = new LinkedHashMap<>();
+        for (int i = 0; i < Math.min(rows.all.size(), rowCap); i++) {
+            String reason = statusReason(rows.statuses.get(i), rows.regions.get(i));
+            if (reason != null) {
+                reasons.putIfAbsent(rows.statuses.get(i).name(), reason);
+            }
+        }
+        return reasons;
+    }
+
+    /** The note for places or rows left out by their caps, or null when nothing was. */
+    private static String rowNote(int placesMatched, int rowsFound, int rowCap) {
+        String note = null;
+        int more = placesMatched - MAX_PLACE_MATCHES;
+        if (more > 0) {
+            note = more + " more places match; use a longer name.";
+        }
+        if (rowsFound > rowCap) {
+            note = joinNotes(note, "Showing " + rowCap + " of " + rowsFound
+                    + " place-windows; pass windowIds to narrow.");
+        }
+        return note;
     }
 
     /** The later tide rows of a matched place: at most {@value AskTools#MAX_LATER_TIDE_ROWS}, in window order. */
@@ -292,7 +366,7 @@ public final class LookUpPlaceTool {
         List<AskSnapshot.LaterWindow> seenLater = later.isEmpty() ? List.of() : ctx.snapshot.laterWindows();
         Reach exact = placeSpellings.reach(wanted, seenLater);
         if (exact != Reach.NONE) {
-            return noPlace(exact == Reach.OUT_OF_SCOPE_ONLY ? PLACE_OUT_OF_SCOPE_NOTE : NO_SUCH_PLACE_NOTE);
+            return noPlace(reachNote(exact));
         }
         int allowed = PlaceNames.allowedEdits(String.join("", wanted).length());
         Map<String, Spelling> spellings = allowed == 0 ? Map.of()
@@ -306,20 +380,37 @@ public final class LookUpPlaceTool {
         List<Map.Entry<String, Spelling>> contenders = spellings.entrySet().stream()
                 .filter(e -> e.getValue().distance <= doubtUpTo).toList();
         if (contenders.size() == 1) {
-            List<String> corrected = List.of(contenders.getFirst().getKey().split(" "));
-            String closestTo = cap(given.strip().replace('"', '\'').replace("\\", ""), CLOSEST_TO_CAP);
-            Attempt again = attempt(corrected, windows, later, closestTo);
-            if (again.result() != null) {
-                return again.result();
-            }
-            // Found, but not in the windows asked about; a place found only out of scope is never confirmed.
-            Reach found = placeSpellings.reach(corrected, seenLater);
-            if (found == Reach.IN_SCOPE) {
-                return ctx.finish(LOOK_UP, new LookUpPlaceResult(List.of(), null, NO_SUCH_PLACE_NOTE, null, closestTo,
-                        null), () -> { });
-            }
-            return noPlace(found == Reach.OUT_OF_SCOPE_ONLY ? PLACE_OUT_OF_SCOPE_NOTE : NO_SUCH_PLACE_NOTE);
+            return lookUpCorrection(given, contenders.getFirst().getKey(), windows, later, seenLater);
         }
+        return suggestions(contenders);
+    }
+
+    /** The scope note for a place only out of scope, else the no-such-place note. */
+    private static String reachNote(Reach reach) {
+        return reach == Reach.OUT_OF_SCOPE_ONLY ? PLACE_OUT_OF_SCOPE_NOTE : NO_SUCH_PLACE_NOTE;
+    }
+
+    /** The one clear winner's words looked up again, saying what the reader's spelling was read as. */
+    private AskToolResult<LookUpPlaceResult> lookUpCorrection(String given, String correctedWords,
+            List<AskSnapshot.Window> windows, List<AskSnapshot.LaterWindow> later,
+            List<AskSnapshot.LaterWindow> seenLater) {
+        List<String> corrected = List.of(correctedWords.split(" "));
+        String closestTo = cap(given.strip().replace('"', '\'').replace("\\", ""), CLOSEST_TO_CAP);
+        Attempt again = attempt(corrected, windows, later, closestTo);
+        if (again.result() != null) {
+            return again.result();
+        }
+        // Found, but not in the windows asked about; a place found only out of scope is never confirmed.
+        Reach found = placeSpellings.reach(corrected, seenLater);
+        if (found == Reach.IN_SCOPE) {
+            return ctx.finish(LOOK_UP, new LookUpPlaceResult(List.of(), null, NO_SUCH_PLACE_NOTE, null, closestTo,
+                    null), () -> { });
+        }
+        return noPlace(reachNote(found));
+    }
+
+    /** A tie: the in-scope names the contenders carry, nearest first then alphabetical, with the tie note. */
+    private AskToolResult<LookUpPlaceResult> suggestions(List<Map.Entry<String, Spelling>> contenders) {
         Map<String, Integer> nearest = new HashMap<>();
         for (Map.Entry<String, Spelling> contender : contenders) {
             for (String place : contender.getValue().placeNames) {
