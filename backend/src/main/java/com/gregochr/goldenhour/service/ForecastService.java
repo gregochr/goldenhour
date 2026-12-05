@@ -120,8 +120,8 @@ public class ForecastService {
      * <p>If triage determines conditions are unsuitable, a canned entity (rating=1) is persisted
      * and the result is marked as triaged. Otherwise, the atmospheric data is returned ready for
      * Claude evaluation. Every call records the candidate's atmospheric readings to
-     * {@code slot_atmosphere} before the triage check runs — see the 8-argument
-     * overload's javadoc for why this is the one shared seam.
+     * {@code slot_atmosphere} before the triage check runs — see the {@link PrefetchedInputs}
+     * form's javadoc for why this is the one shared seam.
      *
      * @param location              the location entity
      * @param date                  the forecast date
@@ -135,7 +135,31 @@ public class ForecastService {
             LocalDate date, TargetType targetType, Set<TideType> tideTypes,
             EvaluationModel model, JobRunEntity jobRun) {
         return fetchWeatherAndTriage(location, date, targetType, tideTypes, model,
-                jobRun, null, null);
+                jobRun, PrefetchedInputs.NONE);
+    }
+
+    /**
+     * Loads one tide snapshot for a batch of candidates, to pass to
+     * {@code fetchWeatherAndTriage} in a {@link PrefetchedInputs} so their tide facts come from memory,
+     * not one read each.
+     *
+     * @param locations the candidates' locations (inland ones are skipped)
+     * @param dates     the candidates' dates
+     * @return the snapshot
+     */
+    public TideExtremeSnapshot tideSnapshotFor(java.util.Collection<LocationEntity> locations,
+            java.util.Collection<LocalDate> dates) {
+        return augmentor.tideSnapshotFor(locations, dates);
+    }
+
+    /**
+     * Whether the v2 inversion score is switched on ({@code photocast.inversion.v2.enabled}). The batch
+     * collector skips its valley profile prefetch when this is false.
+     *
+     * @return true when v2 drives the stored inversion score for sites with a valley floor
+     */
+    public boolean inversionV2Enabled() {
+        return augmentor.inversionV2Enabled();
     }
 
     /**
@@ -153,104 +177,23 @@ public class ForecastService {
      * failed-request reconstruction. Isolated in its own try/catch so a carrier write failure
      * never aborts the fetch/triage this method exists to perform.
      *
-     * @param location              the location entity
-     * @param date                  the target date
-     * @param targetType            SUNRISE or SUNSET
-     * @param tideTypes             tide preferences for the location
-     * @param model                 evaluation model to use
-     * @param jobRun                parent job run for metrics
-     * @param prefetchedWeather     pre-fetched weather data keyed by coord key, or null to fetch individually
-     * @param cloudCache            pre-fetched cloud point cache, or null to fetch individually
-     * @return the pre-evaluation result
-     */
-    public ForecastPreEvalResult fetchWeatherAndTriage(LocationEntity location,
-            LocalDate date, TargetType targetType, Set<TideType> tideTypes,
-            EvaluationModel model, JobRunEntity jobRun,
-            Map<String, WeatherExtractionResult> prefetchedWeather,
-            CloudPointCache cloudCache) {
-        return fetchWeatherAndTriage(location, date, targetType, tideTypes, model, jobRun,
-                prefetchedWeather, cloudCache, null);
-    }
-
-    /**
-     * Loads one tide snapshot for a batch of candidates, to pass to the nine-argument
-     * {@code fetchWeatherAndTriage} so their tide facts come from memory, not one read each.
-     *
-     * @param locations the candidates' locations (inland ones are skipped)
-     * @param dates     the candidates' dates
-     * @return the snapshot
-     */
-    public TideExtremeSnapshot tideSnapshotFor(java.util.Collection<LocationEntity> locations,
-            java.util.Collection<LocalDate> dates) {
-        return augmentor.tideSnapshotFor(locations, dates);
-    }
-
-    /**
-     * As the eight-argument form, reading tide extremes from a collection-scoped snapshot when
-     * one is given; {@code null} keeps the live per-candidate query, so other callers are unchanged.
-     *
-     * <p>WARNING: this form passes no inversion profile map, so an eligible location's v2 valley profile is
-     * fetched ON DEMAND (memoised per valley-floor request). Batch callers that have prefetched the run's
-     * profiles must call the ten-argument form with that map, or every slot pays for a fetch of its own.
-     *
      * @param location          the location entity
      * @param date              the target date
      * @param targetType        SUNRISE or SUNSET
      * @param tideTypes         tide preferences for the location
      * @param model             evaluation model to use
      * @param jobRun            parent job run for metrics
-     * @param prefetchedWeather pre-fetched weather keyed by coord key, or null
-     * @param cloudCache        pre-fetched cloud point cache, or null
-     * @param tideSnapshot      the collection's tide snapshot, or null
+     * @param prefetched        the collection-scoped prefetched inputs; {@link PrefetchedInputs#NONE} when no
+     *                          prefetch ran (see its javadoc for what each component's null means)
      * @return the pre-evaluation result
      */
     public ForecastPreEvalResult fetchWeatherAndTriage(LocationEntity location,
             LocalDate date, TargetType targetType, Set<TideType> tideTypes,
-            EvaluationModel model, JobRunEntity jobRun,
-            Map<String, WeatherExtractionResult> prefetchedWeather,
-            CloudPointCache cloudCache, TideExtremeSnapshot tideSnapshot) {
-        return fetchWeatherAndTriage(location, date, targetType, tideTypes, model, jobRun,
-                prefetchedWeather, cloudCache, tideSnapshot, null);
-    }
-
-    /**
-     * Whether the v2 inversion score is switched on ({@code photocast.inversion.v2.enabled}). The batch
-     * collector skips its valley profile prefetch when this is false.
-     *
-     * @return true when v2 drives the stored inversion score for sites with a valley floor
-     */
-    public boolean inversionV2Enabled() {
-        return augmentor.inversionV2Enabled();
-    }
-
-    /**
-     * As the nine-argument form, carrying the run's v2 inversion valley profiles (inversion-v2-plan Phase 1b).
-     *
-     * <p>{@code inversionProfiles} is keyed by LOCATION ID. {@code null} means "no prefetch ran" (the
-     * six-argument callers: JFDI, force-submit, retry), so an eligible location's profile is fetched on demand,
-     * memoised per valley-floor request. A map that lacks the location's id means "prefetched and none": the
-     * slot is scored without a profile and there is NO on-demand fallback, so a failed prefetch cannot turn
-     * into one request per slot. Either way the profile fetch sits in its own try/catch outside the weather
-     * fetch below: a profile failure never fails a slot and never leaves mist unscored.
-     *
-     * @param location          the location entity
-     * @param date              the target date
-     * @param targetType        SUNRISE or SUNSET
-     * @param tideTypes         tide preferences for the location
-     * @param model             evaluation model to use
-     * @param jobRun            parent job run for metrics
-     * @param prefetchedWeather pre-fetched weather keyed by coord key, or null
-     * @param cloudCache        pre-fetched cloud point cache, or null
-     * @param tideSnapshot      the collection's tide snapshot, or null
-     * @param inversionProfiles the run's profiles by location id, or null to fetch on demand
-     * @return the pre-evaluation result
-     */
-    public ForecastPreEvalResult fetchWeatherAndTriage(LocationEntity location,
-            LocalDate date, TargetType targetType, Set<TideType> tideTypes,
-            EvaluationModel model, JobRunEntity jobRun,
-            Map<String, WeatherExtractionResult> prefetchedWeather,
-            CloudPointCache cloudCache, TideExtremeSnapshot tideSnapshot,
-            Map<Long, InversionProfile> inversionProfiles) {
+            EvaluationModel model, JobRunEntity jobRun, PrefetchedInputs prefetched) {
+        Map<String, WeatherExtractionResult> prefetchedWeather = prefetched.weather();
+        CloudPointCache cloudCache = prefetched.cloudCache();
+        TideExtremeSnapshot tideSnapshot = prefetched.tideSnapshot();
+        Map<Long, InversionProfile> inversionProfiles = prefetched.inversionProfiles();
         String locationName = location.getName();
         double lat = location.getLat();
         double lon = location.getLon();

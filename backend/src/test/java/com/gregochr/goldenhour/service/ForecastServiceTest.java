@@ -278,7 +278,7 @@ class ForecastServiceTest {
 
         assertThatThrownBy(() -> forecastService.fetchWeatherAndTriage(
                 DURHAM_LOCATION, date, TargetType.SUNSET, Set.of(), EvaluationModel.SONNET, jobRun,
-                Map.of(), new CloudPointCache(Map.of())))
+                new PrefetchedInputs(Map.of(), new CloudPointCache(Map.of()), null, null)))
                 .isInstanceOf(WeatherDataFetchException.class);
 
         ArgumentCaptor<LocationTaskEvent> eventCaptor = ArgumentCaptor.forClass(LocationTaskEvent.class);
@@ -732,7 +732,7 @@ class ForecastServiceTest {
 
         forecastService.fetchWeatherAndTriage(
                 DURHAM_LOCATION, date, TargetType.SUNSET, Set.of(),
-                EvaluationModel.SONNET, null, prefetched, null);
+                EvaluationModel.SONNET, null, new PrefetchedInputs(prefetched, null, null, null));
 
         verify(openMeteoService).getAtmosphericDataFromCache(
                 eq(expectedRequest), eq(sunset), eq(prefetched));
@@ -755,7 +755,7 @@ class ForecastServiceTest {
 
         forecastService.fetchWeatherAndTriage(
                 DURHAM_LOCATION, date, TargetType.SUNSET, Set.of(),
-                EvaluationModel.SONNET, null, null, null);
+                EvaluationModel.SONNET, null, new PrefetchedInputs(null, null, null, null));
 
         verify(openMeteoService).getAtmosphericDataWithResponse(
                 any(ForecastRequest.class), any(), any());
@@ -776,7 +776,7 @@ class ForecastServiceTest {
 
         assertThatThrownBy(() -> forecastService.fetchWeatherAndTriage(
                 DURHAM_LOCATION, date, TargetType.SUNSET, Set.of(),
-                EvaluationModel.SONNET, null, prefetched, null))
+                EvaluationModel.SONNET, null, new PrefetchedInputs(prefetched, null, null, null)))
                 .isInstanceOf(WeatherDataFetchException.class)
                 .hasMessageContaining("Weather data fetch failed");
     }

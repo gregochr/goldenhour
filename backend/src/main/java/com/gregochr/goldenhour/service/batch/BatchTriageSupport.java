@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.ForecastService;
+import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.service.TideExtremeSnapshot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,7 +100,7 @@ final class BatchTriageSupport {
             Map<Long, InversionProfile> inversionProfiles) {
         return forecastService.fetchWeatherAndTriage(
                 candidate.location(), candidate.date(), candidate.targetType(),
-                candidate.location().getTideType(), model, null, prefetchedWeather, cloudCache,
-                tideSnapshot, inversionProfiles);
+                candidate.location().getTideType(), model, null,
+                new PrefetchedInputs(prefetchedWeather, cloudCache, tideSnapshot, inversionProfiles));
     }
 }

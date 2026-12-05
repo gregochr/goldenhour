@@ -73,7 +73,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -1042,8 +1041,10 @@ class ForecastTaskCollectorTest {
     private ForecastPreEvalResult triage(ForecastService service, Run run, EvaluationModel model,
             Map<Long, InversionProfile> profiles) {
         return service.fetchWeatherAndTriage(eq(run.loc()), eq(TODAY), eq(TargetType.SUNRISE),
-                eq(run.loc().getTideType()), eq(model), isNull(), eq(run.prefetched()), isNull(), isNull(),
-                same(profiles));
+                eq(run.loc().getTideType()), eq(model), isNull(),
+                argThat(p -> p != null && java.util.Objects.equals(p.weather(), run.prefetched())
+                        && p.cloudCache() == null && p.tideSnapshot() == null
+                        && p.inversionProfiles() == profiles));
     }
 
     private void verifyPrefetchOrder(Run run, Map<Long, InversionProfile> profiles, EvaluationModel model) {
