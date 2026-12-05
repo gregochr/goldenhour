@@ -79,13 +79,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/model/ForecastDtoMapper.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 2,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/model/SeaState.java": {
     "NPathComplexity": 1
   },
