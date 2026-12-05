@@ -118,6 +118,11 @@ describe('askHighlightOf', () => {
     expect([...askHighlightOf(mixed).entries()]).toEqual([['2026-01-01|SUNSET', 2]]);
   });
 
+  it('highlights nothing when no pick is selected, even beside a card with no rank', () => {
+    const unranked = { ...on, askActiveRank: undefined, pickCards: [{ windowKey: '2026-01-01|SUNSET' }] };
+    expect(askHighlightOf(unranked)).toBe(NO_HIGHLIGHT);
+  });
+
   it('highlights nothing when the selected rank joins to no card', () => {
     expect(askHighlightOf({ ...on, askActiveRank: 9 })).toBe(NO_HIGHLIGHT);
   });
