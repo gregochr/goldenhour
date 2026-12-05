@@ -105,11 +105,10 @@ describe('HeatCardBody', () => {
   it('draws the friendly clear line in the card\'s own event words', () => {
     const facts = { best: null, sky: null, clearLine: true, topics: [] };
     const { rerender } = render(<HeatCardBody card={card({ sunrise: false })} view={view({ facts })} anySky={false} />);
-    const evening = screen.getByTestId('wf-heat-clear-line').textContent;
+    expect(screen.getByTestId('wf-heat-clear-line').textContent).toBe('Not one for the camera, but a lovely clear evening.');
     expect(screen.getByTestId('wf-heat-clear-line')).toHaveAttribute('aria-hidden', 'true');
     rerender(<HeatCardBody card={card({ sunrise: true })} view={view({ facts })} anySky={false} />);
-    const morning = screen.getByTestId('wf-heat-clear-line').textContent;
-    expect(evening).not.toBe(morning);
+    expect(screen.getByTestId('wf-heat-clear-line').textContent).toBe('Not one for the camera, but a lovely clear morning.');
   });
 
   it('draws the pick legend for a pick, and none without one', () => {

@@ -7,7 +7,6 @@ vi.mock('../components/subregions/SubRegionActions.jsx', () => ({
 }));
 
 import HeatStripFoot from '../components/heatstrip/HeatStripFoot.jsx';
-import { picksNoteText } from '../utils/pickGeography.js';
 
 afterEach(cleanup);
 
@@ -35,10 +34,11 @@ describe('HeatStripFoot', () => {
   it('names both grounds and the note for a body shaped by the reader\'s picks', () => {
     const picks = { allowed: 2, total: 5 };
     render(<HeatStripFoot picks={picks} />);
-    expect(screen.getByTestId('wf-heat-key-outside').textContent).toContain('outside your sub-regions');
+    expect(screen.getByTestId('wf-heat-key-outside').textContent).toBe('outside your sub-regionsProWhat does this do?');
     expect(screen.getByTestId('wf-heat-key-outside').querySelector('.wf-lens-pro').textContent).toBe('Pro');
     expect(screen.getByTestId('wf-heat-key-picks').textContent).toBe('your sub-regions');
-    expect(screen.getByTestId('wf-heat-picks-note').textContent).toBe(picksNoteText(picks));
+    expect(screen.getByTestId('wf-heat-picks-note').textContent)
+      .toBe('Colour shows the 2 places in your sub-regions. Pro rates all 5.');
     expect(screen.queryByTestId('wf-heat-picks-action')).toBeNull();
   });
 
@@ -48,7 +48,7 @@ describe('HeatStripFoot', () => {
     expect(screen.queryByTestId('wf-heat-key-picks')).toBeNull();
     expect(screen.getByTestId('wf-heat-key-outside')).toBeInTheDocument();
     expect(screen.getByTestId('wf-heat-picks-action')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-heat-picks-note').textContent).toBe(picksNoteText(picks));
+    expect(screen.getByTestId('wf-heat-picks-note').textContent).toBe('Choose your sub-regions in Settings to see ratings.');
   });
 
   it('draws the door above the picks group when a reader is both locked and shaped', () => {

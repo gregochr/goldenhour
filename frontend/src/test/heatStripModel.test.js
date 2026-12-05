@@ -48,8 +48,7 @@ describe('thumbAspect: the frame clamps, which are the strip\'s and not the kern
   it('passes a frame already inside the band through unchanged', () => {
     const inside = bbox([{ lat: 54.0, lng: -2.0 }, { lat: 55.0, lng: -0.2 }]);
     expect(thumbAspect(inside)).toBe(aspect(inside));
-    expect(aspect(inside)).toBeGreaterThan(THUMB_ASPECT_MIN);
-    expect(aspect(inside)).toBeLessThan(THUMB_ASPECT_MAX);
+    expect(thumbAspect(inside)).toBe(0.9697555802022283);
   });
 
   it('clamps a very wide frame up to the floor', () => {
@@ -279,7 +278,9 @@ describe('watchedPlacement', () => {
     buildWatchedLanes.mockReturnValue([watchedLane({ date: 'd1' })]);
     const result = watchedPlacement(inputs({ glanceLanes: [topic('t1', 'run', ['d2'])] }));
     expect(result.decorations).toEqual(new Map());
-    expect(result.added).toHaveLength(1);
+    expect(result.added).toEqual([{
+      ...watchedLane({ date: 'd1' }), startCol: 1, endCol: 1, row: 1, dates: ['d1'], tappable: true,
+    }]);
   });
 });
 
