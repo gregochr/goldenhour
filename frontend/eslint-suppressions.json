@@ -1301,20 +1301,8 @@
     }
   },
   "src/utils/heatField.js": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
     "max-params": {
-      "count": 7
-    },
-    "max-statements": {
-      "count": 3
+      "count": 4
     }
   },
   "src/utils/heatSpots.js": {
