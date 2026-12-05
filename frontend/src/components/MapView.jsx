@@ -48,7 +48,8 @@ import {
   bigSeasChipItems, dropProtectedBigSeasChips, NO_BIG_SEAS_CHIPS,
 } from '../utils/bigSeasChips.js';
 import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
-import AskPlaceDoors from './map/AskPlaceDoors.jsx';
+import MapStatusAndDoors from './map/MapStatusAndDoors.jsx';
+import MapLensNote from './map/MapLensNote.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import usePlaceBesideAsk from '../hooks/usePlaceBesideAsk.js';
@@ -426,7 +427,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // (the effect beside `topicChips`). It is the chips' own state: it never touches the star floor,
   // `showStandDown` or any persisted filter.
   const [selectedTopic, setSelectedTopic] = useState(null);
-  // What the tab's status region says about the last toggle — see `statusLine`.
+  // What the tab's status region says about the last toggle — see `components/map/MapStatusAndDoors.jsx`.
   const [topicAnnounce, setTopicAnnounce] = useState('');
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
@@ -3713,7 +3714,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const clearTidePulse = useCallback(() => setTidePulse(false), []);
   /**
    * The Layers Tide segment's own save-failure announcement (map-mobile-sheet-plan.md §3 M5 task
-   * 4) — folded into the tab's ONE status region (`statusLine`, below), never a second live region.
+   * 4) — folded into the tab's ONE status region (`components/map/MapStatusAndDoors.jsx`), never a second live region.
    * `saveTideMode` itself already reverts `mapTideMode` to the hook's last-persisted baseline on a
    * failure (`useReaderSettings.js`'s own doc), so this state carries only the WORDS a screen
    * reader needs, cleared the instant a later press succeeds or is itself in flight.
@@ -4778,47 +4779,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     unscoredLineText = (standGround.entry.unrated?.length ?? 0) > 0
       ? STOOD_DOWN_SOME_UNRATED_LINE : STOOD_DOWN_UNSCORED_LINE;
   }
-
-  /**
-   * What the tab's status region says: {@code NIGHT_RETRY_LINE} whenever the tab is SHOWING it — in
-   * the callout (a selected place with no rating, on a night whose own request has failed) or in
-   * Heat view's key slot ({@code unscoredLineText}) — and nothing otherwise (review C1).
-   *
-   * <p>⚠️ <b>It also carries ONE hot-topic sentence at a time</b> (hot-topics-by-day M1: a chip toggled,
-   * cleared by Escape, or ended by a window the topic is not on), and that sentence is ONE-SHOT:
-   * {@code topicAnnounce} is cleared when the window row changes, when the pane is hidden, when the
-   * retry line takes the region, and after {@code TOPIC_ANNOUNCE_MS}. A region that kept the text
-   * re-spoke it on every pane re-show, foreign-modal close and retry-line drop. The retry line, a
-   * failure the reader must hear, outranks it. Silenced by {@code paneVisible} like the rest.
-   *
-   * <p>⚠️ <b>Owned here, not by the callout</b> (Codex, #848). A live region announces a CHANGE, and
-   * only one it was already in the tree for. The callout mounts when a place is selected, so in the
-   * commonest order — the night fails, then the reader picks a place — a region inside the callout
-   * arrived already holding the sentence, and said nothing. Mounted with the tab, this one is there
-   * before either, and the pick is the change it announces. Silent for everything else: "Loading…",
-   * "Not scored yet" and the stars are on screen to be read, and announcing them would chatter on
-   * every step through the windows.
-   *
-   * <p>⚠️ <b>And only while the pane is on screen</b> ({@code paneVisible} — Codex, #848, again). The
-   * shell keeps this map mounted under a `hidden` tab panel, and it goes on retrying there, so a
-   * failure while the reader was on another tab filled the region outside the accessibility tree;
-   * coming back only removes `hidden`, and a region revealed already full announces nothing. Empty
-   * while hidden, it fills on the return — a change, announced — and a failure on another tab is
-   * not read out on that tab. {@code paneVisible} is the pane's answer, and it covers more than the
-   * panel: the document's visibility (a background browser tab — Codex's post-merge review of #848),
-   * the window's focus (another app in front, since through both the panel keeps its box and the
-   * screen reader is presenting something else), and a foreign dialog over the pane (the four-day
-   * sheet opened as a peek, or settings — neither leaves this tab or is `inert` behind, O-20).
-   * `WindowFirstMapPane.jsx`'s own doc on `paneVisible` has the detail; this file only consumes the
-   * one boolean. ⚠️ Not this file's {@code paneIsOffScreen}, which asks only whether the pane's
-   * panel is laid out, for focus and Escape handling.
-   */
-  const statusLine = tideModeSaveFailed
-    ? 'Could not save tide mode — kept the last saved choice.'
-    : (paneVisible && ratingRetrying && (
-      unscoredLineShown
-      || (selectedLoc != null && activeMapEvent != null && getRatingForLocation(selectedLoc) == null)
-    ) ? NIGHT_RETRY_LINE : (paneVisible ? topicAnnounce : ''));
 
   /**
    * "No forecast to show." — the Map tab's own empty state, in the Plan screen's exact words
@@ -6050,33 +6010,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           §4 #3 of the doors plan forbids, so it is stated here, live (recomputed from the state in force), with the
           one control that lifts exactly what the door applied. Above the map frame and outside the Leaflet container,
           so nothing is drawn over a field. Door-sourced only. */}
-      {planDoor && (doorLensClauses.length > 0 || doorCarryClauses.length > 0) && (
-        <div data-testid="map-lens-note" className="wf-map-lens-note font-mono">
-          <span>
-            {doorCarryClauses.length > 0
-              ? `Carrying ${[...doorCarryClauses, ...doorLensClauses].join(' · ')}`
-              : doorLensClauses.join(' · ').replace(/^./, (first) => first.toUpperCase())}
-          </span>
-          <button
-            type="button"
-            data-testid="map-lens-note-clear"
-            className="wf-map-lens-note-clear"
-            onClick={() => {
-              // ONE control, five resets in the retired breadcrumb's order (the sixth, the origin, has its own ⌂ in
-              // the header): the rating floor, the reach tier, the scope, then the door's temporary lenses.
-              filters.resetMinStars();
-              setDriveTimeFilter(0);
-              resetToMyArea();
-              clearDoorLens();
-              // The note unmounts under the press: focus goes to the view's title, never to <body>.
-              if (mapScreen?.focusTitle) mapScreen.focusTitle();
-              else mapPaneRef.current?.focus({ preventScroll: true });
-            }}
-          >
-            Clear
-          </button>
-        </div>
-      )}
+      <MapLensNote
+        planDoor={planDoor}
+        lensClauses={doorLensClauses}
+        carryClauses={doorCarryClauses}
+        onClear={() => {
+          // ONE control, five resets in the retired breadcrumb's order (the sixth, the origin, has its own ⌂ in
+          // the header): the rating floor, the reach tier, the scope, then the door's temporary lenses.
+          filters.resetMinStars();
+          setDriveTimeFilter(0);
+          resetToMyArea();
+          clearDoorLens();
+          // The note unmounts under the press: focus goes to the view's title, never to <body>.
+          if (mapScreen?.focusTitle) mapScreen.focusTitle();
+          else mapPaneRef.current?.focus({ preventScroll: true });
+        }}
+      />
 
       {/* Map.
           It is `flex:1; min-height:0` rather than a pixel height (map-tab-v2-plan.md §3 P7): the
@@ -6263,17 +6212,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           />
         </MapContainer>
 
-        {/* The tab's one status region — see `statusLine`. ALWAYS mounted with the tab and
-            empty unless the failure line is on screen, so the change that puts it there is
-            announced, whichever surface shows it and whenever the place is picked. */}
-        <span className="sr-only" role="status" data-testid="map-status">{statusLine}</span>
-        {/* The doors the shell and Ask's dock reach this map by (K5); draws nothing. */}
-        <AskPlaceDoors
-          pickOn={dockPickOn}
-          backOn={stackNode != null}
-          placeOpen={placeWouldStack}
-          onPick={(rank, options) => handleSelectAskPick(rank, options ?? undefined)}
-          onBack={backToAsk}
+        {/* The status region and the Ask doors: `components/map/MapStatusAndDoors.jsx`. */}
+        <MapStatusAndDoors
+          status={{
+            tideModeSaveFailed, paneVisible, ratingRetrying, unscoredLineShown, selectedLoc, activeMapEvent,
+            getRatingForLocation, topicAnnounce,
+          }}
+          doors={{
+            pickOn: dockPickOn,
+            backOn: stackNode != null,
+            placeOpen: placeWouldStack,
+            onPick: handleSelectAskPick,
+            onBack: backToAsk,
+          }}
         />
         {/* ── Full-frame map chrome (map-tab-v2-plan.md §3 P7/P10/P11) ──
             Every corner is claimed exactly once, per the plan's z-ladder (index.css): chrome
@@ -6656,7 +6607,7 @@ MapView.propTypes = {
    * pane's `useSyncExternalStore` on `visibilitychange`, `focus` and `blur` — or while a dialog
    * foreign to the pane is open over it (the four-day sheet peek, settings), read the same way
    * against the pane's own wrapper via `utils/mapForeignModal.js`'s `foreignModalOver`. Gates the
-   * status region (`statusLine`), so a failure while the reader is elsewhere — including behind a
+   * status region (`components/map/MapStatusAndDoors.jsx`), so a failure while the reader is elsewhere — including behind a
    * dialog they are looking at instead — is announced when they come back rather than to nobody.
    */
   paneVisible: PropTypes.bool,
