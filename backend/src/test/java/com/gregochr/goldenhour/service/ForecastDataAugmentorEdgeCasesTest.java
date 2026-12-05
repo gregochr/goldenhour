@@ -161,7 +161,8 @@ class ForecastDataAugmentorEdgeCasesTest {
                 .thenReturn(approach);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(
-                base, 54.77, -1.58, 270, EVENT_TIME, now, null, empty);
+                base, new ForecastDataAugmentor.SolarPoint(54.77, -1.58, 270, EVENT_TIME),
+                now, null, empty);
 
         assertThat(result.cloudApproach()).isSameAs(approach);
     }
@@ -176,7 +177,8 @@ class ForecastDataAugmentorEdgeCasesTest {
                 null, null, null, null, null, null);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(
-                base, 54.77, -1.58, 270, EVENT_TIME, LocalDateTime.of(2026, 6, 21, 12, 0), null, null);
+                base, new ForecastDataAugmentor.SolarPoint(54.77, -1.58, 270, EVENT_TIME),
+                LocalDateTime.of(2026, 6, 21, 12, 0), null, null);
 
         assertThat(result).isSameAs(base);
         verifyNoInteractions(openMeteoService);
