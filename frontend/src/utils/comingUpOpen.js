@@ -1,46 +1,37 @@
 /**
- * Which Coming up entries start open, and the session memory of the reader's own open and close presses
- * (collapse-and-topic-pips-plan.md §5).
+ * Which Further ahead rows start open, and the session memory of the reader's own open and close presses
+ * (strip-back-plan.md, SB3; it began as collapse-and-topic-pips-plan.md §5).
  *
- * <p>Presentation only: the default reads two served facts of an entry view ({@code inNext4Days},
- * {@code startDate}) against the reader's UK civil today. A press is remembered per entry id for the
- * session ({@code sessionStorage}, try/catch: storage can be unavailable, and then the in-memory state
- * still holds the choice) and overrides the default.
+ * <p>Presentation only. Every row starts closed except the ones the reader watches, which start open (the 30-day rule
+ * that opened everything near is gone). A press is remembered per entry id for the session
+ * ({@code sessionStorage}, try/catch: storage can be unavailable, and then the in-memory state still holds the choice)
+ * and overrides the default.
  */
-import { shiftDateStr } from './mapDates.js';
-
-/** An entry that starts within this many days of today starts open. */
-export const OPEN_WITHIN_DAYS = 30;
 
 /** The session key holding {@code {entryId: boolean}}, the reader's own open or close presses. */
 export const COMING_UP_OPEN_KEY = 'comingUpEntryOpen';
 
 /**
- * Whether an entry starts open when the reader has not pressed it: tagged "In next 4 days", or starting
- * within {@link OPEN_WITHIN_DAYS} days of {@code todayStr} (a run already under way counts: it started
- * earlier). Later entries start closed.
+ * Whether a row starts open when the reader has not pressed it: only a watched one.
  *
- * @param {{inNext4Days: ?boolean, startDate: ?string}} view an entry view ({@code buildEntryView})
- * @param {string} todayStr the reader's UK civil today, {@code YYYY-MM-DD}
- * @returns {boolean} true when the entry starts open
+ * @param {boolean} watched whether the reader watches the entry
+ * @returns {boolean} true when the row starts open
  */
-export function defaultEntryOpen(view, todayStr) {
-  if (view.inNext4Days) return true;
-  if (!view.startDate || !todayStr) return true;
-  return view.startDate <= shiftDateStr(todayStr, OPEN_WITHIN_DAYS);
+export function defaultEntryOpen(watched) {
+  return watched === true;
 }
 
 /**
- * Whether an entry is open: the reader's press if there is one, else the default.
+ * Whether a row is open: the reader's press if there is one, else the default.
  *
- * @param {{id: string, inNext4Days: ?boolean, startDate: ?string}} view an entry view
+ * @param {{id: string}} view an entry view
  * @param {Object<string, boolean>} overrides the reader's presses, by entry id
- * @param {string} todayStr the reader's UK civil today
- * @returns {boolean} true when the entry is open
+ * @param {boolean} watched whether the reader watches the entry
+ * @returns {boolean} true when the row is open
  */
-export function isEntryOpen(view, overrides, todayStr) {
+export function isEntryOpen(view, overrides, watched) {
   const pressed = overrides?.[view.id];
-  return typeof pressed === 'boolean' ? pressed : defaultEntryOpen(view, todayStr);
+  return typeof pressed === 'boolean' ? pressed : defaultEntryOpen(watched);
 }
 
 /** The reader's stored presses, or an empty object when there are none or storage is unavailable. */

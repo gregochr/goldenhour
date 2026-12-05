@@ -1,5 +1,7 @@
 # Plan tab — the Spread row: pool label and visible counts (2026-10-15)
 
+> **Superseded 2026-12-02, `strip-back-plan.md` SB1:** the Spread row (label, qualifier, histogram, unrated bar, counts and the `N/M rated` note) is deleted from the Plan card, with plan-matrix A27's `spreadRowState` half and A28. `buildSpread` / `hasSpreadSample` stay for the Map's `· N rated`. This document is history.
+
 **Source**: the design bundle vendored at `docs/design/spread-row/` — `README.md` (the spec),
 `CLAUDE_CODE_PROMPT.md` (the designer's working order), `Plan Tide Summary.html` + `plan-tide-v6.js`
 (the prototype), three screenshots. `docs/design/spread-row/VENDORING.md` records what was copied

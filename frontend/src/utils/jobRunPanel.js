@@ -23,7 +23,8 @@ export const MAX_DIAGNOSED_ROWS = 25;
  *
  * <ul>
  *   <li>An error type, when the row has one, follows the service. It already carries the status
- *       ({@code anthropic_401}), so the status is not printed a second time.
+ *       ({@code anthropic_401}, or {@code anthropic_400_<code>} when the API named an error code), so the
+ *       status is not printed a second time.
  *   <li>Otherwise a status follows the service, but NOT for a Claude row. Every Claude call logged before the real
  *       status was recorded carries a placeholder 500 with no error type; showing that bare status would read last
  *       week's rejected key as an Anthropic server error. For those rows the heading is the service alone. A weather

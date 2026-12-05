@@ -51,8 +51,8 @@ import { foreignModalOverPaneOf } from '../utils/mapForeignModal.js';
  *
  * <p>⚠️ <b>This selector is NOT how the rest of the map finds its own frame</b>, and an earlier
  * draft of this comment claimed it was. `MapLabels.jsx` reaches the frame through
- * Leaflet — `map.getContainer().parentElement` — and their `OBSTACLE_SELECTOR` lists *chrome*
- * test-ids, never `map-container`. That route is unavailable here: these panels hold no map
+ * Leaflet — `map.getContainer().parentElement` — and their `obstacleSelector()` (`utils/mapLabelPlacement.js`)
+ * lists *chrome* test-ids, never `map-container`. That route is unavailable here: these panels hold no map
  * instance, and threading one through six components to answer "was this press on the map" would
  * be worse. So the test-id is a deliberate second handle on the same node, not an existing idiom.
  *

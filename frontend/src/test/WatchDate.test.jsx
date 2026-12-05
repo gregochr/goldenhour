@@ -25,7 +25,6 @@ const served = (over = {}) => ({
   family: 'coastal',
   kind: 'ALMANAC',
   title: 'King tide',
-  kindTag: 'Almanac',
   startDate: '2026-12-03',
   endDate: '2026-12-07',
   action: { label: 'Show coastal spots', kind: 'coastal-spots', date: '2026-12-03' },
@@ -89,8 +88,8 @@ describe('Watch this date, the toggle in an entry', () => {
     fireEvent.click(door);
     const panel = screen.getByTestId('coming-up-watch-upsell-panel');
     expect(panel).toHaveTextContent('Watch a date');
-    expect(panel).toHaveTextContent(/moves to the top of Further ahead/);
-    expect(panel).not.toHaveTextContent(/joins Your places/);
+    expect(panel).toHaveTextContent(/Its row in Further ahead is marked/);
+    expect(panel).not.toHaveTextContent(/joins Your places|top of Further ahead/);
     expect(panel.querySelector('a')).toBeNull();
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.queryByTestId('coming-up-watch-upsell-panel')).toBeNull();
@@ -157,19 +156,20 @@ describe('Watch this date, in the entry', () => {
     options,
   ));
 
-  it('⚠️ is a sibling of the card and of the Open / Close button, never inside either', () => {
+  it('⚠️ sits in the opened panel, a sibling of the row button, never inside it', () => {
     renderEntry();
     const watch = screen.getByTestId('coming-up-watch-toggle');
-    expect(screen.getByTestId('coming-up-card').contains(watch)).toBe(false);
-    expect(screen.getByTestId('coming-up-toggle').contains(watch)).toBe(false);
+    expect(screen.getByTestId('coming-up-row').contains(watch)).toBe(false);
+    expect(screen.getByTestId('coming-up-panel').contains(watch)).toBe(true);
     expect(watch.closest('[data-testid="coming-up-entry"]')).toBe(screen.getByTestId('coming-up-entry'));
-    // A button inside a button would be invalid: the card here is itself a button when it has one action.
-    expect(watch.closest('button[data-testid="coming-up-card"]')).toBeNull();
+    // A button inside a button would be invalid: the row is itself the entry's button.
+    expect(watch.closest('button[data-testid="coming-up-row"]')).toBeNull();
   });
 
-  it('a closed entry has none', () => {
+  it('a closed entry has none, and its panel is empty', () => {
     renderEntry({ open: false });
     expect(screen.queryByTestId('coming-up-watch')).toBeNull();
+    expect(screen.getByTestId('coming-up-panel')).toBeEmptyDOMElement();
   });
 });
 
@@ -196,7 +196,7 @@ describe('the watch in the provider', () => {
     expect(spy.current.isDateWatched('king-tide:2026-12-03')).toBe(true);
     expect(spy.current.dates).toEqual([{ key: 'king-tide:2026-12-03', createdAt: 't' }]);
     expect(spy.current.locationIds.size).toBe(0);
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide · 3 Dec. It's at the top of Further ahead.");
+    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide · 3 Dec. Its row is marked in Further ahead.");
   });
 
   it('⚠️ the toast says where the date went, from the strip\'s own answer taken at press time', async () => {
@@ -221,7 +221,7 @@ describe('the watch in the provider', () => {
       places: [], areas: [], locationIds: [], dates: [{ key: 'king-tide:2026-12-03', createdAt: 't' }],
     });
     await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide · 3 Dec'); });
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide · 3 Dec. It's at the top of Further ahead.");
+    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide · 3 Dec. Its row is marked in Further ahead.");
     // An un-register of a stale resolver never removes a newer one.
     const newer = spy.current.registerWatchHome(() => ({ dow: 'Sat' }));
     unregister();

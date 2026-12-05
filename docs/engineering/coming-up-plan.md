@@ -605,6 +605,9 @@ JaCoCo bites small new records at 80%/class — cover null branches with real as
 
 ## 6 · P3a — chronology structure (frontend)
 
+> **Amended 2026-12-02, `strip-back-plan.md` SB3 (owner: "strip it right back").** Everything below that describes the entry as a date-rail box beside a card, the Open / Close button, `Open all`, the sparkline, the range bars and AVG axis, the `top N%` pills, the `threshold` line and the `aside` is history. An entry is now a **one-line row that is itself the button**; it opens to `in N days` and one or two sentences, one facts line (led by `+x m vs avg` from `tide.delta`), the coincidence lines, the day strip with its peak and one caption, the action door and Watch this date. There is no Watching group; the filters sit in the sticky bar without counts and a 0-count chip is hidden. The payload lost `threshold`, `aside`, `rangeAverageMetres` and `ComingUpDayRange.rangePercentile` (nothing read them); `reference/plan-tab.md` ("Further ahead — one-line rows") is the current description.
+
+
 Recreate design §4/§5 against the P2 payload. The design of record is
 `docs/design/coming-up/Coming Up.html` — load it in a browser next to the app.
 
@@ -623,6 +626,13 @@ Recreate design §4/§5 against the P2 payload. The design of record is
   delete it rather than ship both. Keep "fixed in advance", NOT the design's "fixed by orbital
   mechanics" (§11.14 — two sources compute nothing orbital, per the file's own recorded warning).
 - **Legend** (`fixed` / `still firming`) rendered unconditionally in the list head.
+> **Retired 2026-12-02 (FT1, owner):** the per-card kind tag, the `fixed` / `could still move` legend and the footer
+> paragraph are gone from Further ahead. Every entry was served `kindTag = "Almanac"` (warnings: "Met Office warning"),
+> so the tag distinguished nothing; the legend explained a distinction the list barely shows; the footer restated the
+> subtitle. Owner: "Users are probably only interested in the dates. The word almanac is weird in my book." `kindTag`
+> left the wire (`ComingUpEntry`), with no database object behind it. `kind` (solid vs dashed rule) and
+> `counts.fixed`/`counts.forecast` (the All chip's total) stay. This week's solid/dashed lanes and their `?` are unchanged.
+
 - **Filter chips** with served counts (`counts.byFamily`; mapping per D6 — Sun & moon covers
   eclipse, Air & dust covers air+dust); counts describe the unfiltered set and never change on
   filter; the All-equals-sum test from D6.
@@ -1222,7 +1232,7 @@ commit.** Phase annotations mark when each field first ships; everything is user
       "detail": "…",                     // P1 passthrough; P3a may stop rendering it where richer fields exist
       "meta": { },                       // P1 passthrough; keys drain into typed fields during P2 (tide runs: the sunriseHw…/sunsetHw… keys + eventWaterPartial are written by TideAlmanacSource and stripped here once tideFacts has read them; alignment/alignmentDate/noAlignment no longer exist, §11 #29)
       "regions": ["…"],                  // P1 passthrough; @JsonInclude(NON_EMPTY) — absent when empty, as today
-      "kindTag": "Almanac",              // P2 — CARD display tag: "Almanac" | "Forecast · peak". NOT the strip's cadence vocabulary
+      // "kindTag" (P2 card display tag) — RETIRED 2026-12-02 (FT1, see §6); no longer served
       "superlative": "biggest until November",  // P2, nullable, computed falsifiable-proof
       "metric": "~20/hr",                // P2, nullable — headline metric string
       "prose": "…",                      // P2, feature cards only ("say the definition once")
@@ -1231,7 +1241,7 @@ commit.** Phase annotations mark when each field first ships; everything is user
                         { "text": "Sat 12 Sept", "tone": "strong" },
                         { "text": " · 47m before sunrise", "tone": "accent" } ] }
       ],                                 // tone: base | strong | accent (accent = design's <em>, topic colour)
-      "threshold": "…",                  // P2 — required on any promoted-in-strip entry incl. tide runs; else null
+      "threshold": "…",                  // REMOVED 2026-12-02 (SB3). Was: P2 — required on any promoted-in-strip entry incl. tide runs; else null
       "scoreNote": "Annual, so rarity alone carries it over the top contour.",  // P2, nullable — since-line + card read it
       "action": { "label": "Show coastal spots for 12 Sept →", "kind": "coastal-spots", "date": "2026-09-12" },
                                          // P2 — exactly one; kind: plan | coastal-spots | dark-sky-spots
@@ -1278,7 +1288,7 @@ commit.** Phase annotations mark when each field first ships; everything is user
                                          // startDate/endDate do not include it. `shoulderDates` (the comma-
                                          // separated ISO meta key that feeds this) is BUILD-TIME ONLY: dropped
                                          // by `ComingUpAssembler.enrichTide`, never served
-      ,"rangeAverageMetres": 3.4       // R1 (tide-range-rank-plan.md), tide-run entries with dayRanges AND >= 300
+      ,"rangeAverageMetres": 3.4       // REMOVED 2026-12-02 (SB3; nothing read it; tide.delta keeps the average). Was: R1 (tide-range-rank-plan.md), tide-run entries with dayRanges AND >= 300
                                          // derivable days in the past year only; mean daily range, 1 dp. Each
                                          // dayRanges element then also carries rangePercentile (1-100, "top N%")
     }

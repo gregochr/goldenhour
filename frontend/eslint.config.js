@@ -34,6 +34,16 @@ export default [
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'warn',
       'no-unused-vars': 'warn',
+      // Size and complexity. These are `error`, not `warn`, because ESLint's bulk suppressions only count
+      // severity-2 messages: at `warn` every entry in eslint-suppressions.json would read as unused and fail lint.
+      // The existing debt is the baseline in eslint-suppressions.json (see eslint-suppressions.README.md): a new
+      // violation fails lint, and a cleanup must prune the file.
+      complexity: ['error', 15],
+      'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
+      'max-statements': ['error', 40],
+      'max-depth': ['error', 4],
+      'max-params': ['error', 5],
     },
   },
   {
@@ -64,6 +74,10 @@ export default [
     },
     rules: {
       'react/prop-types': 'off',
+      // A describe block is one long function by design; complexity, max-depth and max-params stay on.
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'max-statements': 'off',
     },
   },
 ];

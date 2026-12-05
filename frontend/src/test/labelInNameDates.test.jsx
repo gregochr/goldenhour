@@ -24,7 +24,6 @@ const run = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots for 30 Oct →', kind: 'coastal-spots', date: '2026-10-30' },
   ...over,
@@ -41,6 +40,7 @@ const chipsFor = (entry, today = TODAY, forecastDates = null) => {
   render(
     <WindowComingUpEntry
       entry={buildEntryView(entry, today, null, forecastDates)}
+      open
       onGoToPlan={vi.fn()}
       onShowOnMap={vi.fn()}
     />,

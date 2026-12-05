@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  compareWarnings, joinWords, levelWord, orderWarnings, staleLine, typeWords,
+  compareWarnings, instantMs, joinWords, levelWord, orderWarnings, regionChipText, staleLine, typeWords,
   validityCompact, warningLabel, warningName, warningsForPlaceAt, warningsForWindow, WARNING_LEVELS,
 } from '../utils/warnings.js';
 import { warning } from './warningsFixture.js';
@@ -213,5 +213,118 @@ describe('warnings utils', () => {
       expect(validityCompact({ validFrom: null, validTo: '2026-08-14T13:00:00Z' })).toBeNull();
       expect(validityCompact({ validFrom: '2026-08-14T13:00:00Z', validTo: 'garbage' })).toBeNull();
     });
+  });
+});
+
+describe('regionChipText (the region label chip, plan 17.4 item 3)', () => {
+  it('prints the level word and every type, never folding them into "+N"', () => {
+    expect(regionChipText(warning({ level: 'YELLOW', weatherTypes: ['RAIN'] }))).toBe('Yellow rain');
+    expect(regionChipText(warning({ level: 'AMBER', weatherTypes: ['WIND', 'RAIN', 'EXTREME_HEAT'] })))
+      .toBe('Amber wind, rain, extreme heat');
+  });
+
+  it('says "warning" when there is no type, and prints nothing without a level', () => {
+    expect(regionChipText(warning({ level: 'RED', weatherTypes: [] }))).toBe('Red warning');
+    expect(regionChipText(warning({ level: '' }))).toBeNull();
+    expect(regionChipText(null)).toBeNull();
+  });
+
+  it('keeps an unknown level in the words the server sent', () => {
+    expect(regionChipText(warning({ level: 'PURPLE', weatherTypes: ['FOG'] }))).toBe('Purple fog');
+  });
+});
+
+describe('warnings utils: served text and the style guide\'s order, at their edges', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('prints no level word for a blank level, and trims an unknown one before sentence-casing it', () => {
+    expect(levelWord('   ')).toBeNull();
+    expect(levelWord('  PURPLE_ISH  ')).toBe('Purple ish');
+  });
+
+  it('drops blank types and reads a run of separators as one space', () => {
+    expect(typeWords(['   ', 'wind'])).toEqual(['wind']);
+    expect(typeWords(['  rain '])).toEqual(['rain']);
+    expect(typeWords(['EXTREME__HEAT', 'thunder--storm_-rain'])).toEqual(['extreme heat', 'thunder storm rain']);
+  });
+
+  it('gives a warning with no level no accessible name, updated or not', () => {
+    expect(warningName(null)).toBeNull();
+    expect(warningName(warning({ level: '', updated: true }))).toBeNull();
+  });
+
+  it('puts the higher impact first, whichever side it is on', () => {
+    const low = warning({ warningId: 'low', impact: 1 });
+    const high = warning({ warningId: 'high', impact: 3 });
+    expect(compareWarnings(low, high)).toBeGreaterThan(0);
+    expect(compareWarnings(high, low)).toBeLessThan(0);
+  });
+
+  it('puts the higher likelihood first, ahead of the earlier start', () => {
+    const unlikelyEarly = warning({ warningId: 'a', likelihood: 1, validFrom: '2026-08-14T06:00:00Z' });
+    const likelyLate = warning({ warningId: 'b', likelihood: 4, validFrom: '2026-08-14T18:00:00Z' });
+    expect(compareWarnings(unlikelyEarly, likelyLate)).toBeGreaterThan(0);
+    expect(compareWarnings(likelyLate, unlikelyEarly)).toBeLessThan(0);
+  });
+
+  it('puts the earlier start first, ahead of the id, and a missing start last', () => {
+    const late = warning({ warningId: 'w-a', validFrom: '2026-08-14T18:00:00Z' });
+    const early = warning({ warningId: 'w-b', validFrom: '2026-08-14T06:00:00Z' });
+    expect(compareWarnings(late, early)).toBeGreaterThan(0);
+    expect(compareWarnings(early, late)).toBeLessThan(0);
+    const unstarted = warning({ warningId: 'w-0', validFrom: null });
+    expect(compareWarnings(unstarted, early)).toBeGreaterThan(0);
+    expect(compareWarnings(early, unstarted)).toBeLessThan(0);
+  });
+
+  it('breaks a full tie on the id, so the order is total', () => {
+    const a = warning({ warningId: 'w-a' });
+    const b = warning({ warningId: 'w-b' });
+    expect(compareWarnings(a, b)).toBeLessThan(0);
+    expect(compareWarnings(b, a)).toBeGreaterThan(0);
+    expect(compareWarnings(a, warning({ warningId: 'w-a' }))).toBe(0);
+  });
+
+  it('orders a copy of the served list, dropping holes, and leaves the input alone', () => {
+    const yellow = warning({ warningId: 'y', level: 'YELLOW' });
+    const red = warning({ warningId: 'r', level: 'RED' });
+    const amber = warning({ warningId: 'a', level: 'AMBER' });
+    const input = [yellow, null, red, amber];
+    const out = orderWarnings(input);
+    expect(out.map((w) => w.warningId)).toEqual(['r', 'a', 'y']);
+    expect(input).toHaveLength(4);
+    expect(input[0]).toBe(yellow);
+    expect(orderWarnings(null)).toEqual([]);
+  });
+
+  it('reads a served instant as UTC unless it names a zone, and anything that is not text as unreadable', () => {
+    expect(instantMs('2026-08-14T12:00:00')).toBe(Date.parse('2026-08-14T12:00:00Z'));
+    expect(instantMs('2026-08-14T12:00:00Z')).toBe(Date.parse('2026-08-14T12:00:00Z'));
+    expect(instantMs('2026-08-14T12:00:00+01:00')).toBe(Date.parse('2026-08-14T11:00:00Z'));
+    expect(instantMs('2026-08-14T12:00:00+0100')).toBe(Date.parse('2026-08-14T11:00:00Z'));
+    expect(instantMs('')).toBeNaN();
+    expect(instantMs(null)).toBeNaN();
+    // A bare number is not a served instant: it must not be read as a year.
+    expect(instantMs(2026)).toBeNaN();
+  });
+
+  it('names no place for a window with no place id, even a place numbered 0, and tolerates holes in the list', () => {
+    const atZero = warning({ locationIds: [0] });
+    expect(warningsForPlaceAt([atZero], null, '2026-08-15T05:38:00')).toEqual([]);
+    expect(warningsForPlaceAt([null, warning({ locationIds: [7] })], 7, '2026-08-15T05:38:00')).toHaveLength(1);
+  });
+
+  it('counts the last check in minutes up to the hour, in hours up to two days, then in days', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-08-14T15:00:00Z'));
+    expect(staleLine('2026-08-14T14:01:00Z')).toBe('Last checked 59 min ago. These may be out of date.');
+    expect(staleLine('2026-08-14T14:00:00Z')).toBe('Last checked 1 h ago. These may be out of date.');
+    expect(staleLine('2026-08-12T16:00:00Z')).toBe('Last checked 47 h ago. These may be out of date.');
+    expect(staleLine('2026-08-12T15:00:00Z')).toBe('Last checked 2 days ago. These may be out of date.');
+  });
+
+  it('prints no validity for an instant that is not served text', () => {
+    const asDates = { validFrom: new Date('2026-08-14T03:00:00Z'), validTo: new Date('2026-08-14T13:00:00Z') };
+    expect(validityCompact(asDates)).toBeNull();
   });
 });

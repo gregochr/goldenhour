@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
-  MATRIX_COLOURS, MATRIX_GRID, buildWarningLanes, cardMarker, matrixCell, matrixText, matrixValue,
+  MATRIX_COLOURS, MATRIX_GRID, buildWarningLanes, cardMarker, matrixCell, matrixText, matrixValue, orderWarnings,
   validityShort, validityText, warningsForCard,
 } from '../utils/warnings.js';
 import { warning } from './warningsFixture.js';
@@ -252,5 +252,204 @@ describe('text built from served values', () => {
     expect(cardMarker([])).toBeNull();
     expect(cardMarker(null)).toBeNull();
     expect(cardMarker([W('x', { level: '' })])).toBeNull();
+  });
+});
+
+describe('warningsForCard: which places and instants count', () => {
+  it('reads the card\'s place ids as numbers, so a string id still matches', () => {
+    expect(warningsForCard(served([W('a')]), card('2026-08-14:SUNSET', { placeIds: ['7'] })).map((w) => w.warningId))
+      .toEqual(['a']);
+  });
+
+  it('ignores a card place with no id, even where a warning names place 0', () => {
+    expect(warningsForCard(served([W('a', { locationIds: [0] })]), card('2026-08-14:SUNSET', { placeIds: [null] })))
+      .toEqual([]);
+  });
+
+  it('matches a warning covering several places when only one of them is the card\'s', () => {
+    expect(warningsForCard(served([W('a', { locationIds: [7, 99] })]), card('2026-08-14:SUNSET')).map((w) => w.warningId))
+      .toEqual(['a']);
+  });
+
+  it('counts the instant a warning starts and the instant it ends as inside it', () => {
+    const w = W('a', { validFrom: '2026-08-14T19:00:00Z', validTo: '2026-08-14T21:00:00Z' });
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T19:00:00' }))).toHaveLength(1);
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T21:00:00' }))).toHaveLength(1);
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T21:00:01' }))).toEqual([]);
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T18:59:59' }))).toEqual([]);
+  });
+
+  it('matches by place alone when the card names no warnings', () => {
+    const { warningIds, ...bare } = card('2026-08-14:SUNSET');
+    expect(warningIds).toEqual([]);
+    expect(warningsForCard(served([W('a')]), bare).map((w) => w.warningId)).toEqual(['a']);
+  });
+});
+
+describe('buildWarningLanes: rows and order', () => {
+  const day = (date, am, pm) => ({ date, am, pm });
+  const days = ['14', '15', '16', '17', '18'].map((d) => day(
+    `2026-08-${d}`, card(`2026-08-${d}:SUNRISE`), card(`2026-08-${d}:SUNSET`),
+  ));
+  const lanesFor = (byWarning) => buildWarningLanes(days, (c) => Object.values(byWarning)
+    .filter(({ cards }) => cards.includes(c.key)).map(({ w }) => w));
+
+  it('keeps the first card of a day for a warning that applies to both its windows', () => {
+    const w = W('a');
+    const [lane] = lanesFor({ a: { w, cards: ['2026-08-15:SUNRISE', '2026-08-15:SUNSET'] } });
+    expect(lane.firstCardKey).toBe('2026-08-15:SUNRISE');
+  });
+
+  it('lets warnings that never share a column sit in the same row', () => {
+    const lanes = lanesFor({
+      a: { w: W('a'), cards: ['2026-08-14:SUNSET', '2026-08-15:SUNRISE'] },
+      b: { w: W('b'), cards: ['2026-08-17:SUNRISE'] },
+    });
+    expect(lanes.map((l) => [l.warning.warningId, l.row])).toEqual([['a', 1], ['b', 1]]);
+  });
+
+  it('puts a less severe warning below the more severe one it shares a column with, and lists lanes by row then column', () => {
+    const lanes = lanesFor({
+      red: { w: W('red', { level: 'RED' }), cards: ['2026-08-16:SUNRISE', '2026-08-17:SUNRISE'] },
+      amber: { w: W('amber', { level: 'AMBER' }), cards: ['2026-08-17:SUNSET', '2026-08-18:SUNRISE'] },
+      yellow: { w: W('yellow', { level: 'YELLOW' }), cards: ['2026-08-14:SUNRISE'] },
+    });
+    expect(lanes.map((l) => [l.warning.warningId, l.row, l.startCol, l.endCol])).toEqual([
+      ['yellow', 1, 1, 1],
+      ['red', 1, 3, 4],
+      ['amber', 2, 4, 5],
+    ]);
+  });
+
+  it('lists lanes of one row left to right even when the more severe warning is further right', () => {
+    const lanes = lanesFor({
+      red: { w: W('red', { level: 'RED' }), cards: ['2026-08-18:SUNRISE'] },
+      yellow: { w: W('yellow', { level: 'YELLOW' }), cards: ['2026-08-14:SUNRISE'] },
+      amber: { w: W('amber', { level: 'AMBER' }), cards: ['2026-08-16:SUNRISE'] },
+    });
+    expect(lanes.map((l) => [l.warning.warningId, l.row, l.startCol])).toEqual([
+      ['yellow', 1, 1],
+      ['amber', 1, 3],
+      ['red', 1, 5],
+    ]);
+  });
+});
+
+describe('cardMarker and validityShort at their edges', () => {
+  it('leaves a warning with no printable level out of the full phrase', () => {
+    const marker = cardMarker([warning(), warning({ warningId: 'w-x', level: '' })]);
+    expect(marker.name).toBe('Yellow warning of wind');
+    expect(marker.count).toBe('+1');
+  });
+
+  it('prints no validity for an instant that is not served text', () => {
+    expect(validityShort({ validFrom: new Date('2026-08-14T03:00:00Z'), validTo: new Date('2026-08-14T13:00:00Z') }))
+      .toBeNull();
+  });
+});
+
+describe('buildWarningLanes: generated layouts', () => {
+  const COLUMNS = 7;
+  const LEVELS = ['RED', 'AMBER', 'YELLOW'];
+  const makeDays = (count, awayAt) => Array.from({ length: count }, (_, i) => {
+    const date = `2026-08-${String(10 + i).padStart(2, '0')}`;
+    return {
+      date,
+      am: card(`${date}:SUNRISE`, { away: awayAt.has(`${i}:am`) }),
+      pm: card(`${date}:SUNSET`, { away: awayAt.has(`${i}:pm`) }),
+    };
+  });
+
+  /** A reproducible stream of integers in [0, n): a linear congruential generator, never Math.random. */
+  const lcg = (seed) => {
+    let state = seed >>> 0;
+    return (n) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 4294967296) * n);
+    };
+  };
+
+  const generate = (seed) => {
+    const next = lcg(seed);
+    const columns = 1 + next(COLUMNS);
+    const away = new Set();
+    for (let i = 0; i < columns; i += 1) {
+      if (next(6) === 0) away.add(`${i}:${next(2) === 0 ? 'am' : 'pm'}`);
+    }
+    const days = makeDays(columns, away);
+    const warnings = Array.from({ length: 1 + next(6) }, (_, i) => W(`w${i}`, {
+      level: LEVELS[next(3)], impact: 1 + next(4), likelihood: 1 + next(4),
+      validFrom: `2026-08-${String(10 + next(4)).padStart(2, '0')}T00:00:00Z`,
+    }));
+    const cardsOf = new Map();
+    warnings.forEach((w) => {
+      const keys = [];
+      days.forEach((d) => [d.am, d.pm].forEach((c) => { if (next(10) < 4) keys.push(c.key); }));
+      cardsOf.set(w.warningId, new Set(keys));
+    });
+    const lanes = buildWarningLanes(days, (c) => warnings.filter((w) => cardsOf.get(w.warningId).has(c.key)));
+    return { lanes, warnings };
+  };
+
+  const CASES = Array.from({ length: 250 }, (_, i) => generate(i * 7919 + 13)).filter(({ lanes }) => lanes.length > 0);
+  const overlaps = (a, b) => a.startCol <= b.endCol && b.startCol <= a.endCol;
+
+  it('generates enough non-empty layouts, some with stacked rows, to mean something', () => {
+    expect(CASES.length).toBeGreaterThanOrEqual(150);
+    expect(CASES.filter(({ lanes }) => Math.max(...lanes.map((l) => l.row)) >= 3).length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('never puts two lanes of one row over a shared column', () => {
+    CASES.forEach(({ lanes }) => {
+      lanes.forEach((a, i) => lanes.slice(i + 1).forEach((b) => {
+        if (a.row === b.row) expect(overlaps(a, b)).toBe(false);
+      }));
+    });
+  });
+
+  it('puts every lane strictly below each more severe (earlier placed) lane it shares a column with', () => {
+    CASES.forEach(({ lanes, warnings }) => {
+      const rank = new Map(orderWarnings(warnings).map((w, i) => [w.warningId, i]));
+      const placed = [...lanes].sort((a, b) => rank.get(a.warning.warningId) - rank.get(b.warning.warningId)
+        || a.startCol - b.startCol);
+      placed.forEach((later, i) => placed.slice(0, i).forEach((earlier) => {
+        if (overlaps(earlier, later)) expect(later.row).toBeGreaterThan(earlier.row);
+      }));
+    });
+  });
+
+  it('lists lanes by row, then start column', () => {
+    CASES.forEach(({ lanes }) => {
+      for (let i = 1; i < lanes.length; i += 1) {
+        const [p, q] = [lanes[i - 1], lanes[i]];
+        expect(p.row < q.row || (p.row === q.row && p.startCol <= q.startCol)).toBe(true);
+      }
+    });
+  });
+
+  it('uses dense rows: every row from 1 to the deepest holds a lane', () => {
+    CASES.forEach(({ lanes }) => {
+      const used = new Set(lanes.map((l) => l.row));
+      for (let r = 1; r <= Math.max(...used); r += 1) expect(used.has(r)).toBe(true);
+    });
+  });
+
+  it('pins a staircase: a lane never rises into a free row above a more severe lane it overlaps', () => {
+    const days = makeDays(3, new Set());
+    const cards = {
+      red: ['2026-08-10:SUNRISE', '2026-08-11:SUNRISE'],
+      amber: ['2026-08-11:SUNSET', '2026-08-12:SUNRISE'],
+      yellow: ['2026-08-12:SUNSET'],
+    };
+    const ws = {
+      red: W('red', { level: 'RED' }), amber: W('amber', { level: 'AMBER' }), yellow: W('yellow', { level: 'YELLOW' }),
+    };
+    const lanes = buildWarningLanes(days, (c) => Object.keys(cards).filter((k) => cards[k].includes(c.key))
+      .map((k) => ws[k]));
+    expect(lanes.map((l) => [l.warning.warningId, l.row, l.startCol, l.endCol])).toEqual([
+      ['red', 1, 1, 2],
+      ['amber', 2, 2, 3],
+      ['yellow', 3, 3, 3],
+    ]);
   });
 });

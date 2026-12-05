@@ -60,10 +60,10 @@ jobs:
             {"shard":"4","break":"97","mutate":"src/utils/l*.js,src/utils/[ij]*.js,src/utils/o*.js,src/utils/m[^a]*.js"},
             {"shard":"5","break":"95","mutate":"src/utils/map[A-O]*.js"},
             {"shard":"6","break":"96","mutate":"src/utils/map[P-Z]*.js,src/utils/[tuv]*.js"},
-            {"shard":"7","break":"96","mutate":"src/utils/p*.js,src/utils/s[e-z]*.js"},
+            {"shard":"7","break":"96","mutate":"src/utils/[pq]*.js,src/utils/s[e-z]*.js"},
             {"shard":"8","break":"97","mutate":"src/utils/r*.js,src/utils/wa*.js,src/utils/windowK*.js,src/utils/windowS*.js"},
             {"shard":"9","break":"96","mutate":"src/utils/sc*.js,src/utils/windowFirst[A-C]*.js"},
-            {"shard":"10","break":"96","mutate":"src/utils/windowFirst[M-Z]*.js"}
+            {"shard":"10","break":"96","mutate":"src/utils/windowFirst[M-Z]*.js,src/utils/we*.js"}
           ]}'
           if ! echo "$matrix" | jq -e '[.include[].break | test("^[0-9]+$")] | all' > /dev/null; then
             echo "::error::Every shard needs a numeric \"break\" (its mutation-score floor)."

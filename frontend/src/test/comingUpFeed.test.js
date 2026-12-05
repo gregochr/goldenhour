@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildDateRail, chipCounts, chipCountsOf, buildEntryView, groupEntriesByMonth, buildChronology, FOOTER,
+  buildDateRail, chipCounts, chipCountsOf, buildEntryView, groupEntriesByMonth, buildChronology,
   FILTER_CHIPS, formatArrivalDate, MAX_CHIP_DAYS,
 } from '../utils/comingUpFeed.js';
 
@@ -15,7 +15,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,
@@ -42,6 +41,36 @@ describe('buildDateRail — a same-month span', () => {
     expect(rail.day).toBe('10–15');
     expect(rail.month).toBe('Sept');
     expect(rail.isRange).toBe(true);
+  });
+});
+
+describe('buildDateRail — the one-line text, from and to', () => {
+  it('prints a single day as "Sun 13 Dec" with no from or to', () => {
+    const rail = buildDateRail('2026-12-13', '2026-12-13', TODAY);
+    expect(rail.text).toBe('Sun 13 Dec');
+    expect(rail.from).toBeNull();
+    expect(rail.to).toBeNull();
+  });
+
+  it('prints a same-month span as "23–29 Dec", from the bare day to the day and month', () => {
+    const rail = buildDateRail('2026-12-23', '2026-12-29', TODAY);
+    expect(rail.text).toBe('23–29 Dec');
+    expect(rail.from).toBe('23');
+    expect(rail.to).toBe('29 Dec');
+  });
+
+  it('prints a month-crossing span with both months, never collapsed', () => {
+    const rail = buildDateRail('2026-12-30', '2027-01-02', TODAY);
+    expect(rail.text).toBe('30 Dec–2 Jan');
+    expect(rail.from).toBe('30 Dec');
+    expect(rail.to).toBe('2 Jan');
+  });
+
+  it('prints a same-named month a year apart as a crossing', () => {
+    const rail = buildDateRail('2026-08-30', '2027-08-02', TODAY);
+    expect(rail.text).toBe('30 Aug–2 Aug');
+    expect(rail.from).toBe('30 Aug');
+    expect(rail.to).toBe('2 Aug');
   });
 });
 
@@ -452,9 +481,8 @@ describe('buildEntryView — a short run gets a door per day (plan §11.25)', ()
     expect(view.dayChips).toHaveLength(1);
     expect(view.dayChips[0]).toEqual({
       date: '2026-10-21', dow: 'Wed', day: '21', monthWord: null, dateLabel: 'Wed 21 Oct',
-      today: false, gone: false, peak: true, marks: null, rangeMetres: null, rangePeak: false, shoulder: false, rangePercentile: null, live: true,
+      today: false, gone: false, peak: true, marks: null, shoulder: false, live: true,
     });
-    expect(view.rangeScale).toBeNull();
     expect(view.doorNoun).toBe('Dark-sky spots');
     expect(view.interactive).toBe(false);
     expect(view.actionWithheld).toBe(false);
@@ -663,26 +691,16 @@ describe('buildEntryView', () => {
     expect(view.joinNote).toBe('Same cause.');
   });
 
-  it('passes aside through unchanged, defaulting to null when absent (L5, plan §2.8)', () => {
-    expect(buildEntryView(entry(), TODAY).aside).toBeNull();
-    const view = buildEntryView(
-      entry({ aside: 'No filter needed — bracket, the shadow is ~10 stops under the lit edge' }),
-      TODAY,
-    );
-    expect(view.aside).toBe('No filter needed — bracket, the shadow is ~10 stops under the lit edge');
+  it('no longer returns the card-era fields (aside, threshold, range scale, isFeature)', () => {
+    const view = buildEntryView(entry({ aside: 'x', threshold: 'y', prose: 'z', superlative: 'w' }), TODAY);
+    for (const gone of ['aside', 'threshold', 'rangeAverage', 'rangeScale', 'isFeature']) {
+      expect(view).not.toHaveProperty(gone);
+    }
   });
 
-  it('marks a card feature when it has a first-of-type explanation', () => {
-    expect(buildEntryView(entry({ prose: 'The moon…' }), TODAY).isFeature).toBe(true);
-  });
-
-  it('marks a card feature when it has a superlative, even with no prose', () => {
-    expect(buildEntryView(entry({ superlative: 'biggest until November' }), TODAY).isFeature)
-      .toBe(true);
-  });
-
-  it('leaves a plain card unmarked when it has neither', () => {
-    expect(buildEntryView(entry(), TODAY).isFeature).toBe(false);
+  it('passes the served detail through, null when absent', () => {
+    expect(buildEntryView(entry(), TODAY).detail).toBeNull();
+    expect(buildEntryView(entry({ detail: 'Peaks at 02:10' }), TODAY).detail).toBe('Peaks at 02:10');
   });
 
   it('reads FORECAST off the kind, not off any vocabulary the client invents', () => {
@@ -869,6 +887,67 @@ describe('buildChronology', () => {
   });
 });
 
+describe('buildChronology — keepIds, unlisted rows, entries and items (strip-back-plan.md, SB3)', () => {
+  const ENTRIES = [
+    entry({ id: 'a', family: 'coastal', startDate: '2026-08-16', endDate: '2026-08-18' }),
+    entry({ id: 'b', family: 'night-sky', title: 'Perseids', startDate: '2026-08-20', endDate: '2026-08-20' }),
+  ];
+  const row = (date, key = `meteor:${date}`) => ({ key, date, name: key });
+
+  it('shows a kept (watched) entry under a filter it does not match, and only that one', () => {
+    const groups = buildChronology(ENTRIES, TODAY, 'coastal', null, null, { keepIds: new Set(['b']) });
+    expect(groups[0].entries.map((v) => v.id)).toEqual(['a', 'b']);
+    const none = buildChronology(ENTRIES, TODAY, 'air-dust', null, null, { keepIds: new Set(['b']) });
+    expect(none[0].entries.map((v) => v.id)).toEqual(['b']);
+  });
+
+  it('keeps nothing extra when keepIds is empty or absent', () => {
+    expect(buildChronology(ENTRIES, TODAY, 'air-dust', null, null, { keepIds: new Set() })).toEqual([]);
+    expect(buildChronology(ENTRIES, TODAY, 'air-dust', null, null, {})).toEqual([]);
+  });
+
+  it('gives entries and items the same entries when nothing is unlisted', () => {
+    const [group] = buildChronology(ENTRIES, TODAY, 'all');
+    expect(group.items.map((i) => i.type)).toEqual(['entry', 'entry']);
+    expect(group.items.map((i) => i.view)).toEqual(group.entries);
+  });
+
+  it('merges an unlisted row into an existing month in date order', () => {
+    const groups = buildChronology(ENTRIES, TODAY, 'all', null, null, { unlisted: [row('2026-08-18')] });
+    expect(groups).toHaveLength(1);
+    expect(groups[0].entries.map((v) => v.id)).toEqual(['a', 'b']);
+    expect(groups[0].items.map((i) => (i.type === 'entry' ? i.view.id : i.row.date)))
+      .toEqual(['a', '2026-08-18', 'b']);
+  });
+
+  it('puts an unlisted row after an entry that starts on the same date', () => {
+    const [group] = buildChronology(ENTRIES, TODAY, 'all', null, null, { unlisted: [row('2026-08-16')] });
+    expect(group.items.map((i) => i.type)).toEqual(['entry', 'unlisted', 'entry']);
+  });
+
+  it('gives an unlisted-only month its own group, sorted between the others', () => {
+    const later = entry({ id: 'c', startDate: '2026-10-05', endDate: '2026-10-05' });
+    const groups = buildChronology([...ENTRIES, later], TODAY, 'all', null, null, {
+      unlisted: [row('2026-09-14')],
+    });
+    expect(groups.map((g) => g.key)).toEqual(['2026-08', '2026-09', '2026-10']);
+    expect(groups[1].entries).toEqual([]);
+    expect(groups[1].items).toHaveLength(1);
+    expect(groups[1].items[0].type).toBe('unlisted');
+    expect(groups[1].monthLabel).toBeTruthy();
+  });
+
+  it('builds groups from unlisted rows alone, and shows them under every filter', () => {
+    for (const filter of ['all', 'coastal', 'air-dust']) {
+      const groups = buildChronology(ENTRIES, TODAY, filter, null, null, { unlisted: [row('2026-11-02')] });
+      const last = groups[groups.length - 1];
+      expect(last.key).toBe('2026-11');
+      expect(last.items.map((i) => i.type)).toEqual(['unlisted']);
+    }
+    expect(buildChronology(null, TODAY, 'all', null, null, { unlisted: [row('2026-11-02')] })).toHaveLength(1);
+  });
+});
+
 describe('formatArrivalDate', () => {
   it('formats a served date as day + house-form short month', () => {
     expect(formatArrivalDate('2026-09-12')).toBe('12 Sept');
@@ -876,20 +955,6 @@ describe('formatArrivalDate', () => {
 
   it('does not pad a single-digit day', () => {
     expect(formatArrivalDate('2026-10-03')).toBe('3 Oct');
-  });
-});
-
-describe('FOOTER', () => {
-  it('is the one fixed note, naming what the list shows and where weather topics live', () => {
-    expect(FOOTER).toBe(
-      'This list shows dates fixed in advance, from today on. '
-      + "Weather-driven topics can't be known that far out, so they appear only under the next four days in This week, "
-      + 'except Met Office weather warnings, which are listed here when they run past those four days.',
-    );
-  });
-
-  it('never claims the dates come from orbital mechanics', () => {
-    expect(FOOTER).not.toMatch(/orbital/i);
   });
 });
 

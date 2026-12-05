@@ -1,0 +1,1 @@
+tideState must be HIGH, MID or LOW.

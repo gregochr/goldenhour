@@ -68,6 +68,20 @@ describe('MapLegendPanel — the stand-down key (big-seas plan F3)', () => {
     expect(screen.queryByTestId('wf-legend-standdown')).toBeNull();
   });
 
+  it('says the hatch is not a weather warning, whenever the hatch is drawn (WG: with or without a warning on the window)', () => {
+    const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} stoodKey />);
+    const note = screen.getByTestId('wf-legend-standdown-note');
+    expect(note).toHaveTextContent('Hatched: a region stood down for this window. Not a weather warning.');
+    expect(screen.getByTestId('wf-legend-standdown')).toContainElement(note);
+    // Also on a whole-window stand-down (no ground key), and never without the hatch or on an aurora night.
+    rerender(<MapLegendPanel {...baseProps({ open: true })} groundKey={false} stoodKey />);
+    expect(screen.getByTestId('wf-legend-standdown-note')).toBeInTheDocument();
+    rerender(<MapLegendPanel {...baseProps({ open: true })} />);
+    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
+    rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" stoodKey />);
+    expect(screen.queryByTestId('wf-legend-standdown-note')).toBeNull();
+  });
+
   it('opens on a whole-window stand-down: the stood key without the unrated ground key', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} groundKey={false} stoodKey />);
     expect(screen.getByTestId('wf-legend-standdown')).toBeInTheDocument();

@@ -52,6 +52,15 @@ function contrast(a, b) {
 }
 
 describe('buildWindowSpots', () => {
+  it('carries the slot\'s served sky, and null for a slot with no weather (SK2)', () => {
+    const spots = buildWindowSpots(summary([
+      slot({ locationId: 1, locationName: 'A', sky: 'CLEAR' }),
+      slot({ locationId: 2, locationName: 'B' }),
+    ]), new Map());
+    expect(spots.find((s) => s.locationName === 'A').sky).toBe('CLEAR');
+    expect(spots.find((s) => s.locationName === 'B').sky).toBeNull();
+  });
+
   it('carries the name, region and rating each card renders', () => {
     const [s] = buildWindowSpots(summary([slot()]), new Map());
     expect(s).toMatchObject({

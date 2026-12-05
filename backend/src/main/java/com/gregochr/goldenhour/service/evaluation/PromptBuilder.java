@@ -261,7 +261,14 @@ public class PromptBuilder {
             + "points LOWER than the conditions alone would give when that same combined approach "
             + "signal is present), summary (1 sentence).\n\n"
             + "fiery_sky: dramatic colour potential. Requires clouds (mid/high) to catch light. "
-            + "Clear sky = 20-40. Ideal cloud canvas with clear horizon = 70-90. Total overcast = 5-15.\n"
+            + "Clear sky (no cloud at any level, all layers ≤5%, on both horizons and overhead; "
+            + "nothing to catch the light) = 5-15. "
+            + "A clear sky so defined rates 2 (poor: nothing in the sky to catch colour), "
+            + "or 3 only when golden_hour is 80 or more (exceptionally clean, dry air); "
+            + "never 1 unless something else also applies at the event itself "
+            + "(rain, fog or mist at event time, a blocked horizon); "
+            + "mist forecast to form after the event does not lower it. "
+            + "Ideal cloud canvas with clear horizon = 70-90. Total overcast = 5-15.\n"
             + "golden_hour: overall light quality. Clear sky with good visibility scores well. "
             + "Clear + low humidity + moderate aerosol = 65-85. Overcast = 10-30. Haze = varies.\n\n"
             + "CLOUD APPROACH RISK: ONLY apply these rules when a 'CLOUD APPROACH RISK:' block is "
@@ -527,12 +534,55 @@ public class PromptBuilder {
      * @return the formatted user message string
      */
     public String buildUserMessage(AtmosphericData data) {
+        StringBuilder sb = new StringBuilder();
+        appendCoreReadings(sb, data);
+
+        DirectionalCloudData dc = data.directionalCloud();
+        appendDirectionalCloud(sb, dc);
+
+        boolean thinStripConfirmed = isThinStrip(dc);
+        appendCloudApproach(sb, data.cloudApproach(), thinStripConfirmed);
+        appendMistTrend(sb, data.mistTrend());
+        appendDustContext(sb, data);
+        appendInversionForecast(sb, data);
+
+        // Valley mist conditions - mist-prone sites only (data.mistPotential() is null for every
+        // other site, so their message is unchanged). The echo instruction lives HERE and not in
+        // the system prompt, so the shared batch cache prefix is untouched (valley-mist-plan M2).
+        if (data.mistPotential() != null) {
+            appendValleyMistConditions(sb, data);
+        }
+
+        // Coastal mist (coastal-mist-plan Phase 1): one hedged line, only for a LIGHT band at a coastal,
+        // non-mist_prone site (data.coastalMist() is null for every other site and whenever the switch is
+        // off, and THICK/NONE say nothing), so every other prompt is byte-identical. Placed in the user
+        // message, never the system prompt or the coastal suffix, which are cache prefixes. It never asks
+        // Claude for mist_potential and never uses the valley mist wording.
+        appendCoastalMistLine(sb, data.coastalMist());
+
+        // Bluebell left the standard prompt in Pass 3 — it has its own prompt
+        // (BluebellPromptBuilder) and visitor. The standard prompt scores the sky alone.
+
+        appendForecastReliability(sb, data);
+
+        sb.append("\n").append(getPromptSuffix());
+        return sb.toString();
+    }
+
+    /**
+     * Appends the always-present readings: location, cloud, visibility, wind, precipitation,
+     * humidity, dew point, weather code, boundary layer and aerosol lines, then the location
+     * orientation when known.
+     *
+     * @param sb   the message under construction
+     * @param data the atmospheric data; cloud, weather, aerosol and comfort must be non-null
+     */
+    private static void appendCoreReadings(StringBuilder sb, AtmosphericData data) {
         var cloud = data.cloud();
         var w = data.weather();
         var a = data.aerosol();
         var comfort = data.comfort();
 
-        StringBuilder sb = new StringBuilder();
         String dewPointStr = w.dewPointCelsius() != null
                 ? String.format("%.1f\u00b0C (gap %.1f\u00b0C)",
                         w.dewPointCelsius(),
@@ -565,9 +615,17 @@ public class PromptBuilder {
             sb.append(String.format("%nLocation orientation: %s",
                     data.locationOrientation()));
         }
+    }
 
+    /**
+     * Appends the directional cloud block: the toward-sun and away-from-sun samples, the
+     * thick-mid and blocked labels and the far-corridor line. Does nothing when {@code dc} is null.
+     *
+     * @param sb the message under construction
+     * @param dc the directional cloud data, or null
+     */
+    private static void appendDirectionalCloud(StringBuilder sb, DirectionalCloudData dc) {
         // Directional cloud data — sampled 113 km toward and away from the sun
-        DirectionalCloudData dc = data.directionalCloud();
         if (dc != null) {
             sb.append(String.format(
                     "%nDIRECTIONAL CLOUD (%dkm sample):%n"
@@ -597,63 +655,117 @@ public class PromptBuilder {
                 }
             }
         }
+    }
 
+    /**
+     * Appends the cloud approach risk block: the solar trend and the upwind sample.
+     * Does nothing when {@code ca} is null.
+     *
+     * @param sb                 the message under construction
+     * @param ca                 the cloud approach data, or null
+     * @param thinStripConfirmed whether a thin strip is confirmed at event time
+     */
+    private static void appendCloudApproach(StringBuilder sb, CloudApproachData ca,
+            boolean thinStripConfirmed) {
         // Cloud approach risk block — temporal trend and upwind sample
-        boolean thinStripConfirmed = isThinStrip(dc);
-        CloudApproachData ca = data.cloudApproach();
         if (ca != null) {
             sb.append(String.format("%nCLOUD APPROACH RISK:"));
             SolarCloudTrend trend = ca.solarTrend();
-            if (trend != null && trend.slots() != null && !trend.slots().isEmpty()) {
-                boolean hasCanvas = trend.slots().getFirst().midCloudPercent() != null
-                        && trend.slots().getFirst().highCloudPercent() != null;
-                if (hasCanvas) {
-                    sb.append(String.format("%nSolar horizon cloud trend (113km)"
-                            + " — low blocker / mid+high canvas:"));
-                    for (SolarCloudTrend.SolarCloudSlot slot : trend.slots()) {
-                        String label = slot.hoursBeforeEvent() == 0
-                                ? "event" : "T-" + slot.hoursBeforeEvent() + "h";
-                        sb.append(String.format(" %s=low%d%%/mid%d%%/high%d%%", label,
-                                slot.lowCloudPercent(), slot.midCloudPercent(),
-                                slot.highCloudPercent()));
-                    }
-                } else {
-                    sb.append(String.format("%nSolar horizon low cloud trend (113km):"));
-                    for (SolarCloudTrend.SolarCloudSlot slot : trend.slots()) {
-                        String label = slot.hoursBeforeEvent() == 0
-                                ? "event" : "T-" + slot.hoursBeforeEvent() + "h";
-                        sb.append(String.format(" %s=%d%%", label, slot.lowCloudPercent()));
-                    }
+            appendSolarTrend(sb, trend, thinStripConfirmed);
+            appendUpwindSample(sb, ca.upwindSample(), trend, thinStripConfirmed);
+        }
+    }
+
+    /**
+     * Appends the solar horizon cloud trend with its [BUILDING] or [CLEARING] label.
+     * Does nothing when the trend is null or has no slots.
+     *
+     * @param sb                 the message under construction
+     * @param trend              the solar cloud trend, or null
+     * @param thinStripConfirmed whether a thin strip is confirmed at event time
+     */
+    private static void appendSolarTrend(StringBuilder sb, SolarCloudTrend trend,
+            boolean thinStripConfirmed) {
+        if (trend != null && trend.slots() != null && !trend.slots().isEmpty()) {
+            boolean hasCanvas = trend.slots().getFirst().midCloudPercent() != null
+                    && trend.slots().getFirst().highCloudPercent() != null;
+            if (hasCanvas) {
+                sb.append(String.format("%nSolar horizon cloud trend (113km)"
+                        + " — low blocker / mid+high canvas:"));
+                for (SolarCloudTrend.SolarCloudSlot slot : trend.slots()) {
+                    String label = slot.hoursBeforeEvent() == 0
+                            ? "event" : "T-" + slot.hoursBeforeEvent() + "h";
+                    sb.append(String.format(" %s=low%d%%/mid%d%%/high%d%%", label,
+                            slot.lowCloudPercent(), slot.midCloudPercent(),
+                            slot.highCloudPercent()));
                 }
-                if (trend.isBuilding()) {
-                    if (thinStripConfirmed) {
-                        sb.append(" [BUILDING — but THIN STRIP CONFIRMED at event time:"
-                                + " strip is well-established, not a developing blanket;"
-                                + " THIN STRIP rules take priority — rate 3-4 with canvas present]");
-                    } else {
-                        sb.append(" [BUILDING]");
-                    }
-                } else if (trend.isClearing()) {
-                    sb.append(" [CLEARING — low blocker dropping into the event while the"
-                            + " mid/high canvas holds]");
+            } else {
+                sb.append(String.format("%nSolar horizon low cloud trend (113km):"));
+                for (SolarCloudTrend.SolarCloudSlot slot : trend.slots()) {
+                    String label = slot.hoursBeforeEvent() == 0
+                            ? "event" : "T-" + slot.hoursBeforeEvent() + "h";
+                    sb.append(String.format(" %s=%d%%", label, slot.lowCloudPercent()));
                 }
             }
-            UpwindCloudSample upwind = ca.upwindSample();
-            if (upwind != null) {
-                sb.append(String.format(
-                        "%nUpwind sample (%dkm along %d\u00b0 %s): current=%d%%, at-event=%d%%",
-                        upwind.distanceKm(), upwind.windFromBearing(),
-                        toCardinal(upwind.windFromBearing()),
-                        upwind.currentLowCloudPercent(), upwind.eventLowCloudPercent()));
-                if (trend != null && trend.isBuilding() && !thinStripConfirmed
-                        && upwind.currentLowCloudPercent() >= COMBINED_APPROACH_UPWIND_PERCENT) {
-                    sb.append(String.format("%n%s", COMBINED_APPROACH_SIGNAL_LINE));
-                }
+            appendTrendDirection(sb, trend, thinStripConfirmed);
+        }
+    }
+
+    /**
+     * Appends the [BUILDING] or [CLEARING] label for a solar cloud trend, if it has one.
+     *
+     * @param sb                 the message under construction
+     * @param trend              the non-null solar cloud trend
+     * @param thinStripConfirmed whether a thin strip is confirmed at event time
+     */
+    private static void appendTrendDirection(StringBuilder sb, SolarCloudTrend trend,
+            boolean thinStripConfirmed) {
+        if (trend.isBuilding()) {
+            if (thinStripConfirmed) {
+                sb.append(" [BUILDING — but THIN STRIP CONFIRMED at event time:"
+                        + " strip is well-established, not a developing blanket;"
+                        + " THIN STRIP rules take priority — rate 3-4 with canvas present]");
+            } else {
+                sb.append(" [BUILDING]");
+            }
+        } else if (trend.isClearing()) {
+            sb.append(" [CLEARING — low blocker dropping into the event while the"
+                    + " mid/high canvas holds]");
+        }
+    }
+
+    /**
+     * Appends the upwind cloud sample and, when it combines with a building trend, the combined
+     * approach signal. Does nothing when {@code upwind} is null.
+     *
+     * @param sb                 the message under construction
+     * @param upwind             the upwind sample, or null
+     * @param trend              the solar cloud trend, or null
+     * @param thinStripConfirmed whether a thin strip is confirmed at event time
+     */
+    private static void appendUpwindSample(StringBuilder sb, UpwindCloudSample upwind,
+            SolarCloudTrend trend, boolean thinStripConfirmed) {
+        if (upwind != null) {
+            sb.append(String.format(
+                    "%nUpwind sample (%dkm along %d\u00b0 %s): current=%d%%, at-event=%d%%",
+                    upwind.distanceKm(), upwind.windFromBearing(),
+                    toCardinal(upwind.windFromBearing()),
+                    upwind.currentLowCloudPercent(), upwind.eventLowCloudPercent()));
+            if (trend != null && trend.isBuilding() && !thinStripConfirmed
+                    && upwind.currentLowCloudPercent() >= COMBINED_APPROACH_UPWIND_PERCENT) {
+                sb.append(String.format("%n%s", COMBINED_APPROACH_SIGNAL_LINE));
             }
         }
+    }
 
+    /**
+     * Appends the mist/visibility trend block. Does nothing when the trend is null or empty.
+     *
+     * @param sb        the message under construction
+     * @param mistTrend the mist trend, or null
+     */
+    private static void appendMistTrend(StringBuilder sb, MistTrend mistTrend) {
         // Mist/visibility trend block — hourly series from T-3h to T+2h
-        MistTrend mistTrend = data.mistTrend();
         if (mistTrend != null && !mistTrend.slots().isEmpty()) {
             sb.append(String.format("%nMIST/VISIBILITY TREND (T-3h to T+2h):"));
             for (MistTrend.MistSlot slot : mistTrend.slots()) {
@@ -671,6 +783,17 @@ public class PromptBuilder {
                         gapLabel));
             }
         }
+    }
+
+    /**
+     * Appends the Saharan dust context block when aerosol levels are elevated.
+     *
+     * @param sb   the message under construction
+     * @param data the atmospheric data; weather and aerosol must be non-null
+     */
+    private static void appendDustContext(StringBuilder sb, AtmosphericData data) {
+        var w = data.weather();
+        var a = data.aerosol();
 
         // Conditional dust enrichment block — only when aerosol levels are elevated
         if (isDustElevated(a)) {
@@ -686,7 +809,15 @@ public class PromptBuilder {
                     a.boundaryLayerHeightMetres(),
                     data.targetType()));
         }
+    }
 
+    /**
+     * Appends the cloud inversion forecast block when an inversion is likely.
+     *
+     * @param sb   the message under construction
+     * @param data the atmospheric data
+     */
+    private static void appendInversionForecast(StringBuilder sb, AtmosphericData data) {
         // Cloud inversion forecast — elevated water-overlooking locations only
         Double inversionScore = data.inversionScore();
         if (isInversionLikely(inversionScore)) {
@@ -711,24 +842,15 @@ public class PromptBuilder {
                 appendInversionReversal(sb, data);
             }
         }
+    }
 
-        // Valley mist conditions - mist-prone sites only (data.mistPotential() is null for every
-        // other site, so their message is unchanged). The echo instruction lives HERE and not in
-        // the system prompt, so the shared batch cache prefix is untouched (valley-mist-plan M2).
-        if (data.mistPotential() != null) {
-            appendValleyMistConditions(sb, data);
-        }
-
-        // Coastal mist (coastal-mist-plan Phase 1): one hedged line, only for a LIGHT band at a coastal,
-        // non-mist_prone site (data.coastalMist() is null for every other site and whenever the switch is
-        // off, and THICK/NONE say nothing), so every other prompt is byte-identical. Placed in the user
-        // message, never the system prompt or the coastal suffix, which are cache prefixes. It never asks
-        // Claude for mist_potential and never uses the valley mist wording.
-        appendCoastalMistLine(sb, data.coastalMist());
-
-        // Bluebell left the standard prompt in Pass 3 — it has its own prompt
-        // (BluebellPromptBuilder) and visitor. The standard prompt scores the sky alone.
-
+    /**
+     * Appends the forecast reliability block for TRANSITIONAL or UNSETTLED conditions.
+     *
+     * @param sb   the message under construction
+     * @param data the atmospheric data
+     */
+    private static void appendForecastReliability(StringBuilder sb, AtmosphericData data) {
         // Forecast reliability block — only for TRANSITIONAL or UNSETTLED conditions
         ForecastStability stability = data.stability();
         if (stability != null && stability != ForecastStability.SETTLED) {
@@ -753,9 +875,6 @@ public class PromptBuilder {
                         + " faster than the model shows. Be honest about uncertainty."));
             }
         }
-
-        sb.append("\n").append(getPromptSuffix());
-        return sb.toString();
     }
 
     /**

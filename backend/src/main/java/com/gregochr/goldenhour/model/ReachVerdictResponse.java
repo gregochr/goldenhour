@@ -56,8 +56,6 @@ public record ReachVerdictResponse(
      * @param topRegionName  the in-reach region whose word the window wears (away: the origin region), or null when
      *                       nothing is in reach; the thumbnail's highlight names it
      * @param blanked        true when the word is a STAND_DOWN over a region the honesty filter blanked
-     * @param thinCount      the number of rated places behind a rated word whose region is verdict-eligible only by
-     *                       force-evaluation (the sample gate failed), or null; the card's {@code · N rated}
      * @param pick           the forecast's pick if it falls on this window at this tier, or null. Away, only a
      *                       pick that names the origin region
      * @param pickRegion     the picked region's name, or null (the pick's own, repeated for the client's join)
@@ -82,7 +80,6 @@ public record ReachVerdictResponse(
             @JsonInclude(JsonInclude.Include.NON_NULL) Confidence confidence,
             @JsonInclude(JsonInclude.Include.NON_NULL) String topRegionName,
             boolean blanked,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Integer thinCount,
             @JsonInclude(JsonInclude.Include.NON_NULL) BriefingWindow.Pick pick,
             @JsonInclude(JsonInclude.Include.NON_NULL) String pickRegion,
             @JsonInclude(JsonInclude.Include.NON_NULL) CoverageReason coverageReason,

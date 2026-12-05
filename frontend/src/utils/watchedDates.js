@@ -1,5 +1,5 @@
 import { ALMANAC_TYPES_BY_TOPIC, holdsType, tideSpan } from './fourDayTiles.js';
-import { formatArrivalDate } from './comingUpFeed.js';
+import { buildDateRail, formatArrivalDate } from './comingUpFeed.js';
 import { shiftDateStr } from './mapDates.js';
 import { topicWindowKeys } from './windowFirstTopics.js';
 
@@ -136,9 +136,9 @@ export function watchKeysMatching(dates, entry) {
 
 /**
  * The stored keys that belong to this entry, binding each key to ONE entry: a key is the entry's when
- * {@link matchWatchToEntry} (the earliest start among those that match) names this very entry. Watching, the lanes, the
+ * {@link matchWatchToEntry} (the earliest start among those that match) names this very entry. the row mark, the lanes, the
  * jump's count and the toggle's pressed state all use it, so an entry is watched iff this is non-empty and a key never
- * puts two entries in Watching.
+ * marks two entries as watched.
  *
  * @param {Array<{key: string}|string>} dates the reader's watched dates
  * @param {?object} entry a served or view entry
@@ -204,7 +204,7 @@ function topicWindow(type, cards, hotTopics, span) {
  * @param {object} entry the matched served entry
  * @param {{type: string}} watch the parsed stored watch (its type decides the rule, not the host entry's)
  * @returns {{state: 'window', card: object, tideOnLight: boolean}|{state: 'static'}|null} the window to open; a lane
- *          that opens nothing (a meteor peak has no window of its own); or null for no lane (stays in Watching): the entry is not in the forecast yet, or a served field the choice needs is missing
+ *          that opens nothing (a meteor peak has no window of its own); or null for no lane (stays a row in Further ahead): the entry is not in the forecast yet, or a served field the choice needs is missing
  */
 function planFor(entry, watch, windows, hotTopics) {
   const tide = TIDE_FAMILY.includes(watch.type);
@@ -222,8 +222,8 @@ function planFor(entry, watch, windows, hotTopics) {
 
 /**
  * The lanes for the reader's watched dates once their entries reach the forecast (screen-spec.md D2). A watch whose
- * entry is not in the served feed, whose dates have passed, or whose plan finds no window yields nothing (it stays in
- * Watching, or is "no longer listed"). Earliest day first, one lane per entry.
+ * entry is not in the served feed, whose dates have passed, or whose plan finds no window yields nothing (it stays a row in Further ahead
+ * (marked), or is "no longer listed"). Earliest day first, one lane per entry.
  *
  * <p>This is the licensed "watched lane's plan" derivation (architecture-decisions.md, "Backend-heavy"): a join over
  * served fields only. Every field read is served: the entry's {@code id}, {@code type}, {@code title},
@@ -302,7 +302,7 @@ function resolveWatches({ dates, entries, windows, hotTopics, todayStr }) {
 /**
  * The watched entries inside their dates that have NO plan window (a tide with no window on the light, a topic the
  * served topics do not name). A topic lane that carries such an entry is decorated with the mark only, so the date still
- * shows and keeps one home; an entry no lane carries stays in Watching.
+ * shows and keeps one home; an entry no lane carries stays a marked row in Further ahead.
  *
  * @param {object} args the same arguments as {@link buildWatchedLanes}
  * @returns {Array<{key: string, entryId: string}>}
@@ -314,14 +314,14 @@ export function watchedWithoutPlan(args) {
 /**
  * The watches the served feed no longer names (the key matches no entry in the SERVED {@code entries}, which is a
  * different set from the listed one: an entry This week draws as a lane is served and listed nowhere). They stay in
- * Watching as a quiet row so they can be taken away. A watch whose date has passed is not shown (the row is kept).
+ * Further ahead as a muted row in their date's month so they can be taken away. A watch whose date has passed is not shown (the row is kept).
  *
  * @param {object} args
  * @param {Array<{key: string}>} args.dates the reader's watched dates
  * @param {?Array<object>} args.entries the served almanac entries; null while the feed has not arrived (nothing is
  *        called unlisted before the feed has answered)
  * @param {string} args.todayStr the reader's UK today
- * @returns {Array<{key: string, title: string, name: string, date: string}>} earliest date first
+ * @returns {Array<{key: string, title: string, name: string, date: string, dateText: string}>} earliest date first
  */
 export function unlistedWatches({ dates, entries, todayStr }) {
   if (!Array.isArray(entries)) return [];
@@ -334,6 +334,7 @@ export function unlistedWatches({ dates, entries, todayStr }) {
       title: TYPE_NAMES[watch.type],
       name: `${TYPE_NAMES[watch.type]} · ${formatArrivalDate(watch.date)}`,
       date: watch.date,
+      dateText: buildDateRail(watch.date, watch.date, todayStr).text,
     });
   }
   return rows.sort((a, b) => a.date.localeCompare(b.date));

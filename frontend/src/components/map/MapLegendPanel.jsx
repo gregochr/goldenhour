@@ -227,6 +227,9 @@ export default function MapLegendPanel({
                   ruled out by the weather, cause named on the ground
                 </span>
               </div>
+              <div data-testid="wf-legend-standdown-note" className="wf-legend-note">
+                Hatched: a region stood down for this window. Not a weather warning.
+              </div>
             </div>
           )}
 

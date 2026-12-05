@@ -20,7 +20,7 @@ import java.util.Locale;
  * stored before the card type was folded still carries the dash; every comparison folds both sides,
  * and the freshness re-join folds it on the way out.
  */
-final class AskEventType {
+public final class AskEventType {
 
     private AskEventType() {
     }
@@ -31,7 +31,7 @@ final class AskEventType {
      * @param type a served type in any case or spelling; may be null
      * @return the key, or an empty string for a null type
      */
-    static String key(String type) {
+    public static String key(String type) {
         return type == null ? "" : type.strip().toUpperCase(Locale.ROOT).replace('-', '_');
     }
 
@@ -64,7 +64,7 @@ final class AskEventType {
      * @param type a served type; may be null
      * @return the type to show and store, or null for a null type
      */
-    static String served(String type) {
+    public static String served(String type) {
         return type == null ? null : type.strip().toUpperCase(Locale.ROOT);
     }
 }

@@ -8,12 +8,14 @@ import com.gregochr.goldenhour.entity.PipelinePhaseStatus;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
 import com.gregochr.goldenhour.entity.PipelineRunStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
+import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.service.AlmanacService;
 import com.gregochr.goldenhour.service.BriefingService;
 import com.gregochr.goldenhour.service.DynamicSchedulerService;
 import com.gregochr.goldenhour.service.ForecastCycleJobs;
 import com.gregochr.goldenhour.service.LocationFailureService;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.SchedulerFireOutcome;
 import com.gregochr.goldenhour.service.ask.AskReadyPrecompute;
 import com.gregochr.goldenhour.service.batch.BatchSubmissionSummary;
@@ -30,6 +32,7 @@ import com.gregochr.goldenhour.service.batch.NightlyEligibilityPolicy;
 import com.gregochr.goldenhour.service.batch.ReclassSummary;
 import com.gregochr.goldenhour.service.batch.RetrySelection;
 import com.gregochr.goldenhour.service.batch.RetrySubmitResult;
+import com.gregochr.goldenhour.service.batch.WeatherPrefetchReport;
 import com.gregochr.goldenhour.service.batch.ScheduledBatchEvaluationService;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
 import jakarta.annotation.PostConstruct;
@@ -44,6 +47,10 @@ import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -131,6 +138,36 @@ public class PipelineOrchestrator {
      * batch submitted only to be abandoned would fail an otherwise good run on the timeout.
      */
     static final Duration MIN_RETRY_BUDGET = Duration.ofMinutes(10);
+
+    /**
+     * The longest cool-off still worth waiting out: a cycle cut short by an Open-Meteo pause with no more than
+     * this left is re-run once after the pause. A longer pause (the daily limit, say) would outlive the cycle's
+     * usefulness and clash with the next cycle.
+     */
+    static final Duration RETRY_MAX_COOL_OFF = Duration.ofMinutes(15);
+
+    /** How long after the cool-off ends the retry fires, so the first request is not made into the last second. */
+    static final Duration RETRY_AFTER_COOL_OFF = Duration.ofMinutes(2);
+
+    /** A retry is skipped when another forecast cycle is due to fire within this long of it. */
+    static final Duration RETRY_CYCLE_CLASH_WINDOW = Duration.ofMinutes(60);
+
+    /** The latest UK wall-clock time an evening retry may still start. */
+    private static final LocalTime RETRY_LATEST_UK = LocalTime.of(23, 59);
+
+    private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
+
+    private static final DateTimeFormatter UTC_HH_MM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
+
+    /** What the submit phase decided the caller does next. */
+    enum SubmitResult {
+        /** The submission was dropped (guard held elsewhere); the run is already failed, no tail. */
+        DROPPED,
+        /** Dispatch the WAIT, RETRY_FAILED and BRIEFING tail as usual. */
+        DISPATCH_TAIL,
+        /** The weather pre-fetch aborted and a retry is scheduled; the run is already ended DEGRADED, no tail. */
+        RETRY_SCHEDULED
+    }
 
     /** Least value {@code photocast.pipeline.evening-safety-timeout} may take (startup fails below). */
     static final Duration MIN_EVENING_SAFETY_TIMEOUT = Duration.ofMinutes(30);
@@ -506,7 +543,7 @@ public class PipelineOrchestrator {
             EligibilityPolicy eligibilityPolicy) {
         PipelineRunEntity run = pipelineRunService.startRun(cycleType);
         SchedulerFireOutcome.linkPipelineRun(run.getId());
-        boolean submitted;
+        SubmitResult submitted;
         try {
             submitted = submitPhase(run.getId(), cycleType, candidateStrategy, eligibilityPolicy);
         } catch (Exception e) {
@@ -517,11 +554,17 @@ public class PipelineOrchestrator {
                     "Submit phase failed: " + e.getMessage());
             return;
         }
-        if (!submitted) {
+        if (submitted == SubmitResult.DROPPED) {
             // submitPhase already failed the run — this cycle's submission was dropped
             // because another run held the guard. Do not dispatch the wait/brief tail:
             // there are no batches of this run's own to wait for, and briefing now would
             // brief from stale cache while the winning run is still in flight.
+            return;
+        }
+        if (submitted == SubmitResult.RETRY_SCHEDULED) {
+            // The pre-fetch aborted into a short Open-Meteo pause and the cycle will run again when it
+            // ends. submitPhase already ended this run DEGRADED; a tail now would only rebuild the
+            // briefing into the same pause.
             return;
         }
         backgroundExecutor.execute(() -> waitAndBriefPhase(run.getId()));
@@ -538,7 +581,7 @@ public class PipelineOrchestrator {
      */
     public void runCycleSynchronously(PipelineRunEntity preCreatedRun) {
         Long runId = preCreatedRun.getId();
-        boolean submitted;
+        SubmitResult submitted;
         try {
             submitted = submitPhase(runId, CycleType.NIGHTLY,
                     NightlyCandidateCollectionStrategy.INSTANCE,
@@ -547,7 +590,7 @@ public class PipelineOrchestrator {
             pipelineRunService.failRun(runId, "Submit phase failed: " + e.getMessage());
             return;
         }
-        if (!submitted) {
+        if (submitted != SubmitResult.DISPATCH_TAIL) {
             return;
         }
         waitAndBriefPhase(runId);
@@ -640,12 +683,18 @@ public class PipelineOrchestrator {
      * winning run leaves behind — the exact overlap this method exists to
      * prevent. The winning run's own cycle self-corrects when its batches land.
      *
-     * @return {@code true} if this run's submission actually ran (whether or not
-     *         any batch ended up non-empty); {@code false} if the submission was
-     *         dropped because another run already held the guard — the caller
-     *         must not dispatch the wait/brief tail in that case
+     * <p><b>An aborted weather pre-fetch is not a clean "nothing to submit".</b> The FORECAST_BATCH_SUBMIT
+     * phase fails with the abort reason (so the run ends DEGRADED and the admin alert fires) and the fire is
+     * reported FAILED. When the abort came with an Open-Meteo cool-off that ends within
+     * {@link #RETRY_MAX_COOL_OFF} (and is not the daily limit), and this fire is not itself a retry, the
+     * cycle is scheduled to run again {@link #RETRY_AFTER_COOL_OFF} after the cool-off ends, the run is ended
+     * DEGRADED here and the tail is skipped; otherwise the tail runs as it always did.
+     *
+     * @return {@link SubmitResult#DROPPED} if the submission was dropped because another run already held the
+     *         guard; {@link SubmitResult#RETRY_SCHEDULED} if the pre-fetch aborted and a retry is scheduled
+     *         (the run is already DEGRADED); {@link SubmitResult#DISPATCH_TAIL} otherwise
      */
-    private boolean submitPhase(Long runId, CycleType cycleType,
+    private SubmitResult submitPhase(Long runId, CycleType cycleType,
             CandidateCollectionStrategy candidateStrategy,
             EligibilityPolicy eligibilityPolicy) {
         boolean reclassify = cycleType.recordsReclassifyPhase();
@@ -689,7 +738,10 @@ public class PipelineOrchestrator {
                 pipelineRunService.failRun(runId, reason);
                 SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED,
                         "Dropped — another forecast submission was already running");
-                return false;
+                return SubmitResult.DROPPED;
+            }
+            if (outcome.prefetchAbort() != null) {
+                return handlePrefetchAbort(runId, cycleType, outcome.prefetchAbort());
             }
             // The submission ran, but not every bucket necessarily reached Anthropic. The phase
             // itself is marked FAILED (never the run — the run must still WAIT and BRIEF, briefing
@@ -705,7 +757,7 @@ public class PipelineOrchestrator {
                 pipelineRunService.completePhase(runId, PipelinePhase.FORECAST_BATCH_SUBMIT, null);
             }
             reportSubmission(summary);
-            return true;
+            return SubmitResult.DISPATCH_TAIL;
         } catch (RuntimeException e) {
             // Fail whichever phase was in flight when the exception fired — for
             // intraday that's STABILITY_RECLASSIFY if collection failed before the
@@ -716,6 +768,117 @@ public class PipelineOrchestrator {
             pipelineRunService.failPhase(runId, failed, e.getMessage());
             throw e;
         }
+    }
+
+    /**
+     * Handles a cycle whose weather pre-fetch aborted: fails the open FORECAST_BATCH_SUBMIT phase with an honest
+     * reason, reports the fire FAILED, and, when the cool-off that caused it is short, schedules one re-run.
+     */
+    private SubmitResult handlePrefetchAbort(Long runId, CycleType cycleType, WeatherPrefetchReport abort) {
+        OpenMeteoClient.CoolOffState coolOff = abort.coolOffAtAbort();
+        Instant retryAt = scheduleCycleRetry(runId, cycleType, coolOff);
+        String detail = abortDetail(abort, coolOff, retryAt);
+        LOG.warn("Pipeline run {} ({}): {}", runId, cycleType, detail);
+        pipelineRunService.failPhase(runId, PipelinePhase.FORECAST_BATCH_SUBMIT, detail);
+        SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, detail);
+        if (retryAt == null) {
+            return SubmitResult.DISPATCH_TAIL;
+        }
+        pipelineRunService.degradeRun(runId, detail);
+        alertAdminsOfDegradedRun(runId, detail);
+        return SubmitResult.RETRY_SCHEDULED;
+    }
+
+    /**
+     * The text recorded for an aborted pre-fetch. The retry clause comes before any " (" because the admin
+     * alert's subject is cut there.
+     */
+    private static String abortDetail(WeatherPrefetchReport abort, OpenMeteoClient.CoolOffState coolOff,
+            Instant retryAt) {
+        StringBuilder text = new StringBuilder("Weather pre-fetch aborted");
+        if (retryAt != null) {
+            text.append(", retry at ").append(UTC_HH_MM.format(retryAt)).append(" UTC");
+        }
+        text.append(" — ").append(abort.abortReason());
+        if (coolOff != null) {
+            text.append(" (Open-Meteo cooling off until ").append(UTC_HH_MM.format(coolOff.until()))
+                    .append(" UTC (").append(coolOff.reason().label()).append("))");
+        }
+        return text.toString();
+    }
+
+    /**
+     * Schedules the one-shot re-run of this cycle when the cool-off that aborted it is short, unless this fire
+     * is itself a retry.
+     *
+     * @return when the retry fires, or {@code null} when none was scheduled (no short cool-off, a retry fire, no
+     *         scheduler, or the scheduler refused)
+     */
+    private Instant scheduleCycleRetry(Long runId, CycleType cycleType, OpenMeteoClient.CoolOffState coolOff) {
+        if (coolOff == null || dynamicSchedulerService == null
+                || SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.RETRY
+                || coolOff.reason() == OpenMeteoClient.CoolOffReason.DAILY_LIMIT) {
+            return null;
+        }
+        Instant now = clock.instant();
+        if (Duration.between(now, coolOff.until()).compareTo(RETRY_MAX_COOL_OFF) > 0) {
+            return null;
+        }
+        String jobKey = ForecastCycleJobs.jobKeyOf(cycleType);
+        Instant retryAt = coolOff.until().plus(RETRY_AFTER_COOL_OFF);
+        Instant abortedAt = pipelineRunService.findById(runId).map(PipelineRunEntity::getTriggerTime).orElse(now);
+        try {
+            dynamicSchedulerService.scheduleRetry(jobKey, retryAt,
+                    () -> runCycleRetry(jobKey, cycleType, abortedAt));
+            LOG.info("Pipeline run {} ({}): retry scheduled for {} UTC", runId, cycleType,
+                    UTC_HH_MM.format(retryAt));
+            return retryAt;
+        } catch (RuntimeException e) {
+            LOG.warn("Pipeline run {} ({}): could not schedule the retry, running the tail as usual: {}", runId,
+                    cycleType, e.getMessage());
+            return null;
+        }
+    }
+
+    /** The body of the one-shot retry fire: the guards, then the same cycle again, or a reported skip. */
+    private void runCycleRetry(String jobKey, CycleType cycleType, Instant abortedAt) {
+        String skip = retrySkipReason(jobKey, cycleType, abortedAt);
+        if (skip != null) {
+            LOG.info("Retry of {} skipped: {}", cycleType, skip);
+            SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Retry skipped — " + skip);
+            return;
+        }
+        switch (cycleType) {
+            case NIGHTLY -> runNightlyCycle();
+            case INTRADAY -> runIntradayCycle();
+            case EVENING -> runEveningCycle();
+        }
+    }
+
+    /** The first retry guard that trips, as words for the fire summary, or {@code null} when none does. */
+    private String retrySkipReason(String jobKey, CycleType cycleType, Instant abortedAt) {
+        if (pipelineRunService.anyRunStartedAfter(abortedAt)) {
+            return "a newer pipeline run has started";
+        }
+        if (!dynamicSchedulerService.isJobActive(jobKey)) {
+            return "the job is no longer active";
+        }
+        if (scheduledBatchEvaluationService.currentOpenMeteoCoolOff().isPresent()) {
+            return "Open-Meteo is cooling off again";
+        }
+        Optional<String> clash = dynamicSchedulerService.otherCycleJobDueWithin(jobKey, RETRY_CYCLE_CLASH_WINDOW);
+        if (clash.isPresent()) {
+            return "another forecast cycle (" + clash.get() + ") is due within an hour";
+        }
+        if (cycleType == CycleType.EVENING) {
+            Instant now = clock.instant();
+            boolean pastMidnight = !now.atZone(UK_ZONE).toLocalDate().equals(abortedAt.atZone(UK_ZONE).toLocalDate());
+            boolean pastBedtime = now.atZone(UK_ZONE).toLocalTime().isAfter(RETRY_LATEST_UK);
+            if (pastMidnight || pastBedtime) {
+                return "it is past 23:59 UK time and the overnight cycle owns tomorrow";
+            }
+        }
+        return null;
     }
 
     /**

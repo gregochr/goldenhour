@@ -8,9 +8,11 @@ import { createContext, useContext } from 'react';
  * Inside it the value is `{windowSlot, publishHeader, publishRoute, publishEscape}`:
  * <ul>
  *   <li>{@code windowSlot}, the header's DOM node, into which `MapView` portals its ONE `WindowControl`;</li>
- *   <li>{@code publishHeader({title, verdictLabel, bestRating, confidence, light})}, the served fields the header names
- *       ({@code light} is {@code {place, windows: [{label, range}]}}, the window's blue and golden hour at the place on
- *       screen, or null);</li>
+ *   <li>{@code publishHeader({title, verdictLabel, best, confidence, light})}, the served fields the header names:
+ *       {@code best} is {@code {rating, text, withheld, within, spoken}} (the Plan card's Best line: the best place within
+ *       reach, named, or "no clear pick"; {@code within} is the reach tier such as "45 min", or null) or null;
+ *       {@code light} is {@code {place, atBest, windows: [{label, range}]}}, the window's blue and golden hour at the
+ *       place on screen ({@code atBest} true when that is the best place), or null;</li>
  *   <li>{@code publishRoute({date, eventType, locationId})}, which the shell turns into the layer's `#map/...` url;</li>
  *   <li>{@code publishEscape(close)}, the pane's Escape ladder: closes its innermost layer and answers whether it
  *       closed one, so an Escape pressed on the view's own header closes the callout before it closes the view.</li>

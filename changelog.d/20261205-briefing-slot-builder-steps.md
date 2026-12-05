@@ -1,0 +1,3 @@
+### Changed — the briefing slot builder is split into named steps
+
+`BriefingSlotBuilder`'s long `buildSlot` is now a short method that calls named steps (sampling the hour, the horizon layers, the verdict chain, slot assembly), the 12-argument woodland builder takes one small record, and all tide derivation moved into a package-private collaborator (`BriefingSlotTideFacts`) the builder constructs itself, so its constructor and bean wiring are as before. The slots and their JSON are unchanged, field for field. The code-metrics budget falls by 6 (343 to 337 on main as of this change): the class's method findings and its file length are cleared; only its class fan-out remains.

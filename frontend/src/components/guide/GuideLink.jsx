@@ -22,14 +22,14 @@ function resolveTarget(section, page) {
  * clickable rows and cards) and names the button as the focus-return target, since Safari does not focus a
  * clicked button and the default (the element focused at press time) would be {@code <body>}.
  */
-function useGuideDoor(section, page, returnFocus) {
+function useGuideDoor(section, page, returnFocus, note = undefined) {
   const { openGuide } = useGuide();
   const ref = useRef(null);
   const target = resolveTarget(section, page);
   function onClick(e) {
     e.stopPropagation();
     if (!target) return;
-    openGuide(target.page, target.section, { returnFocus: returnFocus ?? (() => ref.current) });
+    openGuide(target.page, target.section, { returnFocus: returnFocus ?? (() => ref.current), note });
   }
   return { ref, onClick };
 }
@@ -56,11 +56,13 @@ export function targetValidator(props, propName, componentName) {
  * @param {'default'|'compact'} [props.size] the 24px door or the 16px compact one
  * @param {string} [props.className] extra classes for placement
  * @param {string} [props.testId] overrides the default {@code guide-link} test id
+ * @param {string} [props.note] a short line the panel shows under its title (and names with `aria-describedby`)
  */
 export default function GuideLink({
   section = undefined, page = undefined, label, size = 'default', className = '', testId = 'guide-link',
+  note = undefined,
 }) {
-  const { ref, onClick } = useGuideDoor(section, page, null);
+  const { ref, onClick } = useGuideDoor(section, page, null, note);
   const classes = ['wf-guide-link', size === 'compact' ? 'wf-guide-link--compact' : '', className]
     .filter(Boolean).join(' ');
   return (
@@ -85,6 +87,7 @@ GuideLink.propTypes = {
   size: PropTypes.oneOf(['default', 'compact']),
   className: PropTypes.string,
   testId: PropTypes.string,
+  note: PropTypes.string,
 };
 
 /**

@@ -1,13 +1,17 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import com.anthropic.errors.AnthropicServiceException;
+import com.gregochr.goldenhour.config.ClaudeRetryPredicate;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.exception.WeatherDataFetchException;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.EvaluationDetail;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.JobRunService;
@@ -74,7 +78,7 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
                     detail.tokenUsage().totalTokens());
 
             logApiCall(detail.durationMs(), 200, null, null, true, detail.tokenUsage(), data,
-                    detail.cacheDiagnostics());
+                    detail.cacheDiagnostics(), null);
             return detail;
         } catch (WeatherDataFetchException e) {
             LOG.error("Skipping Anthropic evaluation — weather data unavailable: {}",
@@ -101,8 +105,7 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
         Integer statusCode = EvaluationFailure.httpStatusOf(e);
 
         if (e instanceof AnthropicServiceException serviceEx) {
-            if (serviceEx.statusCode() == 400 && errorMessage != null
-                    && errorMessage.contains("content filtering")) {
+            if (ClaudeRetryPredicate.isContentFilter(serviceEx)) {
                 LOG.warn("Anthropic content filter — final failure. "
                         + "Location: {}, Target: {}, Date: {}, Model: {}",
                         data.locationName(), data.targetType(),
@@ -111,9 +114,14 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
             }
         }
 
-        LOG.error("Anthropic evaluation failed: {}", e.getMessage(), e);
+        String requestId = EvaluationFailure.requestIdOf(e);
+        if (requestId != null) {
+            LOG.error("Anthropic evaluation failed (request {}): {}", requestId, e.getMessage(), e);
+        } else {
+            LOG.error("Anthropic evaluation failed: {}", e.getMessage(), e);
+        }
         logApiCall(0, statusCode, EvaluationFailure.errorTypeOf(e), errorMessage, false,
-                TokenUsage.EMPTY, data, null);
+                TokenUsage.EMPTY, data, null, requestId);
     }
 
     /**
@@ -121,13 +129,13 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
      */
     private void logApiCall(long durationMs, Integer statusCode, String errorType, String errorMessage,
             boolean succeeded, TokenUsage tokenUsage, AtmosphericData data,
-            CacheDiagnostics cacheDiagnostics) {
+            CacheDiagnostics cacheDiagnostics, String requestId) {
         if (jobRun != null && jobRunService != null) {
             jobRunService.logAnthropicApiCall(jobRun.getId(),
-                    durationMs, statusCode, errorMessage, succeeded, errorMessage,
-                    getEvaluationModel(), tokenUsage, false,
-                    data.solarEventTime().toLocalDate(), data.targetType(), errorType,
-                    cacheDiagnostics);
+                    durationMs, statusCode, errorMessage,
+                    new CallOutcome(succeeded, errorMessage, errorType, requestId),
+                    ModelUsage.live(getEvaluationModel(), tokenUsage, cacheDiagnostics),
+                    new TargetEvent(data.solarEventTime().toLocalDate(), data.targetType()));
         }
     }
 }

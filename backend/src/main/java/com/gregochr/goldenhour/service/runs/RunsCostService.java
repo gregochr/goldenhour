@@ -17,7 +17,6 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -75,13 +74,140 @@ public class RunsCostService {
     }
 
     /** What one type spent in the two periods. */
-    private static final class Tally {
+    static final class Tally {
         private final double[] gbp = new double[2];
         private final long[] micro = new long[2];
         private final int[] runs = new int[2];
         private final long[] locations = new long[2];
         private final int[] locationRuns = new int[2];
         private boolean complete = true;
+
+        /**
+         * Adds one run to a period.
+         *
+         * @param run    the run
+         * @param period 0 for the prior period, 1 for the last
+         */
+        void add(DeepRun run, int period) {
+            gbp[period] += run.costGbp();
+            runs[period]++;
+            if (run.costMicro() != null) {
+                micro[period] += run.costMicro();
+            }
+            if (run.type() == RunDeepType.ASK_READY && run.locations() != null) {
+                locations[period] += run.locations();
+                locationRuns[period]++;
+            }
+            if (!run.costComplete()) {
+                complete = false;
+            }
+        }
+
+        /**
+         * Pounds spent in a period.
+         *
+         * @param period 0 for the prior period, 1 for the last
+         * @return the pounds
+         */
+        double gbp(int period) {
+            return gbp[period];
+        }
+
+        /**
+         * Micro-dollars spent in a period.
+         *
+         * @param period 0 for the prior period, 1 for the last
+         * @return the micro-dollars
+         */
+        long micro(int period) {
+            return micro[period];
+        }
+
+        /**
+         * Runs in a period.
+         *
+         * @param period 0 for the prior period, 1 for the last
+         * @return the count
+         */
+        int runs(int period) {
+            return runs[period];
+        }
+
+        /**
+         * Locations summed over the runs of a period that reported one.
+         *
+         * @param period 0 for the prior period, 1 for the last
+         * @return the sum
+         */
+        long locations(int period) {
+            return locations[period];
+        }
+
+        /**
+         * Runs of a period that reported a location count.
+         *
+         * @param period 0 for the prior period, 1 for the last
+         * @return the count
+         */
+        int locationRuns(int period) {
+            return locationRuns[period];
+        }
+
+        /**
+         * Whether every run added had a known cost.
+         *
+         * @return false once one run did not
+         */
+        boolean complete() {
+            return complete;
+        }
+    }
+
+    /**
+     * What the loaded rows spent.
+     *
+     * @param perDay      pounds by civil day and type
+     * @param dayComplete the days that hold a run with an unknown cost, mapped to false
+     * @param tallies     each type's two periods
+     */
+    record Spend(Map<LocalDate, Map<RunDeepType, Double>> perDay, Map<LocalDate, Boolean> dayComplete,
+            Map<RunDeepType, Tally> tallies) {
+
+        /**
+         * Pounds in the last period, over all types.
+         *
+         * @return the sum
+         */
+        double last() {
+            return tallies.values().stream().mapToDouble(t -> t.gbp[1]).sum();
+        }
+
+        /**
+         * Pounds in the prior period, over all types.
+         *
+         * @return the sum
+         */
+        double prior() {
+            return tallies.values().stream().mapToDouble(t -> t.gbp[0]).sum();
+        }
+
+        /**
+         * Micro-dollars in the last period, over all types.
+         *
+         * @return the sum
+         */
+        long lastMicro() {
+            return tallies.values().stream().mapToLong(t -> t.micro[1]).sum();
+        }
+
+        /**
+         * Whether every type's cost is known.
+         *
+         * @return false when any type has an unknown cost
+         */
+        boolean complete() {
+            return tallies.values().stream().allMatch(t -> t.complete);
+        }
     }
 
     /**
@@ -96,66 +222,63 @@ public class RunsCostService {
         boolean allTime = requested != null && ALL_TIME.equalsIgnoreCase(requested.trim());
         int n = allTime ? 0 : parseDays(requested);
         LocalDate today = bounds.today();
-        LocalDate lastDay = today.minusDays(1);
-        LocalDate firstDay;
-        LocalDate splitDay;
-        if (allTime) {
-            LocalDate earliest = bounds.earliestDay();
-            firstDay = earliest.isAfter(lastDay) ? lastDay : earliest;
-            splitDay = firstDay;
-            n = (int) ChronoUnit.DAYS.between(firstDay, lastDay) + 1;
-        } else {
-            firstDay = today.minusDays(2L * n);
-            splitDay = today.minusDays(n);
-        }
-        Instant from = ForecastHorizon.ukDayStartUtc(firstDay).toInstant(ZoneOffset.UTC);
+        CostWindow window = allTime ? CostWindow.allTime(today, bounds.earliestDay()) : CostWindow.rolling(today, n);
+        Instant from = ForecastHorizon.ukDayStartUtc(window.firstDay()).toInstant(ZoneOffset.UTC);
         Instant to = ForecastHorizon.ukDayStartUtc(today).toInstant(ZoneOffset.UTC);
         RunsLoader.LoadedRuns loaded = loader.load(from, to);
 
+        Spend spend = spend(loaded.rows(), window.splitDay());
+        Map<RunDeepType, Tally> tallies = spend.tallies();
+        List<CostDay> days = days(window, spend);
+        List<CostType> types = tallies.entrySet().stream().map(e -> costType(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparing(CostType::deltaGbp).reversed()).toList();
+        double last = spend.last();
+        double prior = spend.prior();
+        long lastMicro = spend.lastMicro();
+        CostTotals totals = totals(spend, loaded.fx(), window);
+        return new RunCostResponse(window.days(), window.firstDay(), window.lastDay(), allTime, days, types, totals,
+                verdict(tallies, last, prior),
+                new RunCostResponse.AppExact(last, prior, lastMicro, dayGbp(spend.perDay())));
+    }
+
+    static Spend spend(List<DeepRun> rows, LocalDate splitDay) {
         Map<LocalDate, Map<RunDeepType, Double>> perDay = new HashMap<>();
         Map<LocalDate, Boolean> dayComplete = new HashMap<>();
         Map<RunDeepType, Tally> tallies = new EnumMap<>(RunDeepType.class);
-        for (DeepRun run : loaded.rows()) {
+        for (DeepRun run : rows) {
             LocalDate date = ForecastHorizon.civilDate(run.startedAt());
             Map<RunDeepType, Double> types = perDay.computeIfAbsent(date, d -> new EnumMap<>(RunDeepType.class));
             types.merge(run.type(), run.costGbp(), Double::sum);
             if (!run.costComplete()) {
                 dayComplete.put(date, false);
             }
-            Tally tally = tallies.computeIfAbsent(run.type(), t -> new Tally());
-            int period = date.isBefore(splitDay) ? 0 : 1;
-            tally.gbp[period] += run.costGbp();
-            tally.runs[period]++;
-            if (run.costMicro() != null) {
-                tally.micro[period] += run.costMicro();
-            }
-            if (run.type() == RunDeepType.ASK_READY && run.locations() != null) {
-                tally.locations[period] += run.locations();
-                tally.locationRuns[period]++;
-            }
-            if (!run.costComplete()) {
-                tally.complete = false;
-            }
+            tallies.computeIfAbsent(run.type(), t -> new Tally()).add(run, date.isBefore(splitDay) ? 0 : 1);
         }
+        return new Spend(perDay, dayComplete, tallies);
+    }
 
+    static List<CostDay> days(CostWindow window, Spend spend) {
         List<CostDay> days = new ArrayList<>();
-        for (LocalDate d = firstDay; !d.isAfter(lastDay); d = d.plusDays(1)) {
-            days.add(day(d, perDay.getOrDefault(d, Map.of()), dayComplete.getOrDefault(d, true)));
+        for (LocalDate d = window.firstDay(); !d.isAfter(window.lastDay()); d = d.plusDays(1)) {
+            days.add(day(d, spend.perDay().getOrDefault(d, Map.of()), spend.dayComplete().getOrDefault(d, true)));
         }
-        List<CostType> types = tallies.entrySet().stream().map(e -> costType(e.getKey(), e.getValue()))
-                .sorted(Comparator.comparing(CostType::deltaGbp).reversed()).toList();
-        double last = tallies.values().stream().mapToDouble(t -> t.gbp[1]).sum();
-        double prior = tallies.values().stream().mapToDouble(t -> t.gbp[0]).sum();
-        long lastMicro = tallies.values().stream().mapToLong(t -> t.micro[1]).sum();
-        boolean allComplete = tallies.values().stream().allMatch(t -> t.complete);
-        CostTotals totals = new CostTotals(RunFx.pence(last), RunFx.pence(prior), RunFx.pence(last - prior),
-                percent(last, prior), RunFx.dollars(lastMicro),
-                BigDecimal.valueOf(loaded.fx().rateOn(lastDay)).setScale(FX_SCALE, RoundingMode.HALF_UP),
-                RunFx.pence(last / n), RunFx.pence(prior / n), allComplete);
+        return days;
+    }
+
+    static CostTotals totals(Spend spend, RunFx fx, CostWindow window) {
+        double last = spend.last();
+        double prior = spend.prior();
+        int n = window.days();
+        return new CostTotals(RunFx.pence(last), RunFx.pence(prior), RunFx.pence(last - prior),
+                percent(last, prior), RunFx.dollars(spend.lastMicro()),
+                BigDecimal.valueOf(fx.rateOn(window.lastDay())).setScale(FX_SCALE, RoundingMode.HALF_UP),
+                RunFx.pence(last / n), RunFx.pence(prior / n), spend.complete());
+    }
+
+    static Map<LocalDate, Double> dayGbp(Map<LocalDate, Map<RunDeepType, Double>> perDay) {
         Map<LocalDate, Double> dayGbp = new HashMap<>();
         perDay.forEach((d, m) -> dayGbp.put(d, m.values().stream().mapToDouble(Double::doubleValue).sum()));
-        return new RunCostResponse(n, firstDay, lastDay, allTime, days, types, totals,
-                verdict(tallies, last, prior), new RunCostResponse.AppExact(last, prior, lastMicro, dayGbp));
+        return dayGbp;
     }
 
     private static int parseDays(String requested) {
@@ -218,26 +341,41 @@ public class RunsCostService {
 
     private static CostVerdict verdict(Map<RunDeepType, Tally> tallies, double last, double prior) {
         Integer pct = percent(last, prior);
-        Direction direction = pct == null || Math.abs(pct) < VERDICT_PERCENT ? Direction.FLAT
+        RunDeepType top = topMover(tallies);
+        Tally topTally = top == null ? null : tallies.get(top);
+        Double multiple = topTally == null ? null : perRunMultiple(topTally);
+        return new CostVerdict(direction(pct), pct, top, top == null ? null : top.label(),
+                topTally == null ? null : RunFx.pence(topTally.gbp[1] - topTally.gbp[0]),
+                RunFx.pence(last - prior), asOften(topTally), scaledMultiple(multiple),
+                locationsPair(top, topTally), skyEval(tallies.get(RunDeepType.SKY_EVAL), last));
+    }
+
+    static Direction direction(Integer pct) {
+        return pct == null || Math.abs(pct) < VERDICT_PERCENT ? Direction.FLAT
                 : pct > 0 ? Direction.UP : Direction.DOWN;
-        RunDeepType top = tallies.entrySet().stream()
+    }
+
+    static RunDeepType topMover(Map<RunDeepType, Tally> tallies) {
+        return tallies.entrySet().stream()
                 .max(Comparator.comparingDouble(e -> Math.abs(e.getValue().gbp[1] - e.getValue().gbp[0])))
                 .map(Map.Entry::getKey).orElse(null);
-        Tally topTally = top == null ? null : tallies.get(top);
-        boolean asOften = topTally != null && (topTally.runs[0] == 0 && topTally.runs[1] == 0
+    }
+
+    static boolean asOften(Tally topTally) {
+        return topTally != null && (topTally.runs[0] == 0 && topTally.runs[1] == 0
                 || percent(topTally.runs[1], topTally.runs[0]) != null
                 && Math.abs(percent(topTally.runs[1], topTally.runs[0])) < RUNS_PERCENT);
-        Double multiple = topTally == null ? null : perRunMultiple(topTally);
-        LocationsPair pair = null;
+    }
+
+    static BigDecimal scaledMultiple(Double multiple) {
+        return multiple == null ? null : BigDecimal.valueOf(multiple).setScale(MULTIPLE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    static LocationsPair locationsPair(RunDeepType top, Tally topTally) {
         if (top == RunDeepType.ASK_READY && average(topTally, 1) != null && average(topTally, 0) != null) {
-            pair = new LocationsPair(average(topTally, 1), average(topTally, 0));
+            return new LocationsPair(average(topTally, 1), average(topTally, 0));
         }
-        return new CostVerdict(direction, pct, top, top == null ? null : top.label(),
-                topTally == null ? null : RunFx.pence(topTally.gbp[1] - topTally.gbp[0]),
-                RunFx.pence(last - prior), asOften,
-                multiple == null ? null
-                        : BigDecimal.valueOf(multiple).setScale(MULTIPLE_SCALE, RoundingMode.HALF_UP),
-                pair, skyEval(tallies.get(RunDeepType.SKY_EVAL), last));
+        return null;
     }
 
     private static SkyEvalShare skyEval(Tally sky, double last) {

@@ -175,3 +175,44 @@ describe('routeWindowStatus: a night runs past midnight (the 01:30 case)', () =>
     });
   });
 });
+
+describe('parseMapRoute: what counts as a real date', () => {
+  it('drops the window for a date that is not zero-padded', () => {
+    expect(parseMapRoute('#map/2026-1-5/sunrise')).toEqual({ date: null, eventType: null, locationId: null });
+  });
+
+  it('drops the window for a month that does not exist even when the day is a real one', () => {
+    expect(parseMapRoute('#map/2026-13-05/sunrise').date).toBeNull();
+  });
+
+  it('drops the window for a day the month does not have, in the same year', () => {
+    expect(parseMapRoute('#map/2026-04-31/sunrise').date).toBeNull();
+    expect(parseMapRoute('#map/2026-02-29/sunrise').date).toBeNull();
+  });
+
+  it('keeps the window for the last real day of a month', () => {
+    expect(parseMapRoute('#map/2026-04-30/sunrise').date).toBe('2026-04-30');
+  });
+});
+
+describe('bareAddress and takeMapRoute: the page\'s own address', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __resetMapRouteForTests();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('reads the page\'s own path and query when no location is handed in', () => {
+    window.history.replaceState(null, '', '/plan?week=2#map/2026-11-24/sunrise');
+
+    expect(bareAddress()).toBe('/plan?week=2');
+  });
+
+  it('is empty, and the route is none, where there is no window object at all', () => {
+    __resetMapRouteForTests();
+    vi.stubGlobal('window', undefined);
+
+    expect(bareAddress()).toBe('');
+    expect(takeMapRoute()).toBeNull();
+  });
+});

@@ -18,7 +18,7 @@ const PLACEHOLDERS = {
 };
 /** Placeholders replaced by a real capture: the figure id stays, the `.ph` block becomes a WebP the page can load. */
 const REAL_IMAGES = {
-  map: { 'shot-warn-map-chips': 'warn-map-chips.webp', 'shot-warn-map-open': 'warn-map-open.webp', 'shot-warn-callout': 'warn-callout.webp', 'shot-warn-places': 'warn-places.webp' },
+  map: { 'shot-warn-map-chips': 'warn-map-chips.webp', 'shot-warn-map-open': 'warn-map-open.webp', 'shot-warn-callout': 'warn-callout.webp', 'shot-warn-places': 'warn-places.webp', 'shot-warn-region-label': 'warn-region-label.webp' },
   'weather-warnings': { 'shot-warn-where': 'warn-where.webp' },
   'this-week': { 'shot-open': 'open-map.webp', 'shot-warn-lanes': 'this-week-warning.webp' },
 };

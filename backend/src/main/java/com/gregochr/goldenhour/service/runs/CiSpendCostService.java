@@ -65,7 +65,7 @@ public class CiSpendCostService {
     }
 
     /** What one suite spent in the two periods. */
-    private static final class Tally {
+    static final class Tally {
         private final double[] gbp = new double[2];
         private final int[] runs = new int[2];
         private final int[] unknown = new int[2];
@@ -86,13 +86,85 @@ public class CiSpendCostService {
      */
     public CostTesting testing(LocalDate firstDay, LocalDate splitDay, LocalDate lastDay, boolean allTime,
             RunCostResponse app) {
-        CostTotals appTotals = app.totals();
         AppExact exact = app.appExact();
         Instant from = ForecastHorizon.ukDayStartUtc(firstDay).toInstant(ZoneOffset.UTC);
         Instant to = ForecastHorizon.ukDayStartUtc(lastDay.plusDays(1)).toInstant(ZoneOffset.UTC);
         List<CiSpendRunEntity> rows = runs
                 .findByStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAscSuiteAscRunAttemptAsc(from, to);
 
+        Buckets buckets = bucket(rows, allTime, splitDay);
+        if (buckets.tallies().isEmpty()) {
+            return null;
+        }
+
+        SuiteSums sums = SuiteSums.of(buckets.tallies());
+        double last = sums.last();
+        double prior = sums.prior();
+        List<CostTestingDay> days = days(firstDay, lastDay, buckets.perDay(), appByDay(app, exact));
+        BigDecimal lastGbp = RunFx.pence(last);
+        BigDecimal priorGbp = RunFx.pence(prior);
+        BigDecimal lastUsd = BigDecimal.valueOf(buckets.lastMicro() / RunFx.MICRO).setScale(USD_SCALE,
+                RoundingMode.HALF_UP);
+        CostCombined combined = combined(app, last, prior, buckets.lastMicro(), lastUsd);
+        CostTestingTotals totals = new CostTestingTotals(lastGbp, priorGbp, RunFx.pence(last - prior),
+                CostArithmetic.percent(last, prior), sums.lastRuns(), sums.priorRuns(), sums.unknown(), lastUsd,
+                combined);
+        return new CostTesting(sums.types(), days, totals);
+    }
+
+    /**
+     * What the stored runs spent.
+     *
+     * @param perDay    pounds by civil day and suite
+     * @param tallies   each suite's two periods
+     * @param lastMicro micro-dollars of the priced runs in the last period
+     */
+    record Buckets(Map<LocalDate, Map<CiSuite, Double>> perDay, Map<CiSuite, Tally> tallies, double lastMicro) {
+    }
+
+    /**
+     * The sums over all suites.
+     *
+     * @param types     each suite's type row, in suite order
+     * @param last      pounds in the last period
+     * @param prior     pounds in the prior period
+     * @param lastRuns  runs in the last period
+     * @param priorRuns runs in the prior period
+     * @param unknown   unpriced runs in the last period
+     */
+    record SuiteSums(List<CostTestingType> types, double last, double prior, int lastRuns, int priorRuns,
+            int unknown) {
+
+        /**
+         * Sums the tallies in suite order.
+         *
+         * @param tallies each suite's two periods
+         * @return the sums
+         */
+        static SuiteSums of(Map<CiSuite, Tally> tallies) {
+            List<CostTestingType> types = new ArrayList<>();
+            double last = 0;
+            double prior = 0;
+            int lastRuns = 0;
+            int priorRuns = 0;
+            int unknown = 0;
+            for (CiSuite suite : CiSuite.values()) {
+                Tally t = tallies.get(suite);
+                if (t == null) {
+                    continue;
+                }
+                types.add(type(suite, t));
+                last += t.gbp[1];
+                prior += t.gbp[0];
+                lastRuns += t.runs[1];
+                priorRuns += t.runs[0];
+                unknown += t.unknown[1];
+            }
+            return new SuiteSums(types, last, prior, lastRuns, priorRuns, unknown);
+        }
+    }
+
+    static Buckets bucket(List<CiSpendRunEntity> rows, boolean allTime, LocalDate splitDay) {
         Map<LocalDate, Map<CiSuite, Double>> perDay = new HashMap<>();
         Map<CiSuite, Tally> tallies = new EnumMap<>(CiSuite.class);
         double lastMicro = 0;
@@ -105,53 +177,48 @@ public class CiSpendCostService {
             LocalDate date = ForecastHorizon.civilDate(row.getStartedAt());
             int period = !allTime && date.isBefore(splitDay) ? 0 : 1;
             Tally tally = tallies.computeIfAbsent(suite, s -> new Tally());
-            tally.runs[period]++;
-            if (priced(row)) {
-                double gbp = RunFx.gbp(row.getCostMicroDollars(), row.getExchangeRateGbpPerUsd());
-                tally.gbp[period] += gbp;
-                perDay.computeIfAbsent(date, d -> new EnumMap<>(CiSuite.class)).merge(suite, gbp, Double::sum);
-                if (period == 1) {
-                    lastMicro += row.getCostMicroDollars();
-                }
-            } else {
-                tally.unknown[period]++;
-                tally.complete = false;
-            }
+            lastMicro += add(tally, perDay, row, suite, date, period);
         }
-        if (tallies.isEmpty()) {
-            return null;
-        }
+        return new Buckets(perDay, tallies, lastMicro);
+    }
 
-        List<CostTestingType> types = new ArrayList<>();
-        double last = 0;
-        double prior = 0;
-        int lastRuns = 0;
-        int priorRuns = 0;
-        int unknown = 0;
-        for (CiSuite suite : CiSuite.values()) {
-            Tally t = tallies.get(suite);
-            if (t == null) {
-                continue;
-            }
-            types.add(type(suite, t));
-            last += t.gbp[1];
-            prior += t.gbp[0];
-            lastRuns += t.runs[1];
-            priorRuns += t.runs[0];
-            unknown += t.unknown[1];
+    /** Counts one run, and returns the micro-dollars it adds to the last period's spend (zero otherwise). */
+    static double add(Tally tally, Map<LocalDate, Map<CiSuite, Double>> perDay, CiSpendRunEntity row, CiSuite suite,
+            LocalDate date, int period) {
+        tally.runs[period]++;
+        if (!priced(row)) {
+            tally.unknown[period]++;
+            tally.complete = false;
+            return 0;
         }
+        double gbp = RunFx.gbp(row.getCostMicroDollars(), row.getExchangeRateGbpPerUsd());
+        tally.gbp[period] += gbp;
+        perDay.computeIfAbsent(date, d -> new EnumMap<>(CiSuite.class)).merge(suite, gbp, Double::sum);
+        return period == 1 ? row.getCostMicroDollars() : 0;
+    }
+
+    static Map<LocalDate, Double> appByDay(RunCostResponse app, AppExact exact) {
         Map<LocalDate, Double> appByDay = new HashMap<>();
         for (CostDay d : app.days()) {
             appByDay.put(d.date(), exact != null ? exact.dayGbp().getOrDefault(d.date(), 0.0)
                     : d.totalGbp().doubleValue());
         }
+        return appByDay;
+    }
+
+    static List<CostTestingDay> days(LocalDate firstDay, LocalDate lastDay,
+            Map<LocalDate, Map<CiSuite, Double>> perDay, Map<LocalDate, Double> appByDay) {
         List<CostTestingDay> days = new ArrayList<>();
         for (LocalDate d = firstDay; !d.isAfter(lastDay); d = d.plusDays(1)) {
             days.add(day(d, perDay.getOrDefault(d, Map.of()), appByDay.getOrDefault(d, 0.0)));
         }
-        BigDecimal lastGbp = RunFx.pence(last);
-        BigDecimal priorGbp = RunFx.pence(prior);
-        BigDecimal lastUsd = BigDecimal.valueOf(lastMicro / RunFx.MICRO).setScale(USD_SCALE, RoundingMode.HALF_UP);
+        return days;
+    }
+
+    static CostCombined combined(RunCostResponse app, double last, double prior, double lastMicro,
+            BigDecimal lastUsd) {
+        CostTotals appTotals = app.totals();
+        AppExact exact = app.appExact();
         double appLast = exact != null ? exact.lastGbp() : appTotals.lastGbp().doubleValue();
         double appPrior = exact != null ? exact.priorGbp() : appTotals.priorGbp().doubleValue();
         double combinedLast = appLast + last;
@@ -160,11 +227,8 @@ public class CiSpendCostService {
                 ? BigDecimal.valueOf((exact.lastMicro() + lastMicro) / RunFx.MICRO).setScale(USD_SCALE,
                         RoundingMode.HALF_UP)
                 : appTotals.lastUsd().add(lastUsd);
-        CostCombined combined = new CostCombined(RunFx.pence(combinedLast), RunFx.pence(combinedPrior),
+        return new CostCombined(RunFx.pence(combinedLast), RunFx.pence(combinedPrior),
                 RunFx.pence(combinedLast - combinedPrior), combinedUsd);
-        CostTestingTotals totals = new CostTestingTotals(lastGbp, priorGbp, RunFx.pence(last - prior),
-                CostArithmetic.percent(last, prior), lastRuns, priorRuns, unknown, lastUsd, combined);
-        return new CostTesting(types, days, totals);
     }
 
     /**
@@ -182,28 +246,58 @@ public class CiSpendCostService {
             if (suite.isEmpty()) {
                 continue;
             }
-            boolean tokens = !CiSpendRunEntity.STATE_UNKNOWN.equals(row.getUsageState())
-                    && !row.getModels().isEmpty();
-            boolean known = priced(row);
-            // A KNOWN row with no stored rate is treated as unpriced here as on the Cost trends.
-            String state = CiSpendRunEntity.STATE_KNOWN.equals(row.getUsageState()) && !known
-                    ? CiSpendRunEntity.STATE_UNPRICED : row.getUsageState();
-            String url = row.getHtmlUrl() != null && row.getHtmlUrl().startsWith(prefix) ? row.getHtmlUrl() : null;
-            Long in = tokens ? sum(row, CiSpendModelUsageEntity::getInputTokens) : null;
-            Long cached = tokens ? sum(row, CiSpendModelUsageEntity::getCacheReadTokens) : null;
-            Long inTotal = tokens ? in + cached : null;
-            Integer cachedPercent = inTotal == null || inTotal == 0 ? null
-                    : (int) Math.round((double) cached / inTotal * PERCENT);
-            rows.add(new PromptTestRunRow(row.getPrNumber(), row.getPrTitle(), suite.get(), row.getRunAttempt(),
-                    row.getConclusion(), url, row.getStartedAt(), row.getCases(), row.getFailed(),
-                    in, tokens ? sum(row, CiSpendModelUsageEntity::getOutputTokens) : null, cached,
-                    known ? RunFx.pence(RunFx.gbp(row.getCostMicroDollars(), row.getExchangeRateGbpPerUsd())) : null,
-                    known ? RunFx.dollars(row.getCostMicroDollars()) : null, state, inTotal, cachedPercent,
-                    row.getEvent()));
+            rows.add(promptTestRun(row, suite.get(), prefix));
         }
         rows.sort(Comparator.comparing(PromptTestRunRow::startedAt)
                 .thenComparing(PromptTestRunRow::suite).thenComparingInt(PromptTestRunRow::attempt));
         return rows;
+    }
+
+    /**
+     * A run's token counts for the Day view.
+     *
+     * @param in      uncached input tokens
+     * @param out     output tokens
+     * @param cached  cache-read tokens
+     * @param inTotal input plus cache-read tokens
+     */
+    record TokenUse(Long in, Long out, Long cached, Long inTotal) {
+    }
+
+    static PromptTestRunRow promptTestRun(CiSpendRunEntity row, CiSuite suite, String prefix) {
+        TokenUse use = tokenUse(row);
+        boolean known = priced(row);
+        return new PromptTestRunRow(row.getPrNumber(), row.getPrTitle(), suite, row.getRunAttempt(),
+                row.getConclusion(), runUrl(row, prefix), row.getStartedAt(), row.getCases(), row.getFailed(),
+                use.in(), use.out(), use.cached(),
+                known ? RunFx.pence(RunFx.gbp(row.getCostMicroDollars(), row.getExchangeRateGbpPerUsd())) : null,
+                known ? RunFx.dollars(row.getCostMicroDollars()) : null, reportedState(row, known), use.inTotal(),
+                cachedPercent(use.cached(), use.inTotal()), row.getEvent());
+    }
+
+    static TokenUse tokenUse(CiSpendRunEntity row) {
+        boolean tokens = !CiSpendRunEntity.STATE_UNKNOWN.equals(row.getUsageState())
+                && !row.getModels().isEmpty();
+        if (!tokens) {
+            return new TokenUse(null, null, null, null);
+        }
+        long in = sum(row, CiSpendModelUsageEntity::getInputTokens);
+        long cached = sum(row, CiSpendModelUsageEntity::getCacheReadTokens);
+        return new TokenUse(in, sum(row, CiSpendModelUsageEntity::getOutputTokens), cached, in + cached);
+    }
+
+    /** A KNOWN row with no stored rate is treated as unpriced here as on the Cost trends. */
+    static String reportedState(CiSpendRunEntity row, boolean known) {
+        return CiSpendRunEntity.STATE_KNOWN.equals(row.getUsageState()) && !known
+                ? CiSpendRunEntity.STATE_UNPRICED : row.getUsageState();
+    }
+
+    static String runUrl(CiSpendRunEntity row, String prefix) {
+        return row.getHtmlUrl() != null && row.getHtmlUrl().startsWith(prefix) ? row.getHtmlUrl() : null;
+    }
+
+    static Integer cachedPercent(Long cached, Long inTotal) {
+        return inTotal == null || inTotal == 0 ? null : (int) Math.round((double) cached / inTotal * PERCENT);
     }
 
     private static long sum(CiSpendRunEntity row, Function<CiSpendModelUsageEntity, Long> field) {

@@ -4,6 +4,8 @@ import com.gregochr.goldenhour.entity.JobRunEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.util.GeoUtils;
@@ -136,23 +138,21 @@ public class BriefingWeatherLoader {
                         populated, coords.size(), durationMs);
                 openMeteoClient.logUsageToday();
                 boolean complete = populated == coords.size();
-                jobRunService.logApiCall(jobRun.getId(),
-                        ServiceName.OPEN_METEO_FORECAST,
-                        "GET", "briefing-forecast-batch(" + coords.size() + ")", null,
-                        durationMs, populated > 0 ? 200 : null, null, complete,
-                        complete ? null
+                jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                        HttpExchange.get("briefing-forecast-batch(" + coords.size() + ")",
+                                durationMs, populated > 0 ? 200 : null),
+                        CallOutcome.of(complete, complete ? null
                                 : (coords.size() - populated) + " of " + coords.size()
-                                        + " cells not fetched");
+                                        + " cells not fetched"));
                 for (int i = 0; i < missKeys.size(); i++) {
                     forecasts.put(missKeys.get(i), responses.get(i));
                 }
             } catch (Exception e) {
                 long durationMs = System.currentTimeMillis() - startMs;
                 LOG.warn("Briefing weather batch fetch failed: {}", e.getMessage());
-                jobRunService.logApiCall(jobRun.getId(),
-                        ServiceName.OPEN_METEO_FORECAST,
-                        "GET", "briefing-forecast-batch(" + coords.size() + ")", null,
-                        durationMs, null, null, false, e.getMessage());
+                jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                        HttpExchange.get("briefing-forecast-batch(" + coords.size() + ")", durationMs, null),
+                        CallOutcome.failed(e.getMessage()));
                 List<BriefingSlotBuilder.LocationWeather> failed = new ArrayList<>();
                 for (LocationEntity loc : locations) {
                     failed.add(new BriefingSlotBuilder.LocationWeather(
@@ -265,10 +265,9 @@ public class BriefingWeatherLoader {
             long populated = responses.stream().filter(r -> r != null).count();
             LOG.info("Horizon cloud fetch: {}/{} grid cells returned ({}ms)",
                     populated, coords.size(), durationMs);
-            jobRunService.logApiCall(jobRun.getId(),
-                    ServiceName.OPEN_METEO_FORECAST,
-                    "GET", "horizon-cloud-batch(" + coords.size() + ")", null,
-                    durationMs, 200, null, true, null);
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("horizon-cloud-batch(" + coords.size() + ")", durationMs, 200),
+                    CallOutcome.ok());
             for (int i = 0; i < keys.size(); i++) {
                 responseMap.put(keys.get(i), responses.get(i));
             }
@@ -276,10 +275,9 @@ public class BriefingWeatherLoader {
             long durationMs = System.currentTimeMillis() - startMs;
             LOG.warn("Horizon cloud batch fetch failed — continuing without horizon data: {}",
                     e.getMessage());
-            jobRunService.logApiCall(jobRun.getId(),
-                    ServiceName.OPEN_METEO_FORECAST,
-                    "GET", "horizon-cloud-batch(" + coords.size() + ")", null,
-                    durationMs, null, null, false, e.getMessage());
+            jobRunService.logApiCall(jobRun.getId(), ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("horizon-cloud-batch(" + coords.size() + ")", durationMs, null),
+                    CallOutcome.failed(e.getMessage()));
         }
 
         return new HorizonCloudData(locationKeys, antiSunKeys, responseMap);

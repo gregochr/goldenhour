@@ -14,6 +14,10 @@ import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.BluebellEvaluation;
+import com.gregochr.goldenhour.model.CacheDiagnostics;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.WoodlandEvaluation;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
@@ -155,10 +159,9 @@ class ForecastResultHandlerTest {
         // leave a record of what Claude returned, or a bad score cannot be diagnosed afterwards.
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("fc-42-2026-04-16-SUNRISE"),
-                eq(true),
-                eq(null), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(DATE), eq(SUNRISE), eq(outcome.rawText()), eq(null));
+                eq(CallOutcome.ok()),
+                batchUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(outcome.rawText()));
         // evalRowId is null on this identity — R5's row-scoring seam must never be touched.
         verify(forecastEvaluationRepository, never()).findById(any());
         verify(forecastEvaluationRepository, never()).save(any());
@@ -183,11 +186,9 @@ class ForecastResultHandlerTest {
 
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("fc-42-2026-04-16-SUNRISE"),
-                eq(true),
-                eq(null), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(DATE), eq(SUNRISE), eq(outcome.rawText()),
-                eq(CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
+                eq(CallOutcome.ok()),
+                batchUsage(EvaluationModel.HAIKU, CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(outcome.rawText()));
     }
 
     // ── R5: scoring a PENDING row in place ─────────────────────────────────────
@@ -854,10 +855,9 @@ class ForecastResultHandlerTest {
         // succeeded stays TRUE (the marker, not the flag, makes it findable); raw + marker stored.
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("fc-42-2026-04-16-SUNRISE"),
-                eq(true),
-                eq(ForecastResultHandler.REGEX_FALLBACK_MARKER), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(DATE), eq(SUNRISE), eq(rawText), eq(null));
+                eq(new CallOutcome(true, null, ForecastResultHandler.REGEX_FALLBACK_MARKER)),
+                batchUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(rawText));
     }
 
     @Test
@@ -877,10 +877,9 @@ class ForecastResultHandlerTest {
         assertThat(result).isEmpty();
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("fc-42-2026-04-16-SUNRISE"),
-                eq(false),
-                eq("overloaded_error"), eq("busy"),
-                eq(null), eq(null),
-                eq(DATE), eq(SUNRISE), eq(null), eq(null));
+                eq(new CallOutcome(false, "busy", "overloaded_error")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(null));
         verifyNoInteractions(parser);
     }
 
@@ -903,10 +902,9 @@ class ForecastResultHandlerTest {
         assertThat(result).isEmpty();
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("fc-42-2026-04-16-SUNRISE"),
-                eq(false),
-                eq("parse_error"), eq("bad json"),
-                eq(null), eq(null),
-                eq(DATE), eq(SUNRISE), eq(null), eq(null));
+                eq(new CallOutcome(false, "bad json", "parse_error")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(null));
     }
 
     @Test
@@ -1057,9 +1055,9 @@ class ForecastResultHandlerTest {
         // though this response's rating reaches no sink.
         verify(jobRunService).logBatchResult(
                 eq(99L), eq("msgbatch_x"), eq("fc-42-2026-04-16-SUNRISE-r777"),
-                eq(true), eq(null), eq(null),
-                eq(EvaluationModel.HAIKU), any(TokenUsage.class),
-                eq(DATE), eq(SUNRISE), eq(outcome.rawText()), eq(null));
+                eq(CallOutcome.ok()),
+                batchUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(outcome.rawText()));
     }
 
     @Test
@@ -1147,8 +1145,7 @@ class ForecastResultHandlerTest {
                         new SunsetEvaluation(4, 70, 65, "X"), false));
         org.mockito.Mockito.doThrow(new RuntimeException("DB down"))
                 .when(jobRunService).logBatchResult(
-                        any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any(), any(), any(),
-                        any(), any(), any(), any(), eq(null));
+                        any(), any(), any(), any(), any(), any(), any());
 
         Optional<BatchSuccess> result = handler.parseBatchResponse(
                 location, identity, outcome, ResultContext.forBatch(
@@ -1671,9 +1668,10 @@ class ForecastResultHandlerTest {
 
         assertThat(result).isEmpty();
         verify(jobRunService).logBatchResult(
-                eq(99L), eq("msgbatch_bb"), eq("bb-53-2026-04-16-SUNRISE"), eq(false),
-                eq("parse_error"), eq("bad json"), eq(null), eq(null),
-                eq(DATE), eq(SUNRISE), eq(null), eq(null));
+                eq(99L), eq("msgbatch_bb"), eq("bb-53-2026-04-16-SUNRISE"),
+                eq(new CallOutcome(false, "bad json", "parse_error")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(null));
         verifyNoInteractions(forecastScoreWriter);
     }
 
@@ -1831,9 +1829,10 @@ class ForecastResultHandlerTest {
 
         assertThat(result).isEmpty();
         verify(jobRunService).logBatchResult(
-                eq(99L), eq("msgbatch_wd"), eq(WOODLAND_ID), eq(false),
-                eq("expired"), eq("request expired"), eq(null), eq(null),
-                eq(DATE), eq(SUNRISE), eq(null), eq(null));
+                eq(99L), eq("msgbatch_wd"), eq(WOODLAND_ID),
+                eq(new CallOutcome(false, "request expired", "expired")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(null));
         verifyNoInteractions(forecastScoreWriter);
     }
 
@@ -1852,9 +1851,10 @@ class ForecastResultHandlerTest {
 
         assertThat(result).isEmpty();
         verify(jobRunService).logBatchResult(
-                eq(99L), eq("msgbatch_wd"), eq(WOODLAND_ID), eq(false),
-                eq("parse_error"), eq("bad json"), eq(null), eq(null),
-                eq(DATE), eq(SUNRISE), eq(null), eq(null));
+                eq(99L), eq("msgbatch_wd"), eq(WOODLAND_ID),
+                eq(new CallOutcome(false, "bad json", "parse_error")),
+                eq(ModelUsage.batch(null, null, null)),
+                eq(new TargetEvent(DATE, SUNRISE)), eq(null));
     }
 
     @Test
@@ -2005,5 +2005,78 @@ class ForecastResultHandlerTest {
                 TideState.HIGH, null, null, null, null,
                 tightAligned, null, null, lunar, null, null, null);
         return new TideContext(snapshot, widenedAligned);
+    }
+
+    /** Matches batch-priced usage for the model with some token counts and the given diagnostics. */
+    @Test
+    @DisplayName("the sky lane hands the exact submission instant to the superseding check and stamps it on "
+            + "the result")
+    void parseBatchResponse_submissionInstant_reachesSupersedingCheckAndResult() {
+        LocationEntity location = locationWithRegion(42L, "Castlerigg", "Lake District");
+        ForecastIdentity identity = new ForecastIdentity(42L, DATE, SUNRISE, null);
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "fc-42-2026-04-16-SUNRISE",
+                "{\"rating\":4,\"fiery_sky\":70,\"golden_hour\":65,\"summary\":\"X\"}",
+                new TokenUsage(500, 200, 0, 1000),
+                EvaluationModel.HAIKU);
+        when(parser.parseEvaluationWithMetadata(outcome.rawText(), objectMapper))
+                .thenReturn(new SunsetEvaluationParser.ParseResult(
+                        new SunsetEvaluation(4, 70, 65, "X"), false));
+        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
+        when(supersedingDispositionService.isSuperseded("Castlerigg", DATE, SUNRISE, submittedAt))
+                .thenReturn(true);
+
+        Optional<BatchSuccess> result = handler.parseBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_x", null, submittedAt, BatchTriggerSource.SCHEDULED));
+
+        assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
+        verify(supersedingDispositionService).isSuperseded("Castlerigg", DATE, SUNRISE, submittedAt);
+    }
+
+    @Test
+    @DisplayName("the bluebell lane hands the exact submission instant to the superseding check and stamps "
+            + "it on the result")
+    void parseBluebellBatchResponse_submissionInstant_reachesSupersedingCheckAndResult() {
+        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
+        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900),
+                EvaluationModel.HAIKU);
+        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
+                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
+        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
+        when(supersedingDispositionService.isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt))
+                .thenReturn(true);
+
+        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_bb", null, submittedAt, BatchTriggerSource.SCHEDULED));
+
+        assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
+        verify(supersedingDispositionService).isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt);
+    }
+
+    @Test
+    @DisplayName("the woodland lane hands the exact submission instant to the superseding check and stamps "
+            + "it on the result")
+    void parseWoodlandBatchResponse_submissionInstant_reachesSupersedingCheckAndResult() {
+        LocationEntity location = canopyLocation(53L, "Bluebell Wood", "Lake District");
+        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
+        ClaudeBatchOutcome outcome = woodlandSuccess(EvaluationModel.HAIKU);
+        when(parser.parseWoodlandEvaluation(outcome.rawText(), objectMapper))
+                .thenReturn(new WoodlandEvaluation(5, "Shafts.", "Beech light"));
+        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
+        when(supersedingDispositionService.isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt))
+                .thenReturn(true);
+
+        Optional<BatchSuccess> result = handler.parseWoodlandBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_wd", null, submittedAt, BatchTriggerSource.SCHEDULED));
+
+        assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
+        verify(supersedingDispositionService).isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt);
+    }
+
+    private static ModelUsage batchUsage(EvaluationModel model, CacheDiagnostics diagnostics) {
+        return argThat(u -> u != null && u.model() == model && u.tokenUsage() != null && u.batch()
+                && diagnostics.equals(u.cacheDiagnostics()));
     }
 }

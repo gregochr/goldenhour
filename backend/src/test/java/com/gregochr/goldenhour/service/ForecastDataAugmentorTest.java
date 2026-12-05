@@ -137,8 +137,9 @@ class ForecastDataAugmentorTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, Set.of(TideType.HIGH),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of(TideType.HIGH));
 
         assertThat(result.tide()).isNotNull();
         assertThat(result.tide().tideState()).isEqualTo(TideState.HIGH);
@@ -171,8 +172,9 @@ class ForecastDataAugmentorTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, Set.of(TideType.HIGH),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of(TideType.HIGH));
 
         assertThat(result.tide().lunarTideType()).isEqualTo(LunarTideType.KING_TIDE);
         assertThat(result.tide().lunarPhase()).isEqualTo("New Moon");
@@ -209,8 +211,9 @@ class ForecastDataAugmentorTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, Set.of(TideType.HIGH),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of(TideType.HIGH));
 
         assertThat(result.tide().statisticalSize()).isEqualTo(TideStatisticalSize.EXTRA_EXTRA_HIGH);
     }
@@ -245,8 +248,9 @@ class ForecastDataAugmentorTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, Set.of(TideType.HIGH),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of(TideType.HIGH));
 
         assertThat(result.tide().statisticalSize()).isEqualTo(TideStatisticalSize.EXTRA_HIGH);
     }
@@ -281,8 +285,9 @@ class ForecastDataAugmentorTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats));
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, Set.of(TideType.HIGH),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of(TideType.HIGH));
 
         assertThat(result.tide().statisticalSize()).isNull();
         assertThat(result.tide().lunarTideType()).isEqualTo(LunarTideType.REGULAR_TIDE);
@@ -294,8 +299,9 @@ class ForecastDataAugmentorTest {
         AtmosphericData base = TestAtmosphericData.defaults();
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, Set.of(),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of());
 
         assertThat(result).isSameAs(base);
         verifyNoInteractions(tideService, solarService);
@@ -307,8 +313,9 @@ class ForecastDataAugmentorTest {
         AtmosphericData base = TestAtmosphericData.defaults();
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, null,
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                null);
 
         assertThat(result).isSameAs(base);
         verifyNoInteractions(tideService, solarService);
@@ -320,8 +327,9 @@ class ForecastDataAugmentorTest {
         AtmosphericData base = TestAtmosphericData.defaults();
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, null, EVENT_TIME, Set.of(TideType.HIGH),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(null, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of(TideType.HIGH));
 
         assertThat(result).isSameAs(base);
         verifyNoInteractions(tideService, solarService);
@@ -335,8 +343,9 @@ class ForecastDataAugmentorTest {
         when(tideService.deriveDualWindowTideData(1L, EVENT_TIME, 30L, 90L)).thenReturn(Optional.empty());
 
         AtmosphericData result = augmentor.augmentWithTideData(
-                base, 1L, EVENT_TIME, Set.of(TideType.HIGH),
-                55.0, -1.5, TargetType.SUNSET);
+                base,
+                new ForecastDataAugmentor.TideSlot(1L, EVENT_TIME, 55.0, -1.5, TargetType.SUNSET),
+                Set.of(TideType.HIGH));
 
         assertThat(result).isSameAs(base);
     }
@@ -356,7 +365,7 @@ class ForecastDataAugmentorTest {
                 .thenReturn(approach);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(
-                base, 54.77, -1.57, 250, EVENT_TIME,
+                base, new ForecastDataAugmentor.SolarPoint(54.77, -1.57, 250, EVENT_TIME),
                 EVENT_TIME.minusHours(4), null);
 
         assertThat(result.cloudApproach()).isEqualTo(approach);
@@ -372,7 +381,7 @@ class ForecastDataAugmentorTest {
                 .thenReturn(null);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(
-                base, 54.77, -1.57, 250, EVENT_TIME,
+                base, new ForecastDataAugmentor.SolarPoint(54.77, -1.57, 250, EVENT_TIME),
                 EVENT_TIME.minusHours(4), null);
 
         assertThat(result).isSameAs(base);
@@ -741,7 +750,8 @@ class ForecastDataAugmentorTest {
                 .thenReturn(null);
 
         augmentor.augmentWithCloudApproach(
-                base, 54.77, -1.58, 270, eventTime, currentTime, null, cloudCache);
+                base, new ForecastDataAugmentor.SolarPoint(54.77, -1.58, 270, eventTime),
+                currentTime, null, cloudCache);
 
         verify(openMeteoService).fetchCloudApproachDataFromCache(
                 org.mockito.ArgumentMatchers.eq(54.77),

@@ -154,6 +154,19 @@
      under the entire window-first subtree, and nothing fails loudly when it does. */
   --color-plex-panel: #1E1712;
 
+  /* Sky symbols (docs/engineering/sky-symbols-plan.md, SK2): the handoff's seven values. Static, so they survive though
+     only the whole-name `.sky-*` classes below reference them (a plain @theme token nothing scans is pruned). One
+     dark scheme, so no light twin. */
+  --color-sky-sun: #F2B84B;
+  --color-sky-cloud: #C9C3BA;
+  --color-sky-cloud-dark: #8E877E;
+  --color-sky-rain: #7FB2E5;
+  --color-sky-snow: #E8EEF5;
+  --color-sky-bolt: #F2D04B;
+  --color-sky-moon: #DCD6EC;
+  /* The place panel's bar track (the empty part of a cloud or rain bar). */
+  --color-sky-track: rgba(242, 231, 211, 0.12);
+
   /* Status colours for the auth screens and Settings — error and success INK, nothing else. They
      are their own tokens and deliberately not --color-verdict-standdown / --color-verdict-go: the
      verdict colours mean a FORECAST verdict everywhere they appear, and a rejected password or a
@@ -1940,6 +1953,18 @@
   text-align: center;
   text-wrap: pretty;
 }
+/* "Sunrise 07:58 · gone" (strip-back-plan.md SB1): this morning's cell says so in one line, with no border and no
+   reserved height, so it never sets its row's height (the row is its neighbours'). Mono, SECONDARY ink for the same
+   AA reason as the dashed boxes. */
+.wf-hgone {
+  align-self: start;
+  min-width: 0;
+  padding: 2px 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--color-plex-text-secondary);
+}
 /* Slim empty slots (days-ahead-lanes-plan.md §1.4): in the desktop / tablet card rows only — every rule scoped to
    `.wf-hstrip-rows .wf-hcards > …`, so the phone keeps today's look — an empty slot no longer stretches to the
    row's height. A row only gets shorter when EVERY slot in it is empty; otherwise the rated cards set its height
@@ -2503,7 +2528,7 @@ button.wf-wlane:focus-visible {
    (79.3), where the WORD ellipsises (the figure never does).
    If a future face narrows the column, the VERDICT WORD gives way, not the figure: `.wf-hc-vd` already ellipsises (`overflow: hidden`, so it may shrink below
    its content) while this is `flex: none`. A clipped word is the lesser failure: a wrapped row would push every row below it
-   out of alignment across the card grid (see `.wf-hc-hist-note`). Not a direct child of the grid,
+   out of alignment across the card grid. Not a direct child of the grid,
    so the (0,1,1) `.wf-hc-pls > span` rule does not reach it. */
 .wf-hc-mean {
   flex: none;
@@ -2537,415 +2562,19 @@ button.wf-wlane:focus-visible {
    width measured (66px is under 70.3px). "Not scored" stays in the spoken sentence and the element stays in the DOM. Without :has() (Firefox before 121) the rule is ignored and the card degrades to the old
    layout (word beside a clipped note); the sentence is the same either way. */
 .wf-hc-pv:has(.wf-hc-note) .wf-hc-vd[data-verdict="AWAITING"] { display: none; }
-/* The thin-sample count beside the verdict (thin-sample plan F3): separator ink-3 400, count ink 500,
-   solid colours, no opacity. ONE LINE or NOT AT ALL. The value column is 70-175px (see `.wf-hc-mean`)
-   and "Worth it 4.0★ · 6 rated" needs about 112px beside the time, so the figure is drawn only where
-   the CARD is wide enough to hold the whole line (`@container wf-card`, below); narrower, it is hidden.
-   It is never voiced on its own: the card's spoken sentence already says "N of M rated" below the gate. A wrapped verdict row would push this card's Spread and
-   Best rows out of line with its neighbours'. */
-.wf-hc-thin {
-  display: none;
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-plex-text);
-}
-.wf-hc-thin-sep {
-  font-weight: 400;
-  color: #857c70;
-}
-/* Known limit (accepted): on the narrowest phone cards the count is not drawn; the hatch and the
-   Spread row's own `N/M rated` directly below carry it, and the spread clause speaks it. */
-@container wf-card (min-width: 190px) {
-  .wf-hc-thin { display: inline; }
-}
-/* The scope of a tier-scoped verdict word ("within 45m"), on its OWN line under the verdict row
-   (reach-scoped-card-plan R2 step 9). Not inside the row: that row is one line with no wrap in a value column of
-   70-175px, and "Too few 3.6★" already fills 74px of it. In the value column, right-aligned under the word it
-   qualifies; 9px mono, so the longest spelling ("within 2h30", 11 characters, about 59px) fits the narrowest
-   column (70.3px at 320). Quiet ink like the Spread row's qualifier: the word above is the claim, this is its
-   frame. It exists only while the card wears the tier's headline, so under "Any" the card has no extra row. */
-.wf-hc-pls > .wf-hc-scope {
-  grid-column: 2;
-  justify-content: flex-end;
-  min-height: 0;
-  margin-top: -4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-plex-text-secondary);
-}
-/* The ellipsis lives on the inner span, not the flex container: `text-overflow` does not apply to a flex container's
-   own text, only to a block-level box that clips it. */
-.wf-hc-scope-t {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* A card with no scope of its own, in a grid whose other cards have one: the row is kept so every card's Spread and
-   Best rows share a baseline, and drawn as nothing. */
-.wf-hc-pls > .wf-hc-scope.reserved {
-  visibility: hidden;
-}
-/* "Too few 3.6★" — the UNRATED card's verdict row (unrated-verdict-plan.md U2, review F2). The mean
-   is the honest half of the card here: the region has ratings, the sample gate withheld a verdict
-   from them, and the word and the figure say so together.
-
-   ⚠️ THERE IS NO RULE HERE, ON PURPOSE — the row never wraps and nothing keys on the verdict. The
-   first cut wrapped the mean under the full word ("Too few rated" 85.8px + 4 + 24.0 = 113.8px) and
-   the review measured what that costs: a 31.5px row against 20.0px, pushing this card's Spread and
-   Best rows 11.5px below its neighbours' — rows that must align across the grid. So the card prints
-   the SHORT form (`VERDICT_LABEL_SHORT.UNRATED`, "Too few": 7 characters × 0.6 × 11px = 46.2px) and
-   the row is 46.2 + 4 + 24.0 = 74.2px, ONE line like every other verdict. The full word stays in the
-   card's spoken sentence (the value grid is `aria-hidden`).
-   Why short everywhere rather than full from some breakpoint: the full row needs 113.8px, and the
-   value column (see `.wf-hc-mean`) is 70.3 / 90.3 / 97.8 at 320 / 360 / 375, 79.3 / 111.3 at 640 /
-   768, 85.3 at a docked 1024, 124.3 at a docked 1180 and 175.3 at an undocked 1024 — the full row
-   fits at the last two but NOT at 640, 768 (by 2.5px) or a docked 1024, so no single breakpoint is
-   right and a non-monotonic one would be a rule nobody could predict. The short row fits every
-   column from 74.2px up (all of them but the 320px viewport, where the word ellipsises by 3.7px —
-   the same direction "Worth it" already takes at that width).
-   MEASURED (headless Chromium, the built stylesheet, the real faces): the row is 20.0px on one line
-   for WORTH_IT, MAYBE and UNRATED at every viewport above, and the Spread and Best rows sit at
-   y = 56 and y = 80 in an UNRATED card and in a WORTH_IT card alike, in the same row of cards. */
-/* ── The Spread row's wrapper (spread-row-plan.md §2 #2, S2) ────────────────────────────────
-   The label now has a second line — "Spread" over "(within 45m)" — and a longer label in the grid's
-   shared `auto` column would widen it and push the `5★ <name>` row below out of shape (the spec's own
-   regression note). So the row is one grid child spanning BOTH columns, and its two children are
-   laid out by the wrapper instead: label left, value right, 8px apart. Both states (bars, and the
-   below-gate note) live inside it, so the pool label is drawn in both.
-
-   ⚠️ SPECIFICITY, the trap this block already documents. `.wf-hc-pls > span` above is (0,1,1) and
-   reaches the WRAPPER (a direct child) but not its two children (grandchildren), which therefore lose
-   the `display: flex; align-items: center; min-width: 0` they used to inherit from it — the nested
-   `.wf-hc-pv` keeps its `justify-content: flex-end` only while it IS a flex container, and without
-   `display: flex` the histogram sits at the LEFT of its line in the stacked state. So every rule
-   here is written through `.wf-hc-pls > .wf-hc-sprow` ((0,2,0) for the wrapper, (0,2,1) for the
-   children's shared rule, (0,3,0) for the label's and the value cell's own overrides of it).
-
-   ⚠️ ONE FIGURE for the row's height. `--wf-hc-col` is the count column (25px: a 13px bar, the 2px
-   gap and the 9px count, with a pixel to spare) and `--wf-hc-well` is the dark well that holds it
-   (the column plus the well's 3px of vertical padding). The wrapper's `min-height`, the nested value
-   cell's `min-height` and the well's `height` all read `--wf-hc-well`, so the three cannot drift.
-   The value cell must reserve it in the text state too: `.wf-hc-hist-note` is one 10px line, and the
-   nested cell no longer inherits the grid's 20px minimum, so two neighbours on opposite sides of the
-   minimum-sample gate (one drawing bars, one printing `124/253 rated`) would otherwise differ by
-   ~15px and their Best rows would part. The note sits vertically centred in it, as the grid's own
-   `align-items: center` centred it before.
-
-   Two states, decided by the CARD's width (`@container wf-card`, below), never by content: side by
-   side where the card is wide enough, STACKED — label line, then the histogram on its own
-   right-aligned line — where it is not (§1 #7: this grid is 112–169px wide at eight of its ten
-   measured shell geometries — S2's §7 fixture — and the histogram plus the longest qualifier needs
-   155px at one-character counts). The query measures the container's CONTENT box (the card less its
-   1px border and 6px padding each side), which is the value grid's own width. 205px was sized for
-   the widest histogram the clamp allows before the `.sm` give-back below (four-character counts,
-   122px, beside the longest qualifier 73px and the 8px gap: 203px); with the give-back that card
-   needs 114px (195px beside the label), so 205 now carries about 10px of slack — deliberately left,
-   since the three-character case (113.6px, 194.6px beside the label) sits just under it. Retuning
-   `.sm`, the 17px column maximum or the type changes these figures; this threshold and its test
-   move with them. */
-.wf-hc-pls > .wf-hc-sprow {
-  --wf-hc-col: 25px;
-  --wf-hc-well: calc(var(--wf-hc-col) + 3px);
+/* The place line (strip-back-plan.md SB1): the whole width of the value grid, left-aligned, the name free to wrap to a
+   second line ("Nearest: North York Moors & Coast, beyond 45 min") rather than ellipsing. A muted state keeps its
+   `.wf-hc-k` label word ahead of the name.
+   ⚠️ SELECTED THROUGH THE PARENT, not on the class alone: `.wf-hc-pls > span` is (0,1,1) — a class plus a TYPE — so a
+   bare `.wf-hc-pv2` (0,1,0) loses every property they share regardless of source order. Any FUTURE override of a
+   `.wf-hc-pls` child must be written this way too. */
+.wf-hc-pls > .wf-hc-pv2 {
   grid-column: 1 / -1;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--wf-hc-well);
-}
-.wf-hc-pls > .wf-hc-sprow > span {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.wf-hc-pls > .wf-hc-sprow > .wf-hc-pv {
-  min-height: var(--wf-hc-well);
-}
-/* The two-line label: "Spread" over its qualifier, left-aligned, the pair centred in the row.
-   ⚠️ `min-height: 21px` is RESERVED whether or not the qualifier is drawn (two 8.5px lines at 1.15
-   plus the 1px gap), and `justify-content: center` keeps the lone word where its first line would
-   be. Two neighbours in one STACKED row can legitimately disagree on the qualifier (one pool wholly
-   measured, the other holding an unknown drive — `spreadQualifier`), and `.wf-hc` is a top-packed
-   flex column: a one-line label beside a two-line one would put their Best rows a line apart.
-   `flex: none` so the value cell gives way (it clips inside itself) and the label never wraps. */
-.wf-hc-pls > .wf-hc-sprow > .wf-hc-sk {
-  flex: none;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 1px;
-  min-height: 21px;
-  line-height: 1.15;
-}
-/* The qualifier — "(within 45m)" — the same type as "Spread" at a tighter tracking, never wrapped.
-   `font-size` is stated because Tailwind's preflight sets `small { font-size: 80% }`. The text is the
-   parenthesised string from the markup, uppercased by the inherited `text-transform` like its label. */
-.wf-hc-sk small {
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-/* STACKED (spread-row-plan.md §2 #2, §4 #10): below a 205px card the histogram takes its own line,
-   right-aligned. ON TOP OF the base rules above — the nested value cell keeps its
-   `justify-content: flex-end` only because `.wf-hc-pls > .wf-hc-sprow > span` made it a flex
-   container. The row-gap is 2px (the base `gap: 8px` is for the side-by-side column gap); the row
-   is then ~21 + 2 + 28px, and every card in a grid row grows together because they share a width. */
-@container wf-card (max-width: 205px) {
-  .wf-hc-pls > .wf-hc-sprow {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-  .wf-hc-pls > .wf-hc-sprow > .wf-hc-pv {
-    flex-basis: 100%;
-    margin-left: auto;
-  }
-}
-/* The spread histogram: five bars, one per star band, heights proportional to the tallest band.
-   A lone spike on the right reads "one good spot, drive to it"; a right-weighted block reads "the
-   whole area is on" — which two averaged digits could never say. Bar colours are the ramp's, set
-   inline from `scoreRamp.js` so the bars and the field above them are painted from one table.
-
-   ⚠️ IT SITS IN A WELL, and that is a contrast fix rather than a decoration. The design draws the
-   bars straight onto the card, where the ramp's bottom two stops measure 2.66:1 (1★) and 3.27:1
-   (2★) against the panel and 1.97:1 / 2.43:1 against a hovered green tint — under SC 1.4.11's 3:1
-   for a graphical object, on precisely the poor night when the whole reachable roster is 1–2★ and
-   the left-weighted shape is the reading a planner most needs. No ramp re-tint could fix it (D2:
-   one ramp, and it is the same table the canvas is painted from) and no bone-coloured track clears
-   3:1 against the card either — measured across all six grounds, the best any alpha reaches is
-   2.61:1 — and a light track is worse than useless, because against a bone track at the 0.40 it
-   needs the bars themselves fall to 1.07–2.46:1. Against `--color-heat-sea`, the kernel's own sea
-   colour and the ground of the canvas directly above, every stop clears at full opacity: 3.14 /
-   3.92 / 8.69 / 9.44 / 7.56, and the empty-band hairline lifted from 0.13 to 0.40 clears at 3.34.
-   So the bars keep the ramp and change what they are adjacent TO.
-
-   The well's own edge is 1.07–1.49:1 against the card and that is fine: a background is not a
-   graphical object conveying information, and what 1.4.11 measures here is the bar against what
-   surrounds it. Alphas are set inline in the component beside the ramp call that needs them.
-
-   `cursor: help` because the `title` still carries the full per-band sentence (the counts under the
-   bars are its short form, §2 #7); the pool total, the non-zero band counts, the remainder and the
-   best-reach figures are all in the card's own accessible sentence, so nothing a reader acts on is
-   pointer-only. */
-.wf-hc-hist {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: var(--wf-hc-well);
-  padding: 1px 3px 2px;
-  border-radius: 3px;
-  background: var(--color-heat-sea);
-  flex: none;
-  cursor: help;
-}
-/* One COLUMN per bar (spread-row-plan.md §2 #3): the bar over its count, bottom-aligned so every
-   bar's foot lands on one line whatever its height. The width is the STRIP's, `--cw`, set inline
-   from `spreadCountLayoutAcross` (one value for all six columns of every card, so the bars stay
-   evenly spaced and neighbouring wells line up whatever the longest count is; the design bundle
-   sized it per card, spread-row-plan.md §4 #15). The column is one flex item of the well, so the
-   well's 2px `gap` is the spacing between bands. (0,2,0) — `.wf-hc-hist i` below is (0,1,1) and these are different elements,
-   but the habit of this block is one specificity per property across a rule family. */
-.wf-hc-hist .wf-hc-hb {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  width: var(--cw, 9px);
-  height: var(--wf-hc-col);
-  flex: none;
-}
-/* The unrated remainder's COLUMN carries the wider gap, not its bar. `margin-right` stacks on the
-   well's own 2px `gap`, so the hatched column sits 6px from 1★ against 2px between bands — the one
-   spacing cue that marks it as a different KIND of bar (A27 Part 2). ⚠️ It used to sit on the `<i>`;
-   inside a fixed-width column the margin would be spent inside the column (absorbed by
-   `width: var(--cw)`) and the next column would stay the ordinary 2px away. Same two-class form as
-   the bar's own rule, for the same specificity reason. `spreadColumnWidthPx`'s arithmetic
-   (`6×cw + 5×2 + 4`) already counts this 4px between OUTER items. */
-.wf-hc-hist .wf-hc-hb-unrated {
-  margin-right: 4px;
-}
-/* The bar. 7px, up from 5px (§4 #1) — wide enough to read as a bar over a column of count text, and
-   the hatched bar's width too (it used to be set on the unrated rule alone). `min-height: 1px` is
-   the empty band's hairline floor. */
-.wf-hc-hist i {
-  width: 7px;
-  border-radius: 1px;
-  min-height: 1px;
-  display: block;
-}
-/* The counts (§2 #3, #4): mono, 9px/600, one line, tightened tracking so a three-digit count fits
-   the 15.6px column. SECONDARY ink for every count, zero included — the spec's muted `--ink-3` at
-   .6 maps to `--color-plex-text-muted` (rgba(242,231,211,.42)), which composites over the well at
-   ~3.55:1, under the 4.5:1 AA asks of 9px text, so a ZERO count is quietened by WEIGHT (400 against
-   600) and never by a lighter ink (§4 #6). `.sm` (set when some count is four characters, e.g.
-   `1.2k`) keeps the 9px size (U4: nothing under 9px) and tightens the tracking to -0.13em so the longest count
-   still fits the 17px column (4 x (5.4px advance - 1.17px) = 16.9px).
-   The specificities line up on purpose: the zero-count and `.sm` rules are (0,2,1), above the base
-   (0,1,1), and set disjoint properties, so a four-character zero count takes both. */
-.wf-hc-hist em {
-  font-family: var(--font-mono);
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.06em;
-  white-space: nowrap;
-  color: var(--color-plex-text-secondary);
-}
-.wf-hc-hist.sm em {
-  font-size: 9px;
-  letter-spacing: -0.13em;
-}
-/* ⚠️ The four-character card gives its edges back (plan §6 Q4's own remedy, applied because the §7
-   measurement showed the first estimate short): the well's 3px side padding and 2px of the hatched
-   column's 4px gap. The stacked histogram's line is only the card's content width — 112px at a 320px
-   viewport, not the 116 the plan first assumed — and a `1.2k` card needs 122px, so without this the
-   value cell (`overflow: hidden`, content pushed to its right edge) cuts 10px off the hatched
-   column's leading edge: the "1" goes and the count reads ".2k", a sixth of the figure it is. With it
-   the row needs 114px: 2px is still cut, from the hatched column's own leading edge — about 1px of
-   its blank margin (a 15px count in a 17px column) and a sliver of the "1", legible in the §7
-   screenshot. Only under `.sm`:
-   every card with counts up to three characters keeps the padding and the full 4px gap. (0,2,0) and
-   (0,3,0), above the base well rule and the unrated column's own (0,2,0). */
-.wf-hc-hist.sm {
-  padding-inline: 0;
-}
-.wf-hc-hist.sm .wf-hc-hb-unrated {
-  margin-right: 2px;
-}
-.wf-hc-hist .wf-hc-hb-zero em {
-  font-weight: 400;
-}
-/* The unrated remainder's own bar (minimum-sample rule Part 2, 2026-09-29) — to the LEFT of 1★, so
-   a tall bar never sits at the reading's right edge (under-reporting is this project's safe
-   direction: a bar that READS as good news at a glance belongs nowhere near "most of this pool is
-   unlooked-at"). The wider gap that marks it as a different KIND of bar rather than a sixth band
-   (6px against the 2px between bands) is carried by its COLUMN, `.wf-hc-hb-unrated` above, since
-   S2 put every bar inside a fixed-width column; its 7px width is the shared bar's.
-
-   ⚠️ THE SELECTOR IS `.wf-hc-hist .wf-hc-hist-unrated`, not the bare class, and this is load-bearing,
-   not decoration. `.wf-hc-hist i` (above) is a class-plus-type selector, specificity (0,1,1); the
-   bare class `.wf-hc-hist-unrated` is (0,1,0) — LOWER — so any property both rules set (it used to
-   be `width`, which lost to the bar's regardless of source order and did in the first cut of this
-   fix, caught by loading the page and reading `getComputedStyle`) would be decided by the wrong
-   rule. The two-class descendant form is (0,2,0), which clears it; today only `background` is set
-   here, uncontested, but the selector is written this way throughout for one rule rather than mixing
-   specificities across one element's properties.
-
-   ⚠️ THE ANGLE MUST MATCH THE CANVAS, and 45deg does not — verified 2026-09-29 with a side-by-side
-   canvas/CSS comparison (`moveTo(x, h)` → `lineTo(x + h, 0)`, `heatField.js`'s own hatchPlate loop):
-   canvas coordinates put y=0 at the TOP, so that call draws bottom-left to top-right ("/"), while
-   CSS `repeating-linear-gradient(45deg, …)` draws top-left to bottom-right ("\") — the mirror image.
-   `-45deg` is the form that matches "/": confirmed by rendering both directly rather than reasoned
-   from the angle convention alone, because the mismatch was exactly this kind of "the angle number
-   looked right" error.
-
-   Ink and alpha: the SAME bone the map's unscored plate uses (`HATCH_INK` in `heatField.js`,
-   rgba(242,231,211,·)), at a stronger alpha — it must read as the same convention at a different
-   strength, not a different mark. It cannot be the map's own 0.18: that measures only 1.60:1
-   against this well (`--color-heat-sea`, #13100e), not even the 3:1 SC 1.4.11 asks for a graphical
-   object, and lower still than the 1.67:1 it measures against the map's own land-plate ground
-   (#241d18). 0.45 measures 3.91:1 (sRGB relative-luminance formula) for a FULLY-COVERED pixel — the
-   centre of a stripe wide enough that anti-aliasing at its edges does not matter. That is not the
-   whole legibility question at this bar's minimum size: see `SPREAD_UNRATED_BAR_MIN_PX` in
-   `windowFirstSpread.js` (4px, taller than a rated band's 2px floor) and the 2px line / 2px gap
-   period below, both raised together after the 1px/3px form measured indistinguishable from the
-   1px empty-band hairline at a 2px bar height. ⚠️ Proven in the browser only at DPR 2 (this
-   project's dev host's own ratio — the available tooling could not force DPR 1); the 4px floor and
-   2px stripe are a defensive margin for a lower ratio's coarser rasterisation, reasoned rather than
-   screenshotted at DPR 1. See the plan-matrix-plan.md A27 update for what was actually seen. */
-.wf-hc-hist .wf-hc-hist-unrated {
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(242, 231, 211, 0.45) 0,
-    rgba(242, 231, 211, 0.45) 2px,
-    transparent 2px,
-    transparent 4px
-  );
-}
-/* The insufficient-sample state (minimum-sample rule Part 1, 2026-09-29) — no well, no bars, a
-   short disclosure instead ("none rated yet" / the COMPACT "N/M rated" — never the worded "N of M
-   rated", which is `spreadRowState`'s `spoken` string for the accessible sentence alone, not
-   visible text; see the font-size note below for why the row cannot carry the worded form), in the
-   SAME voice as the Best row's own "nothing in reach" / "not scored yet" (`.wf-hc-best.none`, four
-   rules down): same family, same size, same muted ink. Deliberately NOT `.wf-hc-best` itself — a
-   shared class would let an unrelated future edit to the Best row silently retint or reweight this
-   one, which is a different row answering a different question.
-
-   ⚠️ `white-space: nowrap`, never a wrap. The row reserves ONE line (and, since S2, the well's
-   height around it: `.wf-hc-sprow > .wf-hc-pv`'s `min-height`, so this note and a neighbour's bars
-   take the same room) — unlike `.wf-hc-best`'s own `text-wrap: pretty`, which lives in a slot
-   (`.wf-hc-pv2`) built to absorb a second line. A wrapped Spread row grows past its neighbours' and
-   pushes every row below it out of alignment across the card grid.
-
-   ⚠️ `font-size: 10px`, one size down from the card's other value text, and NEITHER escalation the
-   review offered was enough alone — both are applied together. Measured in the real card grid (not
-   estimated) at 320/375/640px (plan-matrix-plan.md A27 has the full table): at 320px the value
-   column is ~88px; "none rated yet" at 11px is 92.4px (over) and at 10px is 84px (fits); the worst
-   realistic partial sample, "124 of 253 rated", is 105.6px at 11px and STILL 96px at 10px (over
-   either way) — only the compact `N/M rated` form the code now returns (`windowFirstSpread.js`'s
-   `spreadRowState`) fits, at 78px (10px) with margin. 10px alone does not save the long form, and
-   the compact form alone does not save "none rated yet" (not an N/M string), so this class needed
-   both a smaller size and `spreadRowState`'s own wording change together, not one or the other. */
-.wf-hc-hist-note {
-  display: block;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 1.3;
-  text-align: right;
-  white-space: nowrap;
-  color: var(--color-plex-text-secondary);
-  cursor: help;
-}
-/* The best-in-reach rating takes the LABEL column, captionless, which hands the whole value column
-   to the name — the one thing on this card that actually needs the width.
-
-   ⚠️ A FILLED CHIP, not the design's bare digit in the ramp colour, and the reason is the same
-   measurement the verdict word two rules up records. As text on the card the ramp's bottom stops
-   give 1★ 2.94:1 and 2★ 3.66:1 on the panel, and 2.12:1 / 2.64:1 on a hovered green tint — under
-   AA's 4.5:1 for 11px type, on the nights when the best you can reach IS a 1 or a 2. The remedy is
-   the arm's existing one rather than a new lift: `spotBadgeStyle` pairs the ramp fill with
-   `readableInkOn`, which is derived per stop precisely because no single ink clears AA across the
-   ramp, and it is what the spot cards and the region rail already draw. So the ramp still says what
-   it says; it says it as a fill, where it is measured. */
-.wf-hc-rt {
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  align-self: start;
-  margin-top: 2px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-}
-/* The value cell for the name — taller than its siblings because the name may wrap to two lines
-   rather than ellipsing. A place you might drive an hour to deserves its whole name. */
-/* ⚠️ SELECTED THROUGH THE PARENT, not on the class alone, and that is a specificity fix rather than
-   a style. `.wf-hc-pls > span` above is (0,1,1) — a class plus a TYPE — so a bare `.wf-hc-pv2`
-   (0,1,0) loses every property they share regardless of source order, and this rule's `display`,
-   `min-height` and `align-items` were all silently defeated: the name row reserved 20px as a
-   centred flex box instead of 32px as a block, so the value grid's whole point (four rows on shared
-   baselines, however much any one card has to say) did not happen and the topic rows across a row of
-   cards sat at different heights. Verified in a browser, not reasoned about — jsdom's `css: false`
-   cannot see it. Any FUTURE override of a `.wf-hc-pls` child must be written this way too. */
-.wf-hc-pls > .wf-hc-pv2 {
-  grid-column: 2;
-  display: block;
-  text-align: right;
+  align-items: baseline;
+  gap: 6px;
+  text-align: left;
   overflow: hidden;
-  min-height: 32px;
 }
 .wf-hc-best {
   display: block;
@@ -2954,7 +2583,7 @@ button.wf-wlane:focus-visible {
   font-size: var(--fs-meta);
   font-weight: 400;
   line-height: 1.3;
-  text-align: right;
+  text-align: left;
   text-wrap: pretty;
   /* The place name sits back to the surrounding labels' voice (days-ahead-lanes-plan.md §1.3): mono 10.5px, 400,
      SECONDARY ink — the handoff's `--ink-2`; the star badge beside it carries the emphasis. */
@@ -3090,33 +2719,6 @@ button.wf-wlane:focus-visible {
   margin-left: 1px;
   border-left: 1px solid rgba(196, 120, 127, 0.45);
 }
-/* The tide chip (tide-plan-card-plan.md §3 C2 task 3) — a sibling of the served topic chips above,
-   sharing `.wf-hc-tw`'s type, clip and `[data-channel="tide"]` ink, with its own flex layout so the
-   glyph and the two text runs sit on one baseline. */
-.wf-hc-tide {
-  color: var(--color-badge-tide);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-/* The one live window a run's `best of N` names — the spec's own rule (§4 #4, §5 rejected note):
-   the SAME element, louder, never a third tide hue and never a new badge. Weight and a hairline
-   pill on the existing `--color-badge-tide`, exactly as the arm's other emphasis treatments do. */
-.wf-hc-tide[data-best] {
-  font-weight: 700;
-  padding: 1px 8px;
-  margin: -1px -2px;
-  border-radius: 999px;
-  background: rgba(111, 168, 176, 0.15);
-  box-shadow: inset 0 0 0 1px rgba(111, 168, 176, 0.42);
-}
-.wf-hc-tide-best {
-  font-style: normal;
-  font-weight: 600;
-  padding-left: 6px;
-  margin-left: 1px;
-  border-left: 1px solid rgba(111, 168, 176, 0.45);
-}
 /* The glyph before the best-reachable spot's name (tide-plan-card-plan.md §3 C2 task 1) — smaller
    than its own viewBox, the same "13×7 from a 14×8 box" convention `.wf-maplab-chip-tw` and
    `.wf-reg-tide` already draw. `--color-badge-tide`, not `--color-tide`: this is small text-weight
@@ -3230,6 +2832,7 @@ div.wf-hc:where([data-control]).best:hover {
 div.wf-hc:where([data-control]).also:hover {
   border-color: rgba(138, 174, 114, 0.5);
 }
+.wf-hstrip-foot:empty { display: none; }
 .wf-hstrip-foot {
   display: flex;
   align-items: center;
@@ -3240,14 +2843,7 @@ div.wf-hc:where([data-control]).also:hover {
   color: var(--color-plex-text-secondary);
   flex-wrap: wrap;
 }
-.wf-hstrip-legbar {
-  width: 60px;
-  height: 6px;
-  border-radius: 999px;
-  flex: none;
-}
-/* Legend swatches (thin-sample plan F2): plate fill, coastline ink inset, 26x13. The hatch ink is
-   brighter than the map's .18 so it survives at 13px. */
+/* The sub-regions key's swatches (S5b-1): plate fill, coastline ink inset, 26x13. */
 .wf-hstrip-key {
   display: inline-flex;
   align-items: center;
@@ -3261,9 +2857,6 @@ div.wf-hc:where([data-control]).also:hover {
   border-radius: 2px;
   background-color: #241d18;
   box-shadow: inset 0 0 0 1px rgba(242, 231, 211, 0.3);
-}
-.wf-hstrip-sw-hatch {
-  background-image: repeating-linear-gradient(-45deg, rgba(242, 231, 211, 0.32) 0 0.8px, transparent 0.8px 5px);
 }
 /* The sub-regions key (S5b-1), the Map legend's own two swatches at the strip's size: the veil's plate with the
    grey rim for the ground outside the picks, and the plate with a dashed bone line for the outline. */
@@ -3290,18 +2883,11 @@ div.wf-hc:where([data-control]).also:hover {
 @media (max-width: 639px) {
   .wf-hstrip-picks { flex: 0 0 100%; }
 }
-/* Forced colours drop background colours and box-shadows, so the plain swatch would vanish and the
-   hatch could not be told from it. Both get a real CanvasText border; the hatch swatch keeps its
-   gradient (`forced-color-adjust: none`) in CanvasText ink so the two stay distinguishable. */
+/* Forced colours drop background colours and box-shadows, so a swatch would vanish: it gets a real CanvasText border. */
 @media (forced-colors: active) {
   .wf-hstrip-sw {
     border: 1px solid CanvasText;
     box-shadow: none;
-  }
-  .wf-hstrip-sw-hatch {
-    forced-color-adjust: none;
-    background-color: Canvas;
-    background-image: repeating-linear-gradient(-45deg, CanvasText 0 1px, transparent 1px 5px);
   }
   .wf-hstrip-sw-picks {
     border-style: dashed;
@@ -5005,7 +4591,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      re-setting `right: 8px` eight lines later, which was dead CSS whose own comment described the
      rule above it as a different block. */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-region { display: none; }
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-count { display: none; }
+  /* The `· N rated` count stays drawn on a phone (strip-back-plan.md SB1): the Plan card's own `N rated` is gone, so the pill is
+     its one home. */
   /* The drive-tier scope words (reach-scoped-card-plan R3) take the hidden region line's slot: the region and its
      separator go, the scope stays (printed short, spoken long; the long form is in the accessible name). */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-scope-sep { display: none; }
@@ -7592,6 +7179,65 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   max-width: 90px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* A region label that carries a warning (weather-warnings-plan.md section 17, WG1): the name, then one line per warning
+   (a text chip and the count), centred. A plain label is bare text, so the name gets its own span here (the picks and
+   stood-down bodies already have one). The chip opts out of the label's uppercase, its .6 ink and its kicker size: the
+   Met Office level colour and its ink are the chip's own, and no fade ever reaches it. The chip carries the only level
+   colour; the label body, the count and the shadow stay neutral. */
+.wf-maplab-region[data-warn] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.2;
+}
+.wf-maplab-region-warns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.wf-maplab-region-warn {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+.wf-maplab-region-chip {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: var(--r-badge);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-transform: none;
+  text-shadow: none;
+}
+/* Yellow is the brightest level on a warm heat field: a dark 1px edge keeps it from merging into it. */
+.wf-maplab-region-chip[data-level='YELLOW'] {
+  box-shadow: 0 0 0 1px rgba(20, 14, 6, .85);
+}
+.wf-maplab-region-count {
+  font-size: var(--fs-kicker);
+  font-weight: 500;
+  letter-spacing: .04em;
+  text-transform: none;
+  color: rgba(242, 231, 211, .75);
+}
+/* The tiny-frame clip must not take the warning lines, and the name takes the released width too: a name clipped to 90px
+   ("YORKSHIRE DA...") above a wider warning line reads as a broken label. The labels never wrap (nowrap), so the width
+   is the longest line's. */
+.wf-maplab-region[data-warn][data-tiny='true'] {
+  max-width: none;
+  overflow: visible;
+}
+.wf-maplab-region[data-warn][data-tiny='true'] .wf-maplab-region-name,
+.wf-maplab-standdown[data-warn][data-tiny='true'] .wf-maplab-standdown-name {
+  display: block;
+  max-width: none;
+  overflow: visible;
 }
 /* The location chip — README §6 priority order item 4. Visually the SAME plate `WindowRowFieldMap`
    already ships (`rgba(14,11,9,.84)` background, `--color-plex-border-light` inset ring, 5px
@@ -10374,14 +10020,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     min-height: 28px;
   }
   .wf-lens-rule { display: none; }
-  /* The count owns the third row, below both controls, on a 14px line; the marks and the ? fold into it. */
-  .wf-lens-count { flex: 1 1 auto; line-height: 14px; }
-  .wf-lens-count--verdict { flex-basis: 100%; }
-  /* The ? is a 20px circle with a 24px-tall hit area, held to the 14px line by its margins, so the row does not grow. */
-  .wf-lens .wf-guide-link { margin-top: -1px; margin-bottom: -1px; }
+  /* The verdict (the readout's only content now) owns a row below both controls, on a 14px line. */
+  .wf-lens-count { flex: 1 1 100%; line-height: 14px; }
   .wf-lens-k { font-size: 10px; }
-  /* The override's marks (today only, Pro pill, Back to X): rendered after the count on a phone, so they fold into
-     the count's row rather than taking one. `flex: 0 0 auto` keeps them their natural width. */
+  /* The override's marks (today only, Pro pill, Back to X): rendered after the two chip rows on a phone. `flex: 0 0 auto`
+     keeps them their natural width. */
   .wf-lens-stick,
   .wf-lens-pro,
   .wf-lens-reset { flex: 0 0 auto; }
@@ -10727,87 +10370,26 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   .wf-spot:hover { transform: none; }
 }
 
-/* ── Window-first "Coming up" pane ──
-   P3a recreates `docs/design/coming-up/Coming Up.html` §4/§5 (the design of record) against the P2
-   wire payload — coming-up-plan.md §6. Its class names (`.ent`, `.dbox`, `.card`, `.cuh`) are kept
-   as this arm's naming spine below (`.wf-cu-ent`, `.wf-cu-dbox`, `.wf-cu-card`, …), matching the
-   `.wf-cu*` bespoke-CSS convention already established here rather than Tailwind utilities
-   (plan §11.15). Four deviations from the design bundle, each with a reason:
+/* ── Further ahead (formerly the "Coming up" pane) ──
+   P3a recreated `docs/design/coming-up/Coming Up.html` §4/§5 against the P2 wire payload (coming-up-plan.md §6), and
+   strip-back-plan.md SB3 reduced it to one-line rows. The `.wf-cu*` bespoke-CSS convention is kept rather than Tailwind
+   utilities (plan §11.15). Three deviations from the design bundle, each with a reason:
 
-   1. `--color-plex-text-secondary` everywhere the design writes `--ink-3`. The correction already
-      recorded for this pane's header/foot before this rewrite, carried forward: muted
+   1. `--color-plex-text-secondary` everywhere the design writes `--ink-3`: muted
       (`--color-plex-text-muted`, the design's literal `--ink-3`) lands in the 3.4-3.5:1 band at
-      10-11px on `--color-plex-panel`, under AA — the same measurement `.wf-facts`'s own comment
-      makes for the fact-chip tones. Applied here to the legend and chip text, which the design
-      also sets in `--ink-3`.
-   2. **Card content is a real `<button>` for an entry whose action has a recognised kind, a plain
-      `<div>` for anything else** (plan §11.5, D8's seam) — the design gives every card
-      `cursor:pointer` regardless of what a click does. As of P3b all three served kinds (`plan`,
-      `coastal-spots`, `dark-sky-spots`) are wired to a real destination, so `.wf-cu-card-inert` is
-      no longer a designed common state — it survives only as the honest degrade for an entry whose
-      `action.kind` is missing or unrecognised (`utils/comingUpFeed.js`'s `{ kind: null }` fallback
-      for an absent `action`), so the card never promises a click it cannot honour.
-   3. **One `role="list"` per month, not one list interrupted by month-rule divs.** A `role="list"`
+      10-11px on `--color-plex-panel`, under AA. Applied to the legend, chip, fact and date text.
+   2. **One `role="list"` per month, not one list interrupted by month-rule divs.** A `role="list"`
       may only own `listitem` children; a heading between two runs of entries would break that
-      contract. Each month section is its own list, preceded by a (non-list) month rule — the
-      standard "grouped list with a heading" shape.
-   4. Month abbreviations are the house `en-GB` short form (`Sept`, not the design's three-letter
+      contract. Each month section is its own list, preceded by a (non-list) month rule.
+   3. Month abbreviations are the house `en-GB` short form (`Sept`, not the design's three-letter
       `SEP`) — `utils/comingUpFeed.js`'s class doc gives the reason; recorded as plan §11.22. */
 .wf-cu {
-  border: 1px solid var(--color-plex-border);
-  border-radius: var(--r-panel);
-  background: var(--color-plex-panel);
-  overflow: hidden;
-}
-.wf-cu-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 14px 11px;
-  border-bottom: 1px solid var(--color-plex-border);
-}
-.wf-cu-h {
-  font-size: var(--fs-title);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--color-plex-text);
-}
-
-/* The legend (design README §5) — two swatches, mono, in the head row. `text-transform: uppercase`
-   is deliberately absent: unlike the rail's dow/month tokens below, the legend's own words ("fixed",
-   "still firming") are lower-case in the design and stay that way. */
-.wf-cu-legend {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--color-plex-text-secondary);
-  white-space: nowrap;
-}
-.wf-cu-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.wf-cu-legend-swatch {
-  width: 2px;
-  height: 13px;
-  border-radius: 1px;
-  display: block;
-}
-.wf-cu-legend-swatch-fixed { background: var(--color-plex-text-secondary); }
-.wf-cu-legend-swatch-forecast {
-  background: repeating-linear-gradient(
-    180deg, var(--color-plex-text-secondary) 0 3px, transparent 3px 6px
-  );
+  min-width: 0;
 }
 
 /* The since-line (design §6's "the badge must land somewhere"; plan D3/D12/P5) — a count with
    nothing to find is a dead end, so the same state that puts a badge on the tab also marks a line
-   here, between the header and the chips (the design of record's own DOM order). Interrupt raises
+   here, between the bar and the list. Interrupt raises
    both the border and the fill, matching the tab badge's own two-shape escalation. */
 .wf-cu-since {
   display: flex;
@@ -10834,7 +10416,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* The announce shape's own trailing bits figure (design: a muted span beside the headline) — NOT
    `--color-plex-text-muted`: composited over this line's own coral-tinted background it measures
    ≈3.48:1, under AA's 4.5:1 floor at 10.5px — the exact mistake this file has already made and
-   corrected at `.wf-search-glyph` and `.wf-cu-chip-count` (both now on `text-secondary`, ≈6.5:1+).
+   corrected at `.wf-search-glyph` and the chip count (both now on `text-secondary`, ≈6.5:1+).
    Same fix here rather than repeating it a third time. */
 .wf-cu-since-seen {
   margin-left: auto;
@@ -10852,31 +10434,47 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-color: var(--color-plex-border-light);
   color: var(--color-plex-text);
 }
-
-/* Filter chips (design README §5, plan D6). `aria-pressed` carries the active state — see
-   `WindowRegionRail`'s identical convention for a mutually-exclusive filter toggle — so the visual
-   tint below is a consequence of that attribute, never the only signal. */
+/* Filter chips (design README §5, plan D6), now in the sticky section bar right of the heading, without counts
+   (strip-back-plan.md, SB3). `aria-pressed` carries the active state; the tint is a consequence of that attribute,
+   never the only signal. The row scrolls sideways rather than wrapping; the block padding and the negative margin give
+   a focus ring room inside the scroller. */
 .wf-cu-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
-  padding: 11px 14px 8px;
-  border-bottom: 1px solid var(--color-plex-border);
+  min-width: 0;
+  margin: -3px 0 -3px auto;
+  padding: 3px;
+  overflow-x: auto;
+  scroll-padding-inline: 3px;
+  scrollbar-width: none;
 }
+.wf-cu-chips::-webkit-scrollbar { display: none; }
 .wf-cu-chip {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 7px;
-  min-height: 30px;
-  padding: 5px 12px;
+  min-height: var(--h-chip);
+  padding: 0 12px;
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
+  white-space: nowrap;
   color: var(--color-plex-text-secondary);
   background: var(--color-plex-panel);
   border: 1px solid var(--color-plex-border);
   border-radius: var(--r-pill);
   cursor: pointer;
   transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+/* The bar wraps (the chip row drops under the heading when it cannot share the line), and on a phone the row takes the
+   second line with the topics `?` at its end, so the `?` sits after the scroller in reading order too. */
+.wf-sec-bar-ahead { flex-wrap: wrap; row-gap: 6px; }
+.wf-sec-bar-ahead > .wf-sec-h { flex: 1 1 auto; min-width: 0; }
+.wf-sec-bar-ahead > .wf-guide-link { flex: none; margin-left: 4px; }
+@media (max-width: 639px) {
+  .wf-sec-bar-ahead > .wf-sec-h { flex: 1 0 100%; }
+  .wf-sec-bar-ahead > .wf-cu-chips { flex: 1 1 0; margin-left: 0; }
 }
 .wf-cu-chip:hover { border-color: var(--color-plex-border-light); color: var(--color-plex-text); }
 .wf-cu-chip:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
@@ -10899,11 +10497,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-chip[data-chip="night-sky"] .wf-cu-chip-dot { background: var(--color-topic-night-sky); }
 .wf-cu-chip[data-chip="sun-moon"] .wf-cu-chip-dot { background: var(--color-topic-sun-moon); }
 .wf-cu-chip[data-chip="air-dust"] .wf-cu-chip-dot { background: var(--color-topic-dust); }
-/* `--color-plex-text-secondary`, not the design's `--ink-4` (`--color-plex-text-muted`) — the same
-   AA correction this deviation-note block already states for the legend, applied here too: muted
-   measures 3.54:1 on `--color-plex-panel` at this size, under the 4.5:1 floor. */
-.wf-cu-chip-count { color: var(--color-plex-text-secondary); }
-.wf-cu-chip[aria-pressed="true"] .wf-cu-chip-count { color: rgba(235, 217, 168, 0.6); }
 
 /* The month rule (design README §4's "month rules") — a heading, not a `listitem`; see this
    section's own top-of-file note on why each month gets its own `role="list"` rather than one list
@@ -10940,208 +10533,73 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   height: 1px;
   background: var(--color-plex-border);
 }
-
-/* The entry grid (design README §4) — date rail beside its card. 66px desktop, 58px below 900px,
-   54px on phone (plan §6's own numbers, restated from the design's `.ent`/900px rule and this
-   arm's existing 639px phone boundary — see this file's `--wf-search-inset` note for why 639, not
-   the design's own 900, is where this arm's "phone" starts elsewhere). */
+/* ── Further ahead: one-line rows (strip-back-plan.md, SB3) ──
+   Every entry is ONE LINE (`date · name · tags · metric ⌄`), and the whole line is the button. The box (border, accent
+   edge, tint) belongs to `.wf-cu-ent`, so a row and the panel it opens read as one thing. The grid's tracks are
+   `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the row (a bare `1fr` is `minmax(auto, 1fr)`). */
 .wf-cu-ent {
-  display: grid;
-  /* `minmax(0, 1fr)`, never a bare `1fr`: a bare `1fr` is `minmax(auto, 1fr)`, so a card holding
-     unwrappable content (the day-chip row, plan §11.25) grew the column to its min-content and
-     overhung the entry, where `.wf-cu`'s `overflow: hidden` clipped it. Measured in Chromium at 390
-     and 360px. */
-  grid-template-columns: 66px minmax(0, 1fr);
-  gap: 12px;
-  align-items: stretch;
-  margin: 0 14px 7px;
-  /* The scroll-to-entry target (the Coming up lanes' jump button). ⚠️ A BARE GAP, because
-     NOTHING is pinned on this tab: the lens bar is Plan-only, and the masthead — whose measured
-     height this rule used to add, via the now-deleted `--wf-mast-h` — was never actually sticky
-     (see `.wf-mast`). It therefore reserved ~134px against chrome that has never been on screen
-     here. ⚠️ The displacement that caused was about HALF that, not all of it: the rule's only
-     consumer scrolls with `block: 'center'` (`scrollToEntry`), and centring the
-     scroll-margin BOX rather than the element pushes the entry down by half the margin — ~70px, not
-     ~140px. Still a reservation against nothing, just not the size a reader of the arithmetic would
-     assume. 6px is the breathing gap the rule already chose on top of its chrome term; it is all
-     that is left, and at `block: 'center'` it displaces ~3px. */
+  --wf-cu-accent: var(--color-plex-border-light);
+  position: relative;
+  margin: 0 0 6px;
+  border: 1px solid var(--color-plex-border);
+  border-left: 2px solid var(--wf-cu-accent);
+  border-radius: 9px;
+  background: color-mix(in oklch, var(--wf-cu-accent) 6%, transparent);
+  /* The scroll-to-entry target (the lanes' jump button): a bare gap, nothing is pinned above this list. */
   scroll-margin-top: 6px;
 }
-@media (max-width: 899px) {
-  .wf-cu-ent { grid-template-columns: 58px minmax(0, 1fr); }
-}
-@media (max-width: 639px) {
-  .wf-cu-ent { grid-template-columns: 54px minmax(0, 1fr); gap: 9px; }
-}
-
-.wf-cu-rail {
-  padding-top: 2px;
-  text-align: right;
-}
-.wf-cu-dbox {
-  display: block;
-  border: 1px solid var(--color-plex-border);
-  border-radius: var(--r-ctl);
-  background: rgba(0, 0, 0, 0.22);
-  padding: 4px 0 5px;
-  text-align: center;
-}
-.wf-cu-dow {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: var(--fs-kicker);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-plex-text-secondary);
-}
-.wf-cu-dn {
-  display: block;
-  font-size: var(--fs-title);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--color-plex-text);
-}
-/* A span's day slot — `10–15`, or a month-crossing run's `26 Sept` — is mono and smaller than a
-   single day's bare number, matching the design's `.dn.run`. */
-.wf-cu-dn-run {
-  font-size: var(--fs-row);
-  font-family: var(--font-mono);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  padding: 1px 0;
-}
-.wf-cu-mo {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: var(--fs-kicker);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-plex-text-secondary);
-}
-.wf-cu-cd {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  /* Secondary, not the design's muted `--ink-4`, for the same AA reason as `.wf-cu-month-year`. */
-  color: var(--color-plex-text-secondary);
-  text-align: center;
-  margin-top: 4px;
-  letter-spacing: 0.02em;
-}
-
-/* The card. `--color-plex-border-light` is the un-themed fallback for `data-family` values this
-   build has never heard of; every real family sets `--wf-cu-accent` below. */
-.wf-cu-card {
-  display: block;
-  width: 100%;
-  border: 1px solid var(--color-plex-border);
-  border-left: 2px solid var(--wf-cu-accent, var(--color-plex-border-light));
-  border-radius: 9px;
-  background: color-mix(in oklch, var(--wf-cu-accent, var(--color-plex-border-light)) 6%, transparent);
-  padding: 9px 13px 10px;
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  min-width: 0;
-  transition: background 0.14s, border-color 0.14s;
-}
-/* Closable entries (collapse-and-topic-pips-plan.md §5). The shared `.wf-tide-strip-toggle` button sits over the
-   card's top right corner (a sibling of the card, which may itself be a button); the title row reserves room for
-   it. A closed entry is its header line alone: tighter padding, the plain title size, and a date box that
-   keeps the day only (the month and the countdown are not drawn). */
-.wf-cu-ent { position: relative; }
-.wf-cu-toggle,
-.wf-cu-toggle-all { min-height: 24px; }
-.wf-cu-toggle {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  z-index: 1;
-}
-/* The reserve for the chevron-only toggle: its 14px chevron, 2 x 8px padding, 2px border and the 8px inset, plus a gap. */
-.wf-cu-ent:has(> .wf-cu-toggle) .wf-cu-ttl { padding-right: 48px; }
-.wf-cu-card-closed { padding-top: 7px; padding-bottom: 7px; }
-.wf-cu-card.wf-cu-card-closed .wf-cu-nm { font-size: var(--fs-read); font-weight: 600; }
-.wf-cu-card.wf-cu-card-closed .wf-cu-gi { font-size: var(--fs-row); }
-.wf-cu-ent[data-open='false'] .wf-cu-dbox { padding: 3px 0 4px; }
-.wf-cu-card:hover {
-  background: color-mix(in oklch, var(--wf-cu-accent, var(--color-plex-border-light)) 10%, transparent);
-  border-color: var(--color-plex-border-light);
-  border-left-color: var(--wf-cu-accent, var(--color-plex-border-light));
-}
-.wf-cu-card:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
-/* Dashed rather than solid marks a FORECAST entry that can still move — must always be paired
-   with the legend above (design README §5: "without it the dashed border is undecodable"). */
-.wf-cu-card-fc { border-left-style: dashed; }
-/* The inert state (plan §11.5, D8's seam): a card whose action has nowhere to go must not look
-   clickable — originally a map action before P3b built the map channel, and now also a map door
-   withheld for want of a forecast on its date (§11.24). No pointer, no hover change — the two
-   properties `.wf-cu-card`/`:hover` above set for a real button. */
-.wf-cu-card-inert {
-  cursor: default;
-  transition: none;
-}
-/* Restates BOTH `border-color` (the shorthand, reset to the un-hovered value) AND
-   `border-left-color` explicitly — the shorthand expands to all four sides, so without the
-   explicit longhand afterwards it would win the cascade over `.wf-cu-card:hover`'s own
-   `border-left-color` (this rule is later in the sheet, same specificity) and silently strip the
-   inert card's topic-colour rule on hover. Restating both back to their resting values is what
-   makes this genuinely a no-op, matching the rule's own stated invariant above. */
-.wf-cu-card-inert:hover {
-  background: color-mix(in oklch, var(--wf-cu-accent, var(--color-plex-border-light)) 6%, transparent);
-  border-color: var(--color-plex-border);
-  border-left-color: var(--wf-cu-accent, var(--color-plex-border-light));
-}
-/* A chip run's card (plan §11.25): not a button and not a dead door — its day chips are the
-   controls. Keeps its resting look and takes neither the pointer nor the hover tint, which belong to
-   the chips; the hover rule restates the resting values for the reason `.wf-cu-card-inert:hover`
-   above gives (same specificity, later in the sheet, so it wins over `.wf-cu-card:hover`). */
-.wf-cu-card-chips {
-  cursor: default;
-  transition: none;
-}
-.wf-cu-card-chips:hover {
-  background: color-mix(in oklch, var(--wf-cu-accent, var(--color-plex-border-light)) 6%, transparent);
-  border-color: var(--color-plex-border);
-  border-left-color: var(--wf-cu-accent, var(--color-plex-border-light));
-}
-/* An arrived-since-last-view entry (design §4: "Fresh entries…also get box-shadow"; plan P5) —
-   clears together with the tab badge and the NEW flag below, all three keyed off `entry.isNew`. */
-.wf-cu-card-fresh {
+.wf-cu-ent[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); }
+.wf-cu-ent[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); }
+.wf-cu-ent[data-family="air"] { --wf-cu-accent: var(--color-topic-air); }
+.wf-cu-ent[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); }
+.wf-cu-ent[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); }
+.wf-cu-ent[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); }
+.wf-cu-ent[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); }
+/* Dashed rather than solid marks a FORECAST entry that can still move. */
+.wf-cu-ent-fc { border-left-style: dashed; }
+/* An arrived-since-last-view entry: clears together with the badge and the NEW flag, all keyed off `entry.isNew`. */
+.wf-cu-ent-fresh {
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-plex-coral) 24%, transparent);
 }
-.wf-cu-card[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); }
-.wf-cu-card[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); }
-.wf-cu-card[data-family="air"] { --wf-cu-accent: var(--color-topic-air); }
-.wf-cu-card[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); }
-.wf-cu-card[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); }
-.wf-cu-card[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); }
-.wf-cu-card[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); }
-
-/* Topic glyphs (G4, plan §4) — beside, never instead of, a colour swatch where one exists (chips);
-   the timeline card has no swatch element (its colour is the `data-family` border
-   accent above), so there the glyph is the title's first child. `aria-hidden` throughout — the
-   adjacent text already names the topic, matching the swatches' own precedent. */
-.wf-cu-gi { font-size: var(--fs-row); line-height: 1; flex: none; align-self: center; filter: saturate(.9); }
-.wf-cu-card-feat .wf-cu-gi { font-size: var(--fs-read); }
-.wf-cu-gi-chip { font-size: var(--fs-meta); margin-right: 1px; }
-/* The coincidence sub-line glyph (§4.5, P3b's `.wf-cu-coin-line`) — smaller than the row glyph,
-   matching the sub-line's own reduced scale against the card's title row. Compound selector, not
-   `.wf-cu-gi-sm` alone: a coincidence line very often sits on a featured card (the merge usually
-   carries prose), and `.wf-cu-card-feat .wf-cu-gi` above is a two-class (0,2,0) selector that would
-   otherwise beat a one-class `.wf-cu-gi-sm` (0,1,0) regardless of source order, bumping this glyph
-   to 14px. Matching its specificity here (also 0,2,0) lets source order — this rule is later —
-   settle it back to 11px on every card, featured or not. */
-.wf-cu-gi.wf-cu-gi-sm { font-size: var(--fs-meta); }
-
-.wf-cu-ttl {
-  display: flex;
+/* A watched entry: its border takes the "yours" tint (the bookmark mark beside its name says it in words). */
+.wf-cu-ent-watched {
+  border-color: color-mix(in srgb, var(--wf-yours) 55%, var(--color-plex-border));
+}
+.wf-cu-row {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) auto 14px;
   align-items: baseline;
-  gap: 9px;
+  column-gap: 12px;
+  width: 100%;
+  min-height: var(--h-ctl);
+  padding: 6px 12px 6px 10px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s;
+}
+.wf-cu-row:hover { background: color-mix(in oklch, var(--wf-cu-accent) 6%, transparent); }
+.wf-cu-row:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: -2px; }
+/* The date: plain mono text, no tile. */
+.wf-cu-date {
+  grid-column: 1;
+  font-family: var(--font-mono);
+  font-size: var(--fs-row);
+  font-weight: 500;
+  color: var(--color-plex-text);
+  white-space: nowrap;
+}
+.wf-cu-main {
+  grid-column: 2;
+  display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+  min-width: 0;
 }
 .wf-cu-nm {
   font-size: var(--fs-read);
@@ -11149,9 +10607,56 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   letter-spacing: -0.01em;
   color: var(--color-plex-text);
 }
-/* The bigger title on a feature card (design README §4) — a first-of-type explanation or a
-   falsifiable superlative, per `buildEntryView`'s `isFeature` derivation. */
-.wf-cu-card-feat .wf-cu-nm { font-size: var(--fs-read); font-weight: 700; }
+/* The tags are direct flex items of the name's line, so they wrap under the name on a phone without a wrapper. */
+.wf-cu-tags { display: contents; }
+.wf-cu-watchmark { flex: none; align-self: center; }
+.wf-cu-metric {
+  grid-column: 3;
+  font-family: var(--font-mono);
+  font-size: var(--fs-row);
+  font-weight: 600;
+  color: var(--wf-cu-accent, var(--color-plex-text));
+  white-space: nowrap;
+}
+.wf-cu-chev { grid-column: 4; align-self: center; color: var(--color-plex-text-secondary); }
+@media (max-width: 639px) {
+  .wf-cu-row { grid-template-columns: 92px minmax(0, 1fr) auto 14px; column-gap: 8px; padding-right: 10px; }
+  .wf-cu-date { font-size: var(--fs-meta); }
+}
+/* The panel a row opens. `hidden` must win over the flex below. */
+.wf-cu-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 14px 12px 10px;
+}
+.wf-cu-panel[hidden] { display: none; }
+.wf-cu-panel > * { max-width: 100%; }
+.wf-cu-lead {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-read);
+  line-height: 1.5;
+  color: var(--color-plex-text-secondary);
+  max-width: 76ch;
+}
+.wf-cu-cd {
+  margin-right: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--color-plex-text-secondary);
+}
+.wf-cu-prose { color: var(--color-plex-text-secondary); }
+
+/* Topic glyphs (G4, plan §4) — beside, never instead of, a colour swatch where one exists (chips);
+   a row has no swatch element (its colour is the `data-family` border accent above) and no glyph of its own.
+   `aria-hidden` throughout — the
+   adjacent text already names the topic, matching the swatches' own precedent. */
+.wf-cu-gi { font-size: var(--fs-row); line-height: 1; flex: none; align-self: center; filter: saturate(.9); }
+.wf-cu-gi-chip { font-size: var(--fs-meta); margin-right: 1px; }
+/* The coincidence sub-line glyph (§4.5, P3b's `.wf-cu-coin-line`) — smaller than the chip glyph's row size. */
+.wf-cu-gi.wf-cu-gi-sm { font-size: var(--fs-meta); }
 /* The NEW flag (design §4, plan P5) — between the name and the kind tag, matching the design's
    title-row order. Same solid-coral/dark-text treatment as the tab badge's interrupt shape (one
    escalation vocabulary, not two), since both mark exactly the same `isNew` fact. */
@@ -11166,22 +10671,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 4px;
   padding: 2px 6px;
 }
-/* No `opacity` — the design's 0.8 puts four of the seven topic accents under 4.5:1 at 8.5px
-   against the card ground (measured on both the resting 6% tint and the hovered 10% one). Full-
-   strength accent instead, the same correction `.wf-cu-action` above makes. */
-.wf-cu-kindtag {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--wf-cu-accent, var(--color-plex-text-secondary));
-  border: 1px solid color-mix(in oklch, var(--wf-cu-accent, var(--color-plex-border-light)) 34%, transparent);
-  border-radius: 4px;
-  padding: 1px 5px;
-}
-/* Layout-neutral outside the phone query: the tags stay direct flex items of the title row. */
-.wf-cu-tags { display: contents; }
 .wf-cu-next4 {
   font-family: var(--font-mono);
   font-size: 9px;
@@ -11195,22 +10684,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 1px 5px;
   white-space: nowrap;
 }
-/* Phone only (coming-up-glance-plan T2): the title takes its own line (less the glyph's width), so a
-   two-line title never overlaps the tags, which wrap in a row underneath. */
-@media (max-width: 639px) {
-  .wf-cu-nm { flex: 1 1 calc(100% - 28px); min-width: 0; }
-  /* The tags sit in one wrapping row under the title, indented by the glyph (12.5px, 14px on a feature
-     card) plus the title row's 9px gap, so they line up under the title text. */
-  .wf-cu-tags {
-    display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 9px;
-  }
-  .wf-cu-tags-g { padding-left: 21.5px; }
-  .wf-cu-card-feat .wf-cu-tags-g { padding-left: 23px; }
-}
 .wf-cu-superlative {
   font-family: var(--font-mono);
   font-size: 9px;
@@ -11222,32 +10695,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 4px;
   padding: 1px 6px;
 }
-.wf-cu-metric {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--fs-row);
-  font-weight: 600;
-  color: var(--wf-cu-accent, var(--color-plex-text));
-  white-space: nowrap;
-}
-.wf-cu-prose {
-  /* A `<span>`, not the design's `<p>` — button content model is phrasing content only, and a
-     `<p>`/`<div>` nested inside a native `<button>` (this card, when interactive) is invalid.
-     `display: block` restores the paragraph's own line. */
-  display: block;
-  font-family: var(--font-serif);
-  font-size: var(--fs-read);
-  line-height: 1.55;
-  color: var(--color-plex-text-secondary);
-  margin-top: 5px;
-  max-width: 76ch;
-}
 
-/* The coincidence card (D10, plan §6b) — renders alongside `.wf-cu-prose`, not instead of it (see
-   `WindowComingUpEntry`'s class doc for the corrected first attempt). A `<span>` in the markup, not
-   the design's `<div class="coin">`: button content model is phrasing content only, and `.wf-cu-
-   prose`/`.wf-cu-threshold`/`.wf-cu-join` all make the same `display: block`-on-a-`<span>` trade for
-   the same reason. Each line inside is `inline-flex` instead. */
+/* The coincidence lines (D10, plan §6b) — one line each in the opened panel, alongside the lead sentence, never
+   instead of it. Each line is `inline-flex`, 100% wide. */
 .wf-cu-coin {
   display: block;
   margin-top: 5px;
@@ -11279,8 +10729,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 /* Swatch colour keyed on the LINE's own family (data-family on the line, not the card) — a
    coincidence line carries ITS topic's family — one line per merged topic, host first, so the
    host's line shares the card's own family and the other line does not. `--wf-cu-accent`
-   is redeclared per line for exactly that reason; `.wf-cu-card[data-family]`'s own declaration
-   (index.css above) covers only the card's own family and would paint every swatch the same
+   is redeclared per line for exactly that reason; `.wf-cu-ent[data-family]`'s own declaration
+   (index.css above) covers only the entry's own family and would paint every swatch the same
    colour without this. The fallback above only bites a family this list has not yet named — never
    reachable today (a merge pairs a coastal tide run with a sun-moon supermoon), matching every other
    `--wf-cu-accent` consumer's own fallback in this file. */
@@ -11314,94 +10764,21 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 @media (max-width: 639px) {
   .wf-cu-coin-facts { margin-left: 0; flex-basis: 100%; }
 }
-/* The joining sentence — Newsreader, matching `.wf-cu-prose`'s own serif treatment, since it plays
-   the same "explain it in words" role the prose slot plays on a non-merged feature card. */
-.wf-cu-join {
-  display: block;
-  font-family: var(--font-serif);
-  font-size: var(--fs-read);
-  line-height: 1.55;
-  color: var(--color-plex-text-secondary);
-  margin-top: 7px;
-  max-width: 76ch;
-}
-
-.wf-cu-card .wf-facts {
-  margin-top: 7px;
-  /* Every existing fact chip is one line of 10.5px text, so `.wf-facts`'s own default (no
-     `align-items`, i.e. `stretch`) never mattered before — every sibling was the same height. The
-     sparkline is the first 24px-tall item in this row: without `center`, `stretch` pins its
-     10.5px label to the TOP of that 24px box instead of level with the wave's own centreline.
-     Scoped to this card rather than widening the shared `.wf-facts` rule, which `WindowAttributeRow`
-     also consumes with no tall items of its own. */
-  align-items: center;
-}
-/* The tide sparkline (design README §4 "Tide sparkline", plan §6b) — a facts-row item like any
-   other, `inline-flex` so the numeric label sits beside the SVG rather than beneath it. Rendered
-   84×24 against a 104×24 viewBox (the design's own figures), stretched by `preserveAspectRatio=
-   "none"` on the SVG itself — unlike `.wf-mini` (`WindowTideSparkline`'s 1:1 box), which must NOT
-   stretch because it plots a day-shape whose circular marker `none` would turn into an ellipse. */
-/* A tide-run card's facts (`.wf-facts-rows`, keyed on the entry's tide-run type): the sunrise and
-   sunset high-water rows are ROWS, not chips. Every fact after the first takes its own line (the
-   range stays beside the sparkline), and each fact is running text, so a row wraps at its own
-   spaces — the non-breaking spaces and the dot's NBSP keep each figure and the separator whole —
-   instead of at segment edges. Other card types keep the chip layout above. */
-.wf-cu-card .wf-facts-rows { row-gap: 4px; }
-.wf-cu-card .wf-facts-rows > .wf-cu-fact { display: block; min-width: 0; }
-.wf-cu-card .wf-facts-rows > .wf-cu-fact ~ .wf-cu-fact { flex-basis: 100%; }
-.wf-cu-card .wf-facts-rows > .wf-cu-fact > span { display: inline; }
-.wf-cu-card .wf-facts > .wf-cu-spark {
-  /* Not the bare `.wf-cu-spark` selector: `.wf-facts > span { gap: 2px 4px }` (index.css above)
-     matches this element too at equal specificity (0,1,1) and wins on source order, so an
-     unscoped rule here is silently overridden and the design's 6px never actually renders — found
-     by review, not by eye. */
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.wf-cu-spark-svg {
-  width: 84px;
-  height: 24px;
-  flex: none;
-  overflow: visible;
-}
-.wf-cu-spark-label {
+/* The facts line: every served fact in served order, joined with " · ", in mono; a tide run's `+1.9 m vs avg` leads it.
+   Secondary, not muted: muted measures 3.49:1 at this size on the card ground. */
+.wf-cu-facts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wf-cu-facts-line {
+  margin: 0;
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
-  color: var(--color-plex-text);
-  white-space: nowrap;
-}
-/* Secondary, not `--color-plex-text-muted` — this file's own repeated AA-contrast correction
-   (`.wf-facts`'s comment above records the fourth instance of this exact fix) measures muted at
-   3.49:1 on this card ground at similarly small sizes, under the 4.5:1 AA floor; secondary is
-   6.57:1. */
-.wf-cu-spark-delta { color: var(--color-plex-text-secondary); }
-/* The third fact tone (design's `<em>`) — the topic's own accent, for the one clause per fact row
-   that carries the card's actual claim (a tide's alignment, a shower's wash-out warning). `.wf-cu-
-   card` scopes this so `.wf-facts`'s two other consumers (`WindowAttributeRow`, this pane's own
-   sibling arms) are untouched — neither of them emits an `accent` tone today. */
-.wf-cu-card [data-tone="accent"] {
-  color: var(--wf-cu-accent, var(--color-plex-text));
-  font-weight: 600;
-}
-/* The dashed-top aside (design's `why2` slot, lunar-eclipse-plan.md §2.8) — a `<span>` for the same
-   button-content-model reason `.wf-cu-prose` gives, `display: block` restoring its own line. Serif,
-   matching `.wf-cu-prose`/`.wf-cu-join`'s "explain it in words" treatment (this is an editorial
-   aside, not a figure), but with its OWN dashed top rule rather than sharing `.wf-cu-threshold`'s —
-   the two are independent optional slots and either may render without the other. Renders after the
-   facts and before the threshold (generic: the lunar eclipse topic is its first server-side writer,
-   carrying the exposure note, but any later type may use `aside` without a lunar branch here). */
-.wf-cu-aside {
-  display: block;
-  font-family: var(--font-serif);
-  font-size: var(--fs-read);
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--color-plex-text-secondary);
-  margin-top: 7px;
-  padding-top: 7px;
-  border-top: 1px dashed var(--color-plex-border);
-  max-width: 76ch;
 }
+.wf-cu-facts [data-tone="strong"] { color: var(--color-plex-text); font-weight: 600; }
+/* The third fact tone — the topic's own accent, for the one clause per fact that carries the claim (a tide's
+   alignment, a shower's wash-out warning). */
+.wf-cu-facts [data-tone="accent"] { color: var(--wf-cu-accent, var(--color-plex-text)); font-weight: 600; }
+.wf-cu-fact-delta { color: var(--color-plex-text); font-weight: 600; }
 /* The S5b-2 line under a door row for a Lite reader outside their sub-regions: a `<span>` for the same
    button-content-model reason, dashed top rule, a grey dot, mono 10px. Grey on purpose: it states a fact
    about the reader's picks, not a rating. */
@@ -11424,9 +10801,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   vertical-align: middle;
   background: var(--color-plex-text-muted);
 }
-/* The sub-regions door row: a sibling after the card, in the card's grid column. */
+/* The sub-regions door row: a sibling after the panel, inside the entry's box, drawn open or closed. */
 .wf-cu-subregion-door {
-  grid-column: 2;
+  padding: 0 14px 10px 10px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -11435,9 +10812,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-cu-subregion-door:empty { display: none; }
 /* The Lite locked row (coming-up-tide-light-locked-row-plan.md §2.2): where Pro's sunrise and sunset
-   high-water rows sit. Scoped to `.wf-cu-card .wf-facts >` because `.wf-facts > span { display: inline-flex }`
-   (0,1,1) beats a bare class, the same trap as `.wf-cu-spark` above. It always takes its own line. */
-.wf-cu-card .wf-facts > .wf-cu-locked {
+   high-water rows sit, in the opened panel's facts block. It always takes its own line. */
+.wf-cu-facts > .wf-cu-locked {
   display: flex;
   flex-wrap: wrap;
   flex-basis: 100%;
@@ -11464,20 +10840,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
 }
-/* A `<span>`, for the same button-content-model reason `.wf-cu-prose` gives. */
-.wf-cu-threshold {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.6;
-  color: var(--color-plex-text-secondary);
-  margin-top: 7px;
-  padding-top: 7px;
-  border-top: 1px dashed var(--color-plex-border);
-}
 /* No `opacity` — the design's 0.85 (0.7 combined with the accent's own hue) puts four of the seven
    topic accents under 4.5:1 at this size against the card ground. Full-strength accent instead;
-   the same correction `.wf-cu-kindtag` below makes and the file's own `.wf-facts` precedent. */
+   the file's own `.wf-facts` precedent. */
 .wf-cu-action {
   display: inline-flex;
   font-family: var(--font-mono);
@@ -11485,15 +10850,33 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--wf-cu-accent, var(--color-plex-text-secondary));
   margin-top: 8px;
 }
-/* A withheld map door (plan §11.24): the card prints why there is no door ("Coastal spots: no
+/* A withheld map door (plan §11.24): the panel prints why there is no door ("Coastal spots: no
    forecast for 11 Oct") instead of the served label — the swap in the JSX is what removes the
    arrow. Muted by COLOUR, never `opacity` — the P3a phase log's AA failures over the translucent
    card are the reason the rule above exists. The plain secondary text token is the one
-   `.wf-cu-threshold` already measures with on this same ground. A statement, not a control, so no
+   `.wf-cu-facts-line` measures with on this same ground. A statement, not a control, so no
    topic accent. */
 .wf-cu-action.wf-cu-action-withheld {
   color: var(--color-plex-text-secondary);
 }
+/* The single action door: a quiet text button in the opened panel (the row is no longer itself the door). */
+button.wf-cu-action {
+  min-height: var(--h-ctl);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+button.wf-cu-action:hover { text-decoration: underline; }
+button.wf-cu-action:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
+/* An outlined chip is a near-miss day beside a run: not one of its days, never the peak. */
+.wf-cu-day[data-shoulder="true"] {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--wf-cu-accent, var(--color-plex-border-light));
+}
+.wf-cu-panel .wf-cu-outside { margin: 0; }
 
 /* The per-day door row of a short multi-day map-door entry (plan §11.25), replacing `.wf-cu-action`.
    Lead word in the family accent like the action line; caption secondary. Six 40px boxes plus gaps
@@ -11504,7 +10887,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 9px;
 }
 .wf-cu-days-lead {
   font-family: var(--font-mono);
@@ -11637,189 +11019,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-day:disabled .wf-cu-day-dow,
 .wf-cu-day:disabled .wf-cu-day-dn,
 .wf-cu-day:disabled[data-peak] .wf-cu-day-dn { color: var(--color-plex-text-secondary); }
-/* Range bars (supermoon-tide-run-plan S4, ranked by tide-range-rank-plan R2): when an entry serves two
-   or more per-day tidal ranges each chip sits in a column EXACTLY the chip's width (40px, 38px on a
-   phone): a `top N%` label row (only with percentiles), a 32px track holding the bar (13..32px), the
-   chip, and the metres under it. The aria-hidden spans are label, track and metres only, never the
-   column, which holds the button. The row's sizes are defined once on `.wf-cu-days` so the column and
-   the lead/note offsets cannot drift apart. */
-.wf-cu-days[data-ranged="true"] {
-  --wf-cu-label-h: 13px; /* 9px label x 1.2 line-height + the pill's 1px padding, top and bottom */
-  --wf-cu-track-h: 34px; /* bars cap at 32px; 2px of headroom keeps a high average line off the label */
-  --wf-cu-metres-h: 11px;
-  --wf-cu-range-gap: 3px;
-  /* The label row exists only when the run serves percentiles. */
-  --wf-cu-label-block: 0px;
-}
-.wf-cu-days[data-ranged="true"][data-labelled="true"] {
-  --wf-cu-label-block: calc(var(--wf-cu-label-h) + var(--wf-cu-range-gap));
-}
-.wf-cu-day-col {
-  width: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--wf-cu-range-gap);
-  font-family: var(--font-mono);
-}
-/* Every row of the column is a FIXED height, so tracks share a baseline and chips stay equal. The
-   label may overhang the column into the 6px gap (the column never widens: at 390px the group is
-   exactly 6 x 38 + 5 x 6 and any growth wraps 6 into 5 + 1). */
-.wf-cu-day-range-label {
-  height: var(--wf-cu-label-h);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9px;
-  line-height: 1.2;
-  white-space: nowrap;
-  color: var(--color-plex-text-secondary);
-}
-.wf-cu-day-range-pill {
-  flex: none;
-  padding: 1px 3px;
-  border-radius: 4px;
-}
-.wf-cu-day-range-metres {
-  height: var(--wf-cu-metres-h);
-  font-size: 9px;
-  line-height: 1.2;
-  white-space: nowrap;
-  text-align: center;
-  color: var(--color-plex-text-secondary);
-}
-/* Tiers (tide-range-rank-plan R2), from served facts only. Peak: the served `peak` day, solid bar
-   with a glow, a filled pill and the metres in the primary ink. Big: a served percentile of 5 or
-   less, bar at 80% coastal and the label in coastal. Rest: bar at 45%, label and metres secondary.
-   Muting is by colour, never opacity. The 45% bar is below 3:1 against the card: acceptable because
-   the metres row under the chip and the chip's accessible name carry the value. */
-.wf-cu-day-col[data-tier="peak"] .wf-cu-day-range-pill {
-  background: var(--color-topic-coastal);
-  color: #0e0b09;
-  font-weight: 700;
-}
-.wf-cu-day-col[data-tier="peak"] .wf-cu-day-range-metres { color: var(--color-plex-text); }
-.wf-cu-day-col[data-tier="big"] .wf-cu-day-range-label { color: var(--color-topic-coastal); }
-/* A gone or no-forecast big day mutes its label by colour, as the chip's number is muted. */
-.wf-cu-day-col[data-tier="big"][data-live="false"] .wf-cu-day-range-label {
-  color: var(--color-plex-text-secondary);
-}
-/* ...and a gone peak's bar stops glowing, like its pill. */
-.wf-cu-day-col[data-tier="peak"][data-live="false"] .wf-cu-day-range-bar { box-shadow: none; }
-/* A gone or no-forecast peak becomes an OUTLINE pill (an inset ring: it adds no height), with no
-   fill and no glow; its metres go secondary. Higher specificity than the peak rules above. */
-.wf-cu-day-col[data-tier="peak"][data-live="false"] .wf-cu-day-range-pill {
-  background: transparent;
-  color: var(--color-plex-text-secondary);
-  box-shadow: inset 0 0 0 1px var(--color-plex-text-secondary);
-}
-.wf-cu-day-col[data-tier="peak"][data-live="false"] .wf-cu-day-range-metres {
-  color: var(--color-plex-text-secondary);
-}
-/* The column stretches to the tallest chip in the row; the button inside must follow, or chips
-   in one row go ragged (measured: 48.4 / 57.4 / 75.4 on main). */
-.wf-cu-day-col > .wf-cu-day { flex: 1 0 auto; }
-.wf-cu-day-range-track {
-  height: var(--wf-cu-track-h);
-  position: relative;
-  /* The average line is drawn at z-index -1 inside this context, under the bar. */
-  isolation: isolate;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-.wf-cu-day-range-bar {
-  display: block;
-  width: 16px;
-  height: var(--wf-cu-bar-h, 13px);
-  border-radius: 2px 2px 0 0;
-  background: color-mix(in oklch, var(--color-topic-coastal) 45%, transparent);
-}
-.wf-cu-day-col[data-tier="big"] .wf-cu-day-range-bar {
-  background: color-mix(in oklch, var(--color-topic-coastal) 80%, transparent);
-}
-.wf-cu-day-col[data-tier="peak"] .wf-cu-day-range-bar {
-  width: 22px;
-  background: var(--color-topic-coastal);
-  box-shadow: 0 0 10px color-mix(in oklch, var(--color-topic-coastal) 55%, transparent);
-}
-/* A shoulder (tide-source-integrity-plan.md P3) is a near miss beside the run: an OUTLINE bar with no
-   fill and no glow, in the same coastal ink. "Dimmed" already means no forecast, so this is a
-   different treatment, not a lower opacity. A no-forecast shoulder mutes its outline by colour. */
-.wf-cu-day-col[data-tier="shoulder"] .wf-cu-day-range-bar {
-  box-sizing: border-box;
-  background: transparent;
-  border: 1px solid color-mix(in oklch, var(--color-topic-coastal) 80%, transparent);
-  border-bottom-width: 0;
-}
-.wf-cu-day-col[data-tier="shoulder"][data-live="false"] .wf-cu-day-range-bar {
-  border-color: var(--color-plex-text-secondary);
-}
-/* Forced colours: keep run bars filled, so the outlined shoulder is not the only visible bar. */
-@media (forced-colors: active) {
-  .wf-cu-day-range-bar { forced-color-adjust: none; }
-}
-/* The average: per-column dashed segments at the height `--wf-cu-avg-h` set once on the row (one
-   line cannot follow a row that wraps 4 + 2 with different row heights). Each segment runs 6px past
-   its column so neighbours meet across the gap; a 6px overshoot after a row's last column is
-   accepted. A track exists for every column, so the line also crosses a day with no range. */
-.wf-cu-days[data-avg="true"] .wf-cu-day-range-track::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: 0;
-  right: -6px;
-  bottom: var(--wf-cu-avg-h);
-  border-top: 1px dashed rgba(242, 231, 211, 0.28);
-}
-/* The axis (640px and up only; hidden below): the group's first child so it can never wrap away
-   from the bars. It stretches to the row height; AVG sits at the line, `range` at the metres row. */
-.wf-cu-days-axis { display: none; }
-/* A ranged row's lead is a full-width heading above the columns at every width from 640px (phones
-   already stack it). Beside the columns it would have to centre on the chip row, which depends on
-   whether the row wraps, and CSS cannot detect that. */
-@media (min-width: 640px) {
-  .wf-cu-days[data-ranged="true"] > .wf-cu-days-lead { flex-basis: 100%; padding: 0; display: block; }
-  .wf-cu-days-axis {
-    display: block;
-    position: relative;
-    width: 32px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    line-height: 1;
-    color: var(--color-plex-text-secondary);
-  }
-  .wf-cu-days-axis-avg {
-    position: absolute;
-    left: 0;
-    top: calc(var(--wf-cu-label-block) + var(--wf-cu-track-h) - var(--wf-cu-avg-h) - 4px);
-  }
-  .wf-cu-days-axis-range {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    height: var(--wf-cu-metres-h);
-    line-height: var(--wf-cu-metres-h);
-  }
-}
-/* A ranged row's dimmed note sits under the row. */
-.wf-cu-days + .wf-cu-days-note { display: block; margin-top: 4px; }
 @media (max-width: 639px) {
   .wf-cu-days { flex-direction: column; align-items: flex-start; gap: 7px; }
   .wf-cu-day { width: 38px; }
-  .wf-cu-day-col { width: 38px; }
 }
 /* Forced colours replaces the gold focus ring with the system colour (as the map chips' outline does). */
 @media (forced-colors: active) {
   .wf-cu-day:focus-visible { outline-color: Highlight; }
-  /* Keep the bar's own colour (as .wf-aurora-bar[data-lit='true'] does): the value beside it is text. */
-  .wf-cu-day-range-bar { forced-color-adjust: none; }
-  /* The rgba dash would vanish on a light Canvas: use the system colour. */
-  .wf-cu-days[data-avg="true"] .wf-cu-day-range-track::before { border-top-color: GrayText; }
-  /* The filled pill loses its fill; a ring keeps the tier. */
-  .wf-cu-day-col[data-tier="peak"] .wf-cu-day-range-pill { outline: 1px solid CanvasText; outline-offset: -1px; }
-  .wf-cu-day-col[data-tier="peak"][data-live="false"] .wf-cu-day-range-pill { outline-color: GrayText; }
 }
 /* Loading, error and empty all share one line, because they are one slot: exactly one of them is
    ever on screen and they replace the rows rather than joining them. */
@@ -11845,16 +11051,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 2px;
   border-radius: 4px;
-}
-
-.wf-cu-foot {
-  padding: 9px 14px;
-  border-top: 1px solid var(--color-plex-border);
-  background: rgba(0, 0, 0, 0.16);
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  line-height: 1.5;
-  color: var(--color-plex-text-secondary);
 }
 
 /* ── The screen's two sections: This week and Further ahead (`docs/engineering/one-screen-plan.md` O2, D5, D6, D11) ──
@@ -11940,6 +11136,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-reserve, 44px) + 2px);
 }
 .wf-sec.wf-further-ahead { scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-top, 0px)); }
+/* The jump must land the heading at the top whatever the feed holds. The almanac's length follows the calendar (a tide
+   run, a meteor shower or an eclipse coming into or leaving the 90-day window), and a section shorter than the screen
+   leaves the page too short to scroll its top to the top, so the heading rested a bar's height lower on some dates (the
+   E2E smoke failed from 2026-12-05 for exactly this). The section is therefore never shorter than the screen it is
+   scrolled to the top of: the space under a short list is the room the scroll needs. */
+.wf-sec.wf-further-ahead { min-height: calc(100vh - var(--safe-v) - var(--wf-ahead-top, 0px)); min-height: calc(100dvh - var(--safe-v) - var(--wf-ahead-top, 0px)); }
 .wf-sec-bar-ahead { top: calc(var(--safe-t) + max(0px, var(--wf-ahead-top, 0px) - 1px)); }
 .wf-sec-bar-ahead > .wf-sec-h { scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-top, 0px) + 2px); }
 /* A lane with no route is text, not a control. */
@@ -12009,16 +11211,12 @@ div.wf-lane { cursor: default; }
     border: 0;
   }
 }
-
-/* Watch this date (D16): under an open entry's card, in the card's own column of the entry grid, never inside the card
-   (a single-action card is itself a button) or the Open / Close button. */
-.wf-cu-watch { grid-column: 2; justify-self: start; min-width: 0; max-width: 100%; margin: -2px 0 2px; }
+/* Watch this date (D16): inside an opened row's panel, never in a closed row. */
+.wf-cu-watch { min-width: 0; max-width: 100%; }
 .wf-cu-watch .wf-pro-upsell-door { margin-top: 6px; }
 
-/* Watching (screen-spec.md D2): the reader's watched dates, pinned at the top of Further ahead as the same entry cards.
-   The unlisted row is quiet: a watch the served feed no longer names, with a real Stop watching button. */
-.wf-cu-watching { margin: 0 0 12px; }
-.wf-cu-watching-h { display: flex; align-items: center; }
+/* An unlisted watch is a muted one-line row in its date's month: a watch the served feed no longer names, with a real
+   Stop watching button. */
 .wf-cu-unlisted {
   display: flex;
   flex-wrap: wrap;
@@ -12026,11 +11224,16 @@ div.wf-lane { cursor: default; }
   justify-content: space-between;
   gap: 4px 12px;
   margin: 0 0 6px;
-  padding: 6px 11px;
+  padding: 3px 10px;
   border: 1px dashed var(--color-plex-border);
   border-radius: 9px;
   font-size: var(--fs-row);
   color: var(--color-plex-text-secondary);
+}
+.wf-cu-unlisted-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.wf-cu-unlisted-text .wf-cu-date { width: 118px; color: var(--color-plex-text-secondary); }
+@media (max-width: 639px) {
+  .wf-cu-unlisted-text .wf-cu-date { width: 92px; }
 }
 .wf-cu-unlisted-stop {
   min-height: var(--h-ctl);
@@ -14790,6 +13993,18 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   letter-spacing: .04em;
   color: var(--color-plex-text);
 }
+/* The opening door's note ("Last forecast run 6h ago"): its own line under the title, in the header's quiet voice. SECONDARY ink
+   for AA at 10px. */
+.wf-guide-head { flex-wrap: wrap; }
+.wf-guide-note {
+  flex: 1 1 100%;
+  order: 9;
+  margin: -2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-plex-text-secondary);
+}
+.app-safe-sheet [data-testid="bottom-sheet-header"] > .wf-guide-note { margin-top: 2px; }
 .wf-guide-newtab {
   flex: none;
   font-family: var(--font-mono);
@@ -15296,7 +14511,6 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 
 /* The 44px hit area of the ? is a pseudo-element 10px proud of the 24px circle on every side, so a neighbour must
    sit at least 10px away or the two boxes overlap. These hosts' gaps are smaller, so the ? adds the difference. */
-.wf-cu-chips .wf-guide-link { margin-left: 4px; }
 .wf-tl-collapsed .wf-guide-link,
 .wf-tide-strip-header .wf-guide-link { margin: 0 4px; }
 .wf-tl-head-row,
@@ -15306,8 +14520,10 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-warning-guide.wf-guide-link--compact::after { inset: -4px; }
 /* The ? that ends a Met Office warning source line (WarningFooter): inline with the 10px text, 8px clear of the link. */
 .wf-warning-guide { display: inline-flex; vertical-align: middle; margin-left: 8px; }
-/* On a phone the lens bar's ? ends the count line. */
-.wf-lens-count .wf-guide-link { display: inline-flex; vertical-align: middle; margin-left: 12px; }
+/* The lens bar's ? sits at the right end of its row on a desktop (there is no count readout to push it there). */
+.wf-lens-q { margin-left: auto; }
+/* On a phone the ? ends the Rated row, inside its group. */
+.wf-lens-rating > .wf-guide-link { flex: none; }
 /* The drive-time lock: segments (and the Pro pill) on one line, the guide link on its own beneath. */
 .wf-filters-drive-lock { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 
@@ -15481,6 +14697,8 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-map-screen-facts:empty { display: none; }
 /* The window's golden hour in the golden colour (screen-spec.md D4); the blue hour stays in the facts' own ink. */
 .wf-map-screen-golden { color: var(--color-verdict-marginal); }
+/* "no clear pick": the Best fact when the guard withheld a name, in the muted ink. */
+.wf-map-screen-best-withheld { color: var(--color-plex-text-muted); }
 .wf-map-screen-window { flex: 0 1 504px; min-width: 0; }
 .wf-map-screen-window:empty { display: none; }
 .wf-map-screen-tools {
@@ -15541,9 +14759,10 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
     padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   }
   /* The window control keeps the 8px inset it had as the map's own top chrome (its pill is measured against it). */
-  .wf-map-screen-head { padding: 6px 8px; }
-  .wf-map-screen-window { flex: 1 1 100%; order: 3; }
-  .wf-map-screen-tools .wf-askf { width: 34px; padding: 0; justify-content: center; }
+  .wf-map-screen-head { padding: 6px 8px; align-items: flex-start; }
+  .wf-map-screen-window { flex: 1 1 100%; }
+  /* Row 1's right edge (PT2): ⌂ when away, ⌕ Find, ✕ — top-aligned with the title, 44px targets, no tools row. */
+  .wf-map-screen-actions { display: flex; flex: none; align-items: flex-start; gap: 4px; }
 }
 
 /* The lens note above the map frame: what a door narrowed the field to, and the one control that lifts it. */
@@ -15565,3 +14784,133 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   text-decoration: underline;
 }
 .wf-map-lens-note-clear:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
+
+/* ── Sky symbols (docs/engineering/sky-symbols-plan.md, SK2) ─────────────────────────────────────────────────────
+   `components/shared/SkySymbol.jsx` draws one inline SVG per use and colours it with these whole-name classes, never
+   a name built at runtime (the scanner would not see it). */
+.sky-fill-sun { fill: var(--color-sky-sun); }
+.sky-stroke-sun { stroke: var(--color-sky-sun); }
+.sky-fill-cloud { fill: var(--color-sky-cloud); }
+.sky-fill-cloud-dark { fill: var(--color-sky-cloud-dark); }
+.sky-stroke-cloud { stroke: var(--color-sky-cloud); }
+.sky-stroke-rain { stroke: var(--color-sky-rain); }
+.sky-fill-snow { fill: var(--color-sky-snow); }
+.sky-fill-bolt { fill: var(--color-sky-bolt); }
+.sky-fill-moon { fill: var(--color-sky-moon); }
+.sky-symbol { flex: none; }
+.sky-bg-track { background: var(--color-sky-track); }
+
+/* The This week card's sky row: `[symbol] Clear · 9 in 10 places`, one line, full width under the verdict row. Always
+   drawn (empty and aria-hidden when the card has no sky) so neighbours keep one baseline, as the topics row is. The
+   share clause is the part that ellipsises on a narrow card. */
+.wf-hc-pls > .wf-hc-sky {
+  grid-column: 1 / -1;
+  gap: 6px;
+  min-height: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-plex-text);
+}
+/* Nothing in the row ever ellipsises: the share is printed without its noun ("9 in 10"; the spoken sentence keeps
+   "places"), and on a phone, where the half-width card cannot hold the longest sky word beside it, the share is
+   dropped rather than clipped (the word never is). */
+.wf-hc-sky-word,
+.wf-hc-sky-sep,
+.wf-hc-sky-share { flex: none; }
+.wf-hc-sky-share { color: var(--color-plex-text-secondary); }
+/* Measured (headless Chromium, the card's content box, which is what `wf-card` queries): the row is 112px at a 320 phone,
+   147px at 390, 161px in the 800px four-column strip and 236px at 1100. "Partly cloudy · 10 in 10" needs 179px and the
+   longest short word ("Overcast · 10 in 10") 146px, which leaves nothing at 390 and does not fit a 375 phone's 135px, so
+   the share goes where it could not be sure to fit: every share under 155px (the phone), and a long word's (10
+   characters or more) under 176px. The word and symbol never go, and nothing ellipsises. */
+@container wf-card (max-width: 154px) {
+  .wf-hc-sky-sep,
+  .wf-hc-sky-share { display: none; }
+}
+@container wf-card (max-width: 175px) {
+  .wf-hc-sky[data-long='true'] .wf-hc-sky-sep,
+  .wf-hc-sky[data-long='true'] .wf-hc-sky-share { display: none; }
+}
+/* The named pick's own small symbol, before its name. */
+.wf-hc-best-sky {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+/* The closing line, only on a Poor card whose places are clear and dry: plain sans, secondary ink. */
+.wf-hc-pls > .wf-hc-clear-line {
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding-top: 2px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-row);
+  line-height: 1.4;
+  color: var(--color-plex-text-secondary);
+}
+
+/* The sky block in the place panel and the phone callout (sky-symbols-plan.md, SK2): a header line, then time, temperature
+   and wind, then four thin bars. On the K6 side-column scale where the panel defines it (labels `--side-k`, values
+   `--side-val`); the fallbacks are the same figures, so the phone callout, which defines none, reads the same. Bars are
+   4px radius (`--r-badge`). The callout's body is its one scroller, so the block scrolls inside it under the max-height. */
+.wf-sky-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0;
+}
+.wf-sky-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wf-sky-head-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wf-sky-head-text b {
+  font-family: var(--font-sans);
+  font-size: var(--side-row, var(--fs-row));
+  font-weight: 600;
+  color: var(--color-plex-text);
+}
+.wf-sky-facts {
+  font-family: var(--font-mono);
+  font-size: var(--side-val, var(--fs-meta));
+  color: var(--color-plex-text-secondary);
+}
+.wf-sky-bars {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+.wf-sky-bar-row { display: contents; }
+.wf-sky-bar-k {
+  font-family: var(--font-mono);
+  font-size: var(--side-k, 10px);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-plex-text-muted);
+}
+.wf-sky-bar {
+  height: 6px;
+  border-radius: var(--r-badge);
+  overflow: hidden;
+}
+.wf-sky-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-sky-cloud);
+}
+.wf-sky-bar > i.rain { background: var(--color-sky-rain); }
+.wf-sky-bar-v {
+  font-family: var(--font-mono);
+  font-size: var(--side-val, var(--fs-meta));
+  text-align: right;
+  color: var(--color-plex-text-secondary);
+}

@@ -138,7 +138,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'night-sky',
   title: 'Perseids',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,
@@ -224,13 +223,14 @@ describe('WindowFirstShell — Further ahead lists what This week does not draw 
     await waitFor(() => expect(listedIds()).toEqual(['meteor:2026-09-01']));
   });
 
-  it('counts the chips over what is listed', async () => {
+  it('draws a chip only for what is listed, so a chip never promises a row that is not there', async () => {
     await renderShell();
     await waitFor(() => expect(listedIds()).toHaveLength(1));
-    const all = screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === 'all');
-    const coastal = screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === 'coastal');
-    expect(all.querySelector('.wf-cu-chip-count').textContent).toBe('1');
-    expect(coastal.querySelector('.wf-cu-chip-count').textContent).toBe('0');
+    // The coastal tide run is a lane now, so coastal has nothing behind it here and its chip is not drawn.
+    const chips = screen.getAllByTestId('coming-up-chip').map((c) => c.getAttribute('data-chip'));
+    expect(chips).toContain('all');
+    expect(chips).not.toContain('coastal');
+    expect(screen.getAllByTestId('coming-up-chip').every((c) => c.querySelector('.wf-cu-chip-count') === null)).toBe(true);
   });
 });
 
@@ -297,7 +297,7 @@ describe('WindowFirstShell — a days-ahead lane goes to its window, never to Co
   });
 });
 
-describe('WindowFirstShell — a Further ahead card\'s "plan" action goes up to This week', () => {
+describe('WindowFirstShell — a Further ahead row\'s "plan" door goes up to This week', () => {
   it('scrolls This week\'s heading into view and focuses it, staying on the Plan pane', async () => {
     getAlmanac.mockResolvedValue({
       ...FEED,
@@ -307,9 +307,11 @@ describe('WindowFirstShell — a Further ahead card\'s "plan" action goes up to 
       })],
     });
     await renderShell();
-    await waitFor(() => expect(screen.getByTestId('coming-up-card')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('coming-up-row')).toBeInTheDocument());
+    // The row starts closed; the door is in the panel it opens.
+    fireEvent.click(screen.getByTestId('coming-up-row'));
 
-    await act(async () => { fireEvent.click(screen.getByTestId('coming-up-card')); });
+    await act(async () => { fireEvent.click(screen.getByTestId('coming-up-action')); });
 
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('this-week-heading')).toHaveFocus();

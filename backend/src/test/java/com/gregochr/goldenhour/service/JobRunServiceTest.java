@@ -10,7 +10,11 @@ import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.PrefetchCall;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.ApiCallLogRepository;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
@@ -218,9 +222,9 @@ class JobRunServiceTest {
 
             TokenUsage usage = new TokenUsage(400, 80, 200, 100);
             jobRunService.logAnthropicApiCall(
-                    1L, 250L, 200, null, true, null,
-                    EvaluationModel.SONNET, usage, false,
-                    LocalDate.of(2026, 3, 2), TargetType.SUNSET);
+                    1L, 250L, 200, null, CallOutcome.ok(),
+                    ModelUsage.live(EvaluationModel.SONNET, usage),
+                    new TargetEvent(LocalDate.of(2026, 3, 2), TargetType.SUNSET));
 
             verify(apiCallLogRepository, times(1)).save(captor.capture());
             ApiCallLogEntity logged = captor.getValue();
@@ -234,7 +238,13 @@ class JobRunServiceTest {
             assertThat(logged.getCacheCreationInputTokens()).isEqualTo(200L);
             assertThat(logged.getCacheReadInputTokens()).isEqualTo(100L);
             assertThat(logged.getIsBatch()).isFalse();
-            assertThat(logged.getErrorType()).as("the 11-argument form writes no error type").isNull();
+            assertThat(logged.getErrorType()).as("an outcome with no error type writes none").isNull();
+            assertThat(logged.getRequestMethod()).isEqualTo("POST");
+            assertThat(logged.getRequestUrl()).isEqualTo("https://api.anthropic.com/v1/messages");
+            assertThat(logged.getEvaluationModel()).isEqualTo(EvaluationModel.SONNET);
+            assertThat(logged.getTargetDate()).isEqualTo(LocalDate.of(2026, 3, 2));
+            assertThat(logged.getTargetType()).isEqualTo(TargetType.SUNSET);
+            assertThat(logged.getCacheDiagnostics()).isNull();
         }
 
         @Test
@@ -245,19 +255,21 @@ class JobRunServiceTest {
             when(costCalculator.calculateCostMicroDollars(eq(EvaluationModel.SONNET),
                     any(TokenUsage.class), eq(false))).thenReturn(0L);
 
+            TargetEvent target = new TargetEvent(LocalDate.of(2026, 3, 2), TargetType.SUNSET);
+            ModelUsage usage = ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY);
             jobRunService.logAnthropicApiCall(
-                    1L, 250L, 401, "invalid x-api-key", false, "invalid x-api-key",
-                    EvaluationModel.SONNET, TokenUsage.EMPTY, false,
-                    LocalDate.of(2026, 3, 2), TargetType.SUNSET, "anthropic_401");
+                    1L, 250L, 401, "invalid x-api-key",
+                    CallOutcome.failed("invalid x-api-key", "anthropic_401"), usage, target);
             jobRunService.logAnthropicApiCall(
-                    1L, 250L, null, "timed out", false, "timed out",
-                    EvaluationModel.SONNET, TokenUsage.EMPTY, false,
-                    LocalDate.of(2026, 3, 2), TargetType.SUNSET, "AnthropicIoException");
+                    1L, 250L, null, "timed out",
+                    CallOutcome.failed("timed out", "AnthropicIoException"), usage, target);
 
             List<ApiCallLogEntity> rows = captor.getAllValues();
             assertThat(rows).hasSize(2);
             assertThat(rows.get(0).getStatusCode()).isEqualTo(401);
             assertThat(rows.get(0).getErrorType()).isEqualTo("anthropic_401");
+            assertThat(rows.get(0).getErrorMessage()).isEqualTo("invalid x-api-key");
+            assertThat(rows.get(0).getResponseBody()).isEqualTo("invalid x-api-key");
             assertThat(rows.get(0).getSucceeded()).isFalse();
             assertThat(rows.get(1).getStatusCode()).isNull();
             assertThat(rows.get(1).getErrorType()).isEqualTo("AnthropicIoException");
@@ -273,10 +285,12 @@ class JobRunServiceTest {
                     any(TokenUsage.class), eq(false))).thenReturn(0L);
 
             jobRunService.logAnthropicApiCall(
-                    1L, 250L, null, null, false, "x",
-                    EvaluationModel.SONNET, TokenUsage.EMPTY, false, null, null, "E".repeat(150));
+                    1L, 250L, null, null, CallOutcome.failed("x", "E".repeat(150)),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY), TargetEvent.NONE);
 
             assertThat(captor.getValue().getErrorType()).hasSize(100);
+            assertThat(captor.getValue().getTargetDate()).isNull();
+            assertThat(captor.getValue().getTargetType()).isNull();
         }
     }
 
@@ -424,13 +438,14 @@ class JobRunServiceTest {
             when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
             when(costCalculator.calculateFlatCostMicroDollars(ServiceName.WORLD_TIDES)).thenReturn(3000L);
 
-            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES, "GET",
-                    "https://www.worldtides.info/api/v3", null,
-                    100L, 200, null, true, null);
+            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES,
+                    HttpExchange.get("https://www.worldtides.info/api/v3", 100L, 200), CallOutcome.ok());
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getCostMicroDollars()).isEqualTo(3000L);
             assertThat(logged.getInputTokens()).isNull();
+            assertThat(logged.getEvaluationModel()).isNull();
+            assertThat(logged.getCacheDiagnostics()).isNull();
         }
 
         @Test
@@ -441,8 +456,8 @@ class JobRunServiceTest {
             when(costCalculator.calculateFlatCostMicroDollars(ServiceName.OPEN_METEO_FORECAST)).thenReturn(0L);
 
             jobRunService.logApiCall(7L, ServiceName.OPEN_METEO_FORECAST,
-                    "GET", "https://api.open-meteo.com/v1/forecast", null,
-                    120L, 200, null, true, null);
+                    HttpExchange.get("https://api.open-meteo.com/v1/forecast", 120L, 200),
+                    CallOutcome.ok());
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getJobRunId()).isEqualTo(7L);
@@ -452,6 +467,11 @@ class JobRunServiceTest {
             assertThat(logged.getDurationMs()).isEqualTo(120L);
             assertThat(logged.getStatusCode()).isEqualTo(200);
             assertThat(logged.getSucceeded()).isTrue();
+            assertThat(logged.getRequestBody()).isNull();
+            assertThat(logged.getResponseBody()).isNull();
+            assertThat(logged.getErrorMessage()).isNull();
+            assertThat(logged.getCalledAt()).isNotNull().isEqualTo(logged.getCompletedAt())
+                    .isEqualTo(logged.getCreatedAt());
         }
 
         @Test
@@ -462,8 +482,8 @@ class JobRunServiceTest {
             when(costCalculator.calculateFlatCostMicroDollars(ServiceName.WORLD_TIDES)).thenReturn(0L);
             String longError = "e".repeat(600);
 
-            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES, "GET",
-                    "https://example.com", null, 50L, 500, null, false, longError);
+            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES,
+                    HttpExchange.get("https://example.com", 50L, 500), CallOutcome.failed(longError));
 
             assertThat(captor.getValue().getErrorMessage()).hasSize(500);
         }
@@ -476,10 +496,10 @@ class JobRunServiceTest {
             when(costCalculator.calculateFlatCostMicroDollars(ServiceName.WORLD_TIDES)).thenReturn(0L);
             String exactError = "x".repeat(500);
 
-            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES, "GET",
-                    "https://example.com", null, 50L, 500, null, false, exactError);
+            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES,
+                    HttpExchange.get("https://example.com", 50L, 500), CallOutcome.failed(exactError));
 
-            assertThat(captor.getValue().getErrorMessage()).hasSize(500);
+            assertThat(captor.getValue().getErrorMessage()).isEqualTo(exactError);
         }
 
         @Test
@@ -489,14 +509,14 @@ class JobRunServiceTest {
             when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
             when(costCalculator.calculateFlatCostMicroDollars(ServiceName.OPEN_METEO_FORECAST)).thenReturn(0L);
 
-            jobRunService.logApiCall(1L, ServiceName.OPEN_METEO_FORECAST, "GET",
-                    "https://example.com", null, 50L, 200, null, true, null);
+            jobRunService.logApiCall(1L, ServiceName.OPEN_METEO_FORECAST,
+                    HttpExchange.get("https://example.com", 50L, 200), CallOutcome.ok());
 
             assertThat(captor.getValue().getErrorMessage()).isNull();
         }
 
         @Test
-        @DisplayName("cost-aware overload computes ANTHROPIC cost from tokenUsage and stores token columns")
+        @DisplayName("an ANTHROPIC call computes its cost from the usage's tokens and stores token columns")
         void logApiCall_anthropicWithTokenUsage_recordsRealCostAndTokens() {
             ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
             when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
@@ -504,9 +524,9 @@ class JobRunServiceTest {
             when(costCalculator.calculateCostMicroDollars(EvaluationModel.OPUS, usage, false))
                     .thenReturn(87000L);
 
-            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC, "POST", "briefing-best-bet",
-                    "{\"rollup\":true}", 250L, 200, "raw", true, null,
-                    EvaluationModel.OPUS, usage);
+            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-best-bet", "{\"rollup\":true}", 250L, 200, "raw"),
+                    CallOutcome.ok(), ModelUsage.live(EvaluationModel.OPUS, usage));
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getService()).isEqualTo(ServiceName.ANTHROPIC);
@@ -517,17 +537,37 @@ class JobRunServiceTest {
             assertThat(logged.getOutputTokens()).isEqualTo(300L);
             assertThat(logged.getCacheCreationInputTokens()).isEqualTo(50L);
             assertThat(logged.getCacheReadInputTokens()).isEqualTo(20L);
+            assertThat(logged.getRequestMethod()).isEqualTo("POST");
+            assertThat(logged.getResponseBody()).isEqualTo("raw");
+            assertThat(logged.getEvaluationModel()).isEqualTo(EvaluationModel.OPUS);
+            assertThat(logged.getErrorType()).isNull();
         }
 
         @Test
-        @DisplayName("cost-aware overload with null tokenUsage records zero cost and null token columns")
+        @DisplayName("a batch-priced ANTHROPIC usage asks the calculator for the batch rate")
+        void logApiCall_anthropicBatchUsage_pricedAtBatchRate() {
+            ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
+            when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
+            TokenUsage usage = new TokenUsage(1200, 300, 50, 20);
+            when(costCalculator.calculateCostMicroDollars(EvaluationModel.OPUS, usage, true))
+                    .thenReturn(43500L);
+
+            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-best-bet", null, 250L, 200, null), CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.OPUS, usage, CacheDiagnostics.EMPTY));
+
+            assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(43500L);
+        }
+
+        @Test
+        @DisplayName("an ANTHROPIC usage with null tokens records zero cost and null token columns")
         void logApiCall_anthropicNullTokenUsage_recordsZeroCostAndNullTokens() {
             ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
             when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
-            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC, "POST", "briefing-gloss",
-                    null, 40L, null, null, false, "boom",
-                    EvaluationModel.HAIKU, null);
+            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 40L, null, null), CallOutcome.failed("boom"),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getCostMicroDollars()).isEqualTo(0L);
@@ -535,6 +575,8 @@ class JobRunServiceTest {
             assertThat(logged.getOutputTokens()).isNull();
             assertThat(logged.getCacheCreationInputTokens()).isNull();
             assertThat(logged.getCacheReadInputTokens()).isNull();
+            assertThat(logged.getEvaluationModel()).isEqualTo(EvaluationModel.HAIKU);
+            assertThat(logged.getErrorMessage()).isEqualTo("boom");
             verifyNoInteractions(costCalculator);
         }
     }
@@ -559,11 +601,68 @@ class JobRunServiceTest {
             when(costCalculator.calculateCostMicroDollars(eq(EvaluationModel.SONNET),
                     any(TokenUsage.class), eq(false))).thenReturn(0L);
 
-            jobRunService.logAnthropicApiCall(1L, 250L, 200, null, true, null, EvaluationModel.SONNET,
-                    new TokenUsage(400, 80, 200, 100), false, LocalDate.of(2026, 3, 2), TargetType.SUNSET,
-                    null, CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ);
+            jobRunService.logAnthropicApiCall(1L, 250L, 200, null, CallOutcome.ok(),
+                    ModelUsage.live(EvaluationModel.SONNET, new TokenUsage(400, 80, 200, 100),
+                            CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ),
+                    new TargetEvent(LocalDate.of(2026, 3, 2), TargetType.SUNSET));
 
             assertThat(captor.getValue().getCacheDiagnostics()).isEqualTo(MISS_JSON);
+        }
+
+        @Test
+        @DisplayName("logApiCall with an error type stores it, clipped to the column's 100 characters")
+        void logApiCall_storesErrorType() {
+            ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "x".repeat(150)),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getErrorType()).isEqualTo("x".repeat(100));
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom"), ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getErrorType()).isNull();
+        }
+
+        @Test
+        @DisplayName("logApiCall stores a request ID in its own column, clipped to 100 characters")
+        void logApiCall_storesRequestId() {
+            ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "anthropic_400", "req_011CXabc"),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getRequestId()).isEqualTo("req_011CXabc");
+            assertThat(captor.getValue().getErrorMessage()).isEqualTo("boom");
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "anthropic_400", "r".repeat(150)),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getRequestId()).isEqualTo("r".repeat(100));
+
+            jobRunService.logApiCall(1L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 10L, 400, null),
+                    CallOutcome.failed("boom", "anthropic_400"), ModelUsage.live(EvaluationModel.HAIKU, null));
+            assertThat(captor.getValue().getRequestId()).isNull();
+        }
+
+        @Test
+        @DisplayName("logAnthropicApiCall stores a request ID in its own column")
+        void logAnthropicApiCall_storesRequestId() {
+            ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
+
+            jobRunService.logAnthropicApiCall(1L, 0L, 400, "boom",
+                    CallOutcome.failed("boom", "anthropic_400", "req_011CXabc"),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY), TargetEvent.NONE);
+            assertThat(captor.getValue().getRequestId()).isEqualTo("req_011CXabc");
+
+            jobRunService.logAnthropicApiCall(1L, 0L, 400, "boom", CallOutcome.failed("boom", "anthropic_400"),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY), TargetEvent.NONE);
+            assertThat(captor.getValue().getRequestId()).isNull();
         }
 
         @Test
@@ -573,24 +672,26 @@ class JobRunServiceTest {
             when(costCalculator.calculateCostMicroDollars(eq(EvaluationModel.HAIKU),
                     any(TokenUsage.class), eq(true))).thenReturn(0L);
 
-            jobRunService.logBatchResult(1L, "msgbatch_1", "fc-42-2026-03-02-SUNSET", true, null,
-                    null, EvaluationModel.HAIKU, new TokenUsage(400, 80, 200, 100), LocalDate.of(2026, 3, 2),
-                    TargetType.SUNSET, null, CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ);
+            jobRunService.logBatchResult(1L, "msgbatch_1", "fc-42-2026-03-02-SUNSET", CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.HAIKU, new TokenUsage(400, 80, 200, 100),
+                            CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ),
+                    new TargetEvent(LocalDate.of(2026, 3, 2), TargetType.SUNSET), null);
 
             assertThat(captor.getValue().getCacheDiagnostics()).isEqualTo(MISS_JSON);
             assertThat(captor.getValue().getIsBatch()).isTrue();
         }
 
         @Test
-        @DisplayName("logApiCall (the cost-aware overload) stores the diagnostics as compact JSON")
+        @DisplayName("logApiCall (the usage-carrying form) stores the diagnostics as compact JSON")
         void logApiCall_storesDiagnostics() {
             ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
             when(costCalculator.calculateCostMicroDollars(eq(EvaluationModel.HAIKU),
                     any(TokenUsage.class), eq(false))).thenReturn(0L);
 
-            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC, "POST", "briefing-gloss", null, 40L, 200,
-                    "ok", true, null, EvaluationModel.HAIKU, new TokenUsage(400, 80, 0, 0),
-                    CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ);
+            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 40L, 200, "ok"), CallOutcome.ok(),
+                    ModelUsage.live(EvaluationModel.HAIKU, new TokenUsage(400, 80, 0, 0),
+                            CacheDiagnosticsFixtures.MESSAGES_CHANGED_READ));
 
             assertThat(captor.getValue().getCacheDiagnostics()).isEqualTo(MISS_JSON);
         }
@@ -602,31 +703,35 @@ class JobRunServiceTest {
             when(costCalculator.calculateCostMicroDollars(eq(EvaluationModel.HAIKU),
                     any(TokenUsage.class), eq(true))).thenReturn(0L);
 
-            jobRunService.logBatchResult(1L, "msgbatch_1", "fc-42-2026-03-02-SUNSET", true, null,
-                    null, EvaluationModel.HAIKU, TokenUsage.EMPTY, null, null, null,
-                    new CacheDiagnostics(CacheDiagnostics.Status.PENDING, null, null));
+            jobRunService.logBatchResult(1L, "msgbatch_1", "fc-42-2026-03-02-SUNSET", CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.HAIKU, TokenUsage.EMPTY,
+                            new CacheDiagnostics(CacheDiagnostics.Status.PENDING, null, null)),
+                    TargetEvent.NONE, null);
 
             assertThat(captor.getValue().getCacheDiagnostics()).isEqualTo("{\"status\":\"PENDING\"}");
         }
 
         @Test
-        @DisplayName("a call that carries none (null, EMPTY, a failed call, the legacy overloads) writes null")
+        @DisplayName("a call that carries none (null, EMPTY, a failed call, a usage-less call) writes null")
         void callsWithoutDiagnosticsWriteNull() {
             ArgumentCaptor<ApiCallLogEntity> captor = captureSaves();
             when(costCalculator.calculateCostMicroDollars(any(), any(TokenUsage.class), anyBoolean()))
                     .thenReturn(0L);
 
-            jobRunService.logAnthropicApiCall(1L, 0L, 500, "boom", false, "boom", EvaluationModel.SONNET,
-                    TokenUsage.EMPTY, false, null, null, "anthropic_500", null);
-            jobRunService.logAnthropicApiCall(1L, 0L, 200, null, true, null, EvaluationModel.SONNET,
-                    TokenUsage.EMPTY, false, null, null, null, CacheDiagnostics.EMPTY);
-            jobRunService.logAnthropicApiCall(1L, 0L, 200, null, true, null, EvaluationModel.SONNET,
-                    TokenUsage.EMPTY, false, null, null);
-            jobRunService.logBatchResult(1L, "b", "c", false, "e", "m", null, null, null, null);
-            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC, "POST", "briefing-gloss", null, 40L, null,
-                    null, false, "boom", EvaluationModel.HAIKU, null);
-            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES, "GET", "https://x", null, 1L, 200, null,
-                    true, null);
+            jobRunService.logAnthropicApiCall(1L, 0L, 500, "boom", CallOutcome.failed("boom", "anthropic_500"),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY, null), TargetEvent.NONE);
+            jobRunService.logAnthropicApiCall(1L, 0L, 200, null, CallOutcome.ok(),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY, CacheDiagnostics.EMPTY),
+                    TargetEvent.NONE);
+            jobRunService.logAnthropicApiCall(1L, 0L, 200, null, CallOutcome.ok(),
+                    ModelUsage.live(EvaluationModel.SONNET, TokenUsage.EMPTY), TargetEvent.NONE);
+            jobRunService.logBatchResult(1L, "b", "c", CallOutcome.failed("m", "e"),
+                    ModelUsage.batch(null, null, null), TargetEvent.NONE, null);
+            jobRunService.logApiCall(9L, ServiceName.ANTHROPIC,
+                    HttpExchange.post("briefing-gloss", null, 40L, null, null), CallOutcome.failed("boom"),
+                    ModelUsage.live(EvaluationModel.HAIKU, null));
+            jobRunService.logApiCall(1L, ServiceName.WORLD_TIDES, HttpExchange.get("https://x", 1L, 200),
+                    CallOutcome.ok());
 
             assertThat(captor.getAllValues()).hasSize(6)
                     .allSatisfy(row -> assertThat(row.getCacheDiagnostics()).isNull());
@@ -1063,10 +1168,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     42L, "msgbatch_abc", "loc1_2026-04-20_SUNRISE",
-                    true,
-                    null, null,
-                    EvaluationModel.HAIKU, usage,
-                    LocalDate.of(2026, 4, 20), TargetType.SUNRISE);
+                    CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.HAIKU, usage, null),
+                    new TargetEvent(LocalDate.of(2026, 4, 20), TargetType.SUNRISE), null);
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getJobRunId()).isEqualTo(42L);
@@ -1085,6 +1189,40 @@ class JobRunServiceTest {
             assertThat(logged.getCacheCreationInputTokens()).isEqualTo(300L);
             assertThat(logged.getCacheReadInputTokens()).isEqualTo(80L);
             assertThat(logged.getCostMicroDollars()).isEqualTo(2200L);
+            assertThat(logged.getRequestMethod()).as("a batch row never records a request method").isNull();
+            assertThat(logged.getRequestUrl()).isNull();
+            assertThat(logged.getCacheDiagnostics()).isNull();
+        }
+
+        @Test
+        @DisplayName("a batch row is priced at the batch rate whatever the usage's batch flag says")
+        void logBatchResult_usageBatchFlagIsNotConsulted() {
+            ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
+            when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
+            TokenUsage usage = new TokenUsage(500, 120, 300, 80);
+            when(costCalculator.calculateCostMicroDollars(EvaluationModel.HAIKU, usage, true))
+                    .thenReturn(2200L);
+
+            jobRunService.logBatchResult(
+                    42L, "msgbatch_abc", "loc1_2026-04-20_SUNRISE", CallOutcome.ok(),
+                    ModelUsage.live(EvaluationModel.HAIKU, usage), TargetEvent.NONE, null);
+
+            verify(costCalculator).calculateCostMicroDollars(EvaluationModel.HAIKU, usage, true);
+            assertThat(captor.getValue().getCostMicroDollars()).isEqualTo(2200L);
+            assertThat(captor.getValue().getIsBatch()).isTrue();
+        }
+
+        @Test
+        @DisplayName("an error type is stored as given, never truncated")
+        void logBatchResult_errorTypeStoredUntruncated() {
+            ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
+            when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
+
+            jobRunService.logBatchResult(
+                    1L, "b", "c", CallOutcome.failed("m", "E".repeat(150)), ModelUsage.NONE,
+                    TargetEvent.NONE, null);
+
+            assertThat(captor.getValue().getErrorType()).hasSize(150);
         }
 
         @Test
@@ -1095,10 +1233,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     10L, "msgbatch_err", "loc2_2026-04-21_SUNSET",
-                    false,
-                    "overloaded_error", "The server is overloaded",
-                    EvaluationModel.SONNET, null,
-                    LocalDate.of(2026, 4, 21), TargetType.SUNSET);
+                    CallOutcome.failed("The server is overloaded", "overloaded_error"),
+                    ModelUsage.batch(EvaluationModel.SONNET, null, null),
+                    new TargetEvent(LocalDate.of(2026, 4, 21), TargetType.SUNSET), null);
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getSucceeded()).isFalse();
@@ -1109,17 +1246,16 @@ class JobRunServiceTest {
         }
 
         @Test
-        @DisplayName("11-arg overload stores null response_body (happy path stays trivial)")
+        @DisplayName("a null response body stores null response_body (happy path stays trivial)")
         void logBatchResult_noResponseBody_storesNull() {
             ArgumentCaptor<ApiCallLogEntity> captor = ArgumentCaptor.forClass(ApiCallLogEntity.class);
             when(apiCallLogRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
             jobRunService.logBatchResult(
                     42L, "msgbatch_ok", "fc-1-2026-04-20-SUNRISE",
-                    true,
-                    null, null,
-                    EvaluationModel.HAIKU, new TokenUsage(1, 1, 0, 0),
-                    LocalDate.of(2026, 4, 20), TargetType.SUNRISE);
+                    CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.HAIKU, new TokenUsage(1, 1, 0, 0), null),
+                    new TargetEvent(LocalDate.of(2026, 4, 20), TargetType.SUNRISE), null);
 
             assertThat(captor.getValue().getResponseBody()).isNull();
         }
@@ -1133,10 +1269,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     42L, "msgbatch_fb", "fc-42-2026-04-20-SUNRISE",
-                    true,
-                    "regex_fallback", null,
-                    EvaluationModel.HAIKU, new TokenUsage(1, 1, 0, 0),
-                    LocalDate.of(2026, 4, 20), TargetType.SUNRISE, raw);
+                    new CallOutcome(true, null, "regex_fallback"),
+                    ModelUsage.batch(EvaluationModel.HAIKU, new TokenUsage(1, 1, 0, 0), null),
+                    new TargetEvent(LocalDate.of(2026, 4, 20), TargetType.SUNRISE), raw);
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getSucceeded()).isTrue();
@@ -1152,16 +1287,16 @@ class JobRunServiceTest {
 
             String atCap = "x".repeat(16000);
             jobRunService.logBatchResult(
-                    1L, "b", "fc-1-2026-04-20-SUNRISE", true,
-                    "regex_fallback", null, EvaluationModel.HAIKU, null,
-                    LocalDate.of(2026, 4, 20), TargetType.SUNRISE, atCap);
+                    1L, "b", "fc-1-2026-04-20-SUNRISE", new CallOutcome(true, null, "regex_fallback"),
+                    ModelUsage.batch(EvaluationModel.HAIKU, null, null),
+                    new TargetEvent(LocalDate.of(2026, 4, 20), TargetType.SUNRISE), atCap);
             assertThat(captor.getValue().getResponseBody()).isEqualTo(atCap);
 
             String overCap = "y".repeat(16001);
             jobRunService.logBatchResult(
-                    1L, "b", "fc-1-2026-04-20-SUNRISE", true,
-                    "regex_fallback", null, EvaluationModel.HAIKU, null,
-                    LocalDate.of(2026, 4, 20), TargetType.SUNRISE, overCap);
+                    1L, "b", "fc-1-2026-04-20-SUNRISE", new CallOutcome(true, null, "regex_fallback"),
+                    ModelUsage.batch(EvaluationModel.HAIKU, null, null),
+                    new TargetEvent(LocalDate.of(2026, 4, 20), TargetType.SUNRISE), overCap);
             String stored = captor.getValue().getResponseBody();
             assertThat(stored).startsWith("y".repeat(16000));
             assertThat(stored).contains("[truncated 16001 chars]");
@@ -1175,10 +1310,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     5L, "msgbatch_x", "loc3_2026-04-22_SUNRISE",
-                    false,
-                    null, null,
-                    EvaluationModel.OPUS, null,
-                    LocalDate.of(2026, 4, 22), TargetType.SUNRISE);
+                    CallOutcome.failed(null),
+                    ModelUsage.batch(EvaluationModel.OPUS, null, null),
+                    new TargetEvent(LocalDate.of(2026, 4, 22), TargetType.SUNRISE), null);
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getInputTokens()).isNull();
@@ -1195,10 +1329,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     5L, "msgbatch_y", "loc4",
-                    false,
-                    null, null,
-                    EvaluationModel.HAIKU, null,
-                    null, null);
+                    CallOutcome.failed(null),
+                    ModelUsage.batch(EvaluationModel.HAIKU, null, null),
+                    TargetEvent.NONE, null);
 
             verifyNoInteractions(costCalculator);
         }
@@ -1212,10 +1345,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     1L, "msgbatch_trunc", "loc5",
-                    false,
-                    "server_error", longError,
-                    null, null,
-                    null, null);
+                    CallOutcome.failed(longError, "server_error"),
+                    ModelUsage.batch(null, null, null),
+                    TargetEvent.NONE, null);
 
             assertThat(captor.getValue().getErrorMessage()).hasSize(2000);
         }
@@ -1229,12 +1361,11 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     1L, "msgbatch_exact", "loc6",
-                    false,
-                    "server_error", exactError,
-                    null, null,
-                    null, null);
+                    CallOutcome.failed(exactError, "server_error"),
+                    ModelUsage.batch(null, null, null),
+                    TargetEvent.NONE, null);
 
-            assertThat(captor.getValue().getErrorMessage()).hasSize(2000);
+            assertThat(captor.getValue().getErrorMessage()).isEqualTo(exactError);
         }
 
         @Test
@@ -1248,10 +1379,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     7L, "msgbatch_null_model", "loc7",
-                    true,
-                    null, null,
-                    null, usage,
-                    LocalDate.of(2026, 4, 23), TargetType.SUNSET);
+                    CallOutcome.ok(),
+                    ModelUsage.batch(null, usage, null),
+                    new TargetEvent(LocalDate.of(2026, 4, 23), TargetType.SUNSET), null);
 
             verify(costCalculator).calculateCostMicroDollars(EvaluationModel.SONNET, usage, true);
             ApiCallLogEntity logged = captor.getValue();
@@ -1269,10 +1399,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     3L, "msgbatch_batch_flag", "loc8",
-                    true,
-                    null, null,
-                    EvaluationModel.OPUS, usage,
-                    null, null);
+                    CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.OPUS, usage, null),
+                    TargetEvent.NONE, null);
 
             verify(costCalculator).calculateCostMicroDollars(EvaluationModel.OPUS, usage, true);
         }
@@ -1286,10 +1415,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     1L, "msgbatch_time", "loc9",
-                    true,
-                    null, null,
-                    EvaluationModel.HAIKU, null,
-                    null, null);
+                    CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.HAIKU, null, null),
+                    TargetEvent.NONE, null);
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getCalledAt()).isAfterOrEqualTo(before);
@@ -1306,10 +1434,9 @@ class JobRunServiceTest {
 
             jobRunService.logBatchResult(
                     1L, "msgbatch_null_target", "loc10",
-                    true,
-                    null, null,
-                    EvaluationModel.HAIKU, null,
-                    null, null);
+                    CallOutcome.ok(),
+                    ModelUsage.batch(EvaluationModel.HAIKU, null, null),
+                    TargetEvent.NONE, null);
 
             ApiCallLogEntity logged = captor.getValue();
             assertThat(logged.getTargetDate()).isNull();

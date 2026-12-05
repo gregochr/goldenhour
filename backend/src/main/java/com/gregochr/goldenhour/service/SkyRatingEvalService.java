@@ -57,6 +57,9 @@ public class SkyRatingEvalService {
 
     private static final Logger LOG = LoggerFactory.getLogger(SkyRatingEvalService.class);
 
+    /** How many causes deep the failure message looks for an Anthropic request ID. */
+    private static final int REQUEST_ID_CAUSE_DEPTH = 4;
+
     /**
      * Batch-priced cost of one response for this run's model, as the success path prices it.
      *
@@ -259,10 +262,28 @@ public class SkyRatingEvalService {
                     run.getId(), agg.passes, agg.totalRuns, Math.round(agg.passRate() * 100),
                     agg.below, agg.above, agg.costMicroDollars);
         } catch (RuntimeException e) {
-            finalise(run, agg, SkyRatingEvalStatus.FAILED, e.getMessage(), startMs);
+            finalise(run, agg, SkyRatingEvalStatus.FAILED, failureMessage(e), startMs);
             LOG.error("Sky-rating eval run {} FAILED after {} results", run.getId(), agg.totalRuns, e);
             throw e;
         }
+    }
+
+    /**
+     * The message a failed run stores: the exception's own, followed by Anthropic's request ID when the
+     * cause chain (looked through a few levels, as the SDK call may be wrapped) holds one. The run
+     * has no {@code api_call_log} row, so this is the only place the ID is kept.
+     */
+    private static String failureMessage(RuntimeException e) {
+        Throwable cause = e;
+        for (int depth = 0; cause != null && depth < REQUEST_ID_CAUSE_DEPTH; depth++) {
+            String requestId = EvaluationFailure.requestIdOf(cause);
+            if (requestId != null) {
+                String suffix = "(request " + requestId + ")";
+                return e.getMessage() == null ? suffix : e.getMessage() + " " + suffix;
+            }
+            cause = cause.getCause();
+        }
+        return e.getMessage();
     }
 
     /**

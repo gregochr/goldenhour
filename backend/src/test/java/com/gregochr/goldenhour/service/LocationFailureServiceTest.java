@@ -1014,6 +1014,38 @@ class LocationFailureServiceTest {
         assertThat(messages(Level.INFO)).contains(FULL_MODE_LOG);
     }
 
+    @Test
+    @DisplayName("a prefetch-aborted run whose tail was skipped settles nobody (no place was attempted, so no "
+            + "counts and no resets), and the retry's own tail then settles FULL under its own run")
+    void abortedRunSkippedTail_thenRetryTail_abortedSettlesNobodyRetrySettlesFull() {
+        storedCounts.put(1L, 2);
+        storedCounts.put(11L, 0);
+        // The aborted run (DEGRADED, tail skipped, so never claimed): the sweep finds it, and its evidence is empty
+        // because the pre-fetch aborted before any place was attempted.
+        PipelineRunEntity aborted = run(RUN_ID - 1, CycleType.NIGHTLY, TRIGGER.minusSeconds(900));
+        unsettled(aborted);
+        when(resolver.resolve(RUN_ID - 1)).thenReturn(Map.of());
+        // The retry's tail: ten places attempted, nine got through, one failed.
+        Map<Long, CyclePlaceEvidence> retry = cycle();
+        put(retry, 2, 10, CyclePlaceEvidenceFixtures.scoredIn(Lane.SKY));
+        retry.put(11L, CyclePlaceEvidenceFixtures.failedIn(Lane.SKY));
+        when(locationRepository.findAllById(List.of(11L)))
+                .thenReturn(List.of(place(11L, "Bamburgh", 0, true)));
+
+        settle(retry);
+
+        org.mockito.InOrder order = Mockito.inOrder(resolver);
+        order.verify(resolver).resolve(RUN_ID - 1);
+        order.verify(resolver).resolve(RUN_ID);
+        // Nobody was counted or reset by the aborted run: place 1 (never attempted) keeps its 2.
+        assertThat(storedCounts.get(1L)).isEqualTo(2);
+        assertThat(settledRuns).containsKeys(RUN_ID - 1, RUN_ID);
+        // The retry counted the one failure exactly once.
+        verify(locationRepository, times(1)).recordFailure(11L, NOW_UTC);
+        assertThat(storedCounts.get(11L)).isEqualTo(1);
+        assertThat(messages(Level.INFO)).contains(FULL_MODE_LOG);
+    }
+
     private com.gregochr.goldenhour.entity.ForecastBatchEntity batchIn(
             com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus status) {
         com.gregochr.goldenhour.entity.ForecastBatchEntity batch =

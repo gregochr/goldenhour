@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TideStatisticalSize;
@@ -706,6 +707,18 @@ public record BriefingSlot(
             this(lowCloudPercent, precipitationMm, visibilityMetres, humidityPercent, temperatureCelsius,
                     apparentTemperatureCelsius, weatherCode, windSpeedMs, midCloudPercent, highCloudPercent,
                     null, null, null, null, null);
+        }
+
+        /**
+         * The sky condition these figures describe, derived rather than stored so that briefings already
+         * cached serve it without a rebuild. Serialised as {@code sky} (the record is unwrapped into the slot)
+         * and ignored when a cached JSON carrying it is read back.
+         *
+         * @return the sky condition
+         */
+        @JsonProperty("sky")
+        public SkyCondition sky() {
+            return SkyCondition.of(this);
         }
     }
 

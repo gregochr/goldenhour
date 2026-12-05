@@ -304,6 +304,15 @@ export function buildSlotIndex(days) {
         displayVerdict: typeof slot.displayVerdict === 'string' && slot.displayVerdict !== ''
           ? slot.displayVerdict
           : null,
+        // The served sky and the weather numbers behind the place panel's bars (sky-symbols-plan.md, SK2). The wire
+        // names, each `?? null`: a slot with no weather draws no symbol and never a 0 bar.
+        sky: slot.sky ?? null,
+        lowCloudPercent: slot.lowCloudPercent ?? null,
+        midCloudPercent: slot.midCloudPercent ?? null,
+        highCloudPercent: slot.highCloudPercent ?? null,
+        precipitationMm: slot.precipitationMm ?? null,
+        temperatureCelsius: slot.temperatureCelsius ?? null,
+        windSpeedMs: slot.windSpeedMs ?? null,
       },
     })));
 }
@@ -887,6 +896,9 @@ export function buildLocationSheet(spot, windows, {
       eventInstant: slot?.eventTime
         ?? (card.away ? null : (eventInstantOf(score, card.targetType) ?? null)),
       stateLabel: card.verdictLabel,
+      // This place's served sky for the row's symbol (sky-symbols-plan.md, SK2). Never on an away day, whose slot is
+      // collected and never forecast, and null when the slot has no weather.
+      sky: card.away ? null : (slot?.sky ?? null),
       rating,
       // The word for a row with no rating once the ratings response has arrived — chosen HERE, by
       // the slot's own served verdict ({@link unratedSlotWord}), so the component prints a string

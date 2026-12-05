@@ -1,0 +1,561 @@
+/**
+ * The heat field's kernel: the field itself, its painter and the two hosts' shared plumbing.
+ *
+ * <p>Split out of `heatField.js` (code-quality plan, Phase 3), which still exports every name it
+ * ever did. This module is the LOWEST of the `heatField*` family: it imports from no sibling, so
+ * `heatFieldMasks.js`, `heatFieldContours.js` and `heatFieldDraw.js` can build on it without an
+ * import cycle. It knows nothing about maps: give {@link field} screen-space points and it
+ * returns the blended score field; {@link paint} composites that onto a 2d context. The history,
+ * the deviations from the design bundle and the two performance rounds (the cull and the 3x3
+ * spatial bucketing, both required) are recorded in `heatField.js`'s header.
+ */
+
+import { geoMercator } from 'd3-geo';
+import { feature } from 'topojson-client';
+import { rampRgb } from './scoreRamp.js';
+import { BBOX, clamp, mean } from './heatGeometry.js';
+
+/** Cached UK land geometry, populated once by {@link load}. */
+let LAND = null;
+
+/** The in-flight {@link load}, so concurrent callers share one decode and one result object. */
+let loading = null;
+
+/**
+ * The loaded UK land geometry, exposed so a caller can tell "the geometry has not arrived yet"
+ * apart from the other reasons {@link drawGeo} declines — see its docs.
+ *
+ * @returns {object|null} the FeatureCollection, or null before {@link load} has resolved
+ */
+export function land() {
+  return LAND;
+}
+
+/**
+ * Buckets points by the kernel's cutoff distance, after culling to the frame plus the kernel's
+ * reach — the spatial index {@link field} and {@link unknownMask} share, so the two can never
+ * disagree about which points a cell can see.
+ *
+ * <p>The cull: the sum cuts off at d2 > 6R2, i.e. ~2.45R, so a location that cannot touch a
+ * single cell must not cost one iteration per cell. The buckets are the cutoff distance wide, so
+ * each cell sums only its 3x3 neighbourhood instead of the whole catalogue. This is what turns
+ * O(cells x locations) into O(cells x local density) — without it 200 locations already stalled
+ * a pan, and 1000 would be hopeless. The geometry depends only on {@code w}, {@code h},
+ * {@code R} and {@code gp}, so two calls with the same four share one lattice.
+ *
+ * @param {Array<{x: number, y: number}>} pts points in CSS px of the target surface
+ * @param {number} w surface width in CSS px
+ * @param {number} h surface height in CSS px
+ * @param {number} R kernel radius in CSS px
+ * @param {number} gp grid pitch in CSS px
+ * @returns {{keep: Array<object>, B: number, bx0: number, by0: number, bw: number, bh: number,
+ *           buckets: Array<?Array<object>>}} the kept points and their buckets
+ */
+export function bucketPoints(pts, w, h, R, gp) {
+  const CUT = 2.45 * R;
+  const m = CUT + gp;
+  const keep = [];
+  for (const p of pts) {
+    if (p.x < -m || p.x > w + m || p.y < -m || p.y > h + m) continue;
+    keep.push(p);
+  }
+  const B = Math.max(CUT, 1);
+  const bx0 = -m;
+  const by0 = -m;
+  const bw = Math.ceil((w + 2 * m) / B) + 1;
+  const bh = Math.ceil((h + 2 * m) / B) + 1;
+  const buckets = new Array(bw * bh);
+  for (const p of keep) {
+    const bi = Math.floor((p.x - bx0) / B);
+    const bj = Math.floor((p.y - by0) / B);
+    if (bi < 0 || bj < 0 || bi >= bw || bj >= bh) continue;
+    const k = bj * bw + bi;
+    (buckets[k] || (buckets[k] = [])).push(p);
+  }
+  return { keep, B, bx0, by0, bw, bh, buckets };
+}
+
+/**
+ * Hands {@code visit} every non-empty bucket in the 3x3 neighbourhood of the cell at
+ * ({@code px}, {@code py}) — the bucket walk, shared by every sum over {@link bucketPoints}.
+ *
+ * @param {object} grid from {@link bucketPoints}
+ * @param {number} px cell x in CSS px
+ * @param {number} py cell y in CSS px
+ * @param {function(Array<object>): void} visit called once per non-empty neighbouring bucket
+ */
+export function forNeighbours(grid, px, py, visit) {
+  const { B, bx0, by0, bw, bh, buckets } = grid;
+  const bi = Math.floor((px - bx0) / B);
+  const bj = Math.floor((py - by0) / B);
+  for (let dj = -1; dj <= 1; dj += 1) {
+    for (let di = -1; di <= 1; di += 1) {
+      const bjj = bj + dj;
+      const bii = bi + di;
+      if (bii < 0 || bjj < 0 || bii >= bw || bjj >= bh) continue;
+      const list = buckets[bjj * bw + bii];
+      if (list) visit(list);
+    }
+  }
+}
+
+/**
+ * The kernel: accumulate every point's score into a blended field.
+ *
+ * <p>`conf` 0–1 is forecast confidence: lower desaturates and thins, so a day-4 guess cannot look
+ * as authoritative as tonight. `focus` fades every other region almost to nothing.
+ *
+ * <p>`opts.bloom` builds a second, optional emissive layer keyed to SCORE rather than to the
+ * ramp colour's own luminance. The temperature ramp ({@link STOPS_TEMP} in `scoreRamp.js`) peaks
+ * in luminance at the gold 3★ and its hot end is its darkest colour, so on a dark basemap
+ * luminance contrast ranks the middle highest and the ordering inverts — see the design bundle's
+ * README, "The heat bloom (required on a dark ground)". No blend mode fixes that: `screen` and
+ * `lighter` are both monotonic in source luminance, so a dark red can never outrank a light gold
+ * under them. A separate layer whose alpha rises with the blended score can, and it leaves the
+ * frozen ramp stops alone.
+ *
+ * @param {Array<{x: number, y: number, sc: number, rid: *}>} pts points in CSS px of the target surface
+ * @param {number} w  surface width in CSS px
+ * @param {number} h  surface height in CSS px
+ * @param {{radius?: number, grid?: number, conf?: number, focus?: *, alpha?: number, desat?: number, bloom?: *,
+ *          bloomFrom?: number, bloomA?: number, ramp?: function(number): number[],
+ *          bloomRGB?: number[]}} [opts] dials. `ramp` maps a blended score to [r, g, b] (default
+ *          the active `scoreRamp` mode's `rampRgb`); `bloomRGB` is the bloom's colour (default the
+ *          ember [255,138,66]). Both exist so an aurora night can paint through this same kernel
+ *          in its own colours (`auroraRamp.js`) without a second kernel.
+ * @returns {{canvas: HTMLCanvasElement, bloom: HTMLCanvasElement|null, cols: number, rows: number,
+ *           gp: number, n: number, unc: number, img: ImageData,
+ *           bloomImg: ImageData|null}|null} the field, or null when nothing can contribute
+ */
+export function field(pts, w, h, opts) {
+  opts = opts || {};
+  const dials = fieldDials(w, opts);
+  const { gp } = dials;
+  const grid = bucketPoints(pts, w, h, dials.R, gp);
+  const { keep } = grid;
+  if (!keep.length) return null;
+  const cols = Math.ceil(w / gp) + 1;
+  const rows = Math.ceil(h / gp) + 1;
+  const off = document.createElement('canvas');
+  off.width = cols;
+  off.height = rows;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(cols, rows);
+  // Optional emissive layer — see this function's own doc comment for why it exists. Allocated
+  // only on request: every non-bloom surface (still most of them, until P2 flips the call sites)
+  // must not pay for a second ImageData it never reads.
+  const bl = opts.bloom ? octx.createImageData(cols, rows) : null;
+  sampleField(grid, { cols, rows, img, bl, dials, opts });
+  octx.putImageData(img, 0, 0);
+  let bloom = null;
+  if (bl) {
+    bloom = document.createElement('canvas');
+    bloom.width = cols;
+    bloom.height = rows;
+    bloom.getContext('2d').putImageData(bl, 0, 0);
+  }
+  return {
+    canvas: off, bloom, cols, rows, gp, n: keep.length, unc: dials.unc, img, bloomImg: bl,
+  };
+}
+
+/**
+ * The field's dials, resolved from {@code opts} once: confidence and its complement, the kernel
+ * radius, the grid pitch, the ramp, the bloom colour and the peak alpha.
+ *
+ * @param {number} w surface width in CSS px
+ * @param {object} opts {@link field}'s dials
+ * @returns {{conf: number, unc: number, R: number, gp: number, ramp: Function, bc: number[],
+ *           aMax: number}} the resolved dials
+ */
+function fieldDials(w, opts) {
+  const conf = opts.conf == null ? 1 : clamp(opts.conf, 0, 1);
+  const unc = 1 - conf;
+  return {
+    conf,
+    unc,
+    R: opts.radius || Math.max(14, w * 0.085),
+    gp: opts.grid || 4,
+    ramp: opts.ramp || rampRgb,
+    bc: opts.bloomRGB || [255, 138, 66],
+    aMax: (opts.alpha == null ? 206 : opts.alpha) * (1 - 0.34 * unc),
+  };
+}
+
+/**
+ * Walks every cell of the lattice, summing the weights of the points in its 3x3 bucket
+ * neighbourhood, and hands each covered cell to {@link writeFieldCell}.
+ *
+ * @param {object} grid from {@link bucketPoints}
+ * @param {{cols: number, rows: number, img: ImageData, bl: ?ImageData, dials: object,
+ *          opts: object}} fc the lattice, the target images and the resolved dials
+ */
+function sampleField(grid, fc) {
+  const { cols, rows, img, dials, opts } = fc;
+  const { gp, R } = dials;
+  const R2 = R * R;
+  let sw = 0;
+  let sws = 0;
+  let px = 0;
+  let py = 0;
+  // One closure for the whole walk, not one per cell: it reads the cell under the cursor off
+  // `px`/`py` and adds to `sw`/`sws`.
+  const accumulate = (list) => {
+    for (const p of list) {
+      const dx = px - p.x;
+      const dy = py - p.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > R2 * 6) continue;
+      let wt = Math.exp(-d2 / R2);
+      if (opts.focus && p.rid !== opts.focus) wt *= 1e-4;
+      sw += wt;
+      sws += wt * p.sc;
+    }
+  };
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < cols; i += 1) {
+      px = i * gp;
+      py = j * gp;
+      sw = 0;
+      sws = 0;
+      forNeighbours(grid, px, py, accumulate);
+      const k = (j * cols + i) * 4;
+      if (sw < 0.02) {
+        img.data[k + 3] = 0;
+        continue;
+      }
+      writeFieldCell(fc, k, sws / sw, sw);
+    }
+  }
+}
+
+/**
+ * Mixes a colour toward its grey mean.
+ *
+ * @param {number[]} c [r, g, b]
+ * @param {number} amount 0-1, how far toward the mean
+ * @returns {number[]} the new [r, g, b]
+ */
+function desaturate(c, amount) {
+  const g = (c[0] + c[1] + c[2]) / 3;
+  return [c[0] + (g - c[0]) * amount, c[1] + (g - c[1]) * amount, c[2] + (g - c[2]) * amount];
+}
+
+/**
+ * Writes one covered cell: its colour (ramped, then thinned by uncertainty and by `opts.desat`),
+ * its coverage-clamped alpha and, when the bloom layer exists, its bloom.
+ *
+ * @param {object} fc the lattice, as {@link sampleField}
+ * @param {number} k the cell's offset into the image data
+ * @param {number} s0 the cell's blended score
+ * @param {number} sw the cell's summed weight
+ */
+function writeFieldCell(fc, k, s0, sw) {
+  const { img, bl, dials, opts } = fc;
+  let c = dials.ramp(s0);
+  /* coverage clamp: warmth only where locations actually are, so empty ground stays empty
+     instead of being coloured in by interpolation from thirty miles away */
+  const cov = 1 - Math.exp(-sw / 1.15);
+  if (dials.unc > 0) c = desaturate(c, 0.6 * dials.unc);
+  if (opts.desat > 0) c = desaturate(c, opts.desat);
+  img.data[k] = c[0];
+  img.data[k + 1] = c[1];
+  img.data[k + 2] = c[2];
+  img.data[k + 3] = Math.round(clamp(cov, 0, 1) * dials.aMax);
+  if (bl) writeBloomCell(fc, k, s0, cov);
+}
+
+/**
+ * Writes one cell of the emissive bloom layer, keyed to SCORE rather than to the ramp colour.
+ *
+ * @param {object} fc the lattice, as {@link sampleField}
+ * @param {number} k the cell's offset into the image data
+ * @param {number} s0 the cell's blended score
+ * @param {number} cov the cell's unclamped coverage
+ */
+function writeBloomCell(fc, k, s0, cov) {
+  const { bl, dials, opts } = fc;
+  const { bc } = dials;
+  /* On the shared/temperature ramp the gate MUST stay at 3★ — where that ramp's own
+     luminance peaks (see this function's doc comment and the design bundle README, "The
+     heat bloom"). A monotonic ramp injected via `opts.ramp` (aurora, plan §4 #4) may pass
+     its own `bloomFrom`, since it has no dead band. On the temperature ramp any higher
+     gate leaves a DEAD BAND between 3★ and the gate in which the ramp is already darkening
+     and the bloom contributes nothing, which reintroduces the exact inversion the bloom
+     exists to remove. To stop a small surface washing out, cut `bloomBlur` in {@link paint}
+     (which keeps the glow on the hot cores) — never raise the gate or drop the strength.
+     Exponent 1.2 starts the climb gently so a 3.2★ does not glow.
+
+     The bundle disagrees with itself on the size of that dead band: this kernel's own
+     source comment (`docs/design/map-tab-v2/heat-field.js`) says a 3.7 gate put 3★ and 5★
+     "0.2 luminance apart"; the bundle's README ("The heat bloom (required on a dark
+     ground)") measures the same scenario at "0.9". Carrying the README's 0.9 here — the
+     README is the bundle's measured reference table, the kernel comment an inline aside —
+     and recording the kernel comment's variance so a reviewer doesn't flag this as a
+     transcription error. Neither number changes the gate itself, which the rule above fixes
+     at 3 regardless of which measurement is more precise. */
+  const g = opts.bloomFrom == null ? 3 : opts.bloomFrom;
+  const t = Math.pow(clamp((s0 - g) / (5 - g), 0, 1), 1.2);
+  bl.data[k] = bc[0];
+  bl.data[k + 1] = bc[1];
+  bl.data[k + 2] = bc[2];
+  bl.data[k + 3] = Math.round(
+    t * clamp(cov, 0, 1) * (opts.bloomA == null ? 190 : opts.bloomA) * dials.conf,
+  );
+}
+
+/**
+ * Draws the field, then its emissive bloom pass, into {@code ctx} — shared by the hard-clip and
+ * soft-mask routes below {@link paint} so both draw the same two layers in the same order (the
+ * bundle's `_blit` split, kept private: nothing outside {@link paint} needs it).
+ *
+ * <p>The bloom pass is additive (`globalCompositeOperation:'lighter'`) and drawn INSIDE the same
+ * surface as the field it just drew, which is why it works where a blend against the basemap
+ * tiles could not: the tile host's overlay canvas is a DOM sibling of the tile pane and is
+ * cleared every frame, so a canvas-level blend against the tiles has nothing to composite
+ * against (see the design bundle README, "The heat bloom (required on a dark ground)").
+ *
+ * @param {CanvasRenderingContext2D} ctx target context
+ * @param {object} f the field returned by {@link field}
+ * @param {{blur?: number, opacity?: number, bloomBlur?: number}} opts {@link paint}'s own
+ *        blur/opacity/bloomBlur dials — not {@link field}'s, which this function never calls
+ */
+function blitField(ctx, f, opts) {
+  ctx.imageSmoothingEnabled = true;
+  ctx.filter = `blur(${(opts.blur || 3) + f.unc * 2.6}px)`;
+  ctx.globalAlpha = opts.opacity == null ? 0.92 : opts.opacity;
+  ctx.drawImage(f.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
+  if (f.bloom) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.filter = `blur(${(opts.blur || 3) * (opts.bloomBlur == null ? 2.4 : opts.bloomBlur) + f.unc * 3}px)`;
+    ctx.drawImage(f.bloom, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
+  }
+}
+
+/**
+ * Masks the temp surface {@code tc} with a BLURRED fill of {@code opts.clipPath}, so the land
+ * boundary feathers at the same rate the layer under it does. {@link paint}'s soft route, shared
+ * with {@link paintUnknown}.
+ *
+ * <p>The mask is composed on its OWN surface and applied in a single destination-in — see
+ * {@link paint}'s doc comment for why fill-then-stroke straight onto the field cannot do this job.
+ *
+ * @param {CanvasRenderingContext2D} tc the temp surface, already drawn into at scale {@code sx}
+ * @param {number} w surface width in CSS px
+ * @param {number} h surface height in CSS px
+ * @param {number} sx backing-store px per CSS px
+ * @param {{clipPath: *, clipSoft: number, clipGrow?: number, clipDx?: number,
+ *          clipDy?: number}} opts the soft route's dials
+ */
+export function applySoftMask(tc, w, h, sx, opts) {
+  const mk = document.createElement('canvas');
+  mk.width = tc.canvas.width;
+  mk.height = tc.canvas.height;
+  const mc = mk.getContext('2d');
+  mc.setTransform(sx, 0, 0, sx, 0, 0);
+  mc.filter = `blur(${opts.clipSoft}px)`;
+  mc.translate(opts.clipDx || 0, opts.clipDy || 0);
+  mc.fillStyle = '#fff';
+  mc.strokeStyle = '#fff';
+  // clipGrow DILATES the mask by stroking the same path — a uniform band that follows the
+  // coastline, absorbing a coarse coastline's survey error without inventing a shape. Unioning
+  // discs at each location did the same job but drew visible circles offshore, because the
+  // error is geographic and the disc would have to grow with zoom.
+  if (opts.clipGrow > 0) {
+    mc.lineWidth = opts.clipGrow * 2;
+    mc.lineJoin = 'round';
+    mc.lineCap = 'round';
+    mc.stroke(opts.clipPath);
+  }
+  mc.fill(opts.clipPath);
+  tc.globalCompositeOperation = 'destination-in';
+  tc.globalAlpha = 1;
+  tc.filter = 'none';
+  tc.setTransform(1, 0, 0, 1, 0, 0);
+  tc.drawImage(mk, 0, 0);
+}
+
+/**
+ * Clips {@code ctx} to the caller's land by {@link paint}'s hard routes ({@code clipPath} slid by
+ * {@code clipDx}/{@code clipDy}, else the {@code clip} callback), shared with
+ * {@link paintUnknown}. The caller owns the surrounding save/restore.
+ *
+ * @param {CanvasRenderingContext2D} ctx target context
+ * @param {{clipPath?: *, clipDx?: number, clipDy?: number, clip?: Function}} opts the clip dials
+ */
+export function applyHardClip(ctx, opts) {
+  if (opts.clipPath) {
+    const dx = opts.clipDx || 0;
+    const dy = opts.clipDy || 0;
+    ctx.translate(dx, dy);
+    ctx.clip(opts.clipPath);
+    ctx.translate(-dx, -dy);
+  } else if (opts.clip) {
+    ctx.beginPath();
+    opts.clip(ctx);
+    ctx.clip();
+  }
+}
+
+/**
+ * Paints a field into any 2d context, blurred and composited.
+ *
+ * <p>Three clip routes, in order of precedence:
+ *
+ * <ul>
+ *   <li>{@code opts.clipPath} + {@code opts.clipSoft} — the SOFT mask route (P4's land clip). A
+ *   hard clip gives a crisp edge against a blurred field, which reads as an artifact the moment
+ *   the mask contains anything the eye knows should not be a sharp line — a perfect circle, or a
+ *   coastline at a zoom where 1:50m survey error is visible. This route renders the field (and
+ *   its bloom) to a temp surface, then masks it with a BLURRED fill of the same path so the
+ *   boundary feathers at the same rate the field does. The mask is composed on its OWN surface —
+ *   `mk` below — and applied to the temp surface in a SINGLE `destination-in` draw. Filling then
+ *   stroking the SAME path directly onto the field with `destination-in` already set would make
+ *   the two draws INTERSECT rather than union, which erases the land the dilation (`clipGrow`)
+ *   was meant to extend and leaves only the dilation band. `clipPath` is treated as opaque
+ *   throughout — handed only to `fill`/`stroke`/`clip`, never constructed or introspected, so it
+ *   can be a `Path2D` in a browser or any object a caller's clip abstraction produces.</li>
+ *   <li>{@code opts.clipPath} alone — the HARD clip route. `clipPath` lives in absolute pixel
+ *   space, offset by {@code clipDx}/{@code clipDy}: the tile host builds one land mask per zoom
+ *   and slides it, so the coast is a clip rather than a redraw every frame.</li>
+ *   <li>{@code opts.clip} — a callback that lays a path into {@code ctx} itself (the geo host's
+ *   usage, where d3 has already bound a `geoPath` to this exact context).</li>
+ * </ul>
+ *
+ * @param {CanvasRenderingContext2D} ctx target context
+ * @param {number} w surface width in CSS px
+ * @param {number} h surface height in CSS px
+ * @param {Array<object>} pts points, as {@link field}
+ * @param {{clip?: Function, clipPath?: *, clipSoft?: number, clipGrow?: number, clipDx?: number,
+ *          clipDy?: number, blur?: number, opacity?: number, bloomBlur?: number}} [opts] plus
+ *        everything {@link field} takes
+ * @returns {object|null} the field that was painted, or null when there was nothing to paint
+ */
+export function paint(ctx, w, h, pts, opts) {
+  opts = opts || {};
+  const f = field(pts, w, h, opts);
+  if (!f) return null;
+  if (opts.clipPath && opts.clipSoft) {
+    const t = document.createElement('canvas');
+    t.width = ctx.canvas.width;
+    t.height = ctx.canvas.height;
+    const tc = t.getContext('2d');
+    const sx = t.width / w;
+    tc.setTransform(sx, 0, 0, sx, 0, 0);
+    blitField(tc, f, opts);
+    applySoftMask(tc, w, h, sx, opts);
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(t, 0, 0, w, h);
+    ctx.restore();
+    return f;
+  }
+  ctx.save();
+  applyHardClip(ctx, opts);
+  blitField(ctx, f, opts);
+  ctx.restore();
+  return f;
+}
+
+/**
+ * Sizes a canvas for the display's pixel ratio and returns its 2d context.
+ * DPR is capped at 2 — beyond that the extra pixels cost real time and buy nothing a blurred
+ * field can show.
+ *
+ * @param {HTMLCanvasElement} cv the canvas to size
+ * @param {number} w CSS px
+ * @param {number} h CSS px
+ * @returns {CanvasRenderingContext2D} the context, pre-scaled so callers draw in CSS px
+ */
+export function fit(cv, w, h) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const px = Math.round(w * dpr);
+  const py = Math.round(h * dpr);
+  // ⚠️ Guarded, because assigning `canvas.width` REALLOCATES and zeroes the backing store even when
+  // the value is unchanged. The two static hosts call this on a resize and never noticed; P4's
+  // Leaflet host calls it on every frame of a pan, where an unguarded write is ~19.8 MB of
+  // allocate-and-memset per frame on a full-screen desktop map — about 1.2 GB/s at 60fps, before a
+  // single pixel is drawn. The kernel's arithmetic is untouched: the assignments still happen
+  // whenever the size genuinely changes, and `drawTiles` clears the canvas itself.
+  if (cv.width !== px || cv.height !== py) {
+    cv.width = px;
+    cv.height = py;
+  }
+  cv.style.width = `${w}px`;
+  cv.style.height = `${h}px`;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+/**
+ * Loads the vendored UK land geometry, once. The prototype fetched world geometry from a CDN;
+ * production's CSP allows no CDN, so the topology is generated by
+ * `scripts/generate-uk-land.mjs` and committed. It is imported dynamically so it code-splits out
+ * of the entry chunk. Filtering to the UK happens at generation time, not here.
+ *
+ * <p>The asset is in `src/assets/` rather than the repo's usual `public/` deliberately, and all
+ * three reasons matter: only a `src/` asset can be dynamically imported at all, only it gets a
+ * content hash, and only it rides the runtime `CacheFirst` `/assets/` route the PWA config
+ * already defines. Moving it to `public/` would silently break all three.
+ *
+ * @returns {Promise<object>} a GeoJSON FeatureCollection of UK land; rejects if the asset chunk
+ *          cannot be fetched, which callers must handle — an unhandled rejection here shows as a
+ *          permanent loading state with no visible cause
+ */
+export function load() {
+  if (LAND) return Promise.resolve(LAND);
+  // Share the in-flight promise. Six thumbnails mount at once, and without this each one decodes
+  // the topology separately and receives its OWN FeatureCollection — five of the six then holding
+  // an object that is not the one `drawGeo` reads. The decode is cheap (~0.1 ms), so this is about
+  // identity, not speed. A rejection clears the latch rather than latching failure forever, so a
+  // caller that retries can succeed; the rejection itself propagates, because a silent null here
+  // would leave every surface blank with nothing to report.
+  if (loading) return loading;
+  loading = import('../assets/uk-land-50m.json')
+    .then((mod) => {
+      const topo = mod.default || mod;
+      LAND = feature(topo, topo.objects.countries);
+      loading = null;
+      return LAND;
+    })
+    .catch((err) => {
+      loading = null;
+      throw err;
+    });
+  return loading;
+}
+
+/**
+ * A Mercator projection fitted to {@code fitTo} (default {@link BBOX}) with a 2px bleed, so the
+ * coastline stroke is not clipped at the canvas edge.
+ *
+ * @param {number} w CSS px
+ * @param {number} h CSS px
+ * @param {object} [fitTo] a GeoJSON object to fit — a corner MultiPoint, never a ring
+ * @returns {Function} the d3 projection
+ */
+export function proj(w, h, fitTo) {
+  return geoMercator().fitExtent(
+    [
+      [-2, -2],
+      [w + 2, h + 2],
+    ],
+    fitTo || BBOX,
+  );
+}
+
+/**
+ * The projected centroid of one region's spots, for a map label.
+ *
+ * @param {Array<{rid: *}>} spots
+ * @param {*} rid the region key to select on
+ * @param {Function} project maps a spot to an [x, y] screen point
+ * @returns {number[]|null} [x, y], or null when the region has no spots
+ */
+export function centroid(spots, rid, project) {
+  const ps = spots.filter((s) => s.rid === rid).map((s) => project(s));
+  return ps.length ? [mean(ps, (p) => p[0]), mean(ps, (p) => p[1])] : null;
+}

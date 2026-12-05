@@ -35,9 +35,15 @@ const DEFAULT_TITLE = 'Map';
  *
  * <h2>The header</h2>
  *
- * <p>The title, verdict, best star and confidence are the SERVED fields of the window on screen, published by the
+ * <p>The title, verdict, best place (named, with its star and reach tier) and confidence are the SERVED fields of the window on screen, published by the
  * pane ({@code publishHeader}); the existing `WindowControl` is portalled into {@code windowSlot} (there is still one
  * control); Find, the origin chip and (tablet and desktop) the Ask field come from the shell as nodes; ✕ closes.
+ *
+ * <p><b>On a phone</b> ({@code phone}, PT2) there is no tools row: row 1 is the title block (its facts line ends with
+ * {@code originFact}, the quiet "from Home ▾" button) and, top right, the action group ({@code origin}, which is then
+ * only the away-from-home ⌂ button, then {@code find} as an icon button, then ✕); row 2 is the window control. The
+ * DOM follows the tab order (title, origin, ⌂, Find, ✕, window control), which differs from the wider header's, so the
+ * phone branch is its own JSX and a laptop or tablet renders exactly what it always did.
  *
  * <h2>Escape</h2>
  *
@@ -56,13 +62,15 @@ const DEFAULT_TITLE = 'Map';
  * @param {?string} [props.note] a one-line dismissible note under the header
  * @param {function(): void} [props.onDismissNote]
  * @param {React.ReactNode} [props.find] the ⌕ Find control
- * @param {React.ReactNode} [props.origin] the origin chip
+ * @param {React.ReactNode} [props.origin] the origin chip (tablet and desktop); on a phone only the ⌂ button
+ * @param {React.ReactNode} [props.originFact] the phone's origin button, the last item of the facts line
+ * @param {boolean} [props.phone] draw the phone's header (no tools row)
  * @param {React.ReactNode} [props.ask] the Ask field (tablet and desktop)
  * @param {React.ReactNode} props.children the pane
  */
 export default function MapScreen({
   open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote = undefined,
-  find = null, origin = null, ask = null, children,
+  find = null, origin = null, originFact = null, phone = false, ask = null, children,
 }) {
   const titleId = useId();
   const rootRef = useRef(null);
@@ -151,33 +159,43 @@ export default function MapScreen({
   // The window's blue and golden hour at the place the header names (served score row); empty for a night.
   const lightWindows = Array.isArray(info?.light?.windows) ? info.light.windows : [];
   const lightPlace = info?.light?.place ?? null;
+  const best = info?.best?.text ? info.best : null;
   const facts = [
     info?.verdictLabel && {
       key: 'verdict', testId: 'map-screen-verdict', content: info.verdictLabel,
     },
-    info?.bestRating != null && {
+    best && {
       key: 'best',
       testId: 'map-screen-best',
+      className: best.withheld ? 'wf-map-screen-best-withheld' : undefined,
       content: (
         <>
-          <span aria-hidden="true">{`${info.bestRating}★`}</span>
-          <span className="sr-only">{`best ${info.bestRating} stars`}</span>
+          <span aria-hidden="true">
+            {best.withheld
+              ? `best: ${best.text}`
+              : ['best', `${best.rating}★`, best.text, best.within ? `within ${best.within}` : null].filter(Boolean).join(' ')}
+          </span>
+          <span className="sr-only">{best.spoken}</span>
         </>
       ),
     },
     confidence && { key: 'confidence', testId: 'map-screen-confidence', content: `${confidence.toLowerCase()} confidence` },
+    // A light at a place that is not the best one names its place, right before the blue fact (after confidence), so it
+    // does not read as qualifying the best. At the best place the best fact already names it.
+    lightPlace && info?.light?.atBest === false && {
+      key: 'light-place', testId: 'map-screen-light-place', content: `at ${lightPlace}`,
+    },
     ...lightWindows.map((w) => ({
       key: w.label,
       testId: `map-screen-light-${w.label}`,
       className: w.label === 'golden' ? 'wf-map-screen-golden' : undefined,
-      content: (
-        <>
-          {`${w.label} ${w.range}`}
-          {lightPlace && <span className="sr-only">{` at ${lightPlace}`}</span>}
-        </>
-      ),
+      content: `${w.label} ${w.range}`,
     })),
   ].filter(Boolean);
+  const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
+  const windowSlotNode = (
+    <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
+  );
   return (
     <MapScreenContext.Provider value={value}>
       {/* The region is not itself interactive: the key handler only hears Escape from the controls inside it. */}
@@ -229,18 +247,32 @@ export default function MapScreen({
                   <span key={fact.key} data-testid={fact.testId} className={fact.className}>
                     {fact.content}
                     {/* Spoken separator: the facts are separated by a gap on screen, which a screen reader does not hear. */}
-                    {index < facts.length - 1 && <span className="sr-only">, </span>}
+                    {(index < facts.length - 1 || (phone && originFact)) && <span className="sr-only">, </span>}
                   </span>
                 ))}
+                {phone && originFact}
               </p>
             </div>
-            <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
-            <div className="wf-map-screen-tools">
-              {find}
-              {origin}
-              {ask}
-              <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />
-            </div>
+            {phone ? (
+              <>
+                <div className="wf-map-screen-actions" data-testid="map-screen-actions">
+                  {origin}
+                  {find}
+                  {closeButton}
+                </div>
+                {windowSlotNode}
+              </>
+            ) : (
+              <>
+                {windowSlotNode}
+                <div className="wf-map-screen-tools">
+                  {find}
+                  {origin}
+                  {ask}
+                  {closeButton}
+                </div>
+              </>
+            )}
           </div>
           {note && <ScreenNote text={note} onDismiss={() => { focusTitle(); onDismissNote?.(); }} />}
           <div className="wf-map-screen-body">{children}</div>
@@ -261,6 +293,8 @@ MapScreen.propTypes = {
   onDismissNote: PropTypes.func,
   find: PropTypes.node,
   origin: PropTypes.node,
+  originFact: PropTypes.node,
+  phone: PropTypes.bool,
   ask: PropTypes.node,
   children: PropTypes.node,
 };

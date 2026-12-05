@@ -5,9 +5,11 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.AtmosphericData;
+import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.ForecastRequest;
+import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.OpenMeteoAirQualityResponse;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
@@ -36,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -64,6 +66,16 @@ class OpenMeteoServiceTest {
     @BeforeEach
     void setUp() {
         openMeteoService = new OpenMeteoService(openMeteoClient, jobRunService);
+    }
+
+    @Test
+    @DisplayName("currentCoolOff reads the cool-off from the client")
+    void currentCoolOff_delegatesToClient() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.HOURLY_LIMIT, java.time.Instant.parse("2026-11-30T21:00:00Z"));
+        when(openMeteoClient.currentCoolOff()).thenReturn(java.util.Optional.of(coolOff));
+
+        assertThat(openMeteoService.currentCoolOff()).contains(coolOff);
     }
 
     @Test
@@ -2089,9 +2101,9 @@ class OpenMeteoServiceTest {
             openMeteoService.getAtmosphericDataWithResponse(request, eventTime, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2105,7 +2117,7 @@ class OpenMeteoServiceTest {
                     .isInstanceOf(RuntimeException.class);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2121,9 +2133,9 @@ class OpenMeteoServiceTest {
                     LocalDateTime.of(2026, 6, 21, 20, 0), jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2139,9 +2151,9 @@ class OpenMeteoServiceTest {
                     .isInstanceOf(RuntimeException.class);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_AIR_QUALITY),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2155,7 +2167,7 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2171,8 +2183,8 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), eq("pressure-level-cloud(1)"), any(), anyLong(), any(), any(),
-                    eq(false), any());
+                    argThat(e -> "pressure-level-cloud(1)".equals(e.requestUrl())),
+                    argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2188,8 +2200,8 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), eq("pressure-level-cloud(1)"), any(), anyLong(), any(), any(),
-                    eq(true), any());
+                    argThat(e -> "pressure-level-cloud(1)".equals(e.requestUrl())),
+                    argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2203,7 +2215,7 @@ class OpenMeteoServiceTest {
 
             assertThat(result).isNull();
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2220,7 +2232,7 @@ class OpenMeteoServiceTest {
 
             assertThat(result).isNotNull();
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(true), any());
+                    any(HttpExchange.class), argThat(CallOutcome::succeeded));
         }
 
         @Test
@@ -2236,7 +2248,7 @@ class OpenMeteoServiceTest {
 
             assertThat(result).isNull();
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), any(), any(), anyLong(), any(), any(), eq(false), any());
+                    any(HttpExchange.class), argThat(o -> !o.succeeded()));
         }
 
         @Test
@@ -2378,12 +2390,11 @@ class OpenMeteoServiceTest {
             when(openMeteoClient.fetchPressureLevelCloudBatch(anyList()))
                     .thenReturn(List.of(pressureLevelResponse(List.of("2026-06-21T20:00"))));
             org.mockito.Mockito.doAnswer(inv -> {
-                if ("pressure-level-cloud(1)".equals(inv.getArgument(3))) {
+                if ("pressure-level-cloud(1)".equals(((HttpExchange) inv.getArgument(2)).requestUrl())) {
                     throw new RuntimeException("db down");
                 }
                 return null;
-            }).when(jobRunService).logApiCall(any(), any(), any(), any(), any(), anyLong(), any(), any(),
-                    org.mockito.ArgumentMatchers.anyBoolean(), any());
+            }).when(jobRunService).logApiCall(any(), any(), any(), any());
 
             var result = openMeteoService.fetchDirectionalCloudData(
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
@@ -2404,8 +2415,8 @@ class OpenMeteoServiceTest {
                     55.0, -1.5, 270, eventTime, TargetType.SUNSET, jobRun);
 
             verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.OPEN_METEO_FORECAST),
-                    any(), eq("pressure-level-cloud(1)"), any(), anyLong(), any(), any(),
-                    eq(false), eq("empty pressure-level response"));
+                    argThat(e -> "pressure-level-cloud(1)".equals(e.requestUrl())),
+                    eq(CallOutcome.failed("empty pressure-level response")));
         }
 
         @Test

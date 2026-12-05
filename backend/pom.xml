@@ -20,7 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <!-- built with the SDK's own client since 2026-10-06; see AppConfig#anthropicClient -->
-        <anthropic-sdk.version>3.11.0</anthropic-sdk.version>
+        <anthropic-sdk.version>3.15.0</anthropic-sdk.version>
         <surefire.excludedGroups>prompt-regression</surefire.excludedGroups>
         <!-- PIT target classes, comma-separated; pitest.yml overrides this per shard (-Dpit.targetClasses=...) -->
         <pit.targetClasses>com.gregochr.goldenhour.service.*,com.gregochr.goldenhour.service.evaluation.*,com.gregochr.goldenhour.service.notification.*,com.gregochr.goldenhour.service.aurora.*,com.gregochr.goldenhour.service.batch.*,com.gregochr.goldenhour.util.*</pit.targetClasses>
@@ -245,12 +245,27 @@
         </dependency>
 
         <!-- OkHttp — the transport under the SDK's own client (no application code touches okhttp3
-             any more). Pinned to the 4.x line the SDK declares: Spring Boot's BOM manages a 5.x
-             that would otherwise replace it. -->
+             any more). The SDK declares 4.12.0; this pin lifts it to 4.12.1. Spring Boot 4.2.0's BOM
+             manages no com.squareup.* artifact, so this stays the one place the okhttp line is chosen. -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
             <version>4.12.1</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Okio — pinned beside okhttp for the Dependency-Check gate. okhttp 4.12.1 declares okio
+             3.6.0, whose okio-jvm drags kotlin-stdlib-common 1.9.10, the one Kotlin jar inside
+             CVE-2026-53914's range (every other Kotlin jar is 2.4.21 from the Boot BOM). okio 3.18.2
+             depends on kotlin-stdlib alone, which the BOM manages at 2.4.21, so the flagged jar leaves
+             the tree. The Anthropic SDK (anthropic-java-client-okhttp) declares no okio version, so
+             nothing fights this pin. Remove it when okhttp moves to a release declaring an okio whose
+             tree has no kotlin-stdlib-common; check with
+             ./mvnw dependency:tree -Dincludes=org.jetbrains.kotlin:* -->
+        <dependency>
+            <groupId>com.squareup.okio</groupId>
+            <artifactId>okio</artifactId>
+            <version>3.18.2</version>
             <scope>runtime</scope>
         </dependency>
 
@@ -502,6 +517,49 @@
                         <goals>
                             <goal>check</goal>
                         </goals>
+                    </execution>
+                    <!-- The code-metrics gate (docs/engineering/code-quality-plan.md, section 2.2): a second
+                         Checkstyle run with checkstyle-metrics.xml whose findings are WARNINGS, written to
+                         target/checkstyle-metrics.xml and counted against checkstyle-metrics-budget.json by
+                         scripts/quality/checkstyle_budget.py (a CI step), never failing the build here.
+                         Maven merges the plugin-level <configuration> above into every execution, so each
+                         value below overrides something that would otherwise leak in:
+                         - configLocation: the metrics rules, not the hard gate's;
+                         - suppressionsLocation: an EMPTY suppressions file (Maven cannot blank a value), so the
+                           hard gate's test-source javadoc exemption does not apply;
+                         - failsOnError=false: plugin-level true would fail the build on any warning before
+                           failOnViolation is even read;
+                         - failOnViolation=false, consoleOutput=false, logViolationsToConsole=false: hundreds of
+                           counted findings must not flood or fail the build log;
+                         - outputFile / outputFileFormat: the XML the budget script reads;
+                         - cacheFile: must differ from the hard gate's, or the two runs poison each other;
+                         - includeTestSourceDirectory=false: the budget covers src/main only.
+                         -Dcheckstyle.* properties do NOT override explicit pom values, so a local run is
+                         `./mvnw checkstyle:check@metrics`.
+                         backend/Dockerfile must COPY both checkstyle-metrics.xml and
+                         checkstyle-metrics-suppressions.xml, as CLAUDE.md's Code Standards says for the hard
+                         gate's suppressions, or `mvn package` inside the image fails on this execution.
+                         Both executions also write target/checkstyle-checker.xml and
+                         target/checkstyle-suppressions.xml, so after `validate` those two files hold the
+                         METRICS config, not the hard gate's. -->
+                    <execution>
+                        <id>metrics</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <configLocation>checkstyle-metrics.xml</configLocation>
+                            <suppressionsLocation>checkstyle-metrics-suppressions.xml</suppressionsLocation>
+                            <failsOnError>false</failsOnError>
+                            <failOnViolation>false</failOnViolation>
+                            <consoleOutput>false</consoleOutput>
+                            <logViolationsToConsole>false</logViolationsToConsole>
+                            <outputFile>${project.build.directory}/checkstyle-metrics.xml</outputFile>
+                            <outputFileFormat>xml</outputFileFormat>
+                            <cacheFile>${project.build.directory}/checkstyle-metrics-cache</cacheFile>
+                            <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

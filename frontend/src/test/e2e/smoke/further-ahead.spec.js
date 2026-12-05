@@ -63,3 +63,41 @@ test.describe('Further ahead', () => {
     await expect(page.locator('[data-testid="coming-up-chip"][data-chip="all"]')).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+/**
+ * The phone layout of the sticky bar with its filter chips (strip-back-plan.md, SB3): the chip row scrolls sideways in the
+ * bar's second line, so the page itself must never scroll sideways, and a row reached by keyboard must rest below the bar
+ * (the bar is taller on a phone, and `useLensReserve` measures it). At 390 px and at 320 px, the narrowest supported.
+ */
+for (const width of [390, 320]) {
+  test.describe(`Further ahead at ${width} px`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test.beforeEach(async ({ page }) => {
+      await loginAndWaitForForecast(page);
+      await expect(page.getByTestId('further-ahead-jump')).toBeVisible();
+      await page.getByTestId('further-ahead-jump').click();
+      await expect(page.getByTestId('further-ahead-heading')).toBeFocused();
+    });
+
+    test('the page does not scroll sideways, with the chips in the bar', async ({ page }) => {
+      await expect(page.getByRole('group', { name: 'Filter Further ahead by topic' })).toBeVisible();
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
+      }));
+      expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+    });
+
+    test('a row reached by keyboard rests below the sticky bar', async ({ page }) => {
+      const rows = page.getByTestId('coming-up-row');
+      const count = await rows.count();
+      test.skip(count < 3, 'the seeded almanac lists too few rows to scroll');
+      const target = rows.nth(Math.min(count - 1, 6));
+      await target.focus();
+      await expect(target).toBeFocused();
+      const bar = await page.getByTestId('further-ahead-bar').boundingBox();
+      const row = await target.boundingBox();
+      expect(row.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+    });
+  });
+}

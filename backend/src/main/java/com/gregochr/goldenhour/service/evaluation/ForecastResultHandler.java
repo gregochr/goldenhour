@@ -11,6 +11,9 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.BluebellEvaluation;
+import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.ModelUsage;
+import com.gregochr.goldenhour.model.TargetEvent;
 import com.gregochr.goldenhour.model.WoodlandEvaluation;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.SunsetEvaluation;
@@ -192,6 +195,28 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
     }
 
     /**
+     * The context the three {@code build*Result} methods share, built once at the parse call site
+     * from values already in hand.
+     *
+     * @param location      the location under evaluation
+     * @param date          the evaluation date
+     * @param targetType    SUNRISE or SUNSET
+     * @param regionName    region name for the rating guardrail log context
+     * @param modelName     model id for the rating guardrail log context
+     * @param pipelineRunId the orchestrated pipeline run id for forecast_score provenance, or
+     *                      {@code null} on the sync/admin path
+     * @param forced        whether the task carried the {@code ForceEvalHeadlineSelector}
+     *                      force-evaluation marker (decoded from the batch custom id); the ONLY
+     *                      input {@link BriefingEvaluationResult#forced} is ever set from
+     * @param submittedAt   this result's submission instant, stamped as-is (see {@link
+     *                      BriefingEvaluationResult#submittedAt}); never re-derived
+     */
+    private record ScoredSlot(LocationEntity location, LocalDate date, TargetType targetType,
+            String regionName, String modelName, Long pipelineRunId, boolean forced,
+            Instant submittedAt) {
+    }
+
+    /**
      * Lightweight identity tuple equivalent to {@link ParsedCustomId.Forecast},
      * {@link ParsedCustomId.Jfdi}, and {@link ParsedCustomId.ForceSubmit}'s shared
      * fields. Decouples this handler from the dispatch-side custom-id taxonomy so the
@@ -261,11 +286,12 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
                     parser.parseEvaluationWithMetadata(outcome.rawText(), objectMapper);
             SunsetEvaluation eval = parsed0.evaluation();
             String modelName = outcome.model() != null ? outcome.model().name() : "UNKNOWN";
-            BriefingEvaluationResult result = buildResult(
-                    location, eval, parsed.date(), parsed.targetType(), regionName, modelName,
-                    context != null ? context.pipelineRunId() : null,
-                    parsed.evalRowId(), outcome.model(), parsed.forced(),
+            ScoredSlot slot = new ScoredSlot(
+                    location, parsed.date(), parsed.targetType(), regionName, modelName,
+                    context != null ? context.pipelineRunId() : null, parsed.forced(),
                     context != null ? context.submissionInstant() : null);
+            BriefingEvaluationResult result =
+                    buildResult(slot, eval, parsed.evalRowId(), outcome.model());
 
             if (parsed0.usedRegexFallback()) {
                 // Strict JSON parse failed and the regex fallback recovered the result (possibly
@@ -333,10 +359,11 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
                 throw new IllegalStateException("bluebell response omitted the rating");
             }
             String modelName = outcome.model() != null ? outcome.model().name() : "UNKNOWN";
-            BriefingEvaluationResult result = buildBluebellResult(
-                    location, bluebell, parsed.date(), parsed.targetType(), regionName, modelName,
+            ScoredSlot slot = new ScoredSlot(
+                    location, parsed.date(), parsed.targetType(), regionName, modelName,
                     context != null ? context.pipelineRunId() : null, parsed.forced(),
                     context != null ? context.submissionInstant() : null);
+            BriefingEvaluationResult result = buildBluebellResult(slot, bluebell);
             persistBatchLog(context, outcome, parsed.date(), parsed.targetType(),
                     outcome.model(), null, outcome.rawText());
             return Optional.of(new BatchSuccess(cacheKey, result));
@@ -435,10 +462,11 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
                 throw new IllegalStateException("woodland response omitted the rating");
             }
             String modelName = outcome.model() != null ? outcome.model().name() : "UNKNOWN";
-            BriefingEvaluationResult result = buildWoodlandResult(
-                    location, woodland, parsed.date(), parsed.targetType(), regionName, modelName,
+            ScoredSlot slot = new ScoredSlot(
+                    location, parsed.date(), parsed.targetType(), regionName, modelName,
                     context != null ? context.pipelineRunId() : null, parsed.forced(),
                     context != null ? context.submissionInstant() : null);
+            BriefingEvaluationResult result = buildWoodlandResult(slot, woodland);
             persistBatchLog(context, outcome, parsed.date(), parsed.targetType(),
                     outcome.model(), null, outcome.rawText());
             return Optional.of(new BatchSuccess(cacheKey, result));
@@ -460,14 +488,21 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      * <p>No tide context is derived: {@code isWoodlandOnly()} excludes SEASCAPE, so a canopy site
      * has no tide preference to score and the tide visitor would abstain regardless.
      *
-     * @param forced whether the task carried the {@code ForceEvalHeadlineSelector} force-
-     *               evaluation marker — see {@link BriefingEvaluationResult#forced}'s javadoc.
-     *               A canopy candidate can be force-evaluated exactly like a sky one; the marker
-     *               is stamped here the same way {@link #buildResult} stamps it for the sky lane
+     * @param slot the shared slot context; its {@code forced} marker (see {@link
+     *             BriefingEvaluationResult#forced}) is stamped here the same way {@link #buildResult}
+     *             stamps it for the sky lane, since a canopy candidate can be force-evaluated too
+     * @param woodland the parsed woodland evaluation
      */
-    private BriefingEvaluationResult buildWoodlandResult(LocationEntity location,
-            WoodlandEvaluation woodland, LocalDate date, TargetType targetType, String regionName,
-            String modelName, Long pipelineRunId, boolean forced, Instant submittedAt) {
+    private BriefingEvaluationResult buildWoodlandResult(ScoredSlot slot,
+            WoodlandEvaluation woodland) {
+        LocationEntity location = slot.location();
+        LocalDate date = slot.date();
+        TargetType targetType = slot.targetType();
+        String regionName = slot.regionName();
+        String modelName = slot.modelName();
+        Long pipelineRunId = slot.pipelineRunId();
+        boolean forced = slot.forced();
+        Instant submittedAt = slot.submittedAt();
         RatingCombiner.CombinedRating combined = ratingCombiner.combine(
                 location, new VisitorContext(null, null, null, woodland));
         Integer safeRating = RatingValidator.validateRating(
@@ -525,14 +560,11 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      *       the sky + tide visitors, then validate.</li>
      * </ul>
      *
-     * @param location   the location under evaluation
-     * @param eval       the parsed Claude evaluation
-     * @param date       the evaluation date
-     * @param targetType SUNRISE or SUNSET
-     * @param regionName    region name for the rating guardrail log context
-     * @param modelName     model id for the rating guardrail log context
-     * @param pipelineRunId the orchestrated pipeline run id for forecast_score provenance, or
-     *                      {@code null} on the sync/admin path
+     * @param slot          the shared slot context (location, date, event, region and model names
+     *                      for the rating guardrail log context, pipeline run id for forecast_score
+     *                      provenance or {@code null} on the sync/admin path, the force marker and
+     *                      the round 12 submission instant)
+     * @param eval          the parsed Claude evaluation
      * @param evalRowId     primary key of the {@code PENDING} {@code forecast_evaluation} row
      *                      this result scores in place (R5), or {@code null} when there is none
      *                      (bluebell/woodland results never reach this method; a sky result on
@@ -541,20 +573,18 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      * @param resolvedModel the model that actually produced this response, persisted on the row
      *                      alongside the rating so the row's {@code evaluation_model} reflects
      *                      what scored it rather than only what was requested
-     * @param forced        whether the task that produced this response carried the {@code
-     *                      ForceEvalHeadlineSelector} force-evaluation marker (decoded from the
-     *                      batch custom id, or {@code task.forced()} on the sync path) — the ONLY
-     *                      input {@link BriefingEvaluationResult#forced} is ever set from; see its
-     *                      own javadoc for why a serve-time timestamp comparison was abandoned
-     * @param submittedAt   round 12: this result's submission instant — see {@link
-     *                      BriefingEvaluationResult#submittedAt}'s own javadoc for how it is
-     *                      resolved on the batch and sync paths
      * @return the result to persist (cache payload element)
      */
-    private BriefingEvaluationResult buildResult(LocationEntity location, SunsetEvaluation eval,
-            LocalDate date, TargetType targetType, String regionName, String modelName,
-            Long pipelineRunId, Long evalRowId, EvaluationModel resolvedModel, boolean forced,
-            Instant submittedAt) {
+    private BriefingEvaluationResult buildResult(ScoredSlot slot, SunsetEvaluation eval,
+            Long evalRowId, EvaluationModel resolvedModel) {
+        LocationEntity location = slot.location();
+        LocalDate date = slot.date();
+        TargetType targetType = slot.targetType();
+        String regionName = slot.regionName();
+        String modelName = slot.modelName();
+        Long pipelineRunId = slot.pipelineRunId();
+        boolean forced = slot.forced();
+        Instant submittedAt = slot.submittedAt();
         BriefingEvaluationResult result;
         if (eval.rating() == null) {
             // Sky not forecast: Claude omitted the rating. The combiner never runs, so there is
@@ -735,19 +765,24 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
      * both because it is harmless to the rating and because an in-season WOODLAND site has no
      * sky call to record a TIDAL {@code forecast_score} component otherwise.
      *
-     * @param forced whether the task carried the {@code ForceEvalHeadlineSelector} force-
-     *               evaluation marker — see {@link BriefingEvaluationResult#forced}'s javadoc. A
-     *               WOODLAND-exposure or OPEN_FELL-paired bluebell candidate can be force-
-     *               evaluated exactly like a sky one; the marker is stamped here the same way
-     *               {@link #buildResult} stamps it for the sky lane
-     * @param submittedAt round 12: this result's submission instant — see {@link
-     *               BriefingEvaluationResult#submittedAt}'s own javadoc. Read by {@code
-     *               BriefingEvaluationService.recombineBluebell} to decide whether this bluebell
-     *               result belongs to the same cycle as a prior sky entry it might combine with
+     * @param slot the shared slot context; its {@code forced} marker (see {@link
+     *             BriefingEvaluationResult#forced}) is stamped here the same way {@link #buildResult}
+     *             stamps it for the sky lane, and its {@code submittedAt} (round 12, see {@link
+     *             BriefingEvaluationResult#submittedAt}) is read by {@code
+     *             BriefingEvaluationService.recombineBluebell} to decide whether this bluebell
+     *             result belongs to the same cycle as a prior sky entry it might combine with
+     * @param bluebell the parsed bluebell evaluation
      */
-    private BriefingEvaluationResult buildBluebellResult(LocationEntity location,
-            BluebellEvaluation bluebell, LocalDate date, TargetType targetType, String regionName,
-            String modelName, Long pipelineRunId, boolean forced, Instant submittedAt) {
+    private BriefingEvaluationResult buildBluebellResult(ScoredSlot slot,
+            BluebellEvaluation bluebell) {
+        LocationEntity location = slot.location();
+        LocalDate date = slot.date();
+        TargetType targetType = slot.targetType();
+        String regionName = slot.regionName();
+        String modelName = slot.modelName();
+        Long pipelineRunId = slot.pipelineRunId();
+        boolean forced = slot.forced();
+        Instant submittedAt = slot.submittedAt();
         Set<TideType> tideTypes = location.getTideType();
         boolean coastal = tideTypes != null && !tideTypes.isEmpty();
         boolean openFell = location.getBluebellExposure() == BluebellExposure.OPEN_FELL;
@@ -877,11 +912,10 @@ public class ForecastResultHandler implements ResultHandler<EvaluationTask.Forec
         try {
             jobRunService.logBatchResult(
                     context.jobRunId(), context.batchId(), outcome.customId(),
-                    outcome.succeeded(),
-                    errorTypeOverride != null ? errorTypeOverride : outcome.errorType(),
-                    outcome.errorMessage(),
-                    model, outcome.tokenUsage(),
-                    targetDate, targetType, responseBody, outcome.cacheDiagnostics());
+                    new CallOutcome(outcome.succeeded(), outcome.errorMessage(),
+                            errorTypeOverride != null ? errorTypeOverride : outcome.errorType()),
+                    ModelUsage.batch(model, outcome.tokenUsage(), outcome.cacheDiagnostics()),
+                    new TargetEvent(targetDate, targetType), responseBody);
         } catch (Exception e) {
             LOG.warn("Forecast batch: failed to persist api_call_log for customId={}: {}",
                     outcome.customId(), e.getMessage());

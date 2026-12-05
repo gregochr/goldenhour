@@ -27,16 +27,26 @@ const BODY = 'Pro shows where high water falls against sunrise and sunset on thi
 
 const tide = (id, start, over = {}) => ({
   id, type: 'spring-tide', startDate: start, endDate: start, kind: 'ALMANAC', family: 'coastal',
-  title: `Run ${id}`, kindTag: 'Almanac', superlative: null, metric: null, prose: null,
+  title: `Run ${id}`, superlative: null, metric: null, prose: null,
   facts: [{ segments: [{ text: 'range', tone: 'base' }, { text: '4.6 m', tone: 'strong' }] }],
-  threshold: null,
   action: { label: 'Show coastal spots →', kind: 'coastal-spots', date: start },
   ...over,
 });
 
 const COUNTS = { fixed: 3, forecast: 0, byFamily: { coastal: 3 } };
 
-const renderPane = (entries) => render(
+/** Rows start closed (only a watched one starts open): press every row so its panel is drawn. */
+const openAllRows = () => {
+  screen.getAllByTestId('coming-up-row').forEach((row) => fireEvent.click(row));
+};
+
+const renderPane = (entries) => {
+  const result = renderClosedPane(entries);
+  openAllRows();
+  return result;
+};
+
+const renderClosedPane = (entries) => render(
   <FurtherAhead
     id="p"
     headingId="t"
@@ -56,29 +66,32 @@ const view = (over = {}) => ({
   type: 'spring-tide',
   family: 'coastal',
   isForecast: false,
-  rail: { dow: null, day: '16–18', month: 'Aug', isRange: true, countdown: 'in 7 days' },
+  rail: {
+    dow: null, day: '16–18', month: 'Aug', text: '16–18 Aug', from: '16', to: '18 Aug', isRange: true, countdown: 'in 7 days',
+  },
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,
-  isFeature: false,
   facts: [],
-  threshold: null,
   action: { label: 'Show coastal spots for 16 Aug →', kind: 'coastal-spots', date: '2026-08-16' },
   interactive: false,
   tide: null,
   coincidence: null,
-  joinNote: null,
   isNew: false,
   ...over,
 });
 
-const renderEntry = (over) => render(
-  <WindowComingUpEntry entry={view(over)} onGoToPlan={vi.fn()} onShowOnMap={vi.fn()} />,
+const renderEntry = (over, open = true) => render(
+  <WindowComingUpEntry entry={view(over)} open={open} onGoToPlan={vi.fn()} onShowOnMap={vi.fn()} />,
 );
 
-beforeEach(() => { mockTideLocked = true; mockOpenGuide.mockClear(); localStorage.clear(); });
+beforeEach(() => {
+  mockTideLocked = true;
+  mockOpenGuide.mockClear();
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 describe('Coming up — the Lite locked tide-light row', () => {
   it('draws the row inside the facts block, after the last fact, with the exact words', () => {
@@ -142,7 +155,7 @@ describe('Coming up — the Lite locked tide-light row', () => {
       type: 'supermoon', family: 'sun-moon', lightRowsWithheld: true,
       coincidence: [{ family: 'coastal', name: 'Spring tide', factsLabel: 'Wed 12 Aug' }],
     })]);
-    expect(screen.getByTestId('coming-up-card')).toHaveAttribute('data-family', 'sun-moon');
+    expect(screen.getByTestId('coming-up-entry')).toHaveAttribute('data-family', 'sun-moon');
     expect(screen.getByTestId('coming-up-tide-light-locked')).toHaveTextContent(LABEL);
   });
 
@@ -180,7 +193,7 @@ describe('WindowComingUpEntry — the locked row in isolation', () => {
     expect(screen.queryByTestId('coming-up-facts')).toBeNull();
   });
 
-  it('is a direct child of the facts block beside a sparkline and a single fact, so the scoped CSS applies', () => {
+  it('is a direct child of the facts block beside the tide delta and a single fact, so the scoped CSS applies', () => {
     renderEntry({
       tide: { range: 4.1, delta: 0.6, phase: 'HW' },
       facts: [{ segments: [{ text: 'range', tone: 'base' }, { text: '4.1 m', tone: 'strong' }] }],
@@ -188,24 +201,36 @@ describe('WindowComingUpEntry — the locked row in isolation', () => {
     });
     const facts = screen.getByTestId('coming-up-facts');
     const row = within(facts).getByTestId('coming-up-tide-light-locked');
-    // The CSS hangs on `.wf-cu-card .wf-facts > .wf-cu-locked`; jsdom cannot lay it out.
+    // The CSS hangs on `.wf-cu-facts > .wf-cu-locked`; jsdom cannot lay it out.
     expect(row).toHaveClass('wf-cu-locked');
     expect(row.parentElement).toBe(facts);
-    expect(within(facts).getByTestId('coming-up-tide-sparkline')).toBeInTheDocument();
+    expect(within(facts).getByTestId('coming-up-tide-delta')).toHaveTextContent('+0.6 m vs avg');
   });
 
-  it('inside a card button holds no focusable element and keeps its words apart in the accessible name', () => {
+  it('draws the row beside the row button, never inside it, and keeps its words apart in the text', () => {
     renderEntry({
-      interactive: true,
       tide: { range: 4.1, delta: 0.6, phase: 'HW' },
       lightRowsWithheld: true,
     });
-    const button = screen.getByRole('button');
-    const row = within(button).getByTestId('coming-up-tide-light-locked');
-    expect(within(row).queryByRole('button')).toBeNull();
-    expect(row.querySelectorAll('a, button, [tabindex]')).toHaveLength(0);
-    expect(button).toHaveAccessibleName(expect.stringContaining(`${LABEL} Pro ${BODY}`));
-    expect(button).toHaveAccessibleName(expect.stringContaining('+0.6 vs avg High water'));
+    const button = screen.getByTestId('coming-up-row');
+    const row = screen.getByTestId('coming-up-tide-light-locked');
+    expect(button.contains(row)).toBe(false);
+    expect(screen.getByTestId('coming-up-panel').contains(row)).toBe(true);
+    expect(row.textContent).toContain(`${LABEL} Pro`);
+    expect(row.textContent).toContain(BODY);
+  });
+
+  it('tells a closed row that Pro is inside: a Pro mark in the row button, no locked row until it opens', () => {
+    renderEntry({ lightRowsWithheld: true }, false);
+    const button = screen.getByTestId('coming-up-row');
+    expect(within(button).getByTestId('coming-up-pro-mark')).toHaveTextContent('Pro');
+    expect(screen.queryByTestId('coming-up-tide-light-locked')).toBeNull();
+    expect(screen.getByTestId('coming-up-panel')).toBeEmptyDOMElement();
+  });
+
+  it('draws no Pro mark on a row whose rows are not withheld', () => {
+    renderEntry({ lightRowsWithheld: false }, false);
+    expect(screen.queryByTestId('coming-up-pro-mark')).toBeNull();
   });
 
   it('draws an identical sketch for different tide data and carries none of the fixture digits', () => {
@@ -224,7 +249,7 @@ describe('WindowComingUpEntry — guide doors on a tide run (G3)', () => {
   it('draws "What does this do?" in the locked row, and a press opens coming-up#tides without touching the card', () => {
     const onGoToPlan = vi.fn();
     const onShowOnMap = vi.fn();
-    render(<WindowComingUpEntry entry={view({ lightRowsWithheld: true })} onGoToPlan={onGoToPlan} onShowOnMap={onShowOnMap} />);
+    render(<WindowComingUpEntry entry={view({ lightRowsWithheld: true })} open onGoToPlan={onGoToPlan} onShowOnMap={onShowOnMap} />);
     const why = within(screen.getByTestId('coming-up-tide-light-locked')).getByTestId('guide-why');
     fireEvent.click(why);
     expect(mockOpenGuide).toHaveBeenCalledWith('further-ahead', 'tides', expect.any(Object));
@@ -252,12 +277,11 @@ describe('WindowComingUpEntry — guide doors on a tide run (G3)', () => {
     expect(screen.queryByTestId('guide-link')).toBeNull();
   });
 
-  it('draws no door inside a card that is itself a button (a button cannot nest in one)', () => {
+  it('draws no door while the row is closed (the panel is empty)', () => {
     renderEntry({
-      interactive: true,
       lightRowsWithheld: true,
       facts: [{ segments: [{ text: 'range', tone: 'base' }] }],
-    });
+    }, false);
     expect(screen.queryByTestId('guide-link')).toBeNull();
     expect(screen.queryByTestId('guide-why')).toBeNull();
   });

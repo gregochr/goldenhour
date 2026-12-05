@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!--
+    The code-metrics gate (docs/engineering/code-quality-plan.md, section 2.2). Not the hard gate: that is
+    checkstyle.xml. Every finding here is a warning, written to target/checkstyle-metrics.xml by the `metrics`
+    execution in pom.xml and counted per file and check against checkstyle-metrics-budget.json by
+    scripts/quality/checkstyle_budget.py. There is deliberately no SuppressWarningsFilter or
+    SuppressionCommentFilter: @SuppressWarnings("checkstyle:...") and CHECKSTYLE:OFF stay inert, as in the hard gate.
+-->
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="severity" value="warning"/>
+    <property name="fileExtensions" value="java"/>
+
+    <module name="FileLength">
+        <property name="max" value="500"/>
+    </module>
+
+    <module name="TreeWalker">
+        <module name="MethodLength">
+            <property name="max" value="60"/>
+            <property name="countEmpty" value="false"/>
+        </module>
+        <module name="CyclomaticComplexity">
+            <property name="max" value="12"/>
+        </module>
+        <module name="ClassFanOutComplexity">
+            <property name="max" value="25"/>
+        </module>
+        <!-- Methods only: counted on constructors too it is about 200, almost all DTOs and records. -->
+        <module name="ParameterNumber">
+            <property name="max" value="7"/>
+            <property name="tokens" value="METHOD_DEF"/>
+        </module>
+        <module name="NPathComplexity">
+            <property name="max" value="200"/>
+        </module>
+    </module>
+</module>

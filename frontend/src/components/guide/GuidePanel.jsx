@@ -10,6 +10,18 @@ import {
 } from '../../utils/guide.js';
 import CloseButton from '../shared/CloseButton.jsx';
 
+/** The id of the note under the title, named by the panel's `aria-describedby` while it is shown. */
+export const GUIDE_NOTE_ID = 'wf-guide-note';
+
+/**
+ * The note to show: the opening door's line, only while the guide is still on the page that was opened. Once the
+ * frame reports another page the note is about something the reader has left, so it goes.
+ */
+function visibleNote(note, page, tracked) {
+  if (!note) return null;
+  return tracked && tracked.page !== page ? null : note;
+}
+
 /** A section id from a message: a `#` and a short run of id characters, or nothing. */
 const HASH_PATTERN = /^#[A-Za-z0-9_-]{1,80}$/;
 
@@ -91,10 +103,11 @@ function headerState(page, hash, tracked) {
 }
 
 /** The header the docked column and the stacked dialog share: title, "Open in new tab", ✕. */
-function GuideHeader({ title, newTabUrl, closeRef, onClose }) {
+function GuideHeader({ title, newTabUrl, closeRef, onClose, note = null }) {
   return (
     <header className="wf-guide-head">
       <h2 className="wf-guide-title" data-testid="guide-title">{title}</h2>
+      {note && <p id={GUIDE_NOTE_ID} className="wf-guide-note" data-testid="guide-note">{note}</p>}
       <a
         className="wf-guide-newtab"
         data-testid="guide-new-tab"
@@ -114,6 +127,7 @@ GuideHeader.propTypes = {
   newTabUrl: PropTypes.string.isRequired,
   closeRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
   onClose: PropTypes.func.isRequired,
+  note: PropTypes.string,
 };
 
 /**
@@ -135,7 +149,7 @@ function useFocusClose(closeRef, focusKey) {
  * works only while focus is in the panel chrome.
  */
 function DockedGuide({
-  page, hash, nonce, focusKey, tracked, onTrack, onClose, band, sticky, inert,
+  page, hash, nonce, focusKey, note, tracked, onTrack, onClose, band, sticky, inert,
 }) {
   const asideRef = useRef(null);
   const closeRef = useRef(null);
@@ -155,11 +169,13 @@ function DockedGuide({
     return () => node.removeEventListener('keydown', onKeyDown);
   }, []);
   const { title, newTabUrl } = headerState(page, hash, tracked);
+  const shownNote = visibleNote(note, page, tracked);
   return (
     <aside
       ref={asideRef}
       id="wf-guide-dock"
       aria-label={GUIDE_LABEL}
+      aria-describedby={shownNote ? GUIDE_NOTE_ID : undefined}
       data-guide-surface=""
       data-testid="guide-dock"
       data-presentation="docked"
@@ -169,7 +185,7 @@ function DockedGuide({
       className="wf-guide-dock"
     >
       <div className="wf-guide-dock-inner">
-        <GuideHeader title={title} newTabUrl={newTabUrl} closeRef={closeRef} onClose={onClose} />
+        <GuideHeader title={title} newTabUrl={newTabUrl} closeRef={closeRef} onClose={onClose} note={shownNote} />
         <GuideFrame page={page} hash={hash} nonce={nonce} onTrack={onTrack} />
       </div>
     </aside>
@@ -181,6 +197,7 @@ DockedGuide.propTypes = {
   hash: PropTypes.string,
   nonce: PropTypes.number.isRequired,
   focusKey: PropTypes.number,
+  note: PropTypes.string,
   tracked: PropTypes.shape({ page: PropTypes.string, hash: PropTypes.string }),
   onTrack: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
@@ -196,7 +213,7 @@ DockedGuide.propTypes = {
  * {@code guideModal}). Escape answers only while this is the last dialog in the document.
  */
 function DialogGuide({
-  page, hash, nonce, focusKey, tracked, onTrack, onClose, returnFocus,
+  page, hash, nonce, focusKey, note, tracked, onTrack, onClose, returnFocus,
 }) {
   const closeRef = useRef(null);
   const dialogRef = useDialogFocus(true, { restoreFallback: returnFocus });
@@ -216,6 +233,7 @@ function DialogGuide({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [dialogRef]);
   const { title, newTabUrl } = headerState(page, hash, tracked);
+  const shownNote = visibleNote(note, page, tracked);
   return createPortal(
     <div className="wf-guide-layer" data-testid="guide-layer">
       <div
@@ -230,12 +248,13 @@ function DialogGuide({
         role="dialog"
         aria-modal="true"
         aria-label={GUIDE_LABEL}
+        aria-describedby={shownNote ? GUIDE_NOTE_ID : undefined}
         data-guide-surface=""
         data-testid="guide-dialog"
         data-presentation="dialog"
         className="wf-guide-panel"
       >
-        <GuideHeader title={title} newTabUrl={newTabUrl} closeRef={closeRef} onClose={onClose} />
+        <GuideHeader title={title} newTabUrl={newTabUrl} closeRef={closeRef} onClose={onClose} note={shownNote} />
         <GuideFrame page={page} hash={hash} nonce={nonce} onTrack={onTrack} />
       </div>
     </div>,
@@ -248,6 +267,7 @@ DialogGuide.propTypes = {
   hash: PropTypes.string,
   nonce: PropTypes.number.isRequired,
   focusKey: PropTypes.number,
+  note: PropTypes.string,
   tracked: PropTypes.shape({ page: PropTypes.string, hash: PropTypes.string }),
   onTrack: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
@@ -270,6 +290,7 @@ DialogGuide.propTypes = {
  * @param {string} props.page the page opened, a `GUIDE_PAGES` id
  * @param {string} [props.hash] the section opened
  * @param {number} props.nonce bumped by every open; keys the iframe
+ * @param {?string} [props.note] the opening door's line, shown under the title while the guide is on that page
  * @param {?{page: string, hash: string}} [props.tracked] what the frame last reported
  * @param {function(object): void} props.onTrack called with a validated report from the frame
  * @param {function(): void} props.onClose
@@ -279,8 +300,8 @@ DialogGuide.propTypes = {
  * @param {boolean} [props.inert] docked only: a shell dialog, search or settings is open
  */
 export default function GuidePanel({
-  presentation, page, hash = '', nonce, focusKey = 0, tracked = null, onTrack, onClose, returnFocus = undefined,
-  band = 'desktop', sticky = true, inert = false,
+  presentation, page, hash = '', nonce, focusKey = 0, note = null, tracked = null, onTrack, onClose,
+  returnFocus = undefined, band = 'desktop', sticky = true, inert = false,
 }) {
   if (presentation === 'docked') {
     return (
@@ -289,6 +310,7 @@ export default function GuidePanel({
         hash={hash}
         nonce={nonce}
         focusKey={focusKey}
+        note={note}
         tracked={tracked}
         onTrack={onTrack}
         onClose={onClose}
@@ -305,6 +327,7 @@ export default function GuidePanel({
         hash={hash}
         nonce={nonce}
         focusKey={focusKey}
+        note={note}
         tracked={tracked}
         onTrack={onTrack}
         onClose={onClose}
@@ -313,6 +336,7 @@ export default function GuidePanel({
     );
   }
   const { title } = headerState(page, hash, tracked);
+  const shownNote = visibleNote(note, page, tracked);
   return (
     <BottomSheet
       open
@@ -323,7 +347,13 @@ export default function GuidePanel({
       flush
       label={GUIDE_LABEL}
       restoreFallback={returnFocus ?? null}
-      header={<h2 className="wf-guide-title" data-testid="guide-title">{title}</h2>}
+      describedBy={shownNote ? GUIDE_NOTE_ID : undefined}
+      header={(
+        <>
+          <h2 className="wf-guide-title" data-testid="guide-title">{title}</h2>
+          {shownNote && <p id={GUIDE_NOTE_ID} className="wf-guide-note" data-testid="guide-note">{shownNote}</p>}
+        </>
+      )}
     >
       <GuideFrame page={page} hash={hash} nonce={nonce} onTrack={onTrack} />
     </BottomSheet>
@@ -336,6 +366,7 @@ GuidePanel.propTypes = {
   hash: PropTypes.string,
   nonce: PropTypes.number.isRequired,
   focusKey: PropTypes.number,
+  note: PropTypes.string,
   tracked: PropTypes.shape({ page: PropTypes.string, hash: PropTypes.string }),
   onTrack: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,

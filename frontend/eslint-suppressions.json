@@ -1,0 +1,1472 @@
+{
+  "src/App.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/api/authApi.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/api/axiosClient.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/api/runProgressApi.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/components/AreaSheet.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/AreasSection.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/AuroraForecastModal.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/AuroraSimulateModal.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/BottomSheet.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/ChangePasswordPage.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/DispositionBreakdown.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/FurtherAhead.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/HealthIndicator.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/HotTopicSimulation.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/InfoTip.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/LocationFourDaySheet.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/LocationManagementView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/LoginPage.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/ManageView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/MapHeatLayer.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/MapScreen.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/MapView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/MastheadMenu.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/MastheadTickLine.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/ModelSelectionView.jsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/NlcSightingBanner.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/PlanSearch.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/RegionManagementView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/RegisterPage.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/RewindView.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/RunProgressPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/SchedulerView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/ScoreBar.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/SolarScheduleControls.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/SubRegionPolicyCard.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/TideManagementView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/TravelDaysView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/UserManagementView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/UserSettingsModal.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/WaitlistManagementView.jsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/WarningWhere.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WarningsAdminPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowComingUpEntry.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/WindowComingUpWarning.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/WindowFirstHeatStrip.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowFirstLensBar.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowFirstMapPane.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/WindowFirstShell.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/WindowGlanceLanes.jsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowSpotCard.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowSpotSheet.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/WindowWarningsBody.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/YourPlacesRow.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/ask/AskConversation.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/ask/AskDock.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/ask/AskField.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/ask/AskInputRow.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/ask/AskPlanThis.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/auth/ForgotPasswordPage.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/auth/PasswordInput.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/auth/PostcodeCapture.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/auth/ResetPasswordPage.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/data/DataGrid.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/data/DataSplitLayout.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/data/TideRangeBar.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/locations/DrivePointField.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/locations/LocationAddForm.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/locations/LocationEditForm.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/locations/LocationListPane.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/locations/LocationPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/AskCameraController.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/FiltersPopover.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapCallout.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapLegendPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapPeekAsk.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapPeekSheet.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/map/MapPlaceBody.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapPlacePanel.jsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapRegionPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapTideStrip.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/map/MapTopicChips.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapTopicStrip.jsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/map/MapWarningChips.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/map/MapWindowPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/OutcomeRatingBlock.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/RegionsJump.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/map/TideFitBlock.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/map/TideWave.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/map/WindowControl.jsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/regions/RegionForm.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/regions/RegionListPane.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/regions/RegionPanel.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/CyclePanel.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/runs/JobRunPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/RunsView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/runs/StartRunPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/cost/CostChangeTable.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/cost/DailySpendChart.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/runs/day/DayCalendar.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/day/DayDateBar.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/day/DayRunList.jsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/runs/day/DayStrip.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/day/DaySummary.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/runs/day/ExternalCallsTable.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/day/RunsDayView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/timing/DurationHistogram.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/timing/ReadyByCard.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/timing/RunsTimingView.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/runs/timing/SlowerScatter.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/runs/timing/SunsetPlanner.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/AllJobsTab.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/CronTimesEditor.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/JobPanelSections.jsx": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/components/scheduler/JobSchedule.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/SchedulerJobPanel.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/SunOffsetField.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/day/DayArrows.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/day/DayJobsTab.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/day/DayMarks.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/scheduler/day/DayPicture.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/shared/CloseButton.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/shared/FavouriteToggle.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/shared/ProUpsell.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/skyeval/AccuracyChart.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/skyeval/FixturesTab.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/skyeval/LaneCards.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/skyeval/RunCheckPanel.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/skyeval/SkyEvalView.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/skyeval/VersionCompare.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/subregions/ComingUpOutsideDoor.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/subregions/SubRegionPicker.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/components/subregions/SubRegionSettingsSection.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/components/tides/TideStatsPanel.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/traveldays/TravelDaysCalendar.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/traveldays/TravelDaysListPane.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/traveldays/TravelRangePanel.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/users/UserAddPanel.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/users/UserChangePicks.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/users/UserEditAccount.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/users/UserListPane.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/users/UserReaderPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/context/AskContext.jsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/context/AuthContext.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/context/FavouritesContext.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/context/GuideContext.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/context/WindowFirstBriefingContext.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/hooks/useFitToFrame.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/hooks/useHeatCanvas.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/hooks/useLocationAdd.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/hooks/useLocationEditor.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/hooks/useOutcomeRatings.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 2
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/hooks/usePlaceBodyState.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/hooks/useReaderSettings.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/hooks/useRunDay.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/hooks/useSchedulerDay.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/hooks/useSlotRatings.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/test/AskMapLinkage.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/AskPeekChain.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/AskWarningsStates.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/LocationFourDaySheet.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/MapCallout.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/MapViewAsk.test.jsx": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/WindowFirstBriefingContext.test.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/controlsStandard.scan.js": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "src/test/e2e/smoke/deploy-smoke-stub.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/e2e/smoke/map-phone-overflow.spec.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/formFieldFocusRules.test.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/test/hourlyComfort.test.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/mapPeek.test.js": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "src/test/runProgressFixtures.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/test/travelDays.test.js": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "src/utils/askConversation.js": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/utils/askModel.js": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/utils/bigSeas.js": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/utils/bigSeasChips.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/comingUpFeed.js": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/createEventSource.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/utils/forecastDetailFacts.js": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/utils/fourDayTiles.js": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/utils/heatField.js": {
+    "max-params": {
+      "count": 4
+    }
+  },
+  "src/utils/heatSpots.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/hourlyComfort.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/jobRunPanel.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/labelPlacement.js": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/locationEdit.js": {
+    "complexity": {
+      "count": 5
+    }
+  },
+  "src/utils/locationSheet.js": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/mapCallout.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/mapCalloutPhone.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/mapDoor.js": {
+    "complexity": {
+      "count": 4
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/utils/mapDrilldown.js": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "src/utils/mapLabels.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/mapMotion.js": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/utils/mapRoute.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/mapScopedTime.js": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/utils/mapStandDown.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/mapThinSample.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/mapTideFit.js": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/mapTopics.js": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/utils/mapVerdict.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/pickGeography.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/planConflicts.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/utils/planOrigin.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/planSearch.js": {
+    "complexity": {
+      "count": 5
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/utils/regionGloss.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/regionsJump.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/runsQuery.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/schedulerDayOverlays.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/skyCondition.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/travelDays.js": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/warnings.js": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/utils/windowFirstCards.js": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/utils/windowFirstSpots.js": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/utils/windowFirstStrip.js": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  }
+}

@@ -55,6 +55,14 @@ To get today's figures, run `measured-costs.sql`, or open Operations → Run Con
 
 Read these before re-proposing any of them.
 
+- **Low-cloud model disagreement as a false-clear warning ("two of ICON-EU, ARPEGE and GFS see a low deck").
+  CLOSED 2026-12-04, INCONCLUSIVE** (`low-cloud-disagreement-plan.md` §3, "Phase 1 result"). The replay matched
+  production on 68.3% of units (the bar is 70%), and with every minimum count met, two criteria failed outright:
+  precision 45% (lower bound 30%, needs 50%) and "it matters" (decks under a ≥ 4★ forecast, lower bound 4.0%,
+  needs 5%). The signal separates (+41 pp) but is too noisy to demote a rating. No Claude spend; Open-Meteo calls
+  from the owner's Mac only. Not to be re-cut: any follow-up (non-frontal regime, horizon agreement, ARPEGE alone)
+  needs its own pre-registered plan on new data.
+
 - **Far-shut canvas rule (demote a clear horizon under a canvas when the 226 km corridor is shut). CLOSED
   2026-11-28 before drafting** (`far-shut-canvas-plan.md`). Its one trigger, 19 Nov at Copt Hill (4★, owner
   1★), failed the plan's own first check: ERA5 had 100% low cloud overhead and 73–82% at the 113 km horizon,
@@ -206,7 +214,7 @@ No new model calls and no change to which slots are scored; two inputs carry up 
   grow with the window count. This adds to the open Ready-precompute item above (the evening refresh's
   Ask precompute); re-measure with `measured-costs.sql` after the release.
 
-## Built: triage headroom (2026-11-15, run on production; P1 built, re-measure pending)
+## Built: triage headroom (2026-11-15, run on production; P1 built, re-measured 2026-11-30)
 
 The owner's question (14 Nov: £2.30 for a day where one window of six was worth a look): why pay Claude to
 say "poor"? Stood-down and unscored windows already cost nothing. The free weather triage
@@ -245,6 +253,26 @@ requests, $7.89, 9 at 4★+, 1,430 at 3★. **Net saving ~$9/30 days**, hiding 8
 unless the horizon is a thin strip (`DirectionalCloudData.isThinStrip`, the one shared definition), keeps 80% at
 T+2 and beyond, and a retried slot that triages is no longer submitted. **Re-measure** with `triage-headroom.sql`
 after 14 days: T+0/1 requests in the 61–80% band should be about the thin-strip count only.
+
+**Re-measured (2026-11-30, production).** T+0/1 rows with sun-side low cloud 61–80%, by week of `forecast_run_at`:
+
+| Week | Rated | Triaged |
+|---|---|---|
+| 19 Oct – 9 Nov (before P1) | 958–2,478 | 41–340 |
+| 16 Nov | 316 | 861 |
+| 23 Nov | 276 | 693 |
+
+P1 works: rated requests in the band fell by about three quarters, and the ones still rated (27–28% of the band)
+match the thin-strip exemption (35% estimated before the build; the share moves with the weather).
+
+**Over 50%: passed the rule, declined by the owner (2026-11-30).** `triage-headroom.sql` (45 days to 30 Nov):
+the 51–60% band adds 4,875 skippable requests, about $8/30 days gross (~$5 net of thin strips), with 13 last-look
+4★+ ratings hidden (0.27%, under the 1% bar). But **1,594 (about a third) were 3★**, and the rule never counted
+3★ as harm. Example, 30 Nov sunrise: the 04:40 T+0 run read 59–66% sun-side low cloud, rated Copt Hill and
+Cullercoats 2★ and stood the Angel and Penshaw down (62 and 66%); the owner saw a brief 3★ from Durham, and the
+T+1 run had said 3★. At 50% all four would have been stood down. Sunsets in the band had no 4★+ at all (0 of
+1,802), so a sunset-only 50% line is the one variant worth re-proposing, with its own pre-registered check that
+counts 3★ as harm.
 
 ## Cost per call and shared cells (2026-11-15, production, 30 days)
 

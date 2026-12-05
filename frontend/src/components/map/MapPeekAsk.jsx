@@ -247,7 +247,7 @@ export default function MapPeekAsk({
    * Where focus goes when the section is gone (S1), by DESTINATION: the minimised line's door when the answer
    * is what remains (the Ask button is not mounted then), the Ask button when the four buttons are (the
    * Other windows button when Ask is unreachable and so disabled, which cannot take focus — the same fallback
-   * as {@code MapView}'s {@code askEntryFocusRef}; the Layers button when no Windows ref was given).
+   * as {@code MapPhonePeek}'s {@code useAskEntryFocusRef}; the Layers button when no Windows ref was given).
    */
   const handOnTarget = () => {
     if (mode === 'minimised') return doorRef.current;

@@ -94,14 +94,29 @@ describe('buildHeatStripCards — a window that has a card', () => {
     expect(build([{ date: TODAY, targetType: 'SUNSET' }], [card({ allBadges })])[0].badges).toBe(allBadges);
   });
 
-  it('carries the scoped thin count only on a scoped verdict, and null when the card gives none', () => {
+  it('carries the scope only on a scoped verdict', () => {
     const events = [{ date: TODAY, targetType: 'SUNSET' }];
-    const scoped = build(events, [card({ verdictScope: { kind: 'reach' }, scopedThinCount: 3 })])[0];
-    expect(scoped.scopedThinCount).toBe(3);
+    const scoped = build(events, [card({ verdictScope: { kind: 'reach' } })])[0];
     expect(scoped.verdictScope).toEqual({ kind: 'reach' });
-    const scopedNoCount = build(events, [card({ verdictScope: { kind: 'reach' } })])[0];
-    expect(scopedNoCount.scopedThinCount).toBeNull();
-    const unscoped = build(events, [card({ scopedThinCount: 3 })])[0];
-    expect('scopedThinCount' in unscoped).toBe(false);
+    expect('verdictScope' in build(events, [card()])[0]).toBe(false);
+  });
+});
+
+describe('buildHeatStripCards — the warning overlay ids a card may not carry', () => {
+  it('folds a card with no warning or place ids as two empty lists, never undefined', () => {
+    const [thumb] = build([{ date: TODAY, targetType: 'SUNSET' }], [card()]);
+
+    expect(thumb.warningIds).toEqual([]);
+    expect(thumb.placeIds).toEqual([]);
+  });
+
+  it('carries the ids the card does name through untouched', () => {
+    const [thumb] = build(
+      [{ date: TODAY, targetType: 'SUNSET' }],
+      [card({ warningIds: ['w1'], placeIds: [7, 9] })],
+    );
+
+    expect(thumb.warningIds).toEqual(['w1']);
+    expect(thumb.placeIds).toEqual([7, 9]);
   });
 });
