@@ -360,7 +360,7 @@ class TideRunBuilderStepsTest {
     }
 
     @Test
-    @DisplayName("build is the days of buildWithEventWaters, labelled KING RUN for a king run")
+    @DisplayName("build returns exactly the days of buildWithEventWaters, with a KING RUN row spelled out")
     void build_kingRun_isLabelledAndMatchesBuildWithEventWaters() {
         stubWindow(List.of(1L), JAN_27.atStartOfDay(), JAN_28.atStartOfDay(), List.of(
                 low(1L, JAN_27.atTime(4, 30), "1.0"), high(1L, JAN_27.atTime(8, 40), "4.0"),
@@ -368,9 +368,16 @@ class TideRunBuilderStepsTest {
         stubWinterSun(JAN_27);
 
         Map<LocalDate, TideRunDay> days = builder.build(List.of(JAN_27), List.of(whitby), true);
+        Map<LocalDate, TideRunDay> viaEventWaters = builder
+                .buildWithEventWaters(List.of(JAN_27), List.of(whitby), true).days();
 
-        assertThat(days).containsOnlyKeys(JAN_27);
-        assertThat(days.get(JAN_27).runLabel()).isEqualTo("KING RUN");
-        assertThat(days.get(JAN_27).peak()).isFalse();
+        assertThat(days).isEqualTo(viaEventWaters);
+        assertThat(days.get(JAN_27)).isEqualTo(new TideRunDay(
+                "KING RUN", 1, 1, "TUE 27", "Whitby", "3.0 m", null, null, "08:10", "16:30", null,
+                List.of(new TideRunDay.Extreme("L", "04:30"), new TideRunDay.Extreme("H", "08:40"),
+                        new TideRunDay.Extreme("L", "17:50")),
+                "HW 08:40 · 30m after sunrise", true, "sunrise",
+                new TideRunDay.RosterAlignment(1, 0, 1), false,
+                "causeways & foreshore submerged — shoot reflections"));
     }
 }

@@ -120,12 +120,10 @@ class TideRunDayAssemblerTest {
 
         TideRunDay row = assembler.assemble(frame, DATE, day, geo, 1, null);
 
-        assertThat(row.verdict()).isEqualTo("LW midday · 3h30 after sunrise");
-        assertThat(row.aligned()).isFalse();
-        assertThat(row.alignedEvent()).isNull();
-        assertThat(row.phrase()).isNull();
-        assertThat(row.peak()).isFalse();
-        assertThat(row.seas()).isEqualTo("2.0 m · moderate");
+        assertThat(row).isEqualTo(new TideRunDay(
+                "SPRING RUN", 1, 2, "TUE 27", "Whitby", "4.5 m", null, null, "08:10", "16:30",
+                "2.0 m · moderate", List.of(new TideRunDay.Extreme("L", "11:40")),
+                "LW midday · 3h30 after sunrise", false, null, null, false, null));
     }
 
     // ── assemble: peak ────────────────────────────────────────────────────────

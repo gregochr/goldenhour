@@ -129,4 +129,18 @@ class TideRosterAlignmentTest {
                 Map.entry(DAY_1, new RosterAlignment(1, 0, 1)),
                 Map.entry(DAY_2, new RosterAlignment(0, 0, 1)));
     }
+
+    @Test
+    @DisplayName("tally counts a water exactly equidistant from sunrise and sunset as sunrise")
+    void tally_equidistantWater_countsAsSunrise() {
+        LocationEntity loc = location(1L, 54.5, -1.0);
+        // Sunrise 10:00 and sunset 11:00 (a contrived 60-minute day): the 10:30 high is 30 minutes
+        // from each, inside the window, and the tie goes to sunrise.
+        stubSolar(loc, DAY_1, 10, 0, 11, 0);
+
+        Map<LocalDate, RosterAlignment> tally = roster.tally(List.of(loc),
+                Map.of(1L, pair(1L, DAY_1, 10, 30, 22, 0)), List.of(DAY_1));
+
+        assertThat(tally).containsExactly(Map.entry(DAY_1, new RosterAlignment(1, 0, 1)));
+    }
 }
