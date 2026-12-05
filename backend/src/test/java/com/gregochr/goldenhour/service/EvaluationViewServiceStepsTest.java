@@ -6,8 +6,10 @@ import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.entity.TriageDetails;
 import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.LocationEvaluationView;
+import com.gregochr.goldenhour.model.TriageReason;
 import com.gregochr.goldenhour.repository.CachedEvaluationRepository;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.repository.ForecastRunDispositionRepository;
@@ -31,6 +33,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -279,7 +282,8 @@ class EvaluationViewServiceStepsTest {
         Map<String, EvaluationViewService.LatestDisposition> latest = EvaluationViewService.latestBySlot(
                 rows, Map.of("a", DispositionCategory.FORCE_EVALUATED), Set.of(5L));
 
-        assertThat(latest.get("a").cycleEnded()).isFalse();
+        assertThat(latest.get("a")).isEqualTo(
+                new EvaluationViewService.LatestDisposition(DispositionCategory.FORCE_EVALUATED, false, false));
     }
 
     @Test
@@ -295,7 +299,8 @@ class EvaluationViewServiceStepsTest {
         Map<String, EvaluationViewService.LatestDisposition> latest = EvaluationViewService.latestBySlot(
                 rows, Map.of("a", DispositionCategory.EVALUATED), Set.of(5L));
 
-        assertThat(latest.get("a").cycleEnded()).isFalse();
+        assertThat(latest.get("a")).isEqualTo(
+                new EvaluationViewService.LatestDisposition(DispositionCategory.EVALUATED, false, false));
     }
 
     @Test
@@ -354,7 +359,7 @@ class EvaluationViewServiceStepsTest {
 
         assertThat(triage.triagedByKey()).isEmpty();
         assertThat(triage.latestBySlot()).isEmpty();
-        verify(pipelineRunRepository, never()).endedDispositionJobRunIds(Set.of(7L));
+        verifyNoInteractions(pipelineRunRepository);
     }
 
     @Test
@@ -614,7 +619,61 @@ class EvaluationViewServiceStepsTest {
         assertThat(view.locationName()).isEqualTo("Bamburgh");
         assertThat(view.regionId()).isEqualTo(10L);
         assertThat(view.regionName()).isEqualTo("North");
+        assertThat(view.date()).isEqualTo(DATE);
+        assertThat(view.targetType()).isEqualTo(TargetType.SUNSET);
         assertThat(view.source()).isEqualTo(LocationEvaluationView.Source.FORECAST_EVALUATION_SCORED);
         assertThat(view.rating()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("forLocation: a winning cached result carries every slot field in its own place")
+    void forLocation_cachedViewCarriesEverySlotField() {
+        bamburgh.setId(41L);
+        region.setId(77L);
+        when(locationService.findAllEnabled()).thenReturn(List.of(bamburgh));
+        when(briefingEvaluationService.getCachedScores("North", NEXT, TargetType.SUNSET))
+                .thenReturn(Map.of("Bamburgh",
+                        new BriefingEvaluationResult("Bamburgh", 4, 70, 60, "Good", null, null)));
+        when(briefingEvaluationService.getCachedEvaluatedAt("North", NEXT, TargetType.SUNSET))
+                .thenReturn(java.util.Optional.of(AT));
+
+        LocationEvaluationView view = service.forLocation(41L, NEXT, TargetType.SUNSET);
+
+        assertThat(view.source()).isEqualTo(LocationEvaluationView.Source.CACHED_EVALUATION);
+        assertThat(view.locationId()).isEqualTo(41L);
+        assertThat(view.locationName()).isEqualTo("Bamburgh");
+        assertThat(view.regionId()).isEqualTo(77L);
+        assertThat(view.regionName()).isEqualTo("North");
+        assertThat(view.date()).isEqualTo(NEXT);
+        assertThat(view.targetType()).isEqualTo(TargetType.SUNSET);
+    }
+
+    @Test
+    @DisplayName("forLocation: a triaged forecast row carries every slot field in its own place")
+    void forLocation_triageViewCarriesEverySlotField() {
+        bamburgh.setId(41L);
+        region.setId(77L);
+        when(locationService.findAllEnabled()).thenReturn(List.of(bamburgh));
+        when(briefingEvaluationService.getCachedScores("North", NEXT, TargetType.SUNRISE))
+                .thenReturn(Map.of());
+        ForecastEvaluationEntity triaged = ForecastEvaluationEntity.builder()
+                .location(bamburgh).targetDate(NEXT).targetType(TargetType.SUNRISE)
+                .forecastRunAt(LocalDateTime.of(2026, 4, 22, 8, 0))
+                .triage(new TriageDetails(TriageReason.HIGH_CLOUD, "cloudy"))
+                .build();
+        when(forecastEvaluationRepository
+                .findTopByLocationIdAndTargetDateAndTargetTypeOrderByForecastRunAtDesc(
+                        41L, NEXT, TargetType.SUNRISE, org.springframework.data.domain.PageRequest.of(0, 1)))
+                .thenReturn(List.of(triaged));
+
+        LocationEvaluationView view = service.forLocation(41L, NEXT, TargetType.SUNRISE);
+
+        assertThat(view.source()).isEqualTo(LocationEvaluationView.Source.FORECAST_EVALUATION_TRIAGE);
+        assertThat(view.locationId()).isEqualTo(41L);
+        assertThat(view.locationName()).isEqualTo("Bamburgh");
+        assertThat(view.regionId()).isEqualTo(77L);
+        assertThat(view.regionName()).isEqualTo("North");
+        assertThat(view.date()).isEqualTo(NEXT);
+        assertThat(view.targetType()).isEqualTo(TargetType.SUNRISE);
     }
 }
