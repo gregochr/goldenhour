@@ -206,9 +206,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/ImoCalendarRefreshService.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 2
+    "ClassFanOutComplexity": 1
   },
   "com/gregochr/goldenhour/service/JobRunService.java": {
     "FileLength": 1
@@ -340,12 +338,6 @@
   },
   "com/gregochr/goldenhour/service/TideWording.java": {
     "ParameterNumber": 1
-  },
-  "com/gregochr/goldenhour/service/TopicDailyLogJob.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/UserFavouritesService.java": {
     "FileLength": 1
