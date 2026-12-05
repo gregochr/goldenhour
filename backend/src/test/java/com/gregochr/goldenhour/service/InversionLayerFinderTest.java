@@ -176,6 +176,14 @@ class InversionLayerFinderTest {
             assertThat(up.strength()).isEqualTo(2.0);
             assertThat(upper.strength()).isEqualTo(2.1);
         }
+
+        @Test
+        @DisplayName("a difference of exactly 0.25 degC rounds half up to 0.3")
+        void exactHalfRoundsUp() {
+            Layer layer = InversionLayerFinder.segment(any, List.of(pt(100, 5.0), pt(450, 5.25)), 0, 1);
+
+            assertThat(layer.strength()).isEqualTo(0.3);
+        }
     }
 
     @Nested
@@ -217,6 +225,26 @@ class InversionLayerFinderTest {
         @DisplayName("a rise of exactly 0.3 degC is a surface-based layer")
         void riseAtTheMinimum() {
             Layer layer = InversionLayerFinder.walk(hour(7, 5.0, 5.3, null, null, null, null), H0);
+
+            assertThat(layer.regime()).isEqualTo(InversionRegime.SURFACE_BASED);
+            assertThat(layer.strength()).isEqualTo(0.3);
+        }
+
+        @Test
+        @DisplayName("an equal step is not a rise: floor 5, levels 5, 5, 7 puts the base at the 680 m level")
+        void equalStepIsNotARise() {
+            Layer layer = InversionLayerFinder.walk(hour(7, 5.0, 5.0, 5.0, 7.0, null, null), H0);
+
+            assertThat(layer.regime()).isEqualTo(InversionRegime.ELEVATED);
+            assertThat(layer.base()).isEqualTo(pt(680, 5.0));
+            assertThat(layer.top()).isEqualTo(pt(900, 7.0));
+            assertThat(layer.strength()).isEqualTo(2.0);
+        }
+
+        @Test
+        @DisplayName("a rise of exactly 0.25 degC counts as a layer of 0.3 (half up, not half even)")
+        void quarterDegreeRiseIsALayer() {
+            Layer layer = InversionLayerFinder.walk(hour(7, 5.0, 5.25, null, null, null, null), H0);
 
             assertThat(layer.regime()).isEqualTo(InversionRegime.SURFACE_BASED);
             assertThat(layer.strength()).isEqualTo(0.3);
