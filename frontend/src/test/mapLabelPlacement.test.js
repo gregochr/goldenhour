@@ -331,6 +331,14 @@ describe('measureFrame', () => {
   });
 });
 
+describe('chipMeasurer, with a rated badge and no node', () => {
+  it('gives back null, not a badge-grown nothing', () => {
+    const measured = chipMeasurer(store());
+    expect(measured(chip('Gone', 5, 6, { myRating: 4 }))).toBeNull();
+    expect(measured(chip('Gone', 5, 6))).toBeNull();
+  });
+});
+
 describe('fallbackChipsFor', () => {
   const measured = (c) => ({ key: `chip:${c.spot.name}`, x: c.x, y: c.y });
 
@@ -578,6 +586,21 @@ describe('placeLabelFrame', () => {
     expect(placed.get('region:R')).toEqual({
       x: 370, y: 214, w: 60, h: 20,
     });
+  });
+
+  it('puts a fallback chip first when nothing is selected, even ahead of a place named null', () => {
+    const frame = emptyFrame({
+      bigSeasItems: [{
+        key: 'bs:9', locationId: 9, name: 'F', x: 400, y: 250,
+      }],
+      fallbackChips: [chip('F', 100, 50)],
+      chips: [chip('null', 300, 50)],
+    });
+    const refs = emptyRefs({
+      chipRefs: store([['F', node(60, 20)], ['null', node(60, 20)]]),
+    });
+    const { placed } = run(frame, refs);
+    expect([...placed.keys()]).toEqual(['chip:F', 'chip:null']);
   });
 
   it('gives a big-seas chip the spot before an ordinary chip', () => {

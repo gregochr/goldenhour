@@ -116,6 +116,15 @@ describe('ringRadii', () => {
     expect(ringRadii(true, 150, 100, () => 2).map((t) => t.mi)).toEqual([25, 50]);
   });
 
+  it('keeps a ring of exactly 18px and one exactly 1.15 of the larger side, and drops what is past either', () => {
+    // 25 mi = 40.2336 km: 18 / 40.2336 px per km makes the first ring exactly 18px; 161 / 40.2336 makes it exactly
+    // 161px, which is 1.15 of a 140px side. The 50 mi ring is twice either figure.
+    expect(ringRadii(true, 800, 500, () => 18 / 40.2336).map((t) => [t.mi, t.r])).toEqual([[25, 18], [50, 36]]);
+    expect(ringRadii(true, 140, 100, () => 161 / 40.2336)).toEqual([
+      { mi: 25, km: 40.2336, minutes: 45, r: 161 },
+    ]);
+  });
+
   it('drops a ring smaller than the 18px floor, which is not drawn on the canvas either', () => {
     expect(ringRadii(true, 800, 500, () => 0.2)).toEqual([]);
     expect(ringRadii(true, 800, 500, () => 0.25).map((t) => t.mi)).toEqual([50]);
@@ -322,6 +331,26 @@ describe('buildLabelFrame', () => {
       };
       const stoodPlaces = [{ ...stoodAt(1), key: '#7' }, stoodAt(2)];
       const frame = buildLabelFrame({ ...at12, bigSeasChips: [seas], stoodPlaces });
+      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood2']);
+    });
+
+    it('counts only the in-view ordinary chips against the budget', () => {
+      // 45 rated places, all out of view (above lat 51): none spends the budget, so every stood place in view fits.
+      const far = Array.from({ length: 45 }, (_, i) => spot(`Far${i}`, { rid: `F${i}`, lat: 60 }));
+      const getBounds = () => ({ contains: ([lat]) => lat < 51 });
+      const frame = buildLabelFrame({
+        ...at12, spots: far, getBounds, stoodPlaces: many(5),
+      });
+      expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood0', '@Stood1', '@Stood2', '@Stood3', '@Stood4']);
+    });
+
+    it('leaves out a place that is only a fallback chip', () => {
+      const seas = {
+        key: 'bs:9', locationId: 9, name: 'A', label: 'A pier', lat: 53, lng: -2, heightM: 4, ringed: false,
+      };
+      const stoodPlaces = [{ ...stoodAt(1), key: '@A', name: 'A' }, stoodAt(2)];
+      const frame = buildLabelFrame({ ...at12, bigSeasChips: [seas], stoodPlaces });
+      expect(frame.fallbackChips.map((c) => c.spot.name)).toEqual(['A']);
       expect(frame.stood.map((s) => s.place.key)).toEqual(['@Stood2']);
     });
 
@@ -648,8 +677,26 @@ describe('isBookmarked', () => {
     expect(isBookmarked(favourites('loading'), { id: 7 })).toBe(false);
   });
 
+  it('never asks the favourites about a place with no id', () => {
+    const everything = { status: 'ready', isPlaceStarred: () => true };
+    expect(isBookmarked(everything, { id: null })).toBe(false);
+    expect(isBookmarked(everything, {})).toBe(false);
+  });
+
   it('takes an id of 0 as an id', () => {
     expect(isBookmarked({ status: 'ready', isPlaceStarred: (id) => id === 0 }, { id: 0 })).toBe(true);
+  });
+});
+
+describe('labelProps, on a fresh load of the module', () => {
+  it('defaults the stood-down regions and places to empty lists', async () => {
+    vi.resetModules();
+    const fresh = await import('../utils/mapLabelLayout.js');
+    const got = fresh.labelProps({ spots: [] });
+    expect(got.standRegions).toHaveLength(0);
+    expect(got.stoodPlaces).toHaveLength(0);
+    expect(Array.isArray(got.standRegions)).toBe(true);
+    expect(Object.isFrozen(got.stoodPlaces)).toBe(true);
   });
 });
 
