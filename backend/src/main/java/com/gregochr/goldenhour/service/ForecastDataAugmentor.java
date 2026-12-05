@@ -213,46 +213,61 @@ public class ForecastDataAugmentor {
     }
 
     /**
+     * The slot a tide is derived for.
+     *
+     * @param locationId the location primary key used for DB tide lookup, or {@code null} if inland
+     * @param eventTime  UTC time of the solar event
+     * @param lat        observer latitude for golden/blue window calculation
+     * @param lon        observer longitude for golden/blue window calculation
+     * @param targetType SUNRISE or SUNSET, used for golden/blue window calculation
+     */
+    public record TideSlot(Long locationId, LocalDateTime eventTime, double lat, double lon,
+            TargetType targetType) {
+    }
+
+    /**
+     * An observer position with the sun's bearing and the UTC time of the solar event.
+     *
+     * @param lat          observer latitude
+     * @param lon          observer longitude
+     * @param solarAzimuth compass bearing of the sun
+     * @param eventTime    UTC time of the solar event
+     */
+    public record SolarPoint(double lat, double lon, int solarAzimuth, LocalDateTime eventTime) {
+    }
+
+    /**
      * Returns a copy of {@code base} augmented with tide fields for coastal locations.
      *
      * <p>If the location is not coastal (empty tide types), the tide fields in the
      * returned record are {@code null} and the original data is otherwise unchanged.
      *
-     * @param base       atmospheric data without tide fields
-     * @param locationId the location primary key used for DB tide lookup, or {@code null} if inland
-     * @param eventTime  UTC time of the solar event
-     * @param tideTypes  tide preferences for this location (empty if inland)
-     * @param lat        observer latitude for golden/blue window calculation
-     * @param lon        observer longitude for golden/blue window calculation
-     * @param targetType SUNRISE or SUNSET, used for golden/blue window calculation
+     * @param base      atmospheric data without tide fields
+     * @param slot      the slot the tide is derived for (location id, event time, observer
+     *                  position, SUNRISE or SUNSET)
+     * @param tideTypes tide preferences for this location (empty if inland)
      * @return a new {@link AtmosphericData} with tide fields populated where applicable
      */
-    public AtmosphericData augmentWithTideData(AtmosphericData base, Long locationId,
-            LocalDateTime eventTime, Set<TideType> tideTypes,
-            double lat, double lon, TargetType targetType) {
-        return augmentWithTideData(base, locationId, eventTime, tideTypes, lat, lon, targetType,
-                null);
+    public AtmosphericData augmentWithTideData(AtmosphericData base, TideSlot slot,
+            Set<TideType> tideTypes) {
+        return augmentWithTideData(base, slot, tideTypes, null);
     }
 
     /**
-     * As {@link #augmentWithTideData(AtmosphericData, Long, LocalDateTime, Set, double, double,
-     * TargetType)}, reading the stored extremes from a collection-scoped snapshot when one is
-     * given. Derives the identical tide facts; only the number of queries differs.
+     * As {@link #augmentWithTideData(AtmosphericData, TideSlot, Set)}, reading the stored extremes
+     * from a collection-scoped snapshot when one is given. Derives the identical tide facts; only
+     * the number of queries differs.
      *
-     * @param base       atmospheric data without tide fields
-     * @param locationId the location primary key, or {@code null} if inland
-     * @param eventTime  UTC time of the solar event
-     * @param tideTypes  tide preferences for this location (empty if inland)
-     * @param lat        observer latitude
-     * @param lon        observer longitude
-     * @param targetType SUNRISE or SUNSET
-     * @param snapshot   the collection's tide snapshot, or {@code null} to query per call
+     * @param base      atmospheric data without tide fields
+     * @param slot      the slot the tide is derived for
+     * @param tideTypes tide preferences for this location (empty if inland)
+     * @param snapshot  the collection's tide snapshot, or {@code null} to query per call
      * @return a new {@link AtmosphericData} with tide fields populated where applicable
      */
-    public AtmosphericData augmentWithTideData(AtmosphericData base, Long locationId,
-            LocalDateTime eventTime, Set<TideType> tideTypes,
-            double lat, double lon, TargetType targetType, TideExtremeSnapshot snapshot) {
-        return buildTideSnapshot(locationId, eventTime, tideTypes, lat, lon, targetType, snapshot)
+    public AtmosphericData augmentWithTideData(AtmosphericData base, TideSlot slot,
+            Set<TideType> tideTypes, TideExtremeSnapshot snapshot) {
+        return buildTideSnapshot(slot.locationId(), slot.eventTime(), tideTypes, slot.lat(),
+                slot.lon(), slot.targetType(), snapshot)
                 .map(base::withTide)
                 .orElse(base);
     }
@@ -367,40 +382,35 @@ public class ForecastDataAugmentor {
      * temporal trend and upwind spatial sample. Falls back to the original data if the fetch fails.
      *
      * @param base           atmospheric data to augment
-     * @param lat            observer latitude
-     * @param lon            observer longitude
-     * @param solarAzimuth   compass bearing of the sun
-     * @param eventTime      UTC time of the solar event
+     * @param point          the observer position, sun bearing and UTC solar event time
      * @param currentTime    current UTC time
      * @param jobRun         the parent job run for metrics tracking, or {@code null}
      * @return a new {@link AtmosphericData} with cloud approach data populated where available
      */
-    public AtmosphericData augmentWithCloudApproach(AtmosphericData base, double lat,
-            double lon, int solarAzimuth, LocalDateTime eventTime, LocalDateTime currentTime,
-            JobRunEntity jobRun) {
-        return augmentWithCloudApproach(base, lat, lon, solarAzimuth, eventTime,
-                currentTime, jobRun, null);
+    public AtmosphericData augmentWithCloudApproach(AtmosphericData base, SolarPoint point,
+            LocalDateTime currentTime, JobRunEntity jobRun) {
+        return augmentWithCloudApproach(base, point, currentTime, jobRun, null);
     }
 
     /**
      * Cache-aware overload that reads from a pre-fetched {@link CloudPointCache} if available.
      *
      * @param base           atmospheric data to augment
-     * @param lat            observer latitude
-     * @param lon            observer longitude
-     * @param solarAzimuth   compass bearing of the sun
-     * @param eventTime      UTC time of the solar event
+     * @param point          the observer position, sun bearing and UTC solar event time
      * @param currentTime    current UTC time
      * @param jobRun         the parent job run for metrics tracking, or {@code null}
      * @param cloudCache     pre-fetched cloud cache, or {@code null} to fetch per-evaluation
      * @return a new {@link AtmosphericData} with cloud approach data populated where available
      */
-    public AtmosphericData augmentWithCloudApproach(AtmosphericData base, double lat,
-            double lon, int solarAzimuth, LocalDateTime eventTime, LocalDateTime currentTime,
-            JobRunEntity jobRun, CloudPointCache cloudCache) {
+    public AtmosphericData augmentWithCloudApproach(AtmosphericData base, SolarPoint point,
+            LocalDateTime currentTime, JobRunEntity jobRun, CloudPointCache cloudCache) {
         if (base.weather() == null) {
             return base;
         }
+        double lat = point.lat();
+        double lon = point.lon();
+        int solarAzimuth = point.solarAzimuth();
+        LocalDateTime eventTime = point.eventTime();
         CloudApproachData approach;
         if (cloudCache != null && cloudCache.size() > 0) {
             approach = openMeteoService.fetchCloudApproachDataFromCache(

@@ -216,8 +216,7 @@
     "ClassFanOutComplexity": 1,
     "CyclomaticComplexity": 1,
     "FileLength": 1,
-    "NPathComplexity": 1,
-    "ParameterNumber": 2
+    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/ForecastService.java": {
     "ClassFanOutComplexity": 1,
@@ -591,11 +590,7 @@
   },
   "com/gregochr/goldenhour/service/evaluation/ForecastResultHandler.java": {
     "ClassFanOutComplexity": 1,
-    "FileLength": 1,
-    "ParameterNumber": 3
-  },
-  "com/gregochr/goldenhour/service/evaluation/ForecastScoreWriter.java": {
-    "ParameterNumber": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": 1

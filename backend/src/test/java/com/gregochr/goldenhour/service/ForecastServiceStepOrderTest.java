@@ -149,10 +149,12 @@ class ForecastServiceStepOrderTest {
         when(augmentor.augmentWithDirectionalCloud(same(d[0]), eq(LAT), eq(LON), eq(AZIMUTH), eq(SUNSET),
                 same(jobRun), same(cloudCache))).thenReturn(d[1]);
         // The one wildcard: "now" is the wall clock.
-        when(augmentor.augmentWithCloudApproach(same(d[1]), eq(LAT), eq(LON), eq(AZIMUTH), eq(SUNSET),
+        when(augmentor.augmentWithCloudApproach(same(d[1]),
+                eq(new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET)),
                 any(LocalDateTime.class), same(jobRun), same(cloudCache))).thenReturn(d[2]);
-        when(augmentor.augmentWithTideData(same(d[2]), eq(1L), eq(SUNSET), eq(tideTypes), eq(LAT), eq(LON),
-                eq(TargetType.SUNSET), isNull())).thenReturn(d[3]);
+        when(augmentor.augmentWithTideData(same(d[2]),
+                eq(new ForecastDataAugmentor.TideSlot(1L, SUNSET, LAT, LON, TargetType.SUNSET)),
+                eq(tideTypes), isNull())).thenReturn(d[3]);
         when(augmentor.augmentWithLocationOrientation(same(d[3]), eq(LOCATION.getSolarEventType())))
                 .thenReturn(d[4]);
         when(augmentor.augmentWithStormSurge(same(d[4]), eq(LOCATION.toCoastalParameters()), eq(1L),
@@ -171,10 +173,12 @@ class ForecastServiceStepOrderTest {
         AtmosphericData[] d = c.d();
         order.verify(augmentor).augmentWithDirectionalCloud(same(d[0]), eq(LAT), eq(LON), eq(AZIMUTH),
                 eq(SUNSET), same(jobRun), same(cloudCache));
-        order.verify(augmentor).augmentWithCloudApproach(same(d[1]), eq(LAT), eq(LON), eq(AZIMUTH), eq(SUNSET),
+        order.verify(augmentor).augmentWithCloudApproach(same(d[1]),
+                eq(new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET)),
                 any(LocalDateTime.class), same(jobRun), same(cloudCache));
-        order.verify(augmentor).augmentWithTideData(same(d[2]), eq(1L), eq(SUNSET), eq(tideTypes), eq(LAT),
-                eq(LON), eq(TargetType.SUNSET), isNull());
+        order.verify(augmentor).augmentWithTideData(same(d[2]),
+                eq(new ForecastDataAugmentor.TideSlot(1L, SUNSET, LAT, LON, TargetType.SUNSET)),
+                eq(tideTypes), isNull());
         order.verify(augmentor).augmentWithLocationOrientation(same(d[3]), eq(LOCATION.getSolarEventType()));
         order.verify(augmentor).augmentWithStormSurge(same(d[4]), eq(LOCATION.toCoastalParameters()), eq(1L),
                 eq(BAMBURGH), same(forecastResponse));
@@ -233,11 +237,13 @@ class ForecastServiceStepOrderTest {
         // The tides event sits between the approach and tide augmentations; verify the chain in two halves.
         order.verify(augmentor).augmentWithDirectionalCloud(same(chain.d()[0]), eq(LAT), eq(LON), eq(AZIMUTH),
                 eq(SUNSET), same(jobRun), same(noCache));
-        order.verify(augmentor).augmentWithCloudApproach(same(chain.d()[1]), eq(LAT), eq(LON), eq(AZIMUTH),
-                eq(SUNSET), any(LocalDateTime.class), same(jobRun), same(noCache));
+        order.verify(augmentor).augmentWithCloudApproach(same(chain.d()[1]),
+                eq(new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, SUNSET)),
+                any(LocalDateTime.class), same(jobRun), same(noCache));
         order.verify(eventPublisher).publishEvent(argThat(state(LocationTaskState.FETCHING_TIDES)));
-        order.verify(augmentor).augmentWithTideData(same(chain.d()[2]), eq(1L), eq(SUNSET), eq(tides), eq(LAT),
-                eq(LON), eq(TargetType.SUNSET), isNull());
+        order.verify(augmentor).augmentWithTideData(same(chain.d()[2]),
+                eq(new ForecastDataAugmentor.TideSlot(1L, SUNSET, LAT, LON, TargetType.SUNSET)),
+                eq(tides), isNull());
         order.verify(augmentor).augmentWithLocationOrientation(same(chain.d()[3]),
                 eq(LOCATION.getSolarEventType()));
         order.verify(augmentor).augmentWithStormSurge(same(chain.d()[4]), eq(LOCATION.toCoastalParameters()),
@@ -403,6 +409,37 @@ class ForecastServiceStepOrderTest {
         assertThat(capturedEvents(2)).extracting(LocationTaskEvent::getState)
                 .containsExactly(LocationTaskState.FETCHING_WEATHER, LocationTaskState.FETCHING_CLOUD);
         verifyNoMoreInteractions(eventPublisher);
+    }
+
+    @Test
+    @DisplayName("augment hands the augmentor records carrying the slot's exact lat, lon, azimuth, event "
+            + "time, location id and target type")
+    void augment_handsAugmentorTheSlotsExactRecords() {
+        Set<TideType> tides = Set.of(TideType.HIGH);
+        Chain chain = stubChain(tides, null);
+        stubSolarAndApiFetch(chain.fetched());
+        when(weatherTriageEvaluator.evaluate(same(chain.assembled()), eq(DAYS_AHEAD)))
+                .thenReturn(Optional.empty());
+
+        forecastService.fetchWeatherAndTriage(LOCATION, DATE, TargetType.SUNSET, tides,
+                EvaluationModel.SONNET, jobRun);
+
+        ArgumentCaptor<ForecastDataAugmentor.SolarPoint> point =
+                ArgumentCaptor.forClass(ForecastDataAugmentor.SolarPoint.class);
+        verify(augmentor).augmentWithCloudApproach(same(chain.d()[1]), point.capture(),
+                any(LocalDateTime.class), same(jobRun), isNull());
+        assertThat(point.getValue().lat()).isEqualTo(LAT);
+        assertThat(point.getValue().lon()).isEqualTo(LON);
+        assertThat(point.getValue().solarAzimuth()).isEqualTo(AZIMUTH);
+        assertThat(point.getValue().eventTime()).isEqualTo(SUNSET);
+        ArgumentCaptor<ForecastDataAugmentor.TideSlot> slot =
+                ArgumentCaptor.forClass(ForecastDataAugmentor.TideSlot.class);
+        verify(augmentor).augmentWithTideData(same(chain.d()[2]), slot.capture(), eq(tides), isNull());
+        assertThat(slot.getValue().locationId()).isEqualTo(1L);
+        assertThat(slot.getValue().eventTime()).isEqualTo(SUNSET);
+        assertThat(slot.getValue().lat()).isEqualTo(LAT);
+        assertThat(slot.getValue().lon()).isEqualTo(LON);
+        assertThat(slot.getValue().targetType()).isEqualTo(TargetType.SUNSET);
     }
 
     @Test

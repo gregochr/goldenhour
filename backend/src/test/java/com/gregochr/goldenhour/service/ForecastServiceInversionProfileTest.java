@@ -131,10 +131,12 @@ class ForecastServiceInversionProfileTest {
             int elevation) {
         when(augmentor.augmentWithDirectionalCloud(eq(BASE), eq(LAT), eq(LON), eq(AZIMUTH), eq(sunrise), isNull(),
                 isNull())).then(returnsFirstArg());
-        when(augmentor.augmentWithCloudApproach(eq(BASE), eq(LAT), eq(LON), eq(AZIMUTH), eq(sunrise), any(),
+        when(augmentor.augmentWithCloudApproach(eq(BASE),
+                eq(new ForecastDataAugmentor.SolarPoint(LAT, LON, AZIMUTH, sunrise)), any(),
                 isNull(), isNull())).then(returnsFirstArg());
-        when(augmentor.augmentWithTideData(eq(BASE), eq(LOCATION_ID), eq(sunrise), eq(Set.of()), eq(LAT), eq(LON),
-                eq(TargetType.SUNRISE), isNull())).then(returnsFirstArg());
+        when(augmentor.augmentWithTideData(eq(BASE),
+                eq(new ForecastDataAugmentor.TideSlot(LOCATION_ID, sunrise, LAT, LON, TargetType.SUNRISE)),
+                eq(Set.of()), isNull())).then(returnsFirstArg());
         when(augmentor.augmentWithLocationOrientation(eq(BASE), eq(ELIGIBLE.getSolarEventType())))
                 .then(returnsFirstArg());
         when(augmentor.augmentWithStormSurge(eq(BASE), any(), eq(LOCATION_ID), eq("Cat Bells"), same(RESPONSE)))
