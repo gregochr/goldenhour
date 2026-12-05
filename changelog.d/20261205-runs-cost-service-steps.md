@@ -1,0 +1,3 @@
+### Changed — the admin cost services' long methods become named steps
+
+`RunsCostService.cost` and `verdict`, and `CiSpendCostService.testing` and `promptTestRuns`, were each long enough to carry code-metrics findings. They are now short methods over small named steps (the window, the per-run tally, the day rows, the totals, the verdict's direction, top mover and location pair, the CI buckets, the combined totals and a run's token use), with the window in its own `CostWindow` record. The figures, rounding and JSON the admin endpoints serve are unchanged; exact-value tests pin each step. The code-metrics budget falls by 10 (369 to 359).

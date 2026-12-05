@@ -618,11 +618,6 @@
     "ClassFanOutComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/runs/CiSpendCostService.java": {
-    "CyclomaticComplexity": 2,
-    "MethodLength": 1,
-    "NPathComplexity": 2
-  },
   "com/gregochr/goldenhour/service/runs/CycleFactsLoader.java": {
     "NPathComplexity": 1
   },
@@ -631,11 +626,6 @@
   },
   "com/gregochr/goldenhour/service/runs/RunsCallsService.java": {
     "CyclomaticComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/runs/RunsCostService.java": {
-    "CyclomaticComplexity": 2,
-    "MethodLength": 1,
-    "NPathComplexity": 2
   },
   "com/gregochr/goldenhour/service/runs/RunsLoader.java": {
     "ClassFanOutComplexity": 1,
