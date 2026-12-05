@@ -78,7 +78,10 @@ public final class LookUpPlaceTool {
      * @return the places, or an error result for a missing name or an unknown window id
      */
     public AskToolResult<LookUpPlaceResult> lookUpPlace(LookUpPlaceArgs args) {
-        List<String> wanted = args == null || args.name() == null ? List.of() : placeWords(args.name());
+        if (args == null) {
+            return ctx.fail(LOOK_UP, "name is required.");
+        }
+        List<String> wanted = args.name() == null ? List.of() : placeWords(args.name());
         if (wanted.isEmpty()) {
             return ctx.fail(LOOK_UP, "name is required.");
         }
