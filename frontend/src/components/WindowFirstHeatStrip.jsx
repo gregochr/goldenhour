@@ -3,12 +3,13 @@ import React, {
 } from 'react';
 import PropTypes from 'prop-types';
 import {
-  aspect, bbox, centroid, clamp, drawGeo,
+  aspect, bbox, clamp,
 } from '../utils/heatField.js';
 import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
+import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
-import { POINT_SCORE_INDEX, heatSpotKey, splitByReach } from '../utils/heatSpots.js';
+import { heatSpotKey } from '../utils/heatSpots.js';
 import {
   badgeChannel,
   BLANKED_REASON_WORDS,
@@ -16,10 +17,7 @@ import {
   shortVerdictLabel,
 } from '../utils/windowFirstCards.js';
 import { beyondRegions, GLANCE_MINUTES } from '../utils/planningArea.js';
-import { placeWithNudges } from '../utils/labelPlacement.js';
 import { scopeRegions, scopeSpots } from '../utils/planOrigin.js';
-import { getMode } from '../utils/scoreRamp.js';
-import { daysOut, fieldBloomAllowed, fieldConfidence, resolveConfidence } from '../utils/confidenceUtils.js';
 import { topMovers } from '../utils/movement.js';
 import { buildWindowMatrix, EMPTY_CELL_COPY, MATRIX_ROW } from '../utils/windowFirstMatrix.js';
 import {
@@ -29,8 +27,8 @@ import StarFigure from './shared/StarFigure.jsx';
 import { buildFourDayTiles, buildGlanceLanes } from '../utils/fourDayTiles.js';
 import { buildTopicIndex, chipClock, windowTopics } from '../utils/windowFirstTopics.js';
 import { bestReachLine } from '../utils/bestReachLine.js';
-import { areaLabel, TINY_NAME_WIDTH } from '../utils/heatAreaLabel.js';
-import { stoodFieldPointsFor, stoodPhrase } from '../utils/mapStandDown.js';
+import { areaLabel } from '../utils/heatAreaLabel.js';
+import { stoodPhrase } from '../utils/mapStandDown.js';
 import TideWave from './map/TideWave.jsx';
 import SkySymbol from './shared/SkySymbol.jsx';
 import { SKY_LABEL, clearLineText, commonSky, showsClearLine, skyPhrase, clearLineSpoken } from '../utils/skyCondition.js';
@@ -72,25 +70,6 @@ export const THUMB_ASPECT_MIN = 0.78;
 /** @see THUMB_ASPECT_MIN */
 export const THUMB_ASPECT_MAX = 1.0;
 
-/** Grid step, radius floor, radius factor and blur — the prototype's thumbnail dials (plan §4.3). */
-const THUMB_GRID = 4;
-const THUMB_RADIUS_MIN = 10;
-const THUMB_RADIUS_FACTOR = 0.155;
-const THUMB_BLUR = 2.4;
-const THUMB_LINE = 0.5;
-
-/**
- * The bloom dials for this surface — `docs/design/map-tab-v2/README.md`, "The heat bloom
- * (required on a dark ground)" table's "Plan tab thumbnails" row (155/0.9). `bloomFrom` must stay
- * at 3.0 on every surface (the gate where the temperature ramp's own luminance peaks — see
- * `field()`'s comment in `heatField.js`); to tame this small surface's glow, `bloomBlur` is cut to
- * 0.9 — never raise the gate.
- */
-const THUMB_BLOOM = 1;
-const THUMB_BLOOM_FROM = 3;
-const THUMB_BLOOM_A = 155;
-const THUMB_BLOOM_BLUR = 0.9;
-
 /**
  * The strip's own measurement floor, handed to {@link useHeatCanvas}.
  *
@@ -114,9 +93,6 @@ const THUMB_BLOOM_BLUR = 0.9;
  * this component's own tests pin.
  */
 const MIN_THUMB_PX = 26;
-
-/** The dashed outline's width on a thumbnail, in CSS px (handoff task 6: 1px where the Map's is heavier). */
-const THUMB_OUTLINE_WIDTH = 1;
 
 /** The planning-area threshold in whole hours, for the beyond line's own sentence. */
 const GLANCE_HOURS = GLANCE_MINUTES / 60;
@@ -749,297 +725,13 @@ export default function WindowFirstHeatStrip({
     return unratedSets?.get?.(card.key) ?? null;
   }, [shaped, unscored, stoodInFrame, groundSets, unratedSets]);
 
-  /**
-   * Per-card geography for the thumbnail overlay's home marker and area names (field-geography
-   * plan §2.5) — one state object keyed by card key, replaced WHOLESALE on every paint, never
-   * mutated incrementally. Anchors must never outlive the projection that produced them: a card
-   * whose {@code drawGeo} call declines (geo failed, or too small) is simply absent from the next
-   * map, which is what clears its labels rather than leaving them pinned to a stale coastline.
-   */
-  const [frames, setFrames] = useState(() => new Map());
-  /**
-   * Where each card's home marker and region labels actually ended up, or absent while the placer
-   * has not run for that card's current frame — the same two-pass measurement
-   * the since-deleted {@code WindowRowFieldMap} uses for its chips, because these labels are droppable (G1's
-   * {@code placeWithNudges}) rather than the deleted popup's own never-dropped region labels.
-   */
-  const [labelPlacements, setLabelPlacements] = useState(() => new Map());
-  /** Candidate DOM nodes for the measurement pass, keyed by `${cardKey}::home` / `${cardKey}::region::${name}`. */
-  const labelNodeRefs = useRef(new Map());
-  const registerLabelNode = useCallback((key, node) => {
-    if (node) labelNodeRefs.current.set(key, node);
-    else labelNodeRefs.current.delete(key);
-  }, []);
-
-  /**
-   * One paint per card, at that card's OWN width.
-   *
-   * <p>⚠️ <b>The single measurement P2 took is no longer valid, and this is the change.</b> The
-   * strip's six cards were one row of equal columns, so measuring the first well and spending it
-   * on all six was exactly right. In the matrix they are not equal: on the phone a day holding one
-   * window spans the full row, which is twice the width of a paired card in the same grid. Painting
-   * it at a sibling's width would draw it at half scale inside its own box.
-   *
-   * <p>So the hook's measurement is used for the GATE (its retry budget, its floors, its
-   * null-context guard — all properties of the document rather than of one card) and each canvas is
-   * then measured against its own unpadded well. The fallback to the hook's width covers the
-   * environment with no layout at all: jsdom reports every {@code clientWidth} as 0 unless a test
-   * stubs it, and a zero-width paint would be a silent no-op rather than a visible one.
-   *
-   * <p>Memoised because the hook makes it a dependency of its paint effect; an inline arrow would
-   * repaint on every render.
-   *
-   * <h3>Measured, because the plan asks for a number rather than an assertion (§10.1)</h3>
-   *
-   * <p>A full matrix repaint costs <b>60–210 ms</b> of main thread (median ~97 ms at 1180px, ~99 ms
-   * at 390px), measured in Chrome with a {@code PerformanceObserver} on {@code longtask} over a
-   * twelve-step width storm. The control run — the identical storm with this section
-   * {@code display: none} — produced <b>zero</b> long tasks, so the cost is this surface's and not
-   * the shell's. It is ~1.0–1.3 M device pixels across six canvases at DPR 2, roughly 3× P2's
-   * one-row strip: the matrix trades six narrow thumbnails for two rows of wider ones. This figure
-   * is the CANVAS paint alone and predates G2.
-   *
-   * <p><b>G2 re-measured the ADDED cost</b> — the geometry pass this paragraph now sits above
-   * (anchor computation via {@code centroid}, plus the label placement {@code useLayoutEffect}) —
-   * rather than replace the figure above with one from a different-sized catalogue, which would be
-   * its own citation-rot. An eight-step width storm (1180→1000→820→640→390 and back) against a
-   * seeded 21-location, 4-region local catalogue — far short of production's ~61-location roster,
-   * so not a like-for-like comparison with the number above — recorded exactly <b>one</b> long
-   * task, at 54 ms, across the whole storm. That is at the LOW end of the pre-G2 range on a
-   * fraction of the roster, which is consistent with the added work being cheap relative to the
-   * canvas paint it rides alongside, but a production-scale re-measurement of the combined pass is
-   * a browser claim this session's local roster cannot make.
-   *
-   * <p>It is a cost per LAYOUT CHANGE, not per render — a resize, a rotate, an origin move — and the
-   * dials are the plan's §5 invariants, so nothing here is retuned to buy it back. The identified
-   * mitigation is a debounce on the observer's nonce (the design's own "debounced resize (170ms)"),
-   * which would coalesce a desktop window-drag's many observations into one paint; it belongs in
-   * {@link useHeatCanvas}, which the Map pane shares, and therefore in M5's performance pass rather
-   * than here.
-   */
-  const paint = useCallback(({ width, canvases }) => {
-    const nextFrames = new Map();
-    for (const card of cards) {
-      const canvas = canvases.get(card.key);
-      if (!canvas) continue;
-      const well = canvas.parentElement;
-      // A card inside a folded quiet day has no layout box: its well measures 0, and the fallback below would paint it
-      // at the frame's width, which `fit()` writes inline and which an opened fold would then keep (the hook's repaint
-      // compares only the frame's width). Skipped, and repainted when the fold opens (the layout effect below).
-      // `closest('[hidden]')` rather than `getClientRects()`: jsdom has no layout and reports no box for any well.
-      if (well?.closest('[hidden]')) continue;
-      const cardWidth = well && well.clientWidth > 0 ? well.clientWidth : width;
-      const cardHeight = Math.round(cardWidth * frameAspect);
-      // The point sets are KEYED, never positional (heatSpots.js): the integer the kernel takes
-      // does not exist at this call site, and every point carries its one score at
-      // POINT_SCORE_INDEX.
-      const allPoints = pointSets?.get?.(card.key) || [];
-      // The reach split (reach-field plan): each already-guarded list is split by the drive tier, the
-      // within halves going where today's lists go and the beyond halves into one faded `beyond` option.
-      // Tier Any, unmeasured, nothing beyond, or an away card: every half is the input, so the options
-      // object below is exactly today's.
-      const splitOf = (list) => (card.away || !list
-        ? { within: list, beyond: [] }
-        : splitByReach(list, fieldReachById, card.reachLimitMinutes, card.reachMeasured));
-      const unratedList = card.away || plateHatched(card) || !unratedFor(card)?.length
-        ? null : unratedFor(card);
-      const stoodList = card.away || !stoodSets?.get?.(card.key)?.length
-        ? null : stoodSets.get(card.key);
-      const pointSplit = splitOf(allPoints);
-      const unratedSplit = splitOf(unratedList);
-      const stoodSplit = splitOf(stoodList);
-      const points = pointSplit.within;
-      const beyondStoodField = stoodSplit.beyond.length ? stoodFieldPointsFor(stoodSplit.beyond) : null;
-      const hasBeyond = pointSplit.beyond.length > 0 || unratedSplit.beyond.length > 0
-        || stoodSplit.beyond.length > 0;
-      const tier = resolveConfidence(
-        { confidence: card.confidence }, daysOut(card.date, todayStr),
-      );
-      const projection = drawGeo(canvas, cardWidth, cardHeight, points, POINT_SCORE_INDEX, {
-        grid: THUMB_GRID,
-        // Scaled to THIS card, so each card is drawn with a blur radius matching its own measured
-        // width rather than a neighbour's — the same reason widths are measured per card.
-        radius: Math.max(THUMB_RADIUS_MIN, cardWidth * THUMB_RADIUS_FACTOR),
-        blur: THUMB_BLUR,
-        line: THUMB_LINE,
-        // One scalar for the haze and the badge decay, so the picture cannot look more certain
-        // than the word beside it (plan D3).
-        // An UNRATED ("too few rated") window is capped at the low tier's haze (stood-down-field plan D3).
-        conf: fieldConfidence(tier, card.verdict),
-        // Off the same Set the markup reads, rather than off `points.length` here: one predicate,
-        // so a hatched plate and an unmarked cell can never describe the same window.
-        // ...except where the window stood places down: the plate's "not rated yet" would then lie
-        // over ground that was looked at, so the plate hatch is withdrawn and the per-place layers
-        // (stood, and any still-unrated places) say it instead (big-seas F4, Map parity).
-        hatch: plateHatched(card),
-        // "Not rated yet" ground (thin-sample plan F2): not under a whole-plate hatch (it is
-        // already hatched — the same predicate, not an empty set), nor on an away cell.
-        // A shaped, unscored window (S5b-1) has no evidence to hatch from (`unratedSets` needs a rated or stood place),
-        // so it hatches around the reader's own unrated places alone, from the grounds below.
-        ...(unratedSplit.within?.length ? { unrated: unratedSplit.within } : null),
-        // Stood-down ground (big-seas plan F4): the Map's list, never on an away cell. Unlike the
-        // unrated layer it is NOT withheld on an unscored window: a window where every place stood
-        // down has no rating, and is the one this exists for. Disc radius = the field's `radius`.
-        ...(stoodSplit.within?.length ? { stood: stoodSplit.within } : null),
-        // The same list, same guards, blended into the colour at 1 star (draw time only; stood-down-field
-        // plan D2): the field then agrees with the hatch and the count instead of reading the rated few alone.
-        ...(stoodSplit.within?.length ? { stoodField: stoodFieldPointsFor(stoodSplit.within) } : null),
-        // The places beyond the drive tier, painted faded under the within layer (heatField `beyond`).
-        // Spread only when something is beyond, so tier Any / no postcode / all within add no key.
-        ...(hasBeyond ? {
-          beyond: {
-            points: pointSplit.beyond,
-            ...(unratedSplit.beyond.length ? { unrated: unratedSplit.beyond } : null),
-            ...(stoodSplit.beyond.length ? { stood: stoodSplit.beyond, stoodField: beyondStoodField } : null),
-          },
-        } : null),
-        fit: fitTo,
-        // Outside the reader's sub-regions (S5b-1, handoff task 6): the veil under the field and a 1px dashed outline
-        // after it, the same layers the Map draws, from the window's own two grounds. Spread only on a shaped body
-        // that holds place states for this window, so every other reader's options object is exactly what it was.
-        // Zero picks: `allowed` is empty, so the veil covers all the land and no outline is drawn.
-        ...(shaped && !card.away && groundSets?.get?.(card.key)
-          ? {
-            outside: groundSets.get(card.key).outside,
-            allowed: groundSets.get(card.key).allowed,
-            outlineWidth: THUMB_OUTLINE_WIDTH,
-          }
-          : null),
-        // Bloom only in TEMPERATURE mode (map-tab-v2-plan.md §3 P2, decision D-1): the bloom's
-        // whole rationale is the temp ramp's luminance inversion, and the verdict ramp has none —
-        // an ember glow over a green "go" would be a false signal. In verdict mode this spreads NO
-        // keys at all, not falsy ones, so `drawGeo` sees today's exact options object.
-        ...(getMode() === 'temp' && fieldBloomAllowed(card.verdict) ? {
-          bloom: THUMB_BLOOM,
-          bloomFrom: THUMB_BLOOM_FROM,
-          bloomA: THUMB_BLOOM_A,
-          bloomBlur: THUMB_BLOOM_BLUR,
-        } : null),
-      });
-      // No projection, no anchors — three different reasons (P0's note on `drawGeo`), none of
-      // which leaves geometry worth keeping. Simply absent from `nextFrames`, which is what clears
-      // this card's overlay below.
-      if (!projection) continue;
-      // Home is drawn from the SAME framing spots the region anchors read (`framed`), never this
-      // card's own point set — the region's location on the coastline does not change from window
-      // to window, only which projection is drawing it (field-geography plan §2.5).
-      let home = null;
-      if (!origin && homeCoords) {
-        const at = projection([homeCoords.lon, homeCoords.lat]);
-        if (at && Number.isFinite(at[0]) && Number.isFinite(at[1])) home = at;
-      }
-      const regions = [];
-      for (const name of scopeNames) {
-        const at = centroid(framed, name, (s) => projection([s.lng, s.lat]));
-        if (!at || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) continue;
-        regions.push({ name, x: at[0], y: at[1] });
-      }
-      nextFrames.set(card.key, {
-        width: cardWidth,
-        height: cardHeight,
-        home,
-        regions,
-        tiny: cardWidth < TINY_NAME_WIDTH,
-        hot: card.hotRegionName ?? null,
-      });
-    }
-    // Replaced wholesale, never merged with the previous map — a card missing from this pass (its
-    // canvas not yet attached, or `drawGeo` declining) must not keep last paint's anchors.
-    setFrames(nextFrames);
-  // `colourMode` is a REPAINT KEY, not a colour source — the same rule `MapHeatLayer` states.
-  // These thumbnails paint through `heatField.js` -> `rampRgb`, which reads `scoreRamp`'s live
-  // module state; when the settings fetch resolves after the first paint, `MODE` changes with no
-  // card, point or frame changing, so a memoised callback keeps the OLD ramp on every thumbnail
-  // while the verdict words and badges beside them repaint. Whether that happens at all depends
-  // on which fetch wins, which makes it a race rather than a consistent bug.
-    // Referenced so it is a REAL dependency, not a suppressed one: `exhaustive-deps` cannot see
-    // that this callback's colours come from `scoreRamp`'s module state, so it reads the entry as
-    // unnecessary. `void` makes the dependency honest and keeps the rule on.
-    void colourMode;
-  }, [cards, pointSets, stoodSets, fieldReachById, plateHatched, fitTo, todayStr, frameAspect, colourMode, framed, scopeNames,
-    origin, homeCoords, shaped, groundSets, unratedFor]);
-
-  /**
-   * The greedy placement pass for the thumbnail overlay — home first, then regions in scope order
-   * (field-geography plan §2.5), each through G1's {@code placeWithNudges} against the accumulating
-   * box list. A layout effect rather than an ordinary one because it reads geometry (the candidate
-   * elements' measured size) and then writes positions: an ordinary effect would let the browser
-   * paint the off-screen measuring pass first, and every label would visibly snap into place a
-   * frame later.
-   *
-   * <p>Two-pass measurement, the same technique the since-deleted {@code WindowRowFieldMap} uses for its chips: the
-   * render below always emits a candidate for every anchor in {@code frames}, off-screen and
-   * hidden until this effect has measured and placed it. Unlike that component's OWN region labels
-   * (seeded, never dropped), these are droppable — a name that cannot find clear air is absent
-   * rather than stacked or shrunk.
-   */
-  useLayoutEffect(() => {
-    const next = new Map();
-    for (const [cardKey, f] of frames) {
-      const boxes = [];
-      let home = null;
-      if (f.home) {
-        const node = labelNodeRefs.current.get(`${cardKey}::home`);
-        const w = node?.offsetWidth ?? 0;
-        const h = node?.offsetHeight ?? 0;
-        if (w > 0 && h > 0) {
-          const box = placeWithNudges({ x: f.home[0], y: f.home[1] }, { w, h }, boxes, f.width, f.height);
-          if (box) {
-            boxes.push(box);
-            home = box;
-          }
-        }
-      }
-      const regions = new Map();
-      for (const region of f.regions) {
-        const node = labelNodeRefs.current.get(`${cardKey}::region::${region.name}`);
-        const w = node?.offsetWidth ?? 0;
-        const h = node?.offsetHeight ?? 0;
-        // A zero-measured candidate means the browser has laid nothing out yet (the ordinary state
-        // in jsdom) — placing on it would pin every region to one point.
-        if (!(w > 0) || !(h > 0)) continue;
-        const box = placeWithNudges({ x: region.x, y: region.y }, { w, h }, boxes, f.width, f.height);
-        if (box) {
-          boxes.push(box);
-          regions.set(region.name, box);
-        }
-      }
-      next.set(cardKey, { frame: f, home, regions });
-    }
-    // A setState in an effect, and it is the case the rule's own escape hatch is for: this is a
-    // MEASUREMENT, not a derivation — a label's size is its text in a font the browser may still be
-    // swapping, so it cannot be known from props alone. Bounded by `frames` being the only
-    // dependency: this write changes `labelPlacements`, never `frames`, so it cannot loop.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLabelPlacements(next);
-  }, [frames]);
-
-  /**
-   * The card whose well the hook's gate measures.
-   *
-   * <p>⚠️ Taken from the MATRIX, not from {@code cards[0]}. The two can differ:
-   * {@code buildWindowMatrix} places only the target types the grid has a row for, so a card it
-   * dropped would register no canvas — and the gate would then wait on a ref that never arrives,
-   * spend its thirty-frame budget and leave <em>every</em> canvas blank while every word on every
-   * card rendered correctly. Unreachable while {@code TargetType} has two constants; the point is
-   * that the gate's key and the grid's placement are now two decisions and must not be two answers.
-   *
-   * <p>⚠️ And never an AWAY card: it mounts no canvas (see {@code renderCard}), so a key that named one would
-   * wait on a ref that never arrives, spend the thirty-frame budget and leave <em>every</em> heat map blank.
-   *
-   * <p>⚠️ And never a card inside a FOLDED quiet day: its body is {@code hidden}, so its well measures 0, the gate
-   * reads TOO_SMALL for the whole thirty-frame budget, gives up, and {@code paint} never runs. Production 2026-11-28:
-   * today folded as a quiet day and every thumbnail stayed black. A fold that opens changes this key (and
-   * {@code measureAndPaint}'s identity), which re-runs the hook's paint effect.
-   */
-  const measureKey = useMemo(() => {
-    for (const day of matrix.days) {
-      if (isFoldedQuiet(day.date, quietDates, quietOpen)) continue;
-      if (day.am && !day.am.away) return day.am.key;
-      if (day.pm && !day.pm.away) return day.pm.key;
-    }
-    return null;
-  }, [matrix, quietDates, quietOpen]);
+  // The thumbnails' painting, their per-card frames and the label placement pass (hooks/useHeatThumbFrames.js).
+  const {
+    frames, labelPlacements, registerLabelNode, paint, measureKey,
+  } = useHeatThumbFrames({
+    cards, pointSets, stoodSets, fieldReachById, plateHatched, unratedFor, fitTo, todayStr, frameAspect, colourMode,
+    framed, scopeNames, origin, homeCoords, shaped, groundSets, matrix, quietDates, quietOpen,
+  });
 
   const {
     attachFrame, canvasRef, geoFailed, repaintNow,
