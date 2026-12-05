@@ -30,12 +30,10 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -255,7 +253,7 @@ public class AuroraForecastRunService {
         boolean isSimulated = simData != null;
         List<KpForecast> kpForecast;
         if (isSimulated) {
-            kpForecast = buildSimulatedKpForecast(simData.kp());
+            kpForecast = AuroraSimulatedSpaceWeather.kpForecast(simData.kp(), clock);
         } else {
             kpForecast = noaaClient.fetchKpForecast();
         }
@@ -320,160 +318,240 @@ public class AuroraForecastRunService {
         AuroraStateCache.SimulatedNoaaData simData = stateCache.getSimulatedData();
         boolean simulated = simData != null;
         SpaceWeatherData spaceWeather = simulated
-                ? buildSimulatedSpaceWeather(simData)
+                ? AuroraSimulatedSpaceWeather.spaceWeather(simData, clock)
                 : noaaClient.fetchAll();
         List<KpForecast> kpForecast = spaceWeather.kpForecast();
         // Must be the same selection the preview offered, and for a second reason: it decides
         // which night gets *real* weather triage below.
         LocalDate currentNight = currentNightDate();
+        RunContext run = new RunContext(spaceWeather, kpForecast, simulated, currentNight, Instant.now());
 
         List<AuroraForecastRunResponse.NightResult> results = new ArrayList<>();
         int totalClaudeCalls = 0;
-        Instant now = Instant.now();
-
         for (LocalDate date : nights) {
-            TonightWindow window = computeWindowForDate(date);
-
-            // ⚠️ A night whose window has already ended is never run, and this guard exists
-            // because selecting the night *in progress* is what made it reachable. The preview's
-            // first night now names a window that ends rather than one that starts, so a modal
-            // opened at 02:00 offers D-1 — and if the user clicks Run at 08:00, D-1 is no longer
-            // the current night. Without this it would take the future-night branch below,
-            // fabricate a flat 50% cloud, spend a Claude call, and hand the result to
-            // replaceNightResults — which deletes before it inserts. Last night's *measured*
-            // results would be replaced by assumed ones. Skipping writes nothing at all: clearing
-            // the night would destroy the same rows by a different route.
-            if (window.dawn().toInstant().isBefore(clock.instant())) {
-                LOG.info("Aurora forecast {}: window closed at {} — skipping, results left intact",
-                        date, window.dawn());
-                results.add(new AuroraForecastRunResponse.NightResult(
-                        date, "window_closed", 0, 0, 0.0,
-                        "That night has already ended — its stored results were left untouched"));
-                continue;
-            }
-
-            double maxKp = maxKpInWindow(kpForecast, window);
-
-            if (maxKp < 1.0) {
-                LOG.info("Aurora forecast {}: Kp={} — no significant activity", date, maxKp);
-                resultWriter.replaceNightResults(date, List.of(), simulated);
-                results.add(new AuroraForecastRunResponse.NightResult(
-                        date, "no_activity", 0, 0, maxKp, "No significant geomagnetic activity"));
-                continue;
-            }
-
-            AlertLevel level = AlertLevel.fromKp(maxKp);
-            int bortleThreshold = (level == AlertLevel.STRONG)
-                    ? properties.getBortleThreshold().getStrong()
-                    : properties.getBortleThreshold().getModerate();
-
-            List<LocationEntity> candidates = locationRepository
-                    .findByBortleClassLessThanEqualAndEnabledTrue(bortleThreshold);
-
-            if (candidates.isEmpty()) {
-                LOG.info("Aurora forecast {}: no Bortle-eligible locations (threshold={})",
-                        date, bortleThreshold);
-                resultWriter.replaceNightResults(date, List.of(), simulated);
-                results.add(new AuroraForecastRunResponse.NightResult(
-                        date, "no_eligible_locations", 0, 0, maxKp,
-                        "No dark-sky locations available (Bortle threshold = " + bortleThreshold + ")"));
-                continue;
-            }
-
-            // Weather triage — real for the night in progress or next up, optimistic defaults for
-            // the ones after it. ⚠️ This equality had to move with the preview's selection, not
-            // after it: WeatherTriageService reads the next TRIAGE_LOOKAHEAD_HOURS from now, so it
-            // can only say something true about a window that overlaps them. Keyed to the calendar
-            // date, at 02:00 this branch took the *real* triage path for a window ~19 h away and
-            // persisted "no clear window in the aurora hours" from cloud that had nothing to do
-            // with it. Keyed to the night in progress, the lookahead lands inside the window —
-            // though note that is arithmetic (02:00 + 6 h against a window ending 03:25), not
-            // something a test pins: WeatherTriageService takes no Clock and is mocked here, so a
-            // change to TRIAGE_LOOKAHEAD_HOURS would break the overlap silently.
-            //
-            // Known and deliberately unchanged: from mid-afternoon the current night is still
-            // hours out, so the lookahead does not reach it either. That is a triage-window
-            // question rather than a night-selection one — see aurora-night-selection.md.
-            WeatherTriageService.TriageResult triage = date.equals(currentNight)
-                    ? weatherTriage.triage(candidates)
-                    : buildFutureNightTriage(candidates);
-
-            // Unsampled places (cloud forecast fetch failed) get no result row at all: no cloud was
-            // read, so neither a 1★ template nor a Claude score would be true.
-            if (!triage.unsampled().isEmpty()) {
-                LOG.warn("Aurora forecast {}: {} location(s) not assessed — cloud forecast unavailable",
-                        date, triage.unsampled().size());
-            }
-
-            // Collect triage-rejected locations as 1★ template results
-            List<AuroraForecastResultEntity> nightResults = new ArrayList<>();
-            for (LocationEntity rejected : triage.rejected()) {
-                int cloud = triage.cloudByLocation().getOrDefault(rejected, 100);
-                nightResults.add(AuroraForecastResultEntity.builder()
-                        .location(rejected)
-                        .forecastDate(date)
-                        .runTimestamp(now)
-                        .stars(1)
-                        .summary("Overcast — aurora obscured by cloud")
-                        .factors(null)
-                        .triaged(true)
-                        .triageReason("Cloud cover " + cloud + "% — no clear window in the aurora hours")
-                        .source("triage_template")
-                        .alertLevel(level.name())
-                        .maxKp(maxKp)
-                        .simulated(simulated)
-                        .build());
-            }
-
-            // Claude call for viable locations
-            List<AuroraForecastScore> claudeScores = List.of();
-            if (!triage.viable().isEmpty()) {
-                LOG.info("Aurora forecast {}: Claude call for {} location(s) — level={}, Kp={}",
-                        date, triage.viable().size(), level, maxKp);
-                claudeScores = claudeInterpreter.interpret(
-                        level, triage.viable(), triage.cloudByLocation(),
-                        spaceWeather, TriggerType.FORECAST_LOOKAHEAD, window);
-                totalClaudeCalls++;
-
-                for (AuroraForecastScore score : claudeScores) {
-                    nightResults.add(AuroraForecastResultEntity.builder()
-                            .location(score.location())
-                            .forecastDate(date)
-                            .runTimestamp(now)
-                            .stars(score.stars())
-                            .summary(score.summary())
-                            .factors(score.detail())
-                            .triaged(false)
-                            .triageReason(null)
-                            .source("claude")
-                            .alertLevel(level.name())
-                            .maxKp(maxKp)
-                            .simulated(simulated)
-                            .build());
-                }
-            }
-
-            resultWriter.replaceNightResults(date, nightResults, simulated);
-
-            boolean noneAssessed = triage.viable().isEmpty() && triage.rejected().isEmpty()
-                    && !triage.unsampled().isEmpty();
-            String nightStatus = noneAssessed ? "unassessed"
-                    : triage.viable().isEmpty() ? "all_triaged" : "scored";
-            String nightSummary = noneAssessed
-                    ? "Cloud forecast unavailable — " + triage.unsampled().size()
-                            + " location(s) not assessed"
-                    : buildNightSummary(claudeScores, triage.rejected().size());
-            results.add(new AuroraForecastRunResponse.NightResult(
-                    date, nightStatus,
-                    claudeScores.size(), triage.rejected().size(),
-                    maxKp, nightSummary));
-
-            LOG.info("Aurora forecast {}: {} Claude-scored, {} triaged, status={}",
-                    date, claudeScores.size(), triage.rejected().size(), nightStatus);
+            NightOutcome outcome = runNight(date, run);
+            results.add(outcome.result());
+            totalClaudeCalls += outcome.claudeCalls();
         }
 
         String estimatedCost = String.format("~$%.2f", totalClaudeCalls * HAIKU_COST_USD);
         return new AuroraForecastRunResponse(results, totalClaudeCalls, estimatedCost);
+    }
+
+    /**
+     * What one manual run reads once and shares across its nights.
+     *
+     * @param spaceWeather the NOAA (or simulated) reading handed to Claude
+     * @param kpForecast   {@code spaceWeather}'s Kp forecast, read once
+     * @param simulated    whether the run used simulated space weather
+     * @param currentNight the night in progress or next up, which alone gets real weather triage
+     * @param startedAt    the instant stamped on every row the run persists
+     */
+    private record RunContext(SpaceWeatherData spaceWeather, List<KpForecast> kpForecast,
+            boolean simulated, LocalDate currentNight, Instant startedAt) {
+    }
+
+    /**
+     * One night's outcome: its row in the response and how many Claude calls it made.
+     *
+     * @param result      the night's response row
+     * @param claudeCalls Claude calls spent on the night (0 or 1)
+     */
+    private record NightOutcome(AuroraForecastRunResponse.NightResult result, int claudeCalls) {
+    }
+
+    /**
+     * Runs one requested night: skips it, or triages, scores and persists it.
+     *
+     * @param date the night to run
+     * @param run  the values the run shares across its nights
+     * @return the night's response row and Claude call count
+     */
+    private NightOutcome runNight(LocalDate date, RunContext run) {
+        TonightWindow window = computeWindowForDate(date);
+
+        // ⚠️ A night whose window has already ended is never run, and this guard exists
+        // because selecting the night *in progress* is what made it reachable. The preview's
+        // first night now names a window that ends rather than one that starts, so a modal
+        // opened at 02:00 offers D-1 — and if the user clicks Run at 08:00, D-1 is no longer
+        // the current night. Without this it would take the future-night branch below,
+        // fabricate a flat 50% cloud, spend a Claude call, and hand the result to
+        // replaceNightResults — which deletes before it inserts. Last night's *measured*
+        // results would be replaced by assumed ones. Skipping writes nothing at all: clearing
+        // the night would destroy the same rows by a different route.
+        if (window.dawn().toInstant().isBefore(clock.instant())) {
+            return skipClosedNight(date, window);
+        }
+
+        double maxKp = maxKpInWindow(run.kpForecast(), window);
+
+        if (maxKp < 1.0) {
+            return skipQuietNight(date, maxKp, run);
+        }
+
+        AlertLevel level = AlertLevel.fromKp(maxKp);
+        int bortleThreshold = (level == AlertLevel.STRONG)
+                ? properties.getBortleThreshold().getStrong()
+                : properties.getBortleThreshold().getModerate();
+
+        List<LocationEntity> candidates = locationRepository
+                .findByBortleClassLessThanEqualAndEnabledTrue(bortleThreshold);
+
+        if (candidates.isEmpty()) {
+            return skipNightWithoutCandidates(date, bortleThreshold, maxKp, run);
+        }
+
+        return scoreNight(date, window, level, maxKp, candidates, run);
+    }
+
+    /**
+     * Skips a night whose window has already ended, writing nothing.
+     *
+     * @param date   the night
+     * @param window the night's dark window
+     * @return a {@code window_closed} outcome with no Claude call
+     */
+    private NightOutcome skipClosedNight(LocalDate date, TonightWindow window) {
+        LOG.info("Aurora forecast {}: window closed at {} — skipping, results left intact",
+                date, window.dawn());
+        return new NightOutcome(new AuroraForecastRunResponse.NightResult(
+                date, "window_closed", 0, 0, 0.0,
+                "That night has already ended — its stored results were left untouched"), 0);
+    }
+
+    /**
+     * Clears a night with no significant geomagnetic activity.
+     *
+     * @param date  the night
+     * @param maxKp the night's highest forecast Kp
+     * @param run   the values the run shares across its nights
+     * @return a {@code no_activity} outcome with no Claude call
+     */
+    private NightOutcome skipQuietNight(LocalDate date, double maxKp, RunContext run) {
+        LOG.info("Aurora forecast {}: Kp={} — no significant activity", date, maxKp);
+        resultWriter.replaceNightResults(date, List.of(), run.simulated());
+        return new NightOutcome(new AuroraForecastRunResponse.NightResult(
+                date, "no_activity", 0, 0, maxKp, "No significant geomagnetic activity"), 0);
+    }
+
+    /**
+     * Clears a night with no Bortle-eligible location.
+     *
+     * @param date            the night
+     * @param bortleThreshold the Bortle threshold that matched nothing
+     * @param maxKp           the night's highest forecast Kp
+     * @param run             the values the run shares across its nights
+     * @return a {@code no_eligible_locations} outcome with no Claude call
+     */
+    private NightOutcome skipNightWithoutCandidates(LocalDate date, int bortleThreshold, double maxKp,
+            RunContext run) {
+        LOG.info("Aurora forecast {}: no Bortle-eligible locations (threshold={})",
+                date, bortleThreshold);
+        resultWriter.replaceNightResults(date, List.of(), run.simulated());
+        return new NightOutcome(new AuroraForecastRunResponse.NightResult(
+                date, "no_eligible_locations", 0, 0, maxKp,
+                "No dark-sky locations available (Bortle threshold = " + bortleThreshold + ")"), 0);
+    }
+
+    /**
+     * Triages, scores and persists a night that has eligible locations.
+     *
+     * @param date       the night
+     * @param window     the night's dark window
+     * @param level      the night's alert level
+     * @param maxKp      the night's highest forecast Kp
+     * @param candidates the Bortle-eligible locations
+     * @param run        the values the run shares across its nights
+     * @return the night's outcome; one Claude call when any location was viable, else none
+     */
+    private NightOutcome scoreNight(LocalDate date, TonightWindow window, AlertLevel level, double maxKp,
+            List<LocationEntity> candidates, RunContext run) {
+        WeatherTriageService.TriageResult triage = triageFor(date, candidates, run);
+
+        // Unsampled places (cloud forecast fetch failed) get no result row at all: no cloud was
+        // read, so neither a 1★ template nor a Claude score would be true.
+        if (!triage.unsampled().isEmpty()) {
+            LOG.warn("Aurora forecast {}: {} location(s) not assessed — cloud forecast unavailable",
+                    date, triage.unsampled().size());
+        }
+
+        AuroraNightRows.NightRowContext rowContext = new AuroraNightRows.NightRowContext(
+                date, run.startedAt(), level, maxKp, run.simulated());
+
+        // Collect triage-rejected locations as 1★ template results
+        List<AuroraForecastResultEntity> nightResults = AuroraNightRows.triageTemplateRows(triage, rowContext);
+
+        // Claude call for viable locations
+        List<AuroraForecastScore> claudeScores = List.of();
+        int claudeCalls = 0;
+        if (!triage.viable().isEmpty()) {
+            claudeScores = scoreViableLocations(date, window, level, maxKp, triage, run);
+            claudeCalls = 1;
+            nightResults.addAll(AuroraNightRows.claudeRows(claudeScores, rowContext));
+        }
+
+        resultWriter.replaceNightResults(date, nightResults, run.simulated());
+
+        String nightStatus = AuroraNightRows.nightStatus(triage);
+        String nightSummary = AuroraNightRows.nightSummary(triage, claudeScores);
+        AuroraForecastRunResponse.NightResult result = new AuroraForecastRunResponse.NightResult(
+                date, nightStatus,
+                claudeScores.size(), triage.rejected().size(),
+                maxKp, nightSummary);
+
+        LOG.info("Aurora forecast {}: {} Claude-scored, {} triaged, status={}",
+                date, claudeScores.size(), triage.rejected().size(), nightStatus);
+        return new NightOutcome(result, claudeCalls);
+    }
+
+    /**
+     * Weather triage — real for the night in progress or next up, optimistic defaults for the ones
+     * after it.
+     *
+     * <p>⚠️ This equality had to move with the preview's selection, not
+     * after it: WeatherTriageService reads the next TRIAGE_LOOKAHEAD_HOURS from now, so it
+     * can only say something true about a window that overlaps them. Keyed to the calendar
+     * date, at 02:00 this branch took the *real* triage path for a window ~19 h away and
+     * persisted "no clear window in the aurora hours" from cloud that had nothing to do
+     * with it. Keyed to the night in progress, the lookahead lands inside the window —
+     * though note that is arithmetic (02:00 + 6 h against a window ending 03:25), not
+     * something a test pins: WeatherTriageService takes no Clock and is mocked here, so a
+     * change to TRIAGE_LOOKAHEAD_HOURS would break the overlap silently.
+     *
+     * <p>Known and deliberately unchanged: from mid-afternoon the current night is still
+     * hours out, so the lookahead does not reach it either. That is a triage-window
+     * question rather than a night-selection one — see aurora-night-selection.md.
+     *
+     * @param date       the night
+     * @param candidates the Bortle-eligible locations
+     * @param run        the values the run shares across its nights
+     * @return real triage for the current night, the optimistic stand-in otherwise
+     */
+    private WeatherTriageService.TriageResult triageFor(LocalDate date, List<LocationEntity> candidates,
+            RunContext run) {
+        return date.equals(run.currentNight())
+                ? weatherTriage.triage(candidates)
+                : AuroraNightRows.futureNightTriage(candidates);
+    }
+
+    /**
+     * Calls Claude once for a night's viable locations.
+     *
+     * @param date   the night
+     * @param window the night's dark window
+     * @param level  the night's alert level
+     * @param maxKp  the night's highest forecast Kp
+     * @param triage the night's triage outcome (its viable list is not empty)
+     * @param run    the values the run shares across its nights
+     * @return Claude's scores for the viable locations
+     */
+    private List<AuroraForecastScore> scoreViableLocations(LocalDate date, TonightWindow window,
+            AlertLevel level, double maxKp, WeatherTriageService.TriageResult triage, RunContext run) {
+        LOG.info("Aurora forecast {}: Claude call for {} location(s) — level={}, Kp={}",
+                date, triage.viable().size(), level, maxKp);
+        return claudeInterpreter.interpret(
+                level, triage.viable(), triage.cloudByLocation(),
+                run.spaceWeather(), TriggerType.FORECAST_LOOKAHEAD, window);
     }
 
     /**
@@ -537,23 +615,6 @@ public class AuroraForecastRunService {
     }
 
     /**
-     * For future nights (T+1, T+2) where real-time weather triage is unavailable,
-     * passes all candidates as viable with a 50% cloud estimate.
-     *
-     * <p>Cloud coverage is accurately known only for the next few hours; for tomorrow and
-     * beyond we defer to Claude's judgement based on the Kp forecast.
-     *
-     * @param candidates Bortle-eligible locations
-     * @return triage result with all candidates as viable
-     */
-    private WeatherTriageService.TriageResult buildFutureNightTriage(
-            List<LocationEntity> candidates) {
-        Map<LocationEntity, Integer> cloudByLocation = candidates.stream()
-                .collect(Collectors.toMap(loc -> loc, loc -> 50));
-        return new WeatherTriageService.TriageResult(candidates, List.of(), cloudByLocation);
-    }
-
-    /**
      * Maps a NOAA Kp value to the NOAA G-scale label.
      *
      * @param kp the Kp index (0–9)
@@ -613,83 +674,6 @@ public class AuroraForecastRunService {
         }
 
         return String.format("Kp %.0f expected tonight", maxKp);
-    }
-
-    /**
-     * Builds the night summary line from Claude scores and triage outcomes.
-     *
-     * @param claudeScores list of Claude-scored results
-     * @param triagedCount number of triaged (overcast-rejected) locations
-     * @return summary string
-     */
-    private String buildNightSummary(List<AuroraForecastScore> claudeScores, int triagedCount) {
-        if (claudeScores.isEmpty()) {
-            return triagedCount + " location(s) overcast — no clear skies";
-        }
-        return claudeScores.stream()
-                .max(Comparator.comparingInt(AuroraForecastScore::stars))
-                .map(best -> best.location().getName() + " "
-                        + "★".repeat(best.stars()) + "☆".repeat(5 - best.stars()))
-                .orElse("Conditions assessed");
-    }
-
-    /**
-     * Builds a 3-day KpForecast list at a fixed Kp value for simulation mode.
-     *
-     * <p>Creates 24 three-hour windows (72 h total) so that {@link #maxKpInWindow}
-     * always finds a match regardless of the computed dark window.
-     *
-     * @param kp the simulated Kp index to use for every window
-     * @return list of 24 forecast windows covering the next 72 hours
-     */
-    private List<KpForecast> buildSimulatedKpForecast(double kp) {
-        // From the injected clock, not the system one: these windows have to overlap the night
-        // windows currentNightDate() selects, and two different "now"s cannot be made to.
-        ZonedDateTime windowStart =
-                ZonedDateTime.now(clock.withZone(ZoneOffset.UTC)).truncatedTo(ChronoUnit.HOURS);
-        List<KpForecast> forecast = new ArrayList<>();
-        for (int i = 0; i < 24; i++) {
-            forecast.add(new KpForecast(windowStart, windowStart.plusHours(3), kp));
-            windowStart = windowStart.plusHours(3);
-        }
-        return forecast;
-    }
-
-    /**
-     * Builds a synthetic {@link SpaceWeatherData} from simulated values for use in the
-     * Claude aurora interpretation call during simulation mode.
-     *
-     * <p>All fields are populated from the simulation request so Claude receives realistic
-     * (if fake) geomagnetic context alongside real weather and lunar data.
-     *
-     * @param simData simulated NOAA data from the state cache
-     * @return synthetic space weather data record
-     */
-    private SpaceWeatherData buildSimulatedSpaceWeather(AuroraStateCache.SimulatedNoaaData simData) {
-        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
-        com.gregochr.goldenhour.model.KpReading kpReading =
-                new com.gregochr.goldenhour.model.KpReading(now, simData.kp());
-        com.gregochr.goldenhour.model.SolarWindReading solarWind =
-                new com.gregochr.goldenhour.model.SolarWindReading(
-                        now, simData.bzNanoTesla(), 450.0, 5.0);
-        com.gregochr.goldenhour.model.OvationReading ovation =
-                new com.gregochr.goldenhour.model.OvationReading(now, simData.ovationProbability(), 55.0);
-
-        List<com.gregochr.goldenhour.model.SpaceWeatherAlert> alerts;
-        if (simData.gScale() != null && !simData.gScale().isBlank()) {
-            alerts = List.of(new com.gregochr.goldenhour.model.SpaceWeatherAlert(
-                    "A", "SIM-001", now,
-                    "SIMULATION: Geomagnetic Storm " + simData.gScale() + " Alert Issued"));
-        } else {
-            alerts = List.of();
-        }
-
-        return new SpaceWeatherData(
-                List.of(kpReading),
-                buildSimulatedKpForecast(simData.kp()),
-                ovation,
-                List.of(solarWind),
-                alerts);
     }
 
     /**

@@ -462,10 +462,7 @@
   },
   "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/aurora/AuroraOrchestrator.java": {
     "ClassFanOutComplexity": 1,
