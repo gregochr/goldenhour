@@ -167,6 +167,29 @@ export function matchRange(label, query) {
  */
 const GLYPH = { location: '◇', region: '◎', window: '◷', area: '▦' };
 
+/** A window's caption: its printed label, else its weekday and event ("Thu sunset"). */
+function windowCaption(card) {
+  return card.label || `${card.dow} ${card.sunrise ? 'sunrise' : 'sunset'}`;
+}
+
+/**
+ * One place's rating for one window, or null when there is nothing to show.
+ *
+ * <p>An away day's slots are collected and never evaluated, so even a stale row for one must not
+ * become a forecast for a night nobody forecast — the sheet's own rule, restated here because
+ * this walk does not go through it.
+ *
+ * @param {object}  spot       a heat spot
+ * @param {?object} card       a strip descriptor
+ * @param {object}  scoreIndex from {@code buildScoreIndex}
+ * @returns {?number} the rating, or null for an empty or away card or an unrated window
+ */
+function windowRatingFor(spot, card, scoreIndex) {
+  if (!card || card.away) return null;
+  const hit = lookupForWindow(scoreIndex, spot?.id ?? null, spot?.name ?? '', card.date, card.targetType);
+  return hit?.rating ?? null;
+}
+
 /**
  * The best rated window this ONE location has, and which window it is.
  *
@@ -196,17 +219,12 @@ export function topWindowFor(spot, windows, scoreIndex) {
   if (!scoreIndex || spot?.skySubject === false) return null;
   let best = null;
   for (const card of windows || []) {
-    // An away day's slots are collected and never evaluated, so even a stale row for one must not
-    // become a forecast for a night nobody forecast — the sheet's own rule, restated here because
-    // this walk does not go through it.
-    if (!card || card.away) continue;
-    const hit = lookupForWindow(scoreIndex, spot?.id ?? null, spot?.name ?? '', card.date, card.targetType);
-    const rating = hit?.rating ?? null;
+    const rating = windowRatingFor(spot, card, scoreIndex);
     if (rating == null) continue;
     if (!best || rating > best.rating) {
       best = {
         rating,
-        label: card.label || `${card.dow} ${card.sunrise ? 'sunrise' : 'sunset'}`,
+        label: windowCaption(card),
         date: card.date,
         targetType: card.targetType,
       };
@@ -336,8 +354,7 @@ export function areaFigure(outlookWindows, cards) {
   for (const card of cards || []) {
     const hit = card && !card.away ? byKey.get(card.key) : null;
     if (!hit) continue;
-    const label = card.label || `${card.dow} ${card.sunrise ? 'sunrise' : 'sunset'}`;
-    const candidate = { ...hit, label };
+    const candidate = { ...hit, label: windowCaption(card) };
     if (!first) first = candidate;
     if (hit.topRating != null && (!best || hit.topRating > best.topRating)) best = candidate;
   }
@@ -359,6 +376,425 @@ function windowTerms(card) {
   // NOT added here for every sunset, because a sunset three days out is not tonight and a search
   // that says otherwise is the kind of small lie this arm has removed elsewhere.
   return fold(terms.filter(Boolean).join(' '));
+}
+
+/**
+ * Whether any drive time exists at all — see {@link windowFigure} for why.
+ *
+ * <p>Asked of the reach map the PAGE plans from, which is the same map the sub-lines read, so the
+ * box cannot caption a figure "in reach" on a row whose own sub-line has no drive to show.
+ *
+ * <p>Already the reader-level answer (the whole effective map, the very definition of
+ * {@code reachIsMeasured} in reach-scoped-card-plan D2), so unthreaded by decision: a window row's
+ * {@code bestReach} comes from the card's pool, which the gate has already made unroutable-free.
+ *
+ * @param {?Map} reachById the reach map the page plans from
+ * @returns {boolean} true when at least one entry has a drive time
+ */
+function reachIsMeasured(reachById) {
+  return Boolean(reachById)
+    && Array.from(reachById.values()).some((entry) => entry?.driveMinutes != null);
+}
+
+/** The word under a window figure: "in reach" only where the reach axis can have acted. */
+function reachCaption(reachMeasured) {
+  return reachMeasured ? 'in reach' : null;
+}
+
+/**
+ * A window row's figure column.
+ *
+ * <p>⚠️ The descriptor's OWN `bestReach`, which `buildHeatStripCards` already folds on from the
+ * matching card — not a second channel keyed back to `windowCards`. Null on an away row: there is no
+ * card for a travel day, so there is no pool and no head.
+ *
+ * <p>⚠️ The caption drops where the reach axis cannot have acted — §6 clause 7. `bestReach` is the head of a pool
+ * gated by a tier that an unknown drive time passes (plan §2.5), so for a reader with no home postcode it is simply
+ * the best rated place in scope and "in reach" names a filter that never ran. The FIGURE is unchanged; only the
+ * word about how it was chosen goes.
+ *
+ * <p>The neighbour guard's withheld state (neighbour-guard-plan.md §4 G3) is a figure of its own
+ * ("no clear pick"), not silence: rated places exist and the card behind the box says so.
+ *
+ * @param {object}  card          a strip descriptor
+ * @param {boolean} reachMeasured whether any drive time exists
+ * @returns {?{value: string, caption: ?string, reason: (string|undefined)}} the figure, or null
+ */
+function windowFigure(card, reachMeasured) {
+  if (card.bestReach) {
+    return { value: starFigure(card.bestReach.rating), caption: reachCaption(reachMeasured) };
+  }
+  if (card.bestReachWithheld !== true) return null;
+  return {
+    value: 'no clear pick',
+    caption: reachCaption(reachMeasured),
+    // Spoken only: the reason, with the reach rule the title takes.
+    reason: `: the top rating ${reachMeasured ? 'within reach' : 'here'} is well above the places around it`,
+  };
+}
+
+/**
+ * A window row's sub-line clauses, unfiltered.
+ *
+ * <p>A tier-scoped word is printed with its scope (reach-scoped-card-plan D6): "Poor · within 45m" says what
+ * the word is about, in the same spelling as the card, so the row never claims the roster-wide word.
+ *
+ * @param {object} card a strip descriptor
+ * @returns {Array} time, verdict (or "Not forecast") and verdict scope, any of which may be falsy
+ */
+function windowSubClauses(card) {
+  return [card.time, card.away ? 'Not forecast' : card.verdictLabel,
+    card.away ? null : verdictScopeText(card.verdictScope)];
+}
+
+/**
+ * One window's search row.
+ *
+ * <p>⚠️ An away window is SHOWN and not choosable, the same treatment a baseless region gets.
+ * It has no card — `buildWindowCards` drops travel days, because a "Poor" card under a tile
+ * reading "Not forecast" is a contradiction — so choosing one would close the dialog having
+ * silently done nothing. The strip already draws it as a non-interactive cell; hiding it here
+ * instead would make the search's windows a different set from the strip's.
+ *
+ * @param {object}  card  a strip descriptor
+ * @param {boolean} fuzzy whether the row matched only by forgiving a typo
+ * @param {object}  ctx   the query and sources {@link buildSearchGroups} gathered
+ * @returns {object} the row
+ */
+function windowRow(card, fuzzy, ctx) {
+  const clauseList = windowSubClauses(card);
+  return {
+    kind: 'window',
+    key: `window:${card.key}`,
+    windowKey: card.key,
+    label: card.label,
+    glyph: GLYPH.window,
+    marks: fuzzy ? null : matchRange(card.label, ctx.query),
+    figure: windowFigure(card, ctx.reachMeasured),
+    action: card.away ? null : (ctx.onMap ? 'Show' : 'Open'),
+    subParts: clauses(clauseList),
+    sub: clauseList.filter(Boolean).join(' · '),
+    disabled: Boolean(card.away),
+    reason: card.away ? 'Not forecast — away this day' : null,
+  };
+}
+
+/** The windows group's rows — the resting list, and matched when typed. */
+function windowRowsFor(windows, ctx) {
+  return rankMatches((windows || []).filter(Boolean), ctx.q, (card) => [windowTerms(card)])
+    .map(({ item: card, fuzzy }) => windowRow(card, fuzzy, ctx));
+}
+
+/**
+ * A region row on the Map: a pan and a frame, never `setOrigin`.
+ *
+ * <p>⚠️ An origin move reaches the rings and every drive time (find-and-favourites-plan.md F1), so "no base
+ * town" and "already the origin" are not reasons to refuse it here. A switched-off region has no places on the map
+ * to frame.
+ *
+ * @param {object}  region a region record
+ * @param {boolean} off    whether the region is switched off
+ * @param {?Array}  marks  the label highlight range, or null
+ * @returns {object} the row
+ */
+function mapRegionRow(region, off, marks) {
+  const sub = off ? 'Switched off' : 'Frame on the map';
+  return {
+    kind: 'region',
+    key: `region:${region.id}`,
+    region,
+    label: region.name,
+    glyph: GLYPH.region,
+    marks,
+    figure: null,
+    action: off ? null : 'Show',
+    subParts: clauses([sub]),
+    sub,
+    disabled: off,
+    reason: off ? 'This region is switched off' : null,
+  };
+}
+
+/** Why a region cannot be planned from, or null when it can. */
+function regionRefusal({ based, current, off }) {
+  if (off) return 'This region is switched off';
+  if (!based) return 'This region has no base town to plan from';
+  if (current) return "You're already planning from here";
+  return null;
+}
+
+/** The sub-line of a region row on the screen. */
+function regionSubLine(region, { based, current, off }) {
+  if (current) return 'Planning from here';
+  if (based && !off) return `Plan from ${region.baseName.trim()}`;
+  return off ? 'Switched off' : 'No base town set';
+}
+
+/**
+ * A region row on the screen: choosing it moves the origin.
+ *
+ * <p>No figure — "the best in this region" is a claim nobody owns (see {@link buildSearchGroups}). The
+ * shared verdict itself drives {@code disabled}, so a fourth disqualifier added to `originAction` reaches this
+ * row without an edit here — the drift its extraction exists to make impossible.
+ *
+ * @param {object} region  the region record
+ * @param {object} verdict {@code originAction}'s answer for it
+ * @param {?Array} marks   the label highlight range, or null
+ * @returns {object} the row
+ */
+function screenRegionRow(region, verdict, marks) {
+  const sub = regionSubLine(region, verdict);
+  return {
+    kind: 'region',
+    key: `region:${region.id}`,
+    region,
+    label: region.name,
+    glyph: GLYPH.region,
+    marks,
+    figure: null,
+    action: verdict.current ? 'Planning now' : (verdict.can ? 'Plan from here' : null),
+    subParts: clauses([sub]),
+    sub,
+    disabled: !verdict.can,
+    reason: regionRefusal(verdict),
+  };
+}
+
+/**
+ * The regions group's rows — never at rest (an empty query returns none).
+ *
+ * <p>⚠️ ONE eligibility TEST, shared with the location sheet's `Plan from <region>` footer
+ * (M4.3); the WORDS are this surface's own, because its subject is a region and the sheet's
+ * is a place. A disabled region is switched off across the whole app, so the briefing carries no event
+ * summaries for it: made an origin, every window would land on the away empty state. Shown rather than hidden,
+ * for the same reason a baseless one is — the reason is the useful part.
+ *
+ * @param {?Array} regions the region records
+ * @param {object} ctx     the query and sources {@link buildSearchGroups} gathered
+ * @returns {Array} the rows
+ */
+function regionRowsFor(regions, ctx) {
+  if (ctx.q === '') return [];
+  return rankMatches((regions || []).filter(Boolean), ctx.q, (region) => [fold(region.name)])
+    .map(({ item: region, fuzzy }) => {
+      const verdict = originAction(region, ctx.originId);
+      const marks = fuzzy ? null : matchRange(region.name, ctx.query);
+      return ctx.onMap ? mapRegionRow(region, verdict.off, marks) : screenRegionRow(region, verdict, marks);
+    });
+}
+
+/**
+ * The alias an area row names: only when it, and not the name, is what the query found.
+ *
+ * @param {object}  area  the directory entry
+ * @param {boolean} fuzzy whether the row is a fuzzy match
+ * @param {string}  q     the folded query
+ * @returns {?string} the alias, or null
+ */
+function matchedAlias(area, fuzzy, q) {
+  const hit = (text) => (fuzzy ? fuzzyMatches(fold(text), q) : matches(fold(text), q));
+  return hit(area.name) ? null : (area.aliases || []).find(hit) ?? null;
+}
+
+/** An area row's sub-line clauses: kind, spot count, rated count, the outside-your-picks note and the alias. */
+function areaSubParts(area, figure, alias) {
+  const spots = (area.locationIds || []).length;
+  return clauses([
+    AREA_KIND_LABEL[area.kind] || AREA_KIND_LABEL.NAMED,
+    `${spots} ${spots === 1 ? 'spot' : 'spots'}`,
+    figure ? `${figure.ratedMembers} rated` : null,
+    figure?.gatedMembers > 0 ? { text: `${figure.gatedMembers} outside your picks`, tone: 'outside' } : null,
+    alias ? `also ${alias}` : null,
+  ]);
+}
+
+/** An area row's figure column: the served top rating with its window, never a verdict. */
+function areaFigureColumn(figure) {
+  if (figure?.topRating == null) return null;
+  return {
+    value: starFigure(figure.topRating),
+    caption: figure.label,
+    reason: `: the top of ${figure.ratedMembers} rated spots, not a verdict on the area`,
+  };
+}
+
+/**
+ * One area's search row. The sub-line says what the area is and how many of its spots are rated, and the figure is
+ * the served per-reader outlook with its window, never a verdict.
+ *
+ * @param {{item: object, fuzzy: boolean}} ranked an area and whether it matched only fuzzily
+ * @param {object} ctx the query and sources {@link buildSearchGroups} gathered
+ * @returns {object} the row
+ */
+function areaRow({ item: area, fuzzy }, ctx) {
+  const figure = areaFigure(ctx.areaOutlook?.get(area.id), ctx.windows);
+  const subParts = areaSubParts(area, figure, matchedAlias(area, fuzzy, ctx.q));
+  return {
+    kind: 'area',
+    key: `area:${area.id}`,
+    area,
+    label: area.name,
+    glyph: GLYPH.area,
+    marks: fuzzy ? null : matchRange(area.name, ctx.query),
+    figure: areaFigureColumn(figure),
+    action: ctx.onMap ? 'Show' : 'Its spots',
+    subParts,
+    sub: subParts.map((part) => part.text).join(' · '),
+    bookmarked: ctx.bookmarkedArea ? ctx.bookmarkedArea(area) : false,
+  };
+}
+
+/**
+ * The areas group's rows — never at rest. Matched on the name and every alias.
+ *
+ * @param {?Array} areas the area directory
+ * @param {object} ctx   the query and sources {@link buildSearchGroups} gathered
+ * @returns {Array} the rows
+ */
+function areaRowsFor(areas, ctx) {
+  if (ctx.q === '') return [];
+  return rankMatches((areas || []).filter(Boolean), ctx.q,
+    (area) => [fold(area.name), ...(area.aliases || []).map(fold)], ctx.bookmarkedArea)
+    .map((ranked) => areaRow(ranked, ctx));
+}
+
+/**
+ * Whether a place is outside the plan's regions.
+ *
+ * <p>⚠️ An EMPTY scope array is unknown, not "outside everything" — `buildLocationSheet`'s own rule, and the badge
+ * here makes the identical claim. At home `scopeRegions` folds to `areaRegions`, which is empty whenever the
+ * catalogue is, and an unloaded planning area is no evidence that a place is out of the plan.
+ *
+ * @param {object} spot             a heat spot
+ * @param {?Array} scopeRegionNames region names in scope
+ * @returns {boolean} true when the scope is known and the place's region is not in it
+ */
+function isOutsideScope(spot, scopeRegionNames) {
+  const scopeKnown = Array.isArray(scopeRegionNames) && scopeRegionNames.length > 0;
+  return scopeKnown && Boolean(spot.regionName) && !scopeRegionNames.includes(spot.regionName);
+}
+
+/**
+ * A location row's sub-line clauses, unfiltered: region, then the drive, then the out-of-plan note — the bundle's
+ * own order, and each clause is omitted rather than filled when its source is unknown (Rule 6).
+ *
+ * @param {object}  spot        a heat spot
+ * @param {?number} drive       the drive minutes, or null
+ * @param {?string} outsideText the out-of-plan wording, or null when the place is inside
+ * @returns {Array} three entries, any of which may be null
+ */
+function locationClauses(spot, drive, outsideText) {
+  return [
+    spot.regionName || null,
+    drive == null ? null : formatDriveDuration(drive),
+    outsideText,
+  ];
+}
+
+/**
+ * One place's search row.
+ *
+ * @param {{item: object, fuzzy: boolean}} ranked a heat spot and whether it matched only fuzzily
+ * @param {object} ctx the query and sources {@link buildSearchGroups} gathered
+ * @returns {object} the row
+ */
+function locationRow({ item: spot, fuzzy }, ctx) {
+  const top = topWindowFor(spot, ctx.windows, ctx.scoreIndex);
+  const drive = (spot?.id == null ? null : ctx.reachById?.get(spot.id)?.driveMinutes) ?? null;
+  const outside = isOutsideScope(spot, ctx.scopeRegionNames);
+  const parts = locationClauses(spot, drive, outside ? outsideLabel(ctx.origin) : null);
+  return {
+    kind: 'location',
+    key: `location:${spot.id}`,
+    spot,
+    label: spot.name,
+    glyph: GLYPH.location,
+    marks: fuzzy ? null : matchRange(spot.name, ctx.query),
+    figure: top ? { value: starFigure(top.rating), caption: top.label } : null,
+    // ⚠️ NOT the bundle's `4 DAYS`. The sheet this opens derives its own span, so a fixed 4 in the chip above it
+    // would be a number we never measured sitting beside the same number measured. The chip names the surface
+    // instead, which is true at every span.
+    action: ctx.onMap ? 'Show on map' : 'Next few days',
+    // The third clause carries a tone: it is the clause that changes what the row means, and the bundle colours
+    // it for the same reason.
+    subParts: clauses([parts[0], parts[1], outside ? { text: parts[2], tone: 'outside' } : null]),
+    sub: parts.filter(Boolean).join(' · '),
+    bookmarked: ctx.bookmarkedPlace ? ctx.bookmarkedPlace(spot) : false,
+  };
+}
+
+/**
+ * The locations group's rows — never at rest either; the strip and the map are how a reader browses.
+ *
+ * @param {?Array} locations the heat spots
+ * @param {object} ctx       the query and sources {@link buildSearchGroups} gathered
+ * @returns {Array} the rows
+ */
+function locationRowsFor(locations, ctx) {
+  if (ctx.q === '') return [];
+  return rankMatches((locations || []).filter(Boolean), ctx.q, (spot) => [fold(spot.name)], ctx.bookmarkedPlace)
+    .map((ranked) => locationRow(ranked, ctx));
+}
+
+/**
+ * Your places, at rest only (F4): the reader's own bookmarked areas then places, a separate labelled section and
+ * not a rank position, above the windows. Typing replaces it with the ordinary groups, so a favourite never appears
+ * for a query it does not match. Capped like every group; the areas come first.
+ *
+ * @param {?Array}  areas      the area directory
+ * @param {?Array}  locations  the heat spots
+ * @param {?object} favourites the reader's bookmarks, or null
+ * @param {object}  ctx        the query and sources {@link buildSearchGroups} gathered
+ * @returns {Array} the rows, empty when typing or with no favourites provider
+ */
+function favouriteRowsFor(areas, locations, favourites, ctx) {
+  if (ctx.q !== '' || !favourites) return [];
+  return [
+    ...(areas || []).filter((area) => area && favourites.areaIds.has(area.id))
+      .map((item) => areaRow({ item, fuzzy: false }, ctx)),
+    ...(locations || []).filter((spot) => spot && favourites.placeIds.has(spot.id))
+      .map((item) => locationRow({ item, fuzzy: false }, ctx)),
+  ].slice(0, MAX_RESULTS_PER_GROUP).map((row) => ({ ...row, key: `fav:${row.key}`, marks: null }));
+}
+
+/**
+ * The sources with their defaults filled in. An omitted source takes its default; an explicit {@code null} stays
+ * {@code null}, which every builder below tolerates (the group builders re-check with {@code || []}).
+ *
+ * @param {object} [sources] the sources {@link buildSearchGroups} documents
+ * @returns {object} the same keys, defaulted, with {@code context} still the raw word
+ */
+function withSourceDefaults({
+  windows = [], regions = [], locations = [], originId = null,
+  reachById = null, scoreIndex = null, scopeRegionNames = null, origin = null, context = 'screen',
+  areas = null, areaOutlook = null, favourites = null,
+} = {}) {
+  return {
+    windows, regions, locations, originId, reachById, scoreIndex, scopeRegionNames, origin, context,
+    areas, areaOutlook, favourites,
+  };
+}
+
+/**
+ * Everything the row builders read, gathered once: the query (raw and folded), the defaulted sources, and the
+ * derived switches ({@code onMap}, {@code reachMeasured}, the bookmark tests).
+ *
+ * @param {string} query   the raw query
+ * @param {object} sources the sources {@link buildSearchGroups} documents
+ * @returns {object} the context
+ */
+function searchContext(query, sources) {
+  const { context, ...rest } = withSourceDefaults(sources);
+  const { favourites } = rest;
+  return {
+    ...rest,
+    query,
+    q: fold(query),
+    onMap: context === 'map',
+    reachMeasured: reachIsMeasured(rest.reachById),
+    bookmarkedArea: favourites ? (area) => favourites.areaIds.has(area.id) : null,
+    bookmarkedPlace: favourites ? (spot) => spot?.id != null && favourites.placeIds.has(spot.id) : null,
+  };
 }
 
 /**
@@ -408,241 +844,18 @@ function windowTerms(card) {
  *        origin, so the origin-based refusals (no base town, already the origin) do not apply there
  * @returns {Array<{id: string, title: string, rows: Array}>} groups, empty ones omitted
  */
-export function buildSearchGroups(query, {
-  windows = [], regions = [], locations = [], originId = null,
-  reachById = null, scoreIndex = null, scopeRegionNames = null, origin = null, context = 'screen',
-  areas = null, areaOutlook = null, favourites = null,
-} = {}) {
-  const q = fold(query);
-  const bookmarkedArea = favourites ? (area) => favourites.areaIds.has(area.id) : null;
-  const bookmarkedPlace = favourites ? (spot) => spot?.id != null && favourites.placeIds.has(spot.id) : null;
-  const onMap = context === 'map';
+export function buildSearchGroups(query, sources = {}) {
+  const ctx = searchContext(query, sources);
   const groups = [];
-  /**
-   * Whether any drive time exists at all — see the window rows' `figure` caption for why.
-   *
-   * <p>Asked of the reach map the PAGE plans from, which is the same map the sub-lines read, so the
-   * box cannot caption a figure "in reach" on a row whose own sub-line has no drive to show.
-   *
-   * <p>Already the reader-level answer (the whole effective map, the very definition of
-   * {@code reachIsMeasured} in reach-scoped-card-plan D2), so unthreaded by decision: a window row's
-   * {@code bestReach} comes from the card's pool, which the gate has already made unroutable-free.
-   */
-  const reachMeasured = Boolean(reachById)
-    && Array.from(reachById.values()).some((entry) => entry?.driveMinutes != null);
-
-  // Windows — the resting list, and matched when typed.
-  const windowRows = rankMatches((windows || []).filter(Boolean), q, (card) => [windowTerms(card)])
-    .map(({ item: card, fuzzy }) => ({
-      kind: 'window',
-      key: `window:${card.key}`,
-      windowKey: card.key,
-      label: card.label,
-      glyph: GLYPH.window,
-      marks: fuzzy ? null : matchRange(card.label, query),
-      // ⚠️ The descriptor's OWN `bestReach`, which `buildHeatStripCards` already folds on from the
-      // matching card — not a second channel keyed back to `windowCards`. The first cut took a
-      // `cards` prop and joined on the window key to get the identical object; one field in hand
-      // beats a join that could miss. Null on an away row: there is no card for a travel day, so
-      // there is no pool and no head.
-      // ⚠️ The caption drops where the reach axis cannot have acted — §6 clause 7, and the fourth
-      // surface in this arm to have made the same claim. `bestReach` is the head of a pool gated by
-      // a tier that an unknown drive time passes (plan §2.5), so for a reader with no home postcode
-      // it is simply the best rated place in scope and "in reach" names a filter that never ran.
-      // The FIGURE is unchanged; only the word about how it was chosen goes. Here it matters more
-      // than elsewhere, because the caption is the only word explaining the number.
-      // The neighbour guard's withheld state (neighbour-guard-plan.md §4 G3) is a figure of its own
-      // ("no clear pick"), not silence: rated places exist and the card behind the box says so.
-      figure: card.bestReach
-        ? {
-          value: starFigure(card.bestReach.rating),
-          caption: reachMeasured ? 'in reach' : null,
-        }
-        : (card.bestReachWithheld === true
-          ? {
-            value: 'no clear pick',
-            caption: reachMeasured ? 'in reach' : null,
-            // Spoken only: the reason, with the reach rule the title takes.
-            reason: `: the top rating ${reachMeasured ? 'within reach' : 'here'} is well above the places around it`,
-          }
-          : null),
-      action: card.away ? null : (onMap ? 'Show' : 'Open'),
-      // A tier-scoped word is printed with its scope (reach-scoped-card-plan D6): "Poor · within 45m" says what
-      // the word is about, in the same spelling as the card, so the row never claims the roster-wide word.
-      subParts: clauses([card.time, card.away ? 'Not forecast' : card.verdictLabel,
-        card.away ? null : verdictScopeText(card.verdictScope)]),
-      sub: [card.time, card.away ? 'Not forecast' : card.verdictLabel,
-        card.away ? null : verdictScopeText(card.verdictScope)].filter(Boolean).join(' · '),
-      // ⚠️ An away window is SHOWN and not choosable, the same treatment a baseless region gets.
-      // It has no card — `buildWindowCards` drops travel days, because a "Poor" card under a tile
-      // reading "Not forecast" is a contradiction — so choosing one would close the dialog having
-      // silently done nothing. The strip already draws it as a non-interactive cell; hiding it here
-      // instead would make the search's windows a different set from the strip's.
-      disabled: Boolean(card.away),
-      reason: card.away ? 'Not forecast — away this day' : null,
-    }));
-  if (windowRows.length > 0) {
-    groups.push({ id: 'windows', title: 'Sunrises & sunsets', rows: windowRows });
-  }
-
-  // Regions — never at rest. An empty query returns none, which is the whole of that rule.
-  const regionRows = q === '' ? [] : rankMatches((regions || []).filter(Boolean), q, (region) => [fold(region.name)])
-    .map(({ item: region, fuzzy }) => {
-      // ⚠️ ONE eligibility TEST, shared with the location sheet's `Plan from <region>` footer
-      // (M4.3); the WORDS are this surface's own, because its subject is a region and the sheet's
-      // is a place — "you are already planning from here" means two different things on the two,
-      // and `originAction`'s own note records what that cost. A disabled region is switched off
-      // across the whole app, so the briefing carries no event summaries for it: made an origin,
-      // every window would land on the away empty state. Shown rather than hidden, for the same
-      // reason a baseless one is — the reason is the useful part.
-      const { based, current, off, can } = originAction(region, originId);
-      if (onMap) {
-        // ⚠️ On the Map a region pick is a pan and a frame, never `setOrigin`: an origin move reaches the rings
-        // and every drive time (find-and-favourites-plan.md F1), so "no base town" and "already the origin"
-        // are not reasons to refuse it here. A switched-off region has no places on the map to frame.
-        return {
-          kind: 'region',
-          key: `region:${region.id}`,
-          region,
-          label: region.name,
-          glyph: GLYPH.region,
-          marks: fuzzy ? null : matchRange(region.name, query),
-          figure: null,
-          action: off ? null : 'Show',
-          subParts: clauses([off ? 'Switched off' : 'Frame on the map']),
-          sub: off ? 'Switched off' : 'Frame on the map',
-          disabled: off,
-          reason: off ? 'This region is switched off' : null,
-        };
-      }
-      let reason = null;
-      if (off) reason = 'This region is switched off';
-      else if (!based) reason = 'This region has no base town to plan from';
-      else if (current) reason = "You're already planning from here";
-      return {
-        kind: 'region',
-        key: `region:${region.id}`,
-        region,
-        label: region.name,
-        glyph: GLYPH.region,
-        marks: fuzzy ? null : matchRange(region.name, query),
-        // No figure — see the class comment on why a region's "best" is a claim nobody owns.
-        figure: null,
-        action: current ? 'Planning now' : (can ? 'Plan from here' : null),
-        subParts: clauses([current
-          ? 'Planning from here'
-          : (based && !off ? `Plan from ${region.baseName.trim()}` : (off ? 'Switched off' : 'No base town set'))]),
-        sub: current
-          ? 'Planning from here'
-          : (based && !off ? `Plan from ${region.baseName.trim()}` : (off ? 'Switched off' : 'No base town set')),
-        // The shared verdict itself, so a fourth disqualifier added to `originAction` reaches this
-        // row without an edit here — the drift its extraction exists to make impossible.
-        disabled: !can,
-        reason,
-      };
-    });
-  if (regionRows.length > 0) {
-    groups.push({ id: 'regions', title: onMap ? 'Regions' : 'Plan from here', rows: regionRows });
-  }
-
-  // Areas — never at rest. Matched on the name and every alias; the sub-line says what the area is and how many of its
-  // spots are rated, and the figure is the served per-reader outlook with its window, never a verdict.
-  const areaRow = ({ item: area, fuzzy }) => {
-      const figure = areaFigure(areaOutlook?.get(area.id), windows);
-      const hit = (text) => (fuzzy ? fuzzyMatches(fold(text), q) : matches(fold(text), q));
-      // An alias is named only when it, and not the name, is what the query found.
-      const alias = hit(area.name) ? null : (area.aliases || []).find(hit) ?? null;
-      const spots = (area.locationIds || []).length;
-      const subParts = clauses([
-        AREA_KIND_LABEL[area.kind] || AREA_KIND_LABEL.NAMED,
-        `${spots} ${spots === 1 ? 'spot' : 'spots'}`,
-        figure ? `${figure.ratedMembers} rated` : null,
-        figure?.gatedMembers > 0 ? { text: `${figure.gatedMembers} outside your picks`, tone: 'outside' } : null,
-        alias ? `also ${alias}` : null,
-      ]);
-      return {
-        kind: 'area',
-        key: `area:${area.id}`,
-        area,
-        label: area.name,
-        glyph: GLYPH.area,
-        marks: fuzzy ? null : matchRange(area.name, query),
-        figure: figure?.topRating == null ? null : {
-          value: starFigure(figure.topRating),
-          caption: figure.label,
-          reason: `: the top of ${figure.ratedMembers} rated spots, not a verdict on the area`,
-        },
-        action: onMap ? 'Show' : 'Its spots',
-        subParts,
-        sub: subParts.map((part) => part.text).join(' · '),
-        bookmarked: bookmarkedArea ? bookmarkedArea(area) : false,
-      };
-    };
-  const areaRows = q === '' ? [] : rankMatches((areas || []).filter(Boolean), q,
-    (area) => [fold(area.name), ...(area.aliases || []).map(fold)], bookmarkedArea).map(areaRow);
-  if (areaRows.length > 0) {
-    groups.push({ id: 'areas', title: 'Areas', rows: areaRows });
-  }
-
-  // Locations — never at rest either; the strip and the map are how a reader browses.
-  // ⚠️ An EMPTY scope array is unknown, not "outside everything" — `buildLocationSheet`'s own rule,
-  // and the badge here makes the identical claim. At home `scopeRegions` folds to `areaRegions`,
-  // which is empty whenever the catalogue is, and an unloaded planning area is no evidence that a
-  // place is out of the plan.
-  const scopeKnown = Array.isArray(scopeRegionNames) && scopeRegionNames.length > 0;
-  const locationRow = ({ item: spot, fuzzy }) => {
-      const top = topWindowFor(spot, windows, scoreIndex);
-      const drive = (spot?.id == null ? null : reachById?.get(spot.id)?.driveMinutes) ?? null;
-      const outside = scopeKnown && Boolean(spot.regionName)
-        && !scopeRegionNames.includes(spot.regionName);
-      return {
-        kind: 'location',
-        key: `location:${spot.id}`,
-        spot,
-        label: spot.name,
-        glyph: GLYPH.location,
-        marks: fuzzy ? null : matchRange(spot.name, query),
-        figure: top ? { value: starFigure(top.rating), caption: top.label } : null,
-        // ⚠️ NOT the bundle's `4 DAYS`. The sheet this opens derives its own span — the rendered
-        // events fall across three days only once both of today's windows have passed (otherwise four) — and
-        // prints it ("The next 3 days here"), so a fixed 4 in the chip above it would be a number
-        // we never measured sitting beside the same number measured. The chip names the surface
-        // instead, which is true at every span.
-        action: onMap ? 'Show on map' : 'Next few days',
-        // Region, then the drive, then the out-of-plan note — the bundle's own order, and each
-        // clause is omitted rather than filled when its source is unknown (Rule 6). The third one
-        // carries a tone: it is the clause that changes what the row means, and the bundle colours
-        // it for the same reason.
-        subParts: clauses([
-          spot.regionName || null,
-          drive == null ? null : formatDriveDuration(drive),
-          outside ? { text: outsideLabel(origin), tone: 'outside' } : null,
-        ]),
-        sub: [
-          spot.regionName || null,
-          drive == null ? null : formatDriveDuration(drive),
-          outside ? outsideLabel(origin) : null,
-        ].filter(Boolean).join(' · '),
-        bookmarked: bookmarkedPlace ? bookmarkedPlace(spot) : false,
-      };
-    };
-  const locationRows = q === '' ? [] : rankMatches((locations || []).filter(Boolean), q, (spot) => [fold(spot.name)],
-    bookmarkedPlace).map(locationRow);
-  if (locationRows.length > 0) {
-    groups.push({ id: 'locations', title: 'Locations', rows: locationRows });
-  }
-
-  // Your places, at rest only (F4): the reader's own bookmarked areas then places, a separate labelled section and not a
-  // rank position, above the windows. Typing replaces it with the ordinary groups, so a favourite never appears for a
-  // query it does not match. Capped like every group; the areas come first.
-  if (q === '' && favourites) {
-    const mine = [
-      ...(areas || []).filter((area) => area && favourites.areaIds.has(area.id)).map((item) => areaRow({ item, fuzzy: false })),
-      ...(locations || []).filter((spot) => spot && favourites.placeIds.has(spot.id)).map((item) => locationRow({ item, fuzzy: false })),
-    ].slice(0, MAX_RESULTS_PER_GROUP).map((row) => ({ ...row, key: `fav:${row.key}`, marks: null }));
-    if (mine.length > 0) groups.unshift({ id: 'favourites', title: YOUR_PLACES, mark: true, rows: mine });
-  }
-
+  const add = (id, title, rows) => {
+    if (rows.length > 0) groups.push({ id, title, rows });
+  };
+  add('windows', 'Sunrises & sunsets', windowRowsFor(ctx.windows, ctx));
+  add('regions', ctx.onMap ? 'Regions' : 'Plan from here', regionRowsFor(ctx.regions, ctx));
+  add('areas', 'Areas', areaRowsFor(ctx.areas, ctx));
+  add('locations', 'Locations', locationRowsFor(ctx.locations, ctx));
+  const mine = favouriteRowsFor(ctx.areas, ctx.locations, ctx.favourites, ctx);
+  if (mine.length > 0) groups.unshift({ id: 'favourites', title: YOUR_PLACES, mark: true, rows: mine });
   return groups;
 }
 
