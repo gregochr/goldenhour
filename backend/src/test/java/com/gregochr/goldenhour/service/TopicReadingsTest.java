@@ -22,7 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -113,16 +113,23 @@ class TopicReadingsTest {
     }
 
     @ParameterizedTest
-    @EnumSource(AlertLevel.class)
-    @DisplayName("aurora: present exactly for the alert-worthy levels, with null intensity and null landed")
-    void aurora_presentForAlertWorthyLevels(AlertLevel level) {
+    @CsvSource({"QUIET,false", "MINOR,false", "MODERATE,true", "STRONG,true"})
+    @DisplayName("aurora: present exactly for MODERATE and STRONG, with null intensity and null landed")
+    void aurora_presentForAlertWorthyLevels(AlertLevel level, boolean expectedPresent) {
         auroraRows(auroraRow(inRegion(10L, 1L), level.name()));
 
         TopicReading reading = readings.aurora(DATE).get(1L);
 
-        assertThat(reading.present()).isEqualTo(level == AlertLevel.MODERATE || level == AlertLevel.STRONG);
+        assertThat(reading.present()).isEqualTo(expectedPresent);
         assertThat(reading.maxIntensity()).isNull();
         assertThat(reading.landedOnWindow()).isNull();
+    }
+
+    @Test
+    @DisplayName("aurora: the table above covers every AlertLevel, so a new level fails here, not silently absent")
+    void aurora_tableCoversEveryAlertLevel() {
+        assertThat(AlertLevel.values()).containsExactly(
+                AlertLevel.QUIET, AlertLevel.MINOR, AlertLevel.MODERATE, AlertLevel.STRONG);
     }
 
     @Test
