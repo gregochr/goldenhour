@@ -367,8 +367,9 @@ public class ForecastController {
     }
 
     /**
-     * Enforcement (sub-regions-plan S3): after the rows are role-shaped and assembled, a reader whose picks do not cover a
-     * place gets that row gated, past days included; the body is then no-store (it reveals the picks).
+     * Enforcement (sub-regions-plan S3): after the rows are role-shaped and assembled, a reader whose picks do
+     * not cover a place gets that row gated, past days included; the body is then no-store (it reveals the
+     * picks).
      */
     private List<ForecastListDto> shapeForReader(List<ForecastListDto> dtos, List<LocationEntity> enabled,
             Authentication auth) {
