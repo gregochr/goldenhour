@@ -11136,6 +11136,12 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-plex-gold); o
   scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-reserve, 44px) + 2px);
 }
 .wf-sec.wf-further-ahead { scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-top, 0px)); }
+/* The jump must land the heading at the top whatever the feed holds. The almanac's length follows the calendar (a tide
+   run, a meteor shower or an eclipse coming into or leaving the 90-day window), and a section shorter than the screen
+   leaves the page too short to scroll its top to the top, so the heading rested a bar's height lower on some dates (the
+   E2E smoke failed from 2026-12-05 for exactly this). The section is therefore never shorter than the screen it is
+   scrolled to the top of: the space under a short list is the room the scroll needs. */
+.wf-sec.wf-further-ahead { min-height: calc(100vh - var(--safe-v) - var(--wf-ahead-top, 0px)); min-height: calc(100dvh - var(--safe-v) - var(--wf-ahead-top, 0px)); }
 .wf-sec-bar-ahead { top: calc(var(--safe-t) + max(0px, var(--wf-ahead-top, 0px) - 1px)); }
 .wf-sec-bar-ahead > .wf-sec-h { scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-top, 0px) + 2px); }
 /* A lane with no route is text, not a control. */
