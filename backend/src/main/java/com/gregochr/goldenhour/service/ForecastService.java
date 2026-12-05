@@ -190,88 +190,111 @@ public class ForecastService {
     public ForecastPreEvalResult fetchWeatherAndTriage(LocationEntity location,
             LocalDate date, TargetType targetType, Set<TideType> tideTypes,
             EvaluationModel model, JobRunEntity jobRun, PrefetchedInputs prefetched) {
-        Map<String, WeatherExtractionResult> prefetchedWeather = prefetched.weather();
-        CloudPointCache cloudCache = prefetched.cloudCache();
-        TideExtremeSnapshot tideSnapshot = prefetched.tideSnapshot();
-        Map<Long, InversionProfile> inversionProfiles = prefetched.inversionProfiles();
-        String locationName = location.getName();
+        PreEvalSlot slot = openSlot(location, date, targetType, tideTypes, model, jobRun);
+        WeatherExtractionResult extraction = fetchWeather(slot, prefetched.weather());
+        int azimuth = targetType == TargetType.SUNRISE
+                ? solarService.sunriseAzimuthDeg(slot.lat(), slot.lon(), date)
+                : solarService.sunsetAzimuthDeg(slot.lat(), slot.lon(), date);
+        AtmosphericData forecastData = augment(slot, azimuth, extraction, prefetched);
+        recordReading(slot, forecastData);
+        return triage(slot, azimuth, forecastData, extraction.forecastResponse());
+    }
+
+    /** Computes the per-call context once: horizon, task key, run id and the solar event time. */
+    private PreEvalSlot openSlot(LocationEntity location, LocalDate date, TargetType targetType,
+            Set<TideType> tideTypes, EvaluationModel model, JobRunEntity jobRun) {
         double lat = location.getLat();
         double lon = location.getLon();
-        Long locationId = location.getId();
-
         int daysAhead = ForecastHorizon.daysAhead(date, clock);
-        String taskKey = locationName + "|" + date + "|" + targetType;
+        String taskKey = location.getName() + "|" + date + "|" + targetType;
         Long runId = jobRun != null ? jobRun.getId() : null;
-
         LocalDateTime eventTime = targetType == TargetType.SUNRISE
                 ? solarService.sunriseUtc(lat, lon, date)
                 : solarService.sunsetUtc(lat, lon, date);
+        return new PreEvalSlot(location, date, targetType, tideTypes, model, jobRun, runId, taskKey,
+                eventTime, daysAhead);
+    }
 
-        ForecastRequest request = new ForecastRequest(lat, lon, locationName, date, targetType);
+    /**
+     * Fetches the slot's weather (from the prefetched map when one was supplied, otherwise one API
+     * call) and publishes {@code FETCHING_WEATHER}; a failed or null result publishes {@code FAILED}
+     * and throws {@link WeatherDataFetchException}.
+     */
+    private WeatherExtractionResult fetchWeather(PreEvalSlot slot,
+            Map<String, WeatherExtractionResult> prefetchedWeather) {
+        LocationEntity location = slot.location();
+        String locationName = location.getName();
+        TargetType targetType = slot.targetType();
+        ForecastRequest request = new ForecastRequest(slot.lat(), slot.lon(), locationName, slot.date(),
+                targetType);
 
         // Fetch weather data (from cache if available, otherwise individual API call)
-        publishEvent(runId, taskKey, locationName, date.toString(), targetType.name(),
-                LocationTaskState.FETCHING_WEATHER);
+        publishEvent(slot, LocationTaskState.FETCHING_WEATHER);
         WeatherExtractionResult extraction;
         try {
             if (prefetchedWeather != null) {
                 extraction = openMeteoService.getAtmosphericDataFromCache(
-                        request, eventTime, prefetchedWeather);
+                        request, slot.eventTime(), prefetchedWeather);
                 if (extraction == null) {
                     throw new RuntimeException(
                             "Weather data could not be fetched.");
                 }
             } else {
                 extraction = openMeteoService.getAtmosphericDataWithResponse(
-                        request, eventTime, jobRun);
+                        request, slot.eventTime(), slot.jobRun());
             }
         } catch (Exception e) {
             String msg = "Weather data fetch failed for " + locationName + " " + targetType
                     + ": " + e.getMessage();
             LOG.error(msg);
-            publishEvent(runId, taskKey, locationName, date.toString(), targetType.name(),
-                    LocationTaskState.FAILED, truncateForPanel(msg), "FETCHING_WEATHER");
+            publishEvent(slot, LocationTaskState.FAILED, truncateForPanel(msg), "FETCHING_WEATHER");
             throw new WeatherDataFetchException(msg, locationName, targetType.name(), e);
         }
 
-        AtmosphericData baseData = extraction.atmosphericData();
-        OpenMeteoForecastResponse forecastResponse = extraction.forecastResponse();
-
-        if (baseData == null) {
+        if (extraction.atmosphericData() == null) {
             String msg = "Weather service returned null for " + locationName + " " + targetType;
             LOG.error(msg);
-            publishEvent(runId, taskKey, locationName, date.toString(), targetType.name(),
-                    LocationTaskState.FAILED, msg, "FETCHING_WEATHER");
+            publishEvent(slot, LocationTaskState.FAILED, msg, "FETCHING_WEATHER");
             throw new WeatherDataFetchException(msg, locationName, targetType.name(), null);
         }
+        return extraction;
+    }
 
-        int azimuth = targetType == TargetType.SUNRISE
-                ? solarService.sunriseAzimuthDeg(lat, lon, date)
-                : solarService.sunsetAzimuthDeg(lat, lon, date);
+    /** Layers cloud, tide, orientation, surge, inversion, mist and bluebell conditions onto the base data. */
+    private AtmosphericData augment(PreEvalSlot slot, int azimuth, WeatherExtractionResult extraction,
+            PrefetchedInputs prefetched) {
+        LocationEntity location = slot.location();
+        double lat = slot.lat();
+        double lon = slot.lon();
+        Long locationId = location.getId();
+        LocalDateTime eventTime = slot.eventTime();
+        JobRunEntity jobRun = slot.jobRun();
+        CloudPointCache cloudCache = prefetched.cloudCache();
 
         // Augment with directional cloud and cloud approach
-        publishEvent(runId, taskKey, locationName, date.toString(), targetType.name(),
-                LocationTaskState.FETCHING_CLOUD);
+        publishEvent(slot, LocationTaskState.FETCHING_CLOUD);
         AtmosphericData withDirectional = augmentor.augmentWithDirectionalCloud(
-                baseData, lat, lon, azimuth, eventTime, jobRun, cloudCache);
+                extraction.atmosphericData(), lat, lon, azimuth, eventTime, jobRun, cloudCache);
         AtmosphericData withApproach = augmentor.augmentWithCloudApproach(
                 withDirectional, lat, lon, azimuth, eventTime,
                 LocalDateTime.now(ZoneOffset.UTC), jobRun, cloudCache);
 
         // Augment with tide data (skip state transition for non-coastal locations)
+        Set<TideType> tideTypes = slot.tideTypes();
         if (tideTypes != null && !tideTypes.isEmpty()) {
-            publishEvent(runId, taskKey, locationName, date.toString(), targetType.name(),
-                    LocationTaskState.FETCHING_TIDES);
+            publishEvent(slot, LocationTaskState.FETCHING_TIDES);
         }
         AtmosphericData withTide = augmentor.augmentWithTideData(
-                withApproach, locationId, eventTime, tideTypes, lat, lon, targetType, tideSnapshot);
+                withApproach, locationId, eventTime, tideTypes, lat, lon, slot.targetType(),
+                prefetched.tideSnapshot());
         AtmosphericData withOrientation = augmentor.augmentWithLocationOrientation(
                 withTide, location.getSolarEventType());
         AtmosphericData withSurge = augmentor.augmentWithStormSurge(
-                withOrientation, location.toCoastalParameters(), locationId, locationName,
-                forecastResponse);
+                withOrientation, location.toCoastalParameters(), locationId, location.getName(),
+                extraction.forecastResponse());
         AtmosphericData withInversion = augmentor.augmentWithInversionScore(
-                withInversionProfile(withSurge, location, eventTime, targetType, inversionProfiles),
+                withInversionProfile(withSurge, location, eventTime, slot.targetType(),
+                        prefetched.inversionProfiles()),
                 location.getElevationMetres(), location.isOverlooksWater());
         // Valley mist (V185, valley-mist-plan M1a): scored for a mist_prone site only, here and
         // before the readings write and the triage check below, exactly like the inversion score
@@ -281,50 +304,55 @@ public class ForecastService {
         // Coastal mist (coastal-mist-plan Phase 1): a coastal (tide types) non-mist_prone site only,
         // gated on the LOCATION, never data.tide(). Here for the same reason as the valley mist above: before
         // the readings write and triage, so a stood-down candidate still records it.
-        AtmosphericData withCoastalMist = augmentor.augmentWithCoastalMist(withMist, location, date);
-        AtmosphericData forecastData = augmentor.augmentWithBluebellConditions(
-                withCoastalMist, location.getLocationType(), location.getBluebellExposure(), date);
+        AtmosphericData withCoastalMist = augmentor.augmentWithCoastalMist(withMist, location, slot.date());
+        return augmentor.augmentWithBluebellConditions(
+                withCoastalMist, location.getLocationType(), location.getBluebellExposure(), slot.date());
+    }
 
-        // Record conditions for every place whose weather was fetched — the ONE seam every
-        // caller of fetchWeatherAndTriage shares (the batch collector's scheduled AND
-        // region-filtered paths, ForceSubmitBatchService's JFDI and force-submit,
-        // BatchRetryService's reconstruction), so every present and future caller is
-        // covered by one write rather than one write per call site. Runs here, before either
-        // triage check below, so a triaged-out or later-Gate-4-skipped candidate still gets its
-        // reading — the two-question rule (see SlotAtmosphereWriter's own javadoc) requires
-        // it regardless of what the caller goes on to decide about the verdict. Isolated so a
-        // carrier write failure never aborts the fetch/triage this method exists to perform.
+    /**
+     * Records conditions for every place whose weather was fetched — the ONE seam every
+     * caller of fetchWeatherAndTriage shares (the batch collector's scheduled AND
+     * region-filtered paths, ForceSubmitBatchService's JFDI and force-submit,
+     * BatchRetryService's reconstruction), so every present and future caller is
+     * covered by one write rather than one write per call site. Runs before either
+     * triage check, so a triaged-out or later-Gate-4-skipped candidate still gets its
+     * reading — the two-question rule (see SlotAtmosphereWriter's own javadoc) requires
+     * it regardless of what the caller goes on to decide about the verdict. Isolated so a
+     * carrier write failure never aborts the fetch/triage.
+     */
+    private void recordReading(PreEvalSlot slot, AtmosphericData forecastData) {
         try {
-            slotAtmosphereWriter.write(location, date, targetType, forecastData);
+            slotAtmosphereWriter.write(slot.location(), slot.date(), slot.targetType(), forecastData);
         } catch (Exception e) {
             LOG.error("slot_atmosphere write FAILED for {} {} {}; fetch/triage proceeds: {}",
-                    locationName, date, targetType, e.getMessage(), e);
+                    slot.location().getName(), slot.date(), slot.targetType(), e.getMessage(), e);
         }
+    }
 
-        // Apply weather triage heuristic
+    /** Applies the weather triage heuristic: a stand-down is saved and published, then the result returned. */
+    private ForecastPreEvalResult triage(PreEvalSlot slot, int azimuth, AtmosphericData forecastData,
+            OpenMeteoForecastResponse forecastResponse) {
+        LocationEntity location = slot.location();
         Optional<TriageResult> triageResult =
-                weatherTriageEvaluator.evaluate(forecastData, daysAhead);
+                weatherTriageEvaluator.evaluate(forecastData, slot.daysAhead());
         if (triageResult.isPresent()) {
             TriageResult tr = triageResult.get();
             String reason = tr.reason();
             SunsetEvaluation emptyEval = new SunsetEvaluation(null, null, null, null);
-            ForecastEvaluationEntity entity = buildEntity(
-                    location, lat, lon, date, targetType, daysAhead, eventTime, azimuth,
-                    forecastData, emptyEval, model);
+            ForecastEvaluationEntity entity = buildEntity(slot, azimuth, forecastData, emptyEval);
             standDown(entity, tr.triageReason(), reason);
             repository.save(entity);
-            publishEvent(runId, taskKey, locationName, date.toString(), targetType.name(),
-                    LocationTaskState.TRIAGED);
-            LOG.info("Forecast triaged: {} {} {} (T+{}) — {}", locationName, targetType,
-                    date, daysAhead, reason);
+            publishEvent(slot, LocationTaskState.TRIAGED);
+            LOG.info("Forecast triaged: {} {} {} (T+{}) — {}", location.getName(), slot.targetType(),
+                    slot.date(), slot.daysAhead(), reason);
             return new ForecastPreEvalResult(true, reason, tr.triageReason(), forecastData,
-                    location, date, targetType, eventTime, azimuth, daysAhead, model, tideTypes,
-                    taskKey, forecastResponse);
+                    location, slot.date(), slot.targetType(), slot.eventTime(), azimuth, slot.daysAhead(),
+                    slot.model(), slot.tideTypes(), slot.taskKey(), forecastResponse);
         }
 
-        return new ForecastPreEvalResult(false, null, forecastData, location, date,
-                targetType, eventTime, azimuth, daysAhead, model, tideTypes, taskKey,
-                forecastResponse);
+        return new ForecastPreEvalResult(false, null, forecastData, location, slot.date(),
+                slot.targetType(), slot.eventTime(), azimuth, slot.daysAhead(), slot.model(),
+                slot.tideTypes(), slot.taskKey(), forecastResponse);
     }
 
     /**
@@ -374,10 +402,11 @@ public class ForecastService {
      */
     public Long persistPendingEvaluation(ForecastPreEvalResult preEval) {
         SunsetEvaluation emptyEval = new SunsetEvaluation(null, null, null, null);
-        ForecastEvaluationEntity entity = buildEntity(
-                preEval.location(), preEval.location().getLat(), preEval.location().getLon(),
-                preEval.date(), preEval.targetType(), preEval.daysAhead(), preEval.eventTime(),
-                preEval.azimuth(), preEval.atmosphericData(), emptyEval, preEval.model());
+        PreEvalSlot slot = new PreEvalSlot(preEval.location(), preEval.date(), preEval.targetType(),
+                preEval.tideTypes(), preEval.model(), null, null, preEval.taskKey(), preEval.eventTime(),
+                preEval.daysAhead());
+        ForecastEvaluationEntity entity = buildEntity(slot, preEval.azimuth(), preEval.atmosphericData(),
+                emptyEval);
         entity.setBatchState(BatchState.PENDING);
         return repository.save(entity).getId();
     }
@@ -419,16 +448,11 @@ public class ForecastService {
     /**
      * Publishes a per-location progress event for a task that has not failed.
      *
-     * @param runId        the parent job run ID; {@code null} suppresses the event
-     * @param taskKey      unique key identifying the per-location task
-     * @param locationName the location the task is forecasting
-     * @param targetDate   the forecast target date, ISO-formatted
-     * @param targetType   name of the {@link TargetType} being forecast
-     * @param state        the state the task has just entered
+     * @param slot  the slot the task is forecasting; its run id {@code null} suppresses the event
+     * @param state the state the task has just entered
      */
-    private void publishEvent(Long runId, String taskKey, String locationName,
-            String targetDate, String targetType, LocationTaskState state) {
-        publishEvent(runId, taskKey, locationName, targetDate, targetType, state, null, null);
+    private void publishEvent(PreEvalSlot slot, LocationTaskState state) {
+        publishEvent(slot, state, null, null);
     }
 
     /**
@@ -437,25 +461,20 @@ public class ForecastService {
      * <p>Delivery is best-effort: a browser that has closed its {@code EventSource} must not
      * fail the forecast run, so a publish failure is logged at debug level and swallowed.
      *
-     * @param runId        the parent job run ID; {@code null} suppresses the event
-     * @param taskKey      unique key identifying the per-location task
-     * @param locationName the location the task is forecasting
-     * @param targetDate   the forecast target date, ISO-formatted
-     * @param targetType   name of the {@link TargetType} being forecast
+     * @param slot         the slot the task is forecasting; its run id {@code null} suppresses the event
      * @param state        the state the task has just entered
      * @param errorMessage failure detail, or {@code null} if the task did not fail
      * @param failedStep   the pipeline step that failed, or {@code null} if the task did not fail
      */
-    private void publishEvent(Long runId, String taskKey, String locationName,
-            String targetDate, String targetType, LocationTaskState state,
-            String errorMessage, String failedStep) {
-        if (runId == null) {
+    private void publishEvent(PreEvalSlot slot, LocationTaskState state, String errorMessage,
+            String failedStep) {
+        if (slot.runId() == null) {
             return;
         }
         try {
             eventPublisher.publishEvent(new LocationTaskEvent(
-                    this, runId, taskKey, locationName, targetDate, targetType,
-                    state, errorMessage, failedStep));
+                    this, slot.runId(), slot.taskKey(), slot.location().getName(), slot.date().toString(),
+                    slot.targetType().name(), state, errorMessage, failedStep));
         } catch (Exception e) {
             LOG.debug("SSE event publish failed (emitter likely closed): {}", e.getMessage());
         }
@@ -479,31 +498,25 @@ public class ForecastService {
      * <p>Sole site at which the durable per-evaluation {@code confidence} is derived, so every
      * persisted evaluation — scored, canned or wildlife — carries the horizon-derived value.
      *
-     * @param location   the location entity
-     * @param lat        latitude in decimal degrees
-     * @param lon        longitude in decimal degrees
-     * @param date       the calendar date of the forecast
-     * @param type       sunrise, sunset, or {@code HOURLY} for a wildlife comfort slot
-     * @param daysAhead  number of days from today to {@code date}
-     * @param eventTime  UTC time of the solar event, or of the hour for a wildlife slot
+     * @param slot       the slot context: location (its latitude and longitude), date, target type,
+     *                   days ahead, solar event time and model
      * @param azimuth    solar azimuth in degrees, or {@code null} when not applicable
      * @param data       atmospheric data (with tide fields if coastal)
      * @param evaluation Claude's scores and summary; all-null fields for skipped and wildlife rows
-     * @param model      which Claude model produced the evaluation
      * @return the unsaved entity
      */
-    private ForecastEvaluationEntity buildEntity(LocationEntity location, double lat, double lon,
-            LocalDate date, TargetType type, int daysAhead, LocalDateTime eventTime, Integer azimuth,
-            AtmosphericData data, SunsetEvaluation evaluation, EvaluationModel model) {
+    private ForecastEvaluationEntity buildEntity(PreEvalSlot slot, Integer azimuth,
+            AtmosphericData data, SunsetEvaluation evaluation) {
+        int daysAhead = slot.daysAhead();
         Instant scoredAt = evaluation.rating() != null ? clock.instant() : null;
         return ForecastEvaluationEntity.builder()
                 .scoredAt(scoredAt)
                 .appBuild(scoredAt != null ? appBuild.value() : null)
-                .locationLat(BigDecimal.valueOf(lat))
-                .locationLon(BigDecimal.valueOf(lon))
-                .location(location)
-                .targetDate(date)
-                .targetType(type)
+                .locationLat(BigDecimal.valueOf(slot.lat()))
+                .locationLon(BigDecimal.valueOf(slot.lon()))
+                .location(slot.location())
+                .targetDate(slot.date())
+                .targetType(slot.targetType())
                 .forecastRunAt(LocalDateTime.now(ZoneOffset.UTC))
                 .daysAhead(daysAhead)
                 .confidence(ConfidenceDeriver.fromHorizon(daysAhead).name())
@@ -527,13 +540,13 @@ public class ForecastService {
                 .dewPointCelsius(data.weather().dewPointCelsius())
                 .tide(TideDetails.from(data.tide()))
                 .directionalCloud(DirectionalCloudDetails.from(data.directionalCloud()))
-                .evaluationModel(model)
+                .evaluationModel(slot.model())
                 .rating(evaluation.rating())
                 .fierySkyPotential(evaluation.fierySkyPotential())
                 .goldenHourPotential(evaluation.goldenHourPotential())
                 .summary(evaluation.summary())
                 .headline(evaluation.headline())
-                .solarEventTime(eventTime)
+                .solarEventTime(slot.eventTime())
                 .azimuthDeg(azimuth)
                 .cloudApproach(CloudApproachDetails.from(data.cloudApproach()))
                 .surge(StormSurgeDetails.from(data.surge(),
@@ -545,5 +558,33 @@ public class ForecastService {
                 // question that was asked (valley-mist-plan M2).
                 .mistPotential(data.mistPotential() != null ? evaluation.mistPotential() : null)
                 .build();
+    }
+
+    /**
+     * The per-call context of one pre-evaluation slot, computed once by {@link #openSlot} and shared by
+     * the steps of {@code fetchWeatherAndTriage}, the event publisher and the entity builder.
+     *
+     * @param location   the location being forecast
+     * @param date       the target date
+     * @param targetType sunrise or sunset
+     * @param tideTypes  the location's tide preferences, or {@code null}
+     * @param model      the Claude model the slot will be evaluated with
+     * @param jobRun     the parent job run, or {@code null}
+     * @param runId      the job run's id, or {@code null} (which suppresses progress events)
+     * @param taskKey    the per-location task key
+     * @param eventTime  UTC time of the solar event
+     * @param daysAhead  UK-civil days from today to {@code date}
+     */
+    private record PreEvalSlot(LocationEntity location, LocalDate date, TargetType targetType,
+            Set<TideType> tideTypes, EvaluationModel model, JobRunEntity jobRun, Long runId,
+            String taskKey, LocalDateTime eventTime, int daysAhead) {
+
+        double lat() {
+            return location.getLat();
+        }
+
+        double lon() {
+            return location.getLon();
+        }
     }
 }
