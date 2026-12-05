@@ -293,7 +293,9 @@ describe('the hover cards', () => {
     currentMap = makeMap();
     const view = await mount({ bigSeasChips: [SEAS] });
     await hoverSeas();
-    expect(document.querySelector('[data-testid="map-label-tip"][data-kind="big-seas"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="map-label-tip"][data-kind="big-seas"]').textContent).toBe(
+      'PierBig seas · 15:30–18:15Waves 4.3 m from NNE, 11 s · faces NE, onshoreNorth East',
+    );
     await act(async () => { view.rerender(<MapLabels spots={[WHITBY]} bigSeasChips={[]} />); });
     expect(document.querySelector('[data-testid="map-label-tip"]')).toBeNull();
     await act(async () => { view.rerender(<MapLabels spots={[WHITBY]} bigSeasChips={[SEAS]} />); });
@@ -318,5 +320,33 @@ describe('a pick pressed with no pick handler', () => {
     await act(async () => { chips()[0].click(); });
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith('Whitby');
+  });
+});
+
+describe('a place whose Ask pick comes and goes', () => {
+  const PICK = {
+    rank: 1, shortWindow: 'Sat AM', rating: 4, verdict: 'WORTH_IT', label: 'Pick 1, Whitby', selected: false,
+  };
+  const tipOpen = () => document.querySelector('[data-testid="map-label-tip"]');
+
+  it('keeps the same button, its focus and a closed tooltip through both flips', async () => {
+    currentMap = makeMap();
+    const view = await mount({ spots: [WHITBY] });
+    const button = chips()[0];
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    expect(tipOpen()).toBeNull();
+
+    await act(async () => { view.rerender(<MapLabels spots={[{ ...WHITBY, askPick: PICK }]} />); });
+    expect(chips()[0]).toBe(button);
+    expect(button.getAttribute('data-ask')).toBe('pick');
+    expect(document.activeElement).toBe(button);
+    expect(tipOpen()).toBeNull();
+
+    await act(async () => { view.rerender(<MapLabels spots={[WHITBY]} />); });
+    expect(chips()[0]).toBe(button);
+    expect(button.hasAttribute('data-ask')).toBe(false);
+    expect(document.activeElement).toBe(button);
+    expect(tipOpen()).toBeNull();
   });
 });

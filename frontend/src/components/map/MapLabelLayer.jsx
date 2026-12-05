@@ -3,7 +3,7 @@ import BigSeasChip from './BigSeasChip.jsx';
 import {
   HomeLabel, RegionLabel, RingLabel, StoodLabel,
 } from './MapLabelItems.jsx';
-import { AskPickChip, PlaceChip } from './MapLabelChips.jsx';
+import { LocationChip } from './MapLabelChips.jsx';
 import {
   inDomOrder, isBookmarked, labelBoxStyle, regionWarns, storeRef, tipPlaceLine, tipRatingLine, tipTideLine, warnOf,
 } from '../../utils/mapLabelLayout.js';
@@ -56,21 +56,13 @@ function renderChip(entry, view) {
     selectedName: view.selectedName,
     warnCovered: view.warnCovered,
   };
-  if (spot.askPick) {
-    return (
-      <AskPickChip
-        key={spot.name}
-        {...common}
-        compact={Boolean(view.isMeasured && placement.compact?.has(spot.name))}
-        onSelect={view.onSelect}
-        onSelectAskPick={view.onSelectAskPick}
-      />
-    );
-  }
   return (
-    <PlaceChip
+    <LocationChip
       key={spot.name}
       {...common}
+      compact={Boolean(spot.askPick && view.isMeasured && placement.compact?.has(spot.name))}
+      onSelect={view.onSelect}
+      onSelectAskPick={view.onSelectAskPick}
       askActive={view.askActive}
       bookmarked={isBookmarked(view.favourites, spot)}
       rampHex={view.rampHex}

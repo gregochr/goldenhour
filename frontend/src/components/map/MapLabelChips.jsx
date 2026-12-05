@@ -7,9 +7,13 @@ import TideWave from './TideWave.jsx';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
 
 /**
- * The label layer's two location chips (code-quality-plan.md §4.1): an Ask PhotoCast pick and an ordinary
- * place. Each renders exactly the button `MapLabels` used to render inline, with its ref, inline position and
- * handlers handed in; neither holds state.
+ * The label layer's location chip (code-quality-plan.md §4.1): an Ask PhotoCast pick or an ordinary place.
+ * Each variant renders exactly the button `MapLabels` used to render inline, with its ref, inline position and
+ * handlers handed in; none holds state.
+ *
+ * <p>⚠️ ONE component, one root `<button>`: a place whose `askPick` appears or disappears keeps the same DOM
+ * node (as it did when both variants were one inline `<button key={spot.name}>`), so focus stays on it and a
+ * resting pointer does not re-enter it and reopen a tooltip. Never split the variants into two component types.
  */
 
 /**
@@ -28,9 +32,9 @@ import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
  * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
  * @param {?Function} props.onSelect called with the place's name when no pick handler is given
  * @param {?Function} props.onSelectAskPick called with the pick's rank
- * @returns {import('react').ReactElement} the chip
+ * @returns {import('react').ReactElement} the chip's button
  */
-export function AskPickChip({
+function pickButton({
   spot, refCallback, style, compact, selectedName, warnCovered, onSelect, onSelectAskPick,
 }) {
   const pick = spot.askPick;
@@ -85,25 +89,6 @@ export function AskPickChip({
   );
 }
 
-AskPickChip.propTypes = {
-  spot: PropTypes.shape({
-    name: PropTypes.string.isRequired,
-    askPick: PropTypes.shape({
-      rank: PropTypes.number.isRequired,
-      shortWindow: PropTypes.string,
-      rating: PropTypes.number,
-      verdict: PropTypes.string,
-    }).isRequired,
-  }).isRequired,
-  refCallback: PropTypes.func.isRequired,
-  style: PropTypes.shape({}).isRequired,
-  compact: PropTypes.bool,
-  selectedName: PropTypes.string,
-  warnCovered: PropTypes.instanceOf(Set),
-  onSelect: PropTypes.func,
-  onSelectAskPick: PropTypes.func,
-};
-
 /**
  * The mark ahead of a chip's name: a grey dot for a place outside the reader's sub-regions, else the rating's
  * swatch (the no-data grey without a rating).
@@ -153,9 +138,9 @@ ChipMark.propTypes = {
  * @param {Function} props.onTipEnter called with the pointer-enter event
  * @param {Function} props.onTipMove called with the pointer-move event
  * @param {Function} props.onTipLeave called on pointer-leave
- * @returns {import('react').ReactElement} the chip
+ * @returns {import('react').ReactElement} the chip's button
  */
-export function PlaceChip({
+function placeButton({
   spot, refCallback, style, selectedName, askActive, warnCovered, bookmarked, rampHex, onPress, onTipEnter,
   onTipMove, onTipLeave,
 }) {
@@ -213,7 +198,19 @@ export function PlaceChip({
   );
 }
 
-PlaceChip.propTypes = {
+/**
+ * One location chip: the pick's button when the place carries an Ask pick, else the ordinary place's button. The
+ * props of the variant not drawn are ignored.
+ *
+ * @param {object} props the props of {@code pickButton} (when {@code spot.askPick}) or of {@code placeButton}
+ * @returns {import('react').ReactElement} the chip's button
+ */
+export function LocationChip(props) {
+  const { spot } = props;
+  return spot.askPick ? pickButton(props) : placeButton(props);
+}
+
+LocationChip.propTypes = {
   spot: PropTypes.shape({
     name: PropTypes.string.isRequired,
     id: PropTypes.number,
@@ -221,16 +218,25 @@ PlaceChip.propTypes = {
     tideShortfall: PropTypes.string,
     tideState: PropTypes.string,
     myRating: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    askPick: PropTypes.shape({
+      rank: PropTypes.number.isRequired,
+      shortWindow: PropTypes.string,
+      rating: PropTypes.number,
+      verdict: PropTypes.string,
+    }),
   }).isRequired,
   refCallback: PropTypes.func.isRequired,
   style: PropTypes.shape({}).isRequired,
+  compact: PropTypes.bool,
   selectedName: PropTypes.string,
   askActive: PropTypes.bool,
   warnCovered: PropTypes.instanceOf(Set),
-  bookmarked: PropTypes.bool.isRequired,
-  rampHex: PropTypes.func.isRequired,
-  onPress: PropTypes.func.isRequired,
-  onTipEnter: PropTypes.func.isRequired,
-  onTipMove: PropTypes.func.isRequired,
-  onTipLeave: PropTypes.func.isRequired,
+  bookmarked: PropTypes.bool,
+  rampHex: PropTypes.func,
+  onSelect: PropTypes.func,
+  onSelectAskPick: PropTypes.func,
+  onPress: PropTypes.func,
+  onTipEnter: PropTypes.func,
+  onTipMove: PropTypes.func,
+  onTipLeave: PropTypes.func,
 };
