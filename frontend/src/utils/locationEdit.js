@@ -118,6 +118,44 @@ export function currentSubRegionId(subRegions, locationId) {
   return current ? String(current.id) : '';
 }
 
+/** A stored location's region id as the form holds it (text), or '' when it has none. */
+export function regionIdText(loc) {
+  return loc.region?.id ? String(loc.region.id) : '';
+}
+
+/** A stored location's other names as the form's alias text; '' while they are not loaded or it has none. */
+export function aliasesText(aliasesByLocation, locationId) {
+  return formatAliases(aliasesByLocation?.[locationId]);
+}
+
+/** A stored location's elevation as the form's text, or '' when it has none. */
+export function elevationText(loc) {
+  return loc.elevationMetres != null ? String(loc.elevationMetres) : '';
+}
+
+/** The valley-floor form fields (text, point and server baseline) for a stored location; blank when it has no floor. */
+export function storedFloorFields(loc) {
+  const hasStoredFloor = loc.valleyFloorMetres != null && loc.valleyFloorLat != null && loc.valleyFloorLng != null;
+  return {
+    floorMetres: hasStoredFloor ? String(loc.valleyFloorMetres) : '',
+    floorLat: hasStoredFloor ? loc.valleyFloorLat : null,
+    floorLng: hasStoredFloor ? loc.valleyFloorLng : null,
+    floorBaseline: hasStoredFloor
+      ? { metres: loc.valleyFloorMetres, lat: loc.valleyFloorLat, lng: loc.valleyFloorLng }
+      : null,
+  };
+}
+
+/** The tide-point form fields (text and server baseline) for a stored location; blank when it has none. */
+export function storedTideFields(loc) {
+  const hasStoredTidePoint = loc.tideLat != null && loc.tideLng != null;
+  return {
+    tideLat: hasStoredTidePoint ? String(loc.tideLat) : '',
+    tideLng: hasStoredTidePoint ? String(loc.tideLng) : '',
+    tideBaseline: hasStoredTidePoint ? { lat: loc.tideLat, lng: loc.tideLng } : null,
+  };
+}
+
 /**
  * The edit form's starting values for a location. The baselines are what the server holds; a save sends a height,
  * tide-point or sub-region field only when it differs from them.
@@ -130,8 +168,6 @@ export function currentSubRegionId(subRegions, locationId) {
  * @returns {object} the form values
  */
 export function buildEditValues(loc, { subRegions, areasLoaded, aliasesByLocation }) {
-  const hasStoredFloor = loc.valleyFloorMetres != null && loc.valleyFloorLat != null && loc.valleyFloorLng != null;
-  const hasStoredTidePoint = loc.tideLat != null && loc.tideLng != null;
   const drivePoint = storedDrivePoint(loc);
   return {
     name: loc.name,
@@ -140,33 +176,26 @@ export function buildEditValues(loc, { subRegions, areasLoaded, aliasesByLocatio
     solarEventTypes: Array.isArray(loc.solarEventType) ? [...loc.solarEventType] : [...DEFAULT_SOLAR_EVENTS],
     locationTypes: typesOrDefault(loc.locationType),
     tideTypes: Array.isArray(loc.tideType) ? [...loc.tideType] : [],
-    regionId: loc.region?.id ? String(loc.region.id) : '',
-    regionBaseline: loc.region?.id ? String(loc.region.id) : '',
+    regionId: regionIdText(loc),
+    regionBaseline: regionIdText(loc),
     subRegionId: currentSubRegionId(subRegions, loc.id),
     subRegionBaseline: currentSubRegionId(subRegions, loc.id),
     subRegionsLoaded: areasLoaded,
     mistProne: loc.mistProne === true,
     locId: loc.id,
-    aliases: formatAliases(aliasesByLocation?.[loc.id]),
-    aliasesBaseline: formatAliases(aliasesByLocation?.[loc.id]),
+    aliases: aliasesText(aliasesByLocation, loc.id),
+    aliasesBaseline: aliasesText(aliasesByLocation, loc.id),
     aliasesLoaded: aliasesByLocation != null,
-    elevation: loc.elevationMetres != null ? String(loc.elevationMetres) : '',
+    elevation: elevationText(loc),
     elevationBaseline: loc.elevationMetres ?? null,
     overlooksWater: loc.overlooksWater === true,
     latBaseline: loc.lat,
     lonBaseline: loc.lon,
-    floorMetres: hasStoredFloor ? String(loc.valleyFloorMetres) : '',
-    floorLat: hasStoredFloor ? loc.valleyFloorLat : null,
-    floorLng: hasStoredFloor ? loc.valleyFloorLng : null,
-    floorBaseline: hasStoredFloor
-      ? { metres: loc.valleyFloorMetres, lat: loc.valleyFloorLat, lng: loc.valleyFloorLng }
-      : null,
+    ...storedFloorFields(loc),
     floorCleared: false,
     // Tide point: where WorldTides is asked about instead of the pin. Held as text; baseline is what the
     // server holds, so a save sends the tide keys only when they differ.
-    tideLat: hasStoredTidePoint ? String(loc.tideLat) : '',
-    tideLng: hasStoredTidePoint ? String(loc.tideLng) : '',
-    tideBaseline: hasStoredTidePoint ? { lat: loc.tideLat, lng: loc.tideLng } : null,
+    ...storedTideFields(loc),
     // Drive point: the named place drive times are measured to instead of the pin. A save sends it only when it
     // differs from the baseline; `drivePointRequired` turns on when the server refuses a save for want of a road route.
     drivePoint,
@@ -226,8 +255,8 @@ export function applyEditChange(prev, field, value, subRegions) {
 export function tidePointPayload(values) {
   // The pair is hidden unless the location is coastal: a hidden half-blanked point must not block a save.
   if (!values.locationTypes.includes('SEASCAPE')) return { fields: {} };
-  const latText = String(values.tideLat ?? '').trim();
-  const lngText = String(values.tideLng ?? '').trim();
+  const latText = trimmedText(values.tideLat);
+  const lngText = trimmedText(values.tideLng);
   const baseline = values.tideBaseline;
   if (latText === '' && lngText === '') {
     return { fields: baseline ? { clearTidePoint: true } : {} };
@@ -237,11 +266,26 @@ export function tidePointPayload(values) {
   }
   const lat = Number(latText);
   const lng = Number(lngText);
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+  if (tidePointOutOfRange(lat, lng)) {
     return { error: 'Tide point latitude must be between -90 and 90 and longitude between -180 and 180.' };
   }
-  if (baseline && lat === baseline.lat && lng === baseline.lng) return { fields: {} };
+  if (tidePointUnchanged(baseline, lat, lng)) return { fields: {} };
   return { fields: { tideLat: lat, tideLng: lng } };
+}
+
+/** A form value as trimmed text: null and undefined read as ''. */
+export function trimmedText(value) {
+  return String(value ?? '').trim();
+}
+
+/** True when a tide point's latitude or longitude is not a finite number inside its range. */
+export function tidePointOutOfRange(lat, lng) {
+  return !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180;
+}
+
+/** True when the tide point is the one the server already holds. */
+export function tidePointUnchanged(baseline, lat, lng) {
+  return Boolean(baseline) && lat === baseline.lat && lng === baseline.lng;
 }
 
 /**
@@ -252,33 +296,53 @@ export function tidePointPayload(values) {
  *   field it belongs to: 'elevation' or 'floor'), otherwise the fields
  */
 export function heightPayload(values) {
-  const fields = {};
+  const elevation = elevationPart(values);
+  if (elevation.error) return elevation;
+  const floor = valleyFloorPart(values);
+  if (floor.error) return floor;
+  return { fields: { ...elevation.fields, ...floor.fields } };
+}
+
+/** True when a whole-metre height is NaN or outside the range the server accepts. */
+export function heightOutOfRange(metres) {
+  return Number.isNaN(metres) || metres < MIN_HEIGHT_M || metres > MAX_HEIGHT_M;
+}
+
+/** The elevation half of {@link heightPayload}: an error with its field, or the field when it changed. */
+export function elevationPart(values) {
   const elevation = parseMetres(values.elevation);
-  if (elevation === null && values.elevationBaseline !== null) {
-    return { error: "Elevation can't be cleared; enter a value", field: 'elevation' };
+  if (elevation === null) {
+    return values.elevationBaseline !== null
+      ? { error: "Elevation can't be cleared; enter a value", field: 'elevation' }
+      : { fields: {} };
   }
-  if (elevation !== null) {
-    if (Number.isNaN(elevation) || elevation < MIN_HEIGHT_M || elevation > MAX_HEIGHT_M) {
-      return { error: 'Elevation must be a whole number between -50 and 1,500 m.', field: 'elevation' };
-    }
-    if (elevation !== values.elevationBaseline) fields.elevationMetres = elevation;
+  if (heightOutOfRange(elevation)) {
+    return { error: 'Elevation must be a whole number between -50 and 1,500 m.', field: 'elevation' };
   }
+  return { fields: elevation !== values.elevationBaseline ? { elevationMetres: elevation } : {} };
+}
+
+/** The valley-floor half of {@link heightPayload}: a clear, an error with its field, or the changed floor fields. */
+export function valleyFloorPart(values) {
   const baseline = values.floorBaseline;
-  if (values.floorCleared) {
-    if (baseline) fields.clearValleyFloor = true;
-  } else if (values.floorLat !== null && values.floorLng !== null) {
-    const metres = parseMetres(values.floorMetres);
-    if (metres === null || Number.isNaN(metres) || metres < MIN_HEIGHT_M || metres > MAX_HEIGHT_M) {
-      return { error: 'Valley floor height must be a whole number between -50 and 1,500 m, or clear the floor.', field: 'floor' };
-    }
-    if (!baseline || metres !== baseline.metres
-      || values.floorLat !== baseline.lat || values.floorLng !== baseline.lng) {
-      fields.valleyFloorMetres = metres;
-      fields.valleyFloorLat = values.floorLat;
-      fields.valleyFloorLng = values.floorLng;
-    }
+  if (values.floorCleared) return { fields: baseline ? { clearValleyFloor: true } : {} };
+  if (values.floorLat === null || values.floorLng === null) return { fields: {} };
+  const metres = parseMetres(values.floorMetres);
+  if (metres === null || heightOutOfRange(metres)) {
+    return { error: 'Valley floor height must be a whole number between -50 and 1,500 m, or clear the floor.', field: 'floor' };
   }
-  return { fields };
+  if (!valleyFloorUnchanged(baseline, metres, values)) {
+    return {
+      fields: { valleyFloorMetres: metres, valleyFloorLat: values.floorLat, valleyFloorLng: values.floorLng },
+    };
+  }
+  return { fields: {} };
+}
+
+/** True when the form's floor (height and point) is the one the server already holds. */
+export function valleyFloorUnchanged(baseline, metres, values) {
+  return Boolean(baseline) && metres === baseline.metres
+    && values.floorLat === baseline.lat && values.floorLng === baseline.lng;
 }
 
 /** The coordinate error messages, in the order the editor checks them. Keyed so a field can show its own. */
@@ -299,38 +363,62 @@ export const EDIT_ERROR_FIELDS = {
  */
 export function planEditSave(values) {
   if (!values.name.trim()) return { error: EDIT_ERROR_FIELDS.name, field: 'name' };
-  const parsedLat = parseFloat(values.lat);
-  const parsedLon = parseFloat(values.lon);
-  if (isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) return { error: EDIT_ERROR_FIELDS.lat, field: 'lat' };
-  if (isNaN(parsedLon) || parsedLon < -180 || parsedLon > 180) return { error: EDIT_ERROR_FIELDS.lon, field: 'lon' };
+  const coordError = coordinateError(values.lat, values.lon);
+  if (coordError) return coordError;
   const coastal = values.locationTypes.includes('SEASCAPE');
-  if (coastal && (!values.tideTypes || values.tideTypes.length === 0)) {
-    return { error: EDIT_ERROR_FIELDS.tides, field: 'tides' };
-  }
+  if (coastal && noTideTypes(values.tideTypes)) return { error: EDIT_ERROR_FIELDS.tides, field: 'tides' };
   if (values.locationTypes.length === 0) return { error: EDIT_ERROR_FIELDS.types, field: 'types' };
   const heights = heightPayload(values);
   if (heights.error) return { error: heights.error, field: heights.field };
   const tidePoint = tidePointPayload(values);
   if (tidePoint.error) return { error: tidePoint.error, field: 'tidePoint' };
   const drivePoint = drivePointPayload(values);
-  const subRegionChange = values.subRegionId && values.subRegionId !== values.subRegionBaseline
+  return { payload: editPayload(values, coastal, [heights.fields, tidePoint.fields, drivePoint.fields]) };
+}
+
+/** The first coordinate error of a lat/lon text pair (latitude checked first), or null when both are valid. */
+export function coordinateError(latText, lonText) {
+  const lat = parseFloat(latText);
+  const lon = parseFloat(lonText);
+  if (isNaN(lat) || lat < -90 || lat > 90) return { error: EDIT_ERROR_FIELDS.lat, field: 'lat' };
+  if (isNaN(lon) || lon < -180 || lon > 180) return { error: EDIT_ERROR_FIELDS.lon, field: 'lon' };
+  return null;
+}
+
+/** True when a selected tide set is absent or empty. */
+export function noTideTypes(tideTypes) {
+  return !tideTypes || tideTypes.length === 0;
+}
+
+/** The sub-region key of an edit payload: present only when a different sub-region was picked. */
+export function subRegionChange(values) {
+  return values.subRegionId && values.subRegionId !== values.subRegionBaseline
     ? { subRegionId: Number(values.subRegionId) }
     : {};
+}
+
+/**
+ * The {@code PUT /api/locations/{id}} body of a validated edit form.
+ *
+ * @param {object} values the form values
+ * @param {boolean} coastal whether the location is a seascape
+ * @param {Array<object>} changedFields the height, tide-point and drive-point fields, in that order
+ * @returns {object} the body
+ */
+export function editPayload(values, coastal, [heightFields, tideFields, driveFields]) {
   return {
-    payload: {
-      name: values.name.trim(),
-      lat: parsedLat,
-      lon: parsedLon,
-      solarEventTypes: values.solarEventTypes,
-      locationTypes: values.locationTypes,
-      tideTypes: coastal ? values.tideTypes : [],
-      regionId: values.regionId ? Number(values.regionId) : null,
-      mistProne: values.mistProne === true,
-      ...subRegionChange,
-      ...heights.fields,
-      ...tidePoint.fields,
-      ...drivePoint.fields,
-    },
+    name: values.name.trim(),
+    lat: parseFloat(values.lat),
+    lon: parseFloat(values.lon),
+    solarEventTypes: values.solarEventTypes,
+    locationTypes: values.locationTypes,
+    tideTypes: coastal ? values.tideTypes : [],
+    regionId: values.regionId ? Number(values.regionId) : null,
+    mistProne: values.mistProne === true,
+    ...subRegionChange(values),
+    ...heightFields,
+    ...tideFields,
+    ...driveFields,
   };
 }
 
@@ -404,10 +492,24 @@ export const EMPTY_ENRICHMENT = {
  */
 export function planAdd(form) {
   const coastal = form.locationTypes.includes('SEASCAPE');
-  if (coastal && (!form.tideTypes || form.tideTypes.length === 0)) {
-    return { error: EDIT_ERROR_FIELDS.tides, field: 'tides' };
-  }
-  const common = {
+  if (coastal && noTideTypes(form.tideTypes)) return { error: EDIT_ERROR_FIELDS.tides, field: 'tides' };
+  const common = addCommonFields(form, coastal);
+  if (form.manualEntry) return planManualAdd(form, common);
+  if (!form.geocodeResult) return { pending: true };
+  return {
+    payload: {
+      name: form.placeName.trim(),
+      lat: form.geocodeResult.lat,
+      lon: form.geocodeResult.lon,
+      ...common,
+      ...enrichmentFields(form.enrichmentData),
+    },
+  };
+}
+
+/** The add-body fields shared by a looked-up place and manual coordinates. */
+export function addCommonFields(form, coastal) {
+  return {
     solarEventTypes: form.solarEventTypes,
     locationTypes: form.locationTypes,
     tideTypes: coastal ? form.tideTypes : [],
@@ -418,33 +520,32 @@ export function planAdd(form) {
     ...(form.subRegionId ? { subRegionId: Number(form.subRegionId) } : {}),
     ...drivePointFields(form.drivePoint),
   };
-  if (form.manualEntry) {
-    const name = form.manualName.trim();
-    const lat = parseFloat(form.manualLat);
-    const lon = parseFloat(form.manualLon);
-    if (!name) return { error: 'Name is required.', field: 'name' };
-    if (isNaN(lat) || lat < -90 || lat > 90) return { error: EDIT_ERROR_FIELDS.lat, field: 'lat' };
-    if (isNaN(lon) || lon < -180 || lon > 180) return { error: EDIT_ERROR_FIELDS.lon, field: 'lon' };
-    return {
-      payload: {
-        name, lat, lon, ...common,
-        bortleClass: null, skyBrightnessSqm: null, elevationMetres: null, gridLat: null, gridLng: null,
-      },
-    };
-  }
-  if (!form.geocodeResult) return { pending: true };
-  const enrichment = form.enrichmentData;
+}
+
+/** The five enrichment fields of an add body; each null when the lookup found nothing (or there was no lookup). */
+export function enrichmentFields(enrichment) {
+  return {
+    bortleClass: enrichment?.bortleClass ?? null,
+    skyBrightnessSqm: enrichment?.skyBrightnessSqm ?? null,
+    elevationMetres: enrichment?.elevationMetres ?? null,
+    gridLat: enrichment?.gridLat ?? null,
+    gridLng: enrichment?.gridLng ?? null,
+  };
+}
+
+/** The manual-coordinates branch of {@link planAdd}: its own name and coordinate checks, then a body with no enrichment. */
+export function planManualAdd(form, common) {
+  const name = form.manualName.trim();
+  if (!name) return { error: 'Name is required.', field: 'name' };
+  const coordError = coordinateError(form.manualLat, form.manualLon);
+  if (coordError) return coordError;
   return {
     payload: {
-      name: form.placeName.trim(),
-      lat: form.geocodeResult.lat,
-      lon: form.geocodeResult.lon,
+      name,
+      lat: parseFloat(form.manualLat),
+      lon: parseFloat(form.manualLon),
       ...common,
-      bortleClass: enrichment?.bortleClass ?? null,
-      skyBrightnessSqm: enrichment?.skyBrightnessSqm ?? null,
-      elevationMetres: enrichment?.elevationMetres ?? null,
-      gridLat: enrichment?.gridLat ?? null,
-      gridLng: enrichment?.gridLng ?? null,
+      ...EMPTY_ENRICHMENT,
     },
   };
 }

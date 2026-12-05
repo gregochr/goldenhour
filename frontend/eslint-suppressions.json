@@ -1291,11 +1291,6 @@
       "count": 1
     }
   },
-  "src/utils/locationEdit.js": {
-    "complexity": {
-      "count": 5
-    }
-  },
   "src/utils/locationSheet.js": {
     "complexity": {
       "count": 2
