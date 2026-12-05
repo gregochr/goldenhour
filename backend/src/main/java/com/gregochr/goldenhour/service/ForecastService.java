@@ -276,7 +276,7 @@ public class ForecastService {
         AtmosphericData withDirectional = augmentor.augmentWithDirectionalCloud(
                 extraction.atmosphericData(), lat, lon, azimuth, eventTime, jobRun, cloudCache);
         AtmosphericData withApproach = augmentor.augmentWithCloudApproach(
-                withDirectional, lat, lon, azimuth, eventTime,
+                withDirectional, new ForecastDataAugmentor.SolarPoint(lat, lon, azimuth, eventTime),
                 LocalDateTime.now(ZoneOffset.UTC), jobRun, cloudCache);
 
         // Augment with tide data (skip state transition for non-coastal locations)
@@ -285,8 +285,9 @@ public class ForecastService {
             publishEvent(slot, LocationTaskState.FETCHING_TIDES);
         }
         AtmosphericData withTide = augmentor.augmentWithTideData(
-                withApproach, locationId, eventTime, tideTypes, lat, lon, slot.targetType(),
-                prefetched.tideSnapshot());
+                withApproach,
+                new ForecastDataAugmentor.TideSlot(locationId, eventTime, lat, lon, slot.targetType()),
+                tideTypes, prefetched.tideSnapshot());
         AtmosphericData withOrientation = augmentor.augmentWithLocationOrientation(
                 withTide, location.getSolarEventType());
         AtmosphericData withSurge = augmentor.augmentWithStormSurge(

@@ -2008,6 +2008,73 @@ class ForecastResultHandlerTest {
     }
 
     /** Matches batch-priced usage for the model with some token counts and the given diagnostics. */
+    @Test
+    @DisplayName("the sky lane hands the exact submission instant to the superseding check and stamps it on "
+            + "the result")
+    void parseBatchResponse_submissionInstant_reachesSupersedingCheckAndResult() {
+        LocationEntity location = locationWithRegion(42L, "Castlerigg", "Lake District");
+        ForecastIdentity identity = new ForecastIdentity(42L, DATE, SUNRISE, null);
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "fc-42-2026-04-16-SUNRISE",
+                "{\"rating\":4,\"fiery_sky\":70,\"golden_hour\":65,\"summary\":\"X\"}",
+                new TokenUsage(500, 200, 0, 1000),
+                EvaluationModel.HAIKU);
+        when(parser.parseEvaluationWithMetadata(outcome.rawText(), objectMapper))
+                .thenReturn(new SunsetEvaluationParser.ParseResult(
+                        new SunsetEvaluation(4, 70, 65, "X"), false));
+        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
+        when(supersedingDispositionService.isSuperseded("Castlerigg", DATE, SUNRISE, submittedAt))
+                .thenReturn(true);
+
+        Optional<BatchSuccess> result = handler.parseBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_x", null, submittedAt, BatchTriggerSource.SCHEDULED));
+
+        assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
+        verify(supersedingDispositionService).isSuperseded("Castlerigg", DATE, SUNRISE, submittedAt);
+    }
+
+    @Test
+    @DisplayName("the bluebell lane hands the exact submission instant to the superseding check and stamps "
+            + "it on the result")
+    void parseBluebellBatchResponse_submissionInstant_reachesSupersedingCheckAndResult() {
+        LocationEntity location = woodlandBluebellLocation(53L, "Bluebell Wood", "Lake District");
+        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "bb-53-2026-04-16-SUNRISE", bluebellJson(), new TokenUsage(300, 80, 0, 900),
+                EvaluationModel.HAIKU);
+        when(parser.parseBluebellEvaluation(outcome.rawText(), objectMapper))
+                .thenReturn(new BluebellEvaluation(4, "Bright still light.", "Soft light"));
+        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
+        when(supersedingDispositionService.isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt))
+                .thenReturn(true);
+
+        Optional<BatchSuccess> result = handler.parseBluebellBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_bb", null, submittedAt, BatchTriggerSource.SCHEDULED));
+
+        assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
+        verify(supersedingDispositionService).isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt);
+    }
+
+    @Test
+    @DisplayName("the woodland lane hands the exact submission instant to the superseding check and stamps "
+            + "it on the result")
+    void parseWoodlandBatchResponse_submissionInstant_reachesSupersedingCheckAndResult() {
+        LocationEntity location = canopyLocation(53L, "Bluebell Wood", "Lake District");
+        ForecastIdentity identity = new ForecastIdentity(53L, DATE, SUNRISE, null);
+        ClaudeBatchOutcome outcome = woodlandSuccess(EvaluationModel.HAIKU);
+        when(parser.parseWoodlandEvaluation(outcome.rawText(), objectMapper))
+                .thenReturn(new WoodlandEvaluation(5, "Shafts.", "Beech light"));
+        Instant submittedAt = Instant.parse("2026-04-16T01:05:00Z");
+        when(supersedingDispositionService.isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt))
+                .thenReturn(true);
+
+        Optional<BatchSuccess> result = handler.parseWoodlandBatchResponse(location, identity, outcome,
+                ResultContext.forBatch(99L, "msgbatch_wd", null, submittedAt, BatchTriggerSource.SCHEDULED));
+
+        assertThat(result.orElseThrow().result().submittedAt()).isEqualTo(submittedAt);
+        verify(supersedingDispositionService).isSuperseded("Bluebell Wood", DATE, SUNRISE, submittedAt);
+    }
+
     private static ModelUsage batchUsage(EvaluationModel model, CacheDiagnostics diagnostics) {
         return argThat(u -> u != null && u.model() == model && u.tokenUsage() != null && u.batch()
                 && diagnostics.equals(u.cacheDiagnostics()));
