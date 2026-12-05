@@ -1,5 +1,5 @@
 import {
-  test, expect, loginAndWaitForForecast, openMapView, openFurtherAhead, stepIntoPast, clickMiddleChip, apiGet,
+  test, expect, loginAndWaitForForecast, openMapView, openFurtherAhead, stepIntoPastDay, clickMiddleChip, apiGet,
 } from './fixture.js';
 
 // A taller viewport than the default 1280x720: a Map callout opens beside its chip and is not scrollable, so with a
@@ -24,7 +24,7 @@ test.describe('Pro reader rates a past window', () => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'pro');
     await openMapView(page);
-    await stepIntoPast(page);
+    await stepIntoPastDay(page);
     await clickMiddleChip(page);
 
     const block = page.getByTestId('outcome-rating-block');

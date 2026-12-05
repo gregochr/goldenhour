@@ -154,13 +154,13 @@
   },
   "src/components/MapView.jsx": {
     "complexity": {
-      "count": 10
+      "count": 1
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "max-statements": {
       "count": 1
