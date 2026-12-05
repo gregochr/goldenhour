@@ -408,12 +408,6 @@
   "com/gregochr/goldenhour/service/UserSettingsService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/UserSubRegionService.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 2,
-    "FileLength": 1,
-    "NPathComplexity": 3
-  },
   "com/gregochr/goldenhour/service/WildlifeComfortRefreshJob.java": {
     "MethodLength": 1
   },
