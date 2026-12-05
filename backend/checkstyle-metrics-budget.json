@@ -255,11 +255,7 @@
     "ClassFanOutComplexity": 1
   },
   "com/gregochr/goldenhour/service/LocationFailureService.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 2,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 2
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": 1
@@ -494,11 +490,6 @@
   },
   "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
     "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/tools/LookUpPlaceTool.java": {
-    "CyclomaticComplexity": 3,
-    "MethodLength": 1,
-    "NPathComplexity": 3
   },
   "com/gregochr/goldenhour/service/ask/tools/NamedAreaLookup.java": {
     "CyclomaticComplexity": 1,
