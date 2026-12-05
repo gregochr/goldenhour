@@ -190,7 +190,7 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   `--wf-place-w: min(384px, 50%)`. `.wf-map-chrome-tr`, Leaflet's right corner (`.leaflet-right`), the scored-locations
   toast (`.wf-map-scored-legend`, no longer a Tailwind `right-[54px]`; `components/map/MapScoredToast.jsx`), the counts footer (`MapCountsFooter.jsx`) and `.wf-map-empty` (`MapEmptyPills.jsx`) move by it
   with a 350ms transition (none under reduced motion); `.wf-map-chrome-tl`, the left drilldown panels and the bottom-left
-  strips subtract it from their width bounds. `MapLabels` treats the panel as an obstacle (`OBSTACLE_SELECTOR`) and its
+  strips subtract it from their width bounds. `MapLabels` treats the panel as an obstacle (`obstacleSelector()` in `utils/mapLabelPlacement.js`, formerly the `OBSTACLE_SELECTOR` constant in `MapLabels.jsx`) and its
   `chromeKey` carries the open flag and a nonce bumped when a `right` transition ends. The tooltip (z 1400) may paint over
   the panel edge; below a 280px bound the panel (z 1350) overlaps the left drilldowns. Both accepted.
 - **The side-column scale (K6, defined here for P3).** `--side-k` 10px, `--side-val` 11px, `--side-row` 13px,

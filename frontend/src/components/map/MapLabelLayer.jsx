@@ -1,0 +1,243 @@
+import PropTypes from 'prop-types';
+import BigSeasChip from './BigSeasChip.jsx';
+import {
+  HomeLabel, RegionLabel, RingLabel, StoodLabel,
+} from './MapLabelItems.jsx';
+import { AskPickChip, PlaceChip } from './MapLabelChips.jsx';
+import {
+  inDomOrder, isBookmarked, labelBoxStyle, regionWarns, storeRef, tipPlaceLine, tipRatingLine, tipTideLine, warnOf,
+} from '../../utils/mapLabelLayout.js';
+
+/**
+ * A big-seas chip (F2): it stands for its place, so only a PLACED one may carry the selected mark.
+ *
+ * @param {object} entry {@code {seas: item}}, from {@code inDomOrder}
+ * @param {object} view the per-render values every label reads (see {@code MapLabelLayer})
+ * @returns {import('react').ReactElement} the chip
+ */
+function seasChip(entry, view) {
+  const it = entry.seas;
+  const { tip } = view;
+  return (
+    <BigSeasChip
+      key={it.key}
+      item={it}
+      style={view.styleFor(it.key)}
+      // Only a PLACED chip may carry the selected mark: a hidden one is the first match for `closeCallout`'s
+      // lookup and would take focus nowhere. Unplaced, the visible fallback ordinary chip of the same place
+      // carries it.
+      selected={view.selectedName === it.name && view.boxFor(it.key) != null}
+      fade={view.askActive}
+      warn={warnOf(view.warnCovered, it.name)}
+      refCallback={storeRef(view.nodes.seasRefs, it.locationId)}
+      onSelect={view.onSelect}
+      onTipEnter={(e) => tip.showSeasTip(it.locationId, e)}
+      onTipMove={tip.moveTip}
+      onTipLeave={tip.hideTip}
+    />
+  );
+}
+
+/**
+ * One entry of the chip tier: a big-seas chip, an Ask pick's chip or an ordinary place's chip.
+ *
+ * @param {object} entry an {@code inDomOrder} entry
+ * @param {object} view the per-render values every label reads (see {@code MapLabelLayer})
+ * @returns {import('react').ReactElement} the chip
+ */
+function renderChip(entry, view) {
+  if (entry.seas) return seasChip(entry, view);
+  const { spot } = entry;
+  const { tip, placement } = view;
+  const common = {
+    spot,
+    refCallback: storeRef(view.nodes.chipRefs, spot.name),
+    style: view.styleFor(`chip:${spot.name}`),
+    selectedName: view.selectedName,
+    warnCovered: view.warnCovered,
+  };
+  if (spot.askPick) {
+    return (
+      <AskPickChip
+        key={spot.name}
+        {...common}
+        compact={Boolean(view.isMeasured && placement.compact?.has(spot.name))}
+        onSelect={view.onSelect}
+        onSelectAskPick={view.onSelectAskPick}
+      />
+    );
+  }
+  return (
+    <PlaceChip
+      key={spot.name}
+      {...common}
+      askActive={view.askActive}
+      bookmarked={isBookmarked(view.favourites, spot)}
+      rampHex={view.rampHex}
+      onPress={view.press(spot.name)}
+      onTipEnter={(e) => tip.showTip(spot.name, e)}
+      onTipMove={tip.moveTip}
+      onTipLeave={tip.hideTip}
+    />
+  );
+}
+
+/**
+ * The label layer's content (code-quality-plan.md §4.1): every label of a frame, in the order the DOM has
+ * always carried them — home, rings, regions, the chips (Ask picks first, then big-seas chips, then the rest),
+ * then the stood-down places. The root `div` stays in `MapLabels`, which portals it into the Leaflet pane; this
+ * component is its children, so each label mounts exactly where it did.
+ *
+ * @param {object} props
+ * @param {object} props.frame the frame the paint built
+ * @param {boolean} props.isMeasured whether the placement pass has run for this frame
+ * @param {?{placed: Map<string, object>, compact: Set<string>}} props.placement the placement pass's result
+ * @param {object} props.nodes the layer's refs (home, rings, regions, chips, big-seas chips, stood places)
+ * @param {object} props.favourites the favourites context value
+ * @param {object} props.tip {@code showTip}, {@code showSeasTip}, {@code moveTip} and {@code hideTip}
+ * @param {?string} props.selectedName the selected place's name
+ * @param {boolean} props.askActive whether an answer's picks are on the map
+ * @param {?Set<string>} props.warnCovered the names inside the picked-out warning, or null
+ * @param {?Map<string, number>} props.regionPicks sub-regions held per region, or null
+ * @param {?Map<string, Array<object>>} props.warnRegions the warning lines per region name, or null
+ * @param {Function} props.rampHex score to {@code '#rrggbb'}
+ * @param {?Function} props.onSelect called with a place's name
+ * @param {?Function} props.onSelectAskPick called with a pick's rank
+ * @returns {import('react').ReactElement} the labels
+ */
+export default function MapLabelLayer(props) {
+  const {
+    frame, isMeasured, placement, nodes, tip, selectedName, askActive, warnCovered, regionPicks, warnRegions, onSelect,
+  } = props;
+  const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);
+  const styleFor = (key) => labelBoxStyle(boxFor(key), isMeasured);
+  const view = {
+    ...props,
+    boxFor,
+    styleFor,
+    press: (name) => () => {
+      // Belt and braces: a tooltip already showing never sits over the callout this opens.
+      tip.hideTip();
+      onSelect?.(name);
+    },
+  };
+  return (
+    <>
+      {frame.homeItems.map((it) => (
+        <HomeLabel key={it.key} nodeRef={nodes.homeRef} style={styleFor(it.key)} />
+      ))}
+
+      {frame.ringItems.map((it) => (
+        <RingLabel key={it.key} text={it.text} refCallback={storeRef(nodes.ringRefs, it.key)} style={styleFor(it.key)} />
+      ))}
+
+      {frame.regionItems.map((it) => (
+        <RegionLabel
+          key={it.key}
+          item={it}
+          refCallback={storeRef(nodes.regionRefs, it.key)}
+          style={styleFor(it.key)}
+          tiny={frame.tiny}
+          regionPicks={regionPicks}
+          warns={regionWarns(warnRegions, it.rid)}
+        />
+      ))}
+
+      {inDomOrder([...frame.chips, ...frame.fallbackChips], frame.bigSeasItems).map((entry) => renderChip(entry, view))}
+
+      {frame.stood.map(({ place }) => (
+        <StoodLabel
+          key={`stood:${place.key}`}
+          place={place}
+          refCallback={storeRef(nodes.stoodRefs, place.key)}
+          style={styleFor(`stood:${place.key}`)}
+          selected={selectedName === place.name}
+          tiny={frame.tiny}
+          askActive={askActive}
+          warnCovered={warnCovered}
+          onPress={view.press(place.name)}
+        />
+      ))}
+    </>
+  );
+}
+
+MapLabelLayer.propTypes = {
+  frame: PropTypes.shape({
+    homeItems: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string })).isRequired,
+    ringItems: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string, text: PropTypes.string })).isRequired,
+    regionItems: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string, rid: PropTypes.string })).isRequired,
+    chips: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+    fallbackChips: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+    bigSeasItems: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+    stood: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+    tiny: PropTypes.bool,
+  }).isRequired,
+  isMeasured: PropTypes.bool.isRequired,
+  placement: PropTypes.shape({
+    placed: PropTypes.instanceOf(Map),
+    compact: PropTypes.instanceOf(Set),
+  }),
+  nodes: PropTypes.shape({
+    homeRef: PropTypes.shape({}),
+    ringRefs: PropTypes.shape({}),
+    regionRefs: PropTypes.shape({}),
+    chipRefs: PropTypes.shape({}),
+    seasRefs: PropTypes.shape({}),
+    stoodRefs: PropTypes.shape({}),
+  }).isRequired,
+  favourites: PropTypes.shape({
+    status: PropTypes.string,
+    isPlaceStarred: PropTypes.func,
+  }).isRequired,
+  tip: PropTypes.shape({
+    showTip: PropTypes.func,
+    showSeasTip: PropTypes.func,
+    moveTip: PropTypes.func,
+    hideTip: PropTypes.func,
+  }).isRequired,
+  selectedName: PropTypes.string,
+  askActive: PropTypes.bool.isRequired,
+  warnCovered: PropTypes.instanceOf(Set),
+  regionPicks: PropTypes.instanceOf(Map),
+  warnRegions: PropTypes.instanceOf(Map),
+  rampHex: PropTypes.func.isRequired,
+  onSelect: PropTypes.func,
+  onSelectAskPick: PropTypes.func,
+};
+
+/**
+ * The hover card's lines: the place's name, the event and rating line, region, drive time and sky class, and
+ * the served tide fit phrase for either tier (tide-window-plan.md §3 T4 item 4), teal-inked only for a match.
+ *
+ * @param {object} props
+ * @param {object} props.hover the hovered spot
+ * @param {string} props.eventLabel the active event's label
+ * @returns {import('react').ReactElement} the lines
+ */
+export function ChipTipLines({ hover, eventLabel }) {
+  return (
+    <>
+      <div className="wf-maplab-tip-n">{hover.name}</div>
+      <div className="wf-maplab-tip-s">{tipRatingLine(hover, eventLabel)}</div>
+      <div className="wf-maplab-tip-s">{tipPlaceLine(hover)}</div>
+      {hover.tideTier && hover.tideFitPhrase && (
+        <div
+          className={`wf-maplab-tip-s${hover.tideTier === 'match' ? ' wf-maplab-tip-t' : ''}`}
+          data-testid="map-label-tip-tide"
+        >
+          {tipTideLine(hover)}
+        </div>
+      )}
+    </>
+  );
+}
+
+ChipTipLines.propTypes = {
+  hover: PropTypes.shape({
+    name: PropTypes.string,
+    tideTier: PropTypes.string,
+    tideFitPhrase: PropTypes.string,
+  }).isRequired,
+  eventLabel: PropTypes.string,
+};
