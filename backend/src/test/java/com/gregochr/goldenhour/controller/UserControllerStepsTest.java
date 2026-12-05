@@ -37,9 +37,15 @@ class UserControllerStepsTest {
     }
 
     @Test
-    @DisplayName("anyBlank is true when the first field is null")
+    @DisplayName("anyBlank is true when the second field is null")
     void anyBlank_nullField_isTrue() {
         assertThat(UserController.anyBlank("a", null, "c")).isTrue();
+    }
+
+    @Test
+    @DisplayName("anyBlank is true when the first field is null")
+    void anyBlank_firstFieldNull_isTrue() {
+        assertThat(UserController.anyBlank(null, "b", "c")).isTrue();
     }
 
     @Test
@@ -70,6 +76,18 @@ class UserControllerStepsTest {
     @DisplayName("parseRole reads a lower-case role name")
     void parseRole_lowerCase() {
         assertThat(UserController.parseRole("pro_user")).isEqualTo(UserRole.PRO_USER);
+    }
+
+    @Test
+    @DisplayName("parseRole reads a mixed-case role name")
+    void parseRole_mixedCase() {
+        assertThat(UserController.parseRole("Pro_User")).isEqualTo(UserRole.PRO_USER);
+    }
+
+    @Test
+    @DisplayName("parseRole returns null for the empty string")
+    void parseRole_empty_isNull() {
+        assertThat(UserController.parseRole("")).isNull();
     }
 
     @Test
