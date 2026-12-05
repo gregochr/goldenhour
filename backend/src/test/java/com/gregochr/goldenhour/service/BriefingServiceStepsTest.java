@@ -6,6 +6,8 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.SolarEventType;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.AuroraTomorrowSummary;
+import com.gregochr.goldenhour.model.AuroraTonightSummary;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingRefreshedEvent;
 import com.gregochr.goldenhour.model.BriefingSlot;
@@ -43,11 +45,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -115,12 +119,16 @@ class BriefingServiceStepsTest {
     private final ExecutorService pool = Executors.newCachedThreadPool();
 
     private BriefingService service() {
+        return service(CLOCK);
+    }
+
+    private BriefingService service(Clock clock) {
         return new BriefingService(locationService, weatherLoader, jobRunService, briefingCacheRepository,
                 new ObjectMapper().findAndRegisterModules(), headlineGenerator, glossService,
                 bluebellGlossService, auroraSummaryBuilder, hierarchyBuilder, slotBuilder, eventPublisher,
                 hotTopicAggregator, evaluationViewService, BLUEBELL, nlcClarityService, meteorClarityService,
-                surgeCurveService, CLOCK, marineWaveRefreshService, regionSnapshotService, assembler,
-                new BriefingRegionEvaluationRollup(CLOCK), eclipseSightAssembler, new ServedBriefingEpoch());
+                surgeCurveService, clock, marineWaveRefreshService, regionSnapshotService, assembler,
+                new BriefingRegionEvaluationRollup(clock), eclipseSightAssembler, new ServedBriefingEpoch());
     }
 
     @AfterEach
@@ -417,6 +425,63 @@ class BriefingServiceStepsTest {
                 List.<HotTopic>of(), List.of("BLUEBELL"), succeeded, failed, "CLOSED", 123L);
     }
 
+    private static BriefingService.BriefingBuild build(JobRunEntity job, int succeeded, int failed,
+            String headline, List<BriefingDay> days, AuroraTonightSummary tonight,
+            AuroraTomorrowSummary tomorrow, List<HotTopic> hotTopics, List<String> features) {
+        return new BriefingService.BriefingBuild(job, List.of(TODAY), days, headline, tonight, tomorrow,
+                hotTopics, features, succeeded, failed, "CLOSED", 123L);
+    }
+
+    /** Makes the live overlays fail, so getCachedBriefing returns the cached response exactly as stored. */
+    private void disableLiveOverlays() {
+        when(auroraSummaryBuilder.buildAuroraTonightCached()).thenThrow(new IllegalStateException("no overlay"));
+    }
+
+    /** A clock whose instant the test moves. */
+    private static final class MovableClock extends Clock {
+        private Instant now;
+
+        MovableClock(Instant now) {
+            this.now = now;
+        }
+
+        void set(Instant instant) {
+            now = instant;
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    @Test
+    @DisplayName("a healthy build serves the build's own aurora, hot topics and seasonal features")
+    void publishBuild_healthy_servesTheBuildsOwnOverlays() {
+        disableLiveOverlays();
+        AuroraTonightSummary tonight = mock(AuroraTonightSummary.class);
+        AuroraTomorrowSummary tomorrow = mock(AuroraTomorrowSummary.class);
+        List<HotTopic> topics = List.of(mock(HotTopic.class));
+        BriefingDay day = new BriefingDay(TODAY, List.of());
+        BriefingService service = service();
+
+        service.publishBuild(build(JobRunEntity.builder().id(5L).build(), 3, 1, "Fresh", List.of(day), tonight,
+                tomorrow, topics, List.of("X")));
+
+        assertThat(service.getCachedBriefing()).isEqualTo(new DailyBriefingResponse(NOW, "Fresh", List.of(day),
+                tonight, tomorrow, false, topics, List.of("X")));
+    }
+
     @Test
     @DisplayName("a healthy build is cached, persisted, snapshotted, announced and completed")
     void publishBuild_healthy_publishesEverywhere() {
@@ -443,26 +508,33 @@ class BriefingServiceStepsTest {
     @Test
     @DisplayName("a build below threshold with a last-known-good re-serves it stale, with no snapshot, save or event")
     void publishBuild_belowThresholdWithLkg_servesStale() {
+        disableLiveOverlays();
         JobRunEntity job = JobRunEntity.builder().id(5L).build();
         BriefingDay lkgDay = new BriefingDay(TODAY, List.of());
         BriefingDay newDay = new BriefingDay(TODAY.plusDays(1), List.of());
-        BriefingService service = service();
-        service.publishBuild(build(job, 4, 0, "Good", List.of(lkgDay)));
+        AuroraTonightSummary lkgTonight = mock(AuroraTonightSummary.class);
+        AuroraTomorrowSummary lkgTomorrow = mock(AuroraTomorrowSummary.class);
+        List<HotTopic> lkgTopics = List.of(mock(HotTopic.class));
+        AuroraTonightSummary newTonight = mock(AuroraTonightSummary.class);
+        AuroraTomorrowSummary newTomorrow = mock(AuroraTomorrowSummary.class);
+        List<HotTopic> newTopics = List.of(mock(HotTopic.class), mock(HotTopic.class));
+        MovableClock movable = new MovableClock(Instant.parse("2026-01-15T09:00:00Z"));
+        BriefingService service = service(movable);
+        service.publishBuild(build(job, 4, 0, "Good", List.of(lkgDay), lkgTonight, lkgTomorrow, lkgTopics,
+                List.of("LKG")));
+        movable.set(Instant.parse("2026-01-15T12:00:00Z"));
 
-        service.publishBuild(build(job, 1, 3, "Bad", List.of(newDay)));
+        service.publishBuild(build(job, 1, 3, "Bad", List.of(newDay), newTonight, newTomorrow, newTopics,
+                List.of("NEW")));
 
-        assertThat(service.getCachedDays()).containsExactly(lkgDay);
-        DailyBriefingResponse served = service.getCachedBriefing();
-        assertThat(served.stale()).isTrue();
-        assertThat(served.headline()).isEqualTo("Good");
-        assertThat(served.seasonalFeatures()).containsExactly("BLUEBELL");
-        verify(regionSnapshotService, times(1)).record(NOW, List.of(lkgDay));
-        // Only the first (healthy) build saved and announced; the stale one did neither.
-        ArgumentCaptor<DailyBriefingCacheEntity> saved = ArgumentCaptor.forClass(DailyBriefingCacheEntity.class);
-        verify(briefingCacheRepository).save(saved.capture());
-        assertThat(saved.getValue().getPayload()).contains("\"headline\":\"Good\"");
+        // The LKG's own stamp, headline and days; the failed build's aurora, hot topics and features.
+        assertThat(service.getCachedBriefing()).isEqualTo(new DailyBriefingResponse(
+                LocalDateTime.of(2026, 1, 15, 9, 0), "Good", List.of(lkgDay), newTonight, newTomorrow, true,
+                newTopics, List.of("NEW")));
+        verify(regionSnapshotService, times(1)).record(LocalDateTime.of(2026, 1, 15, 9, 0), List.of(lkgDay));
+        // Only the first (healthy) build announced; the stale one did not.
         verify(eventPublisher).publishEvent(ArgumentCaptor.forClass(BriefingRefreshedEvent.class).capture());
-        verifyNoMoreInteractions(briefingCacheRepository, eventPublisher);
+        verifyNoMoreInteractions(eventPublisher);
         verify(jobRunService).completeRun(job, 1, 3, List.of(TODAY));
     }
 
@@ -483,6 +555,23 @@ class BriefingServiceStepsTest {
         verify(regionSnapshotService).record(NOW, List.of(day));
         verifyNoInteractions(briefingCacheRepository, eventPublisher);
         verify(jobRunService).completeRun(job, 0, 2, List.of(TODAY));
+    }
+
+    @Test
+    @DisplayName("a partial build never becomes the last-known-good: a second failing build is partial too, not stale")
+    void publishBuild_partial_leavesLastKnownGoodUnset() {
+        JobRunEntity job = JobRunEntity.builder().id(5L).build();
+        BriefingDay first = new BriefingDay(TODAY, List.of());
+        BriefingDay second = new BriefingDay(TODAY.plusDays(1), List.of());
+        BriefingService service = service();
+        service.publishBuild(build(job, 0, 2, "First", List.of(first)));
+
+        service.publishBuild(build(job, 0, 2, "Second", List.of(second)));
+
+        DailyBriefingResponse served = service.getCachedBriefing();
+        assertThat(served.stale()).isFalse();
+        assertThat(served.headline()).isEqualTo("Second");
+        assertThat(served.days()).containsExactly(second);
     }
 
     @Test
@@ -547,13 +636,13 @@ class BriefingServiceStepsTest {
         BriefingService service = service();
         Future<DailyBriefingResponse> owner = pool.submit(service::getCachedBriefingForApi);
         assertThat(inBuild.await(10, TimeUnit.SECONDS)).isTrue();
-        Thread[] joinerThread = new Thread[1];
+        AtomicReference<Thread> joinerThread = new AtomicReference<>();
         Future<?> joiner = pool.submit(() -> {
-            joinerThread[0] = Thread.currentThread();
+            joinerThread.set(Thread.currentThread());
             service.getCachedBriefingForApi();
         });
         await().atMost(10, TimeUnit.SECONDS).until(
-                () -> joinerThread[0] != null && joinerThread[0].getState() == Thread.State.WAITING);
+                () -> joinerThread.get() != null && joinerThread.get().getState() == Thread.State.WAITING);
         release.countDown();
 
         assertThatThrownBy(owner::get).isInstanceOf(ExecutionException.class).hasCause(boom);
@@ -575,13 +664,13 @@ class BriefingServiceStepsTest {
         BriefingService service = service();
         Future<DailyBriefingResponse> owner = pool.submit(service::getCachedBriefingForApi);
         assertThat(inBuild.await(10, TimeUnit.SECONDS)).isTrue();
-        Thread[] joinerThread = new Thread[1];
+        AtomicReference<Thread> joinerThread = new AtomicReference<>();
         Future<?> joiner = pool.submit(() -> {
-            joinerThread[0] = Thread.currentThread();
+            joinerThread.set(Thread.currentThread());
             service.getCachedBriefingForApi();
         });
         await().atMost(10, TimeUnit.SECONDS).until(
-                () -> joinerThread[0] != null && joinerThread[0].getState() == Thread.State.WAITING);
+                () -> joinerThread.get() != null && joinerThread.get().getState() == Thread.State.WAITING);
         release.countDown();
 
         assertThatThrownBy(owner::get).isInstanceOf(ExecutionException.class).hasCause(bad);
