@@ -1,68 +1,39 @@
 import React, {
-  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
+  useEffect, useId, useLayoutEffect, useRef, useState,
 } from 'react';
 import PropTypes from 'prop-types';
-import {
-  aspect, bbox, clamp,
-} from '../utils/heatField.js';
 import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
+import { useHeatStripModel } from '../hooks/useHeatStripModel.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
-import { heatSpotKey } from '../utils/heatSpots.js';
-import { beyondRegions, GLANCE_MINUTES } from '../utils/planningArea.js';
-import { scopeRegions, scopeSpots } from '../utils/planOrigin.js';
-import { topMovers } from '../utils/movement.js';
-import { buildWindowMatrix, EMPTY_CELL_COPY, MATRIX_ROW } from '../utils/windowFirstMatrix.js';
+import { MATRIX_ROW } from '../utils/windowFirstMatrix.js';
+import { isFoldedQuiet, topicLaneCount } from '../utils/quietDays.js';
 import {
-  NO_QUIET_OPEN, isFoldedQuiet, isQuietDay, topicLaneCount,
-} from '../utils/quietDays.js';
-import StarFigure from './shared/StarFigure.jsx';
-import { buildFourDayTiles, buildGlanceLanes } from '../utils/fourDayTiles.js';
-import { buildTopicIndex, chipClock, windowTopics } from '../utils/windowFirstTopics.js';
-import { bestReachLine } from '../utils/bestReachLine.js';
-import { clearLineText, commonSky, showsClearLine } from '../utils/skyCondition.js';
-
+  goneSunrise, laneActions, quietBodyId, warningFooterFor,
+} from '../utils/heatStripModel.js';
+import { withStripDefaults } from '../utils/heatStripProps.js';
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
-import { buildWarningLanes, warningsForCard } from '../utils/warnings.js';
-import { buildWatchedLanes, watchedWithoutPlan } from '../utils/watchedDates.js';
-import ProUpsellDoor, {
-  BEST_BETS_UPSELL_BODY, BEST_BETS_UPSELL_HEADING, BEST_BETS_UPSELL_LABEL,
-} from './shared/ProUpsell.jsx';
+import { buildWatchedLanes } from '../utils/watchedDates.js';
 import { prefersReducedMotion } from '../utils/askCamera.js';
-import { picksNoteText } from '../utils/pickGeography.js';
-import { GuideWhy } from './guide/GuideLink.jsx';
-import { SubRegionActionButton } from './subregions/SubRegionActions.jsx';
-import Chevron from './shared/Chevron.jsx';
 import { heatCardView } from '../utils/heatCardView.js';
-import HeatCardTop from './heatstrip/HeatCardTop.jsx';
 import HeatThumbLabels from './heatstrip/HeatThumbLabels.jsx';
-import HeatVerdictRow from './heatstrip/HeatVerdictRow.jsx';
-import HeatSkyRow from './heatstrip/HeatSkyRow.jsx';
-import HeatBestRow from './heatstrip/HeatBestRow.jsx';
-import HeatTopicChips from './heatstrip/HeatTopicChips.jsx';
-import HeatPickLegend from './heatstrip/HeatPickLegend.jsx';
+import HeatCardBody from './heatstrip/HeatCardBody.jsx';
+import HeatQuietFold from './heatstrip/HeatQuietFold.jsx';
+import HeatQuietCell from './heatstrip/HeatQuietCell.jsx';
+import HeatEmptyCell from './heatstrip/HeatEmptyCell.jsx';
+import HeatDayHeader from './heatstrip/HeatDayHeader.jsx';
+import HeatCardsRow from './heatstrip/HeatCardsRow.jsx';
+import HeatStripFoot from './heatstrip/HeatStripFoot.jsx';
+import HeatStripChange from './heatstrip/HeatStripChange.jsx';
+import HeatStripBeyond from './heatstrip/HeatStripBeyond.jsx';
+
 
 // Re-exported so existing importers (MapView, the test suites) keep their import path.
 export { bestReachLine } from '../utils/bestReachLine.js';
 export { AREA_FULL, AREA_TINY, TINY_NAME_WIDTH } from '../utils/heatAreaLabel.js';
-
-/**
- * The thumbnail frame's aspect clamps.
- *
- * <p>Not kernel behaviour — {@code aspect()} has no clamps of its own — so they are this
- * component's constants and this component's boundary tests.
- *
- * <p><b>0.78–1.0, tightened from P2's 0.85–1.22 by the v3 design.</b> The strip's six cards sat in
- * one row and could afford to be tall; the matrix stacks two rows of them, and every pixel of
- * thumbnail height is paid for twice down the column and again by the four value rows beneath each
- * canvas. Capping at 1.0 means a card's picture is never taller than it is wide, which is what
- * keeps two rows of cards plus the legend, change and beyond lines inside one screen.
- */
-export const THUMB_ASPECT_MIN = 0.78;
-/** @see THUMB_ASPECT_MIN */
-export const THUMB_ASPECT_MAX = 1.0;
+export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatStripModel.js';
 
 /**
  * The strip's own measurement floor, handed to {@link useHeatCanvas}.
@@ -87,22 +58,6 @@ export const THUMB_ASPECT_MAX = 1.0;
  * this component's own tests pin.
  */
 const MIN_THUMB_PX = 26;
-
-/** The planning-area threshold in whole hours, for the beyond line's own sentence. */
-const GLANCE_HOURS = GLANCE_MINUTES / 60;
-
-/**
- * The frame every thumbnail is projected into, clamped.
- *
- * <p>Exported for its boundary tests: the clamps are this component's, not the kernel's, and a
- * frame outside them is exactly what a coverage change produces.
- *
- * @param {object} fitTo a corner MultiPoint from {@code bbox}
- * @returns {number} height / width for the thumbnail canvases
- */
-export function thumbAspect(fitTo) {
-  return clamp(aspect(fitTo), THUMB_ASPECT_MIN, THUMB_ASPECT_MAX);
-}
 
 // Re-exported so existing importers (the test suites) keep their import path; they live with the view model.
 export { VERDICT_TINT, verdictTint } from '../utils/heatCardView.js';
@@ -262,137 +217,34 @@ export { VERDICT_TINT, verdictTint } from '../utils/heatCardView.js';
  *                                    thumbnail's home marker (field-geography plan §2). Never
  *                                    drawn under an away origin, even when set.
  */
-export default function WindowFirstHeatStrip({
-  cards, pointSets, unratedSets, stoodSets, spots, reachById, fieldReachById, hotTopics, todayStr, runAge, onOpenWindow,
-  origin = null, onSearchRegion, colourMode = null, homeCoords = null, highlightKeys = null,
-  picksLocked = false, groundSets = null, picks = null,
-  comingUpEntries = null, renderedEntryIds = null, openableKeys = null, forecastDates = null,
-  onLaneEntryIds = undefined, onShowOnMap = undefined, onOpenLaneOnMap = undefined, onOpenWatched = undefined,
-  quietOpen = NO_QUIET_OPEN, onQuietToggle = undefined, light = null,
-}) {
+export default function WindowFirstHeatStrip(props) {
+  // The props with their defaults applied (utils/heatStripProps.js): only an `undefined` prop takes its default.
+  const {
+    cards, pointSets, unratedSets, stoodSets, spots, reachById, fieldReachById, hotTopics, todayStr, runAge, onOpenWindow,
+    origin, onSearchRegion, colourMode, homeCoords, highlightKeys,
+    picksLocked, groundSets, picks,
+    comingUpEntries, renderedEntryIds, openableKeys, forecastDates,
+    onLaneEntryIds, onShowOnMap, onOpenLaneOnMap, onOpenWatched,
+    quietOpen, onQuietToggle, light,
+  } = withStripDefaults(props);
   // Your places (F4): the Glance best-spot line marks a place the reader bookmarked itself, and says so. A mark only.
   const favourites = useFavourites();
+  // Met Office weather warnings (weather-warnings-plan.md W3): the polled served list the cards are matched against.
+  const servedWarnings = useWarnings();
   // A body the server SHAPED by the reader's sub-region picks (S5b-1): `picks` is handed in only then. Never the
-  // role. `zeroPicks` is a shaped reader who holds no pick yet, whose every place is outside.
+  // role.
   const shaped = picks != null;
-  const zeroPicks = shaped && picks.allowed === 0;
-  // Framing is the ONE thing scope is allowed to decide about the field: which regions are in shot.
-  // It must never become the point set — handing the scoped list to the kernel would turn the
-  // framing into the reach filter plan §3 forbids, and the footer's own caption promises it does
-  // not. `scopeSpots` is the planning area at home and the origin's own region when away, which is
-  // what makes every thumbnail re-frame together on an origin move (plan §4.8's headline state).
-  const framed = useMemo(() => scopeSpots(spots, reachById, origin), [spots, reachById, origin]);
-  // The same scope, NAMED — the topic filter's other operand. Read from `scopeRegions` rather than
-  // reduced out of `framed` so the two arms cannot drift: `scopeSpots` is itself defined in terms
-  // of this function, and calling it directly is one call rather than a second derivation.
-  const scopeNames = useMemo(
-    () => scopeRegions(spots, reachById, origin), [spots, reachById, origin],
-  );
-  const beyond = useMemo(
-    // Away the line is withheld entirely rather than recomputed from the base: "beyond 3h from
-    // home" is a statement about the home planning area, and the shared matrix carries no such
-    // threshold. A wrong frame of reference on a line whose whole job is to name distances is
-    // worse than the line's absence, and the origin chip already says where you are.
-    () => (origin ? [] : beyondRegions(spots, reachById)),
-    [spots, reachById, origin],
-  );
-  const fitTo = useMemo(() => bbox(framed), [framed]);
-  const frameAspect = useMemo(() => thumbAspect(fitTo), [fitTo]);
-  // Only the windows that actually moved — see `topMovers`. Empty is the ordinary state on the
-  // first serve after a deploy (no previous build recorded) and whenever nothing changed, and the
-  // line is withheld entirely rather than printing an age with nothing attached to it.
-  const movers = useMemo(() => topMovers(cards), [cards]);
-  // The grid itself. Days, their holes and the column count all fall out of the rendered windows.
-  const matrix = useMemo(() => buildWindowMatrix(cards, todayStr), [cards, todayStr]);
-  // The sky row is reserved on every live card only while some card in the strip has a sky: a
-  // briefing with no sky anywhere renders exactly as it did before.
-  const anySky = useMemo(() => cards.some((card) => !card.away && commonSky(card.pool || []) != null), [cards]);
-  // Indexed once for the whole matrix rather than scanned per card — `buildTopicIndex` records why.
-  const topicIndex = useMemo(() => buildTopicIndex(hotTopics), [hotTopics]);
-  // The day lanes (days-ahead-lanes-plan.md): the licensed `buildFourDayTiles` model over the SAME
-  // `hotTopics`, re-bucketed by `buildGlanceLanes` into one lane per run of a topic on this matrix's columns.
-  // UNSCOPED, as the Coming up block it replaced was, while the cards' own topic rows are scope-filtered — the
-  // design's stated source, and intended. No `onShowOnMap` means no Map door and no window route without
-  // `onOpenLaneOnMap`, so a lane's spoken destination and its tap cannot disagree (the model builds only the
-  // routes the caller can honour).
-  const hasMapDoor = typeof onShowOnMap === 'function';
-  const glanceLanes = useMemo(() => {
-    const { days } = buildFourDayTiles({
-      todayStr,
-      hotTopics,
-      entries: comingUpEntries,
-      renderedEntryIds,
-      openableKeys: onOpenLaneOnMap ? openableKeys : null,
-      forecastDates,
-      hasMapDoor,
-    });
-    // A column whose every card is a travel day is not live (the cards drop their topics when `away`, and the
-    // lanes must agree): it breaks a run but keeps its grid track, so a lane's columns are the matrix index + 1.
-    const columns = matrix.days.map((day) => ({
-      date: day.date,
-      live: [day.am, day.pm].some((card) => card && !card.away),
-    }));
-    return buildGlanceLanes(days, columns, hotTopics);
-  }, [
-    todayStr, hotTopics, comingUpEntries, renderedEntryIds, openableKeys, forecastDates, hasMapDoor,
-    onOpenLaneOnMap, matrix,
-  ]);
-  // The reader's watched dates that have reached the forecast (screen-spec.md D2). Each is its day's lane here: a topic
-  // lane that already carries the entry's jump that day is DECORATED with the mark and the plan (a topic or warning lane
-  // is never removed, the two-question rule), otherwise a watched lane of its own is added in that day's column. Either
-  // way the entry is reported below, so Further ahead and Watching do not list it a second time.
-  // Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no spots (the early return
-  // below), and then nothing shows the entry, so Further ahead must keep listing it, and no toast may promise a lane.
-  const lanesDrawn = cards.length > 0 && spots.length > 0;
-  const watched = useMemo(() => {
-    const decorations = new Map();
-    const added = [];
-    if (favourites.status !== 'ready') return { decorations, added, entryIds: [] };
-    const columnOf = new Map(matrix.days.map((day, index) => [day.date, index + 1]));
-    const rowsInColumn = new Map();
-    const entryIds = [];
-    const args = {
-      dates: favourites.dates, entries: comingUpEntries, windows: cards, hotTopics, todayStr,
-    };
-    buildWatchedLanes(args).forEach((lane) => {
-      const column = columnOf.get(lane.date);
-      if (column === undefined) {
-        // The plan's day has no column here: the topic lane that graduates the entry still wears the mark (no plan), so
-        // the date keeps its one home; an entry no lane carries is not graduated and stays in Watching.
-        glanceLanes.filter((topic) => topic.jump?.entryId === lane.entryId && !decorations.has(topic.key))
-          .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
-        return;
-      }
-      entryIds.push(lane.entryId);
-      const host = glanceLanes.find((topic) => topic.jump?.entryId === lane.entryId && topic.dates.includes(lane.date));
-      if (host) {
-        decorations.set(host.key, {
-          date: lane.date, plan: lane.plan, window: lane.window, bestSpot: lane.bestSpot,
-        });
-        return;
-      }
-      const row = (rowsInColumn.get(column) ?? 0) + 1;
-      rowsInColumn.set(column, row);
-      added.push({
-        ...lane, startCol: column, endCol: column, row, dates: [lane.date],
-        tappable: lane.kind === 'window' && typeof onOpenWatched === 'function',
-      });
-    });
-    // A watched entry with no plan window that a topic lane carries still shows: the mark on that lane, no plan, so the date
-    // keeps its one home (an entry no lane carries stays in Watching).
-    watchedWithoutPlan(args).forEach(({ entryId }) => {
-      glanceLanes.filter((topic) => topic.jump?.entryId === entryId && !decorations.has(topic.key))
-        .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
-    });
-    return { decorations, added, entryIds };
-  }, [favourites.status, favourites.dates, comingUpEntries, cards, hotTopics, todayStr, matrix, glanceLanes, onOpenWatched]);
-  const decoratedLanes = useMemo(
-    () => (watched.decorations.size === 0
-      ? glanceLanes
-      : glanceLanes.map((lane) => (watched.decorations.has(lane.key)
-        ? { ...lane, watched: watched.decorations.get(lane.key) } : lane))),
-    [glanceLanes, watched],
-  );
+  // Everything the strip derives from its props (hooks/useHeatStripModel.js), ahead of the first effect so every effect
+  // reads the values it always did.
+  const {
+    framed, scopeNames, beyond, fitTo, frameAspect, movers, matrix, anySky, watched, decoratedLanes,
+    lanesDrawn, cardWarnings, warningLanes, quietDates, laneEntryKey, derived, unscored, stoodInFrame, plateHatched,
+    unratedFor,
+  } = useHeatStripModel({
+    cards, spots, reachById, origin, todayStr, hotTopics, comingUpEntries, renderedEntryIds, openableKeys,
+    forecastDates, onShowOnMap, onOpenLaneOnMap, onOpenWatched, favourites, servedWarnings, shaped, groundSets,
+    stoodSets, unratedSets,
+  });
   // Where a date about to be watched will live, for the toast: its day's lane when its plan has a window in the strip.
   const { registerWatchHome } = favourites;
   useEffect(() => registerWatchHome?.((key) => {
@@ -404,282 +256,19 @@ export default function WindowFirstHeatStrip({
     const dow = lane.plan?.dow ?? cards.find((card) => card.date === lane.date)?.dow;
     return dow ? { dow } : null;
   }), [registerWatchHome, lanesDrawn, comingUpEntries, cards, hotTopics, todayStr, matrix]);
-  const tapWatched = (lane, from) => onOpenWatched({
-    window: lane.window,
-    focus: lane.bestSpot ? { kind: 'location', id: lane.bestSpot.id, name: lane.bestSpot.name } : null,
-    from,
-  });
-  // Met Office weather warnings (weather-warnings-plan.md W3): per window card, matched against the polled served list
-  // (never a stored row), so a withdrawn or changed warning changes within the poll. Display only: a warning never
-  // reads or changes a rating, verdict or count. Empty while the feature is off, so every surface below is today's.
-  const servedWarnings = useWarnings();
-  const cardWarnings = useMemo(() => {
-    const byKey = new Map();
-    if (!servedWarnings.enabled) return byKey;
-    cards.forEach((card) => byKey.set(card.key, warningsForCard(servedWarnings, card)));
-    return byKey;
-  }, [cards, servedWarnings]);
-  const warningLanes = useMemo(
-    () => buildWarningLanes(matrix.days, (card) => cardWarnings.get(card.key) ?? [])
-      .map((lane) => ({
-        ...lane,
-        tappable: typeof onOpenLaneOnMap === 'function'
-          && (openableKeys instanceof Set ? openableKeys.has(lane.firstCardKey) : true),
-      })),
-    [matrix, cardWarnings, onOpenLaneOnMap, openableKeys],
-  );
-  const tapWarning = (lane) => onOpenLaneOnMap?.(lane.firstCardKey);
+  const {
+    tapWatched, tapTopic, tapWarning, laneRoute,
+  } = laneActions({ onOpenWatched, onShowOnMap, onOpenLaneOnMap });
   const firstMatrixDate = matrix.days[0]?.date ?? null;
   /** The source line for the whole lane grid (desktop), or for one day's cell (phone: the stale line on day one only). */
-  const warningFooterFor = (dayDate) => {
-    if (!servedWarnings.enabled) return null;
-    const lanesHere = dayDate == null ? warningLanes : warningLanes.filter((lane) => lane.dates.includes(dayDate));
-    const showStale = servedWarnings.stale && (dayDate == null || dayDate === firstMatrixDate);
-    return {
-      showAttribution: lanesHere.length > 0,
-      stale: showStale,
-      lastCheckedAt: servedWarnings.lastCheckedAt,
-      attribution: servedWarnings.attribution,
-      href: servedWarnings.metOfficeUrl,
-    };
-  };
-  // Quiet days (screen-spec.md D5): a day on which every window it shows is served and at most 2★, and which carries no
-  // warning and no watched date, folds to one line the reader can open in place. A topic lane never decides it (it is
-  // counted in the folded line on a phone, and stays in the shared lanes grid on desktop); a null rating never folds.
+  const footerFor = (dayDate) => warningFooterFor(servedWarnings, warningLanes, firstMatrixDate, dayDate);
+  // Quiet days (screen-spec.md D5): the fold's ids hang off one prefix.
   const foldBase = useId();
-  const quietDates = useMemo(
-    () => new Set(matrix.days
-      .filter((day) => isQuietDay(day, {
-        warningLanes, watchedLanes: watched.added, topicLanes: decoratedLanes,
-      }))
-      .map((day) => day.date)),
-    [matrix, warningLanes, watched, decoratedLanes],
-  );
-  /** The id of a quiet day's body (phone), or of one of its two cells (desktop: `am` / `pm`). */
-  const bodyIdOf = (date, slot = null) => `${foldBase}-${date}${slot ? `-${slot}` : ''}`;
-  /**
-   * The ONE persistent button of a quiet day, the same element folded and open (so focus stays on it): its words say
-   * the day, that nothing is above 2★ and, on a phone, how many topics sit inside; the glyph is decoration and the
-   * state is `aria-expanded`. It controls the day's body, which stays mounted and `hidden` while folded.
-   *
-   * @param {object} day the matrix day
-   * @param {string} controls the id(s) of the body it controls
-   * @param {boolean} phone whether the phone count of topics is drawn
-   */
-  const renderFold = (day, controls, phone) => {
-    const open = quietOpen.has(day.date);
-    const topics = phone ? topicLaneCount(day.date, decoratedLanes) : 0;
-    return (
-      <button
-        key={`${day.date}:fold`}
-        type="button"
-        data-testid="wf-quiet-fold"
-        data-date={day.date}
-        className={`wf-quiet-fold${day.today ? ' today' : ''}`}
-        aria-expanded={open}
-        aria-controls={controls}
-        onClick={() => onQuietToggle?.(day.date)}
-      >
-        <span className="wf-quiet-day">{`${day.today ? 'Today' : day.dow} ${day.dn}`}</span>
-        <span aria-hidden="true" className="wf-quiet-sep">{' · '}</span>
-        <span className="sr-only">, </span>
-        <span className="wf-quiet-note">
-          nothing above
-          {' '}
-          <StarFigure n={2} />
-        </span>
-        {topics > 0 && (
-          <>
-            <span aria-hidden="true" className="wf-quiet-sep">{' · '}</span>
-            <span className="sr-only">, </span>
-            <span className="wf-quiet-note" data-testid="wf-quiet-topics">
-              {`${topics} ${topics === 1 ? 'topic' : 'topics'}`}
-            </span>
-          </>
-        )}
-        <Chevron open={open} variant="tree" className="wf-quiet-caret" />
-      </button>
-    );
-  };
-  /**
-   * A day's cell in one of the desktop's two card rows, drawn for EVERY day so a card never re-parents or remounts when
-   * its day's quiet state changes (focus and the canvas stay with it). The column's own header stays; for a quiet day the
-   * sunrise row's cell carries the fold button above the (hidden while folded) card, and the sunset row's cell holds only
-   * its card, so it is an empty, inert space while folded. The card is mounted either way, so the button's
-   * `aria-controls` names both real elements. A day that is not quiet has a transparent cell (`display: contents`).
-   *
-   * @param {object} day the matrix day
-   * @param {number} column the grid column, 1-based
-   * @param {'am'|'pm'} slot which row
-   * @param {React.ReactElement} node the card or the explained hole
-   */
-  const renderQuietCell = (day, column, slot, node) => {
-    const quiet = quietDates.has(day.date);
-    return (
-      <div
-        key={`${day.date}:${slot}:cell`}
-        className={`wf-day-cell wf-day-cell-${slot}`}
-        data-quiet={quiet ? 'true' : undefined}
-        data-testid={quiet ? 'wf-quiet-cell' : undefined}
-        style={{ '--c': column }}
-      >
-        {quiet && slot === 'am' && renderFold(day, `${bodyIdOf(day.date, 'am')} ${bodyIdOf(day.date, 'pm')}`, false)}
-        <div
-          id={bodyIdOf(day.date, slot)}
-          className="wf-day-body"
-          data-date={day.date}
-          hidden={isFoldedQuiet(day.date, quietDates, quietOpen)}
-        >
-          {node}
-        </div>
-      </div>
-    );
-  };
-  /**
-   * The almanac entries the lanes carry the jump of (one-screen-plan.md D5). Further ahead drops exactly these, so a
-   * date shows once: here as a lane, or there as an entry. Reported only when the SET changes (a sorted key), so a
-   * re-render that draws the same lanes is not a state write upstream.
-   */
-  // Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no spots (the early
-  // return below), and then nothing shows the entry, so Further ahead must keep listing it. Same guard, same place.
-  const laneEntryKey = useMemo(
-    () => (lanesDrawn
-      ? [...new Set([
-        ...glanceLanes.filter((lane) => lane.jump).map((lane) => lane.jump.entryId), ...watched.entryIds,
-      ])].sort((a, b) => a.localeCompare(b)).join('\n')
-      : ''),
-    [glanceLanes, watched, lanesDrawn],
-  );
   useEffect(() => {
     onLaneEntryIds?.(new Set(laneEntryKey === '' ? [] : laneEntryKey.split('\n')));
     // A strip that goes (a viewport flip, the Plan pane unmounting) leaves no lanes behind.
     return () => onLaneEntryIds?.(new Set());
   }, [laneEntryKey, onLaneEntryIds]);
-  /**
-   * Where a lane's press goes: the Map door, else this strip's own window, else nowhere. Nothing opens Coming up any
-   * more (the tab folded into Further ahead, and a lane's entry is, by the graduation rule, not listed there), so a
-   * lane with neither route is plain text and its spoken name says no destination (D5: "openMap on its window, or
-   * nothing when it has none").
-   */
-  const laneRoute = (lane, cellDate = null) => {
-    // A topic lane wearing a watched date's plan opens that plan's window and best place, like the watched lane would, but
-    // only where it is decorated: the whole lane on the desktop, only the plan's own day on the phone. Other days keep
-    // their own route.
-    if (lane.watched?.window && typeof onOpenWatched === 'function'
-      && (cellDate == null || lane.watched.date === cellDate)) return 'watched';
-    if (lane.mapDoor) return 'map';
-    return lane.target && onOpenLaneOnMap ? 'window' : null;
-  };
-  const tapTopic = (lane, from, cellDate = null) => {
-    const route = laneRoute(lane, cellDate);
-    if (route === 'watched') {
-      tapWatched(lane.watched, from);
-    } else if (route === 'map') {
-      onShowOnMap({
-        kind: 'event', date: lane.mapDoor.date, eventType: lane.mapDoor.eventType, topicType: lane.type,
-      });
-    } else onOpenLaneOnMap(lane.target, lane.type);
-  };
-  /**
-   * Everything each card derives from its own pool, computed once per render rather than inline.
-   *
-   * <p>The sky, the best place and the clear line all read ONE list ({@code card.pool}), so the picture, the place and the
-   * sentence can never describe different populations. (The spread histogram, its counts and the tide chip that
-   * also read it left the card: strip-back-plan.md SB1.)
-   */
-  const derived = useMemo(() => {
-    const byKey = new Map();
-    for (const card of cards) {
-      const pool = card.pool || [];
-      const sky = commonSky(pool);
-      byKey.set(card.key, {
-        best: bestReachLine(card),
-        // The most common sky across the pool, and whether the card closes with the friendly clear-morning line
-        // (sky-symbols-plan.md, SK2). Null when no place has a sky.
-        sky,
-        clearLine: showsClearLine(card, sky, pool),
-        // ⚠️ ONLY the clocked topics (an eclipse: `chipClock(badge)` non-null). A plain topic name is now said once
-        // per day in the header's pills (glance-topic-strip-plan.md), so the card no longer repeats it; a clocked
-        // one stays because its instant is this window's own fact, which the day header cannot carry. The visible
-        // chips and the spoken sentence both read THIS list, so they lose exactly the same clauses.
-        topics: windowTopics(card.key, card.badges, topicIndex, scopeNames).filter(({ badge }) => chipClock(badge)),
-      });
-    }
-    return byKey;
-  }, [cards, topicIndex, scopeNames]);
-
-  /**
-   * The windows the payload says carry no rating at all.
-   *
-   * <p>{@code bestRating} and nothing else — the class comment records why the point set was the
-   * wrong evidence and what it cost. The descriptor carries it straight off the window card, so
-   * this cell and the row it opens answer one question from one field and cannot contradict one
-   * another.
-   *
-   * <p><b>An away window is excluded, because it already has a truer word.</b> It carries no
-   * rating either — nothing is evaluated on a travel day — but "Not forecast" is the more specific
-   * claim and the one the payload supports: the weather was never run for it, whereas an unscored
-   * live window has a real verdict and only lacks a rating.
-   */
-  const unscored = useMemo(() => {
-    const keys = new Set();
-    for (const card of cards) {
-      if (card.away) continue;
-      // ⚠️ A shaped (Lite) body's windows ALL carry a null `bestRating` (the server strips it), so the served best
-      // cannot say "not scored" there (S5b-1, B1). The question goes to the place states, as the Map's does: a window
-      // is not scored when the reader holds places in it and none of them is rated. Unknown (scores not loaded, or
-      // no states) is silence, never "not scored"; and a reader with no pick has nothing the forecast failed to score.
-      if (shaped) {
-        const ground = groundSets?.get?.(card.key);
-        if (ground && ground.rated === false && ground.allowed.length > 0) keys.add(card.key);
-      } else if (card.bestRating == null) {
-        keys.add(card.key);
-      }
-    }
-    return keys;
-  }, [cards, shaped, groundSets]);
-
-  /**
-   * A window's stood places inside the thumbnail's frame: the thumbnails crop to the scope regions,
-   * so a stand-down in a region cropped out is painted (the list is handed over whole) but is
-   * neither counted, spoken, nor named by the legend. A shaped body's stood ground is also limited to the
-   * reader's own places (`groundSets` `allowed`; unknown is silence), so ground outside the picks never makes
-   * a card say "stood down". Everything that DESCRIBES the picture (the sentence, the count, the legend, the
-   * visible words, `unratedFor`) reads this; only the canvas reads the full list.
-   */
-  const stoodInFrame = useCallback(
-    (key) => {
-      const inFrame = (stoodSets?.get?.(key) ?? []).filter((p) => scopeNames.includes(p.rid));
-      if (!shaped) return inFrame;
-      const own = new Set((groundSets?.get?.(key)?.allowed ?? []).map(heatSpotKey));
-      return inFrame.filter((p) => own.has(p.key));
-    },
-    [stoodSets, scopeNames, shaped, groundSets],
-  );
-
-  /**
-   * Whether ANY card on screen has stood-down ground drawn on its thumbnail (big-seas plan F4): the
-   * legend's third swatch shows only then. The same predicate the paint pass uses (a non-away card
-   * with a non-empty stood list), so the key never names a mark that is not on screen.
-   */
-  const plateHatched = useCallback(
-    // Never over a shaped body's plate: its hatch would also cover ground outside the picks, which is not "not rated
-    // yet" but outside them. A shaped unscored window hatches around the reader's own unrated places instead.
-    (card) => !shaped && unscored.has(card.key) && stoodInFrame(card.key).length === 0,
-    [shaped, unscored, stoodInFrame],
-  );
-  /**
-   * The places a card's canvas hatches as "not rated yet": the window's own unrated list, and on a SHAPED window
-   * that is not scored (and stood nothing down) the reader's own unrated places, since a window with no rated
-   * place has no evidence for the general list. Never a place outside the picks.
-   */
-  const unratedFor = useCallback((card) => {
-    if (shaped && unscored.has(card.key) && stoodInFrame(card.key).length === 0) {
-      return groundSets?.get?.(card.key)?.unrated ?? null;
-    }
-    return unratedSets?.get?.(card.key) ?? null;
-  }, [shaped, unscored, stoodInFrame, groundSets, unratedSets]);
-
   // The thumbnails' painting, their per-card frames and the label placement pass (hooks/useHeatThumbFrames.js).
   const {
     frames, labelPlacements, registerLabelNode, paint, measureKey,
@@ -861,8 +450,7 @@ export default function WindowFirstHeatStrip({
   const renderCard = (card, column, row, solo) => {
     const view = heatCardView(card, cardCtx, solo);
     const {
-      facts, askRank, notScored, regionMean, blankedWords, bestStood, bestStarred, stoodUnrated, warningsHere,
-      accessibleName, nameId, className,
+      askRank, notScored, accessibleName, nameId, className,
     } = view;
     // The thumbnail overlay's geometry for this card, and its placement once measured. `measured`
     // is false on the very first render after a paint — before the layout effect has had a chance
@@ -872,88 +460,25 @@ export default function WindowFirstHeatStrip({
     const placement = labelPlacements.get(card.key);
     const measured = Boolean(placement && placement.frame === geoFrame);
     const place = { '--c': column, '--r': row };
-    const body = (
-      <>
-        {/* ⚠️ EVERY visible string here is aria-hidden, and the accessible name comes from the
-            one `sr-only` sentence, which a control card holds in its own `.wf-hc-hit` button (the
-            control element's note, below, says why it is not in this body). That is deliberate and
-            it is not an `aria-label` in disguise — the sentence is real text built from the same
-            values in the same render, so the two cannot drift, and WCAG 2.5.3 holds because it contains the visible time,
-            the visible verdict word, the visible best-reach words and the visible pick words
-            verbatim.
-
-            Why not name-from-contents over the visible spans? Not because a browser would glue
-            them: this comment used to say it would announce "Tonight Sunset21:11Worth it", and it
-            does not. Half of that reasoning holds — `.wf-hc` and `.wf-hc-pls` are flex and grid
-            containers, whose whitespace-only text runs are not rendered (Flexbox §4, Grid §6), so
-            the separators an earlier cut relied on were inert outside jsdom (which computes no
-            layout, so every span reads as `display: inline` there). But every engine spaces flex
-            and grid items itself: measured 2026-09-11 by Playwright's accessible-name algorithm
-            over Chromium's, WebKit's and Firefox's layout, the visible spans — which carry no
-            separators at all — read "SUNSET 21:11 Worth it Spread Best nothing in reach" once
-            un-hidden. That reading is the real
-            case for the sentence below — it has no day word, no pauses, a stray `Spread` chart
-            label and a shouted `SUNSET`, where the sentence gets all four right. */}
-        {/* The sentence's span. A CONTROL card holds it inside its `.wf-hc-hit` button (below) and nowhere
-            else: a second copy here would be read twice and put two elements on one id. An AWAY card has
-            no button, so it keeps the span here, as it always has. */}
-        {card.away && <span id={nameId} className="sr-only">{accessibleName}</span>}
-        <HeatCardTop sunrise={card.sunrise} warnings={warningsHere} askRank={askRank} />
-        {/* ⚠️ No canvas for an AWAY card, in either layout: it has no ratings to paint, and a canvas merely hidden
-            would still be in the measuring pass (a hidden one measures 0). */}
-        {!geoFailed && !card.away && (
-          <span data-testid="wf-heat-well" className="wf-hc-cv">
-            <canvas
-              aria-hidden="true"
-              data-testid="wf-heat-canvas"
-              ref={canvasRef(card.key)}
-            />
-            <HeatThumbLabels
-              cardKey={card.key}
-              geoFrame={geoFrame}
-              placement={placement}
-              measured={measured}
-              registerLabelNode={registerLabelNode}
-            />
-          </span>
-        )}
-        <span data-testid="wf-heat-value-grid" className="wf-hc-pls" aria-hidden="true">
-          <span data-testid="wf-heat-time" className="wf-hc-t">{card.time}</span>
-          <HeatVerdictRow
-            verdict={card.verdict}
-            verdictLabel={card.verdictLabel}
-            regionMean={regionMean}
-            blankedWords={blankedWords}
-            blankedReason={card.blankedReason}
-          />
-          {/* An away window has no pool, so no sky row. */}
-          {!card.away && anySky && <HeatSkyRow sky={facts.sky} />}
-          {/* An away window draws none of the derived rows: there is no card behind it, so there is no pool, and a
-              place line beside "Not forecast" would be a claim about a night nobody forecast. */}
-          {!card.away && (
-            <>
-              {facts.best && (
-                <HeatBestRow
-                  best={facts.best}
-                  bestStood={bestStood}
-                  bestStarred={bestStarred}
-                  stoodUnrated={stoodUnrated}
-                />
-              )}
-              {/* The one friendly line (sky-symbols-plan.md, SK2): a rated Poor card whose places are clear and dry.
-                  Directly under the Best row, ahead of the reserved topics row (whose empty height would otherwise open a gap above it). */}
-              {facts.clearLine && (
-                <span data-testid="wf-heat-clear-line" className="wf-hc-clear-line" aria-hidden="true">
-                  {clearLineText(card.sunrise)}
-                </span>
-              )}
-              <HeatTopicChips topics={facts.topics} />
-            </>
-          )}
-        </span>
-        {card.pickKind && <HeatPickLegend pickKind={card.pickKind} />}
-      </>
+    // ⚠️ No canvas for an AWAY card, in either layout: it has no ratings to paint, and a canvas merely hidden
+    // would still be in the measuring pass (a hidden one measures 0).
+    const well = !geoFailed && !card.away && (
+      <span data-testid="wf-heat-well" className="wf-hc-cv">
+        <canvas
+          aria-hidden="true"
+          data-testid="wf-heat-canvas"
+          ref={canvasRef(card.key)}
+        />
+        <HeatThumbLabels
+          cardKey={card.key}
+          geoFrame={geoFrame}
+          placement={placement}
+          measured={measured}
+          registerLabelNode={registerLabelNode}
+        />
+      </span>
     );
+    const body = <HeatCardBody card={card} view={view} anySky={anySky} well={well} />;
     // An away window has no row to open — see the class comment. It keeps its cell and its sun
     // time and simply is not a control.
     return card.away ? (
@@ -1037,96 +562,89 @@ export default function WindowFirstHeatStrip({
     );
   };
 
-  /**
-   * A hole the matrix explains, or leaves in silence — see {@code windowFirstMatrix.js} for why
-   * only two of them get words.
-   */
-  const renderEmpty = (copy, column, row, key) => {
-    // This morning has gone: a one-line note, no dashed box and no card height (strip-back-plan.md SB1). The time is the
-    // shell's own `light.sunrise`, verbatim, and only for home: the light is home's, so under an away origin (or with no
-    // light yet) the note says the word alone rather than another place's sunrise.
-    if (copy === EMPTY_CELL_COPY.morningGone) {
-      const sunrise = !origin && typeof light?.sunrise === 'string' ? light.sunrise : null;
-      return (
-        <div
-          key={key}
-          data-testid="wf-heat-gone"
-          className="wf-hgone"
-          style={{ '--c': column, '--r': row }}
-        >
-          {sunrise ? `Sunrise ${sunrise}` : 'Sunrise'}
-          <span aria-hidden="true">{' · '}</span>
-          <span className="sr-only">{', '}</span>
-          gone
-        </div>
+  // The goings of a lane's presses and the lanes' shared props: one list, spread into both lane grids.
+  const laneProps = {
+    lanes: decoratedLanes,
+    onTap: tapTopic,
+    canTap: laneRoute,
+    warningLanes,
+    onWarningTap: tapWarning,
+    watchedLanes: watched.added,
+    onWatchedTap: tapWatched,
+  };
+  const goneAt = goneSunrise(origin, light);
+  /** One slot of a day: its card, or the hole the matrix explains. */
+  const renderSlot = (day, column, slot) => {
+    const am = slot === 'am';
+    const row = am ? MATRIX_ROW.sunrise : MATRIX_ROW.sunset;
+    const card = am ? day.am : day.pm;
+    return card
+      ? renderCard(card, column, row, day.solo)
+      : (
+        <HeatEmptyCell
+          key={`${day.date}:${slot}`}
+          copy={am ? day.amEmpty : day.pmEmpty}
+          column={column}
+          row={row}
+          goneSunrise={goneAt}
+        />
       );
-    }
+  };
+  /** A day's cell in one of the desktop's two card rows. */
+  const renderDeskCell = (day, index, slot) => (
+    <HeatQuietCell
+      key={`${day.date}:${slot}:cell`}
+      day={day}
+      column={index + 1}
+      slot={slot}
+      foldBase={foldBase}
+      quietDates={quietDates}
+      quietOpen={quietOpen}
+      onToggle={onQuietToggle}
+    >
+      {renderSlot(day, index + 1, slot)}
+    </HeatQuietCell>
+  );
+  /** A day on the phone's day-major grid: its header (or fold) and its body. */
+  const renderPhoneDay = (day, index) => {
+    const column = index + 1;
+    // The body wrapper is drawn for EVERY day, `hidden` only while a quiet day is folded, so its cards never
+    // re-parent or remount when the day's quiet state changes. A quiet day's fold replaces the day header.
+    const quiet = quietDates.has(day.date);
     return (
-      <div
-        key={key}
-        data-testid="wf-heat-empty"
-        className="wf-hgap"
-        style={{ '--c': column, '--r': row }}
-      >
-        {copy && <span>{copy}</span>}
-      </div>
+      <React.Fragment key={day.date}>
+        {quiet ? (
+          <HeatQuietFold
+            key={`${day.date}:fold`}
+            day={day}
+            controls={quietBodyId(foldBase, day.date)}
+            open={quietOpen.has(day.date)}
+            topics={topicLaneCount(day.date, decoratedLanes)}
+            onToggle={onQuietToggle}
+          />
+        ) : <HeatDayHeader key={day.date} day={day} column={column} />}
+        <div
+          id={quietBodyId(foldBase, day.date)}
+          className="wf-day-body"
+          data-date={day.date}
+          data-testid={quiet ? 'wf-quiet-body' : undefined}
+          hidden={isFoldedQuiet(day.date, quietDates, quietOpen)}
+        >
+          {/* That day's lanes flow straight after its own day's header, spanning the row (the phone grid
+              has no sticky header to protect, so this is the cleanest place; they are NEVER inside
+              the day header, which the sticky, measured desktop `.wf-dhrow` shares). */}
+          <WindowGlanceLanes
+            key={`${day.date}:lanes`}
+            {...laneProps}
+            date={day.date}
+            warningFooter={footerFor(day.date)}
+          />
+          {renderSlot(day, column, 'am')}
+          {renderSlot(day, column, 'pm')}
+        </div>
+      </React.Fragment>
     );
   };
-
-  /**
-   * The day, said once per column instead of once per card. The rule running to the right edge of
-   * the column is its header — the same legend idiom the picks use.
-   *
-   * <p>Extracted (matrix-axis plan D3) so the desktop `.wf-dhrow` and the phone's day-major loop
-   * share one definition rather than two spellings of the same tile drifting apart — the diff that
-   * introduced this function moves the JSX unchanged rather than rewriting it.
-   *
-   * @param {object} day the matrix's day descriptor
-   * @param {number} column the grid column, 1-based
-   */
-  const renderDayHeader = (day, column) => (
-    <div
-      key={day.date}
-      data-testid="wf-heat-day"
-      data-date={day.date}
-      data-today={day.today ? 'true' : undefined}
-      className={`wf-hday${day.today ? ' today' : ''}`}
-      style={{ '--c': column, '--r': MATRIX_ROW.header }}
-    >
-      <span className="wf-hday-cal">
-        {/* ⚠️ The WORD for today, in the weekday's own slot, and it is a deliberate
-            deviation from the bundle ("Today's column: … No 'TODAY' word"). The design's
-            reason for omitting it was that "the cards below already carry Tonight/Today in
-            their own labels" — true of P2's thumbnail, which drew `card.label`, and false
-            of the v3 card face, which draws the sun word instead and leaves the day
-            label in the visually-hidden sentence alone. That left the today column marked
-            by a gold tile border and a gold digit and by nothing else. The window rows
-            still below the matrix rescue it this phase; M2 deletes them, so restoring the
-            word now is cheaper than restoring it as an M2 blocker. Same slot, same size,
-            no second row — only the tile is a few pixels wider, which shortens its own
-            rule and nothing else. */}
-        <span className="wf-hday-dow">{day.today ? 'Today' : day.dow}</span>
-        <span className="wf-hday-dn">{day.dn}</span>
-      </span>
-      <span className="wf-hday-rule" aria-hidden="true" />
-    </div>
-  );
-
-
-  /**
-   * One sun-word rail — the full-width `SUNRISE`/`SUNSET` band above each row (matrix-axis plan D7).
-   * A div, not a button: nothing here is clickable, and every card already self-describes its event
-   * in its own hidden sentence, so the rail is `aria-hidden` rather than a second announcement of
-   * the same axis.
-   *
-   * @param {boolean} am sunrise rail (`true`) or sunset (`false`)
-   */
-  const renderRail = (am) => (
-    <div className={`wf-rail ${am ? 'am' : 'pm'}`} data-testid="wf-heat-rail" aria-hidden="true">
-      <span>{am ? 'Sunrise' : 'Sunset'}</span>
-      <span className="wf-rail-rule" />
-    </div>
-  );
 
   // A plain `<section>`, deliberately without an `aria-label`: a NAMED section becomes a `region`
   // landmark, and this would be the arm's only one — a landmark inside a tabpanel whose name
@@ -1162,51 +680,7 @@ export default function WindowFirstHeatStrip({
           className="wf-hstrip"
           style={{ '--dc': matrix.columns }}
         >
-          {matrix.days.map((day, index) => {
-            const column = index + 1;
-            /* That day's lanes flow straight after its own day's header, spanning the row (the phone grid
-               has no sticky header to protect, so this is the cleanest place; they are NEVER inside
-               `renderDayHeader`, which the sticky, measured desktop `.wf-dhrow` shares). */
-            const body = (
-              <>
-                <WindowGlanceLanes
-                  key={`${day.date}:lanes`}
-                  lanes={decoratedLanes}
-                  date={day.date}
-                  onTap={tapTopic}
-                  canTap={laneRoute}
-                  warningLanes={warningLanes}
-                  onWarningTap={tapWarning}
-                  warningFooter={warningFooterFor(day.date)}
-                  watchedLanes={watched.added}
-                  onWatchedTap={tapWatched}
-                />
-                {day.am
-                  ? renderCard(day.am, column, MATRIX_ROW.sunrise, day.solo)
-                  : renderEmpty(day.amEmpty, column, MATRIX_ROW.sunrise, `${day.date}:am`)}
-                {day.pm
-                  ? renderCard(day.pm, column, MATRIX_ROW.sunset, day.solo)
-                  : renderEmpty(day.pmEmpty, column, MATRIX_ROW.sunset, `${day.date}:pm`)}
-              </>
-            );
-            // The body wrapper is drawn for EVERY day, `hidden` only while a quiet day is folded, so its cards never
-            // re-parent or remount when the day's quiet state changes. A quiet day's fold replaces the day header.
-            const quiet = quietDates.has(day.date);
-            return (
-              <React.Fragment key={day.date}>
-                {quiet ? renderFold(day, bodyIdOf(day.date), true) : renderDayHeader(day, column)}
-                <div
-                  id={bodyIdOf(day.date)}
-                  className="wf-day-body"
-                  data-date={day.date}
-                  data-testid={quiet ? 'wf-quiet-body' : undefined}
-                  hidden={isFoldedQuiet(day.date, quietDates, quietOpen)}
-                >
-                  {body}
-                </div>
-              </React.Fragment>
-            );
-          })}
+          {matrix.days.map(renderPhoneDay)}
         </div>
       ) : (
         <div
@@ -1216,173 +690,23 @@ export default function WindowFirstHeatStrip({
           style={{ '--dc': matrix.columns }}
         >
           <div ref={setDhrowNode} data-testid="wf-heat-dhrow" className="wf-dhrow">
-            {matrix.days.map((day, index) => renderDayHeader(day, index + 1))}
+            {matrix.days.map((day, index) => <HeatDayHeader key={day.date} day={day} column={index + 1} />)}
           </div>
           {/* A NON-sticky grid between the pinned date chips and the cards: inside `.wf-dhrow` the lanes would
               pin a taller band over the cards (see `.wf-lanes`). One track per matrix column, away ones included. */}
-          <WindowGlanceLanes
-            lanes={decoratedLanes}
-            onTap={tapTopic}
-            canTap={laneRoute}
-            warningLanes={warningLanes}
-            onWarningTap={tapWarning}
-            warningFooter={warningFooterFor(null)}
-            watchedLanes={watched.added}
-            onWatchedTap={tapWatched}
-          />
-          <div className="wf-hrow">
-            {renderRail(true)}
-            <div data-testid="wf-heat-cards" className="wf-hcards">
-              {matrix.days.map((day, index) => {
-                const column = index + 1;
-                const node = day.am
-                  ? renderCard(day.am, column, MATRIX_ROW.sunrise, day.solo)
-                  : renderEmpty(day.amEmpty, column, MATRIX_ROW.sunrise, `${day.date}:am`);
-                return renderQuietCell(day, column, 'am', node);
-              })}
-            </div>
-          </div>
-          <div className="wf-hrow">
-            {renderRail(false)}
-            <div data-testid="wf-heat-cards" className="wf-hcards">
-              {matrix.days.map((day, index) => {
-                const column = index + 1;
-                const node = day.pm
-                  ? renderCard(day.pm, column, MATRIX_ROW.sunset, day.solo)
-                  : renderEmpty(day.pmEmpty, column, MATRIX_ROW.sunset, `${day.date}:pm`);
-                return renderQuietCell(day, column, 'pm', node);
-              })}
-            </div>
-          </div>
+          <WindowGlanceLanes {...laneProps} warningFooter={footerFor(null)} />
+          <HeatCardsRow am>
+            {matrix.days.map((day, index) => renderDeskCell(day, index, 'am'))}
+          </HeatCardsRow>
+          <HeatCardsRow am={false}>
+            {matrix.days.map((day, index) => renderDeskCell(day, index, 'pm'))}
+          </HeatCardsRow>
         </div>
       )}
 
-      <div data-testid="wf-heat-foot" className="wf-hstrip-foot">
-        {picksLocked && (
-          <ProUpsellDoor
-            className="wf-pro-upsell-door--foot"
-            label={BEST_BETS_UPSELL_LABEL}
-            heading={BEST_BETS_UPSELL_HEADING}
-            body={BEST_BETS_UPSELL_BODY}
-            testIdPrefix="wf-heat-bestbets-upsell"
-            guide={{ section: 'bestBet' }}
-          />
-        )}
-        {/* The key (the colour ramp, "later days look hazier", the three grounds) is reference material, not furniture:
-            it lives in the This week `?` (guide section "fixed"), strip-back-plan.md SB1. */}
-        {/* Outside your sub-regions (S5b-1, handoff task 6): the two grounds of a body shaped by the reader's picks,
-            and the note under which the colour is drawn. "Outside your sub-regions" carries a plain Pro pill — a
-            label, not a door (the one door on this surface is the best-bets one above). The dashed swatch names the
-            outline, which a reader with no pick does not have; they get the way in instead, once, as a button. On a
-            phone the whole group takes its own wrapped line. */}
-        {shaped && (
-          <span data-testid="wf-heat-picks" className="wf-hstrip-picks">
-            <span className="wf-hstrip-key" data-testid="wf-heat-key-outside">
-              <span className="wf-hstrip-sw wf-hstrip-sw-outside" aria-hidden="true" />
-              outside your sub-regions
-              <span className="wf-lens-pro">Pro</span>
-              <GuideWhy section="subRegions" testId="guide-why-outside" />
-            </span>
-            {!zeroPicks && (
-              <span className="wf-hstrip-key" data-testid="wf-heat-key-picks">
-                <span className="wf-hstrip-sw wf-hstrip-sw-picks" aria-hidden="true" />
-                your sub-regions
-              </span>
-            )}
-            <span data-testid="wf-heat-picks-note" className="wf-hstrip-picks-note">
-              {picksNoteText(picks)}
-            </span>
-            {zeroPicks && (
-              <SubRegionActionButton className="wf-btn wf-btn--secondary" testId="wf-heat-picks-action" />
-            )}
-          </span>
-        )}
-      </div>
-
-      {/* Under the footer and above the beyond line: a statement about the whole matrix. Only when something moved: the
-          bare "Last forecast run 6h ago" moved into the This week `?` panel (strip-back-plan.md SB1), so this line is
-          the one place the age sits beside the movement it explains.
-
-          ⚠️ THE PREPOSITION IS "AT", NEVER "SINCE": the delta's basis is the build BEFORE the one whose age this line
-          prints, so "since the last forecast run 52m ago" would claim the one interval in which almost none of the
-          movement happened. "Changed at" attributes the change to the run, which is true of the run-to-run component and
-          honest about the rest. The age stays `generatedAt` (not `previousGeneratedAt`), the stamp the whole screen uses. */}
-      {movers.length > 0 && (
-        <p data-testid="wf-heat-change" className="wf-hstrip-change">
-          {runAge
-            ? `Changed at the last forecast run, ${runAge}`
-            : 'Changed at the last forecast run'}
-          {movers.map((mover) => (
-            <span key={mover.key} data-testid="wf-heat-change-item">
-              {/* ⚠️ THE SEPARATOR AND THE REGION SIT OUTSIDE THE `nowrap` ATOM, and that is a
-                  reflow fix rather than a preference. With `white-space: nowrap` on the whole item
-                  the clause was ONE unbreakable run — JSX strips the whitespace-only lines between
-                  array elements, so the last break opportunity in the paragraph was the space
-                  before the run age, and a 25-character region name (the arm's own
-                  "Northumberland & Tyneside") put ~328px of unbreakable text into a 315px line at
-                  375px. That is a horizontal page scroller, which is exactly what `.wf-hstrip`'s
-                  own comment says this surface exists not to be. Only `label ▲0.6` may not break.
-
-                  The middle dot is `aria-hidden` with a real comma beside it: NVDA, JAWS and
-                  VoiceOver do not speak `·` at default punctuation levels and do not pause on it,
-                  so without the comma the clauses fuse into one run-on — while this file's own
-                  accessible-name rule is that "the comma-separated form is what a screen reader
-                  pauses on". */}
-              <span aria-hidden="true">{' · '}</span>
-              <span className="sr-only">{', '}</span>
-              <span className="wf-hstrip-chg">
-                {mover.label}
-                {' '}
-                {/* The glyph carries the direction visually and is unreadable aloud, so it is
-                    hidden and the words beside it say the same thing — the treatment the region
-                    band's direction dots already use. */}
-                <b
-                  data-testid="wf-heat-change-mark"
-                  data-tone={mover.chip.tone}
-                  aria-hidden="true"
-                >
-                  {mover.chip.mark}
-                </b>
-              </span>
-              <span className="sr-only">{` ${mover.chip.shortSpoken}`}</span>
-              {` in ${mover.regionName}`}
-            </span>
-          ))}
-        </p>
-      )}
-
-      {/* Named, never counted, and only where a drive was actually measured: `beyondRegions`
-          withholds an unmeasured region precisely so this line cannot claim a distance nobody
-          computed.
-
-          The link is P7's, deferred from P2 for the reason this arm defers every such control: a
-          line naming places you cannot reach, with no route to them, is the "number with no route
-          to the thing it counts" defect CLAUDE.md already records against Close-to-home. It opens
-          search pre-filled with the FIRST beyond region — `beyondRegions` is sorted nearest-first,
-          so that is the one a reader is most likely to want, and the box is left editable rather
-          than the link being one-per-region: six links would make the tail longer than the matrix.
-          It is a link into search rather than a direct origin move because a beyond region may
-          have no base town, and a control that silently does nothing is worse than one that shows
-          you why. */}
-      {beyond.length > 0 && (
-        <p data-testid="wf-heat-beyond" className="wf-hstrip-beyond">
-          {`Beyond ${GLANCE_HOURS}h from home: ${beyond.join(' · ')}`}
-          {onSearchRegion && (
-            <>
-              {' '}
-              <button
-                type="button"
-                data-testid="wf-heat-beyond-search"
-                className="wf-hstrip-beyond-act"
-                onClick={() => onSearchRegion(beyond[0])}
-              >
-                {`Plan from ${beyond[0]}`}
-                <span aria-hidden="true"> ›</span>
-              </button>
-            </>
-          )}
-        </p>
-      )}
+      <HeatStripFoot picksLocked={picksLocked} picks={picks} />
+      <HeatStripChange movers={movers} runAge={runAge} />
+      <HeatStripBeyond beyond={beyond} onSearchRegion={onSearchRegion} />
     </section>
   );
 }
