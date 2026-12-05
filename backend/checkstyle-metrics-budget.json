@@ -47,10 +47,6 @@
   "com/gregochr/goldenhour/controller/StatusController.java": {
     "ClassFanOutComplexity": 1
   },
-  "com/gregochr/goldenhour/controller/UserController.java": {
-    "CyclomaticComplexity": 2,
-    "NPathComplexity": 2
-  },
   "com/gregochr/goldenhour/controller/UserSettingsController.java": {
     "ClassFanOutComplexity": 1
   },
