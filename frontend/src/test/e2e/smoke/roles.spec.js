@@ -1,6 +1,6 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, visibleChips, fetchForecast, starsOf, activeWindowId,
-  stepIntoPast, clickMiddleChip, apiGet, USERS, CHIP_NAME, OUTSIDE_CHIP,
+  stepIntoPastDay, clickMiddleChip, apiGet, USERS, CHIP_NAME, OUTSIDE_CHIP,
 } from './fixture.js';
 
 /**
@@ -134,7 +134,7 @@ test.describe('LITE reader', () => {
     });
     await loginAndWaitForForecast(page, 'lite');
     await openMapView(page);
-    await stepIntoPast(page);
+    await stepIntoPastDay(page);
     await clickMiddleChip(page);
 
     const block = page.getByTestId('outcome-rating-block');
@@ -303,7 +303,7 @@ test.describe('PRO reader', () => {
     await expect(page.getByTestId('map-callout')).toHaveCount(0);
 
     // "How was it?" on a past window: live, with no Pro pill (the rating itself is written in roles-write.spec.js).
-    await stepIntoPast(page);
+    await stepIntoPastDay(page);
     await clickMiddleChip(page);
     const block = page.getByTestId('outcome-rating-block');
     await expect(block).toBeVisible();
