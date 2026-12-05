@@ -46,6 +46,40 @@ function outlierKey(locationName, date, eventType) {
 }
 
 /**
+ * One region's slots as `name|date|targetType` keys onto {@code keys}: a slot counts only when the served
+ * briefing marked it `neighbourOutlier === true` and it names its location.
+ *
+ * @param {Set<string>} keys the set to add to
+ * @param {?Array} slots the region's slots
+ * @param {string} date the day's date
+ * @param {string} targetType the event summary's target type
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function addOutlierKeys(keys, slots, date, targetType) {
+  for (const slot of slots || []) {
+    if (slot?.neighbourOutlier === true && slot.locationName) {
+      keys.add(outlierKey(slot.locationName, date, targetType));
+    }
+  }
+}
+
+/**
+ * One event summary's outlier keys onto {@code keys}, walking its regions in order.
+ *
+ * @param {Set<string>} keys the set to add to
+ * @param {?{regions: ?Array, targetType: string}} es the event summary
+ * @param {string} date the day's date
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function addEventSummaryOutlierKeys(keys, es, date) {
+  for (const region of es?.regions || []) {
+    addOutlierKeys(keys, region?.slots, date, es.targetType);
+  }
+}
+
+/**
  * The served briefing's neighbour-outlier marks, as a Set of `name|date|targetType` keys, for
  * {@link resolveDoor}'s `ctx.outlierKeys`. The flag exists only on the served briefing's slots
  * (`BriefingSlot.neighbourOutlier`, `TRUE` or absent, set at serve time by the neighbour guard);
@@ -59,13 +93,7 @@ export function outlierKeysOf(briefing) {
   const keys = new Set();
   for (const day of briefing?.days || []) {
     for (const es of day?.eventSummaries || []) {
-      for (const region of es?.regions || []) {
-        for (const slot of region?.slots || []) {
-          if (slot?.neighbourOutlier === true && slot.locationName) {
-            keys.add(outlierKey(slot.locationName, day.date, es.targetType));
-          }
-        }
-      }
+      addEventSummaryOutlierKeys(keys, es, day.date);
     }
   }
   return keys;
@@ -110,6 +138,404 @@ export function spotsNamed(spots, names) {
 }
 
 /**
+ * The door a `warning`, `astro` or `aurora` trigger resolves to, or null for every other kind.
+ *
+ * <p>⚠️ Aurora claims LESS than every other trigger, deliberately. `ratingFor` and `solarTimeFor` both
+ * resolve a non-SUNRISE event to the SUNSET forecast, so asking them about an AURORA trigger would return
+ * that evening's sunset rating and sunset clock time dressed as aurora facts. There is no star rating for
+ * an aurora and no solar time for one, so: no time, and no count of the roster (§6 - a count of our own
+ * locations is not a fact about tonight).
+ *
+ * <p>A warning's places (weather-warnings-plan.md section 16.6, WW3): the window is a starting point only
+ * (the warning's first day inside the horizon, at sunset); the Map's own entry step keeps it or moves to
+ * the first window the warning applies to. Nothing is named, fitted or filtered here.
+ *
+ * @param {object} trigger a normalised trigger
+ * @param {*} date the trigger's date
+ * @param {*} eventType the trigger's event type
+ * @returns {?object} a {@link resolveDoor} result, or null
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function resolveFixedKindDoor(trigger, date, eventType) {
+  if (trigger.kind === 'warning') {
+    return { title: null, subLine: null, focus: null, handoff: { eventType, date } };
+  }
+  if (trigger.kind === 'astro') {
+    // A night's own address (`#map/<date>/night`) reopens the astro night: a night row, no solar facts, no fit-bounds.
+    return { title: null, subLine: null, focus: null, handoff: { eventType: 'ASTRO', date } };
+  }
+  if (trigger.kind === 'aurora') {
+    return {
+      title: 'Aurora tonight',
+      subLine: null,
+      // No fit-bounds: the pins that matter are wherever it is dark and clear, which this function
+      // cannot know.
+      focus: null,
+      handoff: { eventType: 'AURORA', date },
+    };
+  }
+  return null;
+}
+
+/**
+ * The enabled spots a Coming-up card's action selects: the dark-sky ones (the Bortle-class toggle, which
+ * has no `locationType` of its own), those of a `filterAction` `locationType`, or every enabled spot.
+ *
+ * @param {object} trigger a `further-ahead` trigger
+ * @param {Array<object>} enabled the enabled, placed locations
+ * @returns {Array<object>} the matching locations, in roster order
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function furtherAheadMatches(trigger, enabled) {
+  if (trigger.darkSky) {
+    return enabled.filter((l) => l.bortleClass != null && l.bortleClass <= DARK_SKY_THRESHOLD);
+  }
+  if (trigger.filterAction) {
+    return enabled.filter((l) => (l.locationType || []).includes(trigger.filterAction));
+  }
+  return enabled;
+}
+
+/**
+ * The headline of a Coming-up door: its label, else the dark-sky or filter wording, else "Further ahead".
+ *
+ * @param {object} trigger a `further-ahead` trigger
+ * @returns {string} the title
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function furtherAheadTitle(trigger) {
+  return trigger.label || (trigger.darkSky ? 'Dark-sky spots' : trigger.filterAction) || 'Further ahead';
+}
+
+/**
+ * "N region(s)" for the spots a Coming-up door selects, or null when none has a region name.
+ *
+ * @param {Array<object>} matches the selected locations
+ * @returns {?string} e.g. "1 region", "3 regions"
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function regionCountLine(matches) {
+  const regions = new Set(matches.map((l) => l.regionName).filter(Boolean));
+  return regions.size > 0 ? `${regions.size} ${regions.size === 1 ? 'region' : 'regions'}` : null;
+}
+
+/**
+ * Coming up (D8) - a chronology card's action: filter the map and fit to the matching pins. Three cases,
+ * decided by the card's door kind: `filterAction` (a `locationType`, e.g. `SEASCAPE`), `darkSky`, or
+ * NEITHER - a plan chip, which filters nothing and shows every visible location (plan §11.26). The first
+ * two name their spots (`focus.names`, a temporary named lens on the tab); "every spot" is NOT a
+ * selection, so the unfiltered arm passes `focus: { points }` with NO `names`. The `date` IS carried,
+ * deliberately - this never calls `ratingFor`/`solarTimeFor` for it, so a Coming-up date past Plan's
+ * four-day horizon cannot dress "no data" as "stand down".
+ *
+ * @param {object} trigger a `further-ahead` trigger
+ * @param {Array<object>} enabled the enabled, placed locations
+ * @param {*} date the trigger's date
+ * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function resolveFurtherAheadDoor(trigger, enabled, date) {
+  const unfiltered = !trigger.darkSky && !trigger.filterAction;
+  const matches = furtherAheadMatches(trigger, enabled);
+  const points = matches.map((l) => [l.lat, l.lon]);
+  return {
+    title: furtherAheadTitle(trigger),
+    subLine: regionCountLine(matches),
+    focus: points.length > 0
+      ? { points, ...(unfiltered ? {} : { names: matches.map((l) => l.name) }) }
+      : null,
+    handoff: { filterAction: trigger.darkSky ? null : trigger.filterAction, darkSky: !!trigger.darkSky, date },
+  };
+}
+
+/** The clock suffix a headline carries: `· HH:MM`, or '' when there is no time. */
+function clockSuffix(time) {
+  return time && `· ${time}`;
+}
+
+/**
+ * "Sat sunset · 20:49": the day word, the event word and the clock, space-joined, empty parts dropped.
+ *
+ * @param {string} dl the day label
+ * @param {?string} eventType SUNRISE, SUNSET or another event
+ * @param {string} time the "HH:MM" clock or ''
+ * @returns {string} the sub-line
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function dayEventLine(dl, eventType, time) {
+  return [dl, eventWord(eventType), clockSuffix(time)].filter(Boolean).join(' ');
+}
+
+/**
+ * "Label · Sat": a hot-topic label and the day label, dot-joined, empty parts dropped.
+ *
+ * @param {?string} label the trigger's label
+ * @param {string} dl the day label
+ * @returns {string} the sub-line ('' when both are empty)
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function labelDayLine(label, dl) {
+  return [label, dl].filter(Boolean).join(' · ');
+}
+
+/**
+ * Location - a specific spot: its name as the headline, its day, event and solar clock as the sub-line.
+ *
+ * @param {object} trigger a `location` trigger
+ * @param {Array<object>} enabled the enabled, placed locations
+ * @param {{date: *, eventType: *}} slot the door's slot
+ * @param {string} dl the day label
+ * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function resolveLocationDoor(trigger, enabled, slot, dl) {
+  const { date, eventType } = slot;
+  const loc = enabled.find((l) => l.name === trigger.locationName);
+  const time = formatClock(loc ? solarTimeFor(loc, date, eventType) : null);
+  return {
+    title: trigger.locationName,
+    subLine: dayEventLine(dl, eventType, time),
+    focus: null,
+    handoff: { eventType, locationName: trigger.locationName, date },
+  };
+}
+
+/**
+ * The spots a region or event trigger gathers before rating: a region trigger's own region, else every
+ * enabled spot (an event trigger covers every region). `trigger.locationNames`, when present, then
+ * restricts to exact qualifying spots (elevated / coastal / dark-sky ...) unless none of them is on the
+ * roster. Producer-less today (the Hot topics door that set it was deleted in the Coming up redesign's
+ * P6, `coming-up-plan.md` D7); kept because `kind:'event'` shares this path, so a future producer has
+ * somewhere to plug in without a schema change.
+ *
+ * @param {object} trigger a `region` or `event` trigger
+ * @param {Array<object>} enabled the enabled, placed locations
+ * @returns {Array<object>} the candidate spots, in roster order
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function gatherCandidates(trigger, enabled) {
+  const candidates = trigger.kind === 'region' && trigger.region
+    ? enabled.filter((l) => l.regionName === trigger.region)
+    : enabled;
+  if (!(trigger.locationNames && trigger.locationNames.length)) return candidates;
+  const restricted = spotsNamed(candidates, trigger.locationNames);
+  return restricted.length > 0 ? restricted : candidates;
+}
+
+/**
+ * The rated spots of {@code candidates} (with their rating) in order, or, when none is rated, every
+ * candidate with a null rating.
+ *
+ * @param {Array<object>} candidates the gathered spots
+ * @param {{date: *, eventType: *, briefingScores: Map}} slot the door window and score source
+ * @returns {Array<{loc: object, rating: ?number}>} the pool, never empty unless {@code candidates} is
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function ratedPool(candidates, slot) {
+  const rated = candidates
+    .map((l) => ({ loc: l, rating: ratingFor(l, slot.date, slot.eventType, slot.briefingScores) }))
+    .filter((r) => r.rating != null);
+  return rated.length > 0 ? rated : candidates.map((l) => ({ loc: l, rating: null }));
+}
+
+/**
+ * A region trigger with several qualifying spots named -> show just those, fit to bounds.
+ *
+ * @param {object} trigger a `region` or `event` trigger carrying `locationNames`
+ * @param {{date: *, eventType: *}} slot the door's slot
+ * @param {string} dl the day label
+ * @param {object} g the gathered pool: `{pool, titleRegion, filterAction, qualifyingNames}`
+ * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function qualifyingSetDoor(trigger, slot, dl, g) {
+  return {
+    title: g.titleRegion || trigger.label || 'On the map',
+    subLine: labelDayLine(trigger.label, dl) || null,
+    focus: { points: g.pool.map((r) => [r.loc.lat, r.loc.lon]), names: g.qualifyingNames },
+    handoff: { eventType: slot.eventType, date: slot.date, filterAction: g.filterAction },
+  };
+}
+
+/**
+ * Multi-region -> fit to all rated pins, no spot opened.
+ *
+ * @param {{date: *, eventType: *}} slot the door's slot
+ * @param {string} dl the day label
+ * @param {object} g the gathered pool: `{pool, time, regionsInvolved}`
+ * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function multiRegionDoor(slot, dl, g) {
+  const { date, eventType } = slot;
+  return {
+    title: `${dl} ${eventWord(eventType)}`.trim(),
+    subLine: [`${g.regionsInvolved.size} regions`, clockSuffix(g.time)].filter(Boolean).join(' '),
+    focus: { points: g.pool.map((r) => [r.loc.lat, r.loc.lon]) },
+    handoff: { eventType, date },
+  };
+}
+
+/**
+ * The predicate "the served briefing marks this spot a neighbour outlier for this slot". The served
+ * mark is AUTHORITATIVE and is tested on its own key, never on the local rating: `briefingScores` (the
+ * scores endpoint) and the served briefing can disagree in time (initial load, a failed or lagging scores
+ * fetch), and a marked place with no local rating must still not be named.
+ *
+ * @param {{date: *, eventType: *, outlierKeys: ?Set<string>}} slot the door's slot and marks
+ * @returns {function(object): boolean} the predicate over a location
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function isMarkedOutlier(slot) {
+  return (loc) => !!slot.outlierKeys?.has(outlierKey(loc.name, slot.date, slot.eventType));
+}
+
+/**
+ * The highest-rated entry of the pool (the first of equals; an unrated one counts as -1), or null for an
+ * empty pool.
+ *
+ * @param {Array<{loc: object, rating: ?number}>} pool the rated pool
+ * @returns {?{loc: object, rating: ?number}} the best entry
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function bestRated(pool) {
+  return pool.reduce((b, r) => (b == null || (r.rating ?? -1) > (b.rating ?? -1) ? r : b), null);
+}
+
+/**
+ * The highest-rated pool entry the served briefing has NOT marked an outlier (the first of equals), or
+ * null when every entry is marked or the pool is empty.
+ *
+ * @param {Array<{loc: object, rating: ?number}>} pool the rated pool
+ * @param {function(object): boolean} marked the outlier predicate
+ * @returns {?{loc: object, rating: ?number}} the best unmarked entry
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function bestUnmarkedRated(pool, marked) {
+  return pool.reduce(
+    (b, r) => (marked(r.loc) || (b != null && (r.rating ?? -1) <= (b.rating ?? -1)) ? b : r),
+    null,
+  );
+}
+
+/**
+ * Whether a marked outlier was passed over for {@code bestUnmarked}. An unrated marked place counts as
+ * skipped (its served rating was at least the guard's minimum, so it would have outranked anything the
+ * floor rejects); a rated one only when it ties or beats the best unmarked spot. It looks at every
+ * candidate, not just the pool, because a marked place the scores endpoint has not rated may be absent
+ * from the pool (rated spots only).
+ *
+ * @param {Array<object>} candidates every gathered spot
+ * @param {function(object): boolean} marked the outlier predicate
+ * @param {?{rating: ?number}} bestUnmarked the best unmarked pool entry
+ * @param {{date: *, eventType: *, briefingScores: Map}} slot the door window and score source
+ * @returns {boolean} true when an outlier was skipped
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function skippedAnOutlier(candidates, marked, bestUnmarked, slot) {
+  return candidates.some((l) => {
+    if (!marked(l)) return false;
+    const rating = ratingFor(l, slot.date, slot.eventType, slot.briefingScores);
+    return rating == null || rating >= (bestUnmarked?.rating ?? -1);
+  });
+}
+
+/**
+ * The spot a single-region door may NAME: the best unmarked one, unless an outlier was skipped and that
+ * spot is unrated or below {@link NEIGHBOUR_NAMED_FLOOR}, in which case none (the door lands on the
+ * region alone). Mirrors `PlanWindowProjector.topSlot` and `windowFirstCards.bestReachOf`.
+ *
+ * @param {Array<object>} candidates every gathered spot
+ * @param {Array<{loc: object, rating: ?number}>} pool the rated pool
+ * @param {{date: *, eventType: *, briefingScores: Map, outlierKeys: ?Set<string>}} slot the slot
+ * @returns {?{loc: object, rating: ?number}} the pool entry to name, or null
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function topNamedSpot(candidates, pool, slot) {
+  const marked = isMarkedOutlier(slot);
+  const bestUnmarked = bestUnmarkedRated(pool, marked);
+  const skipped = skippedAnOutlier(candidates, marked, bestUnmarked, slot);
+  return skipped && (bestUnmarked?.rating == null || bestUnmarked.rating < NEIGHBOUR_NAMED_FLOOR)
+    ? null
+    : bestUnmarked;
+}
+
+/**
+ * Single region -> focus it and open the top-rated location, unless it is a neighbour outlier. A top
+ * location opens its callout; without one, fall back to fitting the region's pins (not both - they would
+ * race the map camera). A single qualifying spot still restricts the map's markers to just it (no points
+ * -> the location handoff selects it); non-topic single-region drilldowns don't restrict.
+ *
+ * @param {object} trigger a `region` or `event` trigger
+ * @param {{date: *, eventType: *, briefingScores: Map, outlierKeys: ?Set<string>}} slot the slot
+ * @param {string} dl the day label
+ * @param {object} g the gathered pool:
+ *   `{candidates, pool, titleRegion, filterAction, qualifyingNames, time}`
+ * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function singleRegionDoor(trigger, slot, dl, g) {
+  const { date, eventType } = slot;
+  const top = topNamedSpot(g.candidates, g.pool, slot);
+  const titleRegion = g.titleRegion || (bestRated(g.pool)?.loc.regionName ?? '');
+  return {
+    title: titleRegion || (top?.loc.name ?? 'On the map'),
+    subLine: trigger.label ? labelDayLine(trigger.label, dl) : dayEventLine(dl, eventType, g.time),
+    focus: g.qualifyingNames ? { names: g.qualifyingNames } : null,
+    handoff: top
+      ? { eventType, locationName: top.loc.name, date, filterAction: g.filterAction }
+      : { eventType, region: titleRegion, date, filterAction: g.filterAction },
+  };
+}
+
+/**
+ * Region / Event - gather the pins, then decide qualifying-set vs multi-region vs single region.
+ *
+ * @param {object} trigger a `region` or `event` trigger
+ * @param {Array<object>} enabled the enabled, placed locations
+ * @param {{date: *, eventType: *, briefingScores: Map, outlierKeys: ?Set<string>}} slot the slot
+ * @param {string} dl the day label
+ * @returns {object} a {@link resolveDoor} result
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function resolveRegionOrEventDoor(trigger, enabled, slot, dl) {
+  const candidates = gatherCandidates(trigger, enabled);
+  const qualifying = !!(trigger.locationNames && trigger.locationNames.length);
+  const pool = ratedPool(candidates, slot);
+  const g = {
+    candidates,
+    pool,
+    titleRegion: trigger.region || null,
+    filterAction: trigger.filterAction ?? null,
+    qualifyingNames: qualifying ? pool.map((r) => r.loc.name) : null,
+    regionsInvolved: new Set(pool.map((r) => r.loc.regionName).filter(Boolean)),
+    time: formatClock(pool.length > 0 ? solarTimeFor(pool[0].loc, slot.date, slot.eventType) : null),
+  };
+  if (qualifying && pool.length > 1) return qualifyingSetDoor(trigger, slot, dl, g);
+  if (!g.titleRegion && g.regionsInvolved.size > 1) return multiRegionDoor(slot, dl, g);
+  return singleRegionDoor(trigger, slot, dl, g);
+}
+
+/**
  * Resolves a normalised trigger into what the door needs: a headline (`title`, `subLine`), the
  * window and spot it lands on (`handoff`), and the spot set it narrows to (`focus`). Derived from
  * data already on the client (locations, forecasts, briefing scores); no new data.
@@ -137,168 +563,94 @@ export function resolveDoor(trigger, ctx) {
   const { date, eventType } = trigger;
   const enabled = locations.filter((l) => l.enabled !== false && l.lat != null && l.lon != null);
   const dl = date ? dayLabel(date, todayStr, tomorrowStr) : '';
+  const slot = { date, eventType, briefingScores, outlierKeys };
 
-  // ── Aurora - the alert banner's destination ──
-  // ⚠️ It claims LESS than every other trigger here, deliberately. `ratingFor` and `solarTimeFor`
-  // both resolve a non-SUNRISE event to the SUNSET forecast, so asking them about an AURORA trigger
-  // would return that evening's sunset rating and sunset clock time dressed as aurora facts. There
-  // is no star rating for an aurora and no solar time for one, so: no time, and no count of the
-  // roster (§6 - a count of our own locations is not a fact about tonight).
-  // ── A warning's places (weather-warnings-plan.md section 16.6, WW3) ──
-  // The window is a starting point only (the warning's first day inside the horizon, at sunset): the Map's own entry
-  // step keeps it or moves to the first window the warning applies to. Nothing is named, fitted or filtered here; the
-  // lens, its fade and its camera are the Map's, carried by `warnFilter`.
-  if (trigger.kind === 'warning') {
-    return { title: null, subLine: null, focus: null, handoff: { eventType, date } };
+  const fixed = resolveFixedKindDoor(trigger, date, eventType);
+  if (fixed) return fixed;
+  if (trigger.kind === 'further-ahead') return resolveFurtherAheadDoor(trigger, enabled, date);
+  if (trigger.kind === 'location') return resolveLocationDoor(trigger, enabled, slot, dl);
+  return resolveRegionOrEventDoor(trigger, enabled, slot, dl);
+}
+
+/**
+ * The trigger for a handoff OBJECT, or null when it names no kind and no region (a plain date string or
+ * a shape the positional call handles). The `kind` cases come first, because they are the callers that
+ * name their own kind; the bare `region` shape is last. Without a kind branch the object would fall past
+ * `region` into the positional `event` trigger whose `date` is the whole object.
+ *
+ * @param {object} h the handoff object (truthy, `typeof 'object'`)
+ * @returns {?object} a trigger for {@link resolveDoor}, or null
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function normalizeHandoffObject(h) {
+  switch (h.kind) {
+    case 'aurora':
+      // First, because it is the one caller that names its own kind: a door to a night.
+      return { kind: 'aurora', date: h.date };
+    case 'astro':
+      return { kind: 'astro', date: h.date };
+    case 'warning':
+      return warningTriggerOf(h);
+    case 'further-ahead':
+      return furtherAheadTriggerOf(h);
+    case 'event':
+      return eventTriggerOf(h);
+    default:
+      return h.region ? regionTriggerOf(h) : null;
   }
-  if (trigger.kind === 'astro') {
-    // A night's own address (`#map/<date>/night`) reopens the astro night: a night row, no solar facts, no fit-bounds.
-    return { title: null, subLine: null, focus: null, handoff: { eventType: 'ASTRO', date } };
-  }
-  if (trigger.kind === 'aurora') {
-    return {
-      title: 'Aurora tonight',
-      subLine: null,
-      // No fit-bounds: the pins that matter are wherever it is dark and clear, which this function
-      // cannot know.
-      focus: null,
-      handoff: { eventType: 'AURORA', date },
-    };
-  }
+}
 
-  // ── Coming up (D8) - a chronology card's action: filter the map and fit to the matching pins ──
-  // Three cases, decided by the card's door kind: `filterAction` (a `locationType`, e.g. `SEASCAPE`
-  // for coastal spots), `darkSky` (the Bortle-class toggle, which has no `locationType` of its own),
-  // or NEITHER - a plan chip, which filters nothing and shows every visible location (plan §11.26).
-  // The first two are mutually exclusive. The first two name their spots (`focus.names`, a
-  // temporary named lens on the tab); "every spot" is NOT a selection, so the unfiltered arm passes
-  // `focus: { points }` with NO `names`, the shape the `event` all-regions arm uses below.
-  // The `date` IS carried, deliberately - this branch never calls `ratingFor`/`solarTimeFor` for it,
-  // so a Coming-up date past Plan's four-day horizon cannot dress "no data" as "stand down".
-  if (trigger.kind === 'further-ahead') {
-    const unfiltered = !trigger.darkSky && !trigger.filterAction;
-    let matches;
-    if (trigger.darkSky) {
-      matches = enabled.filter((l) => l.bortleClass != null && l.bortleClass <= DARK_SKY_THRESHOLD);
-    } else if (trigger.filterAction) {
-      matches = enabled.filter((l) => (l.locationType || []).includes(trigger.filterAction));
-    } else {
-      matches = enabled;
-    }
-    const points = matches.map((l) => [l.lat, l.lon]);
-    const regions = new Set(matches.map((l) => l.regionName).filter(Boolean));
-    return {
-      title: trigger.label || (trigger.darkSky ? 'Dark-sky spots' : trigger.filterAction) || 'Further ahead',
-      subLine: regions.size > 0 ? `${regions.size} ${regions.size === 1 ? 'region' : 'regions'}` : null,
-      focus: points.length > 0
-        ? { points, ...(unfiltered ? {} : { names: matches.map((l) => l.name) }) }
-        : null,
-      handoff: { filterAction: trigger.darkSky ? null : trigger.filterAction, darkSky: !!trigger.darkSky, date },
-    };
-  }
-
-  // ── Location - a specific spot ──
-  if (trigger.kind === 'location') {
-    const loc = enabled.find((l) => l.name === trigger.locationName);
-    const time = formatClock(loc ? solarTimeFor(loc, date, eventType) : null);
-    return {
-      title: trigger.locationName,
-      subLine: [dl, eventWord(eventType), time && `· ${time}`].filter(Boolean).join(' '),
-      focus: null,
-      handoff: { eventType, locationName: trigger.locationName, date },
-    };
-  }
-
-  // ── Region / Event - gather the pins, then decide single vs multi ──
-  let candidates;
-  let titleRegion = trigger.region || null;
-  if (trigger.kind === 'region' && trigger.region) {
-    candidates = enabled.filter((l) => l.regionName === trigger.region);
-  } else {
-    candidates = enabled; // event trigger: every region
-  }
-
-  // `trigger.locationNames`, when present, restricts to exact qualifying spots (elevated / coastal
-  // / dark-sky ...) rather than the whole region/event pool. Producer-less today (the Hot topics
-  // door that set it was deleted in the Coming up redesign's P6, `coming-up-plan.md` D7); kept
-  // because `kind:'event'` shares this code path below the region/event fork, so a future producer
-  // has somewhere to plug in without a schema change.
-  const qualifying = trigger.locationNames && trigger.locationNames.length
-    ? new Set(trigger.locationNames)
-    : null;
-  if (qualifying) {
-    const restricted = spotsNamed(candidates, trigger.locationNames);
-    if (restricted.length > 0) candidates = restricted;
-  }
-
-  const rated = candidates
-    .map((l) => ({ loc: l, rating: ratingFor(l, date, eventType, briefingScores) }))
-    .filter((r) => r.rating != null);
-  const pool = rated.length > 0 ? rated : candidates.map((l) => ({ loc: l, rating: null }));
-  const regionsInvolved = new Set(pool.map((r) => r.loc.regionName).filter(Boolean));
-  const time = formatClock(pool.length > 0 ? solarTimeFor(pool[0].loc, date, eventType) : null);
-
-  const filterAction = trigger.filterAction ?? null;
-  const qualifyingNames = qualifying ? pool.map((r) => r.loc.name) : null;
-
-  // A region trigger with several qualifying spots named -> show just those, fit to bounds.
-  if (qualifying && pool.length > 1) {
-    const points = pool.map((r) => [r.loc.lat, r.loc.lon]);
-    return {
-      title: titleRegion || trigger.label || 'On the map',
-      subLine: [trigger.label, dl].filter(Boolean).join(' · ') || null,
-      focus: { points, names: qualifyingNames },
-      handoff: { eventType, date, filterAction },
-    };
-  }
-
-  // Multi-region -> fit to all rated pins, no spot opened.
-  if (!titleRegion && regionsInvolved.size > 1) {
-    const points = pool.map((r) => [r.loc.lat, r.loc.lon]);
-    return {
-      title: `${dl} ${eventWord(eventType)}`.trim(),
-      subLine: [`${regionsInvolved.size} regions`, time && `· ${time}`].filter(Boolean).join(' '),
-      focus: { points },
-      handoff: { eventType, date },
-    };
-  }
-
-  // Single region -> focus it and open the top-rated location, unless it is a neighbour outlier.
-  // ⚠️ The served mark is AUTHORITATIVE and is tested on its own key, never on the local rating:
-  // `briefingScores` (the scores endpoint) and the served briefing can disagree in time (initial
-  // load, a failed or lagging scores fetch), and a marked place with no local rating must still
-  // not be named. A marked place the scores endpoint has not rated may also be absent from `pool`
-  // (rated spots only), so `skipped` looks at every candidate, not just the pool.
-  const marked = (loc) => !!outlierKeys?.has(outlierKey(loc.name, date, eventType));
-  const best = pool.reduce((b, r) => (b == null || (r.rating ?? -1) > (b.rating ?? -1) ? r : b), null);
-  const bestUnmarked = pool.reduce(
-    (b, r) => (marked(r.loc) || (b != null && (r.rating ?? -1) <= (b.rating ?? -1)) ? b : r),
-    null,
-  );
-  // An unrated marked place counts as skipped (its served rating was at least the guard's minimum,
-  // so it would have outranked anything the floor rejects); a rated one only when it ties or beats
-  // the best unmarked spot.
-  const skipped = candidates.some((l) => marked(l) && (
-    ratingFor(l, date, eventType, briefingScores) == null
-    || ratingFor(l, date, eventType, briefingScores) >= (bestUnmarked?.rating ?? -1)
-  ));
-  const top = skipped && (bestUnmarked?.rating == null || bestUnmarked.rating < NEIGHBOUR_NAMED_FLOOR)
-    ? null
-    : bestUnmarked;
-  if (!titleRegion) titleRegion = best?.loc.regionName ?? '';
+/** Further ahead's "These N places on the map ›": the warning (and optionally one of its served regions) and its window. */
+function warningTriggerOf(h) {
   return {
-    title: titleRegion || (top?.loc.name ?? 'On the map'),
-    subLine: trigger.label
-      ? [trigger.label, dl].filter(Boolean).join(' · ')
-      : [dl, eventWord(eventType), time && `· ${time}`].filter(Boolean).join(' '),
-    // A single qualifying spot still restricts the map's markers to just it (no points -> the
-    // location handoff below selects it); non-topic single-region drilldowns don't restrict.
-    focus: qualifyingNames ? { names: qualifyingNames } : null,
-    // A top location opens its callout; without one, fall back to fitting the region's pins.
-    // (Not both - they'd race the map camera.)
-    handoff: top
-      ? { eventType, locationName: top.loc.name, date, filterAction }
-      : { eventType, region: titleRegion, date, filterAction },
+    kind: 'warning',
+    date: h.date,
+    eventType: h.eventType,
+    warningId: h.warningId,
+    regionId: h.regionId ?? null,
+  };
+}
+
+/** The Coming up chronology's own map channel (D8), the sole producer of a bare `filterAction` handoff. */
+function furtherAheadTriggerOf(h) {
+  return {
+    kind: 'further-ahead',
+    filterAction: h.filterAction ?? null,
+    darkSky: !!h.darkSky,
+    label: h.label ?? null,
+    date: h.date,
+  };
+}
+
+/**
+ * The object form of the event door, for the one producer that needs a field the positional
+ * `(date, eventType)` call cannot carry: `topicType` (the Coming up weather chip's hot-topic type) or
+ * `frame`. Each is ABSENT (not null) when not asked, so the shape is exactly the positional call's.
+ */
+function eventTriggerOf(h) {
+  return {
+    kind: 'event',
+    date: h.date,
+    eventType: h.eventType,
+    ...(h.topicType ? { topicType: h.topicType } : {}),
+    ...(h.frame ? { frame: h.frame } : {}),
+  };
+}
+
+/**
+ * A region trigger, optionally carrying a hot topic's qualifying locations + label so the door narrows
+ * to just those pins (elevated inversion spots, coastal tide spots, ...).
+ */
+function regionTriggerOf(h) {
+  return {
+    kind: 'region',
+    region: h.region,
+    date: h.date,
+    eventType: h.eventType,
+    locationNames: h.locationNames ?? null,
+    label: h.label ?? null,
+    filterAction: h.filterAction ?? null,
   };
 }
 
@@ -325,69 +677,110 @@ export function resolveDoor(trigger, ctx) {
  * @returns {object} a trigger for {@link resolveDoor}
  */
 export function normalizeMapTrigger(dateOrHandoff, eventType, locationName = null) {
-  // First, because it is the one caller that names its own kind. Without this branch the object
-  // falls past `filterAction` and `region` into the final `else` and becomes an `event` trigger
-  // whose `date` is the whole object - a door to a night that does not exist.
-  if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'aurora') {
-    return { kind: 'aurora', date: dateOrHandoff.date };
-  }
-  if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'astro') {
-    return { kind: 'astro', date: dateOrHandoff.date };
-  }
-  if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'warning') {
-    // Further ahead's "These N places on the map ›": the warning (and optionally one of its served regions) whose
-    // places the Map picks out, and the window it starts on.
-    return {
-      kind: 'warning',
-      date: dateOrHandoff.date,
-      eventType: dateOrHandoff.eventType,
-      warningId: dateOrHandoff.warningId,
-      regionId: dateOrHandoff.regionId ?? null,
-    };
-  }
-  if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'further-ahead') {
-    // The Coming up chronology's own map channel (D8) — named explicitly. It used to be checked
-    // ahead of a generic `filterAction` branch that became `kind:'topic'`, since both shapes carried
-    // a `filterAction`; P6 deleted that branch and its only caller (`HotTopicStrip`), so `coming-up`
-    // is now the sole producer of a bare `filterAction` handoff.
-    return {
-      kind: 'further-ahead',
-      filterAction: dateOrHandoff.filterAction ?? null,
-      darkSky: !!dateOrHandoff.darkSky,
-      label: dateOrHandoff.label ?? null,
-      date: dateOrHandoff.date,
-    };
-  }
-  if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.kind === 'event') {
-    // The object form of the event door, for the one producer that needs a field the positional
-    // `(date, eventType)` call cannot carry: `topicType`, the Coming up weather chip's hot-topic type,
-    // which the Map selects on arrival. ABSENT (not null) when not asked, so the shape is exactly the
-    // positional call's.
-    return {
-      kind: 'event',
-      date: dateOrHandoff.date,
-      eventType: dateOrHandoff.eventType,
-      ...(dateOrHandoff.topicType ? { topicType: dateOrHandoff.topicType } : {}),
-      ...(dateOrHandoff.frame ? { frame: dateOrHandoff.frame } : {}),
-    };
-  }
-  if (dateOrHandoff && typeof dateOrHandoff === 'object' && dateOrHandoff.region) {
-    // A region trigger, optionally carrying a hot topic's qualifying locations + label so the
-    // door narrows to just those pins (elevated inversion spots, coastal tide spots, …).
-    return {
-      kind: 'region',
-      region: dateOrHandoff.region,
-      date: dateOrHandoff.date,
-      eventType: dateOrHandoff.eventType,
-      locationNames: dateOrHandoff.locationNames ?? null,
-      label: dateOrHandoff.label ?? null,
-      filterAction: dateOrHandoff.filterAction ?? null,
-    };
+  if (dateOrHandoff && typeof dateOrHandoff === 'object') {
+    const trigger = normalizeHandoffObject(dateOrHandoff);
+    if (trigger) return trigger;
   }
   if (locationName) {
     return { kind: 'location', locationName, date: dateOrHandoff, eventType };
   }
   return { kind: 'event', date: dateOrHandoff, eventType };
+}
+
+/**
+ * The door's four always-present fields: the window (`date`, `targetType`) and the place it lands on.
+ * A REGION door keeps its region even when the resolution found a top spot to open (`handoff` then
+ * carries only `locationName`): the Map tab frames the region AND selects the spot, so an away region
+ * is not stranded outside scope behind one callout (C4).
+ *
+ * @param {object} trigger a normalised trigger
+ * @param {object} h the resolved `handoff` (empty object when absent)
+ * @returns {{date: *, targetType: ?string, region: ?string, locationName: ?string}}
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function doorBase(trigger, h) {
+  return {
+    date: trigger.date,
+    targetType: h.eventType ?? null,
+    region: h.region ?? (trigger.kind === 'region' ? trigger.region ?? null : null),
+    locationName: h.locationName ?? null,
+  };
+}
+
+/**
+ * The field only the aurora, astro and warning kinds carry: `night` for a night's own address,
+ * `warnFilter` for a warning's places. Empty for every other kind.
+ *
+ * @param {object} trigger a normalised trigger
+ * @returns {object} `{night}`, `{warnFilter}` or `{}`
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function doorKindFields(trigger) {
+  if (trigger.kind === 'aurora') return { night: { kind: 'aurora', date: trigger.date } };
+  if (trigger.kind === 'astro') return { night: { kind: 'astro', date: trigger.date } };
+  if (trigger.kind === 'warning') {
+    return { warnFilter: { warningId: trigger.warningId, regionId: trigger.regionId ?? null } };
+  }
+  return {};
+}
+
+/**
+ * The optional fields read off the resolved handoff: `filterAction`, `topicType`, `darkSky` and `frame`.
+ * Each is ABSENT unless it applies. `frame` is a WINDOW door's camera (a Glance card, a lane, a Your
+ * places chip): set by the producer, never inferred from the trigger's kind, and carried only when the
+ * door resolved a single place.
+ *
+ * @param {object} trigger a normalised trigger
+ * @param {object} h the resolved `handoff`
+ * @param {?string} locationName the door's resolved location name
+ * @returns {object} the fields that apply, in `filterAction`, `topicType`, `darkSky`, `frame` order
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function doorHandoffFields(trigger, h, locationName) {
+  const fields = {};
+  if (h.filterAction) fields.filterAction = h.filterAction;
+  // The Coming up weather chip's topic, for the Map to select on arrival (`kind:'event'` only).
+  if (trigger.kind === 'event' && trigger.topicType) fields.topicType = trigger.topicType;
+  if (h.darkSky) fields.darkSky = true;
+  if (trigger.frame && locationName) fields.frame = trigger.frame;
+  return fields;
+}
+
+/**
+ * The spot-set fields: `focusNames` (a TEMPORARY named lens on the tab) and `focusPoints` (to fit),
+ * each present only when the resolved focus has a non-empty list.
+ *
+ * @param {?{names?: string[], points?: number[][]}} focus `resolveDoor`'s focus
+ * @returns {object} `{focusNames?, focusPoints?}`
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function doorFocusFields(focus) {
+  const fields = {};
+  if (focus?.names?.length) fields.focusNames = focus.names;
+  if (focus?.points?.length) fields.focusPoints = focus.points;
+  return fields;
+}
+
+/**
+ * The wrapper-supplied lens fields (`WindowFirstShell.openMapTab` -> `openMapDoor` spreads the Plan's
+ * rating floor and reach tier, and `inPlace`, onto whatever it is handed, a trigger included). Copied
+ * when the trigger carries the key at all (even as null), otherwise ABSENT.
+ *
+ * @param {object} trigger a normalised trigger
+ * @returns {object} the passthrough keys the trigger carries
+ *
+ * @internal Exported for tests; callers use resolveDoor / doorFromTrigger / normalizeMapTrigger / outlierKeysOf / spotsNamed.
+ */
+export function doorPassthroughFields(trigger) {
+  const fields = {};
+  ['minRating', 'limitMinutes', 'inPlace'].forEach((key) => {
+    if (trigger[key] !== undefined) fields[key] = trigger[key];
+  });
+  return fields;
 }
 
 /**
@@ -406,39 +799,12 @@ export function normalizeMapTrigger(dateOrHandoff, eventType, locationName = nul
 export function doorFromTrigger(trigger, ctx) {
   const resolved = resolveDoor(trigger, ctx);
   const h = resolved.handoff || {};
-  const door = {
-    date: trigger.date,
-    targetType: h.eventType ?? null,
-    // A REGION door keeps its region even when the resolution found a top spot to
-    // open (`handoff` then carries only `locationName`): the Map tab frames the region AND selects
-    // the spot, so an away region is not stranded outside scope behind one callout (C4).
-    region: h.region ?? (trigger.kind === 'region' ? trigger.region ?? null : null),
-    locationName: h.locationName ?? null,
+  const base = doorBase(trigger, h);
+  return {
+    ...base,
+    ...doorKindFields(trigger),
+    ...doorHandoffFields(trigger, h, base.locationName),
+    ...doorFocusFields(resolved.focus),
+    ...doorPassthroughFields(trigger),
   };
-  if (trigger.kind === 'aurora') {
-    door.night = { kind: 'aurora', date: trigger.date };
-  }
-  if (trigger.kind === 'astro') {
-    door.night = { kind: 'astro', date: trigger.date };
-  }
-  if (trigger.kind === 'warning') {
-    door.warnFilter = { warningId: trigger.warningId, regionId: trigger.regionId ?? null };
-  }
-  if (h.filterAction) door.filterAction = h.filterAction;
-  // The Coming up weather chip's topic, for the Map to select on arrival (`kind:'event'` only).
-  if (trigger.kind === 'event' && trigger.topicType) door.topicType = trigger.topicType;
-  if (h.darkSky) door.darkSky = true;
-  // A WINDOW door's camera (a Glance card, a lane, a Your places chip): frame home and the place it opens. Set by the
-  // producer, never inferred from the trigger's kind, and carried only when the door resolved a single place.
-  if (trigger.frame && door.locationName) door.frame = trigger.frame;
-  if (resolved.focus?.names?.length) door.focusNames = resolved.focus.names;
-  if (resolved.focus?.points?.length) door.focusPoints = resolved.focus.points;
-  // The wrapper-supplied lens fields ride through untouched (`WindowFirstShell.openMapTab` ->
-  // `openMapDoor` spreads the Plan's rating floor and reach tier, and `inPlace`, onto whatever it is
-  // handed, a trigger included): this function resolves the door's own fields and adds nothing of
-  // its own to the lens. Copied when the trigger carries the key at all, otherwise ABSENT.
-  ['minRating', 'limitMinutes', 'inPlace'].forEach((key) => {
-    if (trigger[key] !== undefined) door[key] = trigger[key];
-  });
-  return door;
 }
