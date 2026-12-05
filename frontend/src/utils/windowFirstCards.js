@@ -780,6 +780,7 @@ export function buildWindowCards(
  * @param {?Map}    reachById per-user drive minutes and distance, keyed by location id
  * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object, defaultLimitMinutes: ?number,
  *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set}}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function readLensContext(lens, reachById) {
   const limitMinutes = lens?.limitMinutes ?? null;
@@ -811,6 +812,7 @@ export function readLensContext(lens, reachById) {
  * @param {string} date         the window's ISO date
  * @param {string} targetType   {@code SUNRISE} | {@code SUNSET}
  * @returns {?object}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function findEventSummary(briefingDays, date, targetType) {
   const day = (briefingDays || []).find((d) => d.date === date);
@@ -837,6 +839,7 @@ export function findEventSummary(briefingDays, date, targetType) {
  * @param {string} targetType {@code SUNRISE} | {@code SUNSET}
  * @param {string} todayStr   today's ISO date in Europe/London
  * @returns {{lead: boolean, kicker: ?string}}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function leadAndKicker(index, date, targetType, todayStr) {
   const lead = index === 0 && date === todayStr;
@@ -859,6 +862,7 @@ export function leadAndKicker(index, date, targetType, todayStr) {
  * @param {?object} scopedRegion the origin's region record, or null
  * @param {?object} win          the served window projection
  * @returns {string}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function servedVerdictOf(scopedRegion, win) {
   const verdictSource = scopedRegion ? resolveRegionDisplay(scopedRegion) : null;
@@ -872,6 +876,7 @@ export function servedVerdictOf(scopedRegion, win) {
  * @param {?object} scoped        the tier's entry for this window, or null
  * @param {string}  servedVerdict the served word
  * @returns {string}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function wornVerdictOf(scoped, servedVerdict) {
   return scoped ? (scoped.displayVerdict || 'AWAITING') : servedVerdict;
@@ -905,6 +910,7 @@ function finiteMeanOf(region) {
  * @param {?Map}    reachById per-user drive minutes and distance
  * @param {object}  ctx       the lens context ({@link readLensContext})
  * @returns {{windowSpots: Array, allSpots: Array, spots: Array, pool: Array, ownSpots: Array}}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function spotPopulationsOf(es, reachById, ctx) {
   const windowSpots = buildWindowSpots(es, reachById, ctx.defaultLimitMinutes, ctx.allowedIds);
@@ -931,6 +937,7 @@ export function spotPopulationsOf(es, reachById, ctx) {
  * @param {Array}  pool     the places the reach gate left
  * @param {object} ctx      the lens context ({@link readLensContext})
  * @returns {{unroutableRated: number, farRated: number}}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function removedRatedCountsOf(ownSpots, pool, ctx) {
   const unroutableDropped = ownSpots.filter((spot) => isUnroutableDropped(spot, ctx.limitMinutes, ctx.measured));
@@ -946,6 +953,7 @@ export function removedRatedCountsOf(ownSpots, pool, ctx) {
  * @param {?object} scopedRegion the origin's region record, or null
  * @param {?object} es           the window's served event summary
  * @returns {?string}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function servedHotRegionNameOf(scopedRegion, es) {
   if (scopedRegion) return finiteMeanOf(scopedRegion) !== null ? (scopedRegion.regionName ?? null) : null;
@@ -967,6 +975,7 @@ export function servedHotRegionNameOf(scopedRegion, es) {
  * @param {?object}  origin      the origin descriptor, or null for home
  * @param {boolean}  picksLocked true for a reader without best bets
  * @returns {?object}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function servedPickOf(win, es, origin, picksLocked) {
   return !picksLocked && win?.pick && (!origin || win.pick.regionName === origin.name)
@@ -986,6 +995,7 @@ export function servedPickOf(win, es, origin, picksLocked) {
  * @param {?object} scopedRegion the origin's region record, or null
  * @param {?object} es           the window's served event summary
  * @returns {?number}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function windowTopMeanOf(scoped, scopedRegion, es) {
   if (scoped) return scoped.topMeanRating ?? null;
@@ -1001,6 +1011,7 @@ export function windowTopMeanOf(scoped, scopedRegion, es) {
  * @param {?object} scopedRegion the origin's region record, or null
  * @param {?object} es           the window's served event summary
  * @returns {?{regionName: string, delta: number}}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function cardMovementOf(scoped, scopedRegion, es) {
   if (scoped) return null;
@@ -1020,6 +1031,7 @@ export function cardMovementOf(scoped, scopedRegion, es) {
  * @param {?object} scoped       the tier's entry for this window, or null
  * @param {?string} servedTier   the served confidence ({@link servedConfidenceOf})
  * @returns {?string}
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function cardConfidenceOf(verdict, scoped, servedTier) {
   if (!HAZE_VERDICTS.has(verdict)) return null;
@@ -1150,12 +1162,12 @@ function reachFields(k) {
  * @returns {object}
  */
 function tailFields(k) {
-  const { win, es, scoped, ctx, served } = k;
+  const { win, es, scoped, served } = k;
   return {
     tide: win?.tide ?? null,
     allBadges: win?.badges || [],
     pick: scoped ? (k.input.picksLocked ? null : cardPick(scoped.pick, es)) : served.pick,
-    ...scopedHeadlineFields(k, ctx),
+    ...scopedHeadlineFields(k),
   };
 }
 
@@ -1167,14 +1179,13 @@ function tailFields(k) {
  * line needs the region-wide word and mean because the scoped mean is null exactly when nothing rated is within
  * reach; the Map's window control keeps reading the served confidence and pick until R3 moves the Map.
  *
- * @param {object} k   the card's working record ({@link buildWindowCard})
- * @param {object} ctx the lens context ({@link readLensContext})
+ * @param {object} k the card's working record ({@link buildWindowCard})
  * @returns {object}
  */
-function scopedHeadlineFields(k, ctx) {
+function scopedHeadlineFields(k) {
   if (!k.scoped) return {};
   return {
-    verdictScope: { tierMinutes: ctx.limitMinutes },
+    verdictScope: { tierMinutes: k.ctx.limitMinutes },
     regionVerdict: k.servedVerdict,
     regionVerdictMean: k.served.verdictMean,
     regionHotRegionName: k.served.hotRegionName,
@@ -1246,6 +1257,7 @@ function buildWindowCard(event, index, input, ctx) {
  *
  * @param {Array<object>} cards the window cards
  * @returns {Array<object>} the cards, with every Also's pick nulled when no Best survived
+ * @internal Exported for tests; callers use buildWindowCards.
  */
 export function dropOrphanAlsos(cards) {
   if (!cards.some((c) => c.pick?.kind === 'best')) {

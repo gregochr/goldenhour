@@ -39,7 +39,7 @@ function summary(regions, window = {}) {
 
 describe('readLensContext', () => {
   it('reads every field as null and measured false for a null lens and no reach map', () => {
-    expect(readLensContext(null, null)).toEqual({
+    expect(readLensContext(null, null)).toStrictEqual({
       limitMinutes: null,
       minRating: null,
       origin: null,
@@ -64,6 +64,29 @@ describe('readLensContext', () => {
     expect(ctx.allowedIds).toBe(allowedIds);
   });
 
+  it('reads a full lens into one exact context, tier index included', () => {
+    const origin = { name: 'Cumbria', baseName: 'Keswick' };
+    const allowedIds = new Set([1, 2]);
+    const entry = { date: '2026-08-04', targetType: 'SUNSET', displayVerdict: 'MAYBE' };
+    expect(readLensContext({
+      limitMinutes: 45,
+      minRating: 3,
+      origin,
+      defaultLimitMinutes: 60,
+      reachMeasured: true,
+      allowedIds,
+      reachVerdicts: { 45: [entry] },
+    }, null)).toStrictEqual({
+      limitMinutes: 45,
+      minRating: 3,
+      origin,
+      defaultLimitMinutes: 60,
+      measured: true,
+      scopedWindows: new Map([['2026-08-04:SUNSET', entry]]),
+      allowedIds,
+    });
+  });
+
   it('ignores an allowed-id list that is not a Set', () => {
     expect(readLensContext({ allowedIds: [1, 2] }, null).allowedIds).toBeNull();
   });
@@ -85,7 +108,7 @@ describe('readLensContext', () => {
     const ctx = readLensContext({
       limitMinutes: 45, reachMeasured: true, reachVerdicts: { 45: [entry], 60: [] },
     }, null);
-    expect([...ctx.scopedWindows.keys()]).toEqual(['2026-08-04:SUNSET']);
+    expect([...ctx.scopedWindows.keys()]).toStrictEqual(['2026-08-04:SUNSET']);
     expect(ctx.scopedWindows.get('2026-08-04:SUNSET')).toBe(entry);
   });
 
@@ -122,19 +145,19 @@ describe('findEventSummary', () => {
 
 describe('leadAndKicker', () => {
   it('leads and says Tonight for the first card when it is today\'s sunset', () => {
-    expect(leadAndKicker(0, '2026-08-04', 'SUNSET', '2026-08-04')).toEqual({ lead: true, kicker: 'Tonight' });
+    expect(leadAndKicker(0, '2026-08-04', 'SUNSET', '2026-08-04')).toStrictEqual({ lead: true, kicker: 'Tonight' });
   });
 
   it('leads without a kicker when the first card is today\'s sunrise', () => {
-    expect(leadAndKicker(0, '2026-08-04', 'SUNRISE', '2026-08-04')).toEqual({ lead: true, kicker: null });
+    expect(leadAndKicker(0, '2026-08-04', 'SUNRISE', '2026-08-04')).toStrictEqual({ lead: true, kicker: null });
   });
 
   it('does not lead on today\'s second card, which is the sunset after a pre-dawn sunrise', () => {
-    expect(leadAndKicker(1, '2026-08-04', 'SUNSET', '2026-08-04')).toEqual({ lead: false, kicker: null });
+    expect(leadAndKicker(1, '2026-08-04', 'SUNSET', '2026-08-04')).toStrictEqual({ lead: false, kicker: null });
   });
 
   it('does not lead on tomorrow\'s first card once today\'s last event has passed', () => {
-    expect(leadAndKicker(0, '2026-08-05', 'SUNSET', '2026-08-04')).toEqual({ lead: false, kicker: null });
+    expect(leadAndKicker(0, '2026-08-05', 'SUNSET', '2026-08-04')).toStrictEqual({ lead: false, kicker: null });
   });
 });
 
@@ -196,32 +219,35 @@ describe('spotPopulationsOf', () => {
 
   it('keeps every place in every population when the lens gates nothing, the gated one outside the pool', () => {
     const pops = spotPopulationsOf(es, reach, ctxOf({}));
-    expect(ids(pops.windowSpots)).toEqual([1, 4, 2, 3]);
-    expect(ids(pops.allSpots)).toEqual([1, 4, 2, 3]);
-    expect(ids(pops.spots)).toEqual([1, 4, 2, 3]);
-    expect(ids(pops.pool)).toEqual([1, 4, 2]);
-    expect(ids(pops.ownSpots)).toEqual([1, 4, 2]);
+    expect(ids(pops.windowSpots)).toStrictEqual([1, 4, 2, 3]);
+    expect(ids(pops.allSpots)).toStrictEqual([1, 4, 2, 3]);
+    expect(ids(pops.spots)).toStrictEqual([1, 4, 2, 3]);
+    expect(ids(pops.pool)).toStrictEqual([1, 4, 2]);
+    expect(ids(pops.ownSpots)).toStrictEqual([1, 4, 2]);
   });
 
   it('narrows to the origin region before either gate, leaving windowSpots whole', () => {
     const pops = spotPopulationsOf(es, reach, ctxOf({ origin: { name: 'Northumberland' } }));
-    expect(ids(pops.windowSpots)).toEqual([1, 4, 2, 3]);
-    expect(ids(pops.allSpots)).toEqual([4]);
-    expect(ids(pops.pool)).toEqual([4]);
+    expect(ids(pops.windowSpots)).toStrictEqual([1, 4, 2, 3]);
+    expect(ids(pops.allSpots)).toStrictEqual([4]);
+    expect(ids(pops.spots)).toStrictEqual([4]);
+    expect(ids(pops.pool)).toStrictEqual([4]);
+    expect(ids(pops.ownSpots)).toStrictEqual([4]);
   });
 
   it('applies the reach tier to the pool and the rating floor only to the drawn spots', () => {
     const pops = spotPopulationsOf(es, reach, ctxOf({ limitMinutes: 60, minRating: 5 }));
-    expect(ids(pops.pool)).toEqual([1, 4]);
-    expect(ids(pops.spots)).toEqual([1]);
-    expect(ids(pops.allSpots)).toEqual([1, 4, 2, 3]);
+    expect(ids(pops.pool)).toStrictEqual([1, 4]);
+    expect(ids(pops.spots)).toStrictEqual([1]);
+    expect(ids(pops.allSpots)).toStrictEqual([1, 4, 2, 3]);
   });
 
   it('marks a place outside a shaped body\'s allowed ids as gated and takes it out of the pool', () => {
     const pops = spotPopulationsOf(es, reach, ctxOf({ allowedIds: new Set([1]) }));
-    expect(ids(pops.pool)).toEqual([1]);
-    expect(ids(pops.ownSpots)).toEqual([1]);
-    expect(ids(pops.allSpots)).toEqual([1, 4, 2, 3]);
+    expect(ids(pops.pool)).toStrictEqual([1]);
+    expect(ids(pops.ownSpots)).toStrictEqual([1]);
+    expect(ids(pops.spots)).toStrictEqual([1, 4, 2, 3]);
+    expect(ids(pops.allSpots)).toStrictEqual([1, 4, 2, 3]);
   });
 });
 
@@ -231,23 +257,23 @@ describe('removedRatedCountsOf', () => {
   it('counts a rated unroutable place as unroutable and a rated far place as far, ignoring unrated ones', () => {
     const own = [
       spot(5, 20), spot(4, 90), spot(3, 120), spot(2, null, 'UNROUTABLE'), spot(null, null, 'UNROUTABLE'),
-      spot(null, 200),
+      spot(null, 200), spot(null, 30),
     ];
-    const pool = [own[0], own[4]];
+    const pool = [own[0], own[6]];
     expect(removedRatedCountsOf(own, pool, { limitMinutes: 60, measured: true }))
-      .toEqual({ unroutableRated: 1, farRated: 2 });
+      .toStrictEqual({ unroutableRated: 1, farRated: 2 });
   });
 
   it('removes nothing under the Any tier', () => {
     const own = [spot(5, 20), spot(4, null, 'UNROUTABLE')];
     expect(removedRatedCountsOf(own, own, { limitMinutes: null, measured: true }))
-      .toEqual({ unroutableRated: 0, farRated: 0 });
+      .toStrictEqual({ unroutableRated: 0, farRated: 0 });
   });
 
   it('does not call a place unroutable for a reader with no measured drive', () => {
     const own = [spot(4, null, 'UNROUTABLE')];
     expect(removedRatedCountsOf(own, own, { limitMinutes: 60, measured: false }))
-      .toEqual({ unroutableRated: 0, farRated: 0 });
+      .toStrictEqual({ unroutableRated: 0, farRated: 0 });
   });
 });
 
@@ -297,7 +323,7 @@ describe('servedPickOf', () => {
   };
 
   it('carries the served pick in card shape, with its own slot\'s rating, when nothing withholds it', () => {
-    expect(servedPickOf(win, es, null, false)).toEqual(card);
+    expect(servedPickOf(win, es, null, false)).toStrictEqual(card);
   });
 
   it('is null for a reader without best bets', () => {
@@ -314,7 +340,7 @@ describe('servedPickOf', () => {
   });
 
   it('keeps the pick when it names the origin\'s own region', () => {
-    expect(servedPickOf(win, es, { name: 'Cumbria' }, false)).toEqual(card);
+    expect(servedPickOf(win, es, { name: 'Cumbria' }, false)).toStrictEqual(card);
   });
 });
 
@@ -358,12 +384,12 @@ describe('cardMovementOf', () => {
 
   it('reports the origin region\'s own movement', () => {
     expect(cardMovementOf(null, region({ regionName: 'Lakes', meanRatingDelta: 0.5 }), es))
-      .toEqual({ regionName: 'Lakes', delta: 0.5 });
+      .toStrictEqual({ regionName: 'Lakes', delta: 0.5 });
   });
 
   it('keeps a measured zero as a movement rather than silence', () => {
     expect(cardMovementOf(null, region({ regionName: 'Lakes', meanRatingDelta: 0 }), es))
-      .toEqual({ regionName: 'Lakes', delta: 0 });
+      .toStrictEqual({ regionName: 'Lakes', delta: 0 });
   });
 
   it('is null for an origin region with no delta', () => {
@@ -371,7 +397,7 @@ describe('cardMovementOf', () => {
   });
 
   it('reports the window\'s top region movement when nothing is scoped', () => {
-    expect(cardMovementOf(null, null, es)).toEqual({ regionName: 'Top', delta: -0.4 });
+    expect(cardMovementOf(null, null, es)).toStrictEqual({ regionName: 'Top', delta: -0.4 });
   });
 });
 
@@ -411,12 +437,13 @@ describe('dropOrphanAlsos', () => {
 
   it('nulls every Also\'s pick when no Best survived, leaving other cards as they were', () => {
     const out = dropOrphanAlsos([also, bare]);
-    expect(out).toEqual([{ key: 'b', pick: null }, bare]);
+    expect(also.pick.kind).toBe('also');
+    expect(out).toStrictEqual([{ key: 'b', pick: null }, bare]);
     expect(out[1]).toBe(bare);
   });
 
   it('returns an empty list for no cards', () => {
-    expect(dropOrphanAlsos([])).toEqual([]);
+    expect(dropOrphanAlsos([])).toStrictEqual([]);
   });
 });
 
@@ -451,25 +478,25 @@ describe('the verdict tables, loaded fresh', () => {
     // A fresh module load: the tables are built at import time, so a cached import would not re-run them.
     vi.resetModules();
     const fresh = await import('../utils/windowFirstCards.js');
-    expect(fresh.VERDICT_LABEL).toEqual({
+    expect(fresh.VERDICT_LABEL).toStrictEqual({
       WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Too few rated', AWAITING: 'Not scored',
     });
-    expect(fresh.VERDICT_LABEL_SHORT).toEqual({
+    expect(fresh.VERDICT_LABEL_SHORT).toStrictEqual({
       WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Too few', AWAITING: 'Not scored',
     });
-    expect(fresh.SLOT_VERDICT_LABEL).toEqual({
+    expect(fresh.SLOT_VERDICT_LABEL).toStrictEqual({
       WORTH_IT: 'Worth it', MAYBE: 'Maybe', STAND_DOWN: 'Poor', UNRATED: 'Not rated', AWAITING: 'Not scored',
     });
-    expect(fresh.BLANKED_REASON_WORDS).toEqual({
+    expect(fresh.BLANKED_REASON_WORDS).toStrictEqual({
       STOOD_DOWN: { visible: 'unsettled', spoken: 'Too unsettled to forecast' },
       FOG: { visible: 'fog', spoken: 'Fog forecast' },
       NOT_ATTEMPTED: { visible: 'too far out', spoken: 'Not scored at this range' },
       FAILED: { visible: 'run failed', spoken: 'Forecast unavailable' },
     });
-    expect([...fresh.CONFIDENCE_VERDICTS]).toEqual(['WORTH_IT', 'MAYBE']);
+    expect([...fresh.CONFIDENCE_VERDICTS]).toStrictEqual(['WORTH_IT', 'MAYBE']);
     expect(['WORTH_IT', 'MAYBE', 'UNRATED', 'STAND_DOWN', 'AWAITING']
       .map((verdict) => fresh.cardConfidenceOf(verdict, null, 'high')))
-      .toEqual(['high', 'high', 'high', null, null]);
+      .toStrictEqual(['high', 'high', 'high', null, null]);
   });
 });
 
@@ -523,7 +550,7 @@ describe('buildWindowCards details', () => {
   it('lists only the places that have an id in placeIds', () => {
     const regions = [region({ slots: [slot(1), slot(null, { locationName: 'Nameless' }), slot(2)] })];
     const [card] = cardsFor(regions, {});
-    expect(card.placeIds).toEqual([1, 2]);
+    expect(card.placeIds).toStrictEqual([1, 2]);
   });
 
   it('prints no mean beside an origin region whose mean is a string', () => {
@@ -544,9 +571,191 @@ describe('buildWindowCards details', () => {
       [{ date: TODAY, targetType: 'SUNSET' }], [], TODAY, '2026-08-05', new Set(), new Map(),
       { limitMinutes: 45, reachMeasured: true, reachVerdicts: { 45: [entry] } },
     );
-    expect(card.pick).toEqual({
+    expect(card.pick).toStrictEqual({
       kind: 'best', regionName: 'Cumbria', headline: 'h', detail: null, locationName: 'Beach', locationId: 1,
       rating: null,
     });
+  });
+});
+
+describe('whole cards through buildWindowCards', () => {
+  const TODAY = '2026-08-04';
+  const SPOT_1 = {
+    key: '1',
+    locationId: 1,
+    locationName: 'Place 1',
+    regionName: 'Cumbria',
+    solarEventTime: null,
+    rating: 4,
+    sky: null,
+    driveMinutes: 20,
+    distanceMiles: 8,
+    driveStatus: 'MEASURED',
+    far: false,
+    tideState: null,
+    tideAligned: null,
+    tideQuality: null,
+  };
+  const PICK = {
+    kind: 'best',
+    regionName: 'Cumbria',
+    headline: 'Fiery',
+    detail: 'Open sky',
+    locationName: 'Place 1',
+    locationId: 1,
+    rating: 4,
+  };
+  const BASE_KEYS = [
+    'key', 'date', 'targetType', 'lead', 'kicker', 'when', 'time', 'verdict', 'verdictLabel', 'bestRating',
+    'topMeanRating', 'verdictMean', 'blankedReason', 'movement', 'hotRegionName', 'confidence', 'spots', 'allSpots',
+    'eventIso', 'placeIds', 'warningIds', 'reachMeasured', 'reachUnroutableRemoved', 'reachFarRemoved',
+    'reachOriginName', 'reachLimitMinutes', 'pool',
+  ];
+
+  function served() {
+    const regionRecord = {
+      regionName: 'Cumbria',
+      meanRating: 3.5,
+      meanRatingDelta: 0.5,
+      sampleSufficient: true,
+      displayVerdict: 'WORTH_IT',
+      confidence: 'high',
+      bestRating: 4,
+      slots: [{ locationId: 1, locationName: 'Place 1', claudeRating: 4, canopy: false }],
+    };
+    const window = {
+      verdict: 'WORTH_IT',
+      confidence: 'high',
+      bestRating: 4,
+      eventTime: '2026-08-04T20:11:00',
+      badges: [{ type: 'TIDE' }],
+      pick: {
+        kind: 'BEST', regionName: 'Cumbria', headline: 'Fiery', detail: 'Open sky', locationName: 'Place 1',
+        locationId: 1,
+      },
+      warningIds: [7],
+    };
+    return [{ date: TODAY, eventSummaries: [{ targetType: 'SUNSET', regions: [regionRecord], window }] }];
+  }
+
+  const REACH = new Map([[1, { driveMinutes: 20, distanceMiles: 8, driveStatus: 'MEASURED' }]]);
+
+  function build(lens) {
+    return buildWindowCards(
+      [{ date: TODAY, targetType: 'SUNSET' }], served(), TODAY, '2026-08-05', new Set(), REACH, lens,
+    );
+  }
+
+  it('builds an unscoped card with no region fields, outsideCount or picksScoped keys at all', () => {
+    const [card] = build({ limitMinutes: null, defaultLimitMinutes: null });
+    expect(card).toStrictEqual({
+      key: '2026-08-04:SUNSET',
+      date: '2026-08-04',
+      targetType: 'SUNSET',
+      lead: true,
+      kicker: 'Tonight',
+      when: 'Sunset',
+      time: '21:11',
+      verdict: 'WORTH_IT',
+      verdictLabel: 'Worth it',
+      bestRating: 4,
+      topMeanRating: 3.5,
+      verdictMean: 3.5,
+      blankedReason: null,
+      movement: { regionName: 'Cumbria', delta: 0.5 },
+      hotRegionName: 'Cumbria',
+      confidence: 'high',
+      spots: [SPOT_1],
+      allSpots: [SPOT_1],
+      eventIso: '2026-08-04T20:11:00',
+      placeIds: [1],
+      warningIds: [7],
+      reachMeasured: true,
+      reachUnroutableRemoved: 0,
+      reachFarRemoved: 0,
+      reachOriginName: null,
+      reachLimitMinutes: null,
+      pool: [SPOT_1],
+      bestReach: SPOT_1,
+      bestReachWithheld: false,
+      reachTotal: 1,
+      tide: null,
+      allBadges: [{ type: 'TIDE' }],
+      pick: PICK,
+    });
+    expect(Object.keys(card)).toStrictEqual([
+      ...BASE_KEYS, 'bestReach', 'bestReachWithheld', 'reachTotal', 'tide', 'allBadges', 'pick',
+    ]);
+  });
+
+  it('builds a scoped, shaped card with the shaped-body keys and the served figures beside the tier\'s', () => {
+    const entry = {
+      date: TODAY,
+      targetType: 'SUNSET',
+      displayVerdict: 'MAYBE',
+      meanRating: 2.5,
+      topMeanRating: 2.8,
+      topRegionName: 'Cumbria',
+      confidence: 'low',
+      pick: {
+        kind: 'BEST', regionName: 'Cumbria', headline: 'Fiery', detail: 'Open sky', locationName: 'Place 1',
+        locationId: 1,
+      },
+    };
+    const [card] = build({
+      limitMinutes: 45,
+      defaultLimitMinutes: 60,
+      reachMeasured: true,
+      allowedIds: new Set([1]),
+      reachVerdicts: { 45: [entry] },
+    });
+    expect(card).toStrictEqual({
+      key: '2026-08-04:SUNSET',
+      date: '2026-08-04',
+      targetType: 'SUNSET',
+      lead: true,
+      kicker: 'Tonight',
+      when: 'Sunset',
+      time: '21:11',
+      verdict: 'MAYBE',
+      verdictLabel: 'Maybe',
+      bestRating: 4,
+      topMeanRating: 2.8,
+      verdictMean: 2.5,
+      blankedReason: null,
+      movement: null,
+      hotRegionName: 'Cumbria',
+      confidence: 'low',
+      spots: [SPOT_1],
+      allSpots: [SPOT_1],
+      eventIso: '2026-08-04T20:11:00',
+      placeIds: [1],
+      warningIds: [7],
+      reachMeasured: true,
+      reachUnroutableRemoved: 0,
+      reachFarRemoved: 0,
+      reachOriginName: null,
+      reachLimitMinutes: 45,
+      pool: [SPOT_1],
+      outsideCount: 0,
+      picksScoped: true,
+      bestReach: SPOT_1,
+      bestReachWithheld: false,
+      reachTotal: 1,
+      tide: null,
+      allBadges: [{ type: 'TIDE' }],
+      pick: PICK,
+      verdictScope: { tierMinutes: 45 },
+      regionVerdict: 'WORTH_IT',
+      regionVerdictMean: 3.5,
+      regionHotRegionName: 'Cumbria',
+      regionConfidence: 'high',
+      regionPick: PICK,
+    });
+    expect(Object.keys(card)).toStrictEqual([
+      ...BASE_KEYS, 'outsideCount', 'picksScoped', 'bestReach', 'bestReachWithheld', 'reachTotal', 'tide',
+      'allBadges', 'pick', 'verdictScope', 'regionVerdict', 'regionVerdictMean', 'regionHotRegionName',
+      'regionConfidence', 'regionPick',
+    ]);
   });
 });
