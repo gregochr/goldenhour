@@ -4,23 +4,22 @@ import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
-import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.ForecastDtoMapper;
 import com.gregochr.goldenhour.model.ForecastEvaluationDto;
 import com.gregochr.goldenhour.model.ForecastListDto;
 import com.gregochr.goldenhour.model.LocationEvaluationView;
 import com.gregochr.goldenhour.repository.ForecastEvaluationRepository;
 import com.gregochr.goldenhour.service.AsOfEventResolver;
+import com.gregochr.goldenhour.service.SolarEventFreshness;
 import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
+import com.gregochr.goldenhour.controller.PassedSlotResolver.PassedSlot;
 import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.service.LitePickShaper;
 import com.gregochr.goldenhour.service.LocationService;
 import com.gregochr.goldenhour.service.PickScope;
-import com.gregochr.goldenhour.service.PlanWindowProjector;
 import com.gregochr.goldenhour.service.RunProgressTracker;
 import com.gregochr.goldenhour.service.ScheduledForecastService;
-import com.gregochr.goldenhour.service.SolarEventFreshness;
 import com.gregochr.goldenhour.util.Authorities;
 import com.gregochr.goldenhour.service.warnings.WarningOverlay;
 import com.gregochr.goldenhour.util.ForecastHorizon;
@@ -39,15 +38,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import static com.gregochr.goldenhour.controller.PassedSlotResolver.slotKey;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -79,8 +77,7 @@ public class ForecastController {
     private final RunProgressTracker progressTracker;
     private final Executor forecastExecutor;
     private final Clock clock;
-    private final AsOfEventResolver asOfEventResolver;
-    private final SolarEventFreshness solarEventFreshness;
+    private final PassedSlotResolver passedSlots;
     private final LitePickShaper litePickShaper;
     private final WarningOverlay warningOverlay;
 
@@ -117,8 +114,7 @@ public class ForecastController {
         this.progressTracker = progressTracker;
         this.forecastExecutor = forecastExecutor;
         this.clock = clock;
-        this.asOfEventResolver = asOfEventResolver;
-        this.solarEventFreshness = solarEventFreshness;
+        this.passedSlots = new PassedSlotResolver(clock, solarEventFreshness, asOfEventResolver);
         this.litePickShaper = litePickShaper;
         this.warningOverlay = warningOverlay;
     }
@@ -160,9 +156,6 @@ public class ForecastController {
     /** Message for a {@code ?date=} outside {@code [today - MAX_PAST_DAYS, today)}, or malformed. */
     static final String DATE_OUT_OF_RANGE = "date must be between T-"
             + ForecastHorizon.MAX_PAST_DAYS + " and yesterday";
-
-    /** The two solar events a forecast slot is rated for. */
-    private static final List<TargetType> SOLAR_EVENTS = List.of(TargetType.SUNRISE, TargetType.SUNSET);
 
     /**
      * Returns the stored forecast evaluations for ONE past day, for the Map tab's older-day fetch
@@ -239,16 +232,7 @@ public class ForecastController {
 
         List<LocationEntity> enabled = locationService.findAllEnabled();
 
-        // 1. Rich rows from forecast_evaluation — the latest run per slot (dedup at source),
-        //    fetched in one batched query for all enabled locations. Mapped to the slim list DTO:
-        //    the heavy popup-only fields (summary text, atmospherics, tide/surge/inversion detail)
-        //    are fetched lazily per location via GET /api/forecast/{id} when a popup opens.
-        List<Long> locationIds = enabled.stream()
-                .map(LocationEntity::getId)
-                .toList();
-        List<ForecastEvaluationEntity> entities = locationIds.isEmpty()
-                ? List.of()
-                : repository.findLatestRunPerSlotByLocationIds(locationIds, from, to);
+        List<ForecastEvaluationEntity> entities = latestRows(enabled, from, to);
         // A nightly Gate 4 stability skip writes no row to this table — the whole reason the slot
         // can go on reading as "the latest row" long after the pipeline declined to re-look at it.
         // This is the one serve path that reads forecast_evaluation directly rather than through
@@ -267,18 +251,49 @@ public class ForecastController {
 
         // The passed slots are served as of their event instead: the latest row, retracted as of
         // now, is not what the reader saw at it.
-        Map<String, PassedSlot> passed = resolvePassedSlots(enabled, from, to);
-        List<ForecastEvaluationEntity> unpassed = entities.stream()
+        Map<String, PassedSlot> passed = passedSlots.resolve(enabled, from, to);
+        List<ForecastEvaluationEntity> unpassed = unpassedRows(entities, passed, stabilitySkips);
+
+        List<ForecastListDto> dtos = rowDtos(unpassed, passed, lite);
+        appendCachedOnly(dtos, unpassed, passed, new CachedOnlyWindow(enabled, stabilitySkips, from, to), lite);
+        return shapeForReader(dtos, enabled, auth);
+    }
+
+    /**
+     * Rich rows from forecast_evaluation — the latest run per slot (dedup at source), fetched in one
+     * batched query for all enabled locations. Mapped to the slim list DTO later: the heavy popup-only
+     * fields (summary text, atmospherics, tide/surge/inversion detail) are fetched lazily per location
+     * via GET /api/forecast/{id} when a popup opens.
+     */
+    private List<ForecastEvaluationEntity> latestRows(List<LocationEntity> enabled, LocalDate from,
+            LocalDate to) {
+        List<Long> locationIds = enabled.stream()
+                .map(LocationEntity::getId)
+                .toList();
+        return locationIds.isEmpty()
+                ? List.of()
+                : repository.findLatestRunPerSlotByLocationIds(locationIds, from, to);
+    }
+
+    /** The latest rows for slots that have not passed, minus the ones a stability skip retracts. */
+    private static List<ForecastEvaluationEntity> unpassedRows(List<ForecastEvaluationEntity> entities,
+            Map<String, PassedSlot> passed, Map<String, Instant> stabilitySkips) {
+        return entities.stream()
                 .filter(e -> !passed.containsKey(slotKey(e.getLocationName(), e.getTargetDate(),
                         e.getTargetType())))
                 .filter(e -> !EvaluationViewService.isSlotRetracted(null, null, e,
                         stabilitySkips.get(slotKey(e.getLocationName(), e.getTargetDate(),
                                 e.getTargetType()))))
                 .toList();
+    }
 
-        // One mapper call over the unpassed rows then the passed slots' rows, so the mapper's
-        // preloads (sea state) run once; `captured` lines up with the rows appended after the
-        // unpassed ones.
+    /**
+     * Maps the unpassed rows then the passed slots' rows, then adds the passed slots served sparse.
+     * One mapper call over the unpassed rows then the passed slots' rows, so the mapper's preloads
+     * (sea state) run once; {@code captured} lines up with the rows appended after the unpassed ones.
+     */
+    private List<ForecastListDto> rowDtos(List<ForecastEvaluationEntity> unpassed,
+            Map<String, PassedSlot> passed, boolean lite) {
         List<ForecastEvaluationEntity> served = new ArrayList<>(unpassed);
         List<Integer> captured = new ArrayList<>();
         List<ForecastListDto> sparsePassed = new ArrayList<>();
@@ -289,37 +304,53 @@ public class ForecastController {
                 captured.add(asOf.forecastRating());
             } else if (asOf.result() != null) {
                 sparsePassed.add(dtoMapper.toSparseListDto(
-                        viewOf(slot, asOf), slot.location(), lite));
+                        PassedSlotResolver.viewOf(slot, asOf), slot.location(), lite));
             }
         }
         List<ForecastListDto> mapped = dtoMapper.toListDtoList(served, lite);
         List<ForecastListDto> dtos = new ArrayList<>(mapped);
         if (!lite) {
-            // The captured star replaces the row's own on the DTO (the managed row is never touched).
-            for (int i = 0; i < captured.size(); i++) {
-                int at = unpassed.size() + i;
-                ForecastListDto dto = dtos.get(at);
-                Integer star = captured.get(i);
-                // A star that cannot be recovered takes the row's scores with it (see unscored()).
-                dtos.set(at, star == null && dto.rating() != null ? dto.unscored() : dto.withRating(star));
-            }
+            applyCapturedStars(dtos, captured, unpassed.size());
         }
         dtos.addAll(sparsePassed);
+        return dtos;
+    }
 
-        // 2. Cached-only rows — surfaced so the Map date strip shows future dates that the
-        //    batch pipeline has scored but not yet persisted as full forecast_evaluation rows
+    /** The captured star replaces the row's own on the DTO (the managed row is never touched). */
+    private static void applyCapturedStars(List<ForecastListDto> dtos, List<Integer> captured,
+            int offset) {
+        for (int i = 0; i < captured.size(); i++) {
+            int at = offset + i;
+            ForecastListDto dto = dtos.get(at);
+            Integer star = captured.get(i);
+            // A star that cannot be recovered takes the row's scores with it (see unscored()).
+            dtos.set(at, star == null && dto.rating() != null ? dto.unscored() : dto.withRating(star));
+        }
+    }
+
+    /** What the cached-only read needs beyond the rows already served. */
+    private record CachedOnlyWindow(List<LocationEntity> enabled, Map<String, Instant> stabilitySkips,
+            LocalDate from, LocalDate to) {
+    }
+
+    /**
+     * Cached-only rows — surfaced so the Map date strip shows future dates that the batch pipeline has
+     * scored but not yet persisted as full forecast_evaluation rows. getForecasts already has its own
+     * latest forecast rows, so this skips the per-location forecast_evaluation re-query + merge that
+     * forDateRange would do — and reuses {@code enabled}.
+     */
+    private void appendCachedOnly(List<ForecastListDto> dtos, List<ForecastEvaluationEntity> unpassed,
+            Map<String, PassedSlot> passed, CachedOnlyWindow window, boolean lite) {
+        List<LocationEntity> enabled = window.enabled();
         Set<String> covered = new HashSet<>(passed.keySet());
         for (var entity : unpassed) {
             covered.add(slotKey(entity.getLocationName(), entity.getTargetDate(), entity.getTargetType()));
         }
         Map<Long, LocationEntity> byId = enabled.stream()
                 .collect(Collectors.toMap(LocationEntity::getId, l -> l));
-        // Cached-only views (dates the batch pipeline scored but hasn't persisted as forecast rows).
-        // getForecasts already has its own latest forecast rows, so this skips the per-location
-        // forecast_evaluation re-query + merge that forDateRange would do — and reuses `enabled`.
         List<LocationEvaluationView> views = evaluationViewService.cachedOnlyViewsForDateRange(
-                from, to, Set.of(TargetType.SUNRISE, TargetType.SUNSET), enabled,
-                stabilitySkips);
+                window.from(), window.to(), Set.of(TargetType.SUNRISE, TargetType.SUNSET), enabled,
+                window.stabilitySkips());
         for (LocationEvaluationView view : views) {
             if (view.source() != LocationEvaluationView.Source.CACHED_EVALUATION) {
                 continue;
@@ -333,8 +364,14 @@ public class ForecastController {
             }
             dtos.add(dtoMapper.toSparseListDto(view, loc, lite));
         }
-        // Enforcement (sub-regions-plan S3): after the role shaping above, a reader whose picks do not cover a
-        // place gets that row gated, past days included; the body is then no-store (it reveals the picks).
+    }
+
+    /**
+     * Enforcement (sub-regions-plan S3): after the role shaping above, a reader whose picks do not cover a
+     * place gets that row gated, past days included; the body is then no-store (it reveals the picks).
+     */
+    private List<ForecastListDto> shapeForReader(List<ForecastListDto> dtos, List<LocationEntity> enabled,
+            Authentication auth) {
         PickScope scope = litePickShaper.scopeFor(auth);
         if (!scope.shaped()) {
             return warningOverlay.overlayRows(dtos, enabled);
@@ -342,68 +379,6 @@ public class ForecastController {
         LitePickShaper.markNoStore(scope);
         return warningOverlay.overlayRows(
                 dtos.stream().map(dto -> litePickShaper.shapeListRow(dto, scope)).toList(), enabled);
-    }
-
-    /** A passed slot and what the reader had been shown for it at its event. */
-    private record PassedSlot(LocationEntity location, LocalDate date, TargetType type, AsOfEvent asOf) {
-    }
-
-    private static String slotKey(String locationName, LocalDate date, TargetType type) {
-        return locationName + "|" + date + "|" + type;
-    }
-
-    /**
-     * Every slot in {@code [from, to]} whose own event has passed, resolved as of that event — one
-     * resolver call per (date, type) over the passed places only, never per slot.
-     *
-     * @return slot key ({@code name|date|type}) to the slot and its as-of-event answer, in date,
-     *         type then roster order
-     */
-    private Map<String, PassedSlot> resolvePassedSlots(List<LocationEntity> enabled, LocalDate from,
-            LocalDate to) {
-        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-        LocalDate today = ForecastHorizon.today(clock);
-        LocalDate last = to.isBefore(today) ? to : today;
-        Map<String, PassedSlot> out = new LinkedHashMap<>();
-        for (LocalDate date = from; !date.isAfter(last); date = date.plusDays(1)) {
-            for (TargetType type : SOLAR_EVENTS) {
-                Map<Long, Instant> events = new LinkedHashMap<>();
-                List<LocationEntity> places = new ArrayList<>();
-                for (LocationEntity location : enabled) {
-                    LocalDateTime event = solarEventFreshness.eventTime(location, date, type);
-                    if (PlanWindowProjector.hasPassed(event, now)) {
-                        places.add(location);
-                        events.put(location.getId(), event.toInstant(ZoneOffset.UTC));
-                    }
-                }
-                if (places.isEmpty()) {
-                    continue;
-                }
-                Map<Long, AsOfEvent> resolved = asOfEventResolver.resolveAll(places, date, type,
-                        place -> events.get(place.getId()));
-                for (LocationEntity place : places) {
-                    out.put(slotKey(place.getName(), date, type), new PassedSlot(place, date, type,
-                            resolved.getOrDefault(place.getId(), AsOfEvent.NONE)));
-                }
-            }
-        }
-        return out;
-    }
-
-    /**
-     * Presents the served result of a passed slot with no row behind it as a sparse view, rated with
-     * the resolver's captured star and aged by the forecast's own instant.
-     */
-    private static LocationEvaluationView viewOf(PassedSlot slot, AsOfEvent asOf) {
-        BriefingEvaluationResult result = asOf.result();
-        LocationEntity location = slot.location();
-        return new LocationEvaluationView(location.getId(), location.getName(),
-                location.getRegion() != null ? location.getRegion().getId() : null,
-                location.getRegion() != null ? location.getRegion().getName() : null,
-                slot.date(), slot.type(), LocationEvaluationView.Source.CACHED_EVALUATION,
-                asOf.forecastRating(), result.summary(), result.fierySkyPotential(),
-                result.goldenHourPotential(), result.triageReason(), result.triageMessage(), null,
-                asOf.runAt(), null, null, null, null, null);
     }
 
     /**
