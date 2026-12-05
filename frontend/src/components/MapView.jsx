@@ -66,7 +66,6 @@ import {
   solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel,
   EVENT_KIND, HIGH_WATER, nextClockBoundary,
 } from '../utils/mapEvents.js';
-import { myRatingOf } from '../utils/outcomeRatingJoin.js';
 import { dowDayLabel, pastDayLabel } from '../utils/windowFirstCards.js';
 import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
 import { scopePoolWithinReach } from '../utils/mapReach.js';
@@ -81,7 +80,7 @@ import {
 } from '../utils/pickScope.js';
 import { buildThinCounts } from '../utils/mapThinSample.js';
 import {
-  standDownFooterCount, standDownRegions, weatherStoodOf, windowHasEvidence,
+  standDownFooterCount, weatherStoodOf,
 } from '../utils/mapStandDown.js';
 import { withScopedSolarTimes } from '../utils/mapScopedTime.js';
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
@@ -97,7 +96,7 @@ import {
 import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
 import { bestReachLine } from './WindowFirstHeatStrip.jsx';
 import {
-  tierOf, stripModel, siblingEventTime, coastalInView, tideViewSignature,
+  stripModel, siblingEventTime, coastalInView, tideViewSignature,
 } from '../utils/mapTideFit.js';
 import { useOutsideDismiss } from '../hooks/useOutsideDismiss.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
@@ -115,21 +114,14 @@ import { useMapMeasurements, useFooterLift } from '../hooks/useMapMeasurements.j
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
-import { multiRankLabel } from '../utils/askPickChip.js';
 import { NO_INSET } from '../utils/askCamera.js';
-
-/**
- * One empty point array, shared.
- *
- * <p>A fresh `[]` per render would change `MapHeatLayer`'s `points` identity, which is a dependency
- * of its paint callback — so an unscored window would repaint the same nothing on every render.
- */
-const EMPTY_POINTS = [];
-
-/** The stand-down ground of a window that has none: stable identities, so nothing repaints for it. */
-const NO_STAND_GROUND = Object.freeze({
-  stood: EMPTY_POINTS, regions: EMPTY_POINTS, entry: null,
-});
+import {
+  EMPTY_POINTS, addAskPickSpots, buildSpot, ratingForLocation, ringedSpotsFor, standGroundFor,
+} from '../utils/mapViewModel.js';
+import {
+  doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation, findPickRelaxation,
+  selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
+} from '../utils/mapDoorPlans.js';
 
 /** No stood-down place labels: one frozen identity, so an empty answer never repaints the label pass. */
 const NO_STOOD_PLACES = Object.freeze([]);
@@ -1120,31 +1112,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   useEffect(() => {
     if (!planHandoff) return;
     (async () => {
-      // ⚠️ A NIGHT door (`planHandoff.night`) does not set its event here: its row may not exist yet
-      // (the astro/aurora rows come from fetches still in flight on a freshly mounted Map), and
-      // setting `AURORA` first would point the map at a night with no row. The night-follow effect
-      // below applies it once the row exists, exactly as the `askWindow` effect does. Every solar
-      // door - and any door that names an event - is applied here as before.
-      //
-      // ⚠️ THE RULE: a door locks the window it NAMES; a door that names none hands the choice back to
-      // auto-selection for its date. A solar door that names an event (the structured door the
-      // contract was built for) sets it and locks it as the reader's own choice, so the auto effect
-      // cannot replace it a tick later. One that names NONE (a Coming up card never named a window)
-      // must not lock whatever stale window the persistent map was
-      // left on (a night row, or the other solar event): it clears any kept-local night, unlocks, and
-      // applies the auto-selected event directly (flipping the flag alone would do nothing when it
-      // was already false, since the auto effect re-runs only when a dependency changes).
-      if (!planHandoff.night) {
-        if (planHandoff.eventType) {
-          setEventType(planHandoff.eventType);
-          setLocalNightDate(null);
-          setUserHasOverriddenEvent(true);
-        } else {
-          setLocalNightDate(null);
-          setUserHasOverriddenEvent(false);
-          if (autoEventType) setEventType(autoEventType);
-        }
-      }
+      applyDoorWindow(planHandoff);
       // A night door marks the window as the reader's own only once its row is actually followed
       // (`followWindowRow`): marking it here, before the row exists, would suppress the
       // auto-selection that corrects the interim window while the night's rows are still loading.
@@ -1162,109 +1130,132 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // did exactly that, and `Show on map → Monday sunrise` landed on tonight's sunset (Codex
       // review, P1). The same true-to-false reset is what this effect's own existence records.
       if (planHandoff.source !== 'map') {
-        const nextMinStars = planHandoff.minRating ?? 1;
-        filters.setMinStarsPersisted(nextMinStars);
-        // The drive tier is NOT copied from the door any more (reach-scoped-card-plan R3): the Map and the Plan bar
-        // share one tier, so there is nothing to carry.
-        // `focusPoints` is the multi-pin door's camera: it fits those pins through the same
-        // `FitBoundsController` (the retired overlay's `focus.points` camera), so a scope reset (which refits
-        // to the planning area) would race it for the camera. A standing region jump is dropped
-        // without a refit; the reader's scope segment is otherwise left as it was.
-        const fitsPoints = planHandoff.focusPoints?.length > 0;
-        // A warning door (Further ahead's "These N places on the map") frames its own places once its window is on
-        // screen (the warning lens's entry), so it too leaves the scope reset's refit out of the camera's way.
-        if (planHandoff.region) jumpToRegion(planHandoff.region);
-        else if (fitsPoints || planHandoff.warnFilter) setJumpFitOverride(null);
-        else resetToMyArea();
-        setWarnFilter(planHandoff.warnFilter
-          ? {
-            warningId: planHandoff.warnFilter.warningId,
-            regionId: planHandoff.warnFilter.regionId ?? null,
-            pending: true,
-            doorNonce: planHandoff.nonce,
-          } : null);
-        if (fitsPoints) {
-          setFitBoundsTarget({
-            points: planHandoff.focusPoints, key: fitBoundsKey('door', planHandoff.nonce),
-          });
-        }
-        // The door's temporary lens: a spot set (`focusNames`), the subject filter
-        // (`filterAction`) and the dark-sky toggle. Each is ABSENT unless the door asked, and the
-        // previous door's filter lens is undone first (never a filter the reader set themselves),
-        // so a plain door after a coastal one lands on the field whole and the breadcrumb never
-        // names less than is in force. ⚠️ The legacy path also opened the Filters popover to show
-        // what it had set; the breadcrumb names the lens now, and a popover over the landing
-        // callout would hide the thing the door was for.
-        const nextDark = planHandoff.darkSky === true;
-        const nextAction = planHandoff.filterAction ?? null;
-        // The previous door's lens is undone to what the reader had, and THAT is the base this
-        // door's own lens (if any) goes on top of and is snapshotted against.
-        const base = restoredDoorFilters() ?? { types: activeTypeFilters, dark: darkSkyFilter };
-        setActiveTypeFilters(nextAction ? new Set([nextAction]) : base.types);
-        setDarkSkyFilter(nextDark ? true : base.dark);
-        appliedDoorLens.current = {
-          active: nextDark || nextAction != null,
-          before: base,
-          doorTypes: nextAction ? new Set([nextAction]) : new Set(),
-          doorDark: nextDark,
-        };
-        setFocusLensNames(planHandoff.focusNames?.length ? new Set(planHandoff.focusNames) : null);
-        // A selection outside the incoming lens is cleared: `selectedLoc` resolves off the FULL roster
-        // and `labelSpots` re-appends the selection, so a location selected before the door would
-        // otherwise stay as a pin, a label and an open callout while the breadcrumb and the field
-        // describe only the focused set. A selection INSIDE the lens survives. Cleared the way every
-        // other deselect here is (`setSelectedLocationName(null)`, as the background click and the
-        // `askWindow` effect do), so the callout leaves by its existing route. The door's own
-        // `locationName`, applied below, then selects afresh. A wider pool (the lens cleared) cannot
-        // orphan a selection, so `clear` needs no such rule.
-        const lensNames = planHandoff.focusNames?.length ? new Set(planHandoff.focusNames) : null;
-        const lensPoints = !lensNames && planHandoff.focusPoints?.length ? planHandoff.focusPoints : null;
-        if (lensNames || lensPoints) {
-          setSelectedLocationName((prev) => {
-            if (prev == null) return prev;
-            if (lensNames) return lensNames.has(prev) ? prev : null;
-            const sel = locations.find((l) => l.name === prev);
-            const inFit = sel && lensPoints.some(([lat, lon]) => lat === sel.lat && lon === sel.lon);
-            return inFit ? prev : null;
-          });
-        }
+        applyDoorScope(planHandoff);
+        applyDoorFilterLens(planHandoff);
       }
-      if (planHandoff.locationName) {
-        const loc = locations.find(
-          (l) => l.name === planHandoff.locationName && l.enabled !== false,
-        );
-        if (loc) {
-          setSelectedLocationName(loc.name);
-          // A REGION door frames the region (`jumpToRegion` above, which also switches an away
-          // region's scope) AND selects its spot, so the camera is the region's fit, not a fly to the
-          // one place: the two would race, and the callout needs the spot in the frame either way.
-          // Only when the jump actually framed something (a region the heat catalogue holds spots for).
-          const regionFramed = planHandoff.source !== 'map' && planHandoff.region
-            && (heat?.spots || EMPTY_POINTS).some((sp) => sp?.regionName === planHandoff.region);
-          // A WINDOW door (`frame: 'home-and-place'`, set only by the Glance card, lane and Your places chip)
-          // frames the reader's home and its best place together, so the map is not left zoomed in on one spot
-          // away from home. Without a home coordinate (none saved, or an away origin, which draws none) it flies
-          // to the place as every other door does.
-          const home = origin ? null : homeCoords;
-          const frameHome = planHandoff.frame === 'home-and-place' && !regionFramed
-            && home?.lat != null && home?.lon != null;
-          if (frameHome) {
-            setFitBoundsTarget({
-              points: [[home.lat, home.lon], [loc.lat, loc.lon]],
-              key: fitBoundsKey('door', planHandoff.nonce),
-              maxZoom: HOME_AND_PLACE_MAX_ZOOM,
-              ...homeAndPlacePadding(isMobile),
-            });
-          } else if (!regionFramed) {
-            setFlyTarget({ lat: loc.lat, lon: loc.lon });
-          }
-        }
-      }
+      applyDoorPlace(planHandoff);
     })();
     // locations/jumpToRegion/resetToMyArea intentionally omitted — the nonce IS the trigger
     // (see the location/region handoffs above for the identical reasoning).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.nonce]);
+  /**
+   * A door's window (see the effect above): a NIGHT door (`door.night`) does not set its event here: its row may
+   * not exist yet (the astro/aurora rows come from fetches still in flight on a freshly mounted Map), and setting
+   * `AURORA` first would point the map at a night with no row. The night-follow effect below applies it once the row
+   * exists, exactly as the `askWindow` effect does. Every solar door - and any door that names an event - is applied.
+   *
+   * <p>⚠️ THE RULE: a door locks the window it NAMES; a door that names none hands the choice back to
+   * auto-selection for its date. A solar door that names an event (the structured door the contract was built for)
+   * sets it and locks it as the reader's own choice, so the auto effect cannot replace it a tick later. One that
+   * names NONE (a Coming up card never named a window) must not lock whatever stale window the persistent map was
+   * left on (a night row, or the other solar event): it clears any kept-local night, unlocks, and applies the
+   * auto-selected event directly (flipping the flag alone would do nothing when it was already false, since the auto
+   * effect re-runs only when a dependency changes).
+   *
+   * @param {object} door the plan handoff
+   */
+  function applyDoorWindow(door) {
+    if (door.night) return;
+    if (door.eventType) {
+      setEventType(door.eventType);
+      setLocalNightDate(null);
+      setUserHasOverriddenEvent(true);
+    } else {
+      setLocalNightDate(null);
+      setUserHasOverriddenEvent(false);
+      if (autoEventType) setEventType(autoEventType);
+    }
+  }
+  /**
+   * A door's floor, scope and camera (a map-sourced handoff takes none of it).
+   *
+   * <p>The drive tier is NOT copied from the door any more (reach-scoped-card-plan R3): the Map and the Plan bar
+   * share one tier, so there is nothing to carry. `focusPoints` is the multi-pin door's camera: it fits those pins
+   * through the same `FitBoundsController` (the retired overlay's `focus.points` camera), so a scope reset (which
+   * refits to the planning area) would race it for the camera. A standing region jump is dropped without a refit;
+   * the reader's scope segment is otherwise left as it was. A warning door (Further ahead's "These N places on the
+   * map") frames its own places once its window is on screen (the warning lens's entry), so it too leaves the scope
+   * reset's refit out of the camera's way.
+   *
+   * @param {object} door the plan handoff
+   */
+  function applyDoorScope(door) {
+    filters.setMinStarsPersisted(door.minRating ?? 1);
+    const fitsPoints = door.focusPoints?.length > 0;
+    if (door.region) jumpToRegion(door.region);
+    else if (fitsPoints || door.warnFilter) setJumpFitOverride(null);
+    else resetToMyArea();
+    setWarnFilter(door.warnFilter
+      ? {
+        warningId: door.warnFilter.warningId,
+        regionId: door.warnFilter.regionId ?? null,
+        pending: true,
+        doorNonce: door.nonce,
+      } : null);
+    if (fitsPoints) {
+      setFitBoundsTarget({ points: door.focusPoints, key: fitBoundsKey('door', door.nonce) });
+    }
+  }
+  /**
+   * The door's temporary lens: a spot set (`focusNames`), the subject filter (`filterAction`) and the dark-sky
+   * toggle. Each is ABSENT unless the door asked, and the previous door's filter lens is undone first (never a filter
+   * the reader set themselves), so a plain door after a coastal one lands on the field whole and the breadcrumb never
+   * names less than is in force. ⚠️ The legacy path also opened the Filters popover to show what it had set; the
+   * breadcrumb names the lens now, and a popover over the landing callout would hide the thing the door was for.
+   *
+   * <p>A selection outside the incoming lens is cleared: `selectedLoc` resolves off the FULL roster and
+   * `labelSpots` re-appends the selection, so a location selected before the door would otherwise stay as a pin, a
+   * label and an open callout while the breadcrumb and the field describe only the focused set. A selection INSIDE
+   * the lens survives. Cleared the way every other deselect here is (`setSelectedLocationName(null)`, as the
+   * background click and the `askWindow` effect do), so the callout leaves by its existing route. The door's own
+   * `locationName`, applied after, then selects afresh. A wider pool (the lens cleared) cannot orphan a selection,
+   * so `clear` needs no such rule.
+   *
+   * @param {object} door the plan handoff
+   */
+  function applyDoorFilterLens(door) {
+    // The previous door's lens is undone to what the reader had, and THAT is the base this door's own lens (if any)
+    // goes on top of and is snapshotted against.
+    const base = restoredDoorFilters() ?? { types: activeTypeFilters, dark: darkSkyFilter };
+    const plan = doorLensPlan(door, base);
+    setActiveTypeFilters(plan.types);
+    setDarkSkyFilter(plan.dark);
+    appliedDoorLens.current = plan.applied;
+    setFocusLensNames(doorFocusNames(door));
+    const scope = doorLensScope(door);
+    if (scope.lensNames || scope.lensPoints) {
+      setSelectedLocationName((prev) => selectionAfterDoorLens(prev, scope, locations));
+    }
+  }
+  /**
+   * The door's own place: resolved off the FULL roster (a location the carried floor would filter out of the
+   * visible pool still gets its callout, because this is a direct state write, not a filtered lookup). A REGION door
+   * frames the region (`jumpToRegion` above, which also switches an away region's scope) AND selects its spot, so the
+   * camera is the region's fit, not a fly to the one place: the two would race, and the callout needs the spot in the
+   * frame either way. A WINDOW door (`frame: 'home-and-place'`, set only by the Glance card, lane and Your places
+   * chip) frames the reader's home and its best place together, so the map is not left zoomed in on one spot away
+   * from home; without a home coordinate it flies to the place as every other door does.
+   *
+   * @param {object} door the plan handoff
+   */
+  function applyDoorPlace(door) {
+    if (!door.locationName) return;
+    const loc = locations.find((l) => l.name === door.locationName && l.enabled !== false);
+    if (!loc) return;
+    setSelectedLocationName(loc.name);
+    const framing = doorPlaceFraming(door, { heat, origin, homeCoords });
+    if (framing === 'fit') {
+      setFitBoundsTarget({
+        points: [[homeCoords.lat, homeCoords.lon], [loc.lat, loc.lon]],
+        key: fitBoundsKey('door', door.nonce),
+        maxZoom: HOME_AND_PLACE_MAX_ZOOM,
+        ...homeAndPlacePadding(isMobile),
+      });
+    } else if (framing === 'fly') {
+      setFlyTarget({ lat: loc.lat, lon: loc.lon });
+    }
+  }
 
   /**
    * A lens's lifetime is its plan door's. The breadcrumb that names the lenses follows the last
@@ -1807,33 +1798,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * weather" and is excluded. Narrowed ONLY by the dark-sky pool and the door's spot-set lens, as the
    * colour and the unrated hatch are; the rating floor, chips, drive and scope never reach it.
    */
-  const standGround = useMemo(() => {
-    if (isAstroMode || isAuroraMode || !heatOffered || !heatWindow) return NO_STAND_GROUND;
-    const entry = heat.windowStates?.get(heatWindow.key);
-    if (!entry || !windowHasEvidence(entry.states)) return NO_STAND_GROUND;
-    let pool = heatSpotPool || heat.spots || EMPTY_POINTS;
-    const lensKeys = focusLensNames
-      ? new Set(pool.filter((s) => focusLensNames.has(s.name)).map(heatSpotKey)) : null;
-    if (lensKeys) pool = pool.filter((s) => lensKeys.has(heatSpotKey(s)));
-    const allowed = heatSpotPool || lensKeys ? new Set(pool.map(heatSpotKey)) : null;
-    // A stood point carries its join key already (`stoodPointsFor`); a rated point is joined as ever.
-    const stood = allowed
-      ? weatherStoodOf(entry.stood).filter((p) => allowed.has(p.key)) : weatherStoodOf(entry.stood);
-    if (stood.length === 0) return { ...NO_STAND_GROUND, entry };
-    return {
-      entry,
-      stood,
-      regions: standDownRegions({
-        stood,
-        spots: pool,
-        states: entry.states,
-        served: !heatWindow.past,
-        regionVerdictIndex,
-        date,
-        targetType: eventType,
-      }),
-    };
-  }, [isAstroMode, isAuroraMode, heatOffered, heatWindow, heat, heatSpotPool, focusLensNames,
+  const standGround = useMemo(() => standGroundFor({
+    isAstroMode, isAuroraMode, heatOffered, heatWindow, heat, heatSpotPool, focusLensNames,
+    regionVerdictIndex, date, eventType,
+  }), [isAstroMode, isAuroraMode, heatOffered, heatWindow, heat, heatSpotPool, focusLensNames,
     regionVerdictIndex, date, eventType]);
   const stoodPoints = standGround.stood;
 
@@ -2082,40 +2050,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }, [standGround, locations, isStandDownLocation, driveMinutesFor]);
 
   /** Get the forecast rating for a location on the current date/event. */
-  const getRatingForLocation = useCallback((loc) => {
-    if (eventType === 'AURORA') {
-      // Prefer stored DB results; fall back to the live state cache — but ONLY for the night in
-      // progress, which is the only night that cache has ever described (see `liveAuroraOnScreen`).
-      return storedAuroraResults[loc.name]?.stars
-        ?? (liveAuroraOnScreen ? auroraScores[loc.name]?.stars : null)
-        ?? null;
-    }
-    if (eventType === 'ASTRO') {
-      return astroScores[loc.name]?.stars ?? null;
-    }
-    // The daylight High-water row is not a window the forecast scores: no stars, from any source
-    // (the sweep's default; `solarWindowOnScreen` below answers false for it as well).
-    if (eventType === HIGH_WATER) return null;
-    // ⚠️ Nothing to answer for a window this tab has no row for — see `solarWindowOnScreen` and
-    // `utils/mapEvents.js`'s `solarRowPredicate`. Both indexes below are keyed by an arbitrary
-    // `date` and both legitimately carry rows the EV list excludes, so without this the star
-    // chips, the pins, the rating floor and the counts footer all went on answering for a window
-    // the pill had already called "No forecast" — with whatever run last scored that date.
-    if (!solarWindowOnScreen()) return null;
-    // Briefing score wins, then the forecast row. This is the only copy of the precedence.
-    // Without the fallback, locations rated only via cached_evaluation would draw a chip but get
-    // hidden by the star-threshold filter.
-    //
-    // ⚠️ A PAST window reads the forecast row ALONE (outcome-rating-plan.md §2 #2), never the
-    // briefing score index: that index serves the latest result for the slot, which for a passed
-    // slot may be one that landed after the event, while the forecast rows for a passed slot are
-    // served as of it — so the chip, the pin and the callout star show the star the reader saw.
-    const briefingScore = activeWindowPast
-      ? null : lookupBriefingScore(briefingScoreIndex, loc.name, date, eventType);
-    const dayData = loc.forecastsByDate.get(date);
-    const forecast = eventType === 'SUNRISE' ? dayData?.sunrise : dayData?.sunset;
-    return briefingScore?.rating ?? forecast?.rating ?? null;
-  }, [
+  const getRatingForLocation = useCallback((loc) => ratingForLocation({
+    loc, eventType, date, briefingScoreIndex, storedAuroraResults, auroraScores, astroScores,
+    solarWindowOnScreen, liveAuroraOnScreen, activeWindowPast,
+  }), [
     eventType, date, briefingScoreIndex, storedAuroraResults, auroraScores, astroScores,
     solarWindowOnScreen, liveAuroraOnScreen, activeWindowPast,
   ]);
@@ -2983,27 +2921,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * holds the camera.
    */
   function fitToWarningPlaces() {
-    if (!warnCoverage || !warnApplies) return;
-    if (selectedLoc && warnCoverage.names.has(selectedLoc.name)) return;
-    if (panelRegion != null || jumpFitOverride != null) return;
-    const located = (loc) => warnCoverage.names.has(loc.name) && Number.isFinite(loc.lat) && Number.isFinite(loc.lon);
-    const drawn = visibleLocations.filter(located);
-    const pool = drawn.length > 0 ? drawn : locations.filter(located);
-    if (pool.length === 0) return;
-    const bounds = tideBoundsRef.current;
-    if (bounds?.contains && pool.some((loc) => bounds.contains([loc.lat, loc.lon]))) return;
+    const pool = warnFitPool({
+      warnCoverage, warnApplies, selectedLoc, panelRegion, jumpFitOverride, visibleLocations, locations,
+      bounds: tideBoundsRef.current,
+    });
+    if (!pool) return;
     const pane = mapPaneRef.current;
     const chrome = pane?.querySelector('[data-testid="wf-map-chrome-tl"]');
     const peek = isMobile ? pane?.querySelector('[data-testid="wf-map-peek"]') : null;
-    const side = isMobile ? 24 : 60;
     warnFitNonce.current += 1;
-    setFitBoundsTarget({
-      points: pool.map((loc) => [loc.lat, loc.lon]),
-      key: fitBoundsKey('warn', warnFitNonce.current),
-      maxZoom: HOME_AND_PLACE_MAX_ZOOM,
-      paddingTopLeft: [side, (chrome?.offsetHeight ?? 40) + 16],
-      paddingBottomRight: [side, isMobile ? Math.max(peek?.offsetHeight ?? 0, 74) + 16 : 60],
-    });
+    const { points, ...frame } = warnFitFrame(
+      pool, isMobile, chrome?.offsetHeight, peek?.offsetHeight, HOME_AND_PLACE_MAX_ZOOM,
+    );
+    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame });
   }
   /** The entry is over: the window is where it will stay, so the camera frames the places and the lens is announced. */
   function finishWarnEntry(entry) {
@@ -3319,43 +3249,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         applyAreaLens(findPick.name, findPick.ids, null);
         return;
       }
-      const loc = (findPick.id != null ? locations.find((l) => l.id === findPick.id) : null)
-        ?? locations.find((l) => l.name === findPick.name);
-      if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) return;
-      const relaxed = [];
-      const rating = getRatingForLocation(loc);
-      if (rating != null && rating < minStars) {
-        // In memory only: `setMinStarsInMemory` never writes `mapFilterMinStars`, so the reader's saved floor survives a reload.
-        filters.setMinStarsInMemory(rating);
-        relaxed.push(`the ${minStars}★ floor`);
-      }
-      const types = loc.locationType ?? [];
-      if (activeTypeFilters.size > 0 && types.length > 0 && !types.some((t) => activeTypeFilters.has(t))) {
-        setActiveTypeFilters(new Set([...activeTypeFilters, types[0]]));
-        relaxed.push('the place-type filter');
-      }
-      if (darkSkyFilter && !isDarkSkyLocation(loc)) {
-        toggleDarkSky();
-        relaxed.push('dark sky');
-      }
-      if (effectiveDriveTimeFilter > 0) {
-        const mins = driveMinutesFor(loc.id);
-        if (mins == null || mins > effectiveDriveTimeFilter) {
-          setDriveRelaxedFor(loc.name);
-          relaxed.push('the drive-time filter');
-        }
-      }
+      const loc = findPickLocation(findPick, locations);
+      if (!loc) return;
+      const plan = findPickRelaxation(loc, {
+        rating: getRatingForLocation(loc), minStars, activeTypeFilters, darkSkyFilter, effectiveDriveTimeFilter,
+        driveMinutesFor, heatArea, heat,
+      });
+      // In memory only: `setMinStarsInMemory` never writes `mapFilterMinStars`, so the reader's saved floor survives a reload.
+      if (plan.floorTo != null) filters.setMinStarsInMemory(plan.floorTo);
+      if (plan.typesToAdd.length > 0) setActiveTypeFilters(new Set([...activeTypeFilters, ...plan.typesToAdd]));
+      if (plan.toggleDark) toggleDarkSky();
+      if (plan.driveRelaxed) setDriveRelaxedFor(loc.name);
       // Outside the area the map is framed to: frame its region (which widens the scope, as the picker does)
       // rather than flying to a pin the area frame would then refit away from.
-      const outsideArea = heatArea && heat?.enabled && Boolean(loc.regionName)
-        && !(heat.areaSpots || EMPTY_POINTS).some((s) => s?.regionName === loc.regionName)
-        && (heat.spots || EMPTY_POINTS).some((s) => s?.regionName === loc.regionName);
-      if (outsideArea) {
-        jumpToRegion(loc.regionName);
-        relaxed.push('the My area scope');
-      } else {
-        setFlyTarget({ lat: loc.lat, lon: loc.lon });
-      }
+      if (plan.outsideArea) jumpToRegion(loc.regionName);
+      else setFlyTarget({ lat: loc.lat, lon: loc.lon });
+      const { relaxed } = plan;
       setSelectedLocationName(loc.name);
       if (relaxed.length > 0) {
         const text = `Showing ${loc.name}: ${relaxed.join(', ')} relaxed for it.`;
@@ -3734,70 +3643,18 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * this FILTERED one got a ring and a callout with no chip to anchor beside. Pushed rather than
    * unshifted: {@code chipCandidates}' own selected-name handling already moves it to the front.
    */
-  const spotOf = useCallback((loc) => {
-    const tide = getTideOnLightForLocation(loc);
-    const rating = getRatingForLocation(loc);
-    return {
-      // ⚠️ Load-bearing for `mapTideFit.nextAlignedRow`'s id-first lookup (tide-window-plan.md
-      // T3, `docs/engineering/tide-window-plan.md`) — without this, every strip next-fit scan
-      // silently falls through to a name-only join, which two roster entries sharing a display
-      // name would conflate (the exact failure class `locationSheet.js#lookupForWindow`'s own
-      // id-first design exists to avoid). Null rather than omitted, matching `lookupForWindow`'s
-      // own "id-first, falls back to name" contract when a caller has no id to offer.
-      id: loc.id ?? null,
-      name: loc.name,
-      lat: loc.lat,
-      lng: loc.lon,
-      rid: loc.regionName || '',
-      rating,
-      // Outside the reader's sub-regions (the server's `gated`): the chip wears a grey dot, no star, and
-      // is named so; absent (false) for everyone who is not shaped.
-      gated: isGatedIn(activeStates, loc),
-      bortleClass: loc.bortleClass ?? null,
-      driveMinutes: driveMinutesFor(loc.id),
-      // Bundle rev 2's tide-chip tweak — the glyph, the label-budget tiebreaker
-      // (`chipCandidates`) and the tooltip's third line all read `onTheLight`; the phrase is
-      // carried alongside rather than re-derived so the tooltip never formats a tide clock time
-      // itself (CLAUDE.md: backend formats all clock/offset prose).
-      onTheLight: Boolean(tide?.onTheLight),
-      nearestSolarOffsetPhrase: tide?.onTheLight ? (tide.phrase ?? null) : null,
-      // Tide-window increment (T3, tide-window-plan.md §3): the location's own configured want,
-      // whether it is coastal-and-tidal at all, and this WINDOW's served preference-axis tier —
-      // never derived here, only read off `tide` (the extended `buildTideAlignmentIndex` entry)
-      // via `mapTideFit.tierOf`, which answers the axis this increment cares about
-      // (`tideAligned`), never the on-the-light one above.
-      tideTypes: loc.tideType ?? [],
-      coastal: isCoastalTidalLocation(loc),
-      // ⚠️ The phone tide-visibility rule's ONE gate (map-mobile-sheet-plan.md §1 #6, §3 M5 task
-      // 2) — `tideCuesOn` is `true` unconditionally on desktop/tablet (computed above,
-      // `!isMobile || tideVisible(...)`), so this null only ever fires on a phone whose mode/
-      // verdict/viewport combination says "hide". `tideShortfall`/`tideFitPhrase` follow it so a
-      // tooltip clause can never read a real phrase behind a glyph the chip isn't drawing; every
-      // consumer (`MapLabels`) already gates on `tideTier` first, so this is the
-      // single null they all inherit — never a second flag threaded to any of them.
-      tideTier: tideCuesOn ? tierOf(tide) : null,
-      tideShortfall: tideCuesOn ? (tide?.shortfall ?? null) : null,
-      // The served state at the light this window (tide-window-plan.md §4 #21) — the match
-      // glyph's own letter reads this, never a level or threshold computed here.
-      tideState: tide?.state ?? null,
-      // Whether the light was ASSESSED for this location in this window (window-tide-facts-plan
-      // §4.2): a sky rating or a combined rating exists. Only then may a tide miss be headed
-      // "wrong water, not wrong light"; on a window nothing scored (T+3/T+4, a travel day) the
-      // heading makes no claim about the light.
-      tideAssessed: tide?.skyRating != null || rating != null,
-      // The block body T4's tooltip reads for BOTH tiers (tide-window-plan.md §3 T4 item 4) —
-      // carried here rather than left for that phase to add, since it is the same `tide` object
-      // this function already has in hand and the plan's own goal for this phase is that every
-      // fact reaches the components that will draw it.
-      tideFitPhrase: tideCuesOn ? (tide?.fitPhrase ?? null) : null,
-      // The reader's OWN outcome rating for this place in the window on screen — `1..5`,
-      // `'NOT_SEEN'` or null (outcome-rating-plan.md §2 #6, O4b). Set ONLY on a past window (a
-      // served one has no outcome to rate) and only when the reader's ratings for that date have
-      // been read successfully (`myRatingOf` answers null otherwise, so a failed read draws no
-      // badge rather than implying nothing was rated). A per-user join, never a derivation.
-      myRating: activeWindowPast ? myRatingOf(outcomeRatings, loc.id, date, eventType) : null,
-    };
-  }, [
+  const spotOf = useCallback((loc) => buildSpot({
+    loc,
+    tide: getTideOnLightForLocation(loc),
+    rating: getRatingForLocation(loc),
+    driveMinutes: driveMinutesFor(loc.id),
+    tideCuesOn,
+    activeStates,
+    activeWindowPast,
+    outcomeRatings,
+    date,
+    eventType,
+  }), [
     getRatingForLocation, getTideOnLightForLocation, driveMinutesFor, tideCuesOn,
     activeWindowPast, outcomeRatings, date, eventType, activeStates,
   ]);
@@ -3823,36 +3680,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // can move on to the next. The camera keys on the selection's nonce and the place's position, never
     // on a rank, so choosing either pick flies to the one chip. A pick whose location the catalogue does
     // not hold, or holds without coordinates, has nowhere to be drawn and is skipped.
-    if (askPicks.length > 0) {
-      const byPlace = new Map();
-      for (const pick of [...askPicks].sort((a, b) => a.rank - b.rank)) {
-        const loc = locations.find((l) => l.id === pick.locationId)
-          ?? locations.find((l) => l.name === pick.name);
-        if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) continue;
-        if (!byPlace.has(loc.name)) byPlace.set(loc.name, { loc, picks: [] });
-        byPlace.get(loc.name).picks.push(pick);
-      }
-      for (const { loc, picks } of byPlace.values()) {
-        const chosen = picks.find((p) => p.rank === askSelectedRank);
-        const shown = chosen ?? picks[0];
-        const askPick = {
-          rank: picks[0].rank,
-          shortWindow: shown.shortWindow,
-          rating: shown.rating,
-          verdict: shown.verdict,
-          label: shown.label,
-          selected: chosen !== undefined,
-        };
-        if (picks.length > 1) {
-          askPick.ranks = picks.map((p) => p.rank);
-          askPick.selectedRank = chosen?.rank ?? null;
-          askPick.label = multiRankLabel(askPick, loc.name, picks.map((p) => p.label));
-        }
-        const at = spots.findIndex((s) => s.name === loc.name);
-        if (at >= 0) spots[at] = { ...spots[at], askPick };
-        else spots.push({ ...spotOf(loc), askPick });
-      }
-    }
+    if (askPicks.length > 0) addAskPickSpots(spots, { askPicks, askSelectedRank, locations, spotOf });
     return spots;
   }, [
     scopedVisibleLocations, selectedLoc, spotOf, locations, askPicks, askSelectedRank, stoodPlaces,
@@ -4016,23 +3844,16 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // The door WAITS only for data that is not there yet: rows not loaded, or `hotTopics` not served (a null or
   // absent list). A re-render of the same nonce never re-selects, so a reader's deselect stays.
   useEffect(() => {
-    const type = planHandoff?.source === 'plan' ? planHandoff.topicType : null;
-    if (!type || appliedTopicNonce.current === planHandoff.nonce) return;
-    // The landing effect sets the door's event a tick after the handoff arrives; judge nothing before it has.
-    if (eventType !== planHandoff.eventType) return;
-    const landed = activeMapEvent != null
-      && activeMapEvent.eventType === planHandoff.eventType && activeMapEvent.date === planHandoff.date;
-    if (!landed) {
-      // Rows loaded and none is the door's window (or a different one is showing): the door is spent.
-      if (activeMapEvent != null || mapEvents.length > 0) appliedTopicNonce.current = planHandoff.nonce;
-      return;
-    }
-    // The topic data has not been served yet (an absent list reads as the shared empty default): wait for it.
-    if (!Array.isArray(hotTopics) || hotTopics === NO_HOT_TOPICS || topicRoster.length === 0) return;
+    const step = topicDoorStep({
+      planHandoff, appliedNonce: appliedTopicNonce.current, eventType, activeMapEvent,
+      mapEventCount: mapEvents.length, hotTopics, noHotTopics: NO_HOT_TOPICS, topicRosterCount: topicRoster.length,
+    });
+    if (step === 'skip') return;
     appliedTopicNonce.current = planHandoff.nonce;
     // A LITE reader's tide door lands the Map with NO topic selected and opens nothing (the nonce is spent).
-    if (!lockedTopicTypes.includes(type) && topicChips.some((chip) => chip.type === type)) {
-      pickTopicFromStrip(type, null);
+    if (step === 'decide' && !lockedTopicTypes.includes(planHandoff.topicType)
+      && topicChips.some((chip) => chip.type === planHandoff.topicType)) {
+      pickTopicFromStrip(planHandoff.topicType, null);
     }
     // `pickTopicFromStrip` is re-made each render; the nonce, the landed row and the chips are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4175,27 +3996,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // (same reference, so nothing downstream re-runs).
   const ringedChipSpots = useMemo(() => {
     if (!topicRingsDrawn || activeTopicChip?.type === BIG_SEAS_TYPE) return labelSpots;
-    const ringedIds = new Set();
-    const ringedNames = new Set();
-    for (const place of topicRingPlaces) {
-      if (place.id != null) ringedIds.add(place.id);
-      ringedNames.add(place.name);
-    }
-    const isRinged = (spot) => ringedNames.has(spot.name) || (spot.id != null && ringedIds.has(spot.id));
-    const spots = labelSpots.map((spot) => (isRinged(spot) ? { ...spot, topicRing: true } : spot));
-    const haveIds = new Set(labelSpots.map((spot) => spot.id).filter((id) => id != null));
-    const haveNames = new Set(labelSpots.map((spot) => spot.name));
-    for (const place of topicRingPlaces) {
-      const loc = (place.id != null ? locationsById.get(place.id) : undefined)
-        ?? locations.find((l) => l.name === place.name);
-      if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) continue;
-      if (haveNames.has(place.name) || haveNames.has(loc.name)
-        || (place.id != null && haveIds.has(place.id)) || (loc.id != null && haveIds.has(loc.id))) continue;
-      haveNames.add(loc.name);
-      if (loc.id != null) haveIds.add(loc.id);
-      spots.push({ ...spotOf(loc), topicRing: true, topicRingAdded: true });
-    }
-    return spots;
+    return ringedSpotsFor({ labelSpots, topicRingPlaces, locationsById, locations, spotOf });
   }, [topicRingsDrawn, activeTopicChip, topicRingPlaces, labelSpots, locationsById, locations, spotOf]);
   // The places inside a picked-out warning carry `warnIn`, so `chipCandidates` offers every one in view outside the
   // label budget (as it offers a ringed place), instead of spending the budget on faded places (section 16.6).
