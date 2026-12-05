@@ -4,7 +4,6 @@ import com.gregochr.goldenhour.config.SubRegionProperties;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.AreaEntity;
 import com.gregochr.goldenhour.entity.AreaKind;
-import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.exception.AreaConflictException;
 import com.gregochr.goldenhour.exception.SubRegionsLockedException;
@@ -17,7 +16,6 @@ import com.gregochr.goldenhour.repository.AppUserSubRegionRepository;
 import com.gregochr.goldenhour.repository.AreaRepository;
 import com.gregochr.goldenhour.repository.LocationSubRegionRepository;
 import com.gregochr.goldenhour.util.ForecastHorizon;
-import com.gregochr.goldenhour.util.GeoUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -28,13 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -70,9 +65,6 @@ import java.util.stream.Collectors;
 public class UserSubRegionService {
 
     private static final Logger LOG = LoggerFactory.getLogger(UserSubRegionService.class);
-
-    /** How many example location names an option carries. */
-    private static final int EXAMPLE_COUNT = 2;
 
     private final AppUserRepository userRepository;
     private final AppUserSubRegionRepository pickRepository;
@@ -243,8 +235,8 @@ public class UserSubRegionService {
         for (AppUserEntity user : users) {
             List<String> picked = names.getOrDefault(user.getId(), List.of());
             boolean lite = user.getRole() == UserRole.LITE_USER;
-            Standing standing = standing(lite, picked.size(), user.getSubRegionsGraceUntil(),
-                    user.getSubRegionsChangedAt(), today);
+            SubRegionRules.Standing standing = SubRegionRules.standing(lite, picked.size(),
+                    user.getSubRegionsGraceUntil(), user.getSubRegionsChangedAt(), today, properties.getLockDays());
             out.put(user.getId(), new UserSubRegionSummary(picked, standing.status(), standing.freeUntil(),
                     standing.lockedUntil(), lite && picked.size() > limit));
         }
@@ -288,21 +280,7 @@ public class UserSubRegionService {
      * @return the date, or null when neither input constrains it
      */
     static LocalDate nextChangeOn(LocalDate graceUntil, LocalDateTime changedAt, int lockDays) {
-        LocalDate afterGrace = graceUntil == null ? null : graceUntil.plusDays(1);
-        LocalDate afterLock = changedAt == null
-                ? null : ForecastHorizon.civilDate(changedAt.toInstant(ZoneOffset.UTC)).plusDays(lockDays);
-        if (afterGrace == null) {
-            return afterLock;
-        }
-        if (afterLock == null) {
-            return afterGrace;
-        }
-        return afterGrace.isAfter(afterLock) ? afterGrace : afterLock;
-    }
-
-    /** Whether a swap is still refused on {@code today}. */
-    private static boolean isLocked(LocalDate nextChangeOn, LocalDate today) {
-        return nextChangeOn != null && today.isBefore(nextChangeOn);
+        return SubRegionRules.nextChangeOn(graceUntil, changedAt, lockDays);
     }
 
     /** Applies the rule to a change that is not a no-op: stamps what it must, or throws. */
@@ -315,18 +293,21 @@ public class UserSubRegionService {
             userRepository.stampSubRegionsChanged(id, now);
             return;
         }
-        if (graceUntil != null && !today.isAfter(graceUntil)) {
+        if (SubRegionRules.inGrace(graceUntil, today)) {
             userRepository.stampSubRegionsChanged(id, now);
             return;
         }
-        if (removed.isEmpty()) {
+        if (removed.isEmpty() || (current.size() > limit && added.isEmpty())) {
             return;
         }
-        if (current.size() > limit && added.isEmpty()) {
-            return;
-        }
+        requireUnlocked(user, graceUntil, today, now);
+    }
+
+    /** Refuses a swap that is locked, in Java and then by the conditional update; stamps it when it is not. */
+    private void requireUnlocked(AppUserEntity user, LocalDate graceUntil, LocalDate today, LocalDateTime now) {
+        Long id = user.getId();
         LocalDate next = nextChangeOn(graceUntil, user.getSubRegionsChangedAt(), properties.getLockDays());
-        if (isLocked(next, today)) {
+        if (SubRegionRules.isLocked(next, today)) {
             throw new SubRegionsLockedException(next);
         }
         // The first unlocked day is changedOn + lockDays, so a stamp is unlocked when it is before the start
@@ -356,21 +337,7 @@ public class UserSubRegionService {
 
     /** Validates a requested set; returns it in request order. */
     private List<Long> validate(List<Long> areaIds, int limit, boolean allowEmpty) {
-        if (areaIds == null || (areaIds.isEmpty() && !allowEmpty)) {
-            throw new IllegalArgumentException("Choose at least one sub-region");
-        }
-        Set<Long> unique = new LinkedHashSet<>();
-        for (Long areaId : areaIds) {
-            if (areaId == null) {
-                throw new IllegalArgumentException("A sub-region id must not be null");
-            }
-            if (!unique.add(areaId)) {
-                throw new IllegalArgumentException("Each sub-region may be chosen only once");
-            }
-        }
-        if (unique.size() > limit) {
-            throw new IllegalArgumentException("Choose at most " + limit + " sub-region" + (limit == 1 ? "" : "s"));
-        }
+        Set<Long> unique = SubRegionRules.uniqueIds(areaIds, limit, allowEmpty);
         Set<Long> known = new HashSet<>();
         for (AreaEntity area : areaRepository.findAllById(unique)) {
             if (area.getKind() == AreaKind.SUB_REGION) {
@@ -387,128 +354,48 @@ public class UserSubRegionService {
 
     // ------------------------------------------------------------------ the state
 
-    /** A reader's status and the one date it carries. */
-    private record Standing(String status, LocalDate freeUntil, LocalDate lockedUntil) {
-    }
-
-    /** The status a reader is in, from role, pick count and dates: the one definition every view shares. */
-    private Standing standing(boolean lite, int pickCount, LocalDate graceUntil, LocalDateTime changedAt,
-            LocalDate today) {
-        if (!lite) {
-            return new Standing(SubRegionState.NOT_APPLICABLE, null, null);
-        }
-        if (pickCount == 0) {
-            return new Standing(SubRegionState.FIRST_CHOICE, null, null);
-        }
-        if (graceUntil != null && !today.isAfter(graceUntil)) {
-            return new Standing(SubRegionState.FREE_UNTIL, graceUntil, null);
-        }
-        LocalDate next = nextChangeOn(graceUntil, changedAt, properties.getLockDays());
-        if (isLocked(next, today)) {
-            return new Standing(SubRegionState.LOCKED, null, next);
-        }
-        return new Standing(SubRegionState.OPEN, null, null);
-    }
-
     private SubRegionState buildState(AppUserEntity user, boolean includeOptions, boolean includeSuggested) {
         int limit = policy.getLiteLimit();
         boolean lite = user.getRole() == UserRole.LITE_USER;
         List<Long> pickIds = pickRepository.findAreaIdsByUserId(user.getId());
         LocalDate today = ForecastHorizon.today(clock);
         LocalDate graceUntil = user.getSubRegionsGraceUntil();
-        Standing standing = standing(lite, pickIds.size(), graceUntil, user.getSubRegionsChangedAt(), today);
-        String status = standing.status();
-        LocalDate freeUntil = standing.freeUntil();
-        LocalDate lockedUntil = standing.lockedUntil();
+        SubRegionRules.Standing standing = SubRegionRules.standing(lite, pickIds.size(), graceUntil,
+                user.getSubRegionsChangedAt(), today, properties.getLockDays());
         Boolean overLimit = lite && pickIds.size() > limit ? Boolean.TRUE : null;
-        // What a save made today would set, so the client never does date arithmetic (backend-heavy).
-        boolean graceEnded = graceUntil != null && today.isAfter(graceUntil);
-        LocalDate freeUntilIfChosenToday = null;
-        LocalDate nextChangeOnIfSavedToday = null;
-        if (SubRegionState.FIRST_CHOICE.equals(status) && !graceEnded) {
-            freeUntilIfChosenToday = graceUntil != null ? graceUntil
-                    : today.plusDays(properties.getGraceDays() - 1L);
-        } else if (SubRegionState.OPEN.equals(status) || SubRegionState.FREE_UNTIL.equals(status)
-                || (SubRegionState.FIRST_CHOICE.equals(status) && graceEnded)) {
-            nextChangeOnIfSavedToday = nextChangeOn(graceUntil, LocalDateTime.now(clock),
-                    properties.getLockDays());
-        }
+        SubRegionRules.SaveOutlook outlook = SubRegionRules.saveOutlook(standing.status(), graceUntil, today,
+                LocalDateTime.now(clock), properties.getGraceDays(), properties.getLockDays());
 
         List<AreaEntity> subRegions = areaRepository.findByKind(AreaKind.SUB_REGION);
-        Map<Long, AreaEntity> byId = subRegions.stream().collect(Collectors.toMap(AreaEntity::getId, a -> a));
-        List<SubRegionState.Pick> picks = new ArrayList<>();
-        for (Long areaId : pickIds) {
-            AreaEntity area = byId.get(areaId);
-            if (area != null) {
-                picks.add(new SubRegionState.Pick(areaId, area.getName(), regionName(area)));
-            }
-        }
+        List<SubRegionState.Pick> picks = picksOf(pickIds, subRegions);
         List<SubRegionState.RegionOptions> options = List.of();
         List<Long> suggested = List.of();
         if (lite && includeOptions) {
             Map<Long, List<SubRegionLocationRow>> membersByArea = membership.findEnabledMemberRows().stream()
                     .collect(Collectors.groupingBy(SubRegionLocationRow::areaId));
-            options = optionsOf(subRegions, membersByArea);
+            options = SubRegionRules.optionsOf(subRegions, membersByArea);
             if (includeSuggested && pickIds.isEmpty() && user.getHomeLatitude() != null
                     && user.getHomeLongitude() != null) {
-                suggested = nearestToHome(subRegions, membersByArea, user.getHomeLatitude(),
+                suggested = SubRegionRules.nearestToHome(subRegions, membersByArea, user.getHomeLatitude(),
                         user.getHomeLongitude(), limit);
             }
         }
-        return new SubRegionState(properties.isEnforce(), limit, picks, options, suggested, status, freeUntil,
-                lockedUntil, overLimit, freeUntilIfChosenToday, nextChangeOnIfSavedToday);
+        return new SubRegionState(properties.isEnforce(), limit, picks, options, suggested, standing.status(),
+                standing.freeUntil(), standing.lockedUntil(), overLimit, outlook.freeUntilIfChosenToday(),
+                outlook.nextChangeOnIfSavedToday());
     }
 
-    private static List<SubRegionState.RegionOptions> optionsOf(List<AreaEntity> subRegions,
-            Map<Long, List<SubRegionLocationRow>> membersByArea) {
-        Map<Long, List<AreaEntity>> byRegion = new LinkedHashMap<>();
-        List<AreaEntity> sorted = subRegions.stream()
-                .filter(a -> a.getRegion() != null)
-                .sorted(Comparator.comparing((AreaEntity a) -> a.getRegion().getName(),
-                        String.CASE_INSENSITIVE_ORDER).thenComparing(AreaEntity::getName,
-                        String.CASE_INSENSITIVE_ORDER))
-                .toList();
-        for (AreaEntity area : sorted) {
-            byRegion.computeIfAbsent(area.getRegion().getId(), id -> new ArrayList<>()).add(area);
-        }
-        List<SubRegionState.RegionOptions> out = new ArrayList<>();
-        for (List<AreaEntity> group : byRegion.values()) {
-            RegionEntity region = group.get(0).getRegion();
-            List<SubRegionState.Option> options = group.stream().map(area -> {
-                List<SubRegionLocationRow> members = membersByArea.getOrDefault(area.getId(), List.of());
-                List<String> examples = members.stream().map(SubRegionLocationRow::name)
-                        .sorted(String.CASE_INSENSITIVE_ORDER).limit(EXAMPLE_COUNT).toList();
-                return new SubRegionState.Option(area.getId(), area.getName(), members.size(), examples);
-            }).toList();
-            out.add(new SubRegionState.RegionOptions(region.getId(), region.getName(), options));
-        }
-        return out;
-    }
-
-    /** The {@code limit} sub-regions whose member centroid is nearest home; sub-regions with no members skip. */
-    private static List<Long> nearestToHome(List<AreaEntity> subRegions,
-            Map<Long, List<SubRegionLocationRow>> membersByArea, double homeLat, double homeLon, int limit) {
-        record Scored(Long areaId, String name, double miles) {
-        }
-        List<Scored> scored = new ArrayList<>();
-        for (AreaEntity area : subRegions) {
-            List<SubRegionLocationRow> members = membersByArea.getOrDefault(area.getId(), List.of());
-            if (members.isEmpty()) {
-                continue;
+    /** The reader's picks that are still sub-regions, in pick order, with their region names. */
+    private static List<SubRegionState.Pick> picksOf(List<Long> pickIds, List<AreaEntity> subRegions) {
+        Map<Long, AreaEntity> byId = subRegions.stream().collect(Collectors.toMap(AreaEntity::getId, a -> a));
+        List<SubRegionState.Pick> picks = new ArrayList<>();
+        for (Long areaId : pickIds) {
+            AreaEntity area = byId.get(areaId);
+            if (area != null) {
+                picks.add(new SubRegionState.Pick(areaId, area.getName(), SubRegionRules.regionName(area)));
             }
-            double lat = members.stream().mapToDouble(SubRegionLocationRow::lat).average().orElseThrow();
-            double lon = members.stream().mapToDouble(SubRegionLocationRow::lon).average().orElseThrow();
-            scored.add(new Scored(area.getId(), area.getName(), GeoUtils.distanceMiles(homeLat, homeLon, lat, lon)));
         }
-        return scored.stream()
-                .sorted(Comparator.comparingDouble(Scored::miles).thenComparing(Scored::name))
-                .limit(limit)
-                .map(Scored::areaId)
-                .toList();
-    }
-
-    private static String regionName(AreaEntity area) {
-        return area.getRegion() == null ? null : area.getRegion().getName();
+        return picks;
     }
 
     private AppUserEntity requireUser(String username) {
