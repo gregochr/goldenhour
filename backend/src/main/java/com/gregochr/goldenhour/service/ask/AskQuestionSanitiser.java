@@ -181,8 +181,7 @@ public final class AskQuestionSanitiser {
      * @return the cleaned summary, or the sentence saying why it was refused
      */
     public static Result sanitiseThreadSummary(String raw) {
-        if (raw == null || raw.length() > MAX_THREAD_SUMMARY_RAW_LENGTH
-                || raw.codePointCount(0, raw.length()) > MAX_THREAD_SUMMARY_LENGTH) {
+        if (isUnusableRawSummary(raw)) {
             return new Result(null, THREAD_SUMMARY_UNUSABLE);
         }
         String composed = Normalizer.normalize(raw, Normalizer.Form.NFC);
@@ -215,6 +214,15 @@ public final class AskQuestionSanitiser {
             return new Result(null, THREAD_SUMMARY_UNUSABLE);
         }
         return new Result(cleaned, null);
+    }
+
+    /**
+     * Whether a raw thread summary is refused before any cleaning: null, longer than the cheap UTF-16 bound, or
+     * longer than the code-point cap. The checks run in that order, so the code-point count never sees null.
+     */
+    static boolean isUnusableRawSummary(String raw) {
+        return raw == null || raw.length() > MAX_THREAD_SUMMARY_RAW_LENGTH
+                || raw.codePointCount(0, raw.length()) > MAX_THREAD_SUMMARY_LENGTH;
     }
 
     /**
@@ -295,33 +303,56 @@ public final class AskQuestionSanitiser {
      * @return the normalised form; empty only when the text holds no letter or digit at all
      */
     public static String normalise(String sanitised) {
+        return joinWithoutFiller(spaceOutPunctuation(sanitised));
+    }
+
+    /**
+     * The first half of {@link #normalise}: lower-cased, apostrophes dropped, a star run turned into its rating
+     * word (see {@link #appendStarRun}) and every other character that is not a letter or digit a space.
+     */
+    static String spaceOutPunctuation(String sanitised) {
         StringBuilder spaced = new StringBuilder(sanitised.length());
         int[] cps = sanitised.toLowerCase(Locale.ROOT).codePoints().toArray();
         for (int i = 0; i < cps.length; i++) {
             int cp = cps[i];
-            if (cp == '\'' || cp == RIGHT_SINGLE_QUOTE) {
+            if (isApostrophe(cp)) {
                 continue;
             }
             if (isStar(cp)) {
-                // A run of stars carries the rating itself when no digit stands before it ("★★★★☆", "****"):
-                // it becomes one word, "4star", so two different glyph ratings never share a cache key. After a
-                // digit ("4*", "4★") the digit already says it, and the run is a plain break, as before.
-                int filled = 0;
-                int start = i;
-                while (i < cps.length && isStar(cps[i])) {
-                    filled += cps[i] == HOLLOW_STAR ? 0 : 1;
-                    i++;
-                }
-                i--;
-                boolean afterDigit = start > 0 && isDigit(cps[start - 1]);
-                spaced.append(afterDigit ? " " : " " + filled + "star ");
+                i = appendStarRun(cps, i, spaced);
                 continue;
             }
             spaced.appendCodePoint(Character.isLetter(cp) || isDigit(cp) ? cp : ' ');
         }
+        return spaced.toString();
+    }
+
+    /**
+     * Appends what the run of stars starting at {@code start} stands for, and returns the index of its last star.
+     * A run of stars carries the rating itself when no digit stands before it ("★★★★☆", "****"): it becomes one
+     * word, "4star", so two different glyph ratings never share a cache key. After a digit ("4*", "4★") the digit
+     * already says it, and the run is a plain break, as before.
+     */
+    static int appendStarRun(int[] cps, int start, StringBuilder spaced) {
+        int filled = 0;
+        int i = start;
+        while (i < cps.length && isStar(cps[i])) {
+            filled += cps[i] == HOLLOW_STAR ? 0 : 1;
+            i++;
+        }
+        boolean afterDigit = start > 0 && isDigit(cps[start - 1]);
+        spaced.append(afterDigit ? " " : " " + filled + "star ");
+        return i - 1;
+    }
+
+    /**
+     * The second half of {@link #normalise}: the words of the spaced text joined by single spaces with the
+     * {@linkplain #FILLER_WORDS filler words} dropped, or all of them when nothing but filler remains.
+     */
+    static String joinWithoutFiller(String spaced) {
         StringBuilder kept = new StringBuilder();
         StringBuilder everything = new StringBuilder();
-        for (String word : spaced.toString().split(" +")) {
+        for (String word : spaced.split(" +")) {
             if (word.isEmpty()) {
                 continue;
             }
@@ -331,6 +362,10 @@ public final class AskQuestionSanitiser {
             }
         }
         return kept.length() > 0 ? kept.toString() : everything.toString();
+    }
+
+    private static boolean isApostrophe(int cp) {
+        return cp == '\'' || cp == RIGHT_SINGLE_QUOTE;
     }
 
     private static void append(StringBuilder words, String word) {
@@ -357,6 +392,22 @@ public final class AskQuestionSanitiser {
         return Character.isLetter(cp) || isDigit(cp) || ALLOWED_PUNCTUATION.indexOf(cp) >= 0;
     }
 
+    /** Whether a code point is one the reader cannot see: control, format or an unpaired surrogate. */
+    static boolean isInvisible(int cp) {
+        int type = Character.getType(cp);
+        return type == Character.CONTROL || type == Character.FORMAT || type == Character.SURROGATE;
+    }
+
+    /** Whether the lenient pass silently drops this (non-space) code point. */
+    static boolean strippedByLenientPass(int cp, boolean strict) {
+        return !strict && isInvisible(cp);
+    }
+
+    /** Whether the strict pass refuses the whole question because of this (non-space) code point. */
+    static boolean refusedByStrictPass(int cp, boolean strict) {
+        return strict && (isInvisible(cp) || !allowed(cp));
+    }
+
     /** The one cleaning pass. {@code strict} refuses what the lenient pass strips or lets through. */
     private static Result clean(String raw, boolean strict) {
         if (raw == null) {
@@ -368,17 +419,14 @@ public final class AskQuestionSanitiser {
         for (int i = 0; i < raw.length(); ) {
             int cp = raw.codePointAt(i);
             i += Character.charCount(cp);
-            if (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) {
+            if (isSpace(cp)) {
                 pendingSpace = cleaned.length() > 0;
                 continue;
             }
-            int type = Character.getType(cp);
-            boolean invisible = type == Character.CONTROL || type == Character.FORMAT
-                    || type == Character.SURROGATE;
-            if (invisible && !strict) {
+            if (strippedByLenientPass(cp, strict)) {
                 continue;
             }
-            if (strict && (invisible || !allowed(cp))) {
+            if (refusedByStrictPass(cp, strict)) {
                 return new Result(null, "Questions can only use letters, numbers and ordinary "
                         + "punctuation (? ! ' , . - : / & * ★ and brackets).");
             }
