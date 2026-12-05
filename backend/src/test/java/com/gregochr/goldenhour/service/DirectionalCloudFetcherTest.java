@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -48,8 +48,11 @@ class DirectionalCloudFetcherTest {
     @Test
     @DisplayName("a null pressure-level answer is logged as an empty response and leaves every level null")
     void nullPressureAnswer_loggedAsEmpty() {
-        when(client.fetchCloudOnlyBatch(anyList())).thenReturn(List.of(cloud(), cloud(), cloud(), cloud(), cloud()));
-        when(client.fetchPressureLevelCloudBatch(anyList())).thenReturn(null);
+        List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, -1.5, 270);
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(points))))
+                .thenReturn(List.of(cloud(), cloud(), cloud(), cloud(), cloud()));
+        when(client.fetchPressureLevelCloudBatch(argThat(sameCoords(
+                List.of(points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX)))))).thenReturn(null);
 
         DirectionalCloudData result = fetcher.fetchDirectional(55.0, -1.5, 270, EVENT, TargetType.SUNSET, jobRun);
 
@@ -65,45 +68,58 @@ class DirectionalCloudFetcherTest {
     @Test
     @DisplayName("a cone with no readable slot gives no approach data, after its one call row")
     void coneWithoutSlots_returnsNull() {
-        when(client.fetchCloudOnlyBatch(anyList())).thenReturn(List.of(empty(), empty(), empty()));
+        List<double[]> cone = cone();
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(cone)))).thenReturn(List.of(empty(), empty(), empty()));
 
         CloudApproachData result = fetcher.fetchApproach(query(0.0), jobRun);
 
         assertThat(result).isNull();
+        ArgumentCaptor<HttpExchange> call = ArgumentCaptor.forClass(HttpExchange.class);
         verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
-                org.mockito.ArgumentMatchers.argThat(x -> "cloud-approach-batch(3)".equals(x.requestUrl())
-                        && x.statusCode() == 200), eq(CallOutcome.ok()));
+                call.capture(), eq(CallOutcome.ok()));
+        assertThat(call.getValue().requestUrl()).isEqualTo("cloud-approach-batch(3)");
+        assertThat(call.getValue().statusCode()).isEqualTo(200);
         verifyNoMoreInteractions(jobRunService);
     }
 
     @Test
     @DisplayName("a wind too weak to reach the minimum upwind distance asks for the cone points only")
     void weakWind_noUpwindPoint() {
-        when(client.fetchCloudOnlyBatch(anyList())).thenReturn(List.of(cloud(), cloud(), cloud()));
+        List<double[]> cone = cone();
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(cone)))).thenReturn(List.of(cloud(), cloud(), cloud()));
 
         CloudApproachData result = fetcher.fetchApproach(query(0.001), jobRun);
 
         assertThat(result).isNotNull();
         assertThat(result.upwindSample()).isNull();
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<double[]>> coords = ArgumentCaptor.forClass(List.class);
-        verify(client).fetchCloudOnlyBatch(coords.capture());
-        assertThat(coords.getValue()).hasSize(3);
+        verify(client).fetchCloudOnlyBatch(argThat(sameCoords(cone)));
     }
 
     @Test
     @DisplayName("an upwind point whose response never came back leaves the upwind sample null")
     void upwindResponseMissing_noSample() {
-        when(client.fetchCloudOnlyBatch(anyList())).thenReturn(List.of(cloud(), cloud(), cloud()));
+        List<double[]> expected = new ArrayList<>(cone());
+        double[] upwind = DirectionalSamplingGeometry.computeUpwindPoint(55.0, -1.5, 225, 5.0, NOW, EVENT);
+        assertThat(upwind).isNotNull();
+        expected.add(upwind);
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(expected)))).thenReturn(List.of(cloud(), cloud(), cloud()));
 
         CloudApproachData result = fetcher.fetchApproach(query(5.0), jobRun);
 
         assertThat(result).isNotNull();
         assertThat(result.upwindSample()).isNull();
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<double[]>> coords = ArgumentCaptor.forClass(List.class);
-        verify(client).fetchCloudOnlyBatch(coords.capture());
-        assertThat(coords.getValue()).hasSize(4);
+        verify(client).fetchCloudOnlyBatch(argThat(sameCoords(expected)));
+    }
+
+    private static List<double[]> cone() {
+        return DirectionalSamplingGeometry.computeSolarConePoints(55.0, -1.5, 270);
+    }
+
+    /** Matches a coordinate list by value: same length, each [lat, lon] pair equal. */
+    private static org.mockito.ArgumentMatcher<List<double[]>> sameCoords(List<double[]> expected) {
+        return actual -> actual != null && actual.size() == expected.size()
+                && java.util.stream.IntStream.range(0, expected.size())
+                        .allMatch(i -> java.util.Arrays.equals(expected.get(i), actual.get(i)));
     }
 
     private static DirectionalCloudFetcher.ApproachQuery query(double windSpeedMs) {
