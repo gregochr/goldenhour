@@ -427,3 +427,95 @@ describe('a later key with a plan after an earlier key without one', () => {
     expect(watchedWithoutPlan(args(['supermoon:2026-12-04']))).toHaveLength(1);
   });
 });
+
+describe('watched dates at the edges of their served data', () => {
+  const lanesOf = (over) => buildWatchedLanes({
+    dates: [{ key: 'king-tide:2026-12-03' }], entries: [tide()], windows: [], hotTopics: [], todayStr: '2026-12-02', ...over,
+  });
+  const onLight = (date, over = {}) => card(date, 'SUNRISE', { tide: { lightAlignment: 'HW' }, ...over });
+  const moon = {
+    id: 'supermoon:2026-12-04', type: 'supermoon', family: 'night-sky', title: 'Supermoon', startDate: '2026-12-04', endDate: '2026-12-05',
+  };
+  const moonLanes = (hotTopics, windows) => buildWatchedLanes({
+    dates: [{ key: 'supermoon:2026-12-04' }], entries: [moon], windows, hotTopics, todayStr: '2026-12-03',
+  });
+
+  it('reads a stored key only when the whole of it is a type and one date', () => {
+    expect(parseWatchKey('king-tide:x2026-12-03')).toBeNull();
+    expect(parseWatchKey('king-tide:2026-12-03T10:00')).toBeNull();
+  });
+
+  it('matches a supermoon watch on the days the entry covers even when the entry also holds a tide', () => {
+    const merged = {
+      id: 'supermoon:2026-12-01', type: 'supermoon', startDate: '2026-12-01', endDate: '2026-12-09',
+      coincidence: [{ type: 'king-tide' }], dayRanges: [{ date: '2026-12-05' }, { date: '2026-12-06' }],
+    };
+    expect(entryMatchesWatch('supermoon:2026-12-02', merged)).toBe(true);
+    expect(entryMatchesWatch('supermoon:2026-12-08', merged)).toBe(true);
+  });
+
+  it('keeps the first of two matching entries that start on the same day', () => {
+    const first = tide({ id: 'first', startDate: '2026-12-06', endDate: '2026-12-08' });
+    const second = tide({ id: 'second', startDate: '2026-12-06', endDate: '2026-12-09' });
+    expect(matchWatchToEntry('king-tide:2026-12-03', [first, second]).id).toBe('first');
+    expect(matchWatchToEntry('king-tide:2026-12-03', [second, first]).id).toBe('second');
+  });
+
+  it('ignores a window before the run starts', () => {
+    expect(lanesOf({ windows: [onLight('2026-12-02')] })).toEqual([]);
+    expect(lanesOf({ windows: [onLight('2026-12-02'), onLight('2026-12-04')] })[0].date).toBe('2026-12-04');
+  });
+
+  it('prefers a rated window on the light over an unrated one that comes first, even for a one-star window', () => {
+    const unrated = onLight('2026-12-03');
+    const oneStar = onLight('2026-12-04', { bestRating: 1 });
+    expect(lanesOf({ windows: [unrated, oneStar] })[0].date).toBe('2026-12-04');
+  });
+
+  it('keeps a watch whose last day is today, and drops it the day after', () => {
+    const windows = [onLight('2026-12-07')];
+    expect(lanesOf({ windows, todayStr: '2026-12-07' })).toHaveLength(1);
+    expect(lanesOf({ windows, todayStr: '2026-12-08' })).toEqual([]);
+  });
+
+  it('names the key that comes first when two keys of one entry both have a plan', () => {
+    const windows = [onLight('2026-12-04')];
+    const dates = [{ key: 'king-tide:2026-12-03' }, { key: 'spring-tide:2026-12-04' }];
+    expect(lanesOf({ windows, dates })).toHaveLength(1);
+    expect(lanesOf({ windows, dates })[0].key).toBe('king-tide:2026-12-03');
+    expect(lanesOf({ windows, dates: [...dates].reverse() })[0].key).toBe('spring-tide:2026-12-04');
+  });
+
+  it('opens only a topic of the watched entry\'s own kind', () => {
+    const windows = [card('2026-12-04', 'SUNSET'), card('2026-12-05', 'SUNSET')];
+    expect(moonLanes([{ type: 'METEOR', date: '2026-12-04', eventType: 'NIGHT' }], windows)).toEqual([]);
+    expect(moonLanes([{ type: 'SUPERMOON', date: '2026-12-05', eventType: 'NIGHT' }], windows)[0].window)
+      .toEqual({ date: '2026-12-05', eventType: 'SUNSET' });
+  });
+
+  it('opens the earliest of its topics, however the served list orders them', () => {
+    const windows = [card('2026-12-04', 'SUNSET'), card('2026-12-05', 'SUNSET')];
+    const topics = [
+      { type: 'SUPERMOON', date: '2026-12-05', eventType: 'NIGHT' },
+      { type: 'SUPERMOON', date: '2026-12-04', eventType: 'NIGHT' },
+    ];
+    expect(moonLanes(topics, windows)[0].date).toBe('2026-12-04');
+  });
+
+  it('ignores a topic dated before the run even when its night reaches into it', () => {
+    // A night topic on the 3rd also anchors the 4th's sunrise, which is inside the supermoon's days.
+    const windows = [card('2026-12-04', 'SUNRISE')];
+    expect(moonLanes([{ type: 'SUPERMOON', date: '2026-12-03', eventType: 'NIGHT' }], windows)).toEqual([]);
+  });
+
+  it('draws no lane while no windows have arrived, and names the entry as plan-less', () => {
+    const args = { dates: [{ key: 'king-tide:2026-12-03' }], entries: [tide()], windows: null, hotTopics: [], todayStr: '2026-12-02' };
+    expect(buildWatchedLanes(args)).toEqual([]);
+    expect(watchedWithoutPlan(args)).toHaveLength(1);
+  });
+
+  it('lists a watch dated today as still to come', () => {
+    const rows = unlistedWatches({ dates: [{ key: 'meteor:2026-12-14' }], entries: [], todayStr: '2026-12-14' });
+    expect(rows.map((r) => r.key)).toEqual(['meteor:2026-12-14']);
+  });
+});
