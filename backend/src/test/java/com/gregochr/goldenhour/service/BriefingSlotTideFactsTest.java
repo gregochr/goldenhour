@@ -393,29 +393,161 @@ class BriefingSlotTideFactsTest {
     }
 
     @Nested
-    @DisplayName("TideResult views")
-    class TideResultViewTests {
+    @DisplayName("nearestFacts window boundary")
+    class NearestWindowBoundaryTests {
 
-        private final TideResult full = new TideResult("HIGH", true, NINE_AM,
-                new BigDecimal("5.50"), true, false, LunarTideType.KING_TIDE, "NEW_MOON",
-                Boolean.TRUE, -36, "HW", Boolean.TRUE, "HW 08:24 · 36m before sunrise", 0.5,
-                "RISING", "3.1 m", "LOWER", "a phrase", 0.25);
-
-        @Test
-        @DisplayName("toContext relays the state, alignment, flags and lunar type, plus the override")
-        void toContext() {
-            assertThat(full.toContext(true)).isEqualTo(new BriefingVerdictEvaluator.TideContext(
-                    "HIGH", true, true, false, LunarTideType.KING_TIDE, true));
-            assertThat(full.toContext(false).tidesNotAligned()).isFalse();
+        private TideResult withNearestHighAt(int offsetMinutes) {
+            LocationEntity loc = coastal(Set.of(TideType.HIGH));
+            LocalDateTime high = NINE_AM.plusMinutes(offsetMinutes);
+            when(locationService.isCoastal(loc)).thenReturn(true);
+            when(tideFactDeriver.derive(10L, NINE_AM, Set.of(TideType.HIGH), 55.6, -1.7,
+                    TargetType.SUNRISE, null)).thenReturn(Optional.of(
+                    derivation(TideState.MID, false, high, null, false, false)));
+            when(tideFactDeriver.tightAlignmentWindowMinutes(55.6, -1.7, NINE_AM,
+                    TargetType.SUNRISE)).thenReturn(30L);
+            when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                    10L, NINE_AM.minusDays(2), NINE_AM.plusDays(2))).thenReturn(List.of());
+            return facts.calculate(loc, NINE_AM, TargetType.SUNRISE, null);
         }
 
         @Test
-        @DisplayName("toTideInfo relays every field in the TideInfo's own order")
-        void toTideInfo() {
-            assertThat(full.toTideInfo()).isEqualTo(new BriefingSlot.TideInfo("HIGH", true, NINE_AM,
-                    new BigDecimal("5.50"), true, false, LunarTideType.KING_TIDE, "NEW_MOON",
-                    Boolean.TRUE, -36, "HW", Boolean.TRUE, "HW 08:24 · 36m before sunrise", 0.5,
-                    "RISING", "3.1 m", "LOWER", "a phrase", 0.25));
+        @DisplayName("an extreme exactly at the tight window (+30 of 30) is on the light")
+        void exactlyAtTheWindowIsOnTheLight() {
+            TideResult r = withNearestHighAt(30);
+
+            assertThat(r.nearestSolarOffsetMinutes()).isEqualTo(30);
+            assertThat(r.tideOnTheLight()).isTrue();
+        }
+
+        @Test
+        @DisplayName("an extreme one minute past the window (+31 of 30) is not on the light")
+        void oneMinutePastTheWindowIsNot() {
+            TideResult r = withNearestHighAt(31);
+
+            assertThat(r.nearestSolarOffsetMinutes()).isEqualTo(31);
+            assertThat(r.tideOnTheLight()).isFalse();
+        }
+
+        @Test
+        @DisplayName("the window is read by magnitude: a tide 30 minutes before the light is on the light")
+        void negativeOffsetsUseMagnitude() {
+            assertThat(withNearestHighAt(-30).tideOnTheLight()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("calculate keeps aligned, P95 and spring flags apart")
+    class FlagIdentityTests {
+
+        private TideResult calc(boolean aligned, boolean p95, boolean spring) {
+            LocationEntity loc = coastal(Set.of(TideType.HIGH));
+            when(locationService.isCoastal(loc)).thenReturn(true);
+            when(tideFactDeriver.derive(10L, NINE_AM, Set.of(TideType.HIGH), 55.6, -1.7,
+                    TargetType.SUNRISE, null)).thenReturn(Optional.of(
+                    derivation(TideState.HIGH, aligned, null, null, p95, spring)));
+            when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                    10L, NINE_AM.minusDays(2), NINE_AM.plusDays(2))).thenReturn(List.of());
+            return facts.calculate(loc, NINE_AM, TargetType.SUNRISE, null);
+        }
+
+        @Test
+        @DisplayName("only tideAligned set (the gate is closed, so the height flags stay false)")
+        void onlyAligned() {
+            TideResult r = calc(true, false, false);
+
+            assertThat(r.tideAligned()).isTrue();
+            assertThat(r.heightAboveP95()).isFalse();
+            assertThat(r.heightAboveSpringThreshold()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a high at the light with only P95 set reports P95, not spring or aligned")
+        void onlyP95() {
+            LocationEntity loc = coastal(Set.of(TideType.HIGH));
+            when(locationService.isCoastal(loc)).thenReturn(true);
+            when(tideFactDeriver.derive(10L, NINE_AM, Set.of(TideType.HIGH), 55.6, -1.7,
+                    TargetType.SUNRISE, null)).thenReturn(Optional.of(
+                    derivation(TideState.HIGH, false, NINE_AM, null, true, false)));
+            when(tideFactDeriver.tightAlignmentWindowMinutes(55.6, -1.7, NINE_AM,
+                    TargetType.SUNRISE)).thenReturn(30L);
+            when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                    10L, NINE_AM.minusDays(2), NINE_AM.plusDays(2))).thenReturn(List.of());
+
+            TideResult r = facts.calculate(loc, NINE_AM, TargetType.SUNRISE, null);
+
+            assertThat(r.tideAligned()).isFalse();
+            assertThat(r.heightAboveP95()).isTrue();
+            assertThat(r.heightAboveSpringThreshold()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a high at the light with only spring set reports spring, not P95 or aligned")
+        void onlySpring() {
+            LocationEntity loc = coastal(Set.of(TideType.HIGH));
+            when(locationService.isCoastal(loc)).thenReturn(true);
+            when(tideFactDeriver.derive(10L, NINE_AM, Set.of(TideType.HIGH), 55.6, -1.7,
+                    TargetType.SUNRISE, null)).thenReturn(Optional.of(
+                    derivation(TideState.HIGH, false, NINE_AM, null, false, true)));
+            when(tideFactDeriver.tightAlignmentWindowMinutes(55.6, -1.7, NINE_AM,
+                    TargetType.SUNRISE)).thenReturn(30L);
+            when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                    10L, NINE_AM.minusDays(2), NINE_AM.plusDays(2))).thenReturn(List.of());
+
+            TideResult r = facts.calculate(loc, NINE_AM, TargetType.SUNRISE, null);
+
+            assertThat(r.tideAligned()).isFalse();
+            assertThat(r.heightAboveP95()).isFalse();
+            assertThat(r.heightAboveSpringThreshold()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("TideResult views")
+    class TideResultViewTests {
+
+        /** Builds a result in which exactly the named boolean is true, everything else distinct. */
+        private TideResult only(boolean aligned, boolean p95, boolean spring) {
+            return new TideResult("HIGH", aligned, NINE_AM, new BigDecimal("5.50"), p95, spring,
+                    LunarTideType.KING_TIDE, "NEW_MOON", Boolean.TRUE, -36, "HW",
+                    Boolean.FALSE, "HW 08:24 · 36m before sunrise", 0.5, "RISING", "3.1 m",
+                    "LOWER", "a phrase", 0.25);
+        }
+
+        @Test
+        @DisplayName("toContext keeps tideAligned, P95 and spring apart (each the only true one)")
+        void toContextKeepsBooleansApart() {
+            assertThat(only(true, false, false).toContext(false))
+                    .isEqualTo(new BriefingVerdictEvaluator.TideContext(
+                            "HIGH", true, false, false, LunarTideType.KING_TIDE, false));
+            assertThat(only(false, true, false).toContext(false))
+                    .isEqualTo(new BriefingVerdictEvaluator.TideContext(
+                            "HIGH", false, true, false, LunarTideType.KING_TIDE, false));
+            assertThat(only(false, false, true).toContext(false))
+                    .isEqualTo(new BriefingVerdictEvaluator.TideContext(
+                            "HIGH", false, false, true, LunarTideType.KING_TIDE, false));
+        }
+
+        @Test
+        @DisplayName("toContext's override argument lands in tidesNotAligned only")
+        void toContextOverride() {
+            assertThat(only(false, false, false).toContext(true))
+                    .isEqualTo(new BriefingVerdictEvaluator.TideContext(
+                            "HIGH", false, false, false, LunarTideType.KING_TIDE, true));
+        }
+
+        @Test
+        @DisplayName("toTideInfo keeps tideAligned, P95 and spring apart (each the only true one)")
+        void toTideInfoKeepsBooleansApart() {
+            assertThat(only(true, false, false).toTideInfo()).isEqualTo(tideInfo(true, false, false));
+            assertThat(only(false, true, false).toTideInfo()).isEqualTo(tideInfo(false, true, false));
+            assertThat(only(false, false, true).toTideInfo()).isEqualTo(tideInfo(false, false, true));
+        }
+
+        private BriefingSlot.TideInfo tideInfo(boolean aligned, boolean p95, boolean spring) {
+            return new BriefingSlot.TideInfo("HIGH", aligned, NINE_AM, new BigDecimal("5.50"), p95,
+                    spring, LunarTideType.KING_TIDE, "NEW_MOON", Boolean.TRUE, -36, "HW",
+                    Boolean.FALSE, "HW 08:24 · 36m before sunrise", 0.5, "RISING", "3.1 m",
+                    "LOWER", "a phrase", 0.25);
         }
 
         @Test

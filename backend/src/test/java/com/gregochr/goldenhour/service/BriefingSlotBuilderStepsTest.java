@@ -2,9 +2,13 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
+import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.entity.TideState;
+import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
+import com.gregochr.goldenhour.model.TideDerivation;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.service.BriefingSlotBuilder.HorizonLayers;
@@ -14,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -22,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -277,6 +283,121 @@ class BriefingSlotBuilderStepsTest {
 
             assertThat(slot.tide()).isEqualTo(BriefingSlot.TideInfo.NONE);
             verifyNoInteractions(tideFactDeriver);
+        }
+    }
+
+    @Nested
+    @DisplayName("the coastal tide override through buildSlot")
+    class CoastalOverrideTests {
+
+        private LocationEntity coastalLoc() {
+            return LocationEntity.builder()
+                    .id(8L).name("Bay").lat(55.6).lon(-1.7)
+                    .locationType(Set.of(LocationType.SEASCAPE))
+                    .tideType(Set.of(TideType.HIGH)).solarEventType(Set.of())
+                    .enabled(true).createdAt(LocalDateTime.of(2026, 1, 1, 0, 0)).build();
+        }
+
+        private TideDerivation derived(TideState state, boolean aligned) {
+            return new TideDerivation(state, null, null, null, null, aligned, false, null, null,
+                    LunarTideType.REGULAR_TIDE, "NEW_MOON", null, false, false, null, null, null);
+        }
+
+        private BriefingSlot build(Optional<TideDerivation> derivation,
+                OpenMeteoForecastResponse.Hourly hourly) {
+            LocationEntity loc = coastalLoc();
+            when(solarService.sunsetUtc(loc.getLat(), loc.getLon(), DAY)).thenReturn(SUNSET);
+            when(locationService.isCoastal(loc)).thenReturn(true);
+            when(tideFactDeriver.derive(8L, SUNSET, Set.of(TideType.HIGH), 55.6, -1.7,
+                    TargetType.SUNSET, null)).thenReturn(derivation);
+            return slotBuilder.buildSlot(
+                    new BriefingSlotBuilder.LocationWeather(loc, responseOf(hourly)), DAY,
+                    TargetType.SUNSET);
+        }
+
+        @Test
+        @DisplayName("GO weather with the tide not aligned is STANDDOWN and flags 'Tide not aligned'")
+        void notAlignedStandsDown() {
+            BriefingSlot slot = build(Optional.of(derived(TideState.LOW, false)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.STANDDOWN);
+            assertThat(slot.flags()).contains("Tide not aligned");
+        }
+
+        @Test
+        @DisplayName("GO weather with the tide aligned stays GO and raises no 'Tide not aligned' flag")
+        void alignedStaysGo() {
+            BriefingSlot slot = build(Optional.of(derived(TideState.HIGH, true)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.GO);
+            assertThat(slot.flags()).doesNotContain("Tide not aligned");
+        }
+
+        @Test
+        @DisplayName("no derivable tide leaves the weather verdict intact")
+        void noTideKeepsWeatherVerdict() {
+            BriefingSlot slot = build(Optional.empty(), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.GO);
+            assertThat(slot.flags()).doesNotContain("Tide not aligned");
+        }
+
+        @Test
+        @DisplayName("a weather STANDDOWN with the tide not aligned stays STANDDOWN without the tide flag")
+        void weatherStandDownDoesNotClaimTheTide() {
+            OpenMeteoForecastResponse.Hourly h = dayOfHours();
+            h.getVisibility().set(18, 3000.0);
+
+            BriefingSlot slot = build(Optional.of(derived(TideState.LOW, false)), h);
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.STANDDOWN);
+            assertThat(slot.flags()).doesNotContain("Tide not aligned");
+        }
+    }
+
+    @Nested
+    @DisplayName("buildWoodlandSlot field mapping")
+    class WoodlandMappingTests {
+
+        @Test
+        @DisplayName("every sampled value lands in its own weather field and in the right metric slot")
+        void distinctValuesLandInTheirOwnFields() {
+            WoodlandVerdictEvaluator woodland = Mockito.mock(WoodlandVerdictEvaluator.class);
+            BriefingSlotBuilder builder = new BriefingSlotBuilder(solarService, locationService,
+                    tideFactDeriver, new BriefingVerdictEvaluator(), woodland,
+                    tideExtremeRepository, eclipseSightAssembler);
+            LocationEntity wood = LocationEntity.builder()
+                    .id(9L).name("Wood").lat(54.7).lon(-1.5)
+                    .locationType(Set.of(LocationType.WOODLAND))
+                    .tideType(Set.of()).solarEventType(Set.of())
+                    .enabled(true).createdAt(LocalDateTime.of(2026, 1, 1, 0, 0)).build();
+            OpenMeteoForecastResponse.Hourly h = dayOfHours();
+            h.getCloudCoverLow().set(18, 11);
+            h.getCloudCoverMid().set(18, 22);
+            h.getCloudCoverHigh().set(18, 33);
+            h.getPrecipitation().set(18, 1.5);
+            h.getVisibility().set(18, 8000.0);
+            h.getRelativeHumidity2m().set(18, 64);
+            h.setTemperature2m(new ArrayList<>(java.util.Collections.nCopies(24, 7.5)));
+            h.setApparentTemperature(new ArrayList<>(java.util.Collections.nCopies(24, 3.5)));
+            h.setWeatherCode(new ArrayList<>(java.util.Collections.nCopies(24, 61)));
+            h.getWindSpeed10m().set(18, 4.25);
+            WoodlandVerdictEvaluator.WoodlandMetrics metrics =
+                    new WoodlandVerdictEvaluator.WoodlandMetrics(
+                            11, 22, 8000, new BigDecimal("1.50"), new BigDecimal("4.25"));
+            when(solarService.sunsetUtc(54.7, -1.5, DAY)).thenReturn(SUNSET);
+            when(woodland.determineVerdict(metrics)).thenReturn(Verdict.MARGINAL);
+            when(woodland.buildFlags(metrics)).thenReturn(List.of("woodland flag"));
+
+            BriefingSlot slot = builder.buildSlot(
+                    new BriefingSlotBuilder.LocationWeather(wood, responseOf(h)), DAY,
+                    TargetType.SUNSET);
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.MARGINAL);
+            assertThat(slot.flags()).containsExactly("woodland flag");
+            assertThat(slot.weather()).isEqualTo(new BriefingSlot.WeatherConditions(
+                    11, new BigDecimal("1.50"), 8000, 64, 7.5, 3.5, 61, new BigDecimal("4.25"),
+                    22, 33));
         }
     }
 }
