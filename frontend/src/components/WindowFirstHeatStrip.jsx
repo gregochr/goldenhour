@@ -10,12 +10,6 @@ import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { heatSpotKey } from '../utils/heatSpots.js';
-import {
-  badgeChannel,
-  BLANKED_REASON_WORDS,
-  formatRegionMean,
-  shortVerdictLabel,
-} from '../utils/windowFirstCards.js';
 import { beyondRegions, GLANCE_MINUTES } from '../utils/planningArea.js';
 import { scopeRegions, scopeSpots } from '../utils/planOrigin.js';
 import { topMovers } from '../utils/movement.js';
@@ -27,18 +21,11 @@ import StarFigure from './shared/StarFigure.jsx';
 import { buildFourDayTiles, buildGlanceLanes } from '../utils/fourDayTiles.js';
 import { buildTopicIndex, chipClock, windowTopics } from '../utils/windowFirstTopics.js';
 import { bestReachLine } from '../utils/bestReachLine.js';
-import { areaLabel } from '../utils/heatAreaLabel.js';
-import { stoodPhrase } from '../utils/mapStandDown.js';
-import TideWave from './map/TideWave.jsx';
-import SkySymbol from './shared/SkySymbol.jsx';
-import { SKY_LABEL, clearLineText, commonSky, showsClearLine, skyPhrase, clearLineSpoken } from '../utils/skyCondition.js';
+import { clearLineText, commonSky, showsClearLine } from '../utils/skyCondition.js';
 
-/** A sky word of at least this many characters ("High cloud", "Partly cloudy") is the one whose share the narrowest cards drop (index.css). */
-const LONG_SKY_WORD = 10;
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
-import { WarningCardMarker } from './WarningChip.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
-import { buildWarningLanes, warningName, warningsForCard } from '../utils/warnings.js';
+import { buildWarningLanes, warningsForCard } from '../utils/warnings.js';
 import { buildWatchedLanes, watchedWithoutPlan } from '../utils/watchedDates.js';
 import ProUpsellDoor, {
   BEST_BETS_UPSELL_BODY, BEST_BETS_UPSELL_HEADING, BEST_BETS_UPSELL_LABEL,
@@ -47,8 +34,15 @@ import { prefersReducedMotion } from '../utils/askCamera.js';
 import { picksNoteText } from '../utils/pickGeography.js';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import { SubRegionActionButton } from './subregions/SubRegionActions.jsx';
-import BookmarkMark from './shared/BookmarkMark.jsx';
 import Chevron from './shared/Chevron.jsx';
+import { heatCardView } from '../utils/heatCardView.js';
+import HeatCardTop from './heatstrip/HeatCardTop.jsx';
+import HeatThumbLabels from './heatstrip/HeatThumbLabels.jsx';
+import HeatVerdictRow from './heatstrip/HeatVerdictRow.jsx';
+import HeatSkyRow from './heatstrip/HeatSkyRow.jsx';
+import HeatBestRow from './heatstrip/HeatBestRow.jsx';
+import HeatTopicChips from './heatstrip/HeatTopicChips.jsx';
+import HeatPickLegend from './heatstrip/HeatPickLegend.jsx';
 
 // Re-exported so existing importers (MapView, the test suites) keep their import path.
 export { bestReachLine } from '../utils/bestReachLine.js';
@@ -110,47 +104,8 @@ export function thumbAspect(fitTo) {
   return clamp(aspect(fitTo), THUMB_ASPECT_MIN, THUMB_ASPECT_MAX);
 }
 
-/**
- * The tint class for a served verdict, or null for the two states that take none.
- *
- * <p>⚠️ <b>A lookup on the served enum, never a threshold.</b> The design derives its own class
- * from an average ({@code ≥3.7} → {@code vg}, {@code ≥2.8} → {@code vm}); plan §3 rule 1 and A1
- * reject that outright, because the window's verdict is already the top region's band and a client
- * threshold would be a second, quieter answer to a question the backend owns. This function must
- * stay a map — a comparison operator appearing in it is the defect.
- *
- * <p>AWAITING, UNRATED and an away window take no tint. None is a judgement about the sky: AWAITING
- * means the window has neither a rating nor a triage signal, UNRATED that the weather passed it but
- * no trustworthy rating has called it (unrated-verdict-plan.md U2), and away that nothing was
- * forecast at all; a coloured card would read as one of the three grades.
- *
- * @param {?string} verdict the served {@code DisplayVerdict}
- * @returns {?string} `vg`, `vm`, `vp`, or null
- */
-export function verdictTint(verdict) {
-  return VERDICT_TINT[verdict] ?? null;
-}
-
-/**
- * The tint table behind {@link verdictTint}. Exported so a test can assert that EVERY word in
- * {@code VERDICT_LABEL} has an entry here — the explicit-arm rule (unrated-verdict-plan.md U2): a
- * verdict with no entry reads as "no tint" by lookup miss, which is how a new value would silently
- * become AWAITING.
- *
- * <p>{@code UNRATED} and {@code AWAITING} are both {@code null} — deliberately two entries, not one
- * shared fall-through: "the weather did not rule it out, but no trustworthy rating has called it"
- * must not wear green (that is the defect U2 removes) or amber (a Maybe is a rating's call), and a
- * future divergence between the two neutral states is then one edit here.
- *
- * @see verdictTint
- */
-export const VERDICT_TINT = {
-  WORTH_IT: 'vg',
-  MAYBE: 'vm',
-  STAND_DOWN: 'vp',
-  UNRATED: null,
-  AWAITING: null,
-};
+// Re-exported so existing importers (the test suites) keep their import path; they live with the view model.
+export { VERDICT_TINT, verdictTint } from '../utils/heatCardView.js';
 
 /**
  * The Plan pane's matrix — the week as day columns, sunrise over sunset, and the plan itself.
@@ -873,11 +828,30 @@ export default function WindowFirstHeatStrip({
   if (cards.length === 0 || spots.length === 0) return null;
 
   /**
+   * The per-render values {@link heatCardView} reads — plain data and read-only lookups, no refs and no setters.
+   * Built once per render, after the early return, and shared by every card.
+   */
+  const cardCtx = {
+    unscored,
+    highlightKeys,
+    derived,
+    stoodInFrame,
+    shaped,
+    groundSets,
+    unratedSets,
+    cardWarnings,
+    isStarred: (locationId) => favourites.status === 'ready' && favourites.isPlaceStarred(locationId),
+  };
+
+  /**
    * One card, as a cell of the matrix.
    *
-   * <p>A local closure rather than a component: it reads the derived map, the unscored set, the
-   * canvas ref factory and the open set off this render, and hoisting it would mean threading every
-   * one of them through a prop list for an element with exactly one call site.
+   * <p>A local closure rather than a component: it reads the canvas ref factory, the label placement pass's results
+   * and the open handler off this render, and hoisting it would mean threading every one of them through a prop list
+   * for an element with exactly one call site. It is a thin orchestrator: {@link heatCardView} derives everything the
+   * card says (tint, Ask rank, not-scored words, the accessible name, the class list), the parts under
+   * `heatstrip/` draw the self-contained blocks, and what stays here is the cell's own element, its handlers and its
+   * canvas well.
    *
    * @param {object} card   the thumbnail descriptor
    * @param {number} column the grid column, 1-based
@@ -885,11 +859,11 @@ export default function WindowFirstHeatStrip({
    * @param {boolean} solo  whether this card's day holds only one window
    */
   const renderCard = (card, column, row, solo) => {
-    const notScored = unscored.has(card.key);
-    // Ask's pick lands here — only on a card that is a control: an away cell is a read-out and a
-    // highlight on it would promise a window nobody forecast.
-    const askRank = card.away ? null : (highlightKeys?.get(card.key) ?? null);
-    const facts = derived.get(card.key);
+    const view = heatCardView(card, cardCtx, solo);
+    const {
+      facts, askRank, notScored, regionMean, blankedWords, bestStood, bestStarred, stoodUnrated, warningsHere,
+      accessibleName, nameId, className,
+    } = view;
     // The thumbnail overlay's geometry for this card, and its placement once measured. `measured`
     // is false on the very first render after a paint — before the layout effect has had a chance
     // to run — which is exactly when the candidates below must render off-screen for measurement
@@ -897,112 +871,7 @@ export default function WindowFirstHeatStrip({
     const geoFrame = frames.get(card.key) ?? null;
     const placement = labelPlacements.get(card.key);
     const measured = Boolean(placement && placement.frame === geoFrame);
-    const tint = card.away ? null : verdictTint(card.verdict);
     const place = { '--c': column, '--r': row };
-    const poolTotal = (card.pool || []).length;
-    // Built once per card so the hidden sentence and the visible words cannot be assembled from
-    // different values. The comma-separated form is what a screen reader pauses on.
-    //
-    // "not scored" lands straight after the verdict because that is what it qualifies — "Poor" is a
-    // reading of the weather, and this says nothing rated it. When it fires, the best-reach clause
-    // is suppressed: a window with no rating anywhere has no rated spot in its pool either, so the
-    // two would be one fact said twice.
-    // The region mean behind the verdict word (plan-card-verdict-honesty-plan.md H1). Null — a
-    // triage-fallback verdict, an unrated window, an away cell — is SILENCE in both the face and the
-    // sentence: no mean standing behind a word is itself the disclosure that no rating does.
-    const regionMean = card.away ? null : formatRegionMean(card.verdictMean);
-    // H4 + unscored-reason-card-plan.md: a window nothing was scored in says WHY, in the mean's own slot (the mean
-    // is null there, never both). Away cards print no note. The reason is a served enum looked up in one table.
-    const blankedWords = card.away || regionMean ? null : (BLANKED_REASON_WORDS[card.blankedReason] ?? null);
-    const blankedNote = blankedWords != null;
-    // WCAG 2.5.3: the visible word must sit inside the accessible name. "unsettled" and "fog" already sit inside
-    // their served labels; "too far out" and "run failed" do not, so they are echoed after the label.
-    const blankedSpoken = blankedWords && !blankedWords.spoken.toLowerCase().includes(blankedWords.visible)
-      ? `${blankedWords.spoken}, ${blankedWords.visible}`
-      : blankedWords?.spoken;
-    // A stood-down window is not "not scored": it was looked at (the Map's wording).
-    const stoodHere = card.away ? [] : stoodInFrame(card.key);
-    const stoodUnrated = ((shaped ? groundSets?.get?.(card.key)?.unrated : unratedSets?.get?.(card.key))?.length
-      ?? 0) > 0;
-    const notScoredWords = stoodHere.length === 0 ? 'not scored'
-      : (stoodUnrated
-        ? 'some places stood down by the weather — none rated yet'
-        : 'stood down by the weather — no place rated');
-    // The VISIBLE Best row says what the sentence above says (big-seas F4; Map parity:
-    // "Stood down by the weather — no place rated for this event"). "none rated yet" / "not scored yet"
-    // read as a fault or "too far ahead" over a hatch that means the weather ruled the places out. Read off
-    // the values just computed, never a second predicate; a non-empty pool only — an empty pool keeps
-    // "nothing in reach". The shaped body gets the same words: its stood places are limited to the reader's
-    // own inside `stoodInFrame`, and its "some places stood down" test reads `ground.unrated`, so ground
-    // outside the picks never makes it say "stood down". `derived` stays stood-blind; this overrides at render.
-    const stoodWords = notScored && stoodHere.length > 0 && poolTotal > 0;
-    const bestStood = stoodWords && facts.best && facts.best.rating == null && !facts.best.beyond;
-    const bestStarred = favourites.status === 'ready' && facts.best?.locationId != null
-      && favourites.isPlaceStarred(facts.best.locationId);
-    const warningsHere = card.away ? [] : (cardWarnings.get(card.key) ?? []);
-    const cardWarningNames = warningsHere.map(warningName).filter(Boolean);
-    // A control card names its door first ("Open Saturday sunrise on the map", G2a: the card opens the Map), then the
-    // same words as before, so the visible time, verdict and pick words stay in the name (WCAG 2.5.3). An away cell
-    // is a read-out and keeps the plain label.
-    const bestSpoken = !(card.away || !facts.best || (shaped && notScored)
-      || (notScored && poolTotal > 0 && !facts.best.beyond));
-    const accessibleName = [card.away ? card.label : `Open ${card.label} on the map`, card.time,
-      // "Not scored" is display:none beside a reason note (index.css), so the note's label stands for it.
-      blankedNote && card.verdict === 'AWAITING' ? null : card.verdictLabel]
-      .concat(blankedNote ? [blankedSpoken] : [])
-      .concat(regionMean ? [`${regionMean} star average`] : [])
-      .filter(Boolean)
-      // Shaped, with places and none rated: the Best row's own words ("None of your sub-regions are rated for this
-      // sunset yet.") say it, so "not scored" is not said as well. A stood-down window keeps its own wording.
-      // With a reason note present its spoken form is said once above, so the bare "not scored" clause is dropped
-      // where it would repeat it; a stood-places clause describes the PLACES and is kept (both are true).
-      // The shaped Best row's own words ("None of your sub-regions are rated...") stay: they are on screen.
-      .concat(notScored && !(blankedNote && stoodHere.length === 0 && !(shaped && facts.best))
-        ? [shaped && facts.best && stoodHere.length === 0 ? facts.best.spoken : notScoredWords]
-        : [])
-      // Big-seas plan F4: the hatch is a picture, so its count is said too (same list the canvas gets).
-      .concat(card.away ? [] : stoodPhrase(stoodHere.length))
-      // ⚠️ Suppressed when the window carries no rating anywhere — the pool then has no rated spot
-      // either, so "not scored" and "best, not scored yet" would be one fact said twice in a
-      // sentence that has to stay scannable across six cards. NOT suppressed on an empty pool: the
-      // face still says "nothing in reach", and "nothing is scored" is a different claim from
-      // "nothing is reachable". ⚠️ Also suppressed whenever the POOL's own rated count is zero
-      // (independent of `notScored`, which answers for the whole window rather than this reach-gated
-      // pool): the spoken pool clause above says "none rated yet" for that state, and repeating "best,
-      // not scored yet" right after it is the same fact twice. ⚠️ EXCEPT in the H2 state
-      // (`facts.best.beyond`, plan-card-verdict-honesty-plan.md): there the Best row no longer says
-      // "not scored yet" at all — it names the region whose verdict the word is and that it is
-      // beyond the tier — so its clause is NEW information, not a repeat, and replaces the
-      // suppressed one.
-      .concat(
-        bestSpoken
-          ? [bestStarred ? `${facts.best.spoken}, bookmarked` : facts.best.spoken]
-          : [],
-      )
-      // The pick's own symbol is drawn only while the pick is shown as a place, and its word is said only when the
-      // Best clause itself is (the same condition), straight after it.
-      .concat(bestSpoken && facts.best.sky && !bestStood && !facts.best.muted && !facts.best.beyond
-        ? [`${skyPhrase(facts.best.sky)} at the best place`] : [])
-      // The sky row is an `aria-hidden` picture of a served word, so the sentence says it (sky-symbols-plan.md, SK2):
-      // the common sky with its share, spelt with "places" (the visible row drops the noun).
-      .concat(card.away || !facts.sky ? [] : [`${skyPhrase(facts.sky.sky)} at ${facts.sky.share}`])
-      // A clocked topic (lunar-eclipse-plan.md §2.6) states its own instant here too — the chip's
-      // divider is `aria-hidden`, so "Lunar eclipse at 05:13" is this sentence's only route to a
-      // screen reader, built from the SAME `chipClock` read the visible chip renders from.
-      .concat(card.away ? [] : facts.topics.map(({ badge }) => `${badge.label} at ${chipClock(badge)}`))
-      // Met Office warnings sit after the forecast's own claims and before the pick words: what is happening, named in
-      // full (the visible marker prints only the top level and a count).
-      .concat(cardWarningNames)
-      // The friendly line's words, lower-case and without the full stop, after the forecast's own clauses and the
-      // warnings (the visible line is unchanged).
-      .concat(card.away || !facts.clearLine ? [] : [clearLineSpoken(card.sunrise)])
-      .concat(card.pickKind === 'best' ? ['best bet'] : [])
-      .concat(card.pickKind === 'also' ? ['also good'] : [])
-      // Said last, after the forecast's own claims, so it reads as what it is: Ask's pick, not the
-      // forecast's. The rank circle that draws it is aria-hidden below.
-      .concat(askRank !== null ? [`Ask pick ${askRank}`] : [])
-      .join(', ');
-    const nameId = `wf-heat-name-${card.key.replace(/:/g, '-')}`;
     const body = (
       <>
         {/* ⚠️ EVERY visible string here is aria-hidden, and the accessible name comes from the
@@ -1029,22 +898,7 @@ export default function WindowFirstHeatStrip({
             else: a second copy here would be read twice and put two elements on one id. An AWAY card has
             no button, so it keeps the span here, as it always has. */}
         {card.away && <span id={nameId} className="sr-only">{accessibleName}</span>}
-        {/* The WORD, not an arrow — the design's own call, and it is right: a down arrow for
-            sunset reads as a falling forecast. The glyph it replaces was P2's. */}
-        <span className="wf-hc-top" aria-hidden="true">
-          <span data-testid="wf-heat-sun" className={`wf-hc-sun ${card.sunrise ? 'am' : 'pm'}`}>
-            {card.sunrise ? 'SUNRISE' : 'SUNSET'}
-          </span>
-          <WarningCardMarker warnings={warningsHere} />
-          {/* The pick's rank, in the top row beside the word (F5): the gold border alone is the open
-              card's own look, so this circle is what says "Ask's pick" rather than "the open one". IN the
-              row's flow and not hung over the card's edge like the pick legend: measured in a browser, a
-              circle overhanging the top-left corner sat on the sun word's own top edge (1px) and, one
-              px more, would have met the rail's label above the first column. */}
-          {askRank !== null && (
-            <span className="wf-hc-ask" data-testid="wf-heat-ask-rank">{askRank}</span>
-          )}
-        </span>
+        <HeatCardTop sunrise={card.sunrise} warnings={warningsHere} askRank={askRank} />
         {/* ⚠️ No canvas for an AWAY card, in either layout: it has no ratings to paint, and a canvas merely hidden
             would still be in the measuring pass (a hidden one measures 0). */}
         {!geoFailed && !card.away && (
@@ -1054,144 +908,37 @@ export default function WindowFirstHeatStrip({
               data-testid="wf-heat-canvas"
               ref={canvasRef(card.key)}
             />
-            {/* Decorative duplication of what the card already states accessibly — the deleted popup's own
-                `.wf-mlab` is the precedent (plan §2.2) — so the whole layer is `aria-hidden`. No
-                `!geoFailed` gate of its own: the check above already unmounts the whole well on
-                that path, and this is the SECOND, independent absence mechanism — `drawGeo`
-                returning null clears `geoFrame` for this card while the well stays mounted. */}
-            <span className="wf-tlab" aria-hidden="true" data-testid="wf-heat-labels">
-              {geoFrame?.home && (() => {
-                // Undefined while unmeasured (render off-screen to be measured); null once
-                // measured and dropped (render nothing); a box once measured and placed.
-                const box = measured ? placement.home : undefined;
-                if (measured && !box) return null;
-                return (
-                  <span
-                    ref={(node) => registerLabelNode(`${card.key}::home`, node)}
-                    className="wf-hm"
-                    data-testid="wf-heat-home"
-                    style={box
-                      ? { left: `${box.x}px`, top: `${box.y}px` }
-                      : { left: '-9999px', top: '0px', visibility: 'hidden' }}
-                  >
-                    <i className="wf-hm-mk" aria-hidden="true" />
-                    <b className="wf-hm-lb">HOME</b>
-                  </span>
-                );
-              })()}
-              {(geoFrame?.regions || []).map((region) => {
-                const box = measured ? placement.regions.get(region.name) : undefined;
-                if (measured && !box) return null;
-                return (
-                  <span
-                    key={region.name}
-                    ref={(node) => registerLabelNode(`${card.key}::region::${region.name}`, node)}
-                    className="wf-tlab-rg"
-                    data-testid="wf-heat-area"
-                    data-region={region.name}
-                    data-hot={region.name === geoFrame.hot ? 'true' : undefined}
-                    style={box
-                      ? { left: `${box.x}px`, top: `${box.y}px` }
-                      : { left: '-9999px', top: '0px', visibility: 'hidden' }}
-                  >
-                    {areaLabel(region.name, geoFrame.tiny)}
-                  </span>
-                );
-              })}
-            </span>
+            <HeatThumbLabels
+              cardKey={card.key}
+              geoFrame={geoFrame}
+              placement={placement}
+              measured={measured}
+              registerLabelNode={registerLabelNode}
+            />
           </span>
         )}
         <span data-testid="wf-heat-value-grid" className="wf-hc-pls" aria-hidden="true">
           <span data-testid="wf-heat-time" className="wf-hc-t">{card.time}</span>
-          {/* ⚠️ ONE LINE, for every verdict, and no hook on the row for it to be otherwise. The value
-              column is 83–89px at 320, 640 and a docked 1024 (measured), "Too few rated 3.6★" is
-              113.8px, so the UNRATED word prints its SHORT form here ("Too few 3.6★" = 74.2px) and
-              the row never wraps — a wrapped row would push this card's Spread and Best rows down
-              against its neighbours'. The grid is `aria-hidden`; the full word is in the card's
-              spoken sentence (`accessibleName` above) (unrated-verdict-plan.md U2, review F2). */}
-          <span className="wf-hc-pv">
-            <span
-              data-testid="wf-heat-verdict"
-              className="wf-hc-vd"
-              data-verdict={card.verdict || 'AWAY'}
-            >
-              {shortVerdictLabel(card.verdict, card.verdictLabel)}
-            </span>
-            {/* H1: the served region mean, a SIBLING of the verdict word (not nested in it, so the
-                word's text content stays exactly the word). One decimal always, so "3.5★" cannot be
-                mistaken for the integer best-spot "4★" chip. Absent when null — no dash. The grid is
-                `aria-hidden`; the same figure is voiced in the card's sentence above. */}
-            {regionMean && (
-              <span data-testid="wf-heat-mean" className="wf-hc-mean">{regionMean}★</span>
-            )}
-            {blankedNote && (
-              <span
-                data-testid="wf-heat-blanked"
-                className="wf-hc-mean wf-hc-note"
-                data-reason={card.blankedReason}
-                title={blankedWords.spoken}
-              >
-                {blankedWords.visible}
-              </span>
-            )}
-          </span>
-          {/* The sky row (sky-symbols-plan.md, SK2): the card's most common sky and its share, under the verdict. Always
-              drawn on a live card (empty and aria-hidden when no place has a sky) so neighbours keep one baseline, as
-              the topics row is. An away window has no pool, so no row. */}
-          {!card.away && anySky && (
-            <span
-              data-testid="wf-heat-sky"
-              className="wf-hc-sky"
-              data-long={facts.sky && SKY_LABEL[facts.sky.sky].length >= LONG_SKY_WORD ? 'true' : undefined}
-              aria-hidden="true"
-            >
-              {facts.sky && (
-                <>
-                  <SkySymbol sky={facts.sky.sky} size={16} />
-                  <span data-testid="wf-heat-sky-word" className="wf-hc-sky-word">{SKY_LABEL[facts.sky.sky]}</span>
-                  <span className="wf-hc-sky-sep">·</span>
-                  <span data-testid="wf-heat-sky-share" className="wf-hc-sky-share">{facts.sky.short}</span>
-                </>
-              )}
-            </span>
-          )}
+          <HeatVerdictRow
+            verdict={card.verdict}
+            verdictLabel={card.verdictLabel}
+            regionMean={regionMean}
+            blankedWords={blankedWords}
+            blankedReason={card.blankedReason}
+          />
+          {/* An away window has no pool, so no sky row. */}
+          {!card.away && anySky && <HeatSkyRow sky={facts.sky} />}
           {/* An away window draws none of the derived rows: there is no card behind it, so there is no pool, and a
               place line beside "Not forecast" would be a claim about a night nobody forecast. */}
           {!card.away && (
             <>
-              {/* The place line (strip-back-plan.md SB1): the best place this reader could drive to, or the nearest
-                  region when nothing is in reach. The star chip, the Spread row and the `N rated` counts left the
-                  card; the map the card opens carries them. A muted state ("nothing in reach") keeps its label word,
-                  so the words on screen are in the accessible name. */}
               {facts.best && (
-              <span className="wf-hc-pv2">
-                {facts.best.label && <span className="wf-hc-k">{facts.best.label}</span>}
-                <span
-                  data-testid="wf-heat-best"
-                  className={`wf-hc-best${facts.best.muted ? ' none' : ''}${facts.best.beyond ? ' beyond' : ''}`}
-                  title={facts.best.title ?? undefined}
-                >
-                  {/* The preference-axis glyph (tide-plan-card-plan.md §3 C2 task 1) — the pick is
-                      chosen on score, so a miss draws nothing here: no glyph, no recolour of the
-                      name. `.wf-hc-pls` is `aria-hidden`, so the claim reaches a screen reader only
-                      through `facts.best.spoken`'s own clause, never an `sr-only` span in this
-                      subtree (§1 #2). */}
-                  {facts.best.tideAligned && (
-                    <TideWave
-                      className="wf-hc-best-tw"
-                      testId="wf-heat-best-tide"
-                      state={facts.best.tideState}
-                    />
-                  )}
-                  {facts.best.sky && !bestStood && !facts.best.muted && !facts.best.beyond && (
-                    <SkySymbol sky={facts.best.sky} size={14} className="wf-hc-best-sky" />
-                  )}
-                  {bestStarred && !bestStood && <span aria-hidden="true" className="wf-fav-mark" data-testid="wf-heat-best-fav"><BookmarkMark /></span>}
-                  {bestStood
-                    ? (stoodUnrated ? 'some places stood down' : 'stood down by the weather')
-                    : facts.best.value}
-                </span>
-              </span>
+                <HeatBestRow
+                  best={facts.best}
+                  bestStood={bestStood}
+                  bestStarred={bestStarred}
+                  stoodUnrated={stoodUnrated}
+                />
               )}
               {/* The one friendly line (sky-symbols-plan.md, SK2): a rated Poor card whose places are clear and dry.
                   Directly under the Best row, ahead of the reserved topics row (whose empty height would otherwise open a gap above it). */}
@@ -1200,67 +947,13 @@ export default function WindowFirstHeatStrip({
                   {clearLineText(card.sunrise)}
                 </span>
               )}
-              {/* Reserved even when empty, so a topic-free card's rows land on the same baselines
-                  as its neighbours' — the design's own reason. */}
-              <span data-testid="wf-heat-topics" className="wf-hc-tps">
-                {facts.topics.map(({ badge }) => {
-                  // The clocked chip (lunar-eclipse-plan.md §2.6) — a badge whose own clock is a
-                  // DIFFERENT instant from the window's (both eclipse types) prints it after a
-                  // divider in the tide chip's emphasised shape. `facts.topics` holds only these.
-                  //
-                  // ⚠️ The clock is a SEPARATE, non-shrinking flex item from the label, never a
-                  // second text node inside the same ellipsis-clipped span. `.wf-hc-tw`'s base
-                  // rule clips the WHOLE element's content as one run — at the supported ~137px
-                  // card width a label such as "Deep partial eclipse" already fills the chip, so
-                  // the trailing time was clipped along with it (found by review of #915 — the
-                  // clock rendered in tests, which stub layout, but never at the actual card
-                  // width). `.wf-hc-clocked-label` ellipsizes on its own, shrinkable; the clock
-                  // is reserved (`flex: none`) so it is never the thing that gives way.
-                  const clock = chipClock(badge);
-                  return (
-                    <span
-                      key={`${badge.type}:${badge.label}`}
-                      data-testid="wf-heat-topic"
-                      data-channel={badgeChannel(badge.type)}
-                      className="wf-hc-tw wf-hc-clocked"
-                      title={badge.detail ? `${badge.label} — ${badge.detail}` : badge.label}
-                    >
-                      <span data-testid="wf-heat-topic-label" className="wf-hc-clocked-label">
-                        {badge.label}
-                      </span>
-                      <em data-testid="wf-heat-topic-clock" className="wf-hc-clocked-time">
-                        {clock}
-                      </em>
-                    </span>
-                  );
-                })}
-              </span>
+              <HeatTopicChips topics={facts.topics} />
             </>
           )}
         </span>
-        {/* The pick rides the card's own border, like a legend on a fieldset, so it stops
-            competing with the verdict word for the same column and every card keeps its verdict
-            in the same place. `background: inherit` is what cuts the border line behind it — see
-            the stylesheet, where that pairing is load-bearing. */}
-        {card.pickKind && (
-          <span
-            data-testid="wf-heat-legend"
-            data-pick={card.pickKind}
-            className="wf-hc-lg"
-            aria-hidden="true"
-          >
-            {card.pickKind === 'best' ? 'Best bet' : 'Also good'}
-          </span>
-        )}
+        {card.pickKind && <HeatPickLegend pickKind={card.pickKind} />}
       </>
     );
-    const className = [
-      'wf-hc',
-      tint,
-      solo ? 'solo' : null,
-      card.pickKind === 'best' ? 'best' : null,
-      card.pickKind === 'also' ? 'also' : null,
-    ].filter(Boolean).join(' ');
     // An away window has no row to open — see the class comment. It keeps its cell and its sun
     // time and simply is not a control.
     return card.away ? (
