@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -70,6 +71,7 @@ class ImoCalendarRefreshStepsTest {
     private MeteorPeakCalendar peakCalendar;
     private AdminAlertService alerts;
     private PlatformTransactionManager txManager;
+    private TransactionStatus txStatus;
 
     @BeforeEach
     void setUp() {
@@ -79,9 +81,10 @@ class ImoCalendarRefreshStepsTest {
         peakCalendar = mock(MeteorPeakCalendar.class);
         alerts = mock(AdminAlertService.class);
         txManager = mock(PlatformTransactionManager.class);
+        txStatus = mock(TransactionStatus.class);
         when(txManager.getTransaction(argThat((TransactionDefinition d) -> d != null
                 && d.getPropagationBehavior() == TransactionDefinition.PROPAGATION_REQUIRED)))
-                .thenReturn(mock(TransactionStatus.class));
+                .thenReturn(txStatus);
         when(txManager.getTransaction(argThat((TransactionDefinition d) -> d != null
                 && d.getPropagationBehavior() == TransactionDefinition.PROPAGATION_REQUIRES_NEW)))
                 .thenReturn(mock(TransactionStatus.class));
@@ -186,7 +189,7 @@ class ImoCalendarRefreshStepsTest {
     @Test
     @DisplayName("a shower with no stored row is inserted with the parsed night, ZHR, URL, hash and run time")
     void newShowerIsInsertedWithExactFields() {
-        byte[] bytes = pdf(MAJOR_ROWS);
+        byte[] bytes = ImoCalendarFixtures.bytes("/imo/steps-calendar.pdf");
         when(client.fetch(2026)).thenReturn(found(URL_2026, bytes));
         when(client.fetch(2027)).thenReturn(notFound(URL_2027));
         List<MeteorShowerPeakEntity> stored = storedMatching(bytes, OLD_SHA);
@@ -202,7 +205,32 @@ class ImoCalendarRefreshStepsTest {
         assertThat(inserted.getZhr()).isEqualTo(100);
         assertThat(inserted.getSourceUrl()).isEqualTo(URL_2026);
         assertThat(inserted.getFetchedAt()).isEqualTo(NOW);
-        assertThat(inserted.getSourceSha256()).hasSize(64).isNotEqualTo(OLD_SHA);
+        assertThat(inserted.getSourceSha256())
+                .isEqualTo("7e699c60dec31596b18633c4c7d772312e9951e778a25409eb7e46f990af72a5");
+    }
+
+    @Test
+    @DisplayName("the upsert and the STORED log row run inside the transaction, and the reload only after commit")
+    void storedPathOrdersTransactionWritesAndReload() {
+        byte[] bytes = pdf(MAJOR_ROWS);
+        when(client.fetch(2026)).thenReturn(found(URL_2026, bytes));
+        when(client.fetch(2027)).thenReturn(notFound(URL_2027));
+        List<MeteorShowerPeakEntity> stored = storedMatching(bytes, OLD_SHA);
+        MeteorShowerPeakEntity leo = byCode(stored, "LEO");
+        leo.setMaxUtc(Instant.parse("2026-11-17T23:45:00Z"));
+        when(peaks.findAll()).thenReturn(stored);
+
+        run();
+
+        InOrder order = Mockito.inOrder(txManager, peaks, fetchLog, peakCalendar);
+        order.verify(txManager).getTransaction(argThat((TransactionDefinition d) -> d != null
+                && d.getPropagationBehavior() == TransactionDefinition.PROPAGATION_REQUIRED));
+        order.verify(peaks).findAll();
+        order.verify(peaks).save(leo);
+        order.verify(fetchLog).save(argThat((ImoCalendarFetchEntity r) ->
+                r.getOutcome() == ImoCalendarFetchOutcome.STORED && r.getCalendarYear() == 2026));
+        order.verify(txManager).commit(txStatus);
+        order.verify(peakCalendar).reload();
     }
 
     @Test
