@@ -63,4 +63,26 @@ final class OpenMeteoFailures {
         }
         return false;
     }
+
+    /** HTTP status of the response a failure carries directly (not through its causes), else {@code null}. */
+    static Integer responseStatus(Exception e) {
+        if (e instanceof RestClientResponseException rex) {
+            return rex.getStatusCode().value();
+        }
+        return null;
+    }
+
+    /** The failure's message, or its class's simple name when it has none. */
+    static String describe(Exception e) {
+        return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+    }
+
+    /** HTTP status of a failed call: the response status the failure carries, else 429 when {@code message} says so. */
+    static Integer callStatusCode(Exception e, String message) {
+        Integer status = responseStatus(e);
+        if (status == null && message.contains("429")) {
+            return HTTP_TOO_MANY_REQUESTS;
+        }
+        return status;
+    }
 }

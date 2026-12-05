@@ -293,12 +293,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/OpenMeteoService.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 2,
-    "ParameterNumber": 3
+    "ParameterNumber": 2
   },
   "com/gregochr/goldenhour/service/OutcomeRatingService.java": {
     "CyclomaticComplexity": 1,
