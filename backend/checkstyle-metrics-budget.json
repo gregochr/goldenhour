@@ -35,11 +35,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/controller/ForecastController.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
+    "ClassFanOutComplexity": 1
   },
   "com/gregochr/goldenhour/controller/GlobalExceptionHandler.java": {
     "ClassFanOutComplexity": 1
@@ -50,10 +46,6 @@
   },
   "com/gregochr/goldenhour/controller/StatusController.java": {
     "ClassFanOutComplexity": 1
-  },
-  "com/gregochr/goldenhour/controller/UserController.java": {
-    "CyclomaticComplexity": 2,
-    "NPathComplexity": 2
   },
   "com/gregochr/goldenhour/controller/UserSettingsController.java": {
     "ClassFanOutComplexity": 1
