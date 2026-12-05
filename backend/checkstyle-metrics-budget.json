@@ -448,10 +448,6 @@
   "com/gregochr/goldenhour/service/ask/tools/PlaceMatching.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/ask/tools/PlaceSpellings.java": {
-    "CyclomaticComplexity": 2,
-    "NPathComplexity": 2
-  },
   "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1
