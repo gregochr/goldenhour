@@ -118,22 +118,38 @@ export function currentSubRegionId(subRegions, locationId) {
   return current ? String(current.id) : '';
 }
 
-/** A stored location's region id as the form holds it (text), or '' when it has none. */
+/**
+ * A stored location's region id as the form holds it (text), or '' when it has none.
+ *
+ * @internal Exported for tests; callers use buildEditValues.
+ */
 export function regionIdText(loc) {
   return loc.region?.id ? String(loc.region.id) : '';
 }
 
-/** A stored location's other names as the form's alias text; '' while they are not loaded or it has none. */
+/**
+ * A stored location's other names as the form's alias text; '' while they are not loaded or it has none.
+ *
+ * @internal Exported for tests; callers use buildEditValues.
+ */
 export function aliasesText(aliasesByLocation, locationId) {
   return formatAliases(aliasesByLocation?.[locationId]);
 }
 
-/** A stored location's elevation as the form's text, or '' when it has none. */
+/**
+ * A stored location's elevation as the form's text, or '' when it has none.
+ *
+ * @internal Exported for tests; callers use buildEditValues.
+ */
 export function elevationText(loc) {
   return loc.elevationMetres != null ? String(loc.elevationMetres) : '';
 }
 
-/** The valley-floor form fields (text, point and server baseline) for a stored location; blank when it has no floor. */
+/**
+ * The valley-floor form fields (text, point and server baseline) for a stored location; blank when it has no floor.
+ *
+ * @internal Exported for tests; callers use buildEditValues.
+ */
 export function storedFloorFields(loc) {
   const hasStoredFloor = loc.valleyFloorMetres != null && loc.valleyFloorLat != null && loc.valleyFloorLng != null;
   return {
@@ -146,7 +162,11 @@ export function storedFloorFields(loc) {
   };
 }
 
-/** The tide-point form fields (text and server baseline) for a stored location; blank when it has none. */
+/**
+ * The tide-point form fields (text and server baseline) for a stored location; blank when it has none.
+ *
+ * @internal Exported for tests; callers use buildEditValues.
+ */
 export function storedTideFields(loc) {
   const hasStoredTidePoint = loc.tideLat != null && loc.tideLng != null;
   return {
@@ -273,17 +293,29 @@ export function tidePointPayload(values) {
   return { fields: { tideLat: lat, tideLng: lng } };
 }
 
-/** A form value as trimmed text: null and undefined read as ''. */
+/**
+ * A form value as trimmed text: null and undefined read as ''.
+ *
+ * @internal Exported for tests; callers use tidePointPayload.
+ */
 export function trimmedText(value) {
   return String(value ?? '').trim();
 }
 
-/** True when a tide point's latitude or longitude is not a finite number inside its range. */
+/**
+ * True when a tide point's latitude or longitude is not a finite number inside its range.
+ *
+ * @internal Exported for tests; callers use tidePointPayload.
+ */
 export function tidePointOutOfRange(lat, lng) {
   return !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180;
 }
 
-/** True when the tide point is the one the server already holds. */
+/**
+ * True when the tide point is the one the server already holds.
+ *
+ * @internal Exported for tests; callers use tidePointPayload.
+ */
 export function tidePointUnchanged(baseline, lat, lng) {
   return Boolean(baseline) && lat === baseline.lat && lng === baseline.lng;
 }
@@ -303,12 +335,20 @@ export function heightPayload(values) {
   return { fields: { ...elevation.fields, ...floor.fields } };
 }
 
-/** True when a whole-metre height is NaN or outside the range the server accepts. */
+/**
+ * True when a whole-metre height is NaN or outside the range the server accepts.
+ *
+ * @internal Exported for tests; callers use heightPayload.
+ */
 export function heightOutOfRange(metres) {
   return Number.isNaN(metres) || metres < MIN_HEIGHT_M || metres > MAX_HEIGHT_M;
 }
 
-/** The elevation half of {@link heightPayload}: an error with its field, or the field when it changed. */
+/**
+ * The elevation half of {@link heightPayload}: an error with its field, or the field when it changed.
+ *
+ * @internal Exported for tests; callers use heightPayload.
+ */
 export function elevationPart(values) {
   const elevation = parseMetres(values.elevation);
   if (elevation === null) {
@@ -322,7 +362,11 @@ export function elevationPart(values) {
   return { fields: elevation !== values.elevationBaseline ? { elevationMetres: elevation } : {} };
 }
 
-/** The valley-floor half of {@link heightPayload}: a clear, an error with its field, or the changed floor fields. */
+/**
+ * The valley-floor half of {@link heightPayload}: a clear, an error with its field, or the changed floor fields.
+ *
+ * @internal Exported for tests; callers use heightPayload.
+ */
 export function valleyFloorPart(values) {
   const baseline = values.floorBaseline;
   if (values.floorCleared) return { fields: baseline ? { clearValleyFloor: true } : {} };
@@ -339,7 +383,11 @@ export function valleyFloorPart(values) {
   return { fields: {} };
 }
 
-/** True when the form's floor (height and point) is the one the server already holds. */
+/**
+ * True when the form's floor (height and point) is the one the server already holds.
+ *
+ * @internal Exported for tests; callers use heightPayload.
+ */
 export function valleyFloorUnchanged(baseline, metres, values) {
   return Boolean(baseline) && metres === baseline.metres
     && values.floorLat === baseline.lat && values.floorLng === baseline.lng;
@@ -376,7 +424,11 @@ export function planEditSave(values) {
   return { payload: editPayload(values, coastal, [heights.fields, tidePoint.fields, drivePoint.fields]) };
 }
 
-/** The first coordinate error of a lat/lon text pair (latitude checked first), or null when both are valid. */
+/**
+ * The first coordinate error of a lat/lon text pair (latitude checked first), or null when both are valid.
+ *
+ * @internal Exported for tests; callers use planEditSave / planAdd.
+ */
 export function coordinateError(latText, lonText) {
   const lat = parseFloat(latText);
   const lon = parseFloat(lonText);
@@ -385,12 +437,20 @@ export function coordinateError(latText, lonText) {
   return null;
 }
 
-/** True when a selected tide set is absent or empty. */
+/**
+ * True when a selected tide set is absent or empty.
+ *
+ * @internal Exported for tests; callers use planEditSave / planAdd.
+ */
 export function noTideTypes(tideTypes) {
   return !tideTypes || tideTypes.length === 0;
 }
 
-/** The sub-region key of an edit payload: present only when a different sub-region was picked. */
+/**
+ * The sub-region key of an edit payload: present only when a different sub-region was picked.
+ *
+ * @internal Exported for tests; callers use planEditSave.
+ */
 export function subRegionChange(values) {
   return values.subRegionId && values.subRegionId !== values.subRegionBaseline
     ? { subRegionId: Number(values.subRegionId) }
@@ -404,6 +464,8 @@ export function subRegionChange(values) {
  * @param {boolean} coastal whether the location is a seascape
  * @param {Array<object>} changedFields the height, tide-point and drive-point fields, in that order
  * @returns {object} the body
+ *
+ * @internal Exported for tests; callers use planEditSave.
  */
 export function editPayload(values, coastal, [heightFields, tideFields, driveFields]) {
   return {
@@ -507,7 +569,11 @@ export function planAdd(form) {
   };
 }
 
-/** The add-body fields shared by a looked-up place and manual coordinates. */
+/**
+ * The add-body fields shared by a looked-up place and manual coordinates.
+ *
+ * @internal Exported for tests; callers use planAdd.
+ */
 export function addCommonFields(form, coastal) {
   return {
     solarEventTypes: form.solarEventTypes,
@@ -522,7 +588,11 @@ export function addCommonFields(form, coastal) {
   };
 }
 
-/** The five enrichment fields of an add body; each null when the lookup found nothing (or there was no lookup). */
+/**
+ * The five enrichment fields of an add body; each null when the lookup found nothing (or there was no lookup).
+ *
+ * @internal Exported for tests; callers use planAdd.
+ */
 export function enrichmentFields(enrichment) {
   return {
     bortleClass: enrichment?.bortleClass ?? null,
@@ -533,7 +603,11 @@ export function enrichmentFields(enrichment) {
   };
 }
 
-/** The manual-coordinates branch of {@link planAdd}: its own name and coordinate checks, then a body with no enrichment. */
+/**
+ * The manual-coordinates branch of {@link planAdd}: its own name and coordinate checks, then a body with no enrichment.
+ *
+ * @internal Exported for tests; callers use planAdd.
+ */
 export function planManualAdd(form, common) {
   const name = form.manualName.trim();
   if (!name) return { error: 'Name is required.', field: 'name' };
