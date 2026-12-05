@@ -254,3 +254,96 @@ describe('text built from served values', () => {
     expect(cardMarker([W('x', { level: '' })])).toBeNull();
   });
 });
+
+describe('warningsForCard: which places and instants count', () => {
+  it('reads the card\'s place ids as numbers, so a string id still matches', () => {
+    expect(warningsForCard(served([W('a')]), card('2026-08-14:SUNSET', { placeIds: ['7'] })).map((w) => w.warningId))
+      .toEqual(['a']);
+  });
+
+  it('ignores a card place with no id, even where a warning names place 0', () => {
+    expect(warningsForCard(served([W('a', { locationIds: [0] })]), card('2026-08-14:SUNSET', { placeIds: [null] })))
+      .toEqual([]);
+  });
+
+  it('matches a warning covering several places when only one of them is the card\'s', () => {
+    expect(warningsForCard(served([W('a', { locationIds: [7, 99] })]), card('2026-08-14:SUNSET')).map((w) => w.warningId))
+      .toEqual(['a']);
+  });
+
+  it('counts the instant a warning starts and the instant it ends as inside it', () => {
+    const w = W('a', { validFrom: '2026-08-14T19:00:00Z', validTo: '2026-08-14T21:00:00Z' });
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T19:00:00' }))).toHaveLength(1);
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T21:00:00' }))).toHaveLength(1);
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T21:00:01' }))).toEqual([]);
+    expect(warningsForCard(served([w]), card('2026-08-14:SUNSET', { eventIso: '2026-08-14T18:59:59' }))).toEqual([]);
+  });
+
+  it('matches by place alone when the card names no warnings', () => {
+    const { warningIds, ...bare } = card('2026-08-14:SUNSET');
+    expect(warningIds).toEqual([]);
+    expect(warningsForCard(served([W('a')]), bare).map((w) => w.warningId)).toEqual(['a']);
+  });
+});
+
+describe('buildWarningLanes: rows and order', () => {
+  const day = (date, am, pm) => ({ date, am, pm });
+  const days = ['14', '15', '16', '17', '18'].map((d) => day(
+    `2026-08-${d}`, card(`2026-08-${d}:SUNRISE`), card(`2026-08-${d}:SUNSET`),
+  ));
+  const lanesFor = (byWarning) => buildWarningLanes(days, (c) => Object.values(byWarning)
+    .filter(({ cards }) => cards.includes(c.key)).map(({ w }) => w));
+
+  it('keeps the first card of a day for a warning that applies to both its windows', () => {
+    const w = W('a');
+    const [lane] = lanesFor({ a: { w, cards: ['2026-08-15:SUNRISE', '2026-08-15:SUNSET'] } });
+    expect(lane.firstCardKey).toBe('2026-08-15:SUNRISE');
+  });
+
+  it('lets warnings that never share a column sit in the same row', () => {
+    const lanes = lanesFor({
+      a: { w: W('a'), cards: ['2026-08-14:SUNSET', '2026-08-15:SUNRISE'] },
+      b: { w: W('b'), cards: ['2026-08-17:SUNRISE'] },
+    });
+    expect(lanes.map((l) => [l.warning.warningId, l.row])).toEqual([['a', 1], ['b', 1]]);
+  });
+
+  it('puts a less severe warning below the more severe one it shares a column with, and lists lanes by row then column', () => {
+    const lanes = lanesFor({
+      red: { w: W('red', { level: 'RED' }), cards: ['2026-08-16:SUNRISE', '2026-08-17:SUNRISE'] },
+      amber: { w: W('amber', { level: 'AMBER' }), cards: ['2026-08-17:SUNSET', '2026-08-18:SUNRISE'] },
+      yellow: { w: W('yellow', { level: 'YELLOW' }), cards: ['2026-08-14:SUNRISE'] },
+    });
+    expect(lanes.map((l) => [l.warning.warningId, l.row, l.startCol, l.endCol])).toEqual([
+      ['yellow', 1, 1, 1],
+      ['red', 1, 3, 4],
+      ['amber', 2, 4, 5],
+    ]);
+  });
+
+  it('lists lanes of one row left to right even when the more severe warning is further right', () => {
+    const lanes = lanesFor({
+      red: { w: W('red', { level: 'RED' }), cards: ['2026-08-18:SUNRISE'] },
+      yellow: { w: W('yellow', { level: 'YELLOW' }), cards: ['2026-08-14:SUNRISE'] },
+      amber: { w: W('amber', { level: 'AMBER' }), cards: ['2026-08-16:SUNRISE'] },
+    });
+    expect(lanes.map((l) => [l.warning.warningId, l.row, l.startCol])).toEqual([
+      ['yellow', 1, 1],
+      ['amber', 1, 3],
+      ['red', 1, 5],
+    ]);
+  });
+});
+
+describe('cardMarker and validityShort at their edges', () => {
+  it('leaves a warning with no printable level out of the full phrase', () => {
+    const marker = cardMarker([warning(), warning({ warningId: 'w-x', level: '' })]);
+    expect(marker.name).toBe('Yellow warning of wind');
+    expect(marker.count).toBe('+1');
+  });
+
+  it('prints no validity for an instant that is not served text', () => {
+    expect(validityShort({ validFrom: new Date('2026-08-14T03:00:00Z'), validTo: new Date('2026-08-14T13:00:00Z') }))
+      .toBeNull();
+  });
+});

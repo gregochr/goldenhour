@@ -371,3 +371,92 @@ describe('whereSpoken (the spoken text of the row under a warning)', () => {
     expect(whereSpoken(W({ regions: undefined }))).toBe('');
   });
 });
+
+describe('the warning lens at the edges of its served data', () => {
+  const at = (iso) => new Date(iso);
+
+  it('finds no region for a missing warning, or for a region that carries no id when none was asked for', () => {
+    expect(lensRegion(null, 10)).toBeNull();
+    expect(lensRegion({ regions: [{ id: null, name: 'Unkeyed' }] }, null)).toBeNull();
+  });
+
+  it('puts nothing inside a warning that names no places, even for a roster place with no id', () => {
+    expect(lensCoverage({ warning: {}, locations: [{ name: 'No id' }] }).ids.size).toBe(0);
+    expect(lensCoverage({ warning: W(), locations: null }).names.size).toBe(0);
+  });
+
+  it('does not offer a warning whose start or end is unreadable', () => {
+    const now = at(`${DATE}T08:00:00Z`);
+    expect(warningOverlapsHorizon(W({ validFrom: 'garbage' }), DATE, now)).toBe(false);
+    expect(warningOverlapsHorizon(W({ validTo: 'garbage' }), DATE, now)).toBe(false);
+  });
+
+  it('still offers a warning at the very instant it ends, and not a moment later', () => {
+    const w = W({ validTo: `${DATE}T12:00:00Z` });
+    expect(warningOverlapsHorizon(w, DATE, at(`${DATE}T12:00:00Z`))).toBe(true);
+    expect(warningOverlapsHorizon(w, DATE, at(`${DATE}T12:00:01Z`))).toBe(false);
+  });
+
+  it('opens today, at sunset, for a missing warning', () => {
+    expect(warningDoorWindow(null, DATE)).toEqual({ date: DATE, eventType: 'SUNSET' });
+  });
+
+  it('counts no places and a bare sentence for a missing warning', () => {
+    const out = lensStripModel({ warning: null, applies: true });
+    expect(out.count).toBe(0);
+    expect(out.text).toBe('0 places inside');
+    expect(out.announcement).toBe('Showing 0 places inside the warning');
+  });
+});
+
+describe('entryWindow: which window the lens opens on', () => {
+  const event = (date, eventType) => ({
+    id: `${date}-${eventType}`, kind: 'solar', past: false, date, eventType,
+  });
+  const rows = [event(DATE, 'SUNRISE'), event(DATE, 'SUNSET'), event(NEXT, 'SUNRISE'), event(NEXT, 'SUNSET')];
+  const place = (id) => ({
+    id,
+    forecastsByDate: new Map([DATE, NEXT].map((d) => [d, {
+      sunrise: { solarEventTime: `${d}T06:30:00` },
+      sunset: { solarEventTime: `${d}T17:12:00` },
+    }])),
+  });
+  const args = (w, activeIndex) => ({
+    served: response([w]), warningId: w.warningId, rows, activeIndex, locations: [place(1), place(2)],
+  });
+
+  it('keeps the first window when that is the one on screen and the warning applies to it', () => {
+    const out = entryWindow(args(W(), 0));
+    expect(out.action).toBe('keep');
+    expect(out.row).toBe(rows[0]);
+  });
+
+  it('skips the windows the warning does not apply to when it steps', () => {
+    const w = W({ validFrom: `${NEXT}T00:00:00Z`, validTo: `${NEXT}T23:00:00Z` });
+    const out = entryWindow(args(w, -1));
+    expect(out.action).toBe('step');
+    expect(out.row).toBe(rows[2]);
+  });
+});
+
+describe('the region lines at their edges', () => {
+  const region = (over = {}) => ({ id: 10, name: 'North East', placeCount: 2, totalPlaces: 5, ...over });
+
+  it('lists a region\'s warnings most severe first, whatever order they were served in', () => {
+    const yellow = W({ warningId: 'y', level: 'YELLOW', regions: [region()] });
+    const red = W({ warningId: 'r', level: 'RED', regions: [region()] });
+    const lines = regionWarningLines([yellow, red]).get('North East');
+    expect(lines.map((l) => l.warningId)).toEqual(['r', 'y']);
+  });
+
+  it('keeps a served total that equals the covered count, and drops one that is smaller', () => {
+    const equal = regionWarningLines([W({ regions: [region({ placeCount: 5, totalPlaces: 5 })] })]).get('North East');
+    expect(equal[0].total).toBe(5);
+    const smaller = regionWarningLines([W({ regions: [region({ placeCount: 5, totalPlaces: 4 })] })]).get('North East');
+    expect(smaller[0].total).toBeNull();
+  });
+
+  it('draws nothing for a warning list that is not a list', () => {
+    expect(regionWarningLines(null).size).toBe(0);
+  });
+});
