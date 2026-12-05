@@ -181,23 +181,31 @@ class PlaceSpellingsStepsTest {
     }
 
     @Test
-    @DisplayName("reach goes on past an out-of-scope region and finds the in-scope one after it")
+    @DisplayName("reach goes on past an out-of-scope region, stops at the in-scope one and reads no region after it")
     void reachOutOfScopeRegionThenInScopeRegion() {
-        PlaceSpellings spellings = spellings(scopeSeeing("Coast"),
-                List.of(window(region("Dales", slot(2L, "Whitby")), region("Coast", slot(3L, "Whitby")))),
-                Map.of(), List.of());
+        AskScope scope = scopeSeeing("Coast", "Lakes");
+        PlaceSpellings spellings = spellings(scope,
+                List.of(window(region("Dales", slot(2L, "Whitby")), region("Coast", slot(3L, "Whitby")),
+                        region("Lakes", slot(4L, "Whitby")))), Map.of(), List.of());
 
         assertThat(spellings.reach(WHITBY, List.of())).isEqualTo(Reach.IN_SCOPE);
+        verify(scope).contains("Dales");
+        verify(scope).contains("Coast");
+        verify(scope, never()).contains("Lakes");
     }
 
     @Test
-    @DisplayName("reach goes on past an out-of-scope window and finds the in-scope one after it")
+    @DisplayName("reach goes on past an out-of-scope window, stops at the in-scope one and reads no window after it")
     void reachOutOfScopeWindowThenInScopeWindow() {
-        PlaceSpellings spellings = spellings(scopeSeeing("Coast"),
+        AskScope scope = scopeSeeing("Coast", "Peaks");
+        PlaceSpellings spellings = spellings(scope,
                 List.of(window(region("Dales", slot(2L, "Whitby"))),
-                        window(region("Coast", slot(3L, "Whitby")))), Map.of(), List.of());
+                        window(region("Coast", slot(3L, "Whitby"))),
+                        window(region("Peaks", slot(4L, "Whitby")))), Map.of(), List.of());
 
         assertThat(spellings.reach(WHITBY, List.of())).isEqualTo(Reach.IN_SCOPE);
+        verify(scope).contains("Coast");
+        verify(scope, never()).contains("Peaks");
     }
 
     @Test
