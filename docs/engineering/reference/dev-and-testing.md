@@ -706,8 +706,8 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
 
   The floor lives in the `plan` job's matrix (`"break"` per shard, asserted numeric), reaches Stryker as `STRYKER_BREAK` on the run step, and `stryker.config.mjs` reads it (a whole number 0-100, otherwise it throws; unset, as in every local run, it is `null`, so there is no floor). Ratchet rule: raise a floor, never lower one without the owner's say-so.
 
-- **Locally:** `cd frontend && npm run test:mutation` (add `-- --mutate 'src/utils/heatField.js'` to
-  narrow it). The dry run alone is about 18 minutes (15.4k tests, one worker, because the runner forces
+- **Locally:** `cd frontend && npm run test:mutation` (add `-- --mutate 'src/utils/heatField*.js'` to
+  narrow it; `heatField.js` itself is now only the re-exporting barrel, the code is in `heatFieldKernel/Masks/Contours/Draw.js`). The dry run alone is about 18 minutes (15.4k tests, one worker, because the runner forces
   `maxWorkers: 1`); a full run is 18,902 mutants at roughly 18 per minute (measured 2026-11-06 on a loaded laptop, four
   runners), about 17 hours, so **always narrow it**. An interrupted run (Ctrl-C) saves a partial
   incremental file and restores the originals; it may leave `stryker-setup-*.js` files behind (git-ignored). ⚠️ Interrupt only the main `stryker`
