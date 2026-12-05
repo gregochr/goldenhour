@@ -31,8 +31,9 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -41,8 +42,8 @@ import static org.mockito.Mockito.when;
 /**
  * Pins the order and the exact arguments of the calls {@link OpenMeteoService} makes on its client, its job-run
  * recorder and the sinks it is handed. A refactor of the fetch methods into steps must leave every one of these
- * sequences untouched; each test names the sequence it holds. Stubs that must match a freshly computed
- * {@code double[]} list use {@code anyList()}; every verification captures and asserts the exact values.
+ * sequences untouched; each test names the sequence it holds. Callback arguments are matched with
+ * {@code notNull()} and the captured callback is then exercised; coordinate lists are matched by value.
  */
 class OpenMeteoServiceStepOrderTest {
 
@@ -222,9 +223,9 @@ class OpenMeteoServiceStepOrderTest {
         airQualities.add(firstAir);
         airQualities.add(null);
         when(client.fetchForecastBriefingBatch(eq(coords),
-                org.mockito.ArgumentMatchers.<Consumer<PrefetchCall>>any())).thenReturn(forecasts);
+                notNull())).thenReturn(forecasts);
         when(client.fetchAirQualityBatchResilient(eq(coords),
-                org.mockito.ArgumentMatchers.<Consumer<PrefetchCall>>any())).thenReturn(airQualities);
+                notNull())).thenReturn(airQualities);
         Consumer<PrefetchCall> sink = mock(Consumer.class);
 
         Map<String, WeatherExtractionResult> cache = service.prefetchWeatherBatchResilient(coords, sink);
@@ -265,7 +266,7 @@ class OpenMeteoServiceStepOrderTest {
         RestClientResponseException failure = new RestClientResponseException(
                 "open breaker", 503, "Service Unavailable", null, null, null);
         when(client.fetchForecastBriefingBatch(eq(coords),
-                org.mockito.ArgumentMatchers.<Consumer<PrefetchCall>>any())).thenThrow(failure);
+                notNull())).thenThrow(failure);
         List<PrefetchCall> calls = new ArrayList<>();
 
         assertThat(service.prefetchWeatherBatchResilient(coords, calls::add)).isEmpty();
@@ -277,6 +278,10 @@ class OpenMeteoServiceStepOrderTest {
         assertThat(calls).hasSize(1);
         assertCallLevelRow(calls.get(0), ServiceName.OPEN_METEO_FORECAST, "batch-prefetch forecast", 2,
                 503, "open breaker");
+        PrefetchCall chunk = chunkCall();
+        forecastSink.getValue().accept(chunk);
+        assertThat(calls).hasSize(2);
+        assertThat(calls.get(1)).isSameAs(chunk);
     }
 
     @Test
@@ -287,9 +292,9 @@ class OpenMeteoServiceStepOrderTest {
         OpenMeteoForecastResponse first = fullForecast();
         OpenMeteoForecastResponse second = fullForecast();
         when(client.fetchForecastBriefingBatch(eq(coords),
-                org.mockito.ArgumentMatchers.<Consumer<PrefetchCall>>any())).thenReturn(List.of(first, second));
+                notNull())).thenReturn(List.of(first, second));
         when(client.fetchAirQualityBatchResilient(eq(coords),
-                org.mockito.ArgumentMatchers.<Consumer<PrefetchCall>>any()))
+                notNull()))
                 .thenThrow(new IllegalStateException("limit 429 reached"));
         List<PrefetchCall> calls = new ArrayList<>();
 
@@ -308,6 +313,11 @@ class OpenMeteoServiceStepOrderTest {
         assertThat(calls).hasSize(1);
         assertCallLevelRow(calls.get(0), ServiceName.OPEN_METEO_AIR_QUALITY, "batch-prefetch air-quality", 2,
                 429, "limit 429 reached");
+        assertThat(airSink.getValue()).isSameAs(forecastSink.getValue());
+        PrefetchCall chunk = chunkCall();
+        airSink.getValue().accept(chunk);
+        assertThat(calls).hasSize(2);
+        assertThat(calls.get(1)).isSameAs(chunk);
     }
 
     // ---------------------------------------------------------------- the cloud pre-fetch
@@ -439,10 +449,11 @@ class OpenMeteoServiceStepOrderTest {
     @Test
     @DisplayName("fetchDirectionalCloudData: cloud batch, its row, the far pressure call, its row")
     void fetchDirectionalCloudData_successSequence() {
-        List<double[]> points = DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, -1.5, 270);
-        when(client.fetchCloudOnlyBatch(anyList()))
+        List<double[]> points = directionalPoints();
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(points))))
                 .thenReturn(List.of(cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly()));
-        when(client.fetchPressureLevelCloudBatch(anyList())).thenReturn(List.of(pressureLevels()));
+        when(client.fetchPressureLevelCloudBatch(argThat(sameCoords(farPoint()))))
+                .thenReturn(List.of(pressureLevels()));
 
         DirectionalCloudData result = service.fetchDirectionalCloudData(55.0, -1.5, 270, EVENT,
                 TargetType.SUNSET, jobRun);
@@ -478,20 +489,20 @@ class OpenMeteoServiceStepOrderTest {
     @Test
     @DisplayName("fetchDirectionalCloudData: an empty pressure answer is logged failed after the cloud row")
     void fetchDirectionalCloudData_emptyPressureAnswer() {
-        when(client.fetchCloudOnlyBatch(anyList()))
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints()))))
                 .thenReturn(List.of(cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly()));
-        when(client.fetchPressureLevelCloudBatch(anyList())).thenReturn(List.of());
+        when(client.fetchPressureLevelCloudBatch(argThat(sameCoords(farPoint())))).thenReturn(List.of());
 
         DirectionalCloudData result = service.fetchDirectionalCloudData(55.0, -1.5, 270, EVENT,
                 TargetType.SUNSET, jobRun);
 
         assertThat(result.farSolarCloud850hPa()).isNull();
         InOrder order = inOrder(client, jobRunService);
-        order.verify(client).fetchCloudOnlyBatch(anyList());
+        order.verify(client).fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints())));
         ArgumentCaptor<HttpExchange> cloudCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 cloudCall.capture(), eq(CallOutcome.ok()));
-        order.verify(client).fetchPressureLevelCloudBatch(anyList());
+        order.verify(client).fetchPressureLevelCloudBatch(argThat(sameCoords(farPoint())));
         ArgumentCaptor<HttpExchange> levelCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 levelCall.capture(), eq(CallOutcome.failed("empty pressure-level response")));
@@ -503,20 +514,20 @@ class OpenMeteoServiceStepOrderTest {
     @Test
     @DisplayName("fetchDirectionalCloudData: a null pressure cell is logged as no data")
     void fetchDirectionalCloudData_nullPressureCell() {
-        when(client.fetchCloudOnlyBatch(anyList()))
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints()))))
                 .thenReturn(List.of(cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly()));
         List<OpenMeteoForecastResponse> nullCell = new ArrayList<>();
         nullCell.add(null);
-        when(client.fetchPressureLevelCloudBatch(anyList())).thenReturn(nullCell);
+        when(client.fetchPressureLevelCloudBatch(argThat(sameCoords(farPoint())))).thenReturn(nullCell);
 
         service.fetchDirectionalCloudData(55.0, -1.5, 270, EVENT, TargetType.SUNSET, jobRun);
 
         InOrder order = inOrder(client, jobRunService);
-        order.verify(client).fetchCloudOnlyBatch(anyList());
+        order.verify(client).fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints())));
         ArgumentCaptor<HttpExchange> cloudCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 cloudCall.capture(), eq(CallOutcome.ok()));
-        order.verify(client).fetchPressureLevelCloudBatch(anyList());
+        order.verify(client).fetchPressureLevelCloudBatch(argThat(sameCoords(farPoint())));
         ArgumentCaptor<HttpExchange> levelCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 levelCall.capture(), eq(CallOutcome.failed("no pressure-level data")));
@@ -528,9 +539,9 @@ class OpenMeteoServiceStepOrderTest {
     @Test
     @DisplayName("fetchDirectionalCloudData: a pressure failure is logged with its status and message")
     void fetchDirectionalCloudData_pressureFailure() {
-        when(client.fetchCloudOnlyBatch(anyList()))
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints()))))
                 .thenReturn(List.of(cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly(), cloudOnly()));
-        when(client.fetchPressureLevelCloudBatch(anyList()))
+        when(client.fetchPressureLevelCloudBatch(argThat(sameCoords(farPoint()))))
                 .thenThrow(new RestClientResponseException("levels down", 502, "Bad Gateway", null, null, null));
 
         DirectionalCloudData result = service.fetchDirectionalCloudData(55.0, -1.5, 270, EVENT,
@@ -539,11 +550,11 @@ class OpenMeteoServiceStepOrderTest {
         assertThat(result).isNotNull();
         assertThat(result.farSolarCloud850hPa()).isNull();
         InOrder order = inOrder(client, jobRunService);
-        order.verify(client).fetchCloudOnlyBatch(anyList());
+        order.verify(client).fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints())));
         ArgumentCaptor<HttpExchange> cloudCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 cloudCall.capture(), eq(CallOutcome.ok()));
-        order.verify(client).fetchPressureLevelCloudBatch(anyList());
+        order.verify(client).fetchPressureLevelCloudBatch(argThat(sameCoords(farPoint())));
         ArgumentCaptor<HttpExchange> levelCall = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 levelCall.capture(), eq(CallOutcome.failed("levels down")));
@@ -555,14 +566,14 @@ class OpenMeteoServiceStepOrderTest {
     @Test
     @DisplayName("fetchDirectionalCloudData: a cloud failure logs one failed row with the status and returns null")
     void fetchDirectionalCloudData_cloudFailureSequence() {
-        when(client.fetchCloudOnlyBatch(anyList()))
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints()))))
                 .thenThrow(new RestClientResponseException("cloud down", 429, "Too Many", null, null, null));
 
         assertThat(service.fetchDirectionalCloudData(55.0, -1.5, 270, EVENT, TargetType.SUNSET, jobRun))
                 .isNull();
 
         InOrder order = inOrder(client, jobRunService);
-        order.verify(client).fetchCloudOnlyBatch(anyList());
+        order.verify(client).fetchCloudOnlyBatch(argThat(sameCoords(directionalPoints())));
         ArgumentCaptor<HttpExchange> call = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 call.capture(), eq(CallOutcome.failed("cloud down")));
@@ -583,7 +594,9 @@ class OpenMeteoServiceStepOrderTest {
         for (int i = 0; i <= cone.size(); i++) {
             responses.add(cloudOnly());
         }
-        when(client.fetchCloudOnlyBatch(anyList())).thenReturn(responses);
+        List<double[]> expectedCoords = new ArrayList<>(cone);
+        expectedCoords.add(upwind);
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(expectedCoords)))).thenReturn(responses);
 
         CloudApproachData result = service.fetchCloudApproachData(55.0, -1.5, 270, EVENT, now,
                 TargetType.SUNSET, 225, 5.0, jobRun);
@@ -609,14 +622,15 @@ class OpenMeteoServiceStepOrderTest {
     @Test
     @DisplayName("fetchCloudApproachData: a failure logs the bare label at zero duration with the status")
     void fetchCloudApproachData_failureSequence() {
-        when(client.fetchCloudOnlyBatch(anyList()))
+        List<double[]> coneOnly = DirectionalSamplingGeometry.computeSolarConePoints(55.0, -1.5, 270);
+        when(client.fetchCloudOnlyBatch(argThat(sameCoords(coneOnly))))
                 .thenThrow(new RestClientResponseException("approach down", 504, "Timeout", null, null, null));
 
         assertThat(service.fetchCloudApproachData(55.0, -1.5, 270, EVENT, EVENT, TargetType.SUNSET, 225, 5.0,
                 jobRun)).isNull();
 
         InOrder order = inOrder(client, jobRunService);
-        order.verify(client).fetchCloudOnlyBatch(anyList());
+        order.verify(client).fetchCloudOnlyBatch(argThat(sameCoords(coneOnly)));
         ArgumentCaptor<HttpExchange> call = ArgumentCaptor.forClass(HttpExchange.class);
         order.verify(jobRunService).logApiCall(eq(JOB_RUN_ID), eq(ServiceName.OPEN_METEO_FORECAST),
                 call.capture(), eq(CallOutcome.failed("approach down")));
@@ -626,6 +640,21 @@ class OpenMeteoServiceStepOrderTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private static List<double[]> directionalPoints() {
+        return DirectionalSamplingGeometry.computeDirectionalCloudPoints(55.0, -1.5, 270);
+    }
+
+    private static List<double[]> farPoint() {
+        return List.of(directionalPoints().get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX));
+    }
+
+    /** Matches a coordinate list by value: same length, each [lat, lon] pair equal. */
+    private static org.mockito.ArgumentMatcher<List<double[]>> sameCoords(List<double[]> expected) {
+        return actual -> actual != null && actual.size() == expected.size()
+                && java.util.stream.IntStream.range(0, expected.size())
+                        .allMatch(i -> java.util.Arrays.equals(expected.get(i), actual.get(i)));
+    }
 
     private static void assertExchange(HttpExchange exchange, String url, Integer status) {
         assertThat(exchange.requestMethod()).isEqualTo("GET");
