@@ -1,3 +1,0 @@
-### Engineering — Size and complexity lint rules with a suppressions ratchet
-
-The frontend lint now enforces size and complexity limits (`complexity` 15, `max-lines` 500, `max-lines-per-function` 80, `max-statements` 40, `max-depth` 4, `max-params` 5). Existing violations are a recorded baseline in `frontend/eslint-suppressions.json` that can only shrink: a new violation fails lint, and CI fails a pull request whose baseline total rises. A guard test rejects inline disables of these rules, and a pinned jscpd check (`npm run dup`) holds duplicated code under a ceiling that is lowered, never raised. No behaviour change.

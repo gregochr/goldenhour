@@ -1,3 +1,0 @@
-### Testing — Stryker shards 6 and 7: surviving mutants killed
-
-Tests only, no source change. New fresh-load suites exercise the module-level tables (`mapTopics`, `mapTideFit`, `mapScopedTime`, `mapStandDown`, `mapThinSample`, `mapPeek`, `userAdmin`, `tideAdmin`, `travelDays`, `skyEval`, `skyCondition`, `startRunOptions`, `standDown`, `planSearch`), and existing suites gain the edge cases they missed (`mapRoute` date validation and the bare page address, `planSearch` fuzzy matching, area rows and favourite holes, `planOrigin` zone parsing, `skyEval` session paging, null spots in `skyCondition` and `planningArea`). Shard 6 moves from 94.39 to about 96.5 against its floor of 96, shard 7 from 93.41 to about 96.1 against 96.
