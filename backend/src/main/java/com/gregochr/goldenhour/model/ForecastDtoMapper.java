@@ -1,24 +1,21 @@
 package com.gregochr.goldenhour.model;
 
-import com.gregochr.goldenhour.entity.CloudApproachDetails;
-import com.gregochr.goldenhour.entity.DirectionalCloudDetails;
 import com.gregochr.goldenhour.entity.ForecastEvaluationEntity;
-import com.gregochr.goldenhour.entity.ForecastScoreEntity;
-import com.gregochr.goldenhour.entity.InversionDetails;
-import com.gregochr.goldenhour.entity.StormSurgeDetails;
-import com.gregochr.goldenhour.entity.TideDetails;
 import com.gregochr.goldenhour.entity.TriageDetails;
-import com.gregochr.goldenhour.entity.ForecastType;
 import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.LunarTideType;
-import com.gregochr.goldenhour.entity.MarineWaveEntity;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.ForecastBluebellLookup.BluebellInfo;
+import com.gregochr.goldenhour.model.ForecastEvaluationDtoAssembler.LightWindows;
+import com.gregochr.goldenhour.model.ForecastWaveLookup.DateRange;
+import com.gregochr.goldenhour.model.ForecastWaveLookup.WaveInfo;
 import com.gregochr.goldenhour.repository.ForecastScoreRepository;
 import com.gregochr.goldenhour.repository.MarineWaveRepository;
 import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.service.LunarPhaseService;
 import com.gregochr.goldenhour.service.SolarService;
+import static com.gregochr.goldenhour.model.ForecastEvaluationDtoAssembler.proOnly;
+
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -29,6 +26,7 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Maps {@link ForecastEvaluationEntity} to {@link ForecastEvaluationDto} with role-based
@@ -45,9 +43,8 @@ public class ForecastDtoMapper {
 
     private final LunarPhaseService lunarPhaseService;
     private final SolarService solarService;
-    private final SeasonalWindow bluebellSeason;
-    private final ForecastScoreRepository forecastScoreRepository;
-    private final MarineWaveRepository marineWaveRepository;
+    private final ForecastBluebellLookup bluebells;
+    private final ForecastWaveLookup waves;
     private final EvaluationViewService evaluationViewService;
 
     /**
@@ -68,54 +65,9 @@ public class ForecastDtoMapper {
             MarineWaveRepository marineWaveRepository, EvaluationViewService evaluationViewService) {
         this.lunarPhaseService = lunarPhaseService;
         this.solarService = solarService;
-        this.bluebellSeason = bluebellSeason;
-        this.forecastScoreRepository = forecastScoreRepository;
-        this.marineWaveRepository = marineWaveRepository;
+        this.bluebells = new ForecastBluebellLookup(bluebellSeason, forecastScoreRepository);
+        this.waves = new ForecastWaveLookup(marineWaveRepository);
         this.evaluationViewService = evaluationViewService;
-    }
-
-    /**
-     * The coastal sea-state (significant wave height + WMO band) for a forecast row, or empty.
-     *
-     * @param waveHeightMetres significant wave height Hs in metres, or null
-     * @param seaState         the WMO band label, or null
-     */
-    private record WaveInfo(Double waveHeightMetres, String seaState) {
-        static final WaveInfo NONE = new WaveInfo(null, null);
-    }
-
-    /**
-     * Resolves the coastal sea-state for a location/date/event from the shared {@code marine_wave}
-     * carrier. Returns {@link WaveInfo#NONE} for inland locations (no tide preference), non-solar
-     * events, or when no wave sample was persisted for that key. Mirrors the per-row bluebell lookup.
-     *
-     * @param location the forecast location (coastal check via tide preference)
-     * @param date     the target date
-     * @param type     the target event type
-     * @return the sea-state info, or {@link WaveInfo#NONE}
-     */
-    /**
-     * True when a location/date/event could carry a coastal sea-state: a non-HOURLY solar event at a
-     * location with a tide preference. Shared by the per-row {@link #resolveWave} and the bulk map
-     * lookup so both apply the same coastal gate — a location reclassified inland (tideType cleared)
-     * whose stale {@code marine_wave} rows still exist must resolve to {@link WaveInfo#NONE} on both.
-     */
-    private boolean isCoastalWaveSlot(LocationEntity location, LocalDate date, TargetType type) {
-        return location != null && location.getId() != null && date != null
-                && type != null && type != TargetType.HOURLY
-                && location.getTideType() != null && !location.getTideType().isEmpty();
-    }
-
-    private WaveInfo resolveWave(LocationEntity location, LocalDate date, TargetType type) {
-        if (!isCoastalWaveSlot(location, date, type)) {
-            return WaveInfo.NONE;
-        }
-        return marineWaveRepository
-                .findByLocation_IdAndEvaluationDateAndEventType(location.getId(), date, type)
-                .map(MarineWaveEntity::getSignificantWaveHeightMetres)
-                .filter(hs -> hs != null)
-                .map(hs -> new WaveInfo(hs, SeaState.fromHs(hs).label()))
-                .orElse(WaveInfo.NONE);
     }
 
     /**
@@ -131,7 +83,7 @@ public class ForecastDtoMapper {
         // per coastal row), and memoise the per-date lunar classification (identical for every row
         // on a given date) instead of recomputing it for all rows. The stability-skip map is the
         // same shape of preload, one query for the whole list rather than one per BLUEBELL row.
-        Map<String, WaveInfo> waveByKey = preloadWaves(entities);
+        Map<String, WaveInfo> waveByKey = waves.preloadWaves(entities);
         Map<String, Instant> stabilitySkips = preloadStabilitySkips(entities);
         Map<LocalDate, LunarInfo> lunarByDate = new HashMap<>();
         return entities.stream()
@@ -214,7 +166,26 @@ public class ForecastDtoMapper {
         boolean tideReasonHidden = isLiteUser && view.triageReason() == TriageReason.TIDE_MISALIGNED;
         double lat = location.getLat();
         double lon = location.getLon();
+        SolarEvent solar = solarEventFor(lat, lon, date, type);
+        LocalDateTime forecastRunAt = view.evaluatedAt() != null
+                ? LocalDateTime.ofInstant(view.evaluatedAt(), ZoneOffset.UTC)
+                : null;
 
+        return new ForecastListDto(
+                null, location.getName(), BigDecimal.valueOf(lat), BigDecimal.valueOf(lon),
+                date, type, forecastRunAt, solar.time(), solar.azimuthDeg(), view.rating(),
+                proOnly(isLiteUser, view.fierySkyPotential()), proOnly(isLiteUser, view.goldenHourPotential()),
+                isLiteUser ? TriageReason.forLite(view.triageReason()) : view.triageReason(),
+                proOnly(isLiteUser, view.summary()), tideReasonHidden ? null : view.triageMessage(),
+                null, null, null, null, null, null);
+    }
+
+    /**
+     * The sunrise or sunset time and azimuth for a sparse row. Left null for HOURLY rows, rows without
+     * a date or type, and when the calculation fails (e.g. a polar edge case); a failure after the time
+     * was computed keeps the time and leaves only the azimuth null.
+     */
+    private SolarEvent solarEventFor(double lat, double lon, LocalDate date, TargetType type) {
         LocalDateTime solarEventTime = null;
         Integer azimuthDeg = null;
         if (date != null && type != null && type != TargetType.HOURLY) {
@@ -230,33 +201,7 @@ public class ForecastDtoMapper {
                 // Graceful — leave null if calculation fails (e.g. polar edge case)
             }
         }
-
-        LocalDateTime forecastRunAt = view.evaluatedAt() != null
-                ? LocalDateTime.ofInstant(view.evaluatedAt(), ZoneOffset.UTC)
-                : null;
-
-        return new ForecastListDto(
-                null,
-                location.getName(),
-                BigDecimal.valueOf(lat),
-                BigDecimal.valueOf(lon),
-                date,
-                type,
-                forecastRunAt,
-                solarEventTime,
-                azimuthDeg,
-                view.rating(),
-                isLiteUser ? null : view.fierySkyPotential(),
-                isLiteUser ? null : view.goldenHourPotential(),
-                isLiteUser ? TriageReason.forLite(view.triageReason()) : view.triageReason(),
-                isLiteUser ? null : view.summary(),
-                tideReasonHidden ? null : view.triageMessage(),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null);
+        return new SolarEvent(solarEventTime, azimuthDeg);
     }
 
     /**
@@ -266,50 +211,22 @@ public class ForecastDtoMapper {
      * @param phase    the human-readable moon phase for the date
      */
     private record LunarInfo(LunarTideType tideType, String phase) {
+        static final LunarInfo NONE = new LunarInfo(null, null);
     }
 
     /**
-     * Loads the coastal sea-state for every row's date range in one query and indexes it by
-     * {@code locationId|date|eventType}, so {@link #toDto} can resolve waves with a map lookup
-     * instead of a per-row {@code marine_wave} query. Reading the lazy {@code location} proxy's id
-     * does not trigger a load (the FK is already known).
+     * The sunrise or sunset instant and azimuth of a sparse row; either may be null when the
+     * calculation fails part-way.
      *
-     * @param entities the entities about to be mapped
-     * @return a map from {@code locationId|date|eventType} to its {@link WaveInfo}
+     * @param time       the solar event time (UTC), or null
+     * @param azimuthDeg the solar event azimuth, or null
      */
-    private Map<String, WaveInfo> preloadWaves(List<ForecastEvaluationEntity> entities) {
-        LocalDate min = null;
-        LocalDate max = null;
-        for (ForecastEvaluationEntity e : entities) {
-            LocalDate d = e.getTargetDate();
-            if (d == null) {
-                continue;
-            }
-            if (min == null || d.isBefore(min)) {
-                min = d;
-            }
-            if (max == null || d.isAfter(max)) {
-                max = d;
-            }
-        }
-        if (min == null) {
-            return Map.of();
-        }
-        Map<String, WaveInfo> byKey = new HashMap<>();
-        for (MarineWaveEntity w : marineWaveRepository.findByEvaluationDateBetween(min, max)) {
-            Double hs = w.getSignificantWaveHeightMetres();
-            if (hs == null || w.getLocation() == null || w.getLocation().getId() == null) {
-                continue;
-            }
-            String key = w.getLocation().getId() + "|" + w.getEvaluationDate() + "|" + w.getEventType();
-            byKey.put(key, new WaveInfo(hs, SeaState.fromHs(hs).label()));
-        }
-        return byKey;
+    private record SolarEvent(LocalDateTime time, Integer azimuthDeg) {
     }
 
     /**
      * Loads the whole window's stability-skip instants in one query, mirroring
-     * {@link #preloadWaves}'s shape — so {@link #toDto} can retract a stale BLUEBELL component with
+     * {@code ForecastWaveLookup.preloadWaves}'s shape — so {@link #toDto} can retract a stale BLUEBELL component with
      * a map lookup instead of a per-row query, exactly as {@code SlotSignalReader} does for the
      * hot-topic read path (see that class's javadoc for why a component score is evidence like a
      * rating, and is retracted by the same nightly Gate 4 skip the same way).
@@ -318,48 +235,11 @@ public class ForecastDtoMapper {
      * @return {@code "locationName|date|targetType"} to that slot's most recent stability-skip instant
      */
     private Map<String, Instant> preloadStabilitySkips(List<ForecastEvaluationEntity> entities) {
-        LocalDate min = null;
-        LocalDate max = null;
-        for (ForecastEvaluationEntity e : entities) {
-            LocalDate d = e.getTargetDate();
-            if (d == null) {
-                continue;
-            }
-            if (min == null || d.isBefore(min)) {
-                min = d;
-            }
-            if (max == null || d.isAfter(max)) {
-                max = d;
-            }
-        }
-        if (min == null) {
+        Optional<DateRange> range = DateRange.of(entities);
+        if (range.isEmpty()) {
             return Map.of();
         }
-        return evaluationViewService.loadStabilitySkips(min, max);
-    }
-
-    /**
-     * Whether a BLUEBELL component row must be treated as absent because a nightly Gate 4 stability
-     * skip stands against its slot and postdates it — the same rule and the same low-level
-     * primitive ({@code EvaluationViewService.isRetractedByStabilitySkip}) {@code SlotSignalReader}
-     * applies to the identical {@code forecast_score} row on the hot-topic read path.
-     *
-     * @param row            the BLUEBELL component row
-     * @param locationName   the row's location name (the skip map's join key)
-     * @param date           the row's evaluation date
-     * @param eventType      the row's event type
-     * @param stabilitySkips the preloaded stability-skip map ({@link #preloadStabilitySkips}, or a
-     *                       single-date load for the single-row path)
-     * @return true if the row predates its slot's most recent stability skip
-     */
-    private static boolean isBluebellRetracted(ForecastScoreEntity row, String locationName,
-            LocalDate date, TargetType eventType, Map<String, Instant> stabilitySkips) {
-        if (stabilitySkips.isEmpty()) {
-            return false;
-        }
-        Instant latestSkip = stabilitySkips.get(
-                EvaluationViewService.stabilitySkipKey(locationName, date, eventType));
-        return EvaluationViewService.isRetractedByStabilitySkip(row.getEvaluatedAt(), latestSkip);
+        return evaluationViewService.loadStabilitySkips(range.get().min(), range.get().max());
     }
 
     /**
@@ -389,178 +269,54 @@ public class ForecastDtoMapper {
     private ForecastEvaluationDto toDto(ForecastEvaluationEntity entity, boolean isLiteUser,
             Map<String, WaveInfo> waveByKey, Map<LocalDate, LunarInfo> lunarByDate,
             Map<String, Instant> stabilitySkips) {
-        Integer fierySky = isLiteUser ? null : entity.getFierySkyPotential();
-        Integer goldenHour = isLiteUser ? null : entity.getGoldenHourPotential();
-        String summary = isLiteUser ? null : entity.getSummary();
-        String headline = isLiteUser ? null : entity.getHeadline();
+        LunarInfo lunar = lunarFor(entity.getTargetDate(), lunarByDate);
+        LightWindows light = lightWindows(entity);
+        BluebellInfo bluebell = bluebells.resolve(entity, stabilitySkips);
+        WaveInfo wave = waves.forRow(entity.getLocation(), entity.getTargetDate(), entity.getTargetType(),
+                waveByKey);
+        return ForecastEvaluationDtoAssembler.assemble(entity, isLiteUser, lunar.tideType(), lunar.phase(),
+                light, bluebell, wave);
+    }
 
-        // Lunar classification — deterministic from target date, so memoise it per date across rows.
-        LunarTideType lunarTideType = null;
-        String lunarPhase = null;
-        if (entity.getTargetDate() != null) {
-            LunarInfo li = lunarByDate.computeIfAbsent(entity.getTargetDate(),
-                    d -> new LunarInfo(lunarPhaseService.classifyTide(d), lunarPhaseService.getMoonPhase(d)));
-            lunarTideType = li.tideType();
-            lunarPhase = li.phase();
+    /**
+     * Lunar classification — deterministic from the target date, so memoised per date across rows.
+     *
+     * @param date        the target date, or null
+     * @param lunarByDate the per-pass memo
+     * @return the classification, or {@link LunarInfo#NONE} when the date is null
+     */
+    private LunarInfo lunarFor(LocalDate date, Map<LocalDate, LunarInfo> lunarByDate) {
+        if (date == null) {
+            return LunarInfo.NONE;
         }
+        return lunarByDate.computeIfAbsent(date,
+                d -> new LunarInfo(lunarPhaseService.classifyTide(d), lunarPhaseService.getMoonPhase(d)));
+    }
 
-        // Golden/blue hour window — elevation-based, not ±60 min
-        LocalDateTime goldenHourStart = null;
-        LocalDateTime goldenHourEnd = null;
-        LocalDateTime blueHourStart = null;
-        LocalDateTime blueHourEnd = null;
-        if (entity.getTargetDate() != null && entity.getTargetType() != null
-                && entity.getTargetType() != TargetType.HOURLY
-                && entity.getLocationLat() != null && entity.getLocationLon() != null) {
-            try {
-                boolean isSunrise = entity.getTargetType() == TargetType.SUNRISE;
-                SolarService.SolarWindow sw = solarService.goldenBlueWindow(
-                        entity.getLocationLat().doubleValue(),
-                        entity.getLocationLon().doubleValue(),
-                        entity.getTargetDate(), isSunrise);
-                goldenHourStart = sw.goldenHourStart();
-                goldenHourEnd = sw.goldenHourEnd();
-                blueHourStart = sw.blueHourStart();
-                blueHourEnd = sw.blueHourEnd();
-            } catch (Exception ignored) {
-                // Graceful — leave null if calculation fails (e.g. polar edge case)
-            }
+    /**
+     * The golden/blue hour window of a solar row — elevation-based, not plus or minus 60 minutes.
+     * Null for HOURLY rows, rows without a date, type or coordinates, and when the calculation fails
+     * (e.g. a polar edge case).
+     *
+     * @param entity the forecast evaluation entity
+     * @return the window, or {@link LightWindows#NONE}
+     */
+    private LightWindows lightWindows(ForecastEvaluationEntity entity) {
+        if (entity.getTargetDate() == null || entity.getTargetType() == null
+                || entity.getTargetType() == TargetType.HOURLY
+                || entity.getLocationLat() == null || entity.getLocationLon() == null) {
+            return LightWindows.NONE;
         }
-
-        // Bluebell fields — only populated during season for bluebell sites. The score is the
-        // Claude BLUEBELL rating (1–5) read from forecast_score, not the legacy deterministic
-        // 0–10 condition score (dropped in V112). The lookup is gated on in-season + BLUEBELL
-        // type, so it runs only for the handful of bluebell-site rows in season.
-        Integer bluebellScore = null;
-        String bluebellSummary = null;
-        String bluebellExposure = null;
-        LocationEntity loc = entity.getLocation();
-        if (loc != null && loc.getLocationType() != null
-                && loc.getLocationType().contains(LocationType.BLUEBELL)
-                && entity.getTargetDate() != null
-                && bluebellSeason.isActive(entity.getTargetDate())) {
-            if (loc.getId() != null && entity.getTargetType() != null) {
-                ForecastScoreEntity bluebellRow = forecastScoreRepository.findComponent(
-                        ForecastType.BLUEBELL, loc.getId(), entity.getTargetDate(),
-                        entity.getTargetType()).orElse(null);
-                // A nightly Gate 4 stability skip retracts this component exactly as it retracts a
-                // cached_evaluation/forecast_evaluation rating — see SlotSignalReader's javadoc.
-                // bluebellRow's own evaluatedAt, not entity.getForecastRunAt(): the two rows are
-                // written by different passes and can carry different instants for the same slot.
-                if (bluebellRow != null && !isBluebellRetracted(bluebellRow, entity.getLocationName(),
-                        entity.getTargetDate(), entity.getTargetType(), stabilitySkips)) {
-                    bluebellScore = bluebellRow.getScore();
-                    bluebellSummary = bluebellRow.getSummary();
-                }
-            }
-            if (loc.getBluebellExposure() != null) {
-                bluebellExposure = loc.getBluebellExposure().name();
-            }
+        try {
+            boolean isSunrise = entity.getTargetType() == TargetType.SUNRISE;
+            SolarService.SolarWindow sw = solarService.goldenBlueWindow(
+                    entity.getLocationLat().doubleValue(),
+                    entity.getLocationLon().doubleValue(),
+                    entity.getTargetDate(), isSunrise);
+            return new LightWindows(sw.goldenHourStart(), sw.goldenHourEnd(), sw.blueHourStart(), sw.blueHourEnd());
+        } catch (Exception ignored) {
+            // Graceful — leave null if calculation fails (e.g. polar edge case)
+            return LightWindows.NONE;
         }
-
-        // Bulk path: for a coastal slot, look the wave up in the preloaded map (an absent key means
-        // no wave was persisted — same as resolveWave). Non-coastal/HOURLY slots go through
-        // resolveWave, which short-circuits to NONE without a query, so a stale marine_wave row on a
-        // reclassified-inland location is never surfaced. Single-row path: direct query fallback.
-        WaveInfo wave;
-        if (waveByKey != null && isCoastalWaveSlot(loc, entity.getTargetDate(), entity.getTargetType())) {
-            wave = waveByKey.getOrDefault(
-                    loc.getId() + "|" + entity.getTargetDate() + "|" + entity.getTargetType(),
-                    WaveInfo.NONE);
-        } else {
-            wave = resolveWave(loc, entity.getTargetDate(), entity.getTargetType());
-        }
-
-        TideDetails tide = TideDetails.orEmpty(entity.getTide());
-        // Tide heights and the per-location tide match are Pro/Admin only (owner decision 2026-10-26);
-        // state, high/low-water times and the surge block stay free for every role.
-        BigDecimal nextHighTideHeight = isLiteUser ? null : tide.getNextHighHeightMetres();
-        BigDecimal nextLowTideHeight = isLiteUser ? null : tide.getNextLowHeightMetres();
-        Boolean tideAligned = isLiteUser ? null : tide.getAligned();
-        DirectionalCloudDetails dc = DirectionalCloudDetails.orEmpty(entity.getDirectionalCloud());
-        CloudApproachDetails approach = CloudApproachDetails.orEmpty(entity.getCloudApproach());
-        StormSurgeDetails surge = StormSurgeDetails.orEmpty(entity.getSurge());
-        InversionDetails inversion = InversionDetails.orEmpty(entity.getInversion());
-        TriageDetails triage = TriageDetails.orEmpty(entity.getTriage());
-        // A tide-misaligned stand-down states the water against the light, a Pro fact: Lite is served
-        // the plain GENERIC stand-down with no message (tide-light-pro-plan.md A9).
-        boolean tideReasonHidden = isLiteUser && triage.getReason() == TriageReason.TIDE_MISALIGNED;
-
-        return new ForecastEvaluationDto(
-                entity.getId(),
-                entity.getLocationName(),
-                entity.getLocationLat(),
-                entity.getLocationLon(),
-                entity.getTargetDate(),
-                entity.getTargetType(),
-                entity.getForecastRunAt(),
-                entity.getDaysAhead(),
-                entity.getRating(),
-                fierySky,
-                goldenHour,
-                summary,
-                entity.getSolarEventTime(),
-                entity.getAzimuthDeg(),
-                entity.getEvaluationModel(),
-                entity.getLowCloud(),
-                entity.getMidCloud(),
-                entity.getHighCloud(),
-                entity.getVisibility(),
-                entity.getWindSpeed(),
-                entity.getWindDirection(),
-                entity.getPrecipitation(),
-                entity.getHumidity(),
-                entity.getWeatherCode(),
-                entity.getBoundaryLayerHeight(),
-                entity.getShortwaveRadiation(),
-                entity.getPm25(),
-                entity.getDust(),
-                entity.getAerosolOpticalDepth(),
-                entity.getTemperatureCelsius(),
-                entity.getApparentTemperatureCelsius(),
-                entity.getPrecipitationProbabilityPercent(),
-                entity.getDewPointCelsius(),
-                tide.getState(),
-                tide.getNextHighTime(),
-                nextHighTideHeight,
-                tide.getNextLowTime(),
-                nextLowTideHeight,
-                tideAligned,
-                dc.getSolarLow(),
-                dc.getSolarMid(),
-                dc.getSolarHigh(),
-                dc.getAntisolarLow(),
-                dc.getAntisolarMid(),
-                dc.getAntisolarHigh(),
-                approach.getSolarTrendEventLowCloud(),
-                approach.getSolarTrendEarliestLowCloud(),
-                approach.getSolarTrendBuilding(),
-                approach.getUpwindCurrentLowCloud(),
-                approach.getUpwindEventLowCloud(),
-                approach.getUpwindDistanceKm(),
-                lunarTideType,
-                lunarPhase,
-                surge.getTotalMetres(),
-                surge.getPressureMetres(),
-                surge.getWindMetres(),
-                surge.getRiskLevel(),
-                surge.getAdjustedRangeMetres(),
-                surge.getAstronomicalRangeMetres(),
-                inversion.getScore(),
-                inversion.getPotential(),
-                goldenHourStart,
-                goldenHourEnd,
-                blueHourStart,
-                blueHourEnd,
-                bluebellScore,
-                bluebellSummary,
-                bluebellExposure,
-                isLiteUser ? TriageReason.forLite(triage.getReason()) : triage.getReason(),
-                tideReasonHidden ? null : triage.getMessage(),
-                headline,
-                wave.waveHeightMetres(),
-                wave.seaState(),
-                entity.getMistPotential(),
-                null);
     }
 }
