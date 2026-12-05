@@ -200,8 +200,11 @@ describe('standGroundFor', () => {
   });
 
   it('holds the stood points and the region spots to the door lens', () => {
-    const ground = standGroundFor(groundArgs({ focusLensNames: new Set(['Bamburgh']) }));
-    expect(ground.stood.map((p) => p.key)).toEqual(['#2']);
+    const args = groundArgs({ focusLensNames: new Set(['Bamburgh']) });
+    const ground = standGroundFor(args);
+    const stoodB = args.heat.windowStates.get('w1').stood[1];
+    expect(ground.stood).toEqual([stoodB]);
+    expect(ground.regions).toEqual([{ rid: 'north', cause: 'cloud', points: [stoodB] }]);
   });
 
   it('intersects the dark-sky pool with the door lens', () => {
@@ -321,6 +324,33 @@ describe('buildSpot', () => {
     const spot = buildSpot(spotArgs({ tide: { onTheLight: false, phrase: 'x', aligned: true } }));
     expect(spot.onTheLight).toBe(false);
     expect(spot.nearestSolarOffsetPhrase).toBeNull();
+  });
+
+  it('reads an entry with no aligned flag as no tier, whatever else it carries', () => {
+    const spot = buildSpot(spotArgs({
+      tide: { onTheLight: true, phrase: 'p', state: 'HIGH', skyRating: 3, fitPhrase: 'f', shortfall: 'HIGHER' },
+    }));
+    expect(spot).toEqual({
+      id: 7,
+      name: 'Craster',
+      lat: 55.47,
+      lng: -1.59,
+      rid: 'North East',
+      rating: 4,
+      gated: false,
+      bortleClass: 3,
+      driveMinutes: 35,
+      onTheLight: true,
+      nearestSolarOffsetPhrase: 'p',
+      tideTypes: ['KING_TIDE'],
+      coastal: true,
+      tideTier: null,
+      tideShortfall: 'HIGHER',
+      tideState: 'HIGH',
+      tideAssessed: true,
+      tideFitPhrase: 'f',
+      myRating: null,
+    });
   });
 
   it('hides the tier, shortfall and fit phrase when tide cues are off, and keeps the rest', () => {
@@ -466,7 +496,28 @@ describe('addAskPickSpots', () => {
     const spots = [];
     const askPicks = [pick(1, { locationId: 99, name: 'Bamburgh' })];
     addAskPickSpots(spots, { askPicks, askSelectedRank: null, locations: askLocations, spotOf });
-    expect(spots.map((s) => s.name)).toEqual(['Bamburgh']);
+    expect(spots).toEqual([{
+      name: 'Bamburgh',
+      id: 2,
+      fromSpotOf: true,
+      askPick: {
+        rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: false,
+      },
+    }]);
+  });
+
+  it('prefers the pick\'s location id over its name when they name different places', () => {
+    const spots = [];
+    const askPicks = [pick(1, { locationId: 1, name: 'Bamburgh' })];
+    addAskPickSpots(spots, { askPicks, askSelectedRank: null, locations: askLocations, spotOf });
+    expect(spots).toEqual([{
+      name: 'Alnwick',
+      id: 1,
+      fromSpotOf: true,
+      askPick: {
+        rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: false,
+      },
+    }]);
   });
 
   it('draws one chip carrying every rank a place won, selecting the chosen pick', () => {
@@ -510,9 +561,23 @@ describe('addAskPickSpots', () => {
     const spots = [];
     const askPicks = [pick(2, { locationId: 2, name: 'Bamburgh' }), pick(1)];
     addAskPickSpots(spots, { askPicks, askSelectedRank: 2, locations: askLocations, spotOf });
-    expect(spots.map((s) => [s.name, s.askPick.rank, s.askPick.selected])).toEqual([
-      ['Alnwick', 1, false],
-      ['Bamburgh', 2, true],
+    expect(spots).toEqual([
+      {
+        name: 'Alnwick',
+        id: 1,
+        fromSpotOf: true,
+        askPick: {
+          rank: 1, shortWindow: 'win1', rating: 2, verdict: 'verdict1', label: 'label1', selected: false,
+        },
+      },
+      {
+        name: 'Bamburgh',
+        id: 2,
+        fromSpotOf: true,
+        askPick: {
+          rank: 2, shortWindow: 'win2', rating: 3, verdict: 'verdict2', label: 'label2', selected: true,
+        },
+      },
     ]);
   });
 });
@@ -572,7 +637,7 @@ describe('ringedSpotsFor', () => {
 
   it('finds the catalogue row by name when the id is unknown to the index', () => {
     const spots = ring([], [{ id: 99, name: 'Dunstan' }]);
-    expect(spots.map((s) => s.name)).toEqual(['Dunstan']);
+    expect(spots).toEqual([{ name: 'Dunstan', id: 5, added: true, topicRing: true, topicRingAdded: true }]);
   });
 
   it('skips a ringed place the catalogue does not hold', () => {
@@ -614,7 +679,7 @@ describe('ringedSpotsFor', () => {
 
   it('appends a place found by catalogue id once even when two ringed entries name it differently', () => {
     const spots = ring([], [{ id: 2, name: 'Bamburgh' }, { name: 'Bamburgh' }]);
-    expect(spots.map((s) => s.name)).toEqual(['Bamburgh']);
+    expect(spots).toEqual([{ name: 'Bamburgh', id: 2, added: true, topicRing: true, topicRingAdded: true }]);
   });
 });
 
@@ -644,7 +709,7 @@ describe('ringedSpotsFor — identity edges', () => {
       { id: 2, name: 'Alias', lat: 55.7, lon: -1.8 },
     ];
     const spots = ringWith(locations, [], [{ id: 2, name: 'Bamburgh' }, { name: 'Alias' }]);
-    expect(spots.map((s) => s.name)).toEqual(['Bamburgh']);
+    expect(spots).toEqual([{ name: 'Bamburgh', id: 2, added: true, topicRing: true, topicRingAdded: true }]);
   });
 
   it('appends a catalogue row with no id once when it is ringed twice by name', () => {
@@ -654,7 +719,28 @@ describe('ringedSpotsFor — identity edges', () => {
 
   it('appends one catalogue row with no id once even when two ringed entries name it differently', () => {
     const spots = ringWith([idless], [], [{ name: 'NoId' }, { id: 77, name: 'NoId' }]);
-    expect(spots.map((s) => s.name)).toEqual(['NoId']);
+    expect(spots).toEqual([{ name: 'NoId', id: undefined, added: true, topicRing: true, topicRingAdded: true }]);
+  });
+
+  it('finds an id-less row by name when the catalogue index keys every id-less row under undefined', () => {
+    // MapView builds `new Map(locations.map((loc) => [loc.id, loc]))`, so id-less rows collide on the key undefined
+    // and the last one wins; a ringed place with no id must still resolve by its own name.
+    const y = { name: 'Y', lat: 55.1, lon: -1.1 };
+    const x = { name: 'X', lat: 55.2, lon: -1.2 };
+    const locations = [y, x];
+    const spots = ringedSpotsFor({
+      labelSpots: [],
+      topicRingPlaces: [{ name: 'Y' }],
+      locationsById: new Map(locations.map((loc) => [loc.id, loc])),
+      locations,
+      spotOf: ringSpotOf,
+    });
+    expect(spots).toEqual([{ name: 'Y', id: undefined, added: true, topicRing: true, topicRingAdded: true }]);
+  });
+
+  it('prefers the ringed place\'s id over its name when they name different catalogue rows', () => {
+    const spots = ring([], [{ id: 1, name: 'Bamburgh' }]);
+    expect(spots).toEqual([{ name: 'Alnwick', id: 1, added: true, topicRing: true, topicRingAdded: true }]);
   });
 });
 
@@ -663,13 +749,18 @@ describe('the shared empties', () => {
     expect(EMPTY_POINTS).toEqual([]);
   });
 
-  it('builds the shared empty list afresh on every load', async () => {
+  it('hands out one freshly built empty list from every export that returns it', async () => {
     // A module-level constant runs at import, outside any test, so mutation testing (ignoreStatic) cannot tie it to
     // one; loading a fresh copy inside the test does.
     vi.resetModules();
     const fresh = await import('../utils/mapViewModel.js');
     expect(fresh.EMPTY_POINTS).toEqual([]);
     expect(fresh.EMPTY_POINTS).not.toBe(EMPTY_POINTS);
+    expect(fresh.NO_STAND_GROUND.stood).toBe(fresh.EMPTY_POINTS);
+    expect(fresh.NO_STAND_GROUND.regions).toBe(fresh.EMPTY_POINTS);
+    const ground = fresh.standGroundFor({ isAstroMode: true });
+    expect(ground).toBe(fresh.NO_STAND_GROUND);
+    expect(ground.stood).toBe(fresh.EMPTY_POINTS);
   });
 
   it('shares one frozen empty stand-down ground', () => {

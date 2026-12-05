@@ -43,18 +43,29 @@ describe('doorLensPlan', () => {
   });
 
   it('keeps the base dark-sky value when the door does not ask', () => {
-    expect(doorLensPlan({}, { types: new Set(), dark: true }).dark).toBe(true);
+    const own = { types: new Set(), dark: true };
+    const plan = doorLensPlan({}, own);
+    expect(plan.dark).toBe(true);
+    expect(plan.types).toBe(own.types);
+    expect(plan.applied).toEqual({ active: false, before: own, doorTypes: new Set(), doorDark: false });
+    expect(plan.applied.before).toBe(own);
   });
 
   it('treats a dark-sky value that is not exactly true as not asked', () => {
-    expect(doorLensPlan({ darkSky: 'yes' }, base).applied.doorDark).toBe(false);
+    const plan = doorLensPlan({ darkSky: 'yes' }, base);
+    expect(plan.dark).toBe(false);
+    expect(plan.applied).toEqual({ active: false, before: base, doorTypes: new Set(), doorDark: false });
+    expect(plan.applied.before).toBe(base);
   });
 
   it('records both lenses of a door that asks for both', () => {
     const plan = doorLensPlan({ filterAction: 'COASTAL', darkSky: true }, base);
-    expect(plan.applied.active).toBe(true);
     expect(plan.dark).toBe(true);
     expect(plan.types).toEqual(new Set(['COASTAL']));
+    expect(plan.applied).toEqual({
+      active: true, before: base, doorTypes: new Set(['COASTAL']), doorDark: true,
+    });
+    expect(plan.applied.before).toBe(base);
   });
 });
 
