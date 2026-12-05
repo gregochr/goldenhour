@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.ForecastService;
+import com.gregochr.goldenhour.service.PrefetchedInputs;
 import com.gregochr.goldenhour.service.TideExtremeSnapshot;
 import org.junit.jupiter.api.Test;
 
@@ -104,7 +105,8 @@ class BatchTriageSupportTest {
         TideExtremeSnapshot tide = mock(TideExtremeSnapshot.class);
         Map<Long, InversionProfile> profiles = Map.of();
         when(forecastService.fetchWeatherAndTriage(loc, D1, TargetType.SUNSET, loc.getTideType(),
-                EvaluationModel.HAIKU, null, weather, cloud, tide, profiles)).thenReturn(expected);
+                EvaluationModel.HAIKU, null, new PrefetchedInputs(weather, cloud, tide, profiles)))
+                .thenReturn(expected);
 
         assertThat(support.triageCandidate(new ForecastCandidate(loc, D1, TargetType.SUNSET),
                 EvaluationModel.HAIKU, weather, cloud, tide, profiles)).isSameAs(expected);

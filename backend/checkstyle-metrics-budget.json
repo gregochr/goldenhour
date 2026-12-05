@@ -224,7 +224,7 @@
     "FileLength": 1,
     "MethodLength": 1,
     "NPathComplexity": 1,
-    "ParameterNumber": 5
+    "ParameterNumber": 2
   },
   "com/gregochr/goldenhour/service/GridCellBackfillJob.java": {
     "NPathComplexity": 1

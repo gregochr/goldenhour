@@ -109,7 +109,7 @@ class ForecastServiceInversionProfileTest {
         when(solarService.sunriseAzimuthDeg(eq(LAT), eq(LON), eq(date))).thenReturn(AZIMUTH);
     }
 
-    /** Weather arrives from the prefetched map (the nine- and ten-argument forms with a weather map). */
+    /** Weather arrives from the prefetched map (a PrefetchedInputs with a weather map). */
     private void stubCachedWeather(LocalDateTime sunrise) {
         when(openMeteoService.getAtmosphericDataFromCache(eq(request()), eq(sunrise), eq(Map.of())))
                 .thenReturn(extraction());
@@ -187,14 +187,14 @@ class ForecastServiceInversionProfileTest {
         return captor.getValue();
     }
 
-    private ForecastPreEvalResult nineArg(LocationEntity location) {
+    private ForecastPreEvalResult noProfiles(LocationEntity location) {
         return forecastService.fetchWeatherAndTriage(location, DATE, TargetType.SUNRISE, Set.of(),
-                EvaluationModel.SONNET, null, Map.of(), null, null);
+                EvaluationModel.SONNET, null, new PrefetchedInputs(Map.of(), null, null, null));
     }
 
-    private ForecastPreEvalResult tenArg(LocationEntity location, Map<Long, InversionProfile> profiles) {
+    private ForecastPreEvalResult withProfiles(LocationEntity location, Map<Long, InversionProfile> profiles) {
         return forecastService.fetchWeatherAndTriage(location, DATE, TargetType.SUNRISE, Set.of(),
-                EvaluationModel.SONNET, null, Map.of(), null, null, profiles);
+                EvaluationModel.SONNET, null, new PrefetchedInputs(Map.of(), null, null, profiles));
     }
 
     private void stubPath(LocationEntity location) {
@@ -213,7 +213,7 @@ class ForecastServiceInversionProfileTest {
         stubPath(ELIGIBLE);
         when(augmentor.inversionV2Enabled()).thenReturn(true);
 
-        ForecastPreEvalResult result = tenArg(ELIGIBLE, Map.of(LOCATION_ID, wholeProfile()));
+        ForecastPreEvalResult result = withProfiles(ELIGIBLE, Map.of(LOCATION_ID, wholeProfile()));
 
         AtmosphericData scored = scoredInput(451);
         assertThat(result.triaged()).isFalse();
@@ -230,7 +230,7 @@ class ForecastServiceInversionProfileTest {
         stubPath(ELIGIBLE);
         when(augmentor.inversionV2Enabled()).thenReturn(true);
 
-        ForecastPreEvalResult result = tenArg(ELIGIBLE, Map.of(99L, wholeProfile()));
+        ForecastPreEvalResult result = withProfiles(ELIGIBLE, Map.of(99L, wholeProfile()));
 
         assertThat(result.triaged()).isFalse();
         assertThat(scoredInput(451).inversionV2()).isNull();
@@ -243,14 +243,14 @@ class ForecastServiceInversionProfileTest {
         stubPath(ELIGIBLE);
         when(augmentor.inversionV2Enabled()).thenReturn(true);
 
-        tenArg(ELIGIBLE, Map.of());
+        withProfiles(ELIGIBLE, Map.of());
 
         assertThat(scoredInput(451).inversionV2()).isNull();
         verify(openMeteoService, never()).fetchInversionProfileOnDemand(any());
     }
 
     @Test
-    @DisplayName("the nine-argument and six-argument forms (no prefetch) fetch on demand")
+    @DisplayName("a null profile map and the six-argument form (no prefetch) fetch on demand")
     void noPrefetchFetchesOnDemand() {
         stubSolar(DATE, SUNRISE);
         stubCachedWeather(SUNRISE);
@@ -259,7 +259,7 @@ class ForecastServiceInversionProfileTest {
         when(augmentor.inversionV2Enabled()).thenReturn(true);
         when(openMeteoService.fetchInversionProfileOnDemand(ELIGIBLE)).thenReturn(wholeProfile());
 
-        nineArg(ELIGIBLE);
+        noProfiles(ELIGIBLE);
         forecastService.fetchWeatherAndTriage(ELIGIBLE, DATE, TargetType.SUNRISE, Set.of(),
                 EvaluationModel.SONNET, null);
 
@@ -276,7 +276,7 @@ class ForecastServiceInversionProfileTest {
         when(augmentor.inversionV2Enabled()).thenReturn(true);
         when(openMeteoService.fetchInversionProfileOnDemand(ELIGIBLE)).thenThrow(new RuntimeException("429"));
 
-        ForecastPreEvalResult result = nineArg(ELIGIBLE);
+        ForecastPreEvalResult result = noProfiles(ELIGIBLE);
 
         assertThat(result.triaged()).isFalse();
         assertThat(scoredInput(451).inversionV2()).isNull();
@@ -299,7 +299,8 @@ class ForecastServiceInversionProfileTest {
         when(augmentor.inversionV2Enabled()).thenReturn(true);
 
         forecastService.fetchWeatherAndTriage(ELIGIBLE, september, TargetType.SUNRISE, Set.of(),
-                EvaluationModel.SONNET, null, Map.of(), null, null, Map.of(LOCATION_ID, wholeProfile()));
+                EvaluationModel.SONNET, null,
+                new PrefetchedInputs(Map.of(), null, null, Map.of(LOCATION_ID, wholeProfile())));
 
         assertThat(scoredInput(451).inversionV2()).isNull();
     }
@@ -310,8 +311,8 @@ class ForecastServiceInversionProfileTest {
         stubPath(ELIGIBLE);
         when(augmentor.inversionV2Enabled()).thenReturn(false);
 
-        nineArg(ELIGIBLE);
-        tenArg(ELIGIBLE, Map.of(LOCATION_ID, wholeProfile()));
+        noProfiles(ELIGIBLE);
+        withProfiles(ELIGIBLE, Map.of(LOCATION_ID, wholeProfile()));
 
         verify(openMeteoService, never()).fetchInversionProfileOnDemand(any());
         ArgumentCaptor<AtmosphericData> captor = ArgumentCaptor.forClass(AtmosphericData.class);
@@ -326,7 +327,7 @@ class ForecastServiceInversionProfileTest {
                 .elevationMetres(451).overlooksWater(true).build();
         stubPath(noFloor);
 
-        tenArg(noFloor, Map.of(LOCATION_ID, wholeProfile()));
+        withProfiles(noFloor, Map.of(LOCATION_ID, wholeProfile()));
 
         assertThat(scoredInput(451).inversionV2()).isNull();
         verify(openMeteoService, never()).fetchInversionProfileOnDemand(any());
@@ -340,7 +341,7 @@ class ForecastServiceInversionProfileTest {
                 .valleyFloorMetres(80).valleyFloorLat(54.575).valleyFloorLng(-3.152).build();
         stubPath(low, 199);
 
-        tenArg(low, Map.of(LOCATION_ID, wholeProfile()));
+        withProfiles(low, Map.of(LOCATION_ID, wholeProfile()));
 
         assertThat(scoredInput(199).inversionV2()).isNull();
         verify(openMeteoService, never()).fetchInversionProfileOnDemand(any());
