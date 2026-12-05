@@ -43,6 +43,13 @@ describe('HeatThumbLabels', () => {
     });
   });
 
+  it('draws the full form of a region name on a frame that is not tiny', () => {
+    renderLabels();
+    const [lakes, dales] = screen.getAllByTestId('wf-heat-area');
+    expect(lakes).toHaveTextContent(/^LAKE DISTRICT$/);
+    expect(dales).toHaveTextContent(/^YORKSHIRE DALES$/);
+  });
+
   it('names each region and marks only the hot one', () => {
     renderLabels();
     const [lakes, dales] = screen.getAllByTestId('wf-heat-area');
@@ -54,8 +61,9 @@ describe('HeatThumbLabels', () => {
 
   it('draws the tiny form of a region name on a tiny frame', () => {
     renderLabels({ geoFrame: { ...FRAME, tiny: true } });
-    const [lakes] = screen.getAllByTestId('wf-heat-area');
-    expect(lakes.textContent.length).toBeLessThanOrEqual('Lake District'.length);
+    const [lakes, dales] = screen.getAllByTestId('wf-heat-area');
+    expect(lakes).toHaveTextContent(/^LAKES$/);
+    expect(dales).toHaveTextContent(/^DALES$/);
   });
 
   it('places measured labels at their boxes', () => {
@@ -89,9 +97,11 @@ describe('HeatThumbLabels', () => {
   it('registers each node under the card key, so the placement pass can measure it', () => {
     const register = renderLabels();
     const ids = register.mock.calls.map(([id]) => id);
-    expect(ids).toContain('2026-10-05:SUNRISE::home');
-    expect(ids).toContain('2026-10-05:SUNRISE::region::Lake District');
-    expect(ids).toContain('2026-10-05:SUNRISE::region::Yorkshire Dales');
+    expect(ids).toEqual([
+      '2026-10-05:SUNRISE::home',
+      '2026-10-05:SUNRISE::region::Lake District',
+      '2026-10-05:SUNRISE::region::Yorkshire Dales',
+    ]);
     const home = register.mock.calls.find(([id]) => id.endsWith('::home'));
     expect(home[1]).toBe(screen.getByTestId('wf-heat-home'));
   });

@@ -59,7 +59,7 @@ describe('verdictTint', () => {
   });
 
   it('holds the table as freshly loaded, with UNRATED and AWAITING as two explicit null entries', async () => {
-    // A module-level table is static to Stryker; loading the module afresh pins its entries to this test.
+    // A module-level table is built once at import; reload the module so this test sees it built.
     vi.resetModules();
     const fresh = await import('../utils/heatCardView.js');
     expect(fresh.VERDICT_TINT).toStrictEqual({
