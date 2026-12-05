@@ -162,7 +162,6 @@ describe('buildWindowCards edges', () => {
         ev, days, TODAY, TOMORROW, new Set(), reachById, { limitMinutes: 45, defaultLimitMinutes: null },
       );
       expect(card.pool.map((s) => s.locationName)).toEqual(['Near']);
-      expect(card.reachUnroutableCount).toBe(1);
       expect(card.reachUnroutableRemoved).toBe(1);
       expect(card.reachFarRemoved).toBe(1);
     });

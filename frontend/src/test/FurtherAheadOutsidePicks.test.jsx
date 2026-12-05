@@ -16,12 +16,14 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 }));
 
 /**
- * Coming up for a Lite reader outside their picks (sub-regions-plan §11 S5b-2, items 10-12).
+ * Coming up for a Lite reader outside their picks (sub-regions-plan §11 S5b-2, items 10-12; closed-by-default rows,
+ * strip-back-plan.md SB3).
  *
  * <p><b>What breaks if these fail:</b> the line says a reader has no coastal or dark-sky place when they do (or
  * stays silent when they do not), the line and the map disagree about what coastal means, the door lands inside a
- * card button, twice, or on an entry that already carries the locked tide row while another is free, the copy
- * slips into "upgrade" or "not rated", or a Pro, Admin or flag-off reader sees any of it.
+ * row button or twice, the door is not on the first rendered row with a line, a closed row's door is left unexplained
+ * (the door carries the line while the row is closed), the copy slips into "upgrade" or "not rated", or a Pro,
+ * Admin or flag-off reader sees any of it.
  */
 
 const TODAY = '2026-08-09';
@@ -38,14 +40,23 @@ const LOCATIONS = [
 
 const entry = (id, kind, start, over = {}) => ({
   id, type: kind === 'coastal-spots' ? 'spring-tide' : 'meteor', startDate: start, endDate: start, kind: 'ALMANAC',
-  family: kind === 'coastal-spots' ? 'coastal' : 'night-sky', title: `Entry ${id}`, kindTag: 'Almanac',
+  family: kind === 'coastal-spots' ? 'coastal' : 'night-sky', title: `Entry ${id}`,
   superlative: null, metric: null, prose: null, facts: [], threshold: null,
   action: { label: 'Show spots →', kind, date: start }, ...over,
 });
 
 const COUNTS = { fixed: 4, forecast: 0, byFamily: { coastal: 2, 'night-sky': 2 } };
 
-function renderPane(entries, { briefing = {}, status = OPEN, locations = LOCATIONS } = {}) {
+/** Presses every closed row open: the line and the doors sit in the opened panel. */
+const openRows = () => {
+  screen.queryAllByTestId('coming-up-row')
+    .filter((row) => row.getAttribute('aria-expanded') === 'false')
+    .forEach((row) => fireEvent.click(row));
+};
+
+function renderPane(entries, {
+  briefing = {}, status = OPEN, locations = LOCATIONS, open = true,
+} = {}) {
   mockBriefing = { tideLocked: false, allowedLocationIds: null, ...briefing };
   getSubRegions.mockResolvedValue(status);
   const onOpen = vi.fn();
@@ -65,6 +76,7 @@ function renderPane(entries, { briefing = {}, status = OPEN, locations = LOCATIO
       />
     </SubRegionStatusProvider>,
   );
+  if (open) openRows();
   return { ...view, onOpen };
 }
 
@@ -72,7 +84,7 @@ const COAST = [entry('c1', 'coastal-spots', '2026-08-12'), entry('c2', 'coastal-
 const DARK = [entry('d1', 'dark-sky-spots', '2026-08-13'), entry('d2', 'dark-sky-spots', '2026-08-22')];
 
 // The chip a reader chose is remembered (D7), so a press in one test must not open the next on it.
-beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); });
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); });
 
 describe('the shared predicates (item 10)', () => {
   it('coastal is SEASCAPE in locationType, never tideType', () => {
@@ -143,11 +155,11 @@ describe('Coming up — the line under the door row (item 11)', () => {
     expect(lines[1]).toHaveTextContent('Choose your sub-regions in Settings to see ratings at dark-sky spots.');
   });
 
-  it('keeps the chips live under the line, and the line is inside the card, after the chips', () => {
+  it('keeps the chips live under the line, and the line is inside the opened panel, after the chips', () => {
     renderPane([COAST[0]], { briefing: { allowedLocationIds: [3] } });
-    const card = screen.getByTestId('coming-up-card');
-    const chips = within(card).getByTestId('coming-up-day-chips');
-    const line = within(card).getByTestId('coming-up-outside-line');
+    const panel = screen.getByTestId('coming-up-panel');
+    const chips = within(panel).getByTestId('coming-up-day-chips');
+    const line = within(panel).getByTestId('coming-up-outside-line');
     expect(chips.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(chips).getByTestId('coming-up-day-chip')).toBeEnabled();
     expect(line).toHaveTextContent(/This day opens/);
@@ -157,12 +169,19 @@ describe('Coming up — the line under the door row (item 11)', () => {
     renderPane([entry('c1', 'coastal-spots', '2026-08-12', { endDate: '2026-09-30' })], {
       briefing: { allowedLocationIds: [3] },
     });
-    const card = screen.getByTestId('coming-up-card');
-    expect(card.tagName).toBe('BUTTON');
-    expect(within(card).getByTestId('coming-up-action')).toBeInTheDocument();
-    const line = within(card).getByTestId('coming-up-outside-line');
+    const panel = screen.getByTestId('coming-up-panel');
+    const action = within(panel).getByTestId('coming-up-action');
+    expect(action.tagName).toBe('BUTTON');
+    const line = within(panel).getByTestId('coming-up-outside-line');
     expect(line).toHaveTextContent(COAST_LINE);
-    fireEvent.click(card);
+    expect(action.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the line out of a closed row: it is inside the panel, which is not drawn until the row opens', () => {
+    renderPane([COAST[0]], { briefing: { allowedLocationIds: [3] }, open: false });
+    expect(screen.queryByTestId('coming-up-outside-line')).toBeNull();
+    fireEvent.click(screen.getByTestId('coming-up-row'));
+    expect(screen.getByTestId('coming-up-outside-line')).toHaveTextContent(/This day opens/);
   });
 
   it('draws no line on an entry with no coastal or dark-sky door', () => {
@@ -178,39 +197,54 @@ describe('Coming up — the line under the door row (item 11)', () => {
 });
 
 describe('Coming up — the sub-regions door (item 12)', () => {
-  it('draws exactly one door, a sibling after the first entry card, with the S4 status line and action', async () => {
+  it('draws exactly one door, a sibling after the first entry\'s panel, with the S4 status line and action', async () => {
     renderPane([...COAST, ...DARK], { briefing: { allowedLocationIds: [3] } });
     expect(screen.getAllByTestId('coming-up-subregion-door')).toHaveLength(1);
     const rows = screen.getAllByTestId('coming-up-entry');
     const door = within(rows[0]).getByTestId('coming-up-subregion-door');
-    expect(door.previousElementSibling).toBe(within(rows[0]).getByTestId('coming-up-card'));
-    expect(within(rows[0]).getByTestId('coming-up-card').contains(door)).toBe(false);
+    const panel = within(rows[0]).getByTestId('coming-up-panel');
+    expect(door.previousElementSibling).toBe(panel);
+    expect(panel.contains(door)).toBe(false);
+    expect(within(rows[0]).getByTestId('coming-up-row').contains(door)).toBe(false);
     expect(await within(door).findByTestId('coming-up-subregion-status-line')).toBeInTheDocument();
     expect(within(door).getByTestId('coming-up-subregion-action')).toHaveTextContent('Change your sub-regions');
     expect(within(rows[1]).queryByTestId('coming-up-subregion-door')).toBeNull();
   });
 
-  it('keeps the tab\'s one door visible when its entry is closed (more than 30 days out)', () => {
-    sessionStorage.clear();
+  it('keeps the one door visible when its row is closed, and carries the line in its own note', () => {
     renderPane([entry('c1', 'coastal-spots', '2026-11-20', { endDate: '2026-12-30' })], {
-      briefing: { allowedLocationIds: [3] },
+      briefing: { allowedLocationIds: [3] }, open: false,
     });
     expect(screen.getByTestId('coming-up-entry')).toHaveAttribute('data-open', 'false');
+    const door = screen.getByTestId('coming-up-subregion-door');
+    expect(within(door).getByTestId('coming-up-subregion-note')).toHaveTextContent(COAST_LINE);
+    expect(screen.queryByTestId('coming-up-outside-line')).toBeNull();
+  });
+
+  it('drops the door\'s note once the row is opened, because the opened panel carries the line itself', () => {
+    renderPane([entry('c1', 'coastal-spots', '2026-08-12', { endDate: '2026-09-30' })], {
+      briefing: { allowedLocationIds: [3] }, open: false,
+    });
+    expect(screen.getByTestId('coming-up-subregion-note')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('coming-up-row'));
+    expect(screen.queryByTestId('coming-up-subregion-note')).toBeNull();
+    expect(screen.getByTestId('coming-up-outside-line')).toHaveTextContent(COAST_LINE);
     expect(screen.getByTestId('coming-up-subregion-door')).toBeInTheDocument();
   });
 
-  it('puts the door outside the card button for an over-cap, button-card entry', () => {
+  it('puts the door outside the row button for an over-cap entry', () => {
     renderPane([entry('c1', 'coastal-spots', '2026-08-12', { endDate: '2026-09-30' })], {
       briefing: { allowedLocationIds: [3] },
     });
-    const card = screen.getByTestId('coming-up-card');
+    const row = screen.getByTestId('coming-up-row');
     const door = screen.getByTestId('coming-up-subregion-door');
-    expect(card.tagName).toBe('BUTTON');
-    expect(card.contains(door)).toBe(false);
+    expect(row.tagName).toBe('BUTTON');
+    expect(row.contains(door)).toBe(false);
     expect(door.parentElement).toBe(screen.getByTestId('coming-up-entry'));
   });
 
-  it('skips an entry carrying the locked tide row for a later outside entry without one', () => {
+  it('puts the door on the first row with an outside line, even one carrying the locked tide row', () => {
+    // The old rule skipped a row holding the Lite locked tide row; it is gone.
     const entries = [
       entry('c1', 'coastal-spots', '2026-08-12', { lightRowsWithheld: true }),
       entry('c2', 'coastal-spots', '2026-08-20'),
@@ -218,30 +252,31 @@ describe('Coming up — the sub-regions door (item 12)', () => {
     renderPane(entries, { briefing: { tideLocked: true, allowedLocationIds: [3] } });
     const rows = screen.getAllByTestId('coming-up-entry');
     expect(within(rows[0]).getByTestId('coming-up-tide-light-locked')).toBeInTheDocument();
-    expect(within(rows[0]).queryByTestId('coming-up-subregion-door')).toBeNull();
-    expect(within(rows[1]).getByTestId('coming-up-subregion-door')).toBeInTheDocument();
-    // The skipped entry still carries the line.
-    expect(within(rows[0]).getByTestId('coming-up-outside-line')).toBeInTheDocument();
-  });
-
-  it('puts the door on the first entry when every outside entry carries the locked tide row', () => {
-    renderPane([
-      entry('c1', 'coastal-spots', '2026-08-12', { lightRowsWithheld: true }),
-      entry('c2', 'coastal-spots', '2026-08-20', { lightRowsWithheld: true }),
-    ], { briefing: { tideLocked: true, allowedLocationIds: [3] } });
-    const rows = screen.getAllByTestId('coming-up-entry');
-    expect(screen.getAllByTestId('coming-up-subregion-door')).toHaveLength(1);
     expect(within(rows[0]).getByTestId('coming-up-subregion-door')).toBeInTheDocument();
-    expect(within(rows[0]).getByTestId('coming-up-tide-light-locked')).toBeInTheDocument();
+    expect(within(rows[1]).queryByTestId('coming-up-subregion-door')).toBeNull();
+    expect(screen.getAllByTestId('coming-up-subregion-door')).toHaveLength(1);
+    // Both rows carry the line.
+    expect(within(rows[0]).getByTestId('coming-up-outside-line')).toBeInTheDocument();
+    expect(within(rows[1]).getByTestId('coming-up-outside-line')).toBeInTheDocument();
   });
 
-  it('puts the door on the first RENDERED candidate under an active filter chip', () => {
+  it('shows the Pro mark on a closed row that holds the locked tide row, and the door beside it', () => {
+    renderPane([entry('c1', 'coastal-spots', '2026-08-12', { lightRowsWithheld: true })], {
+      briefing: { tideLocked: true, allowedLocationIds: [3] }, open: false,
+    });
+    expect(within(screen.getByTestId('coming-up-row')).getByTestId('coming-up-pro-mark')).toHaveTextContent('Pro');
+    expect(screen.getByTestId('coming-up-subregion-door')).toBeInTheDocument();
+  });
+
+  it('puts the door on the first RENDERED row with a line under an active filter chip', () => {
     const entries = [
       entry('n1', 'dark-sky-spots', '2026-08-11'),
       entry('c1', 'coastal-spots', '2026-08-12', { lightRowsWithheld: true }),
       entry('c2', 'coastal-spots', '2026-08-20', { lightRowsWithheld: true }),
     ];
-    renderPane(entries, { briefing: { tideLocked: true, allowedLocationIds: [3] } });
+    renderPane(entries, { briefing: { tideLocked: true, allowedLocationIds: [4] } });
+    // Unfiltered, the dark-sky row is first and holds the door.
+    expect(within(screen.getAllByTestId('coming-up-entry')[0]).getByTestId('coming-up-subregion-door')).toBeInTheDocument();
     const coastalChip = screen.getAllByTestId('coming-up-chip')
       .find((chip) => /coastal/i.test(chip.textContent));
     fireEvent.click(coastalChip);
@@ -365,6 +400,7 @@ describe('Coming up — residuals and filters', () => {
         />
       </SubRegionStatusProvider>,
     );
+    openRows();
     expect(screen.getByTestId('coming-up-action')).toHaveAttribute('data-withheld', 'true');
     expect(screen.queryByTestId('coming-up-outside-line')).toBeNull();
   });
@@ -381,6 +417,9 @@ describe('Coming up — residuals and filters', () => {
         />
       </SubRegionStatusProvider>,
     );
+    // Closed, the door is the only place the line can sit, so it draws with the note alone.
+    expect(screen.getByTestId('coming-up-subregion-note')).toBeInTheDocument();
+    openRows();
     expect(screen.getByTestId('coming-up-outside-line')).toBeInTheDocument();
     expect(screen.queryByTestId('coming-up-subregion-door')).toBeNull();
   });

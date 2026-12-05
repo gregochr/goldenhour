@@ -167,7 +167,7 @@ class ForecastTaskCollectorMutationGapsTest {
         assertThat(result.weatherPrefetch().abortReason()).isEqualTo("0/2 locations returned");
         // any(): a never() verify - triage must not run for any candidate at all.
         verify(forecastService, never()).fetchWeatherAndTriage(any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any());
+                any());
         // any(): a never() verify - no snapshot may be published whatever it holds.
         verify(stabilitySnapshotProvider, never()).update(any());
         verifyNoInteractions(stabilityClassifier);
@@ -259,7 +259,7 @@ class ForecastTaskCollectorMutationGapsTest {
                 .isEqualTo("1/3 locations returned, ratio 0.33 below threshold 0.50");
         // any(): a never() verify - triage must not run for any candidate at all.
         verify(forecastService, never()).fetchWeatherAndTriage(any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any());
+                any());
     }
 
     // ── The "nothing included" exit ───────────────────────────────────────────

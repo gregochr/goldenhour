@@ -151,3 +151,48 @@ describe('the collapsed Map row\'s second line', () => {
     expect(regionsSpoken({})).toBeNull();
   });
 });
+
+describe('the Where section at the edges of its served data', () => {
+  it('leaves out a region whose name is not text', () => {
+    expect(regionRows({ regions: [{ id: 1, name: 5 }, { id: 2, name: 'Durham', placeCount: 3 }] }).map((r) => r.name))
+      .toEqual(['Durham']);
+  });
+
+  it('drops blank area names, and falls back to the codes when no name is left', () => {
+    expect(areaNames({ affectedAreaNames: ['North East England', '', null], affectedAreas: ['NE'] }))
+      .toEqual(['North East England']);
+    expect(areaNames({ affectedAreaNames: ['', null], affectedAreas: ['NE', '', null, 'YH'] })).toEqual(['NE', 'YH']);
+  });
+
+  it('survives a hole in the roster, and a star the roster cannot name', () => {
+    const favourites = favouritesValue({ places: [2, 4] });
+    const parts = includesParts({
+      warning: { locationIds: [2, 4, 99] }, locations: [null, LOCATIONS[1]], openPlaceId: 99, favourites,
+    });
+    expect(parts).toEqual({ open: null, places: ['Angel of the North'], areas: [] });
+    expect(includesParts({
+      warning: { locationIds: [2, 99] }, locations: LOCATIONS, favourites: favouritesValue({ places: [2, 99] }),
+    }).places).toEqual(['Angel of the North']);
+  });
+
+  it('says nothing about an open place when none is open, even if the warning names a place with no id', () => {
+    const parts = includesParts({
+      warning: { locationIds: [null] }, locations: [{ id: null, name: 'Ghost' }], openPlaceId: null,
+    });
+    expect(parts.open).toBeNull();
+  });
+
+  it('lists the reader\'s areas alphabetically, and only those with a member in the warning', () => {
+    const bookmarkedAreas = [
+      { id: 9, name: 'The Lakes', locationIds: [1] },
+      { id: 10, name: 'Northumberland coast', locationIds: [4] },
+      { id: 11, name: 'Alpha with no members here', locationIds: [6] },
+      { id: 12, name: 'Zeta with no member list' },
+      null,
+    ];
+    const parts = includesParts({
+      warning: WARNING, locations: LOCATIONS, favourites: favouritesValue({ areas: [9, 10, 11, 12], bookmarkedAreas }),
+    });
+    expect(parts.areas).toEqual(['Northumberland coast', 'The Lakes']);
+  });
+});

@@ -310,169 +310,74 @@ public class AskPromptBuilder {
      */
     public String systemPrompt(LocalDate today, AskScope scope,
             AskSnapshot.Window contextWindow, boolean hasUser, boolean hasThread) {
-        return systemPrompt(today, scope, contextWindow, null, null, hasUser, hasThread);
+        return systemPrompt(SystemPromptRequest.of(today, scope, hasUser)
+                .withContextWindow(contextWindow).withThread(hasThread));
     }
 
     /**
-     * Builds the system prompt, naming the night the reader is looking at when the Map is on a night row.
-     * With no night it is byte for byte the prompt of the overload above.
+     * Builds the system prompt of the request: the two parts of {@link #systemPromptBlocks(SystemPromptRequest)}
+     * joined.
      *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress (the poller's), which words the night as
-     *                      "tonight" or "tomorrow night"; may be null when there is no night
-     * @param hasUser       whether a user (and so their drive times) is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
+     * @param request what the prompt is built for
      * @return the prompt
      */
-    public String systemPrompt(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread) {
-        return systemPrompt(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread, List.of());
+    public String systemPrompt(SystemPromptRequest request) {
+        return systemPromptBlocks(request).text();
     }
 
     /**
-     * Builds the system prompt of a Ready conversation, which also names the windows its question covers.
-     * With none it is byte for byte the prompt of the overload above.
+     * The system prompt in two parts, so the static part can carry a prompt-cache breakpoint: the part that
+     * depends only on {@code hasUser} (the rules and the with-user or user-less text), then the per-question
+     * tail (date, scope, covered windows, empty days, stay-home line, context window and night, warning rules,
+     * thread rules). The two parts joined are byte for byte the single prompt, and a request that leaves an
+     * optional component at its default adds nothing to the tail, so the prompt is the one without it; the
+     * cached static part never changes.
      *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress, or null
-     * @param hasUser       whether a user is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
-     * @param coveredWindowIds the windows a Ready question is ABOUT (its offer's temporal set, never the
-     *                      candidate-bearing subset: an all-blue Saturday is still part of "this
-     *                      weekend"); empty for a typed question
-     * @return the prompt
-     */
-    public String systemPrompt(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
-            List<String> coveredWindowIds) {
-        return systemPromptBlocks(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                coveredWindowIds).text();
-    }
-
-    /**
-     * The system prompt of {@link #systemPrompt(LocalDate, AskScope, AskSnapshot.Window, AskSnapshot.Night,
-     * LocalDate, boolean, boolean, List)} in two parts, so the static part can carry a prompt-cache breakpoint:
-     * the part that depends only on {@code hasUser} (the rules and the with-user or user-less text), then the
-     * per-question tail (date, scope, covered windows, context window, thread rules). The two parts joined are
-     * byte for byte the single prompt.
-     *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress, or null
-     * @param hasUser       whether a user is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
-     * @param coveredWindowIds the windows a Ready question is about; empty for a typed question
+     * @param request what the prompt is built for
      * @return the two parts
      */
-    public SystemPrompt systemPromptBlocks(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
-            List<String> coveredWindowIds) {
-        return systemPromptBlocks(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                coveredWindowIds, false);
-    }
-
-    /**
-     * The two-part system prompt, with the rules for Met Office weather warnings added to the per-question tail when
-     * any are in force (weather-warnings-plan.md section 14, W6). With {@code warningsInForce} false it is byte for
-     * byte the prompt of the overload above; the cached static part never changes.
-     *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress, or null
-     * @param hasUser       whether a user is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
-     * @param coveredWindowIds the windows a Ready question is about; empty for a typed question
-     * @param warningsInForce whether a Met Office warning covers a place the question is about and the conversation
-     *                      is a typed one ({@link AskTools#hasWarningFacts()}; a user-less Ready conversation never
-     *                      sees warnings)
-     * @return the two parts
-     */
-    public SystemPrompt systemPromptBlocks(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
-            List<String> coveredWindowIds, boolean warningsInForce) {
-        return systemPromptBlocks(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                coveredWindowIds, warningsInForce, List.of());
-    }
-
-    /**
-     * The two-part system prompt, which also names the covered days that hold no place rated 4★ or better, so a
-     * Ready answer says so for each (ask regression triage, B2). With none it is byte for byte the prompt of
-     * the overload above; the cached static part never changes.
-     *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress, or null
-     * @param hasUser       whether a user is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
-     * @param coveredWindowIds the windows a Ready question is about; empty for a typed question
-     * @param warningsInForce whether a Met Office warning covers a place the question is about
-     * @param emptyDates    the covered dates with no place rated 4★ or better in scope, and mostly scored,
-     *                      the BEST BET's date left out; empty for a typed question
-     * @return the two parts
-     */
-    public SystemPrompt systemPromptBlocks(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
-            List<String> coveredWindowIds, boolean warningsInForce, List<LocalDate> emptyDates) {
-        return systemPromptBlocks(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                coveredWindowIds, warningsInForce, emptyDates, false);
-    }
-
-    /**
-     * The two-part system prompt, which also tells an anchored Ready question that every window it covers is a
-     * stay-home one, so the summary opens by saying so (ask regression triage, B9). With {@code allStayHome}
-     * false it is byte for byte the prompt of the overload above; the cached static part never changes.
-     *
-     * @param today         today on the UK civil calendar
-     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
-     * @param contextWindow the solar window the reader is looking at, or null
-     * @param contextNight  the night the reader is looking at, or null
-     * @param tonight       the date of the night in progress, or null
-     * @param hasUser       whether a user is behind the conversation
-     * @param hasThread     whether the question follows earlier exchanges
-     * @param coveredWindowIds the windows a Ready question is about; empty for a typed question
-     * @param warningsInForce whether a Met Office warning covers a place the question is about
-     * @param emptyDates    the covered dates with no place rated 4★ or better in scope
-     * @param allStayHome   whether every covered window is a stay-home one and the forecast has a pick
-     * @return the two parts
-     */
-    public SystemPrompt systemPromptBlocks(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
-            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
-            List<String> coveredWindowIds, boolean warningsInForce, List<LocalDate> emptyDates,
-            boolean allStayHome) {
+    public SystemPrompt systemPromptBlocks(SystemPromptRequest request) {
         // A typed question (a user behind it) is given look_up_place; the Ready precompute is not, so its rules
         // are RULES byte for byte (AskToolSchemas.tools' withPlaceLookup is the same split).
-        String rules = hasUser ? RULES.replace(PLACE_FIT_BEFORE, PLACE_FIT_AFTER) : RULES;
+        String rules = request.hasUser() ? RULES.replace(PLACE_FIT_BEFORE, PLACE_FIT_AFTER) : RULES;
         StringBuilder sb = new StringBuilder(rules).append('\n');
-        sb.append(hasUser ? WITH_USER : USER_LESS).append('\n');
+        sb.append(request.hasUser() ? WITH_USER : USER_LESS).append('\n');
         int staticLength = sb.length();
-        sb.append("Today is ").append(LONG_DATE.format(today)).append(" in the UK.\n");
+        sb.append("Today is ").append(LONG_DATE.format(request.today())).append(" in the UK.\n");
+        appendScope(sb, request.scope());
+        appendCoveredWindows(sb, request.coveredWindowIds());
+        appendEmptyDays(sb, request.emptyDates());
+        if (request.allStayHome()) {
+            sb.append(STAY_HOME_LINE).append('\n');
+        }
+        appendContextWindow(sb, request.contextWindow());
+        appendContextNight(sb, request.contextNight(), request.tonight());
+        appendRules(sb, request);
+        String whole = sb.toString();
+        return new SystemPrompt(whole.substring(0, staticLength), whole.substring(staticLength));
+    }
+
+    /** Names the regions the question is about. */
+    private static void appendScope(StringBuilder sb, AskScope scope) {
         if (scope.isEverywhere()) {
             sb.append("The question is about every region.\n");
         } else {
             sb.append("The question is about these regions only: ")
                     .append(String.join(", ", scope.names())).append(".\n");
         }
-        if (coveredWindowIds != null && !coveredWindowIds.isEmpty()) {
+    }
+
+    /** Names the windows a Ready question covers, when it has any. */
+    private static void appendCoveredWindows(StringBuilder sb, List<String> coveredWindowIds) {
+        if (!coveredWindowIds.isEmpty()) {
             sb.append("The question is about these windows: ")
                     .append(String.join(", ", coveredWindowIds))
                     .append(". Every pick must be on one of these windows.\n");
         }
-        appendEmptyDays(sb, emptyDates);
-        if (allStayHome) {
-            sb.append(STAY_HOME_LINE).append('\n');
-        }
+    }
+
+    /** Names the solar window the reader is looking at, when there is one. */
+    private static void appendContextWindow(StringBuilder sb, AskSnapshot.Window contextWindow) {
         if (contextWindow != null) {
             sb.append("The reader is looking at ")
                     .append(DAY_MONTH.format(contextWindow.date()))
@@ -480,6 +385,10 @@ public class AskPromptBuilder {
                     .append(" (windowId ").append(contextWindow.id()).append("). Read \"it\", \"then\" and "
                             + "\"that day\" as that window unless the question says otherwise.\n");
         }
+    }
+
+    /** Names the night the reader is looking at, when there is one. */
+    private static void appendContextNight(StringBuilder sb, AskSnapshot.Night contextNight, LocalDate tonight) {
         if (contextNight != null) {
             sb.append("The reader is looking at ")
                     .append(contextNight.date().equals(tonight) ? "tonight" : "tomorrow night")
@@ -487,14 +396,16 @@ public class AskPromptBuilder {
                     .append(" night (windowId ").append(contextNight.id()).append("). Read \"it\", \"then\" and "
                             + "\"that night\" as that night unless the question says otherwise.\n");
         }
-        if (warningsInForce && hasUser) {
+    }
+
+    /** Adds, last, the warning rules of a typed conversation in force and the rules for reading a thread. */
+    private static void appendRules(StringBuilder sb, SystemPromptRequest request) {
+        if (request.warningsInForce() && request.hasUser()) {
             sb.append('\n').append(WARNING_RULES);
         }
-        if (hasThread) {
+        if (request.hasThread()) {
             sb.append('\n').append(THREAD_RULES);
         }
-        String whole = sb.toString();
-        return new SystemPrompt(whole.substring(0, staticLength), whole.substring(staticLength));
     }
 
     /**
@@ -502,7 +413,7 @@ public class AskPromptBuilder {
      * line listing the first three when there are more.
      */
     private static void appendEmptyDays(StringBuilder sb, List<LocalDate> emptyDates) {
-        if (emptyDates == null || emptyDates.isEmpty()) {
+        if (emptyDates.isEmpty()) {
             return;
         }
         if (emptyDates.size() <= MAX_EMPTY_DAY_LINES) {
@@ -516,6 +427,135 @@ public class AskPromptBuilder {
         sb.append(String.join(", ", days.subList(0, days.size() - 1))).append(" and ")
                 .append(days.get(days.size() - 1))
                 .append(" have no place worth going to: say so in the summary, naming each day.\n");
+    }
+
+    /**
+     * Everything the system prompt of a conversation depends on. Build one with {@link #of} and the {@code with}
+     * methods, each of which returns a copy; a component left at its default adds nothing to the prompt.
+     *
+     * @param today         today on the UK civil calendar
+     * @param scope         the regions asked about; {@link AskScope#ALL} means every region
+     * @param contextWindow the solar window the reader is looking at, or null
+     * @param contextNight  the night the reader is looking at, or null
+     * @param tonight       the date of the night in progress (the poller's), which words the night as
+     *                      "tonight" or "tomorrow night"; may be null when there is no night
+     * @param hasUser       whether a user (and so their drive times) is behind the conversation
+     * @param hasThread     whether the question follows earlier exchanges, which adds the rules for reading them
+     * @param coveredWindowIds the windows a Ready question is ABOUT (its offer's temporal set, never the
+     *                      candidate-bearing subset: an all-blue Saturday is still part of "this
+     *                      weekend"); empty for a typed question; null reads as empty
+     * @param warningsInForce whether a Met Office warning covers a place the question is about and the conversation
+     *                      is a typed one ({@link AskTools#hasWarningFacts()}; a user-less Ready conversation never
+     *                      sees warnings); adds the warning rules to the tail (weather-warnings-plan.md section 14,
+     *                      W6)
+     * @param emptyDates    the covered dates with no place rated 4★ or better in scope, and mostly scored, the
+     *                      BEST BET's date left out, so a Ready answer says so for each (ask regression triage,
+     *                      B2); empty for a typed question; null reads as empty
+     * @param allStayHome   whether every covered window is a stay-home one and the forecast has a pick, which tells
+     *                      an anchored Ready question to open its summary by saying so (ask regression triage, B9)
+     */
+    public record SystemPromptRequest(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
+            AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
+            List<String> coveredWindowIds, boolean warningsInForce, List<LocalDate> emptyDates,
+            boolean allStayHome) {
+
+        /** Reads a null list as an empty one, as the prompt always has. */
+        public SystemPromptRequest {
+            coveredWindowIds = coveredWindowIds == null ? List.of() : coveredWindowIds;
+            emptyDates = emptyDates == null ? List.of() : emptyDates;
+        }
+
+        /**
+         * A fresh typed or user-less question: no window, night, thread, covered windows, warnings, empty days or
+         * stay-home line.
+         *
+         * @param today   today on the UK civil calendar
+         * @param scope   the regions asked about
+         * @param hasUser whether a user is behind the conversation
+         * @return the request
+         */
+        public static SystemPromptRequest of(LocalDate today, AskScope scope, boolean hasUser) {
+            return new SystemPromptRequest(today, scope, null, null, null, hasUser, false, List.of(), false,
+                    List.of(), false);
+        }
+
+        /**
+         * This request looking at a solar window.
+         *
+         * @param window the solar window the reader is looking at, or null
+         * @return the copy
+         */
+        public SystemPromptRequest withContextWindow(AskSnapshot.Window window) {
+            return new SystemPromptRequest(today, scope, window, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, allStayHome);
+        }
+
+        /**
+         * This request naming the night the reader is looking at (the Map is on a night row).
+         *
+         * @param night       the night the reader is looking at, or null
+         * @param tonightDate the date of the night in progress, or null
+         * @return the copy
+         */
+        public SystemPromptRequest withContextNight(AskSnapshot.Night night, LocalDate tonightDate) {
+            return new SystemPromptRequest(today, scope, contextWindow, night, tonightDate, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, allStayHome);
+        }
+
+        /**
+         * This request with or without the thread rules.
+         *
+         * @param thread whether the question follows earlier exchanges
+         * @return the copy
+         */
+        public SystemPromptRequest withThread(boolean thread) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, thread,
+                    coveredWindowIds, warningsInForce, emptyDates, allStayHome);
+        }
+
+        /**
+         * This request naming the windows a Ready question covers.
+         *
+         * @param windowIds the windows the question is about; null or empty for a typed question
+         * @return the copy
+         */
+        public SystemPromptRequest covering(List<String> windowIds) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    windowIds, warningsInForce, emptyDates, allStayHome);
+        }
+
+        /**
+         * This request with or without the Met Office warning rules.
+         *
+         * @param inForce whether a warning covers a place the question is about
+         * @return the copy
+         */
+        public SystemPromptRequest withWarningsInForce(boolean inForce) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, inForce, emptyDates, allStayHome);
+        }
+
+        /**
+         * This request naming the covered days that hold no place worth going to.
+         *
+         * @param dates the covered dates with no place rated 4★ or better in scope; null or empty for none
+         * @return the copy
+         */
+        public SystemPromptRequest withEmptyDates(List<LocalDate> dates) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, dates, allStayHome);
+        }
+
+        /**
+         * This request with or without the stay-home line.
+         *
+         * @param stayHome whether every covered window is a stay-home one and the forecast has a pick
+         * @return the copy
+         */
+        public SystemPromptRequest withAllStayHome(boolean stayHome) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome);
+        }
     }
 
     /**

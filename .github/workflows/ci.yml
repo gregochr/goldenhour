@@ -118,7 +118,29 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      # Maven dependency cache, restore AND save, with a prefix fallback. setup-java's `cache: maven`
+      # keys on the pom hash alone and never falls back: every PR that touches backend/pom.xml (every
+      # Dependabot bump) logged `maven cache is not found` and downloaded the whole tree cold, in
+      # several jobs at once, until Maven Central answered 429 (PR #2059, 2026-12-04). The key keeps
+      # setup-java's exact shape and hash so the restore-only jobs (e2e below; a11y, codeql, pitest)
+      # keep prefix-matching it. This job is the one SAVER: it runs the full surefire/JaCoCo/SpotBugs
+      # build, so its cache is complete. actions/cache's post-step saves only when the job succeeded,
+      # which is wanted here: a run killed mid-download must not pin a partial cache under this exact
+      # key, where it would be an exact hit for the rest of the pom's life.
+      # `runner.arch` renders `X64` where setup-java writes `x64`, so the restore-only jobs prefix-match on
+      # `setup-java-<OS>-` alone, which catches both.
+      # An exact hit never re-saves, so adding content to the cache (the local-dev warm step below)
+      # needs a key segment bump: `-localdev-` is that bump. The restore-keys prefix still restores the
+      # older cache as a warm start, and the restore-only jobs' prefix match is unaffected.
+      - name: Cache Maven dependencies
+        if: needs.changes.outputs.docs_only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-localdev-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            setup-java-${{ runner.os }}-${{ runner.arch }}-maven-
 
       - name: Prepare Maven wrapper
         if: needs.changes.outputs.docs_only != 'true'
@@ -134,6 +156,18 @@ jobs:
         run: |
           chmod +x backend/mvnw
           cd backend && ../scripts/mvn-retry.sh ./mvnw clean verify --batch-mode --no-transfer-progress
+
+      # The E2E, a11y and real-api-smoke jobs restore this job's ~/.m2 cache and then build with
+      # -Plocal-dev, whose build-helper-maven-plugin (and its dependencies) the plain `clean verify`
+      # above never resolves. Without this step those profile-only artifacts were never cached, every
+      # run fetched them cold from Maven Central, and that is where the recurring HTTP 429 came from.
+      # dependency:go-offline resolves everything the active profile needs; with the main build already
+      # cached only the local-dev extras hit Central. If this step fails the cache is not saved and the
+      # next run is cold again, which is the correct outcome.
+      - name: Warm the local-dev profile into the Maven cache
+        if: needs.changes.outputs.docs_only != 'true'
+        run: |
+          cd backend && ../scripts/mvn-retry.sh ./mvnw -Plocal-dev dependency:go-offline --batch-mode --no-transfer-progress -q
 
       # Changed-lines coverage: at least 90% of the lines a PR adds or changes under backend/src/main
       # must be covered (the per-class and bundle floors cannot see a PR that adds untested code to an
@@ -168,6 +202,43 @@ jobs:
             cat "$RUNNER_TEMP/diff-cover.md" 2>/dev/null || true
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$STATUS"
+
+      # Code-metrics budget (docs/engineering/code-quality-plan.md, section 2.2). The `metrics` Checkstyle
+      # execution in pom.xml writes backend/target/checkstyle-metrics.xml during `validate`; this counts its
+      # findings per file and check against backend/checkstyle-metrics-budget.json and fails on any count above
+      # its budget or any budget row the code no longer reaches. `always()` so a JaCoCo or SpotBugs failure in
+      # the same run does not hide a budget regression; skipped with a message when the XML is absent (the build
+      # died before `validate`, and that step has already failed the job).
+      - name: Check the Checkstyle metrics budget
+        if: always() && needs.changes.outputs.docs_only != 'true'
+        run: |
+          if [ ! -f backend/target/checkstyle-metrics.xml ]; then
+            echo "backend/target/checkstyle-metrics.xml is absent (the build never reached validate); budget check skipped."
+            exit 0
+          fi
+          python3 -I scripts/quality/checkstyle_budget.py check
+
+      # The budget's SUM may never rise (section 2.3). The per-file check above cannot stop a PR that re-baselines
+      # the whole file, so this compares the sum with the base branch's copy. A base without the file (the PR that
+      # adds it) passes, but only when the base commit verifiably has no such file: `git cat-file -e` decides that,
+      # so a failed fetch or a mistyped ref fails the step (set -e) instead of looking like a first PR. Pull
+      # requests only: a push to main has no base. Failure mode: someone edited the JSON upward by hand, or added
+      # debt and raised a row; fix the code instead.
+      - name: Metrics budget never rises
+        if: needs.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          BASE_FILE=/nonexistent
+          if git cat-file -e "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" 2>/dev/null; then
+            BASE_FILE="$RUNNER_TEMP/base-budget.json"
+            git show "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" > "$BASE_FILE"
+          else
+            echo "base has no budget file (first PR)"
+          fi
+          python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head backend/checkstyle-metrics-budget.json
 
       # NOTE: there is deliberately NO separate FindSecBugs step here.
       # `clean verify` above already runs the identical security analysis: backend/pom.xml
@@ -239,6 +310,35 @@ jobs:
       - name: Lint
         if: needs.changes.outputs.docs_only != 'true'
         run: cd frontend && npm run lint
+
+      # jscpd's percentage is a CEILING (about 0.1% is a hundred lines on this tree), set at the measured figure
+      # rounded up in `npm run dup`. Lower it when a cleanup reduces duplication; never raise it. A failure here
+      # means a PR added copy-pasted blocks of 8+ lines: extract the shared code rather than raising the number.
+      - name: Duplication ceiling (jscpd)
+        if: needs.changes.outputs.docs_only != 'true'
+        run: cd frontend && npm run dup
+
+      # The size and complexity baseline (frontend/eslint-suppressions.json) may only shrink. Lint already fails on
+      # a new violation, but a re-run of `--suppress-all` would quietly re-baseline it; this compares the sum of
+      # the counts with the base branch's file and fails when it rose. A base without the file (the first PR to add it)
+      # passes, decided by `git cat-file`, never by an empty or failed `git show`, so a failed fetch or a wrong ref fails
+      # the step instead of reading as a first PR. The checkout is fetch-depth 0, so origin/<base> exists. Failure mode: a PR that raised a count or
+      # added an entry: remove the new violation, or prune and re-home a moved one (eslint-suppressions.README.md).
+      - name: Lint suppressions never rise
+        if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          BASE_FILE=/nonexistent
+          if git cat-file -e "origin/$BASE_REF:frontend/eslint-suppressions.json" 2>/dev/null; then
+            BASE_FILE="$RUNNER_TEMP/base-suppressions.json"
+            git show "origin/$BASE_REF:frontend/eslint-suppressions.json" > "$BASE_FILE"
+          else
+            echo "base has no suppressions file (first PR)"
+          fi
+          python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head frontend/eslint-suppressions.json
 
       - name: Unit tests + coverage floor (Vitest)
         if: needs.changes.outputs.docs_only != 'true'
@@ -476,7 +576,17 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      # Restore-only Maven cache, prefix-matched to the cache the Backend job saves (see that job). This job
+      # runs two seeder test classes and a test-skipped package, so a cache it saved would lack JaCoCo,
+      # SpotBugs, Testcontainers and the rest of the verify build; never save from here.
+      - name: Restore Maven cache (restore-only)
+        if: needs.changes.outputs.docs_only != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
+          restore-keys: setup-java-${{ runner.os }}-
 
       - name: Prepare Maven wrapper
         if: needs.changes.outputs.docs_only != 'true'

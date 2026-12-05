@@ -101,13 +101,15 @@ function lockBodyScroll() {
  *        Regions/Filters rows unmount themselves the instant `RegionsJump`/`FiltersPopover` open,
  *        since the peek body tears down whenever `openMapMenu` leaves `'peek:lay'` (a Codex finding
  *        on the plan's M0). Omit for every other caller, unchanged.
+ * @param {string} [props.describedBy] - The id of an element inside the sheet that describes it (`aria-describedby`).
  * @param {'close'|'cancel'|'block'} [props.back] - Opt in to the Back button (see
  *        `utils/dialogHistory.js`) while the sheet is open: `close` and `cancel` run `onClose` on Back,
  *        `block` absorbs it. Omitted: no history call and no registration, byte-identical to before.
  */
 export default function BottomSheet({
   open, onClose, label = 'Details', modal = true, reserveCloseStrip = false, restoreFallback = null,
-  size = 'default', closeOnEscape = false, back, footer = null, header = null, flush = false, children,
+  size = 'default', closeOnEscape = false, back, footer = null, header = null, flush = false, describedBy = undefined,
+  children,
 }) {
   const tall = size === 'tall';
   // Prevent body scroll while open
@@ -180,6 +182,7 @@ export default function BottomSheet({
         // Named at last. A role="dialog" with no accessible name announces as "dialog" and nothing
         // else, so a screen-reader user was told something had opened but not what.
         aria-label={label}
+        aria-describedby={describedBy}
         data-testid="bottom-sheet"
         // `left-0 right-0` is gone in favour of `app-safe-sheet`, which owns `left`/`right`/
         // `padding-bottom` together — see index.css for why the sides are inset while the foot is
@@ -255,5 +258,6 @@ BottomSheet.propTypes = {
   footer: PropTypes.node,
   header: PropTypes.node,
   flush: PropTypes.bool,
+  describedBy: PropTypes.string,
   children: PropTypes.node,
 };

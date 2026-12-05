@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.PrefetchCall;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.DirectionalSamplingGeometry;
+import com.gregochr.goldenhour.service.OpenMeteoClient;
 import com.gregochr.goldenhour.service.OpenMeteoService;
 import com.gregochr.goldenhour.service.RecentForecastCache;
 import com.gregochr.goldenhour.service.SolarService;
@@ -63,6 +64,16 @@ class BatchWeatherPrefetcherTest {
     @BeforeEach
     void setUp() {
         prefetcher = new BatchWeatherPrefetcher(openMeteoService, solarService, clock, cache);
+    }
+
+    @Test
+    @DisplayName("currentCoolOff reads the cool-off through the Open-Meteo service")
+    void currentCoolOff_delegates() {
+        OpenMeteoClient.CoolOffState coolOff = new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.TIMEOUTS, Instant.parse("2026-06-21T12:10:00Z"));
+        when(openMeteoService.currentCoolOff()).thenReturn(java.util.Optional.of(coolOff));
+
+        assertThat(prefetcher.currentCoolOff()).contains(coolOff);
     }
 
     @Test

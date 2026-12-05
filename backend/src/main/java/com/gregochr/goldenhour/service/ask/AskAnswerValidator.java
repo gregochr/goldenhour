@@ -175,6 +175,29 @@ public class AskAnswerValidator {
     }
 
     /**
+     * The Ready rules a validation may carry, all null for a typed question ({@link #NONE}).
+     *
+     * @param anchor         the Ready {@code BEST_*} rule, or null for every other question
+     * @param eventsQuestion which events question this is ({@link ReadyIntentRules#eventsQuestion}), or null
+     *                       when it is not one: an answer to it with no event it admits is discarded while the
+     *                       snapshot offers an event the question admits, whatever the model concluded
+     * @param basis          the Ready question and offer, or null for a typed question
+     */
+    public record ReadyContext(BestAnchor anchor, ReadyQuestion eventsQuestion, ReadyBasis basis) {
+
+        /** The context of a typed question: no anchor, no events question, no basis. */
+        public static final ReadyContext NONE = new ReadyContext(null, null, null);
+    }
+
+    /** The model's summary and {@code missing} phrase after the warning guard (the summary may be emptied). */
+    private record CleanedText(String summary, boolean summaryEmptied, String missing) {
+    }
+
+    /** What the cleaning stage hands the answerable half: the text, the guard and the validated events. */
+    private record Staged(CleanedText text, AskWarningGuard guard, List<AskEvent> events) {
+    }
+
+    /**
      * The verdict on a submitted answer.
      *
      * @param answer the validated answer, or null when the answer was discarded
@@ -223,7 +246,8 @@ public class AskAnswerValidator {
      */
     public Result validate(Raw raw, AskSnapshot snapshot, AskEvidence evidence,
             AskScope scope, BestAnchor anchor, ReadyQuestion eventsQuestion, boolean canSeeAurora) {
-        return validate(raw, snapshot, evidence, scope, anchor, eventsQuestion, canSeeAurora, null);
+        return validate(raw, snapshot, evidence, scope, canSeeAurora,
+                new ReadyContext(anchor, eventsQuestion, null));
     }
 
     /**
@@ -237,104 +261,186 @@ public class AskAnswerValidator {
      * @param snapshot the snapshot the conversation ran against
      * @param evidence what the conversation's tools returned
      * @param scope    the regions the question is about
-     * @param anchor   the Ready {@code BEST_*} rule, or null
-     * @param eventsQuestion which events question this is, or null
      * @param canSeeAurora whether the asker's role may see aurora figures
-     * @param basis    the Ready question and offer, or null for a typed question
+     * @param ready    the Ready rules (anchor, events question, basis), or {@link ReadyContext#NONE} for a
+     *                 typed question
      * @return the validated answer, or the reason it was discarded
      */
     public Result validate(Raw raw, AskSnapshot snapshot, AskEvidence evidence,
-            AskScope scope, BestAnchor anchor, ReadyQuestion eventsQuestion, boolean canSeeAurora,
-            ReadyBasis basis) {
-        // Strip what a follow-up would refuse the summary for, THEN the word cap and the code-point bound, so
-        // every summary served is accepted back verbatim as an earlier exchange.
-        String summary = boundCodePoints(
-                clean(AskQuestionSanitiser.stripRefusedInProse(raw.summary()), SUMMARY_WORDS),
-                THREAD_SUMMARY_MAX_CODE_POINTS);
-        if (summary == null || summary.isBlank()) {
+            AskScope scope, boolean canSeeAurora, ReadyContext ready) {
+        String bounded = boundedSummary(raw);
+        if (bounded == null || bounded.isBlank()) {
             return discard("no summary");
         }
         // Met Office warnings (W6): a sentence that says a warning is in force is kept only when a tool showed the
         // model that warning in this conversation. A no-op while the warnings feature is off.
         AskWarningGuard warningGuard = AskWarningGuard.of(snapshot, evidence);
-        summary = warningGuard.sanitiseSummary(summary);
-        boolean summaryEmptied = summary == null || summary.isBlank();
-        if (summaryEmptied && !raw.answerable()) {
-            return new Result(new AskAnswer(false, AskWarningGuard.UNKNOWN_SUMMARY, List.of(), List.of(),
-                    AskWarningGuard.UNKNOWN_MISSING), null);
+        CleanedText text = cleanText(raw, bounded, warningGuard);
+        if (text.summaryEmptied() && !raw.answerable()) {
+            return warningCantAnswer();
         }
+        List<AskEvent> events = raw.answerable() ? validEvents(raw.events(), evidence, warningGuard) : List.of();
+        Optional<Result> none = noneWhileOffered(ready.eventsQuestion(), events, snapshot, scope);
+        if (none.isPresent()) {
+            return none.get();
+        }
+        if (!raw.answerable()) {
+            return unanswerable(text, snapshot, scope, ready.anchor(), warningGuard);
+        }
+        return answerable(raw, snapshot, evidence, scope, canSeeAurora, ready,
+                new Staged(text, warningGuard, events));
+    }
+
+    /**
+     * The answerable half of {@link #validate(Raw, AskSnapshot, AskEvidence, AskScope, boolean, ReadyContext)}:
+     * the picks are validated, then the exits run in their fixed order (turned-down, nothing survives,
+     * BEST BET lead, emptied summary) and the first that fires is the verdict.
+     */
+    private Result answerable(Raw raw, AskSnapshot snapshot, AskEvidence evidence, AskScope scope,
+            boolean canSeeAurora, ReadyContext ready, Staged staged) {
+        int[] turnedDownDropped = {0};
+        List<AskPick> picks = validPicks(raw.picks(), snapshot, evidence, scope, turnedDownDropped,
+                canSeeAurora, staged.guard());
+        List<AskEvent> events = staged.events();
+        Optional<Result> exit = turnedDownExit(evidence, picks, events, turnedDownDropped[0])
+                .or(() -> nothingSurvivesExit(raw, evidence, picks, events))
+                .or(() -> leadMismatch(snapshot, scope, ready, picks))
+                .or(() -> emptiedSummaryExit(staged.text(), picks, events));
+        if (exit.isPresent()) {
+            return exit.get();
+        }
+        String summary = staged.text().summaryEmptied()
+                ? AskWarningGuard.NEUTRAL_SUMMARY : staged.text().summary();
+        AskAnswer answer = new AskAnswer(true, summary, picks, events, null,
+                carriedWindows(snapshot, evidence, scope, picks, ready.basis()));
+        return new Result(staged.guard().attach(answer, snapshot), null, turnedDownDropped[0]);
+    }
+
+    /**
+     * The model's summary as the reader may be shown it before the warning guard: stripped of what a
+     * follow-up would refuse, THEN the word cap and the code-point bound, so every summary served is
+     * accepted back verbatim as an earlier exchange.
+     */
+    private static String boundedSummary(Raw raw) {
+        return boundCodePoints(
+                clean(AskQuestionSanitiser.stripRefusedInProse(raw.summary()), SUMMARY_WORDS),
+                THREAD_SUMMARY_MAX_CODE_POINTS);
+    }
+
+    /** The summary and {@code missing} phrase once the warning guard has had them. */
+    private static CleanedText cleanText(Raw raw, String bounded, AskWarningGuard warningGuard) {
+        String summary = warningGuard.sanitiseSummary(bounded);
+        boolean summaryEmptied = summary == null || summary.isBlank();
         String missing = warningGuard.sanitisePhrase(clean(raw.missing(), MISSING_WORDS));
         if (missing != null && missing.isBlank()) {
             missing = null;
         }
-        List<AskEvent> events = raw.answerable() ? validEvents(raw.events(), evidence, warningGuard) : List.of();
-        // "None" means no event the question admits: a typed answer is never relevance-filtered afterwards.
-        if (eventsQuestion != null
-                && events.stream().noneMatch(e -> ReadyRelevance.admitsEvent(eventsQuestion, e.type()))) {
-            long offered = offeredEvents(snapshot, scope, eventsQuestion);
-            if (offered > 0) {
-                return discard("events question answered \"none\" while " + offered
-                        + " events were offered");
-            }
-        }
-        if (!raw.answerable()) {
-            if (anchor != null && anchoredWindow(snapshot, anchor, scope).isPresent()) {
-                return discard("a BEST question cannot be unanswerable while the forecast has a BEST BET");
-            }
-            // A can't-answer may still quote a shown warning ("an Amber warning of snow, but no snow depth"): the
-            // facts, stale flag and attribution travel with it like any other answer.
-            return new Result(warningGuard.attach(new AskAnswer(false, summary, List.of(), List.of(), missing),
-                    snapshot), null);
-        }
+        return new CleanedText(summary, summaryEmptied, missing);
+    }
 
-        int[] turnedDownDropped = {0};
-        List<AskPick> picks = validPicks(raw.picks(), snapshot, evidence, scope, turnedDownDropped,
-                canSeeAurora, warningGuard);
+    /** The warning can't-answer: the summary was only an unsupported warning claim and nothing else stands. */
+    private static Result warningCantAnswer() {
+        return new Result(new AskAnswer(false, AskWarningGuard.UNKNOWN_SUMMARY, List.of(), List.of(),
+                AskWarningGuard.UNKNOWN_MISSING), null);
+    }
+
+    /**
+     * An events question answered with no event it admits is discarded while the snapshot offers one.
+     * "None" means no event the question admits: a typed answer is never relevance-filtered afterwards.
+     */
+    private static Optional<Result> noneWhileOffered(ReadyQuestion eventsQuestion, List<AskEvent> events,
+            AskSnapshot snapshot, AskScope scope) {
+        if (eventsQuestion == null
+                || events.stream().anyMatch(e -> ReadyRelevance.admitsEvent(eventsQuestion, e.type()))) {
+            return Optional.empty();
+        }
+        long offered = offeredEvents(snapshot, scope, eventsQuestion);
+        if (offered > 0) {
+            return Optional.of(discard("events question answered \"none\" while " + offered
+                    + " events were offered"));
+        }
+        return Optional.empty();
+    }
+
+    /** The verdict on a model-declared can't-answer: a BEST BET discard, else the can't-answer with facts. */
+    private static Result unanswerable(CleanedText text, AskSnapshot snapshot, AskScope scope,
+            BestAnchor anchor, AskWarningGuard warningGuard) {
+        if (anchor != null && anchoredWindow(snapshot, anchor, scope).isPresent()) {
+            return discard("a BEST question cannot be unanswerable while the forecast has a BEST BET");
+        }
+        // A can't-answer may still quote a shown warning ("an Amber warning of snow, but no snow depth"): the
+        // facts, stale flag and attribution travel with it like any other answer.
+        return new Result(warningGuard.attach(
+                new AskAnswer(false, text.summary(), List.of(), List.of(), text.missing()), snapshot), null);
+    }
+
+    /** The reader turned the earlier places down and nothing else survives. */
+    private static Optional<Result> turnedDownExit(AskEvidence evidence, List<AskPick> picks,
+            List<AskEvent> events, int turnedDownDropped) {
         if (!evidence.thread().turnedDown().isEmpty() && picks.isEmpty() && events.isEmpty()
-                && (turnedDownDropped[0] > 0 || evidence.anyToolCalled())) {
-            // The reader turned the earlier places down and nothing else survives: an honest can't-answer in
-            // our words, the same shape as the stale-thread exit.
-            return new Result(new AskAnswer(false, TURNED_DOWN_SUMMARY, List.of(), List.of(),
-                    TURNED_DOWN_MISSING), null, turnedDownDropped[0]);
+                && (turnedDownDropped > 0 || evidence.anyToolCalled())) {
+            // An honest can't-answer in our words, the same shape as the stale-thread exit.
+            return Optional.of(new Result(new AskAnswer(false, TURNED_DOWN_SUMMARY, List.of(), List.of(),
+                    TURNED_DOWN_MISSING), null, turnedDownDropped));
         }
-        if (picks.isEmpty() && events.isEmpty() && !evidence.anyToolCalled()) {
-            if (evidence.thread().staleOnly(submittedPairs(raw.picks()))) {
-                // A follow-up about places the thread named and the forecast has since lost: an honest
-                // can't-answer in our words, not the model's, and not an engine fault.
-                return switch (evidence.thread().staleKind(submittedPairs(raw.picks()))) {
-                    case HELD_BACK -> new Result(new AskAnswer(false, HELD_BACK_SUMMARY, List.of(),
-                            List.of(), HELD_BACK_MISSING), null);
-                    case MIXED -> new Result(new AskAnswer(false, MIXED_STALE_SUMMARY, List.of(),
-                            List.of(), MIXED_STALE_MISSING), null);
-                    case GONE -> new Result(new AskAnswer(false, STALE_THREAD_SUMMARY, List.of(),
-                            List.of(), STALE_THREAD_MISSING), null);
-                };
-            }
-            return discard("answerable with no pick, no event and no tool call");
+        return Optional.empty();
+    }
+
+    /** An answerable answer with no pick, no event and no tool call: a stale-thread can't-answer or a discard. */
+    private static Optional<Result> nothingSurvivesExit(Raw raw, AskEvidence evidence, List<AskPick> picks,
+            List<AskEvent> events) {
+        if (!picks.isEmpty() || !events.isEmpty() || evidence.anyToolCalled()) {
+            return Optional.empty();
         }
-        if (anchor != null) {
-            Optional<AskSnapshot.Window> lead = anchoredWindow(snapshot, anchor, scope);
-            // A no-pick answer stands when the covered windows hold no game-on place at all: there is then
-            // nothing to lead with. Read from the one predicate, never inferred from the lead's absence.
-            boolean noPickStands = picks.isEmpty() && basis != null
-                    && ReadyRelevance.mayHaveNoPick(basis.question(), basis.offer(), snapshot, scope);
-            if (lead.isPresent() && !noPickStands
-                    && (picks.isEmpty() || !picks.getFirst().windowId().equals(lead.get().id()))) {
-                return discard("pick 1 is not on the BEST BET window " + lead.get().id());
-            }
+        Set<AskEvidence.Pair> submitted = submittedPairs(raw.picks());
+        if (evidence.thread().staleOnly(submitted)) {
+            // A follow-up about places the thread named and the forecast has since lost: an honest
+            // can't-answer in our words, not the model's, and not an engine fault.
+            return Optional.of(staleThreadResult(evidence, submitted));
         }
-        if (summaryEmptied) {
-            // The summary was only an unsupported warning claim. With picks or events the reader keeps them under a
-            // neutral line; an answer with nothing else is the warning can't-answer.
-            if (picks.isEmpty() && events.isEmpty()) {
-                return new Result(new AskAnswer(false, AskWarningGuard.UNKNOWN_SUMMARY, List.of(), List.of(),
-                        AskWarningGuard.UNKNOWN_MISSING), null);
-            }
-            summary = AskWarningGuard.NEUTRAL_SUMMARY;
+        return Optional.of(discard("answerable with no pick, no event and no tool call"));
+    }
+
+    /** The can't-answer of a stale-only follow-up, in our words: held back, mixed, or gone. */
+    private static Result staleThreadResult(AskEvidence evidence, Set<AskEvidence.Pair> submitted) {
+        return switch (evidence.thread().staleKind(submitted)) {
+            case HELD_BACK -> new Result(new AskAnswer(false, HELD_BACK_SUMMARY, List.of(),
+                    List.of(), HELD_BACK_MISSING), null);
+            case MIXED -> new Result(new AskAnswer(false, MIXED_STALE_SUMMARY, List.of(),
+                    List.of(), MIXED_STALE_MISSING), null);
+            case GONE -> new Result(new AskAnswer(false, STALE_THREAD_SUMMARY, List.of(),
+                    List.of(), STALE_THREAD_MISSING), null);
+        };
+    }
+
+    /** A Ready BEST question's pick 1 must be on the BEST BET window, unless a no-pick answer stands. */
+    private static Optional<Result> leadMismatch(AskSnapshot snapshot, AskScope scope, ReadyContext ready,
+            List<AskPick> picks) {
+        if (ready.anchor() == null) {
+            return Optional.empty();
         }
-        AskAnswer answer = new AskAnswer(true, summary, picks, events, null,
-                carriedWindows(snapshot, evidence, scope, picks, basis));
-        return new Result(warningGuard.attach(answer, snapshot), null, turnedDownDropped[0]);
+        Optional<AskSnapshot.Window> lead = anchoredWindow(snapshot, ready.anchor(), scope);
+        // A no-pick answer stands when the covered windows hold no game-on place at all: there is then
+        // nothing to lead with. Read from the one predicate, never inferred from the lead's absence.
+        boolean noPickStands = picks.isEmpty() && ready.basis() != null
+                && ReadyRelevance.mayHaveNoPick(ready.basis().question(), ready.basis().offer(), snapshot, scope);
+        if (lead.isPresent() && !noPickStands
+                && (picks.isEmpty() || !picks.getFirst().windowId().equals(lead.get().id()))) {
+            return Optional.of(discard("pick 1 is not on the BEST BET window " + lead.get().id()));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The summary was only an unsupported warning claim. With picks or events the reader keeps them under a
+     * neutral line (the caller substitutes it); an answer with nothing else is the warning can't-answer.
+     */
+    private static Optional<Result> emptiedSummaryExit(CleanedText text, List<AskPick> picks,
+            List<AskEvent> events) {
+        if (text.summaryEmptied() && picks.isEmpty() && events.isEmpty()) {
+            return Optional.of(warningCantAnswer());
+        }
+        return Optional.empty();
     }
 
     /**
@@ -413,19 +519,32 @@ public class AskAnswerValidator {
                     || seen.contains(key)) {
                 continue;
             }
-            // Solar or night, each held to its own eligibility rule (the night's reads canSeeAurora).
-            Optional<AskSnapshot.ResolvedPick> live =
-                    snapshot.resolvePick(pick.windowId(), pick.locationId(), canSeeAurora);
-            if (live.isEmpty() || !scope.contains(live.get().regionName())) {
+            Optional<AskSnapshot.ResolvedPick> live = liveInScope(pick, snapshot, scope, canSeeAurora);
+            if (live.isEmpty()) {
                 continue;
             }
             seen.add(key);
-            AskSnapshot.ResolvedPick r = live.get();
-            String why = warningGuard.sanitisePhrase(clean(pick.why(), WHY_WORDS));
-            out.add(new AskPick(out.size() + 1, pick.locationId(), r.locationName(), r.regionName(),
-                    r.date(), r.kind(), r.windowId(), why == null ? "" : why, r.rating(), r.verdict()));
+            out.add(toPick(pick, out.size() + 1, live.get(), warningGuard));
         }
         return out;
+    }
+
+    /**
+     * The pick's live slot: solar or night, each held to its own eligibility rule (the night's reads
+     * {@code canSeeAurora}), and in the question's scope.
+     */
+    private static Optional<AskSnapshot.ResolvedPick> liveInScope(RawPick pick, AskSnapshot snapshot,
+            AskScope scope, boolean canSeeAurora) {
+        return snapshot.resolvePick(pick.windowId(), pick.locationId(), canSeeAurora)
+                .filter(r -> scope.contains(r.regionName()));
+    }
+
+    /** One validated pick: everything shown is joined from the live slot, only the reason is the model's. */
+    private static AskPick toPick(RawPick pick, int rank, AskSnapshot.ResolvedPick r,
+            AskWarningGuard warningGuard) {
+        String why = warningGuard.sanitisePhrase(clean(pick.why(), WHY_WORDS));
+        return new AskPick(rank, pick.locationId(), r.locationName(), r.regionName(),
+                r.date(), r.kind(), r.windowId(), why == null ? "" : why, r.rating(), r.verdict());
     }
 
     /**

@@ -97,3 +97,11 @@ describe('warningsForMapWindow', () => {
     expect(warningsForMapWindow(null, { event: EVENT, locations: [loc(1)] })).toEqual([]);
   });
 });
+
+describe('warningsForMapWindow with holes in the roster', () => {
+  it('skips a missing place instead of failing, and still answers for the others', () => {
+    const a = W({ warningId: 'a', locationIds: [1] });
+    expect(warningsForMapWindow(served(a), { event: EVENT, locations: [null, loc(1)] }).map((w) => w.warningId))
+      .toEqual(['a']);
+  });
+});

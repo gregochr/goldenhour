@@ -455,7 +455,7 @@ class ComingUpAssemblerEdgeCasesTest {
         assertThat(only(event("meteor", Map.of("zhr", "20"))).scoreNote()).isNull();
     }
 
-    // ── tide-run superlatives and thresholds ────────────────────────────────
+    // ── tide-run superlatives ────────────────────────────────
 
     @Test
     @DisplayName("equal ranges never out-do each other: a tie is not 'biggest so far' and not 'bigger later'")
@@ -478,12 +478,10 @@ class ComingUpAssemblerEdgeCasesTest {
         // B merely equals A, so it is not the biggest so far.
         assertThat(response.entries().get(1).superlative()).isNull();
         assertThat(response.entries().get(2).superlative()).isNull();
-        assertThat(response.entries().get(0).threshold())
-                .isEqualTo("The other 2 runs in this window ranged 5.0–6.0 m.");
     }
 
     @Test
-    @DisplayName("with exactly two runs the threshold line is singular: 'The other 1 run'")
+    @DisplayName("two runs in one window each get a superlative only when bigger than every earlier run")
     void twoRunsThresholdIsSingular() {
         LocalDate a = DAY;
         LocalDate b = DAY.plusDays(14);
@@ -495,10 +493,8 @@ class ComingUpAssemblerEdgeCasesTest {
                 event(a, a.plusDays(3), "spring-tide", "Run", Map.of()),
                 event(b, b.plusDays(3), "spring-tide", "Run", Map.of())));
 
-        assertThat(response.entries().get(0).threshold())
-                .isEqualTo("The other 1 run in this window ranged 6.0–6.0 m.");
-        assertThat(response.entries().get(1).threshold())
-                .isEqualTo("The other 1 run in this window ranged 5.0–5.0 m.");
+        assertThat(response.entries().get(0).superlative()).isEqualTo("biggest until " + fmt(b));
+        assertThat(response.entries().get(1).superlative()).isNull();
     }
 
     @Test

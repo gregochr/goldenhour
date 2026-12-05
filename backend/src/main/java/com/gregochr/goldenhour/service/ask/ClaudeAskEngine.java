@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service.ask;
 
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.RequestOptions;
-import com.anthropic.errors.AnthropicServiceException;
 import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
@@ -25,6 +24,7 @@ import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
+import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import com.gregochr.goldenhour.service.ask.AskAnswerParser.Parsed;
 import com.gregochr.goldenhour.service.ask.AskToolArguments.BadArguments;
@@ -338,10 +338,15 @@ public class ClaudeAskEngine implements AskEngine {
         AskSnapshot.Night contextNight = question.windowId() == null ? null
                 : snapshot.nights().night(question.windowId())
                         .filter(n -> n.kind() != AskWindowKind.AURORA || user.canSeeAurora()).orElse(null);
-        AskPromptBuilder.SystemPrompt system = promptBuilder.systemPromptBlocks(snapshot.today(),
-                conversation.scope(), contextWindow, contextNight, snapshot.nights().tonight(), user.hasUser(),
-                !thread.isEmpty(), coveredWindows(conversation), conversation.tools().hasWarningFacts(),
-                emptyCoveredDates(conversation, snapshot), allStayHome(conversation, snapshot));
+        AskPromptBuilder.SystemPrompt system = promptBuilder.systemPromptBlocks(
+                AskPromptBuilder.SystemPromptRequest.of(snapshot.today(), conversation.scope(), user.hasUser())
+                        .withContextWindow(contextWindow)
+                        .withContextNight(contextNight, snapshot.nights().tonight())
+                        .withThread(!thread.isEmpty())
+                        .covering(coveredWindows(conversation))
+                        .withWarningsInForce(conversation.tools().hasWarningFacts())
+                        .withEmptyDates(emptyCoveredDates(conversation, snapshot))
+                        .withAllStayHome(allStayHome(conversation, snapshot)));
         // Built once: re-joining the thread reads the asker's drive times and, for a place that has left
         // the forecast, one query for names, neither of which should repeat each turn.
         String userMessage = promptBuilder.userMessage(question.sanitised(), thread);
@@ -392,8 +397,7 @@ public class ClaudeAskEngine implements AskEngine {
                 // and this turn did not happen.
                 return conversation.fail(AskRun.ACCOUNTING_UNAVAILABLE, turn - 1, trace);
             } catch (Exception e) {
-                Integer status = e instanceof AnthropicServiceException s ? s.statusCode() : null;
-                logTurn(runId, ready, model, started, status, false, describe(e), null, null);
+                logFailedTurn(runId, ready, model, started, e);
                 return conversation.fail("the model call failed: " + describe(e), turns, trace);
             }
 
@@ -633,9 +637,23 @@ public class ClaudeAskEngine implements AskEngine {
      */
     private void logTurn(long runId, boolean ready, EvaluationModel model, Instant started,
             Integer status, boolean succeeded, String error, TokenUsage usage, Message response) {
-        long durationMs = Math.max(0L, Duration.between(started, clock.instant()).toMillis());
-        jobRuns.recordTurn(new AskJobRunService.Turn(runId, ready, model, durationMs, status, succeeded, error,
-                usage, CacheDiagnostics.from(response)));
+        jobRuns.recordTurn(new AskJobRunService.Turn(runId, ready, model, elapsedMs(started), status, succeeded,
+                error, usage, CacheDiagnostics.from(response), null, null));
+    }
+
+    /**
+     * Hands a model call that threw to {@link AskJobRunService#recordTurn}: the status Anthropic answered
+     * with (none for an I/O failure) and the failure's classification, which carries Anthropic's error
+     * code when the API named one.
+     */
+    private void logFailedTurn(long runId, boolean ready, EvaluationModel model, Instant started, Exception e) {
+        jobRuns.recordTurn(new AskJobRunService.Turn(runId, ready, model, elapsedMs(started),
+                EvaluationFailure.httpStatusOf(e), false, describe(e), null, null,
+                EvaluationFailure.errorTypeOf(e), EvaluationFailure.requestIdOf(e)));
+    }
+
+    private long elapsedMs(Instant started) {
+        return Math.max(0L, Duration.between(started, clock.instant()).toMillis());
     }
 
     /**

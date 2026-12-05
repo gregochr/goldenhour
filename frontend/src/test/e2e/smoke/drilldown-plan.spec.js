@@ -118,12 +118,12 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
 
     // `pointer-events: none` on `.wf-hc-hit`: the element under the pointer at a card's centre, and under the
-    // histogram with its `title` tooltip, is the card's own content, never the button. Were the button to take
+    // place line with its `title` tooltip, is the card's own content, never the button. Were the button to take
     // the pointer, those tooltips and the card's `cursor` would stop working. (Scrolled into view first:
     // `elementFromPoint` answers null for a point off the viewport.)
     const under = await page.evaluate(() => {
       const card = document.querySelector('[data-testid="wf-heat-legend"]').closest('[data-testid="wf-heat-card"]');
-      const hist = card.querySelector('[data-testid="wf-heat-spread"]');
+      const hist = card.querySelector('[data-testid="wf-heat-best"]');
       hist.scrollIntoView({ block: 'center' });
       const r = hist.getBoundingClientRect();
       const inHist = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -139,11 +139,11 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
         cursor: inMiddle ? getComputedStyle(inMiddle).cursor : null,
       };
     });
-    expect(under.histogramHit, 'the histogram is under the pointer, not the hit button').toBe(false);
+    expect(under.histogramHit, 'the place line is under the pointer, not the hit button').toBe(false);
     expect(under.centreHit, 'the card\'s centre is under the pointer, not the hit button').toBe(false);
-    expect(under.inHistogram, 'the point probed is the histogram').toBe(true);
+    expect(under.inHistogram, 'the point probed is the place line').toBe(true);
     expect(under.centreIsCard, 'the point probed is inside the card').toBe(true);
-    expect(under.titled, 'the histogram\'s title tooltip is reachable').toBe(true);
+    expect(under.titled, 'the place line\'s title tooltip is reachable').toBe(true);
     expect(under.cursor, 'the card keeps its pointer cursor').toBe('pointer');
 
     // The pick legend rides the card's top border and overhangs it by ~8px: a click on its TOP EDGE is above the

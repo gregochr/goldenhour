@@ -16,7 +16,6 @@ import com.gregochr.goldenhour.model.ReachEntry;
 import com.gregochr.goldenhour.model.ReachVerdictResponse;
 import com.gregochr.goldenhour.service.PlanWindowProjector.ScopedWindow;
 import com.gregochr.goldenhour.service.PlanWindowProjector.WindowKey;
-import com.gregochr.goldenhour.service.evaluation.RatingValidator;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -325,7 +324,7 @@ public class ReachVerdictService {
                 printableMean(region, verdict), region == null ? null : region.meanRating(),
                 region == null ? null : region.confidence(), region == null ? null : region.regionName(),
                 verdict == DisplayVerdict.STAND_DOWN && region != null && region.slots().isEmpty(),
-                thinCount(region, verdict), pick, pick == null ? null : pick.regionName(), reason, fog, regions);
+                pick, pick == null ? null : pick.regionName(), reason, fog, regions);
     }
 
     private static ReachVerdictResponse.RegionVerdict regionVerdict(BriefingRegion region) {
@@ -343,20 +342,5 @@ public class ReachVerdictService {
             return null;
         }
         return region.verdictEligible() || verdict == DisplayVerdict.UNRATED ? region.meanRating() : null;
-    }
-
-    /**
-     * The count behind a rated word whose sample is thin: a rated word over a region that is verdict-eligible only
-     * because a force-evaluation exempted it from the sample gate. Null for every other state.
-     */
-    private static Integer thinCount(BriefingRegion region, DisplayVerdict verdict) {
-        boolean rated = verdict == DisplayVerdict.WORTH_IT || verdict == DisplayVerdict.MAYBE;
-        if (region == null || !rated || Boolean.TRUE.equals(region.sampleSufficient())) {
-            return null;
-        }
-        long count = BriefingSlot.votingSlots(region.slots()).stream()
-                .filter(slot -> RatingValidator.isInRange(slot.claudeRating()))
-                .count();
-        return count > 0 ? (int) count : null;
     }
 }

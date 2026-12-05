@@ -85,7 +85,6 @@ const entryWith = (dayChips) => ({
   isForecast: false,
   rail: { dow: null, day: '25–30', month: 'Oct', isRange: true, countdown: 'in 11 days' },
   title: 'Spring tide run, on a supermoon',
-  kindTag: 'Almanac',
   superlative: null,
   metric: null,
   prose: null,
@@ -105,7 +104,7 @@ const entryWith = (dayChips) => ({
 });
 
 const draw = (dayChips) => render(
-  <WindowComingUpEntry entry={entryWith(dayChips)} onGoToPlan={() => {}} onShowOnMap={() => {}} />,
+  <WindowComingUpEntry entry={entryWith(dayChips)} open onGoToPlan={() => {}} onShowOnMap={() => {}} />,
 );
 const cs = (el) => window.getComputedStyle(el);
 

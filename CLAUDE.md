@@ -39,7 +39,7 @@ plans and this file may be written by the planning session.)
    *UI Work — Review Cadence*).
 2. **Delegate the build to a Sonnet subagent**: the Agent tool with `model: "sonnet"` and its own
    worktree (never `subagent_type: "fork"`, which ignores the model). The brief carries the plan, the
-   files, the tests to write, the local gates (the build ladder below and the frontend's four
+   files, the tests to write, the local gates (the build ladder below and the frontend's five
    commands) and the `changelog.d/` entry. Sonnet runs the gates until green. The planner reviews the
    diff read-only and sends any fixes back to Sonnet.
 3. **Commit** on a feature branch (conventional commit, changelog entry).
@@ -186,12 +186,12 @@ cd backend && ./mvnw clean verify --batch-mode --no-transfer-progress \
   -Dtest='!**/integration/**' -DfailIfNoSpecifiedTests=false >/tmp/v.log 2>&1; echo "exit: $?"
 ```
 
-The last command is the local equivalent of CI's backend job (it reaches `jacoco:check`, 95% line and 90% branch coverage **per class**, and `spotbugs:check`); PRs also run a changed-lines check (90% of changed `src/main` lines; see `dev-and-testing.md`). Run Maven in the foreground with a timeout, not as a background task.
+The last command is the local equivalent of CI's backend job (it reaches `jacoco:check`, 95% line and 90% branch coverage **per class**, and `spotbugs:check`); PRs also run a changed-lines check (90% of changed `src/main` lines; see `dev-and-testing.md`). Run Maven in the foreground with a timeout, not as a background task. `validate` also runs a second Checkstyle execution, `metrics` (`checkstyle-metrics.xml`, warnings only); after a build, `python3 -I scripts/quality/checkstyle_budget.py check` must exit 0 against `backend/checkstyle-metrics-budget.json` (a cleanup runs `write` to lower it; the sum never rises; `dev-and-testing.md`, "Code-metrics budget").
 
-Frontend CI is lint → Vitest with a coverage floor (`vite.config.js` `test.coverage.thresholds`; raise, never lower) → `npm audit --audit-level=high` → build, plus a PR-only changed-lines check (`diff-cover`, 90% of changed `src` lines; see `dev-and-testing.md`); run the four before pushing:
+Frontend CI is lint → jscpd duplication ceiling → Vitest with a coverage floor (`vite.config.js` `test.coverage.thresholds`; raise, never lower) → `npm audit --audit-level=high` → build, plus a PR-only changed-lines check (`diff-cover`, 90% of changed `src` lines; see `dev-and-testing.md`); run the five before pushing. The size and complexity rules' baseline is `frontend/eslint-suppressions.json`: prune it when a cleanup lands, never re-suppress (`eslint-suppressions.README.md`):
 
 ```bash
-cd frontend && npm run lint && npm run test:coverage && npm audit --audit-level=high && npm run build
+cd frontend && npm run lint && npm run dup && npm run test:coverage && npm audit --audit-level=high && npm run build
 ```
 
 The **E2E smoke** (`E2E — Playwright smoke`) is also a required CI check: with the backend jar built (`cd backend && ./mvnw -Plocal-dev -Dmaven.test.skip=true package`) and `npm run build` done, run `cd frontend && npm run test:e2e:smoke` (recipe and rules in `dev-and-testing.md`, "The E2E smoke gate").

@@ -43,10 +43,6 @@ describe('U3 stylesheet pins', () => {
     expect(bodies('.wf-quiet-note:last-of-type')[0]).toMatch(/margin-right/);
   });
 
-  it('the Coming up title reserves room for a chevron-only toggle, not the old "Open" word', () => {
-    expect(bodies('.wf-cu-ent:has(> .wf-cu-toggle) .wf-cu-ttl')[0]).toMatch(/padding-right:\s*48px/);
-  });
-
   it('the Best bet pill centres its mark on the text', () => {
     expect(bodies('.wf-bestbet-pill').some((b) => /align-items:\s*center/.test(b))).toBe(true);
   });

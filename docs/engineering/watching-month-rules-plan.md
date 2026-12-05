@@ -1,6 +1,6 @@
 # Month rules in Watching (2026-11-25)
 
-Status: **built; decisions W1 and W2 made.** Queued by the owner. One frontend PR, built by Sonnet per CLAUDE.md's owner rule. It
+Status: **Superseded 2026-12-02, strip-back-plan.md (SB3): there is no Watching group, so there are no Watching month rules. A watched entry stays in its own month in the one chronological list.** Was: built; decisions W1 and W2 made. Queued by the owner. One frontend PR, built by Sonnet per CLAUDE.md's owner rule. It
 amends `screen-spec.md` D2 (§6.2).
 
 ## 1. What prompted it

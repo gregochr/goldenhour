@@ -142,12 +142,14 @@ describe('the pill\'s verdict cell', () => {
 describe('the phone: the scope words take the hidden region line\'s slot', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
-  it('hides the region, its separator and the rated count at ≤639px, and never the scope', () => {
+  it('hides the region and its separator at ≤639px, never the scope, and no longer the `· N rated` count (strip-back SB1)', () => {
     // The window control lives in the map view's header now, so the phone rules reach it through `:is(...)` as well.
     const scope = ':is(.wf-map-tab, .wf-map-screen-head)';
     const block = css.slice(css.indexOf(`${scope} .wf-win-verdict-region { display: none; }`));
     const phone = block.slice(0, block.indexOf(`${scope} .wf-win-pick {`));
-    expect(phone).toContain(`${scope} .wf-win-verdict-count { display: none; }`);
+    // The Plan card's own `N rated` is deleted, so the pill's count is its one home and stays drawn on a phone.
+    expect(phone).not.toContain('.wf-win-verdict-count');
+    expect(css).not.toMatch(/\.wf-win-verdict-count\s*\{\s*display:\s*none/);
     expect(phone).toContain(`${scope} .wf-win-verdict-scope-sep { display: none; }`);
     expect(phone).not.toMatch(/\.wf-win-verdict-scope\s*\{\s*display:\s*none/);
     expect(css).not.toMatch(/\.wf-map-tab \.wf-win-verdict-scope\s*\{\s*display:\s*none/);

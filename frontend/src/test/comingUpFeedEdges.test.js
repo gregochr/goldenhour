@@ -18,7 +18,6 @@ const entry = (over = {}) => ({
   kind: 'ALMANAC',
   family: 'coastal',
   title: 'Spring tide run',
-  kindTag: 'Almanac',
   facts: [],
   action: { label: 'Show coastal spots for 16 Aug', kind: 'coastal-spots', date: '2026-08-16' },
   ...over,
@@ -51,7 +50,7 @@ describe('buildEntryView — an entry with no served action', () => {
 });
 
 describe('buildEntryView — served fields ride through unchanged', () => {
-  it('passes superlative, metric, threshold and aside straight through', () => {
+  it('passes superlative, metric and prose straight through', () => {
     const view = buildEntryView(entry({
       superlative: 'Biggest of the year',
       metric: { label: 'Range', value: '9.1 m' },
@@ -61,18 +60,15 @@ describe('buildEntryView — served fields ride through unchanged', () => {
     }), TODAY, null, null);
     expect(view.superlative).toBe('Biggest of the year');
     expect(view.metric).toEqual({ label: 'Range', value: '9.1 m' });
-    expect(view.threshold).toBe('Above 8.5 m');
-    expect(view.aside).toBe('An extra line');
     expect(view.prose).toBe('Why it matters');
-    expect(view.isFeature).toBe(true);
+    expect(view).not.toHaveProperty('isFeature');
   });
 
   it('serves null for each when the wire omits them', () => {
     const view = buildEntryView(entry(), TODAY, null, null);
     expect(view.superlative).toBeNull();
     expect(view.metric).toBeNull();
-    expect(view.threshold).toBeNull();
-    expect(view.isFeature).toBe(false);
+    expect(view.detail).toBeNull();
   });
 });
 

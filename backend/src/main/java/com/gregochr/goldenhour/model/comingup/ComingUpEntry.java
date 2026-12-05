@@ -33,21 +33,12 @@ import java.util.Objects;
  *                      construction
  * @param family        {@code coastal|aurora|air|night-sky|sun-moon|dust|eclipse} — maps to a
  *                      {@code --color-topic-*} token (D6)
- * @param kindTag       the card's display tag: {@code Almanac} or {@code Forecast · peak} — not the
- *                      strip's cadence vocabulary
  * @param superlative   nullable, computed falsifiable-proof against the assembled window, e.g.
  *                      {@code "biggest until November"}
  * @param metric        nullable headline metric string, e.g. {@code "8/10"}, {@code "~20/hr"}
  * @param prose         nullable — feature cards only ("say the definition once": the first
  *                      occurrence of a type in the window)
  * @param facts         ordered fact rows; no HTML crosses the wire
- * @param aside         nullable — a full-width, dashed-top supplementary line rendered after the
- *                      facts and before the threshold (the design's {@code why2} slot). Generic
- *                      rather than lunar-specific: the lunar eclipse topic is its first user,
- *                      carrying the exposure note ("no filter needed"), but any later type may use
- *                      it rather than growing its own field (lunar-eclipse-plan.md §4 #7)
- * @param threshold     nullable — the bar this occurrence cleared, required on any entry that will
- *                      carry a standing condition (coastal tides at first ship)
  * @param scoreNote     nullable server-authored sentence explaining a high-band score, read by both
  *                      the card and P5's since-line
  * @param action        exactly one destination into the rest of the app
@@ -71,9 +62,6 @@ import java.util.Objects;
  *                      ascending, with {@code peak} true on the run's biggest day; carried onto a
  *                      merged entry whichever topic hosts; empty, and absent from the wire, unless
  *                      the run has at least two derivable days
- * @param rangeAverageMetres the mean daily tidal range over the past year at the run's representative
- *                      (1 dp): the average the day bars' dashed line and {@code tide.delta} share;
- *                      served only with {@code dayRanges} and a sufficient year sample
  * @param lightRowsWithheld true only on a Lite reader's copy where the role shaper dropped a
  *                      sunrise/sunset high-water row or a coincidence clock (the water against the
  *                      light is Pro and Admin only, tide-light-pro-plan.md §3 B2); absent from the wire
@@ -93,14 +81,11 @@ public record ComingUpEntry(
         LocalDate enteredWindow,
         String id,
         String family,
-        String kindTag,
         String superlative,
         String metric,
         String prose,
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         List<ComingUpFact> facts,
-        String aside,
-        String threshold,
         String scoreNote,
         ComingUpAction action,
         Double bits,
@@ -113,8 +98,6 @@ public record ComingUpEntry(
         List<ComingUpDayMark> dayMarks,
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         List<ComingUpDayRange> dayRanges,
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        Double rangeAverageMetres,
         @JsonInclude(JsonInclude.Include.NON_DEFAULT)
         boolean lightRowsWithheld) {
 
@@ -128,7 +111,6 @@ public record ComingUpEntry(
         Objects.requireNonNull(enteredWindow, "enteredWindow");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(family, "family");
-        Objects.requireNonNull(kindTag, "kindTag");
         meta = meta == null ? Map.of() : Map.copyOf(meta);
         regions = regions == null ? List.of() : List.copyOf(regions);
         facts = facts == null ? List.of() : List.copyOf(facts);
@@ -142,14 +124,14 @@ public record ComingUpEntry(
      */
     public ComingUpEntry(LocalDate startDate, LocalDate endDate, AlmanacKind kind, String type,
             String title, String detail, Map<String, String> meta, List<String> regions,
-            LocalDate enteredWindow, String id, String family, String kindTag, String superlative,
-            String metric, String prose, List<ComingUpFact> facts, String aside, String threshold,
+            LocalDate enteredWindow, String id, String family, String superlative,
+            String metric, String prose, List<ComingUpFact> facts,
             String scoreNote, ComingUpAction action, Double bits, boolean interim, ComingUpTide tide,
             List<ComingUpCoincidenceLine> coincidence, String joinNote, List<ComingUpDayMark> dayMarks,
-            List<ComingUpDayRange> dayRanges, Double rangeAverageMetres) {
+            List<ComingUpDayRange> dayRanges) {
         this(startDate, endDate, kind, type, title, detail, meta, regions, enteredWindow, id, family,
-                kindTag, superlative, metric, prose, facts, aside, threshold, scoreNote, action, bits,
-                interim, tide, coincidence, joinNote, dayMarks, dayRanges, rangeAverageMetres, false);
+                superlative, metric, prose, facts, scoreNote, action, bits,
+                interim, tide, coincidence, joinNote, dayMarks, dayRanges, false);
     }
 
     /**
@@ -160,9 +142,9 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withFacts(List<ComingUpFact> newFacts) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, kindTag, superlative, metric, prose, newFacts, aside,
-                threshold, scoreNote, action, bits, interim, tide, coincidence, joinNote, dayMarks,
-                dayRanges, rangeAverageMetres, lightRowsWithheld);
+                enteredWindow, id, family, superlative, metric, prose, newFacts, scoreNote,
+                action, bits, interim, tide, coincidence, joinNote, dayMarks,
+                dayRanges, lightRowsWithheld);
     }
 
     /**
@@ -173,9 +155,9 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withCoincidence(List<ComingUpCoincidenceLine> newCoincidence) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, kindTag, superlative, metric, prose, facts, aside,
-                threshold, scoreNote, action, bits, interim, tide, newCoincidence, joinNote, dayMarks,
-                dayRanges, rangeAverageMetres, lightRowsWithheld);
+                enteredWindow, id, family, superlative, metric, prose, facts, scoreNote,
+                action, bits, interim, tide, newCoincidence, joinNote, dayMarks,
+                dayRanges, lightRowsWithheld);
     }
 
     /**
@@ -186,9 +168,9 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withLightRowsWithheld(boolean withheld) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, kindTag, superlative, metric, prose, facts, aside,
-                threshold, scoreNote, action, bits, interim, tide, coincidence, joinNote, dayMarks,
-                dayRanges, rangeAverageMetres, withheld);
+                enteredWindow, id, family, superlative, metric, prose, facts, scoreNote,
+                action, bits, interim, tide, coincidence, joinNote, dayMarks,
+                dayRanges, withheld);
     }
 
     /**
@@ -206,9 +188,9 @@ public record ComingUpEntry(
         String id = event.type() + ":" + event.startDate() + ":" + event.endDate();
         return new ComingUpEntry(event.startDate(), event.endDate(), event.kind(), event.type(),
                 event.title(), event.detail(), event.meta(), event.regions(), enteredWindow,
-                id, "night-sky", "Almanac", null, null, null, List.of(), null, null, null,
+                id, "night-sky", null, null, null, List.of(), null,
                 new ComingUpAction("See the plan for " + event.startDate() + " →", "plan",
                         event.startDate()),
-                null, true, null, List.of(), null, List.of(), List.of(), null);
+                null, true, null, List.of(), null, List.of(), List.of());
     }
 }

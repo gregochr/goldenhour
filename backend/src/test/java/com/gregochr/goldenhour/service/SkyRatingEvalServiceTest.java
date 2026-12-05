@@ -1,6 +1,8 @@
 package com.gregochr.goldenhour.service;
 
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import com.anthropic.errors.BadRequestException;
+import com.gregochr.goldenhour.AnthropicErrorFixtures;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.SkyRatingEvalModelExclusionEntity;
 import com.gregochr.goldenhour.entity.SkyRatingEvalResultEntity;
@@ -353,6 +355,50 @@ class SkyRatingEvalServiceTest {
         assertThat(run.getStatus()).isEqualTo(SkyRatingEvalStatus.FAILED);
         assertThat(run.getErrorMessage()).contains("API overloaded");
         assertThat(run.getCompletedAt()).isNotNull();
+    }
+
+    @Test
+    void executeRunAppendsAnthropicRequestIdFoundInTheCauseChain() {
+        BadRequestException rejection = AnthropicErrorFixtures.badRequest("Spend limit", null);
+        when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0))),
+                eq(EvaluationModel.SONNET), isNull()))
+                .thenThrow(new IllegalStateException("scoring failed", rejection));
+        SkyRatingEvalRunEntity run = runningRun();
+        when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
+
+        assertThatThrownBy(() -> service().executeRun(run.getId()))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(run.getErrorMessage()).isEqualTo("scoring failed (request req_test)");
+    }
+
+    @Test
+    void executeRunStoresJustTheRequestIdWhenTheFailureHasNoMessage() {
+        BadRequestException rejection = AnthropicErrorFixtures.badRequest("Spend limit", null);
+        when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0))),
+                eq(EvaluationModel.SONNET), isNull()))
+                .thenThrow(new IllegalStateException((String) null, rejection));
+        SkyRatingEvalRunEntity run = runningRun();
+        when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
+
+        assertThatThrownBy(() -> service().executeRun(run.getId()))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(run.getErrorMessage()).isEqualTo("(request req_test)");
+    }
+
+    @Test
+    void executeRunLeavesTheMessageAloneWhenNoCauseCarriesARequestId() {
+        when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0))),
+                eq(EvaluationModel.SONNET), isNull()))
+                .thenThrow(new IllegalStateException("scoring failed", new RuntimeException("inner")));
+        SkyRatingEvalRunEntity run = runningRun();
+        when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
+
+        assertThatThrownBy(() -> service().executeRun(run.getId()))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(run.getErrorMessage()).isEqualTo("scoring failed");
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
+import com.gregochr.goldenhour.service.ask.AskPromptBuilder.SystemPromptRequest;
 import com.gregochr.goldenhour.service.ask.ThreadExchange.EventRef;
 import com.gregochr.goldenhour.service.ask.ThreadExchange.PickRef;
 import org.junit.jupiter.api.DisplayName;
@@ -327,12 +328,14 @@ class AskPromptBuilderTest {
         AskSnapshot.Night tonight = AskNightFixtures.astroNight(MONDAY);
         AskSnapshot.Night tomorrow = AskNightFixtures.auroraNight(MONDAY.plusDays(1));
 
-        String tonightPrompt = builder.systemPrompt(MONDAY, TestScopes.of(), null, tonight, MONDAY, true, false);
-        String tomorrowPrompt = builder.systemPrompt(MONDAY, TestScopes.of(), null, tomorrow, MONDAY, true, false);
+        String tonightPrompt = builder.systemPrompt(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), true).withContextNight(tonight, MONDAY));
+        String tomorrowPrompt = builder.systemPrompt(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), true).withContextNight(tomorrow, MONDAY));
 
         assertThat(tonightPrompt).contains("looking at tonight's astro night (windowId 2026-10-05_astro)");
         assertThat(tomorrowPrompt).contains("looking at tomorrow night's aurora night (windowId 2026-10-06_aurora)");
-        assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, true, false))
+        assertThat(builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), true)))
                 .isEqualTo(builder.systemPrompt(MONDAY, TestScopes.of(), null, true));
     }
 
@@ -543,8 +546,8 @@ class AskPromptBuilderTest {
         for (String shared : List.of(AskPromptBuilder.RULES, AskPromptBuilder.USER_LESS)) {
             assertThat(flat(shared)).doesNotContain("favourite").doesNotContain("companion");
         }
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, false, false, List.of(),
-                false).staticPart()).doesNotContain("favourite");
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false))
+                .staticPart()).doesNotContain("favourite");
     }
 
     @Test
@@ -558,15 +561,15 @@ class AskPromptBuilderTest {
     @DisplayName("a Ready conversation's prompt names the windows its question covers; with none the prompt is "
             + "the one it was")
     void readyPromptNamesTheCoveredWindows() {
-        String plain = builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, false, false);
+        String plain = builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), false));
 
-        String ready = builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, false, false,
-                java.util.List.of("2026-10-10_sunrise", "2026-10-10_sunset", "2026-10-11_sunset"));
+        String ready = builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(java.util.List.of("2026-10-10_sunrise", "2026-10-10_sunset", "2026-10-11_sunset")));
 
         assertThat(ready).contains("The question is about these windows: 2026-10-10_sunrise, 2026-10-10_sunset, "
                 + "2026-10-11_sunset. Every pick must be on one of these windows.");
-        assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, null, null, false, false,
-                java.util.List.of())).isEqualTo(plain);
+        assertThat(builder.systemPrompt(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(java.util.List.of()))).isEqualTo(plain);
         assertThat(plain).doesNotContain("The question is about these windows")
                 .doesNotContain("Every pick must be on one of these windows");
     }
@@ -578,20 +581,21 @@ class AskPromptBuilderTest {
             + "dates, scopes, windows and threads, so it is cacheable across questions")
     void staticBlockIsIdenticalAcrossQuestions() {
         for (boolean hasUser : new boolean[] {true, false}) {
-            AskPromptBuilder.SystemPrompt first = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null,
-                    null, hasUser, false, List.of());
-            AskPromptBuilder.SystemPrompt second = builder.systemPromptBlocks(MONDAY.plusDays(3),
-                    TestScopes.of("Northumberland"), null, AskNightFixtures.astroNight(MONDAY), MONDAY, hasUser,
-                    true, List.of("2026-10-08_sunset"));
+            AskPromptBuilder.SystemPrompt first = builder.systemPromptBlocks(
+                    SystemPromptRequest.of(MONDAY, TestScopes.of(), hasUser));
+            AskPromptBuilder.SystemPrompt second = builder.systemPromptBlocks(
+                    SystemPromptRequest.of(MONDAY.plusDays(3), TestScopes.of("Northumberland"), hasUser)
+                            .withContextNight(AskNightFixtures.astroNight(MONDAY), MONDAY).withThread(true)
+                            .covering(List.of("2026-10-08_sunset")));
 
             assertThat(second.staticPart()).isEqualTo(first.staticPart());
             assertThat(second.dynamicPart()).isNotEqualTo(first.dynamicPart());
             assertThat(first.staticPart()).doesNotContain("Today is ");
             assertThat(first.dynamicPart()).startsWith("Today is ");
         }
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, true, false, List.of())
-                .staticPart()).isNotEqualTo(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null,
-                        false, false, List.of()).staticPart());
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), true))
+                .staticPart()).isNotEqualTo(builder.systemPromptBlocks(
+                        SystemPromptRequest.of(MONDAY, TestScopes.of(), false)).staticPart());
     }
 
     @Test
@@ -599,11 +603,12 @@ class AskPromptBuilderTest {
     void blocksJoinToTheSinglePrompt() {
         for (boolean hasUser : new boolean[] {true, false}) {
             for (boolean hasThread : new boolean[] {true, false}) {
-                String single = builder.systemPrompt(MONDAY, TestScopes.of("Northumberland"), null, null, null,
-                        hasUser, hasThread, List.of("2026-10-05_sunset"));
-                AskPromptBuilder.SystemPrompt blocks = builder.systemPromptBlocks(MONDAY,
-                        TestScopes.of("Northumberland"), null, null, null, hasUser, hasThread,
-                        List.of("2026-10-05_sunset"));
+                String single = builder.systemPrompt(
+                        SystemPromptRequest.of(MONDAY, TestScopes.of("Northumberland"), hasUser)
+                                .withThread(hasThread).covering(List.of("2026-10-05_sunset")));
+                AskPromptBuilder.SystemPrompt blocks = builder.systemPromptBlocks(
+                        SystemPromptRequest.of(MONDAY, TestScopes.of("Northumberland"), hasUser)
+                                .withThread(hasThread).covering(List.of("2026-10-05_sunset")));
 
                 assertThat(blocks.staticPart() + blocks.dynamicPart()).isEqualTo(single);
                 assertThat(blocks.text()).isEqualTo(single);
@@ -648,23 +653,23 @@ class AskPromptBuilderTest {
         for (String shared : List.of(AskPromptBuilder.RULES, AskPromptBuilder.USER_LESS)) {
             assertThat(flat(shared)).doesNotContain("areaName");
         }
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, false, false, List.of(),
-                false).staticPart()).doesNotContain("areaName");
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, true, false, List.of(),
-                false).staticPart()).contains("pass it to rank_night_spots as areaName");
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false))
+                .staticPart()).doesNotContain("areaName");
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), true))
+                .staticPart()).contains("pass it to rank_night_spots as areaName");
     }
 
     @Test
     @DisplayName("B2: no covered day with nothing adds no line, and the older overloads are byte for byte the same")
     void noEmptyDayAddsNothing() {
         List<String> covered = List.of("2026-10-10_sunrise");
-        AskPromptBuilder.SystemPrompt plain = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null,
-                false, false, covered, false);
+        AskPromptBuilder.SystemPrompt plain = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered));
 
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, false, false, covered,
-                false, List.of())).isEqualTo(plain);
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, false, false, covered,
-                false, null)).isEqualTo(plain);
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withEmptyDates(List.of()))).isEqualTo(plain);
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withEmptyDates(null))).isEqualTo(plain);
         assertThat(plain.dynamicPart()).doesNotContain("has no place worth going to");
     }
 
@@ -673,10 +678,12 @@ class AskPromptBuilderTest {
     void oneOrTwoEmptyDaysGetALineEach() {
         List<String> covered = List.of("2026-10-10_sunrise", "2026-10-11_sunrise");
 
-        AskPromptBuilder.SystemPrompt one = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null,
-                false, false, covered, false, List.of(LocalDate.of(2026, 10, 10)));
-        AskPromptBuilder.SystemPrompt two = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null,
-                false, false, covered, false, List.of(LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 11)));
+        AskPromptBuilder.SystemPrompt one = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withEmptyDates(List.of(LocalDate.of(2026, 10, 10))));
+        AskPromptBuilder.SystemPrompt two = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withEmptyDates(List.of(LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 11))));
 
         String windows = "Every pick must be on one of these windows.\n";
         String saturday = "Saturday 10 October has no place worth going to: say so in the summary, naming the day.\n";
@@ -692,8 +699,8 @@ class AskPromptBuilderTest {
         List<LocalDate> days = List.of(LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 11),
                 LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 13));
 
-        String tail = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, false, false,
-                List.of("2026-10-10_sunrise"), false, days).dynamicPart();
+        String tail = builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(List.of("2026-10-10_sunrise")).withEmptyDates(days)).dynamicPart();
 
         assertThat(tail).contains("Saturday 10 October, Sunday 11 October and Monday 12 October have no place "
                 + "worth going to: say so in the summary, naming each day.\n")
@@ -707,13 +714,14 @@ class AskPromptBuilderTest {
     void stayHomeLineFollowsTheEmptyDayLines() {
         List<String> covered = List.of("2026-10-10_sunrise", "2026-10-11_sunrise");
         List<LocalDate> empty = List.of(LocalDate.of(2026, 10, 10));
-        AskPromptBuilder.SystemPrompt older = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null,
-                false, false, covered, false, empty);
+        AskPromptBuilder.SystemPrompt older = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty));
 
-        assertThat(builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null, false, false, covered,
-                false, empty, false)).isEqualTo(older);
-        AskPromptBuilder.SystemPrompt told = builder.systemPromptBlocks(MONDAY, TestScopes.of(), null, null, null,
-                false, false, covered, false, empty, true);
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withEmptyDates(empty).withAllStayHome(false))).isEqualTo(older);
+        AskPromptBuilder.SystemPrompt told = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty)
+                        .withAllStayHome(true));
         String line = "Every window this question covers is a stay-home one: open the summary by saying so, then "
                 + "name the forecast's pick, and any places worth going to as exceptions.\n";
         assertThat(told.staticPart()).isEqualTo(older.staticPart());

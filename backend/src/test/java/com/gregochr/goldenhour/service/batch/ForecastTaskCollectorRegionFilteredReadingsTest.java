@@ -185,12 +185,12 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
                 anyInt(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithDirectionalCloud(any(), anyDouble(), anyDouble(),
                 anyInt(), any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(augmentor.augmentWithCloudApproach(any(), anyDouble(), anyDouble(),
-                anyInt(), any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(augmentor.augmentWithCloudApproach(any(), anyDouble(), anyDouble(),
-                anyInt(), any(), any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(augmentor.augmentWithCloudApproach(any(), any(ForecastDataAugmentor.SolarPoint.class),
+                any(), any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(augmentor.augmentWithCloudApproach(any(), any(ForecastDataAugmentor.SolarPoint.class),
+                any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithTideData(
-                any(), any(), any(), any(), anyDouble(), anyDouble(), any(), any()))
+                any(), any(ForecastDataAugmentor.TideSlot.class), any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(augmentor.augmentWithLocationOrientation(any(), any()))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -346,9 +346,10 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
         collector.collectRegionFilteredBatches(null);
 
         verify(augmentor, times(1)).tideSnapshotFor(List.of(location), List.of(today));
-        verify(augmentor, times(1)).augmentWithTideData(sharedWeatherData, 42L,
-                LocalDateTime.of(2026, 1, 1, 5, 30), Set.of(TideType.HIGH), DURHAM_LAT, DURHAM_LON,
-                TargetType.SUNRISE, tideSnapshot);
+        verify(augmentor, times(1)).augmentWithTideData(sharedWeatherData,
+                new ForecastDataAugmentor.TideSlot(42L, LocalDateTime.of(2026, 1, 1, 5, 30),
+                        DURHAM_LAT, DURHAM_LON, TargetType.SUNRISE),
+                Set.of(TideType.HIGH), tideSnapshot);
     }
 
     @Test
@@ -368,9 +369,10 @@ class ForecastTaskCollectorRegionFilteredReadingsTest {
 
         collector.collectRegionFilteredBatches(null);
 
-        verify(augmentor, times(1)).augmentWithTideData(sharedWeatherData, 42L,
-                LocalDateTime.of(2026, 1, 1, 5, 30), Set.of(TideType.HIGH), DURHAM_LAT, DURHAM_LON,
-                TargetType.SUNRISE, null);
+        verify(augmentor, times(1)).augmentWithTideData(sharedWeatherData,
+                new ForecastDataAugmentor.TideSlot(42L, LocalDateTime.of(2026, 1, 1, 5, 30),
+                        DURHAM_LAT, DURHAM_LON, TargetType.SUNRISE),
+                Set.of(TideType.HIGH), null);
         verify(slotAtmosphereWriter, times(1))
                 .write(location, today, TargetType.SUNRISE, sharedWeatherData);
     }

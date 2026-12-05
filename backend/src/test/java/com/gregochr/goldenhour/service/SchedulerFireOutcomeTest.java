@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
+import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -136,6 +137,32 @@ class SchedulerFireOutcomeTest {
         assertThat(SchedulerFireOutcome.count(1, "row", "rows")).isEqualTo("1 row");
         assertThat(SchedulerFireOutcome.count(0, "row", "rows")).isEqualTo("0 rows");
         assertThat(SchedulerFireOutcome.count(12, "row", "rows")).isEqualTo("12 rows");
+    }
+
+    @Test
+    @DisplayName("currentTrigger is SCHEDULED with no fire bound, and is the bound fire's trigger inside one")
+    void currentTrigger_defaultsToScheduledAndReadsTheBoundFire() {
+        assertThat(SchedulerFireOutcome.currentTrigger()).isEqualTo(SchedulerFireTrigger.SCHEDULED);
+
+        AtomicReference<SchedulerFireTrigger> seen = new AtomicReference<>();
+        SchedulerFireOutcome.runBound(new SchedulerFireOutcome.Carrier(SchedulerFireTrigger.RETRY),
+                () -> seen.set(SchedulerFireOutcome.currentTrigger()));
+
+        assertThat(seen.get()).isEqualTo(SchedulerFireTrigger.RETRY);
+    }
+
+    @Test
+    @DisplayName("capture runs a body as a fire with the given trigger, and a plain capture is SCHEDULED")
+    void capture_bindsTheGivenTrigger() {
+        AtomicReference<SchedulerFireTrigger> given = new AtomicReference<>();
+        AtomicReference<SchedulerFireTrigger> plain = new AtomicReference<>();
+
+        SchedulerFireOutcome.capture(SchedulerFireTrigger.MANUAL,
+                () -> given.set(SchedulerFireOutcome.currentTrigger()));
+        SchedulerFireOutcome.capture(() -> plain.set(SchedulerFireOutcome.currentTrigger()));
+
+        assertThat(given.get()).isEqualTo(SchedulerFireTrigger.MANUAL);
+        assertThat(plain.get()).isEqualTo(SchedulerFireTrigger.SCHEDULED);
     }
 
     @Test

@@ -7,6 +7,8 @@ import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 
+import java.util.Locale;
+
 /**
  * The one place that names a "Claude evaluation failed" exception as a short {@code errorType} string.
  *
@@ -54,15 +56,21 @@ public final class EvaluationFailure {
      * Names a thrown exception as the {@code errorType} the evaluation engine reports.
      *
      * @param e what the Claude call or its reply handling threw
-     * @return {@code "anthropic_<status>"} for an Anthropic service error (or {@value #TYPE_CONTENT_FILTER}
+     * @return {@code "anthropic_<status>"} for an Anthropic service error, with a {@code _<code>} suffix
+     *         (lowercased, non {@code [a-z0-9_]} characters replaced by {@code _}) when the API body carries
+     *         an {@code error_code} such as {@code contract_spend_limit_reached} (or {@value #TYPE_CONTENT_FILTER}
      *         for the content-filter 400), {@value #TYPE_REFUSAL} or {@value #TYPE_REPLY_UNREADABLE}
      *         for the two reply exceptions, otherwise the exception's simple name
      */
     public static String errorTypeOf(Throwable e) {
         if (e instanceof AnthropicServiceException svc) {
-            return ClaudeRetryPredicate.isContentFilter(svc)
-                    ? TYPE_CONTENT_FILTER
-                    : ANTHROPIC_PREFIX + svc.statusCode();
+            if (ClaudeRetryPredicate.isContentFilter(svc)) {
+                return TYPE_CONTENT_FILTER;
+            }
+            String base = ANTHROPIC_PREFIX + svc.statusCode();
+            return svc.errorCode()
+                    .map(code -> base + "_" + code.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_"))
+                    .orElse(base);
         }
         if (e instanceof ClaudeRefusalException) {
             return TYPE_REFUSAL;
@@ -93,5 +101,15 @@ public final class EvaluationFailure {
      */
     public static Integer httpStatusOf(Throwable e) {
         return e instanceof AnthropicServiceException svc ? svc.statusCode() : null;
+    }
+
+    /**
+     * Anthropic's {@code request-id} for the failed call, the reference its support asks for.
+     *
+     * @param e what the Claude call or its reply handling threw
+     * @return the request ID when {@code e} is an Anthropic service error that carried one, else {@code null}
+     */
+    public static String requestIdOf(Throwable e) {
+        return e instanceof AnthropicServiceException svc ? svc.requestId().orElse(null) : null;
     }
 }

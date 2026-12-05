@@ -1,0 +1,11 @@
+personal=false
+uncacheable=false
+charsUsed=96
+hasWarningFacts=false
+trace=[ToolCall[tool=get_hot_topics, error=false, chars=96]]
+pairs=[]
+events=[EventFact[type=AURORA, label=Aurora, date=2026-10-05, safetyNote=null]]
+listedWindows=[]
+warningIds=[]
+nightsConsulted=[]
+lastCompanion=none

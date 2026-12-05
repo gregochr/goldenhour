@@ -12,5 +12,11 @@ public enum SchedulerFireTrigger {
     MANUAL,
 
     /** The startup catch-up of a solar job that missed today's fire while the application was down. */
-    CATCH_UP
+    CATCH_UP,
+
+    /**
+     * The one-shot re-run of a forecast cycle that a short Open-Meteo cool-off cut short, scheduled for just
+     * after the cool-off ends. A retry fire never schedules another retry.
+     */
+    RETRY
 }

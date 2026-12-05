@@ -446,37 +446,54 @@ public class BriefingService {
                 && isMemoFresh(Duration.between(memo.builtAt(), now))) {
             return memo.result();
         }
-        InFlight mine = null;
-        InFlight flight;
+        FlightClaim claim = claimFlight(source, today, epochBefore);
+        if (!claim.owner()) {
+            return joinFlight(claim.flight());
+        }
+        return buildServedAsOwner(claim.flight(), source, today, epochBefore, now);
+    }
+
+    /** The in-flight build a caller will use, and whether this caller started it (and so must build). */
+    private record FlightClaim(InFlight flight, boolean owner) {
+    }
+
+    /**
+     * Joins the build already running for this key, or registers a new one for this caller to run.
+     * A caller for a newer epoch starts its own build; it is not queued behind an older one.
+     */
+    private FlightClaim claimFlight(DailyBriefingResponse source, LocalDate today, long epochBefore) {
         synchronized (flightLock) {
-            flight = inFlight;
+            InFlight flight = inFlight;
             if (flight == null || !flight.matches(source, today, epochBefore)) {
-                // A caller for a newer epoch starts its own build; it is not queued behind an older one.
-                mine = new InFlight(source, today, epochBefore, new CompletableFuture<>());
+                InFlight mine = new InFlight(source, today, epochBefore, new CompletableFuture<>());
                 inFlight = mine;
-                flight = mine;
+                return new FlightClaim(mine, true);
             }
+            return new FlightClaim(flight, false);
         }
-        if (mine == null) {
-            // Single-flight: join the build already running for this very key.
-            try {
-                return flight.future().join();
-            } catch (CompletionException e) {
-                if (e.getCause() instanceof RuntimeException re) {
-                    throw re;
-                }
-                throw e;
+    }
+
+    /** Single-flight: waits for the build already running for this very key and returns its result. */
+    private static DailyBriefingResponse joinFlight(InFlight flight) {
+        try {
+            return flight.future().join();
+        } catch (CompletionException e) {
+            if (e.getCause() instanceof RuntimeException re) {
+                throw re;
             }
+            throw e;
         }
+    }
+
+    /**
+     * Runs the build this caller owns: assembles, stores the memo if no newer one is stored,
+     * completes the flight (normally or exceptionally) and always clears it.
+     */
+    private DailyBriefingResponse buildServedAsOwner(InFlight mine, DailyBriefingResponse source,
+            LocalDate today, long epochBefore, Instant now) {
         try {
             DailyBriefingResponse result = assembleForApi();
-            synchronized (flightLock) {
-                // Stored only if no newer result is already stored.
-                ServedMemo stored = servedMemo;
-                if (stored == null || stored.epoch() <= epochBefore) {
-                    servedMemo = new ServedMemo(source, today, epochBefore, now, result);
-                }
-            }
+            storeMemoIfNewest(new ServedMemo(source, today, epochBefore, now, result));
             mine.future().complete(result);
             return result;
         } catch (RuntimeException | Error e) {
@@ -487,6 +504,16 @@ public class BriefingService {
                 if (inFlight == mine) {
                     inFlight = null;
                 }
+            }
+        }
+    }
+
+    /** Stored only if no newer result is already stored. */
+    private void storeMemoIfNewest(ServedMemo candidate) {
+        synchronized (flightLock) {
+            ServedMemo stored = servedMemo;
+            if (stored == null || stored.epoch() <= candidate.epoch()) {
+                servedMemo = candidate;
             }
         }
     }
@@ -607,25 +634,14 @@ public class BriefingService {
                 : jobRunService.startRun(RunType.BRIEFING, false, null, null, pipelineRunId);
 
         LocalDate today = PlanHorizon.today(clock);
-        List<LocalDate> dates = IntStream.range(0, BRIEFING_WINDOW_DAYS)
-                .mapToObj(today::plusDays)
-                .toList();
-
-        // Candidacy is tested across the whole briefed window, not just today: a bluebell site
-        // whose bloom opens in two days belongs in a briefing that already covers that day, and
-        // one whose bloom ends tomorrow should stay until it does.
-        List<LocationEntity> colourLocations = locationService.findAllEnabled().stream()
-                .filter(loc -> dates.stream().anyMatch(d -> isColourLocation(loc, d)))
-                .toList();
+        List<LocalDate> dates = briefingDates(today);
+        List<LocationEntity> colourLocations = colourCandidates(dates);
 
         if (colourLocations.isEmpty()) {
             LOG.info("No enabled colour locations — skipping briefing");
             jobRunService.completeRun(jobRun, 0, 0);
             return;
         }
-
-        int succeeded = 0;
-        int failed = 0;
 
         // Fetch weather sequentially — the @RateLimiter on fetchForecast() throttles naturally
         // at 8 calls/second, so sequential fetching scales to any number of locations without
@@ -637,19 +653,80 @@ public class BriefingService {
         BriefingWeatherLoader.HorizonCloudData horizonData =
                 weatherLoader.fetchHorizonCloud(colourLocations, dates.getFirst(), jobRun);
 
-        // Fetch + persist coastal sea-state (waves) for the enriched king/spring/surge pills.
-        // Isolated like the NLC refresh below — an optional enrichment source must never abort the
-        // briefing cycle (a transient DB or solar error would otherwise leave the job run dangling).
         // The tide snapshot is built first so the high-water refresh reads from it, not per location.
         TideExtremeSnapshot tideSnapshot = slotBuilder.snapshotFor(colourLocations, dates);
+        refreshMarineWaves(colourLocations, dates, jobRun, tideSnapshot);
+
+        SlotPass pass = buildSlots(locationWeathers, dates, horizonData, tideSnapshot);
+        List<BriefingDay> days = enrichedDays(pass, colourLocations, dates, jobRun);
+
+        String headline = headlineGenerator.generateHeadline(days);
+        AuroraTonightSummary auroraTonight = auroraSummaryBuilder.buildAuroraTonight();
+        AuroraTomorrowSummary auroraTomorrow = auroraSummaryBuilder.buildAuroraTomorrow();
+
+        long totalMs = System.currentTimeMillis() - briefingStart;
+        String circuit = circuitState();
+
+        refreshOptionalCaches(locationWeathers, dates);
+
+        List<HotTopic> hotTopics =
+                hotTopicAggregator.getHotTopics(today, PlanHorizon.lastPlanDate(today));
+        hotTopics = bluebellGlossService.enrichGlosses(hotTopics);
+        List<String> seasonalFeatures = seasonalFeatures(today);
+
+        publishBuild(new BriefingBuild(jobRun, dates, days, headline, auroraTonight, auroraTomorrow,
+                hotTopics, seasonalFeatures, pass.succeeded(), pass.failed(), circuit, totalMs));
+    }
+
+    /** The briefed window: {@link #BRIEFING_WINDOW_DAYS} consecutive dates starting on {@code today}. */
+    static List<LocalDate> briefingDates(LocalDate today) {
+        return IntStream.range(0, BRIEFING_WINDOW_DAYS)
+                .mapToObj(today::plusDays)
+                .toList();
+    }
+
+    /**
+     * Candidacy is tested across the whole briefed window, not just today: a bluebell site
+     * whose bloom opens in two days belongs in a briefing that already covers that day, and
+     * one whose bloom ends tomorrow should stay until it does.
+     */
+    List<LocationEntity> colourCandidates(List<LocalDate> dates) {
+        return locationService.findAllEnabled().stream()
+                .filter(loc -> dates.stream().anyMatch(d -> isColourLocation(loc, d)))
+                .toList();
+    }
+
+    /**
+     * Fetch + persist coastal sea-state (waves) for the enriched king/spring/surge pills.
+     * Isolated like the NLC refresh — an optional enrichment source must never abort the
+     * briefing cycle (a transient DB or solar error would otherwise leave the job run dangling).
+     */
+    private void refreshMarineWaves(List<LocationEntity> colourLocations, List<LocalDate> dates,
+            JobRunEntity jobRun, TideExtremeSnapshot tideSnapshot) {
         try {
             marineWaveRefreshService.refresh(colourLocations, dates, jobRun.getId(), tideSnapshot);
         } catch (Exception e) {
             LOG.warn("Marine wave refresh failed — sea-state facts may be absent: {}", e.getMessage());
         }
+    }
 
-        // Build slots for each location × date × event type (filtered by solar event preference)
+    /**
+     * The slots a build produced, and how many locations had (succeeded) or lacked (failed) a forecast.
+     *
+     * @param slots     every slot built, in location, date, event order
+     * @param succeeded locations whose forecast was fetched
+     * @param failed    locations with no forecast
+     */
+    record SlotPass(List<BriefingSlot> slots, int succeeded, int failed) {
+    }
+
+    /** Builds slots for each location × date × event type (filtered by solar event preference). */
+    SlotPass buildSlots(List<BriefingSlotBuilder.LocationWeather> locationWeathers,
+            List<LocalDate> dates, BriefingWeatherLoader.HorizonCloudData horizonData,
+            TideExtremeSnapshot tideSnapshot) {
         List<BriefingSlot> allSlots = new ArrayList<>();
+        int succeeded = 0;
+        int failed = 0;
         long slotLoopStart = System.nanoTime();
         for (BriefingSlotBuilder.LocationWeather lw : locationWeathers) {
             if (lw.forecast() == null) {
@@ -659,38 +736,50 @@ public class BriefingService {
             succeeded++;
             for (LocalDate date : dates) {
                 for (TargetType eventType : List.of(TargetType.SUNRISE, TargetType.SUNSET)) {
-                    if (!lw.location().supportsTargetType(eventType)) {
-                        continue;
-                    }
-                    // A wood is briefed at dawn only. Mist forms overnight and burns off through
-                    // the morning, so the hours after sunrise are when a canopy location is at its
-                    // best — and it is then nearly flat from mid-morning until dusk. Scoring a
-                    // sunset column for it would manufacture a "best evening hour" that the
-                    // subject does not have. The column is left empty rather than filled with
-                    // fiction. (findBestIndex already samples at or just after sunrise, so the
-                    // hour itself needs no adjustment.)
-                    if (lw.location().isWoodlandOnly() && eventType != TargetType.SUNRISE) {
-                        continue;
-                    }
-                    OpenMeteoForecastResponse horizonForecast =
-                            horizonData.getForLocation(lw.location().getId(), eventType);
-                    OpenMeteoForecastResponse antiSunForecast =
-                            horizonData.getAntiSunForLocation(lw.location().getId(), eventType);
-                    BriefingSlot slot = slotBuilder.buildSlot(lw, date, eventType,
-                            horizonForecast, antiSunForecast, tideSnapshot);
+                    BriefingSlot slot = buildSlotIfBriefed(lw, date, eventType, horizonData, tideSnapshot);
                     if (slot != null) {
                         allSlots.add(slot);
                     }
                 }
             }
         }
-
         LOG.debug("Briefing slot loop: slotLoopMs={} tideSnapshotRows={}",
                 (System.nanoTime() - slotLoopStart) / 1_000_000,
                 tideSnapshot.rowCount());
+        return new SlotPass(allSlots, succeeded, failed);
+    }
 
-        // Group into days → event summaries → regions
-        List<BriefingDay> days = hierarchyBuilder.buildDays(allSlots, colourLocations, dates);
+    /** One slot for a location, date and event, or null when the location is not briefed for that event. */
+    private BriefingSlot buildSlotIfBriefed(BriefingSlotBuilder.LocationWeather lw, LocalDate date,
+            TargetType eventType, BriefingWeatherLoader.HorizonCloudData horizonData,
+            TideExtremeSnapshot tideSnapshot) {
+        if (!lw.location().supportsTargetType(eventType)) {
+            return null;
+        }
+        // A wood is briefed at dawn only. Mist forms overnight and burns off through
+        // the morning, so the hours after sunrise are when a canopy location is at its
+        // best — and it is then nearly flat from mid-morning until dusk. Scoring a
+        // sunset column for it would manufacture a "best evening hour" that the
+        // subject does not have. The column is left empty rather than filled with
+        // fiction. (findBestIndex already samples at or just after sunrise, so the
+        // hour itself needs no adjustment.)
+        if (lw.location().isWoodlandOnly() && eventType != TargetType.SUNRISE) {
+            return null;
+        }
+        OpenMeteoForecastResponse horizonForecast =
+                horizonData.getForLocation(lw.location().getId(), eventType);
+        OpenMeteoForecastResponse antiSunForecast =
+                horizonData.getAntiSunForLocation(lw.location().getId(), eventType);
+        return slotBuilder.buildSlot(lw, date, eventType, horizonForecast, antiSunForecast, tideSnapshot);
+    }
+
+    /**
+     * Groups the slots into days → event summaries → regions, enriches them with cached Claude
+     * evaluation scores and, if any location succeeded, glosses them.
+     */
+    List<BriefingDay> enrichedDays(SlotPass pass, List<LocationEntity> colourLocations,
+            List<LocalDate> dates, JobRunEntity jobRun) {
+        List<BriefingDay> days = hierarchyBuilder.buildDays(pass.slots(), colourLocations, dates);
 
         // Enrich slots with cached Claude evaluation scores (from prior batch runs). One
         // EvaluationViewService#getScoresForEnrichmentBulk load over the whole build window,
@@ -705,20 +794,18 @@ public class BriefingService {
         days = rollup.enrich(days, bulkScoreResolver(days), bulkTriagedResolver(days));
 
         // Gloss every region that has slots (STANDDOWN included); unchanged inputs reuse the last build's gloss
-        if (succeeded > 0) {
+        if (pass.succeeded() > 0) {
             days = glossService.generateGlosses(days, jobRun.getId());
         }
+        return days;
+    }
 
-        String headline = headlineGenerator.generateHeadline(days);
-        AuroraTonightSummary auroraTonight = auroraSummaryBuilder.buildAuroraTonight();
-        AuroraTomorrowSummary auroraTomorrow = auroraSummaryBuilder.buildAuroraTomorrow();
-
-        int total = succeeded + failed;
-        boolean aboveThreshold = total == 0 || (succeeded * 100 / total) >= 50;
-
-        long totalMs = System.currentTimeMillis() - briefingStart;
-        String circuit = circuitState();
-
+    /**
+     * Refreshes the NLC clarity, meteor clarity and storm-surge caches. Each is isolated: a failure
+     * costs that one fact, never the briefing.
+     */
+    private void refreshOptionalCaches(List<BriefingSlotBuilder.LocationWeather> locationWeathers,
+            List<LocalDate> dates) {
         // Refresh the NLC clarity cache — samples the northern-horizon transect at dark-sky
         // locations for each in-season night, so the NLC hot topic gates on real clear-northern-sky
         // nights. Runs its own cloud-only fetch (one deduped batch), independent of colour weather.
@@ -750,54 +837,103 @@ public class BriefingService {
         } catch (Exception e) {
             LOG.warn("Surge curve refresh failed — surge chart may be absent: {}", e.getMessage());
         }
+    }
 
-        List<HotTopic> hotTopics =
-                hotTopicAggregator.getHotTopics(today, PlanHorizon.lastPlanDate(today));
-        hotTopics = bluebellGlossService.enrichGlosses(hotTopics);
-        List<String> seasonalFeatures = bluebellSeason.isActive(today)
-                ? List.of("BLUEBELL") : List.of();
+    /** The seasonal feature flags active on {@code today}: BLUEBELL while its window is open, else none. */
+    List<String> seasonalFeatures(LocalDate today) {
+        return bluebellSeason.isActive(today) ? List.of("BLUEBELL") : List.of();
+    }
 
-        if (aboveThreshold) {
-            DailyBriefingResponse response = new DailyBriefingResponse(
-                    LocalDateTime.now(clock), headline, days,
-                    auroraTonight, auroraTomorrow, false, hotTopics,
-                    seasonalFeatures);
-            cache.set(response);
-            lastKnownGood.set(response);
-            persistBriefing(response);
-            recordRegionSnapshots(response);
-            eventPublisher.publishEvent(new BriefingRefreshedEvent(this));
-            jobRunService.completeRun(jobRun, succeeded, failed, dates);
-            LOG.info("Briefing complete: {}/{} succeeded, {} failed, stale=false, circuit={}, duration={}ms",
-                    succeeded, total, failed, circuit, totalMs);
-        } else {
-            DailyBriefingResponse lkg = lastKnownGood.get();
-            if (lkg != null) {
-                DailyBriefingResponse staleResponse = new DailyBriefingResponse(
-                        lkg.generatedAt(), lkg.headline(), lkg.days(),
-                        auroraTonight, auroraTomorrow, true, hotTopics, seasonalFeatures);
-                cache.set(staleResponse);
-                LOG.warn("Briefing complete: {}/{} succeeded, {} failed — below 50% threshold, "
-                        + "serving stale=true (LKG from {}), circuit={}, duration={}ms",
-                        succeeded, total, failed, lkg.generatedAt(), circuit, totalMs);
-            } else {
-                DailyBriefingResponse response = new DailyBriefingResponse(
-                        LocalDateTime.now(clock), headline, days,
-                        auroraTonight, auroraTomorrow, false, hotTopics,
-                        seasonalFeatures);
-                cache.set(response);
-                // Snapshotted like the healthy branch, and deliberately: this partial response IS
-                // what gets served, so it is what the next run's movement must be measured
-                // against. The stale branch above is NOT snapshotted — it re-serves the previous
-                // build's own days under that build's own stamp, so writing rows for it would
-                // record one build twice and make the next delta read zero.
-                recordRegionSnapshots(response);
-                LOG.warn("Briefing complete: {}/{} succeeded, {} failed — below threshold, "
-                        + "no LKG; using partial, circuit={}, duration={}ms",
-                        succeeded, total, failed, circuit, totalMs);
-            }
-            jobRunService.completeRun(jobRun, succeeded, failed, dates);
+    /**
+     * Everything a finished build carries into publication.
+     *
+     * @param jobRun           the BRIEFING job run to complete
+     * @param dates            the briefed window
+     * @param days             the enriched, glossed days
+     * @param headline         the generated headline
+     * @param auroraTonight    aurora tonight summary
+     * @param auroraTomorrow   aurora tomorrow summary
+     * @param hotTopics        the hot topics, gloss-enriched
+     * @param seasonalFeatures the active seasonal flags
+     * @param succeeded        locations whose forecast was fetched
+     * @param failed           locations with no forecast
+     * @param circuit          the Open-Meteo circuit state at build time
+     * @param totalMs          elapsed milliseconds when the optional caches were about to refresh
+     */
+    record BriefingBuild(JobRunEntity jobRun, List<LocalDate> dates, List<BriefingDay> days,
+            String headline, AuroraTonightSummary auroraTonight, AuroraTomorrowSummary auroraTomorrow,
+            List<HotTopic> hotTopics, List<String> seasonalFeatures, int succeeded, int failed,
+            String circuit, long totalMs) {
+
+        /** Locations attempted. */
+        int total() {
+            return succeeded + failed;
         }
+    }
+
+    /** Whether at least half of the attempted locations succeeded; an empty build counts as healthy. */
+    static boolean isAboveThreshold(int succeeded, int failed) {
+        int total = succeeded + failed;
+        return total == 0 || (succeeded * 100 / total) >= 50;
+    }
+
+    /** Caches, persists and completes a build: healthy, stale (last known good) or partial. */
+    void publishBuild(BriefingBuild build) {
+        if (isAboveThreshold(build.succeeded(), build.failed())) {
+            publishHealthy(build);
+            return;
+        }
+        DailyBriefingResponse lkg = lastKnownGood.get();
+        if (lkg != null) {
+            publishStale(build, lkg);
+        } else {
+            publishPartial(build);
+        }
+        jobRunService.completeRun(build.jobRun(), build.succeeded(), build.failed(), build.dates());
+    }
+
+    private void publishHealthy(BriefingBuild build) {
+        DailyBriefingResponse response = new DailyBriefingResponse(
+                LocalDateTime.now(clock), build.headline(), build.days(),
+                build.auroraTonight(), build.auroraTomorrow(), false, build.hotTopics(),
+                build.seasonalFeatures());
+        cache.set(response);
+        lastKnownGood.set(response);
+        persistBriefing(response);
+        recordRegionSnapshots(response);
+        eventPublisher.publishEvent(new BriefingRefreshedEvent(this));
+        jobRunService.completeRun(build.jobRun(), build.succeeded(), build.failed(), build.dates());
+        LOG.info("Briefing complete: {}/{} succeeded, {} failed, stale=false, circuit={}, duration={}ms",
+                build.succeeded(), build.total(), build.failed(), build.circuit(), build.totalMs());
+    }
+
+    private void publishStale(BriefingBuild build, DailyBriefingResponse lkg) {
+        DailyBriefingResponse staleResponse = new DailyBriefingResponse(
+                lkg.generatedAt(), lkg.headline(), lkg.days(),
+                build.auroraTonight(), build.auroraTomorrow(), true, build.hotTopics(),
+                build.seasonalFeatures());
+        cache.set(staleResponse);
+        LOG.warn("Briefing complete: {}/{} succeeded, {} failed — below 50% threshold, "
+                + "serving stale=true (LKG from {}), circuit={}, duration={}ms",
+                build.succeeded(), build.total(), build.failed(), lkg.generatedAt(), build.circuit(),
+                build.totalMs());
+    }
+
+    private void publishPartial(BriefingBuild build) {
+        DailyBriefingResponse response = new DailyBriefingResponse(
+                LocalDateTime.now(clock), build.headline(), build.days(),
+                build.auroraTonight(), build.auroraTomorrow(), false, build.hotTopics(),
+                build.seasonalFeatures());
+        cache.set(response);
+        // Snapshotted like the healthy branch, and deliberately: this partial response IS
+        // what gets served, so it is what the next run's movement must be measured
+        // against. The stale branch above is NOT snapshotted — it re-serves the previous
+        // build's own days under that build's own stamp, so writing rows for it would
+        // record one build twice and make the next delta read zero.
+        recordRegionSnapshots(response);
+        LOG.warn("Briefing complete: {}/{} succeeded, {} failed — below threshold, "
+                + "no LKG; using partial, circuit={}, duration={}ms",
+                build.succeeded(), build.total(), build.failed(), build.circuit(), build.totalMs());
     }
 
     /**

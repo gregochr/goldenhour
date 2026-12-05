@@ -12,8 +12,8 @@ import { isWarningEntry } from './comingUpWarnings.js';
  * <p>Before plan P2, this module derived almost everything a row showed — facts, whose figures
  * they were, the "we know when, not how big" degrade line — by reading an {@code AlmanacEvent}'s
  * raw {@code meta} map. P2's {@code ComingUpAssembler} moved every one of those derivations to the
- * backend: {@code facts}, {@code prose}, {@code threshold}, {@code superlative}, {@code metric},
- * {@code kindTag} and {@code action} now arrive on the wire, server-formatted, per
+ * backend: {@code facts}, {@code prose}, {@code threshold}, {@code superlative}, {@code metric}
+ * and {@code action} now arrive on the wire, server-formatted, per
  * {@code docs/engineering/coming-up-plan.md} §13. Reading {@code meta} on the client again would
  * silently re-derive something the server already decided, which is exactly the class of client
  * aggregation CLAUDE.md's Backend-heavy bullet forbids.
@@ -112,11 +112,14 @@ function countdownFor(startDate, todayStr) {
  * @param {string} startDate first day of the span, inclusive
  * @param {string} endDate   last day of the span, inclusive
  * @param {string} todayStr  the reader's today, `YYYY-MM-DD`, or `''` before it is known
- * @returns {{dow: ?string, day: string, month: string, isRange: boolean, countdown: ?string}}
+ * @returns {{dow: ?string, day: string, month: string, text: string, from: ?string, to: ?string,
+ *          isRange: boolean, countdown: ?string}}
  *          `dow` is null on any span (design: "omit for date ranges"). On a span crossing a month,
  *          `day` carries the START day+month (`26 Sept`) and `month` carries the END, dash-led
  *          (`–1 Oct`) — the design's "runs crossing a month use both slots" rule, never collapsed
- *          to a single range.
+ *          to a single range. {@code text} is the whole date as the one-line row prints it
+ *          (`Sun 13 Dec`, `23–29 Dec`, `30 Dec–2 Jan`); on a span {@code from} and {@code to} are its two
+ *          ends, so the row can draw the dash and speak "to" in its place (`23`/`29 Dec`, `30 Dec`/`2 Jan`).
  */
 export function buildDateRail(startDate, endDate, todayStr) {
   const singleDay = startDate === endDate;
@@ -128,19 +131,31 @@ export function buildDateRail(startDate, endDate, todayStr) {
   let dow = null;
   let day;
   let month;
+  let text;
+  let from = null;
+  let to = null;
   if (singleDay) {
     dow = weekday(startDate);
     day = dayNum(startDate);
     month = monthName(startDate);
+    text = `${dow} ${day} ${month}`;
   } else if (crossesMonth) {
     day = `${dayNum(startDate)} ${monthName(startDate)}`;
     month = `–${dayNum(endDate)} ${monthName(endDate)}`;
+    text = `${day}${month}`;
+    from = day;
+    to = month.slice(1);
   } else {
     day = `${dayNum(startDate)}–${dayNum(endDate)}`;
     month = monthName(startDate);
+    text = `${day} ${month}`;
+    from = dayNum(startDate);
+    to = `${dayNum(endDate)} ${month}`;
   }
 
-  return { dow, day, month, isRange: !singleDay, countdown: countdownFor(startDate, todayStr) };
+  return {
+    dow, day, month, text, from, to, isRange: !singleDay, countdown: countdownFor(startDate, todayStr),
+  };
 }
 
 /**
@@ -342,7 +357,7 @@ function buildDayChips(entry, action, todayStr, forecastDates) {
     const shoulder = served?.shoulder === true;
     // A shoulder before today is dropped (client side, via the appNow()-derived todayStr, beside the
     // `gone` logic): it is context for a run already under way, not a day to look back at. A filter
-    // over served values, licensed in architecture-decisions.md beside buildRangeScale.
+    // over served values, licensed in architecture-decisions.md.
     if (shoulder && date < todayStr) continue;
     // A day outside the run that is not a served shoulder cannot occur on a well-formed wire (a
     // shoulder per side, adjacent to the run) but is skipped rather than drawn as a run day.
@@ -363,75 +378,23 @@ function buildDayChips(entry, action, todayStr, forecastDates) {
       marks: dayMarks
         ? dayMarks.filter((m) => m.date === date).map(({ label, family }) => ({ label, family }))
         : null,
-      // Served per-day tidal range (supermoon-tide-run-plan S4); `rangePeak` is the server's.
-      rangeMetres: typeof served?.rangeMetres === 'number' ? served.rangeMetres : null,
-      rangePeak: Boolean(served?.peak),
       // A near-miss day beside the run (tide-source-integrity-plan.md P3): drawn outlined, never ranked
       // as a peak, and never one of the run's days.
       shoulder,
-      // Served rank of the day's range among the past year's (tide-range-rank-plan R1), or null.
-      rangePercentile: Number.isInteger(served?.rangePercentile) ? served.rangePercentile : null,
       live: !gone && (known ? forecastDates.includes(date) : true),
     });
   }
   return chips;
 }
 
-/** Track geometry of the range bars (px): the bar's floor and the track's height. */
-const RANGE_BAR_FLOOR_PX = 13;
-const RANGE_BAR_SPAN_PX = 19;
-const RANGE_BAR_FLAT_PX = 18;
-/** A day ranking in the biggest this-many percent of the year wears the "big" tier. */
-export const BIG_RANGE_PERCENTILE = 5;
-
-/**
- * The scale of a chip row's range bars, or null unless at least two chips carry a served range (a
- * single value has no scale). {@code min}/{@code max} span the run's days; {@code lo}/{@code hi} also
- * take in the served average so the dashed line always sits inside the bars' track. {@code
- * hasPercentiles} is true only when every ranged day serves one (the server's all-or-none rule).
- * Shoulder chips (near-miss days beside the run) are ranged chips like any other, so their values
- * are inside {@code min}/{@code max}: an outlined bar must never overflow the track.
- * Geometry over served values: the licensed filter/map class.
- */
-function buildRangeScale(dayChips, average) {
-  if (dayChips === null) return null;
-  const ranged = dayChips.filter((c) => c.rangeMetres !== null);
-  if (ranged.length < 2) return null;
-  const values = ranged.map((c) => c.rangeMetres);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  return {
-    min,
-    max,
-    lo: average === null ? min : Math.min(min, average),
-    hi: average === null ? max : Math.max(max, average),
-    hasPercentiles: ranged.every((c) => c.rangePercentile !== null),
-  };
-}
-
-/**
- * The height in px (13..32) of a range bar, or of the average line, on a scale from
- * {@code buildRangeScale}; every bar is 18px when the scale is flat.
- */
-export function rangeBarHeight(value, scale) {
-  if (scale.hi === scale.lo) return RANGE_BAR_FLAT_PX;
-  return Math.round(RANGE_BAR_FLOOR_PX + ((value - scale.lo) / (scale.hi - scale.lo)) * RANGE_BAR_SPAN_PX);
-}
-
 /**
  * Turns one wire entry into the view a card renders. Almost entirely a pass-through — P2 already
- * decided every fact, tag and label — plus three client-only additions: the date rail (needs the
- * reader's clock, which the server does not have), {@code isFeature} (the card's larger-title
- * treatment), and {@code isNew} (plan D3/D12 — whether this entry arrived since the reader last
- * opened the tab, computed by {@code utils/comingUpArrivals.js}'s {@code isNewEntry}, the ONE
- * per-user-join derivation this file threads through rather than owns; see that module's class doc
- * for why the computation lives there and not here).
- *
- * <p>{@code isFeature} is derived, not served, because it names a PRESENTATION choice ("this card
- * gets the bigger title") rather than a new fact: it is true exactly where the card already has
- * something a plain title would waste — a first-of-type explanation ({@code prose}) or a
- * falsifiable superlative naming a place in the window. Every card in the design bundle with
- * either field set the larger title; every one with neither did not.
+ * decided every fact, tag and label — plus two client-only additions: the date rail (needs the
+ * reader's clock, which the server does not have) and {@code isNew} (plan D3/D12 — whether this
+ * entry arrived since the reader last opened the tab, computed by {@code utils/comingUpArrivals.js}'s
+ * {@code isNewEntry}, the ONE per-user-join derivation this file threads through rather than owns; see
+ * that module's class doc for why the computation lives there and not here). {@code detail} (one plain
+ * sentence) passes through for the opened row to lead with when the entry has no {@code prose}.
  *
  * <p>All three served actions now have a real destination (plan §6b, D8): {@code plan} switches tabs
  * and focuses Plan; {@code coastal-spots}/{@code dark-sky-spots} open the map overlay through the
@@ -481,7 +444,6 @@ export function rangeBarHeight(value, scale) {
 export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
   const action = entry.action ?? { label: '', kind: null, date: entry.startDate };
   const dayChips = buildDayChips(entry, action, todayStr, forecastDates);
-  const rangeAverage = typeof entry.rangeAverageMetres === 'number' ? entry.rangeAverageMetres : null;
   // With chips each day carries its own state, so the single-door gate does not apply. It now
   // serves only a map entry over the cap (the months-long NLC season, or a run longer than its cap)
   // or one with no served date.
@@ -502,21 +464,15 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     isForecast: entry.kind === 'FORECAST',
     rail: buildDateRail(entry.startDate, entry.endDate, todayStr),
     title: entry.title,
-    kindTag: entry.kindTag,
     superlative: entry.superlative ?? null,
     metric: entry.metric ?? null,
     prose: entry.prose ?? null,
-    isFeature: Boolean(entry.prose) || Boolean(entry.superlative),
+    // The one or two plain sentences the opened row leads with when the entry carries no prose (SB3).
+    detail: entry.detail ?? null,
     facts: entry.facts ?? [],
-    // The dashed-top supplementary slot (design's `why2`) — a generic passthrough, not a lunar
-    // branch; the lunar eclipse topic is its first server-side writer (plan §2.8, §4 #7).
-    aside: entry.aside ?? null,
-    threshold: entry.threshold ?? null,
     action,
     interactive: dayChips === null && INTERACTIVE_ACTION_KINDS.includes(action.kind) && !actionWithheld,
     dayChips,
-    rangeAverage,
-    rangeScale: buildRangeScale(dayChips, rangeAverage),
     doorNoun: dayChips === null ? null : DOOR_NAMES[action.kind],
     actionWithheld,
     actionNote: actionWithheld ? withheldNote(action.kind, action.date) : null,
@@ -538,7 +494,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
       warning: entry.warning ?? null,
       // A warning is never an arrival: it carries no rarity, so it never earns the NEW flag or the fresh shadow.
       isNew: false,
-      interactive: false, dayChips: null, rangeScale: null, doorNoun: null, actionWithheld: false, actionNote: null,
+      interactive: false, dayChips: null, doorNoun: null, actionWithheld: false, actionNote: null,
     } : {}),
   };
 }
@@ -573,8 +529,12 @@ export function groupEntriesByMonth(views) {
 
 /**
  * The full pipeline: filter the wire entries by the active chip, build each survivor's view, then
- * group the survivors by month. The one function {@code WindowFirstComingUp} actually calls; the
- * pieces above are exported separately because each is independently worth a focused test.
+ * group the survivors by month, with the reader's unlisted watches in their own date's month. The one function
+ * {@code FurtherAhead} actually calls; the pieces above are exported separately because each is independently worth
+ * a focused test.
+ *
+ * <p>An entry in {@code keepIds} (a watched one) shows under every filter, and so does every unlisted watch (strip-back
+ * plan, SB3: there is no Watching group, so a watch must never vanish behind a chip).
  *
  * @param {Array}   entries      the wire's {@code ComingUpEntry[]}, or undefined before it arrives
  * @param {string}  todayStr     the reader's today, `YYYY-MM-DD`
@@ -582,23 +542,38 @@ export function groupEntriesByMonth(views) {
  * @param {?string} lastSeenDate the reader's stored `comingUpLastSeenDate`, or null/undefined
  * @param {?Array<string>} forecastDates the dates the reader holds a colour forecast for (null:
  *                               not known yet), handed to {@link buildEntryView} unchanged
- * @returns {Array} month groups, each holding its filtered, view-built entries
+ * @param {object} [options]
+ * @param {?Set<string>} [options.keepIds] entry ids that show whatever the filter says
+ * @param {Array<{key: string, date: string}>} [options.unlisted] watches the served feed no longer names
+ * @returns {Array} month groups: {@code entries} (the filtered, view-built entries) and {@code items}, the same
+ *          entries and the unlisted rows in date order ({@code {type: 'entry', view}} or
+ *          {@code {type: 'unlisted', row}})
  */
-export function buildChronology(entries, todayStr, filterId, lastSeenDate, forecastDates) {
-  if (!Array.isArray(entries)) return [];
-  const views = entries
-    .filter((entry) => matchesFilter(entry, filterId))
-    .map((entry) => buildEntryView(entry, todayStr, lastSeenDate, forecastDates));
-  return groupEntriesByMonth(views);
+export function buildChronology(entries, todayStr, filterId, lastSeenDate, forecastDates, options = {}) {
+  const { keepIds = null, unlisted = [] } = options;
+  const views = Array.isArray(entries)
+    ? entries
+      .filter((entry) => matchesFilter(entry, filterId) || (keepIds !== null && keepIds.has(entry.id)))
+      .map((entry) => buildEntryView(entry, todayStr, lastSeenDate, forecastDates))
+    : [];
+  const groups = groupEntriesByMonth(views).map((group) => ({
+    ...group,
+    items: group.entries.map((view) => ({ type: 'entry', view, date: view.startDate })),
+  }));
+  for (const row of unlisted) {
+    const key = row.date.slice(0, 7);
+    let group = groups.find((each) => each.key === key);
+    if (!group) {
+      const { monthLabel, year } = groupEntriesByMonth([{ startDate: `${key}-01` }])[0];
+      group = {
+        key, monthLabel, year, entries: [], items: [],
+      };
+      groups.push(group);
+    }
+    // After every entry that starts on or before its date, so a row never jumps ahead of an entry it follows.
+    let at = group.items.length;
+    while (at > 0 && group.items[at - 1].date > row.date) at -= 1;
+    group.items.splice(at, 0, { type: 'unlisted', row, date: row.date });
+  }
+  return groups.sort((a, b) => a.key.localeCompare(b.key));
 }
-
-/**
- * The footer's note (coming-up-glance plan P2; the four days moved to This week's day headers by
- * glance-topic-strip-plan.md), shown in every status. It states a rule, not
- * a count, so it is true before the feed has answered and after. "Fixed in advance", not "fixed by
- * orbital mechanics": two of the six sources compute nothing orbital — the NLC season boundary is a
- * hard-coded calendar window and the equinox/solstice dates are fixed `MonthDay` anchors.
- */
-export const FOOTER = 'This list shows dates fixed in advance, from today on. Weather-driven topics '
-  + "can't be known that far out, so they appear only under the next four days in This week, "
-  + 'except Met Office weather warnings, which are listed here when they run past those four days.';

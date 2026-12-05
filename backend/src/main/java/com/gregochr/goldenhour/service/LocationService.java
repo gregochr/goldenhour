@@ -154,6 +154,47 @@ public class LocationService {
      */
     @Transactional
     public LocationEntity add(AddLocationRequest request) {
+        requireValidNewLocation(request);
+        TypeSets types = typeSetsFor(request);
+
+        RegionEntity region = resolveRegion(request.regionId());
+        // A new location starts switched on, so it may not join a switched-off region.
+        requireRegionOn(region);
+        if (request.subRegionId() != null) {
+            // Refuse a sub-region of another region BEFORE the location exists, so nothing is left half-made.
+            subRegionMembership.requireAssignable(request.subRegionId(), region);
+        }
+
+        DrivePoint drivePoint = DrivePoint.parse(
+                request.drivePointName(), request.drivePointLat(), request.drivePointLon());
+        if (drivePoint != null) {
+            drivePoint.requireWithinRangeOf(request.lat(), request.lon());
+        }
+        LocationEntity saved = locationRepository.save(newLocationEntity(request, types, region, drivePoint));
+        servedEpoch.bump();
+        if (request.subRegionId() != null) {
+            subRegionMembership.assign(saved, request.subRegionId());
+        }
+
+        if (isCoastal(saved) && !tideService.hasStoredExtremes(saved.getId())) {
+            tideService.fetchAndStoreTideExtremes(saved);
+        }
+
+        LOG.info("Added location '{}' ({}, {}) — type={}, solar={}, tide={}",
+                saved.getName(), saved.getLat(), saved.getLon(),
+                types.location(), types.solar(), types.tide());
+        return saved;
+    }
+
+    /**
+     * Rejects a new location whose name is blank, whose coordinates are out of range, or whose name is already
+     * taken or shadows a named area or an alias. The checks run in this order, so the first failure is the one
+     * the caller sees.
+     *
+     * @param request the new location's details
+     * @throws IllegalArgumentException on the first failed check
+     */
+    private void requireValidNewLocation(AddLocationRequest request) {
         if (request.name() == null || request.name().isBlank()) {
             throw new IllegalArgumentException("Location name must not be blank");
         }
@@ -169,7 +210,26 @@ public class LocationService {
         nameGuard.locationNameClash(request.name().trim(), null).ifPresent(clash -> {
             throw new IllegalArgumentException(clash);
         });
+    }
 
+    /**
+     * The solar-event, location and tide type sets a new location is created with.
+     *
+     * @param solar    the solar events it is forecast for
+     * @param location what kind of place it is
+     * @param tide     the tide states it is wanted at (empty unless it is a SEASCAPE)
+     */
+    private record TypeSets(Set<SolarEventType> solar, Set<LocationType> location, Set<TideType> tide) {
+    }
+
+    /**
+     * Resolves the type sets of a new location from the request, applying the defaults (sunrise and sunset,
+     * LANDSCAPE, no tides). Each set is a fresh mutable {@link HashSet} copy.
+     *
+     * @param request the new location's details
+     * @return the resolved type sets
+     */
+    private static TypeSets typeSetsFor(AddLocationRequest request) {
         Set<SolarEventType> solarEventTypes = request.solarEventTypes() != null
                 && !request.solarEventTypes().isEmpty()
                 ? new HashSet<>(request.solarEventTypes())
@@ -187,28 +247,28 @@ public class LocationService {
         if (!locationTypes.contains(LocationType.SEASCAPE)) {
             tideTypes = new HashSet<>();
         }
+        return new TypeSets(solarEventTypes, locationTypes, tideTypes);
+    }
 
-        RegionEntity region = resolveRegion(request.regionId());
-        // A new location starts switched on, so it may not join a switched-off region.
-        requireRegionOn(region);
-        if (request.subRegionId() != null) {
-            // Refuse a sub-region of another region BEFORE the location exists, so nothing is left half-made.
-            subRegionMembership.requireAssignable(request.subRegionId(), region);
-        }
-
-        DrivePoint drivePoint = DrivePoint.parse(
-                request.drivePointName(), request.drivePointLat(), request.drivePointLon());
-        if (drivePoint != null) {
-            drivePoint.requireWithinRangeOf(request.lat(), request.lon());
-        }
+    /**
+     * Builds the entity for a new location from the request and the pieces already resolved from it.
+     *
+     * @param request    the new location's details
+     * @param types      the resolved type sets
+     * @param region     the resolved region
+     * @param drivePoint the parsed drive point, or null for none
+     * @return the unsaved entity
+     */
+    private static LocationEntity newLocationEntity(AddLocationRequest request, TypeSets types,
+                                                    RegionEntity region, DrivePoint drivePoint) {
         LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
-        LocationEntity entity = LocationEntity.builder()
+        return LocationEntity.builder()
                 .name(request.name())
                 .lat(request.lat())
                 .lon(request.lon())
-                .solarEventType(solarEventTypes)
-                .locationType(locationTypes)
-                .tideType(tideTypes)
+                .solarEventType(types.solar())
+                .locationType(types.location())
+                .tideType(types.tide())
                 .region(region)
                 .bortleClass(request.bortleClass())
                 .skyBrightnessSqm(request.skyBrightnessSqm())
@@ -225,20 +285,6 @@ public class LocationService {
                 .drivePointLat(drivePoint == null ? null : drivePoint.lat())
                 .drivePointLon(drivePoint == null ? null : drivePoint.lon())
                 .build();
-        LocationEntity saved = locationRepository.save(entity);
-        servedEpoch.bump();
-        if (request.subRegionId() != null) {
-            subRegionMembership.assign(saved, request.subRegionId());
-        }
-
-        if (isCoastal(saved) && !tideService.hasStoredExtremes(saved.getId())) {
-            tideService.fetchAndStoreTideExtremes(saved);
-        }
-
-        LOG.info("Added location '{}' ({}, {}) — type={}, solar={}, tide={}",
-                saved.getName(), saved.getLat(), saved.getLon(),
-                locationTypes, solarEventTypes, tideTypes);
-        return saved;
     }
 
     /**
@@ -255,16 +301,74 @@ public class LocationService {
     @Transactional
     public LocationEntity update(Long id, UpdateLocationRequest request) {
         LocationEntity location = findById(id);
-        // Read BEFORE the setters below run, or the comparison is against the new value and every
-        // coordinate edit looks like a no-op.
-        double previousLat = location.getLat();
-        double previousLon = location.getLon();
-        double previousRouteLat = location.routingLat();
-        double previousRouteLon = location.routingLon();
-        LocationEntity.TidePoint previousTidePoint = location.getEffectiveTidePoint();
+        PreviousPosition previous = PreviousPosition.of(location);
 
-        // Handle name change — no cascade needed, forecast_evaluation
-        // references location by ID, so renaming is a single-row update.
+        applyName(location, request);
+        applyCoordinates(location, request);
+        applyTypes(location, request);
+        boolean regionChanged = applyRegion(location, request);
+        if (request.subRegionId() != null) {
+            // Checked against the region as this same request leaves it, and before the save.
+            subRegionMembership.requireAssignable(request.subRegionId(), location.getRegion());
+        }
+        applyMistProne(location, request);
+
+        applyHeights(location, request);
+        applyTidePoint(location, request);
+        requireStoredTidePointNearPin(location, previous.lat(), previous.lon());
+        DrivePointChange drivePointChange = resolveDrivePointChange(location, request);
+        if (drivePointChange.next() != null) {
+            // The drive point as this request leaves it, against the pin as this request leaves it.
+            drivePointChange.next().requireWithinRangeOf(location.getLat(), location.getLon());
+        }
+
+        boolean coordinatesMoved = Double.compare(previous.lat(), location.getLat()) != 0
+                || Double.compare(previous.lon(), location.getLon()) != 0;
+        refreshGridCell(location, coordinatesMoved);
+
+        LocationEntity saved = locationRepository.save(location);
+        propagateUpdate(saved, request, previous, regionChanged, drivePointChange);
+
+        LOG.info("Updated location '{}' — type={}, solar={}, tide={}",
+                saved.getName(), saved.getLocationType(), saved.getSolarEventType(),
+                saved.getTideType());
+        return saved;
+    }
+
+    /**
+     * A location's pin, routing point and effective tide point as they stood before an update touched them.
+     *
+     * @param lat       the pin latitude
+     * @param lon       the pin longitude
+     * @param routeLat  the routing point latitude (the drive point when there is one, else the pin)
+     * @param routeLon  the routing point longitude
+     * @param tidePoint the effective tide point
+     */
+    private record PreviousPosition(double lat, double lon, double routeLat, double routeLon,
+                                    LocationEntity.TidePoint tidePoint) {
+
+        /**
+         * Snapshots a location's position. Read BEFORE the setters run, or the comparison is against the new
+         * value and every coordinate edit looks like a no-op.
+         *
+         * @param location the location, not yet modified by the update
+         * @return its position before the update
+         */
+        static PreviousPosition of(LocationEntity location) {
+            return new PreviousPosition(location.getLat(), location.getLon(),
+                    location.routingLat(), location.routingLon(), location.getEffectiveTidePoint());
+        }
+    }
+
+    /**
+     * Applies a rename — no cascade needed, forecast_evaluation references location by ID, so renaming is a
+     * single-row update. A blank or unchanged name is ignored; a taken name, or one that shadows a named area
+     * or an alias, is rejected.
+     *
+     * @param location the location being updated, mutated in place
+     * @param request  the update request
+     */
+    private void applyName(LocationEntity location, UpdateLocationRequest request) {
         if (request.name() != null && !request.name().isBlank()
                 && !request.name().equals(location.getName())) {
             String newName = request.name().trim();
@@ -279,7 +383,15 @@ public class LocationService {
             location.setName(newName);
             LOG.info("Renamed location '{}' → '{}'", oldName, newName);
         }
+    }
 
+    /**
+     * Applies the pin's latitude and longitude, each range-checked, when the request supplies them.
+     *
+     * @param location the location being updated, mutated in place
+     * @param request  the update request
+     */
+    private static void applyCoordinates(LocationEntity location, UpdateLocationRequest request) {
         if (request.lat() != null) {
             if (request.lat() < MIN_LAT || request.lat() > MAX_LAT) {
                 throw new IllegalArgumentException("Latitude must be between -90 and 90");
@@ -292,7 +404,15 @@ public class LocationService {
             }
             location.setLon(request.lon());
         }
+    }
 
+    /**
+     * Applies the solar-event, location and tide type sets of an update, enforcing "no tides unless SEASCAPE".
+     *
+     * @param location the location being updated, mutated in place
+     * @param request  the update request
+     */
+    private static void applyTypes(LocationEntity location, UpdateLocationRequest request) {
         if (request.solarEventTypes() != null) {
             location.setSolarEventType(new HashSet<>(request.solarEventTypes()));
         }
@@ -329,7 +449,16 @@ public class LocationService {
                 && !location.getLocationType().contains(LocationType.SEASCAPE)) {
             location.setTideType(new HashSet<>());
         }
+    }
 
+    /**
+     * Applies a region move when the request names a region.
+     *
+     * @param location the location being updated, mutated in place
+     * @param request  the update request
+     * @return true when the location's region actually changed; false when the request names none
+     */
+    private boolean applyRegion(LocationEntity location, UpdateLocationRequest request) {
         boolean regionChanged = false;
         if (request.regionId() != null) {
             RegionEntity newRegion = resolveRegion(request.regionId());
@@ -341,11 +470,16 @@ public class LocationService {
             }
             location.setRegion(newRegion);
         }
-        if (request.subRegionId() != null) {
-            // Checked against the region as this same request leaves it, and before the save.
-            subRegionMembership.requireAssignable(request.subRegionId(), location.getRegion());
-        }
+        return regionChanged;
+    }
 
+    /**
+     * Applies the mist-prone flag when the request supplies it, logging a real change.
+     *
+     * @param location the location being updated, mutated in place
+     * @param request  the update request
+     */
+    private static void applyMistProne(LocationEntity location, UpdateLocationRequest request) {
         if (request.mistProne() != null) {
             if (request.mistProne() != location.isMistProne()) {
                 LOG.info("Location '{}' mist_prone {} → {}", location.getName(),
@@ -353,29 +487,29 @@ public class LocationService {
             }
             location.setMistProne(request.mistProne());
         }
+    }
 
-        applyHeights(location, request);
-        applyTidePoint(location, request);
-        requireStoredTidePointNearPin(location, previousLat, previousLon);
-        DrivePointChange drivePointChange = resolveDrivePointChange(location, request);
-        if (drivePointChange.next() != null) {
-            // The drive point as this request leaves it, against the pin as this request leaves it.
-            drivePointChange.next().requireWithinRangeOf(location.getLat(), location.getLon());
-        }
-
-        boolean coordinatesMoved = Double.compare(previousLat, location.getLat()) != 0
-                || Double.compare(previousLon, location.getLon()) != 0;
-        refreshGridCell(location, coordinatesMoved);
-
-        LocationEntity saved = locationRepository.save(location);
+    /**
+     * Everything an update does after the row is saved: bumps the served epoch, writes a changed drive point,
+     * discards drive times to a moved routing point, reconciles sub-region membership, and re-reads tides when
+     * the effective tide point changed. Runs in this order.
+     *
+     * @param saved            the saved location
+     * @param request          the update request
+     * @param previous         the location's position before the update
+     * @param regionChanged    whether the update moved the location to another region
+     * @param drivePointChange what the update did to the drive point
+     */
+    private void propagateUpdate(LocationEntity saved, UpdateLocationRequest request, PreviousPosition previous,
+                                 boolean regionChanged, DrivePointChange drivePointChange) {
         servedEpoch.bump();
         if (drivePointChange.changed()) {
             writeDrivePoint(saved, drivePointChange.next());
         }
         // The point ORS routes to is the drive point when there is one, else the pin: a pin move behind a drive
         // point, or a drive point set to where the pin already was, changes nothing a stored drive time describes.
-        if (Double.compare(previousRouteLat, saved.routingLat()) != 0
-                || Double.compare(previousRouteLon, saved.routingLon()) != 0) {
+        if (Double.compare(previous.routeLat(), saved.routingLat()) != 0
+                || Double.compare(previous.routeLon(), saved.routingLon()) != 0) {
             invalidateDriveTimes(saved);
         }
 
@@ -390,14 +524,9 @@ public class LocationService {
 
         if (isCoastal(saved) && !tideService.hasStoredExtremes(saved.getId())) {
             tideService.fetchAndStoreTideExtremes(saved);
-        } else if (isCoastal(saved) && !previousTidePoint.equals(saved.getEffectiveTidePoint())) {
+        } else if (isCoastal(saved) && !previous.tidePoint().equals(saved.getEffectiveTidePoint())) {
             refetchTidesAfterCommit(saved);
         }
-
-        LOG.info("Updated location '{}' — type={}, solar={}, tide={}",
-                saved.getName(), saved.getLocationType(), saved.getSolarEventType(),
-                saved.getTideType());
-        return saved;
     }
 
     /**
@@ -511,14 +640,9 @@ public class LocationService {
         Integer floorMetres = request.valleyFloorMetres();
         Double floorLat = request.valleyFloorLat();
         Double floorLng = request.valleyFloorLng();
-        int present = (floorMetres != null ? 1 : 0) + (floorLat != null ? 1 : 0) + (floorLng != null ? 1 : 0);
+        int present = countPresent(floorMetres, floorLat, floorLng);
         if (Boolean.TRUE.equals(request.clearValleyFloor())) {
-            if (present > 0) {
-                throw new IllegalArgumentException("Clear the valley floor or set it, not both");
-            }
-            location.setValleyFloorMetres(null);
-            location.setValleyFloorLat(null);
-            location.setValleyFloorLng(null);
+            clearValleyFloor(location, present);
             return;
         }
         if (present == 0) {
@@ -532,19 +656,66 @@ public class LocationService {
                 || !floorLat.equals(location.getValleyFloorLat())
                 || !floorLng.equals(location.getValleyFloorLng());
         if (differs) {
-            requireHeight(floorMetres, "Valley floor height");
-            if (!isValidCoordinate(floorLat, floorLng)) {
-                throw new IllegalArgumentException("Valley floor coordinates are out of range");
-            }
-            double distanceKm = GeoUtils.distanceKm(location.getLat(), location.getLon(), floorLat, floorLng);
-            if (distanceKm > MAX_FLOOR_DISTANCE_KM) {
-                throw new IllegalArgumentException(
-                        "The valley floor must be within 10 km of the location");
-            }
+            requireValleyFloorPlacement(location, floorMetres, floorLat, floorLng);
         }
         location.setValleyFloorMetres(floorMetres);
         location.setValleyFloorLat(floorLat);
         location.setValleyFloorLng(floorLng);
+    }
+
+    /**
+     * Counts how many of the given request values were actually supplied, so the "all, none, or clear — never a
+     * mixture" rules of the valley floor and the tide point can be checked.
+     *
+     * @param values the optional request values
+     * @return how many are non-null
+     */
+    private static int countPresent(Object... values) {
+        int present = 0;
+        for (Object value : values) {
+            if (value != null) {
+                present++;
+            }
+        }
+        return present;
+    }
+
+    /**
+     * Clears the valley floor. {@code clearValleyFloor} alone nulls all three fields and is rejected alongside
+     * any of them.
+     *
+     * @param location the location being updated, mutated in place
+     * @param present  how many of the three valley-floor values the request also carried
+     */
+    private static void clearValleyFloor(LocationEntity location, int present) {
+        if (present > 0) {
+            throw new IllegalArgumentException("Clear the valley floor or set it, not both");
+        }
+        location.setValleyFloorMetres(null);
+        location.setValleyFloorLat(null);
+        location.setValleyFloorLng(null);
+    }
+
+    /**
+     * Rejects a valley floor whose height or coordinates are out of range, or that lies more than the allowed
+     * distance from the location as this same request leaves it.
+     *
+     * @param location    the location, with this request's pin applied
+     * @param floorMetres the requested valley-floor height
+     * @param floorLat    the requested valley-floor latitude
+     * @param floorLng    the requested valley-floor longitude
+     */
+    private static void requireValleyFloorPlacement(LocationEntity location, Integer floorMetres,
+                                                    Double floorLat, Double floorLng) {
+        requireHeight(floorMetres, "Valley floor height");
+        if (!isValidCoordinate(floorLat, floorLng)) {
+            throw new IllegalArgumentException("Valley floor coordinates are out of range");
+        }
+        double distanceKm = GeoUtils.distanceKm(location.getLat(), location.getLon(), floorLat, floorLng);
+        if (distanceKm > MAX_FLOOR_DISTANCE_KM) {
+            throw new IllegalArgumentException(
+                    "The valley floor must be within 10 km of the location");
+        }
     }
 
     /**
@@ -561,13 +732,9 @@ public class LocationService {
     private void applyTidePoint(LocationEntity location, UpdateLocationRequest request) {
         Double tideLat = request.tideLat();
         Double tideLng = request.tideLng();
-        int present = (tideLat != null ? 1 : 0) + (tideLng != null ? 1 : 0);
+        int present = countPresent(tideLat, tideLng);
         if (Boolean.TRUE.equals(request.clearTidePoint())) {
-            if (present > 0) {
-                throw new IllegalArgumentException("Clear the tide point or set it, not both");
-            }
-            location.setTideLat(null);
-            location.setTideLng(null);
+            clearTidePoint(location, present);
             return;
         }
         if (present == 0) {
@@ -578,16 +745,43 @@ public class LocationService {
         }
         boolean differs = !tideLat.equals(location.getTideLat()) || !tideLng.equals(location.getTideLng());
         if (differs) {
-            if (!isValidCoordinate(tideLat, tideLng)) {
-                throw new IllegalArgumentException("Tide point coordinates are out of range");
-            }
-            double distanceKm = GeoUtils.distanceKm(location.getLat(), location.getLon(), tideLat, tideLng);
-            if (distanceKm > MAX_TIDE_POINT_DISTANCE_KM) {
-                throw new IllegalArgumentException("The tide point must be within 25 km of the location");
-            }
+            requireTidePointPlacement(location, tideLat, tideLng);
         }
         location.setTideLat(tideLat);
         location.setTideLng(tideLng);
+    }
+
+    /**
+     * Clears the tide point. {@code clearTidePoint} alone nulls both coordinates and is rejected alongside
+     * either.
+     *
+     * @param location the location being updated, mutated in place
+     * @param present  how many of the two tide coordinates the request also carried
+     */
+    private static void clearTidePoint(LocationEntity location, int present) {
+        if (present > 0) {
+            throw new IllegalArgumentException("Clear the tide point or set it, not both");
+        }
+        location.setTideLat(null);
+        location.setTideLng(null);
+    }
+
+    /**
+     * Rejects a tide point whose coordinates are out of range, or that lies more than the allowed distance from
+     * the pin as this same request leaves it.
+     *
+     * @param location the location, with this request's pin applied
+     * @param tideLat  the requested tide point latitude
+     * @param tideLng  the requested tide point longitude
+     */
+    private static void requireTidePointPlacement(LocationEntity location, Double tideLat, Double tideLng) {
+        if (!isValidCoordinate(tideLat, tideLng)) {
+            throw new IllegalArgumentException("Tide point coordinates are out of range");
+        }
+        double distanceKm = GeoUtils.distanceKm(location.getLat(), location.getLon(), tideLat, tideLng);
+        if (distanceKm > MAX_TIDE_POINT_DISTANCE_KM) {
+            throw new IllegalArgumentException("The tide point must be within 25 km of the location");
+        }
     }
 
     /**

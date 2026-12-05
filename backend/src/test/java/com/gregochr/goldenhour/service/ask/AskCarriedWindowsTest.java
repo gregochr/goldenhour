@@ -132,8 +132,8 @@ class AskCarriedWindowsTest {
 
         AskAnswerValidator.Result result = validator.validate(rawSunday(), snapshot,
                 evidence(Set.of(), new AskEvidence.Pair(900L, SUN_SUNSET)), AskScope.ALL,
-                ReadyQuestion.BEST_WEEKEND.anchor(offer), null, false,
-                new AskAnswerValidator.ReadyBasis(ReadyQuestion.BEST_WEEKEND, offer));
+                false, new AskAnswerValidator.ReadyContext(ReadyQuestion.BEST_WEEKEND.anchor(offer), null,
+                        new AskAnswerValidator.ReadyBasis(ReadyQuestion.BEST_WEEKEND, offer)));
 
         assertThat(result.accepted()).as(String.valueOf(result.reason())).isTrue();
         assertThat(windowIds(result.answer())).containsExactly(SAT_SUNRISE, SAT_SUNSET, SUN_SUNRISE, SUN_SUNSET);

@@ -1212,6 +1212,86 @@ class OpenMeteoClientTest {
     }
 
     @Test
+    @DisplayName("currentCoolOff is empty when nothing has started a cool-off")
+    void currentCoolOff_emptyWhenNoneStarted() {
+        OpenMeteoClient client = coolOffClient(null, null, new ArrayList<>(), new long[]{COOL_OFF_T0});
+
+        assertThat(client.currentCoolOff()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types a concurrent-requests refusal with its end ten minutes on")
+    void currentCoolOff_concurrent() {
+        RestClient airClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(null, airClient, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(5);
+        stubChunk(airClient, AIR_QUALITY_PATH, coords, tooManyRequests(CONCURRENT_BODY));
+        assertThatThrownBy(() -> client.fetchAirQualityBatchResilient(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.CONCURRENT, Instant.ofEpochMilli(COOL_OFF_T0 + TEN_MINUTES_MS)));
+        assertThat(client.coolOffSummary()).contains("until 13:57 UTC (too many concurrent requests)");
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types an hourly refusal with its end at the next whole UTC hour")
+    void currentCoolOff_hourly() {
+        RestClient airClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(null, airClient, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(5);
+        stubChunk(airClient, AIR_QUALITY_PATH, coords,
+                tooManyRequests("{\"reason\":\"Hourly API request limit exceeded.\"}"));
+        assertThatThrownBy(() -> client.fetchAirQualityBatchResilient(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.HOURLY_LIMIT, Instant.parse("2026-11-02T14:00:00Z")));
+        assertThat(client.coolOffSummary()).contains("until 14:00 UTC (hourly limit)");
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types a daily refusal with its end at the next UTC midnight")
+    void currentCoolOff_daily() {
+        RestClient airClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(null, airClient, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(5);
+        stubChunk(airClient, AIR_QUALITY_PATH, coords, tooManyRequests(
+                "{\"error\":true,\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\"}"));
+        assertThatThrownBy(() -> client.fetchAirQualityBatchResilient(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.DAILY_LIMIT, Instant.parse("2026-11-03T00:00:00Z")));
+    }
+
+    @Test
+    @DisplayName("currentCoolOff types exhausted timeouts, and is empty again once the cool-off has ended")
+    void currentCoolOff_timeoutsThenExpiry() {
+        RestClient mockClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        long[] now = {COOL_OFF_T0};
+        OpenMeteoClient client = coolOffClient(mockClient, null, new ArrayList<>(), now);
+        List<double[]> coords = buildCoords(15);
+        stubChunk(mockClient, FORECAST_PATH, coords, readTimeout(), readTimeout(), readTimeout());
+        assertThatThrownBy(() -> client.fetchForecastBriefingBatch(coords)).isInstanceOf(RuntimeException.class);
+
+        assertThat(client.currentCoolOff()).contains(new OpenMeteoClient.CoolOffState(
+                OpenMeteoClient.CoolOffReason.TIMEOUTS, Instant.ofEpochMilli(COOL_OFF_T0 + TEN_MINUTES_MS)));
+
+        now[0] = COOL_OFF_T0 + TEN_MINUTES_MS;
+        assertThat(client.currentCoolOff()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("each cool-off reason keeps its fixed label")
+    void coolOffReason_labels() {
+        assertThat(OpenMeteoClient.CoolOffReason.CONCURRENT.label()).isEqualTo("too many concurrent requests");
+        assertThat(OpenMeteoClient.CoolOffReason.HOURLY_LIMIT.label()).isEqualTo("hourly limit");
+        assertThat(OpenMeteoClient.CoolOffReason.DAILY_LIMIT.label()).isEqualTo("daily limit");
+        assertThat(OpenMeteoClient.CoolOffReason.TIMEOUTS.label()).isEqualTo("repeated timeouts");
+    }
+
+    @Test
     @DisplayName("a chunk that times out then succeeds does not start a cool-off")
     void timeoutThenSuccess_startsNoCoolOff() {
         RestClient mockClient = mock(RestClient.class, RETURNS_DEEP_STUBS);

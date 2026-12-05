@@ -134,6 +134,8 @@ runs it through the production `nginx.conf` in an `nginx:alpine` container; a lo
 state (the admin's postcode prompt dismissal, and the Coming up "seen" mark for all three accounts). The older `src/test/e2e/forecast.spec.js` (run by
 `playwright.config.js`, which ignores `smoke/`) is manual.
 
+**Rating steps use `stepIntoPastDay`, never `stepIntoPast`.** The window's "Past" pill flips 30 min after the earliest place's event but each place opens "How was it?" 30 min after its own, and the seeded places' real sunrise and sunset times spread over about 14 minutes; in that gap `stepIntoPast` lands on a window where the middle chip has no rating block. `stepIntoPastDay` steps to an earlier UK day, where every chip is ratable at any time of day.
+
 **The `deploy-smoke` project (Phase 4)** is the last of the four projects (`smoke`, `roles-write`, `logout`, `deploy-smoke`; it depends on all three). Its one spec, `deploy-smoke.spec.js`, runs `scripts/post-deploy-smoke.sh` (the production post-deploy probe) against the seeded stack as `pro`, and against a tiny Node stub site (`deploy-smoke-stub.js`, a free port) that breaks one thing at a time, asserting the exit codes (0 pass, 1 release broken, 3 inconclusive, 4 misconfigured). It spawns the script **asynchronously** (a blocking spawn would stop the stub answering). It logs in as `pro` and logs out, which is account-wide, hence last. The shell-script tests (`scripts/test/*.test.sh`, CI job `Shell — script tests`) are described in `platform.md`, "Automatic rollback".
 
 **The seeded fixture** (`E2eLocalFixtureSeeder` in `backend/src/local/java`, with its readiness bean
@@ -353,16 +355,34 @@ nginx-served stack as the smoke gate. ⚠️ It is **its own workflow, not a job
   reported in the PR summary. That includes the PR that adds the job. The exception ends when the owner adds it to branch
   protection.
 
-### The Maven wrapper in CI (download resilience)
+### Maven in CI: wrapper, dependency cache and retry
 
 `backend/.mvn/wrapper/maven-wrapper.properties` is `only-script`, so `mvnw` downloads the Maven distribution with a single
-`wget`/`curl` and no retry; `actions/setup-java`'s `cache: maven` caches only `~/.m2/repository`. A transient
-`repo.maven.apache.org` failure used to fail a job in seconds with `wget: Failed to fetch ...apache-maven-<v>-bin.zip`.
-Every workflow job that runs `./mvnw` therefore runs the composite action `.github/actions/maven-wrapper` right after
-`actions/setup-java` (and after checkout): it caches `~/.m2/wrapper` (key: hash of `maven-wrapper.properties`) and warms
-the distribution with `./mvnw -v`, up to 3 attempts with a 10 s / 20 s backoff, then fails with a clear `::error::`. Only
-that download warm-up retries; the real Maven command that follows is never retried. A new workflow job that calls
-`./mvnw` must add the same step. `backend/Dockerfile` uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
+`wget`/`curl` and no retry. A transient `repo.maven.apache.org` failure used to fail a job in seconds with
+`wget: Failed to fetch ...apache-maven-<v>-bin.zip`. Every workflow job that runs `./mvnw` therefore runs the composite
+action `.github/actions/maven-wrapper` right after the JDK setup (and after checkout): it caches `~/.m2/wrapper` (key: hash
+of `maven-wrapper.properties`) and warms the distribution with `./mvnw -v`, up to 3 attempts with a 10 s / 20 s backoff,
+then fails with a clear `::error::`. A new workflow job that calls `./mvnw` must add the same step. `backend/Dockerfile`
+uses Alpine's `apk` Maven, not the wrapper, so it is unaffected.
+
+The dependency cache (`~/.m2/repository`) has one saver: `ci.yml`'s Backend job, which runs `actions/cache@v4` under
+setup-java's own key shape (`setup-java-<OS>-<arch>-maven-<pom hash>`) with a prefix `restore-keys`, and saves only when
+the job succeeded. E2E, a11y, codeql, pitest and real-api-smoke are restore-only (`actions/cache/restore@v4`, prefix-matching
+on `setup-java-<OS>-` alone, because `runner.arch` renders `X64` while setup-java writes `x64`), because none of them runs
+the full verify build and a cache they saved would be partial yet an exact hit for every later job on that pom. The reason: setup-java's `cache: maven` keys on the pom hash alone and never falls back, so every PR that
+changed `backend/pom.xml` (every Dependabot bump) logged `maven cache is not found` and downloaded the whole tree cold in
+several jobs at once; on PR #2059 Maven Central answered HTTP 429 through every retry and the E2E job died before any test.
+`security-scan` still uses setup-java's own `cache: maven` on `main` (its cache input is tied to the NVD handling) and is
+the one remaining saver of a non-Backend cache.
+
+The Backend job also warms the `local-dev` profile (`dependency:go-offline -Plocal-dev`, right after `clean verify`), because
+the restore-only jobs build with `-Plocal-dev` and its `build-helper-maven-plugin` is not part of the plain verify build. The
+2026-12-04 E2E failure proved it: the cache restored (a hit), then `build-helper-maven-plugin-3.8.0.pom` returned HTTP 429
+three times and the job died. Any new profile a restore-only job builds with must be warmed in the Backend job the same way. Adding artifacts to the saved cache needs a key bump (the Backend key carries a
+`-localdev-` segment for this), because an exact hit never re-saves; the restore-only jobs prefix-match and are unaffected.
+
+Every real Maven command in CI runs through `scripts/mvn-retry.sh`: up to 3 attempts, waiting 60 s then 120 s, and only when
+the failure is a transient repository transfer error (429/5xx/timeout/reset). A compile or test failure is never re-run.
 
 ### Prompt regression in CI (a label-triggered smoke, never required)
 
@@ -570,6 +590,18 @@ Exit `0` is the gate; the grep is only for reading the detail. Use the `!**/inte
 
 **Backend changed-lines check.** On `pull_request` runs the backend job also runs `diff-cover` (pinned `10.0.0`) over `backend/target/site/jacoco/jacoco.xml` against the PR's base branch and fails when under 90% of the lines the PR adds or changes under `backend/src/main` are covered; it needs `fetch-depth: 0` on the checkout and a `git fetch` of the base ref, like the frontend step. JaCoCo's `sourcefile` paths are package-relative (`com/gregochr/.../Foo.java`), so `--src-roots backend/src/main/java` is required to map them onto the diff's `backend/src/main/java/...` paths, and it must run from the repo root. ⚠️ Without `--src-roots` nothing matches, diff-cover prints "No lines with coverage information in this diff" and exits 0 (proved locally), so a green run on a PR that changes `src/main` must show real percentages in the job summary. Tests, resources and a PR with no `src/main` change are absent from the report and pass. Line coverage only. Locally, after the `verify` command above (the per-class gate may fail it; the XML is written at the `test` phase either way): `pip install diff-cover==10.0.0` then, from the repo root, `diff-cover backend/target/site/jacoco/jacoco.xml --src-roots backend/src/main/java --compare-branch=origin/main --fail-under=90`. The diff covers committed, staged and unstaged changes.
 
+### Code-metrics budget (Checkstyle)
+
+Plan: `docs/engineering/code-quality-plan.md` §2.2 to §2.3. `backend/checkstyle.xml` stays the hard gate. A second config, `backend/checkstyle-metrics.xml`, counts size and complexity debt in `src/main` as **warnings**: `FileLength` 500, `MethodLength` 60 (blank lines not counted), `CyclomaticComplexity` 12, `ClassFanOutComplexity` 25, `NPathComplexity` 200, and `ParameterNumber` 7 on **methods only** (counted on constructors it is about 200, nearly all DTOs and records). It has no suppression filters, so `@SuppressWarnings("checkstyle:...")` and `CHECKSTYLE:OFF` do nothing.
+
+- **Where it runs.** The `metrics` execution of `maven-checkstyle-plugin` in `backend/pom.xml`, bound to `validate` beside the hard gate's `validate` execution, writes `backend/target/checkstyle-metrics.xml` and never fails the build. Its own `<configuration>` overrides everything the plugin-level block would leak in (the hard gate's `failsOnError=true`, console output, config, suppressions and cache file); the XML comment in the pom says why for each key. ⚠️ `-Dcheckstyle.*` properties do **not** override explicit pom values (a scratch run with `-Dcheckstyle.config.location` silently ran the hard gate). To reproduce it alone: `cd backend && ./mvnw checkstyle:check@metrics` (about 12 s, JDK 21 is enough, no compile). `./mvnw checkstyle:check` with no id runs the hard gate only; `./mvnw validate` runs both.
+- **Where the budget lives.** `backend/checkstyle-metrics-budget.json`, `{"<path from src/main/java/>": {"<Check>": n}}`, keys sorted. The sum on its first commit is 515.
+- **`check`** (`python3 -I scripts/quality/checkstyle_budget.py check`, from the repo root): exits 1 naming every `(file, check)` whose count is **over** its budget (a pair not in the budget has budget 0) and every budget row the code **no longer reaches** (stale), and prints both sums. CI runs it in the Backend job after `verify`, with `if: always()`, so a JaCoCo or SpotBugs failure does not hide it.
+- **`write`** (`... checkstyle_budget.py write`): rewrites the budget from the latest result, and **refuses** (exit 1) when the new sum would exceed the current file's. A cleanup PR runs it to lower rows; a move re-homes rows at an equal sum (run `./mvnw checkstyle:check@metrics` first, then `write`, and the old file's rows disappear and the new file's appear); nothing can raise the total.
+- **The sum ratchet.** On pull requests the Backend job also runs `scripts/quality/ratchet_sum.py --base <base branch's copy> --head backend/checkstyle-metrics-budget.json` and fails when the head's sum is higher, so hand-editing the JSON upward does not pass. A base without the file (the PR that added it) passes. The same script reads the frontend's ESLint suppressions file.
+- **Tests.** `scripts/test/checkstyle-budget.test.sh` and `scripts/test/ratchet-sum.test.sh`, run by `Shell — script tests`.
+- **Hotspots.** `python3 -I scripts/quality/hotspots.py 2026-06-01` prints churn × lines for backend and frontend; run it from the repo root after `git fetch origin`.
+
 **Frontend coverage floor.** CI's Vitest step is `npm run test:coverage` (`vitest run --coverage`, v8 provider via `@vitest/coverage-v8`, pinned to the exact vitest version). The floor is `test.coverage.thresholds` in `frontend/vite.config.js`: global lines / statements / functions / branches, the figure measured on 2026-11-04 rounded down to a whole percent (99 / 98 / 98 / 95; raised three times: 97 / 96 / 96 / 93 → 98 / 97 / 97 / 93 by tests for the API wrappers and the simulation UIs → 99 / 98 / 98 / 94 by tests for the auth context, hooks, utils and remaining API wrappers → 99 / 98 / 98 / 95 by the per-file branch tests below). `include` is `src/**/*.{js,jsx}` so untested files count as 0%. **Per-file floor:** every file in `src/**` must also reach **95% lines and 90% branches on its own**, enforced by a glob entry with `perFile` in the same `thresholds` block (the run fails naming the file), so a new file must arrive with its tests. Vitest applies a top-level `perFile` to every file and a glob entry cannot relax it, so the glob excludes by name the two files whose remaining branches truly cannot be reached, and each has its own entry with its measured figure (they still cannot fall further): `TurnstileWidget.jsx` (81% branches: the `typeof document` SSR guard, a null container ref, and a re-render over an existing widget id that the once-only effect can never hold, and the `!cancelled` re-checks after the cleanup has cleared the poll) and `runs/StartRunScope.jsx` (87%: the `if (allRef.current)` null arm in an effect, since React sets the ref first). A guard that protects real behaviour (a double submit, a race, a stale response) is never an exception: it gets a test (`FixedDelayEditor`'s double-click guard is tested with two native clicks in one `act`). Do not add a file to that list to dodge writing a test. **Changed-lines check.** On `pull_request` runs CI also runs `diff-cover` (pinned `10.0.0`, installed with pip) over `coverage/lcov.info` against the PR's base branch and fails when under 90% of the lines the PR adds or changes under `frontend/src` are covered, so a PR cannot hide untested code inside a high global total. Only files present in lcov count (the `include`/`exclude` above), so tests, `src/test/**` and `src/main.jsx` are ignored; a PR with no covered source changes reports "No lines with coverage information in this diff" and passes. It gates line coverage only: diff-cover reads `BRDA` but cannot gate branches separately. Locally, after `npm run test:coverage`: `pip install diff-cover==10.0.0` then, from the repo root, `sed 's#^SF:#SF:frontend/#' frontend/coverage/lcov.info > /tmp/lcov-root.info && diff-cover /tmp/lcov-root.info --compare-branch=origin/main --fail-under=90` (the `SF:` rewrite is needed: lcov paths are relative to `frontend/`, diff-cover resolves them against the repo root, and without it nothing matches and the check passes vacuously). **Ratchet rule: raise the numbers when coverage rises; never lower them without the owner's say-so.** `npm test` stays the plain, no-coverage run. Output goes to the ignored `frontend/coverage/`.
 
 **Don't use background Bash tasks for long Maven builds** — the background task output files are unreliable (often 0 bytes until the process finishes writing). Always run `./mvnw` in the foreground with an explicit `timeout` parameter so results come back immediately.
@@ -580,13 +612,13 @@ Exit `0` is the gate; the grep is only for reading the detail. Use the `!**/inte
 cd frontend && npm run test -- --reporter=dot   # ~8-10 min for the full suite (15.6k tests); coverage overhead was within run-to-run noise in one local measurement
 ```
 
-⚠️ **`npm run test` is NOT the frontend CI job.** That job is lint → Vitest with the coverage floor → **`npm audit
+⚠️ **`npm run test` is NOT the frontend CI job.** That job is lint → jscpd duplication ceiling (`npm run dup`) → Vitest with the coverage floor → **`npm audit
 --audit-level=high`** → build, and the audit step is the one nothing local runs. It blocks on a
 *transitive* advisory nobody in this repo introduced, so the PR goes red on a change that touches no
-dependency file — which is exactly how P11 lost a CI round. Run all four before pushing:
+dependency file — which is exactly how P11 lost a CI round. Run all five before pushing:
 
 ```bash
-cd frontend && npm run lint && npm run test:coverage && npm audit --audit-level=high && npm run build
+cd frontend && npm run lint && npm run dup && npm run test:coverage && npm audit --audit-level=high && npm run build
 ```
 
 And when `npm audit` does fire, prefer a **surgical lockfile edit** to `npm audit fix`. The fix
@@ -616,7 +648,23 @@ dependency or have the owner renew the line. Never add an entry without the owne
 logic lives in `scripts/npm-audit-allowlist.js`, tested by `scripts/test/npm-audit.test.sh`. First entry:
 GHSA-fc5q-39xc-vjpf (picomatch ReDoS, build-time tooling only), expires 2026-12-17.
 
-**Gate values are published.** When a gate value changes (`vite.config.js` coverage thresholds, the JaCoCo minimum, the SpotBugs threshold, `failBuildOnCVSS`, PIT `mutationThreshold`, the ZAP gate's risk level, or the required checks on `main`), update `landing/engineering.html` and its "Last checked" date in the same PR.
+### Size and complexity rules (ESLint) and the suppressions ratchet
+
+Six rules run at `error` in `frontend/eslint.config.js` over `src`: `complexity` 15, `max-lines` 500, `max-lines-per-function` 80
+(both skip blanks and comments), `max-statements` 40, `max-depth` 4, `max-params` 5. In `src/test/**` the three length rules are
+off (a `describe` is one long function by design). They are `error` because ESLint's bulk suppressions count only severity-2
+messages. The debt that existed on 2026-12-04 is the baseline `frontend/eslint-suppressions.json` (`{file: {rule: {count}}}`,
+generated once with `--suppress-all`); the rules are in `docs/engineering/code-quality-plan.md` and the short rulebook is
+`frontend/eslint-suppressions.README.md`.
+
+- A violation beyond a file's count fails `npm run lint`, and ESLint then reports **every** violation of that file and rule, not only the new one.
+- A suppression that is no longer needed fails lint with exit 2: run `npx eslint src --prune-suppressions` and commit the smaller file. Every cleanup PR does this.
+- A **moved** violation is re-homed: prune, then `npx eslint src --suppress-rule <rule>`; the sum stays equal. `--suppress-all` is never run again.
+- **The sum ratchet.** CI's PR-only step `Lint suppressions never rise` runs `scripts/quality/ratchet_sum.py` over the base branch's copy of the file and the PR's; the sum of the `count` fields may not rise. A missing base file passes.
+- **No inline disables** of the six rules: `src/test/qualityDirectives.test.js` scans all of `src` (tests included) for a directive naming one, or a bare disable, and fails naming file and line.
+- **jscpd** (`npm run dup`, pinned `5.4.3`, run after lint in CI): `src`, javascript and jsx, tests ignored, strict mode, 70 tokens and 8 lines minimum. The `--threshold` is a percentage of duplicated lines and a **ceiling** (0.1% is about a hundred lines here): set at the measured 0.43% rounded up to 0.5, lowered when a cleanup removes duplication, never raised. Console reporter only, so it writes nothing to disk.
+
+**Gate values are published.** When a gate value changes (`vite.config.js` coverage thresholds, the ESLint suppressions baseline, the jscpd threshold, the JaCoCo minimum, the SpotBugs threshold, `failBuildOnCVSS`, PIT `mutationThreshold`, the ZAP gate's risk level, or the required checks on `main`), update `landing/engineering.html` and its "Last checked" date in the same PR.
 
 The core rule: `compile → single-class test → checkstyle:check → full verify` as a ladder. Only climb to `clean verify` when you're confident everything is clean — and gate each rung on the exit code, not on what the output appears to say. ⚠️ Every rung that reaches the full `test` phase must carry `-Dtest='!**/integration/**'`, because there is no local Docker and never will be; without it you get a Testcontainers stack trace instead of a test failure. The integration classes run in CI.
 
@@ -639,6 +687,7 @@ Stryker (`@stryker-mutator/core` + `@stryker-mutator/vitest-runner`, pinned to t
 so Dependabot bumps them together as the `stryker` group) mutates `frontend/src/utils/*.js` and checks
 that some test notices each fault. Config: `frontend/stryker.config.mjs`; workflow:
 `.github/workflows/stryker.yml`; plan and review record: `docs/engineering/frontend-mutation-testing-plan.md`.
+The dry run is the whole suite run serially under `bail 1`, so a test that races a 0 ms timer against React's async `act` fails there first (and fails every shard); `npx stryker run --dryRunOnly --mutate <one file>` reproduces it locally.
 It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run opens a report through
 `ci-failure-issue.yml`, as `pitest.yml` does. Each shard has a mutation-score floor (`thresholds.break`).
 
@@ -659,8 +708,8 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
 
   The floor lives in the `plan` job's matrix (`"break"` per shard, asserted numeric), reaches Stryker as `STRYKER_BREAK` on the run step, and `stryker.config.mjs` reads it (a whole number 0-100, otherwise it throws; unset, as in every local run, it is `null`, so there is no floor). Ratchet rule: raise a floor, never lower one without the owner's say-so.
 
-- **Locally:** `cd frontend && npm run test:mutation` (add `-- --mutate 'src/utils/heatField.js'` to
-  narrow it). The dry run alone is about 18 minutes (15.4k tests, one worker, because the runner forces
+- **Locally:** `cd frontend && npm run test:mutation` (add `-- --mutate 'src/utils/heatField*.js'` to
+  narrow it; `heatField.js` itself is now only the re-exporting barrel, the code is in `heatFieldKernel/Masks/Contours/Draw.js`). The dry run alone is about 18 minutes (15.4k tests, one worker, because the runner forces
   `maxWorkers: 1`); a full run is 18,902 mutants at roughly 18 per minute (measured 2026-11-06 on a loaded laptop, four
   runners), about 17 hours, so **always narrow it**. An interrupted run (Ctrl-C) saves a partial
   incremental file and restores the originals; it may leave `stryker-setup-*.js` files behind (git-ignored). ⚠️ Interrupt only the main `stryker`

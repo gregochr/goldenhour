@@ -45,7 +45,7 @@ import java.util.Set;
  *
  * <p>{@code AlmanacService} still owns the source fan-out, eligibility filter and cache; this class
  * is purely the enrichment pass — bits (plan D4), server-ordered facts, the coincidence merge (D10),
- * superlatives, thresholds, and the served {@code counts}/{@code bands}. Called once per cache
+ * superlatives, and the served {@code counts}/{@code bands}. Called once per cache
  * rebuild, never per request.
  *
  * <p><b>Seven known types, one documented fallback.</b> The type-string constants below duplicate
@@ -68,15 +68,6 @@ public class ComingUpAssembler {
     static final String TYPE_NLC_SEASON = "nlc-season";
     static final String TYPE_ECLIPSE = "eclipse";
     static final String TYPE_LUNAR_ECLIPSE = "lunar-eclipse";
-
-    /**
-     * The lunar eclipse's exposure cue, carried as {@code aside} rather than {@code note} on the
-     * Coming-up entry (that field belongs to {@code HotTopic}, a different record) — see
-     * {@code LunarEclipseHotTopicStrategy}'s own copy of this string for why it is not a safety
-     * warning (lunar-eclipse-plan.md §4 #5).
-     */
-    private static final String LUNAR_ECLIPSE_EXPOSURE_NOTE =
-            "No filter needed — bracket, the shadow is ~10 stops under the lit edge";
 
     private static final DateTimeFormatter DATE_LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.UK);
     private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("EEE d", Locale.UK);
@@ -162,7 +153,7 @@ public class ComingUpAssembler {
      * <p>{@code partnersOnly} events (those ending inside Plan's window) are staged but used ONLY as
      * D10 merge partners: one that pairs with an eligible event is merged into it, one that pairs
      * with nothing is dropped, and two of them never pair with each other (their union would end
-     * inside Plan's window). Superlatives and thresholds are still computed over the eligible runs
+     * inside Plan's window). Superlatives are still computed over the eligible runs
      * alone.
      *
      * @param builtFor       the UK civil date the feed is built for
@@ -203,7 +194,7 @@ public class ComingUpAssembler {
             }
         }
 
-        // Superlatives/thresholds MUST run before the merge: they compare a tide run's own range
+        // Superlatives MUST run before the merge: they compare a tide run's own range
         // against every other tide run in the window, and mergeCoincidences can fold a whole tide
         // run into a merged entry — dropping its Staged object, and its range, from the list
         // entirely. Computed here, every run's range is still in the comparison set even if it is
@@ -211,7 +202,7 @@ public class ComingUpAssembler {
         // "biggest until X" past a bigger run the reader can still see in that entry's own
         // coincidence factsLabel. Over the ELIGIBLE runs only: a Plan-owned partner is not a run
         // this feed lists.
-        markTideSuperlativesAndThresholds(eligibleStaged);
+        markTideSuperlatives(eligibleStaged);
         staged = mergeCoincidences(staged);
         resolveSuperlativeDates(staged);
         // Chronological BEFORE first-of-type: partners are appended after the eligible events, so a
@@ -237,7 +228,7 @@ public class ComingUpAssembler {
         return new ComingUpResponse(builtFor, bands, countsOf(entries), entries);
     }
 
-    // ── Staging: one entry, before merge/superlative/threshold passes ─────────
+    // ── Staging: one entry, before merge/superlative passes ─────────
 
     /** Mutable working state for one entry, converted to an immutable {@link ComingUpEntry} once
      * every pass has run. Package-private so tests can inspect intermediate scoring. */
@@ -250,13 +241,10 @@ public class ComingUpAssembler {
         LocalDate enteredWindow;
         String id;
         String family;
-        String kindTag;
         String superlative;
         String metric;
         String prose;
         List<ComingUpFact> facts = new ArrayList<>();
-        String aside;
-        String threshold;
         String scoreNote;
         ComingUpAction action;
         double rarityBits;
@@ -291,9 +279,10 @@ public class ComingUpAssembler {
         List<ComingUpDayMark> dayMarks = List.of();
         /** A tide run's per-day ranges; the run's own on a merged entry, whichever topic hosts. */
         List<ComingUpDayRange> dayRanges = List.of();
-        /** The past year's mean daily range (1 dp) the bars' dashed line and {@code tide.delta} share; null
-         * unless the run has {@code dayRanges} and the year sample was sufficient. */
-        Double rangeAverageMetres;
+        /** The run's peak day's rank (1-100, "top N%") among the past year's daily ranges at the same port, for
+         * the coincidence line's {@code top N% of the year}; null unless the run has {@code dayRanges} and the
+         * year sample was sufficient. Never served on its own. */
+        Integer peakPercentile;
         /** The location a tide run's range, bars and a merged supermoon's moonrise are measured at;
          * null for any other type, or when no peak range could be derived. */
         LocationEntity representative;
@@ -309,9 +298,8 @@ public class ComingUpAssembler {
         ComingUpEntry toEntry() {
             return new ComingUpEntry(startDate, endDate, event.kind(), event.type(),
                     title, event.detail(), meta, event.regions(), enteredWindow,
-                    id, family, kindTag, superlative, metric, prose, facts, aside, threshold, scoreNote,
-                    action, round1(bits), interim, tide, coincidence, joinNote, dayMarks, dayRanges,
-                    rangeAverageMetres);
+                    id, family, superlative, metric, prose, facts, scoreNote,
+                    action, round1(bits), interim, tide, coincidence, joinNote, dayMarks, dayRanges);
         }
     }
 
@@ -324,7 +312,6 @@ public class ComingUpAssembler {
         s.title = event.title();
         s.enteredWindow = event.startDate().minusDays(AlmanacService.DEFAULT_DAYS - 1L);
         s.id = event.type() + ":" + event.startDate() + ":" + event.endDate();
-        s.kindTag = "Almanac";
         s.action = defaultAction(event);
 
         switch (event.type()) {
@@ -421,9 +408,9 @@ public class ComingUpAssembler {
                     }
                 }
 
-                // One average per card: the 12-month mean the bars' dashed line shows when it is
-                // served, else the all-history TideStats figure (a different statistic, see
-                // ComingUpTide).
+                // One average per card: the 12-month mean when the year sample is sufficient, else the
+                // all-history TideStats figure (a different statistic, see ComingUpTide). tide.delta is
+                // measured against it.
                 java.math.BigDecimal avgRange = year != null
                         ? java.math.BigDecimal.valueOf(year.average()) : stats.get().avgRangeMetres();
                 if (avgRange != null) {
@@ -495,7 +482,7 @@ public class ComingUpAssembler {
         List<ComingUpDayRange> out = new ArrayList<>();
         for (Map.Entry<LocalDate, Double> e : ranges.entrySet()) {
             out.add(new ComingUpDayRange(e.getKey(), metresToOneDp(e.getValue()),
-                    e.getKey().equals(trueDate), null, shoulders.contains(e.getKey())));
+                    e.getKey().equals(trueDate), shoulders.contains(e.getKey())));
         }
         return out;
     }
@@ -526,9 +513,10 @@ public class ComingUpAssembler {
     }
 
     /**
-     * Ranks each of the run's days against the past year at the same port and records the year's
-     * average on the staged entry. Does nothing, and reads nothing, when the run has no day ranges; a
-     * failed read or a thin sample leaves the run exactly as it was (no percentile, no average).
+     * Ranks the run's peak day against the past year at the same port and records that rank on the staged
+     * entry (it only feeds the coincidence line's {@code top N% of the year}; nothing per-day is served). Does
+     * nothing, and reads nothing, when the run has no day ranges; a failed read or a thin sample leaves the run
+     * exactly as it was (no rank, and the delta stays on TideStats).
      *
      * @return the sufficient year sample that was applied, or null when none was
      */
@@ -548,11 +536,10 @@ public class ComingUpAssembler {
         if (year == null || !year.sufficient()) {
             return null;
         }
-        s.dayRanges = s.dayRanges.stream()
-                .map(d -> new ComingUpDayRange(d.date(), d.rangeMetres(), d.peak(),
-                        year.percentileOf(d.rangeMetres()), d.shoulder()))
-                .toList();
-        s.rangeAverageMetres = year.average();
+        s.peakPercentile = s.dayRanges.stream()
+                .filter(ComingUpDayRange::peak)
+                .map(d -> year.percentileOf(d.rangeMetres()))
+                .findFirst().orElse(null);
         return year;
     }
 
@@ -679,7 +666,6 @@ public class ComingUpAssembler {
         String shadow = meta.get("shadow");
         s.superlative = shadow != null && shadow.contains("sets ") ? "sets in shadow" : null;
         s.facts = lunarEclipseFacts(meta);
-        s.aside = LUNAR_ECLIPSE_EXPOSURE_NOTE;
         // Server-authored ahead of markScoreNotes' generic pass, and takes precedence over it (see
         // that method's own guard) — "since" is a catalogue fact with no bits-derived phrasing to
         // improve on, and null only for the catalogue's very first entry, which has nothing earlier
@@ -1033,7 +1019,6 @@ public class ComingUpAssembler {
         marks.sort(Comparator.comparing(ComingUpDayMark::date));
         host.dayMarks = marks;
         host.dayRanges = tide.dayRanges;
-        host.rangeAverageMetres = tide.rangeAverageMetres;
 
         // Facts by construction, never by text surgery: both event rows carry their own date, and a
         // hosting supermoon drops the "peaks" fact (the join note and its mark say it better).
@@ -1137,14 +1122,11 @@ public class ComingUpAssembler {
     }
 
     /**
-     * {@code top 2% of the year} for a run's true-peak day, from the run's own served day ranges; null
-     * when the peak day carries no percentile (thin year sample, no bars).
+     * {@code top 2% of the year} for a run's true-peak day, from the rank {@link #rankDays} recorded; null
+     * when there is none (thin year sample, or no day ranges).
      */
     private static String peakRankLabel(Staged tide) {
-        return tide.dayRanges.stream()
-                .filter(d -> d.peak() && d.rangePercentile() != null)
-                .map(d -> "top " + d.rangePercentile() + "% of the year")
-                .findFirst().orElse(null);
+        return tide.peakPercentile == null ? null : "top " + tide.peakPercentile + "% of the year";
     }
 
     /**
@@ -1249,7 +1231,7 @@ public class ComingUpAssembler {
         return String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.getLast();
     }
 
-    // ── First-of-type prose, superlatives, thresholds, score notes ─────────
+    // ── First-of-type prose, superlatives, score notes ─────────
 
     private static void markFirstOfType(List<Staged> staged) {
         Set<String> seen = new HashSet<>();
@@ -1266,7 +1248,7 @@ public class ComingUpAssembler {
     }
 
     /**
-     * Superlatives and threshold lines for tide-run entries — the only P2 type with a comparable
+     * Superlatives for tide-run entries — the only P2 type with a comparable
      * numeric magnitude across occurrences in the same window (plan §5).
      *
      * <p>The superlative must be falsifiable-proof: "biggest until 26 Nov" is only true of a run
@@ -1274,7 +1256,7 @@ public class ComingUpAssembler {
      * runs is not enough — a run with a bigger one earlier in the same window was never "biggest"
      * at all, and would print a false claim a reader can falsify by scrolling up.
      */
-    private static void markTideSuperlativesAndThresholds(List<Staged> staged) {
+    private static void markTideSuperlatives(List<Staged> staged) {
         List<Staged> tideRuns = staged.stream()
                 .filter(s -> isTideRun(s.event.type()) && !Double.isNaN(s.tideRangeMetres))
                 .sorted(Comparator.comparing(s -> s.event.startDate()))
@@ -1297,7 +1279,6 @@ public class ComingUpAssembler {
                     }
                 }
             }
-            current.threshold = thresholdLine(current, tideRuns);
         }
     }
 
@@ -1316,17 +1297,6 @@ public class ComingUpAssembler {
                     ? s.superlativeUntil.mergedInto : s.superlativeUntil;
             s.superlative = "biggest until " + DATE_LABEL.format(shown.startDate);
         }
-    }
-
-    private static String thresholdLine(Staged current, List<Staged> tideRuns) {
-        List<Double> others = tideRuns.stream()
-                .filter(other -> other != current)
-                .map(other -> other.tideRangeMetres)
-                .toList();
-        double min = others.stream().mapToDouble(Double::doubleValue).min().orElse(current.tideRangeMetres);
-        double max = others.stream().mapToDouble(Double::doubleValue).max().orElse(current.tideRangeMetres);
-        return String.format(Locale.UK, "The other %d run%s in this window ranged %.1f–%.1f m.",
-                others.size(), others.size() == 1 ? "" : "s", min, max);
     }
 
     /**

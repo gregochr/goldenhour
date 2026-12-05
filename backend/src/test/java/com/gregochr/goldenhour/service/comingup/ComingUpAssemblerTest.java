@@ -99,7 +99,6 @@ class ComingUpAssemblerTest {
         assertThat(entry.bits()).isCloseTo(9.51, org.assertj.core.data.Offset.offset(0.05));
         assertThat(entry.family()).isEqualTo("night-sky");
         assertThat(entry.metric()).isEqualTo("~20/hr");
-        assertThat(entry.kindTag()).isEqualTo("Almanac");
         assertThat(entry.action().kind()).isEqualTo("dark-sky-spots");
         // Non-tide types default the median magnitude, which is "by definition typical" (D4),
         // never provisional — interim must default false, not true, or the badge can never fire.
@@ -157,8 +156,6 @@ class ComingUpAssemblerTest {
         assertThat(entry.interim()).isFalse();
         // "sets " appears in the shadow meta, so the representative sets while still eclipsed.
         assertThat(entry.superlative()).isEqualTo("sets in shadow");
-        assertThat(entry.aside())
-                .isEqualTo("No filter needed — bracket, the shadow is ~10 stops under the lit edge");
         // "since" wins over markScoreNotes' generic rarity-carried phrasing.
         assertThat(entry.scoreNote()).isEqualTo("The first visible from here since September 2025.");
         assertThat(entry.meta()).doesNotContainKeys(
@@ -191,8 +188,6 @@ class ComingUpAssemblerTest {
         // to three years" (the plan's own worked figure — lunar-eclipse-plan.md §1 row 12).
         assertThat(entry.scoreNote()).isEqualTo(
                 "It is rare enough to flag on its own.");
-        assertThat(entry.aside())
-                .isEqualTo("No filter needed — bracket, the shadow is ~10 stops under the lit edge");
     }
 
     @Test
@@ -385,7 +380,7 @@ class ComingUpAssemblerTest {
         assertThat(entry.scoreNote()).isEqualTo("An unusually big one carries it, not rarity.");
     }
 
-    // ── id, kindTag, region-scope fact ──────────────────────────────────────
+    // ── id, region-scope fact ──────────────────────────────────────
 
     @Test
     @DisplayName("id is deterministic: type:startDate:endDate")
@@ -610,12 +605,12 @@ class ComingUpAssemblerTest {
         assertThat(bits).isCloseTo(springRarity + 1.0, org.assertj.core.data.Offset.offset(0.05));
     }
 
-    // ── superlative and threshold across tide runs in one window ────────────
+    // ── superlative across tide runs in one window ────────────
 
     @Test
     @DisplayName("the smaller of two tide runs gets 'biggest until <date>'; the bigger, later run "
-            + "gets none — and both get a threshold line naming the other's range")
-    void superlativeAndThresholdAcrossTideRuns() {
+            + "gets none")
+    void superlativeAcrossTideRuns() {
         when(tideRunBuilder.peakRange(eq(datesOf(DAY, DAY.plusDays(3))), eq(COASTAL_ROSTER)))
                 .thenReturn(Optional.of(new TideRunBuilder.RunPeak(SEAHAM, 4.0)));
         LocalDate secondStart = DAY.plusDays(14);
@@ -633,8 +628,6 @@ class ComingUpAssemblerTest {
         ComingUpEntry second = response.entries().get(1);
         assertThat(first.superlative()).isEqualTo("biggest until " + fmt(secondStart));
         assertThat(second.superlative()).isNull();
-        assertThat(first.threshold()).contains("5.0");
-        assertThat(second.threshold()).contains("4.0");
     }
 
     @Test
@@ -708,11 +701,8 @@ class ComingUpAssemblerTest {
 
         // A still knows B (6.0, now the merged card) is the next bigger run.
         assertThat(entryA.superlative()).isEqualTo("biggest until " + fmt(bStart));
-        assertThat(entryA.threshold()).contains("6.0").contains("7.0");
-        // B hosts, so its own superlative and threshold now appear on the merged card.
+        // B hosts, so its own superlative now appears on the merged card.
         assertThat(merged.superlative()).isEqualTo("biggest until " + fmt(cStart));
-        assertThat(merged.threshold()).contains("4.0").contains("7.0");
-        assertThat(entryC.threshold()).contains("4.0").contains("6.0");
         assertThat(entryC.superlative()).isNull();
     }
 
@@ -1345,12 +1335,12 @@ class ComingUpAssemblerTest {
         ComingUpEntry entry = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
 
         assertThat(entry.dayRanges()).containsExactly(
-                new ComingUpDayRange(oct(25), 4.3, false, null, false),
-                new ComingUpDayRange(oct(26), 4.7, false, null, false),
-                new ComingUpDayRange(oct(27), 4.9, true, null, false),
-                new ComingUpDayRange(oct(28), 4.5, false, null, false),
-                new ComingUpDayRange(oct(29), 4.0, false, null, false),
-                new ComingUpDayRange(oct(30), 3.5, false, null, false));
+                new ComingUpDayRange(oct(25), 4.3, false, false),
+                new ComingUpDayRange(oct(26), 4.7, false, false),
+                new ComingUpDayRange(oct(27), 4.9, true, false),
+                new ComingUpDayRange(oct(28), 4.5, false, false),
+                new ComingUpDayRange(oct(29), 4.0, false, false),
+                new ComingUpDayRange(oct(30), 3.5, false, false));
         assertThat(entry.dayMarks()).isEmpty();
     }
 
@@ -1462,8 +1452,8 @@ class ComingUpAssemblerTest {
         assertThat(merged.type()).isEqualTo("supermoon");
         assertThat(merged.startDate()).isEqualTo(oct(24));
         assertThat(merged.dayRanges()).containsExactly(
-                new ComingUpDayRange(oct(26), 4.2, false, null, false),
-                new ComingUpDayRange(oct(27), 4.9, true, null, false));
+                new ComingUpDayRange(oct(26), 4.2, false, false),
+                new ComingUpDayRange(oct(27), 4.9, true, false));
     }
 
     @Test
@@ -1548,8 +1538,7 @@ class ComingUpAssemblerTest {
         assertThat(response.entries()).hasSize(1);
         ComingUpEntry only = response.entries().getFirst();
         assertThat(only.id()).isEqualTo("spring-tide:2026-10-25:2026-10-30");
-        // The Plan-window run is not in the comparison set: no threshold, no superlative.
-        assertThat(only.threshold()).isNull();
+        // The Plan-window run is not in the comparison set: no superlative.
         assertThat(only.superlative()).isNull();
         // And, unpaired, it was never enriched: no repository read for its dates.
         verify(tideRunBuilder, never()).peakRange(eq(datesOf(oct(1), oct(4))), eq(COASTAL_ROSTER));
@@ -1691,8 +1680,7 @@ class ComingUpAssemblerTest {
     }
 
     @Test
-    @DisplayName("R1: every day carries its top-N% and the run the year's average; the run's delta is "
-            + "measured against that average, not TideStats")
+    @DisplayName("R1: the run's delta is measured against the year's average, not TideStats")
     void daysRankedAgainstTheYearAndDeltaUsesTheYearAverage() {
         stubRunAtSeaham();
         when(tideService.getTideStats(SEAHAM.getId())).thenReturn(Optional.of(stats("2.0")));
@@ -1702,10 +1690,7 @@ class ComingUpAssemblerTest {
 
         ComingUpEntry entry = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
 
-        // 5.2 is above every sample day -> top 1%; 4.9 and 4.3 are matched by 20 of 365 -> ceil(5.48) = 6
-        assertThat(entry.dayRanges()).extracting(ComingUpDayRange::rangePercentile).containsExactly(6, 6, 1);
-        // mean = (5 * 5.0 + 15 * 4.9 + 345 * 3.4) / 365 = 3.48 -> 3.5
-        assertThat(entry.rangeAverageMetres()).isEqualTo(3.5);
+        // mean = (5 * 5.0 + 15 * 4.9 + 345 * 3.4) / 365 = 3.48 -> 3.5;
         // delta = displayed headline range 4.9 - 3.5, not 4.9 - 2.0 from TideStats
         assertThat(entry.tide().delta()).isEqualTo(1.4);
     }
@@ -1724,15 +1709,17 @@ class ComingUpAssemblerTest {
         stubYearOf(year);
         AlmanacEvent run = event(oct(25), oct(26), "spring-tide", "Spring tide run", runMeta(oct(26), null));
 
-        ComingUpEntry entry = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
+        ComingUpEntry entry = assembler.assemble(BUILT, List.of(run, supermoon(oct(25), oct(26), oct(26))))
+                .entries().getFirst();
 
         // 40 of 365 -> ceil(10.96) = 11; a raw comparison (4.85 < 4.9) would have found none -> 1
-        assertThat(entry.dayRanges().get(1).rangePercentile()).isEqualTo(11);
-        assertThat(entry.dayRanges().get(0).rangePercentile()).isEqualTo(11);
+        assertThat(entry.coincidence()).extracting(c -> c.factsLabel())
+                .anyMatch(l -> l.contains(nb("top 11% of the year")));
     }
 
     @Test
-    @DisplayName("R1: a year sample of 299 days serves neither a percentile nor an average; 300 serves both")
+    @DisplayName("R1: a year sample of 299 days ranks nothing and leaves the delta on TideStats; "
+            + "300 ranks the peak")
     void thinYearSampleServesNothing() {
         stubRunAtSeaham();
         when(tideService.getTideStats(SEAHAM.getId())).thenReturn(Optional.of(stats("3.3")));
@@ -1741,18 +1728,21 @@ class ComingUpAssemblerTest {
         AlmanacEvent run = event(oct(25), oct(26), "spring-tide", "Spring tide run", runMeta(oct(26), null));
 
         ComingUpEntry thin = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
+        ComingUpEntry thinMerged = assembler.assemble(BUILT, List.of(run, supermoon(oct(25), oct(26), oct(26))))
+                .entries().getFirst();
 
-        assertThat(thin.rangeAverageMetres()).isNull();
-        assertThat(thin.dayRanges()).extracting(ComingUpDayRange::rangePercentile).containsOnlyNulls();
+        assertThat(thinMerged.coincidence()).extracting(c -> c.factsLabel())
+                .noneMatch(l -> l.contains("of the year"));
         // the TideStats figure still drives the delta
         assertThat(thin.tide().delta()).isEqualTo(1.6);
 
         dailyRangeHistory.evict();
         stubYear(300, 0, 0);
-        ComingUpEntry enough = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
+        ComingUpEntry enough = assembler.assemble(BUILT, List.of(run, supermoon(oct(25), oct(26), oct(26))))
+                .entries().getFirst();
 
-        assertThat(enough.rangeAverageMetres()).isEqualTo(3.4);
-        assertThat(enough.dayRanges()).extracting(ComingUpDayRange::rangePercentile).containsExactly(1, 1);
+        assertThat(enough.coincidence()).extracting(c -> c.factsLabel())
+                .anyMatch(l -> l.contains(nb("top 1% of the year")));
     }
 
     @Test
@@ -1763,12 +1753,12 @@ class ComingUpAssemblerTest {
 
         ComingUpEntry entry = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
 
-        assertThat(entry.rangeAverageMetres()).isNull();
+        assertThat(entry.dayRanges()).isEmpty();
         verify(tideRunBuilder, never()).dailyRangesAt(any(), eq(yearBefore(BUILT)));
     }
 
     @Test
-    @DisplayName("R1: a failing year read degrades to no percentile and no average, and is not cached")
+    @DisplayName("R1: a failing year read degrades to no rank, and is not cached")
     void failingYearReadDegradesAndIsNotCached() {
         stubRunAtSeaham();
         stubRanges(oct(25), oct(26), oct(25), 4.0, oct(26), 4.9);
@@ -1776,21 +1766,24 @@ class ComingUpAssemblerTest {
                 .dailyRangesAt(eq(SEAHAM), eq(yearBefore(BUILT)));
         AlmanacEvent run = event(oct(25), oct(26), "spring-tide", "Spring tide run", runMeta(oct(26), null));
 
-        ComingUpEntry failed = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
+        ComingUpEntry failed = assembler.assemble(BUILT, List.of(run, supermoon(oct(25), oct(26), oct(26))))
+                .entries().getFirst();
 
-        assertThat(failed.rangeAverageMetres()).isNull();
         assertThat(failed.dayRanges()).hasSize(2);
-        assertThat(failed.dayRanges()).extracting(ComingUpDayRange::rangePercentile).containsOnlyNulls();
+        assertThat(failed.coincidence()).extracting(c -> c.factsLabel())
+                .noneMatch(l -> l.contains("of the year"));
 
         stubYear(365, 0, 0);
-        ComingUpEntry recovered = assembler.assemble(BUILT, List.of(run)).entries().getFirst();
+        ComingUpEntry recovered = assembler.assemble(BUILT, List.of(run, supermoon(oct(25), oct(26), oct(26))))
+                .entries().getFirst();
 
-        assertThat(recovered.rangeAverageMetres()).isEqualTo(3.4);
+        assertThat(recovered.coincidence()).extracting(c -> c.factsLabel())
+                .anyMatch(l -> l.contains(nb("top 1% of the year")));
     }
 
     @Test
-    @DisplayName("R1: a merged entry carries the ranked days and the average whichever topic hosts, and the "
-            + "tide coincidence line reads 'top N% of the year' in place of the metres")
+    @DisplayName("R1: the tide coincidence line reads 'top N% of the year' in place of the metres, "
+            + "whichever topic hosts")
     void mergedEntryCarriesRankAndCoincidenceLineReadsIt() {
         stubRunAtSeaham();
         stubRanges(oct(25), oct(30), oct(25), 4.3, oct(26), 4.6, oct(27), 5.2);
@@ -1801,8 +1794,6 @@ class ComingUpAssemblerTest {
                 .entries().getFirst();
 
         assertThat(runHosts.type()).isEqualTo("spring-tide");
-        assertThat(runHosts.rangeAverageMetres()).isEqualTo(3.5);
-        assertThat(runHosts.dayRanges()).extracting(ComingUpDayRange::rangePercentile).containsExactly(6, 6, 1);
         assertThat(runHosts.coincidence().get(0).factsLabel())
                 .isEqualTo(nb("Sun 25 – Fri 30 Oct · biggest Tue 27 · top 1% of the year · HW 15:48"));
 
@@ -1810,9 +1801,6 @@ class ComingUpAssemblerTest {
                 .entries().getFirst();
 
         assertThat(moonHosts.type()).isEqualTo("supermoon");
-        assertThat(moonHosts.rangeAverageMetres()).isEqualTo(3.5);
-        assertThat(moonHosts.dayRanges()).extracting(ComingUpDayRange::rangePercentile)
-                .containsExactly(6, 6, 1);
         assertThat(moonHosts.coincidence()).extracting(c -> c.factsLabel())
                 .anyMatch(l -> l.contains(nb("top 1% of the year")));
     }
@@ -1917,9 +1905,8 @@ class ComingUpAssemblerTest {
 
         assertThat(entry.dayRanges()).extracting(ComingUpDayRange::shoulder)
                 .containsExactly(true, false, false, false);
-        assertThat(entry.dayRanges()).extracting(ComingUpDayRange::rangePercentile)
-                .containsExactly(1, 6, 6, 6);
-        assertThat(entry.coincidence().get(0).factsLabel()).contains(nb("top 6% of the year"));
+        assertThat(entry.coincidence()).extracting(c -> c.factsLabel())
+                .anyMatch(l -> l.contains(nb("top 6% of the year")));
     }
 
     @Test
@@ -1960,8 +1947,7 @@ class ComingUpAssemblerTest {
         ComingUpEntry merged = assembler.assemble(BUILT, List.of(partial, supermoon(oct(26), oct(26), oct(26))))
                 .entries().getFirst();
 
-        assertThat(merged.dayRanges()).extracting(ComingUpDayRange::rangePercentile).isNotEmpty()
-                .doesNotContainNull();
+        assertThat(merged.dayRanges()).isNotEmpty();
         assertThat(merged.coincidence().get(0).factsLabel()).contains(nb("4.9 m on Tue 27"))
                 .doesNotContain("of the year");
     }

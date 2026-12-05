@@ -98,6 +98,12 @@ const DAYS = [
 
 const SLOTS = buildSlotIndex(DAYS);
 
+/** What a slot with no weather indexes as: every figure null, so the place panel never draws a 0 bar. */
+const NO_WEATHER = {
+  sky: null, lowCloudPercent: null, midCloudPercent: null, highCloudPercent: null,
+  precipitationMm: null, temperatureCelsius: null, windSpeedMs: null,
+};
+
 const build = (overrides = {}) => buildLocationSheet(SPOT, WINDOWS, {
   scoreIndex: SCORES,
   slotIndex: SLOTS,
@@ -109,12 +115,34 @@ const build = (overrides = {}) => buildLocationSheet(SPOT, WINDOWS, {
 });
 
 describe('buildSlotIndex', () => {
+  it('carries the served sky and weather figures (SK2), and a null-weather slot carries nulls, never zeros', () => {
+    const idx = buildSlotIndex([{
+      date: '2026-08-14',
+      eventSummaries: [{
+        targetType: 'SUNRISE',
+        regions: [{ slots: [
+          {
+            locationId: 7, locationName: 'Bamburgh', solarEventTime: '2026-08-14T04:38:00', sky: 'CLEAR',
+            lowCloudPercent: 4, midCloudPercent: 0, highCloudPercent: 8, precipitationMm: 0.2,
+            temperatureCelsius: 2.5, windSpeedMs: 3.1,
+          },
+          { locationId: 8, locationName: 'Seahouses', solarEventTime: '2026-08-14T04:39:00' },
+        ] }],
+      }],
+    }]);
+    expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNRISE')).toMatchObject({
+      sky: 'CLEAR', lowCloudPercent: 4, midCloudPercent: 0, highCloudPercent: 8, precipitationMm: 0.2,
+      temperatureCelsius: 2.5, windSpeedMs: 3.1,
+    });
+    expect(lookupForWindow(idx, 8, 'Seahouses', '2026-08-14', 'SUNRISE')).toMatchObject(NO_WEATHER);
+  });
+
   it('carries each slot\'s own event time and its REGION\'s confidence', () => {
     expect(lookupForWindow(SLOTS, 7, 'Bamburgh', '2026-08-14', 'SUNSET'))
-      .toEqual({ eventTime: '2026-08-14T19:41:00', confidence: 'low', displayVerdict: null });
+      .toEqual({ eventTime: '2026-08-14T19:41:00', confidence: 'low', displayVerdict: null, ...NO_WEATHER });
     // Unregioned: a region's confidence is a fact about a region, so there is none to carry.
     expect(lookupForWindow(SLOTS, 7, 'Bamburgh', '2026-08-15', 'SUNSET'))
-      .toEqual({ eventTime: '2026-08-15T19:39:00', confidence: null, displayVerdict: null });
+      .toEqual({ eventTime: '2026-08-15T19:39:00', confidence: null, displayVerdict: null, ...NO_WEATHER });
     // Name-keyed fallback for a payload with no ids on its slots.
     expect(lookupForWindow(SLOTS, null, 'Bamburgh', '2026-08-15', 'SUNRISE').eventTime)
       .toBe('2026-08-15T04:38:00');

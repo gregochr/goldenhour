@@ -1,6 +1,6 @@
 # Low-cloud disagreement: would "the other models see a low deck" have caught the forecast's false clears?
 
-**Status:** revised after adversarial review, 2026-11-28 (§7). **Measurement only.** Nothing in production
+**Status: CLOSED 2026-12-04.** Phase 1 was INCONCLUSIVE on its alignment gate, and criteria 1 and 2 failed as well (§3, "Phase 1 result"). Revised after adversarial review, 2026-11-28 (§7). **Measurement only.** Nothing in production
 changes; no migration, no prompt change, no Claude spend (Open-Meteo calls only, run by the owner: this
 session cannot reach open-meteo.com). Phase 0 is a **feasibility** check; Phase 1, the sizing study, runs
 only if Phase 0 shows the replay reproduces production. A pass leads to a separate capture plan, never
@@ -99,6 +99,26 @@ most sampled months. Otherwise record what failed and close: no fair replay exis
 
 ---
 
+### Phase 0 result (owner, 2026-11-30): PASSED
+
+- **Models and settings** (now committed in `scripts/model-disagreement/ml_models.json`, all verified): UKMO UK
+  2 km (alignment; archived Single Runs are 3-hourly, 10:00 and 11:00 unserved on 19 Nov), **ICON-EU** in place of
+  ICON-D2 (D2's domain does not cover the whole Copt Hill cone), AROME France, GFS global, ECMWF IFS 0.25°.
+  Latency from Open-Meteo's `meta.json` (one reading each): UKMO 4.4 h, ICON-EU 3.5 h, AROME 3.9 h, GFS 6.8 h,
+  ECMWF 8.5 h.
+- **Retention:** every model serves April to November 2026; **February and March are excluded** from Phase 1.
+- **Alignment:** the primary rule (latency + 1 h) missed, 7 of 10 within 20 (MAE 14.1 overhead, 10.8 cone): it
+  chose runs older than production used. The one-shot diagnosis picked **the next run on the cycle**: 8 of 10
+  within 20, MAE 13.8 and 7.6, **pass** (at the margin). Misses: 14 Nov sunrise overhead (stored 69, replay 14),
+  20 Nov sunrise cone (stored 70, replay 37).
+- **How the fitted rule is applied (decided before any Phase 1 data):** the "next run" rule describes how fresh
+  production's **UKMO** data was, so it applies to the alignment model only. **The three voters keep the
+  conservative latency + 1 h**: giving them fresher runs could only flatter SL2.
+- **Cost:** about 227 weighted calls by P1's formula for all of Phase 0 (the free tier's real count was not read).
+- **19 Nov worked example** (descriptive), runs available before the 13:33 collection: AROME 06:00 **L = 100**,
+  GFS 00:00 **L = 100**, ICON-EU 09:00 L = 57, so **SL2 would have fired**. UKMO's 06:00 run already had L = 70
+  (production stored overhead 5, cone 8, presumably from the 09:00 run). ECMWF 00:00 L = 70.
+
 ## 3. Phase 1: sizing (only if Phase 0 passes). Pre-registered before any data is pulled
 
 **Unit.** One row per (location_id, target_date, target_type) at T+0: the latest run before
@@ -126,7 +146,7 @@ inputs and physics, so 2-of-3 is not independent confirmation.
 - `B_any` = either.
 
 **Decision (pooled sunrise + sunset, T+0).** Bounds are one-sided 95% from a 5-day moving-block bootstrap by
-calendar day, 2,000 draws, blocks resampled within month (`stats.py`); the flag rate is a point estimate.
+calendar day, 2,000 draws (as built: see "Bootstrap, as built" below); the flag rate is a point estimate.
 **Pass needs all of:**
 1. **It matters:** P(Y | P, stored rating ≥ 4★), lower bound ≥ **5%** (false clears under a forecast that
    would send the reader out).
@@ -151,6 +171,23 @@ calendar day, 2,000 draws, blocks resampled within month (`stats.py`); the flag 
   date's within-date fraction (units), so precision, separation, recall and flag rate estimate P's values.
   The block bootstrap resamples dates within stratum. Weighted counts never reach `stats.wilson`.
 - Minimum counts are on **unweighted** sampled units and dates.
+- **Voter swap (2026-12-02, before any outcome data):** AROME France's domain ends near 55°N, so the first Phase 1
+  fetch failed for the northern locations. ARPEGE Europe (`meteofrance_arpege_europe`, 0/6/12/18 UTC runs, latency
+  3.8 h from `meta.json`, 102 h range, domain 20–72°N) replaces it as the third voter. Only the 19 Nov worked
+  example had used AROME; SL2's rule (≥ 2 of 3 voters at L ≥ 60) is unchanged.
+- **Bootstrap, as built (2026-11-30, before any Phase 1 data; four Codex rounds on #2036):** dates are resampled
+  **within sampling stratum only**, over each stratum's own distinct sampled dates in calendar order across all
+  months (a sunrise and a sunset on one date are one unit), by a circular moving-block bootstrap with block length
+  `max(1, min(5, n // 2))` truncated to n, so every draw keeps each stratum's date count, never draws an empty
+  calendar day and is never degenerate for n ≥ 2. Each drawn date keeps its month, so criterion 7 still reads
+  per-month totals. **Added guard:** fewer than 10 sampled dates in either stratum gives INCONCLUSIVE (too few
+  dates for a date-level bound). Resampling within (stratum, month) was rejected: groups of ~5 dates made the
+  bounds collapse to the point estimates.
+- **As built (2026-11-30):** a sampling "date" is a (calendar date, event) cell; clear-dates are drawn within each
+  (event, month) group that has a Y-date, so clear cells in a group with no Y-date are not covered and the weights
+  estimate P without them (`ml_sample.py` lists them as NOT COVERED, and a group short of 2 clear cells per Y-date
+  as SHORTFALL). "Stars" is `sky_rating`, falling back to `rating`. Owner outcome ratings are not in the export,
+  so that descriptive row is not produced.
 
 **Power, before fetching.** `ml_sample.py` simulates the weighted bounds with date-level resampling at true
 precision 0.6, 0.7 and 0.8 for the drawn sample, and prints the expected fetch days from Phase 0's measured
@@ -173,6 +210,47 @@ the same ratio and the new Y-dates verified since, and the decision is evaluated
 **Outcomes.** Pass → a capture plan (record the voters' low cloud at runtime as data only, with its
 Open-Meteo cost; then a separate plan for any use). Fail or not powered → record here and in
 `claude-cost-ledger.md`; close. Inconclusive → record with the power table.
+
+### Phase 1 result (owner, 2026-12-04): INCONCLUSIVE, closed
+
+Run from the owner's Mac (`ml_sample.py`, `ml_fetch.py`, `ml_size.py`): P = 3,909 units (267 Y, 6.8%); a sample
+of 501 units on 35 Y-date and 28 clear-date cells; about 6,465 weighted calls over two fetches on 2026-12-04,
+every (model, run) served. Clear-date shortfalls in five (event, month) groups were drawn in full, so their weights
+are exact; 85 units sat in groups with no Y-date (not covered, as built).
+
+**Verdict: INCONCLUSIVE, "replay does not reproduce production".** The UKMO next-run rule was within 20 points of
+production on both points for 342 of 501 units (68.3%; the bar is 70%; October 60.8%). MAE overhead 12.0, cone 10.1.
+
+**Criteria 1 and 2 also failed, with every minimum count met**, so the result would have been FAIL with full alignment:
+
+| # | criterion | point | one-sided 95% lower bound | needs | holds |
+|---|---|---|---|---|---|
+| 1 | It matters: P(Y \| P, stored ≥ 4★) | 8.5% | 4.0% | ≥ 5% | no |
+| 2 | Precision P(Y \| SL2) | 45.0% | 30.1% | ≥ 50% | no |
+| 3 | Separation | +40.7 pp | +25.0 pp | ≥ +20 pp | yes |
+| 4 | Recall P(SL2 \| Y) | 49.9% | 30.4% | ≥ 30% | yes |
+| 5 | Flag rate | 8.8% | – | ≤ 20% | yes |
+| 6 | Separation where `B_any` does not flag | +70.9 pp | +56.8 pp | > 0 | yes |
+| 7 | Mantel–Haenszel within month | +41.0 pp | +25.2 pp | > 0 | yes |
+
+Minimums: 68 SL2 and 424 not-SL2 units, 24 SL2 dates, 69 Y units, 23 Y units rated ≥ 4★ (all met).
+
+**Not extended.** Precision is below 50% as a point estimate, so the one permitted extension could not plausibly
+lift its lower bound to 50%, and it would not repair the alignment gate.
+
+**Descriptive only (cannot change the verdict; any of these is a new pre-registered plan on new data, never a
+re-cut of this one):**
+- The signal is real but noisy: precision 45% against a 7.9% base rate, and it catches decks the stored trend
+  and upwind fields miss (criterion 6).
+- It is better outside fronts: with ERA5 mid < 60, precision 62.9% at a 5.2% flag rate; with mid ≥ 60, 27.0%.
+- ARPEGE Europe alone (L ≥ 60): precision 49.4%, recall 42.1%, flag rate 6.7%, close to the three-model vote.
+- Horizon agreement (2 of 3 cone lows ≥ 60 against ERA5 horizon low ≥ 60): precision 70.6%, recall 75.0%, but a
+  1.9% flag rate.
+- UKMO itself flags almost nothing here (precision 11%), as expected: P is UKMO's own clear calls.
+- 19 November: SL2 fires at Copt Hill, Penshaw, Lambley, Walltown and Simonside (GFS and ARPEGE at L ≥ 69).
+
+**Outcome.** No capture plan. Recorded in `claude-cost-ledger.md` ("Rejected or shelved"). No Claude spend was
+involved; the Open-Meteo calls came from the owner's Mac, not production's allowance.
 
 ---
 

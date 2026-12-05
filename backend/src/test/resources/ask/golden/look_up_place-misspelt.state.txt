@@ -1,0 +1,11 @@
+personal=false
+uncacheable=false
+charsUsed=515
+hasWarningFacts=false
+trace=[ToolCall[tool=look_up_place, error=false, chars=515]]
+pairs=[]
+events=[]
+listedWindows=[]
+warningIds=[]
+nightsConsulted=[]
+lastCompanion=none

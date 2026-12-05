@@ -71,8 +71,8 @@ The same captures show other models' results for context only; the page doesn't 
 - Sonnet 5.5's result over the same four weekly runs: "All within range". The source is the same capture, where
   every fixture shows 100% in "Last 4" with no misses or failed calls.
 
-**Where each real day's inputs came from** (reviewed 2026-11-29). The page says "for four of them, the check uses
-exactly the forecast PhotoCast received at the time" (10 Mar, 7 Apr, Low Hauxley and Steel Rigg). For the other
+**Where each real day's inputs came from** (reviewed 2026-11-29). The page says "for five of them, the check uses
+exactly the forecast PhotoCast received at the time" (10 Mar, 7 Apr, Low Hauxley, Steel Rigg and Copt Hill 2 Dec). For the other
 four (5, 11 and 15 March and the horizon strip, all from March) it says "I can't show that every figure is what PhotoCast received: some were put together afterwards
 to match the day":
 
@@ -83,6 +83,7 @@ to match the day":
 | 7 Apr | Production record id 3284 (Haiku, generated 6 Apr 20:45 UTC) |
 | Low Hauxley | Production record id 86677 |
 | Steel Rigg | Production record id 119939 |
+| Copt Hill 2 Dec | Production record id 199369 (Sonnet 5.5, batch near-term run of 2026-12-02 13:23 UTC); not yet in a weekly check |
 | 5 Mar | Built in `2ec0e791b` by `generate-regression-fixture.sh`, which pulls Open-Meteo `past_days` data after the event, so not PhotoCast's own forecast |
 | Horizon strip | Hand-written round figures in `310c1ceff` (2026-03-19), the commit that introduced the 226 km far sample, which production could not have sent before |
 | 15 Mar | Source not recorded (`5f70e7d8e`) |
@@ -105,3 +106,20 @@ tomorrow" and "the model that rates the forecasts two and three days ahead" come
   2026-03-19 regression test give an event time of 18 March 18:11. Its inputs are round figures, and it was not
   stated to come from a production record, unlike the other real days. The page shows it as "March 2026" until the
   owner confirms the date and where the figures came from.
+
+## The engineering behind PhotoCast: the Sky Eval chart (`landing/engineering.html#testing`)
+
+**What it shows.** The Operations view's Sky Eval chart, "Ratings within expected ranges", as the owner captured it
+in production on 2026-11-30, after v2.43.0 (`b14c`, which carries the #2019 rename) was deployed. Published as
+`landing/engineering-sky-eval-chart.webp`, converted without cropping from the original, which is kept with a
+Haiku 4.5 Fixtures capture in `evidence/sky-eval-2026-11-30/`. It sits beside the "Testing the model, not just the
+code" bullet.
+
+**Checked before publishing.** The capture is the chart panel only: no browser chrome, account, controls beyond the
+chart's own model chips, costs or configuration. The version labels are short release-commit hashes, already public.
+
+**Consistent with the other evidence.** Sonnet 5.5 at 100% and Haiku 4.5 at 96.3%, 91.3%, 98.8% and 100% across the
+four weekly runs of November match the Runs captures of 2026-11-29. The Haiku 4.5 Fixtures capture shows every one of
+its misses in those runs (3, 7, 1, 0) is on the constructed `far-corridor-blanket-canvas` case, all rated above range.
+
+**What it does not show.** Live forecast accuracy. The caption says so.

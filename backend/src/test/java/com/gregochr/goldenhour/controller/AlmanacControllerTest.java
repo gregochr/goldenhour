@@ -83,6 +83,7 @@ class AlmanacControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.conditions").doesNotExist())
                 .andExpect(jsonPath("$.entries.length()").value(1))
                 .andExpect(jsonPath("$.entries[0].startDate").value("2026-08-16"))
+                .andExpect(jsonPath("$.entries[0].kindTag").doesNotExist())
                 .andExpect(jsonPath("$.entries[0].endDate").value("2026-08-18"))
                 .andExpect(jsonPath("$.entries[0].kind").value("ALMANAC"))
                 .andExpect(jsonPath("$.entries[0].type").value("spring-tide"))
@@ -114,18 +115,17 @@ class AlmanacControllerTest extends AbstractControllerTest {
         ComingUpEntry base = springRun();
         ComingUpEntry merged = new ComingUpEntry(base.startDate(), base.endDate(), base.kind(),
                 base.type(), "Spring tide run, on a supermoon", base.detail(), base.meta(),
-                base.regions(), base.enteredWindow(), base.id(), "coastal", base.kindTag(), null, null,
-                null, List.of(), null, null, null, base.action(), 8.0, false, null,
+                base.regions(), base.enteredWindow(), base.id(), "coastal", null, null,
+                null, List.of(), null, base.action(), 8.0, false, null,
                 List.of(new ComingUpCoincidenceLine("coastal", "Spring tide run", "Sun 16 – Tue 18 Aug",
                                 "spring-tide"),
                         new ComingUpCoincidenceLine("sun-moon", "Supermoon", "Mon 17 Aug", "supermoon"),
                         new ComingUpCoincidenceLine("sun-moon", "Untyped", "Tue 18 Aug", null)),
                 "Same cause, two effects.",
                 List.of(new ComingUpDayMark(LocalDate.of(2026, 8, 17), "full moon", "sun-moon")),
-                List.of(new ComingUpDayRange(LocalDate.of(2026, 8, 16), 4.3, false, null, false),
-                        new ComingUpDayRange(LocalDate.of(2026, 8, 17), 4.9, true, 2, false),
-                        new ComingUpDayRange(LocalDate.of(2026, 8, 18), 4.4, false, null, true)),
-                3.4);
+                List.of(new ComingUpDayRange(LocalDate.of(2026, 8, 16), 4.3, false, false),
+                        new ComingUpDayRange(LocalDate.of(2026, 8, 17), 4.9, true, false),
+                        new ComingUpDayRange(LocalDate.of(2026, 8, 18), 4.4, false, true)));
         when(almanacService.getFeed(90)).thenReturn(response(merged, springRun()));
 
         mockMvc.perform(get("/api/almanac"))
@@ -140,14 +140,15 @@ class AlmanacControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.entries[0].dayRanges[1].rangeMetres").value(4.9))
                 .andExpect(jsonPath("$.entries[0].dayRanges[1].peak").value(true))
                 .andExpect(jsonPath("$.entries[0].dayRanges[0].peak").value(false))
-                .andExpect(jsonPath("$.entries[0].dayRanges[1].rangePercentile").value(2))
                 // shoulder is on the wire only when true: absent on run days, true on a shoulder
                 .andExpect(jsonPath("$.entries[0].dayRanges[0].shoulder").doesNotExist())
                 .andExpect(jsonPath("$.entries[0].dayRanges[1].shoulder").doesNotExist())
                 .andExpect(jsonPath("$.entries[0].dayRanges[2].shoulder").value(true))
-                .andExpect(jsonPath("$.entries[0].dayRanges[0].rangePercentile").doesNotExist())
-                .andExpect(jsonPath("$.entries[0].rangeAverageMetres").value(3.4))
-                .andExpect(jsonPath("$.entries[1].rangeAverageMetres").doesNotExist())
+                // SB3: the range average, the per-day rank, the threshold line and the aside are no longer served
+                .andExpect(jsonPath("$.entries[0].dayRanges[1].rangePercentile").doesNotExist())
+                .andExpect(jsonPath("$.entries[0].rangeAverageMetres").doesNotExist())
+                .andExpect(jsonPath("$.entries[0].threshold").doesNotExist())
+                .andExpect(jsonPath("$.entries[0].aside").doesNotExist())
                 .andExpect(jsonPath("$.entries[1].dayMarks").doesNotExist())
                 .andExpect(jsonPath("$.entries[1].dayRanges").doesNotExist())
                 .andExpect(jsonPath("$.entries[1].coincidence").doesNotExist());
