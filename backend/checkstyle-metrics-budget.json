@@ -340,13 +340,6 @@
     "CyclomaticComplexity": 1,
     "MethodLength": 1
   },
-  "com/gregochr/goldenhour/service/TideRunBuilder.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1,
-    "ParameterNumber": 1
-  },
   "com/gregochr/goldenhour/service/TideService.java": {
     "ClassFanOutComplexity": 1,
     "CyclomaticComplexity": 1,
