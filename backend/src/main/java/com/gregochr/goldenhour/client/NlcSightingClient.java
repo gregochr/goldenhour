@@ -161,49 +161,71 @@ public class NlcSightingClient {
     public List<NlcSightingReport> refresh() {
         CachedReports current = cache;
         LocalDate today = LocalDate.now(clock.withZone(LONDON));
-        String configured = properties.getSightingsUrl();
-        boolean monthPage = configured != null
-                && (configured.contains("{year}") || configured.contains("{month}"));
-        if (monthPage && !clarityService.isNlcSeason(today)) {
-            if (!today.equals(lastSkipLogDate)) {
-                lastSkipLogDate = today;
-                LOG.info("NLC sighting scrape skipped: outside the NLC season (the month pages only exist in it)");
-            }
-            SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Outside the NLC season");
-            return List.of();
+        if (usesMonthPlaceholders(properties.getSightingsUrl()) && !clarityService.isNlcSeason(today)) {
+            return skipOutsideSeason(today);
         }
         String url = resolveUrl(today);
-        NotFound missing = notFound;
-        if (missing != null && missing.date().equals(today) && missing.url().equals(url)) {
+        if (answered404Today(url, today)) {
             LOG.debug("NLC sighting scrape skipped: {} answered 404 earlier today", url);
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
                     "NLCNET page not found earlier today — not retrying until tomorrow");
-            return current != null ? current.reports() : List.of();
+            return retained(current);
         }
         try {
-            String html = restClient.get()
-                    .uri(url)
-                    .retrieve()
-                    .body(String.class);
-            List<NlcSightingReport> reports = parse(html);
-            cache = new CachedReports(reports, ZonedDateTime.now(ZoneOffset.UTC));
-            LOG.debug("NLC sighting scrape parsed {} report(s) from {}", reports.size(), url);
-            SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED,
-                    reports.size() + (reports.size() == 1 ? " sighting report" : " sighting reports") + " parsed");
-            return reports;
+            return scrape(url);
         } catch (HttpClientErrorException.NotFound e) {
             notFound = new NotFound(url, today);
             LOG.warn("NLC sighting page not found at {}; not retrying until tomorrow (retaining cached)", url);
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
                     "NLCNET page not found — not retrying until tomorrow");
-            return current != null ? current.reports() : List.of();
+            return retained(current);
         } catch (Exception e) {
             LOG.warn("NLC sighting scrape failed for {} (retaining cached): {}", url,
                     truncate(e.getMessage()));
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
                     "NLCNET scrape failed: " + truncate(e.getMessage()));
-            return current != null ? current.reports() : List.of();
+            return retained(current);
         }
+    }
+
+    /** True when the configured URL carries a {@code {year}} or {@code {month}} placeholder (null is false). */
+    static boolean usesMonthPlaceholders(String configured) {
+        return configured != null && (configured.contains("{year}") || configured.contains("{month}"));
+    }
+
+    /** Out-of-season skip: logs once per UK day, reports SKIPPED to the scheduler fire, returns no reports. */
+    private List<NlcSightingReport> skipOutsideSeason(LocalDate today) {
+        if (!today.equals(lastSkipLogDate)) {
+            lastSkipLogDate = today;
+            LOG.info("NLC sighting scrape skipped: outside the NLC season (the month pages only exist in it)");
+        }
+        SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "Outside the NLC season");
+        return List.of();
+    }
+
+    /** True when this exact URL already answered 404 on this UK date. */
+    private boolean answered404Today(String url, LocalDate today) {
+        NotFound missing = notFound;
+        return missing != null && missing.date().equals(today) && missing.url().equals(url);
+    }
+
+    /** The reports of the cache entry read at the start of the refresh, or an empty list when there was none. */
+    private static List<NlcSightingReport> retained(CachedReports current) {
+        return current != null ? current.reports() : List.of();
+    }
+
+    /** Fetches and parses the page, refreshes the cache and reports SUCCEEDED; exceptions propagate to the caller. */
+    private List<NlcSightingReport> scrape(String url) {
+        String html = restClient.get()
+                .uri(url)
+                .retrieve()
+                .body(String.class);
+        List<NlcSightingReport> reports = parse(html);
+        cache = new CachedReports(reports, ZonedDateTime.now(ZoneOffset.UTC));
+        LOG.debug("NLC sighting scrape parsed {} report(s) from {}", reports.size(), url);
+        SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED,
+                reports.size() + (reports.size() == 1 ? " sighting report" : " sighting reports") + " parsed");
+        return reports;
     }
 
     /**
@@ -218,7 +240,7 @@ public class NlcSightingClient {
      */
     String resolveUrl(LocalDate today) {
         String url = properties.getSightingsUrl();
-        if (url == null || (!url.contains("{year}") && !url.contains("{month}"))) {
+        if (!usesMonthPlaceholders(url)) {
             return url;
         }
         String month = today.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -271,10 +293,25 @@ public class NlcSightingClient {
         String mm = cellText(row, "mm");
         String dd = cellText(row, "dd");
         String utStart = cellText(row, "UT-Start");
-        if (location == null || location.isEmpty()
-                || yy == null || mm == null || dd == null || utStart == null) {
+        if (!hasRequiredCells(location, yy, mm, dd, utStart)) {
             return null;
         }
+        Instant reportedAt = tableInstant(yy, mm, dd, utStart);
+        if (reportedAt == null) {
+            return null;
+        }
+        String observer = orEmpty(cellText(row, "Observer"));
+        return new NlcSightingReport(observer, fullLocation(location, cellText(row, "Country")), reportedAt);
+    }
+
+    /** True when the location is non-empty and the year, month, day and start-time cells are all present. */
+    static boolean hasRequiredCells(String location, String yy, String mm, String dd, String utStart) {
+        return location != null && !location.isEmpty()
+                && yy != null && mm != null && dd != null && utStart != null;
+    }
+
+    /** Turns the year, month, first-day and start-time cell texts into an instant, or null when any is unusable. */
+    static Instant tableInstant(String yy, String mm, String dd, String utStart) {
         Integer year = parseIntOrNull(yy);
         Integer month = parseIntOrNull(mm);
         Integer day = firstMatch(FIRST_DAY, dd);
@@ -282,16 +319,12 @@ public class NlcSightingClient {
         if (year == null || month == null || day == null || time == null) {
             return null;
         }
-        Instant reportedAt = toInstant(year, month, day, time[0], time[1]);
-        if (reportedAt == null) {
-            return null;
-        }
-        String observer = orEmpty(cellText(row, "Observer"));
-        String country = cellText(row, "Country");
-        String fullLocation = (country != null && !country.isEmpty())
-                ? location + ", " + country
-                : location;
-        return new NlcSightingReport(observer, fullLocation, reportedAt);
+        return toInstant(year, month, day, time[0], time[1]);
+    }
+
+    /** Appends the country to the location when the country cell is present and non-empty. */
+    static String fullLocation(String location, String country) {
+        return (country != null && !country.isEmpty()) ? location + ", " + country : location;
     }
 
     /** Returns the trimmed text of the {@code td} in {@code row} named by {@code title}, or null. */
