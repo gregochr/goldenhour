@@ -496,11 +496,6 @@
   "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/ask/tools/LookUpPlaceTool.java": {
-    "CyclomaticComplexity": 3,
-    "MethodLength": 1,
-    "NPathComplexity": 3
-  },
   "com/gregochr/goldenhour/service/ask/tools/NamedAreaLookup.java": {
     "CyclomaticComplexity": 1,
     "MethodLength": 1,
