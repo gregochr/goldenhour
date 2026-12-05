@@ -218,12 +218,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 2
   },
-  "com/gregochr/goldenhour/service/InversionScoreCalculatorV2.java": {
-    "CyclomaticComplexity": 2,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/JobRunService.java": {
     "FileLength": 1
   },
