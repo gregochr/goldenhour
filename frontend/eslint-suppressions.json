@@ -617,20 +617,6 @@
       "count": 1
     }
   },
-  "src/components/map/MapTopicStrip.jsx": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/components/map/MapWarningChips.jsx": {
     "complexity": {
       "count": 2
@@ -670,20 +656,6 @@
   },
   "src/components/map/TideWave.jsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/map/WindowControl.jsx": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },

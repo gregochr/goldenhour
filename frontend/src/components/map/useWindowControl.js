@@ -1,0 +1,271 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
+import {
+  fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuScrollTarget, overflows, stepTarget,
+} from './windowControlModel.js';
+
+/** How long the control stays highlighted after a day-dot jump (ms); the fade is the CSS transition. */
+export const FLASH_MS = 700;
+
+/** The fade-out after the highlight (matches the CSS transition); `data-flash` reads `fading` meanwhile. */
+export const FADE_MS = 500;
+
+/**
+ * The control's flash phase. A day-dot jump from the collapsed Hot topics row bumps `flashKey`: the control lights
+ * up for 700ms (collapse-and-topic-pips-plan.md §2). Zero (and any bare render) never flashes. Seeded from the
+ * prop: a mount with a flash already spent (a remount) does not flash again.
+ */
+export function useFlashPhase(flashKey) {
+  const [flashDoneKey, setFlashDoneKey] = useState(() => flashKey);
+  const [fadeDoneKey, setFadeDoneKey] = useState(() => flashKey);
+  useEffect(() => {
+    if (!flashKey) return undefined;
+    const flashTimer = setTimeout(() => setFlashDoneKey(flashKey), FLASH_MS);
+    const fadeTimer = setTimeout(() => setFadeDoneKey(flashKey), FLASH_MS + FADE_MS);
+    return () => { clearTimeout(flashTimer); clearTimeout(fadeTimer); };
+  }, [flashKey]);
+  return flashPhaseOf(flashKey, flashDoneKey, fadeDoneKey);
+}
+
+/**
+ * The dropdown's open state, optionally controlled (map-tab-v2-plan.md §3 P7's menu exclusivity): passing
+ * `open` puts it in CONTROLLED mode, where every internal open/close is reported upward instead of applied.
+ *
+ * <p>`useCallback`, closing over the CURRENT `open` (controlled or not) so a functional update
+ * (`setOpen(v => !v)`, the pill's own toggle) always flips the value actually on screen rather
+ * than a possibly-stale internal `openState` the controlled caller has since overridden.
+ * Recreated whenever `open` changes, which is exactly when the outside-click effect in `WindowControl` needs
+ * to re-subscribe anyway — listing it as a dependency costs nothing extra.
+ */
+export function useOpenState(openProp, onOpenChange) {
+  const isControlled = openProp !== undefined;
+  const [openState, setOpenState] = useState(false);
+  const open = isControlled ? openProp : openState;
+  const setOpen = useCallback((next) => {
+    const value = typeof next === 'function' ? next(open) : next;
+    if (!isControlled) setOpenState(value);
+    onOpenChange?.(value);
+  }, [open, isControlled, onOpenChange]);
+  return { open, setOpen };
+}
+
+/**
+ * ⚠️ The window on screen must be in view when the menu opens (outcome-rating-plan.md §2 #2, O3b).
+ * The EARLIER group sits ABOVE the future days, so with a few past days and the Load row the window
+ * the reader is on — usually a future one — would open below the fold of a 420px menu. Scrolls the
+ * MENU only (never an ancestor, which `scrollIntoView` can drag the page by), after
+ * `useFitToFrame`'s own layout effect has set the room it fits in, and only as far as it must: a
+ * menu whose rows all fit, or whose active row is already visible, is left exactly as it was.
+ * jsdom has no layout (every offset is 0), where this is a no-op.
+ */
+export function useMenuScroll(menuRef, open) {
+  useLayoutEffect(() => {
+    if (!open) return;
+    const menu = menuRef.current;
+    const row = menu?.querySelector('[role="option"][aria-selected="true"]');
+    if (!menu || !row) return;
+    const top = row.offsetTop;
+    const target = menuScrollTarget({
+      top, bottom: top + row.offsetHeight, scrollTop: menu.scrollTop, clientHeight: menu.clientHeight,
+    });
+    if (target != null) menu.scrollTop = target;
+  }, [open, menuRef]);
+}
+
+/** Keeps the control's width in state: a ResizeObserver, when the browser has one (jsdom has none). */
+function useControlWidth(rootRef, noEvents) {
+  const [controlWidth, setControlWidth] = useState(null);
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries?.[0]?.contentRect?.width;
+      if (Number.isFinite(width)) setControlWidth(Math.round(width));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [noEvents, rootRef]);
+  return controlWidth;
+}
+
+/** Whether the webfonts have loaded. */
+function useFontsReady() {
+  const [fontsReady, setFontsReady] = useState(
+    () => !globalThis.document?.fonts || document.fonts.status === 'loaded',
+  );
+  // A webfont arriving after first paint changes every glyph width: one more try, once.
+  useLayoutEffect(() => {
+    if (fontsReady) return undefined;
+    let live = true;
+    document.fonts.ready.then(() => { if (live) setFontsReady(true); });
+    return () => { live = false; };
+  }, [fontsReady]);
+  return fontsReady;
+}
+
+/** The first step of the "is better" line's every-commit layout effect: the focus rescue. */
+function rescueWithdrawnLineFocus(betterRef, betterHadFocus, pillRef) {
+  // ⚠️ The PARENT withdrew a line that held focus (a refresh, thin counts arriving, the clock rebuilding
+  // the list): the element is gone and focus fell to <body>, where the pane's keys never fire. Same
+  // rescue as `useRowFocusRescue`: only when focus is truly nowhere.
+  if (betterRef.current == null && betterHadFocus.current) {
+    betterHadFocus.current = false;
+    const at = document.activeElement;
+    if (!at || at === document.body) pillRef.current?.focus();
+  }
+}
+
+/** True when, with the line drawn, the pill or its verdict cell overflows. */
+function lineMakesPillOverflow(pillRef) {
+  const pill = pillRef.current;
+  const cell = pill?.querySelector('.wf-win-verdict');
+  return overflows(pill) || overflows(cell);
+}
+
+/**
+ * ⚠️ **The "is better" line shows only if it fits** (map-landing-nocard-plan.md D1, owner 2026-10-25).
+ * The control is a constant 504px, so the line is paid for by the pill (432px down to about 245px), and
+ * measured in Chromium the verdict word clips on a first window that carries a pick and on a weekday
+ * label, at every viewport width; and the frame is not the viewport (`<main>`'s `sm:px-4`, the 1080px
+ * cap, the Ask dock), so no media query could name the width. The fit is therefore asked of the layout.
+ *
+ * <p>A ResizeObserver keeps the control's width in state. The key joins window, sentence, width, fonts
+ * and a signature of what the pill SHOWS (tier, region wording, pick, thin count, loading), because at a
+ * fixed 504px the same window and width can still carry different content (a scope flip, a refresh, a
+ * late webfont). A layout effect runs on EVERY commit while the line is a candidate (so the verdict is
+ * reached before paint) and withholds it when, with it drawn, the pill or the verdict cell overflows.
+ * The cell, not the word: the word is its own box and never overflows itself, it overflows the squeezed
+ * cell. The region line is allowed to ellipsise and is not tested.
+ *
+ * <p>⚠️ The verdict is stored AS A KEY and state is set only when the line is drawn AND overflows, so it
+ * cannot oscillate: withholding the line leaves the key unchanged and the effect inert (the control's
+ * width is fixed by its own rule, never by the line). A new width, window or content makes a new key and
+ * the line is tried again. No observer (jsdom) means no width; the effect still measures, reading zeros.
+ *
+ * @returns {{showBetter: boolean, betterHadFocus: {current: boolean}}} whether the line is drawn, and the
+ *   record of whether it held focus when it left the DOM (set by the line's own focus/blur)
+ */
+export function useBetterFit({
+  rootRef, pillRef, betterRef, noEvents, active, activeVerdict, betterNext, thinCounts, loading, scopeIsArea,
+}) {
+  const [misfitKey, setMisfitKey] = useState(null);
+  const controlWidth = useControlWidth(rootRef, noEvents);
+  const fontsReady = useFontsReady();
+  const fitSig = fitSignature({ activeVerdict, scopeIsArea, active, thinCounts, loading });
+  const fitKey = fitKeyOf({ betterNext, active, controlWidth, fontsReady, fitSig });
+  const showBetter = Boolean(betterNext) && misfitKey !== fitKey;
+  /** Set by the line's own focus/blur: did it hold focus when it left the DOM? */
+  const betterHadFocus = useRef(false);
+  // On every commit, by design (see above); it sets state only for a drawn line that overflows.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    rescueWithdrawnLineFocus(betterRef, betterHadFocus, pillRef);
+    if (!showBetter || !lineMakesPillOverflow(pillRef)) return;
+    // Withheld with focus on the line: it is about to unmount, so the pill takes focus first.
+    if (betterRef.current && document.activeElement === betterRef.current) {
+      betterHadFocus.current = false;
+      pillRef.current?.focus();
+    }
+    setMisfitKey(fitKey);
+  });
+  return { showBetter, betterHadFocus };
+}
+
+/**
+ * The control's own actions: select a row, fetch an older day, press the "is better" line, step, and the
+ * scoped key handler; `step` is also offered to a caller (`registerStep`) that wants the arrow keys elsewhere,
+ * so every guard (loading, either end, the older-day fetch, closing the menu) is this control's and never
+ * re-derived.
+ */
+export function useWindowActions({
+  events, activeIndex, onSelect, setOpen, open, rootRef, pillRef, betterRef, betterNext,
+  loadable, loading, prevLoads, atStart, atEnd, onLoadOlderDay, registerStep,
+}) {
+  function selectRow(row) {
+    setOpen(false);
+    onSelect(row);
+  }
+
+  /**
+   * Fetches the next older day, from any of its three routes — `‹`, `←` and the Load row.
+   *
+   * <p>⚠️ Focus goes to the pill HERE, before the state change, and not in an effect. `‹` is about to
+   * be disabled (a focused control that becomes disabled drops focus to {@code <body>}, where this
+   * control's keyboard handler never fires) and the Load row unmounts with the menu; and
+   * `useRowFocusRescue` records only `[data-ev-id]` rows and clears on pointerdown, so it will NOT
+   * rescue the Load row — the same reason the drilldown row does this.
+   */
+  function loadOlder() {
+    if (!loadable || loading) return;
+    setOpen(false);
+    pillRef.current?.focus();
+    onLoadOlderDay();
+  }
+
+  /**
+   * Presses the "is better" line: the second solar window, exactly as if it had been chosen from the
+   * menu (so `selectEvRow` resets the filters on a sunset to sunrise change, on purpose).
+   *
+   * <p>⚠️ Focus goes to the pill HERE, before the state change. The line unmounts itself the moment the
+   * window moves off the first one, and a focused control that unmounts drops focus to
+   * {@code <body>}, where this control's keyboard handler and the pane's Escape never fire (the defect
+   * map-tab.md records five times). Same order as {@link loadOlder}.
+   */
+  function pressBetter() {
+    if (!betterNext || loading) return;
+    setOpen(false);
+    pillRef.current?.focus();
+    onSelect(betterNext.row);
+  }
+
+  function step(delta) {
+    if (loading) return;
+    if (delta < 0 && prevLoads) {
+      loadOlder();
+      return;
+    }
+    const next = stepTarget(activeIndex, delta, events.length);
+    if (next == null) return;
+    setOpen(false);
+    onSelect(events[next]);
+  }
+
+  // The control's own step, offered to a caller that wants the arrow keys elsewhere (the map view's header), so every
+  // guard above (loading, either end, the older-day fetch, closing the menu) is this control's and never re-derived.
+  useEffect(() => {
+    registerStep?.(step);
+    return () => { registerStep?.(null); };
+  });
+
+  function onKeyDown(e) {
+    // ⚠️ Stand down entirely while a dialog from OUTSIDE the map pane is over it — the same
+    // predicate `MapView`'s pane handler and the drilldown's two panels read. Without it this
+    // operates the map BEHIND an open sheet: `map-landing-plan.md`
+    // §4 #37 recorded that for the two panels, and an accessibility lens then found this control
+    // is on the very route that reaches them — a keyboard reader gets here by Tabbing out of the
+    // non-trapping sheet onto the pill, so the drilldown cannot be opened behind a sheet without
+    // opening THIS first.
+    if (foreignModalOverPaneOf(rootRef.current)) return;
+    // ⚠️ The second route that moves the window off the first while the line holds focus (the press is
+    // the first): the line is about to unmount, so focus moves to the pill before `step` changes state.
+    const onBetter = betterRef.current != null && e.target === betterRef.current;
+    // ⚠️ The Lite aurora door lives inside the menu, so its keys bubble here. Left/Right there would step
+    // the window, close the menu and unmount the door with focus inside it; the door owns its own keys.
+    // The guide door in the menu's footer is the same: it owns its keys (and is no reason to step the window).
+    const action = keyAction(e.key, e.target, open);
+    if (action === 'prev') {
+      e.preventDefault();
+      if (onBetter && !atStart) pillRef.current?.focus();
+      step(-1);
+    } else if (action === 'next') {
+      e.preventDefault();
+      if (onBetter && !atEnd) pillRef.current?.focus();
+      step(1);
+    } else if (action === 'close') {
+      e.preventDefault();
+      setOpen(false);
+    }
+  }
+
+  return { selectRow, loadOlder, pressBetter, step, onKeyDown };
+}
