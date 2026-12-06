@@ -120,7 +120,7 @@ describe('MapWarningChips Where row on a laptop', () => {
     const toggle = screen.getByTestId('map-warning-where-toggle');
     expect(toggle.getAttribute('class')).toContain('rounded-full');
     expect(toggle.textContent).toBe('Show on map, Yellow warning of rain');
-    expect(toggle.querySelector('.sr-only').textContent).toBe(', Yellow warning of rain');
+    expect(within(toggle).getByText(', Yellow warning of rain').getAttribute('class')).toBe('sr-only');
   });
 });
 
