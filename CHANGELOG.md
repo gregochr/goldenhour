@@ -5,6 +5,169 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.2] - 2026-12-06
+
+### Refactor — WindowGlanceLanes.jsx's long component becomes named parts and steps
+
+The glance lanes' day selection, row layout, edge and spoken-name logic moved into `windowGlanceLanesModel.js`, and each lane kind (topic, warning, watched, source line) became its own component in `WindowGlanceLanesParts.jsx`. Nothing visible changes, and the ESLint suppression baseline falls by four (364 to 360 on main as of this change).
+
+### Refactor — WindowComingUpEntry.jsx's long component becomes named parts and steps
+
+The Coming up entry's class list, DOM ids, day-chip names, door kind and map hand-offs moved into a React-free `windowComingUpEntryModel.js`, and the long `DayChips` and `WindowComingUpEntry` components split into small named parts in `WindowComingUpEntryParts.jsx` (one day chip, the row, the tags, the facts block, the coincidence lines, the door). No visible change, and the ESLint suppression baseline falls by four (360 to 356 on main as of this change).
+
+### Refactor — SubRegionPicker.jsx's long component becomes named parts and steps
+
+The sub-region picker's row, chip and region markup moved into small named components in `SubRegionPickerParts.jsx`, and its branchy decisions (what a tap does, whether a row is blocked, the row classes) moved into pure functions in `subRegionPickerModel.js`. No visible change, and the ESLint suppression baseline falls by four (368 to 364 on main as of this change).
+
+### Refactor — ReachVerdictService's long methods become named steps
+
+The per-window body shaping moved out of `ReachVerdictService` into a plain package-private helper, split into named steps, with no change to what the reach endpoint returns. This lowers the backend code-metrics budget by 3 (254 to 251 on main as of this change).
+
+### Refactor — MapWarningChips.jsx's long component becomes named parts and steps
+
+The Map warning rows' counts, labels, ids and class lists moved into a React-free `mapWarningChipsModel.js`, and the long `WhereRow` and `MapWarningChips` components split into small named parts (the Show on map toggle, one warning row, the strip). No visible change, and the ESLint suppression baseline falls by four (372 to 368 on main as of this change).
+
+### Refactor — MapPeekSheet.jsx's long component becomes named parts and steps
+
+The phone peek sheet's prop defaults, row grouping, verdict-cell choice and label wording moved into a pure `mapPeekSheetModel.js`, and its three buttons and the Windows section's rows into `MapPeekSheetParts.jsx`; every hook, ref and effect stays in `MapPeekSheet.jsx`. Nothing visible changes, and the lint suppressions fall by 4 (356 to 352 on main as of this change).
+
+### Refactor — FurtherAhead.jsx's long component becomes named parts and steps
+
+The Further ahead section's view-model steps move into the React-free `furtherAheadModel.js`, its derivations and focus moves into `useFurtherAheadView.js` and `useFurtherAheadFocus.js`, and its bar, chips, notes, month groups and unlisted rows into named parts in `FurtherAheadParts.jsx`. The rendered markup, keys, focus handling and callbacks are unchanged, and the four FurtherAhead.jsx size and complexity suppressions are removed, so the suppressions sum falls by four (376 to 372 on main as of this change).
+
+### Refactor — DriveRoutabilityGuard's long methods become named steps
+
+The routability guard's update check and ORS answer reading are split into named private steps (the code-metrics budget falls from 275 to 272 on main as of this change). Behaviour is unchanged.
+
+### Refactor — CoastalMistCalculator's calculate method becomes named steps
+
+The coastal mist calculator's `calculate` now reads each of its four readings through its own small private step, with no change to any band, reading or rounding. The code-metrics budget falls by 2 (249 to 247 on main as of this change).
+
+### Refactor — CloudVerificationBucket's long method becomes named steps
+
+The factory that averages a group of verified pairs is split into named steps: a small tally for each mean and one step for the rating bands. Behaviour is unchanged, and the code-metrics budget falls by three (269 to 266 on main as of this change).
+
+### Refactor — BriefingWeatherLoader's long methods become named steps
+
+The per-location weather fetch is split into named steps (group by grid cell, plan which cells the cycle already has, fetch the missing cells, build the failed-batch result, fan out and capture grid coordinates). Behaviour is unchanged, and the code-metrics budget falls by three (278 to 275 on main as of this change).
+
+### Refactor — BriefingVerdictEvaluator's long methods become named steps
+
+`buildFlags` is split into surface, sky and tide flag steps, and the tide highlights, combined tide label and region summary text move into the package-private `BriefingVerdictText`, which the evaluator delegates to. Every verdict, flag, tide highlight and summary string is unchanged, and the three Checkstyle metrics findings on the class are removed, so the budget sum falls by three (260 to 257 on main as of this change).
+
+### Refactor — BriefingRegionEvaluationRollup's long method becomes named steps
+
+The per-region rollup is split into named steps (rating statistics, the zero-coverage line, the batch-triage names, and the display verdict and confidence in a small package-private class). Behaviour is unchanged, and the code-metrics budget falls by three (272 to 269 on main as of this change).
+
+### Refactor — BriefingHeadlineGenerator's long methods become named steps
+
+The Daily Briefing headline is now assembled from small named steps (collecting the GO events, the past-today skip, picking the best one, wording the GO headline and the marginal fallback), with the wording, the choice of day and event, and the two clock reads unchanged. The code-metrics budget falls by 2 (251 to 249 on main as of this change).
+
+### Refactor — BriefingAuroraSummaryBuilder's long methods become named steps
+
+Tonight's aurora summary in the Daily Briefing is now built from small named steps, and the per-region aggregation lives in a package-private plain helper, so the builder's three code-metrics findings are gone (257 to 254 on main as of this change). Behaviour is unchanged.
+
+### Refactor — BluebellHotTopicStrategy's long method becomes named steps
+
+The bluebell hot-topic detector's three-argument `detect` is now a short loop over named private steps (the fresh-signal filter, the per-date grouping, the per-day topic and the region cut). The code-metrics budget falls by 3 (266 to 263 on main as of this change); behaviour is unchanged.
+
+### Refactor — AuroraOrchestrator's long methods become named steps
+
+The daylight poll's long method is split into named steps, and the NOTIFY scoring (Bortle filter, cloud triage, the Claude call, 1★ for overcast) moves into a package-private class the orchestrator constructs. Behaviour is unchanged, and the code-metrics budget falls by three (284 to 281 on main as of this change).
+
+### Refactor — AuroraController's status endpoint becomes named steps
+
+`GET /api/aurora/status` is now assembled from small named steps (the up-front state read, the simulated or live NOAA signal, the trigger name, the G-scale and the response), with the read order and the answers unchanged. The code-metrics budget falls from 263 to 260 on main as of this change.
+
+### Refactor — AskReadyPrecompute's long methods become named steps
+
+`AskReadyPrecompute.runOne` is split into named steps: the engine call, the outcome screen, the relevant part, the may-it-be-stored checks and the store write. Behaviour is unchanged; the code-metrics budget falls by 3 (281 to 278 on main as of this change).
+
+### Refactor — windowFirstCards.js's long functions become named steps
+
+`buildWindowCards` in `frontend/src/utils/windowFirstCards.js` now reads the lens once and builds each card from small named steps in the same file (event summary lookup, lead and kicker, worn verdict, spot populations, removed-rated counts, mean, movement, confidence, pick and the grouped card fields). Existing exports and every card are unchanged; the new steps are exported for tests only. The file leaves the complexity and function-length lint baseline (suppression sum 403 to 399 on main as of this change).
+
+### Refactor — WindowControl.jsx's long component becomes named parts and steps
+
+The map's window control no longer lives in one 1,300-line file: its view-model steps are pure functions in `windowControlModel.js`, its hooks are in `useWindowControl.js`, and its pill, menu and row parts are named components in `WindowControlParts.jsx` and `WindowControlMenu.jsx`, with the PropTypes in `windowControlPropTypes.js`. Nothing visible changes; the rendered markup, keys, focus handling and callbacks are the same. The six size and complexity suppressions for `WindowControl.jsx` are gone, so the ESLint suppression sum falls by 6 (392 to 386 on main as of this change).
+
+### Refactor — UserController's long methods become named steps
+
+The admin user controller's `createUser` and the summary map it serves for every user are now short methods calling named steps: `anyBlank` and `parseRole` for the create and role-change requests, and `putAccountFields`, `putSubRegionFields` and `putVerificationFields` for the summary. Nothing visible changes. The Checkstyle code-metrics budget falls by 4 (313 to 309 on main as of this change): the cyclomatic and NPath findings on that file are gone.
+
+### Refactor — TopicDailyLogJob's long methods become named steps
+
+The nightly Coming-up topic log's tide method is split into named steps, and each topic family's reader (DUST and
+STORM_SURGE, INVERSION_CALC and MIST_CALC, SNOW, SPRING_TIDE and KING_TIDE, AURORA and NLC) moves into a small plain
+class the job constructs; the rows written, their order and the log messages are unchanged. The Checkstyle size and
+complexity budget falls by 4 for this file (298 to 294 on main as of this change).
+
+### Refactor — TideService's long methods become named steps
+
+The tide statistics calculation (`getTideStats`) is now a short chain of named steps in a package-private `TideStatsCalculator`, and the tide-state, midpoint and next/nearest-extreme rules live in a package-private `TideClassifier`; `TideService` keeps every public and package-private signature and delegates. Behaviour is unchanged; the code-metrics budget falls by 2 (294 to 292 on main as of this change).
+
+### Chore — springdoc-openapi 3.2.1
+
+springdoc-openapi moves to 3.2.1, which no longer brings `jackson-datatype-jsr310` in at compile scope, so the backend now declares it directly.
+
+### Chore — Playwright 1.65.1
+
+`@playwright/test` moves to 1.65.1, and the CI browser cache key in `ci.yml` and `a11y.yml` moved with it so the matching Chromium is installed rather than the cached 1.64.1 build.
+
+### Refactor — planSearch.js's long functions become named steps
+
+`buildSearchGroups` and `topWindowFor` in `frontend/src/utils/planSearch.js` are now short orchestrators over small named row and figure builders in the same file (window, region, area, location and Your places rows). Search results, their order and their wording are unchanged.
+
+### Refactor — PlaceSpellings's long methods become named steps
+
+The spelling helpers behind `look_up_place` (where a set of words matches, and the spellings near a reader's)
+are split into small private steps with the same results. The code-metrics budget falls by 4 (305 to 301 on main
+as of this change).
+
+### Refactor — useOutcomeRatings.js's long functions become named steps
+
+The pure steps of the "How was it?" ratings hook (key and entry shaping, the merge of a read with local writes, the optimistic, stored and rolled-back `mine` maps, the date-coverage checks) moved into `outcomeRatingsModel.js`, and the hook body split into named read and write steps. No visible change; the lint suppression sum goes from 386 to 381 on main as of this change.
+
+### Refactor — NlcSightingClient's long methods become named steps
+
+The noctilucent-cloud scraper's `refresh` and its live-table row parse are now short methods calling named steps: `usesMonthPlaceholders`, `skipOutsideSeason`, `answered404Today`, `retained` and `scrape` for the refresh, and `hasRequiredCells`, `tableInstant` and `fullLocation` for the table row. Nothing visible changes. The Checkstyle code-metrics budget falls by 3 (292 to 289 on main as of this change): the cyclomatic and NPath findings on that file are gone.
+
+### Refactor — MapTopicStrip.jsx's long component becomes named parts and steps
+
+The map view's hot-topics strip keeps its export, props and markup, but its row, bar, label and tide-detail wording now lives in `mapTopicStripModel.js`, its header and grid pieces in `MapTopicStripHeader.jsx` and `MapTopicStripGrid.jsx`, and its focus and height effects in `useTopicStripEffects.js`. Nothing visible changes. Its ESLint suppression row is gone (the suppression sum falls 399 to 392 on main as of this change).
+
+### Refactor — mapDoor.js's long functions become named steps
+
+The four long, branchy functions in `frontend/src/utils/mapDoor.js` (`resolveDoor`, `normalizeMapTrigger`, `doorFromTrigger`, `outlierKeysOf`) are now thin sequences over small named, individually tested steps in the same module. No visible change; the file leaves the lint suppression baseline.
+
+### Refactor — LocationFourDaySheet.jsx's long component becomes named parts and steps
+
+The location sheet's window row, its head, notes, hourly section and footer are now small named components (`LocationSheetRow.jsx`, `LocationSheetSections.jsx`), and its view-model steps (the opening row, the header meta, the wildlife-hide state, the per-row tide and warning facts) are pure functions in `locationFourDaySheetModel.js`. Nothing visible changes. The ESLint suppression sum drops (381 to 376 on main as of this change).
+
+### Refactor — locationEdit.js's long functions become named steps
+
+The admin location editor's form builder, height and tide-point rules and the edit and add save planners in `utils/locationEdit.js` now delegate to small named pure helpers in the same file. Every exported function, payload, validation message and error order is unchanged, and no screen looks or behaves differently. The lint suppression baseline falls (408 to 403 on main as of this change).
+
+### Refactor — ImoCalendarRefreshService's long methods become named steps
+
+The IMO calendar refresh's year attempt and its upsert are now short named steps, and the alert decisions (third failure, invalid parse, 1 October, revisions) live in a package-private `ImoCalendarAlertRules` class. Behaviour is unchanged; the code-metrics budget falls by 3 (301 to 298 on main as of this change).
+
+### Security — glob 14.0.7
+
+Raises the `glob` override under `workbox-build` from 14.0.3 to 14.0.7, closing Dependabot alerts GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g (both fixed in 14.0.6).
+
+### Refactor — ForecastDataAugmentor's long methods become named steps
+
+The storm surge enrichment is now a short chain of named steps in a package-private `TideAugmentation` (with the tide snapshot and context derivation), and the inversion score decision, the mist steps and the cloud fetches live in package-private `InversionAugmentation`, `MistAugmentation` and `CloudAugmentation` classes the augmentor constructs; `ForecastDataAugmentor` keeps every public signature and constructor and delegates. Behaviour is unchanged; the code-metrics budget falls by 3 (287 to 284 on main as of this change).
+
+### Refactor — ForecastController's long serve method becomes named steps
+
+`ForecastController.serveRange`, the one code path behind `GET /api/forecast` and `GET /api/forecast?date=`, is now a short method calling named steps (the latest rows, the unpassed rows, the mapped rows, the captured stars, the cached-only rows and the reader's pick shaping). Finding which slots have passed and resolving each as of its event moved to the package-private `PassedSlotResolver`, which brings the file under the 500-line limit. Nothing visible changes: paths, role gates, status codes, headers and response bodies are as before. The Checkstyle code-metrics budget falls by 4 (309 to 305 on main as of this change): the cyclomatic, method-length, NPath and file-length findings on that file are gone; its class fan-out finding stays.
+
+### Refactor — AuthController's long methods become named steps
+
+`AuthController.register` now delegates its request checks to two named private steps, one for the username and email shape and one for the CAPTCHA and terms, in the order and with the answers it always had. The Checkstyle metrics budget sum falls (289 to 287 on main as of this change).
+
 ## [v2.44.1] - 2026-12-05
 
 ### Changed — TideRunBuilder's long methods become named steps
