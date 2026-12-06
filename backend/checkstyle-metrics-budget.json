@@ -56,11 +56,6 @@
   "com/gregochr/goldenhour/model/BriefingSlot.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/model/CloudVerificationBucket.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/model/DrivePoint.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
