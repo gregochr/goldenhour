@@ -43,8 +43,8 @@ const entry = (over = {}) => ({
 describe('DayChips', () => {
   it('opens the map with the picked live day and no filter for a plan entry', () => {
     const onShowOnMap = vi.fn();
-    render(<DayChips entry={entry({ action: { label: 'x', kind: 'plan' } })} onShowOnMap={onShowOnMap} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Show coastal spots for Sun 8 Nov' }));
+    render(<DayChips entry={entry({ doorNoun: 'Spots', action: { label: 'x', kind: 'plan' } })} onShowOnMap={onShowOnMap} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show spots for Sun 8 Nov' }));
     expect(onShowOnMap).toHaveBeenCalledTimes(1);
     expect(onShowOnMap).toHaveBeenCalledWith({
       kind: 'further-ahead', filterAction: null, darkSky: false, label: 'Spring tide run · Sun 8 Nov', date: '2026-11-08',
@@ -62,7 +62,7 @@ describe('DayChips', () => {
 
   it('names the group by the lead word, the bare door name for a one-day entry', () => {
     render(<DayChips entry={entry()} onShowOnMap={vi.fn()} />);
-    expect(screen.getByRole('group', { name: 'Coastal spots' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Coastal spots' })).toBeInTheDocument();
   });
 
   it('names the group "by day" for a longer entry and draws the dimmed caption', () => {
@@ -72,7 +72,7 @@ describe('DayChips', () => {
         onShowOnMap={vi.fn()}
       />,
     );
-    expect(screen.getByRole('group', { name: 'Coastal spots by day' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Coastal spots by day' })).toBeInTheDocument();
     expect(screen.getByTestId('coming-up-day-chips-note').textContent).toBe('dimmed · no forecast yet');
   });
 
@@ -258,7 +258,7 @@ describe('EntryPanel facts and coincidence', () => {
 
   it('draws the tide guide link only on a tide run', () => {
     panel({ facts: [{ segments: [{ text: 'a', tone: 'base' }] }] }, { isTideRun: true });
-    expect(screen.getByRole('button', { name: /How tide entries work/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'How tide entries work' })).toBeInTheDocument();
   });
 
   it('draws no facts block when there is nothing to show', () => {
@@ -276,8 +276,8 @@ describe('EntryPanel facts and coincidence', () => {
     const lines = screen.getAllByTestId('coming-up-coincidence-line');
     expect(lines.map((l) => within(l).getByTestId('coming-up-coincidence-facts').textContent))
       .toEqual(['closest of the year', '+2.1 m']);
-    expect(within(lines[0]).getByText('Supermoon')).toBeTruthy();
-    expect(within(lines[1]).getByText('King tide')).toBeTruthy();
+    expect(within(lines[0]).getByText('Supermoon').textContent).toBe('Supermoon');
+    expect(within(lines[1]).getByText('King tide').textContent).toBe('King tide');
     expect(lines[1].getAttribute('data-family')).toBe('coastal');
   });
 
