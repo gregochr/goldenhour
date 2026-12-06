@@ -111,11 +111,6 @@
   "com/gregochr/goldenhour/service/BriefingSlotBuilder.java": {
     "ClassFanOutComplexity": 1
   },
-  "com/gregochr/goldenhour/service/BriefingVerdictEvaluator.java": {
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/CloudPointCacheReader.java": {
     "MethodLength": 1,
     "ParameterNumber": 1
