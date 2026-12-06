@@ -91,86 +91,104 @@ public record CloudVerificationBucket(
      */
     public static CloudVerificationBucket of(String key, List<CloudVerificationPair> pairs) {
         if (pairs == null || pairs.isEmpty()) {
-            return new CloudVerificationBucket(key, 0, null, null, null, null, null,
-                    null, null, null, 0, null, zeroRatingCounts());
+            return emptyBucket(key);
         }
 
-        int gapSum = 0;
-        int gapAbsSum = 0;
-        int gapCount = 0;
-        int canvasSum = 0;
-        int canvasCount = 0;
-        int forecastSum = 0;
-        int forecastCount = 0;
-        int observedSum = 0;
-        int observedCount = 0;
-        int spreadSum = 0;
-        int spreadCount = 0;
-        int farDropSum = 0;
-        int farDropCount = 0;
-        int farErrorSum = 0;
-        int farErrorCount = 0;
-        int ratingSum = 0;
-        int ratedCount = 0;
+        Tally gap = new Tally();
+        Tally gapAbs = new Tally();
+        Tally canvas = new Tally();
+        Tally forecast = new Tally();
+        Tally observed = new Tally();
+        Tally spread = new Tally();
+        Tally farDrop = new Tally();
+        Tally farError = new Tally();
+        Tally rating = new Tally();
         int[] ratingCounts = new int[RATING_BANDS];
 
         for (CloudVerificationPair pair : pairs) {
             Integer gapError = pair.gapError();
-            if (gapError != null) {
-                gapSum += gapError;
-                gapAbsSum += Math.abs(gapError);
-                gapCount++;
-            }
-            Integer canvasError = pair.canvasError();
-            if (canvasError != null) {
-                canvasSum += canvasError;
-                canvasCount++;
-            }
-            if (pair.forecastGapLow() != null) {
-                forecastSum += pair.forecastGapLow();
-                forecastCount++;
-            }
-            if (pair.observedGapLow() != null) {
-                observedSum += pair.observedGapLow();
-                observedCount++;
-            }
-            Integer coneSpread = pair.coneSpread();
-            if (coneSpread != null) {
-                spreadSum += coneSpread;
-                spreadCount++;
-            }
-            Integer farDrop = pair.farDrop();
-            if (farDrop != null) {
-                farDropSum += farDrop;
-                farDropCount++;
-            }
-            Integer farError = pair.farError();
-            if (farError != null) {
-                farErrorSum += farError;
-                farErrorCount++;
-            }
-            Integer rating = pair.rating();
-            if (rating != null && rating >= 1 && rating <= RATING_BANDS) {
-                ratingSum += rating;
-                ratedCount++;
-                ratingCounts[rating - 1]++;
-            }
+            gap.add(gapError);
+            gapAbs.add(gapError == null ? null : Math.abs(gapError));
+            canvas.add(pair.canvasError());
+            forecast.add(pair.forecastGapLow());
+            observed.add(pair.observedGapLow());
+            spread.add(pair.coneSpread());
+            farDrop.add(pair.farDrop());
+            farError.add(pair.farError());
+            addRating(pair.rating(), rating, ratingCounts);
         }
 
         return new CloudVerificationBucket(
                 key,
                 pairs.size(),
-                gapCount == 0 ? null : round((double) gapSum / gapCount),
-                gapCount == 0 ? null : round((double) gapAbsSum / gapCount),
-                canvasCount == 0 ? null : round((double) canvasSum / canvasCount),
-                forecastCount == 0 ? null : round((double) forecastSum / forecastCount),
-                observedCount == 0 ? null : round((double) observedSum / observedCount),
-                spreadCount == 0 ? null : round((double) spreadSum / spreadCount),
-                farDropCount == 0 ? null : round((double) farDropSum / farDropCount),
-                farErrorCount == 0 ? null : round((double) farErrorSum / farErrorCount),
-                ratedCount,
-                ratedCount == 0 ? null : round((double) ratingSum / ratedCount),
+                gap.roundedMean(),
+                gapAbs.roundedMean(),
+                canvas.roundedMean(),
+                forecast.roundedMean(),
+                observed.roundedMean(),
+                spread.roundedMean(),
+                farDrop.roundedMean(),
+                farError.roundedMean(),
+                rating.count,
+                rating.roundedMean(),
                 toRatingCountsList(ratingCounts));
+    }
+
+    /**
+     * The bucket for a null or empty group: zero samples, null means, five zero rating counts.
+     *
+     * @param key the group name
+     * @return the empty bucket
+     */
+    private static CloudVerificationBucket emptyBucket(String key) {
+        return new CloudVerificationBucket(key, 0, null, null, null, null, null,
+                null, null, null, 0, null, zeroRatingCounts());
+    }
+
+    /**
+     * Folds one pair's rating into the rating tally and the per-band counts, skipping a null or
+     * out-of-range (outside 1..5) rating exactly as though it were null.
+     *
+     * @param rating       the pair's rating, possibly null or out of range
+     * @param tally        the running sum and count of in-range ratings
+     * @param ratingCounts the five band counts, index 0 = rating 1
+     */
+    private static void addRating(Integer rating, Tally tally, int[] ratingCounts) {
+        if (rating != null && rating >= 1 && rating <= RATING_BANDS) {
+            tally.add(rating);
+            ratingCounts[rating - 1]++;
+        }
+    }
+
+    /** Running integer sum and count of the non-null values seen, for one mean. */
+    private static final class Tally {
+
+        /** Sum of the non-null values added so far. */
+        private int sum;
+
+        /** Number of non-null values added so far. */
+        private int count;
+
+        /**
+         * Adds a value to the tally; a null is ignored.
+         *
+         * @param value the value, or null when the pair does not carry it
+         */
+        void add(Integer value) {
+            if (value != null) {
+                sum += value;
+                count++;
+            }
+        }
+
+        /**
+         * The mean of the values added, rounded to two places.
+         *
+         * @return the rounded mean, or null when nothing was added
+         */
+        Double roundedMean() {
+            return count == 0 ? null : round((double) sum / count);
+        }
     }
 
     /**
