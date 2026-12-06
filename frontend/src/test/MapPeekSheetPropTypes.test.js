@@ -12,8 +12,7 @@ function warningsOf(propTypes, props, name) {
   return messages;
 }
 
-// Fresh-load: the propTypes objects are built when a module loads, which a static-mutant run ignores unless the
-// load happens inside a test; vi.resetModules() makes each test load the modules afresh.
+// The propTypes objects are built at module load, so vi.resetModules() makes each test load the modules afresh.
 async function fresh() {
   vi.resetModules();
   const sheet = await import('../components/map/MapPeekSheet.jsx');

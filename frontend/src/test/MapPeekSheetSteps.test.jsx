@@ -1,4 +1,4 @@
-import React, { createRef } from 'react';
+import { createRef } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
@@ -164,6 +164,7 @@ describe('MapPeekSheet button presses', () => {
   });
 
   it('a press with no handler still focuses the button and does not throw', () => {
+    // The handler is omitted on purpose, to prove the optional call is safe.
     render(<MapPeekSheet section={null} onPressWindows={undefined} onPressLayers={noop} />);
     expect(() => fireEvent.click(windowsButton())).not.toThrow();
     expect(windowsButton()).toHaveFocus();

@@ -1,8 +1,8 @@
 /**
  * The phone peek sheet's Windows section and button row, as pure view-model steps (the components keep
- * only the wiring and the markup). Every value here is a join, a filter or a word choice over served
- * rows and verdicts; nothing is derived that the server did not already say (CLAUDE.md,
- * "Backend-heavy").
+ * only the wiring and the markup). Every value here is a prop default, a class name, a join or filter of
+ * served rows, or a lookup of the existing ramp colours and verdict words; nothing is derived that the
+ * server did not already say (CLAUDE.md, "Backend-heavy").
  */
 import { rampHex } from '../../utils/scoreRamp.js';
 import { auroraRampHex } from '../../utils/auroraRamp.js';
