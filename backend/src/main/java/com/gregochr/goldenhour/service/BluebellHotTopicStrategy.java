@@ -122,22 +122,12 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
             return List.of();
         }
 
-        // Only bluebell sites carry a BLUEBELL component score, so filtering the slot composites
-        // to a non-null bluebell score self-selects them (no separate location lookup needed).
-        List<SlotSignals> bluebellSignals = inputs.slotSignals().stream()
-                .filter(s -> s.scores().bluebell() != null)
-                .filter(s -> freshness.isAhead(s.location(), s.date(), s.eventType()))
-                .toList();
+        List<SlotSignals> bluebellSignals = freshBluebellSignals(inputs);
         if (bluebellSignals.isEmpty()) {
             return List.of();
         }
 
-        // Group by date. A location may have a SUNRISE and a SUNSET composite on the same day;
-        // the per-day best below naturally takes the higher rating.
-        Map<LocalDate, List<SlotSignals>> byDate = new LinkedHashMap<>();
-        for (SlotSignals s : bluebellSignals) {
-            byDate.computeIfAbsent(s.date(), d -> new ArrayList<>()).add(s);
-        }
+        Map<LocalDate, List<SlotSignals>> byDate = groupByDate(bluebellSignals);
 
         List<HotTopic> topics = new ArrayList<>();
         for (LocalDate date = fromDate; !date.isAfter(toDate); date = date.plusDays(1)) {
@@ -148,52 +138,107 @@ public class BluebellHotTopicStrategy implements HotTopicStrategy {
             if (dayScores.isEmpty()) {
                 continue;
             }
-
-            SlotSignals best = dayScores.stream()
-                    .max(Comparator.comparingInt(BluebellHotTopicStrategy::bluebellScore))
-                    .orElse(null);
-            if (best == null || best.scores().bluebell() == null
-                    || best.scores().bluebell() < HOT_TOPIC_THRESHOLD) {
-                continue;
+            HotTopic topic = topicForDay(date, fromDate, dayScores);
+            if (topic != null) {
+                topics.add(topic);
             }
-
-            int bestScore = best.scores().bluebell();
-            String bestSummary = best.scores().bluebellSummary();
-
-            List<String> topRegions = dayScores.stream()
-                    .filter(s -> s.scores().bluebell() != null
-                            && s.scores().bluebell() >= HOT_TOPIC_THRESHOLD)
-                    .sorted(Comparator.comparingInt(
-                            BluebellHotTopicStrategy::bluebellScore).reversed())
-                    .map(s -> s.location() != null && s.location().getRegion() != null
-                            ? s.location().getRegion().getName() : null)
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .limit(MAX_REGIONS)
-                    .toList();
-
-            String dayLabel = formatDayLabel(date, fromDate);
-            String detail = (bestSummary != null ? bestSummary + " " : "") + dayLabel;
-
-            int priority = bestScore >= HIGH_PRIORITY_THRESHOLD ? 1 : 3;
-
-            ExpandedHotTopicDetail expandedDetail = buildExpandedDetail(dayScores, bestScore);
-
-            HotTopic topic = new HotTopic(
-                    "BLUEBELL",
-                    "Bluebell conditions",
-                    detail,
-                    date,
-                    priority,
-                    "BLUEBELL",
-                    topRegions,
-                    BLUEBELL_DESCRIPTION,
-                    expandedDetail);
-            topics.add(topic.withScience(buildFacts(dayScores, bestScore), BLUEBELL_NOTE)
-                    .withLocations(qualifyingWoods(dayScores, topRegions)));
         }
 
         return topics;
+    }
+
+    /**
+     * The bluebell-scored, not-yet-past slot composites of the window.
+     *
+     * @param inputs the detection inputs
+     * @return composites with a non-null bluebell score that are still ahead
+     */
+    private List<SlotSignals> freshBluebellSignals(HotTopicInputs inputs) {
+        // Only bluebell sites carry a BLUEBELL component score, so filtering the slot composites
+        // to a non-null bluebell score self-selects them (no separate location lookup needed).
+        return inputs.slotSignals().stream()
+                .filter(s -> s.scores().bluebell() != null)
+                .filter(s -> freshness.isAhead(s.location(), s.date(), s.eventType()))
+                .toList();
+    }
+
+    /**
+     * Groups composites by date, preserving first-seen order.
+     *
+     * @param bluebellSignals the bluebell-scored composites
+     * @return the composites keyed by date
+     */
+    private static Map<LocalDate, List<SlotSignals>> groupByDate(List<SlotSignals> bluebellSignals) {
+        // A location may have a SUNRISE and a SUNSET composite on the same day;
+        // the per-day best naturally takes the higher rating.
+        Map<LocalDate, List<SlotSignals>> byDate = new LinkedHashMap<>();
+        for (SlotSignals s : bluebellSignals) {
+            byDate.computeIfAbsent(s.date(), d -> new ArrayList<>()).add(s);
+        }
+        return byDate;
+    }
+
+    /**
+     * Builds the day's hot topic when its best rating reaches the threshold.
+     *
+     * @param date      the day
+     * @param fromDate  the window start (reference for the day label)
+     * @param dayScores the day's bluebell-scored composites (non-empty)
+     * @return the topic, or null when the best rating is below the threshold
+     */
+    private HotTopic topicForDay(LocalDate date, LocalDate fromDate, List<SlotSignals> dayScores) {
+        SlotSignals best = dayScores.stream()
+                .max(Comparator.comparingInt(BluebellHotTopicStrategy::bluebellScore))
+                .orElse(null);
+        if (best == null || best.scores().bluebell() == null
+                || best.scores().bluebell() < HOT_TOPIC_THRESHOLD) {
+            return null;
+        }
+
+        int bestScore = best.scores().bluebell();
+        String bestSummary = best.scores().bluebellSummary();
+
+        List<String> topRegions = topRegions(dayScores);
+
+        String dayLabel = formatDayLabel(date, fromDate);
+        String detail = (bestSummary != null ? bestSummary + " " : "") + dayLabel;
+
+        int priority = bestScore >= HIGH_PRIORITY_THRESHOLD ? 1 : 3;
+
+        ExpandedHotTopicDetail expandedDetail = buildExpandedDetail(dayScores, bestScore);
+
+        HotTopic topic = new HotTopic(
+                "BLUEBELL",
+                "Bluebell conditions",
+                detail,
+                date,
+                priority,
+                "BLUEBELL",
+                topRegions,
+                BLUEBELL_DESCRIPTION,
+                expandedDetail);
+        return topic.withScience(buildFacts(dayScores, bestScore), BLUEBELL_NOTE)
+                .withLocations(qualifyingWoods(dayScores, topRegions));
+    }
+
+    /**
+     * The up-to-{@value #MAX_REGIONS} distinct regions of the qualifying composites, best rating first.
+     *
+     * @param dayScores the day's bluebell-scored composites
+     * @return the kept region names
+     */
+    private static List<String> topRegions(List<SlotSignals> dayScores) {
+        return dayScores.stream()
+                .filter(s -> s.scores().bluebell() != null
+                        && s.scores().bluebell() >= HOT_TOPIC_THRESHOLD)
+                .sorted(Comparator.comparingInt(
+                        BluebellHotTopicStrategy::bluebellScore).reversed())
+                .map(s -> s.location() != null && s.location().getRegion() != null
+                        ? s.location().getRegion().getName() : null)
+                .filter(Objects::nonNull)
+                .distinct()
+                .limit(MAX_REGIONS)
+                .toList();
     }
 
     /**
