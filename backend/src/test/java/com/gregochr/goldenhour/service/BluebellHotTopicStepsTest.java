@@ -18,6 +18,8 @@ import java.time.MonthDay;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -83,6 +85,7 @@ class BluebellHotTopicStepsTest {
         assertThat(topics).hasSize(1);
         assertThat(topics.get(0).detail()).isEqualTo("today");
         assertThat(topics.get(0).locationNames()).containsExactly("Wood");
+        verify(freshness, never()).isAhead(a, DAY, TargetType.SUNRISE);
     }
 
     @Test
