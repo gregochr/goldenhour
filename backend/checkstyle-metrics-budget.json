@@ -109,10 +109,6 @@
   "com/gregochr/goldenhour/service/CloudVerificationService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/CoastalMistCalculator.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/CoverageReasons.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
