@@ -29,7 +29,6 @@ SubRegionCount.propTypes = {
   testId: PropTypes.string,
 };
 
-
 /**
  * The picker's top block: the count line (unless a sheet pins it elsewhere), the chosen chips and, when adds
  * are blocked, the limit line the unchosen rows point at.

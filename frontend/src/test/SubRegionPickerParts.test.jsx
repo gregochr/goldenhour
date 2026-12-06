@@ -99,10 +99,11 @@ describe('SubRegionPicker parts: rows', () => {
   it('draws name, meta line and a tick for a chosen row', () => {
     render(<SubRegionPicker options={OPTIONS} value={[10]} limit={3} />);
 
-    const row = screen.getByRole('checkbox', { name: /Berwick & Holy Island/ });
+    const row = screen.getByRole('checkbox', {
+      name: 'Berwick & Holy Island12 locations · Berwick Pier, Lindisfarne Castle',
+    });
     expect(row).toBeChecked();
     expect(row).not.toHaveAttribute('aria-disabled');
-    expect(row.closest('label')).toHaveTextContent('Berwick & Holy Island12 locations · Berwick Pier, Lindisfarne Castle');
   });
 
   it('marks unchosen rows aria-disabled and describes them by the limit line at the limit', () => {
@@ -127,6 +128,8 @@ describe('SubRegionPicker parts: rows', () => {
 });
 
 describe('SubRegionPicker parts: row box and tick', () => {
+  // The drawn box is an aria-hidden span next to the sr-only checkbox: it has no role or accessible name,
+  // so the adjacent sibling is the only handle on it.
   it('draws a tick and a solid strong box for a chosen editable row', () => {
     render(<SubRegionPicker options={OPTIONS} value={[10]} limit={3} />);
 
@@ -172,19 +175,21 @@ describe('SubRegionCount', () => {
 });
 
 describe('SubRegionPicker: locked-reason line and nudge reset', () => {
-  // Root children: the header, the optional sr-only locked line, then one block per region.
-  it('adds the sr-only locked line only when there is both a reason and a locked pick', () => {
-    const rootChildren = (props) => {
-      const { container, unmount } = render(<SubRegionPicker options={OPTIONS} value={[10]} limit={3} {...props} />);
-      const n = container.firstChild.children.length;
-      unmount();
-      return n;
-    };
+  it('adds the sr-only locked line, and points a locked row at it, only with a reason and a locked pick', () => {
+    const { rerender } = render(<SubRegionPicker options={OPTIONS} value={[10]} limit={3} />);
+    expect(screen.getByRole('checkbox', { name: /Berwick/ })).toHaveAccessibleDescription('');
+    expect(screen.queryByText('Pinned')).toBeNull();
 
-    expect(rootChildren({})).toBe(3);
-    expect(rootChildren({ lockedReason: 'Pinned' })).toBe(3);
-    expect(rootChildren({ lockedIds: [10] })).toBe(3);
-    expect(rootChildren({ lockedIds: [10], lockedReason: 'Pinned' })).toBe(4);
+    rerender(<SubRegionPicker options={OPTIONS} value={[10]} limit={3} lockedReason="Pinned" />);
+    expect(screen.getByRole('checkbox', { name: /Berwick/ })).toHaveAccessibleDescription('');
+    expect(screen.queryByText('Pinned')).toBeNull();
+
+    rerender(<SubRegionPicker options={OPTIONS} value={[10]} limit={3} lockedIds={[10]} />);
+    expect(screen.getByRole('checkbox', { name: /Berwick/ })).toHaveAccessibleDescription('');
+
+    rerender(<SubRegionPicker options={OPTIONS} value={[10]} limit={3} lockedIds={[10]} lockedReason="Pinned" />);
+    expect(screen.getByRole('checkbox', { name: /Berwick/ })).toHaveAccessibleDescription('Pinned');
+    expect(screen.getByText('Pinned')).toHaveClass('sr-only');
   });
 
   it('clears a showing nudge when a chip is removed', async () => {
