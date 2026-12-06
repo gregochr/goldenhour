@@ -95,10 +95,6 @@
     "FileLength": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/BriefingHeadlineGenerator.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/BriefingService.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1
