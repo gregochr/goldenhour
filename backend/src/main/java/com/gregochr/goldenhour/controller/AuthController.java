@@ -264,6 +264,43 @@ public class AuthController {
         String username = body.get("username");
         String email = body.get("email");
 
+        ResponseEntity<Map<String, Object>> refusal = registrationInputRefusal(username, email);
+        if (refusal != null) {
+            return refusal;
+        }
+        refusal = registrationConsentRefusal(body);
+        if (refusal != null) {
+            return refusal;
+        }
+
+        // Opt-in is consent: an absent or unrecognised value is NOT consent (plan §1 #15).
+        boolean marketingEmailOptIn = "true".equalsIgnoreCase(body.get("marketingEmailOptIn"));
+
+        try {
+            registrationService.register(username, email.trim(), marketingEmailOptIn, body.get("inviteToken"));
+            LOG.info("Registration: user='{}' email='{}'",
+                    LogSanitizer.sanitize(username), LogSanitizer.sanitize(email.trim()));
+            return ResponseEntity.ok(Map.of(
+                    "message", "Verification email sent",
+                    "email", email.trim()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", ex.getMessage()));
+        } catch (DataIntegrityViolationException ex) {
+            String conflict = UniqueViolation.conflictMessage(ex).orElseThrow(() -> ex);
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", conflict));
+        }
+    }
+
+    /**
+     * Checks the shape of a registration's username and email, in the order the endpoint has always
+     * refused them: both present, username pattern, the reserved anonymous name, email syntax, ASCII email.
+     *
+     * @param username the supplied username, possibly null
+     * @param email    the supplied email, possibly null
+     * @return the 400 or 409 to return, or null when the shape is acceptable
+     */
+    private static ResponseEntity<Map<String, Object>> registrationInputRefusal(String username, String email) {
         if (username == null || username.isBlank() || email == null || email.isBlank()) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Username and email are required"));
@@ -286,7 +323,17 @@ public class AuthController {
         if (!EmailIdentifier.isAscii(email.trim())) {
             return ResponseEntity.badRequest().body(Map.of("error", NON_ASCII_EMAIL));
         }
+        return null;
+    }
 
+    /**
+     * Checks a registration's CAPTCHA and then its terms acceptance, in that order (the CAPTCHA
+     * verification call is made before the terms are looked at).
+     *
+     * @param body the registration request body
+     * @return the 400 to return, or null when both pass
+     */
+    private ResponseEntity<Map<String, Object>> registrationConsentRefusal(Map<String, String> body) {
         String turnstileToken = body.get("turnstileToken");
         if (!turnstileService.verify(turnstileToken)) {
             return ResponseEntity.badRequest()
@@ -298,24 +345,7 @@ public class AuthController {
                     .body(Map.of("error",
                             "You must accept the Terms & Conditions and Privacy Policy to register."));
         }
-
-        // Opt-in is consent: an absent or unrecognised value is NOT consent (plan §1 #15).
-        boolean marketingEmailOptIn = "true".equalsIgnoreCase(body.get("marketingEmailOptIn"));
-
-        try {
-            registrationService.register(username, email.trim(), marketingEmailOptIn, body.get("inviteToken"));
-            LOG.info("Registration: user='{}' email='{}'",
-                    LogSanitizer.sanitize(username), LogSanitizer.sanitize(email.trim()));
-            return ResponseEntity.ok(Map.of(
-                    "message", "Verification email sent",
-                    "email", email.trim()));
-        } catch (IllegalArgumentException ex) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", ex.getMessage()));
-        } catch (DataIntegrityViolationException ex) {
-            String conflict = UniqueViolation.conflictMessage(ex).orElseThrow(() -> ex);
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", conflict));
-        }
+        return null;
     }
 
     /**

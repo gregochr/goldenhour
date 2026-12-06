@@ -3,20 +3,13 @@ package com.gregochr.goldenhour.service.aurora;
 import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
-import com.gregochr.goldenhour.entity.EvaluationModel;
-import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.RunType;
-import com.gregochr.goldenhour.model.AuroraForecastScore;
 import com.gregochr.goldenhour.model.KpForecast;
 import com.gregochr.goldenhour.model.KpReading;
 import com.gregochr.goldenhour.model.SpaceWeatherData;
 import com.gregochr.goldenhour.model.TonightWindow;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.ModelSelectionService;
-import com.gregochr.goldenhour.service.batch.BatchTriggerSource;
-import com.gregochr.goldenhour.service.evaluation.EvaluationResult;
 import com.gregochr.goldenhour.service.evaluation.EvaluationService;
-import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +20,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -84,14 +76,13 @@ public class AuroraOrchestrator {
     static final Duration READING_EXPECTED_WITHIN = Duration.ofHours(1);
 
     private final NoaaSwpcClient noaaClient;
-    private final WeatherTriageService weatherTriage;
     private final AuroraStateCache stateCache;
-    private final LocationRepository locationRepository;
     private final AuroraProperties properties;
-    private final EvaluationService evaluationService;
-    private final ModelSelectionService modelSelectionService;
     private final AuroraAlertSnapshotStore snapshotStore;
     private final Clock clock;
+
+    /** What a NOTIFY does once the state machine has decided it: Bortle filter, triage, Claude, 1★. */
+    private final AuroraNotifyScorer notifyScorer;
 
     /** Set by the first {@link #restoreOnce}, so the snapshot is read once per JVM. */
     private final AtomicBoolean restored = new AtomicBoolean(false);
@@ -134,14 +125,12 @@ public class AuroraOrchestrator {
             AuroraAlertSnapshotStore snapshotStore,
             Clock clock) {
         this.noaaClient = noaaClient;
-        this.weatherTriage = weatherTriage;
         this.stateCache = stateCache;
-        this.locationRepository = locationRepository;
         this.properties = properties;
-        this.evaluationService = evaluationService;
-        this.modelSelectionService = modelSelectionService;
         this.snapshotStore = snapshotStore;
         this.clock = clock;
+        this.notifyScorer = new AuroraNotifyScorer(stateCache, locationRepository, weatherTriage,
+                evaluationService, modelSelectionService, properties, clock);
     }
 
     /**
@@ -174,14 +163,7 @@ public class AuroraOrchestrator {
     AuroraPollOutcome runForecastLookahead(TonightWindow tonight, ZonedDateTime now) {
         AuroraPollOutcome deferred = pendingHold;
         if (deferred != null) {
-            pendingHold = null;
-            AuroraStateCache.Evaluation eval = stateCache.evaluate(deferred.level());
-            LOG.info("Night ended with an alert held for its reading: level={} action={}",
-                    deferred.level(), eval.action());
-            if (eval.action() == AuroraStateCache.Action.CLEAR) {
-                snapshotStore.clear();
-            }
-            return new AuroraPollOutcome(false, deferred.level(), eval.action(), deferred.trigger());
+            return clearDeferredHold(deferred);
         }
 
         List<KpForecast> forecast;
@@ -215,31 +197,69 @@ public class AuroraOrchestrator {
         AuroraStateCache.Evaluation eval = stateCache.evaluate(level);
         LOG.info("Forecast lookahead: maxKp={} level={} action={}", restOfTonight, level,
                 eval.action());
+        actOnForecastEvaluation(level, eval, snapshot, tonight, restOfTonight);
+        return new AuroraPollOutcome(false, level, eval.action(), TriggerType.FORECAST_LOOKAHEAD);
+    }
+
+    /**
+     * What a daylight poll does with its one evaluation: a NOTIFY scores, a SUPPRESS confirms the
+     * standing alert, and every other action leaves the stores alone.
+     *
+     * @param snapshot the snapshot fetched before the evaluation, or {@code null} if none was
+     */
+    private void actOnForecastEvaluation(AlertLevel level, AuroraStateCache.Evaluation eval,
+            SpaceWeatherData snapshot, TonightWindow tonight, double restOfTonight) {
         if (eval.action() == AuroraStateCache.Action.NOTIFY) {
-            if (snapshot == null) {
-                // Only a write outside the polling cycle (the admin reset or simulate endpoints)
-                // can move the state between the check and the evaluation.
-                try {
-                    snapshot = noaaClient.fetchAll();
-                } catch (Exception e) {
-                    // The state has moved; with nothing to score it stays ACTIVE and unscored until
-                    // it escalates or clears, as every daylight NOTIFY whose fetch failed used to.
-                    LOG.warn("NOAA fetch failed after a forecast NOTIFY — alert left unscored: {}",
-                            e.getMessage());
-                    saveStandingAlert(night(tonight));
-                    return new AuroraPollOutcome(false, level, eval.action(),
-                            TriggerType.FORECAST_LOOKAHEAD);
-                }
-            }
-            try {
-                scoreAndCache(level, snapshot, TriggerType.FORECAST_LOOKAHEAD, tonight, restOfTonight);
-            } finally {
-                saveStandingAlert(night(tonight));
-            }
+            scoreForecastNotify(level, snapshot, tonight, restOfTonight);
         } else if (eval.action() == AuroraStateCache.Action.SUPPRESS) {
             snapshotStore.confirm(night(tonight), stateCache::realAlertView);
         }
-        return new AuroraPollOutcome(false, level, eval.action(), TriggerType.FORECAST_LOOKAHEAD);
+    }
+
+    /**
+     * The first daylight poll after a night that ended with an alert held for a reading: makes the
+     * CLEAR the night deferred, as this poll's one evaluation, and reads nothing.
+     */
+    private AuroraPollOutcome clearDeferredHold(AuroraPollOutcome deferred) {
+        pendingHold = null;
+        AuroraStateCache.Evaluation eval = stateCache.evaluate(deferred.level());
+        LOG.info("Night ended with an alert held for its reading: level={} action={}",
+                deferred.level(), eval.action());
+        if (eval.action() == AuroraStateCache.Action.CLEAR) {
+            snapshotStore.clear();
+        }
+        return new AuroraPollOutcome(false, deferred.level(), eval.action(), deferred.trigger());
+    }
+
+    /**
+     * A daylight NOTIFY: scores with the snapshot fetched before the evaluation, or fetches it now
+     * when there was none, then saves the standing alert whatever the scoring did.
+     *
+     * @param snapshot the snapshot fetched before the evaluation, or {@code null} if none was
+     */
+    private void scoreForecastNotify(AlertLevel level, SpaceWeatherData snapshot,
+            TonightWindow tonight, double restOfTonight) {
+        SpaceWeatherData data = snapshot;
+        if (data == null) {
+            // Only a write outside the polling cycle (the admin reset or simulate endpoints)
+            // can move the state between the check and the evaluation.
+            try {
+                data = noaaClient.fetchAll();
+            } catch (Exception e) {
+                // The state has moved; with nothing to score it stays ACTIVE and unscored until
+                // it escalates or clears, as every daylight NOTIFY whose fetch failed used to.
+                LOG.warn("NOAA fetch failed after a forecast NOTIFY — alert left unscored: {}",
+                        e.getMessage());
+                saveStandingAlert(night(tonight));
+                return;
+            }
+        }
+        try {
+            notifyScorer.scoreAndCache(level, data, TriggerType.FORECAST_LOOKAHEAD, tonight,
+                    restOfTonight);
+        } finally {
+            saveStandingAlert(night(tonight));
+        }
     }
 
     /**
@@ -309,7 +329,7 @@ public class AuroraOrchestrator {
 
         if (eval.action() == AuroraStateCache.Action.NOTIFY) {
             try {
-                scoreAndCache(level, snapshot, trigger, forecastReachesIt ? tonight : null,
+                notifyScorer.scoreAndCache(level, snapshot, trigger, forecastReachesIt ? tonight : null,
                         forecastReachesIt ? restOfTonight : kpNow);
             } finally {
                 saveStandingAlert(night(tonight));
@@ -542,94 +562,6 @@ public class AuroraOrchestrator {
         return ovationAlert && byKp.severity() < AlertLevel.MODERATE.severity()
                 ? AlertLevel.MODERATE
                 : byKp;
-    }
-
-    /**
-     * Scores viable locations via Claude and caches results (including auto-1★ for
-     * weather-rejected locations).
-     *
-     * @param triggerKp the Kp value that drove the NOTIFY: the rest-of-tonight maximum for a forecast
-     *                  alert, the Kp for now for a real-time one
-     */
-    private void scoreAndCache(AlertLevel level, SpaceWeatherData spaceWeather,
-            TriggerType triggerType, TonightWindow tonightWindow, double triggerKp) {
-        stateCache.updateTrigger(triggerType, triggerKp);
-        int threshold = (level == AlertLevel.STRONG)
-                ? properties.getBortleThreshold().getStrong()
-                : properties.getBortleThreshold().getModerate();
-
-        List<LocationEntity> candidates = locationRepository
-                .findByBortleClassLessThanEqualAndEnabledTrue(threshold);
-
-        if (candidates.isEmpty()) {
-            LOG.info("Aurora NOTIFY ({}): no Bortle-eligible locations (threshold={})",
-                    level, threshold);
-            stateCache.updateScores(List.of());
-            return;
-        }
-
-        LOG.info("Aurora NOTIFY ({}): {} candidate location(s) (Bortle ≤ {})",
-                level, candidates.size(), threshold);
-
-        WeatherTriageService.TriageResult triage = weatherTriage.triage(candidates);
-        stateCache.updateLocationCounts(candidates.size(), triage.viable().size());
-
-        // Auto-assign 1★ to overcast-rejected locations. Unsampled places (cloud forecast fetch
-        // failed) are deliberately NOT scored: a 1★ would read as a measurement, and nothing was
-        // measured. They are absent from the cached scores, i.e. "not assessed".
-        if (!triage.unsampled().isEmpty()) {
-            LOG.warn("Aurora scoring: {} of {} location(s) not assessed — cloud forecast unavailable",
-                    triage.unsampled().size(), candidates.size());
-        }
-        List<AuroraForecastScore> allScores = new ArrayList<>();
-        for (LocationEntity rejected : triage.rejected()) {
-            int cloud = triage.cloudByLocation().getOrDefault(rejected, 100);
-            allScores.add(new AuroraForecastScore(rejected, 1, level, cloud,
-                    "★☆☆☆☆ Completely overcast — aurora obscured by cloud",
-                    "✗ Cloud cover: Overcast every hour of the aurora window\n"
-                            + "– Geomagnetic activity: " + level.description()));
-        }
-
-        // Claude call for viable locations — routed through EvaluationService for
-        // unified observability (api_call_log + job_run rows). Closes the Pass 1 §6
-        // aurora-real-time observability gap.
-        if (!triage.viable().isEmpty()) {
-            EvaluationModel model =
-                    modelSelectionService.getActiveModel(RunType.AURORA_EVALUATION);
-            // A pinned zone rather than the JVM default. ⚠️ Nothing *interprets* this date. On this
-            // class's path the call below is evaluateNow, and evaluateNowAurora builds its message
-            // from alertLevel/viableLocations/cloudByLocation/spaceWeather/triggerType/
-            // tonightWindow — never task.date(). The date's only readers anywhere are two strings:
-            // taskKey() ("au/LEVEL/date"), which AuroraResultHandler puts in log lines, and — on
-            // the batch twin's path only — CustomIdFactory.forAurora, whose parsed date the result
-            // processor discards. So it is a label, in both senses, and a night selector nowhere.
-            // The night this task is about is `tonightWindow`, passed below as real instants. Do
-            // not start deriving "which night" from the date — an aurora night runs dusk-to-dawn
-            // across midnight, so no calendar date names it correctly in the small hours. See
-            // docs/engineering/aurora-night-selection.md.
-            EvaluationTask.Aurora task = new EvaluationTask.Aurora(
-                    level, ForecastHorizon.today(clock), model,
-                    triage.viable(), triage.cloudByLocation(),
-                    spaceWeather, triggerType, tonightWindow);
-            EvaluationResult result =
-                    evaluationService.evaluateNow(task, BatchTriggerSource.SCHEDULED);
-            if (result instanceof EvaluationResult.Scored scored
-                    && scored.payload() instanceof List<?> rawScores) {
-                @SuppressWarnings("unchecked")
-                List<AuroraForecastScore> claudeScores =
-                        (List<AuroraForecastScore>) rawScores;
-                allScores.addAll(claudeScores);
-            } else if (result instanceof EvaluationResult.Errored err) {
-                LOG.warn("Aurora {} scoring failed: {}: {}",
-                        triggerType, err.errorType(), err.message());
-            }
-        }
-
-        stateCache.updateScores(allScores);
-
-        int highestStars = allScores.stream().mapToInt(AuroraForecastScore::stars).max().orElse(0);
-        LOG.info("Aurora scoring complete: {} location(s) scored, highest={}★",
-                allScores.size(), highestStars);
     }
 
     /**

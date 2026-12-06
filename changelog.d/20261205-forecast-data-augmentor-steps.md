@@ -1,0 +1,3 @@
+### Refactor — ForecastDataAugmentor's long methods become named steps
+
+The storm surge enrichment is now a short chain of named steps in a package-private `TideAugmentation` (with the tide snapshot and context derivation), and the inversion score decision, the mist steps and the cloud fetches live in package-private `InversionAugmentation`, `MistAugmentation` and `CloudAugmentation` classes the augmentor constructs; `ForecastDataAugmentor` keeps every public signature and constructor and delegates. Behaviour is unchanged; the code-metrics budget falls by 3 (287 to 284 on main as of this change).

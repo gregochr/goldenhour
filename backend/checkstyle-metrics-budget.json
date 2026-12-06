@@ -26,9 +26,7 @@
   },
   "com/gregochr/goldenhour/controller/AuthController.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/controller/ForecastController.java": {
     "ClassFanOutComplexity": 1
@@ -182,10 +180,7 @@
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ForecastDataAugmentor.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
+    "ClassFanOutComplexity": 1
   },
   "com/gregochr/goldenhour/service/ForecastService.java": {
     "ClassFanOutComplexity": 1,
@@ -439,10 +434,7 @@
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/aurora/AuroraOrchestrator.java": {
-    "ClassFanOutComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/aurora/AuroraStateCache.java": {
     "FileLength": 1,
