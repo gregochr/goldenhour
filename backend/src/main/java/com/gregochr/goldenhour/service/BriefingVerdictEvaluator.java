@@ -9,9 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Stateless evaluator for briefing slot verdicts, region rollups, and flag generation.
@@ -315,6 +313,14 @@ public class BriefingVerdictEvaluator {
      */
     public List<String> buildFlags(WeatherMetrics weather, TideContext tide, boolean mistProne) {
         List<String> flags = new ArrayList<>();
+        addSurfaceFlags(flags, weather);
+        addSkyFlags(flags, weather, mistProne);
+        addTideFlags(flags, tide);
+        return flags;
+    }
+
+    /** Adds the low cloud, rain and visibility flags, in that order. */
+    static void addSurfaceFlags(List<String> flags, WeatherMetrics weather) {
         if (weather.lowCloud() > CLOUD_STANDDOWN) {
             flags.add("Sun blocked");
         } else if (weather.lowCloud() > CLOUD_MARGINAL) {
@@ -330,6 +336,10 @@ public class BriefingVerdictEvaluator {
         } else if (weather.visibility() < VISIBILITY_MARGINAL) {
             flags.add("Reduced visibility");
         }
+    }
+
+    /** Adds the humidity, mid-cloud, building-trend and clear-sky flags, in that order. */
+    static void addSkyFlags(List<String> flags, WeatherMetrics weather, boolean mistProne) {
         if (weather.humidity() > HUMIDITY_MARGINAL) {
             flags.add(mistProne ? MIST_LIKELY_FLAG : MIST_RISK_FLAG);
         }
@@ -344,6 +354,10 @@ public class BriefingVerdictEvaluator {
         if (isClearSky(weather)) {
             flags.add("Clear all layers");
         }
+    }
+
+    /** Adds the combined tide label, then the not-aligned and aligned flags, in that order. */
+    static void addTideFlags(List<String> flags, TideContext tide) {
         String combinedLabel = combinedTideLabel(tide);
         if (combinedLabel != null) {
             flags.add(combinedLabel);
@@ -354,7 +368,6 @@ public class BriefingVerdictEvaluator {
         if (tide.tideAligned()) {
             flags.add("Tide aligned");
         }
-        return flags;
     }
 
     /**
@@ -428,27 +441,7 @@ public class BriefingVerdictEvaluator {
      * @return list of count-based tide summaries (e.g. "king tide at 3, spring tide at 13 coastal spots")
      */
     public List<String> buildTideHighlights(List<BriefingSlot> slots) {
-        Map<String, Integer> countsByLabel = new LinkedHashMap<>();
-        for (BriefingSlot slot : slots) {
-            TideContext ctx = new TideContext(
-                    slot.tide().tideState(), Boolean.TRUE.equals(slot.tide().tideAligned()),
-                    slot.tide().heightAboveP95(), slot.tide().heightAboveSpringThreshold(),
-                    slot.tide().lunarTideType(), false);
-            String label = combinedTideLabel(ctx);
-            if (label != null) {
-                countsByLabel.merge(label, 1, Integer::sum);
-            }
-        }
-        if (countsByLabel.isEmpty()) {
-            return List.of();
-        }
-        List<String> highlights = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry : countsByLabel.entrySet()) {
-            int count = entry.getValue();
-            highlights.add(entry.getKey() + " at " + count + " coastal spot"
-                    + (count != 1 ? "s" : ""));
-        }
-        return highlights;
+        return BriefingVerdictText.buildTideHighlights(slots);
     }
 
     /**
@@ -461,29 +454,7 @@ public class BriefingVerdictEvaluator {
      * @return combined label, or null if nothing notable
      */
     static String combinedTideLabel(TideContext tide) {
-        // Lunar dimension
-        String lunarLabel = null;
-        if (tide.lunarTideType() == LunarTideType.KING_TIDE) {
-            lunarLabel = "King Tide";
-        } else if (tide.lunarTideType() == LunarTideType.SPRING_TIDE) {
-            lunarLabel = "Spring Tide";
-        }
-
-        // Statistical dimension (renamed from "King"/"Spring" to avoid confusion)
-        String statLabel = null;
-        if (tide.heightAboveP95()) {
-            statLabel = "Extra Extra High";
-        } else if (tide.heightAboveSpringThreshold()) {
-            statLabel = "Extra High";
-        }
-
-        if (lunarLabel != null && statLabel != null) {
-            return lunarLabel + ", " + statLabel;
-        }
-        if (lunarLabel != null) {
-            return lunarLabel;
-        }
-        return statLabel;
+        return BriefingVerdictText.combinedTideLabel(tide);
     }
 
     /**
@@ -496,31 +467,6 @@ public class BriefingVerdictEvaluator {
      */
     public String buildRegionSummary(Verdict verdict, List<BriefingSlot> slots,
             List<String> tideHighlights) {
-        long goCount = slots.stream().filter(s -> s.verdict() == Verdict.GO).count();
-        int total = slots.size();
-
-        String conditionText;
-        if (verdict == Verdict.GO) {
-            conditionText = "Go at " + goCount + " of " + total + " location"
-                    + (total != 1 ? "s" : "");
-        } else if (verdict == Verdict.STANDDOWN) {
-            long standdownCount = slots.stream()
-                    .filter(s -> s.verdict() == Verdict.STANDDOWN).count();
-            if (standdownCount == total) {
-                conditionText = "Heavy cloud and rain across all " + total + " location"
-                        + (total != 1 ? "s" : "");
-            } else {
-                conditionText = "Poor conditions at " + standdownCount + " of " + total
-                        + " location" + (total != 1 ? "s" : "");
-            }
-        } else {
-            conditionText = "Mixed conditions across " + total + " location"
-                    + (total != 1 ? "s" : "");
-        }
-
-        if (!tideHighlights.isEmpty()) {
-            return conditionText + ", " + String.join(", ", tideHighlights).toLowerCase();
-        }
-        return conditionText;
+        return BriefingVerdictText.buildRegionSummary(verdict, slots, tideHighlights);
     }
 }
