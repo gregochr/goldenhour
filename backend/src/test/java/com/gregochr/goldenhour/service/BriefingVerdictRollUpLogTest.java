@@ -18,7 +18,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Pins the roll-up verdict's debug line, which is only built when DEBUG is enabled. */
+/**
+ * Pins {@code rollUpVerdict}'s DEBUG line, which keeps the evaluator over the per-class JaCoCo floor now that
+ * the text builders have moved out.
+ */
 class BriefingVerdictRollUpLogTest {
 
     private final BriefingVerdictEvaluator evaluator = new BriefingVerdictEvaluator();

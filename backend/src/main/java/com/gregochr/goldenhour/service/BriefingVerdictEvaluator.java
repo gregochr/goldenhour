@@ -434,11 +434,12 @@ public class BriefingVerdictEvaluator {
     /**
      * Extracts tide highlights from slots, grouped by classification with counts.
      *
-     * <p>Returns summary strings like "king tide at 3 coastal spots" or
-     * "spring tide at 1 coastal spot" instead of listing individual location names.
+     * <p>Returns summary strings like "King Tide at 3 coastal spots" or
+     * "Spring Tide at 1 coastal spot" instead of listing individual location names.
      *
      * @param slots the location slots
-     * @return list of count-based tide summaries (e.g. "king tide at 3, spring tide at 13 coastal spots")
+     * @return list of count-based tide summaries (e.g. "King Tide at 3 coastal spots",
+     *         "Spring Tide at 13 coastal spots")
      */
     public List<String> buildTideHighlights(List<BriefingSlot> slots) {
         return BriefingVerdictText.buildTideHighlights(slots);
