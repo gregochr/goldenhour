@@ -19,11 +19,6 @@
   "com/gregochr/goldenhour/controller/AdminRunsController.java": {
     "ClassFanOutComplexity": 1
   },
-  "com/gregochr/goldenhour/controller/AuroraController.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/controller/AuthController.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1
@@ -55,11 +50,6 @@
   },
   "com/gregochr/goldenhour/model/BriefingSlot.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/model/CloudVerificationBucket.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/model/DrivePoint.java": {
     "CyclomaticComplexity": 1,
@@ -100,11 +90,6 @@
   "com/gregochr/goldenhour/service/BluebellConditionService.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/BluebellHotTopicStrategy.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/BriefingAuroraSummaryBuilder.java": {
     "CyclomaticComplexity": 1,
     "FileLength": 1,
@@ -117,11 +102,6 @@
   },
   "com/gregochr/goldenhour/service/BriefingHeadlineGenerator.java": {
     "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/BriefingRegionEvaluationRollup.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/BriefingService.java": {
