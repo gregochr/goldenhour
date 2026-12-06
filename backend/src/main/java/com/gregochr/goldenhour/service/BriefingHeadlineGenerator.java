@@ -51,13 +51,31 @@ public class BriefingHeadlineGenerator {
         LocalDate today = LocalDate.now(clock.withZone(LONDON));
         LocalDateTime now = LocalDateTime.now(clock);
 
-        record EventOpp(LocalDate date, TargetType event,
-                List<BriefingRegion> allRegions, List<BriefingRegion> goRegions) { }
+        List<EventOpp> goOpps = collectGoOpportunities(days, today, now);
+        if (goOpps.isEmpty()) {
+            return findMarginalHeadline(days, today, now);
+        }
+        return formatGoHeadline(pickBestOpportunity(goOpps, today), today);
+    }
 
+    /** One event on one day that has at least one GO region. */
+    private record EventOpp(LocalDate date, TargetType event,
+            List<BriefingRegion> allRegions, List<BriefingRegion> goRegions) { }
+
+    /**
+     * Collects every not-yet-past event that has at least one GO region, in day then event order.
+     *
+     * @param days  the briefing days
+     * @param today today's date
+     * @param now   the current time
+     * @return the GO opportunities, possibly empty
+     */
+    private List<EventOpp> collectGoOpportunities(List<BriefingDay> days, LocalDate today,
+            LocalDateTime now) {
         List<EventOpp> goOpps = new ArrayList<>();
         for (BriefingDay day : days) {
             for (BriefingEventSummary es : day.eventSummaries()) {
-                if (day.date().equals(today) && isEventPast(es, now)) {
+                if (isSkippedPastToday(day, es, today, now)) {
                     continue;
                 }
                 List<BriefingRegion> allRegions = es.regions();
@@ -69,20 +87,48 @@ public class BriefingHeadlineGenerator {
                 }
             }
         }
+        return goOpps;
+    }
 
-        if (goOpps.isEmpty()) {
-            return findMarginalHeadline(days, today, now);
-        }
+    /**
+     * Returns true when the day is today and the event has already passed.
+     *
+     * @param day   the briefing day
+     * @param es    the event summary on that day
+     * @param today today's date
+     * @param now   the current time
+     * @return true if the event should be skipped
+     */
+    private boolean isSkippedPastToday(BriefingDay day, BriefingEventSummary es, LocalDate today,
+            LocalDateTime now) {
+        return day.date().equals(today) && isEventPast(es, now);
+    }
 
-        // Today beats tomorrow; within same day, more GO regions wins
+    /**
+     * Picks the best opportunity: today beats tomorrow; within the same day, more GO regions wins.
+     *
+     * @param goOpps the non-empty list of opportunities (sorted in place)
+     * @param today  today's date
+     * @return the best opportunity
+     */
+    private EventOpp pickBestOpportunity(List<EventOpp> goOpps, LocalDate today) {
         goOpps.sort(Comparator
                 .comparingInt((EventOpp o) -> o.date().equals(today) ? 0 : 1)
                 .thenComparingInt(o -> -o.goRegions().size()));
+        return goOpps.get(0);
+    }
 
-        EventOpp best = goOpps.get(0);
+    /**
+     * Formats the headline for the chosen GO opportunity.
+     *
+     * @param best  the best opportunity
+     * @param today today's date
+     * @return the headline, worded by how many regions are GO
+     */
+    private String formatGoHeadline(EventOpp best, LocalDate today) {
         String dayLabel = best.date().equals(today) ? "Today" : "Tomorrow";
         String emoji = best.event() == TargetType.SUNRISE ? "\uD83C\uDF05" : "\uD83C\uDF07";
-        String eventLabel = best.event() == TargetType.SUNRISE ? "sunrise" : "sunset";
+        String eventLabel = eventLabel(best.event());
         int goCount = best.goRegions().size();
         String topRegion = best.goRegions().get(0).regionName();
         String breakdown = buildVerdictBreakdown(best.allRegions(), goCount);
@@ -102,6 +148,16 @@ public class BriefingHeadlineGenerator {
         }
         return emoji + " " + dayLabel + " " + eventLabel + " GO in " + topRegion
                 + buildNonGoSuffix(best.allRegions());
+    }
+
+    /**
+     * Returns the lower-case word for an event type.
+     *
+     * @param event the target type
+     * @return "sunrise" for sunrise, otherwise "sunset"
+     */
+    private static String eventLabel(TargetType event) {
+        return event == TargetType.SUNRISE ? "sunrise" : "sunset";
     }
 
     /**
@@ -133,14 +189,13 @@ public class BriefingHeadlineGenerator {
             LocalDateTime now) {
         for (BriefingDay day : days) {
             for (BriefingEventSummary es : day.eventSummaries()) {
-                if (day.date().equals(today) && isEventPast(es, now)) {
+                if (isSkippedPastToday(day, es, today, now)) {
                     continue;
                 }
                 for (BriefingRegion region : es.regions()) {
                     if (region.verdict() == Verdict.MARGINAL) {
                         String dayLabel = day.date().equals(today) ? "today" : "tomorrow";
-                        String eventLabel = es.targetType() == TargetType.SUNRISE
-                                ? "sunrise" : "sunset";
+                        String eventLabel = eventLabel(es.targetType());
                         return "Marginal only \u2014 best: " + dayLabel + " "
                                 + eventLabel + " in " + region.regionName();
                     }
