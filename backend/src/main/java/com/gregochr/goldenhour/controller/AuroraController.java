@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -122,8 +123,7 @@ public class AuroraController {
      * The state machine and the night, read once and in this order, before any NOAA call. The
      * simulation is the first read and its presence is the one answer to "is this simulated". The
      * night comes from one call, so its date and end come from one read of the clock and name the
-     * same night. Null only from a stubbed service; relayed as-is, never replaced with a calendar
-     * date.
+     * same night. Null only from a stubbed service.
      */
     private StateSnapshot readState() {
         AuroraStateCache.SimulatedNoaaData simData = stateCache.getSimulatedData();
@@ -136,8 +136,16 @@ public class AuroraController {
         Double lastTriggerKp = stateCache.getLastTriggerKp();
         Instant activeSince = stateCache.getActiveSince();
         CurrentNight night = forecastRunService.currentNight();
+        // Relayed as-is, never replaced with a calendar date — and checked once, since a second
+        // check of the same value is one SpotBugs rejects as redundant.
+        LocalDate nightDate = null;
+        Instant nightEndsAt = null;
+        if (night != null) {
+            nightDate = night.date();
+            nightEndsAt = night.endsAt();
+        }
         return new StateSnapshot(simData, cachedLevel, active, eligibleLocations, darkSkyLocationCount,
-                clearLocationCount, lastTrigger, lastTriggerKp, activeSince, night);
+                clearLocationCount, lastTrigger, lastTriggerKp, activeSince, nightDate, nightEndsAt);
     }
 
     /** The simulated NOAA values: no live API call needed, stamped with the current instant. */
@@ -198,7 +206,6 @@ public class AuroraController {
     private static AuroraStatusResponse buildResponse(StateSnapshot state, NoaaSignal signal,
             String gScale) {
         AlertLevel level = state.level() == null ? AlertLevel.QUIET : state.level();
-        CurrentNight night = state.night();
         return new AuroraStatusResponse(
                 level,
                 level.hexColour(),
@@ -216,15 +223,15 @@ public class AuroraController {
                 state.simData() != null,
                 state.activeSince(),
                 gScale,
-                night == null ? null : night.date(),
-                night == null ? null : night.endsAt());
+                state.nightDate(),
+                state.nightEndsAt());
     }
 
     /** Every state-machine field the status answers from, read up front (see {@link #readState}). */
     private record StateSnapshot(AuroraStateCache.SimulatedNoaaData simData, AlertLevel level,
             boolean active, int eligibleLocations, int darkSkyLocationCount,
             Integer clearLocationCount, TriggerType lastTrigger, Double lastTriggerKp,
-            Instant activeSince, CurrentNight night) {
+            Instant activeSince, LocalDate nightDate, Instant nightEndsAt) {
     }
 
     /** The NOAA values on the status: simulated, or live and best-effort (any may be null). */
