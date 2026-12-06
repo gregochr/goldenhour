@@ -180,10 +180,7 @@
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ForecastDataAugmentor.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
+    "ClassFanOutComplexity": 1
   },
   "com/gregochr/goldenhour/service/ForecastService.java": {
     "ClassFanOutComplexity": 1,
