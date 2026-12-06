@@ -90,11 +90,6 @@
   "com/gregochr/goldenhour/service/BluebellConditionService.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/BriefingAuroraSummaryBuilder.java": {
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/BriefingEvaluationService.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1,
