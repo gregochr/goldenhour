@@ -159,10 +159,6 @@
   "com/gregochr/goldenhour/service/CycleLocationOutcomeResolver.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/DriveRoutabilityGuard.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 2
-  },
   "com/gregochr/goldenhour/service/DriveTimeRefreshJob.java": {
     "CyclomaticComplexity": 1,
     "MethodLength": 1
