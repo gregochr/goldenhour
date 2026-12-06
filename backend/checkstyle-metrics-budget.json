@@ -217,11 +217,6 @@
   "com/gregochr/goldenhour/service/PlanWindowProjector.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/ReachVerdictService.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/RegionDriveDurationService.java": {
     "NPathComplexity": 1
   },
