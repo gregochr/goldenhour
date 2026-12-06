@@ -72,7 +72,7 @@ describe('LocationSheetRow — the row itself', () => {
 
   it('flips the row through onToggle with its own key, and wires the toggle to its body', () => {
     const { onToggle } = setup();
-    const toggle = screen.getByTestId('location-sheet-row-toggle');
+    const toggle = screen.getByRole('button', { expanded: false });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).toHaveAttribute('aria-controls', 'location-sheet-body-2026-08-14:SUNSET');
     fireEvent.click(toggle);
@@ -84,7 +84,7 @@ describe('LocationSheetRow — the row itself', () => {
   it('hides a closed body by attribute and shows an open one', () => {
     const { rerender } = setup();
     expect(screen.getByTestId('location-sheet-body')).toHaveAttribute('hidden');
-    expect(screen.getByTestId('location-sheet-row-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { expanded: false })).toBeInTheDocument();
     rerender(
       <LocationSheetRow
         row={baseRow()}
@@ -103,27 +103,27 @@ describe('LocationSheetRow — the row itself', () => {
       />,
     );
     expect(screen.getByTestId('location-sheet-body')).not.toHaveAttribute('hidden');
-    expect(screen.getByTestId('location-sheet-row-toggle')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { expanded: true })).toBeInTheDocument();
   });
 
   it('names the weekday and day of the month for a screen reader, and shows the event word and time', () => {
     setup();
-    const toggle = screen.getByTestId('location-sheet-row-toggle');
+    const toggle = screen.getByRole('button', { expanded: false });
     expect(within(toggle).getByText('Fri 14', { selector: '.sr-only' })).toBeInTheDocument();
-    expect(toggle.querySelector('.wf-loc-w')).toHaveTextContent('Sunset');
-    expect(toggle.querySelector('.wf-loc-t')).toHaveTextContent('20:37');
+    expect(within(toggle).getByText('Sunset')).toBeInTheDocument();
+    expect(within(toggle).getByText('20:37')).toBeInTheDocument();
   });
 
   it('draws no time when the row has none', () => {
     setup({ time: null });
-    expect(screen.getByTestId('location-sheet-row-toggle').querySelector('.wf-loc-t')).toBeNull();
+    expect(within(screen.getByRole('button', { expanded: false })).queryByText(/^\d\d:\d\d$/)).toBeNull();
   });
 
   it('draws the Met Office warnings of the row on their own line, outside the toggle', () => {
     setup({}, { warnings: [warning()] });
     const chips = screen.getByTestId('location-sheet-warnings');
     expect(chips).toBeInTheDocument();
-    expect(screen.getByTestId('location-sheet-row-toggle')).not.toContainElement(chips);
+    expect(screen.getByRole('button', { expanded: false })).not.toContainElement(chips);
   });
 });
 
@@ -131,8 +131,8 @@ describe('LocationSheetRow — the rating slot', () => {
   it('shows the star badge of a rated row, with the digits spoken for a screen reader', () => {
     setup({ rating: 4 });
     const badge = screen.getByTestId('location-sheet-rating');
-    expect(badge.querySelector('[aria-hidden="true"]')).toHaveTextContent('4★');
-    expect(badge.querySelector('.sr-only')).toHaveTextContent('4 stars');
+    expect(within(badge).getByText('4★')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(badge).getByText('4 stars')).toHaveClass('sr-only');
     expect(screen.queryByTestId('location-sheet-state')).toBeNull();
   });
 
@@ -167,7 +167,7 @@ describe('LocationSheetRow — the rating slot', () => {
     setup({ rating: 5 }, { bestKey: '2026-08-14:SUNSET' });
     const tag = screen.getByTestId('location-sheet-best');
     expect(tag).toHaveTextContent('◎ best here');
-    expect(tag.querySelector('[aria-hidden="true"]')).toHaveTextContent('◎');
+    expect(within(tag).getByText('◎')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('draws no best tag on a row that is not the best, or for a place outside the sub-regions', () => {
@@ -249,8 +249,9 @@ describe('LocationSheetRow — the body', () => {
     setup({ light: [{ label: 'blue', range: '03:52–04:38' }, { label: 'golden', range: '04:38–05:22' }] });
     const line = screen.getByTestId('location-sheet-light');
     expect(line).toHaveTextContent('blue 03:52–04:38 · golden 04:38–05:22');
-    expect([...line.querySelectorAll('span.whitespace-nowrap')].map((s) => s.textContent))
-      .toStrictEqual(['blue 03:52–04:38', 'golden 04:38–05:22']);
+    const ranges = within(line).getAllByText(/\d{2}:\d{2}–\d{2}:\d{2}$/);
+    expect(ranges.map((el) => el.textContent)).toStrictEqual(['blue 03:52–04:38', 'golden 04:38–05:22']);
+    ranges.forEach((el) => expect(el).toHaveClass('whitespace-nowrap'));
   });
 
   it('draws no light line when the row carries none', () => {

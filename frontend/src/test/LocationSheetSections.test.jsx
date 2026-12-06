@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import {
   HourlySection, SheetFooter, SheetHead, SheetNotes, outsideText,
 } from '../components/LocationSheetSections.jsx';
@@ -123,7 +123,7 @@ describe('SheetNotes', () => {
   it('draws the facts row of the place, one span per fact, in order', () => {
     draw({ sheet: sheet({ meta: [{ key: 'a', text: 'Landscape' }, { key: 'b', text: 'Bortle 4' }] }) });
     const row = screen.getByTestId('location-sheet-meta-row');
-    expect([...row.querySelectorAll('span')].map((s) => s.textContent)).toStrictEqual(['Landscape', 'Bortle 4']);
+    expect(within(row).getAllByText(/./).map((el) => el.textContent)).toStrictEqual(['Landscape', 'Bortle 4']);
   });
 
   it('draws no facts row when none was joined', () => {
@@ -281,7 +281,9 @@ describe('SheetFooter', () => {
     draw({ planFrom: { name: 'Northumberland', reason: 'unused' }, onClose, onPlanFrom });
     const button = screen.getByTestId('location-sheet-plan');
     expect(button).toHaveTextContent('◎ Plan from Northumberland ›');
-    expect([...button.querySelectorAll('[aria-hidden="true"]')].map((s) => s.textContent)).toStrictEqual(['◎ ', ' ›']);
+    expect(button.textContent).toBe('◎ Plan from Northumberland ›');
+    expect(within(button).getByText('◎')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(button).getByText('›')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(button);
     expect(order).toStrictEqual(['close', 'plan']);
     expect(onPlanFrom).toHaveBeenCalledWith();
@@ -303,7 +305,8 @@ describe('SheetFooter', () => {
     const { onShowOnMap } = draw();
     const button = screen.getByTestId('location-sheet-map');
     expect(button).toHaveTextContent('Show on map: Tomorrow Sunrise ›');
-    expect(button.querySelector('[aria-hidden="true"]').textContent).toBe(' ›');
+    expect(button.textContent).toBe('Show on map: Tomorrow Sunrise ›');
+    expect(within(button).getByText('›')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(button);
     expect(onShowOnMap).toHaveBeenCalledTimes(1);
     expect(onShowOnMap).toHaveBeenCalledWith('2026-08-15', 'SUNRISE', 'Bamburgh');
