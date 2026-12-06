@@ -177,6 +177,16 @@ describe('shownWarningLanes', () => {
       .toStrictEqual(['r', 'a', 'y']);
   });
 
+  it('leaves the array it was given unmutated and keeps the input order of equally severe warnings', () => {
+    const first = w('first', 'AMBER');
+    const second = w('second', 'AMBER');
+    const input = [yellow, first, red, second];
+    const shown = shownWarningLanes(input, '2026-12-06');
+    expect(input.map((l) => l.key)).toStrictEqual(['y', 'first', 'r', 'second']);
+    expect(shown.map((l) => l.key)).toStrictEqual(['r', 'first', 'second', 'y']);
+    expect(shown).not.toBe(input);
+  });
+
   it('returns an empty array for a day no warning covers', () => {
     expect(shownWarningLanes([yellow], '2026-12-09')).toStrictEqual([]);
   });

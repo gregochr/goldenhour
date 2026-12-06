@@ -1,18 +1,16 @@
 /**
- * The exact structure each part of {@code WindowGlanceLanes} draws (topic lane, warning lane, watched lane, source
- * line), through the public component. What breaks if these fail: a lane's classes, data attributes, grid placement,
- * spoken tail or tap arguments move, which the screen's CSS and screen-reader names depend on.
+ * What each part of {@code WindowGlanceLanes} (topic lane, warning lane, watched lane, source line) draws, asserted
+ * through roles, accessible names and the lanes' own test-ids. What breaks if these fail: a lane's name, its
+ * button-or-text choice, its grid placement, its dotted and faded edges or its tap arguments move, which the screen's
+ * CSS and screen-reader names depend on. Dates: 2026-12-06 is a Sunday.
  */
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import WindowGlanceLanes from '../components/WindowGlanceLanes.jsx';
+import { WatchedPlan } from '../components/WindowGlanceLanesParts.jsx';
 
 afterEach(cleanup);
-
-const BOOKMARK = '<svg class="wf-bookmark wf-wt-mark" viewBox="0 0 12 16" width="10" height="13" aria-hidden="true" '
-  + 'focusable="false" data-testid="bookmark-mark" data-form="filled"><path d="M1.5 .5h9v15l-4.5-3.7-4.5 3.7z" '
-  + 'fill="currentColor"></path></svg>';
 
 const PLAN = {
   event: 'sunset 15:40', best: { name: 'Bamburgh', rating: 4 }, tideOnLight: true, dow: 'Mon',
@@ -40,84 +38,156 @@ const watchedLane = (over = {}) => ({
   tappable: false, ...over,
 });
 
-const PLAN_HTML = 'sunset 15:40<span aria-hidden="true"> · </span><span class="sr-only">,</span> best Bamburgh 4'
-  + '<span aria-hidden="true">★</span> <span class="sr-only">stars</span><span aria-hidden="true"> · </span>'
-  + '<span class="sr-only">,</span> tide on the light<span aria-hidden="true"> ›</span>';
+const NAME_DESKTOP = 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, on Monday, '
+  + 'Sunday to Monday, began earlier, watching, opens the Map that evening';
+const NAME_PHONE = 'Aurora Kp 5 sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, on Monday, '
+  + 'Monday, continues from Sunday, watching, opens the Map that evening';
 
-describe('a topic lane', () => {
-  it('draws the desktop button, grid placement, swatch, mark, name, peak, detail, plan and spoken tail exactly', () => {
-    const { container } = render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
-    expect(container.innerHTML).toBe(
-      '<ul class="wf-lanes" data-testid="wf-glance-lanes"><li class="wf-lane-item" style="--ls: 2; --le: 4; --lr: 1;">'
-      + '<button type="button" class="wf-lane" style="--c: #abc;" data-topic="AURORA" data-span="multi" '
-      + 'data-starts-before="true" data-testid="wf-glance-lane" data-watched="true">'
-      + `<span class="wf-lane-sw" aria-hidden="true"></span>${BOOKMARK}<span class="wf-lane-name">Aurora</span>`
-      + '<span class="wf-lane-peak" aria-hidden="true">PEAK</span> <span class="wf-lane-val">Kp 5</span> '
-      + `<span class="wf-lane-val wf-wt-plan" data-testid="wf-watched-plan">Mon ${PLAN_HTML}</span>`
-      + '<span class="sr-only">, peak Monday, on Monday, Sunday to Monday, began earlier, watching, '
-      + 'opens the Map that evening</span></button></li></ul>',
-    );
+describe('a topic lane on the desktop', () => {
+  it('is a button named by its visible name, detail, plan and spoken tail', () => {
+    render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
+    expect(screen.getByRole('button', { name: NAME_DESKTOP })).toBeInTheDocument();
   });
 
-  it('draws the phone cell for a day with no grid placement, no day name in the plan and day-relative speech', () => {
-    const { container } = render(<WindowGlanceLanes lanes={[topic()]} date="2026-12-07" onTap={() => {}} />);
-    expect(container.innerHTML).toBe(
-      '<div class="wf-lanecell" data-testid="wf-glance-lanes-day"><ul class="wf-lanes"><li class="wf-lane-item">'
-      + '<button type="button" class="wf-lane" style="--c: #abc;" data-topic="AURORA" data-span="multi" '
-      + 'data-starts-before="true" data-testid="wf-glance-lane" data-watched="true">'
-      + `<span class="wf-lane-sw" aria-hidden="true"></span>${BOOKMARK}<span class="wf-lane-name">Aurora</span>`
-      + '<span class="wf-lane-peak" aria-hidden="true">PEAK</span> <span class="wf-lane-val">Kp 5</span> '
-      + `<span class="wf-lane-val wf-wt-plan" data-testid="wf-watched-plan">${PLAN_HTML}</span>`
-      + '<span class="sr-only">, peak Monday, on Monday, Monday, continues from Sunday, watching, '
-      + 'opens the Map that evening</span></button></li></ul></div>',
-    );
+  it('wears its type, span, colour, watched mark and dotted start, and no faded end', () => {
+    render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
+    const lane = screen.getByTestId('wf-glance-lane');
+    expect(lane).toHaveAttribute('type', 'button');
+    expect(lane).toHaveClass('wf-lane');
+    expect(lane).toHaveAttribute('data-topic', 'AURORA');
+    expect(lane).toHaveAttribute('data-span', 'multi');
+    expect(lane).toHaveAttribute('style', '--c: #abc;');
+    expect(lane).toHaveAttribute('data-starts-before', 'true');
+    expect(lane).not.toHaveAttribute('data-ends-after');
+    expect(lane).toHaveAttribute('data-watched', 'true');
+    expect(within(lane).getByTestId('bookmark-mark')).toBeInTheDocument();
   });
 
-  it('draws a lane with no route as a div with no type or click and no data-watched', () => {
-    const { container } = render(
-      <WindowGlanceLanes
-        lanes={[topic({ watched: null, peak: null, detail: null, mapDoor: null, startsBefore: false, dates: ['2026-12-06'] })]}
-        canTap={() => false}
-        onTap={() => {}}
-      />,
-    );
-    expect(container.innerHTML).toBe(
-      '<ul class="wf-lanes" data-testid="wf-glance-lanes"><li class="wf-lane-item" style="--ls: 2; --le: 4; --lr: 1;">'
-      + '<div class="wf-lane" style="--c: #abc;" data-topic="AURORA" data-testid="wf-glance-lane">'
-      + '<span class="wf-lane-sw" aria-hidden="true"></span><span class="wf-lane-name">Aurora</span>'
-      + '<span class="sr-only">, Sunday</span></div></li></ul>',
-    );
+  it('sits in the desktop grid on its columns and row inside the lanes list', () => {
+    render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
+    const list = screen.getByTestId('wf-glance-lanes');
+    const item = within(list).getByRole('listitem');
+    expect(item).toHaveClass('wf-lane-item');
+    expect(item).toHaveAttribute('style', '--ls: 2; --le: 4; --lr: 1;');
   });
 
-  it('calls onTap with the lane, its button and null on the desktop', () => {
+  it('prints the PEAK tag, the detail and the plan clause with its day name and arrow', () => {
+    render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
+    expect(screen.getByText('PEAK')).toHaveClass('wf-lane-peak');
+    expect(screen.getByText('Kp 5')).toHaveClass('wf-lane-val');
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^Mon sunset 15:40 · , best Bamburgh 4★ stars · , tide on the light ›$/);
+  });
+
+  it('names no day in the plan clause for a one-day lane', () => {
+    render(<WindowGlanceLanes lanes={[topic({ dates: ['2026-12-06'], startsBefore: false })]} onTap={() => {}} />);
+    expect(screen.getByRole('button', {
+      name: 'Aurora Kp 5 sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, Sunday, watching, '
+        + 'opens the Map that evening',
+    })).toBeInTheDocument();
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^sunset 15:40 /);
+  });
+
+  it('fades the end of a lane that goes on', () => {
+    render(<WindowGlanceLanes lanes={[topic({ endsAfter: true, startsBefore: false })]} onTap={() => {}} />);
+    const lane = screen.getByTestId('wf-glance-lane');
+    expect(lane).toHaveAttribute('data-ends-after', 'true');
+    expect(lane).not.toHaveAttribute('data-starts-before');
+  });
+
+  it('calls onTap with the lane, its button and null', () => {
     const onTap = vi.fn();
     const lane = topic();
     render(<WindowGlanceLanes lanes={[lane]} onTap={onTap} />);
-    fireEvent.click(screen.getByTestId('wf-glance-lane'));
+    const button = screen.getByRole('button', { name: NAME_DESKTOP });
+    fireEvent.click(button);
     expect(onTap).toHaveBeenCalledTimes(1);
-    expect(onTap).toHaveBeenCalledWith(lane, screen.getByTestId('wf-glance-lane'), null);
+    expect(onTap).toHaveBeenCalledWith(lane, button, null);
+  });
+
+  it('asks canTap with the lane and null', () => {
+    const canTap = vi.fn(() => true);
+    const lane = topic();
+    render(<WindowGlanceLanes lanes={[lane]} onTap={() => {}} canTap={canTap} />);
+    expect(canTap).toHaveBeenCalledWith(lane, null);
+  });
+});
+
+describe('a topic lane on the phone', () => {
+  it('is a button named relative to its own day, in a day cell with no grid placement', () => {
+    render(<WindowGlanceLanes lanes={[topic()]} date="2026-12-07" onTap={() => {}} />);
+    expect(screen.getByRole('button', { name: NAME_PHONE })).toBeInTheDocument();
+    const cell = screen.getByTestId('wf-glance-lanes-day');
+    expect(screen.queryByTestId('wf-glance-lanes')).toBeNull();
+    expect(within(cell).getByRole('listitem')).not.toHaveAttribute('style');
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^sunset 15:40 /);
+  });
+
+  it('fades the start on a day after the first and not the end on a day before the last', () => {
+    render(<WindowGlanceLanes lanes={[topic({ startsBefore: false, endsAfter: true })]} date="2026-12-07" onTap={() => {}} />);
+    const lane = screen.getByTestId('wf-glance-lane');
+    expect(lane).toHaveAttribute('data-starts-before', 'true');
+    expect(lane).toHaveAttribute('data-ends-after', 'true');
+  });
+
+  it('leaves the start crisp on the first day of a lane that did not begin earlier', () => {
+    render(<WindowGlanceLanes lanes={[topic({ startsBefore: false, endsAfter: true })]} date="2026-12-06" onTap={() => {}} />);
+    const lane = screen.getByTestId('wf-glance-lane');
+    expect(lane).not.toHaveAttribute('data-starts-before');
+    expect(lane).not.toHaveAttribute('data-ends-after');
   });
 
   it('calls onTap with the phone day as the third argument', () => {
     const onTap = vi.fn();
     const lane = topic();
     render(<WindowGlanceLanes lanes={[lane]} date="2026-12-07" onTap={onTap} />);
-    fireEvent.click(screen.getByTestId('wf-glance-lane'));
-    expect(onTap).toHaveBeenCalledWith(lane, screen.getByTestId('wf-glance-lane'), '2026-12-07');
+    const button = screen.getByRole('button', { name: NAME_PHONE });
+    fireEvent.click(button);
+    expect(onTap).toHaveBeenCalledWith(lane, button, '2026-12-07');
   });
 
-  it('asks canTap with the lane and the phone day, and with null on the desktop', () => {
+  it('asks canTap with the phone day', () => {
     const canTap = vi.fn(() => true);
     const lane = topic();
-    render(<WindowGlanceLanes lanes={[lane]} onTap={() => {}} canTap={canTap} />);
-    expect(canTap).toHaveBeenCalledWith(lane, null);
-    cleanup();
-    const canTapPhone = vi.fn(() => true);
-    render(<WindowGlanceLanes lanes={[lane]} date="2026-12-06" onTap={() => {}} canTap={canTapPhone} />);
-    expect(canTapPhone).toHaveBeenCalledWith(lane, '2026-12-06');
+    render(<WindowGlanceLanes lanes={[lane]} date="2026-12-06" onTap={() => {}} canTap={canTap} />);
+    expect(canTap).toHaveBeenCalledWith(lane, '2026-12-06');
   });
 
-  it('uses the watched destination in the tail only when canTap answers watched', () => {
+  it('renders nothing for a day no lane covers', () => {
+    const { container } = render(<WindowGlanceLanes lanes={[topic()]} date="2026-12-09" onTap={() => {}} />);
+    expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('a topic lane with no route or a different route', () => {
+  const plain = () => topic({
+    watched: null, peak: null, detail: null, mapDoor: null, startsBefore: false, dates: ['2026-12-06'],
+  });
+
+  it('is plain text, not a button, with no type and no watched mark', () => {
+    render(<WindowGlanceLanes lanes={[plain()]} canTap={() => false} onTap={() => {}} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    const lane = screen.getByTestId('wf-glance-lane');
+    expect(lane).not.toHaveAttribute('type');
+    expect(lane).not.toHaveAttribute('data-watched');
+    expect(lane).toHaveTextContent(/^Aurora, Sunday$/);
+    expect(screen.queryByText('PEAK')).toBeNull();
+  });
+
+  it('does nothing when the plain text is clicked', () => {
+    const onTap = vi.fn();
+    render(<WindowGlanceLanes lanes={[plain()]} canTap={() => false} onTap={onTap} />);
+    fireEvent.click(screen.getByTestId('wf-glance-lane'));
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('is a button by default when canTap is not given, and draws no watched lane', () => {
+    render(<WindowGlanceLanes lanes={[plain()]} onTap={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Aurora, Sunday' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByTestId('wf-watched-lane-item')).toBeNull();
+  });
+
+  it('speaks the watched destination when canTap answers watched', () => {
     render(
       <WindowGlanceLanes
         lanes={[topic({ watched: { date: '2026-12-08', plan: PLAN }, mapDoor: null })]}
@@ -125,34 +195,56 @@ describe('a topic lane', () => {
         onTap={() => {}}
       />,
     );
-    expect(document.querySelector('.sr-only:last-child').textContent)
-      .toBe(', peak Monday, on Monday, Sunday to Monday, began earlier, watching, '
-        + 'opens the map on Tuesday sunset at Bamburgh');
+    expect(screen.getByRole('button', {
+      name: 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, on Monday, '
+        + 'Sunday to Monday, began earlier, watching, opens the map on Tuesday sunset at Bamburgh',
+    })).toBeInTheDocument();
+  });
+
+  it('speaks the plain window destination when canTap answers a route that is not watched', () => {
+    render(
+      <WindowGlanceLanes
+        lanes={[topic({ watched: { date: '2026-12-08', plan: PLAN }, mapDoor: null, target: 't', peak: null })]}
+        canTap={() => true}
+        onTap={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', {
+      name: 'Aurora Kp 5 Mon sunset 15:40, best Bamburgh 4 stars, tide on the light, on Monday, '
+        + 'Sunday to Monday, began earlier, watching, opens that window on the map',
+    })).toBeInTheDocument();
   });
 });
 
 describe('a warning lane', () => {
-  it('draws a tappable lane as a button with level classes, the updated tag, placement and tail', () => {
+  it('is a button named by its level words, updated tag and spoken tail when the strip can open it', () => {
     const onTap = vi.fn();
     const lane = warn();
-    const { container } = render(
-      <WindowGlanceLanes lanes={[]} warningLanes={[lane]} onWarningTap={onTap} onTap={() => {}} />,
-    );
-    expect(container.innerHTML).toBe(
-      '<ul class="wf-lanes" data-testid="wf-glance-lanes"><li class="wf-lane-item" '
-      + 'data-testid="wf-warning-lane-item" style="--ls: 1; --le: 3; --lr: 1;">'
-      + '<button type="button" class="wf-wlane bg-[#ff9900] text-black" data-testid="wf-warning-lane" '
-      + 'data-level="AMBER"><span>Amber warning of snow</span> '
-      + '<span data-testid="wf-warning-lane-updated" class="wf-wlane-upd">Updated</span>'
-      + '<span class="sr-only">, Sunday, opens that window on the map</span></button></li></ul>',
-    );
-    fireEvent.click(screen.getByTestId('wf-warning-lane'));
+    render(<WindowGlanceLanes lanes={[]} warningLanes={[lane]} onWarningTap={onTap} onTap={() => {}} />);
+    const button = screen.getByRole('button', { name: 'Amber warning of snow Updated, Sunday, opens that window on the map' });
+    fireEvent.click(button);
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(lane);
   });
 
-  it('draws a lane with no tap handler as a div, on the phone with no placement and the day spoken', () => {
-    const { container } = render(
+  it('wears the level colour classes and data-level, and the updated tag', () => {
+    render(<WindowGlanceLanes lanes={[]} warningLanes={[warn()]} onWarningTap={() => {}} onTap={() => {}} />);
+    const lane = screen.getByTestId('wf-warning-lane');
+    expect(lane).toHaveClass('wf-wlane', 'bg-[#ff9900]', 'text-black');
+    expect(lane).toHaveAttribute('data-level', 'AMBER');
+    expect(lane).toHaveAttribute('type', 'button');
+    expect(screen.getByTestId('wf-warning-lane-updated')).toHaveTextContent(/^Updated$/);
+    expect(screen.getByTestId('wf-warning-lane-updated')).toHaveClass('wf-wlane-upd');
+  });
+
+  it('sits in the desktop grid on its columns and row', () => {
+    render(<WindowGlanceLanes lanes={[]} warningLanes={[warn()]} onTap={() => {}} />);
+    expect(screen.getByTestId('wf-warning-lane-item')).toHaveClass('wf-lane-item');
+    expect(screen.getByTestId('wf-warning-lane-item')).toHaveAttribute('style', '--ls: 1; --le: 3; --lr: 1;');
+  });
+
+  it('is plain text when the strip gave no tap handler, and the phone names its day', () => {
+    render(
       <WindowGlanceLanes
         lanes={[]}
         date="2026-12-06"
@@ -160,26 +252,25 @@ describe('a warning lane', () => {
         onTap={() => {}}
       />,
     );
-    expect(container.innerHTML).toBe(
-      '<div class="wf-lanecell" data-testid="wf-glance-lanes-day"><ul class="wf-lanes">'
-      + '<li class="wf-lane-item" data-testid="wf-warning-lane-item">'
-      + '<div class="wf-wlane bg-[#ca0a37] text-white" data-testid="wf-warning-lane" data-level="RED">'
-      + '<span>Red warning</span><span class="sr-only">, Sunday</span></div></li></ul></div>',
-    );
+    expect(screen.queryByRole('button')).toBeNull();
+    const lane = screen.getByTestId('wf-warning-lane');
+    expect(lane).toHaveClass('wf-wlane', 'bg-[#ca0a37]', 'text-white');
+    expect(lane).toHaveAttribute('data-level', 'RED');
+    expect(lane).toHaveTextContent(/^Red warning, Sunday$/);
+    expect(screen.getByTestId('wf-warning-lane-item')).not.toHaveAttribute('style');
   });
 
-  it('draws a lane that is not marked tappable as a div even with a handler', () => {
+  it('is plain text when the lane is not marked tappable, even with a handler', () => {
     render(
       <WindowGlanceLanes lanes={[]} warningLanes={[warn({ tappable: false })]} onWarningTap={() => {}} onTap={() => {}} />,
     );
-    expect(screen.getByTestId('wf-warning-lane').tagName).toBe('DIV');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('wf-warning-lane')).toHaveTextContent(/^Amber warning of snow Updated, Sunday$/);
   });
 
   it('draws nothing for a warning with no level', () => {
-    const { container } = render(
-      <WindowGlanceLanes lanes={[]} warningLanes={[warn({ warning: { level: null } })]} onTap={() => {}} />,
-    );
-    expect(container.innerHTML).toBe('<ul class="wf-lanes" data-testid="wf-glance-lanes"></ul>');
+    render(<WindowGlanceLanes lanes={[]} warningLanes={[warn({ warning: { level: null } })]} onTap={() => {}} />);
+    expect(screen.queryByTestId('wf-warning-lane-item')).toBeNull();
   });
 
   it('speaks a multi-day desktop warning as first to last', () => {
@@ -190,13 +281,36 @@ describe('a warning lane', () => {
         onTap={() => {}}
       />,
     );
-    expect(screen.getByTestId('wf-warning-lane').lastChild.textContent).toBe(', Sunday to Tuesday');
+    expect(screen.getByTestId('wf-warning-lane')).toHaveTextContent(/^Amber warning of snow Updated, Sunday to Tuesday$/);
   });
 });
 
 describe('the source line and the watched lane', () => {
-  it('places the source line on the row after the warnings, in their columns, and the watched lane after it', () => {
-    const { container } = render(
+  it('places the source line on the row after the warnings, in their columns', () => {
+    render(<WindowGlanceLanes lanes={[]} warningLanes={[warn()]} warningFooter={footer} onTap={() => {}} />);
+    const line = screen.getByTestId('wf-warning-lane-footer');
+    expect(line).toHaveClass('wf-lane-item', 'wf-warnfoot');
+    expect(line).toHaveAttribute('style', '--ls: 1; --le: 3; --lr: 2;');
+    expect(within(line).getByTestId('warning-footer')).toBeInTheDocument();
+  });
+
+  it('gives a source line on the phone no placement', () => {
+    render(<WindowGlanceLanes lanes={[]} date="2026-12-06" warningFooter={footer} onTap={() => {}} />);
+    const line = screen.getByTestId('wf-warning-lane-footer');
+    expect(line).toHaveClass('wf-lane-item', 'wf-warnfoot');
+    expect(line).not.toHaveAttribute('style');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('gives a stale-only desktop source line the full width on the first row', () => {
+    render(
+      <WindowGlanceLanes lanes={[]} warningFooter={{ ...footer, showAttribution: false, stale: true }} onTap={() => {}} />,
+    );
+    expect(screen.getByTestId('wf-warning-lane-footer')).toHaveAttribute('style', '--ls: 1; --le: -1; --lr: 1;');
+  });
+
+  it('draws a watched lane as plain text with its mark, plan line, spoken tail and placement after the source line', () => {
+    render(
       <WindowGlanceLanes
         lanes={[]}
         warningLanes={[warn()]}
@@ -205,58 +319,36 @@ describe('the source line and the watched lane', () => {
         onTap={() => {}}
       />,
     );
-    const items = container.querySelector('ul').children;
-    expect(items).toHaveLength(3);
-    expect(items[1].getAttribute('class')).toBe('wf-lane-item wf-warnfoot');
-    expect(items[1].getAttribute('data-testid')).toBe('wf-warning-lane-footer');
-    expect(items[1].getAttribute('style')).toBe('--ls: 1; --le: 3; --lr: 2;');
-    expect(items[1].firstChild.getAttribute('data-testid')).toBe('warning-footer');
-    expect(items[2].outerHTML).toBe(
-      '<li class="wf-lane-item" data-testid="wf-watched-lane-item" style="--ls: 1; --le: 2; --lr: 3;">'
-      + '<div class="wf-lane wf-wtlane" data-testid="wf-watched-lane" data-kind="window">'
-      + `<span class="wf-wtlane-name">${BOOKMARK}<span class="wf-lane-name">King tide</span></span> `
-      + '<span class="wf-lane-val wf-wt-plan" data-testid="wf-watched-plan">clear-sky check on the night</span>'
-      + '<span class="sr-only">, watching, Sunday</span></div></li>',
-    );
-  });
-
-  it('gives a stale-only source line on the phone no placement and no warnings above it', () => {
-    const { container } = render(
-      <WindowGlanceLanes lanes={[]} date="2026-12-06" warningFooter={footer} onTap={() => {}} />,
-    );
-    const item = container.querySelector('li');
-    expect(item.getAttribute('style')).toBeNull();
-    expect(item.getAttribute('class')).toBe('wf-lane-item wf-warnfoot');
-    expect(container.querySelectorAll('li')).toHaveLength(1);
-  });
-
-  it('gives a desktop source line with no warnings the full width on the first row', () => {
-    const { container } = render(
-      <WindowGlanceLanes lanes={[]} warningFooter={{ ...footer, showAttribution: false, stale: true }} onTap={() => {}} />,
-    );
-    expect(container.querySelector('li').getAttribute('style')).toBe('--ls: 1; --le: -1; --lr: 1;');
+    const item = screen.getByTestId('wf-watched-lane-item');
+    expect(item).toHaveClass('wf-lane-item');
+    expect(item).toHaveAttribute('style', '--ls: 1; --le: 2; --lr: 3;');
+    const lane = within(item).getByTestId('wf-watched-lane');
+    expect(lane).toHaveClass('wf-lane', 'wf-wtlane');
+    expect(lane).toHaveAttribute('data-kind', 'window');
+    expect(lane).not.toHaveAttribute('type');
+    expect(lane).toHaveTextContent(/^King tide clear-sky check on the night, watching, Sunday$/);
+    expect(within(lane).getByTestId('bookmark-mark')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^clear-sky check on the night$/);
   });
 
   it('draws a tappable watched lane as a button that calls onWatchedTap with the lane and its button', () => {
     const onWatchedTap = vi.fn();
     const lane = watchedLane({ tappable: true, plan: { event: 'sunrise 07:54' } });
     render(<WindowGlanceLanes lanes={[]} watchedLanes={[lane]} onWatchedTap={onWatchedTap} onTap={() => {}} />);
-    const button = screen.getByTestId('wf-watched-lane');
-    expect(button.tagName).toBe('BUTTON');
-    expect(button.getAttribute('type')).toBe('button');
-    expect(button.lastChild.textContent).toBe(', watching, Sunday, opens that window on the map');
+    const button = screen.getByRole('button', { name: 'King tide sunrise 07:54, watching, Sunday, opens that window on the map' });
+    expect(button).toHaveAttribute('type', 'button');
     fireEvent.click(button);
     expect(onWatchedTap).toHaveBeenCalledTimes(1);
     expect(onWatchedTap).toHaveBeenCalledWith(lane, button);
   });
 
-  it('draws a watched lane marked tappable as a div when there is no handler', () => {
+  it('draws a watched lane marked tappable as plain text when there is no handler', () => {
     render(<WindowGlanceLanes lanes={[]} watchedLanes={[watchedLane({ tappable: true })]} onTap={() => {}} />);
-    expect(screen.getByTestId('wf-watched-lane').tagName).toBe('DIV');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('offsets the watched lanes by the warning rows plus the source line', () => {
-    const { container } = render(
+  it('offsets the watched and topic lanes by the warning rows and the source line', () => {
+    render(
       <WindowGlanceLanes
         lanes={[topic({ watched: null })]}
         warningLanes={[warn({ row: 2 })]}
@@ -265,59 +357,19 @@ describe('the source line and the watched lane', () => {
         onTap={() => {}}
       />,
     );
-    const items = container.querySelector('ul').children;
-    expect(items[2].getAttribute('style')).toBe('--ls: 1; --le: 2; --lr: 5;');
-    expect(items[3].getAttribute('style')).toBe('--ls: 2; --le: 4; --lr: 6;');
+    expect(screen.getByTestId('wf-watched-lane-item')).toHaveAttribute('style', '--ls: 1; --le: 2; --lr: 5;');
+    expect(screen.getByTestId('wf-glance-lane').closest('li')).toHaveAttribute('style', '--ls: 2; --le: 4; --lr: 6;');
   });
 });
 
-describe('the whole strip', () => {
+describe('the strip and the plan clause defaults', () => {
   it('renders nothing when there is nothing to draw', () => {
     const { container } = render(<WindowGlanceLanes lanes={[]} onTap={() => {}} />);
     expect(container.innerHTML).toBe('');
   });
 
-  it('renders nothing for a phone day no lane covers', () => {
-    const { container } = render(<WindowGlanceLanes lanes={[topic()]} date="2026-12-09" onTap={() => {}} />);
-    expect(container.innerHTML).toBe('');
-  });
-});
-
-describe('the module defaults and the plan clause', () => {
-  it('draws every lane as a button and no watched lane when canTap and watchedLanes are not given', async () => {
-    // Fresh load: the defaults are module-level constants, evaluated once at import.
-    vi.resetModules();
-    const { default: Fresh } = await import('../components/WindowGlanceLanes.jsx');
-    const { container } = render(<Fresh lanes={[topic({ watched: null })]} onTap={() => {}} />);
-    expect(container.querySelectorAll('button')).toHaveLength(1);
-    expect(container.querySelectorAll('li')).toHaveLength(1);
-    expect(container.querySelector('[data-testid="wf-watched-lane-item"]')).toBeNull();
-  });
-
-  it('prints the arrow after a watched plan by default', async () => {
-    const { WatchedPlan } = await import('../components/WindowGlanceLanesParts.jsx');
+  it('prints the arrow after a watched plan, and no day name, by default', () => {
     const { container } = render(<WatchedPlan plan={{ event: 'sunrise 07:54', dow: 'Mon' }} />);
-    expect(container.innerHTML).toBe('sunrise 07:54<span aria-hidden="true"> ›</span>');
-  });
-
-  it('prints the day name in the plan only for a multi-day desktop lane', () => {
-    const one = topic({ dates: ['2026-12-06'], startsBefore: false });
-    render(<WindowGlanceLanes lanes={[one]} onTap={() => {}} />);
-    expect(screen.getByTestId('wf-watched-plan').textContent.startsWith('sunset 15:40')).toBe(true);
-    cleanup();
-    render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
-    expect(screen.getByTestId('wf-watched-plan').textContent.startsWith('Mon sunset 15:40')).toBe(true);
-  });
-
-  it('speaks the plain window destination, not the watched one, when the route is not watched', () => {
-    render(
-      <WindowGlanceLanes
-        lanes={[topic({ watched: { date: '2026-12-08', plan: PLAN }, mapDoor: null, target: 't', peak: null })]}
-        canTap={() => true}
-        onTap={() => {}}
-      />,
-    );
-    expect(document.querySelector('.sr-only:last-child').textContent)
-      .toBe(', on Monday, Sunday to Monday, began earlier, watching, opens that window on the map');
+    expect(container).toHaveTextContent(/^sunrise 07:54 ›$/);
   });
 });
