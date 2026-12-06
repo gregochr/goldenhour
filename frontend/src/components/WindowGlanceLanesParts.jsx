@@ -1,0 +1,287 @@
+import PropTypes from 'prop-types';
+import { levelClasses, warningLabel } from '../utils/warnings.js';
+import { WarningFooter } from './WarningChip.jsx';
+import BookmarkMark from './shared/BookmarkMark.jsx';
+import StarFigure from './shared/StarFigure.jsx';
+import { WATCH_NO_WINDOW_LINE } from '../utils/watchedDates.js';
+import {
+  isDecorated, laneEdges, longWeekday, showsPeak, spokenTail, warningSpan,
+} from './windowGlanceLanesModel.js';
+
+/**
+ * A watched date's plan clause: {@code sunrise 07:54 · best Crimdon Beach 4★ · tide on the light →}. The stars are
+ * spoken as words and the arrow is decoration. A plan-less (meteor) date reads {@code clear-sky check on the night}.
+ */
+export function WatchedPlan({ plan, arrow = true, showDay = false }) {
+  if (!plan) return <>{WATCH_NO_WINDOW_LINE}</>;
+  return (
+    <>
+      {showDay && plan.dow ? `${plan.dow} ` : ''}
+      {plan.event}
+      {plan.best && (
+        <>
+          <span aria-hidden="true"> · </span>
+          <span className="sr-only">,</span>
+          {' '}
+          {`best ${plan.best.name} `}
+          <StarFigure n={plan.best.rating} />
+        </>
+      )}
+      {plan.tideOnLight && (
+        <>
+          <span aria-hidden="true"> · </span>
+          <span className="sr-only">,</span>
+          {' '}
+          tide on the light
+        </>
+      )}
+      {arrow && <span aria-hidden="true">{' ›'}</span>}
+    </>
+  );
+}
+
+WatchedPlan.propTypes = {
+  arrow: PropTypes.bool,
+  showDay: PropTypes.bool,
+  plan: PropTypes.shape({
+    dow: PropTypes.string,
+    event: PropTypes.string.isRequired,
+    best: PropTypes.shape({ name: PropTypes.string.isRequired, rating: PropTypes.number.isRequired }),
+    tideOnLight: PropTypes.bool,
+  }),
+};
+
+/**
+ * One watched-date lane (screen-spec.md D2): {@code [mark] King tide · 4.6 m} over its plan clause, in the lane's own
+ * date column (wrapping to two lines there). A button that opens the map on its window and best place when the strip
+ * can; a date with no window of its own (a meteor peak) is plain text, never a control that opens nothing.
+ */
+export function WatchedLane({ lane, phone, row, onTap }) {
+  const tappable = lane.tappable === true && typeof onTap === 'function';
+  const Tag = tappable ? 'button' : 'div';
+  return (
+    <li
+      className="wf-lane-item"
+      data-testid="wf-watched-lane-item"
+      style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': row }}
+    >
+      <Tag
+        type={tappable ? 'button' : undefined}
+        className="wf-lane wf-wtlane"
+        data-testid="wf-watched-lane"
+        data-kind={lane.kind}
+        onClick={tappable ? (event) => onTap(lane, event.currentTarget) : undefined}
+      >
+        <span className="wf-wtlane-name">
+          <BookmarkMark className="wf-wt-mark" />
+          <span className="wf-lane-name">{lane.name}</span>
+        </span>
+        {' '}
+        <span className="wf-lane-val wf-wt-plan" data-testid="wf-watched-plan">
+          <WatchedPlan plan={lane.plan} arrow={tappable} />
+        </span>
+        <span className="sr-only">
+          {`, watching, ${longWeekday(lane.date)}${tappable ? ', opens that window on the map' : ''}`}
+        </span>
+      </Tag>
+    </li>
+  );
+}
+
+WatchedLane.propTypes = {
+  lane: PropTypes.shape({
+    key: PropTypes.string.isRequired,
+    name: PropTypes.string.isRequired,
+    kind: PropTypes.oneOf(['window', 'static']).isRequired,
+    date: PropTypes.string.isRequired,
+    startCol: PropTypes.number.isRequired,
+    endCol: PropTypes.number.isRequired,
+    plan: PropTypes.object,
+    tappable: PropTypes.bool,
+  }).isRequired,
+  phone: PropTypes.bool.isRequired,
+  row: PropTypes.number.isRequired,
+  onTap: PropTypes.func,
+};
+
+/**
+ * One Met Office warning lane: text in the official level colour (never an icon or a triangle), the level word always
+ * printed, "Updated" for a re-issued warning. A button that opens the first window's popup when the strip can open
+ * it, else plain text. Its name is built from its content, so the visible words are in it (WCAG 2.5.3).
+ */
+export function WarningLane({ lane, phone, date, onTap }) {
+  const { warning } = lane;
+  const label = warningLabel(warning);
+  if (label == null) return null;
+  const classes = `wf-wlane ${levelClasses(warning.level)}`;
+  const span = warningSpan(lane, phone ? date : null);
+  const tappable = lane.tappable === true && typeof onTap === 'function';
+  const inner = (
+    <>
+      <span>{label}</span>
+      {warning.updated === true && (
+        <>
+          {' '}
+          <span data-testid="wf-warning-lane-updated" className="wf-wlane-upd">Updated</span>
+        </>
+      )}
+      <span className="sr-only">{`, ${span}${tappable ? ', opens that window on the map' : ''}`}</span>
+    </>
+  );
+  return (
+    <li
+      className="wf-lane-item"
+      data-testid="wf-warning-lane-item"
+      style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row }}
+    >
+      {tappable ? (
+        <button
+          type="button"
+          className={classes}
+          data-testid="wf-warning-lane"
+          data-level={warning.level}
+          onClick={() => onTap(lane)}
+        >
+          {inner}
+        </button>
+      ) : (
+        <div className={classes} data-testid="wf-warning-lane" data-level={warning.level}>{inner}</div>
+      )}
+    </li>
+  );
+}
+
+WarningLane.propTypes = {
+  lane: PropTypes.shape({
+    key: PropTypes.string.isRequired,
+    warning: PropTypes.object.isRequired,
+    startCol: PropTypes.number.isRequired,
+    endCol: PropTypes.number.isRequired,
+    row: PropTypes.number.isRequired,
+    dates: PropTypes.arrayOf(PropTypes.string).isRequired,
+    tappable: PropTypes.bool,
+  }).isRequired,
+  phone: PropTypes.bool.isRequired,
+  date: PropTypes.string,
+  onTap: PropTypes.func,
+};
+
+/**
+ * The source line under the warning lanes, in the warnings' own columns ({@code start} / {@code end}) and on the row
+ * after them; a phone has no columns.
+ */
+export function WarningFooterItem({ footer, phone, start, end, row }) {
+  return (
+    <li
+      className="wf-lane-item wf-warnfoot"
+      data-testid="wf-warning-lane-footer"
+      style={phone ? undefined : { '--ls': start, '--le': end, '--lr': row }}
+    >
+      <WarningFooter
+        showAttribution={footer.showAttribution}
+        stale={footer.stale}
+        lastCheckedAt={footer.lastCheckedAt}
+        attribution={footer.attribution}
+        href={footer.href}
+      />
+    </li>
+  );
+}
+
+WarningFooterItem.propTypes = {
+  footer: PropTypes.shape({
+    showAttribution: PropTypes.bool,
+    stale: PropTypes.bool,
+    lastCheckedAt: PropTypes.string,
+    attribution: PropTypes.string,
+    href: PropTypes.string,
+  }).isRequired,
+  phone: PropTypes.bool.isRequired,
+  start: PropTypes.number.isRequired,
+  end: PropTypes.number.isRequired,
+  row: PropTypes.number.isRequired,
+};
+
+/** The visible name, PEAK tag, detail and watched plan of one topic lane, then its spoken tail. */
+function TopicLaneContent({ lane, date, decorated, tappable, route }) {
+  const phone = date !== null;
+  // The plan clause only when a plan was found; a multi-day lane on the desktop names the plan's day in it.
+  const watchedPlan = decorated ? lane.watched.plan : null;
+  return (
+    <>
+      <span className="wf-lane-sw" aria-hidden="true" />
+      {decorated && <BookmarkMark className="wf-wt-mark" />}
+      <span className="wf-lane-name">{lane.name}</span>
+      {showsPeak(lane, date) && (
+        <span className="wf-lane-peak" aria-hidden="true">PEAK</span>
+      )}
+      {lane.detail && (
+        <>
+          {' '}
+          <span className="wf-lane-val">{lane.detail}</span>
+        </>
+      )}
+      {watchedPlan && (
+        <>
+          {' '}
+          <span className="wf-lane-val wf-wt-plan" data-testid="wf-watched-plan">
+            <WatchedPlan plan={watchedPlan} arrow={tappable} showDay={!phone && lane.dates.length > 1} />
+          </span>
+        </>
+      )}
+      <span className="sr-only">{spokenTail(lane, date, decorated && route === 'watched' ? route : null, decorated)}</span>
+    </>
+  );
+}
+
+TopicLaneContent.propTypes = {
+  lane: PropTypes.object.isRequired,
+  date: PropTypes.string,
+  decorated: PropTypes.bool.isRequired,
+  tappable: PropTypes.bool.isRequired,
+  route: PropTypes.any,
+};
+
+/**
+ * One topic lane: an {@code <li>} holding a button (or, with no route, plain text: D5) in the lane's colour, on the
+ * desktop's columns and row. {@code date} is the phone's day, null on the desktop.
+ */
+export function TopicLane({ lane, date, rowOffset, canTap, onTap }) {
+  const phone = date !== null;
+  const { startsBefore, endsAfter } = laneEdges(lane, date);
+  // A lane with no route is text, not a control that opens nothing (D5). The same class draws both.
+  const route = canTap(lane, date);
+  const tappable = Boolean(route);
+  const Tag = tappable ? 'button' : 'div';
+  // A topic lane that carries a watched entry wears its mark and plan (never replaced: the two-question rule).
+  const decorated = isDecorated(lane, date);
+  return (
+    <li
+      className="wf-lane-item"
+      style={phone ? undefined : { '--ls': lane.startCol, '--le': lane.endCol + 1, '--lr': lane.row + rowOffset }}
+    >
+      <Tag
+        type={tappable ? 'button' : undefined}
+        className="wf-lane"
+        style={{ '--c': lane.colour }}
+        data-topic={lane.type}
+        data-span={lane.dates.length > 1 ? 'multi' : undefined}
+        data-starts-before={startsBefore ? 'true' : undefined}
+        data-ends-after={endsAfter ? 'true' : undefined}
+        data-testid="wf-glance-lane"
+        data-watched={decorated ? 'true' : undefined}
+        onClick={tappable ? (event) => onTap(lane, event.currentTarget, date) : undefined}
+      >
+        <TopicLaneContent lane={lane} date={date} decorated={decorated} tappable={tappable} route={route} />
+      </Tag>
+    </li>
+  );
+}
+
+TopicLane.propTypes = {
+  lane: PropTypes.object.isRequired,
+  date: PropTypes.string,
+  rowOffset: PropTypes.number.isRequired,
+  canTap: PropTypes.func.isRequired,
+  onTap: PropTypes.func.isRequired,
+};
