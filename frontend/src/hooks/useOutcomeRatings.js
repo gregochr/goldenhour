@@ -1,5 +1,5 @@
 import {
-  useCallback, useEffect, useMemo, useState,
+  useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
 import { fetchMyRatings, putRating } from '../api/outcomeRatingApi.js';
 import {
@@ -10,104 +10,87 @@ import {
 export { rowKey, settledSeen };
 
 /**
- * The refs an async continuation must read fresh, as one bag whose members never change identity (the
- * state is what renders). Each member is a `{current}` cell, never exposed outside this file.
+ * The refs an async continuation must read fresh (the state is what renders), the `useRef` cells
+ * themselves, and the two callbacks that write the ones a render-time caller needs: {@code commitMine}
+ * (the `mine` ref and state together) and {@code touch} (a key's last touch). The bag handed back is
+ * memoised on the refs, which never change, so its identity is stable; it is passed only to effects and
+ * async callbacks, which are the places the cells are written.
  *
- * @param {Map} mine the first `mine` map
+ * @param {Map} mine the current `mine` map
+ * @param {function} setMine the state setter for `mine`
  * @param {boolean} canRate
  * @param {boolean} rewound
- * @returns {object}
+ * @returns {{refs: object, commitMine: function, touch: function, beginRead: function}}
  */
-function useRatingRefs(mine, canRate, rewound) {
-  const [refs] = useState(() => ({
-    mine: { current: mine },
-    alive: { current: true },
-    canRate: { current: canRate },
-    rewound: { current: rewound },
-    writeSeq: { current: 0 },
-    readSeq: { current: 0 },
-    /** Per key, the sequence of the newest `rate` — a response carrying an older one is dropped. */
-    latestWrite: { current: new Map() },
-    /** Per key, the value to restore if the in-flight write(s) fail — the one held BEFORE the first. */
-    restoreTo: { current: new Map() },
-    /** A counter bumped when any write starts or settles; a key's last touch, compared with a read's start. */
-    touchClock: { current: 0 },
-    touchedAt: { current: new Map() },
-    /** Per key, the newest write queued or in flight: the tail the next write waits behind. */
-    queue: { current: new Map() },
-  }));
+function useRatingRefs(mine, setMine, canRate, rewound) {
+  const mineRef = useRef(mine);
+  const aliveRef = useRef(true);
+  const canRateRef = useRef(canRate);
+  const rewoundRef = useRef(rewound);
+  const writeSeqRef = useRef(0);
+  const readSeqRef = useRef(0);
+  /** Per key, the sequence of the newest `rate` — a response carrying an older one is dropped. */
+  const latestWriteRef = useRef(new Map());
+  /** Per key, the value to restore if the in-flight write(s) fail — the one held BEFORE the first. */
+  const restoreToRef = useRef(new Map());
+  /** A counter bumped when any write starts or settles; a key's last touch, compared with a read's start. */
+  const touchClockRef = useRef(0);
+  const touchedAtRef = useRef(new Map());
+  /** Per key, the newest write queued or in flight: the tail the next write waits behind. */
+  const queueRef = useRef(new Map());
+
   useEffect(() => {
-    syncRights(refs, canRate, rewound);
-  }, [refs, canRate, rewound]);
+    canRateRef.current = canRate;
+    rewoundRef.current = rewound;
+  }, [canRate, rewound]);
   useEffect(() => {
-    setAlive(refs, true);
-    return () => { setAlive(refs, false); };
-  }, [refs]);
-  return refs;
-}
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; };
+  }, []);
 
-/**
- * Records the rights the next async continuation reads.
- *
- * @param {object} refs
- * @param {boolean} canRate
- * @param {boolean} rewound
- */
-function syncRights(refs, canRate, rewound) {
-  refs.canRate.current = canRate;
-  refs.rewound.current = rewound;
-}
+  const commitMine = useCallback((next) => {
+    mineRef.current = next;
+    setMine(next);
+  }, [setMine]);
+  const touch = useCallback((key) => {
+    touchClockRef.current += 1;
+    touchedAtRef.current.set(key, touchClockRef.current);
+  }, []);
 
-/**
- * Records whether the hook is still mounted.
- *
- * @param {object} refs
- * @param {boolean} alive
- */
-function setAlive(refs, alive) {
-  refs.alive.current = alive;
-}
+  /**
+   * Starts a read: takes the next read token and returns the touch clock it began at, and a `settle`
+   * that says, once, whether this read may still apply (it has not settled, the hook is mounted and no
+   * newer read has begun).
+   */
+  const beginRead = useCallback(() => {
+    readSeqRef.current += 1;
+    const token = readSeqRef.current;
+    const startedAt = touchClockRef.current;
+    let settled = false;
+    const settle = () => {
+      if (settled || !aliveRef.current || token !== readSeqRef.current) return false;
+      settled = true;
+      return true;
+    };
+    return { startedAt, settle };
+  }, []);
 
-/**
- * Records the `mine` map the next async continuation reads.
- *
- * @param {object} refs
- * @param {Map} next
- */
-function storeMine(refs, next) {
-  refs.mine.current = next;
-}
-
-/**
- * Stamps a key with the next tick of the touch clock: its last touch, compared with a read's start.
- *
- * @param {object} refs
- * @param {string} key
- */
-function touchKey(refs, key) {
-  refs.touchClock.current += 1;
-  refs.touchedAt.current.set(key, refs.touchClock.current);
-}
-
-/**
- * Starts a read: takes the next read token and returns the touch clock it began at, and a `settle`
- * that says, once, whether this read may still apply (it has not settled, the hook is mounted and no
- * newer read has begun).
- *
- * @param {object} refs
- * @returns {{startedAt: number, settle: function(): boolean}}
- */
-function beginRead(refs) {
-  refs.readSeq.current += 1;
-  const token = refs.readSeq.current;
-  const startedAt = refs.touchClock.current;
-  let settled = false;
-  const settle = () => {
-    if (settled || !refs.alive.current || token !== refs.readSeq.current) return false;
-    settled = true;
-    return true;
+  const refs = useMemo(() => ({
+    mine: mineRef,
+    alive: aliveRef,
+    canRate: canRateRef,
+    rewound: rewoundRef,
+    writeSeq: writeSeqRef,
+    readSeq: readSeqRef,
+    latestWrite: latestWriteRef,
+    restoreTo: restoreToRef,
+    touchClock: touchClockRef,
+    touchedAt: touchedAtRef,
+    queue: queueRef,
+  }), []);
+  return {
+    refs, commitMine, touch, beginRead,
   };
-  return { startedAt, settle };
 }
 
 /**
@@ -115,16 +98,16 @@ function beginRead(refs) {
  * written, since the read began keeps its local value; a read overtaken by a newer read is dropped.
  *
  * @param {object} range `{rewound, from, to, refresh}`: the range to read, `rewound` suppressing it
- * @param {object} ctx `{refs, commitMine, setLoadedRange, setReadFailed}`
+ * @param {object} ctx `{refs, commitMine, beginRead, setLoadedRange, setReadFailed}`
  */
 function useRangeRead({
   rewound, from, to, refresh,
 }, {
-  refs, commitMine, setLoadedRange, setReadFailed,
+  refs, commitMine, beginRead, setLoadedRange, setReadFailed,
 }) {
   useEffect(() => {
     if (rewound || !from || !to) return undefined;
-    const { startedAt, settle } = beginRead(refs);
+    const { startedAt, settle } = beginRead();
     fetchMyRatings(from, to).then((rows) => {
       if (!settle()) return;
       // A key written since this read began keeps what the writes decided.
@@ -147,7 +130,7 @@ function useRangeRead({
     });
     return undefined;
     // refs, commitMine and the setters never change identity: listed for the rules, not to re-run.
-  }, [rewound, from, to, refresh, commitMine, refs, setLoadedRange, setReadFailed]);
+  }, [rewound, from, to, refresh, commitMine, refs, beginRead, setLoadedRange, setReadFailed]);
 }
 
 /**
@@ -433,15 +416,9 @@ export function useOutcomeRatings({
   // — so a reader of those two (outcome-rating-plan.md §2 #6) stays silent while this is true.
   const [readFailed, setReadFailed] = useState(false);
 
-  const refs = useRatingRefs(mine, canRate, rewound);
-
-  const commitMine = useCallback((next) => {
-    storeMine(refs, next);
-    setMine(next);
-  }, [refs]);
-  const touch = useCallback((key) => {
-    touchKey(refs, key);
-  }, [refs]);
+  const {
+    refs, commitMine, touch, beginRead,
+  } = useRatingRefs(mine, setMine, canRate, rewound);
   const flag = useCallback((setter, key, on) => {
     setter((current) => toggledSet(current, key, on));
   }, []);
@@ -454,7 +431,7 @@ export function useOutcomeRatings({
     to: isLite ? initial.to : to,
     refresh: isLite ? initial.refreshKey : refreshKey,
   }, {
-    refs, commitMine, setLoadedRange, setReadFailed,
+    refs, commitMine, beginRead, setLoadedRange, setReadFailed,
   });
 
   const writeCtx = useMemo(() => ({

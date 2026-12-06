@@ -111,7 +111,11 @@ describe('useOutcomeRatings steps — the rights a later render hands to a write
 });
 
 describe('useOutcomeRatings steps — the read', () => {
-  it('stays silent when the rows themselves cannot be read, then does not report the read as failed', async () => {
+  // KNOWN GAP, pinned on purpose: this pins the current behaviour, not the wanted one. The rows are
+  // shaped AFTER `settle()` has marked the read settled, so a row that cannot be shaped throws into the
+  // catch, where `settle()` now refuses: the hook stays `loaded: false` and `readFailed: false` for good.
+  // A later fix should parse the rows before `settle()`; it will then have to change this test.
+  it('pins the current behaviour: a row that cannot be shaped leaves the hook neither loaded nor failed', async () => {
     const view = mount();
     await act(async () => { fetches[0].resolve([null]); });
     expect(view.result.current.loaded).toBe(false);
