@@ -117,8 +117,8 @@ class ReachWindowBodyTest {
     }
 
     @Test
-    @DisplayName("a region with no places but no coverage reason is not blanked and says no reason")
-    void noPlacesWithoutReasonIsNotBlankedRegion() {
+    @DisplayName("carries no reason or fog but still flags the stand-down as blanked")
+    void noPlacesWithoutReasonCarriesNoReasonOrFogButFlagsStandDownAsBlanked() {
         BriefingRegion bare = region("Far", DisplayVerdict.STAND_DOWN, null, null, null, false, null, true);
         ScopedWindow scoped = new ScopedWindow(window(DisplayVerdict.STAND_DOWN, null), List.of(bare),
                 List.of(bare));
