@@ -72,14 +72,28 @@ public final class CoastalMistCalculator {
      * @return the band and the readings it came from, never null
      */
     public static CoastalMistResult calculate(AtmosphericData data) {
-        Integer visibility = data == null || data.weather() == null ? null : data.weather().visibilityMetres();
+        Integer visibility = visibilityOf(data);
+        Double gap = gapOf(data);
+        return new CoastalMistResult(band(visibility, gap), visibility, gap, lowCloudOf(data), precipitationOf(data));
+    }
+
+    private static Integer visibilityOf(AtmosphericData data) {
+        return data == null || data.weather() == null ? null : data.weather().visibilityMetres();
+    }
+
+    private static Double gapOf(AtmosphericData data) {
         Double temperature = data == null || data.comfort() == null ? null : data.comfort().temperatureCelsius();
         Double dewPoint = data == null || data.weather() == null ? null : data.weather().dewPointCelsius();
-        Integer lowCloud = data == null || data.cloud() == null ? null : data.cloud().lowCloudPercent();
-        Double gap = temperature == null || dewPoint == null ? null : gap(temperature, dewPoint);
-        Double precipitation = data == null || data.weather() == null || data.weather().precipitationMm() == null
+        return temperature == null || dewPoint == null ? null : gap(temperature, dewPoint);
+    }
+
+    private static Integer lowCloudOf(AtmosphericData data) {
+        return data == null || data.cloud() == null ? null : data.cloud().lowCloudPercent();
+    }
+
+    private static Double precipitationOf(AtmosphericData data) {
+        return data == null || data.weather() == null || data.weather().precipitationMm() == null
                 ? null : data.weather().precipitationMm().doubleValue();
-        return new CoastalMistResult(band(visibility, gap), visibility, gap, lowCloud, precipitation);
     }
 
     /**
