@@ -368,6 +368,15 @@ describe('the strip and the plan clause defaults', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  // Fresh load: the module-level defaults are static, so only a re-import exercises them.
+  it('draws a lane as a button and no watched lane after a fresh module load, with no canTap or watched prop', async () => {
+    vi.resetModules();
+    const { default: Fresh } = await import('../components/WindowGlanceLanes.jsx');
+    render(<Fresh lanes={[topic({ watched: null, peak: null, detail: null, mapDoor: null })]} onTap={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Aurora, Sunday to Monday, began earlier' })).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-watched-lane-item')).toBeNull();
+  });
+
   it('prints the arrow after a watched plan, and no day name, by default', () => {
     const { container } = render(<WatchedPlan plan={{ event: 'sunrise 07:54', dow: 'Mon' }} />);
     expect(container).toHaveTextContent(/^sunrise 07:54 ›$/);
