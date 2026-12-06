@@ -4,7 +4,6 @@ import com.gregochr.goldenhour.client.NoaaSwpcClient;
 import com.gregochr.goldenhour.entity.AlertLevel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.model.AuroraForecastScore;
-import com.gregochr.goldenhour.model.AuroraLocationSlot;
 import com.gregochr.goldenhour.model.AuroraRegionSummary;
 import com.gregochr.goldenhour.model.AuroraTonightSummary;
 import com.gregochr.goldenhour.model.AuroraTomorrowSummary;
@@ -127,16 +126,7 @@ public class BriefingAuroraSummaryBuilder {
             Map<Long, AuroraWeatherEnricher.AuroraWeather> weatherMap =
                     fetchTonightWeather(scores, allowFetch);
 
-            // Group scores by region, then convert to location slots
-            RegionGroupingUtils.GroupResult<AuroraForecastScore> grouped =
-                    RegionGroupingUtils.groupByRegion(scores, score ->
-                            score.location().getRegion() != null
-                                    ? score.location().getRegion().getName()
-                                    : score.location().getName());
-
-            List<AuroraRegionSummary> regions = grouped.grouped().entrySet().stream()
-                    .map(e -> buildRegionSummary(e.getKey(), e.getValue(), weatherMap))
-                    .collect(Collectors.toList());
+            List<AuroraRegionSummary> regions = tonightRegions(scores, weatherMap);
 
             // Derive total clear count from the region summaries (which use fresh weather)
             int clearCount = regions.stream()
@@ -159,27 +149,55 @@ public class BriefingAuroraSummaryBuilder {
 
             // Enrich GO regions with Claude-generated glosses
             if (allowFetch) {
-                try {
-                    regions = auroraGlossService.enrichGlosses(
-                            regions, moon, alertLevel, kp);
-                } catch (Exception e) {
-                    LOG.warn("Aurora gloss enrichment failed — continuing without glosses: {}",
-                            e.getMessage());
-                }
+                regions = enrichGlosses(regions, moon, alertLevel, kp);
             }
 
-            return new AuroraTonightSummary(alertLevel, kp, clearCount, totalDarkSkyCount, regions,
-                    solarWindSpeed,
-                    moon != null ? moon.phase().name() : null,
-                    moon != null ? moon.illuminationPct() : null,
-                    moon != null ? moon.moonUpAtStart() : null,
-                    moon != null ? moon.windowQuality().name() : null,
-                    moon != null ? moon.moonRiseTime() : null,
-                    moon != null ? moon.moonSetTime() : null);
+            return tonightSummary(alertLevel, kp, clearCount, totalDarkSkyCount, regions,
+                    solarWindSpeed, moon);
         } catch (Exception e) {
             LOG.warn("Tonight aurora summary build failed: {}", e.getMessage());
             return null;
         }
+    }
+
+    /** Groups tonight's scores by region (falling back to the location name) and summarises each. */
+    private List<AuroraRegionSummary> tonightRegions(List<AuroraForecastScore> scores,
+            Map<Long, AuroraWeatherEnricher.AuroraWeather> weatherMap) {
+        RegionGroupingUtils.GroupResult<AuroraForecastScore> grouped =
+                RegionGroupingUtils.groupByRegion(scores, score ->
+                        score.location().getRegion() != null
+                                ? score.location().getRegion().getName()
+                                : score.location().getName());
+
+        return grouped.grouped().entrySet().stream()
+                .map(e -> AuroraRegionAggregator.tonightRegion(e.getKey(), e.getValue(), weatherMap))
+                .collect(Collectors.toList());
+    }
+
+    /** Enriches the regions with glosses; a failure is logged and the regions returned unchanged. */
+    private List<AuroraRegionSummary> enrichGlosses(List<AuroraRegionSummary> regions,
+            MoonTransitionData moon, AlertLevel alertLevel, Double kp) {
+        try {
+            return auroraGlossService.enrichGlosses(regions, moon, alertLevel, kp);
+        } catch (Exception e) {
+            LOG.warn("Aurora gloss enrichment failed — continuing without glosses: {}",
+                    e.getMessage());
+            return regions;
+        }
+    }
+
+    /** Assembles tonight's summary; the moon fields are null when no moon data is available. */
+    private static AuroraTonightSummary tonightSummary(AlertLevel alertLevel, Double kp,
+            int clearCount, int totalDarkSkyCount, List<AuroraRegionSummary> regions,
+            Double solarWindSpeed, MoonTransitionData moon) {
+        return new AuroraTonightSummary(alertLevel, kp, clearCount, totalDarkSkyCount, regions,
+                solarWindSpeed,
+                moon != null ? moon.phase().name() : null,
+                moon != null ? moon.illuminationPct() : null,
+                moon != null ? moon.moonUpAtStart() : null,
+                moon != null ? moon.windowQuality().name() : null,
+                moon != null ? moon.moonRiseTime() : null,
+                moon != null ? moon.moonSetTime() : null);
     }
 
     /**
@@ -373,7 +391,7 @@ public class BriefingAuroraSummaryBuilder {
                                     ? loc.getRegion().getName() : loc.getName());
 
             return grouped.grouped().entrySet().stream()
-                    .map(e -> buildTomorrowRegionSummary(
+                    .map(e -> AuroraRegionAggregator.tomorrowRegion(
                             e.getKey(), e.getValue(), weatherMap))
                     .collect(Collectors.toList());
         } catch (Exception e) {
@@ -407,113 +425,5 @@ public class BriefingAuroraSummaryBuilder {
         tomorrowWeatherCache = cached;
         tomorrowWeatherCacheTimestamp = currentMs;
         return cached;
-    }
-
-    /**
-     * Builds a region summary for tonight from grouped aurora forecast scores.
-     */
-    private AuroraRegionSummary buildRegionSummary(String regionName,
-            List<AuroraForecastScore> scores,
-            Map<Long, AuroraWeatherEnricher.AuroraWeather> weatherMap) {
-        List<AuroraLocationSlot> slots = scores.stream()
-                .map(s -> {
-                    AuroraWeatherEnricher.AuroraWeather w =
-                            weatherMap.getOrDefault(s.location().getId(), null);
-                    // Cloud comes from the score's NORTHERN transect (the same figure the aurora
-                    // triage used to decide viability), not the overhead point cloud — aurora sits
-                    // on the poleward horizon, so the "clear" count must match the triage. Point
-                    // weather is still used for the temperature / wind / weather-code display.
-                    int cloud = s.cloudPercent();
-                    return new AuroraLocationSlot(
-                            s.location().getName(),
-                            s.location().getBortleClass(),
-                            CloudScoringRules.isClear(cloud),
-                            cloud,
-                            w != null ? w.temperatureCelsius() : null,
-                            w != null ? w.windSpeedMs() : null,
-                            w != null ? w.weatherCode() : null);
-                })
-                .toList();
-        List<AuroraLocationSlot> darkSky = slots.stream()
-                .filter(s -> s.bortleClass() != null).toList();
-        int clearCount = (int) darkSky.stream().filter(AuroraLocationSlot::clear).count();
-        Integer bestBortle = darkSky.stream()
-                .map(AuroraLocationSlot::bortleClass)
-                .min(Integer::compareTo).orElse(null);
-        String verdict = darkSky.isEmpty() ? null
-                : clearCount > 0 ? "GO" : "STANDDOWN";
-
-        return new AuroraRegionSummary(regionName, verdict, clearCount, darkSky.size(),
-                bestBortle, slots,
-                averageDouble(slots, AuroraLocationSlot::temperatureCelsius),
-                averageDouble(slots, AuroraLocationSlot::windSpeedMs),
-                mostCommon(slots, AuroraLocationSlot::weatherCode),
-                null, null);
-    }
-
-    /**
-     * Builds a region summary for tomorrow from Bortle-eligible locations + weather.
-     */
-    private AuroraRegionSummary buildTomorrowRegionSummary(String regionName,
-            List<LocationEntity> locations,
-            Map<Long, AuroraWeatherEnricher.AuroraWeather> weatherMap) {
-        List<AuroraLocationSlot> slots = locations.stream()
-                .map(loc -> {
-                    AuroraWeatherEnricher.AuroraWeather w =
-                            weatherMap.getOrDefault(loc.getId(), null);
-                    int cloud = w != null ? w.cloudPercent() : 50;
-                    return new AuroraLocationSlot(
-                            loc.getName(), loc.getBortleClass(),
-                            CloudScoringRules.isClear(cloud), cloud,
-                            w != null ? w.temperatureCelsius() : null,
-                            w != null ? w.windSpeedMs() : null,
-                            w != null ? w.weatherCode() : null);
-                })
-                .toList();
-        int clearCount = (int) slots.stream().filter(AuroraLocationSlot::clear).count();
-        Integer bestBortle = slots.stream()
-                .map(AuroraLocationSlot::bortleClass)
-                .min(Integer::compareTo).orElse(null);
-        String verdict = slots.isEmpty() ? null
-                : clearCount > 0 ? "GO" : "STANDDOWN";
-
-        return new AuroraRegionSummary(regionName, verdict, clearCount, slots.size(),
-                bestBortle, slots,
-                averageDouble(slots, AuroraLocationSlot::temperatureCelsius),
-                averageDouble(slots, AuroraLocationSlot::windSpeedMs),
-                mostCommon(slots, AuroraLocationSlot::weatherCode),
-                null, null);
-    }
-
-    /**
-     * Averages a nullable Double field across slots, returning null if no values present.
-     */
-    private static Double averageDouble(List<AuroraLocationSlot> slots,
-            java.util.function.Function<AuroraLocationSlot, Double> extractor) {
-        double sum = 0;
-        int count = 0;
-        for (AuroraLocationSlot s : slots) {
-            Double val = extractor.apply(s);
-            if (val != null) {
-                sum += val;
-                count++;
-            }
-        }
-        return count > 0 ? sum / count : null;
-    }
-
-    /**
-     * Returns the most common non-null Integer value, or null if none present.
-     */
-    private static Integer mostCommon(List<AuroraLocationSlot> slots,
-            java.util.function.Function<AuroraLocationSlot, Integer> extractor) {
-        return slots.stream()
-                .map(extractor)
-                .filter(v -> v != null)
-                .collect(Collectors.groupingBy(v -> v, Collectors.counting()))
-                .entrySet().stream()
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse(null);
     }
 }
