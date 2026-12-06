@@ -136,11 +136,6 @@
     "FileLength": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/BriefingWeatherLoader.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/CloudPointCacheReader.java": {
     "MethodLength": 1,
     "ParameterNumber": 1
@@ -158,10 +153,6 @@
   },
   "com/gregochr/goldenhour/service/CycleLocationOutcomeResolver.java": {
     "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/DriveRoutabilityGuard.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 2
   },
   "com/gregochr/goldenhour/service/DriveTimeRefreshJob.java": {
     "CyclomaticComplexity": 1,
@@ -363,10 +354,7 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/ask/AskReadyPrecompute.java": {
-    "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
+    "ClassFanOutComplexity": 1
   },
   "com/gregochr/goldenhour/service/ask/AskReadyStore.java": {
     "ParameterNumber": 1

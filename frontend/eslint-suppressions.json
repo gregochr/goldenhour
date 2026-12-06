@@ -90,17 +90,6 @@
       "count": 1
     }
   },
-  "src/components/LocationFourDaySheet.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/components/LocationManagementView.jsx": {
     "complexity": {
       "count": 1
@@ -1052,20 +1041,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useOutcomeRatings.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
-    },
-    "max-statements": {
       "count": 1
     }
   },
