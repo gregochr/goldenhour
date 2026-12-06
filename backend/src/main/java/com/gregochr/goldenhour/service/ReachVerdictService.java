@@ -6,23 +6,20 @@ import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
-import com.gregochr.goldenhour.model.BriefingWindow;
-import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
-import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.DriveStatus;
 import com.gregochr.goldenhour.model.PlanRenderedEvent;
 import com.gregochr.goldenhour.model.ReachEntry;
 import com.gregochr.goldenhour.model.ReachVerdictResponse;
 import com.gregochr.goldenhour.service.PlanWindowProjector.ScopedWindow;
 import com.gregochr.goldenhour.service.PlanWindowProjector.WindowKey;
+import com.gregochr.goldenhour.service.ReachWindowBody.Dropped;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -165,42 +162,6 @@ public class ReachVerdictService {
         return cells;
     }
 
-    /**
-     * What a window lost to the tier, so an emptied window can say why. {@code blankedReasons} holds the reason of
-     * each served-blanked region dropped (no place to measure, so none in reach); {@code outOfReach} is set when a
-     * region with real places was dropped because none was in reach, or a blanked region carried no reason.
-     */
-    private static final class Dropped {
-        private final Set<CoverageReason> blankedReasons = EnumSet.noneOf(CoverageReason.class);
-        private boolean outOfReach;
-
-        void blanked(CoverageReason reason) {
-            if (reason == null) {
-                outOfReach = true;
-            } else {
-                blankedReasons.add(reason);
-            }
-        }
-
-        void outOfReach() {
-            outOfReach = true;
-        }
-
-        /**
-         * The one reason an emptied window may carry: every dropped region was served-blanked and all share the
-         * same date-level reason ({@code NOT_ATTEMPTED} or {@code AWAY}, facts about the day and horizon that are
-         * true inside the ring). A stand-down, a failure, an unknown or a mixed set stays silent: a far region's
-         * weather must not speak for a ring it is not in.
-         */
-        CoverageReason uniformDateLevelReason() {
-            if (outOfReach || blankedReasons.size() != 1) {
-                return null;
-            }
-            CoverageReason only = blankedReasons.iterator().next();
-            return only == CoverageReason.NOT_ATTEMPTED || only == CoverageReason.AWAY ? only : null;
-        }
-    }
-
     private List<ReachVerdictResponse.Window> windowsAt(DailyBriefingResponse served, Map<Long, Cell> cells,
             int tier, RegionEntity origin) {
         String originName = origin == null ? null : origin.getName();
@@ -226,7 +187,7 @@ public class ReachVerdictService {
         Map<WindowKey, ScopedWindow> windows = PlanWindowProjector.reproject(days, renderedOf(served));
         List<ReachVerdictResponse.Window> out = new ArrayList<>(windows.size());
         windows.forEach((key, scopedWindow) -> out.add(
-                windowBody(key, scopedWindow, originName, dropped.getOrDefault(key, new Dropped()))));
+                ReachWindowBody.build(key, scopedWindow, originName, dropped.getOrDefault(key, new Dropped()))));
         return out;
     }
 
@@ -285,62 +246,5 @@ public class ReachVerdictService {
             rendered.add(new WindowKey(event.date(), event.targetType()));
         }
         return rendered;
-    }
-
-    private ReachVerdictResponse.Window windowBody(WindowKey key, ScopedWindow scoped, String originName,
-            Dropped lost) {
-        BriefingWindow window = scoped.window();
-        BriefingRegion region;
-        DisplayVerdict verdict;
-        BriefingWindow.Pick pick;
-        List<ReachVerdictResponse.RegionVerdict> regions;
-        if (originName == null) {
-            region = scoped.ranked().isEmpty() ? null : scoped.ranked().get(0);
-            verdict = window.verdict();
-            pick = window.pick();
-            regions = scoped.ranked().stream().map(ReachVerdictService::regionVerdict).toList();
-        } else {
-            // Away: the card is the origin region's, whatever the window's top region is.
-            // Found among ALL the window's regions, not the ranked ones: the projector's window-level canopy rule
-            // thins `ranked`, and an away card about a base whose only place in reach is a wood is still that card.
-            region = scoped.all().stream()
-                    .filter(r -> originName.equals(r.regionName()))
-                    .findFirst()
-                    .orElse(null);
-            verdict = region == null || region.displayVerdict() == null
-                    ? DisplayVerdict.AWAITING : region.displayVerdict();
-            pick = window.pick() != null && originName.equals(window.pick().regionName()) ? window.pick() : null;
-            regions = region == null ? List.of() : List.of(regionVerdict(region));
-        }
-        boolean blankedRegion = region != null && region.slots().isEmpty() && region.coverageReason() != null;
-        CoverageReason reason = blankedRegion ? region.coverageReason() : null;
-        Boolean fog = blankedRegion ? region.fog() : null;
-        if (region == null && (originName != null || scoped.all().isEmpty())) {
-            // The tier emptied the window: every region it had was dropped. Say why only when that is a fact about
-            // the date (D1), never from a far region's weather.
-            reason = lost.uniformDateLevelReason();
-        }
-        return new ReachVerdictResponse.Window(key.date(), key.targetType(), verdict,
-                printableMean(region, verdict), region == null ? null : region.meanRating(),
-                region == null ? null : region.confidence(), region == null ? null : region.regionName(),
-                verdict == DisplayVerdict.STAND_DOWN && region != null && region.slots().isEmpty(),
-                pick, pick == null ? null : pick.regionName(), reason, fog, regions);
-    }
-
-    private static ReachVerdictResponse.RegionVerdict regionVerdict(BriefingRegion region) {
-        return new ReachVerdictResponse.RegionVerdict(region.regionName(), region.displayVerdict(),
-                region.meanRating());
-    }
-
-    /**
-     * The mean the card may print beside its word: the region's own mean when the word is a reading of it
-     * (verdict-eligible) or an UNRATED word whose evidence it is, else null. The rule {@code verdictMeanOf} applies
-     * to a served region on the client, applied here to the pruned one.
-     */
-    private static Double printableMean(BriefingRegion region, DisplayVerdict verdict) {
-        if (region == null || region.meanRating() == null) {
-            return null;
-        }
-        return region.verdictEligible() || verdict == DisplayVerdict.UNRATED ? region.meanRating() : null;
     }
 }
