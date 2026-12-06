@@ -11,29 +11,19 @@ import com.gregochr.goldenhour.config.InversionProperties;
 import com.gregochr.goldenhour.entity.TideType;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.BluebellConditionScore;
-import com.gregochr.goldenhour.model.CloudApproachData;
 import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.CloudPointCache;
-import com.gregochr.goldenhour.model.CoastalMistBand;
-import com.gregochr.goldenhour.model.CoastalMistResult;
 import com.gregochr.goldenhour.model.CoastalParameters;
-import com.gregochr.goldenhour.model.InversionV2Result;
-import com.gregochr.goldenhour.model.MistPotential;
 import com.gregochr.goldenhour.model.OpenMeteoForecastResponse;
 import com.gregochr.goldenhour.model.TideContext;
-import com.gregochr.goldenhour.model.TideDerivation;
 import com.gregochr.goldenhour.model.TideSnapshot;
-import com.gregochr.goldenhour.model.TideStats;
-import com.gregochr.goldenhour.util.TimeSlotUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -42,7 +32,9 @@ import java.util.Set;
  * and storm surge calculations.
  *
  * <p>Extracted from {@link ForecastService} to separate the data-enrichment pipeline
- * from forecast orchestration. Used by {@code ForecastService}.
+ * from forecast orchestration. Used by {@code ForecastService}. The cloud, tide and surge, inversion and mist
+ * steps are package-private helpers ({@link CloudAugmentation}, {@link TideAugmentation},
+ * {@link InversionAugmentation}, {@link MistAugmentation}) this class constructs; its public methods delegate.
  */
 @Service
 public class ForecastDataAugmentor {
@@ -63,16 +55,13 @@ public class ForecastDataAugmentor {
      */
     static final double RAISE_CAP_POINTS = 1.0;
 
-    private final OpenMeteoService openMeteoService;
+    private final CloudAugmentation cloud;
     private final SolarService solarService;
-    private final TideService tideService;
-    private final TideFactDeriver tideFactDeriver;
-    private final WeatherAugmentedTideService weatherAugmentedTideService;
-    private final SurgeCalibrationLogger surgeCalibrationLogger;
+    private final TideAugmentation tide;
+    private final InversionAugmentation inversion;
     private final BluebellConditionService bluebellConditionService;
     private final SeasonalWindow bluebellSeason;
-    private final InversionProperties inversionProperties;
-    private final CoastalMistProperties coastalMistProperties;
+    private final MistAugmentation mist;
 
     /**
      * Constructs a {@code ForecastDataAugmentor} with the services needed for data enrichment, with the v2
@@ -150,16 +139,14 @@ public class ForecastDataAugmentor {
             SeasonalWindow bluebellSeason,
             InversionProperties inversionProperties,
             CoastalMistProperties coastalMistProperties) {
-        this.openMeteoService = openMeteoService;
+        this.cloud = new CloudAugmentation(openMeteoService);
         this.solarService = solarService;
-        this.tideService = tideService;
-        this.tideFactDeriver = tideFactDeriver;
-        this.weatherAugmentedTideService = weatherAugmentedTideService;
-        this.surgeCalibrationLogger = surgeCalibrationLogger;
+        this.tide = new TideAugmentation(tideService, tideFactDeriver, weatherAugmentedTideService,
+                surgeCalibrationLogger);
+        this.inversion = new InversionAugmentation(inversionProperties);
         this.bluebellConditionService = bluebellConditionService;
         this.bluebellSeason = bluebellSeason;
-        this.inversionProperties = inversionProperties;
-        this.coastalMistProperties = coastalMistProperties;
+        this.mist = new MistAugmentation(coastalMistProperties);
     }
 
     /**
@@ -168,7 +155,7 @@ public class ForecastDataAugmentor {
      * @return true when v2 drives the stored inversion score for sites that have a valley profile
      */
     public boolean inversionV2Enabled() {
-        return inversionProperties.getV2().isEnabled();
+        return inversion.v2Enabled();
     }
 
     /**
@@ -204,12 +191,7 @@ public class ForecastDataAugmentor {
     public AtmosphericData augmentWithDirectionalCloud(AtmosphericData base, double lat,
             double lon, int solarAzimuth, LocalDateTime eventTime, JobRunEntity jobRun,
             CloudPointCache cloudCache) {
-        var directional = (cloudCache != null && cloudCache.size() > 0)
-                ? openMeteoService.fetchDirectionalCloudDataFromCache(
-                        lat, lon, solarAzimuth, eventTime, base.targetType(), cloudCache)
-                : openMeteoService.fetchDirectionalCloudData(
-                        lat, lon, solarAzimuth, eventTime, base.targetType(), jobRun);
-        return directional != null ? base.withDirectionalCloud(directional) : base;
+        return cloud.withDirectionalCloud(base, lat, lon, solarAzimuth, eventTime, jobRun, cloudCache);
     }
 
     /**
@@ -266,7 +248,7 @@ public class ForecastDataAugmentor {
      */
     public AtmosphericData augmentWithTideData(AtmosphericData base, TideSlot slot,
             Set<TideType> tideTypes, TideExtremeSnapshot snapshot) {
-        return buildTideSnapshot(slot.locationId(), slot.eventTime(), tideTypes, slot.lat(),
+        return tide.snapshot(slot.locationId(), slot.eventTime(), tideTypes, slot.lat(),
                 slot.lon(), slot.targetType(), snapshot)
                 .map(base::withTide)
                 .orElse(base);
@@ -282,13 +264,7 @@ public class ForecastDataAugmentor {
      */
     public TideExtremeSnapshot tideSnapshotFor(java.util.Collection<LocationEntity> locations,
             java.util.Collection<java.time.LocalDate> dates) {
-        List<Long> ids = locations.stream()
-                .filter(l -> l.getTideType() != null && !l.getTideType().isEmpty())
-                .map(LocationEntity::getId)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .toList();
-        return tideService.snapshotFor(ids, dates);
+        return tide.snapshotFor(locations, dates);
     }
 
     /**
@@ -336,45 +312,7 @@ public class ForecastDataAugmentor {
      */
     public Optional<TideContext> deriveTideContext(Long locationId, LocalDateTime eventTime,
             Set<TideType> tideTypes, double lat, double lon, TargetType targetType) {
-        return tideFactDeriver.derive(locationId, eventTime, tideTypes, lat, lon, targetType)
-                .map(d -> new TideContext(toSnapshot(d), d.widenedAligned()));
-    }
-
-    /**
-     * Builds the tide snapshot for a coastal location, or empty when inland or the tide cannot be
-     * derived. Shared by {@link #augmentWithTideData} (the forecast prompt path) and
-     * {@link #deriveTideContext} (the combine seam) so the snapshot is constructed in one place.
-     */
-    private Optional<TideSnapshot> buildTideSnapshot(Long locationId, LocalDateTime eventTime,
-            Set<TideType> tideTypes, double lat, double lon, TargetType targetType,
-            TideExtremeSnapshot extremes) {
-        return tideFactDeriver.derive(locationId, eventTime, tideTypes, lat, lon, targetType,
-                        extremes)
-                .map(this::toSnapshot);
-    }
-
-    /**
-     * Maps a {@link TideDerivation} to the scoring path's {@link TideSnapshot}, collapsing the two
-     * statistical height booleans into {@link TideDerivation#statisticalSize()} and dropping the
-     * widened-alignment flag (which the snapshot does not carry — it lives on {@link TideContext}).
-     *
-     * @param d the derived tide facts
-     * @return the equivalent tide snapshot
-     */
-    private TideSnapshot toSnapshot(TideDerivation d) {
-        return new TideSnapshot(
-                d.tideState(),
-                d.nextHighTideTime(),
-                d.nextHighTideHeightMetres(),
-                d.nextLowTideTime(),
-                d.nextLowTideHeightMetres(),
-                d.tideAligned(),
-                d.nearestHighTideTime(),
-                d.nearestLowTideTime(),
-                d.lunarTideType(),
-                d.lunarPhase(),
-                d.moonAtPerigee(),
-                d.statisticalSize());
+        return tide.context(locationId, eventTime, tideTypes, lat, lon, targetType);
     }
 
     /**
@@ -404,26 +342,7 @@ public class ForecastDataAugmentor {
      */
     public AtmosphericData augmentWithCloudApproach(AtmosphericData base, SolarPoint point,
             LocalDateTime currentTime, JobRunEntity jobRun, CloudPointCache cloudCache) {
-        if (base.weather() == null) {
-            return base;
-        }
-        double lat = point.lat();
-        double lon = point.lon();
-        int solarAzimuth = point.solarAzimuth();
-        LocalDateTime eventTime = point.eventTime();
-        CloudApproachData approach;
-        if (cloudCache != null && cloudCache.size() > 0) {
-            approach = openMeteoService.fetchCloudApproachDataFromCache(
-                    lat, lon, solarAzimuth, eventTime, currentTime, base.targetType(),
-                    base.weather().windDirectionDegrees(),
-                    base.weather().windSpeedMs().doubleValue(), cloudCache);
-        } else {
-            approach = openMeteoService.fetchCloudApproachData(
-                    lat, lon, solarAzimuth, eventTime, currentTime, base.targetType(),
-                    base.weather().windDirectionDegrees(),
-                    base.weather().windSpeedMs().doubleValue(), jobRun);
-        }
-        return approach != null ? base.withCloudApproach(approach) : base;
+        return cloud.withCloudApproach(base, point, currentTime, jobRun, cloudCache);
     }
 
     /**
@@ -467,63 +386,7 @@ public class ForecastDataAugmentor {
     public AtmosphericData augmentWithStormSurge(AtmosphericData base,
             CoastalParameters coastalParams, Long locationId, String locationName,
             OpenMeteoForecastResponse forecastResponse) {
-        if (!coastalParams.isCoastalTidal() || base.tide() == null
-                || base.tide().nextHighTideTime() == null
-                || base.tide().nextHighTideHeightMetres() == null
-                || forecastResponse == null) {
-            return base;
-        }
-
-        try {
-            LocalDateTime highTideTime = base.tide().nextHighTideTime();
-            OpenMeteoForecastResponse.Hourly h = forecastResponse.getHourly();
-            List<String> times = h.getTime();
-            int idx = TimeSlotUtils.findNearestIndex(times, highTideTime);
-
-            // pressure_msl, NOT surface_pressure. The inverse-barometer term measures departure
-            // from STANDARD_PRESSURE_HPA (1013.25), which is a MEAN-SEA-LEVEL reference, while
-            // surface_pressure is reduced to the grid cell's own elevation — so an elevated coastal
-            // cell reported a permanently low pressure and the model read it as a standing surge of
-            // roughly +0.04 to +0.06 m that no weather caused. Small, but it sits right at
-            // SIGNIFICANCE_THRESHOLD_M (0.05), so it could carry a calm day over the gate on its
-            // own. Changed here and in SurgeCurveService together: the chip and the curve must run
-            // one function over one field, or the pill contradicts itself.
-            Double pressure = h.getPressureMsl() != null && idx < h.getPressureMsl().size()
-                    ? h.getPressureMsl().get(idx) : null;
-            Double windSpeed = h.getWindSpeed10m() != null && idx < h.getWindSpeed10m().size()
-                    ? h.getWindSpeed10m().get(idx) : null;
-            Integer windDir = h.getWindDirection10m() != null && idx < h.getWindDirection10m().size()
-                    ? h.getWindDirection10m().get(idx) : null;
-
-            if (pressure == null || windSpeed == null || windDir == null) {
-                LOG.debug("Surge skipped for {}: missing weather at high-tide time {}", locationName,
-                        highTideTime);
-                return base;
-            }
-
-            // Derive lunar tide type from tide stats
-            String lunarTideType = deriveLunarTideType(locationId, base.tide().nextHighTideHeightMetres());
-
-            // Calculate astronomical tidal range
-            double highTide = base.tide().nextHighTideHeightMetres().doubleValue();
-            double lowTide = base.tide().nextLowTideHeightMetres() != null
-                    ? base.tide().nextLowTideHeightMetres().doubleValue() : 0.0;
-            double astronomicalRange = highTide - lowTide;
-
-            var result = weatherAugmentedTideService.augment(
-                    pressure, windSpeed, windDir, coastalParams, lunarTideType,
-                    astronomicalRange, highTide);
-
-            surgeCalibrationLogger.logPrediction(locationId, locationName,
-                    highTideTime.toInstant(java.time.ZoneOffset.UTC), result.surgeBreakdown());
-
-            return base.withSurge(result.surgeBreakdown(), result.adjustedRangeMetres(),
-                    astronomicalRange);
-        } catch (Exception e) {
-            LOG.warn("Surge calculation failed for {} — continuing without surge: {}",
-                    locationName, e.getMessage());
-            return base;
-        }
+        return tide.withStormSurge(base, coastalParams, locationId, locationName, forecastResponse);
     }
 
     /**
@@ -551,69 +414,7 @@ public class ForecastDataAugmentor {
      */
     public AtmosphericData augmentWithInversionScore(AtmosphericData base,
             Integer elevationMetres, boolean overlooksWater) {
-        if (elevationMetres == null
-                || elevationMetres < InversionScoreCalculator.MIN_ELEVATION_METRES
-                || !overlooksWater) {
-            return base;
-        }
-        warnIfNoVerticalProfile(base);
-        Double old = InversionScoreCalculator.calculate(base, elevationMetres);
-        InversionV2Result v2 = inversionV2Enabled()
-                ? InversionScoreCalculatorV2.calculate(base, elevationMetres) : null;
-        if (v2 == null) {
-            if (old == null) {
-                return base;
-            }
-            LOG.debug("Inversion score for {}: {}/10", base.locationName(), old);
-            return base.withInversionScore(old);
-        }
-
-        double stored = v2.v2Raw();
-        String caps = v2.caps();
-        if (old == null) {
-            if (stored > InversionScoreCalculator.VETOED_CEILING) {
-                stored = InversionScoreCalculator.VETOED_CEILING;
-                caps = appendCap(caps, "no-v1", stored);
-            }
-        } else if (inversionProperties.getV2().isRaiseCapEnabled()
-                && elevationMetres < RAISE_CAP_MAX_ELEVATION_M
-                && stored > old + RAISE_CAP_POINTS) {
-            stored = old + RAISE_CAP_POINTS;
-            caps = appendCap(caps, "raise", stored);
-        }
-        InversionV2Result scored = v2.withCaps(caps).withStorage(old, stored, true);
-        logInversionV2(base, scored);
-        return base.withInversionScore(stored).withInversionV2(scored);
-    }
-
-    private static String appendCap(String caps, String name, double value) {
-        String cap = name + "(" + (int) value + ")";
-        return "-".equals(caps) ? cap : caps + "," + cap;
-    }
-
-    /** The one INFO line per scored slot that lets the old and new scores be compared in the logs. */
-    private static void logInversionV2(AtmosphericData base, InversionV2Result r) {
-        LOG.info("[INVERSION v2] {} {} {} old={} new={} regime={} base={} top={} strength={} viewpoint={} "
-                        + "valley={} caps={} night={} optionB={} wind={}@{}",
-                base.locationName(), base.solarEventTime().toLocalDate(), base.targetType(),
-                formatScore(r.v1Score()), formatScore(r.stored()), r.regime(),
-                formatMetres(r.baseMetres()), formatMetres(r.topMetres()),
-                r.strengthCelsius() == null ? "-" : String.format("%.1f", r.strengthCelsius()),
-                r.viewpointMetres(), r.valleyFloorMetres(), r.caps(),
-                r.nightPercent() == null ? "-" : String.format("%.1f", r.nightPercent()), r.optionB(),
-                r.windMs() == null ? "-" : String.format("%.1f", r.windMs()),
-                r.windLevelHpa() == null ? "-" : r.windLevelHpa());
-    }
-
-    private static String formatScore(Double score) {
-        if (score == null) {
-            return "-";
-        }
-        return score == Math.rint(score) ? String.valueOf((int) Math.rint(score)) : String.format("%.1f", score);
-    }
-
-    private static String formatMetres(Double metres) {
-        return metres == null ? "-" : String.valueOf(Math.round(metres));
+        return inversion.score(base, elevationMetres, overlooksWater);
     }
 
     /**
@@ -629,16 +430,7 @@ public class ForecastDataAugmentor {
      * @return a new {@link AtmosphericData} with the mist reading populated where applicable
      */
     public AtmosphericData augmentWithValleyMist(AtmosphericData base, boolean mistProne) {
-        if (!mistProne) {
-            return base;
-        }
-        Double score = ValleyMistCalculator.calculate(base);
-        if (score == null) {
-            return base;
-        }
-        MistPotential potential = ValleyMistCalculator.classify(base, score);
-        LOG.debug("Valley mist score for {}: {}/10 ({})", base.locationName(), score, potential);
-        return base.withValleyMist(score, potential);
+        return mist.withValleyMist(base, mistProne);
     }
 
     /**
@@ -657,41 +449,7 @@ public class ForecastDataAugmentor {
      */
     public AtmosphericData augmentWithCoastalMist(AtmosphericData base, LocationEntity location,
             LocalDate date) {
-        if (!coastalMistProperties.isEnabled() || !CoastalMistCalculator.appliesTo(location)) {
-            return base;
-        }
-        CoastalMistResult result = CoastalMistCalculator.calculate(base);
-        if (result.band() == CoastalMistBand.NONE) {
-            LOG.debug("[COASTAL MIST] {} {} {} vis={} gap={} low={} band={}", base.locationName(), date,
-                    base.targetType(), result.visibilityMetres(), result.gapC(), result.lowCloudPct(),
-                    result.band());
-        } else {
-            LOG.info("[COASTAL MIST] {} {} {} vis={} gap={} low={} band={}", base.locationName(), date,
-                    base.targetType(), result.visibilityMetres(), result.gapC(), result.lowCloudPct(),
-                    result.band());
-        }
-        return base.withCoastalMist(result);
-    }
-
-    /**
-     * Warns when an inversion-eligible location arrives with no pressure-level temperature.
-     *
-     * <p>Without one the calculator caps the score below the STRONG band, so the inversion hot
-     * topic stops firing entirely. That is the right call — STRONG should not be claimed without
-     * a measured reversal — but it would otherwise be indistinguishable from a spell of genuinely
-     * poor conditions, so it is logged rather than left to be inferred from an empty strip.
-     *
-     * @param base the atmospheric data about to be scored
-     */
-    private void warnIfNoVerticalProfile(AtmosphericData base) {
-        if (base.weather() == null
-                || base.weather().temperature925hPaCelsius() != null
-                || base.weather().temperature850hPaCelsius() != null) {
-            return;
-        }
-        LOG.warn("No pressure-level temperature for inversion-eligible location {} — "
-                + "inversion score capped at {} (STRONG needs a measured reversal)",
-                base.locationName(), InversionScoreCalculator.MARGINAL_CEILING);
+        return mist.withCoastalMist(base, location, date);
     }
 
     /**
@@ -727,29 +485,5 @@ public class ForecastDataAugmentor {
         LOG.debug("Bluebell score for {}: {}/10 ({})", base.locationName(), score.overall(),
                 score.qualityLabel());
         return base.withBluebellConditionScore(score);
-    }
-
-    /**
-     * Derives a lunar tide type string from tide stats and the predicted high tide height.
-     *
-     * @param locationId   the location database ID
-     * @param highTideHeight the predicted next high tide height
-     * @return "KING_TIDE", "SPRING_TIDE", or "REGULAR_TIDE"
-     */
-    private String deriveLunarTideType(Long locationId, BigDecimal highTideHeight) {
-        Optional<TideStats> statsOpt = tideService.getTideStats(locationId);
-        if (statsOpt.isEmpty() || highTideHeight == null) {
-            return "REGULAR_TIDE";
-        }
-        TideStats stats = statsOpt.get();
-        if (stats.p95HighMetres() != null
-                && highTideHeight.compareTo(stats.p95HighMetres()) > 0) {
-            return "KING_TIDE";
-        }
-        if (stats.springTideThreshold() != null
-                && highTideHeight.compareTo(stats.springTideThreshold()) > 0) {
-            return "SPRING_TIDE";
-        }
-        return "REGULAR_TIDE";
     }
 }
