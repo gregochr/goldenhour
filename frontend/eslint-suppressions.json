@@ -1094,20 +1094,6 @@
       "count": 1
     }
   },
-  "src/hooks/useOutcomeRatings.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/hooks/usePlaceBodyState.js": {
     "complexity": {
       "count": 1

@@ -1,48 +1,348 @@
 import {
-  useCallback, useEffect, useMemo, useRef, useState,
+  useCallback, useEffect, useMemo, useState,
 } from 'react';
 import { fetchMyRatings, putRating } from '../api/outcomeRatingApi.js';
+import {
+  coversDate, entriesFromRows, keepLocalWrites, optimisticMine, rolledBackMine, rowKey, settledSeen, starSeen,
+  storedMine, toggledSet, wasReadDate,
+} from './outcomeRatingsModel.js';
+
+export { rowKey, settledSeen };
 
 /**
- * The key a rating lives under: `"<locationId>|<date>|<SUNRISE|SUNSET>"`.
+ * The refs an async continuation must read fresh, as one bag whose members never change identity (the
+ * state is what renders). Each member is a `{current}` cell, never exposed outside this file.
  *
- * @param {number|string} locationId
- * @param {string} date `YYYY-MM-DD`
- * @param {string} eventType
- * @returns {string}
+ * @param {Map} mine the first `mine` map
+ * @param {boolean} canRate
+ * @param {boolean} rewound
+ * @returns {object}
  */
-export function rowKey(locationId, date, eventType) {
-  return `${locationId}|${date}|${eventType}`;
+function useRatingRefs(mine, canRate, rewound) {
+  const [refs] = useState(() => ({
+    mine: { current: mine },
+    alive: { current: true },
+    canRate: { current: canRate },
+    rewound: { current: rewound },
+    writeSeq: { current: 0 },
+    readSeq: { current: 0 },
+    /** Per key, the sequence of the newest `rate` — a response carrying an older one is dropped. */
+    latestWrite: { current: new Map() },
+    /** Per key, the value to restore if the in-flight write(s) fail — the one held BEFORE the first. */
+    restoreTo: { current: new Map() },
+    /** A counter bumped when any write starts or settles; a key's last touch, compared with a read's start. */
+    touchClock: { current: 0 },
+    touchedAt: { current: new Map() },
+    /** Per key, the newest write queued or in flight: the tail the next write waits behind. */
+    queue: { current: new Map() },
+  }));
+  useEffect(() => {
+    syncRights(refs, canRate, rewound);
+  }, [refs, canRate, rewound]);
+  useEffect(() => {
+    setAlive(refs, true);
+    return () => { setAlive(refs, false); };
+  }, [refs]);
+  return refs;
 }
 
 /**
- * A `mine` entry. The `seen` tag is carried only when there is one, so an untagged rating is exactly
- * the `{rating, updatedAt}` it has always been.
+ * Records the rights the next async continuation reads.
  *
- * @param {?number} rating
- * @param {?string} updatedAt
- * @param {?string} seen
- * @returns {{rating: ?number, updatedAt: ?string, seen?: string}}
+ * @param {object} refs
+ * @param {boolean} canRate
+ * @param {boolean} rewound
  */
-function entry(rating, updatedAt, seen) {
-  return seen ? { rating, updatedAt, seen } : { rating, updatedAt };
+function syncRights(refs, canRate, rewound) {
+  refs.canRate.current = canRate;
+  refs.rewound.current = rewound;
 }
 
 /**
- * The tag the server will hold after a write, so the optimistic value matches what comes back:
- * a tag sent (or an explicit null) is taken as it stands; with none sent the earlier tag is KEPT, unless
- * it cannot stand beside the new rating (`NOT_SEEN` goes with a null rating only, a sighting with a star
- * only), in which case it goes. The same rule as `OutcomeRatingService`.
+ * Records whether the hook is still mounted.
  *
- * @param {?string} previous the tag held before
- * @param {?number} rating the rating being written
- * @param {string|null|undefined} requested the tag sent: undefined = not sent
- * @returns {?string}
+ * @param {object} refs
+ * @param {boolean} alive
  */
-export function settledSeen(previous, rating, requested) {
-  if (requested !== undefined) return requested;
-  if (!previous) return null;
-  return (previous === 'NOT_SEEN') === (rating == null) ? previous : null;
+function setAlive(refs, alive) {
+  refs.alive.current = alive;
+}
+
+/**
+ * Records the `mine` map the next async continuation reads.
+ *
+ * @param {object} refs
+ * @param {Map} next
+ */
+function storeMine(refs, next) {
+  refs.mine.current = next;
+}
+
+/**
+ * Stamps a key with the next tick of the touch clock: its last touch, compared with a read's start.
+ *
+ * @param {object} refs
+ * @param {string} key
+ */
+function touchKey(refs, key) {
+  refs.touchClock.current += 1;
+  refs.touchedAt.current.set(key, refs.touchClock.current);
+}
+
+/**
+ * Starts a read: takes the next read token and returns the touch clock it began at, and a `settle`
+ * that says, once, whether this read may still apply (it has not settled, the hook is mounted and no
+ * newer read has begun).
+ *
+ * @param {object} refs
+ * @returns {{startedAt: number, settle: function(): boolean}}
+ */
+function beginRead(refs) {
+  refs.readSeq.current += 1;
+  const token = refs.readSeq.current;
+  const startedAt = refs.touchClock.current;
+  let settled = false;
+  const settle = () => {
+    if (settled || !refs.alive.current || token !== refs.readSeq.current) return false;
+    settled = true;
+    return true;
+  };
+  return { startedAt, settle };
+}
+
+/**
+ * Reads the range, and re-reads it when it (or the refresh key) changes. A key written, or still being
+ * written, since the read began keeps its local value; a read overtaken by a newer read is dropped.
+ *
+ * @param {object} range `{rewound, from, to, refresh}`: the range to read, `rewound` suppressing it
+ * @param {object} ctx `{refs, commitMine, setLoadedRange, setReadFailed}`
+ */
+function useRangeRead({
+  rewound, from, to, refresh,
+}, {
+  refs, commitMine, setLoadedRange, setReadFailed,
+}) {
+  useEffect(() => {
+    if (rewound || !from || !to) return undefined;
+    const { startedAt, settle } = beginRead(refs);
+    fetchMyRatings(from, to).then((rows) => {
+      if (!settle()) return;
+      // A key written since this read began keeps what the writes decided.
+      commitMine(keepLocalWrites(
+        entriesFromRows(rows),
+        refs.touchedAt.current,
+        refs.latestWrite.current,
+        startedAt,
+        refs.mine.current,
+      ));
+      setLoadedRange({ from, to });
+      setReadFailed(false);
+    }).catch(() => {
+      // A failed read says nothing about what was rated; the block stays usable, the PUT is an upsert.
+      // `readFailed` is how the counts and the badge, which DO state what was rated, know to stay quiet.
+      if (settle()) {
+        setLoadedRange({ from, to });
+        setReadFailed(true);
+      }
+    });
+    return undefined;
+    // refs, commitMine and the setters never change identity: listed for the rules, not to re-run.
+  }, [rewound, from, to, refresh, commitMine, refs, setLoadedRange, setReadFailed]);
+}
+
+/**
+ * Which in-flight and failed sets a write of this kind reports on: a star save is {@code 'rating'} (the
+ * block shows its saving layout), a tag save {@code 'tag'} (the block stays where it is).
+ *
+ * @param {string} kind
+ * @param {object} ctx
+ * @returns {{setBusy: function, setFail: function, setOtherFail: function}}
+ */
+function setsFor(kind, ctx) {
+  const isTag = kind === 'tag';
+  return {
+    setBusy: isTag ? ctx.setTagSaving : ctx.setSaving,
+    setFail: isTag ? ctx.setTagFailed : ctx.setFailed,
+    setOtherFail: isTag ? ctx.setFailed : ctx.setTagFailed,
+  };
+}
+
+/**
+ * The bookkeeping when a write starts: its sequence, the value to restore on failure, the touch, the
+ * busy flag and the optimistic `mine`.
+ *
+ * @param {object} ctx
+ * @param {object} job `{key, value, seen, setBusy}`
+ * @returns {{seq: number, before: ?object}}
+ */
+function beginWrite(ctx, {
+  key, value, seen, setBusy,
+}) {
+  const { refs } = ctx;
+  refs.writeSeq.current += 1;
+  const seq = refs.writeSeq.current;
+  refs.latestWrite.current.set(key, seq);
+  if (!refs.restoreTo.current.has(key)) refs.restoreTo.current.set(key, refs.mine.current.get(key) ?? null);
+  ctx.touch(key);
+  ctx.flag(setBusy, key, true);
+  const before = refs.mine.current.get(key);
+  ctx.commitMine(optimisticMine(refs.mine.current, key, before, value, seen));
+  return { seq, before };
+}
+
+/**
+ * The newest write for a slot has landed: store what the server said, and clear the slot's busy flags
+ * and failures.
+ *
+ * @param {object} ctx
+ * @param {object} sets from {@link setsFor}
+ * @param {object} job `{key, before, dto, value, seen}`
+ */
+function settleStored(ctx, sets, {
+  key, before, dto, value, seen,
+}) {
+  const { refs } = ctx;
+  ctx.touch(key);
+  refs.restoreTo.current.delete(key);
+  refs.latestWrite.current.delete(key);
+  ctx.commitMine(storedMine(refs.mine.current, key, before, { dto, value, seen }));
+  // The newest write for the slot has settled, so NOTHING is in flight for it: clear both busy flags.
+  // A write that was overtaken returns without clearing its own, so clearing only this kind's would
+  // leave a tag save overtaken by a star stuck "saving" for good.
+  ctx.flag(ctx.setSaving, key, false);
+  ctx.flag(ctx.setTagSaving, key, false);
+  ctx.flag(sets.setFail, key, false);
+  // A save that lands clears the other kind's stale failure too: the record is current again.
+  ctx.flag(sets.setOtherFail, key, false);
+}
+
+/**
+ * The newest write for a slot failed: put back what the key held before, clear the busy flags and report
+ * the failure for this kind.
+ *
+ * @param {object} ctx
+ * @param {object} sets from {@link setsFor}
+ * @param {string} key
+ */
+function settleFailed(ctx, sets, key) {
+  const { refs } = ctx;
+  ctx.touch(key);
+  const previous = refs.restoreTo.current.get(key) ?? null;
+  refs.restoreTo.current.delete(key);
+  refs.latestWrite.current.delete(key);
+  ctx.commitMine(rolledBackMine(refs.mine.current, key, previous));
+  ctx.flag(ctx.setSaving, key, false);
+  ctx.flag(ctx.setTagSaving, key, false);
+  ctx.flag(sets.setFail, key, true);
+}
+
+/**
+ * Runs one PUT and settles it, unless it was overtaken (a newer write for the key started, or the hook
+ * unmounted), in which case the response is dropped whole.
+ *
+ * @param {object} ctx
+ * @param {object} job `{kind, locationId, eventDate, eventType, requested, seen}`
+ * @returns {Promise<boolean>} whether it landed; never rejects
+ */
+async function executeWrite(ctx, job) {
+  const {
+    kind, locationId, eventDate, eventType, requested, seen,
+  } = job;
+  const { refs } = ctx;
+  if (!refs.canRate.current || refs.rewound.current) return false;
+  const key = rowKey(locationId, eventDate, eventType);
+  // A tag tap carries the star the slot holds NOW, read when its turn comes: it may have queued behind a
+  // star save, and the star it was pressed against is no longer the one to send.
+  const value = kind === 'tag' ? refs.mine.current.get(key)?.rating : requested;
+  if (kind === 'tag' && value == null) return false;
+  const sets = setsFor(kind, ctx);
+  const { seq, before } = beginWrite(ctx, {
+    key, value, seen, setBusy: sets.setBusy,
+  });
+  const overtaken = () => !refs.alive.current || refs.latestWrite.current.get(key) !== seq;
+  try {
+    const dto = await putRating({
+      locationId, eventDate, eventType, rating: value, seen,
+    });
+    if (overtaken()) return false;
+    settleStored(ctx, sets, {
+      key, before, dto, value, seen,
+    });
+    return true;
+  } catch {
+    if (overtaken()) return false;
+    settleFailed(ctx, sets, key);
+    return false;
+  }
+}
+
+/**
+ * Writes are SERIALISED per slot: a tag tap while a star save is in flight (or the reverse) waits for
+ * it and then runs, so two PUTs for one slot are never in the air together and the server can never
+ * see them cross. With nothing pending the write starts at once (synchronously as far as its first
+ * await), so the optimistic value shows without a tick's delay. {@link executeWrite} never rejects, so
+ * the chain never breaks.
+ *
+ * @param {object} ctx
+ * @param {object} job as for {@link executeWrite}
+ * @returns {Promise<boolean>}
+ */
+function queueWrite(ctx, job) {
+  const { queue } = ctx.refs;
+  const key = rowKey(job.locationId, job.eventDate, job.eventType);
+  const pending = queue.current.get(key);
+  const run = pending
+    ? pending.then(() => executeWrite(ctx, job))
+    : executeWrite(ctx, job);
+  queue.current.set(key, run);
+  run.then(() => {
+    if (queue.current.get(key) === run) queue.current.delete(key);
+  });
+  return run;
+}
+
+/**
+ * The two write callbacks, {@code rate} and {@code rateTag}.
+ *
+ * @param {object} ctx `{refs, commitMine, touch, flag, setSaving, setFailed, setTagSaving, setTagFailed}`
+ * @returns {{rate: function, rateTag: function}}
+ */
+function useRatingWrites(ctx) {
+  const write = useCallback((job) => queueWrite(ctx, job), [ctx]);
+
+  /**
+   * Saves a star (or "didn't see it" with null) — and, for "didn't see it", the NOT_SEEN tag that goes
+   * with it, so the record says so in its own words. {@code seen} left undefined keeps the earlier tag
+   * (the server drops one the new rating contradicts).
+   */
+  const rate = useCallback((locationId, eventDate, eventType, value, seen) => write({
+    kind: 'rating',
+    locationId,
+    eventDate,
+    eventType,
+    requested: value,
+    seen: starSeen(value, seen),
+  }), [write]);
+
+  /**
+   * Saves the "what did you see" tag: the SAME rating again, with {@code tag} (a name, or null to
+   * clear). Refuses — resolving false, asking nothing — for a slot that holds no star: a tag needs
+   * one, and "didn't see it" carries NOT_SEEN on its own.
+   */
+  const rateTag = useCallback(async (locationId, eventDate, eventType, tag) => {
+    const held = ctx.refs.mine.current.get(rowKey(locationId, eventDate, eventType));
+    if (held?.rating == null) return false;
+    return write({
+      kind: 'tag',
+      locationId,
+      eventDate,
+      eventType,
+      requested: held.rating,
+      seen: tag ?? null,
+    });
+  }, [ctx, write]);
+
+  return { rate, rateTag };
 }
 
 /**
@@ -84,6 +384,10 @@ export function settledSeen(previous, rating, requested) {
  * failed sets ({@code tagSaving}, {@code tagSaveError}) so a tag save never flips the block out of its
  * "You rated" layout the way a star save does. A failed tag save rolls the record back to what it was
  * before the tag — the star was never in question — and the failure shows beside the chips.
+ *
+ * <p>The pure steps (keys, entries, the merge and rollback of {@code mine}) live in
+ * {@code outcomeRatingsModel.js}; the write path (queue, optimistic update, settle) is the private
+ * helpers above.
  *
  * @param {object} args
  * @param {?string} args.role `'ADMIN' | 'PRO_USER' | 'LITE_USER'`
@@ -129,211 +433,34 @@ export function useOutcomeRatings({
   // — so a reader of those two (outcome-rating-plan.md §2 #6) stays silent while this is true.
   const [readFailed, setReadFailed] = useState(false);
 
-  // The refs hold what an async continuation must read fresh; the state is what renders.
-  const mineRef = useRef(mine);
-  const aliveRef = useRef(true);
-  const canRateRef = useRef(canRate);
-  const rewoundRef = useRef(rewound);
-  const writeSeqRef = useRef(0);
-  const readSeqRef = useRef(0);
-  /** Per key, the sequence of the newest `rate` — a response carrying an older one is dropped. */
-  const latestWriteRef = useRef(new Map());
-  /** Per key, the value to restore if the in-flight write(s) fail — the one held BEFORE the first. */
-  const restoreToRef = useRef(new Map());
-  /** A counter bumped when any write starts or settles; a key's last touch, compared with a read's start. */
-  const touchClockRef = useRef(0);
-  const touchedAtRef = useRef(new Map());
-  /** Per key, the newest write queued or in flight: the tail the next write waits behind. */
-  const queueRef = useRef(new Map());
-
-  useEffect(() => {
-    canRateRef.current = canRate;
-    rewoundRef.current = rewound;
-  }, [canRate, rewound]);
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => { aliveRef.current = false; };
-  }, []);
+  const refs = useRatingRefs(mine, canRate, rewound);
 
   const commitMine = useCallback((next) => {
-    mineRef.current = next;
+    storeMine(refs, next);
     setMine(next);
-  }, []);
+  }, [refs]);
   const touch = useCallback((key) => {
-    touchClockRef.current += 1;
-    touchedAtRef.current.set(key, touchClockRef.current);
-  }, []);
+    touchKey(refs, key);
+  }, [refs]);
   const flag = useCallback((setter, key, on) => {
-    setter((current) => {
-      if (current.has(key) === on) return current;
-      const next = new Set(current);
-      if (on) next.add(key); else next.delete(key);
-      return next;
-    });
+    setter((current) => toggledSet(current, key, on));
   }, []);
 
   // A LITE account reads once, with the range and refresh key it mounted with — never again.
   const [initial] = useState(() => ({ from, to, refreshKey }));
-  const readFrom = isLite ? initial.from : from;
-  const readTo = isLite ? initial.to : to;
-  const readRefresh = isLite ? initial.refreshKey : refreshKey;
+  useRangeRead({
+    rewound,
+    from: isLite ? initial.from : from,
+    to: isLite ? initial.to : to,
+    refresh: isLite ? initial.refreshKey : refreshKey,
+  }, {
+    refs, commitMine, setLoadedRange, setReadFailed,
+  });
 
-  useEffect(() => {
-    if (rewound || !readFrom || !readTo) return undefined;
-    readSeqRef.current += 1;
-    const token = readSeqRef.current;
-    const startedAt = touchClockRef.current;
-    let settled = false;
-    const settle = () => {
-      if (settled || !aliveRef.current || token !== readSeqRef.current) return false;
-      settled = true;
-      return true;
-    };
-    fetchMyRatings(readFrom, readTo).then((rows) => {
-      if (!settle()) return;
-      const fresh = new Map();
-      for (const row of Array.isArray(rows) ? rows : []) {
-        fresh.set(
-          rowKey(row.locationId, row.eventDate, row.eventType),
-          entry(row.rating ?? null, row.updatedAt ?? null, row.seen),
-        );
-      }
-      // A key written since this read began keeps what the writes decided.
-      for (const [key, at] of touchedAtRef.current) {
-        if (at <= startedAt && !latestWriteRef.current.has(key)) continue;
-        const local = mineRef.current.get(key);
-        if (local) fresh.set(key, local); else fresh.delete(key);
-      }
-      commitMine(fresh);
-      setLoadedRange({ from: readFrom, to: readTo });
-      setReadFailed(false);
-    }).catch(() => {
-      // A failed read says nothing about what was rated; the block stays usable, the PUT is an upsert.
-      // `readFailed` is how the counts and the badge, which DO state what was rated, know to stay quiet.
-      if (settle()) {
-        setLoadedRange({ from: readFrom, to: readTo });
-        setReadFailed(true);
-      }
-    });
-    return undefined;
-  }, [rewound, readFrom, readTo, readRefresh, commitMine]);
-
-  /**
-   * The one write path. {@code kind} picks which in-flight and failed sets the write reports on: a
-   * star save is {@code 'rating'} (the block shows its saving layout), a tag save {@code 'tag'} (the
-   * block stays where it is). {@code seen} is the tag to send: undefined leaves it out of the PUT.
-   */
-  const execute = useCallback(async (kind, locationId, eventDate, eventType, requested, seen) => {
-    if (!canRateRef.current || rewoundRef.current) return false;
-    const key = rowKey(locationId, eventDate, eventType);
-    // A tag tap carries the star the slot holds NOW, read when its turn comes: it may have queued behind a
-    // star save, and the star it was pressed against is no longer the one to send.
-    const value = kind === 'tag' ? mineRef.current.get(key)?.rating : requested;
-    if (kind === 'tag' && value == null) return false;
-    const setBusy = kind === 'tag' ? setTagSaving : setSaving;
-    const setFail = kind === 'tag' ? setTagFailed : setFailed;
-    writeSeqRef.current += 1;
-    const seq = writeSeqRef.current;
-    latestWriteRef.current.set(key, seq);
-    if (!restoreToRef.current.has(key)) restoreToRef.current.set(key, mineRef.current.get(key) ?? null);
-    touch(key);
-    flag(setBusy, key, true);
-    const before = mineRef.current.get(key);
-    const optimistic = new Map(mineRef.current);
-    optimistic.set(key, entry(
-      value,
-      before?.updatedAt ?? null,
-      settledSeen(before?.seen ?? null, value, seen),
-    ));
-    commitMine(optimistic);
-
-    const overtaken = () => !aliveRef.current || latestWriteRef.current.get(key) !== seq;
-    try {
-      const dto = await putRating({
-        locationId, eventDate, eventType, rating: value, seen,
-      });
-      if (overtaken()) return false;
-      touch(key);
-      restoreToRef.current.delete(key);
-      latestWriteRef.current.delete(key);
-      const stored = new Map(mineRef.current);
-      stored.set(key, entry(
-        dto && 'rating' in dto ? (dto.rating ?? null) : value,
-        dto?.updatedAt ?? null,
-        // The server's word on the tag; a response that carries none (an older server, a test double)
-        // falls back to what this write meant.
-        dto && 'rating' in dto ? dto.seen : settledSeen(before?.seen ?? null, value, seen),
-      ));
-      commitMine(stored);
-      // The newest write for the slot has settled, so NOTHING is in flight for it: clear both busy flags.
-      // A write that was overtaken returns without clearing its own, so clearing only this kind's would
-      // leave a tag save overtaken by a star stuck "saving" for good.
-      flag(setSaving, key, false);
-      flag(setTagSaving, key, false);
-      flag(setFail, key, false);
-      // A save that lands clears the other kind's stale failure too: the record is current again.
-      flag(kind === 'tag' ? setFailed : setTagFailed, key, false);
-      return true;
-    } catch {
-      if (overtaken()) return false;
-      touch(key);
-      const previous = restoreToRef.current.get(key) ?? null;
-      restoreToRef.current.delete(key);
-      latestWriteRef.current.delete(key);
-      const rolledBack = new Map(mineRef.current);
-      if (previous) rolledBack.set(key, previous); else rolledBack.delete(key);
-      commitMine(rolledBack);
-      flag(setSaving, key, false);
-      flag(setTagSaving, key, false);
-      flag(setFail, key, true);
-      return false;
-    }
-  }, [commitMine, flag, touch]);
-
-  /**
-   * Writes are SERIALISED per slot: a tag tap while a star save is in flight (or the reverse) waits for
-   * it and then runs, so two PUTs for one slot are never in the air together and the server can never
-   * see them cross. With nothing pending the write starts at once (synchronously as far as its first
-   * await), so the optimistic value shows without a tick's delay. {@link execute} never rejects, so the
-   * chain never breaks.
-   */
-  const write = useCallback((kind, locationId, eventDate, eventType, requested, seen) => {
-    const key = rowKey(locationId, eventDate, eventType);
-    const pending = queueRef.current.get(key);
-    const run = pending
-      ? pending.then(() => execute(kind, locationId, eventDate, eventType, requested, seen))
-      : execute(kind, locationId, eventDate, eventType, requested, seen);
-    queueRef.current.set(key, run);
-    run.then(() => {
-      if (queueRef.current.get(key) === run) queueRef.current.delete(key);
-    });
-    return run;
-  }, [execute]);
-
-  /**
-   * Saves a star (or "didn't see it" with null) — and, for "didn't see it", the NOT_SEEN tag that goes
-   * with it, so the record says so in its own words. {@code seen} left undefined keeps the earlier tag
-   * (the server drops one the new rating contradicts).
-   */
-  const rate = useCallback((locationId, eventDate, eventType, value, seen) => write(
-    'rating',
-    locationId,
-    eventDate,
-    eventType,
-    value,
-    seen === undefined && value == null ? 'NOT_SEEN' : seen,
-  ), [write]);
-
-  /**
-   * Saves the "what did you see" tag: the SAME rating again, with {@code tag} (a name, or null to
-   * clear). Refuses — resolving false, asking nothing — for a slot that holds no star: a tag needs
-   * one, and "didn't see it" carries NOT_SEEN on its own.
-   */
-  const rateTag = useCallback(async (locationId, eventDate, eventType, tag) => {
-    const held = mineRef.current.get(rowKey(locationId, eventDate, eventType));
-    if (held?.rating == null) return false;
-    return write('tag', locationId, eventDate, eventType, held.rating, tag ?? null);
-  }, [write]);
+  const writeCtx = useMemo(() => ({
+    refs, commitMine, touch, flag, setSaving, setFailed, setTagSaving, setTagFailed,
+  }), [refs, commitMine, touch, flag]);
+  const { rate, rateTag } = useRatingWrites(writeCtx);
 
   /**
    * Whether the reader's ratings for an event date have been read. Not the same as {@code loaded}: an
@@ -343,11 +470,10 @@ export function useOutcomeRatings({
    * overwrite it. A failed read counts as read (the PUT is an upsert and nothing better is known); a
    * LITE reader, who cannot write, needs only the first read.
    */
-  const covers = useCallback((date) => {
-    if (rewound || loadedRange == null) return false;
-    if (isLite) return true;
-    return date >= loadedRange.from && date <= loadedRange.to;
-  }, [rewound, isLite, loadedRange]);
+  const covers = useCallback(
+    (date) => coversDate(rewound, isLite, loadedRange, date),
+    [rewound, isLite, loadedRange],
+  );
 
   /**
    * Whether the server was actually ASKED about an event date: the date lies in the range a read
@@ -356,10 +482,10 @@ export function useOutcomeRatings({
    * and re-reads nothing). A count or a badge states a fact about what was rated, so it needs this:
    * an older day a LITE reader has since loaded was never read, and "Not rated" there would be a guess.
    */
-  const wasRead = useCallback((date) => {
-    if (rewound || loadedRange == null) return false;
-    return date >= loadedRange.from && date <= loadedRange.to;
-  }, [rewound, loadedRange]);
+  const wasRead = useCallback(
+    (date) => wasReadDate(rewound, loadedRange, date),
+    [rewound, loadedRange],
+  );
 
   const clearSaveError = useCallback((key) => {
     flag(setFailed, key, false);
