@@ -361,14 +361,6 @@
       "count": 1
     }
   },
-  "src/components/WindowGlanceLanes.jsx": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/WindowSpotCard.jsx": {
     "complexity": {
       "count": 1
