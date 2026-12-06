@@ -11,6 +11,10 @@ import { WarningDetail, WHAT_SHOULD_I_DO_URL } from '../WindowWarningsBody.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import { regionsSummary } from '../../utils/warningWhere.js';
 import { whereSpoken } from '../../utils/warningLens.js';
+import {
+  hiddenCount, moreLabel, placeTotal, regionDomId, rowClassName, toggleClassName, visibleWarnings, whereCount,
+  whereCountSpoken, whereRowClassName,
+} from './mapWarningChipsModel.js';
 
 /** The Map's active window row, as far as the warnings read it. */
 const EVENT_SHAPE = PropTypes.shape({
@@ -19,10 +23,6 @@ const EVENT_SHAPE = PropTypes.shape({
   date: PropTypes.string,
   eventType: PropTypes.string,
 });
-
-/** How many warning rows show before the rest wait behind "+N more warnings" (a phone shows fewer: PT1). */
-const VISIBLE_ROWS = 3;
-const PHONE_VISIBLE_ROWS = 2;
 
 /**
  * The polled warnings that apply to the Map's window, matched on every render (never cached or trusted from a stored
@@ -128,6 +128,32 @@ WarningRegion.propTypes = {
   where: PropTypes.node,
 };
 
+/** The Where row's Show on map toggle: it acts on this map, so it is a button (34px inside a region, a pill under the row). */
+function WhereToggle({
+  warningId, label, pressed, inRegion, onToggleLens,
+}) {
+  return (
+    <button
+      type="button"
+      data-testid="map-warning-where-toggle"
+      aria-pressed={pressed}
+      className={toggleClassName(inRegion)}
+      onClick={() => onToggleLens(warningId)}
+    >
+      Show on map
+      {label && <span className="sr-only">{`, ${label}`}</span>}
+    </button>
+  );
+}
+
+WhereToggle.propTypes = {
+  warningId: PropTypes.string,
+  label: PropTypes.string,
+  pressed: PropTypes.bool.isRequired,
+  inRegion: PropTypes.bool.isRequired,
+  onToggleLens: PropTypes.func.isRequired,
+};
+
 /**
  * One warning's Where row (WG2): the regions it covers, how many places and how many the reader's filters hide, and the
  * Show on map toggle. Under its row on a laptop or tablet; on a phone (PT1) it is the first thing inside the opened
@@ -137,30 +163,22 @@ function WhereRow({
   warning, hiddenById = undefined, lensWarningId = null, onToggleLens = undefined, inRegion = false,
 }) {
   const regions = regionsSummary(warning);
-  const placeTotal = Array.isArray(warning.locationIds) ? warning.locationIds.length : 0;
-  const hidden = hiddenById?.get(warning.warningId) ?? 0;
+  const total = placeTotal(warning);
+  const hidden = hiddenCount(hiddenById, warning.warningId);
   const pressed = lensWarningId === warning.warningId;
-  const label = warningLabel(warning);
   // One sentence per covered region, spoken from the row (the labels on the map stay aria-hidden).
   const spoken = whereSpoken(warning);
-  const count = `${placeTotal} ${placeTotal === 1 ? 'place' : 'places'}${hidden > 0 ? ` · ${hidden} hidden` : ''}`;
+  const count = whereCount(total, hidden);
   const toggle = onToggleLens && (
-    <button
-      type="button"
-      data-testid="map-warning-where-toggle"
-      aria-pressed={pressed}
-      className={inRegion
-        ? 'inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-plex-border-light bg-plex-surface px-3 font-mono text-meta text-plex-text hover:bg-plex-surface-light aria-pressed:border-plex-text aria-pressed:bg-plex-text aria-pressed:text-plex-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold'
-        : 'pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-plex-border-light px-3 font-mono text-meta text-plex-text hover:bg-plex-surface-light aria-pressed:border-plex-text aria-pressed:bg-plex-text aria-pressed:text-plex-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold'}
-      onClick={() => onToggleLens(warning.warningId)}
-    >
-      Show on map
-      {label && <span className="sr-only">{`, ${label}`}</span>}
-    </button>
+    <WhereToggle
+      warningId={warning.warningId}
+      label={warningLabel(warning)}
+      pressed={pressed}
+      inRegion={inRegion}
+      onToggleLens={onToggleLens}
+    />
   );
-  const countSpoken = (
-    <span className="sr-only">{`${placeTotal} ${placeTotal === 1 ? 'place' : 'places'}${hidden > 0 ? `, ${hidden} hidden by your filters` : ''}`}</span>
-  );
+  const countSpoken = <span className="sr-only">{whereCountSpoken(total, hidden)}</span>;
   if (inRegion) {
     return (
       <div
@@ -196,7 +214,7 @@ function WhereRow({
     <div
       data-testid="map-warning-where"
       data-pressed={pressed ? 'true' : undefined}
-      className={`flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-plex-border px-2 py-1.5 max-sm:min-h-11 ${pressed ? 'bg-plex-surface-light' : ''}`}
+      className={whereRowClassName(pressed)}
     >
       {regions && (
         <span
@@ -227,6 +245,156 @@ WhereRow.propTypes = {
   lensWarningId: PropTypes.string,
   onToggleLens: PropTypes.func,
   inRegion: PropTypes.bool,
+};
+
+/** One warning's compact validity: the visible text (aria-hidden) and the spoken "valid ... UK time" beside it. */
+function RowValidity({ validity }) {
+  return (
+    <>
+      <span
+        data-testid="map-warning-validity"
+        aria-hidden="true"
+        className="whitespace-nowrap font-mono text-meta text-plex-text"
+      >
+        {validity}
+      </span>
+      <span className="sr-only">{`, valid ${validity} UK time`}</span>
+    </>
+  );
+}
+
+RowValidity.propTypes = { validity: PropTypes.string.isRequired };
+
+/** One warning's disclosure row: the button (level chip, validity, chevron), its Where row, and its opened region. */
+function WarningRow({
+  warning, uid, phone, open, metOfficeUrl, locations, openPlaceId, onToggle, onPickPlaces, lensWarningId, hiddenById,
+  onToggleLens,
+}) {
+  const regionId = regionDomId(uid, warning.warningId);
+  const validity = validityCompact(warning);
+  const whereRow = placeTotal(warning) > 0 && (
+    <WhereRow
+      warning={warning}
+      hiddenById={hiddenById}
+      lensWarningId={lensWarningId}
+      onToggleLens={onToggleLens}
+      inRegion={phone}
+    />
+  );
+  return (
+    <div>
+      <button
+        type="button"
+        data-testid="map-warning-row"
+        className={rowClassName(phone)}
+        aria-expanded={open}
+        aria-controls={open ? regionId : undefined}
+        onClick={(click) => onToggle?.(warning.warningId, click.currentTarget)}
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            <WarningChip warning={warning} compact={phone} />
+            {validity && <RowValidity validity={validity} />}
+          </span>
+        </span>
+        <RowChevron open={open} />
+      </button>
+      {!phone && whereRow}
+      {open && <WarningRegion
+          id={regionId}
+          warning={warning}
+          metOfficeUrl={metOfficeUrl}
+          locations={locations}
+          openPlaceId={openPlaceId}
+          onPickPlaces={onPickPlaces}
+          where={phone ? whereRow : null}
+        />}
+    </div>
+  );
+}
+
+WarningRow.propTypes = {
+  warning: PropTypes.object.isRequired,
+  uid: PropTypes.string.isRequired,
+  phone: PropTypes.bool.isRequired,
+  open: PropTypes.bool.isRequired,
+  metOfficeUrl: PropTypes.string,
+  locations: PropTypes.arrayOf(PropTypes.object),
+  openPlaceId: PropTypes.number,
+  onToggle: PropTypes.func,
+  onPickPlaces: PropTypes.func,
+  lensWarningId: PropTypes.string,
+  hiddenById: PropTypes.instanceOf(Map),
+  onToggleLens: PropTypes.func,
+};
+
+/** The box's content: the stale-only line, or the warning rows, the "+N more" row and the licence footer. */
+function WarningsStrip({
+  warnings, showAll, onShowAll, phone, uid, metOfficeUrl, locations, openId, openPlaceId, onToggle, onPickPlaces,
+  lensWarningId, hiddenById, onToggleLens,
+}) {
+  // Nothing to expand on the stale-only line: it is exactly what it was.
+  if (warnings.length === 0) {
+    return <WarningStrip warnings={warnings} testId="map-warning-chips" className="px-2 py-1.5" />;
+  }
+  const shown = visibleWarnings(warnings, showAll, phone);
+  const extra = warnings.length - shown.length;
+  return (
+    <div data-testid="warning-strip" className="flex flex-col">
+      <div
+        data-testid="map-warning-chips"
+        role="group"
+        aria-label="Met Office weather warnings"
+        className="flex flex-col divide-y divide-plex-border"
+      >
+        {shown.map((warning) => (
+          <WarningRow
+            key={warning.warningId}
+            warning={warning}
+            uid={uid}
+            phone={phone}
+            open={openId === warning.warningId}
+            metOfficeUrl={metOfficeUrl}
+            locations={locations}
+            openPlaceId={openPlaceId}
+            onToggle={onToggle}
+            onPickPlaces={onPickPlaces}
+            lensWarningId={lensWarningId}
+            hiddenById={hiddenById}
+            onToggleLens={onToggleLens}
+          />
+        ))}
+      </div>
+      {extra > 0 && (
+        <button
+          type="button"
+          data-testid="map-warning-more"
+          className="w-full border-t border-plex-border px-2 py-1.5 text-left font-mono text-meta text-plex-text-secondary hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
+          onClick={onShowAll}
+        >
+          {moreLabel(extra)}
+        </button>
+      )}
+      <ServedWarningFooter showAttribution guideAtEnd className="border-t border-plex-border px-2 py-1.5" />
+    </div>
+  );
+}
+
+WarningsStrip.propTypes = {
+  warnings: PropTypes.arrayOf(PropTypes.object).isRequired,
+  showAll: PropTypes.bool.isRequired,
+  onShowAll: PropTypes.func.isRequired,
+  phone: PropTypes.bool.isRequired,
+  uid: PropTypes.string.isRequired,
+  metOfficeUrl: PropTypes.string,
+  locations: PropTypes.arrayOf(PropTypes.object),
+  openId: PropTypes.string,
+  openPlaceId: PropTypes.number,
+  onToggle: PropTypes.func,
+  onPickPlaces: PropTypes.func,
+  lensWarningId: PropTypes.string,
+  hiddenById: PropTypes.instanceOf(Map),
+  onToggleLens: PropTypes.func,
 };
 
 /**
@@ -295,96 +463,28 @@ export default function MapWarningChips({
   const [showAll, setShowAll] = useState(false);
   if (!applies) return null;
   if (warnings.length === 0 && !served.stale) return null;
-  const shown = showAll ? warnings : warnings.slice(0, phone ? PHONE_VISIBLE_ROWS : VISIBLE_ROWS);
-  const extra = warnings.length - shown.length;
-  // Nothing to expand on the stale-only line: it is exactly what it was.
-  const strip = warnings.length === 0 ? (
-    <WarningStrip warnings={warnings} testId="map-warning-chips" className="px-2 py-1.5" />
-  ) : (
-    <div data-testid="warning-strip" className="flex flex-col">
-      <div
-        data-testid="map-warning-chips"
-        role="group"
-        aria-label="Met Office weather warnings"
-        className="flex flex-col divide-y divide-plex-border"
-      >
-        {shown.map((warning) => {
-          const open = openId === warning.warningId;
-          const regionId = `wf-mw-${uid}-${warning.warningId}`.replace(/\s/g, '_');
-          const validity = validityCompact(warning);
-          const placeTotal = Array.isArray(warning.locationIds) ? warning.locationIds.length : 0;
-          const whereRow = placeTotal > 0 && (
-            <WhereRow
-              warning={warning}
-              hiddenById={hiddenById}
-              lensWarningId={lensWarningId}
-              onToggleLens={onToggleLens}
-              inRegion={phone}
-            />
-          );
-          return (
-            <div key={warning.warningId}>
-              <button
-                type="button"
-                data-testid="map-warning-row"
-                className={`flex ${phone ? 'min-h-11' : 'min-h-[36px]'} w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-plex-surface-light aria-expanded:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold`}
-                aria-expanded={open}
-                aria-controls={open ? regionId : undefined}
-                onClick={(click) => onToggle?.(warning.warningId, click.currentTarget)}
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                    <WarningChip warning={warning} compact={phone} />
-                    {validity && (
-                      <>
-                        <span
-                          data-testid="map-warning-validity"
-                          aria-hidden="true"
-                          className="whitespace-nowrap font-mono text-meta text-plex-text"
-                        >
-                          {validity}
-                        </span>
-                        <span className="sr-only">{`, valid ${validity} UK time`}</span>
-                      </>
-                    )}
-                  </span>
-                </span>
-                <RowChevron open={open} />
-              </button>
-              {!phone && whereRow}
-              {open && <WarningRegion
-                  id={regionId}
-                  warning={warning}
-                  metOfficeUrl={served.metOfficeUrl}
-                  locations={locations}
-                  openPlaceId={openPlaceId}
-                  onPickPlaces={onPickPlaces}
-                  where={phone ? whereRow : null}
-                />}
-            </div>
-          );
-        })}
-      </div>
-      {extra > 0 && (
-        <button
-          type="button"
-          data-testid="map-warning-more"
-          className="w-full border-t border-plex-border px-2 py-1.5 text-left font-mono text-meta text-plex-text-secondary hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
-          onClick={() => setShowAll(true)}
-        >
-          {`+${extra} more warning${extra === 1 ? '' : 's'}`}
-        </button>
-      )}
-      <ServedWarningFooter showAttribution guideAtEnd className="border-t border-plex-border px-2 py-1.5" />
-    </div>
-  );
   return (
     <div className="pointer-events-none w-[24rem] min-w-full max-w-full" data-testid="wf-map-warnings-row">
       <div
         data-testid="wf-map-warnings"
         className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-plex-border-light bg-plex-surface/90"
       >
-        {strip}
+        <WarningsStrip
+          warnings={warnings}
+          showAll={showAll}
+          onShowAll={() => setShowAll(true)}
+          phone={phone}
+          uid={uid}
+          metOfficeUrl={served.metOfficeUrl}
+          locations={locations}
+          openId={openId}
+          openPlaceId={openPlaceId}
+          onToggle={onToggle}
+          onPickPlaces={onPickPlaces}
+          lensWarningId={lensWarningId}
+          hiddenById={hiddenById}
+          onToggleLens={onToggleLens}
+        />
       </div>
     </div>
   );
