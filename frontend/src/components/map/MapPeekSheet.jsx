@@ -1,19 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
-import { rampHex } from '../../utils/scoreRamp.js';
-import { auroraRampHex } from '../../utils/auroraRamp.js';
-import { VERDICT_LABEL } from '../../utils/windowFirstCards.js';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { isNightRow } from '../../utils/mapPeek.js';
-import { verdictsScope } from '../../utils/mapVerdict.js';
-import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
-import { EVENT_KIND } from '../../utils/mapEvents.js';
+import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import { meridiemOf } from '../../utils/askModel.js';
-import { KindChip, RatedCell } from './WindowControl.jsx';
-import BoltIcon from './BoltIcon.jsx';
-import { noStoredForecast } from './outcomeRatingCopy.js';
-import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
-import Chevron from '../shared/Chevron.jsx';
+import {
+  PeekAuroraDoor, PeekDrilldownRow, PeekEarlierHeader, PeekLaterRow, PeekLayersButton, PeekListDoorRow,
+  PeekLoadRow, PeekNoStoredLine, PeekPastDay, PeekScopeLine, PeekTideButton, PeekWindowsButton,
+} from './MapPeekSheetParts.jsx';
+import {
+  applyDefaults, askShown, buttonsShown, loadRowState, noStoredLineFor, peekSheetDefaults, sheetClass,
+  showEarlierHeader, splitWindowRows, tideButtonGate, verdictScopeLines, windowsSectionDefaults,
+} from './mapPeekSheetModel.js';
 
 /**
  * The Map tab's phone peek sheet — map-mobile-sheet-plan.md §3 M2,
@@ -117,15 +115,13 @@ import Chevron from '../shared/Chevron.jsx';
  *        holds it: the minimised line's Layers door when the answer is minimised (`MapView` chooses), the
  *        Ask button (else the Other windows button) otherwise — see `PeekButtonRow` and `PeekBody`.
  */
-export default function MapPeekSheet({
-  section, onPressWindows, onPressLayers, onPressTide = null, tideVisible = false,
-  tidePulse = false, onTidePulseEnd = null,
-  otherWindowContent = null, tideButtonContent = null,
-  windowsBody = null, tideBody = null, layersBody = null,
-  layersButtonRef = null, windowsButtonRef = null, tideButtonRef = null,
-  onTideButtonFocus = null, onTideButtonBlur = null,
-  askMode = 'off', askButton = null, ask = null, fallbackFocusRef = null,
-}) {
+export default function MapPeekSheet(props) {
+  const {
+    section, onPressWindows, onPressLayers, onPressTide, tideVisible, tidePulse, onTidePulseEnd,
+    otherWindowContent, tideButtonContent, windowsBody, tideBody, layersBody,
+    layersButtonRef, windowsButtonRef, tideButtonRef, onTideButtonFocus, onTideButtonBlur,
+    askMode, askButton, ask, fallbackFocusRef,
+  } = applyDefaults(props, peekSheetDefaults());
   const open = section != null;
   // Set by the button row when it unmounts WHILE holding focus (see `PeekButtonRow`); acted on once the
   // commit that removed it has landed.
@@ -136,71 +132,40 @@ export default function MapPeekSheet({
     const active = document.activeElement;
     if (!active || active === document.body) fallbackFocusRef?.current?.focus({ preventScroll: true });
   });
-  // Only the minimised answer's one line takes the buttons' place; an expanded Ask keeps them above its body.
-  const buttonsShown = askMode !== 'minimised';
   return (
     <section
       data-testid="wf-map-peek"
       aria-label="Map panels"
-      className={`wf-map-peek${open ? ' wf-map-peek-open' : ''}`}
+      className={sheetClass(open)}
       data-ask={askMode}
     >
       <div className="wf-map-peek-hdl" aria-hidden="true"><i /></div>
-      {buttonsShown && (
+      {/* Only the minimised answer's one line takes the buttons' place; an expanded Ask keeps them above its body. */}
+      {buttonsShown(askMode) && (
         <PeekButtonRow onUnmountWithFocus={() => { focusLostRef.current = true; }}>
-          <button
-            ref={windowsButtonRef}
-            type="button"
-            data-testid="wf-map-peek-btn-win"
-            className={`wf-map-peek-btn${section === 'win' ? ' wf-map-peek-btn-on' : ''}`}
-            aria-expanded={section === 'win'}
-            aria-controls="wf-map-peek-body"
-            onClick={(event) => pressAndFocus(event, onPressWindows)}
-          >
-            {/* Tapping the ACTIVE button collapses. The key is fixed ("OTHER WINDOWS", like Tide's): the name never
-                carries a close word, `aria-expanded` carries the state and the chevron (docked at the bottom, so
-                it points up when closed) is the visible cue (ui-controls-plan.md C3). */}
-            <span className="wf-map-peek-k">
-              OTHER WINDOWS
-              <Chevron open={section === 'win'} docked="bottom" size={12} />
-            </span>
-            <span className="wf-map-peek-v">{otherWindowContent}</span>
-          </button>
-          {tideVisible && onPressTide && (
-            <button
-              ref={tideButtonRef}
-              type="button"
-              data-testid="wf-map-peek-btn-tide"
-              className={`wf-map-peek-btn wf-map-peek-btn-tide${section === 'tide' ? ' wf-map-peek-btn-on' : ''}${tidePulse ? ' wf-map-peek-btn-pulse' : ''}`}
-              aria-expanded={section === 'tide'}
-              aria-controls="wf-map-peek-body"
-              onClick={(event) => pressAndFocus(event, onPressTide)}
-              onAnimationEnd={onTidePulseEnd}
+          <PeekWindowsButton
+            buttonRef={windowsButtonRef}
+            section={section}
+            onPress={onPressWindows}
+            content={otherWindowContent}
+          />
+          {tideButtonGate(tideVisible, onPressTide) && (
+            <PeekTideButton
+              buttonRef={tideButtonRef}
+              section={section}
+              tidePulse={tidePulse}
+              onPress={onPressTide}
+              onPulseEnd={onTidePulseEnd}
               onFocus={onTideButtonFocus}
               onBlur={onTideButtonBlur}
-            >
-              {/* Fixed key — unlike Other windows, Tide never swaps to CLOSE (design README "Peek
-                  row" table gives it one key throughout). */}
-              <span className="wf-map-peek-k">TIDE</span>
-              <span className="wf-map-peek-v">{tideButtonContent}</span>
-            </button>
+              content={tideButtonContent}
+            />
           )}
-          {askMode !== 'off' && askButton}
-          <button
-            ref={layersButtonRef}
-            type="button"
-            data-testid="wf-map-peek-btn-lay"
-            className={`wf-map-peek-btn wf-map-peek-btn-lay${section === 'lay' ? ' wf-map-peek-btn-on' : ''}`}
-            aria-expanded={section === 'lay'}
-            aria-controls="wf-map-peek-body"
-            onClick={(event) => pressAndFocus(event, onPressLayers)}
-          >
-            <span className="wf-map-peek-k">LAYERS</span>
-            <span className="wf-map-peek-v" aria-hidden="true">&#9776;</span>
-          </button>
+          {askShown(askMode) && askButton}
+          <PeekLayersButton buttonRef={layersButtonRef} section={section} onPress={onPressLayers} />
         </PeekButtonRow>
       )}
-      {askMode !== 'off' && ask}
+      {askShown(askMode) && ask}
       {/* Rendered only when open — the design's own rule ("Body (visible only when open)"), and
           what makes a section swap tear the PREVIOUS section's content down rather than leaving two
           panes stacked in the DOM. */}
@@ -213,20 +178,6 @@ export default function MapPeekSheet({
       )}
     </section>
   );
-}
-
-/**
- * A peek button was pressed: take focus first (S2), then run its handler. Safari and iOS do not focus a
- * button a pointer pressed, so a field, ✕ or pick card inside an expanded Ask that the press is about to
- * unmount would otherwise take focus to {@code <body>} with it; a button that already holds focus (a key)
- * is unaffected.
- *
- * @param {object} event the click
- * @param {?Function} handler the button's own press handler
- */
-function pressAndFocus(event, handler) {
-  event.currentTarget.focus({ preventScroll: true });
-  handler?.(event);
 }
 
 /**
@@ -403,201 +354,51 @@ OtherWindowValue.propTypes = {
  *        {@code Not rated}. An id it lacks is unknown (not read yet, a failed read) and the row keeps
  *        the {@code Past} tag it wore before the counts existed, never a false {@code Not rated}
  */
-export function MapPeekWindowsSection({
-  heading, rows, verdicts = null, activeId = null, onSelect, onOpenDrilldown = null, listDoor = null,
-  canLoadOlder = false, olderDayLabel = null, olderDayLoadingLabel = null, onLoadOlderDay = null,
-  emptyOlderDayLabel = null,
-  ratedCounts = null, topics = null, auroraDoor = null, shaped = false,
-  auroraAlertNight = null, auroraAlertLevel = null,
-}) {
+export function MapPeekWindowsSection(props) {
+  const {
+    heading, rows, verdicts, activeId, onSelect, onOpenDrilldown, listDoor,
+    canLoadOlder, olderDayLabel, olderDayLoadingLabel, onLoadOlderDay, emptyOlderDayLabel,
+    ratedCounts, topics, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel,
+  } = applyDefaults(props, windowsSectionDefaults());
   // The same EARLIER group the dropdown draws (WindowControl): every PAST row under a sub-header per
   // day, the Load row first. ⚠️ The Load row and the header sit OUTSIDE the listbox (it chooses no
   // window); the future rows keep their flat list and per-row day label, so a date that is in both
   // sets needs no heading disambiguation here.
-  const pastRows = rows.filter((row) => row.past === true);
-  const laterRows = rows.filter((row) => row.past !== true);
-  const pastDays = [];
-  for (const row of pastRows) {
-    if (pastDays.length === 0 || pastDays[pastDays.length - 1].date !== row.date) {
-      pastDays.push({ date: row.date, rows: [] });
-    }
-    pastDays[pastDays.length - 1].rows.push(row);
-  }
-  const loadable = Boolean(canLoadOlder && onLoadOlderDay && olderDayLabel);
-  const loading = Boolean(olderDayLoadingLabel);
+  const { pastRows, laterRows, pastDays } = splitWindowRows(rows);
+  const { loadable, loading } = loadRowState({ canLoadOlder, onLoadOlderDay, olderDayLabel, olderDayLoadingLabel });
   // Not announced from here: the window control's `role="status"` region (mounted on the phone too, under
   // the pill override) says it once.
-  const noStoredLine = emptyOlderDayLabel ? noStoredForecast(emptyOlderDayLabel) : null;
+  const noStoredLine = noStoredLineFor(emptyOlderDayLabel);
+  const scopeLines = verdictScopeLines(verdicts);
+  const alert = { auroraAlertNight, auroraAlertLevel };
+  const pastRowProps = { activeId, onSelect, ratedCounts, ...alert };
   return (
     <div data-testid="wf-map-peek-windows" className="wf-map-peek-pane">
       <h3 className="wf-map-peek-h3">{heading}</h3>
-      {verdictScopeText(verdictsScope(verdicts)) && (
-        // The verdict words below are for the active drive tier (reach-scoped-card-plan R3, D6): printed short, spoken long.
-        <div className="wf-map-peek-scope" data-testid="wf-map-peek-scope">
-          <span aria-hidden="true">{`Verdicts ${verdictScopeText(verdictsScope(verdicts))}`}</span>
-          <span className="sr-only">{`Verdicts ${verdictScopeSpoken(verdictsScope(verdicts))}`}</span>
-        </div>
-      )}
-      {(pastRows.length > 0 || loadable || noStoredLine) && (
-        <div data-testid="wf-map-peek-earlier" className="wf-map-peek-earlier">
-          EARLIER
-          <span className="wf-map-peek-earlier-hint">rate how it went</span>
-        </div>
-      )}
-      {noStoredLine && (
-        <div data-testid="wf-map-peek-none" className="wf-map-peek-none">{noStoredLine}</div>
-      )}
-      {loadable && (
-        <button
-          type="button"
-          data-testid="wf-map-peek-load"
-          className="wf-map-peek-wr wf-map-peek-load"
-          disabled={loading}
-          onClick={onLoadOlderDay}
-        >
-          <span className="wf-hc-sun wf-win-load-chip" aria-hidden="true">&#8593;</span>
-          <span className="wf-map-peek-load-txt">
-            <b className="wf-win-load-title">{`Load ${olderDayLabel}`}</b>
-            {' '}
-            <span className="wf-win-load-sub">
-              {`or press ‹ past the oldest window · fetches ${olderDayLabel}`}
-            </span>
-          </span>
-        </button>
-      )}
+      {/* The verdict words below are for the active drive tier (reach-scoped-card-plan R3, D6): printed short, spoken long. */}
+      {scopeLines && <PeekScopeLine lines={scopeLines} />}
+      {showEarlierHeader(pastRows.length, loadable, noStoredLine) && <PeekEarlierHeader />}
+      {noStoredLine && <PeekNoStoredLine line={noStoredLine} />}
+      {loadable && <PeekLoadRow olderDayLabel={olderDayLabel} loading={loading} onLoad={onLoadOlderDay} />}
       <div role="listbox" aria-label="Choose an event" className="wf-map-peek-wlist">
         {pastDays.map((day) => (
-          <div key={`earlier:${day.date}`}>
-            <div data-testid="wf-map-peek-sub" className="wf-map-peek-sub">
-              {day.rows[0].dayLabel ?? day.date}
-            </div>
-            {day.rows.map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                role="option"
-                aria-selected={row.id === activeId}
-                data-testid="wf-map-peek-win-row"
-                data-ev-id={row.id}
-                data-past="true"
-                className={`wf-map-peek-wr${row.id === activeId ? ' on' : ''}`}
-                onClick={() => onSelect(row)}
-              >
-                <KindChip row={row} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
-                <span className="wf-map-peek-wr-day wf-map-peek-wr-pasttime">
-                  <span className="sr-only">{`${row.dayLabel ?? row.label} `}</span>
-                  {row.time}
-                </span>
-                {/* `{n} rated` / `Not rated` where a verdict would be (outcome-rating-plan.md §2 #6),
-                    the dropdown's own cell. Unknown to the reader's ratings yet: the pill's own `PAST`
-                    tag, which states only what is known of the row. */}
-                <span className="wf-map-peek-wr-verdict">
-                  {ratedCounts?.has(row.id)
-                    ? <RatedCell ratedCount={ratedCounts.get(row.id)} />
-                    : <span className="wf-win-past" data-testid="wf-map-peek-wr-past">Past</span>}
-                </span>
-              </button>
-            ))}
-          </div>
+          <PeekPastDay key={`earlier:${day.date}`} day={day} rowProps={pastRowProps} />
         ))}
-        {laterRows.map((row) => {
-          const night = isNightRow(row);
-          const verdict = night ? null : (verdicts?.get(row.id) ?? null);
-          return (
-            <button
-              key={row.id}
-              type="button"
-              role="option"
-              aria-selected={row.id === activeId}
-              data-testid="wf-map-peek-win-row"
-              data-ev-id={row.id}
-              className={`wf-map-peek-wr${row.id === activeId ? ' on' : ''}`}
-              onClick={() => onSelect(row)}
-            >
-              <KindChip row={row} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
-              <span className="wf-map-peek-wr-day">
-                {row.dayLabel ?? row.label}
-                {/* The daylight High-water row (hot-topics-by-day M3): the bolt is decoration, so the
-                    row's name carries the fact itself. */}
-                {row.kind === EVENT_KIND.HW && <span className="sr-only">, big seas</span>}
-              </span>
-              <span className="wf-map-peek-wr-time">{row.time}</span>
-              {night ? (
-                row.scored && row.bestRating != null ? (
-                  <b className="wf-map-peek-wr-verdict" data-testid="wf-map-peek-wr-best-of-night">
-                    <i aria-hidden="true" style={{ background: row.kind === EVENT_KIND.AURORA ? auroraRampHex(row.bestRating) : rampHex(row.bestRating) }} />
-                    {row.bestRating}&#9733; best
-                  </b>
-                ) : shaped ? null : (
-                  // A shaped body (sub-regions S5a-2) draws no dash: an unscored night there may be one whose
-                  // places are outside the reader's sub-regions, which is not "unscored".
-                  <span className="wf-map-peek-wr-verdict wf-map-peek-wr-unscored">&mdash;</span>
-                )
-              ) : row.kind === EVENT_KIND.HW ? (
-                // No score on the High-water row: a dash and the bolt (aria-hidden), like the week menu.
-                <span className="wf-map-peek-wr-verdict wf-map-peek-wr-unscored" data-testid="wf-map-peek-wr-hw">
-                  &mdash;
-                  {' '}
-                  <span className="wf-win-row-bigseas" aria-hidden="true"><BoltIcon /></span>
-                </span>
-              ) : (
-                verdict ? (
-                  <b className="wf-map-peek-wr-verdict" data-tier={verdict.tier}>
-                    {VERDICT_LABEL[verdict.tier] || VERDICT_LABEL.AWAITING}
-                  </b>
-                ) : (
-                  <span className="wf-map-peek-wr-verdict wf-map-peek-wr-unscored">&mdash;</span>
-                )
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {onOpenDrilldown && (
-        <button
-          type="button"
-          data-testid="wf-map-peek-drilldown"
-          className="wf-map-peek-wr wf-map-peek-drilldown"
-          aria-haspopup="dialog"
-          onClick={onOpenDrilldown}
-        >
-          <span aria-hidden="true">&#9636; </span>
-          This window, region by region
-        </button>
-      )}
-      {/* "See all N" (glance-to-map-plan.md G1): the ranked spot list for the window on screen, the phone's door to the
-          button the desktop Map carries beside Regions. A row in this section, never a fifth peek button. Hosted by the
-          shell in a bottom sheet. Withheld where no card exists (the caller passes null). */}
-      {listDoor && (
-        <button
-          type="button"
-          data-testid="wf-map-peek-list"
-          className="wf-map-peek-wr wf-map-peek-drilldown"
-          aria-haspopup="dialog"
-          onClick={listDoor.onOpen}
-        >
-          <span aria-hidden="true">&#9776; </span>
-          {listDoor.count > 0
-            ? `See all ${listDoor.count} ${listDoor.count === 1 ? 'spot' : 'spots'}`
-            : 'Open the list'}
-        </button>
-      )}
-      {/* The Lite aurora door (aurora-pro-door-plan.md §2.2): after the list and its drilldown row, before the
-          topics strip so it sits next to the aurora hot topic. Not inside the listbox: it is no option. */}
-      {auroraDoor && (
-        <div data-testid="wf-map-peek-aurora-door" className="wf-map-peek-aurora-door">
-          <ProUpsellDoor
-            label={auroraDoor.label}
-            heading={AURORA_UPSELL_HEADING}
-            body={AURORA_UPSELL_BODY}
-            testIdPrefix="wf-aurora-upsell"
-            className="wf-pro-upsell-door--inline"
-            // Focus must fall to <body> when the section closes: `PeekBody`'s fallback acts only there.
-            skipUnmountHandoff
-            guide={{ section: 'auroraMap' }}
+        {laterRows.map((row) => (
+          <PeekLaterRow
+            key={row.id}
+            row={row}
+            verdicts={verdicts}
+            activeId={activeId}
+            onSelect={onSelect}
+            shaped={shaped}
+            {...alert}
           />
-        </div>
-      )}
+        ))}
+      </div>
+      {onOpenDrilldown && <PeekDrilldownRow onOpen={onOpenDrilldown} />}
+      {listDoor && <PeekListDoorRow listDoor={listDoor} />}
+      {auroraDoor && <PeekAuroraDoor auroraDoor={auroraDoor} />}
       {/* The four-day hot-topics strip, sheet variant (hot-topics-by-day M4): the phone's way to topics. */}
       {topics}
     </div>
