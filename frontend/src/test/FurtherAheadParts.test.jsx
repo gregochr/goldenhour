@@ -66,10 +66,11 @@ describe('FilterChips', () => {
   it('gives every chip but All its dot and glyph, hidden from assistive tech', () => {
     render(<FilterChips {...chipProps()} />);
     const [all, coastal] = screen.getAllByTestId('coming-up-chip');
+    // The dot is a decorative span with no test id (and the DOM may not gain one), so it is found by its class.
     expect(all.querySelector('.wf-cu-chip-dot')).toBeNull();
-    expect(all.querySelector('[data-testid="coming-up-chip-glyph"]')).toBeNull();
+    expect(within(all).queryByTestId('coming-up-chip-glyph')).toBeNull();
     expect(coastal.querySelector('.wf-cu-chip-dot').getAttribute('aria-hidden')).toBe('true');
-    const glyph = coastal.querySelector('[data-testid="coming-up-chip-glyph"]');
+    const glyph = within(coastal).getByTestId('coming-up-chip-glyph');
     expect(glyph.getAttribute('aria-hidden')).toBe('true');
     expect(glyph.textContent).toBe('🌊');
   });
@@ -77,8 +78,9 @@ describe('FilterChips', () => {
   it('draws no glyph for a chip that has none, but still its dot', () => {
     render(<FilterChips {...chipProps({ visibleChips: [{ id: 'mystery', label: 'Mystery', count: 1 }] })} />);
     const chip = screen.getByTestId('coming-up-chip');
+    // The dot has no test id, so it is found by its class.
     expect(chip.querySelector('.wf-cu-chip-dot')).not.toBeNull();
-    expect(chip.querySelector('[data-testid="coming-up-chip-glyph"]')).toBeNull();
+    expect(within(chip).queryByTestId('coming-up-chip-glyph')).toBeNull();
   });
 
   it('hands the All chip the ref and no other chip', () => {
@@ -101,7 +103,7 @@ describe('FilterChips', () => {
 
   it('puts the topics door beside the chips', () => {
     render(<FilterChips {...chipProps()} />);
-    expect(screen.getByRole('button', { name: 'Every topic explained' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Every topic explained' }).textContent).toBe('?');
   });
 });
 
@@ -241,8 +243,9 @@ describe('MonthGroup and the unlisted row', () => {
     render(<MonthGroup group={GROUP} first feed={FEED} onStopUnlisted={vi.fn()} />);
     const rule = screen.getByTestId('coming-up-month');
     expect(rule.getAttribute('data-first')).toBe('true');
-    expect(rule.querySelector('.wf-cu-month-name').textContent).toBe('DEC');
-    expect(rule.querySelector('.wf-cu-month-year').textContent).toBe('2026');
+    expect(within(rule).getByText('DEC').textContent).toBe('DEC');
+    expect(within(rule).getByText('2026').textContent).toBe('2026');
+    // The rule line is a decorative span with no test id, so it is found by its class.
     expect(rule.querySelector('.wf-cu-month-rule').getAttribute('aria-hidden')).toBe('true');
     const list = screen.getByTestId('coming-up-list');
     expect(list.getAttribute('role')).toBe('list');
@@ -265,8 +268,8 @@ describe('MonthGroup and the unlisted row', () => {
     const row = screen.getByTestId('watching-unlisted');
     expect(row.getAttribute('role')).toBe('listitem');
     expect(row.getAttribute('data-watch-key')).toBe('equinox:2026-12-21');
-    expect(row.querySelector('.wf-cu-date').textContent).toBe('Mon 21 Dec');
-    expect(row.querySelector('.wf-cu-unlisted-name').textContent).toBe('watching, Equinox · , no longer listed');
+    expect(within(row).getByText('Mon 21 Dec').textContent).toBe('Mon 21 Dec');
+    expect(row.textContent).toBe('Mon 21 Dec, watching, Equinox · , no longer listedStop watching Equinox · 21 Dec');
     expect(screen.getByTestId('watching-unlisted-stop').textContent).toBe('Stop watching Equinox · 21 Dec');
   });
 

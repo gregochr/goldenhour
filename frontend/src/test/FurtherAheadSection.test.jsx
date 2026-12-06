@@ -89,7 +89,7 @@ describe('what shows in each fetch status', () => {
     expect(screen.getAllByTestId('coming-up-month').map((m) => m.getAttribute('data-first'))).toEqual(['true', null]);
     expect(screen.getAllByTestId('coming-up-list').map((l) => l.getAttribute('aria-label'))).toEqual(['Nov 2026', 'Dec 2026']);
     expect(screen.getAllByTestId('coming-up-row')).toHaveLength(2);
-    expect(screen.getByTestId('warning-stale')).toBeTruthy();
+    expect(screen.getByTestId('warning-stale').textContent.endsWith('These may be out of date.')).toBe(true);
     const last = sinceProps[sinceProps.length - 1];
     expect(last.onMarkSeen).toBe(onMarkSeen);
     expect(last.badge).toBeNull();
@@ -107,14 +107,14 @@ describe('what shows in each fetch status', () => {
 
   it('offers a retry and no list after a failure, even with a feed in hand', () => {
     render(pane({ status: 'error' }));
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' }).textContent).toBe('Try again');
     expect(screen.queryByTestId('coming-up-month')).toBeNull();
     expect(screen.queryByTestId('since-stub')).toBeNull();
   });
 
   it('draws only the heading and the empty live region while idle', () => {
     render(pane({ status: 'idle', events: null }));
-    expect(screen.getByTestId('further-ahead-heading')).toBeTruthy();
+    expect(screen.getByTestId('further-ahead-heading').textContent).toBe('Further ahead · dates known in advance');
     expect(screen.getByTestId('coming-up-status').textContent).toBe('');
     expect(screen.queryByTestId('coming-up-month')).toBeNull();
     expect(screen.queryByTestId('since-stub')).toBeNull();
