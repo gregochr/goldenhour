@@ -79,19 +79,48 @@ afterEach(() => {
   document.querySelectorAll('[data-test-extra]').forEach((node) => node.remove());
 });
 
-describe('the flash timers', () => {
-  it('sets no timer for a zero flash key', () => {
+describe('the flash', () => {
+  const flash = () => screen.getByTestId('wf-win-control').getAttribute('data-flash');
+
+  it('never flashes for a zero key, or for a key already spent on mount', () => {
     vi.useFakeTimers();
-    render(controlElement({ flashKey: 0 }));
-    expect(vi.getTimerCount()).toBe(0);
+    const { rerender } = render(controlElement({ flashKey: 0 }));
+    expect(flash()).toBeNull();
+    rerender(controlElement({ flashKey: 0 }));
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(flash()).toBeNull();
+    cleanup();
+    render(controlElement({ flashKey: 3 }));
+    expect(flash()).toBeNull();
   });
 
-  it('sets the flash and the fade timer for a nonzero key, and clears both on unmount', () => {
+  it('is lit for 700 ms after a new key, fades for 500 ms more, then clears', () => {
     vi.useFakeTimers();
-    const { unmount } = render(controlElement({ flashKey: 2 }));
-    expect(vi.getTimerCount()).toBe(2);
+    const { rerender } = render(controlElement({ flashKey: 1 }));
+    expect(flash()).toBeNull();
+    rerender(controlElement({ flashKey: 2 }));
+    expect(flash()).toBe('true');
+    act(() => { vi.advanceTimersByTime(699); });
+    expect(flash()).toBe('true');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(flash()).toBe('fading');
+    act(() => { vi.advanceTimersByTime(499); });
+    expect(flash()).toBe('fading');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(flash()).toBeNull();
+  });
+
+  it('does nothing, and warns of nothing, when unmounted mid-flash', () => {
+    vi.useFakeTimers();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { rerender, unmount } = render(controlElement({ flashKey: 1 }));
+    rerender(controlElement({ flashKey: 2 }));
+    expect(flash()).toBe('true');
     unmount();
-    expect(vi.getTimerCount()).toBe(0);
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(screen.queryByTestId('wf-win-control')).toBeNull();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });
 
@@ -403,13 +432,14 @@ describe('RatedCell on its own', () => {
 });
 
 describe('the pick vocabulary', () => {
-  it('keeps its glyphs and words exactly', async () => {
+  it('keeps its glyphs and words, one by one', async () => {
     // A module-level table: a fresh import is what reads it as written.
     vi.resetModules();
     const fresh = await import('../components/map/WindowControlParts.jsx');
-    expect(fresh.PICK_TEXT).toEqual({
-      best: { glyph: '◎', words: 'Best bet' },
-      also: { glyph: '○', words: 'Also good' },
-    });
+    expect(Object.keys(fresh.PICK_TEXT)).toEqual(['best', 'also']);
+    expect(fresh.PICK_TEXT.best.glyph).toBe('◎');
+    expect(fresh.PICK_TEXT.best.words).toBe('Best bet');
+    expect(fresh.PICK_TEXT.also.glyph).toBe('○');
+    expect(fresh.PICK_TEXT.also.words).toBe('Also good');
   });
 });

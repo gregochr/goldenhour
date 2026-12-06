@@ -34,7 +34,7 @@ export function useFlashPhase(flashKey) {
  * <p>`useCallback`, closing over the CURRENT `open` (controlled or not) so a functional update
  * (`setOpen(v => !v)`, the pill's own toggle) always flips the value actually on screen rather
  * than a possibly-stale internal `openState` the controlled caller has since overridden.
- * Recreated whenever `open` changes, which is exactly when the outside-click effect needs
+ * Recreated whenever `open` changes, which is exactly when the outside-click effect in `WindowControl` needs
  * to re-subscribe anyway — listing it as a dependency costs nothing extra.
  */
 export function useOpenState(openProp, onOpenChange) {
@@ -88,11 +88,12 @@ function useControlWidth(rootRef, noEvents) {
   return controlWidth;
 }
 
-/** Whether the webfonts have loaded; a webfont arriving after first paint changes every glyph width: one more try, once. */
+/** Whether the webfonts have loaded. */
 function useFontsReady() {
   const [fontsReady, setFontsReady] = useState(
     () => !globalThis.document?.fonts || document.fonts.status === 'loaded',
   );
+  // A webfont arriving after first paint changes every glyph width: one more try, once.
   useLayoutEffect(() => {
     if (fontsReady) return undefined;
     let live = true;
@@ -102,12 +103,11 @@ function useFontsReady() {
   return fontsReady;
 }
 
-/**
- * The PARENT withdrew a line that held focus (a refresh, thin counts arriving, the clock rebuilding
- * the list): the element is gone and focus fell to <body>, where the pane's keys never fire. Same
- * rescue as `useRowFocusRescue`: only when focus is truly nowhere.
- */
+/** The first step of the "is better" line's every-commit layout effect: the focus rescue. */
 function rescueWithdrawnLineFocus(betterRef, betterHadFocus, pillRef) {
+  // ⚠️ The PARENT withdrew a line that held focus (a refresh, thin counts arriving, the clock rebuilding
+  // the list): the element is gone and focus fell to <body>, where the pane's keys never fire. Same
+  // rescue as `useRowFocusRescue`: only when focus is truly nowhere.
   if (betterRef.current == null && betterHadFocus.current) {
     betterHadFocus.current = false;
     const at = document.activeElement;
@@ -230,6 +230,8 @@ export function useWindowActions({
     onSelect(events[next]);
   }
 
+  // The control's own step, offered to a caller that wants the arrow keys elsewhere (the map view's header), so every
+  // guard above (loading, either end, the older-day fetch, closing the menu) is this control's and never re-derived.
   useEffect(() => {
     registerStep?.(step);
     return () => { registerStep?.(null); };

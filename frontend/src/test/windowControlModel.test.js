@@ -18,20 +18,37 @@ const ASTRO = {
 };
 
 describe('fresh-load tables', () => {
-  it('keeps the kind words, the topic glyphs and the scroll pad exactly', async () => {
+  it('keeps the kind words, one by one', async () => {
     // The tables are module-level, so a fresh import is what reads them as written.
     vi.resetModules();
     const fresh = await import('../components/map/windowControlModel.js');
-    expect(fresh.KIND_TEXT).toEqual({
-      SUNRISE: 'Sunrise', SUNSET: 'Sunset', ASTRO: 'Astro', AURORA: 'Aurora', HIGH_WATER: 'High water',
-    });
-    expect(fresh.CHANNEL_ICON).toEqual({
-      tide: '\u{1F30A}', aurora: '\u{1F30C}', nlc: '✨', snow: '❄️', eclipse: '●', plain: '•',
-    });
+    expect(Object.keys(fresh.KIND_TEXT)).toEqual(['SUNRISE', 'SUNSET', 'ASTRO', 'AURORA', 'HIGH_WATER']);
+    expect(fresh.KIND_TEXT.SUNRISE).toBe('Sunrise');
+    expect(fresh.KIND_TEXT.SUNSET).toBe('Sunset');
+    expect(fresh.KIND_TEXT.ASTRO).toBe('Astro');
+    expect(fresh.KIND_TEXT.AURORA).toBe('Aurora');
+    expect(fresh.KIND_TEXT.HIGH_WATER).toBe('High water');
+  });
+
+  it('keeps the topic glyphs, one by one', async () => {
+    vi.resetModules();
+    const fresh = await import('../components/map/windowControlModel.js');
+    expect(Object.keys(fresh.CHANNEL_ICON)).toEqual(['tide', 'aurora', 'nlc', 'snow', 'eclipse', 'plain']);
+    expect(fresh.CHANNEL_ICON.tide).toBe('\u{1F30A}');
+    expect(fresh.CHANNEL_ICON.aurora).toBe('\u{1F30C}');
+    expect(fresh.CHANNEL_ICON.nlc).toBe('✨');
+    expect(fresh.CHANNEL_ICON.snow).toBe('❄️');
+    expect(fresh.CHANNEL_ICON.eclipse).toBe('●');
+    expect(fresh.CHANNEL_ICON.plain).toBe('•');
+  });
+
+  it('keeps the scroll pad at six pixels', async () => {
+    vi.resetModules();
+    const fresh = await import('../components/map/windowControlModel.js');
     expect(fresh.MENU_SCROLL_PAD_PX).toBe(6);
   });
 
-  it('keeps the flash and fade timings exactly', async () => {
+  it('keeps the flash and fade timings at 700 and 500 ms', async () => {
     vi.resetModules();
     const fresh = await import('../components/map/useWindowControl.js');
     expect(fresh.FLASH_MS).toBe(700);

@@ -78,6 +78,7 @@ export default function WindowControl(props) {
   // Opens down from the pill, so the frame's bottom edge is the one it can run past.
   useFitToFrame(menuRef, rootRef, { direction: 'down', open });
   useMenuScroll(menuRef, open);
+  /** The pill, so the menu's rows can hand focus back to the control that opened the menu. */
   /**
    * ⚠️ **The pill is this tab's return address, and `MapView` needs to reach it.** Two routes it
    * owns destroy their own trigger and must leave focus somewhere stable inside the pane, or it
@@ -91,11 +92,8 @@ export default function WindowControl(props) {
   /** The "is better" line, so a key pressed ON it can be told apart from one pressed on the pill. */
   const betterRef = useRef(null);
 
-  // Stepping from "nowhere" is ambiguous — the map is on a date/event the list has no row for.
-  // Both ends are disabled rather than guessing which direction "next" means. `loadable` is "one more
-  // stored day can be fetched" (while true the control is NOT at its start even on the oldest window,
-  // because `‹` there fetches rather than stepping); `loading` is the fetch in flight, which disables
-  // both steppers and the Load row (outcome-rating-plan.md §2 #2, O3b, §4 #10).
+  // The list's position terms (active row, `loadable`, `loading`, either end, the one-window case, `prevLoads`):
+  // see `windowPosition` for why each exists.
   const position = windowPosition({
     events, activeIndex, canLoadOlder, onLoadOlderDay, olderDayLabel, olderDayLoadingLabel,
   });
@@ -140,7 +138,7 @@ export default function WindowControl(props) {
   });
 
   // Genuinely nothing to show — no briefing, no forecast domain, nothing fetched yet. Distinct
-  // from `!active`: an EMPTY list has no dropdown to offer either, where a non-empty list
+  // from `!active` below: an EMPTY list has no dropdown to offer either, where a non-empty list
   // with no matching row still has somewhere useful for the pill to send the reader.
   if (events.length === 0) return null;
 
@@ -305,16 +303,12 @@ function StepButton({ testId, label, describedBy, disabled, onPress, glyph, tick
 
 StepButton.propTypes = StepButtonPropTypes;
 
-/**
- * What the pill holds, by state: the older-day fetch in flight (§2 #2, §4 #10; not timed, it lasts as long as the
- * request does), the active window's content, or "No forecast" (the map is on a date/event this list has no row
- * for — an ordinary state, not an error, which still opens the dropdown exactly like the retired `<select>`'s own
- * `No forecast window` option did, so the reader is never stuck with no way back).
- */
+/** What the pill holds, by state: the older-day fetch in flight, the active window's content, or "No forecast". */
 function PillBody({
   loading, olderDayLoadingLabel, active, activeVerdict, scopeIsArea, thinCounts, auroraAlertNight, auroraAlertLevel,
 }) {
   if (loading) {
+    // The fetch in flight (§2 #2, §4 #10). Not timed: it lasts as long as the request does.
     // The label class keeps the pill's flex/overflow behaviour; `wf-win-loading` is the
     // state's own hook.
     return (
@@ -323,6 +317,10 @@ function PillBody({
       </span>
     );
   }
+  // The map is on a date/event this list has no row for — an ordinary state (the map's
+  // own domain can reach further than the briefing, or further than any night on record),
+  // not an error. Still opens the dropdown, exactly like the retired `<select>`'s own
+  // `No forecast window` option did, so the reader is never stuck with no way back.
   if (!active) return <span className="wf-win-label" data-testid="wf-win-no-match">No forecast</span>;
   return (
     <ActivePillContent
@@ -381,13 +379,12 @@ function ActivePillContent({
 
 ActivePillContent.propTypes = ActivePillContentPropTypes;
 
-/**
- * Where a verdict would be: a PAST window (outcome-rating-plan.md §2 #2) wears a `Past` tag — it is
- * `served: false`, so it has no verdict, tint or tick, and the pill states what it IS. The DOM text is "Past" —
- * the stylesheet uppercases it — so the accessible name says "past" in words. The High-water row wears its
- * neutral "Big seas"; every other window its verdict cell.
- */
+/** Where a verdict would be: the Past tag, the High-water row's "Big seas", or the verdict cell. */
 function PillVerdictSlot({ active, activeVerdict, scopeIsArea, ratedCount }) {
+  // A PAST window (outcome-rating-plan.md §2 #2) wears this tag where a verdict would be:
+  // it is `served: false`, so it has no verdict, tint or tick, and the pill states what it
+  // IS. The DOM text is "Past" — the stylesheet uppercases it — so the accessible name
+  // says "past" in words.
   if (active.past) return <span className="wf-win-past" data-testid="wf-win-past">Past</span>;
   if (active.kind === 'hw') return <HighWaterVerdict />;
   return <VerdictCell verdict={activeVerdict} scopeIsArea={scopeIsArea} ratedCount={ratedCount} />;
@@ -404,12 +401,6 @@ PillVerdictSlot.propTypes = PillVerdictSlotPropTypes;
  * `wf-win-listbox`, and `open` never turns true on the phone (nothing sets `openMapMenu` to
  * `'window'` there). `pillOverride` is the small contract that replaces all three at once
  * rather than leaving two of them stale beside a correct third.
- *
- * <p>The default's `aria-controls` names the LISTBOX, not the popup box around it. The popup holds rows that
- * choose no window (the EARLIER header and Load row, the drilldown row) beside the listbox, so
- * `role="listbox"` sits on an inner element — and a trigger declaring `aria-haspopup="listbox"` while
- * `aria-controls` pointed at a generic container left JAWS's "move to controlled element" landing on an unnamed
- * div. The id and the role belong on one element.
  */
 function WindowPill({
   pillRef, pillOverride, open, setOpen, loading, olderDayLoadingLabel, active, activeVerdict, shaped, ...bodyProps
@@ -445,16 +436,15 @@ function WindowPill({
 
 WindowPill.propTypes = WindowPillPropTypes;
 
-/**
- * The "is better" line: a SIBLING of the pill, never inside it, since the pill is itself a `<button>`. Its
- * accessible name is its text (the `›` is aria-hidden; no `aria-label`, which would replace the content), and the
- * tier word rides `aria-describedby` so a screen reader hears the reason the stepper tick gives a sighted reader.
- * `data-tier` is the ACTIVE window's, so the border matches the pill's tint. The description span is OUTSIDE the
- * button: inside it, it would join the button's name.
- */
+/** The "is better" line and the tier word it is described by. */
 function BetterLine({ betterRef, hadFocusRef, betterNext, tier, onPress }) {
   return (
     <>
+      {/* A SIBLING of the pill, never inside it: the pill is itself a `<button>`. Its accessible name is
+          its text (the `›` is aria-hidden; no `aria-label`, which would replace the content), and the
+          tier word rides `aria-describedby` so a screen reader hears the reason the stepper tick gives
+          a sighted reader. `data-tier` is the ACTIVE window's, so the border matches the pill's tint.
+          The description span is OUTSIDE the button: inside it, it would join the button's name. */}
       <button
         ref={betterRef}
         type="button"
@@ -465,7 +455,7 @@ function BetterLine({ betterRef, hadFocusRef, betterNext, tier, onPress }) {
         onClick={onPress}
         onFocus={() => { hadFocusRef.current = true; }}
         // Focus moving to another element clears it; a blur to nowhere (the node leaving the DOM)
-        // does not, which is exactly the case the rescue is for.
+        // does not, which is exactly the case the rescue in `useBetterFit` is for.
         onBlur={(e) => { if (e.relatedTarget) hadFocusRef.current = false; }}
       >
         {betterNext.text}

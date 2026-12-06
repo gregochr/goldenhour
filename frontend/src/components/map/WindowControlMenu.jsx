@@ -57,12 +57,11 @@ export function EarlierHead({
 
 EarlierHead.propTypes = EarlierHeadPropTypes;
 
-/**
- * Every verdict word below is for the active drive tier (reach-scoped-card-plan R3, D6). Printed short,
- * spoken long; outside the listbox, which admits only options.
- */
+/** The scope note over the listbox. */
 function ScopeNote({ listScope, listScopeText }) {
   return (
+    // Every verdict word below is for the active drive tier (reach-scoped-card-plan R3, D6). Printed short,
+    // spoken long; outside the listbox, which admits only options.
     <div id="wf-win-scope-note" className="wf-win-scope-note" data-testid="wf-win-scope-note">
       <span aria-hidden="true">{`Verdicts ${listScopeText}`}</span>
       <span className="sr-only">{`Verdicts ${verdictScopeSpoken(listScope)}`}</span>
@@ -202,20 +201,6 @@ AuroraDoorFooter.propTypes = AuroraDoorFooterPropTypes;
  * The open dropdown: the EARLIER header and Load row, the scope note, the LISTBOX, the drilldown row, the Lite
  * aurora door and the guide link.
  *
- * <p>⚠️ The LISTBOX is the inner element, not the popup box above it. `role="listbox"`
- * admits only `option` (and `group`) children, and the EARLIER header, the Load row and the
- * drilldown row are none of them — they choose no window, so leaving them inside left
- * children a listbox-navigating screen reader could not reach by the roles the container
- * promises. The popup box keeps the
- * test-id and the class; the id moved to the listbox WITH the role, so the pill's `aria-controls`
- * still names the listbox itself rather than a generic wrapper.
- *
- * <p>⚠️ **This does NOT make the listbox fully conforming, and an earlier revision of this
- * comment implied it did.** The day-group wrappers are `div`s with no role, each
- * holding a text-bearing `.wf-win-day` heading — also neither `option` nor `group`. That
- * is pre-existing, and it is left alone rather than quietly rolled into an unrelated
- * commit; but it is the same class of problem, and this note must not be read as saying
- * it was handled.
  */
 export default function WindowMenu({
   menuRef, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
@@ -224,6 +209,20 @@ export default function WindowMenu({
   return (
     <div ref={menuRef} id="wf-win-menu" data-testid="wf-win-menu" className="wf-win-menu">
       <EarlierHead {...head} />
+      {/* ⚠️ The LISTBOX is this inner element, not the popup box above it. `role="listbox"`
+          admits only `option` (and `group`) children, and the EARLIER header, the Load row and the
+          drilldown row are none of them — they choose no window, so leaving them inside left
+          children a listbox-navigating screen reader could not reach by the roles the container
+          promises. The popup box keeps the
+          test-id and the class; the id moved here WITH the role, so the pill's `aria-controls`
+          still names the listbox itself rather than a generic wrapper.
+
+          ⚠️ **This does NOT make the listbox fully conforming, and an earlier revision of this
+          comment implied it did.** The day-group wrappers below are `div`s with no role, each
+          holding a text-bearing `.wf-win-day` heading — also neither `option` nor `group`. That
+          is pre-existing, and it is left alone rather than quietly rolled into an unrelated
+          commit; but it is the same class of problem, and this note must not be read as saying
+          it was handled. */}
       {listScopeText && <ScopeNote listScope={listScope} listScopeText={listScopeText} />}
       <div
         role="listbox"

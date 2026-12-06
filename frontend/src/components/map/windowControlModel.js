@@ -57,8 +57,17 @@ export function rowAt(events, index) {
   return index >= 0 && index < events.length ? events[index] : null;
 }
 
-/** One row's served verdict, or null: a PAST row has none whatever the map holds. */
+/**
+ * One EV row's tier, or null — the stepper ticks' whole source, and the pill's.
+ *
+ * <p>A miss is the honest answer for three different rows and this control draws all three the
+ * same way (no tick, no word): a NIGHT row, which has no per-region rollup at all
+ * (map-tab-v2-plan.md O-16, and §6 Q1 decided its cell renders empty); an unscored solar row; and
+ * a row beyond the briefing's horizon. Telling them apart is `row.kind`'s job, not this map's —
+ * see `utils/mapVerdict.js`'s own note on how overloaded a null is here.
+ */
 export function verdictOfRow(row, verdicts) {
+  // A PAST row has no verdict whatever the map holds (outcome-rating-plan.md §2 #2): no tint, no tick.
   return row && !row.past ? (verdicts?.get(row.id) ?? null) : null;
 }
 
@@ -74,30 +83,51 @@ export function flashPhaseOf(flashKey, flashDoneKey, fadeDoneKey) {
   return undefined;
 }
 
-/** A night pill's best-star clause, or the not-scored words (left out entirely on a shaped body). */
 function bestStarsClause(bestRating, shaped) {
   if (Number.isFinite(bestRating)) return `best ${bestRating} star${bestRating === 1 ? '' : 's'}`;
+  // A shaped body (sub-regions S5a-2): a night with no best star may be one whose places lie outside the
+  // reader's sub-regions, which is not "not scored yet", so the phrase is simply left out.
   return shaped ? null : 'not scored yet';
 }
 
 /**
- * A NIGHT row's accessible name, or undefined for a row whose content already names it (a solar row,
- * the High-water row, a past row, no row at all).
+ * A NIGHT row's accessible name. The pill's content gives a solar row its name (kind, day, time,
+ * verdict), but a night row has no verdict cell, so by content alone it reads "Aurora Tonight" with
+ * neither a star nor a time - and on the aurora-only tab this is the only control there is. So a
+ * night row states its best star (or that it is not scored) and its time when one is known. Solar
+ * rows keep the name computed from their content, untouched.
  */
 export function nightPillName(row, shaped) {
+  // The daylight High-water row has its own words in its content (kind, day, time, "Big seas"): it
+  // is neither a night row ("not scored yet" would be a false claim) nor a solar one.
   if (!row || row.kind === 'solar' || row.kind === 'hw' || row.past === true) return undefined;
   return [kindText(row), row.dayLabel ?? row.label, row.time || null, bestStarsClause(row.bestRating, shaped)]
     .filter(Boolean).join(', ');
 }
 
-/** A stepper's accessible name carrying the neighbour's verdict word (and its scope) when there is one. */
+/**
+ * A stepper's accessible name, carrying the neighbour's verdict when there is one.
+ *
+ * <p>⚠️ Without this the tick is a colour-only channel with NO text alternative: it is
+ * {@code aria-hidden}, and `aria-label` REPLACES a button's subtree, so nothing about the
+ * neighbouring window reached a screen reader at all. The whole point of the tick — "`‹ ›` stop
+ * being blind", so the reader can see whether the night either side is better before spending a
+ * tap — was delivered to sighted users only, and at 11×3px the three tier colours are also the
+ * canonical red/green confusion for a dichromat (WCAG 1.4.1). The word is the second channel.
+ */
 export function stepLabel(base, verdict) {
   const word = verdict ? VERDICT_LABEL[verdict.tier] : null;
+  // A scoped word is spoken with its scope, as the pill's name is (reach-scoped-card-plan R3, D6).
   const scope = word ? verdictScopeSpoken(verdict.scope) : null;
   return word ? `${base}, ${word}${scope ? `, ${scope}` : ''}` : base;
 }
 
-/** One stepper's name for the neighbour at {@code index}: bare when disabled, "past" for a past window. */
+/**
+ * One stepper's accessible name for the neighbour at {@code index}: the bare base when the
+ * stepper is disabled, the neighbour's verdict word when it has one, and "past" when it is a
+ * PAST window — which has no verdict (it is `served: false`) and whose word, on the pill and
+ * here, is the same one (outcome-rating-plan.md §2 #2).
+ */
 export function stepName(base, index, disabled, events, verdicts) {
   if (disabled) return base;
   const row = rowAt(events, index);
@@ -105,8 +135,25 @@ export function stepName(base, index, disabled, events, verdicts) {
 }
 
 /**
- * The list's position terms: the active row, whether one more day can be fetched, whether it is being
- * fetched, and which ends the steppers are disabled at.
+ * The list's position terms. Stepping from "nowhere" is ambiguous — the map is on a date/event the list has no row for.
+ * The retired `wf-map-window` `<select>` this control absorbed put it best in its own comment:
+ * "a real state and not an error", since `GET /api/forecast` reaches further than the
+ * briefing's rendered horizon. Both ends are disabled rather than guessing which direction
+ * "next" means.
+ *
+ * <p>⚠️ Three more terms since the older-day fetch (outcome-rating-plan.md §2 #2, O3b). `loadable` is
+ * "one more stored day can be fetched": while it is true the control is NOT at its start even on
+ * the oldest window, because `‹` there fetches rather than stepping. `loading` is the fetch in
+ * flight — the pill says so, and both steppers (and the Load row) are disabled for it (§4 #10: the
+ * prototype's silently swallowed press is replaced by a visible state).
+ *
+ * <p>`onlyOneWindow`:
+ * One window and nothing to load: both steppers are disabled, and a disabled button says nothing
+ * about WHY. They point at a shared sr-only reason (C3: the aurora-only tab holds exactly one row,
+ * so its two dead steppers would otherwise be unexplained).
+ *
+ * <p>`prevLoads`:
+ * `‹` on the oldest window fetches the next older day instead of stepping.
  */
 export function windowPosition({ events, activeIndex, canLoadOlder, onLoadOlderDay, olderDayLabel, olderDayLoadingLabel }) {
   const active = rowAt(events, activeIndex);
@@ -171,6 +218,11 @@ export function pillPopupProps(pillOverride, open, setOpen) {
   return {
     'aria-haspopup': 'listbox',
     'aria-expanded': open,
+    // ⚠️ Names the LISTBOX, not the popup box around it. The popup holds rows that choose no
+    // window (the EARLIER header and Load row, the drilldown row) beside the listbox, so
+    // `role="listbox"` sits on an inner element — and a trigger declaring `aria-haspopup="listbox"` while `aria-controls` pointed at a generic
+    // container left JAWS's "move to controlled element" landing on an unnamed div. The id and
+    // the role belong on one element.
     'aria-controls': 'wf-win-listbox',
     onClick: () => setOpen((v) => !v),
   };
