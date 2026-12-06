@@ -81,6 +81,9 @@ public class AskReadyPrecompute {
     private final Clock clock;
     private final Duration deadline;
 
+    /** Marks an engine call that threw (already counted); never a real run. */
+    private static final AskRun ENGINE_THREW = AskRun.failed("the engine threw", 0, false, List.of());
+
     /** Held for the whole of a precompute, so there is only ever one engine run at a time. */
     private final AtomicBoolean running = new AtomicBoolean();
 
@@ -344,18 +347,10 @@ public class AskReadyPrecompute {
      * @return false when the whole precompute must stop (accounting is unavailable), true otherwise
      */
     private boolean runOne(Task task, AskSnapshot snapshot, long jobRunId, EvaluationModel model,
-            Long pipelineRunId,
-            Counts counts) {
+            Long pipelineRunId, Counts counts) {
         String label = task.scope().key() + "/" + task.question();
-        AskQuestion question = AskQuestion.of(task.offer().text(), task.offer().contextWindowId(),
-                task.scope(), "plan");
-        AskRun run;
-        try {
-            run = engine.run(question, snapshot, AskUserContext.userLess(),
-                    AskRunOptions.ready(jobRunId, task.question(), task.offer(), model));
-        } catch (RuntimeException e) {
-            LOG.warn("[ASK] Ready {} threw: {}", label, e.toString());
-            counts.failed++;
+        AskRun run = callEngine(task, snapshot, jobRunId, model, label, counts);
+        if (run == ENGINE_THREW) {
             return true;
         }
         if (run.accountingUnavailable()) {
@@ -364,6 +359,34 @@ public class AskReadyPrecompute {
             return false;
         }
         AskOutcome outcome = run.outcome();
+        if (!outcomeUsable(task, run, outcome, label, counts)) {
+            return true;
+        }
+        AskAnswer answer = relevantPart(task, outcome.answer(), label);
+        if (!storable(task, answer, snapshot, label, counts)) {
+            return true;
+        }
+        writeAnswer(task, answer, snapshot, pipelineRunId, model, label, counts);
+        return true;
+    }
+
+    /** The engine run; {@link #ENGINE_THREW} (counted failed) if it threw, and a null return stays null. */
+    private AskRun callEngine(Task task, AskSnapshot snapshot, long jobRunId, EvaluationModel model,
+            String label, Counts counts) {
+        AskQuestion question = AskQuestion.of(task.offer().text(), task.offer().contextWindowId(),
+                task.scope(), "plan");
+        try {
+            return engine.run(question, snapshot, AskUserContext.userLess(),
+                    AskRunOptions.ready(jobRunId, task.question(), task.offer(), model));
+        } catch (RuntimeException e) {
+            LOG.warn("[ASK] Ready {} threw: {}", label, e.toString());
+            counts.failed++;
+            return ENGINE_THREW;
+        }
+    }
+
+    /** Whether the outcome is an answer worth judging; counts and logs the three ways it is not. */
+    private boolean outcomeUsable(Task task, AskRun run, AskOutcome outcome, String label, Counts counts) {
         if (outcome.status() == AskOutcome.Status.CANT && outcome.answer() != null && !outcome.personal()
                 && !task.question().picks()) {
             // An events question is asked every time and stored only when it finds something: a "can't"
@@ -371,28 +394,44 @@ public class AskReadyPrecompute {
             LOG.info("[ASK] Ready {} found nothing to show (CANT: {}); not stored", label,
                     outcome.answer().missing());
             counts.skipped++;
-            return true;
+            return false;
         }
         if (outcome.status() != AskOutcome.Status.OK || outcome.answer() == null || outcome.personal()) {
             LOG.warn("[ASK] Ready {} produced no answer: {} {}", label, outcome.status(),
-                    run.reason() != null ? run.reason()
-                            : outcome.answer() == null || outcome.answer().missing() == null ? ""
-                            : outcome.answer().missing());
+                    noAnswerDetail(run, outcome));
             counts.failed++;
-            return true;
+            return false;
         }
         if (ReadyRelevance.dropsWarning(task.question(), outcome.answer())) {
             LOG.warn("[ASK] Ready {} discarded: it carries a warned event the question would drop", label);
             counts.failed++;
-            return true;
+            return false;
         }
+        return true;
+    }
+
+    /** The run's reason, else the answer's "missing" text, else empty. */
+    private static String noAnswerDetail(AskRun run, AskOutcome outcome) {
+        if (run.reason() != null) {
+            return run.reason();
+        }
+        return outcome.answer() == null || outcome.answer().missing() == null ? "" : outcome.answer().missing();
+    }
+
+    /** Removes what the question does not admit from the answer, logging any removal. */
+    private AskAnswer relevantPart(Task task, AskAnswer original, String label) {
         // The model is not trusted to keep to its question: events and picks the question does not
         // admit are removed before anything is judged or stored (the same predicate the serve re-applies).
-        AskAnswer answer = ReadyRelevance.relevantPart(task.question(), outcome.answer());
-        if (answer.events().size() < outcome.answer().events().size()
-                || answer.picks().size() < outcome.answer().picks().size()) {
+        AskAnswer answer = ReadyRelevance.relevantPart(task.question(), original);
+        if (answer.events().size() < original.events().size()
+                || answer.picks().size() < original.picks().size()) {
             LOG.info("[ASK] Ready {} had events or picks it may not carry; they were removed", label);
         }
+        return answer;
+    }
+
+    /** Whether the relevant part may be stored: counts and logs each way it may not. */
+    private boolean storable(Task task, AskAnswer answer, AskSnapshot snapshot, String label, Counts counts) {
         if (!task.question().picks() && answer.picks().isEmpty() && answer.events().isEmpty()) {
             // An events question may honestly find nothing, or nothing relevant once the irrelevant
             // events are removed: there is no card to show, and a "no snow" summary cannot be verified
@@ -401,20 +440,26 @@ public class AskReadyPrecompute {
             // falls through to the violation check and counts as a failure.
             LOG.info("[ASK] Ready {} found nothing to show; not stored", label);
             counts.skipped++;
-            return true;
+            return false;
         }
         Optional<String> violation = ReadyRelevance.violation(task.question(), answer, task.offer(), snapshot,
                 task.scope());
         if (violation.isPresent()) {
             LOG.warn("[ASK] Ready {} discarded: {}", label, violation.get());
             counts.failed++;
-            return true;
+            return false;
         }
         if (simulationActive()) {
             LOG.warn("[ASK] Ready {} discarded: a simulation became active while it ran", label);
             counts.skipped++;
-            return true;
+            return false;
         }
+        return true;
+    }
+
+    /** Writes the answer, counting it written, or failed when the store throws. */
+    private void writeAnswer(Task task, AskAnswer answer, AskSnapshot snapshot, Long pipelineRunId,
+            EvaluationModel model, String label, Counts counts) {
         try {
             store.upsert(task.scope().key(), task.question(), task.offer(), answer,
                     snapshot.generatedAt(), pipelineRunId,
@@ -424,7 +469,6 @@ public class AskReadyPrecompute {
             LOG.warn("[ASK] Ready {} could not be stored: {}", label, e.toString());
             counts.failed++;
         }
-        return true;
     }
 
     /** Every region, then each enabled region alone: built from the entities already read. */
