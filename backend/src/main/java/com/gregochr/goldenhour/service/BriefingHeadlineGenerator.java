@@ -63,7 +63,8 @@ public class BriefingHeadlineGenerator {
             List<BriefingRegion> allRegions, List<BriefingRegion> goRegions) { }
 
     /**
-     * Collects every not-yet-past event that has at least one GO region, in day then event order.
+     * Collects every event that has at least one GO region, in day then event order, except events
+     * already past today; a past-timed event on a later day is kept.
      *
      * @param days  the briefing days
      * @param today today's date
@@ -161,7 +162,8 @@ public class BriefingHeadlineGenerator {
     }
 
     /**
-     * Returns true if all slots for this event summary have already passed.
+     * Returns true if the first slot with a solar event time (across the regions, in order) is before
+     * now; an event with no timed slot is not past.
      *
      * @param es  the event summary to check
      * @param now the current UTC time
