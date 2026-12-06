@@ -143,10 +143,8 @@ public class DriveRoutabilityGuard {
         DrivePoint requested = DrivePoint.parse(
                 request.drivePointName(), request.drivePointLat(), request.drivePointLon());
         boolean clear = Boolean.TRUE.equals(request.clearDrivePoint());
-        if (clear && requested != null) {
-            throw new IllegalArgumentException("Clear the drive point or set it, not both");
-        }
-        if (requested == null && !clear && request.lat() == null && request.lon() == null) {
+        rejectSetAndClear(requested, clear);
+        if (!touchesRoutingPoint(requested, clear, request)) {
             return;
         }
         LocationEntity stored = locationService.findById(id);
@@ -154,18 +152,41 @@ public class DriveRoutabilityGuard {
                 : (stored.getRegion() == null ? null : stored.getRegion().getId());
 
         if (requested != null) {
-            requested.requireWithinRangeOf(request.lat() != null ? request.lat() : stored.getLat(),
-                    request.lon() != null ? request.lon() : stored.getLon());
-            boolean unchanged = stored.hasDrivePoint()
-                    && requested.equals(new DrivePoint(stored.getDrivePointName(), stored.getDrivePointLat(),
-                            stored.getDrivePointLon()));
-            if (!unchanged) {
-                require(requested.lat(), requested.lon(), regionId, DRIVE_POINT_MESSAGE);
-            }
+            requireRoutableDrivePoint(requested, request, stored, regionId);
             return;
         }
-        double pinLat = request.lat() != null ? request.lat() : stored.getLat();
-        double pinLon = request.lon() != null ? request.lon() : stored.getLon();
+        requireRoutablePin(clear, request, stored, regionId);
+    }
+
+    private static void rejectSetAndClear(DrivePoint requested, boolean clear) {
+        if (clear && requested != null) {
+            throw new IllegalArgumentException("Clear the drive point or set it, not both");
+        }
+    }
+
+    /** Whether the update can change the routing point at all; an edit that cannot never calls ORS. */
+    private static boolean touchesRoutingPoint(DrivePoint requested, boolean clear, UpdateLocationRequest request) {
+        return requested != null || clear || request.lat() != null || request.lon() != null;
+    }
+
+    /** A drive point being set or changed: it must sit near the pin, and (unless unchanged) must be routable. */
+    private void requireRoutableDrivePoint(DrivePoint requested, UpdateLocationRequest request,
+            LocationEntity stored, Long regionId) {
+        requested.requireWithinRangeOf(pinLatOf(request, stored),
+                pinLonOf(request, stored));
+        boolean unchanged = stored.hasDrivePoint()
+                && requested.equals(new DrivePoint(stored.getDrivePointName(), stored.getDrivePointLat(),
+                        stored.getDrivePointLon()));
+        if (!unchanged) {
+            require(requested.lat(), requested.lon(), regionId, DRIVE_POINT_MESSAGE);
+        }
+    }
+
+    /** No drive point in the request: the pin is the routing point when it is cleared back to or moved. */
+    private void requireRoutablePin(boolean clear, UpdateLocationRequest request, LocationEntity stored,
+            Long regionId) {
+        double pinLat = pinLatOf(request, stored);
+        double pinLon = pinLonOf(request, stored);
         boolean moved = Double.compare(pinLat, stored.getLat()) != 0 || Double.compare(pinLon, stored.getLon()) != 0;
         if (clear && stored.hasDrivePoint()) {
             // The pin becomes the routing point again, wherever this same request leaves it.
@@ -174,6 +195,16 @@ public class DriveRoutabilityGuard {
             require(pinLat, pinLon, regionId, PIN_MESSAGE);
         }
         // A pin move behind a drive point leaves the routing point where it was; nothing to check.
+    }
+
+    /** The pin latitude as this request leaves it; the stored one is read only when the request does not move it. */
+    private static double pinLatOf(UpdateLocationRequest request, LocationEntity stored) {
+        return request.lat() != null ? request.lat() : stored.getLat();
+    }
+
+    /** The pin longitude as this request leaves it; the stored one is read only when the request does not move it. */
+    private static double pinLonOf(UpdateLocationRequest request, LocationEntity stored) {
+        return request.lon() != null ? request.lon() : stored.getLon();
     }
 
     private void require(double lat, double lon, Long regionId, String refusal) {
@@ -196,7 +227,11 @@ public class DriveRoutabilityGuard {
         if (source.isEmpty()) {
             return Routability.UNAVAILABLE;
         }
-        RegionEntity base = source.get();
+        return askOrs(source.get(), lat, lon);
+    }
+
+    /** Probes the control and the target from {@code base}; any ORS failure is an answer or "unavailable". */
+    private Routability askOrs(RegionEntity base, double lat, double lon) {
         List<double[]> destinations = List.of(CONTROL_DESTINATION, new double[] {lat, lon});
         Optional<RouteProbe> probe;
         try {
@@ -210,12 +245,16 @@ public class DriveRoutabilityGuard {
             LOG.warn("Routability check could not reach ORS: {}", LogSanitizer.sanitize(e.getMessage()));
             return Routability.UNAVAILABLE;
         }
-        if (probe.isEmpty() || probe.get().durations().size() < destinations.size()) {
+        return readProbe(probe, destinations.size());
+    }
+
+    /** Turns an ORS answer into a {@link Routability}; anything short of a clear answer is unavailable. */
+    static Routability readProbe(Optional<RouteProbe> probe, int destinationCount) {
+        if (probe.isEmpty() || probe.get().durations().size() < destinationCount) {
             return Routability.UNAVAILABLE;
         }
         RouteProbe result = probe.get();
-        boolean controlRouted = result.durations().get(0) != null && result.snapped().get(0);
-        if (!controlRouted) {
+        if (!controlRouted(result)) {
             // An all-null row: the source is bad, so nothing was learned about the target.
             return Routability.UNAVAILABLE;
         }
@@ -226,6 +265,10 @@ public class DriveRoutabilityGuard {
         // Snapped but no duration, with the control routed: the target is on a road network the source cannot drive to
         // (a ferry-only island from a mainland base). A drive point would not help, so the save is allowed.
         return result.durations().get(1) != null ? Routability.ROUTABLE : Routability.UNAVAILABLE;
+    }
+
+    private static boolean controlRouted(RouteProbe result) {
+        return result.durations().get(0) != null && result.snapped().get(0);
     }
 
     /**
