@@ -68,6 +68,22 @@ class CloudVerificationBucketStepsTest {
     }
 
     @Test
+    @DisplayName("an exact .5 tie at the third decimal rounds half-up, towards positive infinity")
+    void of_exactTieMean_roundsHalfUp() {
+        // Sum 1 over 8 = 0.125 exactly in binary; 0.125 * 100 = 12.5, and Math.round(12.5) = 13.
+        List<CloudVerificationPair> positive = List.of(pair(null, 1, null), pair(null, 0, null),
+                pair(null, 0, null), pair(null, 0, null), pair(null, 0, null),
+                pair(null, 0, null), pair(null, 0, null), pair(null, 0, null));
+        // Sum -1 over 8 = -0.125; -12.5 rounds up to -12 (Math.round), giving -0.12, not -0.13.
+        List<CloudVerificationPair> negative = List.of(pair(null, -1, null), pair(null, 0, null),
+                pair(null, 0, null), pair(null, 0, null), pair(null, 0, null),
+                pair(null, 0, null), pair(null, 0, null), pair(null, 0, null));
+
+        assertThat(CloudVerificationBucket.of("K", positive).meanForecastGapLow()).isEqualTo(0.13);
+        assertThat(CloudVerificationBucket.of("K", negative).meanForecastGapLow()).isEqualTo(-0.12);
+    }
+
+    @Test
     @DisplayName("forecast and observed gap means skip a pair missing only that side")
     void of_missingOneSide_eachMeanOverItsOwnCount() {
         CloudVerificationBucket bucket = CloudVerificationBucket.of("K", List.of(
