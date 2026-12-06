@@ -114,11 +114,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/BriefingRegionEvaluationRollup.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/BriefingService.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1
