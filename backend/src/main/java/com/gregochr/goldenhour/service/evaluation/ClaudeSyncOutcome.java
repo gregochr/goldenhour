@@ -111,7 +111,7 @@ public record ClaudeSyncOutcome(
      */
     public static ClaudeSyncOutcome failure(Exception cause, EvaluationModel model, long durationMs) {
         return new ClaudeSyncOutcome(false, EvaluationFailure.errorTypeOf(cause),
-                EvaluationFailure.httpStatusOf(cause), cause.getMessage(),
+                EvaluationFailure.httpStatusOf(cause), EvaluationFailure.messageOf(cause),
                 null, null, model, durationMs, null, EvaluationFailure.requestIdOf(cause));
     }
 }

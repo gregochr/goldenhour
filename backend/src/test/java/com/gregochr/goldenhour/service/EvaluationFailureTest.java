@@ -160,4 +160,35 @@ class EvaluationFailureTest {
                 BulkheadFullException.createBulkheadFullException(Bulkhead.ofDefaults("claude")))).isNull();
         assertThat(EvaluationFailure.httpStatusOf(new IllegalStateException("boom"))).isNull();
     }
+
+    @Test
+    @DisplayName("messageOf() is the API's own message for a real Anthropic error, without the SDK's suffix")
+    void messageOf_serviceErrorWithApiMessage_isTheApiMessage() {
+        assertThat(EvaluationFailure.messageOf(
+                AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached")))
+                .isEqualTo("Spend limit");
+    }
+
+    @Test
+    @DisplayName("messageOf() falls back to getMessage() when the API message is blank")
+    void messageOf_blankApiMessage_isGetMessage() {
+        AnthropicServiceException ex = AnthropicErrorFixtures.badRequest("  ", null);
+        assertThat(EvaluationFailure.messageOf(ex)).isEqualTo(ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("messageOf() falls back to getMessage() when there is no API message")
+    void messageOf_absentApiMessage_isGetMessage() {
+        AnthropicServiceException ex = mock(AnthropicServiceException.class);
+        when(ex.apiMessage()).thenReturn(java.util.Optional.empty());
+        when(ex.getMessage()).thenReturn("raw message");
+        assertThat(EvaluationFailure.messageOf(ex)).isEqualTo("raw message");
+    }
+
+    @Test
+    @DisplayName("messageOf() is a non-Anthropic exception's own message, and null when it has none")
+    void messageOf_otherException_isGetMessage() {
+        assertThat(EvaluationFailure.messageOf(new IllegalStateException("boom"))).isEqualTo("boom");
+        assertThat(EvaluationFailure.messageOf(new IllegalStateException())).isNull();
+    }
 }

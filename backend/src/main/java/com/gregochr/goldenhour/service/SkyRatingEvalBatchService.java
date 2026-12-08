@@ -156,7 +156,7 @@ public class SkyRatingEvalBatchService {
         } catch (RuntimeException e) {
             LOG.error("Sky-rating eval batch submission failed; marking all runs FAILED", e);
             contexts.forEach(ctx -> evalService.finalise(ctx.run(), ctx.agg(),
-                    SkyRatingEvalStatus.FAILED, e.getMessage(), startMillis(ctx.run())));
+                    SkyRatingEvalStatus.FAILED, EvaluationFailure.messageOf(e), startMillis(ctx.run())));
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
                     "Batch submission failed: " + e.getMessage());
             return runs;

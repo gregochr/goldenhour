@@ -288,8 +288,7 @@ class MetricsLoggingDecoratorTest {
     void failure_400WithErrorCode_recordsCodeInType() {
         BadRequestException ex = AnthropicErrorFixtures.badRequest("Spend limit", "contract_spend_limit_reached");
 
-        assertFailedRow(ex, 400, "anthropic_400_contract_spend_limit_reached", ex.getMessage(), "req_test");
-        assertThat(ex.getMessage()).doesNotContain("req_test");
+        assertFailedRow(ex, 400, "anthropic_400_contract_spend_limit_reached", "Spend limit", "req_test");
     }
 
     @Test
@@ -297,7 +296,7 @@ class MetricsLoggingDecoratorTest {
     void failure_realContentFilter400_recordsContentFilter() {
         BadRequestException ex = AnthropicErrorFixtures.badRequest("Blocked by content filtering", null);
 
-        assertFailedRow(ex, 400, "content_filter", ex.getMessage(), "req_test");
+        assertFailedRow(ex, 400, "content_filter", "Blocked by content filtering", "req_test");
     }
 
     @Test
