@@ -371,8 +371,8 @@ class AuroraResultHandlerTest {
 
         verify(jobRunService).logAnthropicApiCall(
                 eq(99L), eq(1500L), eq(400),
-                eq(rejection.getMessage()),
-                eq(new CallOutcome(false, rejection.getMessage(), "anthropic_400_contract_spend_limit_reached",
+                eq("Spend limit"),
+                eq(new CallOutcome(false, "Spend limit", "anthropic_400_contract_spend_limit_reached",
                         "req_test")),
                 liveUsage(EvaluationModel.HAIKU, CacheDiagnostics.EMPTY),
                 eq(TargetEvent.NONE));

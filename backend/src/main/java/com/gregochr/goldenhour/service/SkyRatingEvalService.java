@@ -279,11 +279,12 @@ public class SkyRatingEvalService {
             String requestId = EvaluationFailure.requestIdOf(cause);
             if (requestId != null) {
                 String suffix = "(request " + requestId + ")";
-                return e.getMessage() == null ? suffix : e.getMessage() + " " + suffix;
+                String message = EvaluationFailure.messageOf(e);
+                return message == null ? suffix : message + " " + suffix;
             }
             cause = cause.getCause();
         }
-        return e.getMessage();
+        return EvaluationFailure.messageOf(e);
     }
 
     /**

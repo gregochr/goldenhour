@@ -99,7 +99,7 @@ public class MetricsLoggingDecorator implements EvaluationStrategy {
      * Logs a failed evaluation with appropriate status code extraction and diagnostics.
      */
     private void handleFailure(Exception e, AtmosphericData data) {
-        String errorMessage = e.getMessage();
+        String errorMessage = EvaluationFailure.messageOf(e);
         // The HTTP status Anthropic answered with, or null when the failure had none (an I/O failure,
         // an open breaker, anything that is not an Anthropic service error): never a placeholder 500.
         Integer statusCode = EvaluationFailure.httpStatusOf(e);

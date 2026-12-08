@@ -104,6 +104,25 @@ public final class EvaluationFailure {
     }
 
     /**
+     * The message to store for a failed Claude call: the API's own message, without the SDK's bracketed
+     * suffix (error code, request ID, type) that {@code getMessage()} appends from SDK 3.17. The request
+     * ID and error code have their own columns, so the stored text must not repeat them.
+     *
+     * @param e what the Claude call or its reply handling threw
+     * @return the {@code apiMessage()} of an Anthropic service error when it has a non-blank one,
+     *         otherwise {@code e.getMessage()} (which may be {@code null})
+     */
+    public static String messageOf(Throwable e) {
+        if (e instanceof AnthropicServiceException svc) {
+            String api = svc.apiMessage().filter(m -> !m.isBlank()).orElse(null);
+            if (api != null) {
+                return api;
+            }
+        }
+        return e.getMessage();
+    }
+
+    /**
      * Anthropic's {@code request-id} for the failed call, the reference its support asks for.
      *
      * @param e what the Claude call or its reply handling threw
