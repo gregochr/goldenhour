@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.3] - 2026-12-11
+
+### Changed — Dependabot PRs that someone else has pushed to no longer auto-merge
+
+The Dependabot auto-merge workflow now runs on every push to a Dependabot PR and checks the commit authors. If any commit is not Dependabot's, it switches auto-merge off, so the PR waits for the normal Codex review and a human merge. Before, auto-merge enabled at open stayed on after a human fix commit and merged on green CI, ahead of Codex (#2195). `@dependabot recreate` restores an all-Dependabot branch and re-enables auto-merge.
+
+### Changed — Anthropic SDK 3.17.0; stored Claude error messages hold the API's own message only
+
+The Anthropic Java SDK moves from 3.15.0 to 3.17.0. From 3.17 the exception's `getMessage()` carries a bracketed suffix (error code, request ID, type), so stored failure messages now come from the API's own message (`EvaluationFailure.messageOf`). The request ID and error code stay in their own columns.
+
 ## [v2.44.2] - 2026-12-06
 
 ### Refactor — WindowGlanceLanes.jsx's long component becomes named parts and steps
