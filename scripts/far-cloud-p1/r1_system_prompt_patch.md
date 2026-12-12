@@ -43,6 +43,8 @@ High z%` line (observer point) and `Antisolar horizon (away from sun): ...`.
 
 ## The six replacements (verbatim; each OLD must occur exactly once in the production prompt)
 
+Replacement 5 follows the prompt's "red sky" label since #1903 (2026-11-21).
+
 The text below is the runtime string (Java `—` is an em dash, `≥` is not used in the old text).
 `replay_set.py build-r1` reads these fenced blocks, so keep the fence labels.
 
@@ -89,11 +91,11 @@ When solar low cloud <20% AND near canvas is present, diffuse/soft/muted warm to
 ### 5. Key criteria line
 
 ```old 5
-mid/high cloud above clear horizon = ideal canvas for fiery sky;
+mid/high cloud above clear horizon = ideal canvas for red sky;
 ```
 
 ```new 5
-mid/high cloud above a clear horizon, overhead or behind you (near canvas), = ideal canvas for fiery sky, while mid/high cloud only on the distant solar horizon is not;
+mid/high cloud above a clear horizon, overhead or behind you (near canvas), = ideal canvas for red sky, while mid/high cloud only on the distant solar horizon is not;
 ```
 
 ### 6. Directional-data reliability note
