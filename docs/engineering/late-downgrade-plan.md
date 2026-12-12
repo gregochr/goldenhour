@@ -202,3 +202,18 @@ One adversarial review before any data was pulled. It found seven problems; all 
 - Which slots get a T+0 run is selected. The missing T+0 runs and the lead hours are now reported.
 - `build_slots` keeps only the latest run, so the plan reuses its filter, not the function.
 - The ERA5-mismatch stop had no number. It is now 1% of eligible pairs.
+
+## 10. Build notes (2026-12-12, before any data was run)
+
+`latedown.py` fills these gaps in §3–§5. None moves a threshold, a definition or a verdict row:
+- **A variable with a null forecast at either run** has no rise, so it cannot be the driver. Those slots are counted
+  as "null far".
+- **The count gates count non-tie slots**, the same slots `a` and `u` are computed from. This is the conservative
+  reading. Ties are printed separately.
+- **The level bands** are [0, 40), [40, 70) and [70, 100], taken on the mean of the driver's two forecasts.
+- **The triage era** is keyed on the T+0 run's date, as `CloudVerificationService` keys on the run date.
+- **The T+1 run time** is bucketed (UTC): evening 18:00–23:59, overnight 00:00–05:59, daytime 06:00–17:59.
+- **The ERA5-mismatch stop** fires strictly above 1% of eligible pairs. Eligible means sky, usable ratings, a
+  forecast driver, and a T+0 ERA5 value on it. On a stop the script writes the list of pairs and exits 3.
+- **When S is unavailable**, its interval from the surviving draws is still printed with the drop share. The
+  verdict reads it as row 5.
