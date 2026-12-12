@@ -409,6 +409,28 @@ python3 lowdeck.py p1_forecasts.csv --out out/
 Writes `out/lowdeck.md` and `out/lowdeck_phantom.csv` (every T+0/T+1 slot that is a phantom deck on either variable,
 with its ERA5 values and outcome). Tests: `python3 -m unittest tests.test_lowdeck` from this directory.
 
+## 8a. Late low-cloud downgrades against ERA5 (offline, no network)
+
+Measures the pre-registered question of `docs/engineering/late-downgrade-plan.md`: among slots where the T+0 run rated
+lower than the T+1 run and read at least 20 points more horizon low cloud (the cone or the far reading, whichever rose
+more), how often does ERA5 side with the T+1 run's low cloud, and is that more than ERA5's general disagreement with the
+forecast would produce on its own (the mirror set, where the T+0 run rated higher, level-matched in three cloud bands)?
+It prints the plan's ordered verdict first, with date-block bootstrap intervals (5-day blocks, 3 and 7 as sensitivity;
+D and U resampled on the same days) and Wilson beside them, the sensitivities, the two trigger slots (Copt Hill 30 Nov and
+Bamburgh Castle 5 Dec sunrise) with their values and whether each qualifies as a late downgrade, the slots with a T+1 run and
+no T+0 run, and the descriptive splits. A T+0 stand-down on low cloud counts as rating 1. If the T+0 and T+1 ERA5 rows
+disagree by more than 5 points on the driver in over 1% of eligible pairs it stops, prints those pairs instead of a verdict
+and exits 3. Measurement only: it changes nothing in production. ERA5 is a reanalysis, not an observation. Needs a fresh
+`export_forecasts.sql` run so November and December are in it (ERA5 lags about six days; the newest slots drop out and are
+counted). About a minute on the full export.
+
+```
+python3 latedown.py p1_forecasts.csv --out out/ [--draws 2000] [--seed 20261014]
+```
+
+Writes `out/latedown.md` and `out/latedown_slots.csv` (every D and U slot, for case-by-case reading). Tests:
+`python3 -m unittest tests.test_latedown` from this directory.
+
 ## 8b. Phantom deck under a forecast canopy (offline sizing, no network)
 
 Sizes the candidate rule "do not stand down on low cloud alone when the forecast also shows a mid/high canopy >= 60"
@@ -510,4 +532,4 @@ not this list, and files canvas slots under OTHER, so FS, FO and OL do not affec
 ## 9. Send back to Claude
 
 `out/part_b.md`, `out/part_d.md`, `out/case_2026-10-13.md` (plus what you saw on Meteosat), `out/pilot.md`,
-`out/part_c.md`, `out/canvas.md`, `out/lowdeck.md`, `out/canopydeck.md`, and `p1_summary.csv`. Not the prompt or forecast CSVs, and never the API key.
+`out/part_c.md`, `out/canvas.md`, `out/lowdeck.md`, `out/canopydeck.md`, `out/latedown.md`, and `p1_summary.csv`. Not the prompt or forecast CSVs, and never the API key.

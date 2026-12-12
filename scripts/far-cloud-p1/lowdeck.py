@@ -431,8 +431,8 @@ def _render(rows: Sequence[dict]) -> Tuple[str, List[dict]]:
              % (DECK_MIN, CLEAR_MAX, CLEAR_MAX, DECK_MIN, DECK_MIN, CLEAR_MAX, CLEAR_MAX, DECK_MIN - 1, DECK_MIN))
     L.append('- **Error:** forecast minus ERA5, percentage points; MAE is the mean absolute error.')
     L.append('- **Outcome of a slot** (its latest run): *triaged on low cloud* (`triage_reason` HIGH_CLOUD AND a '
-             '`triage_message` naming low cloud: the weather triage "sun blocked" rule; it fires on a cone reading above 80%, so a cone phantom '
-             '(>= 60) can only be triaged on it above 80, and no slot with a cone reading below 20 can be), *triaged, HIGH_CLOUD '
+             '`triage_message` naming low cloud: the weather triage "sun blocked" rule; it fired on a cone reading above 80% until 2026-11-16 and fires above 60% at T+0/T+1 since (80% for a thin strip; CloudVerificationService.TRIAGE_60_ROLLOUT), '
+             'so on the older runs a cone phantom (>= 60) can only be triaged on it above 80, and no slot with a cone reading below 20 can be), *triaged, HIGH_CLOUD '
              'without a low-cloud message* (HIGH_CLOUD with a null or other message: never folded into low-cloud triage), *triaged, other '
              'reason*, *rated 1-2 / 3 / 4-5* (`rating`, the combined star, not the sky-only star), *unrated, not '
              'triaged*.')
