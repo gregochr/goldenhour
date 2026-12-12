@@ -30,7 +30,9 @@ DEFAULT_MODELS = ["best_match", "ukmo_seamless", "ecmwf_ifs025", "icon_seamless"
 BANDS = {"low": (0.0, 3.0), "mid": (3.0, 8.0), "high": (8.0, float("inf"))}  # km
 LAYER_THRESHOLD = 60.0
 EARTH_RADIUS_KM = 6371.0
-METEOSAT_WINDOW = "15:30-17:20 UTC"
+METEOSAT_SUN_UP_MIN = 100  # minutes of sun-up side to look at (visible imagery needs the sun up)
+METEOSAT_SUN_DOWN_MIN = 10  # minutes past the sun-down side of the event
+METEOSAT_ROUND_MIN = 10  # each end of the window is rounded to the nearest this many minutes
 
 
 def hour_strings(day: str) -> List[str]:
@@ -45,6 +47,25 @@ def event_time(lat: float, lon: float, day: str, ttype: str) -> datetime:
     if ev is None:
         raise ValueError("no solar event for that date/place")
     return ev
+
+
+def meteosat_window(ev: datetime, ttype: str) -> str:
+    """Satellite look window "HH:MM-HH:MM UTC" derived from the case's own solar event.
+
+    SUNSET looks from ev-100 min to ev+10 min; SUNRISE mirrors it (ev-10 to ev+100 min), so the
+    window always covers the sun-up side. Each end is rounded to the nearest 10 minutes.
+    """
+    before, after = ((METEOSAT_SUN_UP_MIN, METEOSAT_SUN_DOWN_MIN) if ttype == "SUNSET"
+                     else (METEOSAT_SUN_DOWN_MIN, METEOSAT_SUN_UP_MIN))
+    midnight = ev.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def edge(offset_min: int) -> str:
+        t = ev + timedelta(minutes=offset_min)
+        mins = (t - midnight).total_seconds() / 60.0
+        rounded = midnight + timedelta(minutes=round(mins / METEOSAT_ROUND_MIN) * METEOSAT_ROUND_MIN)
+        return rounded.strftime("%H:%M")
+
+    return f"{edge(-before)}-{edge(after)} UTC"
 
 
 def case_hours(ev: datetime, day: str, ttype: str) -> List[str]:
@@ -235,7 +256,7 @@ def write_markdown(case: dict) -> str:
     L.append("## Manual step: Meteosat")
     L.append("")
     L.append(f"Open EUMETSAT's public viewer (or any satellite archive) for {case['day']}, "
-             f"{METEOSAT_WINDOW}, and look along the {case['per_hour'][ev_hour]['azimuth']:.0f} deg bearing "
+             f"{meteosat_window(case['event'], case['type'])} (from the solar event), and look along the {case['per_hour'][ev_hour]['azimuth']:.0f} deg bearing "
              "from the site out to ~400 km. Is there a thick deck or only a thin lid in the sun's path? "
              "This is the plan's only observation, not a model.")
     L.append("")
