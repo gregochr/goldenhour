@@ -1,6 +1,6 @@
 # P1: wasted trips, the canvas rule and far decks, measured on the history we already have
 
-**Status:** revised after adversarial review, 2026-10-14. Tools built (`scripts/far-cloud-p1/`, code-reviewed). Exports done; Part B has run and the Part D set is built (selection run) on the owner's export. The live probe FAIL (4) on 2026-10-14, on Parts A/C assumptions; fixed and passing in #1166. §11 records what the API actually serves and what changed in Parts A and C because of it. D-1/D-2 thresholds decided (§6). The review record is §10, and the owner's decisions are §9. Part D run 2026-10-15 (§13). Part A run for the Angel 2026-10-21 (§14): a forecastable far high lid behind the canvas, unread by the prompt. Meteosat agrees (2026-10-21). Part B re-run on the verified Sonnet 5.5 era 2026-10-21 (§15): keeping Sonnet 5.5 is evidence-backed. Far-lid rule sized on the first week of capture (§16): the single far-point reading is not a detector; the Angel shape is n = 1. The 15 Oct Meteosat frame (2026-10-22) refutes the far lid as the Angel's cause: the fault is a weak local canvas (§16, §9 item 7). Weak-canvas shape sized on stored data (§17, 2026-10-22).
+**Status:** revised after adversarial review, 2026-10-14. Two observed outcomes for the §18 phantom deck added 2026-12-12 (§22). Tools built (`scripts/far-cloud-p1/`, code-reviewed). Exports done; Part B has run and the Part D set is built (selection run) on the owner's export. The live probe FAIL (4) on 2026-10-14, on Parts A/C assumptions; fixed and passing in #1166. §11 records what the API actually serves and what changed in Parts A and C because of it. D-1/D-2 thresholds decided (§6). The review record is §10, and the owner's decisions are §9. Part D run 2026-10-15 (§13). Part A run for the Angel 2026-10-21 (§14): a forecastable far high lid behind the canvas, unread by the prompt. Meteosat agrees (2026-10-21). Part B re-run on the verified Sonnet 5.5 era 2026-10-21 (§15): keeping Sonnet 5.5 is evidence-backed. Far-lid rule sized on the first week of capture (§16): the single far-point reading is not a detector; the Angel shape is n = 1. The 15 Oct Meteosat frame (2026-10-22) refutes the far lid as the Angel's cause: the fault is a weak local canvas (§16, §9 item 7). Weak-canvas shape sized on stored data (§17, 2026-10-22).
 
 **Parent:** `far-cloud-lid-plan.md` §6 P1, which pre-registered hypotheses H1–H5. This plan builds P1
 and adds the analyses the reviews showed P1 cannot do without. Where it departs from a P1 rule, it
@@ -817,3 +817,20 @@ ERA5 has not reached them yet. The question the plan is waiting on is still Part
 
 **Decision.** Nothing changes. The next re-run is worth doing only once ratings exist on weak-canvas gos,
 or when ERA5 passes the end of November to see the 27 and 30 October evenings.
+
+
+## 22. Two observed outcomes for the §18 phantom deck (2026-12-12)
+
+**Why.** §18 measured the phantom deck (forecast low cloud >= 60, ERA5 < 20) on 13-14% of verified slots, and §18 and §20 both note that no rating is joined, so whether those skies lit was unknown. Two December sunrises now have an observed outcome, a forecast that dropped a star on the morning run because of horizon low cloud, and an ERA5 transect from `case.py`. Two cases, no decision.
+
+| | Copt Hill, 2026-11-30 sunrise | Bamburgh Castle, 2026-12-05 sunrise |
+|---|---|---|
+| Observed | owner, about 3★ (brief colour on a mid and high canvas) | a third party's photograph, about 4★ (lit mid cloud, clear slot on the horizon) |
+| Day-before run | 3★ (29 Nov 21:04: "a thin strip, 73% at 113 km, just 2% beyond") | 4★ (eval 203494, red sky 62, golden 58) |
+| Morning run | **2★** (eval 193216, 30 Nov 04:40: "low cloud at the solar horizon still sits at 60%", plus 100% upwind) | **3★** (eval 205116, 05 Dec 04:46: "a far corridor of 98% low cloud", building trend) |
+| ERA5 low cloud on the sun line, 08:00 UTC | 5-16% from 100 to 200 km; 63% overhead | 45-67% from 150 to 250 km (models 85-100%); 100% from 275 km |
+| ERA5 canopy overhead | mid 77%, high 100% | high 65% |
+
+**Reading.** In both cases the morning run read more low cloud on the sun line than ERA5 shows, dropped a star, and the sky did better; the day-before run was right. Copt Hill is a cone phantom in §18's sense (ERA5 under 20 where the forecast had 60); Bamburgh is a degree error in the far corridor beyond the 113 km cone (ERA5 found a deck there, broken where the models had it solid). Both had an ERA5 canopy overhead, §18's co-occurring shape. ERA5 is a ~31 km reanalysis, not an observation, and the Bamburgh outcome is from a third party's photograph. The Bamburgh stored prompt is saved on the owner's Mac mini (`~/bamburgh-2026-12-05-sunrise.txt`); Copt Hill's is past the 30-day retention.
+
+**Decision.** Nothing changes. These are the first observed outcomes in §18's class; more of them, rated through "How was it?", are what §19's triage relaxation and any horizon-low rule would need.
