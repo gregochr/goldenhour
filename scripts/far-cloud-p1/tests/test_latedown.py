@@ -463,7 +463,7 @@ class Era5MismatchTest(unittest.TestCase):
             src = os.path.join(td, 'f.csv')
             write_export(self.rows(5), src)
             err = io.StringIO()
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            with in_dir(td), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 rc = ld.main([src, '--out', os.path.join(td, 'out')])
             self.assertEqual(rc, 3)
             self.assertIn('STOPPED', err.getvalue())
@@ -561,7 +561,7 @@ class CsvAndCliTest(unittest.TestCase):
             src = os.path.join(td, 'f.csv')
             write_export(rows, src)
             out = os.path.join(td, 'out')
-            with contextlib.redirect_stdout(io.StringIO()):
+            with in_dir(td), contextlib.redirect_stdout(io.StringIO()):
                 rc = ld.main([src, '--out', out, '--draws', '100', '--seed', '3'])
             self.assertEqual(rc, 0)
             with open(os.path.join(out, 'latedown.md'), encoding='utf-8') as f:
@@ -580,12 +580,38 @@ class CsvAndCliTest(unittest.TestCase):
             src = os.path.join(td, 'f.csv')
             with open(src, 'w') as f:
                 f.write('evaluation_id\n1\n')
-            with contextlib.redirect_stderr(io.StringIO()):
+            with in_dir(td), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(ld.main([src, '--out', td]), 2)
+
+    def test_out_outside_the_working_directory_is_refused(self):
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as elsewhere:
+            src = os.path.join(cwd, 'f.csv')
+            write_export(many(d_slot, 3, 1), src)
+            err = io.StringIO()
+            for out in (os.path.join(elsewhere, 'out'), os.path.join(cwd, '..', 'escape')):
+                with in_dir(cwd), contextlib.redirect_stderr(err):
+                    self.assertEqual(ld.main([src, '--out', out]), 2)
+            self.assertIn('inside the working directory', err.getvalue())
+            self.assertEqual(os.listdir(elsewhere), [])
+            self.assertEqual(os.listdir(cwd), ['f.csv'])
+            self.assertFalse(os.path.exists(os.path.join(cwd, '..', 'escape')))
 
     def test_same_seed_same_report(self):
         rows = many(d_slot, 40, 30) + many(u_slot, 30, 10)
-        self.assertEqual(run(rows)[0], run(rows)[0])
+        first = run(rows)[0]
+        second = run(rows)[0]
+        self.assertEqual(first, second)
+
+
+@contextlib.contextmanager
+def in_dir(path):
+    """Run with ``path`` as the working directory (the CLI only writes inside it)."""
+    prev = os.getcwd()
+    os.chdir(path)
+    try:
+        yield
+    finally:
+        os.chdir(prev)
 
 
 def write_export(rows, path):

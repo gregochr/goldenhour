@@ -759,17 +759,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--draws', type=int, default=DEFAULT_DRAWS)
     ap.add_argument('--seed', type=int, default=DEFAULT_SEED)
     args = ap.parse_args(argv)
+    out_dir = os.path.realpath(args.out)
+    root = os.path.realpath(os.getcwd())
+    if os.path.commonpath([root, out_dir]) != root:
+        print('error: --out must be inside the working directory (%s)' % root, file=sys.stderr)
+        return 2
     try:
-        rows = premise.load_rows(args.csv)
+        rows = premise.load_rows(os.path.realpath(args.csv))
     except ValueError as e:
         print('error: %s' % e, file=sys.stderr)
         return 2
     report, items, details = render(rows, args.draws, args.seed)
-    os.makedirs(args.out, exist_ok=True)
-    with open(os.path.join(args.out, 'latedown.md'), 'w', encoding='utf-8') as f:
+    os.makedirs(out_dir, exist_ok=True)
+    report_path = os.path.join(out_dir, 'latedown.md')
+    with open(report_path, 'w', encoding='utf-8') as f:
         f.write(report)
-    write_csv(items, os.path.join(args.out, 'latedown_slots.csv'))
-    print('wrote %s' % os.path.join(args.out, 'latedown.md'))
+    write_csv(items, os.path.join(out_dir, 'latedown_slots.csv'))
+    print('wrote %s' % report_path)
     if details['stopped']:
         print('STOPPED: %d of %d eligible pairs have ERA5 rows more than %d points apart; no verdict' % (
             details['bad'], details['eligible'], ERA5_MISMATCH_POINTS), file=sys.stderr)
