@@ -1,6 +1,6 @@
 # Late low-cloud downgrades: when the morning run cuts a rating for horizon low cloud, does ERA5 agree?
 
-**Status:** pre-registered 2026-12-12, before any data for it was pulled; reviewed the same day (§9). Measurement only: no network beyond the
+**Status:** pre-registered 2026-12-12, before any data for it was pulled; reviewed the same day (§9). **Run 2026-12-13: ERA5 DISAGREES BOTH WAYS, no late-run flaw, nothing changes (§11).** Measurement only: no network beyond the
 owner's export, no Anthropic spend, no production change. The verdict lines in §4 are fixed here and are not moved
 after the numbers are seen. If the definitions in §3 turn out to need changing once the builder meets the data, the
 change is written into this file and dated *before* the verdict script is run, with the reason.
@@ -217,3 +217,55 @@ One adversarial review before any data was pulled. It found seven problems; all 
   forecast driver, and a T+0 ERA5 value on it. On a stop the script writes the list of pairs and exits 3.
 - **When S is unavailable**, its interval from the surviving draws is still printed with the drop share. The
   verdict reads it as row 5.
+
+## 11. Result (owner, 2026-12-13): ERA5 DISAGREES BOTH WAYS. No late-run flaw; nothing changes
+
+The run used a fresh `export_forecasts.sql` (189,509 rows, data to early December). It took the default 2,000 draws
+and seed 20261014. The ERA5 stability check passed: 1 of 33,928 eligible pairs. Below are the verdict, headline and
+sensitivities verbatim. The full report is `out/latedown.md` on the owner's machine.
+
+> ## Verdict: ERA5 DISAGREES BOTH WAYS (row 7)
+>
+> the upper bound of S (-4.2 points) is below +10: the late rise is no worse than the late fall, within 10 points.
+
+| quantity | value | B 5-day | B 3-day | B 7-day |
+|---|---|---|---|---|
+| a: D slots where ERA5 sides with T+1 | 3191/4643 = 68.7%, W 68.7% [67.4%, 70.0%] | [61.5%, 76.9%] | [61.7%, 76.1%] | [61.4%, 76.9%] |
+| S = a - u_w, level-matched (points) | -9.5 (u_w 78.2%) | [-14.3, -4.2] | [-14.2, -4.4] | [-14.0, -4.5] |
+
+- Raw u (U slots where ERA5 sides with T+0, the lower run in U): 1980/2541 = 77.9%. Raw a - u: -9.2 points.
+- Gates: D 4643 slots on 77 dates; U 2541 slots on 77 dates. Ties: D 26, U 5.
+
+| case | D | a | U | u_w | S points | S B 5-day | would read |
+|---|---|---|---|---|---|---|---|
+| rise threshold 30 instead of 20 | 3585 | 69.0% | 1792 | 79.3% | -10.3 | [-16.3, -3.6] | row 7 |
+| decisive siding only (closer by at least 10 points) | 4260 | 69.5% | 2359 | 80.2% | -10.7 | [-16.1, -4.9] | row 7 |
+| without 2026-10-15 | 4563 | 68.4% | 2521 | 78.0% | -9.6 | [-14.3, -4.3] | row 7 |
+| without 2026-11-30 and 2026-12-05 | 4561 | 68.5% | 2509 | 78.6% | -10.1 | [-15.2, -4.7] | row 7 |
+| cone driver only | 2801 | 66.1% | 1521 | 78.9% | -12.7 | [-18.5, -6.2] | row 7 |
+| far driver only | 1842 | 72.7% | 1020 | 77.7% | -5.0 | [-11.5, +2.1] | row 7 |
+
+**The trigger slots (verbatim):**
+
+> - Copt Hill: rating T+1 3 (prompted), T+0 2 (prompted); cone T+1 73, T+0 60, ERA5 (T+0 row) 20; far T+1 2, T+0 92, ERA5 (T+0 row) 2. **Qualifies as D: yes** (driver far, ERA5 sides with T1)
+> - Bamburgh Castle: rating T+1 1 (stand-down), T+0 3 (prompted); cone T+1 68, T+0 11, ERA5 (T+0 row) 81; far T+1 95, T+0 98, ERA5 (T+0 row) 100. **Qualifies as D: no** ()
+
+**Reading.**
+- When the two runs differ by 20 points or more, ERA5 mostly sides with whichever run reads less low cloud. That
+  holds for late rises (68.7%) and late falls (78%) alike. This is §18's over-read, and it hits both runs.
+- Level-matched, a late rise is wrong *less* often than the control predicts. S's whole interval is below zero, and
+  every sensitivity reads the same row.
+- **Copt Hill** is a real D: the far reading went from 2 to 92 against ERA5's 2. It is a phantom far corridor of the
+  §18 kind, not a late-run kind.
+- **Bamburgh** is not a D. The latest T+1 run was a triage stand-down (cone 68 over the 60% line), so the T+0 3★ was
+  an upgrade (a U slot). The blank "()" is the printout lacking a reason for a U slot, a display bug only. §22's 4★
+  was an earlier T+1 run.
+
+**Splits, descriptive.**
+- In Nov–Dec, ERA5 sides with T+1 in 58.5% of D and with T+0 in 61.5% of U. December alone is 44.4% and 50.6%. In
+  winter the runs and ERA5 are near a coin toss either way, as §6 expected under a shared stratus bias.
+- With an evening T+1 run (the current schedule) the shares are 61.3% and 63.7%.
+- Triage stand-down downgrades: 62.5%. Prompted downgrades: 73.4%.
+
+**Decision (§7).** Nothing changes. A MOGREPS-UK ensemble recorder, which the owner checked on 2026-12-13 (Open-Meteo
+serves 3 members with low cloud and no archive), is not pursued on this result.
