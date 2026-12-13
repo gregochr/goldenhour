@@ -834,3 +834,10 @@ or when ERA5 passes the end of November to see the 27 and 30 October evenings.
 **Reading.** In both cases the morning run read more low cloud on the sun line than ERA5 shows, dropped a star, and the sky did better; the day-before run was right. Copt Hill is a cone phantom in §18's sense (ERA5 under 20 where the forecast had 60); Bamburgh is a degree error in the far corridor beyond the 113 km cone (ERA5 found a deck there, broken where the models had it solid). Both had an ERA5 canopy overhead, §18's co-occurring shape. ERA5 is a ~31 km reanalysis, not an observation, and the Bamburgh outcome is from a third party's photograph. The Bamburgh stored prompt is saved on the owner's Mac mini (`~/bamburgh-2026-12-05-sunrise.txt`); Copt Hill's is past the 30-day retention.
 
 **Decision.** Nothing changes. These are the first observed outcomes in §18's class; more of them, rated through "How was it?", are what §19's triage relaxation and any horizon-low rule would need.
+
+**Addendum (2026-12-13).** `late-downgrade-plan.md` §11 measured the late downgrade these two cases suggested and
+found no late-run flaw: ERA5 sides with whichever run reads less low cloud, late rise or late fall. Two corrections
+to the table above:
+- Copt Hill's T+0 far reading was 92% against a T+1 reading of 2% and ERA5's 2%.
+- Bamburgh's latest T+1 run was a triage stand-down (cone 68%). So on the stored data its T+0 3★ was an upgrade,
+  not a dropped star. The 4★ in the table is an earlier T+1 run.
