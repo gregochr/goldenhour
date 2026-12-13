@@ -501,6 +501,11 @@ def split_table(d_items: Sequence[dict], u_items: Sequence[dict], key: Callable[
 
 # ------------------------------------------------------------------ report
 
+def side_phrase(side: str) -> str:
+    """Which run ERA5 sides with, as prose."""
+    return 'ERA5 equidistant from both runs' if side == 'tie' else 'ERA5 sides with %s' % side
+
+
 def trigger_lines(rows: Sequence[dict], by_key: Dict[tuple, Dict[int, dict]]) -> List[str]:
     """The two trigger slots: T+0 and T+1 values and whether each qualifies as D."""
     out: List[str] = []
@@ -526,9 +531,13 @@ def trigger_lines(rows: Sequence[dict], by_key: Dict[tuple, Dict[int, dict]]) ->
                 name, num(by[1][fc]) or 'null', num(by[0][fc]) or 'null', num(era5_of(by[0], name)) or 'null')
                 for name, fc, _ in VARIABLES)
             if ok:
-                why = 'driver %s, ERA5 sides with %s' % (c['driver'], c['side'])
+                why = 'driver %s, %s' % (c['driver'], side_phrase(c['side']))
+            elif c['kind'] == 'U':
+                why = 'a late upgrade: U slot, driver %s, %s' % (c['driver'], side_phrase(c['side']))
+            elif c['kind'] == 'D':
+                why = 'not a sky location'
             else:
-                why = c['reason'] if c['kind'] != 'D' else 'not a sky location'
+                why = c['reason'] or 'no reason recorded (kind %s)' % c['kind']
             out.append('- %s: rating T+1 %s (%s), T+0 %s (%s); %s. **Qualifies as D: %s** (%s)' % (
                 names[lid], num(p['r1']) or 'none', p['how1'], num(p['r0']) or 'none', p['how0'], vals,
                 'yes' if ok else 'no', why))
