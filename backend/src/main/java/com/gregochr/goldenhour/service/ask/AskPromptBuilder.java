@@ -33,6 +33,15 @@ public class AskPromptBuilder {
     static final String STAY_HOME_LINE = "Every window this question covers is a stay-home one: open the summary "
             + "by saying so, then name the forecast's pick, and any places worth going to as exceptions.";
 
+    /**
+     * Told to a "Sunrise or sunset?" Ready question that must carry picks: a pick question with no pick is
+     * discarded, so the model is asked for the 4★-or-better places of both windows.
+     */
+    static final String COMPARISON_PICKS_LINE = "This question compares a sunrise with a sunset. Call rank_spots on "
+            + "both windows, say in the summary which is the better bet, then give as picks the places rated 4★ or "
+            + "better that rank_spots returned, on either window, highest rated first: an answer with no picks is "
+            + "not shown.";
+
     /** Up to this many covered days with no place worth going to each get their own line in a Ready prompt. */
     private static final int MAX_EMPTY_DAY_LINES = 2;
 
@@ -350,6 +359,9 @@ public class AskPromptBuilder {
         if (request.allStayHome()) {
             sb.append(STAY_HOME_LINE).append('\n');
         }
+        if (request.comparisonPicks()) {
+            sb.append(COMPARISON_PICKS_LINE).append('\n');
+        }
         appendContextWindow(sb, request.contextWindow());
         appendContextNight(sb, request.contextNight(), request.tonight());
         appendRules(sb, request);
@@ -453,11 +465,13 @@ public class AskPromptBuilder {
      *                      B2); empty for a typed question; null reads as empty
      * @param allStayHome   whether every covered window is a stay-home one and the forecast has a pick, which tells
      *                      an anchored Ready question to open its summary by saying so (ask regression triage, B9)
+     * @param comparisonPicks whether this is a "Sunrise or sunset?" Ready question that must carry picks (a
+     *                      4★-or-better place stands on the two windows), which asks the model for them
      */
     public record SystemPromptRequest(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
             AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
             List<String> coveredWindowIds, boolean warningsInForce, List<LocalDate> emptyDates,
-            boolean allStayHome) {
+            boolean allStayHome, boolean comparisonPicks) {
 
         /** Reads a null list as an empty one, as the prompt always has. */
         public SystemPromptRequest {
@@ -476,7 +490,7 @@ public class AskPromptBuilder {
          */
         public static SystemPromptRequest of(LocalDate today, AskScope scope, boolean hasUser) {
             return new SystemPromptRequest(today, scope, null, null, null, hasUser, false, List.of(), false,
-                    List.of(), false);
+                    List.of(), false, false);
         }
 
         /**
@@ -487,7 +501,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withContextWindow(AskSnapshot.Window window) {
             return new SystemPromptRequest(today, scope, window, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, allStayHome);
+                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
         }
 
         /**
@@ -499,7 +513,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withContextNight(AskSnapshot.Night night, LocalDate tonightDate) {
             return new SystemPromptRequest(today, scope, contextWindow, night, tonightDate, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, allStayHome);
+                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
         }
 
         /**
@@ -510,7 +524,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withThread(boolean thread) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, thread,
-                    coveredWindowIds, warningsInForce, emptyDates, allStayHome);
+                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
         }
 
         /**
@@ -521,7 +535,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest covering(List<String> windowIds) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    windowIds, warningsInForce, emptyDates, allStayHome);
+                    windowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
         }
 
         /**
@@ -532,7 +546,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withWarningsInForce(boolean inForce) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, inForce, emptyDates, allStayHome);
+                    coveredWindowIds, inForce, emptyDates, allStayHome, comparisonPicks);
         }
 
         /**
@@ -543,7 +557,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withEmptyDates(List<LocalDate> dates) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, dates, allStayHome);
+                    coveredWindowIds, warningsInForce, dates, allStayHome, comparisonPicks);
         }
 
         /**
@@ -554,7 +568,18 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withAllStayHome(boolean stayHome) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, stayHome);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
+        }
+
+        /**
+         * This request with or without the comparison-picks line.
+         *
+         * @param picks whether a "Sunrise or sunset?" Ready question must carry picks
+         * @return the copy
+         */
+        public SystemPromptRequest withComparisonPicks(boolean picks) {
+            return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
+                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, picks);
         }
     }
 

@@ -314,6 +314,17 @@ public class ClaudeAskEngine implements AskEngine {
         return best && anyGameOn;
     }
 
+    /**
+     * Whether a "Sunrise or sunset?" Ready question must carry picks: its basis is {@link ReadyQuestion#AM_OR_PM}
+     * and a no-pick answer would be discarded ({@link ReadyRelevance#mayHaveNoPick} is the very predicate the
+     * store-time check uses, so the line is said exactly when a prose-only answer would be thrown away).
+     */
+    private static boolean comparisonPicks(AskConversation conversation, AskSnapshot snapshot) {
+        AskAnswerValidator.ReadyBasis basis = conversation.options().readyBasis();
+        return basis != null && basis.question() == ReadyQuestion.AM_OR_PM
+                && !ReadyRelevance.mayHaveNoPick(basis.question(), basis.offer(), snapshot, conversation.scope());
+    }
+
     private static int orZero(Integer n) {
         return n == null ? 0 : n;
     }
@@ -346,7 +357,8 @@ public class ClaudeAskEngine implements AskEngine {
                         .covering(coveredWindows(conversation))
                         .withWarningsInForce(conversation.tools().hasWarningFacts())
                         .withEmptyDates(emptyCoveredDates(conversation, snapshot))
-                        .withAllStayHome(allStayHome(conversation, snapshot)));
+                        .withAllStayHome(allStayHome(conversation, snapshot))
+                        .withComparisonPicks(comparisonPicks(conversation, snapshot)));
         // Built once: re-joining the thread reads the asker's drive times and, for a place that has left
         // the forecast, one query for names, neither of which should repeat each turn.
         String userMessage = promptBuilder.userMessage(question.sanitised(), thread);

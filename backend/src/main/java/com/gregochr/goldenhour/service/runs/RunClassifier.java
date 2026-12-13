@@ -188,7 +188,7 @@ public final class RunClassifier {
             return new Outcome(RunListStatus.DONE, null, null);
         }
         boolean partial = (long) succeeded * PARTIAL_DENOMINATOR >= (long) total * PARTIAL_NUMERATOR;
-        String note = failed + " requests errored";
+        String note = failedNote(run.getRunType(), failed);
         return partial
                 ? new Outcome(RunListStatus.PARTIAL, note, NoteTone.WARN)
                 : new Outcome(RunListStatus.FAILED, note, NoteTone.ERROR);
@@ -224,6 +224,14 @@ public final class RunClassifier {
             }
         }
         return false;
+    }
+
+    /**
+     * The note of a partly failed job run. An Ask Ready run's failures include answers thrown away or not
+     * written, so it says "answers not stored"; every other type says "requests errored".
+     */
+    private static String failedNote(RunType type, int failed) {
+        return type == RunType.ASK_READY ? failed + " answers not stored" : failed + " requests errored";
     }
 
     private static String blankToNull(String value) {

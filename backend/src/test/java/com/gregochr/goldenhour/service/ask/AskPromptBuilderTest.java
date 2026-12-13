@@ -730,6 +730,33 @@ class AskPromptBuilderTest {
     }
 
     @Test
+    @DisplayName("the comparison-picks line sits in the tail after the stay-home line, and false is byte for byte "
+            + "the older prompt")
+    void comparisonPicksLineSitsInTheTail() {
+        List<String> covered = List.of("2026-10-10_sunrise", "2026-10-10_sunset");
+        AskPromptBuilder.SystemPrompt older = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered));
+
+        assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
+                .covering(covered).withComparisonPicks(false))).isEqualTo(older);
+        AskPromptBuilder.SystemPrompt told = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withComparisonPicks(true));
+        String line = "This question compares a sunrise with a sunset. Call rank_spots on both windows, say in the "
+                + "summary which is the better bet, then give as picks the places rated 4★ or better that "
+                + "rank_spots returned, on either window, highest rated first: an answer with no picks is not "
+                + "shown.\n";
+        assertThat(told.staticPart()).isEqualTo(older.staticPart());
+        assertThat(told.dynamicPart()).isEqualTo(older.dynamicPart() + line);
+        assertThat(older.dynamicPart()).doesNotContain("compares a sunrise");
+
+        AskPromptBuilder.SystemPrompt both = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withAllStayHome(true)
+                        .withComparisonPicks(true));
+        assertThat(both.dynamicPart()).endsWith(AskPromptBuilder.STAY_HOME_LINE + "\n" + line);
+    }
+
+    @Test
     @DisplayName("B7: a typed prompt tells the model to call look_up_place for a named area even beside "
             + "rank_spots, and to name the place by its listed name in the summary; Ready has no such tool")
     void typedPromptCarriesTheNamedAreaRules() {
