@@ -13,12 +13,14 @@ import com.anthropic.models.messages.ToolResultBlockParam;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.RunType;
+import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
 import com.gregochr.goldenhour.model.CoverageReason;
+import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
 import com.gregochr.goldenhour.service.ModelSelectionService;
@@ -34,6 +36,7 @@ import org.mockito.ArgumentCaptor;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -1877,6 +1880,98 @@ class ClaudeAskEngineTest {
 
         verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
         return systemText(sentParams().getLast());
+    }
+
+    // -- "Sunrise or sunset?" must carry picks ------------------------------------------------------
+
+    private static final String COMPARISON_LINE = "This question compares a sunrise with a sunset.";
+
+    private static final String SUNRISE_WINDOW = AskWindowId.format(TODAY.plusDays(1), TargetType.SUNRISE);
+
+    private static final String SUNSET_WINDOW = AskWindowId.format(TODAY.plusDays(1), TargetType.SUNSET);
+
+    /** Tomorrow's sunrise and sunset, each holding one region. */
+    private static AskSnapshot sunriseAndSunset(BriefingRegion sunrise, BriefingRegion sunset) {
+        LocalDate date = TODAY.plusDays(1);
+        return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(AskFixtures.day(date,
+                AskFixtures.summary(TargetType.SUNRISE,
+                        AskFixtures.window(date.atTime(5, 40), DisplayVerdict.WORTH_IT, 4, null), sunrise),
+                AskFixtures.summary(TargetType.SUNSET,
+                        AskFixtures.window(date.atTime(18, 0), DisplayVerdict.WORTH_IT, 4, null), sunset))),
+                List.of()));
+    }
+
+    /** A real "Sunrise or sunset?" offer: both windows of one date, which is what the question itself covers. */
+    private static ReadyQuestion.Offer amOrPmOffer() {
+        return new ReadyQuestion.Offer("Sunrise or sunset tomorrow?", List.of(SUNRISE_WINDOW, SUNSET_WINDOW), null);
+    }
+
+    private String readyPrompt(ReadyQuestion readyQuestion, ReadyQuestion.Offer offer, AskSnapshot snapshot) {
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, SUNSET_WINDOW))));
+
+        engine.run(question(), snapshot, AskUserContext.userLess(),
+                AskRunOptions.ready(READY_RUN_ID, readyQuestion, offer));
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        return systemText(sentParams().getLast());
+    }
+
+    @Test
+    @DisplayName("AM_OR_PM with a 4-star place on a covered window: the comparison-picks line is added, and "
+            + "never the stay-home one")
+    void amOrPmWithAFourStarPlaceAddsTheComparisonLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3));
+
+        String prompt = readyPrompt(ReadyQuestion.AM_OR_PM, amOrPmOffer(), snapshot);
+
+        assertThat(prompt).contains(COMPARISON_LINE + " Call rank_spots on both windows, say in the summary which "
+                + "is the better bet").doesNotContain(STAY_HOME_LINE);
+    }
+
+    @Test
+    @DisplayName("AM_OR_PM with no 4-star place on either window adds no line: a no-pick answer stands")
+    void amOrPmWithNoFourStarPlaceAddsNoLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3));
+
+        assertThat(readyPrompt(ReadyQuestion.AM_OR_PM, amOrPmOffer(), snapshot)).doesNotContain(COMPARISON_LINE);
+    }
+
+    @Test
+    @DisplayName("AM_OR_PM whose only 4-star place is held back by the sample gate adds no line")
+    void amOrPmWithTheOnlyFourStarPlaceHeldBackAddsNoLine() {
+        AskSnapshot snapshot = sunriseAndSunset(
+                AskFixtures.bandedRegion("Northumberland", false, 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3));
+
+        assertThat(readyPrompt(ReadyQuestion.AM_OR_PM, amOrPmOffer(), snapshot)).doesNotContain(COMPARISON_LINE);
+    }
+
+    @Test
+    @DisplayName("a 4-star place on the windows adds the line to AM_OR_PM only, never to another Ready question")
+    void otherReadyQuestionsNeverCarryTheComparisonLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3, 0, 1));
+        ReadyQuestion.Offer offer = new ReadyQuestion.Offer("Best spot?", List.of(SUNRISE_WINDOW, SUNSET_WINDOW),
+                null);
+
+        for (ReadyQuestion other : List.of(ReadyQuestion.BEST_WEEKEND, ReadyQuestion.COASTAL_HIGH)) {
+            assertThat(readyPrompt(other, offer, snapshot)).doesNotContain(COMPARISON_LINE);
+        }
+    }
+
+    @Test
+    @DisplayName("a typed question never carries the comparison line")
+    void typedQuestionNeverCarriesTheComparisonLine() {
+        AskSnapshot snapshot = sunriseAndSunset(AskFixtures.bandedRegion("Northumberland", 100, 0, 3, 0, 1),
+                AskFixtures.bandedRegion("Teesdale", 300, 0, 3, 0, 1));
+        stubAskFor("Best spot tonight?", EvaluationModel.HAIKU).thenReturn(submit(answer(pick(1, SUNSET_WINDOW))));
+
+        engine.run(question(), snapshot, USER_NO_DRIVE, AskRunOptions.none());
+
+        verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
+        assertThat(systemText(sentParams().getLast())).doesNotContain(COMPARISON_LINE);
     }
 
     @Test

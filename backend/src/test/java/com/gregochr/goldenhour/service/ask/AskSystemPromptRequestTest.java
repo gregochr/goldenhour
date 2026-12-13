@@ -52,25 +52,28 @@ class AskSystemPromptRequestTest {
 
         assertThat(base.withContextWindow(window))
                 .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), window, null, null, false, false,
-                        List.of(), false, List.of(), false));
+                        List.of(), false, List.of(), false, false));
         assertThat(base.withContextNight(night, MONDAY))
                 .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), null, night, MONDAY, false, false,
-                        List.of(), false, List.of(), false));
+                        List.of(), false, List.of(), false, false));
         assertThat(base.withThread(true))
                 .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), null, null, null, false, true,
-                        List.of(), false, List.of(), false));
+                        List.of(), false, List.of(), false, false));
         assertThat(base.covering(covered))
                 .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), null, null, null, false, false,
-                        covered, false, List.of(), false));
+                        covered, false, List.of(), false, false));
         assertThat(base.withWarningsInForce(true))
                 .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), null, null, null, false, false,
-                        List.of(), true, List.of(), false));
+                        List.of(), true, List.of(), false, false));
         assertThat(base.withEmptyDates(empty))
                 .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), null, null, null, false, false,
-                        List.of(), false, empty, false));
+                        List.of(), false, empty, false, false));
         assertThat(base.withAllStayHome(true))
                 .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), null, null, null, false, false,
-                        List.of(), false, List.of(), true));
+                        List.of(), false, List.of(), true, false));
+        assertThat(base.withComparisonPicks(true))
+                .isEqualTo(new SystemPromptRequest(MONDAY, base.scope(), null, null, null, false, false,
+                        List.of(), false, List.of(), false, true));
         assertThat(base).isEqualTo(SystemPromptRequest.of(MONDAY, base.scope(), false));
     }
 
@@ -78,7 +81,7 @@ class AskSystemPromptRequestTest {
     @DisplayName("a null list in the canonical constructor reads back as an empty list")
     void nullListsReadAsEmpty() {
         SystemPromptRequest request = new SystemPromptRequest(MONDAY, TestScopes.of(), null, null, null, false,
-                false, null, false, null, false);
+                false, null, false, null, false, false);
 
         assertThat(request.coveredWindowIds()).isEmpty();
         assertThat(request.emptyDates()).isEmpty();

@@ -95,4 +95,16 @@ instead of forcing it.
 
 ## Result
 
-(filled in by the build)
+Run 2026-12-13 on Haiku 5.5 (real API, about 0.1p in all), harness `13105c7b8` restricted to `AM_OR_PM`.
+The harness has four fixtures with an `AM_OR_PM` offer, not three. All four carry picks, and
+`ReadyRelevance.violation` passes for each (the validator outcome is "passed" on two turns).
+
+| Fixture | Picks (rating) | `violation` | Summary opens |
+|---|---|---|---|
+| ask-fixture-snapshot | Bamburgh 5, Whitby 4, Cheviot Edge 4 (sunrise) | passes | Sunrise is the better bet: 4 of 6 worth going to against 3 of 6 at sunset |
+| ask-stay-home-weekend | Bamburgh 4, Saltwick Bay 4, Seahouses 4 (sunset) | passes | Sunset is the better bet: 4 places 4★ or better against 2 for sunrise |
+| ask-game-on-weekend | Bamburgh 4, Seahouses 4, Saltwick Bay 4 (sunset) | passes | Sunset is the better bet: 5 places 4★ or better against 2 |
+| ask-mixed-weekend | Bamburgh 5, Lake District fell 54 5, Lake District fell 55 5 (sunset) | passes | Sunset is the better bet: 154 of 246 are 4★ or better against 96 of 228 |
+
+The harness needed a small fix to compile (the engine constructor now takes a `ModelSelectionService`, and the
+pinned-model override is gone); that fix stayed on the throwaway branch.
