@@ -503,6 +503,26 @@ class TriggerSlotTest(unittest.TestCase):
         text = run(rows)[0]
         self.assertIn('Copt Hill: no eligible T+0 run; not a pair, so not a D. **Qualifies as D: no**', text)
 
+    def u_text(self, c1, c0, e0):
+        rows = many(d_slot, 30, 20)
+        rows += run_pair(8002, '2026-12-05', 3, 4, c1, c0, e0, f1=95, f0=98, ef=100, name='Bamburgh Castle')
+        return run(rows)[0]
+
+    def test_a_u_slot_is_named_with_era5_on_t1(self):
+        text = self.u_text(68, 11, 81)
+        self.assertIn('**Qualifies as D: no** (a late upgrade: U slot, driver cone, ERA5 sides with T1)', text)
+        self.assertNotIn('()', text)
+
+    def test_a_u_slot_is_named_with_era5_on_t0(self):
+        text = self.u_text(68, 11, 20)
+        self.assertIn('(a late upgrade: U slot, driver cone, ERA5 sides with T0)', text)
+        self.assertNotIn('()', text)
+
+    def test_a_u_slot_tie_reads_sensibly(self):
+        text = self.u_text(60, 20, 40)
+        self.assertIn('(a late upgrade: U slot, driver cone, ERA5 equidistant from both runs)', text)
+        self.assertNotIn('()', text)
+
     def test_the_trigger_dates_are_excluded_in_a_sensitivity(self):
         text = run(self.rows())[0]
         self.assertIn('without 2026-11-30 and 2026-12-05', text)
