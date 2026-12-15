@@ -146,7 +146,7 @@ public class ComingUpWarningMerger {
         return new ComingUpEntry(start, end, AlmanacKind.FORECAST, TYPE, title, warning.headline(),
                 meta(warning), List.of(), entered, TYPE + ":" + warning.warningId(), FAMILY,
                 null, null, null, List.of(), null, action(start, lastPlan, today),
-                null, true, null, List.of(), null, List.of(), List.of());
+                null, true, null, List.of(), null, List.of(), List.of(), null);
     }
 
     /** "Amber warning of snow and wind", the phrase the client prints and the style guide asks for. */

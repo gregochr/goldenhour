@@ -146,12 +146,11 @@ describe('WindowComingUpEntry — structure', () => {
     expect(onToggleOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('draws none of the retired parts: rail box, toggles, card, glyph, sparkline, range bars, aside, threshold, join note', () => {
+  it('draws none of the retired parts: rail box, toggles, card, glyph, aside, threshold, join note', () => {
     renderEntry({ facts: FACTS, tide: { range: 5.2, delta: 1.9, phase: 'HW' } });
     [
       'coming-up-rail', 'coming-up-toggle', 'coming-up-toggle-all', 'coming-up-card', 'coming-up-glyph',
-      'coming-up-tide-fact', 'coming-up-tide-sparkline', 'coming-up-range-axis', 'coming-up-aside',
-      'coming-up-threshold', 'coming-up-join-note',
+      'coming-up-aside', 'coming-up-threshold', 'coming-up-join-note',
     ].forEach((id) => expect(screen.queryByTestId(id)).toBeNull());
   });
 
@@ -358,27 +357,33 @@ describe('WindowComingUpEntry — the opened panel: facts', () => {
     expect(fact.textContent).toBe(`sunrise${NB}·  HW${NB}07:40, 10m${NB}before ${NB}· Wed${NB}28`);
   });
 
-  it('leads the facts with the tide delta, then the served facts in served order', () => {
+  it('leads the facts with the tide sparkline, then the served facts, and says the delta only once', () => {
     renderEntry({ tide: { range: 5.2, delta: 1.9, phase: 'HW' }, facts: FACTS });
     const facts = screen.getByTestId('coming-up-facts');
-    const delta = within(facts).getByTestId('coming-up-tide-delta');
-    expect(delta).toHaveTextContent('+1.9 m vs avg');
+    const spark = within(facts).getByTestId('coming-up-tide-sparkline-label');
+    expect(spark).toHaveTextContent('5.2 m +1.9 vs avg');
+    expect(within(facts).queryByTestId('coming-up-tide-delta')).toBeNull();
     expect(within(facts).getAllByTestId('coming-up-fact')).toHaveLength(2);
     expect(facts.querySelector('p.wf-cu-facts-line').textContent)
-      .toBe('+1.9 m vs avg · range 4.6 m · sunrise · HW 05:44, 34m before');
-    expect(delta.compareDocumentPosition(within(facts).getAllByTestId('coming-up-fact')[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBe('range 4.6 m · sunrise · HW 05:44, 34m before');
+    expect(spark.compareDocumentPosition(within(facts).getAllByTestId('coming-up-fact')[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
   });
 
-  it('draws the delta alone, with no trailing dot, when the entry has no served facts', () => {
+  it('draws the sparkline alone, with no facts line, when the entry has no served facts', () => {
     renderEntry({ tide: { range: 3.1, delta: -0.4, phase: 'HW' } });
-    expect(screen.getByTestId('coming-up-tide-delta')).toHaveTextContent('−0.4 m vs avg');
-    expect(screen.getByTestId('coming-up-facts').querySelector('p').textContent).toBe('−0.4 m vs avg');
+    expect(screen.getByTestId('coming-up-tide-sparkline')).toBeInTheDocument();
+    expect(screen.getByTestId('coming-up-facts').querySelector('p')).toBeNull();
   });
 
-  it('draws an exactly-average delta without a sign', () => {
-    renderEntry({ tide: { range: 3.3, delta: 0, phase: 'HW' } });
+  it('keeps the `+x m vs avg` lead only where no sparkline can draw (no phase served)', () => {
+    renderEntry({ tide: { range: 3.1, delta: -0.4 }, facts: FACTS });
+    expect(screen.queryByTestId('coming-up-tide-sparkline')).toBeNull();
+    expect(screen.getByTestId('coming-up-tide-delta')).toHaveTextContent('−0.4 m vs avg');
+    cleanup();
+    renderEntry({ tide: { range: 3.3, delta: 0 } });
     expect(screen.getByTestId('coming-up-tide-delta')).toHaveTextContent('0.0 m vs avg');
+    expect(screen.getByTestId('coming-up-facts').querySelector('p').textContent).toBe('0.0 m vs avg');
   });
 
   it('draws the tide guide link only on a tide run, and on a supermoon that absorbed one', () => {
@@ -860,8 +865,9 @@ describe('WindowComingUpEntry — a short run is a row of per-day doors (plan §
 
 /**
  * A spring run 8-10 Nov with a near-miss shoulder day each side (7 and 11 Nov), as the server serves it:
- * `shoulder: true` on those two ranges only (tide-source-integrity-plan.md P3). The range figures no longer draw
- * (SB3), but the shoulder still decides which chips exist and how they are named.
+ * `shoulder: true` on those two ranges only (tide-source-integrity-plan.md P3). The range figures are not served here,
+ * but the shoulder still decides which chips exist and how they are named. These fixtures serve no range
+ * figures, so the chips are unranged here (the ranged shoulder is pinned in comingUpRangeBars.test.jsx).
  */
 const shoulderEntry = (over = {}) => ({
   id: 'spring-tide:2026-11-08:2026-11-10',
@@ -874,11 +880,11 @@ const shoulderEntry = (over = {}) => ({
   facts: [],
   action: { label: 'Show coastal spots →', kind: 'coastal-spots', date: '2026-11-09' },
   dayRanges: [
-    { date: '2026-11-07', rangeMetres: 4.3, peak: false, shoulder: true },
-    { date: '2026-11-08', rangeMetres: 4.6, peak: false },
-    { date: '2026-11-09', rangeMetres: 5.0, peak: true },
-    { date: '2026-11-10', rangeMetres: 4.7, peak: false },
-    { date: '2026-11-11', rangeMetres: 4.4, peak: false, shoulder: true },
+    { date: '2026-11-07', peak: false, shoulder: true },
+    { date: '2026-11-08', peak: false },
+    { date: '2026-11-09', peak: true },
+    { date: '2026-11-10', peak: false },
+    { date: '2026-11-11', peak: false, shoulder: true },
   ],
   ...over,
 });

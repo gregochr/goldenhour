@@ -481,7 +481,8 @@ describe('buildEntryView — a short run gets a door per day (plan §11.25)', ()
     expect(view.dayChips).toHaveLength(1);
     expect(view.dayChips[0]).toEqual({
       date: '2026-10-21', dow: 'Wed', day: '21', monthWord: null, dateLabel: 'Wed 21 Oct',
-      today: false, gone: false, peak: true, marks: null, shoulder: false, live: true,
+      today: false, gone: false, peak: true, marks: null, rangeMetres: null, rangePeak: false, shoulder: false,
+      rangePercentile: null, live: true,
     });
     expect(view.doorNoun).toBe('Dark-sky spots');
     expect(view.interactive).toBe(false);
@@ -691,9 +692,9 @@ describe('buildEntryView', () => {
     expect(view.joinNote).toBe('Same cause.');
   });
 
-  it('no longer returns the card-era fields (aside, threshold, range scale, isFeature)', () => {
+  it('no longer returns the card-era fields (aside, threshold, isFeature)', () => {
     const view = buildEntryView(entry({ aside: 'x', threshold: 'y', prose: 'z', superlative: 'w' }), TODAY);
-    for (const gone of ['aside', 'threshold', 'rangeAverage', 'rangeScale', 'isFeature']) {
+    for (const gone of ['aside', 'threshold', 'isFeature']) {
       expect(view).not.toHaveProperty(gone);
     }
   });

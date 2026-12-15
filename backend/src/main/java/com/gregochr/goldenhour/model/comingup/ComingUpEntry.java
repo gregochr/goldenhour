@@ -62,6 +62,9 @@ import java.util.Objects;
  *                      ascending, with {@code peak} true on the run's biggest day; carried onto a
  *                      merged entry whichever topic hosts; empty, and absent from the wire, unless
  *                      the run has at least two derivable days
+ * @param rangeAverageMetres the mean daily tidal range over the past year at the run's representative
+ *                      (1 dp): the average the day bars' dashed line and {@code tide.delta} share;
+ *                      served only with {@code dayRanges} and a sufficient year sample
  * @param lightRowsWithheld true only on a Lite reader's copy where the role shaper dropped a
  *                      sunrise/sunset high-water row or a coincidence clock (the water against the
  *                      light is Pro and Admin only, tide-light-pro-plan.md §3 B2); absent from the wire
@@ -98,6 +101,8 @@ public record ComingUpEntry(
         List<ComingUpDayMark> dayMarks,
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         List<ComingUpDayRange> dayRanges,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Double rangeAverageMetres,
         @JsonInclude(JsonInclude.Include.NON_DEFAULT)
         boolean lightRowsWithheld) {
 
@@ -128,10 +133,10 @@ public record ComingUpEntry(
             String metric, String prose, List<ComingUpFact> facts,
             String scoreNote, ComingUpAction action, Double bits, boolean interim, ComingUpTide tide,
             List<ComingUpCoincidenceLine> coincidence, String joinNote, List<ComingUpDayMark> dayMarks,
-            List<ComingUpDayRange> dayRanges) {
+            List<ComingUpDayRange> dayRanges, Double rangeAverageMetres) {
         this(startDate, endDate, kind, type, title, detail, meta, regions, enteredWindow, id, family,
                 superlative, metric, prose, facts, scoreNote, action, bits,
-                interim, tide, coincidence, joinNote, dayMarks, dayRanges, false);
+                interim, tide, coincidence, joinNote, dayMarks, dayRanges, rangeAverageMetres, false);
     }
 
     /**
@@ -144,7 +149,7 @@ public record ComingUpEntry(
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
                 enteredWindow, id, family, superlative, metric, prose, newFacts, scoreNote,
                 action, bits, interim, tide, coincidence, joinNote, dayMarks,
-                dayRanges, lightRowsWithheld);
+                dayRanges, rangeAverageMetres, lightRowsWithheld);
     }
 
     /**
@@ -157,7 +162,7 @@ public record ComingUpEntry(
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
                 enteredWindow, id, family, superlative, metric, prose, facts, scoreNote,
                 action, bits, interim, tide, newCoincidence, joinNote, dayMarks,
-                dayRanges, lightRowsWithheld);
+                dayRanges, rangeAverageMetres, lightRowsWithheld);
     }
 
     /**
@@ -170,7 +175,7 @@ public record ComingUpEntry(
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
                 enteredWindow, id, family, superlative, metric, prose, facts, scoreNote,
                 action, bits, interim, tide, coincidence, joinNote, dayMarks,
-                dayRanges, withheld);
+                dayRanges, rangeAverageMetres, withheld);
     }
 
     /**
@@ -191,6 +196,6 @@ public record ComingUpEntry(
                 id, "night-sky", null, null, null, List.of(), null,
                 new ComingUpAction("See the plan for " + event.startDate() + " →", "plan",
                         event.startDate()),
-                null, true, null, List.of(), null, List.of(), List.of());
+                null, true, null, List.of(), null, List.of(), List.of(), null);
     }
 }

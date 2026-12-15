@@ -6,6 +6,9 @@ import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
 import WatchDateControl from './WatchDateControl.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import Chevron from './shared/Chevron.jsx';
+import ComingUpTideSparkline from './chart/ComingUpTideSparkline.jsx';
+import { rangeBarHeight } from '../utils/comingUpFeed.js';
+import { RangeAxis, RangeColumn } from './WindowComingUpRangeColumn.jsx';
 import { coincidenceLineGlyph } from '../utils/comingUpGlyphs.js';
 import {
   actionRoute,
@@ -19,6 +22,7 @@ import {
   doorKind,
   factSeparator,
   hasFactsBlock,
+  sparklineDrawn,
 } from './windowComingUpEntryModel.js';
 
 /** One day chip's small third line: the month word and the served marks, or the unmerged `third` text. */
@@ -52,14 +56,14 @@ DayChipSub.propTypes = {
 };
 
 /** One day chip: a button named by its visible run, live only when the day has a forecast. */
-function DayChip({ chip, noun, onOpen }) {
+function DayChip({ chip, noun, rangeScale, onOpen }) {
   const { peakMark, isPeak, third } = dayChipPeak(chip);
   return (
     <button
       type="button"
       className="wf-cu-day"
       disabled={!chip.live}
-      aria-label={dayChipName(chip, noun)}
+      aria-label={dayChipName(chip, noun, rangeScale)}
       onClick={chip.live ? () => onOpen(chip) : undefined}
       data-testid="coming-up-day-chip"
       data-date={chip.date}
@@ -88,6 +92,7 @@ DayChip.propTypes = {
     live: PropTypes.bool.isRequired,
   }).isRequired,
   noun: PropTypes.string.isRequired,
+  rangeScale: PropTypes.object,
   onOpen: PropTypes.func.isRequired,
 };
 
@@ -97,38 +102,73 @@ DayChip.propTypes = {
  * outlined (a near miss beside a tide run); a day that has gone is dimmed too but is not news.
  */
 export function DayChips({ entry, onShowOnMap }) {
-  const { dayChips, doorNoun } = entry;
+  const { dayChips, doorNoun, rangeScale, rangeAverage } = entry;
+  const labelled = Boolean(rangeScale?.hasPercentiles);
+  const averaged = Boolean(rangeScale) && rangeAverage !== null && rangeAverage !== undefined;
   const noun = doorNoun.toLowerCase();
   // marks is null on every chip of an unmerged entry and an array on every chip of a merged one.
   const marked = dayChips.some((chip) => Boolean(chip.marks));
   const noteText = dayChipsNoteText(dayChips);
   const leadId = dayChipsLeadId(entry.id);
 
+  const note = noteText && (
+    <span className="wf-cu-days-note" data-testid="coming-up-day-chips-note">{noteText}</span>
+  );
+
   return (
-    <div
-      className="wf-cu-days"
-      data-testid="coming-up-day-chips"
-      data-marked={marked ? 'true' : undefined}
-    >
-      <span className="wf-cu-days-lead" id={leadId}>{dayChipsLeadText(doorNoun, dayChips.length)}</span>
-      {' '}
-      <div role="group" aria-labelledby={leadId} className="wf-cu-days-group">
-        {dayChips.map((chip) => (
-          <DayChip
-            key={chip.date}
-            chip={chip}
-            noun={noun}
-            onOpen={(picked) => onShowOnMap(dayChipHandoff(entry, picked))}
-          />
-        ))}
+    <>
+      <div
+        className="wf-cu-days"
+        data-testid="coming-up-day-chips"
+        data-marked={marked ? 'true' : undefined}
+        data-ranged={rangeScale ? 'true' : undefined}
+        data-labelled={labelled ? 'true' : undefined}
+        data-avg={averaged ? 'true' : undefined}
+        style={averaged ? { '--wf-cu-avg-h': `${rangeBarHeight(rangeAverage, rangeScale)}px` } : undefined}
+      >
+        <span className="wf-cu-days-lead" id={leadId}>{dayChipsLeadText(doorNoun, dayChips.length)}</span>
+        {' '}
+        <div role="group" aria-labelledby={leadId} className="wf-cu-days-group">
+          {rangeScale && <RangeAxis averaged={averaged} />}
+          {dayChips.map((chip) => {
+            const button = (
+              <DayChip
+                key={chip.date}
+                chip={chip}
+                noun={noun}
+                rangeScale={rangeScale}
+                onOpen={(picked) => onShowOnMap(dayChipHandoff(entry, picked))}
+              />
+            );
+            if (!rangeScale) return button;
+            return (
+              <RangeColumn
+                key={chip.date}
+                chip={chip}
+                scale={rangeScale}
+                average={rangeAverage}
+                labelled={labelled}
+              >
+                {button}
+              </RangeColumn>
+            );
+          })}
+        </div>
+        {note && !rangeScale && (
+          <>
+            {' '}
+            {note}
+          </>
+        )}
       </div>
-      {noteText && (
+      {/* A ranged row's note sits under the row, outside it, so a wrapped note never inherits the row-centring padding. */}
+      {note && rangeScale && (
         <>
           {' '}
-          <span className="wf-cu-days-note" data-testid="coming-up-day-chips-note">{noteText}</span>
+          {note}
         </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -151,9 +191,20 @@ DayChips.propTypes = {
         label: PropTypes.string.isRequired,
         family: PropTypes.string.isRequired,
       })),
+      rangeMetres: PropTypes.number,
+      rangePeak: PropTypes.bool,
+      rangePercentile: PropTypes.number,
       shoulder: PropTypes.bool,
       live: PropTypes.bool.isRequired,
     })).isRequired,
+    rangeScale: PropTypes.shape({
+      min: PropTypes.number.isRequired,
+      max: PropTypes.number.isRequired,
+      lo: PropTypes.number.isRequired,
+      hi: PropTypes.number.isRequired,
+      hasPercentiles: PropTypes.bool.isRequired,
+    }),
+    rangeAverage: PropTypes.number,
   }).isRequired,
   onShowOnMap: PropTypes.func.isRequired,
 };
@@ -343,7 +394,8 @@ FactsLine.propTypes = {
 function FactsBlock({ entry, delta, isTideRun }) {
   return (
     <div className="wf-cu-facts" data-testid="coming-up-facts">
-      <FactsLine entry={entry} delta={delta} />
+      {sparklineDrawn(entry.tide) && <ComingUpTideSparkline tide={entry.tide} />}
+      {(delta || entry.facts.length > 0) && <FactsLine entry={entry} delta={delta} />}
       {entry.lightRowsWithheld === true && <LockedRow />}
       {isTideRun && <GuideLink section="furtherAheadTides" label="How tide entries work" />}
     </div>
@@ -351,7 +403,9 @@ function FactsBlock({ entry, delta, isTideRun }) {
 }
 
 FactsBlock.propTypes = {
-  entry: PropTypes.shape({ lightRowsWithheld: PropTypes.bool }).isRequired,
+  entry: PropTypes.shape({
+    lightRowsWithheld: PropTypes.bool, tide: PropTypes.object, facts: PropTypes.array.isRequired,
+  }).isRequired,
   delta: PropTypes.string,
   isTideRun: PropTypes.bool.isRequired,
 };

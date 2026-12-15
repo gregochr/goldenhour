@@ -1,0 +1,3 @@
+### Changed — Further ahead: the tide day range bars, top N% and sparkline return
+
+An opened tide-run row's day strip again draws, per day, the `top N%` pill, the range bar, the metres label, the dashed AVG line and the `AVG / range` axis, and the run's tide sparkline heads its facts block again (its label carries the range and `vs avg`, so the facts line no longer leads with `+x m vs avg` while the sparkline draws). `/api/almanac` serves `ComingUpDayRange.rangePercentile` and `ComingUpEntry.rangeAverageMetres` again. The one-line rows, the compact facts line and the short captions from the strip-back stay.

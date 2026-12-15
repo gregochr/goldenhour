@@ -206,10 +206,11 @@ export const SHOTS = {
     const sup = await box2(run.getByTestId('coming-up-superlative'));
     const met = await box2(run.getByTestId('coming-up-metric'));
     const cd = await box2(run.getByTestId('coming-up-countdown'));
-    const dl = await box2(run.getByTestId('coming-up-tide-delta'));
+    const dl = await box2(run.getByTestId('coming-up-tide-sparkline-label'));
     const sunset = await box2(run.getByTestId('coming-up-fact').nth(2));
     const chips = await box2(run.getByTestId('coming-up-day-chips'));
     const peak = await box2(run.locator('[data-testid="coming-up-day-chip"][data-peak="true"]'));
+    const peakPill = await box2(run.locator('[data-tier="peak"] .wf-cu-day-range-pill'));
     const cap = await box2(run.getByTestId('coming-up-day-chips-note'));
     cls(1, sup.l + sup.w / 2, 15);
     cls(2, met.l + met.w / 2, 15);
@@ -217,7 +218,8 @@ export const SHOTS = {
     cls(4, 15, dl.t + dl.h / 2);
     cls(5, sunset.l + sunset.w + 16, sunset.t + sunset.h / 2);
     cls(6, 15, chips.t + chips.h / 2);
-    cls(7, peak.l + peak.w / 2, peak.t + peak.h + 12);
+    // Above the peak day's top-N% pill: the metres row sits directly under its chip, so a pin below would cover it.
+    cls(7, peak.l + peak.w / 2, peakPill.t - 14);
     cls(8, cap.l + cap.w + 18, cap.t + cap.h / 2);
     console.log(`further-ahead-tide: image ${total.w} x ${total.h} css`);
     await ctx.save(page, 'further-ahead-tide', clip, { pad });
@@ -366,9 +368,10 @@ function bigTideRun(M) {
     const peak = first + 2;
     const last = first + 4;
     const ranges = [3.8, 4.0, 4.1, 4.0, 3.8];
+    const percentiles = [43, 35, 33, 35, 43];
     const run = {
       ...tpl, id: `spring-tide:${M.dayIso(first)}:${M.dayIso(last)}`, startDate: M.dayIso(first), endDate: M.dayIso(last),
-      superlative: 'Biggest until 22 Jan', metric: '4.1 m',
+      superlative: 'Biggest until 22 Jan', metric: '4.1 m', rangeAverageMetres: 3.5,
       tide: { range: 4.1, delta: 0.6, phase: 'HW' },
       facts: [
         { segments: [{ text: 'range ', tone: 'base' }, { text: '4.1 m', tone: 'strong' }, { text: " at St. Mary's Lighthouse", tone: 'base' }] },
@@ -377,7 +380,7 @@ function bigTideRun(M) {
       ],
       action: { label: `Show coastal spots for ${M.dayShort(peak)} →`, kind: 'coastal-spots', date: M.dayIso(peak) },
       dayRanges: ranges.map((rangeMetres, i) => ({
-        date: M.dayIso(first + i), rangeMetres, peak: first + i === peak,
+        date: M.dayIso(first + i), rangeMetres, peak: first + i === peak, rangePercentile: percentiles[i],
       })),
     };
     a.entries = a.entries.map((e) => (e === tpl ? run : e));
