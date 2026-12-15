@@ -193,7 +193,7 @@ describe('WindowComingUpEntry — the locked row in isolation', () => {
     expect(screen.queryByTestId('coming-up-facts')).toBeNull();
   });
 
-  it('is a direct child of the facts block beside the tide delta and a single fact, so the scoped CSS applies', () => {
+  it('is a direct child of the facts block beside the tide sparkline and a single fact, so the scoped CSS applies', () => {
     renderEntry({
       tide: { range: 4.1, delta: 0.6, phase: 'HW' },
       facts: [{ segments: [{ text: 'range', tone: 'base' }, { text: '4.1 m', tone: 'strong' }] }],
@@ -204,7 +204,7 @@ describe('WindowComingUpEntry — the locked row in isolation', () => {
     // The CSS hangs on `.wf-cu-facts > .wf-cu-locked`; jsdom cannot lay it out.
     expect(row).toHaveClass('wf-cu-locked');
     expect(row.parentElement).toBe(facts);
-    expect(within(facts).getByTestId('coming-up-tide-delta')).toHaveTextContent('+0.6 m vs avg');
+    expect(within(facts).getByTestId('coming-up-tide-sparkline-label')).toHaveTextContent('4.1 m +0.6 vs avg');
   });
 
   it('draws the row beside the row button, never inside it, and keeps its words apart in the text', () => {

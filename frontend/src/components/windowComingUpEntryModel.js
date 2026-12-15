@@ -2,6 +2,8 @@
 // (class lists, DOM ids, chip names, door kind, hand-off objects). Nothing here derives a verdict, a peak day, a tide
 // label or a Pro state: every value is read from the entry `buildEntryView` served, and only placed or joined.
 
+import { BIG_RANGE_PERCENTILE } from '../utils/comingUpFeed.js';
+
 const TIDE_RUN_TYPES = ['spring-tide', 'king-tide'];
 
 /**
@@ -27,6 +29,18 @@ export function tideDeltaText(tide) {
   if (!tide || typeof tide.delta !== 'number') return null;
   const sign = tide.delta > 0 ? '+' : tide.delta < 0 ? '−' : '';
   return `${sign}${Math.abs(tide.delta).toFixed(1)} m vs avg`;
+}
+
+/**
+ * Whether the tide sparkline draws for this entry's served tide figures: its label already carries the range and the
+ * `vs avg` delta, so when it draws the facts line does not lead with the delta a second time.
+ *
+ * @param {?{range: number, delta: number, phase: string}} tide
+ * @returns {boolean}
+ */
+export function sparklineDrawn(tide) {
+  return Boolean(tide) && typeof tide.range === 'number' && typeof tide.delta === 'number'
+    && (tide.phase === 'HW' || tide.phase === 'LW');
 }
 
 /**
@@ -114,7 +128,7 @@ export function actionRoute(entry) {
  * @returns {boolean}
  */
 export function hasFactsBlock(delta, entry) {
-  return Boolean(delta) || entry.facts.length > 0 || entry.lightRowsWithheld === true;
+  return Boolean(delta) || sparklineDrawn(entry.tide) || entry.facts.length > 0 || entry.lightRowsWithheld === true;
 }
 
 /**
@@ -188,14 +202,73 @@ function chipPeakWords(chip) {
 }
 
 /**
+ * The served rank a chip shows: null for a shoulder (a near miss is not one of the run's days) and unless the whole run
+ * serves percentiles.
+ *
+ * @param {object} chip
+ * @param {?object} rangeScale
+ * @returns {?number}
+ */
+export function chipPercentile(chip, rangeScale) {
+  const served = chip.rangePercentile !== null && chip.rangePercentile !== undefined;
+  return !chip.shoulder && Boolean(rangeScale?.hasPercentiles) && served ? chip.rangePercentile : null;
+}
+
+/**
+ * Whether a chip serves a range.
+ *
+ * @param {object} chip
+ * @returns {boolean}
+ */
+export function chipHasRange(chip) {
+  return chip.rangeMetres !== null && chip.rangeMetres !== undefined;
+}
+
+/** A chip name's range words: `, 5.0 metre range, top 4 percent of the year`. */
+function chipRangeText(chip, rangeScale) {
+  if (!rangeScale || !chipHasRange(chip)) return '';
+  const pct = chipPercentile(chip, rangeScale);
+  const ranked = pct === null ? '' : `, top ${pct} percent of the year`;
+  return `, ${chip.rangeMetres.toFixed(1)} metre range${ranked}`;
+}
+
+/**
+ * A range column's tier, from served facts only: shoulder first (it overrides peak and big), then the server's peak flag,
+ * then the served percentile.
+ *
+ * @param {object} chip
+ * @param {?number} pct from {@link chipPercentile}
+ * @returns {'shoulder'|'peak'|'big'|'rest'}
+ */
+export function rangeTier(chip, pct) {
+  if (chip.shoulder) return 'shoulder';
+  if (chip.rangePeak) return 'peak';
+  return pct !== null && pct <= BIG_RANGE_PERCENTILE ? 'big' : 'rest';
+}
+
+/**
+ * The tooltip on a range column: the metres, then how many times the average, or what a shoulder is.
+ *
+ * @param {object} chip
+ * @param {?number} rangeAverage
+ * @returns {string}
+ */
+export function rangeTooltip(chip, rangeAverage) {
+  const multiple = rangeAverage !== null && rangeAverage !== undefined && rangeAverage > 0
+    ? ` · ${(chip.rangeMetres / rangeAverage).toFixed(1)}× average` : '';
+  return `${chip.rangeMetres.toFixed(1)} m range${chip.shoulder ? ' · just short of spring size' : multiple}`;
+}
+
+/**
  * A chip's accessible name (WCAG 2.5.3): it opens with the chip's visible run, in visible order. Today's chip says
  * Today; a marked chip with no month on screen follows its marks with the month.
  *
  * @param {object} chip
  * @param {string} noun the lowercased door noun
+ * @param {?object} rangeScale the entry's served range scale, or null when the run draws no bars
  * @returns {string}
  */
-export function dayChipName(chip, noun) {
+export function dayChipName(chip, noun, rangeScale = null) {
   const full = chip.today ? chip.dateLabel.replace(/^\S+/, 'Today') : chip.dateLabel;
   const peak = chipPeakWords(chip);
   // A shoulder is named by what it is: it is not one of the run's days.
@@ -203,7 +276,7 @@ export function dayChipName(chip, noun) {
   const monthLate = Boolean(peak) && !chip.monthWord;
   const label = monthLate ? full.replace(/ \S+$/, '') : full;
   const month = monthLate ? `, ${chip.dateLabel.split(' ').pop()}` : '';
-  const dated = `${label}${peak}${month}${nearMiss}`;
+  const dated = `${label}${peak}${month}${chipRangeText(chip, rangeScale)}${nearMiss}`;
   if (chip.gone) return `${dated} — gone`;
   if (!chip.live) return `${dated} — no forecast yet`;
   return `Show ${noun} for ${dated}`;

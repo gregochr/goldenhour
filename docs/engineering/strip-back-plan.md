@@ -195,14 +195,18 @@ scans, and adds scans with This week's `?` open and at phone size with the chips
 
 The owner reversed accepted loss 3. An opened tide-run row's day strip again draws, per day, the `top N%` pill, the
 range bar, the metres label, the dashed AVG line and the `AVG / range` axis, exactly as before SB3 (#2051, commit
-`b29f24bab`). Everything else SB3 did stays (one-line rows, compact facts line, no sparkline, the short captions).
+`b29f24bab`). **The tide sparkline returns too** (owner, 2026-12-15, later the same day), at the head of the facts block;
+its label already carries the range and the `vs avg` delta, so the facts line drops its `+x m vs avg` lead whenever the
+sparkline draws and keeps it only where no sparkline can (no served phase). Everything else SB3 did stays (one-line
+rows, the compact facts line, the short captions).
 
 - **Backend**: `ComingUpDayRange.rangePercentile` (NON_NULL) and `ComingUpEntry.rangeAverageMetres` (NON_NULL) return
   to `/api/almanac`, filled by `ComingUpAssembler` from the same year sample as before; the coincidence line's
   `top N% of the year` reads the served day percentile again rather than the server-internal one. `ComingUpTide.delta`
   reverts to its pre-SB3 doc (it uses the served average when present). The role shaper and the Lite strip are unchanged
   (range bars were never Pro-only).
-- **Frontend**: `comingUpFeed.js` serves `rangeScale`, `rangeAverage` and the per-chip `rangePercentile`/`rangePeak`
+- **Frontend**: `ComingUpTideSparkline`, `comingUpSparkline.js` and their CSS and tests return;
+  `comingUpFeed.js` serves `rangeScale`, `rangeAverage` and the per-chip `rangePercentile`/`rangePeak`
   again; `WindowComingUpEntry.jsx`'s `DayChips` gets back the ranged columns, the axis, the per-chip accessible range
   and rank text and the under-row note; the CSS and `comingUpRangeBars.test.jsx` return. The SB3 caption wording stays.
 - **Guards**: the controls allowlist regains the range-pill entries it lost in SB3 (screen-spec C8 amended).

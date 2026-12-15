@@ -279,10 +279,9 @@ public class ComingUpAssembler {
         List<ComingUpDayMark> dayMarks = List.of();
         /** A tide run's per-day ranges; the run's own on a merged entry, whichever topic hosts. */
         List<ComingUpDayRange> dayRanges = List.of();
-        /** The run's peak day's rank (1-100, "top N%") among the past year's daily ranges at the same port, for
-         * the coincidence line's {@code top N% of the year}; null unless the run has {@code dayRanges} and the
-         * year sample was sufficient. Never served on its own. */
-        Integer peakPercentile;
+        /** The past year's mean daily range (1 dp) the bars' dashed line and {@code tide.delta} share; null
+         * unless the run has {@code dayRanges} and the year sample was sufficient. */
+        Double rangeAverageMetres;
         /** The location a tide run's range, bars and a merged supermoon's moonrise are measured at;
          * null for any other type, or when no peak range could be derived. */
         LocationEntity representative;
@@ -299,7 +298,8 @@ public class ComingUpAssembler {
             return new ComingUpEntry(startDate, endDate, event.kind(), event.type(),
                     title, event.detail(), meta, event.regions(), enteredWindow,
                     id, family, superlative, metric, prose, facts, scoreNote,
-                    action, round1(bits), interim, tide, coincidence, joinNote, dayMarks, dayRanges);
+                    action, round1(bits), interim, tide, coincidence, joinNote, dayMarks, dayRanges,
+                    rangeAverageMetres);
         }
     }
 
@@ -408,9 +408,9 @@ public class ComingUpAssembler {
                     }
                 }
 
-                // One average per card: the 12-month mean when the year sample is sufficient, else the
-                // all-history TideStats figure (a different statistic, see ComingUpTide). tide.delta is
-                // measured against it.
+                // One average per card: the 12-month mean the bars' dashed line shows when it is
+                // served, else the all-history TideStats figure (a different statistic, see
+                // ComingUpTide).
                 java.math.BigDecimal avgRange = year != null
                         ? java.math.BigDecimal.valueOf(year.average()) : stats.get().avgRangeMetres();
                 if (avgRange != null) {
@@ -482,7 +482,7 @@ public class ComingUpAssembler {
         List<ComingUpDayRange> out = new ArrayList<>();
         for (Map.Entry<LocalDate, Double> e : ranges.entrySet()) {
             out.add(new ComingUpDayRange(e.getKey(), metresToOneDp(e.getValue()),
-                    e.getKey().equals(trueDate), shoulders.contains(e.getKey())));
+                    e.getKey().equals(trueDate), null, shoulders.contains(e.getKey())));
         }
         return out;
     }
@@ -513,10 +513,9 @@ public class ComingUpAssembler {
     }
 
     /**
-     * Ranks the run's peak day against the past year at the same port and records that rank on the staged
-     * entry (it only feeds the coincidence line's {@code top N% of the year}; nothing per-day is served). Does
-     * nothing, and reads nothing, when the run has no day ranges; a failed read or a thin sample leaves the run
-     * exactly as it was (no rank, and the delta stays on TideStats).
+     * Ranks each of the run's days against the past year at the same port and records the year's
+     * average on the staged entry. Does nothing, and reads nothing, when the run has no day ranges; a
+     * failed read or a thin sample leaves the run exactly as it was (no percentile, no average).
      *
      * @return the sufficient year sample that was applied, or null when none was
      */
@@ -536,10 +535,11 @@ public class ComingUpAssembler {
         if (year == null || !year.sufficient()) {
             return null;
         }
-        s.peakPercentile = s.dayRanges.stream()
-                .filter(ComingUpDayRange::peak)
-                .map(d -> year.percentileOf(d.rangeMetres()))
-                .findFirst().orElse(null);
+        s.dayRanges = s.dayRanges.stream()
+                .map(d -> new ComingUpDayRange(d.date(), d.rangeMetres(), d.peak(),
+                        year.percentileOf(d.rangeMetres()), d.shoulder()))
+                .toList();
+        s.rangeAverageMetres = year.average();
         return year;
     }
 
@@ -1019,6 +1019,7 @@ public class ComingUpAssembler {
         marks.sort(Comparator.comparing(ComingUpDayMark::date));
         host.dayMarks = marks;
         host.dayRanges = tide.dayRanges;
+        host.rangeAverageMetres = tide.rangeAverageMetres;
 
         // Facts by construction, never by text surgery: both event rows carry their own date, and a
         // hosting supermoon drops the "peaks" fact (the join note and its mark say it better).
@@ -1122,11 +1123,14 @@ public class ComingUpAssembler {
     }
 
     /**
-     * {@code top 2% of the year} for a run's true-peak day, from the rank {@link #rankDays} recorded; null
-     * when there is none (thin year sample, or no day ranges).
+     * {@code top 2% of the year} for a run's true-peak day, from the run's own served day ranges; null
+     * when the peak day carries no percentile (thin year sample, no bars).
      */
     private static String peakRankLabel(Staged tide) {
-        return tide.peakPercentile == null ? null : "top " + tide.peakPercentile + "% of the year";
+        return tide.dayRanges.stream()
+                .filter(d -> d.peak() && d.rangePercentile() != null)
+                .map(d -> "top " + d.rangePercentile() + "% of the year")
+                .findFirst().orElse(null);
     }
 
     /**

@@ -193,7 +193,7 @@ class ComingUpRoleShaperTest {
         Set<String> kept = Set.of("startDate", "endDate", "kind", "type", "title", "detail", "meta",
                 "regions", "enteredWindow", "id", "family", "superlative", "metric", "prose",
                 "scoreNote", "action", "bits", "interim", "tide", "joinNote",
-                "dayMarks", "dayRanges");
+                "dayMarks", "dayRanges", "rangeAverageMetres");
 
         assertThat(names(ComingUpEntry.class))
                 .as("a new component must be classified here and handled in forLite()")
