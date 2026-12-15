@@ -316,9 +316,7 @@
   },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
     "ClassFanOutComplexity": 1,
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "NPathComplexity": 1
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ask/AskTools.java": {
     "ClassFanOutComplexity": 1,
