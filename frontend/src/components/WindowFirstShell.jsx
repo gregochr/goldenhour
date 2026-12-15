@@ -22,7 +22,7 @@ import AskBar from './ask/AskBar.jsx';
 import { ASK_DOCK_ID, ASK_SHEET_LABEL } from './ask/askIds.js';
 import AskDockFallback from './shell/AskDockFallback.jsx';
 import {
-  ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, NIGHT_KIND_TYPE, loadRouteFocus, loadRouteNote,
+  ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, loadRouteFocus, loadRouteNote,
 } from '../utils/shellTables.js';
 import {
   askHighlightOf, comingUpEntryIdsOf, mapFindWindowsOf, picksFactsOf, planSafetyOf, sheetLocationOf, sheetPlanFromOf,
@@ -50,6 +50,9 @@ import {
 } from '../utils/locationSheet.js';
 import { buildRegionGlossIndex } from '../utils/regionGloss.js';
 import { openMapDoor } from '../utils/mapDoors.js';
+import {
+  decorateDoor, doorFromRequest, mapRouteOfOpen, withDefaults,
+} from '../utils/mapOpenRequest.js';
 import { closeWithMotion, openWithMotion, thumbnailOf } from '../utils/mapMotion.js';
 import MapScreen from './MapScreen.jsx';
 import useDockEdge from '../hooks/useDockEdge.js';
@@ -896,46 +899,11 @@ export default function WindowFirstShell({
   /** The whole open: the layers, the door, the route and the note. */
   const openMapBody = (request) => {
     const {
-      window: win = null, focus = null, from = null, trigger = null, loadTime = false, note = null, frame = null,
-    } = request;
+      win, focus, from, trigger, loadTime, note, frame,
+    } = withDefaults(request);
     // Read at the moment the body runs (a morph defers it): a press that finds the view already open re-targets it.
     const inPlace = mapOpen || mapOpenRef.current;
-    let door = trigger;
-    if (!door && win?.date) {
-      const place = focus?.kind === 'location'
-        ? (focus.name ?? (Array.isArray(locations) ? locations.find((l) => l?.id === focus.id)?.name : null) ?? null)
-        : null;
-      if (focus?.kind === 'names') {
-        door = {
-          date: win.date,
-          targetType: win.eventType,
-          region: null,
-          locationName: null,
-          focusNames: focus.focusNames,
-        };
-      } else if (focus?.kind === 'aurora') {
-        door = normalizeMapTrigger({ kind: 'aurora', date: win.date });
-      } else if (focus?.kind === 'warning') {
-        door = normalizeMapTrigger({
-          kind: 'warning',
-          date: win.date,
-          eventType: win.eventType,
-          warningId: focus.warningId,
-          regionId: focus.regionId ?? null,
-        });
-      } else if (focus?.kind === 'astro') {
-        door = normalizeMapTrigger({ kind: 'astro', date: win.date });
-      } else if (focus?.kind === 'region') {
-        door = normalizeMapTrigger({ date: win.date, eventType: win.eventType, region: focus.name });
-      } else if (place) {
-        door = normalizeMapTrigger(win.date, win.eventType, place);
-      } else {
-        door = normalizeMapTrigger({ kind: 'event', date: win.date, eventType: win.eventType });
-      }
-    }
-    // A WINDOW door's camera (`'home-and-place'`), set only by the callers that open a window (a Glance card, a lane,
-    // a Your places chip); a door about a place (the location sheet, Find, Ask, the area sheet) never passes one.
-    if (door) door = { ...door, outlierKeys, ...(frame ? { frame } : {}) };
+    const door = decorateDoor(doorFromRequest({ win, focus, trigger }, locations), outlierKeys, frame);
     if (door && onOpenMapTab) {
       openMapDoor({
         // Every map door takes the layers under it down too, the area sheet included (it can sit under a place sheet).
@@ -957,18 +925,9 @@ export default function WindowFirstShell({
       setMapView({ loadTime, from: resolveFrom(from) });
       // The layer's address, seeded from the request so it is right from the first commit; the pane publishes the
       // live route from then on (`MapScreenContext.publishRoute`).
-      const placeName = focus?.kind === 'location' ? focus.name : (door?.kind === 'location' ? door.locationName : null);
-      const placeId = focus?.kind === 'location' && focus.id != null
-        ? focus.id
-        : (placeName && Array.isArray(locations) ? locations.find((l) => l?.name === placeName)?.id ?? null : null);
+      const { routePlaceId, routeEventType } = mapRouteOfOpen({ win, focus }, door, locations);
       const routeDate = win?.date ?? door?.date ?? null;
-      setMapRoute(routeDate
-        ? {
-          date: routeDate,
-          eventType: win?.eventType ?? NIGHT_KIND_TYPE[door?.kind] ?? door?.eventType ?? door?.targetType ?? null,
-          locationId: placeId,
-        }
-        : null);
+      setMapRoute(routeDate ? { date: routeDate, eventType: routeEventType, locationId: routePlaceId } : null);
       warmStackedChunks();
     }
     setMapNote(note);
