@@ -120,6 +120,24 @@ carries the ones that apply to it.
 
 ## Owner decisions
 
+Decided 2026-12-15 (D1, D2, D5, D8, D13; recommended by the Claude Design session and passed on
+by the owner):
+
+- **D1:** Fell as it is. No photographs, no light-driven band, no second typeface; the best
+  window's glow carries the character.
+- **D2:** the contrast replacements in the review log are accepted.
+- **D5:** Appearance is stored per device (local storage), default Follow system. No migration.
+- **D8:** Leave by keeps today's rule (`leaveBy.js`: the place's event time minus the drive minus
+  `SETUP_MINUTES`). The button's sub-line says what you arrive for, e.g. "1 h 48 drive, set up by
+  08:01", from `calloutLeaveBy`'s served-derived values. Blue-hour arrival is a separate change.
+- **D13:** Claude Design draws the unmocked states (quiet days, Lite upsells, the phone place
+  sheet, Ask open) and the two 390 px fixes: Your places fades at its right edge to show it
+  scrolls; Rating becomes one "Any rating ⌄" button that opens its three choices, so Drive and
+  Rating fit one row at 390 px. That button changes §3 C5 (one of N is a segmented control) for
+  this control: F5 amends C5 and `controlsStandard` with it.
+
+Still open:
+
 | | Decision | Blocks |
 |---|---|---|
 | D1 | Identity: keep Fell as is, or add one of a photograph in the place panel, a light-driven band, or a heading typeface | F2b |
