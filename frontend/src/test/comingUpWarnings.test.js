@@ -202,7 +202,7 @@ describe('buildEntryView for a warning entry', () => {
     expect(view.warning).toBe(polled);
     expect(view.interactive).toBe(false);
     expect(view.dayChips).toBeNull();
-    expect(view).not.toHaveProperty('rangeScale');
+    expect(view.rangeScale).toBeNull();
     expect(view.doorNoun).toBeNull();
     expect(view.actionWithheld).toBe(false);
     expect(view.actionNote).toBeNull();

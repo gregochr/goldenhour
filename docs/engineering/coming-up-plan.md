@@ -1288,7 +1288,7 @@ commit.** Phase annotations mark when each field first ships; everything is user
                                          // startDate/endDate do not include it. `shoulderDates` (the comma-
                                          // separated ISO meta key that feeds this) is BUILD-TIME ONLY: dropped
                                          // by `ComingUpAssembler.enrichTide`, never served
-      ,"rangeAverageMetres": 3.4       // REMOVED 2026-12-02 (SB3; nothing read it; tide.delta keeps the average). Was: R1 (tide-range-rank-plan.md), tide-run entries with dayRanges AND >= 300
+      ,"rangeAverageMetres": 3.4       // REMOVED 2026-12-02 (SB3; nothing read it; tide.delta keeps the average); restored by SB4, 2026-12-15. Was: R1 (tide-range-rank-plan.md), tide-run entries with dayRanges AND >= 300
                                          // derivable days in the past year only; mean daily range, 1 dp. Each
                                          // dayRanges element then also carries rangePercentile (1-100, "top N%")
     }

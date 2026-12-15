@@ -7,6 +7,7 @@ import {
   entryClassName,
   entryPanelId,
   isTideRunEntry,
+  sparklineDrawn,
   tideDeltaText,
 } from './windowComingUpEntryModel.js';
 
@@ -29,8 +30,9 @@ export { entryPanelId, tideDeltaText };
  *
  * <ol>
  *   <li>{@code in N days} and one or two sentences (the served {@code prose}, else {@code detail}).</li>
- *   <li>The facts line: every served fact in served order joined with {@code " · "}, led by {@code +1.9 m vs avg} on a
- *       tide run (from {@code tide.delta}); the Lite locked row and the "How tide entries work" {@code ?} stay with it.</li>
+ *   <li>The facts line: every served fact in served order joined with {@code " · "}, led, on a tide run, by the tide sparkline
+ *       (its label carries the range and {@code +1.9 vs avg}) or, when no sparkline can draw, by {@code +1.9 m vs avg}
+ *       (from {@code tide.delta}; never both); the Lite locked row and the "How tide entries work" {@code ?} stay with it.</li>
  *   <li>The coincidence lines, one each.</li>
  *   <li>The per-day chips (the doors) with one short caption, or the single action door, or the withheld note.</li>
  *   <li>The S5b-2 line for a Lite reader outside their picks.</li>
@@ -94,7 +96,7 @@ export default function WindowComingUpEntry({
             <EntryPanel
               entry={entry}
               lead={entry.prose || entry.detail}
-              delta={tideDeltaText(entry.tide)}
+              delta={sparklineDrawn(entry.tide) ? null : tideDeltaText(entry.tide)}
               isTideRun={isTideRunEntry(entry)}
               onGoToPlan={onGoToPlan}
               onShowOnMap={onShowOnMap}

@@ -3,9 +3,7 @@ import PropTypes from 'prop-types';
 import DataSplitLayout from './data/DataSplitLayout.jsx';
 import ErrorBanner from './shared/ErrorBanner.jsx';
 import LocationListPane from './locations/LocationListPane.jsx';
-import LocationPanel from './locations/LocationPanel.jsx';
-import LocationEditForm from './locations/LocationEditForm.jsx';
-import LocationAddForm from './locations/LocationAddForm.jsx';
+import LocationPanelSlot from './locations/LocationPanelSlot.jsx';
 import useCloseWhenFilteredOut from '../hooks/useCloseWhenFilteredOut.js';
 import useHashSelection from '../hooks/useHashSelection.js';
 import useLocationAdd from '../hooks/useLocationAdd.js';
@@ -18,6 +16,10 @@ import useUnroutableLocations from '../hooks/useUnroutableLocations.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 import { unroutableById } from '../utils/unroutableLocations.js';
+import {
+  addStillCurrent, backLabelOf, isEditing, isUnknownSelection, panelLabelOf, panelModeOf, selectedLocation,
+  selectedRowId, selectionKeyOf, shouldReportAttention, storedLocation, withCreatedLocation,
+} from './locationManagementModel.js';
 
 /** The Manage tab key; a selected location adds `/{id}` ({@code #manage/locations/12}). */
 const TAB = 'locations';
@@ -26,44 +28,38 @@ const TAB = 'locations';
 const locationId = (loc) => loc.id;
 
 /**
- * Operations → Places → Locations, on the shared Data list-and-panel shell (data-tabs-redesign-plan.md §6, P6).
- *
- * <p>The list shows every location with its type, light, tides, Bortle and status; a row opens its panel
- * ({@code #manage/locations/{id}}), where the view, the edit form and the failure reset live. Add location takes over
- * the panel as a form, with no confirm step. Rows hold no buttons, and turning a location on or off happens in the
- * panel only. Areas has its own sub-tab (Operations → Places → Areas).
- *
- * <p>All the state and rules are in the hooks ({@code useLocationsData}, {@code useLocationEditor},
- * {@code useLocationAdd}, {@code useLocationToggle}, {@code useLocationFailureReset}, {@code useLocationFilters}); this
- * component wires them to the layout, Esc and the hash. {@code #manage/locations?region={id}} (the Regions tab's
- * "Show them") opens the list filtered to that region.
- *
- * @param {object} props
- * @param {function} props.onLocationsChanged called when a location is added, saved, turned on or off or has its
- *   failures reset (they change what readers see)
- * @param {function} [props.onAttentionCountChange] told how many locations need attention, once they have loaded and
- *   after each change, for the sub-tab's count
+ * The unroutable flag by location id, and its refetch. Admin-only decoration (this view is withheld from everyone
+ * else): a failed read flags nothing.
  */
-export default function LocationManagementView({ onLocationsChanged, onAttentionCountChange = undefined }) {
-  const data = useLocationsData();
-  // Admin-only decoration (this view is withheld from everyone else): a failed read flags nothing.
-  const { rows: unroutableRows, refetch: refetchUnroutable } = useUnroutableLocations();
-  const unroutable = useMemo(() => unroutableById(unroutableRows), [unroutableRows]);
-  const {
-    locations, regions, loading, loadError, areas, subRegions, aliasesFailed, refreshLocations, refreshAreas,
-  } = data;
-  // Every path that re-reads the locations (a save, an add, a toggle, a failure reset) re-reads the flag too: a moved
-  // pin or a re-enable changes whether a place is listed.
-  const refreshAll = useCallback(async () => {
+function useUnroutableLookup() {
+  const { rows, refetch } = useUnroutableLocations();
+  const unroutable = useMemo(() => unroutableById(rows), [rows]);
+  return { unroutable, refetchUnroutable: refetch };
+}
+
+/**
+ * Every path that re-reads the locations (a save, an add, a toggle, a failure reset) re-reads the flag too: a moved
+ * pin or a re-enable changes whether a place is listed.
+ */
+function useRefreshAll(refreshLocations, refetchUnroutable) {
+  return useCallback(async () => {
     refetchUnroutable();
     await refreshLocations();
   }, [refreshLocations, refetchUnroutable]);
-  const { selectedId, select, clear } = useHashSelection(TAB);
+}
+
+/** Add location's flag, the panel's ref, and what is on screen now (for an add that resolves later). */
+function usePanelState(selectedId) {
   const [adding, setAdding] = useState(false);
   const panelRef = useRef(null);
   // What is on screen now, for an add that resolves later: it selects the new location only if nothing moved meanwhile.
   const live = useRef({ selectedId, adding });
+  return { adding, setAdding, panelRef, live };
+}
 
+/** The four write hooks: the edit form, the add form, the on/off toggle and the failure reset. */
+function useLocationWrites({ data, refreshAll, onLocationsChanged }) {
+  const { locations, areas, subRegions, refreshAreas } = data;
   const editor = useLocationEditor({
     areas,
     subRegions,
@@ -81,23 +77,23 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
     refreshAll();
     onLocationsChanged();
   });
+  return { editor, add, toggle, failureReset };
+}
 
-  const shown = toggle.locations;
-  const filters = useLocationFilters(shown, regions);
-  const selected = shown.find((loc) => loc.id === selectedId) ?? null;
-  // The failure box reads the stored place, so an optimistic turn on never makes it describe the wrong state.
-  const stored = locations.find((loc) => loc.id === selectedId) ?? selected;
-  const editing = selected != null && editor.editingId === selected.id && editor.values != null;
-  const panelOpen = adding || selected != null;
-
-  // The sub-tab's count follows the stored list (not an optimistic flip), once it has loaded.
+/** The sub-tab's count follows the stored list (not an optimistic flip), once it has loaded. */
+function useAttentionCount({ locations, loading, loadError, onAttentionCountChange }) {
   const attentionCount = useMemo(() => locations.filter(needsAttention).length, [locations]);
   useEffect(() => {
-    if (!loading && !loadError && onAttentionCountChange) onAttentionCountChange(attentionCount);
+    if (shouldReportAttention(loading, loadError, onAttentionCountChange)) onAttentionCountChange(attentionCount);
   }, [loading, loadError, attentionCount, onAttentionCountChange]);
+}
 
-  // A new selection (a click, Back, Forward, a pasted link) leaves any open draft behind and leaves Add location.
-  // Adjusting state while rendering, React's pattern for state derived from a changed value.
+/**
+ * A new selection (a click, Back, Forward, a pasted link) leaves any open draft behind and leaves Add location.
+ * Adjusting state while rendering, React's pattern for state derived from a changed value.
+ */
+function useSelectionReset({ selectedId, setAdding, writes }) {
+  const { editor, toggle, failureReset } = writes;
   const [seenSelection, setSeenSelection] = useState(selectedId);
   if (selectedId !== seenSelection) {
     setSeenSelection(selectedId);
@@ -106,22 +102,22 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
     failureReset.clearErrors();
     if (selectedId != null) setAdding(false);
   }
+}
 
-  // A hash naming no location (a pasted unknown id) leaves the bare tab address, replacing the entry.
-  useEffect(() => {
-    if (!loading && !loadError && selectedId != null && selected == null) clear({ replace: true });
-  }, [loading, loadError, selectedId, selected, clear]);
-
-  useEffect(() => {
-    live.current = { selectedId, adding };
-  }, [selectedId, adding]);
-
+/**
+ * Closing, Esc and the selection handlers.
+ */
+function usePanelActions({ view, writes, hash, panelState, data, onLocationsChanged }) {
+  const { selectedId, select, clear } = hash;
+  const { setAdding, panelRef, live } = panelState;
+  const { editor, add } = writes;
+  const { editing, panelOpen, filters } = view;
   const cancelEdit = editor.cancel;
   const closePanel = useCallback(() => {
     setAdding(false);
     cancelEdit();
     clear();
-  }, [clear, cancelEdit]);
+  }, [clear, cancelEdit, setAdding]);
 
   useCloseWhenFilteredOut({
     selectedId, items: filters.filtered, getId: locationId, filterKey: filters.filterKey, onClose: closePanel,
@@ -159,69 +155,94 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
     onLocationsChanged();
     // The admin may have opened a row, or cancelled, while it was saving: then the form is already gone and the new
     // location is left for them to find in the list.
-    const unchanged = live.current.adding && live.current.selectedId === before.selectedId;
-    if (!unchanged) return;
+    if (!addStillCurrent(live.current, before)) return;
     setAdding(false);
     if (created.id != null) {
       // The re-read may have failed; make sure the new location is known so the selection does not look dangling.
-      data.setLocations((current) => (current.some((loc) => loc.id === created.id) ? current : [...current, created]));
+      data.setLocations((current) => withCreatedLocation(current, created));
       select(created.id);
     }
   }
 
-  let panel = null;
-  if (adding) {
-    panel = (
-      <LocationAddForm
-        add={add}
-        regions={regions}
-        subRegions={subRegions}
-        onSubmit={handleAdd}
-        onCancel={closePanel}
-      />
-    );
-  } else if (editing) {
-    panel = (
-      <LocationEditForm
-        key={selected.id}
-        location={selected}
-        editor={editor}
-        regions={regions}
-        subRegions={subRegions}
-        aliasesFailed={aliasesFailed}
-        onClose={closePanel}
-        onCancel={cancelEdit}
-      />
-    );
-  } else if (selected) {
-    panel = (
-      <LocationPanel
-        key={selected.id}
-        location={selected}
-        onClose={closePanel}
-        onEdit={() => editor.start(selected)}
-        onToggle={toggle.toggle}
-        toggling={toggle.pendingIds.has(selected.id)}
-        failureLocation={stored}
-        unroutable={unroutable.get(selected.id) ?? null}
-        toggleError={toggle.error?.id === selected.id ? toggle.error.message : ''}
-        resetting={failureReset.pending.has(selected.name)}
-        resetError={failureReset.errors[selected.name] ?? null}
-        onReset={(fallback) => failureReset.reset(selected.name, fallback)}
-      />
-    );
-  }
+  return { cancelEdit, closePanel, selectLocation, startAdd, handleAdd };
+}
 
-  let panelLabel = 'Location';
-  if (adding) panelLabel = 'Add location';
-  else if (selected) panelLabel = `Location ${selected.name}`;
+/**
+ * Operations → Places → Locations, on the shared Data list-and-panel shell (data-tabs-redesign-plan.md §6, P6).
+ *
+ * <p>The list shows every location with its type, light, tides, Bortle and status; a row opens its panel
+ * ({@code #manage/locations/{id}}), where the view, the edit form and the failure reset live. Add location takes over
+ * the panel as a form, with no confirm step. Rows hold no buttons, and turning a location on or off happens in the
+ * panel only. Areas has its own sub-tab (Operations → Places → Areas).
+ *
+ * <p>All the state and rules are in the hooks ({@code useLocationsData}, {@code useLocationEditor},
+ * {@code useLocationAdd}, {@code useLocationToggle}, {@code useLocationFailureReset}, {@code useLocationFilters}); this
+ * component wires them to the layout, Esc and the hash. {@code #manage/locations?region={id}} (the Regions tab's
+ * "Show them") opens the list filtered to that region.
+ *
+ * @param {object} props
+ * @param {function} props.onLocationsChanged called when a location is added, saved, turned on or off or has its
+ *   failures reset (they change what readers see)
+ * @param {function} [props.onAttentionCountChange] told how many locations need attention, once they have loaded and
+ *   after each change, for the sub-tab's count
+ */
+export default function LocationManagementView({ onLocationsChanged, onAttentionCountChange = undefined }) {
+  const data = useLocationsData();
+  const { unroutable, refetchUnroutable } = useUnroutableLookup();
+  const { locations, regions, loading, loadError, subRegions, aliasesFailed } = data;
+  const refreshAll = useRefreshAll(data.refreshLocations, refetchUnroutable);
+  const hash = useHashSelection(TAB);
+  const { selectedId, clear } = hash;
+  const panelState = usePanelState(selectedId);
+  const { adding, setAdding, panelRef, live: liveRef } = panelState;
 
-  let selectionKey = null;
-  if (adding) selectionKey = 'add';
-  else if (selected) selectionKey = selected.id;
-  let mode = 'view';
-  if (adding) mode = 'add';
-  else if (editing) mode = 'edit';
+  const writes = useLocationWrites({ data, refreshAll, onLocationsChanged });
+  const { editor, add, toggle, failureReset } = writes;
+
+  const shown = toggle.locations;
+  const filters = useLocationFilters(shown, regions);
+  const selected = selectedLocation(shown, selectedId);
+  // The failure box reads the stored place, so an optimistic turn on never makes it describe the wrong state.
+  const stored = storedLocation(locations, selectedId, selected);
+  const editing = isEditing(selected, editor);
+  const panelOpen = adding || selected != null;
+
+  useAttentionCount({ locations, loading, loadError, onAttentionCountChange });
+  useSelectionReset({ selectedId, setAdding, writes });
+
+  // A hash naming no location (a pasted unknown id) leaves the bare tab address, replacing the entry.
+  useEffect(() => {
+    if (isUnknownSelection(loading, loadError, selectedId, selected)) clear({ replace: true });
+  }, [loading, loadError, selectedId, selected, clear]);
+
+  useEffect(() => {
+    liveRef.current = { selectedId, adding };
+  }, [liveRef, selectedId, adding]);
+
+  const { cancelEdit, closePanel, selectLocation, startAdd, handleAdd } = usePanelActions({
+    view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged,
+  });
+
+  const panel = !panelOpen ? null : (
+    <LocationPanelSlot
+      adding={adding}
+      editing={editing}
+      selected={selected}
+      stored={stored}
+      editor={editor}
+      add={add}
+      toggle={toggle}
+      failureReset={failureReset}
+      unroutable={unroutable}
+      regions={regions}
+      subRegions={subRegions}
+      aliasesFailed={aliasesFailed}
+      onSubmit={handleAdd}
+      onClose={closePanel}
+      onCancelEdit={cancelEdit}
+    />
+  );
+  const selectionKey = selectionKeyOf(adding, selected);
 
   return (
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="location-management">
@@ -235,7 +256,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
               locations={shown}
               regions={regions}
               filters={filters}
-              selectedId={selected ? selected.id : null}
+              selectedId={selectedRowId(selected)}
               onSelect={selectLocation}
               onAdd={startAdd}
               unroutable={unroutable}
@@ -243,12 +264,12 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
           )}
           panel={panel}
           onClose={closePanel}
-          panelLabel={panelLabel}
-          backLabel={editing ? selected.name : 'Locations'}
+          panelLabel={panelLabelOf(adding, selected)}
+          backLabel={backLabelOf(editing, selected)}
           onBack={editing ? cancelEdit : closePanel}
           panelRef={panelRef}
           selectionKey={selectionKey}
-          focusKey={`${selectionKey}:${mode}`}
+          focusKey={`${selectionKey}:${panelModeOf(adding, editing)}`}
           rowTestIdPrefix="locations"
           testId="location"
         />
