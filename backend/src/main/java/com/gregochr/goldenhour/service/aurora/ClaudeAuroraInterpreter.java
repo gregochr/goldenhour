@@ -272,7 +272,21 @@ public class ClaudeAuroraInterpreter {
             TriggerType triggerType,
             TonightWindow tonightWindow) {
         StringBuilder sb = new StringBuilder();
+        appendTriggerAndTime(sb, triggerType, tonightWindow);
+        appendAlertLevel(sb, level);
+        appendKpTrend(sb, spaceWeather);
+        appendKpForecast(sb, spaceWeather);
+        appendOvation(sb, spaceWeather);
+        appendSolarWind(sb, spaceWeather);
+        appendActiveAlerts(sb, spaceWeather);
+        appendLunarConditions(sb, tonightWindow);
+        appendLocationList(sb, locations, cloudByLocation);
+        return sb.toString();
+    }
 
+    /** Appends the trigger type, current UTC time and (when present) tonight's dark window. */
+    static void appendTriggerAndTime(StringBuilder sb, TriggerType triggerType,
+            TonightWindow tonightWindow) {
         // Trigger type context — tells Claude whether to use planning or urgent language
         sb.append("TRIGGER TYPE: ").append(triggerType.name().toLowerCase()).append("\n");
         sb.append("CURRENT TIME (UTC): ").append(
@@ -287,11 +301,16 @@ public class ClaudeAuroraInterpreter {
                     .append(" (nautical dusk to dawn)\n");
         }
         sb.append("\n");
+    }
 
+    /** Appends the current alert level line. */
+    static void appendAlertLevel(StringBuilder sb, AlertLevel level) {
         sb.append("CURRENT ALERT LEVEL: ").append(level.name())
                 .append(" — ").append(level.description()).append("\n\n");
+    }
 
-        // Kp trend (last 5 readings)
+    /** Appends the last five Kp readings, oldest to newest. */
+    static void appendKpTrend(StringBuilder sb, SpaceWeatherData spaceWeather) {
         sb.append("KP TREND (recent, oldest→newest):\n");
         List<KpReading> kpReadings = spaceWeather.recentKp();
         int startKp = Math.max(0, kpReadings.size() - 5);
@@ -300,8 +319,10 @@ public class ClaudeAuroraInterpreter {
                     .toLocalTime(), r.kp()));
         }
         sb.append("\n");
+    }
 
-        // Kp forecast (next 24h)
+    /** Appends the Kp forecast periods that overlap the next 24 hours. */
+    static void appendKpForecast(StringBuilder sb, SpaceWeatherData spaceWeather) {
         sb.append("KP FORECAST (next 24 hours):\n");
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
         ZonedDateTime cutoff = now.plusHours(24);
@@ -318,15 +339,19 @@ public class ClaudeAuroraInterpreter {
                     f.kp()));
         }
         sb.append("\n");
+    }
 
-        // OVATION
+    /** Appends the OVATION probability line when a reading is present. */
+    static void appendOvation(StringBuilder sb, SpaceWeatherData spaceWeather) {
         OvationReading ovation = spaceWeather.ovation();
         if (ovation != null) {
             sb.append(String.format("OVATION AURORA PROBABILITY at 55°N: %.1f%%%n%n",
                     ovation.probabilityAtLatitude()));
         }
+    }
 
-        // Solar wind Bz (last 15 readings = 15 minutes)
+    /** Appends the last 15 solar wind Bz readings (15 minutes), when any exist. */
+    static void appendSolarWind(StringBuilder sb, SpaceWeatherData spaceWeather) {
         List<SolarWindReading> solarWind = spaceWeather.recentSolarWind();
         if (!solarWind.isEmpty()) {
             sb.append("SOLAR WIND Bz (last 15 min, oldest→newest):\n");
@@ -340,8 +365,10 @@ public class ClaudeAuroraInterpreter {
             }
             sb.append("\n");
         }
+    }
 
-        // Active alerts
+    /** Appends the active NOAA alerts, each message cut to 200 characters, when any exist. */
+    static void appendActiveAlerts(StringBuilder sb, SpaceWeatherData spaceWeather) {
         if (!spaceWeather.activeAlerts().isEmpty()) {
             sb.append("ACTIVE NOAA ALERTS:\n");
             spaceWeather.activeAlerts().forEach(a ->
@@ -350,8 +377,10 @@ public class ClaudeAuroraInterpreter {
                             .append("\n"));
             sb.append("\n");
         }
+    }
 
-        // Lunar conditions (hourly sampling across the dark window)
+    /** Appends the lunar conditions block (hourly sampling across the dark window), when computable. */
+    void appendLunarConditions(StringBuilder sb, TonightWindow tonightWindow) {
         MoonTransitionData moon = computeMoonTransition(tonightWindow);
         if (moon != null) {
             sb.append("LUNAR CONDITIONS:\n");
@@ -372,8 +401,11 @@ public class ClaudeAuroraInterpreter {
                     moon.moonUpAtEnd() ? "YES" : "NO"));
             sb.append("\n");
         }
+    }
 
-        // Location list
+    /** Appends the numbered location list and the closing instruction. */
+    static void appendLocationList(StringBuilder sb, List<LocationEntity> locations,
+            Map<LocationEntity, Integer> cloudByLocation) {
         sb.append("LOCATIONS TO SCORE (").append(locations.size()).append(" locations):\n");
         for (int i = 0; i < locations.size(); i++) {
             LocationEntity loc = locations.get(i);
@@ -385,8 +417,6 @@ public class ClaudeAuroraInterpreter {
         }
         sb.append("\nReturn a JSON array with ").append(locations.size())
                 .append(" objects in the same order.");
-
-        return sb.toString();
     }
 
     /**
