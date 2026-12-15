@@ -170,17 +170,6 @@
       "count": 1
     }
   },
-  "src/components/RegionManagementView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/components/RegisterPage.jsx": {
     "complexity": {
       "count": 1
