@@ -817,12 +817,12 @@ function AppInner() {
       // convergence C5, and the pane drops it). The payload rides the STRUCTURED channel, where the
       // event is treated as an explicit selection, and carries no lens fields at all — `MapView` skips the lens/scope/camera block
       // and the landing strip for a map-sourced one.
-      setMapTabHandoff(inPlaceMapHandoff(door, handoffNonce.current++));
+      setMapTabHandoff({ ...inPlaceMapHandoff(door), nonce: handoffNonce.current++ });
       return;
     }
     // The shell shows the view (`openMap`): this only hands the map its landing, and the view's own opener (the
     // shell's `openMap`, which called this) raises it in the same batch.
-    setMapTabHandoff(planMapHandoff(door, handoffNonce.current++));
+    setMapTabHandoff({ ...planMapHandoff(door), nonce: handoffNonce.current++ });
   };
 
   /**

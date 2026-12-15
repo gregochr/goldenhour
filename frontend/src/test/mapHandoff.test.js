@@ -3,21 +3,41 @@ import { inPlaceMapHandoff, optionalHandoffFields, planMapHandoff } from '../uti
 
 const BASE = { targetType: 'SUNSET', date: '2026-08-08' };
 
-// Optional plan fields: [field, a present value, the payload value expected, falsy values that must leave it absent]
+const NIGHT = { date: '2026-08-08' };
+const NAMES = ['A', 'B'];
+const POINTS = [{ lat: 1, lon: 2 }];
+const WARN = { id: 'w1' };
+
+// Optional plan fields: [field, a present value, falsy values that must leave it absent]. Object and
+// array values are passed through by reference; `darkSky` is the literal true.
 const OPTIONAL = [
-  ['frame', 'best', 'best', [undefined, null, '']],
-  ['night', { date: '2026-08-08' }, { date: '2026-08-08' }, [undefined, null, false]],
-  ['focusNames', ['A', 'B'], ['A', 'B'], [undefined, null, []]],
-  ['focusPoints', [{ lat: 1, lon: 2 }], [{ lat: 1, lon: 2 }], [undefined, null, []]],
-  ['filterAction', 'clear', 'clear', [undefined, null, '']],
-  ['darkSky', true, true, [undefined, null, false]],
-  ['warnFilter', { id: 'w1' }, { id: 'w1' }, [undefined, null]],
-  ['topicType', 'KING_TIDE', 'KING_TIDE', [undefined, null, '']],
+  ['frame', 'best', [undefined, null, '']],
+  ['night', NIGHT, [undefined, null, false]],
+  ['focusNames', NAMES, [undefined, null, []]],
+  ['focusPoints', POINTS, [undefined, null, []]],
+  ['filterAction', 'clear', [undefined, null, '']],
+  ['darkSky', true, [undefined, null, false]],
+  ['warnFilter', WARN, [undefined, null, false, '']],
+  ['topicType', 'KING_TIDE', [undefined, null, '']],
 ];
+
+const EVERYTHING = {
+  ...BASE,
+  frame: 'best',
+  night: NIGHT,
+  focusNames: NAMES,
+  focusPoints: POINTS,
+  filterAction: 'clear',
+  darkSky: true,
+  warnFilter: WARN,
+  topicType: 'AURORA',
+};
+
+const label = (v) => (v === undefined ? 'undefined' : JSON.stringify(v));
 
 describe('planMapHandoff', () => {
   it('builds the plain door payload with the four nullable lens fields as null and nothing optional', () => {
-    const payload = planMapHandoff(BASE, 7);
+    const payload = planMapHandoff(BASE);
     expect(payload).toEqual({
       source: 'plan',
       eventType: 'SUNSET',
@@ -26,115 +46,100 @@ describe('planMapHandoff', () => {
       minRating: null,
       limitMinutes: null,
       locationName: null,
-      nonce: 7,
     });
     expect(Object.keys(payload)).toEqual([
-      'source', 'eventType', 'date', 'region', 'minRating', 'limitMinutes', 'locationName', 'nonce',
+      'source', 'eventType', 'date', 'region', 'minRating', 'limitMinutes', 'locationName',
     ]);
   });
 
   it('carries the lens values through when present, keeping a zero minRating and limitMinutes', () => {
     const payload = planMapHandoff({
       ...BASE, region: 'Northumberland', minRating: 0, limitMinutes: 0, locationName: 'Bamburgh',
-    }, 1);
+    });
     expect(payload.region).toBe('Northumberland');
     expect(payload.minRating).toBe(0);
     expect(payload.limitMinutes).toBe(0);
     expect(payload.locationName).toBe('Bamburgh');
   });
 
-  it('turns undefined lens fields into null', () => {
+  it('keeps an empty-string region and locationName, which ?? passes through and || would turn into null', () => {
+    const payload = planMapHandoff({ ...BASE, region: '', locationName: '' });
+    expect(payload.region).toBe('');
+    expect(payload.locationName).toBe('');
+  });
+
+  it('turns undefined and null lens fields into null', () => {
     const payload = planMapHandoff({
-      ...BASE, region: undefined, minRating: undefined, limitMinutes: undefined, locationName: undefined,
-    }, 1);
+      ...BASE, region: undefined, minRating: undefined, limitMinutes: null, locationName: undefined,
+    });
     expect(payload.region).toBeNull();
     expect(payload.minRating).toBeNull();
     expect(payload.limitMinutes).toBeNull();
     expect(payload.locationName).toBeNull();
   });
 
-  it('keeps the payload keys in the same order with every optional field present, nonce last', () => {
-    const payload = planMapHandoff({
-      ...BASE,
-      frame: 'best',
-      night: { a: 1 },
-      focusNames: ['A'],
-      focusPoints: [{ lat: 1 }],
-      filterAction: 'clear',
-      darkSky: true,
-      warnFilter: { id: 1 },
-      topicType: 'AURORA',
-    }, 3);
+  it('keeps the optional fields after the lens fields, in payload order', () => {
+    const payload = planMapHandoff(EVERYTHING);
     expect(Object.keys(payload)).toEqual([
       'source', 'eventType', 'date', 'region', 'minRating', 'limitMinutes', 'locationName',
       'frame', 'night', 'focusNames', 'focusPoints', 'filterAction', 'darkSky', 'warnFilter', 'topicType',
-      'nonce',
     ]);
   });
 
-  it.each(OPTIONAL)('%s is carried when present', (field, value, expected) => {
-    const payload = planMapHandoff({ ...BASE, [field]: value }, 2);
-    expect(payload[field]).toEqual(expected);
+  it.each(OPTIONAL)('%s is carried when present', (field, value) => {
+    const payload = planMapHandoff({ ...BASE, [field]: value });
+    expect(payload[field]).toBe(value);
     expect(Object.keys(payload)).toContain(field);
   });
 
-  describe.each(OPTIONAL)('%s is absent, never null or undefined', (field, _value, _expected, falsy) => {
-    it.each(falsy.map((v) => [String(v === undefined ? 'undefined' : JSON.stringify(v)), v]))(
-      'when the door carries %s', (_label, v) => {
-        const payload = planMapHandoff({ ...BASE, [field]: v }, 2);
-        expect(Object.keys(payload)).not.toContain(field);
-        expect(field in payload).toBe(false);
-      },
-    );
+  describe.each(OPTIONAL)('%s is absent, never null or undefined', (field, _value, falsy) => {
+    it.each(falsy.map((v) => [label(v), v]))('when the door carries %s', (_label, v) => {
+      const payload = planMapHandoff({ ...BASE, [field]: v });
+      expect(Object.keys(payload)).not.toContain(field);
+      expect(field in payload).toBe(false);
+    });
   });
 
   it('darkSky is the literal true, not the door value', () => {
-    expect(planMapHandoff({ ...BASE, darkSky: 'yes' }, 1).darkSky).toBe(true);
-  });
-
-  it('shares the focus arrays by reference, as the original spread did', () => {
-    const focusNames = ['A'];
-    expect(planMapHandoff({ ...BASE, focusNames }, 1).focusNames).toBe(focusNames);
-  });
-
-  it('puts the nonce it was given on the payload', () => {
-    expect(planMapHandoff(BASE, 0).nonce).toBe(0);
-    expect(planMapHandoff(BASE, 41).nonce).toBe(41);
+    expect(planMapHandoff({ ...BASE, darkSky: 'yes' }).darkSky).toBe(true);
   });
 });
 
 describe('inPlaceMapHandoff', () => {
   it('builds a map-sourced payload carrying no lens fields', () => {
-    const payload = inPlaceMapHandoff({ ...BASE, locationName: 'Bamburgh', region: 'X', minRating: 4 }, 5);
+    const payload = inPlaceMapHandoff({ ...BASE, locationName: 'Bamburgh', region: 'X', minRating: 4 });
     expect(payload).toEqual({
       source: 'map',
       eventType: 'SUNSET',
       date: '2026-08-08',
       locationName: 'Bamburgh',
-      nonce: 5,
     });
-    expect(Object.keys(payload)).toEqual(['source', 'eventType', 'date', 'locationName', 'nonce']);
+    expect(Object.keys(payload)).toEqual(['source', 'eventType', 'date', 'locationName']);
   });
 
-  it('turns an absent locationName into null', () => {
-    expect(inPlaceMapHandoff(BASE, 1).locationName).toBeNull();
-    expect(inPlaceMapHandoff({ ...BASE, locationName: undefined }, 1).locationName).toBeNull();
+  it('turns an absent or undefined locationName into null and keeps an empty one', () => {
+    expect(inPlaceMapHandoff(BASE).locationName).toBeNull();
+    expect(inPlaceMapHandoff({ ...BASE, locationName: undefined }).locationName).toBeNull();
+    expect(inPlaceMapHandoff({ ...BASE, locationName: '' }).locationName).toBe('');
   });
 
-  it('carries night before the nonce when present', () => {
-    const night = { date: '2026-08-08' };
-    const payload = inPlaceMapHandoff({ ...BASE, night }, 9);
-    expect(payload.night).toBe(night);
-    expect(Object.keys(payload)).toEqual(['source', 'eventType', 'date', 'locationName', 'night', 'nonce']);
+  it('carries night, by reference, after locationName when present', () => {
+    const payload = inPlaceMapHandoff({ ...BASE, night: NIGHT });
+    expect(payload.night).toBe(NIGHT);
+    expect(Object.keys(payload)).toEqual(['source', 'eventType', 'date', 'locationName', 'night']);
   });
 
   it.each([[undefined], [null], [false]])('leaves night absent, never null, when the door carries %s', (v) => {
-    const payload = inPlaceMapHandoff({ ...BASE, night: v }, 1);
-    expect(Object.keys(payload)).not.toContain('night');
+    expect(Object.keys(inPlaceMapHandoff({ ...BASE, night: v }))).not.toContain('night');
   });
 
-  it('puts the nonce it was given on the payload', () => {
-    expect(inPlaceMapHandoff(BASE, 0).nonce).toBe(0);
+  it('drops every plan-only optional field, even when the door carries all of them', () => {
+    const payload = inPlaceMapHandoff(EVERYTHING);
+    expect(Object.keys(payload)).toEqual(['source', 'eventType', 'date', 'locationName', 'night']);
+    // The caller adds the nonce as the last key.
+    expect(Object.keys({ ...payload, nonce: 4 })).toEqual([
+      'source', 'eventType', 'date', 'locationName', 'night', 'nonce',
+    ]);
   });
 });
 
@@ -144,20 +149,21 @@ describe('optionalHandoffFields', () => {
     expect(Object.keys(optionalHandoffFields(BASE))).toEqual([]);
   });
 
-  it.each(OPTIONAL)('%s appears alone when it is the only field present', (field, value, expected) => {
+  it.each(OPTIONAL)('%s appears alone when it is the only field present', (field, value) => {
     const fields = optionalHandoffFields({ ...BASE, [field]: value });
     expect(Object.keys(fields)).toEqual([field]);
-    expect(fields[field]).toEqual(expected);
+    expect(fields[field]).toBe(value);
   });
 
-  it.each(OPTIONAL)('%s is not in the result for a falsy value', (field, _value, _expected, falsy) => {
+  it.each(OPTIONAL)('%s is not in the result for a falsy value', (field, _value, falsy) => {
     falsy.forEach((v) => {
       expect(Object.keys(optionalHandoffFields({ ...BASE, [field]: v }))).toEqual([]);
     });
   });
 
   it('ignores the fields the payload owns', () => {
-    expect(optionalHandoffFields({ ...BASE, region: 'X', minRating: 3, limitMinutes: 20, locationName: 'L' }))
-      .toEqual({});
+    const fields = optionalHandoffFields({ ...BASE, region: 'X', minRating: 3, limitMinutes: 20, locationName: 'L' });
+    expect(Object.keys(fields)).toEqual([]);
+    expect(fields).toEqual({});
   });
 });
