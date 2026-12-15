@@ -400,11 +400,6 @@
   "com/gregochr/goldenhour/service/batch/BatchSubmissionService.java": {
     "MethodLength": 1
   },
-  "com/gregochr/goldenhour/service/batch/BriefingCandidateCollector.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/batch/ForceEvalHeadlineSelector.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1

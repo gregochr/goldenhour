@@ -106,20 +106,7 @@ public final class BriefingCandidateCollector {
      */
     public Result collectForecastCandidates(DailyBriefingResponse briefing,
             CandidateCollectionStrategy candidateStrategy) {
-        List<CandidateDisposition> dispositions = new ArrayList<>();
-        List<ForecastCandidate> candidates = new ArrayList<>();
-        int skippedCache = 0;
-        int skippedUnknown = 0;
-        int skippedPastDate = 0;
-        int skippedTravelDay = 0;
-        int totalSlots = 0;
-        Map<ForecastStability, int[]> cachedByStability = new HashMap<>();
-        Map<ForecastStability, int[]> eligibleByStability = new HashMap<>();
-        for (ForecastStability s : ForecastStability.values()) {
-            cachedByStability.put(s, new int[]{0});
-            eligibleByStability.put(s, new int[]{0});
-        }
-
+        CollectionPass pass = new CollectionPass();
         Map<String, ForecastStability> stabilityByLocation = buildStabilityLookup();
 
         // Europe/London, not UTC — see ForecastHorizon for why, and for the one place
@@ -127,130 +114,176 @@ public final class BriefingCandidateCollector {
         LocalDate today = ForecastHorizon.today(clock);
 
         for (BriefingDay day : briefing.days()) {
-            LocalDate date = day.date();
-            int daysAhead = (int) ChronoUnit.DAYS.between(today, date);
-            if (date.isBefore(today)) {
-                int daySlots = 0;
-                for (BriefingEventSummary eventSummary : day.eventSummaries()) {
-                    TargetType targetType = eventSummary.targetType();
-                    for (BriefingRegion region : eventSummary.regions()) {
-                        if (region.slots() == null) {
-                            continue;
-                        }
-                        for (BriefingSlot slot : region.slots()) {
-                            dispositions.add(new CandidateDisposition(
-                                    null, slot.locationName(), date, targetType, daysAhead,
-                                    DispositionCategory.SKIPPED_PAST_DATE, "Date in past"));
-                            daySlots++;
-                        }
-                    }
-                }
-                skippedPastDate += daySlots;
-                totalSlots += daySlots;
-                LOG.warn("[BATCH DIAG] SKIP date {} | reason=PAST_DATE ({} slots skipped)",
-                        date, daySlots);
-                continue;
-            }
-            // Travel-day gate (per target date): the operator is away on this date
-            // and cannot shoot, so every slot's forecast is unactionable spend. Skip
-            // the whole day's slots with a SKIPPED_TRAVEL_DAY disposition. An empty
-            // travel_day table makes this a no-op.
-            if (travelDayService.isTravelDay(date)) {
-                int daySlots = 0;
-                for (BriefingEventSummary eventSummary : day.eventSummaries()) {
-                    TargetType targetType = eventSummary.targetType();
-                    for (BriefingRegion region : eventSummary.regions()) {
-                        if (region.slots() == null) {
-                            continue;
-                        }
-                        for (BriefingSlot slot : region.slots()) {
-                            dispositions.add(new CandidateDisposition(
-                                    null, slot.locationName(), date, targetType, daysAhead,
-                                    DispositionCategory.SKIPPED_TRAVEL_DAY, "Travel day — away"));
-                            daySlots++;
-                        }
-                    }
-                }
-                skippedTravelDay += daySlots;
-                totalSlots += daySlots;
-                LOG.warn("[BATCH DIAG] SKIP date {} | reason=TRAVEL_DAY ({} slots skipped)",
-                        date, daySlots);
-                continue;
-            }
-            for (BriefingEventSummary eventSummary : day.eventSummaries()) {
-                TargetType targetType = eventSummary.targetType();
-                // Cycle-specific window filter. Slots outside the cycle's window
-                // are silently skipped — they are not "decided against", they
-                // simply aren't this cycle's responsibility. Nightly's strategy
-                // accepts everything; the intraday refresh will use this to
-                // restrict to its decision window.
-                if (!candidateStrategy.includes(date, targetType)) {
-                    continue;
-                }
-                for (BriefingRegion region : eventSummary.regions()) {
-                    String cacheKey = CacheKeyFactory
-                            .build(region.regionName(), date, targetType);
-                    ForecastStability regionStability = mostVolatileStability(
-                            region, stabilityByLocation);
-                    // Horizon-aware: an evaluation for tonight and one for four days out are not
-                    // equally allowed to be stale. Passing daysAhead caps T+0 at the safety floor
-                    // and T+1 at 3h, so a SETTLED region evaluated at T+1 can no longer hold its
-                    // 36h window across the event it was evaluated for.
-                    Duration freshness = freshnessResolver.maxAgeFor(daysAhead, regionStability);
-                    int regionSlots = region.slots() != null ? region.slots().size() : 0;
-                    eligibleByStability.get(regionStability)[0] += regionSlots;
-                    if (!candidateStrategy.bypassesCacheGate()
-                            && briefingEvaluationService.hasFreshEvaluation(cacheKey, freshness)) {
-                        LOG.warn("[BATCH DIAG] SKIP region {} | reason=CACHED "
-                                        + "(T+{}, stability={}, threshold={}h, {} slots skipped)",
-                                cacheKey, daysAhead, regionStability,
-                                freshness.toHours(), regionSlots);
-                        // The horizon belongs in the detail string, not just the log line: this
-                        // text is the whole of what forecast_run_disposition records about why a
-                        // slot was skipped, and it is what made the original T+0 diagnosis
-                        // possible. A threshold with no horizon beside it cannot be checked
-                        // against the policy that produced it.
-                        String cachedDetail = String.format(
-                                "Fresh cached evaluation within %dh (T+%d, %s)",
-                                freshness.toHours(), daysAhead, regionStability);
-                        if (region.slots() != null) {
-                            for (BriefingSlot slot : region.slots()) {
-                                dispositions.add(new CandidateDisposition(
-                                        null, slot.locationName(), date, targetType, daysAhead,
-                                        DispositionCategory.SKIPPED_CACHED, cachedDetail));
-                            }
-                        }
-                        cachedByStability.get(regionStability)[0] += regionSlots;
-                        skippedCache += regionSlots;
-                        totalSlots += regionSlots;
-                        continue;
-                    }
-                    for (BriefingSlot slot : region.slots()) {
-                        totalSlots++;
-                        LocationEntity location = findLocation(slot.locationName());
-                        if (location == null) {
-                            LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | "
-                                            + "reason=UNKNOWN_LOCATION",
-                                    slot.locationName(), date, targetType);
-                            dispositions.add(new CandidateDisposition(
-                                    null, slot.locationName(), date, targetType, daysAhead,
-                                    DispositionCategory.SKIPPED_UNKNOWN_LOCATION,
-                                    "Location not found in enabled set"));
-                            skippedUnknown++;
-                            continue;
-                        }
-                        candidates.add(new ForecastCandidate(location, date, targetType));
-                    }
-                }
-            }
+            collectDay(pass, day, today, stabilityByLocation, candidateStrategy);
         }
 
         LOG.warn("[BATCH DIAG] Task collection complete — {} tasks from {} total slots "
                         + "(pastDate={}, travelDay={}, cached={}, unknownLoc={})",
-                candidates.size(), totalSlots, skippedPastDate, skippedTravelDay, skippedCache,
-                skippedUnknown);
-        logStabilityBreakdown(eligibleByStability, cachedByStability);
-        return new Result(candidates, dispositions);
+                pass.candidates.size(), pass.totalSlots, pass.skippedPastDate,
+                pass.skippedTravelDay, pass.skippedCache, pass.skippedUnknown);
+        logStabilityBreakdown(pass.eligibleByStability, pass.cachedByStability);
+        return new Result(pass.candidates, pass.dispositions);
+    }
+
+    /**
+     * Mutable tallies and outputs of one {@link #collectForecastCandidates} pass. Instance-scoped
+     * to a single call, so the collector itself stays free of shared state.
+     */
+    private static final class CollectionPass {
+        private final List<CandidateDisposition> dispositions = new ArrayList<>();
+        private final List<ForecastCandidate> candidates = new ArrayList<>();
+        private int skippedCache;
+        private int skippedUnknown;
+        private int skippedPastDate;
+        private int skippedTravelDay;
+        private int totalSlots;
+        private final Map<ForecastStability, int[]> cachedByStability = new HashMap<>();
+        private final Map<ForecastStability, int[]> eligibleByStability = new HashMap<>();
+
+        private CollectionPass() {
+            for (ForecastStability s : ForecastStability.values()) {
+                cachedByStability.put(s, new int[]{0});
+                eligibleByStability.put(s, new int[]{0});
+            }
+        }
+    }
+
+    private void collectDay(CollectionPass pass, BriefingDay day, LocalDate today,
+            Map<String, ForecastStability> stabilityByLocation,
+            CandidateCollectionStrategy candidateStrategy) {
+        LocalDate date = day.date();
+        int daysAhead = (int) ChronoUnit.DAYS.between(today, date);
+        if (date.isBefore(today)) {
+            int daySlots = skipDaySlots(pass, day, date, daysAhead,
+                    DispositionCategory.SKIPPED_PAST_DATE, "Date in past");
+            pass.skippedPastDate += daySlots;
+            pass.totalSlots += daySlots;
+            LOG.warn("[BATCH DIAG] SKIP date {} | reason=PAST_DATE ({} slots skipped)",
+                    date, daySlots);
+            return;
+        }
+        // Travel-day gate (per target date): the operator is away on this date
+        // and cannot shoot, so every slot's forecast is unactionable spend. Skip
+        // the whole day's slots with a SKIPPED_TRAVEL_DAY disposition. An empty
+        // travel_day table makes this a no-op.
+        if (travelDayService.isTravelDay(date)) {
+            int daySlots = skipDaySlots(pass, day, date, daysAhead,
+                    DispositionCategory.SKIPPED_TRAVEL_DAY, "Travel day — away");
+            pass.skippedTravelDay += daySlots;
+            pass.totalSlots += daySlots;
+            LOG.warn("[BATCH DIAG] SKIP date {} | reason=TRAVEL_DAY ({} slots skipped)",
+                    date, daySlots);
+            return;
+        }
+        for (BriefingEventSummary eventSummary : day.eventSummaries()) {
+            TargetType targetType = eventSummary.targetType();
+            // Cycle-specific window filter. Slots outside the cycle's window
+            // are silently skipped — they are not "decided against", they
+            // simply aren't this cycle's responsibility. Nightly's strategy
+            // accepts everything; the intraday refresh will use this to
+            // restrict to its decision window.
+            if (!candidateStrategy.includes(date, targetType)) {
+                continue;
+            }
+            for (BriefingRegion region : eventSummary.regions()) {
+                collectRegion(pass, region, date, targetType, daysAhead,
+                        stabilityByLocation, candidateStrategy);
+            }
+        }
+    }
+
+    /**
+     * Records one disposition per slot of the whole day, with {@code location_id = null}, and
+     * returns how many slots were skipped.
+     */
+    private int skipDaySlots(CollectionPass pass, BriefingDay day, LocalDate date, int daysAhead,
+            DispositionCategory category, String detail) {
+        int daySlots = 0;
+        for (BriefingEventSummary eventSummary : day.eventSummaries()) {
+            TargetType targetType = eventSummary.targetType();
+            for (BriefingRegion region : eventSummary.regions()) {
+                if (region.slots() == null) {
+                    continue;
+                }
+                for (BriefingSlot slot : region.slots()) {
+                    pass.dispositions.add(new CandidateDisposition(
+                            null, slot.locationName(), date, targetType, daysAhead,
+                            category, detail));
+                    daySlots++;
+                }
+            }
+        }
+        return daySlots;
+    }
+
+    private void collectRegion(CollectionPass pass, BriefingRegion region, LocalDate date,
+            TargetType targetType, int daysAhead,
+            Map<String, ForecastStability> stabilityByLocation,
+            CandidateCollectionStrategy candidateStrategy) {
+        String cacheKey = CacheKeyFactory.build(region.regionName(), date, targetType);
+        ForecastStability regionStability = mostVolatileStability(region, stabilityByLocation);
+        // Horizon-aware: an evaluation for tonight and one for four days out are not
+        // equally allowed to be stale. Passing daysAhead caps T+0 at the safety floor
+        // and T+1 at 3h, so a SETTLED region evaluated at T+1 can no longer hold its
+        // 36h window across the event it was evaluated for.
+        Duration freshness = freshnessResolver.maxAgeFor(daysAhead, regionStability);
+        int regionSlots = region.slots() != null ? region.slots().size() : 0;
+        pass.eligibleByStability.get(regionStability)[0] += regionSlots;
+        if (!candidateStrategy.bypassesCacheGate()
+                && briefingEvaluationService.hasFreshEvaluation(cacheKey, freshness)) {
+            LOG.warn("[BATCH DIAG] SKIP region {} | reason=CACHED "
+                            + "(T+{}, stability={}, threshold={}h, {} slots skipped)",
+                    cacheKey, daysAhead, regionStability,
+                    freshness.toHours(), regionSlots);
+            skipCachedRegion(pass, region, date, targetType, daysAhead,
+                    regionStability, freshness);
+            return;
+        }
+        for (BriefingSlot slot : region.slots()) {
+            collectSlot(pass, slot, date, targetType, daysAhead);
+        }
+    }
+
+    private void skipCachedRegion(CollectionPass pass, BriefingRegion region, LocalDate date,
+            TargetType targetType, int daysAhead, ForecastStability regionStability,
+            Duration freshness) {
+        int regionSlots = region.slots() != null ? region.slots().size() : 0;
+        // The horizon belongs in the detail string, not just the log line: this
+        // text is the whole of what forecast_run_disposition records about why a
+        // slot was skipped, and it is what made the original T+0 diagnosis
+        // possible. A threshold with no horizon beside it cannot be checked
+        // against the policy that produced it.
+        String cachedDetail = String.format(
+                "Fresh cached evaluation within %dh (T+%d, %s)",
+                freshness.toHours(), daysAhead, regionStability);
+        if (region.slots() != null) {
+            for (BriefingSlot slot : region.slots()) {
+                pass.dispositions.add(new CandidateDisposition(
+                        null, slot.locationName(), date, targetType, daysAhead,
+                        DispositionCategory.SKIPPED_CACHED, cachedDetail));
+            }
+        }
+        pass.cachedByStability.get(regionStability)[0] += regionSlots;
+        pass.skippedCache += regionSlots;
+        pass.totalSlots += regionSlots;
+    }
+
+    private void collectSlot(CollectionPass pass, BriefingSlot slot, LocalDate date,
+            TargetType targetType, int daysAhead) {
+        pass.totalSlots++;
+        LocationEntity location = findLocation(slot.locationName());
+        if (location == null) {
+            LOG.warn("[BATCH DIAG] SKIP {} | date={} event={} | "
+                            + "reason=UNKNOWN_LOCATION",
+                    slot.locationName(), date, targetType);
+            pass.dispositions.add(new CandidateDisposition(
+                    null, slot.locationName(), date, targetType, daysAhead,
+                    DispositionCategory.SKIPPED_UNKNOWN_LOCATION,
+                    "Location not found in enabled set"));
+            pass.skippedUnknown++;
+            return;
+        }
+        pass.candidates.add(new ForecastCandidate(location, date, targetType));
     }
 
     private LocationEntity findLocation(String name) {
