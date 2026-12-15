@@ -22,7 +22,7 @@ wins. The prompt's F1 and F2 were too large for one reviewable PR each, so they 
 | Phase | Scope | Waits on |
 |---|---|---|
 | F1 | Type: Figtree, no mono, no serif, no uppercase kickers, ALL-CAPS display strings to sentence case, the guard rules, the spec's type text | nothing |
-| F1c | Middots between facts, through one shared facts component; site-by-site (about 320 source literals, 760 test assertions). Further ahead's middots are left to F5 | F1 |
+| F1c | Middots between facts on This week, Ask, Find and the aurora banner, through one shared `Facts` component; the map view, header and Further ahead go to F5 (plan below) | F1 |
 | F2a | Pure rename codemod of `plex-*` tokens, values unchanged, no role decided, zero visual change proven by computed styles; re-run on `main` just before merge | F1c |
 | F2b | Fell dark values, roles split site by site (borders, coral, focus, pressed segments), surface-step cards, radii, the best-window ring | D1, D2 |
 | F2c | Raw hex and rgb literals become tokens; the colour guard (excludes `src/test`, Met Office colours, ramp stops) | F2b |
@@ -129,6 +129,36 @@ carries the ones that apply to it.
   blocks; whole-file exemptions did not fit the exact-count allowlist; the radius change breaks
   the scanner's own constants; the codemod rewrote historical plans and outlived its PR; the
   pinned-value test list was 5 of 31. All amended above.
+
+## F1c plan (2026-12-15)
+
+The prompt's rule: middots between facts ("08:11 · 2°C · 6.9 mph") become separate spans with a
+gap; "·" stays only inside real prose. Inventory on `main`: about 300 non-comment source lines in
+183 files carry "·", and about 1,150 test lines pin them; the backend serves some (`GlanceLine`,
+`BriefingSlot`, `HotTopic`, `TideRunDay` …).
+
+**Scope, so F1c is not thrown away by F5:**
+- *In:* the This week surfaces F5 keeps (the heat card and its facts, `windowFirstCards.js`,
+  `WindowSpotCard`, `WindowSpotSheet`, `WindowGlanceLanesParts`, `LocationSheetRow`, `AreaSheet`,
+  `locationSheet.js`), Ask (`AskPickFacts`, `AskContextChips`, `AskAnswerFoot`, `askPickChip.js`),
+  Find (`PlanSearch`, `planSearch.js`) and the aurora banner (`AuroraBannerCard`,
+  `auroraBannerModel.js`).
+- *Out, to F5:* the map view's panel, callout, chrome and peek (`MapPlaceBody`, `MapRegionPanel`,
+  `MapWindowPanel`, `MapPhonePeek`, `mapCallout.js`, the topic strip that F5 deletes), the
+  masthead tick line (F5 rebuilds the header) and Further ahead (`windowComingUpEntryModel.js`).
+  F5's brief carries the same rule.
+- *Out, kept:* Operations (dense admin meta lines; one reader, no change in meaning), served
+  backend strings (the frontend renders them as served; a later backend change, not this
+  restyle), keyboard hints ("↑↓ move · ↵ open"), and clause-like copy that reads as one sentence
+  ("Ready answer · no question used" becomes ", " or stays as prose: decided site by site, listed).
+
+**How:** one shared component, `components/shared/Facts.jsx` (`<Facts items={[…]} />`, PropTypes,
+falsy items dropped, a `wf-facts` flex row with a gap from the type scale, no separator glyph), and
+for strings built in utils, the util returns an array instead of a joined string. Accessible
+names: where a joined string fed an `aria-label` or `title`, it joins with ", " so screen readers
+pause. Tests change with their sites (text matchers move from "a · b" to the separate spans or the
+", " label); no assertion is deleted. No guard: "prose or facts" cannot be told apart by a scan.
+Gates as F1, plus the E2E smoke (the heat card's width budgets are measured there).
 
 ## F2 plan (reviewed 2026-12-15)
 
