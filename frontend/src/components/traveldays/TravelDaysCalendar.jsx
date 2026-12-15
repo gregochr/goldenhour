@@ -267,7 +267,7 @@ export default function TravelDaysCalendar({
       </div>
       <div className="mb-1 grid grid-cols-7 gap-[3px]" aria-hidden="true">
         {HEADS.map((head) => (
-          <span key={head.key} className="text-center font-mono text-kicker text-plex-text-muted">{head.text}</span>
+          <span key={head.key} className="text-center tabular-nums text-kicker text-plex-text-muted">{head.text}</span>
         ))}
       </div>
       {/* The pointer and key handlers are the grid's own: it is the one focusable widget, the cells are not. */}
@@ -373,7 +373,7 @@ export default function TravelDaysCalendar({
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-row text-plex-text-muted" data-testid="travel-calendar-key">
         <KeyItem swatch="bg-tide/55">Away {'·'} no forecasts</KeyItem>
         <KeyItem swatch="bg-plex-surface-light inset-ring-[1.5px] inset-ring-plex-text">Today</KeyItem>
-        <span id={`${idPrefix}-hint`} className="ml-auto font-mono text-meta" data-testid="travel-calendar-hint">
+        <span id={`${idPrefix}-hint`} className="ml-auto tabular-nums text-meta" data-testid="travel-calendar-hint">
           <span className="hidden pointer-fine:inline">Drag across days to add a range</span>
           <span className="hidden pointer-coarse:inline">Tap two days to add a range</span>
         </span>

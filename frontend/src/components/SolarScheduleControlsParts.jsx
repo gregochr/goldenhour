@@ -29,7 +29,7 @@ export function RuleFields({ idPrefix, event, offset, onEvent, onOffset, offsetE
           onChange={(e) => onOffset(e.target.value)}
           aria-invalid={offsetError ? 'true' : 'false'}
           aria-describedby={offsetError ? `${idPrefix}-offset-error` : undefined}
-          className={`${INPUT_CLASSES} w-24 font-mono`}
+          className={`${INPUT_CLASSES} w-24 tabular-nums`}
           data-testid={`${idPrefix}-offset`}
         />
       </label>
@@ -154,7 +154,7 @@ export function CronField({ jobKey, cron, disabled, onChange }) {
         value={cron}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className={`${INPUT_CLASSES} font-mono w-full max-w-xs max-[639px]:min-h-11`}
+        className={`${INPUT_CLASSES} tabular-nums w-full max-w-xs max-[639px]:min-h-11`}
         data-testid={`solar-edit-${jobKey}-cron`}
       />
     </label>

@@ -38,7 +38,7 @@ export function NextFiresList({ fires, paused = false }) {
   return (
     <ul className="mt-3 flex flex-col gap-1" data-testid="scheduler-panel-upcoming">
       {fires.map((instant) => (
-        <li key={instant} className="flex items-baseline justify-between gap-3 font-mono text-row">
+        <li key={instant} className="flex items-baseline justify-between gap-3 tabular-nums text-row">
           <span>{formatFireLabel(instant)}</span>
           <span className="text-plex-text-muted">{relativeTime(instant, { future: true })}</span>
         </li>
@@ -50,7 +50,7 @@ export function NextFiresList({ fires, paused = false }) {
 NextFiresList.propTypes = { fires: PropTypes.arrayOf(PropTypes.string), paused: PropTypes.bool };
 
 /** The marker for a fire that was not on the schedule: Run now, a catch-up after a missed fire, or a cycle retry. */
-const TRIGGER_MARKER = { MANUAL: 'manual', CATCH_UP: 'catch-up', RETRY: 'retry' };
+const TRIGGER_MARKER = { MANUAL: 'Manual', CATCH_UP: 'Catch-up', RETRY: 'Retry' };
 
 /**
  * The Last run section: the newest scheduler fire's status, when, how long it took and the job's own one-line result,
@@ -94,7 +94,7 @@ export function LastRunSection({ job, detail }) {
     <PanelSection label="Last run" action={action} testId="scheduler-panel-last-run">
       {fire ? (
         <>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-row" data-testid="scheduler-panel-last-line">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums text-row" data-testid="scheduler-panel-last-line">
             <StatusDot tone={status.tone} halo={status.halo} tintText>{status.label}</StatusDot>
             <span>{formatRunStarted(fire.firedAt)}</span>
             <span className="text-plex-text-muted">
@@ -102,7 +102,7 @@ export function LastRunSection({ job, detail }) {
             </span>
             {marker && (
               <span
-                className="rounded border border-plex-border-light px-1.5 py-px text-kicker uppercase leading-4 text-plex-text-secondary"
+                className="rounded border border-plex-border-light px-1.5 py-px text-kicker leading-4 text-plex-text-secondary font-semibold"
                 data-testid="scheduler-panel-trigger"
               >
                 {marker}
@@ -221,7 +221,7 @@ function ServiceChip({ name }) {
   const gold = name.startsWith('Anthropic');
   return (
     <li
-      className={`rounded border px-2 py-0.5 font-mono text-row ${
+      className={`rounded border px-2 py-0.5 tabular-nums text-row ${
         gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-plex-border-light text-plex-text-secondary'
       }`}
     >
@@ -291,7 +291,7 @@ export function ConnectedJobsSection({ catalogue, jobs, onSelectJob }) {
               {catalogue[field].map((key) => {
                 const name = nameOf(key);
                 return name == null ? (
-                  <span key={key} className="font-mono text-row text-plex-text-muted">{key}</span>
+                  <span key={key} className="tabular-nums text-row text-plex-text-muted">{key}</span>
                 ) : (
                   <button
                     key={key}

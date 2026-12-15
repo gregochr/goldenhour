@@ -69,7 +69,7 @@ export default function LocationSheetFacts({
             <li
               key={badge.key}
               data-testid={`location-sheet-fact-${badge.key}`}
-              className="wf-loc-fact font-mono"
+              className="wf-loc-fact tabular-nums"
               data-tone={badge.tone}
               data-locked={badge.locked ? 'true' : undefined}
             >
@@ -80,7 +80,7 @@ export default function LocationSheetFacts({
         </ul>
       )}
       {comfort.length > 0 && (
-        <div data-testid="location-sheet-comfort" className="wf-loc-comfort font-mono">
+        <div data-testid="location-sheet-comfort" className="wf-loc-comfort tabular-nums">
           {comfort.map((line) => {
             const Icon = COMFORT_ICONS[line.icon];
             return (
@@ -99,7 +99,7 @@ export default function LocationSheetFacts({
         </div>
       )}
       {footer && (
-        <p data-testid="location-sheet-generated" className="wf-loc-generated font-mono">
+        <p data-testid="location-sheet-generated" className="wf-loc-generated tabular-nums">
           {footer}
         </p>
       )}

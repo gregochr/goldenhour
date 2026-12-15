@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { sectionLabelClass } from '../users/userFormClasses.js';
 
 /**
- * One section of a Data panel: a mono uppercase label, an optional action on its right (Edit, Rename), then the
+ * One section of a Data panel: a sentence-case label, an optional action on its right (Edit, Rename), then the
  * body. Padding is 14x18, 16 on a phone. Sections separate with a hairline.
  *
  * @param {object} props

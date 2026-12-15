@@ -53,7 +53,7 @@ function FailureBox({ run }) {
         className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-plex-coral/50 bg-plex-coral/10' : 'border-verdict-marginal/50 bg-verdict-marginal/10'}`}
         data-testid={failed ? 'pipeline-run-detail-failure' : 'pipeline-run-detail-degraded'}
       >
-        <p className={`text-meta font-semibold uppercase tracking-wider ${failed ? 'text-plex-coral' : 'text-verdict-marginal'}`}>
+        <p className={`text-meta font-semibold ${failed ? 'text-plex-coral' : 'text-verdict-marginal'}`}>
           {failed ? 'Failed' : 'Degraded'}
         </p>
         <p className="mt-0.5 break-words text-ctl text-plex-text [overflow-wrap:anywhere]">{run.failureReason}</p>
@@ -136,7 +136,7 @@ export default function CyclePanel({
       label: running ? 'Batch cost so far' : 'Batch cost',
       testId: 'cycle-cost',
       value: (
-        <span className="font-mono">
+        <span className="tabular-nums">
           {cost}
           {cost !== '—' && usd && <span className="ml-2 text-plex-text-muted">{usd}</span>}
         </span>

@@ -22,7 +22,7 @@ export function EarlierHead({
     <>
       {showEarlier && (
         <div data-testid="wf-win-earlier" className="wf-win-earlier">
-          EARLIER
+          Earlier
           <span className="wf-win-earlier-hint">rate how it went</span>
         </div>
       )}

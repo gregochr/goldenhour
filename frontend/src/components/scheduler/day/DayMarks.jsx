@@ -86,7 +86,7 @@ export function FireMark({ row, fire, index, x, cy, widthPx, shape, gapPrevPx, g
           x={flip ? left - DOT_OFFSET : dotX + 7}
           y={cy + 3.5}
           textAnchor={flip ? 'end' : 'start'}
-          className="fill-plex-text-muted font-mono text-kicker"
+          className="fill-plex-text-muted tabular-nums text-kicker"
           data-testid={`scheduler-time-${row.jobKey}-${index}`}
         >
           {formatClock(fire.at)}
@@ -141,7 +141,7 @@ export function WouldBeMark({ row, fire, index, x, cy, plotWidth, gapNextPx, onS
           x={flip ? x - h - DOT_OFFSET : x + h + DOT_OFFSET}
           y={cy + 3.5}
           textAnchor={flip ? 'end' : 'start'}
-          className="fill-plex-text-muted font-mono text-kicker"
+          className="fill-plex-text-muted tabular-nums text-kicker"
           data-testid={`scheduler-wouldbe-time-${row.jobKey}-${index}`}
         >
           {formatClock(fire.at)}
@@ -198,7 +198,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
           x={width - 4}
           y={cy - 6}
           textAnchor="end"
-          className="fill-plex-text-muted font-mono text-kicker"
+          className="fill-plex-text-muted tabular-nums text-kicker"
           data-testid={`scheduler-band-label-${row.jobKey}`}
         >
           {row.cadence}

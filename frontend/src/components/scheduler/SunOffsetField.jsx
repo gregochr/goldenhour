@@ -65,7 +65,7 @@ export default function SunOffsetField({
           </label>
           <output
             htmlFor={`${idPrefix}-offset`}
-            className="font-mono text-ctl text-plex-text"
+            className="tabular-nums text-ctl text-plex-text"
             aria-live="off"
             data-testid={`${idPrefix}-offset-readout`}
           >

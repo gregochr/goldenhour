@@ -140,7 +140,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
           disabled={saving}
           aria-invalid={clientMessage != null || refused}
           aria-describedby={`${messageId} ${liveId}`}
-          className={`${inputClass} font-mono`}
+          className={`${inputClass} tabular-nums`}
           data-testid={`cron-times-${job.jobKey}`}
         />
       </label>
@@ -155,7 +155,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
                 aria-pressed={on}
                 disabled={saving}
                 onClick={() => toggleDay(code)}
-                className={`cursor-pointer rounded border px-2.5 py-1 font-mono text-meta focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
+                className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
                   on ? 'border-plex-gold bg-plex-gold/10 text-plex-text' : 'border-plex-border text-plex-text-secondary hover:text-plex-text'
                 }`}
                 data-testid={`cron-day-${job.jobKey}-${code.toLowerCase()}`}

@@ -29,7 +29,7 @@ function columns(now) {
       width: '.7fr',
       card: 'status',
       cell: (range) => (
-        <span className="font-mono text-row" data-testid={`travel-length-${range.id}`}>
+        <span className="tabular-nums text-row" data-testid={`travel-length-${range.id}`}>
           {lengthText(range.startDate, range.endDate)}
         </span>
       ),
@@ -151,7 +151,7 @@ export default function TravelDaysListPane({
             Travel days
           </h2>
           {showFacts && (
-            <span className="font-mono text-meta text-plex-text-muted" data-testid="travel-meta">
+            <span className="tabular-nums text-meta text-plex-text-muted" data-testid="travel-meta">
               {upcoming.length} upcoming
             </span>
           )}

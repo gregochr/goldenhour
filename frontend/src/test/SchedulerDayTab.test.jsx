@@ -136,7 +136,7 @@ describe('the Day picture', () => {
     // Repeating jobs have their own section (S5b), never a scheduled row: no fire marks, a band or ticks instead.
     expect(screen.getByTestId('scheduler-row-aurora_polling')).toBeInTheDocument();
     expect(screen.queryByTestId('scheduler-fire-aurora_polling-0')).not.toBeInTheDocument();
-    expect(screen.getByTestId('scheduler-day-repeating-divider')).toHaveTextContent('REPEATING THROUGH THE DAY');
+    expect(screen.getByTestId('scheduler-day-repeating-divider')).toHaveTextContent('Repeating through the day');
   });
 
   it('draws every status in its colour: ok, partial, failed, running, skipped, and hollow for missed and to run', async () => {

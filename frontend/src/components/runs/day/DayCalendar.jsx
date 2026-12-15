@@ -222,7 +222,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       </div>
       <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden="true">
         {HEADS.map((head) => (
-          <span key={head.key} className="text-center font-mono text-kicker text-plex-text-secondary">{head.text}</span>
+          <span key={head.key} className="text-center tabular-nums text-kicker text-plex-text-secondary">{head.text}</span>
         ))}
       </div>
       {/* The grid is the one focusable widget; the cells are not. Its key and click handlers are the widget's own. */}
@@ -260,7 +260,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
                   title={text}
                   data-date={cell.iso}
                   data-cursor={cursor === cell.iso}
-                  className={`relative flex h-10 items-center justify-center rounded-md font-mono text-row ${tone} ${
+                  className={`relative flex h-10 items-center justify-center rounded-md tabular-nums text-row ${tone} ${
                     enabled ? 'cursor-pointer hover:bg-white/10 hover:text-plex-text' : 'cursor-not-allowed'
                   } ${cell.isToday ? 'inset-ring-[1.5px] inset-ring-plex-text' : ''} ${
                     cursor === cell.iso ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-gold' : ''

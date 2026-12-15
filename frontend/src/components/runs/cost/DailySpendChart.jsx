@@ -155,14 +155,14 @@ export default function DailySpendChart({
           <g key={type} transform={`translate(10 ${18 + (i + 1) * LINE_H})`}>
             <rect y="-8" width="8" height="8" rx="1" className={typeStyle(type).fill} />
             <text x="14" fontSize="11" className="fill-plex-text-secondary">{costTypeLabel(type, data.types)}</text>
-            <text x={TOOLTIP_W - 20} fontSize="11" textAnchor="end" className="fill-plex-text font-mono">{formatGbp(hovered.byType[type])}</text>
+            <text x={TOOLTIP_W - 20} fontSize="11" textAnchor="end" className="fill-plex-text tabular-nums">{formatGbp(hovered.byType[type])}</text>
           </g>
         ))}
         {testLines.map((suite, i) => (
           <g key={suite} transform={`translate(10 ${18 + (lines.length + i + 1) * LINE_H})`} data-testid={`runs-cost-tooltip-${suite.toLowerCase()}`}>
             <rect y="-8" width="8" height="8" rx="1" fill={`url(#${patternId}-${suite.toLowerCase()})`} className={TEST_STROKE[suite]} strokeWidth="1" />
             <text x="14" fontSize="11" className="fill-plex-text-secondary">{suiteLabel(suite)}</text>
-            <text x={TOOLTIP_W - 20} fontSize="11" textAnchor="end" className="fill-plex-text font-mono">{formatGbp(hoveredTesting.byType[suite])}</text>
+            <text x={TOOLTIP_W - 20} fontSize="11" textAnchor="end" className="fill-plex-text tabular-nums">{formatGbp(hoveredTesting.byType[suite])}</text>
           </g>
         ))}
         {footer.map((line, k) => (
@@ -173,7 +173,7 @@ export default function DailySpendChart({
               y={footerY(k)}
               fontSize="11"
               textAnchor="end"
-              className={`fill-plex-text font-mono ${line.strong ? 'font-semibold' : ''}`}
+              className={`fill-plex-text tabular-nums ${line.strong ? 'font-semibold' : ''}`}
               data-testid={line.testId}
             >
               {line.value}
@@ -188,7 +188,7 @@ export default function DailySpendChart({
     <section className={CARD} data-testid="runs-cost-chart-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-ctl font-semibold text-plex-text">Daily spend by type</h3>
-        <span className="font-mono text-meta text-plex-text-secondary">
+        <span className="tabular-nums text-meta text-plex-text-secondary">
           through yesterday {'·'} line is the 7-day average {'·'} click a day to open it
         </span>
         <span className="ml-auto">
@@ -235,7 +235,7 @@ export default function DailySpendChart({
         </ChipRow>
         {summary && (
           <p className="mt-2 text-row text-plex-text-secondary" aria-live="polite" data-testid="runs-cost-selection-total">
-            {summary.labels.join(' + ')}: <span className="font-mono text-plex-text">{formatGbp(summary.gbp)}</span>
+            {summary.labels.join(' + ')}: <span className="tabular-nums text-plex-text">{formatGbp(summary.gbp)}</span>
             {allTime ? ` since ${since}` : ` over the last ${range} days`}{summary.costComplete ? '' : ' so far'}
           </p>
         )}
@@ -259,7 +259,7 @@ export default function DailySpendChart({
           {Array.from({ length: 5 }, (_, i) => scale.step * i).map((value) => (
             <g key={value}>
               <line x1={LEFT} x2={LEFT + plotW} y1={y(value)} y2={y(value)} className="stroke-plex-border" strokeWidth="1" />
-              <text x={LEFT - 6} y={y(value) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted font-mono">
+              <text x={LEFT - 6} y={y(value) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted tabular-nums">
                 {axisLabel(value, scale.step)}
               </text>
             </g>
@@ -358,7 +358,7 @@ export default function DailySpendChart({
             );
           })}
           {shown.map((day, i) => ((n - 1 - i) % everyNth === 0 ? (
-            <text key={day.date} x={LEFT + i * slot + slot / 2} y={HEIGHT - 6} fontSize="10" textAnchor="middle" className="fill-plex-text-muted font-mono">
+            <text key={day.date} x={LEFT + i * slot + slot / 2} y={HEIGHT - 6} fontSize="10" textAnchor="middle" className="fill-plex-text-muted tabular-nums">
               {formatDayMonth(day.date, now)}
             </text>
           ) : null))}
@@ -370,7 +370,7 @@ export default function DailySpendChart({
           </p>
         )}
         {testing && (
-          <p className="mt-1 font-mono text-meta text-plex-text-muted" data-testid="runs-cost-testing-note">
+          <p className="mt-1 tabular-nums text-meta text-plex-text-muted" data-testid="runs-cost-testing-note">
             Hatched = CI tests, counted separately from the app. Off by default.
           </p>
         )}

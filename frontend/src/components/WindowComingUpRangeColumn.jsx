@@ -60,7 +60,7 @@ RangeColumn.propTypes = {
 export function RangeAxis({ averaged }) {
   return (
     <span className="wf-cu-days-axis" aria-hidden="true" data-testid="coming-up-range-axis">
-      {averaged && <span className="wf-cu-days-axis-avg">AVG</span>}
+      {averaged && <span className="wf-cu-days-axis-avg">avg</span>}
       <span className="wf-cu-days-axis-range">range</span>
     </span>
   );

@@ -213,7 +213,7 @@ function TopicLaneContent({ lane, date, decorated, tappable, route }) {
       {decorated && <BookmarkMark className="wf-wt-mark" />}
       <span className="wf-lane-name">{lane.name}</span>
       {showsPeak(lane, date) && (
-        <span className="wf-lane-peak" aria-hidden="true">PEAK</span>
+        <span className="wf-lane-peak" aria-hidden="true">Peak</span>
       )}
       {lane.detail && (
         <>

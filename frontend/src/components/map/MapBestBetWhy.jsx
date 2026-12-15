@@ -44,7 +44,7 @@ export default function MapBestBetWhy({ pick = null, open = false, onToggle }) {
         <button
           type="button"
           data-testid="map-best-bet-why"
-          className="wf-bestbet-pill font-mono"
+          className="wf-bestbet-pill tabular-nums"
           aria-expanded={open}
           aria-controls={open ? MAP_BEST_BET_PANEL_ID : undefined}
           onClick={(event) => onToggle(event.currentTarget)}
@@ -85,11 +85,11 @@ export function MapBestBetPanel({ pick = null, onClose }) {
     >
       <div id={MAP_BEST_BET_PANEL_ID} data-testid="map-best-bet-body" className="flex flex-col gap-1">
         {pick.regionName && (
-          <p data-testid="map-best-bet-region" className="font-mono text-kicker uppercase tracking-wider text-plex-text-secondary">
+          <p data-testid="map-best-bet-region" className="text-kicker text-plex-text-secondary font-semibold">
             {pick.regionName}
           </p>
         )}
-        <p data-testid="map-best-bet-headline" className="font-serif text-read leading-snug text-plex-text">
+        <p data-testid="map-best-bet-headline" className="text-read leading-snug text-plex-text">
           {pick.headline}
         </p>
         {pick.detail && (
@@ -98,7 +98,7 @@ export function MapBestBetPanel({ pick = null, onClose }) {
           </p>
         )}
         {pick.locationName && (
-          <p data-testid="map-best-bet-location" className="font-mono text-meta text-plex-text-muted">
+          <p data-testid="map-best-bet-location" className="tabular-nums text-meta text-plex-text-muted">
             {pick.locationName}
           </p>
         )}

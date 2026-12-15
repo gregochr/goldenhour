@@ -56,14 +56,13 @@ describe('"Plan this ›" (the card row’s button)', () => {
 });
 
 describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () => {
-  it('sets the spot name in Newsreader at 22px / 600 / 1.1', () => {
+  it('sets the spot name in the heading weight at 22px / 800 / 1.1', () => {
     const body = ruleBody('.wf-ask-plh-nm');
 
-    expect(body).toMatch(/font-family:\s*var\(--font-serif\)/);
     expect(body).toMatch(/font-size:\s*22px/);
-    expect(body).toMatch(/font-weight:\s*600/);
+    expect(body).toMatch(/font-weight:\s*800/);
     expect(body).toMatch(/line-height:\s*1\.1/);
-    expect(css).toMatch(/--font-serif:\s*'Newsreader'/);
+    expect(css).not.toMatch(/--font-serif:/);
   });
 
   it('draws the four figures as a 2×2 with one-pixel rules, in the panel and border tokens', () => {
@@ -78,12 +77,12 @@ describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () =
     expect(cell).toMatch(/background:\s*var\(--color-plex-panel\)/);
   });
 
-  it('prints the label at 9px mono uppercase and the value at 14px / 600 mono', () => {
-    expect(ruleBody('.wf-ask-fig dt')).toMatch(/font-size:\s*9px/);
-    expect(ruleBody('.wf-ask-fig dt')).toMatch(/text-transform:\s*uppercase/);
+  it('prints the label at 10px sentence case and the value at 14px / 600 tabular', () => {
+    expect(ruleBody('.wf-ask-fig dt')).toMatch(/font-size:\s*10px/);
+    expect(ruleBody('.wf-ask-fig dt')).not.toMatch(/text-transform/);
     expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-size:\s*var\(--fs-read\)/);
     expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-weight:\s*600/);
-    expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-family:\s*var\(--font-mono\)/);
+    expect(ruleBody('.wf-ask-fig dd')).toMatch(/font-variant-numeric:\s*tabular-nums/);
   });
 
   it('gives "Open in Plan ›" the primary style (the removed "Add to Coming up" carried it): 44px, gold wash and edge', () => {

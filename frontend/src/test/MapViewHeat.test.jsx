@@ -1240,7 +1240,7 @@ describe('MapView heat — the modes it stands down for', () => {
 
     openLegend();
     expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent('1\u2605 poor');
-    expect(screen.getByTestId('wf-legend-panel')).not.toHaveTextContent('AURORA RATING');
+    expect(screen.getByTestId('wf-legend-panel')).not.toHaveTextContent('aurora rating');
   });
 
   it('mounts the legend panel in aurora mode with the aurora variant; the note names the viewline on the live night', async () => {
@@ -1250,7 +1250,7 @@ describe('MapView heat — the modes it stands down for', () => {
     await screen.findByTestId('wf-map-heat-legend');
     openLegend();
     const panel = screen.getByTestId('wf-legend-panel');
-    expect(panel).toHaveTextContent('COLOUR = AURORA RATING');
+    expect(panel).toHaveTextContent('Colour = aurora rating');
     expect(panel).toHaveTextContent('5\u2605 aurora green');
     // viewlineShown tracks the overlay's own mount: both true on the live night.
     expect(screen.getByTestId('aurora-viewline-overlay')).toBeInTheDocument();
@@ -1280,7 +1280,7 @@ describe('MapView heat — the modes it stands down for', () => {
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations() });
     await waitFor(() => expect(heatLayerProps.last.points).toHaveLength(1));
     openLegend();
-    expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent('COLOUR = AURORA RATING');
+    expect(screen.getByTestId('wf-legend-panel')).toHaveTextContent('Colour = aurora rating');
     expect(screen.queryByTestId('aurora-viewline-overlay')).toBeNull();
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();
   });

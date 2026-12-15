@@ -138,7 +138,7 @@ describe('topicDays — a day that is not current', () => {
   it('gives a day with no topics no target and a plain empty dot list', () => {
     const [friday] = topicDays(gridOf());
     expect(friday).toMatchObject({
-      index: 0, date: '2026-10-23', dow: 'Friday', label: 'FRI', current: false,
+      index: 0, date: '2026-10-23', dow: 'Friday', label: 'Fri', current: false,
       topicCount: 0, dots: [], target: null, tooltip: null,
     });
   });

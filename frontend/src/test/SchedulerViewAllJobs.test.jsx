@@ -488,13 +488,13 @@ describe('SchedulerView: the panel\'s read-only sections', () => {
   it('marks a manual fire', async () => {
     mount([tideJob({ catalogue: catalogue(), lastFire: lastFire({ trigger: 'MANUAL' }) })]);
     await openPanel('tide_refresh');
-    expect(screen.getByTestId('scheduler-panel-trigger')).toHaveTextContent('manual');
+    expect(screen.getByTestId('scheduler-panel-trigger')).toHaveTextContent('Manual');
   });
 
   it('marks a retry fire (a cycle re-run after a short Open-Meteo pause)', async () => {
     mount([tideJob({ catalogue: catalogue(), lastFire: lastFire({ trigger: 'RETRY' }) })]);
     await openPanel('tide_refresh');
-    expect(screen.getByTestId('scheduler-panel-trigger')).toHaveTextContent('retry');
+    expect(screen.getByTestId('scheduler-panel-trigger')).toHaveTextContent('Retry');
   });
 
   it('shows no trigger marker for a scheduled fire', async () => {

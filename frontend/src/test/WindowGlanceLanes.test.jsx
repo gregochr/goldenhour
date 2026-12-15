@@ -79,7 +79,7 @@ describe('WindowGlanceLanes — the grid (desktop and tablet)', () => {
     expect(el.querySelector('.wf-lane-name')).toHaveTextContent(/^Spring tide$/);
     expect(el.querySelector('.wf-lane-val')).toHaveTextContent(/^4\.6 m · HW 16:02 · a very long served detail$/);
     expect(el.querySelectorAll('.wf-lane-peak')).toHaveLength(1);
-    expect(el.querySelector('.wf-lane-peak')).toHaveTextContent('PEAK');
+    expect(el.querySelector('.wf-lane-peak')).toHaveTextContent('Peak');
   });
 
   it('draws no PEAK tag and no detail when the topic serves neither', () => {
@@ -277,7 +277,7 @@ describe('WindowGlanceLanes — the phone\'s per-day cells', () => {
     cell(SUN);
     expect(lane('SPRING_TIDE').querySelector('.wf-lane-peak')).toBeNull();
     cell(MON);
-    expect(lane('SPRING_TIDE').querySelector('.wf-lane-peak')).toHaveTextContent('PEAK');
+    expect(lane('SPRING_TIDE').querySelector('.wf-lane-peak')).toHaveTextContent('Peak');
   });
 
   it('speaks each copy relative to its own day', () => {

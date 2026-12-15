@@ -346,7 +346,7 @@ export default function WindowSpotSheet({
               {others.map(renderSpot)}
             </>
           ) : visible.map(renderSpot)) : (
-            <p data-testid="window-spot-sheet-empty" className="wf-sheet-none font-mono">
+            <p data-testid="window-spot-sheet-empty" className="wf-sheet-none tabular-nums">
               {/* The same arguments the list was built from, so the sentence is derived from the
                   very call that produced nothing rather than from a parallel reading of the state. */}
               {browseEmptyLine(browseArgs)}
@@ -354,7 +354,7 @@ export default function WindowSpotSheet({
           )}
         </div>
 
-        <div className="wf-sheet-foot font-mono">
+        <div className="wf-sheet-foot tabular-nums">
           {/* The sort claim is dropped when nothing is drawn. `spotOrderStatement` derives its
               sentence from the spots, and over an empty list every key is absent — so it falls
               through to "Listed alphabetically", which is vacuously true and reads as a claim about

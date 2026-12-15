@@ -15,7 +15,7 @@ function TextBlock({ title, testId, text = null, children = null }) {
   if (!text && !children) return null;
   return (
     <div data-testid={testId} className="flex flex-col gap-0.5">
-      <h4 className="font-mono text-kicker font-semibold uppercase tracking-wider text-plex-text-secondary">
+      <h4 className="text-kicker font-semibold text-plex-text-secondary">
         {title}
       </h4>
       {children ?? <p className={BODY}>{text}</p>}
@@ -82,7 +82,7 @@ export function WarningDetail({
         <TextBlock title="What should I do" testId="window-warning-advice" text={warning.whatShouldIDo} />
         <TextBlock title="Further details" testId="window-warning-further" text={warning.furtherDetails} />
         {validity && (
-          <p data-testid="window-warning-validity" className="font-mono text-meta text-plex-text-secondary">
+          <p data-testid="window-warning-validity" className="tabular-nums text-meta text-plex-text-secondary">
             {validity}
           </p>
         )}
@@ -105,7 +105,7 @@ WarningDetail.propTypes = {
 /** The style guide's optional "What should I do" link, to the Met Office's own advice page. */
 export function WarningAdviceLink() {
   return (
-    <p className="font-mono text-kicker leading-snug text-plex-text-secondary">
+    <p className="tabular-nums text-kicker leading-snug text-plex-text-secondary">
       <a
         data-testid="window-warning-advice-link"
         className="underline"

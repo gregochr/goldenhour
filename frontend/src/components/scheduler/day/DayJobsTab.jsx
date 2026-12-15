@@ -119,7 +119,7 @@ export default function DayJobsTab({
           onToday={day.goToday}
         />
         <Segmented label="Zoom" options={ZOOM_OPTIONS} value={zoom} onChange={chooseZoom} testId="scheduler-day-zoom" />
-        <p className="font-mono text-meta text-plex-text-muted" data-testid="scheduler-day-zone">
+        <p className="tabular-nums text-meta text-plex-text-muted" data-testid="scheduler-day-zone">
           {data ? `UK time (${data.zoneLabelAtStart === data.zoneLabelAtEnd ? data.zoneLabelAtStart : `${data.zoneLabelAtStart} to ${data.zoneLabelAtEnd}`})` : 'UK time'}
         </p>
       </div>

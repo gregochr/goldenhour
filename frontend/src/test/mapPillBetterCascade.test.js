@@ -65,7 +65,7 @@ describe('the "is better" line — one frame with the pill', () => {
 
   it('sets the design\'s type: mono 10px, .02em, nowrap, the Worth-it ink, a pointer', () => {
     const body = declarations(css, '.wf-win-better');
-    expect(body).toContain('font-family: var(--font-mono)');
+    expect(body).toContain('font-variant-numeric: tabular-nums');
     expect(body).toContain('font-size: 10px');
     expect(body).toContain('letter-spacing: 0.02em');
     expect(body).toContain('white-space: nowrap');

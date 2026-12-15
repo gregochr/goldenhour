@@ -402,7 +402,7 @@ describe('MapTideStrip — the chart mapping (plan §7 check 5)', () => {
     render(
       <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
     );
-    expect(screen.getByTestId('wf-tide-strip-state')).toHaveTextContent('mid tide, rising');
+    expect(screen.getByTestId('wf-tide-strip-state')).toHaveTextContent('Mid tide, rising');
   });
 });
 

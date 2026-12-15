@@ -130,7 +130,7 @@ export default function FiltersPopover({
         </div>
         {showAdminRow && (
           <div className="wf-filters-admin-row">
-            <span className="wf-filters-admin-tag">admin</span>
+            <span className="wf-filters-admin-tag">Admin</span>
             <button
               type="button"
               onClick={onToggleStandDown}

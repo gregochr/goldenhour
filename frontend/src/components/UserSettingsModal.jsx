@@ -722,7 +722,7 @@ export default function UserSettingsModal({
         <div className="flex flex-col gap-5">
           {/* Profile */}
           <section>
-            <h3 className="text-xs font-medium text-plex-text-muted uppercase tracking-wide mb-2">Profile</h3>
+            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Profile</h3>
             <div className="flex flex-col gap-1 text-sm">
               <div className="flex items-center gap-2">
                 <span className="text-plex-text">{settings.username}</span>
@@ -750,7 +750,7 @@ export default function UserSettingsModal({
               carried `@PreAuthorize("isAuthenticated()")`, so `PUT /home` was already open to any
               account. The gate was frontend-only. */}
           <section>
-            <h3 id="settings-home-heading" className="text-xs font-medium text-plex-text-muted uppercase tracking-wide mb-2">Home location</h3>
+            <h3 id="settings-home-heading" className="text-xs font-semibold text-plex-text-muted mb-2">Home location</h3>
             <div>
               {hasHome && !lookupResult && (
                 // Focusable only by the save that draws it (see `handleSave`), never by Tab.
@@ -771,9 +771,8 @@ export default function UserSettingsModal({
                   // placeholder — the name of last resort, an instruction rather than a name, and
                   // out of sight whenever the field holds a value, which it does whenever a home
                   // is saved. Pointing at the heading keeps the visible words and the name one
-                  // string by construction (WCAG 2.5.3). Chromium reads it "HOME LOCATION", with
-                  // the heading's `uppercase` applied — the reading the heading itself gets
-                  // (measured).
+                  // string by construction (WCAG 2.5.3). Chromium reads it "Home location", the
+                  // reading the heading itself gets (measured).
                   //
                   // ⚠️ The placeholder is NOT folded into the name as well. It reaches assistive
                   // tech through its own hint property whatever the name is (HTML-AAM maps it as
@@ -913,7 +912,7 @@ export default function UserSettingsModal({
                     data-testid="settings-radius-slider"
                   />
                   <span
-                    className="font-mono text-sm text-plex-text w-16 text-right max-[639px]:w-[5.5rem] max-[639px]:whitespace-nowrap"
+                    className="tabular-nums text-sm text-plex-text w-16 text-right max-[639px]:w-[5.5rem] max-[639px]:whitespace-nowrap"
                     data-testid="settings-radius-value"
                   >
                     {radius ?? DEFAULT_RADIUS_MILES} miles
@@ -921,7 +920,7 @@ export default function UserSettingsModal({
                   {/* Feedback WITHOUT disabling the slider: toggling `disabled` mid-interaction
                       blurs the control and drops the focus of a user still arrow-keying it. */}
                   <span
-                    className="font-mono text-xs text-plex-text-muted w-12"
+                    className="tabular-nums text-xs text-plex-text-muted w-12"
                     aria-live="polite"
                     data-testid="settings-radius-status"
                   >
@@ -955,7 +954,7 @@ export default function UserSettingsModal({
 
           {/* Drive Times */}
           <section>
-            <h3 className="text-xs font-medium text-plex-text-muted uppercase tracking-wide mb-2">Drive times</h3>
+            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Drive times</h3>
             <div className={!isPro ? 'opacity-45 pointer-events-none' : undefined}>
               <button
                 ref={refreshBtnRef}
@@ -998,7 +997,7 @@ export default function UserSettingsModal({
           {/* Map Colours — deliberately ungated. Reading the map is not a Pro feature, unlike the
               drive times and local radius above; every account should be able to try the scale. */}
           <section>
-            <h3 className="text-xs font-medium text-plex-text-muted uppercase tracking-wide mb-2">Map colours</h3>
+            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Map colours</h3>
             <div className="flex flex-col gap-2">
               {/* NOT disabled while saving — the radius slider's rule, for the same measured reason:
                   a focused radio in a fieldset that becomes disabled loses focus, and the reader
@@ -1030,7 +1029,7 @@ export default function UserSettingsModal({
                 </label>
               </fieldset>
               <span
-                className="font-mono text-xs text-plex-text-muted"
+                className="tabular-nums text-xs text-plex-text-muted"
                 aria-live="polite"
                 data-testid="settings-colour-status"
               >
@@ -1046,7 +1045,7 @@ export default function UserSettingsModal({
           {/* Emails — every role, no Pro pill: consent is not a feature. The wording is the
               registration checkbox's, so withdrawing reads as giving did. */}
           <section data-testid="settings-marketing-section">
-            <h3 className="text-xs font-medium text-plex-text-muted uppercase tracking-wide mb-2">Emails</h3>
+            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Emails</h3>
             <div className="flex flex-col gap-1">
               <label className="flex items-start gap-2 text-sm text-plex-text cursor-pointer">
                 <input
@@ -1063,7 +1062,7 @@ export default function UserSettingsModal({
               </label>
               <p className="text-xs text-plex-text-muted">We only send account emails otherwise.</p>
               <span
-                className="font-mono text-xs text-plex-text-muted"
+                className="tabular-nums text-xs text-plex-text-muted"
                 aria-live="polite"
                 data-testid="settings-marketing-status"
               >
@@ -1094,7 +1093,7 @@ export default function UserSettingsModal({
           <section className="border-t border-plex-border pt-4">
             <h3
               id={deleteHeadingId}
-              className="text-xs font-medium text-plex-text-muted uppercase tracking-wide mb-2"
+              className="text-xs font-semibold text-plex-text-muted mb-2"
             >
               Danger zone
             </h3>
@@ -1205,7 +1204,7 @@ export default function UserSettingsModal({
         <button
           type="button"
           onClick={() => openGuide('settings')}
-          className="ml-auto mr-3 w-6 h-6 rounded-full border border-plex-border text-plex-text-muted hover:text-plex-text text-sm font-mono leading-none"
+          className="ml-auto mr-3 w-6 h-6 rounded-full border border-plex-border text-plex-text-muted hover:text-plex-text text-sm tabular-nums leading-none"
           aria-label="Guide for Settings"
           data-testid="settings-guide"
         >

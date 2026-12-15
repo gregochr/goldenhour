@@ -40,7 +40,7 @@ function SessionRuns({ session, onSeeFixtures }) {
       className="mt-1 flex flex-col overflow-hidden rounded-lg border border-plex-border"
       data-testid={`sky-eval-session-runs-${session.id}`}
     >
-      <div className={`${RUN_GRID} bg-plex-panel px-2.5 py-[7px] font-mono text-kicker font-medium uppercase tracking-widest text-plex-text-muted`}>
+      <div className={`${RUN_GRID} bg-plex-panel px-2.5 py-[7px] text-kicker font-semibold text-plex-text-muted`}>
         <span>Run</span>
         <span className="text-right">In band</span>
         <span className="text-right max-[759px]:hidden">Below / above</span>
@@ -52,7 +52,7 @@ function SessionRuns({ session, onSeeFixtures }) {
         <div key={r.id} className={`${RUN_GRID} border-t border-plex-border px-2.5 py-[7px] text-row`} data-testid={`sky-eval-run-${r.id}`}>
           <span className="flex min-w-0 flex-wrap items-center gap-[7px]">
             <ModelName model={r.model} />
-            <span className="font-mono text-meta text-plex-text-muted">#{r.id} {'·'} {r.fixtureCount}{'×'}{r.runsPerFixture}</span>
+            <span className="tabular-nums text-meta text-plex-text-muted">#{r.id} {'·'} {r.fixtureCount}{'×'}{r.runsPerFixture}</span>
           </span>
           {r.status === 'RUNNING' && (
             <>
@@ -63,28 +63,28 @@ function SessionRuns({ session, onSeeFixtures }) {
                   <Bar widthPct={Math.round(r.progress * 100)} fillClass="fill-tide" />
                 )}
               </span>
-              <span className="text-right font-mono text-xs">~{formatGbp(r.costGbp)}</span>
+              <span className="text-right tabular-nums text-xs">~{formatGbp(r.costGbp)}</span>
               <span className="max-[759px]:hidden" />
               <span />
             </>
           )}
           {r.status === 'FAILED' && (
             <>
-              <span className="text-right font-mono text-xs text-plex-coral">{'—'}</span>
+              <span className="text-right tabular-nums text-xs text-plex-coral">{'—'}</span>
               <span className="text-right text-row text-plex-coral max-[759px]:hidden" data-testid={`sky-eval-run-error-${r.id}`}>
                 {r.errorMessage ?? 'Failed'}
               </span>
-              <span className="text-right font-mono text-xs">{formatGbp(r.costGbp)}</span>
+              <span className="text-right tabular-nums text-xs">{formatGbp(r.costGbp)}</span>
               <span className="max-[759px]:hidden" />
               <span />
             </>
           )}
           {r.status === 'COMPLETED' && (
             <>
-              <span className="text-right font-mono text-xs">{formatPct(r.inBandPct)}</span>
-              <span className="text-right font-mono text-xs max-[759px]:hidden">{r.below} / {r.above}</span>
-              <span className="text-right font-mono text-xs">{formatGbp(r.costGbp)}</span>
-              <span className="text-right font-mono text-xs max-[759px]:hidden">
+              <span className="text-right tabular-nums text-xs">{formatPct(r.inBandPct)}</span>
+              <span className="text-right tabular-nums text-xs max-[759px]:hidden">{r.below} / {r.above}</span>
+              <span className="text-right tabular-nums text-xs">{formatGbp(r.costGbp)}</span>
+              <span className="text-right tabular-nums text-xs max-[759px]:hidden">
                 {r.durationMs == null ? '—' : formatSeconds(r.durationMs / 1000)}
               </span>
               <span className="text-right">
@@ -131,10 +131,10 @@ function SessionRow({ session, open, onToggle, onSeeFixtures, versionMessages, n
       >
         <span className="flex flex-col">
           <b className="font-medium">{formatAgo(session.startedAt, now)}</b>
-          <span className="font-mono text-meta text-plex-text-muted">{formatDayUk(session.startedAt)} {formatClockUk(session.startedAt)}</span>
+          <span className="tabular-nums text-meta text-plex-text-muted">{formatDayUk(session.startedAt)} {formatClockUk(session.startedAt)}</span>
         </span>
         <span>
-          <span className="whitespace-nowrap rounded border border-plex-border-light px-1 font-mono text-kicker font-medium uppercase tracking-[0.1em] text-plex-text-muted" data-testid="sky-eval-session-trigger">
+          <span className="whitespace-nowrap rounded border border-plex-border-light px-1 text-kicker font-semibold text-plex-text-muted" data-testid="sky-eval-session-trigger">
             {triggerLabel(session.trigger)}
           </span>
         </span>
@@ -150,7 +150,7 @@ function SessionRow({ session, open, onToggle, onSeeFixtures, versionMessages, n
         </span>
         <span className="flex flex-wrap gap-1.5 max-[899px]:order-last max-[899px]:col-span-3" data-testid="sky-eval-session-models">
           {session.byModel.map((b) => (
-            <span key={b.model} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-plex-border px-[7px] py-px font-mono text-row">
+            <span key={b.model} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-plex-border px-[7px] py-px tabular-nums text-row">
               <Swatch model={b.model} />
               {modelLabel(b.model)}
               {b.runCount > 1 && <em className="not-italic text-plex-text-muted">{'×'}{b.runCount}</em>}
@@ -158,7 +158,7 @@ function SessionRow({ session, open, onToggle, onSeeFixtures, versionMessages, n
             </span>
           ))}
         </span>
-        <span className="text-right font-mono text-row max-[899px]:hidden">{running ? '~' : ''}{formatGbp(session.costGbp)}</span>
+        <span className="text-right tabular-nums text-row max-[899px]:hidden">{running ? '~' : ''}{formatGbp(session.costGbp)}</span>
         <Status status={session.status} />
       </button>
       {open && <div className="px-1.5 pb-2.5"><SessionRuns session={session} onSeeFixtures={onSeeFixtures} /></div>}
@@ -196,7 +196,7 @@ export default function RunsTab({ sessions, versions, openId, onToggle, onSeeFix
     <section className={CARD_CLASS} data-testid="sky-eval-runs-tab">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Eval sessions</h3>
-        <span className="font-mono text-meta text-plex-text-muted">
+        <span className="tabular-nums text-meta text-plex-text-muted">
           runs started together are grouped {'·'} {runCount} runs in {sessions.length} sessions
         </span>
       </div>
@@ -204,7 +204,7 @@ export default function RunsTab({ sessions, versions, openId, onToggle, onSeeFix
         <p className="text-ctl text-plex-text-muted" data-testid="sky-eval-runs-empty">No eval runs yet.</p>
       ) : (
         <div className="flex flex-col">
-          <div className={`${SESSION_GRID} px-1.5 pb-2 font-mono text-kicker font-medium uppercase tracking-widest text-plex-text-muted max-[899px]:hidden`}>
+          <div className={`${SESSION_GRID} px-1.5 pb-2 text-kicker font-semibold text-plex-text-muted max-[899px]:hidden`}>
             <span>When</span>
             <span>Trigger</span>
             <span>Version</span>

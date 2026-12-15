@@ -6,7 +6,7 @@ import {
   INVERSION_MIN_ELEVATION_M, coordinatesChanged, coordsValid, crossesInversionThreshold, parseMetres,
 } from '../../utils/locationEdit.js';
 
-const MONO_INPUT = `${inputClass} font-mono`;
+const MONO_INPUT = `${inputClass} tabular-nums`;
 const WARNING_BOX = 'mt-2 rounded-md border border-verdict-marginal/35 bg-verdict-marginal/10 px-3 py-2 text-xs text-plex-text';
 
 /** The error of one field, when the form's current error belongs to it. */
@@ -33,7 +33,7 @@ function ValleyFloorField({ editor }) {
               onChange={(e) => editor.changeFloorHeight(e.target.value)}
               data-testid="location-edit-valley-floor-height"
             />
-            <span className="font-mono text-xs text-plex-text-secondary">
+            <span className="tabular-nums text-xs text-plex-text-secondary">
               m at {v.floorLat.toFixed(4)}, {v.floorLng.toFixed(4)}
             </span>
           </>

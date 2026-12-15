@@ -51,7 +51,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
         <span className="text-ctl font-semibold text-plex-text" data-testid="runs-live-title">
           {cycleName(run, item)} is running
         </span>
-        <span className="font-mono text-row text-plex-text-secondary" data-testid="runs-live-meta">
+        <span className="tabular-nums text-row text-plex-text-secondary" data-testid="runs-live-meta">
           Cycle #{run.id} {'·'} started {formatClockUk(run.triggerTime)}
         </span>
         <button
@@ -69,7 +69,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
           <div key={`${p.phase}-${p.sequenceOrder}`} className="min-w-0 flex-1">
             <div className={`h-1 rounded-full ${segmentClass(p.status)}`} data-testid={`runs-live-seg-${p.phase}`} />
             <span
-              className={`mt-1 block truncate whitespace-nowrap font-mono text-meta tracking-tight max-[639px]:text-kicker ${p.status === 'RUNNING' ? 'text-tide' : 'text-plex-text-muted'}`}
+              className={`mt-1 block truncate whitespace-nowrap tabular-nums text-meta tracking-tight max-[639px]:text-kicker ${p.status === 'RUNNING' ? 'text-tide' : 'text-plex-text-muted'}`}
               title={phaseLabel(p.phase)}
             >
               {phaseShort(p.phase)}

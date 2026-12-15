@@ -3,13 +3,13 @@ import { render, screen } from '@testing-library/react';
 import AuthHeading from '../components/auth/AuthHeading.jsx';
 
 describe('AuthHeading', () => {
-  it('is an h2 (the lockup owns the h1) in Newsreader 22px bone ink', () => {
+  it('is an h2 (the lockup owns the h1) in Figtree 800 22px bone ink', () => {
     render(<AuthHeading testId="h">Sign in</AuthHeading>);
 
     const heading = screen.getByRole('heading', { level: 2, name: 'Sign in' });
     expect(heading).toBe(screen.getByTestId('h'));
     expect(heading).toHaveClass(
-      'font-serif', 'font-semibold', 'text-[22px]', 'leading-tight', 'tracking-[-0.015em]', 'text-plex-text',
+      'font-extrabold', 'text-[22px]', 'leading-tight', 'tracking-[-0.015em]', 'text-plex-text',
     );
   });
 

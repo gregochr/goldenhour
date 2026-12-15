@@ -21,7 +21,7 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
   const body = allTime ? allTimeBody(data, appLabel) : verdictBody(data);
   return (
     <section className={CARD} data-testid="runs-cost-verdict">
-      <h3 className="font-serif text-[24px] font-semibold leading-tight text-plex-text max-[639px]:text-[20px]" data-testid="runs-cost-headline">
+      <h3 className="text-[24px] font-extrabold leading-tight text-plex-text max-[639px]:text-[20px]" data-testid="runs-cost-headline">
         {allTime ? allTimeHeadline(data, appLabel) : verdictHeadline(data.verdict, data.rangeDays, hasSpend, appLabel)}
       </h3>
       {hasSpend && (
@@ -42,7 +42,7 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
           <span aria-hidden="true">{'·'}</span>
           <button
             type="button"
-            className="cursor-pointer font-mono text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="cursor-pointer tabular-nums text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
             aria-pressed={showTesting}
             onClick={() => onShowTestingChange(!showTesting)}
             data-testid="runs-cost-testing-toggle"
@@ -52,7 +52,7 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
         </p>
       )}
       {data.totals.costComplete === false && (
-        <p className="mt-2 font-mono text-meta text-verdict-marginal" data-testid="runs-cost-incomplete">
+        <p className="mt-2 tabular-nums text-meta text-verdict-marginal" data-testid="runs-cost-incomplete">
           Some runs are still accruing cost, so these figures may rise.
         </p>
       )}

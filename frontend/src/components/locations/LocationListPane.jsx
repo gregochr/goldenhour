@@ -35,7 +35,7 @@ const locationId = (loc) => loc.id;
 /** Mono tokens, the held ones in ink and the others in the faintest ink ("Rise Set Day", "H M L"). */
 function Tokens({ tokens, held, testIdPrefix }) {
   return (
-    <span className="inline-flex gap-1.5 font-mono text-meta">
+    <span className="inline-flex gap-1.5 tabular-nums text-meta">
       {tokens.map((t) => (
         <span
           key={t.value}
@@ -81,7 +81,7 @@ const COLUMNS = [
           <span className="truncate font-medium" title={loc.name} data-testid={`location-name-${loc.id}`}>{loc.name}</span>
           {loc.mistProne === true && (
             <span
-              className="shrink-0 rounded-sm bg-plex-surface-light px-1.5 py-px font-mono text-kicker text-plex-text-secondary"
+              className="shrink-0 rounded-sm bg-plex-surface-light px-1.5 py-px tabular-nums text-kicker text-plex-text-secondary"
               title="Mist forms here: valley floor, riverside, lake shore"
               data-testid={`mist-prone-badge-${loc.id}`}
             >
@@ -139,7 +139,7 @@ const COLUMNS = [
     sortKey: 'bortle',
     secondary: true,
     cell: (loc) => (
-      <span className="font-mono text-row text-plex-text-secondary" data-testid={`bortle-${loc.id}`}>
+      <span className="tabular-nums text-row text-plex-text-secondary" data-testid={`bortle-${loc.id}`}>
         {loc.bortleClass ?? NO_VALUE}
       </span>
     ),
@@ -287,7 +287,7 @@ export default function LocationListPane({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
           Locations
-          <span className="font-mono text-meta font-normal text-plex-text-muted" data-testid="locations-total">
+          <span className="tabular-nums text-meta font-normal text-plex-text-muted" data-testid="locations-total">
             {locations.length}
           </span>
         </h2>

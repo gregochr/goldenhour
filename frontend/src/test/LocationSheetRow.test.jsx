@@ -163,10 +163,10 @@ describe('LocationSheetRow — the rating slot', () => {
     expect(screen.getByTestId('location-sheet-state')).toHaveTextContent('Not forecast');
   });
 
-  it('tags the best row "best here", with the glyph hidden from a screen reader', () => {
+  it('tags the best row "Best here", with the glyph hidden from a screen reader', () => {
     setup({ rating: 5 }, { bestKey: '2026-08-14:SUNSET' });
     const tag = screen.getByTestId('location-sheet-best');
-    expect(tag).toHaveTextContent('◎ best here');
+    expect(tag).toHaveTextContent('◎ Best here');
     expect(within(tag).getByText('◎')).toHaveAttribute('aria-hidden', 'true');
   });
 

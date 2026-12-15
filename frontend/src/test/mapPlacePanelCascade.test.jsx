@@ -93,18 +93,18 @@ describe('the side-column scale (K6, defined in P1)', () => {
     expect(declared('.wf-place-title b', 'font-weight')).toBe('700');
   });
 
-  it('the labels are mono 10px / 600 / .1em and the values mono 11px', () => {
+  it('the labels are sans 10px / 600, untracked, and the values sans 11px', () => {
     expect(declared('.wf-place-panel .wf-callout-facts i', 'font-size')).toBe('var(--side-k)');
     expect(declared('.wf-place-panel .wf-callout-facts i', 'font-weight')).toBe('600');
-    expect(declared('.wf-place-panel .wf-callout-facts i', 'letter-spacing')).toBe('0.1em');
+    expect(declared('.wf-place-panel .wf-callout-facts i', 'letter-spacing')).toBeNull();
     expect(declared('.wf-place-panel .wf-callout-facts', 'font-size')).toBe('var(--side-val)');
   });
 });
 
 describe('the write-up (K2)', () => {
-  it('is IBM Plex Sans at the prose size, upright, never the serif italic', () => {
+  it('is Figtree at the prose size, upright, never italic', () => {
     expect(declared('.wf-place-panel .wf-callout-reason', 'font-family')).toBe('var(--font-sans)');
-    expect(declared('.wf-place-panel .wf-callout-reason', 'font-style')).toBe('normal');
+    expect(declared('.wf-place-panel .wf-callout-reason', 'font-style')).toBeNull();
     expect(declared('.wf-place-panel .wf-callout-reason', 'font-size')).toBe('var(--side-prose)');
     expect(declared('.wf-place-panel .wf-callout-reason', 'line-height')).toBe('1.5');
   });
@@ -117,14 +117,14 @@ describe('the write-up (K2)', () => {
     }
   });
 
-  it('leaves the phone card\'s serif italic prose alone', () => {
-    expect(declared('.wf-callout-reason', 'font-family')).toBe('var(--font-serif)');
-    expect(declared('.wf-callout-reason', 'font-style')).toBe('italic');
+  it('leaves the phone card\'s prose upright too', () => {
+    expect(declared('.wf-callout-reason', 'font-family')).toBeNull();
+    expect(declared('.wf-callout-reason', 'font-style')).toBeNull();
     expect(declared('.wf-callout-reason', 'font-size')).toBe('var(--fs-row)');
   });
 
-  it('sets the topics as a line of mono text, with no pill fill', () => {
-    expect(declared('.wf-callout-topics-line', 'font-family')).toBe('var(--font-mono)');
+  it('sets the topics as a line of tabular text, with no pill fill', () => {
+    expect(declared('.wf-callout-topics-line', 'font-variant-numeric')).toBe('tabular-nums');
     expect(declared('.wf-callout-topics-line', 'background')).toBeNull();
     expect(declared('.wf-callout-topics-line', 'border-radius')).toBeNull();
   });

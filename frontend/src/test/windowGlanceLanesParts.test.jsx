@@ -73,7 +73,7 @@ describe('a topic lane on the desktop', () => {
 
   it('prints the PEAK tag, the detail and the plan clause with its day name and arrow', () => {
     render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
-    expect(screen.getByText('PEAK')).toHaveClass('wf-lane-peak');
+    expect(screen.getByText('Peak')).toHaveClass('wf-lane-peak');
     expect(screen.getByText('Kp 5')).toHaveClass('wf-lane-val');
     expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^Mon sunset 15:40 · , best Bamburgh 4★ stars · , tide on the light ›$/);
   });
@@ -170,7 +170,7 @@ describe('a topic lane with no route or a different route', () => {
     expect(lane).not.toHaveAttribute('type');
     expect(lane).not.toHaveAttribute('data-watched');
     expect(lane).toHaveTextContent(/^Aurora, Sunday$/);
-    expect(screen.queryByText('PEAK')).toBeNull();
+    expect(screen.queryByText('Peak')).toBeNull();
   });
 
   it('does nothing when the plain text is clicked', () => {

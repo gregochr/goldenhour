@@ -168,13 +168,13 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('the viewline label (B3)', () => {
-    it('sits in the slot\'s top-left corner as 10px mono 600 amber, nowrap, with the spec\'s shadow', () => {
+    it('sits in the slot\'s top-left corner as 10px tabular 600 amber, nowrap, with the spec\'s shadow', () => {
       const body = ruleBody('.wf-aurora-vk');
       expect(body).not.toBeNull();
       expect(declares(body, 'position', 'absolute')).toBe(true);
       expect(declares(body, 'top', '4px')).toBe(true);
       expect(declares(body, 'left', '5px')).toBe(true);
-      expect(declares(body, 'font-family', 'var(--font-mono)')).toBe(true);
+      expect(declares(body, 'font-variant-numeric', 'tabular-nums')).toBe(true);
       expect(declares(body, 'font-size', '10px')).toBe(true);
       expect(declares(body, 'font-weight', '600')).toBe(true);
       expect(declares(body, 'color', '#E0A542')).toBe(true);

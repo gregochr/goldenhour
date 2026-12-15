@@ -13,7 +13,7 @@ import { batchStatusView, noteToneClass, runStatusView } from '../../utils/runSt
 import { anthropicBatchId, formatClockUk, groupLabel, midTruncate } from '../../utils/runsView.js';
 
 /** A batch id sets in mono 18px (not the serif title) so it reads as an id. */
-const BATCH_TITLE_CLASS = 'break-all font-mono text-[18px] font-semibold leading-tight text-plex-text';
+const BATCH_TITLE_CLASS = 'break-all tabular-nums text-[18px] font-semibold leading-tight text-plex-text';
 
 /** The meta line: "{group} · job run #{id} · {status} · {HH:MM} → {HH:MM}". */
 function metaLine(detail) {
@@ -106,7 +106,7 @@ export default function JobRunPanel({
           {strategies.map((tag) => (
             <span
               key={tag.name}
-              className={`rounded-sm border px-1.5 py-px font-mono text-meta ${
+              className={`rounded-sm border px-1.5 py-px tabular-nums text-meta ${
                 tag.jfdi ? 'border-verdict-marginal/60 text-verdict-marginal' : 'border-plex-border text-plex-text-secondary'
               }`}
               data-testid={`job-run-strategy-${tag.name}`}
@@ -177,7 +177,7 @@ export default function JobRunPanel({
       <DiagnosticsSection apiCalls={calls.apiCalls} />
 
       {nothingToShow && (
-        <p className="px-[18px] py-4 text-sm italic text-plex-text-muted" data-testid="job-run-no-detail">
+        <p className="px-[18px] py-4 text-sm text-plex-text-muted" data-testid="job-run-no-detail">
           No detail available
         </p>
       )}

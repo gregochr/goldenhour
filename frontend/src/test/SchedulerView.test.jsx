@@ -509,7 +509,7 @@ describe('SchedulerView: Pause, Resume and a job that is off in config', () => {
 
     const requires = screen.getByTestId('requires-aurora_polling');
     expect(requires).toHaveTextContent('Requires aurora.enabled');
-    expect(within(requires).getByText('aurora.enabled').className).toContain('font-mono');
+    expect(within(requires).getByText('aurora.enabled').className).toContain('tabular-nums');
     expect(screen.getByTestId('resume-btn-aurora_polling')).toBeDisabled();
     expect(screen.getByTestId('trigger-btn-aurora_polling')).toBeDisabled();
     // an off job shows no dead Edit: Job actions says what it requires

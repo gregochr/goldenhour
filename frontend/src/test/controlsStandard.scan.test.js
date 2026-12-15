@@ -228,6 +228,102 @@ describe('scanJs: units, ternaries and the length: hint (U5 review)', () => {
   });
 });
 
+describe('scanJs: the Fell type rules (F1)', () => {
+  it('counts font-mono, font-serif and uppercase in class strings, templates and behind variants', () => {
+    const counts = scanJs(`
+      const a = 'font-mono text-meta';
+      const b = \`font-serif \${x} text-xl\`;
+      const c = 'sm:uppercase tracking-wide max-[639px]:font-mono';
+      const d = ['uppercase', cond && 'text-kicker uppercase'];
+    `);
+    expect(counts['class-font-mono']).toBe(2);
+    expect(counts['class-font-serif']).toBe(1);
+    expect(counts['class-uppercase']).toBe(3);
+  });
+
+  it('never takes prose that says the word, a comment or a longer class name for a hit', () => {
+    const counts = scanJs(`
+      // font-mono uppercase
+      const rule = { label: 'One uppercase letter' };
+      const other = 'not-uppercase text-meta font-monospace';
+      const jsx = <p>Use an uppercase letter</p>;
+    `);
+    expect(counts['class-font-mono']).toBeUndefined();
+    expect(counts['class-font-serif']).toBeUndefined();
+    expect(counts['class-uppercase']).toBeUndefined();
+  });
+});
+
+describe('scanCss: the Fell type rules (F1)', () => {
+  it('counts text-transform: uppercase and reads of the deleted font tokens, outside comments', () => {
+    const counts = scanCss(`
+      /* text-transform: uppercase; var(--font-mono) */
+      .a { text-transform: uppercase; }
+      .b { text-transform:uppercase }
+      .c { font-family: var(--font-mono); }
+      .d { font-family: var(--font-serif); }
+      .e { text-transform: none; font-family: var(--font-sans); }
+    `);
+    expect(counts['css-text-transform-uppercase']).toBe(2);
+    expect(counts['css-font-mono-var']).toBe(2);
+  });
+});
+
+describe('scanJs: the Fell type rules, second pass', () => {
+  it('counts italic as a class and a plain-word class list such as "flex uppercase"', () => {
+    const counts = scanJs(`
+      const a = 'flex uppercase';
+      const b = 'italic text-row';
+      const c = 'block italic';
+      const d = 'not-italic';
+    `);
+    expect(counts['class-uppercase']).toBe(1);
+    expect(counts['class-italic']).toBe(2);
+  });
+
+  it('still lets prose say the words', () => {
+    const counts = scanJs(`const a = 'One uppercase letter'; const b = 'An italic note';`);
+    expect(counts['class-uppercase']).toBeUndefined();
+    expect(counts['class-italic']).toBeUndefined();
+  });
+
+  it('counts inline textTransform, small caps, italic and font families', () => {
+    const counts = scanJs(`
+      const a = { textTransform: 'uppercase' };
+      const b = { textTransform: 'none', fontVariant: 'small-caps', fontVariantCaps: 'all-small-caps' };
+      const c = { fontStyle: 'italic', fontFamily: 'ui-monospace, monospace' };
+      const d = { fontFamily: 'Figtree, sans-serif', fontStyle: 'normal' };
+    `);
+    expect(counts['jsx-inline-uppercase']).toBe(1);
+    expect(counts['jsx-inline-small-caps']).toBe(2);
+    expect(counts['jsx-inline-italic']).toBe(1);
+    expect(counts['jsx-inline-font-family']).toBe(1);
+  });
+});
+
+describe('scanCss: the Fell type rules, second pass', () => {
+  it('counts italic, small caps, @apply of the forbidden utilities and monospace or serif families', () => {
+    const counts = scanCss(`
+      /* font-style: italic; */
+      .a { font-style: italic; }
+      .b { font-style: oblique 10deg; }
+      .c { font-style: normal; }
+      .d { font-variant: small-caps; }
+      .e { font-variant-caps: all-small-caps; }
+      .f { font-variant-numeric: tabular-nums; }
+      .g { @apply uppercase tracking-wide; }
+      .h { @apply font-mono sm:italic text-meta; }
+      .i { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+      .j { font-family: Newsreader, Georgia, serif; }
+      .k { font-family: var(--font-sans), system-ui, sans-serif; }
+    `);
+    expect(counts['css-font-style-italic']).toBe(2);
+    expect(counts['css-small-caps']).toBe(2);
+    expect(counts['css-apply-type']).toBe(3);
+    expect(counts['css-font-family-forbidden']).toBe(2);
+  });
+});
+
 describe('compareToAllowlist', () => {
   const entry = (over = {}) => ({ file: 'a.jsx', rule: 'close-glyph', count: 2, reason: 'U2: close', ...over });
 

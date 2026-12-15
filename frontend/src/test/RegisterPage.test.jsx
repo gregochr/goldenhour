@@ -379,7 +379,7 @@ describe('RegisterPage visual foundation', () => {
 
     expect(screen.getByTestId('auth-shell')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(h2('Create an account')).toHaveClass('font-serif', 'text-[22px]');
+    expect(h2('Create an account')).toHaveClass('font-extrabold', 'text-[22px]');
   });
 
   it('colours an invalid username with the error token and its hint with secondary ink', async () => {

@@ -101,7 +101,7 @@ export default function WindowSpotCard({
         {outside && (
           <span
             data-testid="window-spot-outside"
-            className="min-w-0 text-right font-mono text-kicker text-plex-text-secondary"
+            className="min-w-0 text-right tabular-nums text-kicker text-plex-text-secondary"
           >
             outside your sub-regions
           </span>
@@ -109,7 +109,7 @@ export default function WindowSpotCard({
         {badge && (
           <span
             data-testid="window-spot-rating"
-            className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 font-mono text-kicker font-semibold"
+            className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
             style={badge}
           >
             {`${spot.rating}★`}
@@ -124,7 +124,7 @@ export default function WindowSpotCard({
       {meta && (
         <span
           data-testid="window-spot-region"
-          className="font-mono text-kicker text-plex-text-secondary"
+          className="tabular-nums text-kicker text-plex-text-secondary"
         >
           {meta}
         </span>
@@ -137,7 +137,7 @@ export default function WindowSpotCard({
       {reach && (
         <span
           data-testid="window-spot-reach"
-          className={`wf-spot-reach font-mono text-kicker${spot.far ? ' far' : ' text-plex-text-secondary'}`}
+          className={`wf-spot-reach tabular-nums text-kicker${spot.far ? ' far' : ' text-plex-text-secondary'}`}
         >
           {reach}
         </span>
@@ -161,7 +161,7 @@ export default function WindowSpotCard({
       {leave && (
         <span
           data-testid="window-spot-leave"
-          className="font-mono text-kicker text-plex-text-secondary"
+          className="tabular-nums text-kicker text-plex-text-secondary"
         >
           {/* Hidden from the accessible name: the card is a button named from its contents, and
               U+21B0 is announced by some screen readers as "upwards arrow with tip leftwards" —
@@ -180,7 +180,7 @@ export default function WindowSpotCard({
           (the span is inside the button). Defaulted to the map so every caller written before M4 is
           byte-identical, which is plan §3 rule 10's caller-opt-in shape. */}
       <span
-        className="wf-spot-open mt-auto font-mono text-kicker text-plex-text-secondary"
+        className="wf-spot-open mt-auto tabular-nums text-kicker text-plex-text-secondary"
       >
         {openLabel}
       </span>

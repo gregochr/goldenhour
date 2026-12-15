@@ -465,7 +465,7 @@ describe('MapView, shaped chrome — the region panel', () => {
     expect(screen.getByTestId('wf-reg-panel-stats')).toHaveTextContent(
       'Bamburgh to Howick, Druridge Bay to Tynemouth · 2 places · 1 at 4',
     );
-    expect(screen.getByTestId('wf-reg-panel-outside-head')).toHaveTextContent('OUTSIDE YOUR SUB-REGIONS');
+    expect(screen.getByTestId('wf-reg-panel-outside-head')).toHaveTextContent('Outside your sub-regions');
     expect(screen.getByTestId('wf-reg-panel-outside-count')).toHaveTextContent('2 places in 1 sub-region');
     const outside = screen.getAllByTestId('wf-reg-panel-outside-row');
     expect(outside.map((r) => r.dataset.location)).toEqual(['Alnmouth', 'Coquet']);

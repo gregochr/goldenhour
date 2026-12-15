@@ -177,7 +177,7 @@ describe('Coming up range bars', () => {
     const group = container.querySelector('[role="group"]');
     expect(group.firstElementChild).toBe(screen.getByTestId('coming-up-range-axis'));
     expect(group.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(group.firstElementChild.textContent).toBe('AVGrange');
+    expect(group.firstElementChild.textContent).toBe('avgrange');
     expect(screen.queryByTestId('coming-up-range-key')).toBeNull();
     expect(container).not.toHaveTextContent('Bars show each day');
     expect(container).not.toHaveTextContent('Dashed line is the average');
@@ -547,7 +547,7 @@ describe('Coming up range bars — what the rules resolve to', () => {
 
   it('fixes the row heights and the track at 32px', () => {
     expect(css).toMatch(/--wf-cu-track-h: 34px;/);
-    expect(css).toMatch(/--wf-cu-label-h: 13px;/);
+    expect(css).toMatch(/--wf-cu-label-h: 14px;/);
     expect(css).toMatch(/\.wf-cu-day-range-label \{\s*height: var\(--wf-cu-label-h\);/);
     expect(css).toMatch(/\.wf-cu-day-range-metres \{\s*height: var\(--wf-cu-metres-h\);/);
   });

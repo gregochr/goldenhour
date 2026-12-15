@@ -28,29 +28,29 @@ describe('heatAreaLabel tables', () => {
     vi.resetModules();
     const fresh = await import('../utils/heatAreaLabel.js');
     expect(fresh.AREA_FULL).toEqual({
-      Northumberland: 'NORTHUMBERLAND',
-      'North Pennines': 'NORTH PENNINES',
-      'North York Moors': 'NORTH YORK MOORS',
-      'Lake District': 'LAKE DISTRICT',
-      'Yorkshire Dales': 'YORKSHIRE DALES',
-      Borders: 'BORDERS',
-      'Peak District': 'PEAK DISTRICT',
+      Northumberland: 'Northumberland',
+      'North Pennines': 'North Pennines',
+      'North York Moors': 'North York Moors',
+      'Lake District': 'Lake District',
+      'Yorkshire Dales': 'Yorkshire Dales',
+      Borders: 'Borders',
+      'Peak District': 'Peak District',
     });
     expect(fresh.AREA_TINY).toEqual({
-      Northumberland: 'NORTHUMB.',
-      'North Pennines': 'PENNINES',
-      'North York Moors': 'N Y MOORS',
-      'Lake District': 'LAKES',
-      'Yorkshire Dales': 'DALES',
-      Borders: 'BORDERS',
-      'Peak District': 'PEAK',
+      Northumberland: 'Northumb.',
+      'North Pennines': 'Pennines',
+      'North York Moors': 'N Y Moors',
+      'Lake District': 'Lakes',
+      'Yorkshire Dales': 'Dales',
+      Borders: 'Borders',
+      'Peak District': 'Peak',
     });
     expect(fresh.TINY_NAME_WIDTH).toBe(215);
   });
 
   it('exports the same objects the module uses', () => {
-    expect(AREA_FULL['Lake District']).toBe('LAKE DISTRICT');
-    expect(AREA_TINY['Lake District']).toBe('LAKES');
+    expect(AREA_FULL['Lake District']).toBe('Lake District');
+    expect(AREA_TINY['Lake District']).toBe('Lakes');
     expect(TINY_NAME_WIDTH).toBe(215);
   });
 });
@@ -105,23 +105,23 @@ describe('plainName', () => {
 
 describe('areaLabel — hits', () => {
   it('uses the full table for a served name at full width', () => {
-    expect(areaLabel('Lake District', false)).toBe('LAKE DISTRICT');
+    expect(areaLabel('Lake District', false)).toBe('Lake District');
   });
 
   it('uses the tiny table for a served name when tiny', () => {
-    expect(areaLabel('Lake District', true)).toBe('LAKES');
+    expect(areaLabel('Lake District', true)).toBe('Lakes');
   });
 
   it('reaches the curated tiny name through the plain form', () => {
-    expect(areaLabel('The Lake District', true)).toBe('LAKES');
-    expect(areaLabel('The Yorkshire Dales', true)).toBe('DALES');
-    expect(areaLabel('North York Moors & Coast', true)).toBe('N Y MOORS');
-    expect(areaLabel('Northumberland & Tyneside', true)).toBe('NORTHUMB.');
+    expect(areaLabel('The Lake District', true)).toBe('Lakes');
+    expect(areaLabel('The Yorkshire Dales', true)).toBe('Dales');
+    expect(areaLabel('North York Moors & Coast', true)).toBe('N Y Moors');
+    expect(areaLabel('Northumberland & Tyneside', true)).toBe('Northumb.');
   });
 
   it('does NOT reach the plain form at full width, so the served name stays whole', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('Northumberland & Tyneside', false)).toBe('NORTHUMBERLAND & TYNESIDE');
+    expect(areaLabel('Northumberland & Tyneside', false)).toBe('Northumberland & Tyneside');
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
@@ -135,35 +135,35 @@ describe('areaLabel — hits', () => {
 });
 
 describe('areaLabel — fallbacks', () => {
-  it('uppercases the served name at full width', () => {
+  it('keeps the served name at full width', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('Cheviot Hills', false)).toBe('CHEVIOT HILLS');
+    expect(areaLabel('Cheviot Hills', false)).toBe('Cheviot Hills');
   });
 
   it('keeps the first word of an unmapped name when tiny', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('Cheviot Hills', true)).toBe('CHEVIOT');
+    expect(areaLabel('Cheviot Hills', true)).toBe('Cheviot');
   });
 
   it('drops leading directionals, looping, when tiny', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('North West Highlands', true)).toBe('HIGHLANDS');
-    expect(areaLabel('south east Kent', true)).toBe('KENT');
+    expect(areaLabel('North West Highlands', true)).toBe('Highlands');
+    expect(areaLabel('south east Kent', true)).toBe('Kent');
   });
 
   it('keeps a lone directional', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('North', true)).toBe('NORTH');
+    expect(areaLabel('North', true)).toBe('North');
   });
 
   it('only drops a whole-word directional', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('Northern Lights', true)).toBe('NORTHERN');
+    expect(areaLabel('Northern Lights', true)).toBe('Northern');
   });
 
   it('drops the article before taking the first word when tiny', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('The Cotswolds', true)).toBe('COTSWOLDS');
+    expect(areaLabel('The Cotswolds', true)).toBe('Cotswolds');
   });
 
   it('returns an empty string for a null name when tiny', () => {
@@ -179,15 +179,15 @@ describe('areaLabel — fallbacks', () => {
 
   it('never resolves an inherited Object member as a table entry', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('constructor', false)).toBe('CONSTRUCTOR');
-    expect(areaLabel('constructor', true)).toBe('CONSTRUCTOR');
-    expect(areaLabel('toString', true)).toBe('TOSTRING');
+    expect(areaLabel('constructor', false)).toBe('constructor');
+    expect(areaLabel('constructor', true)).toBe('constructor');
+    expect(areaLabel('toString', true)).toBe('toString');
   });
 
   it('stays silent outside dev', () => {
     vi.stubEnv('DEV', false);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(areaLabel('Cheviot Hills', false)).toBe('CHEVIOT HILLS');
+    expect(areaLabel('Cheviot Hills', false)).toBe('Cheviot Hills');
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -196,9 +196,9 @@ describe('areaLabel — fallbacks', () => {
     expect(plainName('Bathe')).toBe('Bathe');
     expect(plainName('Then Moors')).toBe('Then Moors');
     expect(plainName('Bathe Hills')).toBe('Bathe Hills');
-    expect(areaLabel('Northern Moors', true)).toBe('NORTHERN');
-    expect(areaLabel('Wild North', true)).toBe('WILD');
-    expect(areaLabel('Southeast Moors', true)).toBe('SOUTHEAST');
+    expect(areaLabel('Northern Moors', true)).toBe('Northern');
+    expect(areaLabel('Wild North', true)).toBe('Wild');
+    expect(areaLabel('Southeast Moors', true)).toBe('Southeast');
   });
 
   it('drops a conjunct through to the very end of the name, over any characters', () => {

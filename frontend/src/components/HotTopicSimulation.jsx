@@ -82,7 +82,7 @@ export default function HotTopicSimulation() {
               : 'bg-plex-surface border border-plex-border text-plex-text-muted hover:text-plex-text'
           }`}
         >
-          {state.enabled ? 'ON' : 'OFF'}
+          {state.enabled ? 'On' : 'Off'}
         </button>
       </div>
 

@@ -32,14 +32,14 @@ function Duration({ phase, cycleRunning }) {
     const elapsed = elapsedText(phase.startedAt);
     if (elapsed) {
       return (
-        <span className="shrink-0 font-mono text-row text-tide" data-testid={`cycle-phase-elapsed-${phase.phase}`}>
+        <span className="shrink-0 tabular-nums text-row text-tide" data-testid={`cycle-phase-elapsed-${phase.phase}`}>
           {elapsed} <span className="text-meta text-plex-text-muted">so far</span>
         </span>
       );
     }
   }
   return (
-    <span className="shrink-0 font-mono text-row text-plex-text-secondary" data-testid={`cycle-phase-duration-${phase.phase}`}>
+    <span className="shrink-0 tabular-nums text-row text-plex-text-secondary" data-testid={`cycle-phase-duration-${phase.phase}`}>
       {formatSeconds(phase.durationSeconds)}
     </span>
   );
@@ -65,7 +65,7 @@ export default function CyclePhases({ detail }) {
     <PanelSection
       label="Phases"
       testId="cycle-phases"
-      action={<span className="font-mono text-row text-plex-text-muted" data-testid="cycle-phases-meta">{meta}</span>}
+      action={<span className="tabular-nums text-row text-plex-text-muted" data-testid="cycle-phases-meta">{meta}</span>}
     >
       <ol className="flex flex-col gap-3.5">
         {rows.map((phase, index) => {

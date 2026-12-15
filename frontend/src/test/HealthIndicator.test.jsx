@@ -266,7 +266,7 @@ describe('HealthIndicator — status palette', () => {
   it('takes its type, radius and padding from the scale, with only the tone inline', () => {
     render(<HealthIndicator status="UP" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
-    expect(pill).toHaveClass('font-mono', 'text-meta', 'rounded-ctl', 'px-2.5', 'py-[5px]');
+    expect(pill).toHaveClass('tabular-nums', 'text-meta', 'rounded-ctl', 'px-2.5', 'py-[5px]');
     expect(pill).not.toHaveClass('text-sm');
     expect(pill.style.fontSize).toBe('');
     expect(pill.style.borderRadius).toBe('');
@@ -289,7 +289,7 @@ describe('HealthIndicator — status palette', () => {
     fireEvent.click(screen.getByTestId('health-indicator'));
     const panel = screen.getByTestId('health-panel');
     expect(panel).toHaveClass('bg-plex-surface-light');
-    expect(panel).toHaveClass('font-mono');
+    expect(panel).toHaveClass('tabular-nums');
     expect(panel).not.toHaveClass('bg-plex-surface');
   });
 

@@ -153,7 +153,7 @@ describe('DiagnosticsSection branches', () => {
     const ids = screen.getAllByTestId('failed-call-request-id');
     expect(ids).toHaveLength(1);
     expect(ids[0].textContent).toBe('Request req_011CXabc');
-    expect(ids[0]).toHaveClass('font-mono');
+    expect(ids[0]).toHaveClass('tabular-nums');
   });
 
   it('shows cache diagnostics: tally, rows with ids, fallbacks to date/type, and the more counter', () => {

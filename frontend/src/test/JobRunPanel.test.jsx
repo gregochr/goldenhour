@@ -155,7 +155,7 @@ describe('JobRunPanel: the header', () => {
     );
     const title = screen.getByTestId('job-run-panel-title');
     expect(title).toHaveTextContent('msgbatch_01JBX…Q7');
-    expect(title.className).toContain('font-mono');
+    expect(title.className).toContain('tabular-nums');
   });
 });
 
@@ -179,7 +179,7 @@ describe('JobRunPanel: Scope, Anthropic batch id', () => {
 
   it('renders the batch id in mono', () => {
     renderPanel({ ...BATCH_NOTES, notes: 'Anthropic batch: msgbatch_abc' }, { group: 'BATCHES' });
-    expect(screen.getByTestId('job-run-batch-id').className).toContain('font-mono');
+    expect(screen.getByTestId('job-run-batch-id').className).toContain('tabular-nums');
   });
 
   it('prefers the served batch row\'s id over the notes', () => {
@@ -834,7 +834,7 @@ describe('JobRunPanel: fallback-parsed responses', () => {
     fireEvent.click(screen.getByTestId('fallback-parse-toggle'));
     const raw = screen.getByTestId('fallback-parse-raw');
     expect(raw.textContent).toContain('Clear horizon.');
-    expect(raw.className).toContain('font-mono');
+    expect(raw.className).toContain('tabular-nums');
   });
 
   it('hides the row entirely when there are no fallback parses', async () => {

@@ -137,7 +137,7 @@ const RunProgressPanel = ({
       {/* Header */}
       <div className="flex items-center justify-between">
         <p
-          className="text-xs font-semibold text-plex-text-muted uppercase tracking-wide"
+          className="text-xs font-semibold text-plex-text-muted "
         >
           Run Progress{' '}
           {complete ? (

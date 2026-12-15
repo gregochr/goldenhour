@@ -83,7 +83,7 @@ export default function JobActions({ job, actions, onRunNow, onPause, onResume }
       <div className="flex flex-col gap-4">
         {off && job.configSource && (
           <p className="text-xs text-plex-text-secondary" data-testid={`requires-${job.jobKey}`}>
-            Requires <span className="break-all font-mono text-plex-text">{job.configSource}</span>
+            Requires <span className="break-all tabular-nums text-plex-text">{job.configSource}</span>
             {configRequirementSuffix(job.configSource)}
           </p>
         )}

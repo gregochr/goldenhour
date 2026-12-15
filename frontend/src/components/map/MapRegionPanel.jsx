@@ -308,7 +308,7 @@ export default function MapRegionPanel({
       {shapedSome && outside.length > 0 && (
         <>
           <div className="wf-reg-outside-head" data-testid="wf-reg-panel-outside-head">
-            <span className="wf-reg-outside-title">OUTSIDE YOUR SUB-REGIONS</span>
+            <span className="wf-reg-outside-title">Outside your sub-regions</span>
             <span className="wf-reg-outside-count" data-testid="wf-reg-panel-outside-count">
               {outsideSubCount > 0
                 ? `${countWord(outside.length, 'place', 'places')} in ${countWord(outsideSubCount, 'sub-region', 'sub-regions')}`

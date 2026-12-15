@@ -248,7 +248,7 @@ describe('MapLabels — home marker', () => {
     await act(async () => { runFrames(); });
     const home = document.querySelector('[data-testid="map-label-home"]');
     expect(home).not.toBeNull();
-    expect(home).toHaveTextContent('HOME');
+    expect(home).toHaveTextContent('Home');
     expect(home).toHaveAttribute('aria-hidden', 'true');
     // The rendered STYLE is the placed BOX's top-left corner (anchor minus half the measured
     // size, at the first unblocked rung — dy=0/dx=0 here, nothing else on screen to collide

@@ -99,7 +99,7 @@ describe('cellClasses cascade', () => {
 
   it('builds the exact class string for a plain cell, single-spaced with no empties', () => {
     expect(cellClasses(base)).toBe(
-      'flex min-h-9 cursor-pointer select-none items-center justify-center font-mono text-row '
+      'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
       + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-plex-surface-light text-plex-text-secondary '
       + 'opacity-100 hover:bg-white/8',
     );
@@ -107,7 +107,7 @@ describe('cellClasses cascade', () => {
 
   it('adds the focus outline only for the cursor cell, and drops empty ring and hover entries', () => {
     expect(cellClasses({ ...base, cursor: true, today: true, away: true })).toBe(
-      'flex min-h-9 cursor-pointer select-none items-center justify-center font-mono text-row '
+      'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
       + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-tide/55 text-plex-text opacity-100 '
       + 'inset-ring-[1.5px] inset-ring-plex-text '
       + 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-text',

@@ -123,7 +123,7 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
       label="Dispositions"
       testId="disposition-breakdown"
       action={(
-        <span className="font-mono text-meta text-plex-text-muted" data-testid="disposition-summary">
+        <span className="tabular-nums text-meta text-plex-text-muted" data-testid="disposition-summary">
           <span className="text-plex-text">{data.totalCount}</span>
           {' candidate'}
           {data.totalCount === 1 ? '' : 's'}
@@ -162,7 +162,7 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
               >
                 <span className={`size-2 shrink-0 rounded-[2px] ${swatch}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-plex-text">{label}</span>
-                <span className="font-mono text-row text-plex-text">{count}</span>
+                <span className="tabular-nums text-row text-plex-text">{count}</span>
                 <Chevron open={isExpanded} variant="tree" className="text-plex-text-muted" />
               </button>
               {isExpanded && (

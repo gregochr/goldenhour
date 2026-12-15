@@ -17,7 +17,7 @@ function Fact({ label, children, testId }) {
   return (
     <div className="inline-flex items-baseline gap-1.5" data-testid={testId}>
       <dt className="text-plex-text-secondary">{label}</dt>
-      <dd className="font-mono font-medium text-plex-text">{children}</dd>
+      <dd className="tabular-nums font-medium text-plex-text">{children}</dd>
     </div>
   );
 }
@@ -95,7 +95,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
         data-status={row.status}
         data-type={row.type}
       >
-        <span className="pt-0.5 font-mono text-row text-plex-text-secondary" data-testid={`runs-day-start-${row.id}`}>
+        <span className="pt-0.5 tabular-nums text-row text-plex-text-secondary" data-testid={`runs-day-start-${row.id}`}>
           {rowStartText(row)}
         </span>
         <span className="min-w-0">
@@ -103,10 +103,10 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
             <span className={`size-2 shrink-0 rounded-[2px] ${typeStyle(row.type).swatch}`} aria-hidden="true" />
             {isCycleType(row.type) && (
               <span
-                className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px font-mono text-kicker tracking-wide text-plex-text-secondary"
+                className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px tabular-nums text-kicker text-plex-text-secondary"
                 data-testid={`runs-day-cycle-tag-${row.id}`}
               >
-                CYCLE
+                Cycle
               </span>
             )}
             <span
@@ -131,21 +131,21 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
               {row.note}
             </span>
           )}
-          <span className="mt-0.5 block font-mono text-meta text-plex-text-secondary @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
+          <span className="mt-0.5 block tabular-nums text-meta text-plex-text-secondary @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
             {[duration, cost].filter((part) => part !== '—').join(' · ')}
           </span>
         </span>
         <span className="hidden text-right @min-[600px]:block" data-testid={`runs-day-duration-${row.id}`}>
-          <span className="font-mono text-row text-plex-text-secondary">{duration}</span>
+          <span className="tabular-nums text-row text-plex-text-secondary">{duration}</span>
           {row.slow && (
-            <span className="block font-mono text-kicker text-verdict-marginal" data-testid={`runs-day-slow-${row.id}`}>
+            <span className="block tabular-nums text-kicker text-verdict-marginal" data-testid={`runs-day-slow-${row.id}`}>
               slow {'·'} top 10%
             </span>
           )}
         </span>
         <span className="hidden text-right @min-[900px]:block" data-testid={`runs-day-cost-${row.id}`}>
-          <span className="font-mono text-row text-plex-text-secondary">{cost}</span>
-          {rowCostIsOpen(row) && <span className="block font-mono text-kicker text-plex-text-secondary">so far</span>}
+          <span className="tabular-nums text-row text-plex-text-secondary">{cost}</span>
+          {rowCostIsOpen(row) && <span className="block tabular-nums text-kicker text-plex-text-secondary">so far</span>}
         </span>
         <span className="pt-0.5">
           <StatusDot tone={status.tone} halo={status.halo} hollow={status.hollow} tintText testId={`runs-day-status-${row.id}`}>
@@ -199,7 +199,7 @@ function RowGroup({ id, testId, heading, rows, renderRow }) {
     <section aria-labelledby={id} className="border-t border-plex-border first:border-t-0">
       <h4
         id={id}
-        className="bg-plex-bg/30 px-3 py-1.5 font-mono text-kicker font-normal uppercase tracking-[0.12em] text-plex-text-secondary"
+        className="bg-plex-bg/30 px-3 py-1.5 text-kicker font-semibold text-plex-text-secondary"
         data-testid={testId}
       >
         {heading}
@@ -327,7 +327,7 @@ export default function DayRunList({ day, filter, onFilterChange, openId, onTogg
         </ChipGroup>
       </ChipRow>
       <div
-        className={`${ROW_GRID} mt-3 border-b border-plex-border px-3 pb-1.5 font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted`}
+        className={`${ROW_GRID} mt-3 border-b border-plex-border px-3 pb-1.5 text-kicker text-plex-text-muted font-semibold`}
         aria-hidden="true"
       >
         <span>Start</span>

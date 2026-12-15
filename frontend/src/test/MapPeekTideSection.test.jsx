@@ -69,7 +69,7 @@ describe('MapPeekTideSection — every line from one fixture', () => {
       extremes: [],
     });
     render(<MapPeekTideSection tide={bare} activeRow={activeRow} model={baseModel({ fitKnown: false })} />);
-    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('mid tide, rising');
+    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('Mid tide, rising');
     expect(screen.queryByTestId('wf-tide-strip-chart')).toBeNull();
     expect(screen.queryByTestId('wf-tide-strip-svg')).toBeNull();
     const footer = screen.getByTestId('wf-tide-strip-footer');
@@ -84,7 +84,7 @@ describe('MapPeekTideSection — every line from one fixture', () => {
 
   it('the phase line is the served state/direction phrase', () => {
     render(<MapPeekTideSection tide={tideFixture()} activeRow={activeRow} model={baseModel()} />);
-    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('mid tide, rising');
+    expect(screen.getByTestId('wf-map-peek-tide-phase')).toHaveTextContent('Mid tide, rising');
   });
 
   it('the height/time clause joins the served height and the window\'s own served clock time', () => {

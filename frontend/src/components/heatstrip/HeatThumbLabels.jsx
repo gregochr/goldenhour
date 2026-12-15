@@ -28,7 +28,7 @@ function HomeLabel({
       style={labelStyle(box)}
     >
       <i className="wf-hm-mk" aria-hidden="true" />
-      <b className="wf-hm-lb">HOME</b>
+      <b className="wf-hm-lb">Home</b>
     </span>
   );
 }

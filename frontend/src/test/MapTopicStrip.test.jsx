@@ -451,7 +451,7 @@ describe('MapTopicStrip: the collapsed row\'s day dots (collapse-and-topic-pips-
   it('draws one group per forecast day, labelled', () => {
     renderStrip({ open: false });
     expect(['0', '1', '2', '3'].map((i) => screen.getByTestId(`wf-topic-day-${i}`).textContent.slice(0, 3)))
-      .toEqual(['FRI', 'SAT', 'SUN', 'MON']);
+      .toEqual(['Fri', 'Sat', 'Sun', 'Mon']);
   });
 
   it('marks the day of the window on screen as current', () => {

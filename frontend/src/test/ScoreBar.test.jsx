@@ -136,17 +136,17 @@ describe('ScoreBar — the number is deliberately NOT tinted', () => {
   // improvement right up until you measure it.
   it('paints the number from a text token, never from the ramp', () => {
     render(<ScoreBar label="Red Sky" score={95} metric="fiery" testId="t" />);
-    const number = screen.getByTestId('t').querySelector('span.font-mono.font-semibold');
+    const number = screen.getByTestId('t').querySelector('span.tabular-nums.font-semibold');
     expect(number).toHaveClass('text-plex-text');
     expect(number.getAttribute('style') ?? '').not.toMatch(/#[0-9a-fA-F]{6}|color/);
   });
 
   it('does not vary the number\'s colour with the score', () => {
     const { unmount } = render(<ScoreBar label="Red Sky" score={5} metric="fiery" testId="lo" />);
-    const lo = screen.getByTestId('lo').querySelector('span.font-mono.font-semibold').className;
+    const lo = screen.getByTestId('lo').querySelector('span.tabular-nums.font-semibold').className;
     unmount();
     render(<ScoreBar label="Red Sky" score={95} metric="fiery" testId="hi" />);
-    const hi = screen.getByTestId('hi').querySelector('span.font-mono.font-semibold').className;
+    const hi = screen.getByTestId('hi').querySelector('span.tabular-nums.font-semibold').className;
     expect(lo).toBe(hi);
   });
 });

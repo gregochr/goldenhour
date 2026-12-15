@@ -293,7 +293,7 @@ describe('the collapsed row', () => {
   it('names the current day button after its label, and the other days by their lead', () => {
     renderStrip({ grid: grid(), open: false });
     expect(byId('wf-topic-day-1').tagName).toBe('BUTTON');
-    expect(byId('wf-topic-day-1').getAttribute('aria-label')).toBe('FRI, On this window · King tide');
+    expect(byId('wf-topic-day-1').getAttribute('aria-label')).toBe('Fri, On this window · King tide');
     expect(byId('wf-topic-day-1').getAttribute('aria-current')).toBe('true');
     expect(byId('wf-topic-day-1').getAttribute('aria-disabled')).toBe('true');
     expect(byId('wf-topic-day-2').getAttribute('aria-label')).toBe('Show Sat sunset');

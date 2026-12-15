@@ -409,7 +409,7 @@ describe('the four figures and the note, as the view prints them', () => {
     await planThis(2);
 
     expect(screen.getByTestId('ask-plan-name')).toHaveTextContent('Whitby');
-    expect(screen.getByTestId('ask-plan-sub')).toHaveTextContent('SUNSET');
+    expect(screen.getByTestId('ask-plan-sub')).toHaveTextContent('Sunset');
     expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Mon 18:41');
     const score = screen.getByTestId('ask-plan-score');
     expect(score).toHaveAttribute('data-tier', 'WORTH_IT');

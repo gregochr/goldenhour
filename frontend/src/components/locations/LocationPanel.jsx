@@ -149,7 +149,7 @@ export default function LocationPanel({
               testId: 'location-bortle',
               value: bortle == null ? null : (
                 <>
-                  <span className="font-mono text-row">{bortle}</span>
+                  <span className="tabular-nums text-row">{bortle}</span>
                   <span className="ml-2 text-plex-text-secondary">{bortleBlurb(bortle)}</span>
                 </>
               ),

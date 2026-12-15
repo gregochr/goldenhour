@@ -237,7 +237,7 @@ describe('MapRegionPanel — a shaped body', () => {
   it('prints the divider with the count and the sub-regions it spans, and the outside rows with no star or tag', () => {
     renderRegion({ region: MIXED, picks: PICKED_MIXED(3) });
 
-    expect(screen.getByTestId('wf-reg-panel-outside-head')).toHaveTextContent('OUTSIDE YOUR SUB-REGIONS');
+    expect(screen.getByTestId('wf-reg-panel-outside-head')).toHaveTextContent('Outside your sub-regions');
     expect(screen.getByTestId('wf-reg-panel-outside-count')).toHaveTextContent('3 places in 2 sub-regions');
     const rows = screen.getAllByTestId('wf-reg-panel-outside-row');
     expect(rows.map((r) => r.dataset.location)).toEqual(['Place 00', 'Place 01', 'Place 02']);

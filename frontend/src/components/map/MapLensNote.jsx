@@ -23,7 +23,7 @@ export default function MapLensNote({
 }) {
   if (!planDoor || (lensClauses.length === 0 && carryClauses.length === 0)) return null;
   return (
-    <div data-testid="map-lens-note" className="wf-map-lens-note font-mono">
+    <div data-testid="map-lens-note" className="wf-map-lens-note tabular-nums">
       <span>
         {carryClauses.length > 0
           ? `Carrying ${[...carryClauses, ...lensClauses].join(' · ')}`

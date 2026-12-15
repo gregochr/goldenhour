@@ -48,7 +48,7 @@ export default function WindowComingUpWarning({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <WarningChip warning={warning} href={served.metOfficeUrl} />
         {raisedFrom && (
-          <span data-testid="coming-up-warning-raised" className="font-mono text-meta text-plex-text-secondary">
+          <span data-testid="coming-up-warning-raised" className="tabular-nums text-meta text-plex-text-secondary">
             {`Raised from ${raisedFrom}`}
           </span>
         )}

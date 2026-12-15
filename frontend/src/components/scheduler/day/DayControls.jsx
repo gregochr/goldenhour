@@ -56,7 +56,7 @@ export function DayNav({ date, today, canPrev, canNext, onPrev, onNext, onToday 
           ? (
             <>
               <b className="font-semibold text-plex-text">{word}</b>
-              <span className="font-mono text-xs text-plex-text-muted">{dayDateLabel(date)}</span>
+              <span className="tabular-nums text-xs text-plex-text-muted">{dayDateLabel(date)}</span>
             </>
           )
           : <b className="font-semibold text-plex-text">{word}</b>}
@@ -197,7 +197,7 @@ const LEGEND_DOTS = [
  */
 export function DayLegend({ arrows, onToggleArrows }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-meta text-plex-text-secondary" data-testid="scheduler-day-legend">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 tabular-nums text-meta text-plex-text-secondary" data-testid="scheduler-day-legend">
       {LEGEND.filter((item) => item.drawn).map((item) => (
         <li key={item.key} className="flex items-center gap-1.5" data-testid={`scheduler-legend-${item.key}`}>
           <i className={`inline-block h-2.5 w-3.5 rounded-[2px] ${item.swatch}`} aria-hidden="true" />
@@ -216,7 +216,7 @@ export function DayLegend({ arrows, onToggleArrows }) {
           type="button"
           aria-pressed={arrows}
           onClick={onToggleArrows}
-          className={`cursor-pointer rounded-full border px-3 py-1 font-mono text-meta focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 ${
+          className={`cursor-pointer rounded-full border px-3 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 ${
             arrows
               ? 'border-skyeval-version/50 bg-skyeval-version/10 text-skyeval-version'
               : 'border-plex-border text-plex-text-secondary hover:text-plex-text'

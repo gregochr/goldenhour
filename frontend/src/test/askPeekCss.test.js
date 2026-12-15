@@ -107,9 +107,9 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
     expect(declared('.wf-map-peek-btn', 'flex')).toBe('1');
   });
 
-  it('keys are 8px mono at .08em; values 12px / 600; the Tide value 11px', () => {
+  it('keys are 10px, untracked; values 12px / 600; the Tide value 11px', () => {
     expect(declared('.wf-map-peek-k', 'font-size')).toBe('var(--fs-kicker)');
-    expect(declared('.wf-map-peek-k', 'letter-spacing')).toBe('.08em');
+    expect(declared('.wf-map-peek-k', 'letter-spacing')).toBeNull();
     expect(declared('.wf-map-peek-v', 'font-size')).toBe('var(--fs-row)');
     expect(declared('.wf-map-peek-v', 'font-weight')).toBe('600');
     expect(declared('.wf-map-peek-btn-tide .wf-map-peek-v', 'font-size')).toBe('var(--fs-meta)');

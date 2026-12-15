@@ -46,10 +46,10 @@ export function kindClass(row) {
   return row.eventType === 'AURORA' ? 'aurora' : 'night';
 }
 
-/** "SAT 12" — the dropdown's day heading, from the app's own weekday abbreviation. */
+/** "Sat 12" — the dropdown's day heading, from the app's own weekday abbreviation. */
 export function dayHeading(dateStr) {
   const dayNum = Number(dateStr.split('-')[2]);
-  return `${calDow(dateStr)} ${dayNum}`.toUpperCase();
+  return `${calDow(dateStr)} ${dayNum}`;
 }
 
 /** The row at {@code index}, or null when the index is outside the list. */

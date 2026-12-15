@@ -16,7 +16,7 @@ function Stat({ label, value, tone = '', testId }) {
   return (
     <div className="min-w-0">
       <p className="text-meta text-plex-text-secondary">{label}</p>
-      <p className={`font-mono text-read ${tone || 'text-plex-text'}`} data-testid={testId}>{value}</p>
+      <p className={`tabular-nums text-read ${tone || 'text-plex-text'}`} data-testid={testId}>{value}</p>
     </div>
   );
 }
@@ -88,7 +88,7 @@ export default function LocationTidesSection({ location }) {
             p95High={numOrNull(stats.p95HighMetres)}
             testId="location-tide-bar"
           />
-          <div className="mt-1 flex justify-between font-mono text-meta text-plex-text-secondary" data-testid="location-tide-bar-labels">
+          <div className="mt-1 flex justify-between tabular-nums text-meta text-plex-text-secondary" data-testid="location-tide-bar-labels">
             <span>{signedMetres(stats.minLowMetres)}</span>
             <span>0</span>
             <span>{signedMetres(stats.maxHighMetres)}</span>

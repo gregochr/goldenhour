@@ -46,9 +46,9 @@ function serviceLabel(service) {
 function Cost({ microDollars, rate }) {
   return (
     <>
-      <span className="font-mono text-row text-plex-text">{formatCostGbp(microDollars, rate)}</span>
+      <span className="tabular-nums text-row text-plex-text">{formatCostGbp(microDollars, rate)}</span>
       {microDollars > 0 && (
-        <span className="ml-1.5 font-mono text-meta text-plex-text-muted">{formatCostUsd(microDollars)}</span>
+        <span className="ml-1.5 tabular-nums text-meta text-plex-text-muted">{formatCostUsd(microDollars)}</span>
       )}
     </>
   );
@@ -166,8 +166,8 @@ export function CallsSection({ apiCalls, batchSummary, rate = null, loading, err
         <div className="mt-2.5 flex items-center justify-between border-t border-plex-border pt-2.5" data-testid="job-run-total-cost">
           <span className="text-ctl font-medium text-plex-text">Total cost</span>
           <span className="text-right">
-            <span className="font-mono text-base font-semibold text-plex-text">{formatCostGbp(total, rate)}</span>
-            <span className="block font-mono text-meta text-plex-text-muted">{formatCostUsd(total)}</span>
+            <span className="tabular-nums text-base font-semibold text-plex-text">{formatCostGbp(total, rate)}</span>
+            <span className="block tabular-nums text-meta text-plex-text-muted">{formatCostUsd(total)}</span>
           </span>
         </div>
       )}
@@ -206,10 +206,10 @@ export function EvaluationsSection({ rows }) {
         <tbody>
           {rows.map((row) => (
             <tr key={`${row.date}|${row.event}|${row.model}`} className="border-t border-plex-border/60">
-              <td className="py-1.5 pr-2 font-mono text-row text-plex-text">{row.date}</td>
+              <td className="py-1.5 pr-2 tabular-nums text-row text-plex-text">{row.date}</td>
               <td className="py-1.5 pr-2 text-plex-text">{row.event}</td>
               <td className="py-1.5 pr-2 text-plex-text">{modelLabel(row.model)}</td>
-              <td className="py-1.5 text-right font-mono text-row text-plex-text">{row.count}</td>
+              <td className="py-1.5 text-right tabular-nums text-row text-plex-text">{row.count}</td>
             </tr>
           ))}
         </tbody>
@@ -240,7 +240,7 @@ function Disclosure({ id, label, count, children }) {
         data-testid={`diagnostics-${id}-toggle`}
       >
         <span className="min-w-0 flex-1">{label}</span>
-        <span className="font-mono text-row text-plex-text-secondary">{count}</span>
+        <span className="tabular-nums text-row text-plex-text-secondary">{count}</span>
         <Chevron open={open} variant="tree" className="text-plex-text-muted" />
       </button>
       {open && <div className="pb-2.5">{children}</div>}
@@ -265,7 +265,7 @@ function FailedCalls({ calls }) {
           <div className="[overflow-wrap:anywhere]">{call.errorMessage}</div>
           {call.requestId && (
             <div
-              className="mt-0.5 font-mono text-plex-text-muted [overflow-wrap:anywhere]"
+              className="mt-0.5 tabular-nums text-plex-text-muted [overflow-wrap:anywhere]"
               data-testid="failed-call-request-id"
             >
               Request {call.requestId}
@@ -304,7 +304,7 @@ function CacheDiagnostics({ calls }) {
             data-testid="cache-diagnostics-row"
             className="flex items-center justify-between gap-2 rounded-sm border border-plex-border bg-plex-surface px-2 py-1 max-[639px]:flex-wrap"
           >
-            <span className="min-w-0 break-all font-mono text-xs text-plex-text">
+            <span className="min-w-0 break-all tabular-nums text-xs text-plex-text">
               {call.customId ?? `${call.targetDate ?? ''} ${call.targetType ?? ''}`.trim()}
             </span>
             <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs text-plex-text-muted" data-testid="cache-badge">{cacheBadge(call)}</span>
@@ -349,13 +349,13 @@ function FallbackParses({ calls }) {
                 data-testid="fallback-parse-toggle"
                 className="flex w-full items-center justify-between px-2 py-1 text-left max-[639px]:min-h-11"
               >
-                <span className="min-w-0 break-all font-mono text-xs text-plex-text">{call.customId}</span>
+                <span className="min-w-0 break-all tabular-nums text-xs text-plex-text">{call.customId}</span>
                 <Chevron open={isOpen} variant="tree" className="text-plex-text-muted" />
               </button>
               {isOpen && (
                 <pre
                   data-testid="fallback-parse-raw"
-                  className="overflow-x-auto whitespace-pre-wrap border-t border-plex-border px-2 py-1 font-mono text-xs text-plex-text-muted"
+                  className="overflow-x-auto whitespace-pre-wrap border-t border-plex-border px-2 py-1 tabular-nums text-xs text-plex-text-muted"
                 >
                   {call.responseBody}
                 </pre>

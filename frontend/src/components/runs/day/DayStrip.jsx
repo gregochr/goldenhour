@@ -104,7 +104,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
             x="10"
             y={20 + i * 15}
             fontSize="11"
-            className={i === 0 ? 'fill-plex-text font-semibold' : 'fill-plex-text-secondary font-mono'}
+            className={i === 0 ? 'fill-plex-text font-semibold' : 'fill-plex-text-secondary tabular-nums'}
           >
             {line.length > 34 ? `${line.slice(0, 33)}…` : line}
           </text>
@@ -117,7 +117,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
     <section className="rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3" data-testid="runs-strip">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-strip-title">{title}</h3>
-        <span className="font-mono text-meta text-plex-text-secondary" data-testid="runs-strip-meta">
+        <span className="tabular-nums text-meta text-plex-text-secondary" data-testid="runs-strip-meta">
           sunrise {day.sunrise} {'·'} sunset {day.sunset}
         </span>
       </div>
@@ -146,7 +146,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
                 className={i % 2 === 0 ? 'fill-white/2' : 'fill-transparent'}
               />
               <line x1={GUTTER} x2={GUTTER + PLOT_W} y1={TOP + (i + 1) * LANE_H} y2={TOP + (i + 1) * LANE_H} className="stroke-plex-border" strokeWidth="1" />
-              <text x="0" y={TOP + i * LANE_H + LANE_H / 2 + 3.5} fontSize="10" className="fill-plex-text-muted font-mono">
+              <text x="0" y={TOP + i * LANE_H + LANE_H / 2 + 3.5} fontSize="10" className="fill-plex-text-muted tabular-nums">
                 {lane.label}
               </text>
             </g>
@@ -171,7 +171,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
                 y={VIEW_H - 6}
                 fontSize="10"
                 textAnchor={tick.fraction === 1 ? 'end' : 'middle'}
-                className="fill-plex-text-muted font-mono"
+                className="fill-plex-text-muted tabular-nums"
               >
                 {tick.label}
               </text>
@@ -181,7 +181,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
           {sunrise != null && (
             <g>
               <line x1={x(sunrise)} x2={x(sunrise)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-plex-gold" />
-              <text x={x(sunrise)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-plex-gold font-mono">
+              <text x={x(sunrise)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-plex-gold tabular-nums">
                 Sunrise {day.sunrise}
               </text>
             </g>
@@ -189,7 +189,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
           {sunset != null && (
             <g>
               <line x1={x(sunset)} x2={x(sunset)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-plex-coral" />
-              <text x={x(sunset)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-plex-coral font-mono">
+              <text x={x(sunset)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-plex-coral tabular-nums">
                 Sunset {day.sunset}
               </text>
             </g>
@@ -197,7 +197,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
           {nowFraction != null && (
             <g data-testid="runs-strip-now">
               <line x1={x(nowFraction)} x2={x(nowFraction)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeWidth="1.5" className="stroke-tide" />
-              <text x={x(nowFraction) + 4} y={TOP + 10} fontSize="10" className="fill-tide font-mono">
+              <text x={x(nowFraction) + 4} y={TOP + 10} fontSize="10" className="fill-tide tabular-nums">
                 Now {formatClockUk(day.now)}
               </text>
             </g>

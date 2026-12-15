@@ -48,11 +48,11 @@ export function PeekWindowsButton({ buttonRef, section, onPress, content }) {
       aria-controls="wf-map-peek-body"
       onClick={(event) => pressAndFocus(event, onPress)}
     >
-      {/* Tapping the ACTIVE button collapses. The key is fixed ("OTHER WINDOWS", like Tide's): the name never
+      {/* Tapping the ACTIVE button collapses. The key is fixed ("Other windows", like Tide's): the name never
           carries a close word, `aria-expanded` carries the state and the chevron (docked at the bottom, so
           it points up when closed) is the visible cue (ui-controls-plan.md C3). */}
       <span className="wf-map-peek-k">
-        OTHER WINDOWS
+        Other windows
         <Chevron open={section === 'win'} docked="bottom" size={12} />
       </span>
       <span className="wf-map-peek-v">{content}</span>
@@ -98,7 +98,7 @@ export function PeekTideButton({
     >
       {/* Fixed key — unlike Other windows, Tide never swaps to CLOSE (design README "Peek
           row" table gives it one key throughout). */}
-      <span className="wf-map-peek-k">TIDE</span>
+      <span className="wf-map-peek-k">Tide</span>
       <span className="wf-map-peek-v">{content}</span>
     </button>
   );
@@ -134,7 +134,7 @@ export function PeekLayersButton({ buttonRef, section, onPress }) {
       aria-controls="wf-map-peek-body"
       onClick={(event) => pressAndFocus(event, onPress)}
     >
-      <span className="wf-map-peek-k">LAYERS</span>
+      <span className="wf-map-peek-k">Layers</span>
       <span className="wf-map-peek-v" aria-hidden="true">&#9776;</span>
     </button>
   );
@@ -168,7 +168,7 @@ PeekScopeLine.propTypes = {
 export function PeekEarlierHeader() {
   return (
     <div data-testid="wf-map-peek-earlier" className="wf-map-peek-earlier">
-      EARLIER
+      Earlier
       <span className="wf-map-peek-earlier-hint">rate how it went</span>
     </div>
   );

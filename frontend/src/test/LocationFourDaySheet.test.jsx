@@ -175,7 +175,7 @@ describe('LocationFourDaySheet', () => {
   it('opens on the best window and marks it, with the others closed', () => {
     setup();
     const best = row('2026-08-15:SUNRISE');
-    expect(within(best).getByTestId('location-sheet-best')).toHaveTextContent('best here');
+    expect(within(best).getByTestId('location-sheet-best')).toHaveTextContent('Best here');
     expect(within(best).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
     expect(within(best).getByTestId('location-sheet-why'))
       .toHaveTextContent('A clear eastern horizon under mid cloud.');
@@ -428,7 +428,7 @@ describe('LocationFourDaySheet', () => {
     });
     // A Tailwind class is how a dimming regression would most plausibly arrive, and jsdom applies
     // no Tailwind — so the class list is asserted too.
-    expect(badge.className).toBe('wf-loc-st font-mono');
+    expect(badge.className).toBe('wf-loc-st tabular-nums');
   });
 
   it('⚠️ takes each row\'s confidence from the LOCATION\'S region, not the window\'s', () => {

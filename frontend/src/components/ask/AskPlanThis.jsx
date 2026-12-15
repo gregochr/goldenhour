@@ -2,7 +2,7 @@ import { forwardRef, useId, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useWindowFirstBriefing } from '../../context/WindowFirstBriefingContext.jsx';
 import {
-  nightKindWord, NightScore, PickScore, PickTide, pickWhen,
+  dayKindWord, nightKindWord, NightScore, PickScore, PickTide, pickWhen,
 } from './AskPickFacts.jsx';
 import { pickCardShape, planActionsShape } from './askShapes.js';
 import { buildScoreIndex } from '../../utils/locationSheet.js';
@@ -88,7 +88,7 @@ const AskPlanThis = forwardRef(function AskPlanThis({ card, onBack, actions = nu
           </h3>
           <div className="wf-ask-l2" data-testid="ask-plan-sub">
             <span className="wf-ask-evb" data-target={card.targetType}>
-              {card.night ? nightKindWord(card) : card.targetType}
+              {card.night ? nightKindWord(card) : dayKindWord(card)}
             </span>
             <span data-testid="ask-plan-when">{pickWhen(card)}</span>
             {card.night

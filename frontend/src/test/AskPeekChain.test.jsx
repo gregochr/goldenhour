@@ -354,7 +354,7 @@ describe('the row, on the real chain', () => {
     expect(mode()).toBe('collapsed');
     expect(psh()).toBe('74px');
     const button = screen.getByTestId('wf-map-peek-btn-ask');
-    expect(button).toHaveTextContent('ASK');
+    expect(button).toHaveTextContent('Ask');
     expect(button).toHaveAccessibleName('Ask PhotoCast');
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button).toHaveAttribute('aria-controls', 'wf-map-peek-ask-body');

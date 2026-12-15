@@ -28,9 +28,9 @@ function rig(props) {
   };
 }
 
-const layersButton = () => screen.getByRole('button', { name: 'LAYERS' });
-const windowsButton = () => screen.getByRole('button', { name: /^OTHER WINDOWS/ });
-const tideButton = () => screen.getByRole('button', { name: /^TIDE/ });
+const layersButton = () => screen.getByRole('button', { name: 'Layers' });
+const windowsButton = () => screen.getByRole('button', { name: /^Other windows/ });
+const tideButton = () => screen.getByRole('button', { name: /^Tide/ });
 
 describe('MapPeekSheet focus rescue when the button row is removed', () => {
   it('hands focus to the fallback target when a row button held it', () => {
