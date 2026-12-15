@@ -208,11 +208,7 @@ public class DriveTimeRefreshJob {
      * @param manual whether this run was triggered manually rather than by the schedule
      */
     void run(boolean manual) {
-        List<AppUserEntity> users = userRepository.findAll().stream()
-                .filter(AppUserEntity::isEnabled)
-                .filter(u -> u.getRole() == UserRole.PRO_USER || u.getRole() == UserRole.ADMIN)
-                .filter(u -> u.getHomeLatitude() != null && u.getHomeLongitude() != null)
-                .toList();
+        List<AppUserEntity> users = eligibleUsers();
 
         if (users.isEmpty()) {
             LOG.info("Drive time refresh ({}): no enabled users with a home location — nothing "
@@ -233,97 +229,126 @@ public class DriveTimeRefreshJob {
             return;
         }
 
-        int refreshed = 0;
-        int superseded = 0;
-        int failed = 0;
-        int locationsWritten = 0;
-        // Lazily fetched at most once per run, only if a store actually succeeds — a run where
-        // nothing measures (or nothing stores) costs no extra query beyond what it already made.
-        List<LocationEntity> allLocationsForOmissionCheck = null;
-        // Deduplicated and order-preserving: a location unroutable from one home is typically
-        // unroutable from every home, so this collects ONE run-wide set rather than one WARN per
-        // user — see the ⚠️ below and needsRefresh's javadoc for why an omission is never retried
-        // on its own.
-        Set<String> omittedLocationNames = new LinkedHashSet<>();
-
+        RunTally tally = new RunTally();
         for (AppUserEntity user : due) {
-            try {
-                double originLat = user.getHomeLatitude();
-                double originLon = user.getHomeLongitude();
-                // Captured BEFORE the roster read inside measureForUser, and stored as this user's
-                // stamp — never an instant taken after routing. See the class javadoc: a location
-                // created while routing runs must be newer than the stamp, or rosterGrewSince can
-                // never see it.
-                Instant rosterReadAt = clock.instant();
-                List<UserDriveTimeEntity> driveTimes = driveDurationService
-                        .measureForUser(user.getId(), originLat, originLon)
-                        .orElse(List.of());
-                if (driveTimes.isEmpty()) {
-                    // Zero is not an exception — ORS unconfigured, rate-limited, an empty response,
-                    // OR a confirmed no-valid-duration answer are all treated identically here,
-                    // deliberately NOT split the way the manual path splits them (see this class's
-                    // own javadoc and UserDriveTimeWriter's outcome table): this job runs with
-                    // nobody watching, so a transient ORS wobble must not clear a user's drive times
-                    // overnight. Count it as a failure so the log distinguishes it from success, and
-                    // store nothing, so the UI keeps showing the last real refresh. Their
-                    // calculated-at stamp is untouched and stays null if it already was, so a
-                    // never-measured user whose measurement keeps failing is retried on every
-                    // scheduled run — acceptable, since nothing else would ever pick them up.
-                    failed++;
-                    LOG.warn("Drive time refresh measured no drive times for user {} — leaving the "
-                            + "stored ones and their calculated-at stamp in place", user.getId());
-                } else if (driveTimeWriter.storeIfHomeUnchanged(
-                        user.getId(), originLat, originLon, driveTimes, rosterReadAt)) {
-                    refreshed++;
-                    locationsWritten += driveTimes.size();
-                    if (!manual) {
-                        // Visibility for the unattended route only: a manual Run now already
-                        // hands its result to the admin who pressed it, so this omission-naming
-                        // query and the WARN it can produce below are scoped to the scheduled
-                        // fire, matching the manual/scheduled asymmetry this class's own javadoc
-                        // already documents elsewhere. Manual keeps its existing, narrower
-                        // locationRepository footprint (findMaxDriveTargetChangedAt alone, and only on the
-                        // scheduled route at that).
-                        if (allLocationsForOmissionCheck == null) {
-                            allLocationsForOmissionCheck = locationRepository.findAll();
-                        }
-                        if (driveTimes.size() < allLocationsForOmissionCheck.size()) {
-                            Set<Long> measuredLocationIds = driveTimes.stream()
-                                    .map(UserDriveTimeEntity::getLocationId)
-                                    .collect(Collectors.toSet());
-                            allLocationsForOmissionCheck.stream()
-                                    .filter(location -> !measuredLocationIds.contains(location.getId()))
-                                    .map(LocationEntity::getName)
-                                    .forEach(omittedLocationNames::add);
-                        }
-                    }
-                } else {
-                    superseded++;
-                    LOG.info("Drive time refresh for user {} discarded — the home moved while it "
-                            + "was measured, and the save that moved it discarded the old drive "
-                            + "times", user.getId());
-                }
-            } catch (Exception e) {
-                failed++;
-                LOG.warn("Drive time refresh failed for user {}: {}", user.getId(), e.getMessage());
-            }
+            refreshOneUser(user, manual, tally);
         }
 
-        if (!omittedLocationNames.isEmpty()) {
-            // One line for the whole run, not one per user — see the field's own comment above and
+        logRunSummary(manual, tally, skippedUnchanged, users.size(), due.size());
+    }
+
+    /** The enabled Pro and Admin users with a saved home — everyone this job could measure. */
+    private List<AppUserEntity> eligibleUsers() {
+        return userRepository.findAll().stream()
+                .filter(AppUserEntity::isEnabled)
+                .filter(u -> u.getRole() == UserRole.PRO_USER || u.getRole() == UserRole.ADMIN)
+                .filter(u -> u.getHomeLatitude() != null && u.getHomeLongitude() != null)
+                .toList();
+    }
+
+    /** Measures and stores one user's drive times, counting the outcome; an exception counts as a failure. */
+    private void refreshOneUser(AppUserEntity user, boolean manual, RunTally tally) {
+        try {
+            double originLat = user.getHomeLatitude();
+            double originLon = user.getHomeLongitude();
+            // Captured BEFORE the roster read inside measureForUser, and stored as this user's
+            // stamp — never an instant taken after routing. See the class javadoc: a location
+            // created while routing runs must be newer than the stamp, or rosterGrewSince can
+            // never see it.
+            Instant rosterReadAt = clock.instant();
+            List<UserDriveTimeEntity> driveTimes = driveDurationService
+                    .measureForUser(user.getId(), originLat, originLon)
+                    .orElse(List.of());
+            if (driveTimes.isEmpty()) {
+                // Zero is not an exception — ORS unconfigured, rate-limited, an empty response,
+                // OR a confirmed no-valid-duration answer are all treated identically here,
+                // deliberately NOT split the way the manual path splits them (see this class's
+                // own javadoc and UserDriveTimeWriter's outcome table): this job runs with
+                // nobody watching, so a transient ORS wobble must not clear a user's drive times
+                // overnight. Count it as a failure so the log distinguishes it from success, and
+                // store nothing, so the UI keeps showing the last real refresh. Their
+                // calculated-at stamp is untouched and stays null if it already was, so a
+                // never-measured user whose measurement keeps failing is retried on every
+                // scheduled run — acceptable, since nothing else would ever pick them up.
+                tally.failed++;
+                LOG.warn("Drive time refresh measured no drive times for user {} — leaving the "
+                        + "stored ones and their calculated-at stamp in place", user.getId());
+            } else if (driveTimeWriter.storeIfHomeUnchanged(
+                    user.getId(), originLat, originLon, driveTimes, rosterReadAt)) {
+                tally.refreshed++;
+                tally.locationsWritten += driveTimes.size();
+                if (!manual) {
+                    // Visibility for the unattended route only: a manual Run now already
+                    // hands its result to the admin who pressed it, so this omission-naming
+                    // query and the WARN it can produce below are scoped to the scheduled
+                    // fire, matching the manual/scheduled asymmetry this class's own javadoc
+                    // already documents elsewhere. Manual keeps its existing, narrower
+                    // locationRepository footprint (findMaxDriveTargetChangedAt alone, and only on the
+                    // scheduled route at that).
+                    collectOmittedLocations(driveTimes, tally);
+                }
+            } else {
+                tally.superseded++;
+                LOG.info("Drive time refresh for user {} discarded — the home moved while it "
+                        + "was measured, and the save that moved it discarded the old drive "
+                        + "times", user.getId());
+            }
+        } catch (Exception e) {
+            tally.failed++;
+            LOG.warn("Drive time refresh failed for user {}: {}", user.getId(), e.getMessage());
+        }
+    }
+
+    /** Adds the locations a successful measurement left out to the run-wide omitted set. */
+    private void collectOmittedLocations(List<UserDriveTimeEntity> driveTimes, RunTally tally) {
+        if (tally.allLocationsForOmissionCheck == null) {
+            tally.allLocationsForOmissionCheck = locationRepository.findAll();
+        }
+        if (driveTimes.size() < tally.allLocationsForOmissionCheck.size()) {
+            Set<Long> measuredLocationIds = driveTimes.stream()
+                    .map(UserDriveTimeEntity::getLocationId)
+                    .collect(Collectors.toSet());
+            tally.allLocationsForOmissionCheck.stream()
+                    .filter(location -> !measuredLocationIds.contains(location.getId()))
+                    .map(LocationEntity::getName)
+                    .forEach(tally.omittedLocationNames::add);
+        }
+    }
+
+    /** Logs the aggregated omission WARN and the completion line, then reports the outcome. */
+    private void logRunSummary(boolean manual, RunTally tally, int skippedUnchanged,
+            int considered, int dueCount) {
+        if (!tally.omittedLocationNames.isEmpty()) {
+            // One line for the whole run, not one per user — see the tally's own comment and
             // needsRefresh's javadoc for why this is visibility, not a retry trigger.
             LOG.warn("Drive time refresh ({}): {} location(s) had no valid duration from at least "
                     + "one home this run and were omitted from that user's stored rows — {}",
-                    routeName(manual), omittedLocationNames.size(), omittedLocationNames);
+                    routeName(manual), tally.omittedLocationNames.size(), tally.omittedLocationNames);
         }
 
         LOG.info("Drive time refresh ({}) complete — {} user(s) refreshed ({} location rows), "
                 + "{} superseded by a home move, {} failed, {} skipped as unchanged, {} considered",
-                routeName(manual), refreshed, locationsWritten, superseded, failed,
-                skippedUnchanged, users.size());
-        SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, due.size()),
-                refreshed + " refreshed · " + superseded + " superseded · " + failed + " failed · "
-                        + skippedUnchanged + " unchanged");
+                routeName(manual), tally.refreshed, tally.locationsWritten, tally.superseded,
+                tally.failed, skippedUnchanged, considered);
+        SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(tally.failed, dueCount),
+                tally.refreshed + " refreshed · " + tally.superseded + " superseded · " + tally.failed
+                        + " failed · " + skippedUnchanged + " unchanged");
+    }
+
+    /** Mutable per-run counters and the run-wide omitted-location set. */
+    private static final class RunTally {
+        private int refreshed;
+        private int superseded;
+        private int failed;
+        private int locationsWritten;
+        // Lazily fetched at most once per run, only if a store actually succeeds — a run where
+        // nothing measures (or nothing stores) costs no extra query beyond what it already made.
+        private List<LocationEntity> allLocationsForOmissionCheck;
+        // Deduplicated and order-preserving: a location unroutable from one home is typically
+        // unroutable from every home, so this collects ONE run-wide set rather than one WARN per
+        // user — see the ⚠️ below and needsRefresh's javadoc for why an omission is never retried
+        // on its own.
+        private final Set<String> omittedLocationNames = new LinkedHashSet<>();
     }
 
     private static String routeName(boolean manual) {
