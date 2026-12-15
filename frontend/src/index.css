@@ -10787,7 +10787,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 /* Secondary, not muted: muted measures 3.49:1 at this size on the card ground; secondary is 6.57:1. */
 .wf-cu-spark-delta { color: var(--color-plex-text-secondary); }
-/* The facts line: every served fact in served order, joined with " · ", in mono; a tide run's `+1.9 m vs avg` leads it.
+/* The facts line: every served fact in served order, joined with " · ", in mono; a tide run's `+1.9 m vs avg` leads it only when no sparkline draws.
    Secondary, not muted: muted measures 3.49:1 at this size on the card ground. */
 .wf-cu-facts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .wf-cu-facts-line {

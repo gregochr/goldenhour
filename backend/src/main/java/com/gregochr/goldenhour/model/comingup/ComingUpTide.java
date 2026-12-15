@@ -9,8 +9,8 @@ package com.gregochr.goldenhour.model.comingup;
  * fresher window of one (the mean daily highest-high minus lowest-low is larger than avgHigh minus
  * avgLow at a semidiurnal port), so a served average shrinks the delta; that is the price of the day
  * bars' dashed line and the card's {@code +x m vs avg} agreeing (tide-range-rank-plan.md §2). The
- * client prints {@code delta} as the {@code +1.9 m vs avg} that leads a tide run's facts line (there
- * is no sparkline since SB3).
+ * client draws the sparkline from {@code range}, {@code delta} and {@code phase}; its label carries the
+ * range and the delta, and {@code +1.9 m vs avg} leads the facts line only where no sparkline draws.
  *
  * <p>{@code phase} is always {@code HW}: the card's sunrise and sunset rows name the high water only
  * (tide-both-lights-plan.md), so the card can never draw a different water than the prose
