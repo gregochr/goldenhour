@@ -179,6 +179,37 @@ public class BatchCachePrimer {
     }
 
     private PrimeResult primeInternal(List<List<EvaluationTask.Forecast>> skyBuckets) {
+        Map<String, EvaluationTask.Forecast> representatives = collectRepresentatives(skyBuckets);
+        if (representatives.isEmpty()) {
+            return PrimeResult.nothing();
+        }
+
+        Instant start = Instant.now(clock);
+        Instant deadline = start.plusSeconds(properties.getWaitSeconds());
+        Map<String, Outcome> outcomes = new LinkedHashMap<>();
+        Map<String, String> pending = new LinkedHashMap<>();
+        Map<String, String> batchIds = new LinkedHashMap<>();
+        submitPrimers(representatives, deadline, outcomes, pending, batchIds);
+
+        int[] unreadable = new int[1];
+        boolean interrupted = waitForEnd(deadline, pending, outcomes, unreadable);
+        markUnendedPrimers(pending, outcomes, interrupted);
+        Set<String> warmed = interrupted ? new LinkedHashSet<>() : warmedPrefixes(outcomes);
+        Map<String, String> primerResults = interrupted ? Map.of()
+                : readPrimerMessages(deadline, warmed, batchIds);
+        LOG.info("[BATCH PRIMER] Primed {} cache prefix(es) in {} ms, {} warmed, {} unreadable status "
+                + "read(s): {}; cache results: {}", representatives.size(),
+                Duration.between(start, Instant.now(clock)).toMillis(), warmed.size(), unreadable[0],
+                outcomes, primerResults.isEmpty() ? "none read" : primerResults);
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        return new PrimeResult(Set.copyOf(warmed), outcomes, unreadable[0]);
+    }
+
+    /** The first SKY task of each distinct cache prefix, in encounter order; null buckets skipped. */
+    Map<String, EvaluationTask.Forecast> collectRepresentatives(
+            List<List<EvaluationTask.Forecast>> skyBuckets) {
         Map<String, EvaluationTask.Forecast> representatives = new LinkedHashMap<>();
         for (List<EvaluationTask.Forecast> bucket : skyBuckets) {
             if (bucket == null) {
@@ -191,16 +222,16 @@ public class BatchCachePrimer {
                 }
             }
         }
-        if (representatives.isEmpty()) {
-            return PrimeResult.nothing();
-        }
+        return representatives;
+    }
 
-        Instant start = Instant.now(clock);
-        Instant deadline = start.plusSeconds(properties.getWaitSeconds());
-        Map<String, Outcome> outcomes = new LinkedHashMap<>();
-        Map<String, String> pending = new LinkedHashMap<>();
-        Map<String, String> batchIds = new LinkedHashMap<>();
-        int ordinal = 0;
+    /**
+     * Submits one primer per prefix. A prefix reached after the cap is recorded TIMED_OUT, one whose
+     * submit throws FAILED; the rest are added to {@code pending} and {@code batchIds}.
+     */
+    private void submitPrimers(Map<String, EvaluationTask.Forecast> representatives, Instant deadline,
+            Map<String, Outcome> outcomes, Map<String, String> pending, Map<String, String> batchIds) {
+        int[] ordinal = new int[1];
         for (Map.Entry<String, EvaluationTask.Forecast> entry : representatives.entrySet()) {
             String prefix = entry.getKey();
             Duration callTimeout = callTimeout(deadline);
@@ -211,13 +242,7 @@ public class BatchCachePrimer {
                 continue;
             }
             try {
-                EvaluationTask.Forecast task = entry.getValue();
-                BatchCreateParams params = BatchCreateParams.builder()
-                        .addRequest(requestFactory.buildCachePrimerRequest(
-                                CustomIdFactory.forCachePrimer(ordinal++), task.model(), task.data(),
-                                task.model().getMaxTokens()))
-                        .build();
-                String batchId = batchClient.createPrimerBatch(params, callTimeout).id();
+                String batchId = submitPrimer(entry.getValue(), ordinal, callTimeout);
                 pending.put(prefix, batchId);
                 batchIds.put(prefix, batchId);
             } catch (RuntimeException e) {
@@ -226,32 +251,37 @@ public class BatchCachePrimer {
                 outcomes.put(prefix, Outcome.FAILED);
             }
         }
+    }
 
-        int[] unreadable = new int[1];
-        boolean interrupted = waitForEnd(deadline, pending, outcomes, unreadable);
+    /** Builds and creates one primer batch, consuming one ordinal, and returns its batch id. */
+    private String submitPrimer(EvaluationTask.Forecast task, int[] ordinal, Duration callTimeout) {
+        BatchCreateParams params = BatchCreateParams.builder()
+                .addRequest(requestFactory.buildCachePrimerRequest(
+                        CustomIdFactory.forCachePrimer(ordinal[0]++), task.model(), task.data(),
+                        task.model().getMaxTokens()))
+                .build();
+        return batchClient.createPrimerBatch(params, callTimeout).id();
+    }
+
+    /** Records every still-pending primer as INTERRUPTED or TIMED_OUT and logs it. */
+    private void markUnendedPrimers(Map<String, String> pending, Map<String, Outcome> outcomes,
+            boolean interrupted) {
         for (String prefix : pending.keySet()) {
             outcomes.put(prefix, interrupted ? Outcome.INTERRUPTED : Outcome.TIMED_OUT);
             LOG.warn("[BATCH PRIMER] Primer for cache prefix {} had not ended ({}) - continuing "
                     + "without it", prefix, interrupted ? "interrupted" : "cap reached");
         }
+    }
+
+    /** The prefixes whose outcome is ENDED, in outcome order. */
+    static Set<String> warmedPrefixes(Map<String, Outcome> outcomes) {
         Set<String> warmed = new LinkedHashSet<>();
-        if (!interrupted) {
-            outcomes.forEach((prefix, outcome) -> {
-                if (outcome == Outcome.ENDED) {
-                    warmed.add(prefix);
-                }
-            });
-        }
-        Map<String, String> primerResults = interrupted ? Map.of()
-                : readPrimerMessages(deadline, warmed, batchIds);
-        LOG.info("[BATCH PRIMER] Primed {} cache prefix(es) in {} ms, {} warmed, {} unreadable status "
-                + "read(s): {}; cache results: {}", representatives.size(),
-                Duration.between(start, Instant.now(clock)).toMillis(), warmed.size(), unreadable[0],
-                outcomes, primerResults.isEmpty() ? "none read" : primerResults);
-        if (interrupted) {
-            Thread.currentThread().interrupt();
-        }
-        return new PrimeResult(Set.copyOf(warmed), outcomes, unreadable[0]);
+        outcomes.forEach((prefix, outcome) -> {
+            if (outcome == Outcome.ENDED) {
+                warmed.add(prefix);
+            }
+        });
+        return warmed;
     }
 
     /**
