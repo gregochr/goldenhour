@@ -320,10 +320,7 @@
     "ParameterNumber": 1
   },
   "com/gregochr/goldenhour/service/ask/AskSnapshot.java": {
-    "CyclomaticComplexity": 1,
-    "FileLength": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 2
+    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
     "ClassFanOutComplexity": 1,
