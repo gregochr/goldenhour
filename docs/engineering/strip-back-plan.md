@@ -212,3 +212,19 @@ rows, the compact facts line, the short captions).
 - **Guards**: the controls allowlist regains the range-pill entries it lost in SB3 (screen-spec C8 amended).
 - **Docs**: screen-spec, `hot-topics-tides-eclipse.md` and `api-endpoints.md` say the bars are back. The public guide's
   `further-ahead-tide.webp` and its alt text are left for a follow-up retake.
+
+## SB5, the tide threshold line returns (owner, 2026-12-15)
+
+The owner asked for the threshold line back after SB4. A tide run's opened panel again shows the server's comparison
+with the other tide runs in Further ahead, e.g. `The other 4 runs in this window ranged 3.6–4.3 m.`, as before SB3
+(`b29f24bab^`). Only `threshold` returns; `aside` (the eclipse exposure note) stays in the guide.
+
+- **Backend**: `ComingUpEntry.threshold` (nullable) returns to `/api/almanac`. `ComingUpAssembler`'s superlative pass
+  sets it again (`markTideSuperlativesAndThresholds`, `thresholdLine`), over the eligible runs only and before the
+  merge, exactly as pre-SB3; it is copied onto a merged entry whichever topic hosts, as before. Ask reads it no more
+  than it did before (none).
+- **Frontend**: the opened panel renders it as a muted mono line after the coincidence lines and before the day strip
+  (pre-SB3 it followed the facts and the aside; the facts line and coincidences now come first). Its size uses the
+  facts line's on-scale token, not the old 10 px (screen-spec §3 C8).
+- **Docs**: screen-spec's Further ahead panel list, `plan-tab.md`, `api-endpoints.md` and `architecture-decisions.md`
+  (where SB3 struck `threshold`) say it is back.

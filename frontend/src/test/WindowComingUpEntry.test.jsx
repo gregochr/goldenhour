@@ -146,11 +146,11 @@ describe('WindowComingUpEntry — structure', () => {
     expect(onToggleOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('draws none of the retired parts: rail box, toggles, card, glyph, aside, threshold, join note', () => {
+  it('draws none of the retired parts: rail box, toggles, card, glyph, aside, join note', () => {
     renderEntry({ facts: FACTS, tide: { range: 5.2, delta: 1.9, phase: 'HW' } });
     [
       'coming-up-rail', 'coming-up-toggle', 'coming-up-toggle-all', 'coming-up-card', 'coming-up-glyph',
-      'coming-up-aside', 'coming-up-threshold', 'coming-up-join-note',
+      'coming-up-aside', 'coming-up-join-note',
     ].forEach((id) => expect(screen.queryByTestId(id)).toBeNull());
   });
 
@@ -408,6 +408,27 @@ describe('WindowComingUpEntry — the opened panel: facts', () => {
   it('draws a supermoon with no absorbed run and no coincidence without the guide link', () => {
     renderEntry({ type: 'supermoon', family: 'sun-moon', facts: FACTS, coincidence: null });
     expect(screen.queryByTestId('guide-link')).toBeNull();
+  });
+});
+
+describe('WindowComingUpEntry — the opened panel: threshold line', () => {
+  it('renders the served threshold line after the coincidence lines and before the day strip', () => {
+    renderEntry({
+      threshold: 'The other 4 runs in this window ranged 3.6–4.3 m.',
+      coincidence: [{ family: 'coastal', type: 'king-tide', name: 'King tide run', factsLabel: 'x' }],
+    });
+    const line = screen.getByTestId('coming-up-threshold');
+    expect(line).toHaveTextContent('The other 4 runs in this window ranged 3.6–4.3 m.');
+    expect(line).toHaveClass('wf-cu-threshold');
+    const coin = screen.getByTestId('coming-up-coincidence');
+    expect(coin.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const door = screen.getByTestId('coming-up-action');
+    expect(line.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders no threshold line when the server sent none', () => {
+    renderEntry({ threshold: null });
+    expect(screen.queryByTestId('coming-up-threshold')).toBeNull();
   });
 });
 

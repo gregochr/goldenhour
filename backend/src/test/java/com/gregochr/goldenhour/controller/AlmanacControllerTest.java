@@ -116,7 +116,8 @@ class AlmanacControllerTest extends AbstractControllerTest {
         ComingUpEntry merged = new ComingUpEntry(base.startDate(), base.endDate(), base.kind(),
                 base.type(), "Spring tide run, on a supermoon", base.detail(), base.meta(),
                 base.regions(), base.enteredWindow(), base.id(), "coastal", null, null,
-                null, List.of(), null, base.action(), 8.0, false, null,
+                null, List.of(), "The other 4 runs in this window ranged 3.6–4.3 m.", null,
+                base.action(), 8.0, false, null,
                 List.of(new ComingUpCoincidenceLine("coastal", "Spring tide run", "Sun 16 – Tue 18 Aug",
                                 "spring-tide"),
                         new ComingUpCoincidenceLine("sun-moon", "Supermoon", "Mon 17 Aug", "supermoon"),
@@ -148,7 +149,9 @@ class AlmanacControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.entries[0].dayRanges[2].shoulder").value(true))
                 .andExpect(jsonPath("$.entries[0].dayRanges[0].rangePercentile").doesNotExist())
                 .andExpect(jsonPath("$.entries[0].rangeAverageMetres").value(3.4))
-                .andExpect(jsonPath("$.entries[0].threshold").doesNotExist())
+                .andExpect(jsonPath("$.entries[0].threshold")
+                        .value("The other 4 runs in this window ranged 3.6–4.3 m."))
+                .andExpect(jsonPath("$.entries[1].threshold").doesNotExist())
                 .andExpect(jsonPath("$.entries[0].aside").doesNotExist())
                 .andExpect(jsonPath("$.entries[1].rangeAverageMetres").doesNotExist())
                 .andExpect(jsonPath("$.entries[1].dayMarks").doesNotExist())
