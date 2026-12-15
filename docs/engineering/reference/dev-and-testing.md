@@ -134,6 +134,19 @@ runs it through the production `nginx.conf` in an `nginx:alpine` container; a lo
 state (the admin's postcode prompt dismissal, and the Coming up "seen" mark for all three accounts). The older `src/test/e2e/forecast.spec.js` (run by
 `playwright.config.js`, which ignores `smoke/`) is manual.
 
+**The clock is pinned (one instant for the backend and every browser).** The fixture is dated from the backend's UK
+"today" at boot, so a run that crossed UK midnight left it and the browser on different days (PR #2164's red run: seeded
+at 23:58 UTC, the warning and Glance specs failed from 00:00). `frontend/src/test/e2e/smoke/pinned-clock.js` fixes one
+instant per run, **12:00 UTC on the UK date the run began** (12:00 or 13:00 UK: far from UK midnight and from the 01:00 UTC
+DST change), and every clock ticks on from it in real time. `playwright.smoke.config.js` sets `E2E_FIXED_INSTANT` and
+`E2E_PIN_REAL_START_MS` in the main process (workers inherit them; an explicit `E2E_FIXED_INSTANT` wins, but keep it on the real UK date: a week-shifted pin fails the
+calendar-dependent Coming up watch spec). The backend reads them through `E2ePinnedClock` (`backend/src/local`, `@Profile("local & !prod")`, a
+`@Primary` `RewindAwareClock` over an offset system clock, only when `scripts/e2e-smoke-backend.sh` passes
+`photocast.e2e.pinned-clock.*`; `AppConfig.clock()` and production are untouched). The browser reads it through
+`page.clock.install` in the `context` fixture of `fixture.js` (timers stay real), and Node-side specs through
+`pinnedNow()` / `pinnedUkToday()`. A spec must never read `new Date()` for "today"; use those. Raw `Instant.now()` calls
+in the backend (JWT issue and expiry) still read the real clock, which is harmless.
+
 **Rating steps use `stepIntoPastDay`, never `stepIntoPast`.** The window's "Past" pill flips 30 min after the earliest place's event but each place opens "How was it?" 30 min after its own, and the seeded places' real sunrise and sunset times spread over about 14 minutes; in that gap `stepIntoPast` lands on a window where the middle chip has no rating block. `stepIntoPastDay` steps to an earlier UK day, where every chip is ratable at any time of day.
 
 **The `deploy-smoke` project (Phase 4)** is the last of the four projects (`smoke`, `roles-write`, `logout`, `deploy-smoke`; it depends on all three). Its one spec, `deploy-smoke.spec.js`, runs `scripts/post-deploy-smoke.sh` (the production post-deploy probe) against the seeded stack as `pro`, and against a tiny Node stub site (`deploy-smoke-stub.js`, a free port) that breaks one thing at a time, asserting the exit codes (0 pass, 1 release broken, 3 inconclusive, 4 misconfigured). It spawns the script **asynchronously** (a blocking spawn would stop the stub answering). It logs in as `pro` and logs out, which is account-wide, hence last. The shell-script tests (`scripts/test/*.test.sh`, CI job `Shell — script tests`) are described in `platform.md`, "Automatic rollback".

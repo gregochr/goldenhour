@@ -60,6 +60,13 @@ unset MAIL_PASSWORD WORLDTIDES_API_KEY TURNSTILE_SECRET_KEY || true
 # ProxySelector, which reads these properties), fails at once with a refused connection. Only loopback is
 # exempt. The external health probes therefore read DOWN and the status stream reports DEGRADED; no spec
 # asserts on that banner. CI also greps backend.log for the build-path log lines (see the e2e job).
+# The pinned clock (src/test/e2e/smoke/pinned-clock.js): the config hands both values over, so the backend's clock
+# and the browsers' start from one midday instant. Absent (a script run by hand), the backend keeps the system clock.
+PIN_ARGS=()
+if [ -n "${E2E_FIXED_INSTANT:-}" ] && [ -n "${E2E_PIN_REAL_START_MS:-}" ]; then
+  PIN_ARGS=(--photocast.e2e.pinned-clock.fixed-instant="$E2E_FIXED_INSTANT"
+            --photocast.e2e.pinned-clock.real-start-epoch-ms="$E2E_PIN_REAL_START_MS")
+fi
 DEAD_PROXY_HOST="127.0.0.1"
 DEAD_PROXY_PORT="${E2E_DEAD_PROXY_PORT:-9}"
 exec java \
@@ -75,4 +82,5 @@ exec java \
   --photocast.warnings.poll-stale-minutes=1440 \
   --management.endpoint.health.group.container.include=db,ping,e2eFixture \
   --management.endpoint.health.cache.time-to-live=0s \
+  ${PIN_ARGS[@]+"${PIN_ARGS[@]}"} \
   >"$LOG_DIR/backend.log" 2>&1
