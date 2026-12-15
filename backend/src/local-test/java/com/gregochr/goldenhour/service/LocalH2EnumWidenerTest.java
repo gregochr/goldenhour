@@ -130,6 +130,13 @@ class LocalH2EnumWidenerTest {
     }
 
     @Test
+    @DisplayName("outcome_rating.seen is a widening target, so a local file accepts the CLEAR tag")
+    void outcomeRatingSeenIsATarget() {
+        assertThat(LocalH2EnumWidener.TARGETS).contains(
+                new Target("outcome_rating", "seen", com.gregochr.goldenhour.entity.SeenTag.class));
+    }
+
+    @Test
     @DisplayName("the Sky Eval run model column is a widening target; the exclusion table is a plain string")
     void skyEvalModelColumnsAreTargets() {
         assertThat(LocalH2EnumWidener.TARGETS).contains(
