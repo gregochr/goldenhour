@@ -10,8 +10,9 @@ Give PhotoCast a new visual identity, **Fell**, without changing how the app wor
 screen's structure, flow, feature and the heat-map cards. Replace the colour, type and finish,
 add a light theme, and make four small layout fixes. The design is in
 `docs/design/fell-restyle/` (copy the bundle there first, in the first PR): `README.md` holds the
-full token table and the agreed decisions, `Fell Screens.html` is the reference prototype (six
-screens, dark and light), and `screenshots/` are the targets.
+full token table, **`DECISIONS.md` records D1–D13 and overrides anything below that disagrees**,
+`Fell Screens.html` is the reference prototype (six screens, dark and light), `Fell States.html`
+draws the edge states, and `screenshots/` are the targets.
 
 Chris is the only user. **No feature flags, no "old theme" fallback, no compatibility shims.**
 When something is replaced, delete the old version: its code, CSS, tokens, fonts, tests that pin
@@ -85,25 +86,21 @@ as unfinished.
 `frontend/src/utils/scoreRamp.js` paints the field, thumbnails, markers and legend; the
 temperature ramp (`STOPS_TEMP`) is the default.
 
-1. Retune `STOPS_TEMP` to Fell: slate for 1–2★, a **dusty, non-warm 3★** (`#7F7C6C` region),
-   amber at 4★ (`#EC9A3E`), coral at 5★ (`#FF6A5C`). Warmth must mean "go": nothing at or below
-   3★ reads as amber. Keep the file's existing constraints and their tests (the 2.2 stop dark
-   enough for marker labels at 4.5:1, a monotonic hot leg, the uneven spacing) and update the
-   numbers and comments that describe the old blue-gold-red ramp.
-2. Add a light-theme stop list (README light column) and select it with the theme, in the same
+1. Retune `STOPS_TEMP` to the eight dark stops in `DECISIONS.md` (D3). 5★ is the brightest stop,
+   so the bloom stays in dark. Keep the uneven spacing; replace the old luminance tests with the
+   D3 ones and rewrite the comments that describe the old blue-gold-red ramp.
+2. Add the eight light stops from D3 (bloom off in light, D6) and select it with the theme, in the same
    module, so field, markers and legend can never disagree. Canvas painters repaint when the
    theme changes.
-3. The verdict ramp (`STOPS_VERDICT`, a user setting): don't restyle it in this phase. In the
-   F3 plan, ask Chris whether the setting still earns its place. If he says remove it, delete
-   the mode switch, its setting, `STOPS_VERDICT` and their tests in the same PR.
+3. Delete the verdict ramp (D4): `STOPS_VERDICT`, the mode switch, its setting and their tests.
 4. Map legend: one bar, "Poor" to "Worth it", painted from the active ramp.
 
 ## Phase F4 — Light theme
 
 1. Light tokens (README light column) under `:root[data-theme="light"]`, and under
    `@media (prefers-color-scheme: light)` for `:root:not([data-theme="dark"])`.
-2. A Settings control, "Appearance": Follow system (default), Dark, Light. Stored per user like
-   the other display settings, applied before first paint (no flash), and reflected in
+2. A Settings control, "Appearance": Follow system (default), Dark, Light. Stored per device (D5, no
+   database change), applied before first paint (no flash), and reflected in
    `<meta name="theme-color">`.
 3. Map basemap: use the same provider's light variant in light mode; attribution unchanged.
 4. Sky symbols, heat thumbnails, charts and the Runs/CI views must all pass AA in both themes.
@@ -116,45 +113,45 @@ temperature ramp (`STOPS_TEMP`) is the default.
    black text) followed by plain text in ink ("Warning of rain"), with the attribution caption
    below as today. Same height or less; the phone's first day must still start at or above
    220 px (it is 208 px in the prototype).
-2. **Phone map top.** Keep: title ("Wednesday sunrise"), the verdict line ("Worth it",
+2. **Phone map top.** Keep: title ("Tomorrow sunrise  Wed 16"), the verdict line ("Worth it",
    "Best: Coniston Old Man 5★"), find, close, the ‹ event › stepper, the warning row. Move blue
-   hour, golden hour and the From Home selector into the stepper's existing pull-down. Move the
-   Met Office attribution from its own line under the warning row into the map's credit corner,
-   above "Tiles © Esri". The map gains about 70 px. Dock unchanged: Other windows, Tide, Ask,
+   hour, golden hour and the From Home selector into the stepper's existing pull-down. The Met Office attribution
+   stays under the warning row (D10). The map gains about 50 px. Dock unchanged: Other windows, Tide, Ask,
    Layers.
 3. **Map place panel (browser, and the phone sheet's equivalent).** The panel ends in one primary
-   button: **"Leave by HH:MM"**, with a sub-line "1 h 48 drive, there for blue hour at 07:43",
-   which opens directions to the place. Leave-by = the start of what the place is rated for
-   (blue hour if that's the window, otherwise golden hour/sunrise) minus the drive time, rounded
-   down to 5 minutes; when no drive time is known, the button says "Directions". "Show in This
-   week" stays as a quiet secondary. Delete "Zoom to it". The map has one toolbar (Regions,
-   List, Filters) and one legend; anything else that floats over the map today moves into the
-   panel or the stepper's pull-down. Don't delete a feature in the process; if one has no
-   obvious home, list it in the PR and ask Chris.
+   button: **"Leave by HH:MM"**, with a sub-line in the existing wording ("1 h 48 drive, arrive 08:01, 20 min before
+   sunrise"), which opens directions. Keep today's rule in `leaveBy.js` (D8); when no drive time
+   is known, the button says "Directions". "Show in This
+   week" stays as a quiet secondary. "Zoom to it" appears only on past windows, as the only action (D11). One toolbar (Regions,
+   List, Tide, Filters) and one legend with a popover; every floating item goes where D7 says.
+   The 4-day topic strip is cut only if Chris OKs it.
 4. **Further ahead over 90 days.**
    - Phone: a month bar under the intro ("Dec 3", "Jan 4", "Feb 3", "Mar 2": month and count),
      pinned while the list scrolls; tapping a month scrolls to it. Rows expand in place as
      today.
    - Browser (≥ 1024 px): a list on the left (≈ 560 px) with the same month bar and compact
      single-line rows (icon, title, date, figure), and the selected date's full detail in a
-     panel on the right. The first row worth acting on is selected on arrival. No multi-column
+     panel on the right. The first watched row (else the first row) is selected on arrival (D12). No multi-column
      month grid.
-   - Each kind of date gets its own icon and channel colour (sun, meteors, moon for dark-sky
-     windows, tide) in a 32 px tinted tile. Delete the coloured left-edge rule.
-   - Facts in an open row are a short labelled list (When, Range, Sunrise, Sunset), not a
-     dotted run. "Watch this date" stays.
+   - All seven families (coastal, aurora, air, night-sky, sun-moon, dust, eclipse) get their own
+     icon and channel colour in a 32 px tinted tile. Delete the coloured left-edge rule.
+   - Facts in an open row are the served rows, one per line, not a dotted run (D12).
+     "Watch this date" stays. The phone month bar is 46 px and pins under the 69 px top bar.
 
 5. **Today's light stays in the header.** Chris uses the header strip (today's blue and golden
    times) as his quick "when is sunrise and sunset". Keep it, restyled:
-   - Browser: after the wordmark, "Today", then a sunrise icon with "Blue 07:38  Golden 08:22"
-     and a sunset icon with "Golden 15:39  Blue 16:24". Times in ink, tabular; the words
-     "Blue" and "Golden" in their own colours (dark `#8DB4FF` / `#F2A94B`, light `#2A5BB8` /
-     `#9A5208`). No uppercase, no middots.
-   - Phone: two stacked lines between the wordmark and Find, sunrise icon + morning golden time
-     over sunset icon + evening golden time (13 px, 700). It must not add height: the first day
-     still starts at or above 220 px. The full four times are one tap away (the existing
-     behaviour of that strip, if it has one; otherwise it opens today in the map).
+   - Browser: after the wordmark, "Today", then "Sunrise 08:22 blue from 07:38" and "Sunset
+     15:39 blue until 16:24" with sun icons (D9). Away: "Today at Keswick". No postcode: "Set a
+     postcode to see sunrise and sunset".
+   - Phone: sunrise over sunset, stacked between the wordmark and Find (13 px, 700), no added
+     height. Tapping opens the "Today at Home" popover with all four times (Fell States §B).
+     Away adds "At Keswick" above the times; no postcode shows "Set a postcode".
    - Same data source as the strip today; delete the old strip's markup and CSS.
+
+6. **Day names.** One formatter everywhere (DECISIONS.md, Fell States §A).
+7. **Phone lens.** Drive and Rating become two menu buttons; Your places fades at its right edge
+   (D13). Desktop keeps the segmented controls.
+8. **The edge states** in Fell States §C–L: build each to its drawing.
 
 ## Phase F6 — Guide, landing page, docs
 

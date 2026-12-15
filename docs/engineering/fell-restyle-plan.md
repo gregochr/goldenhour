@@ -136,7 +136,40 @@ by the owner):
   Rating fit one row at 390 px. That button changes §3 C5 (one of N is a segmented control) for
   this control: F5 amends C5 and `controlsStandard` with it.
 
+Decided 2026-12-15, second round (Claude Design's `docs/design/fell-restyle/DECISIONS.md`,
+which overrides the handoff's older prompt and README; drawings in `Fell States.html` §A to §L and
+`screenshots/s-*.png`):
+
+- **D3:** the heat stop table in `DECISIONS.md` (8 stops per theme). Planner-verified: dark
+  luminance rises 0.040 to 0.650, light falls 0.810 to 0.109, every stop takes black or white text
+  at 4.5:1 or better (tightest dark 3★ 4.83, light 4.3★ 4.85), nothing at or below 3★ is warm.
+  5★ is the brightest stop in dark, so the bloom stays there.
+- **D4:** delete the verdict colour scale (`STOPS_VERDICT`, the mode switch, its setting, tests).
+- **D6:** bloom off in light mode.
+- **D7:** the floating-items table in `DECISIONS.md`: one toolbar (Regions, List, Tide, Filters),
+  the legend bar and one popover, the stepper pull-down ("Also this window"), the place panel,
+  the header. The 4-day topic strip's cut is the one item awaiting the owner.
+- **D9:** Sunrise and Sunset labels, "blue from / blue until" on desktop; home, away and
+  no-postcode states; the phone popover in §B.
+- **D10:** the Met Office credit stays under the warning row, in the map panel too.
+- **D11:** "Zoom to it" on past windows only.
+- **D12:** served fact rows kept; seven family icons; first watched row opens, else the first;
+  phone month bar 46 px under the 69 px bar (a §4 row).
+- **Day names:** one formatter everywhere (`DECISIONS.md` "Day names"; §A).
+- **Phone lens:** Drive and Rating become two menu buttons on phones only; desktop keeps the
+  segmented controls (amends C5 for the phone).
+
+Planner notes for the build briefs:
+- The legend popover draws the drive-time rings as a switch; §3 C5 says on/off is a chip with
+  `aria-pressed`. F5 uses the chip, or amends C5 with the owner.
+- The light ramp fades poor ratings into the pale basemap; F4's real-browser screenshot over Esri
+  Light Gray checks 1★ markers stay findable.
+
 Still open:
+
+- **The 4-day topic strip.** This week shows the same days, but the strip alone turns a topic's
+  map highlight on and off, carries the big-seas high-water ticks, and is the phone's only route
+  to other topics when the big-seas line hides the chips.
 
 | | Decision | Blocks |
 |---|---|---|

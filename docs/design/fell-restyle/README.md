@@ -17,6 +17,8 @@ morning glows coral and amber; a 2★ one fades into the slate. Warmth means "go
 | File | What it is |
 |---|---|
 | `Fell Screens.html` | Clickable reference prototype: six screens, each in dark and light |
+| `Fell States.html` | Edge states and the D3–D13 rules (sections A–L) |
+| `DECISIONS.md` | D1–D13, the heat ramp table and where everything over the map goes |
 | `screenshots/f1-phone-this-week.png` | Phone, This week (first day at 208 px) |
 | `screenshots/f2-browser-this-week.png` | Browser 1440 × 900, This week (no scrolling) |
 | `screenshots/f3-browser-map.png` | Browser map with a place open (one toolbar, one legend, one go button) |
@@ -47,9 +49,7 @@ All text pairs below are measured WCAG AA (4.5:1) on bg, surface and chip; icon-
 | meteors / night sky | `#B8A4F0` | `#5B47B0` |
 | sun dates | `#F2A94B` | `#A85D00` |
 | map sea / land / coast | `#0B1016` / `#1C2631` / `#3A4A5C` | `#DBE4EE` / `#B9C5D2` / `#8A9BB0` |
-| heat 0 – 2★ (slate) | `#2C3A4A` `#33465C` `#4D6787` | `#9FB0C3` `#5F7896` `#6D86A4` |
-| heat 3★ (dusty, deliberately not warm) | `#7F7C6C` | `#A49C84` |
-| heat 4★ (amber) / 5★ (coral) | `#EC9A3E` / `#FF6A5C` | `#EA8A2C` / `#EF4F3C` |
+| heat ramp | eight stops, see `DECISIONS.md` D3 | eight stops, see D3 |
 | Met Office yellow / amber chips | `#FFE923` / `#FF9900`, black text | same (official, never restyled) |
 
 Radii: controls 12, cards 16, panels 18. Card shadow: none in dark; `0 1px 2px rgba(19,32,48,.06), 0 6px 18px rgba(19,32,48,.08)` in light.
@@ -64,7 +64,7 @@ no serif. IBM Plex Sans, IBM Plex Mono and Newsreader are removed.
 
 1. **3★ is muted.** Amber and coral are reserved for 4★ and 5★; 3★ is a dusty khaki-grey.
 2. **Phone map top trimmed.** Blue/golden hour and From Home move into the stepper's pull-down; the
-   Met Office credit sits with the map credits. The map gains about 70 px.
+   Met Office credit stays under the warning row (D10). The map gains about 50 px.
 3. **Warnings are a chip, not a bar.** The official yellow/amber is kept, but only as a small chip
    ("Yellow") followed by plain text ("Warning of rain"), so it stops out-shouting the heat map.
 4. **Light-mode heat has contrast.** Darker land and stronger slate for poor ratings, so 2★ reads
