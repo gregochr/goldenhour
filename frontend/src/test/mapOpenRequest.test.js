@@ -255,6 +255,11 @@ describe('mapRouteOfOpen', () => {
     expect(route({}, { kind: 'location', locationName: '' }).routePlaceId).toBeNull();
   });
 
+  it('tolerates holes in the roster when it looks a name up', () => {
+    expect(route({ focus: { kind: 'location', name: 'Saltburn' } }, null, [null, undefined, ROSTER[1]]).routePlaceId)
+      .toBe(12);
+  });
+
   it('is null when the roster holds the place without an id', () => {
     expect(route({}, { kind: 'location', locationName: 'Whitby' }, [{ name: 'Whitby' }]).routePlaceId).toBeNull();
   });
