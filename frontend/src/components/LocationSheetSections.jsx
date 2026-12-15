@@ -9,6 +9,7 @@ import FavouriteToggle from './shared/FavouriteToggle.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import HourlyComfortTable from './HourlyComfortTable.jsx';
 import { hourlyDaysOf } from '../utils/hourlyComfort.js';
+import Facts from './shared/Facts.jsx';
 
 /**
  * The sentence in the block above the rows of a place outside the reader's sub-regions (handoff task 5). With no
@@ -47,7 +48,7 @@ export function SheetHead({
       <span data-testid="location-sheet-title" className="wf-sheet-t">{sheet.name}</span>
       {meta.length > 0 && (
         <span data-testid="location-sheet-meta" className="wf-sheet-w tabular-nums">
-          {meta.join(' · ')}
+          <Facts items={meta} />
         </span>
       )}
       {/* ⚠️ It NAMES the scope. The prototype's bare "outside your plan" means two different

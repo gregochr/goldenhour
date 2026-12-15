@@ -4,6 +4,7 @@ import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { leaveBy } from '../utils/leaveBy.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
+import Facts from './shared/Facts.jsx';
 
 /**
  * One spot, as a card — the film strip's unit and the drill-down grid's.
@@ -68,8 +69,8 @@ export default function WindowSpotCard({
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
   const leave = leaveBy(spot.solarEventTime, spot.driveMinutes);
   // The region and the types share one line and one separator, so a spot with no region still
-  // reads `Seascape` rather than ` · Seascape`. Both halves are independently absent.
-  const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean).join(' · ');
+  // reads `Seascape` rather than a leading gap. Both halves are independently absent.
+  const meta = [spot.regionName, ...(typeLabels || [])].filter(Boolean);
 
   return (
     <button
@@ -121,12 +122,12 @@ export default function WindowSpotCard({
           in the sheet, and can carry neither when a slot has no region and no join. The test-id
           keeps P6's name because renaming it would break the one proof that this extraction was
           pure, which is `WindowSpotStrip.test.jsx` passing unedited. */}
-      {meta && (
+      {meta.length > 0 && (
         <span
           data-testid="window-spot-region"
           className="tabular-nums text-kicker text-plex-text-secondary"
         >
-          {meta}
+          <Facts items={meta} />
         </span>
       )}
 
@@ -139,7 +140,7 @@ export default function WindowSpotCard({
           data-testid="window-spot-reach"
           className={`wf-spot-reach tabular-nums text-kicker${spot.far ? ' far' : ' text-plex-text-secondary'}`}
         >
-          {reach}
+          <Facts items={reach} />
         </span>
       )}
 
@@ -188,12 +189,12 @@ export default function WindowSpotCard({
   );
 }
 
-/** `🚗 45 min · 23 mi`, dropping whichever half this user has no data for. */
+/** `🚗 45 min` and `23 mi` as separate facts, dropping whichever this user has no data for. */
 function reachLine(driveMinutes, distanceMiles) {
   const drive = formatDriveDuration(driveMinutes);
   const distance = distanceMiles == null ? null : `${distanceMiles} mi`;
   const parts = [drive, distance].filter(Boolean);
-  return parts.length === 0 ? null : `🚗 ${parts.join(' · ')}`;
+  return parts.length === 0 ? null : [`🚗 ${parts[0]}`, ...parts.slice(1)];
 }
 
 /** The descriptor shape, shared with {@code WindowSpotStrip}'s own prop type. */

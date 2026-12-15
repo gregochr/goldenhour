@@ -3,41 +3,38 @@ import { levelClasses, warningLabel } from '../utils/warnings.js';
 import { WarningFooter } from './WarningChip.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import StarFigure from './shared/StarFigure.jsx';
+import Facts from './shared/Facts.jsx';
 import { WATCH_NO_WINDOW_LINE } from '../utils/watchedDates.js';
 import {
   isDecorated, laneEdges, longWeekday, showsPeak, spokenTail, warningSpan,
 } from './windowGlanceLanesModel.js';
 
 /**
- * A watched date's plan clause: {@code sunrise 07:54 · best Crimdon Beach 4★ · tide on the light →}. The stars are
+ * A watched date's plan clause: {@code sunrise 07:54, best Crimdon Beach 4★, tide on the light →}. The stars are
  * spoken as words and the arrow is decoration. A plan-less (meteor) date reads {@code clear-sky check on the night}.
  */
 export function WatchedPlan({ plan, arrow = true, showDay = false }) {
   if (!plan) return <>{WATCH_NO_WINDOW_LINE}</>;
-  return (
-    <>
-      {showDay && plan.dow ? `${plan.dow} ` : ''}
-      {plan.event}
-      {plan.best && (
-        <>
-          <span aria-hidden="true"> · </span>
-          <span className="sr-only">,</span>
-          {' '}
-          {`best ${plan.best.name} `}
-          <StarFigure n={plan.best.rating} />
-        </>
-      )}
-      {plan.tideOnLight && (
-        <>
-          <span aria-hidden="true"> · </span>
-          <span className="sr-only">,</span>
-          {' '}
-          tide on the light
-        </>
-      )}
-      {arrow && <span aria-hidden="true">{' ›'}</span>}
-    </>
-  );
+  const items = [
+    `${showDay && plan.dow ? `${plan.dow} ` : ''}${plan.event}`,
+    plan.best && (
+      <>
+        {`best ${plan.best.name} `}
+        <StarFigure n={plan.best.rating} />
+      </>
+    ),
+    plan.tideOnLight && 'tide on the light',
+  ].filter(Boolean);
+  if (arrow) {
+    // The arrow rides the last fact so the row's hidden separators never speak before a decoration.
+    items[items.length - 1] = (
+      <>
+        {items[items.length - 1]}
+        <span aria-hidden="true">{' ›'}</span>
+      </>
+    );
+  }
+  return <Facts items={items} />;
 }
 
 WatchedPlan.propTypes = {

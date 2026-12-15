@@ -34,7 +34,7 @@ export default function WatchDateControl({ entry, watchedKeys = undefined, onWat
       <FavouriteToggle
         kind="date"
         id={key}
-        name={`${entry.title} · ${formatArrivalDate(entry.startDate)}`}
+        name={`${entry.title}, ${formatArrivalDate(entry.startDate)}`}
         upsell={upsell}
         testId="coming-up-watch-toggle"
         matchedKeys={watchedKeys ?? watchKeysMatching(favourites.dates, entry)}

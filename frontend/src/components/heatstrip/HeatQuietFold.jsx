@@ -29,18 +29,16 @@ export default function HeatQuietFold({
       onClick={() => onToggle?.(day.date)}
     >
       <span className="wf-quiet-day">{`${day.today ? 'Today' : day.dow} ${day.dn}`}</span>
-      <span aria-hidden="true" className="wf-quiet-sep">{' · '}</span>
       <span className="sr-only">, </span>
-      <span className="wf-quiet-note">
+      <span className="wf-quiet-note ml-1.5">
         nothing above
         {' '}
         <StarFigure n={2} />
       </span>
       {topics > 0 && (
         <>
-          <span aria-hidden="true" className="wf-quiet-sep">{' · '}</span>
           <span className="sr-only">, </span>
-          <span className="wf-quiet-note" data-testid="wf-quiet-topics">
+          <span className="wf-quiet-note ml-1.5" data-testid="wf-quiet-topics">
             {`${topics} ${topics === 1 ? 'topic' : 'topics'}`}
           </span>
         </>

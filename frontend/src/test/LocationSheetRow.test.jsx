@@ -204,7 +204,7 @@ describe('LocationSheetRow — the departure line', () => {
   it('names the departure, the day it falls on when that is not the event\'s, and the drive', () => {
     setup({ leave: { dayWord: 'Thu', time: '00:35' } }, { drive: '3h 45min' });
     const leave = screen.getByTestId('location-sheet-leave');
-    expect(leave).toHaveTextContent('↰ leave Thu 00:35 · 3h 45min');
+    expect(leave).toHaveTextContent('↰ leave Thu 00:35, 3h 45min');
     expect(screen.getByTestId('location-sheet-leave-day')).toHaveTextContent('Thu');
   });
 
@@ -248,7 +248,7 @@ describe('LocationSheetRow — the body', () => {
   it('prints the light line in order, each range unbreakable, joined by a middle dot', () => {
     setup({ light: [{ label: 'blue', range: '03:52–04:38' }, { label: 'golden', range: '04:38–05:22' }] });
     const line = screen.getByTestId('location-sheet-light');
-    expect(line).toHaveTextContent('blue 03:52–04:38 · golden 04:38–05:22');
+    expect(line).toHaveTextContent('blue 03:52–04:38, golden 04:38–05:22');
     const ranges = within(line).getAllByText(/\d{2}:\d{2}–\d{2}:\d{2}$/);
     expect(ranges.map((el) => el.textContent)).toStrictEqual(['blue 03:52–04:38', 'golden 04:38–05:22']);
     ranges.forEach((el) => expect(el).toHaveClass('whitespace-nowrap'));

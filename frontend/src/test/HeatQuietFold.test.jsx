@@ -41,13 +41,13 @@ describe('HeatQuietFold', () => {
   it('draws no topic count for none', () => {
     render(<HeatQuietFold day={DAY} controls="b" open={false} topics={0} />);
     expect(screen.queryByTestId('wf-quiet-topics')).toBeNull();
-    expect(screen.getByTestId('wf-quiet-fold').querySelectorAll('.wf-quiet-sep')).toHaveLength(1);
+    expect([...screen.getByTestId('wf-quiet-fold').querySelectorAll('.sr-only')].filter((el) => el.textContent === ', ')).toHaveLength(1);
   });
 
   it('counts one topic in the singular', () => {
     render(<HeatQuietFold day={DAY} controls="b" open={false} topics={1} />);
     expect(screen.getByTestId('wf-quiet-topics').textContent).toBe('1 topic');
-    expect(screen.getByTestId('wf-quiet-fold').querySelectorAll('.wf-quiet-sep')).toHaveLength(2);
+    expect([...screen.getByTestId('wf-quiet-fold').querySelectorAll('.sr-only')].filter((el) => el.textContent === ', ')).toHaveLength(2);
   });
 
   it('counts several topics in the plural', () => {

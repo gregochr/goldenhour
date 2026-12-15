@@ -11,6 +11,7 @@ import SkySymbol from './shared/SkySymbol.jsx';
 import { confidenceTreatment } from '../utils/confidenceUtils.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
 import { SKY_LABEL } from '../utils/skyCondition.js';
+import Facts from './shared/Facts.jsx';
 import {
   dimOf, noWhyTextOf, rowFactsOf, showsNoWhy, stateTextOf,
 } from './locationFourDaySheetModel.js';
@@ -131,24 +132,32 @@ RowTitle.propTypes = {
 function RowLeave({ leave, drive }) {
   return (
     <span data-testid="location-sheet-leave" className="wf-loc-lv tabular-nums">
-      <span aria-hidden="true">↰</span>
-      {' leave '}
-      {/* ⚠️ The day marker, and the whole reason this sheet reads `leaveByParts`
-          rather than `leaveBy`. A spot card may print a bare `HH:mm` because every
-          drive it is handed sits inside a measured ceiling; search reaches the
-          whole roster, so this one does not — a 3h45 drive to an 04:40 sunrise
-          leaves at 00:35 on the reader's clock, the evening before. Derived from
-          the departure's OWN UK date rather than from a "does the drive exceed N
-          hours" test: the arithmetic already knows, and a threshold would have to
-          be re-measured every time the origin rules move. It sits BEFORE the clock
-          time, where it reads as one phrase — a trailing "Thu" beside a row whose
-          date box says Fri is two days in one line with nothing saying which owns
-          which. */}
-      {leave.dayWord && (
-        <b data-testid="location-sheet-leave-day">{`${leave.dayWord} `}</b>
-      )}
-      <b>{leave.time}</b>
-      {drive ? ` · ${drive}` : ''}
+      <Facts
+        items={[
+          (
+            <>
+              <span aria-hidden="true">↰</span>
+              {' leave '}
+              {/* ⚠️ The day marker, and the whole reason this sheet reads `leaveByParts`
+                  rather than `leaveBy`. A spot card may print a bare `HH:mm` because every
+                  drive it is handed sits inside a measured ceiling; search reaches the
+                  whole roster, so this one does not — a 3h45 drive to an 04:40 sunrise
+                  leaves at 00:35 on the reader's clock, the evening before. Derived from
+                  the departure's OWN UK date rather than from a "does the drive exceed N
+                  hours" test: the arithmetic already knows, and a threshold would have to
+                  be re-measured every time the origin rules move. It sits BEFORE the clock
+                  time, where it reads as one phrase — a trailing "Thu" beside a row whose
+                  date box says Fri is two days in one line with nothing saying which owns
+                  which. */}
+              {leave.dayWord && (
+                <b data-testid="location-sheet-leave-day">{`${leave.dayWord} `}</b>
+              )}
+              <b>{leave.time}</b>
+            </>
+          ),
+          drive,
+        ]}
+      />
     </span>
   );
 }
@@ -309,20 +318,15 @@ function RowLight({ light }) {
   // break lands INSIDE a range: at 320px, a width this sheet's own media queries
   // design against, the run wraps to `… blue 20:41–` / `21:26`. That is exactly
   // the "golden 19:57–" half-window `lightWindow` refuses to produce, delivered
-  // by layout instead of by data. The separator stays a bare string between the
-  // spans, so `textContent` is byte-identical to a plain join — which is why the
-  // tests read the same line either way, and why no `aria-hidden`/`sr-only`
-  // shadow pair is needed here (this is browsed content, not an accessible name,
-  // so the polyfill's per-element whitespace trimming — which this arm's jsdom tests
-  // keep hitting, and which browsers do not do — has nothing to act on here).
+  // by layout instead of by data. The windows are separate `Facts` items between the
+  // spans, and `Facts` puts the gap (and a hidden ", " for the accessible name) between them.
   return (
     <p data-testid="location-sheet-light" className="wf-loc-light tabular-nums">
-      {light.map((w, i) => (
-        <React.Fragment key={w.label}>
-          {i > 0 && ' · '}
-          <span className="whitespace-nowrap">{`${w.label} ${w.range}`}</span>
-        </React.Fragment>
-      ))}
+      <Facts
+        items={light.map((w) => (
+          <span key={w.label} className="whitespace-nowrap">{`${w.label} ${w.range}`}</span>
+        ))}
+      />
     </p>
   );
 }

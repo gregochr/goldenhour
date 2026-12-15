@@ -429,7 +429,7 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
 
     expect(card.summary).toBe('Clear and dark: low cloud, good visibility, little moon.');
     expect(card.clearSky).toBe('Cloud cover 12% — clear for most of the night.');
-    expect(card.moon).toBe('Waxing Crescent · 23%');
+    expect(card.moon).toBe('Waxing Crescent, 23%');
   });
 
   it('gives a rank circle a name that says the night and the kind, as the map marker for the pick will', () => {

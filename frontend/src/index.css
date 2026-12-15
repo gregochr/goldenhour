@@ -1849,7 +1849,6 @@
 .wf-quiet-fold:focus-visible { outline: 2px solid var(--color-plex-gold); outline-offset: 2px; }
 .wf-quiet-day { flex: none; font-weight: 700; color: var(--color-plex-text); }
 .wf-quiet-fold.today .wf-quiet-day { color: var(--color-close-to-home); }
-.wf-quiet-sep { flex: none; white-space: pre; }
 .wf-quiet-fold, .wf-quiet-note { position: relative; }
 .wf-quiet-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wf-quiet-caret { margin-left: auto; }
@@ -9925,37 +9924,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      base `min-height: 24px` sits in the lens-bar block and this block must win). */
 }
 
-.wf-facts {
+.wf-fact-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  /* Takes the row's remaining width and, crucially, is allowed to shrink below its content —
-     `min-width: 0` is what lets a long fact wrap instead of forcing the row wider than the card. */
-  flex: 1;
+  align-items: baseline;
+  gap: 0 6px;
   min-width: 0;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  /* Two tones, not the design's three. Bone at 0.42 (`--color-plex-text-muted`) measures 3.49:1
-     on this surface and 3.38:1 over the lead card's gold wash — under AA at 10.5px. Secondary is
-     6.57:1. The fourth time this correction has been needed; see `windowFirstRows.js`. */
-  color: var(--color-plex-text-secondary);
-}
-/* A chip's segments carry no separator of their own, so the space between them is this gap —
-   `mid tide,` and `falling` must not run together. Wrapping is deliberately allowed BETWEEN
-   segments and left as a last resort inside one: a flex item's default `min-width: auto` means the
-   text only breaks once the segment alone will not fit, so `1h43 before sunset` stays whole while
-   the chip still gives way rather than pushing the row wider than its card. */
-.wf-facts > span { display: inline-flex; flex-wrap: wrap; gap: 2px 4px; }
-.wf-facts [data-tone='strong'] {
-  color: var(--color-plex-text);
-  font-weight: 600;
-}
-@media (max-width: 639px) {
-  .wf-facts { gap: 3px 12px; }
-  /* The row's least-critical chip drops here, the same treatment the now-deleted
-     `.hot-topic-facts .opt` used to get (P6, `docs/engineering/coming-up-plan.md` D7) and for the
-     same reason — the line stays to what the window is actually about. */
-  .wf-facts .opt { display: none; }
 }
 
 .wf-spot {
@@ -11254,8 +11228,7 @@ div.wf-lane { cursor: default; }
 .wf-yp-chip:hover { border-color: var(--color-plex-border-light); }
 /* One line: the mark, the name (it gives way with an ellipsis), then the served figure and its window, which never shrinks. */
 .wf-yp-chip .wf-yp-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wf-yp-chip .wf-yp-sep { flex: none; white-space: pre; color: var(--color-plex-text-secondary); }
-.wf-yp-detail { flex: none; font-size: var(--fs-row); color: var(--color-plex-text-secondary); }
+.wf-yp-detail { flex: none; margin-left: 6px; font-size: var(--fs-row); color: var(--color-plex-text-secondary); }
 /* A row that reads quiet (nothing above 2 stars, not rated yet, outside the reader's picks) is last and muted. */
 .wf-yp-chip.wf-yp-quiet { border-style: dashed; }
 .wf-yp-chip.wf-yp-quiet .wf-yp-name { font-weight: 500; color: var(--color-plex-text-secondary); }
@@ -11624,10 +11597,7 @@ div.wf-lane { cursor: default; }
 .wf-search-cl.on-outside {
   color: var(--color-verdict-marginal);
 }
-.wf-search-dot {
-  padding: 0 5px;
-  opacity: 0.55;
-}
+.wf-search-cl + .wf-search-cl { margin-left: 6px; }
 .wf-search-empty,
 .wf-search-foot {
   padding: 10px var(--wf-search-inset);
@@ -14831,7 +14801,6 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
    "places"), and on a phone, where the half-width card cannot hold the longest sky word beside it, the share is
    dropped rather than clipped (the word never is). */
 .wf-hc-sky-word,
-.wf-hc-sky-sep,
 .wf-hc-sky-share { flex: none; }
 .wf-hc-sky-share { color: var(--color-plex-text-secondary); }
 /* Measured (headless Chromium, the card's content box, which is what `wf-card` queries): the row is 112px at a 320 phone,
@@ -14840,11 +14809,9 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
    the share goes where it could not be sure to fit: every share under 155px (the phone), and a long word's (10
    characters or more) under 176px. The word and symbol never go, and nothing ellipsises. */
 @container wf-card (max-width: 154px) {
-  .wf-hc-sky-sep,
   .wf-hc-sky-share { display: none; }
 }
 @container wf-card (max-width: 175px) {
-  .wf-hc-sky[data-long='true'] .wf-hc-sky-sep,
   .wf-hc-sky[data-long='true'] .wf-hc-sky-share { display: none; }
 }
 /* The named pick's own small symbol, before its name. */

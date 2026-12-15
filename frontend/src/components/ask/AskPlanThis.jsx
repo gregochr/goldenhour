@@ -4,6 +4,7 @@ import { useWindowFirstBriefing } from '../../context/WindowFirstBriefingContext
 import {
   dayKindWord, nightKindWord, NightScore, PickScore, PickTide, pickWhen,
 } from './AskPickFacts.jsx';
+import Facts from '../shared/Facts.jsx';
 import { pickCardShape, planActionsShape } from './askShapes.js';
 import { buildScoreIndex } from '../../utils/locationSheet.js';
 import { planFigures } from '../../utils/askPlan.js';
@@ -90,7 +91,7 @@ const AskPlanThis = forwardRef(function AskPlanThis({ card, onBack, actions = nu
             <span className="wf-ask-evb" data-target={card.targetType}>
               {card.night ? nightKindWord(card) : dayKindWord(card)}
             </span>
-            <span data-testid="ask-plan-when">{pickWhen(card)}</span>
+            <span data-testid="ask-plan-when"><Facts items={pickWhen(card)} /></span>
             {card.night
               ? <NightScore card={card} testId="ask-plan-score" />
               : <PickScore card={card} testId="ask-plan-score" className="wf-ask-plh-sc" />}
@@ -125,7 +126,7 @@ const AskPlanThis = forwardRef(function AskPlanThis({ card, onBack, actions = nu
               {figures.window && <span className="whitespace-nowrap">{figures.window}</span>}
             </Figure>
             <Figure label="Sky" testId="ask-plan-sky" multi>
-              {figures.sky}
+              {figures.sky && <Facts items={figures.sky} />}
             </Figure>
           </>
         ) : (

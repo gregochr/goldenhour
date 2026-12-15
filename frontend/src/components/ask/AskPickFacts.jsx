@@ -19,16 +19,16 @@ import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
  * "Sat 06:12" — the weekday and the served event time, or the weekday alone with no time. A NIGHT pick
- * reads "Tonight · 21:40–05:10": the night's own word (the Map pill's) and its served dark window, or the
+ * reads "Tonight" then "21:40–05:10" as separate facts: the night's own word (the Map pill's) and its served dark window, or the
  * word alone when the window is not served.
  *
  * @param {{dayWord: string, eventTime: ?string, night: ?boolean, nightWord: ?string,
  *        nightWindow: ?string}} card
- * @returns {string}
+ * @returns {string[]} the facts, for {@code Facts}
  */
 export function pickWhen(card) {
-  if (card.night) return card.nightWindow ? `${card.nightWord} · ${card.nightWindow}` : card.nightWord;
-  return card.eventTime ? `${card.dayWord} ${card.eventTime}` : card.dayWord;
+  if (card.night) return [card.nightWord, card.nightWindow].filter(Boolean);
+  return [card.eventTime ? `${card.dayWord} ${card.eventTime}` : card.dayWord];
 }
 
 /** The two figures a night card can carry, primary first: the pick's own kind, then the other if held. */
@@ -91,7 +91,7 @@ export function nightKindWord(card) {
 }
 
 /**
- * The verdict word and star, in the score pill. The star is drawn in the visible ("· 4★") and spoken
+ * The verdict word and star, in the score pill. The star is drawn in the visible ("4★") and spoken
  * (", 4 stars") forms side by side, the glyph appears only in the visible form, so the spoken one says "stars" once.
  *
  * @param {object} props
@@ -109,7 +109,8 @@ export function PickScore({ card, testId, className = undefined }) {
       {card.verdictLabel}
       {card.rating != null && (
         <>
-          <span aria-hidden="true">{` · ${card.rating}★`}</span>
+          {' '}
+          <span aria-hidden="true">{`${card.rating}★`}</span>
           <span className="sr-only">{`, ${card.rating} ${starsWord(card.rating)}`}</span>
         </>
       )}

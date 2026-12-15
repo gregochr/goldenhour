@@ -99,7 +99,7 @@ describe('NlcSightingBanner', () => {
     vi.setSystemTime(new Date('2026-07-15T11:00:00Z')); // 12:00 BST
     try {
       renderBanner(activeSighting());
-      expect(screen.getByText(/Sighting · 2h ago/i)).toBeInTheDocument();
+      expect(screen.getByTestId('nlc-sighting-banner')).toHaveTextContent(/Sighting, 2h ago/i);
     } finally {
       vi.useRealTimers();
     }

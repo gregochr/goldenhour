@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import GuideLink from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
+import Facts from './shared/Facts.jsx';
 import {
   AuroraToggle, FIELD_SHAPE, MODEL_SHAPE, Stars, ThumbSlot,
 } from './AuroraBannerParts.jsx';
@@ -51,7 +52,7 @@ function cardParts(m) {
 }
 
 /**
- * The card's best line: the overcast sentence, else the parts joined by " · ", else nothing. A plain
+ * The card's best line: the overcast sentence, else the parts as separate facts, else nothing. A plain
  * function returning an element, never a component.
  *
  * @param {object} m the presentation model
@@ -68,12 +69,7 @@ function cardBestLine(m) {
   }
   return parts.length > 0 && (
     <p className="wf-aurora-best" data-testid="aurora-banner-best">
-      {parts.map((part, i) => (
-        <React.Fragment key={part.key}>
-          {i > 0 && ' · '}
-          {part}
-        </React.Fragment>
-      ))}
+      <Facts items={parts} />
     </p>
   );
 }
@@ -128,13 +124,12 @@ export default function AuroraCard({
             {m.pillText}
           </span>
           <span className="wf-aurora-when" data-testid="aurora-banner-when">
-            {cardWhenLabel(m)}
-            {m.detected && (
-              <>
-                {' · '}
-                <span data-testid="aurora-banner-detected">detected {m.detected}</span>
-              </>
-            )}
+            <Facts
+              items={[
+                cardWhenLabel(m),
+                m.detected && <span data-testid="aurora-banner-detected">detected {m.detected}</span>,
+              ]}
+            />
           </span>
           <p className="wf-aurora-title">{m.description}</p>
           {cardBestLine(m)}

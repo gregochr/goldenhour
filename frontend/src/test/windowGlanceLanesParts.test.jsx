@@ -75,7 +75,7 @@ describe('a topic lane on the desktop', () => {
     render(<WindowGlanceLanes lanes={[topic()]} onTap={() => {}} />);
     expect(screen.getByText('Peak')).toHaveClass('wf-lane-peak');
     expect(screen.getByText('Kp 5')).toHaveClass('wf-lane-val');
-    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^Mon sunset 15:40 · , best Bamburgh 4★ stars · , tide on the light ›$/);
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^Mon sunset 15:40, best Bamburgh 4★ stars, tide on the light ›$/);
   });
 
   it('names no day in the plan clause for a one-day lane', () => {
@@ -84,7 +84,7 @@ describe('a topic lane on the desktop', () => {
       name: 'Aurora Kp 5 sunset 15:40, best Bamburgh 4 stars, tide on the light, peak Monday, Sunday, watching, '
         + 'opens the Map that evening',
     })).toBeInTheDocument();
-    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^sunset 15:40 /);
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^sunset 15:40, /);
   });
 
   it('fades the end of a lane that goes on', () => {
@@ -119,7 +119,7 @@ describe('a topic lane on the phone', () => {
     const cell = screen.getByTestId('wf-glance-lanes-day');
     expect(screen.queryByTestId('wf-glance-lanes')).toBeNull();
     expect(within(cell).getByRole('listitem')).not.toHaveAttribute('style');
-    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^sunset 15:40 /);
+    expect(screen.getByTestId('wf-watched-plan')).toHaveTextContent(/^sunset 15:40, /);
   });
 
   it('fades the start on a day after the first and not the end on a day before the last', () => {

@@ -176,11 +176,11 @@ function homeDriveMinutes(homeReachById, locationId) {
     : null;
 }
 
-/** "Waxing Crescent · 23%": the served moon facts of an astro row, or null with neither. */
+/** "Waxing Crescent, 23%": the served moon facts of an astro row, or null with neither. */
 function moonOf(row) {
   const phase = textOrNull(row?.moonPhase);
   const pct = Number.isFinite(row?.moonIlluminationPct) ? `${Math.round(row.moonIlluminationPct)}%` : null;
-  return [phase, pct].filter(Boolean).join(' · ') || null;
+  return [phase, pct].filter(Boolean).join(', ') || null;
 }
 
 /** "21:40–05:10" in the UK clock, or null when either end is not served. */

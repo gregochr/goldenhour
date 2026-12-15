@@ -61,7 +61,7 @@ describe('the names of watches the feed no longer lists', () => {
     for (const [type, title] of Object.entries(names)) {
       const [row] = mod.unlistedWatches({ dates: [{ key: `${type}:2026-12-14` }], entries: [], todayStr: TODAY });
       expect(row.title).toBe(title);
-      expect(row.name).toBe(`${title} · 14 Dec`);
+      expect(row.name).toBe(`${title}, 14 Dec`);
     }
   });
 });

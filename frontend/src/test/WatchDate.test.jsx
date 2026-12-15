@@ -63,7 +63,7 @@ describe('Watch this date, the toggle in an entry', () => {
     const value = favouritesValue({});
     render(<FavouritesContext.Provider value={value}><WatchDateControl entry={entry()} /></FavouritesContext.Provider>);
     fireEvent.click(toggle());
-    expect(value.toggle).toHaveBeenCalledWith('date', 'king-tide:2026-12-03', 'King tide · 3 Dec');
+    expect(value.toggle).toHaveBeenCalledWith('date', 'king-tide:2026-12-03', 'King tide, 3 Dec');
     expect(value.setStar).not.toHaveBeenCalled();
   });
 
@@ -74,7 +74,7 @@ describe('Watch this date, the toggle in an entry', () => {
     expect(toggle()).toHaveAccessibleName('Watching');
     fireEvent.click(toggle());
     expect(value.setStar).toHaveBeenCalledWith(
-      'date', 'spring-tide:2026-12-01', 'King tide · 3 Dec', false, false, ['spring-tide:2026-12-01'],
+      'date', 'spring-tide:2026-12-01', 'King tide, 3 Dec', false, false, ['spring-tide:2026-12-01'],
     );
     expect(value.toggle).not.toHaveBeenCalled();
   });
@@ -190,13 +190,13 @@ describe('the watch in the provider', () => {
     await waitFor(() => expect(screen.getByTestId('spy-status')).toHaveTextContent('ready'));
     expect(spy.current.isDateWatched('king-tide:2026-12-03')).toBe(false);
 
-    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide · 3 Dec'); });
+    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide, 3 Dec'); });
 
     expect(setFavourite).toHaveBeenCalledWith('date', 'king-tide:2026-12-03', true);
     expect(spy.current.isDateWatched('king-tide:2026-12-03')).toBe(true);
     expect(spy.current.dates).toEqual([{ key: 'king-tide:2026-12-03', createdAt: 't' }]);
     expect(spy.current.locationIds.size).toBe(0);
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide · 3 Dec. Its row is marked in Further ahead.");
+    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide, 3 Dec. Its row is marked in Further ahead.");
   });
 
   it('⚠️ the toast says where the date went, from the strip\'s own answer taken at press time', async () => {
@@ -209,19 +209,19 @@ describe('the watch in the provider', () => {
     const resolve = vi.fn(() => ({ dow: 'Fri' }));
     const unregister = spy.current.registerWatchHome(resolve);
 
-    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide · 3 Dec'); });
+    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide, 3 Dec'); });
 
     expect(resolve).toHaveBeenCalledWith('king-tide:2026-12-03');
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide · 3 Dec. It's on Fri in This week.");
+    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide, 3 Dec. It's on Fri in This week.");
     // Un-registered, or with no answer, the date is at the top of Further ahead.
     unregister();
     setFavourite.mockResolvedValue({ places: [], areas: [], locationIds: [], dates: [] });
-    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide · 3 Dec'); });
+    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide, 3 Dec'); });
     setFavourite.mockResolvedValue({
       places: [], areas: [], locationIds: [], dates: [{ key: 'king-tide:2026-12-03', createdAt: 't' }],
     });
-    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide · 3 Dec'); });
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide · 3 Dec. Its row is marked in Further ahead.");
+    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide, 3 Dec'); });
+    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent("Watching King tide, 3 Dec. Its row is marked in Further ahead.");
     // An un-register of a stale resolver never removes a newer one.
     const newer = spy.current.registerWatchHome(() => ({ dow: 'Sat' }));
     unregister();
@@ -234,7 +234,7 @@ describe('the watch in the provider', () => {
     render(<FavouritesProvider pro><Spy /></FavouritesProvider>);
     await waitFor(() => expect(screen.getByTestId('spy-status')).toHaveTextContent('ready'));
 
-    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide · 3 Dec'); });
+    await act(async () => { await spy.current.toggle('date', 'king-tide:2026-12-03', 'King tide, 3 Dec'); });
 
     expect(spy.current.isDateWatched('king-tide:2026-12-03')).toBe(false);
     expect(screen.getByTestId('undo-toast-status')).toHaveTextContent('You can keep up to 25 places and dates.');
@@ -249,7 +249,7 @@ describe('the watch in the provider', () => {
     const group = ['king-tide:2026-12-03', 'spring-tide:2026-12-01'];
 
     await act(async () => {
-      await Promise.all(group.map((key) => spy.current.setStar('date', key, 'King tide · 3 Dec', false, false, group)));
+      await Promise.all(group.map((key) => spy.current.setStar('date', key, 'King tide, 3 Dec', false, false, group)));
     });
     expect(setFavourite).toHaveBeenCalledTimes(2);
     await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });

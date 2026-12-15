@@ -42,10 +42,10 @@ describe('HourlyComfortTable', () => {
   it('prints each hour\'s temperature with feels-like, wind in mph with its compass point, and rain chance', () => {
     render(<HourlyComfortTable rows={ROWS} label="Hourly comfort" />);
     const [first, second] = screen.getAllByTestId('hourly-comfort-row');
-    expect(first).toHaveTextContent('2°C · feels -1°C');
+    expect(first).toHaveTextContent('2°C, feels -1°C');
     expect(first).toHaveTextContent('6.7 mph W');
     expect(first).toHaveTextContent('10%');
-    expect(second).toHaveTextContent('4°C · feels 1°C');
+    expect(second).toHaveTextContent('4°C, feels 1°C');
     expect(second).toHaveTextContent('13.4 mph NE');
     // A real 0 is a figure, not an absence.
     expect(second).toHaveTextContent('0%');
@@ -71,8 +71,8 @@ describe('HourlyComfortTable', () => {
       />,
     );
     const [first, second] = screen.getAllByTestId('hourly-comfort-row');
-    expect(first).toHaveTextContent('3°C · feels 1°C');
-    expect(second).toHaveTextContent('0°C · feels -3°C');
+    expect(first).toHaveTextContent('3°C, feels 1°C');
+    expect(second).toHaveTextContent('0°C, feels -3°C');
   });
 
   it('keeps the compass word for a wind from 0 degrees', () => {

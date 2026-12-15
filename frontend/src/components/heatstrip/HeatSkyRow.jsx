@@ -27,7 +27,6 @@ export default function HeatSkyRow({ sky }) {
         <>
           <SkySymbol sky={sky.sky} size={16} />
           <span data-testid="wf-heat-sky-word" className="wf-hc-sky-word">{SKY_LABEL[sky.sky]}</span>
-          <span className="wf-hc-sky-sep">·</span>
           <span data-testid="wf-heat-sky-share" className="wf-hc-sky-share">{sky.short}</span>
         </>
       )}

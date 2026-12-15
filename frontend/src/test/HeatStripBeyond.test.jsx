@@ -16,7 +16,7 @@ describe('HeatStripBeyond', () => {
     render(<HeatStripBeyond beyond={['The Highlands', 'Snowdonia']} />);
     const line = screen.getByTestId('wf-heat-beyond');
     expect(line).toHaveClass('wf-hstrip-beyond');
-    expect(line.textContent).toBe(`Beyond ${GLANCE_MINUTES / 60}h from home: The Highlands · Snowdonia`);
+    expect(line.textContent).toBe(`Beyond ${GLANCE_MINUTES / 60}h from home: The Highlands, Snowdonia`);
   });
 
   it('names a single region with no separator', () => {

@@ -298,7 +298,6 @@ export default function YourPlacesRow({
                   <span className="wf-yp-name">{row.name}</span>
                   <span className="sr-only">,</span>
                   {' '}
-                  <span aria-hidden="true" className="wf-yp-sep">{' · '}</span>
                   <span className="wf-yp-detail" data-testid="your-places-detail">{line.node}</span>
                 </button>
               </li>

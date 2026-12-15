@@ -237,13 +237,13 @@ describe('a NIGHT pick’s figures (docs/engineering/ask-night-plan.md §2.6)', 
     const figures = planFigures(nightCard(), null);
 
     expect(figures.window).toBe('20:40–05:10');
-    expect(figures.sky).toBe('Bortle 3 · Waxing Crescent · 23%');
+    expect(figures.sky).toEqual(['Bortle 3', 'Waxing Crescent, 23%']);
   });
 
   it('says the Bortle class alone with no moon, the moon alone with no Bortle, and nothing with neither', () => {
     expect(planFigures(nightCard(home([]), { moonPhase: null, moonIlluminationPct: null }), null).sky)
-      .toBe('Bortle 3');
-    expect(planFigures(nightCard(home([]), { bortleClass: null }), null).sky).toBe('Waxing Crescent · 23%');
+      .toEqual(['Bortle 3']);
+    expect(planFigures(nightCard(home([]), { bortleClass: null }), null).sky).toEqual(['Waxing Crescent, 23%']);
     expect(planFigures(nightCard(home([]), {
       bortleClass: null, moonPhase: null, moonIlluminationPct: null,
     }), null).sky).toBeNull();

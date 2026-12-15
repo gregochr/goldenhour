@@ -242,7 +242,7 @@ describe('Watching, the watches the served feed no longer names', () => {
     expect(dot.nextElementSibling).toHaveTextContent(',');
     expect(dot.nextElementSibling).toHaveClass('sr-only');
     expect(rows[0].textContent).toContain('watching, ');
-    const stop = within(rows[0]).getByRole('button', { name: 'Stop watching Meteor shower · 14 Sept' });
+    const stop = within(rows[0]).getByRole('button', { name: 'Stop watching Meteor shower, 14 Sept' });
     expect(stop).toHaveTextContent('Stop watching');
   });
 
@@ -288,7 +288,7 @@ describe('Watching, the watches the served feed no longer names', () => {
     const value = favouritesValue({ dates });
     render(<FavouritesContext.Provider value={value}>{pane()}</FavouritesContext.Provider>);
     fireEvent.click(stops()[0]);
-    expect(value.setStar).toHaveBeenCalledWith('date', 'meteor:2026-09-14', 'Meteor shower · 14 Sept', false);
+    expect(value.setStar).toHaveBeenCalledWith('date', 'meteor:2026-09-14', 'Meteor shower, 14 Sept', false);
   });
 
   it('⚠️ Stop watching focuses the next unlisted row\'s button; the last row on the page falls back to the heading', () => {
@@ -404,7 +404,7 @@ describe('Watching with the real provider: nothing moves', () => {
     expect(document.activeElement).toBe(before);
     expect(before).toHaveAccessibleName('Watching');
     expect(screen.getByTestId('undo-toast-status'))
-      .toHaveTextContent('Watching Perseids · 12 Aug. Its row is marked in Further ahead.');
+      .toHaveTextContent('Watching Perseids, 12 Aug. Its row is marked in Further ahead.');
   });
 
   it('⚠️ un-watching a watched (open by default) row never closes the panel holding focus', async () => {
@@ -420,7 +420,7 @@ describe('Watching with the real provider: nothing moves', () => {
     expect(toggleOf(PERSEIDS)).toBe(toggle);
     expect(document.activeElement).toBe(toggle);
     expect(toggle).toHaveAccessibleName('Watch this date');
-    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent('Stopped watching Perseids · 12 Aug.');
+    expect(screen.getByTestId('undo-toast-status')).toHaveTextContent('Stopped watching Perseids, 12 Aug.');
   });
 
   it('stores the open state as the reader\'s own press when the Watch control changes the dates', async () => {

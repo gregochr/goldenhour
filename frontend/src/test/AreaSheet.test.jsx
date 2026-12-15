@@ -43,7 +43,7 @@ describe('AreaSheet', () => {
     setup();
 
     expect(screen.getByRole('dialog', { name: 'Northumberland Coast — 2 spots' })).toBeInTheDocument();
-    expect(screen.getByTestId('area-sheet-meta')).toHaveTextContent('Sub-region · North East · 2 spots · 45 min drive');
+    expect(screen.getByTestId('area-sheet-meta')).toHaveTextContent('Sub-region, North East, 2 spots, 45 min drive');
     expect(screen.getByTestId('area-sheet-note')).toHaveTextContent('An area has no rating of its own.');
   });
 
@@ -52,8 +52,8 @@ describe('AreaSheet', () => {
 
     const [first, second] = screen.getAllByTestId('area-sheet-spot');
     expect(first).toHaveTextContent('Bamburgh');
-    expect(first).toHaveTextContent('North East · 45 min');
-    expect(first).toHaveTextContent('4★ · Tonight Sunset');
+    expect(first).toHaveTextContent('North East, 45 min');
+    expect(first).toHaveTextContent('4★ tonight sunset');
     expect(second).toHaveTextContent('Craster');
     expect(second).toHaveTextContent('Not rated');
 
@@ -89,7 +89,7 @@ describe('AreaSheet', () => {
   it('a named area with no region or drive names neither', () => {
     setup({ area: { ...AREA, kind: 'NAMED', regionName: null }, reachById: null });
 
-    expect(screen.getByTestId('area-sheet-meta').textContent).toBe('Named area · 2 spots');
+    expect(screen.getByTestId('area-sheet-meta').textContent).toBe('Named area, 2 spots');
   });
 
   it('the foot opens the map with the area, and Close dismisses', () => {

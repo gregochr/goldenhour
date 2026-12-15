@@ -780,7 +780,7 @@ function sheetMetaFacts(location, windows) {
     facts.push({
       key: 'darksky',
       text: location.bortleClass <= DARK_SKY_THRESHOLD
-        ? `Dark sky ${location.bortleClass} · dark`
+        ? `Dark sky ${location.bortleClass}, dark`
         : `Dark sky ${location.bortleClass}`,
     });
   }
@@ -790,7 +790,7 @@ function sheetMetaFacts(location, windows) {
   // customer-facing surfaces ("held back" -> "not listed", "drive from origin" -> "drive time").
   // "Applies" is the legalistic form that pass was written to delete, so the string is reconciled
   // to the house style rather than shipped against it. Recorded in map-tab-v2-plan.md §4.
-  if (isCoastalTidal(location)) facts.push({ key: 'coastal', text: 'Coastal · the tide matters here' });
+  if (isCoastalTidal(location)) facts.push({ key: 'coastal', text: 'Coastal, the tide matters here' });
 
   // The week's topics, de-duplicated by label across every window the sheet shows, and filtered to
   // this location exactly the way the callout filters its own — a day-scoped tide topic is not

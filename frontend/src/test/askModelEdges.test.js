@@ -73,7 +73,7 @@ describe('buildPickCards — night cards, edge by edge', () => {
       nightsOf({ astro: new Map([['2026-10-05', [astroRow({ moonPhase: ' Full Moon ' })]]]) }));
 
     expect(blank[0].moon).toBe('23%');
-    expect(padded[0].moon).toBe('Full Moon · 23%');
+    expect(padded[0].moon).toBe('Full Moon, 23%');
   });
 
   it('prints a night window only when both ends are served', () => {

@@ -253,7 +253,7 @@ export function buildWatchedLanes({ dates, entries, windows, hotTopics, todayStr
     const cards = windows ?? [];
     const base = {
       key, entryId: entry.id, title: entry.title,
-      name: entry.metric ? `${entry.title} · ${entry.metric}` : entry.title,
+      name: entry.metric ? `${entry.title}, ${entry.metric}` : entry.title,
     };
     if (plan.state === 'static') {
       return [{
@@ -332,7 +332,7 @@ export function unlistedWatches({ dates, entries, todayStr }) {
     rows.push({
       key,
       title: TYPE_NAMES[watch.type],
-      name: `${TYPE_NAMES[watch.type]} · ${formatArrivalDate(watch.date)}`,
+      name: `${TYPE_NAMES[watch.type]}, ${formatArrivalDate(watch.date)}`,
       date: watch.date,
       dateText: buildDateRail(watch.date, watch.date, todayStr).text,
     });

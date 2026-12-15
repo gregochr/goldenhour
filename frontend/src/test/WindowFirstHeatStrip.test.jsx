@@ -348,7 +348,7 @@ describe('WindowFirstHeatStrip — which windows it draws', () => {
       expect(screen.getAllByTestId('wf-heat-card')).toHaveLength(7);
       // The morning is the one-line gone note (no dashed box), not a hole.
       expect(screen.queryAllByTestId('wf-heat-empty')).toHaveLength(0);
-      expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise · , gone');
+      expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, gone');
       expect(screen.queryByText('past the end of the forecast')).toBeNull();
     });
 
@@ -630,11 +630,11 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
     await renderStrip({ cards: [ratedCard()] });
     // 20:11 UTC event, 40 min drive, 20 min setup → 21:11 BST minus an hour = leave 20:11 BST.
     expect(screen.getByTestId('wf-heat-best'))
-      .toHaveAttribute('title', 'Northumberland & Tyneside · 40 min · leave 20:11');
+      .toHaveAttribute('title', 'Northumberland & Tyneside, 40 min, leave 20:11');
   });
 
   it('drops the drive and the leave time from the title when the drive is unknown', async () => {
-    // The first-run user with no home postcode: a title reading "Region · · leave " is worse than
+    // The first-run user with no home postcode: a title reading "Region, , leave " is worse than
     // one naming the region alone.
     await renderStrip({
       cards: [ratedCard({ pool: [poolSpot({ driveMinutes: null })] })],
@@ -682,7 +682,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       // preference question, not the timing one (§1 #6, §4 #3, §7 check 10).
       expect(screen.getByTestId('wf-heat-best')).toHaveAttribute(
         'title',
-        'Northumberland & Tyneside · 40 min · leave 20:11 · high water — the water it wants',
+        'Northumberland & Tyneside, 40 min, leave 20:11, high water — the water it wants',
       );
       expect(screen.getByRole('button', {
         name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
@@ -727,7 +727,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
       });
       expect(screen.queryByTestId('wf-heat-best-tide')).toBeNull();
       expect(screen.getByTestId('wf-heat-best'))
-        .toHaveAttribute('title', 'Northumberland & Tyneside · 40 min · leave 20:11');
+        .toHaveAttribute('title', 'Northumberland & Tyneside, 40 min, leave 20:11');
       expect(screen.getByRole('button', {
         name: 'Open Tonight Sunset on the map, 21:11, Worth it, best Bamburgh Beach, 4 stars, '
           + 'Northumberland & Tyneside, 40 min, leave 20:11',
@@ -1038,7 +1038,7 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
 
   it('says why this morning is missing, and why the last evening is', async () => {
     await renderStrip({ cards: WEEK });
-    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise · , gone');
+    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, gone');
     expect(screen.getAllByTestId('wf-heat-empty').map((e) => e.textContent))
       .toEqual(['past the end of the forecast']);
   });
@@ -1076,7 +1076,7 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
   it('phone: renders the empty cells with their desktop copy beside the lone cards', async () => {
     useIsMobile.mockReturnValue(true);
     await renderStrip({ cards: WEEK });
-    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise · , gone');
+    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, gone');
     expect(screen.getAllByTestId('wf-heat-empty').map((e) => e.textContent))
       .toEqual(['past the end of the forecast']);
     useIsMobile.mockReturnValue(false);
@@ -1326,7 +1326,7 @@ describe('WindowFirstHeatStrip — the movement channel', () => {
     await renderStrip({ cards: [moved(0.6)] });
 
     const line = screen.getByTestId('wf-heat-change');
-    expect(line).toHaveTextContent('Changed at the last forecast run ·');
+    expect(line).toHaveTextContent('Changed at the last forecast run');
     const item = within(line).getByTestId('wf-heat-change-item');
     expect(item).toHaveTextContent('▲0.6');
     expect(item).toHaveTextContent('in Northumberland & Tyneside');
@@ -1845,7 +1845,7 @@ describe('WindowFirstHeatStrip — the header, footer and beyond line', () => {
     // which is the one thing `beyondRegions` actually measured.
     // Two regions, nearest first, joined by the arm's own middle dot — with one, the separator is
     // untested and `join(', ')` would pass.
-    expect(beyond).toHaveTextContent('Beyond 3h from home: The Highlands · Snowdonia');
+    expect(beyond).toHaveTextContent('Beyond 3h from home: The Highlands, Snowdonia');
     expect(beyond).not.toHaveTextContent('not in the field');
     expect(beyond).not.toHaveTextContent('Unmeasured');
   });
@@ -4332,10 +4332,10 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     const lane = screen.getByTestId('wf-watched-lane');
     expect(lane.tagName).toBe('BUTTON');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
-    expect(lane).toHaveTextContent('Spring tide · 4.6 m');
+    expect(lane).toHaveTextContent('Spring tide, 4.6 m');
     expect(within(lane).getByTestId('wf-watched-plan').textContent)
-      .toBe('sunrise 05:20 · , best Crimdon Beach 4★ stars · , tide on the light ›');
-    expect(lane).toHaveAccessibleName(/^Spring tide · 4.6 m sunrise 05:20, best Crimdon Beach 4 stars, tide on the light, watching, Wednesday, opens that window on the map$/);
+      .toBe('sunrise 05:20, best Crimdon Beach 4★ stars, tide on the light ›');
+    expect(lane).toHaveAccessibleName(/^Spring tide, 4.6 m sunrise 05:20, best Crimdon Beach 4 stars, tide on the light, watching, Wednesday, opens that window on the map$/);
     // The entry is reported, so Further ahead and Watching do not list it a second time.
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     expect(screen.queryByTestId('wf-glance-lane')).toBeNull();
@@ -4382,7 +4382,7 @@ describe('WindowFirstHeatStrip — a watched date is its day\'s lane (screen-spe
     expect(lane).toHaveAttribute('data-watched', 'true');
     expect(lane.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
     expect(within(lane).getByTestId('wf-watched-plan').textContent)
-      .toBe('Wed sunrise 05:20 · , best Crimdon Beach 4★ stars · , tide on the light ›');
+      .toBe('Wed sunrise 05:20, best Crimdon Beach 4★ stars, tide on the light ›');
     expect(lane).toHaveAccessibleName(/, watching/);
     expect(onLaneEntryIds).toHaveBeenLastCalledWith(new Set([RUN.id]));
     // Its own route is unchanged: it still opens its own window.
@@ -4689,8 +4689,8 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip();
       const folds = screen.getAllByTestId('wf-quiet-fold');
       expect(folds.map((f) => f.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
-      expect(folds[0]).toHaveTextContent('Today 4 · , nothing above 2★ stars');
-      expect(folds[1]).toHaveTextContent('Wed 5 · , nothing above 2★ stars');
+      expect(folds[0]).toHaveTextContent('Today 4, nothing above 2★ stars');
+      expect(folds[1]).toHaveTextContent('Wed 5, nothing above 2★ stars');
       // The mixed day and the day with an unscored window keep their own day header and open cards.
       expect(screen.getAllByTestId('wf-heat-day').map((d) => d.textContent)).toEqual(['Thu6', 'Fri7']);
     });
@@ -4723,7 +4723,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(screen.getAllByTestId('wf-quiet-fold')[0]).toBe(fold);
       expect(fold).toHaveFocus();
       expect(fold).toHaveAttribute('aria-expanded', 'true');
-      expect(fold).toHaveTextContent('Today 4 · , nothing above 2★ stars');
+      expect(fold).toHaveTextContent('Today 4, nothing above 2★ stars');
       expect(document.getElementById(fold.getAttribute('aria-controls'))).not.toHaveAttribute('hidden');
 
       fireEvent.click(fold);
@@ -4736,7 +4736,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip({ hotTopics: [inversion(D4)] });
       const fold = screen.getAllByTestId('wf-quiet-fold')[0];
       expect(within(fold).getByTestId('wf-quiet-topics')).toHaveTextContent('1 topic');
-      expect(fold).toHaveTextContent('Today 4 · , nothing above 2★ stars · , 1 topic');
+      expect(fold).toHaveTextContent('Today 4, nothing above 2★ stars, 1 topic');
       expect(fold).toHaveAccessibleName(/^Today 4,\s*nothing above 2 stars,\s*1 topic$/);
       // The lane itself is inside the hidden body, still mounted.
       expect(within(document.getElementById(fold.getAttribute('aria-controls'))).getByTestId('wf-glance-lane')).toBeInTheDocument();
@@ -4746,7 +4746,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
 
     it('says "topics" for more than one', async () => {
       await strip({ hotTopics: [inversion(D4), { ...inversion(D4), type: 'MIST', label: 'Valley mist' }] });
-      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveTextContent('· , 2 topics');
+      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveTextContent(', 2 topics');
     });
 
     it('stays open with a watched date on the day: the lane is drawn and that day does not fold', async () => {
@@ -4796,7 +4796,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(cells).toHaveLength(4);
       // The sunrise row's two folded days first, then the sunset row's.
       const [amCell, , pmCell] = cells;
-      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today 4 · , nothing above 2★ stars');
+      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today 4, nothing above 2★ stars');
       expect(within(pmCell).queryByTestId('wf-quiet-fold')).toBeNull();
       expect(amCell.style.getPropertyValue('--c')).toBe('1');
       expect(pmCell.style.getPropertyValue('--c')).toBe('1');

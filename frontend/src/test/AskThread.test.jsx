@@ -310,14 +310,14 @@ describe('the stack', () => {
       .toBeTruthy();
   });
 
-  it('the chips say "follow-up · N so far" over a follow-up, and over it only', async () => {
+  it('the chips say "follow-up, N so far" over a follow-up, and over it only', async () => {
     await renderAsk();
 
     await askAll('One?', 'Two?');
-    expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up · 1 so far');
+    expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up, 1 so far');
 
     await askAll('Three?');
-    expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up · 2 so far');
+    expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up, 2 so far');
   });
 
   it('earlier exchanges are static text: no button, no card, no plan door, no chip', async () => {

@@ -19,6 +19,7 @@ import {
   typeOptionsFor,
 } from '../utils/windowSpotBrowse.js';
 import CloseButton from './shared/CloseButton.jsx';
+import Facts from './shared/Facts.jsx';
 
 /** One segmented control. The bar's own markup, so a chip reads the same wherever it sits. */
 function Segment({ id, label, options, value, disabled, onSelect, segClassName = '' }) {
@@ -258,7 +259,7 @@ export default function WindowSpotSheet({
             </span>
           )}
           <span data-testid="window-spot-sheet-title" className="wf-sheet-t">
-            {[card.when, card.time].filter(Boolean).join(' · ')}
+            <Facts items={[card.when, card.time]} />
           </span>
           {/* c6's own remedy, and only while it is true. */}
           {widened && (
@@ -365,10 +366,14 @@ export default function WindowSpotSheet({
               announced, so the one element that survives every filter press is the one that can
               carry it. Pressing a chip otherwise rewrites the list in silence. */}
           <span data-testid="window-spot-sheet-count" role="status">
-            {[browseCountLine(visibleMine.length, placesOf(spots).length)
-              // The places outside the reader's sub-regions (S5b-1) are in neither half of the count: named after it.
-              + (visible.length > visibleMine.length ? ` · ${visible.length - visibleMine.length} outside` : ''),
-            visibleMine.length > 0 ? orderClaim(visibleMine, warnIds != null) : null].filter(Boolean).join(' · ')}
+            <Facts
+              items={[
+                browseCountLine(visibleMine.length, placesOf(spots).length),
+                // The places outside the reader's sub-regions (S5b-1) are in neither half of the count: named after it.
+                visible.length > visibleMine.length ? `${visible.length - visibleMine.length} outside` : null,
+                visibleMine.length > 0 ? orderClaim(visibleMine, warnIds != null) : null,
+              ]}
+            />
           </span>
           {note && <span data-testid="window-spot-sheet-note">{note}</span>}
         </div>

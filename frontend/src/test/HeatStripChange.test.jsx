@@ -40,8 +40,8 @@ describe('HeatStripChange', () => {
     );
     const items = screen.getAllByTestId('wf-heat-change-item');
     expect(items.map((item) => item.textContent)).toEqual([
-      ' · , Today Sunrise ▼0.9 down 0.9 stars in Cumbria',
-      ' · , Tomorrow Sunset ▲0.6 up 0.6 stars in Yorkshire',
+      ', Today Sunrise ▼0.9 down 0.9 stars in Cumbria',
+      ', Tomorrow Sunset ▲0.6 up 0.6 stars in Yorkshire',
     ]);
   });
 
@@ -54,15 +54,14 @@ describe('HeatStripChange', () => {
     expect(mark.textContent).toBe('▼0.9');
   });
 
-  it('hides the separator and speaks a comma and the change instead', () => {
+  it('draws no dot and speaks a comma and the change instead', () => {
     render(<HeatStripChange movers={[mover('a', 'Today Sunrise', 'Cumbria', UP)]} />);
     const spans = [...screen.getByTestId('wf-heat-change-item').children];
-    expect(spans[0]).toHaveAttribute('aria-hidden', 'true');
-    expect(spans[0].textContent).toBe(' · ');
-    expect(spans[1]).toHaveClass('sr-only');
-    expect(spans[1].textContent).toBe(', ');
-    expect(spans[2]).toHaveClass('wf-hstrip-chg');
-    expect(spans[3]).toHaveClass('sr-only');
-    expect(spans[3].textContent).toBe(' up 0.6 stars');
+    expect(spans[0]).toHaveClass('sr-only');
+    expect(spans[0].textContent).toBe(', ');
+    expect(spans[1]).toHaveClass('wf-hstrip-chg');
+    expect(spans[2]).toHaveClass('sr-only');
+    expect(spans[2].textContent).toBe(' up 0.6 stars');
+    expect(screen.getByTestId('wf-heat-change-item').textContent).not.toContain('·');
   });
 });

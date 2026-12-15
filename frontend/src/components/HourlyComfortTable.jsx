@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { formatEventTimeUk } from '../utils/conversions.js';
 import { formatWind } from '../utils/hourlyComfort.js';
 import { ThermometerIcon, WindIcon, RainIcon } from './WeatherIcons.jsx';
+import Facts from './shared/Facts.jsx';
 
 /** The column headers, in column order. */
 const HEADERS = ['Time', 'Temperature', 'Wind', 'Rain chance'];
@@ -94,20 +95,20 @@ export default function HourlyComfortTable({
 }
 
 /**
- * One hour's temperature cell: "6°C · feels 4°C". "feels" is printed ONLY when a feels-like was
+ * One hour's temperature cell: "6°C" then "feels 4°C". "feels" is printed ONLY when a feels-like was
  * served — an earlier form fell back to the air temperature and printed it as "feels", inventing a
  * figure the callout's summary (which omits it) then disagreed with. Both round with
  * `Math.round`, as the summary does, so the two cannot diverge on a `.5`.
  *
  * @param {object} h an hourly row
- * @returns {?string} the text, or null when neither figure was served
+ * @returns {?React.ReactElement} the facts, or null when neither figure was served
  */
 function temperatureText(h) {
   const air = h.temperatureCelsius != null ? `${Math.round(h.temperatureCelsius)}°C` : null;
   const feels = h.apparentTemperatureCelsius != null
     ? `feels ${Math.round(h.apparentTemperatureCelsius)}°C` : null;
-  if (air && feels) return `${air} · ${feels}`;
-  return air ?? feels;
+  if (!air && !feels) return null;
+  return <Facts items={[air, feels]} />;
 }
 
 /** An absent figure: a dash for the eye, a phrase for the ear. */
