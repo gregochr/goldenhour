@@ -1,0 +1,429 @@
+# `App.jsx` and `WindowFirstShell.jsx`: decomposition plan
+
+**Status: draft 3, 2026-12-15, against `main` at `5a8daca98`.** Both files are byte-identical to `1a16c92b4`, where
+they were mapped. Draft 1 was reviewed under six lenses and draft 2 under two (§8). Every surviving charge is folded
+in.
+
+This is Phase 3 of `code-quality-plan.md` for the last two frontend hotspots in its top eight (§1.2 there:
+`WindowFirstShell.jsx` is #2 and `App.jsx` is #4). That plan's protocol (§3) and its ratchet (§2.3) apply unchanged.
+This doc adds the cluster tables, the order, and the extra rules these two files need. It amends `code-quality-plan.md`
+§5 ("one PR per file") for these two files: each one is a series of PRs, logged in §9 here. When each track finishes,
+that plan's phase log gets one line.
+
+Owner ask (2026-12-15): App.jsx and WindowFirstShell come only after a reviewed plan doc. Every PR is a pure refactor;
+nothing a reader can see or do changes.
+
+---
+
+## 0. What the code is today
+
+### 0.1 `App.jsx` (1,191 physical lines, 609 counted)
+
+"Counted" means ESLint's line count with `skipBlankLines` and `skipComments`. Suppression rows: `complexity` 2,
+`max-lines` 1, `max-lines-per-function` 2, `max-statements` 1 (sum **6**).
+
+| function | lines | counted | complexity | statements |
+|---|---|---|---|---|
+| `AuthGate` | 117–227 | 81 | — | — |
+| `AppInner` | 311–1176 | 408 | 45 | 71 |
+| `openMapTabFromPlan` (arrow in `AppInner`) | 781–856 | — | 21 | — |
+
+The file holds, in order:
+
+- the module-level lazies and fallbacks (1–101);
+- `AuthGate` (signed-out routing and link tokens);
+- `RewindGate` (a keyed provider stack);
+- `AskWhenLive` and `ServedDatesReporter`;
+- `AppInner`: 42 hook calls and four local effects (the banner-offset layout effect at 346, the settings-chunk warm at
+  377, the colour save line at 501 and the map-chunk preload at 617);
+- `App` (`bootDialogHistory`).
+
+The JSX (900–1175) nests as follows:
+
+```
+FavouritesProvider > GuideProvider > div.app-safe >
+  [ PlanErrorBoundary > WindowFirstBriefingProvider >
+      (ServedDatesReporter, banner block, <main> > AskWhenLive > WindowFirstShell) ],
+  footer, settings dialog, SubRegionSignInPrompt, postcode overlay
+```
+
+### 0.2 `WindowFirstShell.jsx` (3,326 physical lines, 1,647 counted)
+
+Suppression rows: `complexity` 2, `max-lines` 1, `max-lines-per-function` 1, `max-statements` 1 (sum **5**).
+
+| part | lines | counted |
+|---|---|---|
+| imports and module helpers (lazies, chunk warmers, constants) | 1–332 | 103 |
+| `WindowFirstShell` body | 333–2352 | ~917 |
+| returned JSX | 2353–3187 | 578 |
+| `WindowFirstShell.propTypes` | 3189–3326 | 49 |
+
+The function as a whole:
+
+- 1,495 counted lines, 227 statements and complexity 248;
+- `openMapBody` (897–975) alone is complexity 60;
+- 134 hook calls;
+- 10 render-phase state adjustments (493–494, 814–824, 1323–1332, 1354–1360, 1394);
+- six `useBackLayer` calls;
+- four listeners of its own on `document` (1563 pointerdown capture, 1578 focusin, 2004 keydown ⌘K, 2161 keydown `/`),
+  plus two that live in hooks it calls (§3.2);
+- one app-container `inert` layout effect (1772).
+
+40 test files render it: 25 import it directly and the rest go through `askShellHarness`, `shellLensHarness` and
+`shellMapDoor`. #2133 already moved the pure memo bodies to `utils/shellDerivations.js` and `utils/shellTables.js`, and
+`components/shell/` is the home for its children.
+
+**The pinned floor, measured** (ESLint on extracted snippets, round 2, R2-2). The parts that every option in this plan
+leaves in the shell measure **complexity 36**, of which 22 is the signature, and about 24 statements:
+
+- the signature: 21 destructuring defaults, each counting one point;
+- the settings and Operations edges (813–824);
+- the six `useBackLayer` calls with `mapUrl`;
+- the dock adjustment (1352–1362).
+
+Reaching 15 therefore needs cuts that move these too (§3.1, W-final).
+
+---
+
+## 1. Goals and end state
+
+**The goal is that both files reach zero suppression rows** (App 6 → 0 and shell 5 → 0, so the frontend sum falls by
+11). That is what `code-quality-plan.md` §6 counts as done for the top eight ("each below their own §1.3 thresholds").
+
+No file of this size has yet reached the limits. MapView 2f is the precedent for *grouped-prop children* only:
+`MapView.jsx` still carries all four rows, and `code-quality-plan.md` §4.1 says the 2f moves "do not lower MapView.jsx's
+function-level rows". So the two final cuts are measured before they are built:
+
+- **`AuthGate`** (A3) and the two arrows (A1 and W1) clear in their first PR.
+- **`AppInner`** probably clears `complexity` and `max-statements` by A8–A9: A1, A6, A8 and A9's `mapOffered` reuse
+  remove about 30 complexity points, and the statement count falls below 40 at about A8. `max-lines-per-function` needs
+  A10. A10 is written from a measured prototype (below).
+- **`WindowFirstShell`** ends as a composition root: every cluster in a hook, and the returned tree in children that take
+  grouped prop objects. Its final cut, W-final, needs the three moves named in §3.1 on top of the hook and JSX steps,
+  and it is rated high.
+- **Measure before building the last cut.** The A10 table (after A9 merges) and the W-final table (after W13 merges) are
+  each written in a **docs-only PR** to this plan, as follows:
+  - Each table carries an ESLint measurement of a prototype cut. Sonnet makes the prototype in a throwaway worktree, and
+    it is never merged.
+  - If the prototype cannot reach 80 / 40 / 15 without making the code worse (a child with 60+ ungrouped props, or a
+    hook that only renames variables), that docs PR puts the owner an explicit amendment to `code-quality-plan.md` §6,
+    with the measured numbers. The owner decides there, before anything is built.
+  - **No step ever adds a suppression.**
+
+**Size, as a forecast:** `App.jsx` falls to about 450–550 physical lines and `WindowFirstShell.jsx` to about
+1,000–1,300. Most of what remains is doc comments, which stay with their code. The "rows" columns below are forecasts:
+every step runs `npx eslint src --prune-suppressions`, prunes whatever has cleared, and says so. Each PR also records the
+measured counts in §9 (rule 13).
+
+**Every new file is clean on its own** under all six rules:
+
+- complexity ≤ 15;
+- ≤ 80 counted lines per function;
+- ≤ 40 statements;
+- ≤ 500 counted lines per file;
+- `max-depth` 4;
+- `max-params` 5 (a hook or builder with many inputs takes one options object, grouped by concern; rule 4).
+
+No new suppression row and no inline `eslint-disable` for a size rule.
+
+---
+
+## 2. `App.jsx`: the steps (track A)
+
+Lowest risk first. Each step starts from `main` after the previous one merged. "Characterisation first" tests are
+written against `main`, pass there, and land in the same PR before the move. Lines out are gross.
+
+| step | what moves | destination | rows (forecast) | risk | characterisation first; pins |
+|---|---|---|---|---|---|
+| A1 | `openMapTabFromPlan`'s two payload shapes become `inPlaceMapHandoff(door, nonce)` and `planMapHandoff(door, nonce)`. The "absent unless present" spreads go into a small `optionalHandoffFields(door)`, so `planMapHandoff` has headroom under 15 (`?.` and defaults count). `handoffNonce.current++` stays in the caller as one shared counter, and `selectDate` stays before the branch. | `utils/mapHandoff.js` | `complexity` 2 → 1 | medium (rewrites nine conditional spreads) | **Seeded old-vs-new equivalence** in the PR body (≥ 20,000 doors and triggers, deep-equal including key absence). Unit tests pin "absent, never null" per field. Pins: `AppOpenMapTabFromPlan` (28), `AppAuroraBannerDoor`. Stryker ≥ 95 (weekly shard 5). |
+| A2 | The footer (1109–1132, with `inert={mapViewOpen}` and `hidden={operations.isOpen}`) and the backend-down banner (967–977, inline `style` verbatim). Each renders its own root directly. | `components/app/AppFooter.jsx`, `components/app/BackendDownBanner.jsx` | `max-lines` 1 → 0, likely by A5–A6 | low | **First:** the footer is `hidden` while Operations is open (untested today). Pins: `App.test` DOM order (`kids[0]` is the banner block, `kids[1]` is `<main>`), `AppHealthRender`. The root `className="app-safe min-h-screen …"` stays a literal string in `App.jsx`, because `safeAreas.test.jsx:255` reads the source. |
+| A3 | `AuthGate`'s link tokens: the four token states and the two clearing effects (119–156). Their two `react-hooks` disables (145, 153) are re-placed and re-checked. | `hooks/useAuthLinkTokens.js` | `max-lines-per-function` 2 → 1 | low–medium | **First:** the three uncovered paths that stay in `AuthGate` (verify-mode Back 193–195, Forgot password 217, must-change-password 224), so App.jsx's own 95% floor holds as covered lines leave. Both `RegisterPage` branches keep rendering as `AuthSuspense > RegisterPage` at the same position (`App.test` ~1971). |
+| A4 | The shell bridge (`activeScreen`/`mapViewOpen`, the `closeShellDialogs` and `mapViewDoors` refs, `register*`, `closeAllShellDialogs`), then the session-banner offset layout effect, in that order (the effect reads `mapViewOpen`). | `hooks/useShellBridge.js`, `hooks/useSessionBannerOffset.js` | — | low | **First:** the `typeof ResizeObserver` arm at 352. Pins: `AppAuroraBannerDoor` (slot, `--wf-session-banner-h`). |
+| A5 | The postcode prompt (438–462, with its render-phase `promptShown` latch). | `hooks/usePostcodePrompt.js` | — | low | Pins: `App.test`'s 13 prompt tests. |
+| A6 | The settings dialog: `useSettingsDialog`, called **at 376**, between `streamsReady` (375) and today's warm effect. It owns `showSettings`, `settingsFocus`, `settingsReturnFocus`, `colourSaveQueue` and its effect, the warm effect, `openSubRegionsSettings`, `closeSettings`, and `subRegionsVersion`/`handleSubRegionsSaved`. `streamsReady` is computed once in `AppInner` and passed in. The dialog JSX (1134–1162) goes into a host that keeps `ChunkErrorBoundary > Suspense(SettingsFallback) > UserSettingsModal`; the `settingsOpen &&` gate stays in `AppInner`. **Ordering note for the PR:** the colour-save effect (501) moves ahead of the passive effects of `useReaderSettings` (420) and `usePostcodePrompt` (438). That is harmless, because it only sets `queue.ended` (`colourSaveQueue.js:61–63`). No layout effect moves (App's only one is at 346). The moved state slots are not read above 376. | `hooks/useSettingsDialog.js`, `components/app/SettingsDialogHost.jsx` | — | medium | **First,** in a new suite with a controllable `requestIdleCallback` and `vi.fn` mocks of `utils/settingsModalChunk.js`: `warmSettingsModal` runs once after first paint and never before (the existing suites stub the idle callback to never fire, so no test sees it today); `openSubRegionsSettings` (488–489). Pins: `AppSettingsRoutes` (23), `LazyEntrySettings*`. |
+| A7 | The map date domain: the `selectedDate` trio and `selectDate` (its only writer); the locations memos; `servedDates`; `allDates` vs `hasForecastData` (deliberately different questions, 578–582); `autoSelection`; today/tomorrow; `auroraNightStr`, `auroraTabOn`, `mapOffered`; the preload effect, which returns `preloadMapChunk`'s cancel as its cleanup; and `effectiveDate`. Split into two inner hooks if one passes 40 statements. | `hooks/useMapDateDomain.js` | — | medium | **First,** in the same harness as A6 with `utils/mapChunk.js` mocked: `preloadMapChunk` runs only when `streamsReady && mapOffered`, and its cancel runs on unmount. The `rewind?.focus` seed is still read once per mount. Pins: `AppPastSelection` (13), `AppAuroraOnlyTab` (10), `AppOpenMapTabFromPlan`. |
+| A8 | The map handoffs: `handoffNonce` as **one** ref for the three channels, `mapTabHandoff` with its rewind seed, `locationSheetHandoff`, `mapFindPick`/`mapFindOpen`, `openMapTabFromPlan`, `openLocationSheet` and `openFindOnMap`. Then the banner doors: `handleAuroraViewOnMap`, `useOperationsRoute` and `openOperations`. | `hooks/useMapHandoffs.js`, `hooks/useBannerDoors.js` | `max-statements` likely → 0 | medium–high | Handlers stay **non-memoised**. **First:** `briefingScores`, `seasonalFeatures`, `mapFindPick` and `mapFindOpen` reach the pane unchanged. Pins: `AppOpenMapTabFromPlan` (nonce inequality), `AppAuroraBannerDoor` (24), `AppRewind`. Never in flight with W1 or W7 (rule 12). |
+| A9 | JSX. (1) The banner block (939–979) becomes a component; it stays **inside** `WindowFirstBriefingProvider`, which `AuroraBannerRoot` reads. (2) The map and Operations pane elements become **element builders** (`buildMapPane(...)`, `buildOperationsPane(...)`), not components, because the shell decides on `mapPane != null` / `operationsPane != null` (WFS 488, 490). The `hasForecastData \|\| auroraTabOn` and `isAdmin` ternaries stay in `AppInner` and still pass `null`. The builders take grouped inputs (the A7 and A8 hook results whole; rule 4) rather than 20 loose names. `ViewFallback` and the two lazies move to the builders' module scope, so there is no import cycle with `App.jsx`. (3) Where 958, 1053 and 1060 repeat `mapOffered`'s exact expression, they read `mapOffered` (verified textually identical). | `components/app/AppBannerBlock.jsx`, `components/app/appPanes.jsx` | `complexity` likely → 0 | medium | Pins: `AppAuroraBannerDoor` (inert block, slot outside it, `operationsPane` null for Pro at 394–395), `App.test` DOM order, every suite capturing `WindowFirstMapPane`'s props. Never in flight with W7 (rule 12). |
+| A10 | `max-lines-per-function` for `AppInner`, and whatever rows A1–A9 have not already pruned. Written into this table in a docs-only PR after A9 merges, from a measured prototype (§1). The candidates, measured against each other: **(a)** `useShellProps`, which *calls* the hooks whose outputs feed only the shell element and the panes (from A7, A8 and the builders) at the slot of the first of them, with a slot table proving the hook order is unchanged, and returns the same flat prop names, spread onto `<WindowFirstShell>`; **(b)** an `AppScreen` child below `PlanErrorBoundary` that takes grouped objects. Passing ~33 loose names back into a hook does not reach 80 (R2-1), so neither candidate does that. | `hooks/useShellProps.js` or `components/app/AppScreen.jsx` | `max-lines-per-function` 2 → 0 (the other rows, if not already pruned) | medium | Pins: the ten `App*` suites (four stub the shell and capture props, six render the real shell). |
+
+**What does not move in track A:**
+
+- provider order;
+- the **names** of the shell's props and of the map pane's props;
+- `role` never crosses into the shell (comment 1091–1094);
+- health is read only through `useHealthIsDown` (`AppHealthRender` asserts that a health tick does not re-render the app
+  tree);
+- no state moves between `App` and the shell. Lifting `briefingScores` into the pane's own context read would be a
+  behaviour change, and it belongs in its own plan.
+
+---
+
+## 3. `WindowFirstShell.jsx`: the steps (track W)
+
+### 3.1 Order
+
+Hooks land before the JSX that renders their state, cluster by cluster. Lines out are **gross** counted lines moved;
+call sites and imports add some back. "Slot" means the line where a hook is called; rule 3 defines what each PR proves
+about it.
+
+| step | what moves | destination | gross lines out | risk | characterisation first; pins |
+|---|---|---|---|---|---|
+| W1 | `openMapBody` (897–975) becomes pure helpers: `focusPlaceName`; `doorFromRequest`, a `FOCUS_DOORS` table on `focus.kind` in the **same first-match order** as today's if/else chain (names, aurora, warning, astro, region, then the place and event fallbacks); `decorateDoor`; and `mapRouteOfOpen` (`routePlaceId`, `routeEventType`). The body keeps every setter call, `openMapDoor`/`closeShellLayers`, `warmStackedChunks()` and the call order. The 7 destructuring defaults (898–900) move into a `withDefaults(request)` helper. | `utils/mapOpenRequest.js` | ~50 | medium (if/else chain becomes a table) | **Seeded old-vs-new equivalence** on the door and route outputs (≥ 20,000 requests across every `focus.kind`, trigger and date shape). **First:** the 906–968 branches that have no direct tests. Pins: `WindowFirstShellMapView` (80), `…MapDoors`, `…MapMotion`, `AppOpenMapTabFromPlan`, `AppAuroraBannerDoor`. Stryker ≥ 95 (weekly shard 5): the table's own mutants are ignored (static, `ignoreStatic`), so each arm is pinned by a direct test of `doorFromRequest`. Commit before running Stryker, because it mutates in place. `complexity` 2 → 1. |
+| W2 | Module moves. `propTypes` go to a sibling file. The `lazy()` declarations, `warmAskDock`/`warmAskSheet` and `warmStackedChunks` go to one chunk module that imports the **same** module paths. `shellChunks.js` is imported only by the shell (and later its children), never by a lazy chunk such as `WindowFirstMapPane`, and its cross-reference comment (`WindowFirstMapPane.jsx:300`) is updated. | `components/WindowFirstShell.propTypes.js`, `components/shell/shellChunks.js` | ~70 | low | **First:** `shellChunks.test.js` counting factory calls (the `LazyEntryAsk` gate pattern): `warmStackedChunks` and both Ask warmers import exactly their targets (no test touches them today). Bundle check (rule 8). |
+| W3 | Small hooks at their own slots: `usePendingSlow` (376–381), `useScreenReport` (500–506; the 501 → 505 → 506 order is kept inside it), `useLiftToApp` (1246–1255), and `useShellDerivations` (`picksFacts`, `topicIndex`, `planScopeNames`, `planWindowKeys`, `safety`, `outlierKeys`, `age`; memos only). | `hooks/` | ~40 | low | Pins: `…Pending`, `App.test` (the two lifts and `onFindOpenChange` are already tested). |
+| W4a | The Further ahead feed (507–624, the focus request 672–696, quiet days), as two hooks. `useFavourites` stays in the shell and is passed in, because the sheets read it too. `openFurtherAhead`/`goToPlan` stay as three-line wrappers that call `closeShellLayers`. | `hooks/useFurtherAheadFeed.js` | ~110 | medium | Pins: `…Badge` (26), `…Screen`, `…GlanceTopics`. |
+| W4b | This-week children whose state W3 already owns: `ThisWeekBar` (2553–2621), `PlanSafetyNote` (2648–2653, reads `safety`), `PaneStatus` (2716–2736, reads `pendingSlow`; its `role=status` wrapper stays always mounted). | `components/shell/` | ~40 | medium (rendering code; six lenses) | **First:** `window-first-safety` and `this-week-best` (one file each). Pins: `…WeekBest`, `…Pending`, `windowFirstPaneStatusGap`. |
+| W5 | Location-sheet indexes: `typesByName`, `sheetGlossIndex`, `sheetLocation`, `slotIndex`, the tide and eclipse indexes, `detailScoreIndex`, `sheetPlanFrom`. Memos only. | `hooks/useLocationSheetIndexes.js` | ~30 | low | Pins: `locationSheetShell` (22), `…Sheet`, `…SheetTideLocked`/`…OutsidePicks` (they assert `LocationFourDaySheet`'s props). |
+| W6 | The lens, split so no layout effect moves: an early part at 706–735 (sentinel, `weekNode`) and a late part at 2185–2242 (`conflict`, `applyConflictAction`, `useLensPastWeek` at its own slot after `useDockEdge`, and `useLensReserve`). Then `ShellLensBar` (2509–2534); the sentinel and the bar mount together. | `hooks/useShellLens.js`, `components/shell/ShellLensBar.jsx` | ~50 | medium | **First:** 2187–2188. Pins: `…Sticky` (39), `…LensPastWeek`. |
+| W7 | The map view, in three PRs. **(a)** `useMapViewState` at about 475–494 (`mapOpen` is read at 500): `mapView`, `mapMounted`, `mapRoute`, `mapNote`, the render-phase release (493–494, which stays first), `mapOpenRef` and the focus layout effects 834 and 1020 **in that order**, and `screenHeadingNode`/`screenFocusNode`. No layout effect exists above 834, so 834 → 1020 → 1057 holds. The Operations focus effect (1057) and `menuBtnRef` stay in the shell, after it. **(b)** `useMapDoors` at 882: `openMap`/`openMapBody`/`closeMap`/`closeMapAnimated`, `mapDoorsRef`, `showOnMap` (its lazy-initialiser workaround verbatim) and `registerOpenMap` (the refresh at 1000 before the register at 1084; 1084 moving ahead of 1072/1075 is harmless because App's two registrations write independent refs). **(c)** Two hooks: the map-list door's ref refresh at 1450 (the guard `tryOpenMapList` stays in the shell), and the load-time `#map` route at 1895, which carries the `exhaustive-deps` disable at 1916. The map base layer's `useBackLayer` call stays at its slot (1226); the hook returns its options. | `hooks/` | ~200 | high | **First:** a test pinning the map view, a location sheet over it, and Back. Pins: `…MapView` (80), `…MapMotion`, `…MapList`, `AppAurora*`, `backDialogsPlan`, `App.test`. |
+| W8 | The map header JSX: `MapScreenFind`, `MapScreenOrigin`, `MapScreenOriginFact` (2795–2861). `MapScreen`'s latched mount stays in the shell. The children take `openFind` and the `askFields` element under those names, which W10 and W11 keep. | `components/shell/` | ~62 | medium | **First:** `map-screen-origin-home`. Pins: `…MapView`, `…Masthead` (phone arm via a mocked `useIsMobile`), `…Screen`. |
+| W9 | Ask. **First a util** of the pure entry derivations: `askEntry` (1305–1312), `askDocked`/`askDockEntry` (1315–1317), `askEntryKind`/`askUpsellOpen` (1392–1393). Then behaviour hooks that take `[value, setter]` pairs for the close-list states (§3.2). Each hook is split wherever an inventory layout effect or listener lies between its first slot and its last effect. **(a)** `useAskUpsell` at 1394: the render-phase adjustment at 1394, the pointerdown and focusin listeners, and the 1587 focus repair. Nothing in the inventory lies between them. Its passive listeners move ahead of 1419 and 1450, and the PR says why that is harmless (independent registrations). The upsell handlers (`closeAskUpsell` 1517, `toggleAskUpsell`) stay in the shell, because they call `askRestoreFallback` (1506). **(b)** `useAskSheet` at 1323 (the 1323/1327/1328 adjustments, `askSheetLoaded`, `openAskSheet`/`closeAskSheet`, returning `askSheetShown`) and a separate `useAppInertWhile` at 1772. **(c)** `useAskDock` at 1332 holds `askDockOpen` (**not** on the close list) and the 1332 adjustment. It computes `guideDockShown`/`askDockShown`, calls `useAskPlaceSlotOffer` inside itself at its relative slot (state hooks only), and holds the dock adjustment 1354–1360. `closeAskDock` and `openAskDock` stay in the shell. They read `askRestoreFallback` (1506), which a 1332 hook cannot take without a TDZ crash. A separate `useAskSlashKey` at 2145 holds the `/` listener and is the only reader of `askKeyRefused`. `dockedRow` keeps its name and stays a shell-level `const` (`askDockCss.test.js:104` matches `style={dockedRow ? …`). | `utils/askEntry.js`, `hooks/` | ~150 | high | **First:** 1404, 1407, 1724, 1779–1783. Pins: the Ask suites (`AskShellEntry` 79, `AskShellDock` 51 incl. 619/651 "dock stays open", `AskUpsell` 28, `AskShellPlan` 27, `AskLocked` 23, `AskShellKey` 22…), `backDialogsAsk`, `LazyEntryAsk`. Stryker on `utils/askEntry.js` ≥ 96 (weekly shard 1). |
+| W10 | The Ask JSX in **today's DOM order**, as four children: `ShellAskFields` (2268–2318, rendered where they are today: the masthead and the map header), `ShellAskDocks` (dock and guide dock, 2876–2907), `ShellAskBar` (bar and bar upsell, 2911–2937), and `ShellAskSheet` (2941–2955; load latch unchanged). Each lazy keeps its own `ChunkErrorBoundary`/`Suspense`, and the `askLocked ? undefined : warm*` gates are kept. | `components/shell/` | ~110 | medium | Pins: as W9, plus `askDockCss`. |
+| W11a | Find: `useFindState` at 391, **before** `useAreaFind` (399), which reads `searchSeed`. It is a state-only hook (§3.2). `useFindKeys` at 1986–2025 holds the ⌘K listener, `onFindOpenChange`, and focus-after-close with its disable re-placed. Then the pick handlers. | `hooks/` | ~70 | high | Pins: `…Find` (48), `AskShellPlan`. |
+| W11b | The sheet layers and the location-sheet handoff. `useSheetLayers` at 746 is state-only: it holds `sheetKey`/`sheetScope`, plus `sheetSpot`/`sheetWindowKey` (no reader between 455 and 746) and `openSheetLayer` (776). `areaSheet` stays at 397 with the shell, because `useAreaFind` reads it at 399. `useLocationSheetHandoff` sits at 1129: `closeShellLayers()` and `setSheetSpot` stay in **one effect body** (1129–1171, with the `set-state-in-effect` disable at 1143 re-placed), never split across two effects or across an effect and a handler. The `useBackLayer` calls for sheet card, spot, area and search stay at their slots (1218–1220, 1233). | `hooks/` | ~60 | high | **First:** Back with two layers (the area sheet with a location sheet over it: one Back closes only the top; `go(-2)` behaviour per `plan-tab.md`). Pins: `…LocationSheetHandoff` (10), `backDialogsPlan`, `backDialogsPlanCold`. |
+| W12 | The dialogs JSX: `ShellSpotList`, `ShellFind`, `ShellAreaSheet` and `ShellLocationSheet`, rendered in today's order (spot list → Find → area → location; the area sheet stacks under the location sheet at equal `z-50`) with today's keys (`sheetCard.key`, `searchSeed`, `areaSheet.id`, `sheetSpot.id ?? name`). Each lazy keeps its own `Suspense fallback={null}`, and the two-deep guards (`stacked`, `escapeEnabled`) move verbatim. | `components/shell/` | ~118 | medium | Pins: `…Sheet`, `locationSheetShell`, `…Find`, `backDialogsPlan(Cold)`. |
+| W13 | The masthead: `ShellMasthead` (band 2397–2486, both arms) and the menu element (2327–2351, which carries `onWarmSettings`). `mastMenuOpen` and `menuBtnRef` stay in the shell and are passed in (the close list, the Operations focus return, and the guide, postcode and tick-line fallbacks use them). The three `WRAP_MAX_WIDTH` wrappers stay in the shell. | `components/shell/ShellMasthead.jsx` | ~70 | medium | **First:** 2484. Pins: `…Masthead` (40), `AppSettingsRoutes`, `GuideShell`, `askDockCss`. |
+| W-final | The cut that brings `WindowFirstShell` under 80 / 40 / 15 and the file under 500. It is written into this table in a docs-only PR after W13 merges, from a measured prototype (§1), and is expected to span several PRs. The candidates, all needed in some form, given the measured floor (§0.2): **(1)** the 21 signature defaults move into two or more `withShellDefaults*` helpers of at most 14 defaults each. A plain `{ ...DEFAULTS, ...props }` is **not** equivalent: App passes explicit `undefined` (`App.jsx:1035, 1053, 1101`), and a destructuring default replaces `undefined` where a spread keeps it. The helpers test `=== undefined`. **(2)** `useBackLayer` calls and the render-phase edges (813–824) move into custom hooks called at today's slots, ties unchanged (§3.2 allows this). **(3)** `useShellLayerState()`, called at 391, above the first reader of any close-list state (`useAreaFind` at 399). **(4)** One or more layout children taking grouped prop objects; a single `ShellLayout` holding the ~150+ counted lines of JSX left after W13 would itself break 80, so it splits. | — | — | high | — |
+
+**`max-lines` for the shell:** the gross lines out sum to about 1,042 through W11 and about 1,230 through W13. With
+100–200 counted lines added back for call sites and imports, the file is at roughly 520–620 after W13. The forecast for
+clearing it is **W-final, possibly W13**, and that PR prunes it.
+
+### 3.2 What stays in the shell, and why
+
+- **`closeShellLayers` is unchanged.** It is the one list of the shell's dialogs (`CLAUDE.md`, "Dialogs"):
+  - It closes the sheet card, spot, area, search, Ask sheet, Ask upsell and the ☰ menu.
+  - It deliberately does **not** close the map view or the Ask dock (421–424, 1461).
+  - It is defined at 646 and first called during render on the settings edge (814–817) and the Operations edge
+    (821–824), so every setter it calls must exist before 814.
+
+  The nine states it writes are `sheetKey`, `sheetScope`, `sheetSpot`, `sheetWindowKey`, `searchSeed`, `areaSheet`,
+  `askSheetOpen`, `askUpsellFor` and `mastMenuOpen`. Each is owned either by the shell's own `useState` or by a
+  **state-only hook** (`useState`/`useCallback`, no effects) called above that state's first reader. Behaviour hooks
+  (those with effects) receive `[value, setter]` pairs. No hook hands the list a `release()`.
+- **The six `useBackLayer` calls keep today's source order and slots:** sheet card 1218, spot 1219, area 1220, map 1226
+  (`#map/...` url, `activationGated`), search 1233, Ask sheet 1419.
+  - They are called from the shell body or from a custom hook called at the same slot, never from an extracted child
+    component. That is equivalent: the call stays in the shell's own hook list, in the same position.
+  - The Back stack is ordered by when each layer opens. Source order only breaks ties within one commit, and keeping
+    the order keeps those ties.
+  - `useBackLayer` keeps its options in refs (`useBackLayer.js:43, 50, 86`), so returning the map layer's options from
+    a hook is safe for identity.
+- **The render-phase edges** (493–494, 813–824, 1323, 1327–1328, 1332, 1354–1360, 1394) keep their relative order. An
+  edge may move into a hook called at its slot.
+- **The ordering inventory.** Every PR that adds a hook states it before and after (rule 3).
+  - **Layout effects:** their relative order never changes. Shell 834 → 1020 → 1057 → `useDockEdge` (1364) → 1587 → 1772 →
+    `useLensPastWeek` (105, 134); App 346.
+    - 1587 calls `screenFocusNode`, which reads `mapOpenRef` (834).
+    - 1020 tests `from.closest('[inert]')`, so its order against 1772 decides where focus lands.
+  - **Ordered passive pairs:** 501 → 505 → 506; 1000 → 1084; 1072 → 1075; the six `useBackLayer` calls.
+  - **Document listeners:**
+    - the shell's own four: 1563 pointerdown capture, 1578 focusin, 2004 ⌘K keydown, 2161 `/` keydown;
+    - `useLensPastWeek`'s focusin (`useLensPastWeek.js:97`);
+    - the map layer's activation-gated capture listeners for `click`, `keyup` and `keydown` (`useBackLayer.js:61,
+      73–77`).
+  - **Render-phase adjustments:** in the order listed above.
+
+  A passive effect may change position only if the PR says why its order against this list does not matter. A layout
+  effect never changes position. A hook that would carry an effect past an inventory item is split, one part at each
+  slot (W6, W7c, W9b, W9c).
+- **The cross-cluster guards** move verbatim with their code or stay here. These are `stackedOverLayer`,
+  `modalOpenOverLayer`, `tryOpenMapList`, and the other `MAX_LAYER_DEPTH` refusals: `openFind` 1983, the Find key 1998,
+  `onSearchRegion` 2697, the tick line 2479, the scrim 2786, `escapeEnabled` 2979/3132 and `stacked` 2995/3068.
+- **"Close every layer, then open the sheet" stays in one place:** in the handler `askOpenInPlan`, and in the single
+  effect body of the location-sheet handoff (1129–1171).
+- **The three `WRAP_MAX_WIDTH` wrappers and `dockedRow` stay** (`askDockCss.test.js:104–105` reads the source text).
+- **`MapScreen` stays rendered inside the shell root, never portalled.** In the words of the comment at 2774–2776: "so
+  `foreignDialogOpen` keeps seeing the dialogs *outside* the shell, and Ask, `/` and ⌘K keep working".
+- **`useIsMobile` is read once, in the shell,** and passed to children as `isMobile`.
+
+---
+
+## 4. Rules every step follows (on top of `code-quality-plan.md` §3)
+
+1. **Pure refactor.** No change to behaviour, copy, CSS, `data-testid`s, ARIA, DOM order, keys, wire calls, or the prop
+   names of `WindowFirstShell`, `WindowFirstMapPane`, `LocationFourDaySheet` and every other mocked child. A bug found
+   on the way is written up and fixed in its own PR.
+2. **Existing tests pass unchanged.**
+   - The planner's check: `git diff --diff-filter=MDR --name-only origin/main -- frontend/src/test` prints nothing. Only
+     new test files are allowed, and this also covers the E2E specs and the controls allowlist.
+   - Source pins (`askDockCss`, `safeAreas`) are honoured by keeping the pinned text, not by editing the test.
+   - Stale comments in tests that name moved internals are listed for one docs-only follow-up, not edited in a step.
+3. **Order is preserved by an explicit table, not a slogan.** Each PR that adds a hook includes:
+   - a slot table: the line each new hook is called at, its inputs, and proof that every input is initialised above
+     that line (a binding read before its declaration is a TDZ crash on every render);
+   - the §3.2 ordering inventory, before and after.
+4. **Identity is preserved.**
+   - A handler that is re-created every render today stays that way. A `useCallback` keeps its deps. No new
+     memoisation.
+   - **Never put a hook's returned object in a deps array.** `exhaustive-deps` would ask for it, and the ⌘K and `/`
+     listeners would then re-subscribe every commit. A hook's result object may be passed whole to another hook, a
+     builder or a child, which destructures it before any deps array.
+   - Ref-forwarding patterns (`mapDoorsRef`, `closeOwnDialogs`, `openMapListRef`, `onScreenChangeRef`,
+     `showOnMapStable`) move verbatim with their comments.
+   - `react-hooks/*` disables (shell 1143, 1170, 1916, 2024; App 145, 153) are **re-placed and re-checked**, not
+     copied. After a move a disable can become unused (a warning, which `--max-warnings 0` fails), and a different
+     line can need one. The PR lists each disable before and after.
+5. **Characterisation first** where named, written against `main`. Each new test gets one mutation that turns it red,
+   made in a separate worktree or with a `cp` backup, never with `git checkout`/`git restore`.
+6. **New files are clean and covered.**
+   - Each new file has its own test file (`renderHook` for hooks). A propTypes-only module is the exception: it is
+     covered through import, like `components/map/windowControlPropTypes.js`.
+   - Each new file meets the per-file 95/90 floor and the 90% changed-lines check.
+   - The known holes named per step are closed in that step, and the host file's own floor is re-read after each step
+     (A3).
+7. **Mocks and spies keep working.**
+   - New files import the same module paths the suites mock: `api/*.js`, `useIsMobile.js`, `GuideContext.jsx`,
+     `WindowFirstBriefingContext.jsx` and the lazy children.
+   - They import context hooks **by name and call them directly**. 55 sites spy on
+     `briefingContext.useWindowFirstBriefing` through the module namespace, and an alias at module scope or a barrel
+     escapes the spy.
+   - Nothing re-implements a fetch.
+8. **Bundles.** Every step runs `npm run build` and `npm run check:entry`.
+   - **Steps that touch a lazy declaration or a warmer** (A6, A9, W2, W10, W12, W13) also compare the hash-stripped
+     asset list and the entry closure before and after. CI's "Entry closure" step only guards Leaflet, the
+     `geo`/`heatField` chunks, AuthPages and precache. AskDock, AskSheet, PlanSearch, AreaSheet, LocationFourDaySheet,
+     ManageView and UserSettingsModal could therefore slip into the first load with CI green.
+   - Every `lazy()` is declared once at module scope with its shared loader (`loadSettingsModal`, `loadMapChunk`,
+     `loadAsk*`).
+   - No new file statically imports a lazy target.
+   - Lazy boundaries (`Suspense`, `ChunkErrorBoundary`) and mount conditions stay exactly as they are.
+9. **jscpd** stays under the 0.5% ceiling (0.40% today, about 130 lines of headroom). Children take grouped prop objects
+   rather than re-spelling long prop lists.
+10. **Gates:** the frontend's five commands, `npm run test:e2e:smoke`, rule 8, and Stryker on each new file with an
+    explicit `--mutate` list. Equivalent survivors are listed in the PR. Commit before running Stryker, because it
+    edits in place. New hooks and components fall outside the weekly Stryker scope (`src/utils/*.js`), so their runs
+    are per-PR only. New utils join the weekly shard that their name falls in, at that shard's floor.
+11. **Review, sized to risk, per `code-quality-plan.md` §3.5.**
+    - **Two lenses** (runtime equivalence, test quality) for the move-only and memo-only steps that move no rendering
+      or interaction code: A5, W2, W3 and W5.
+    - **The UI cadence in `dev-and-testing.md`** (about six prosecutor lenses, a refuter per charge, and a synthesis)
+      for every other step, including A1 and W1 (rewrites) and A2 and W4b (rendering code).
+    - Reviewers are given §3.2 and never write.
+    - The phone arm is checked through the suites that mock `useIsMobile` (`WindowFirstShellMasthead`,
+      `…LensPastWeek`, `AskPeekPlanChain`).
+    - Steps that move rendering code also get a browser check against the local backend at desktop width and at
+      390px, per `CLAUDE.md` "UI Work". The PR says which claims were seen and which were only tested.
+12. **Parallel tracks.** `CLAUDE.md` step 7 runs a multi-phase plan one phase at a time.
+    - This plan departs from that in one way: tracks A and W may each have one step in flight at once. The precedent
+      is `code-quality-plan.md` §5 (4b "can run in parallel with Phase 2"). The two tracks touch different files, and
+      no step renames a boundary prop.
+    - Within a track, steps stay strictly sequential.
+    - Never in flight together: A8 with W1 or W7 (the same door path and pins); A9 with W7 (the `!= null` pane
+      contract; `AppOpenMapTabFromPlan`, `AppAuroraOnlyTab`, `App.test.jsx:917–934`).
+    - Of two parallel PRs, the later one to merge rebases its §9 row.
+    - The owner sees this departure in the plan PR's body.
+13. **Docs move with code.**
+    - A step that moves a function named in `docs/engineering/reference/*.md` (`plan-tab.md` "Back", `map-tab.md`,
+      `ask-photocast.md`) updates that doc in the same PR.
+    - Each PR adds its `changelog.d/` entry and its row in §9.
+    - That row records, from `npx eslint` output after the step, the file's counted lines and the function's counted
+      lines, statements and complexity. This gives A10 and W-final their measured starting points.
+14. **Prompt regression:** not run, and nothing to add. The `changes` job (`scripts/prompt-regression-paths.sh`) sets
+    neither `sky=` nor `ask=` for a frontend-only diff, so the `run-prompt-regression` label would be a no-op. These
+    moves reach no prompt or tool result.
+
+---
+
+## 5. Risks
+
+| risk | where | mitigation |
+|---|---|---|
+| A render-phase edge reaches a setter not yet defined (temporal dead zone) | W7, W9, W11 | §3.2: the close list's nine states are owned above their first reader; no `release()`. Rule 3's slot table proves every input is initialised above its hook. |
+| A hook is handed a binding declared after its slot (a TDZ crash on every render) | W9, W11, W-final | Rule 3. W9 keeps `closeAskDock`, `openAskDock` and the upsell handlers in the shell; `askKeyRefused` is read only at 2145. |
+| Layout effects reorder and focus lands elsewhere | W6, W7, W9 | §3.2 inventory; hooks split wherever an inventory item lies between their slots (W6, W7c, W9b, W9c). |
+| The Ask dock starts closing on routes | W9 | §3.2: not on the list; `AskShellDock` 619/651 pin it. |
+| A Back layer registers in a different tie order | W7, W11b, W-final | Calls keep their slots (in the shell or in hooks at the same slot); new multi-layer Back tests first; E2E `smoke/back.spec.js`. |
+| The handoff's close-then-open splits across two effects or an effect and a handler | W11b | One effect body at 1129; `…LocationSheetHandoff` pins the result. |
+| Handler identity changes and a child effect re-fires | A8, W7, W9 | Rule 4. |
+| A lazy chunk moves into the first load with CI green | A6, A9, W2, W10, W12, W13 | Rule 8's asset-list and entry-closure comparison. |
+| A table rewrite changes first-match order | A1, W1 | Seeded old-vs-new equivalence in the PR body. |
+| Signature defaults stop replacing an explicit `undefined` | W-final | `=== undefined` helpers, never a spread; App's explicit `undefined` props pinned. |
+| A moved disable or import breaks lint or a mock | all | Rules 4 and 7; any edit to an existing test stops the PR. |
+| `AuthGate` loses `RegisterPage`'s step state | A3 | Same element type at the same position; `App.test` ~1971. |
+| A function cannot reach its limits without worse code | A10, W-final | Measured prototype in a docs-only PR; any §6 amendment goes to the owner there, before a build (§1). |
+
+---
+
+## 6. After the series
+
+Both files are at zero rows. `scripts/quality/hotspots.py` is re-run and its top five are appended to
+`code-quality-plan.md`'s log (that plan's §6). The next tightening step (§6 there) applies to these files like any
+other.
+
+---
+
+## 7. Review lenses
+
+- **Draft 1:** six lenses (hook order and React semantics; dialogs, Back and focus; test contract; lint and coverage;
+  bundle and lazy loading; sequencing and scope).
+- **Draft 2:** two lenses (hook order with dialogs; sequencing and scope with lint), each checking the round-1 answers
+  and measuring with ESLint.
+- **The A10 and W-final docs PRs** each get the two round-2 lenses again, run against their prototype numbers.
+
+---
+
+## 8. Review charges and where they are answered
+
+### 8.1 Draft 1 (about 60 charges, 5 blocking)
+
+Charges found by more than one lens were taken as corroborated. Single-lens charges were checked against the code
+before folding in.
+
+| charge | answer |
+|---|---|
+| Hooks H1 / Dialogs D2 (blocking): a `release()` per hook cannot be called by `closeShellLayers` without a TDZ crash or an effect reorder | §3.2 first bullet; W9; §5 |
+| H2 / D1 (blocking): `useAskDock` would put the dock on the close list | §3.2; W9 (c) |
+| Scope S1 (blocking): 5 → 3 contradicts §6's "done" | §1 (both files to 0; owner amendment only with measured numbers) |
+| Lint L1 / S2 (blocking): App 6 → 0 unreachable with A1–A9 | A10 (restated in draft 3, R2-1) |
+| S3 / L4: lines out are gross; `max-lines` forecast wrong | §3.1 note; rule 13 (measured counts) |
+| S4: children before their hooks | §3.1 order; W4 split; W8 note |
+| S5 / H4 / D3: rule 3 unworkable; no ordering inventory | rule 3; §3.2 inventory; A6 slot; W6 split |
+| S6 / L7 / L8: A1 and W1 are rewrites, not moves | risk column; seeded equivalence; `optionalHandoffFields`, `withDefaults`; rule 11 |
+| S7 / T3 / B6 / L2: pane slots as components change `null` | A9 element builders; ternaries stay; `mapOffered` reuse |
+| S8, S9, S10, S11, S12 | rules 12, 11; header and §9; §6 (`hotspots.py`); A1/W1 Stryker; rule 14 |
+| Bundle B1–B8 | rule 8; A6/A7 harness; W2 test and import rule; W10 order; A9 builders |
+| Tests T1–T10 | A2 (`safeAreas`); W9 (`dockedRow`); rule 7 (spies); W2 (warmers); A6/A7 harness; §0.2 counts; rule 11 (suites, browser check); track A health note; rules 2 and 5 |
+| Dialogs D3–D11 | §3.2 inventory; W13 (menu state stays); W7/W11b Back tests; A2 `hidden`; guards; Back wording; listeners; portal reason (quoted); `isMobile` prop |
+| Hooks H3, H5–H8 | rule 4 (disables re-placed); §3.2; §0.2; W7 names 834/1020/1057 |
+| Lint L3, L5, L6, L9–L12 | A3 first tests; forecasts and pruning; rule 4; §1 six rules; rule 9; rule 10; per-step holes |
+
+### 8.2 Draft 2 (26 charges, 3 blocking)
+
+| charge | answer |
+|---|---|
+| R2-1 (blocking): A10 cannot get `AppInner` under 80; rule 4 forbids grouped inputs | rule 4 narrowed to deps arrays; A9 builders take grouped inputs; A10 restated as (a) `useShellProps` calling the hooks or (b) `AppScreen`, chosen from a measured prototype |
+| R2-2 (blocking): the shell's pinned residue measures complexity 36 (signature 22), statements 65–70 | §0.2 pinned floor; §1 precedent corrected; W-final names the signature helpers (`=== undefined`), hooks for `useBackLayer` and edges at their slots, `useShellLayerState` at 391, split layout children; §3.2 allows them; rated high |
+| R2-H1 (blocking): W9 (b) and (c) reorder a layout effect and a listener | W9 split: `useAppInertWhile` at 1772, `useAskSlashKey` at 2145; §3.2 split rule |
+| R2-H2: W9 (c) and (a) would read `askRestoreFallback`/`askKeyRefused` before their declaration | W9: `closeAskDock`/`openAskDock` and the upsell handlers stay in the shell; `useAskPlaceSlotOffer` inside `useAskDock`; rule 3 TDZ proof |
+| R2-3 / R2-H4: W11 moves close-list state | §3.2 allows state-only hooks above the first reader; W11a/b slots (391 before 399; 746) |
+| R2-H3: A6's ordering claim false | A6 ordering note |
+| R2-4: rule 11 two-lens list | rule 11 per `code-quality-plan.md` §3.5 |
+| R2-5: rule 12 vs CLAUDE.md step 7; exclusions; log rebase | rule 12 |
+| R2-6: `max-lines` forecast; measured counts | §3.1 note; rule 13 |
+| R2-7: W11 two clusters | W11a / W11b |
+| R2-8: stop-and-amend fires late | §1 docs-only prototype PRs; §5 last row |
+| R2-9: W4 two clusters; W8 before its owners | W4a / W4b; W8 names note |
+| R2-10: A10 forecast late | §1; A8/A9/A10 rows |
+| R2-11: rule 8 misses W13 | rule 8 |
+| R2-12: `askEntry.js` shard 1 at 96 | W9 row; rule 10 |
+| R2-13: W1 Stryker wording | W1 row |
+| R2-14: propTypes test | rule 6 |
+| R2-15: rule 14 cites the mechanism | rule 14 |
+| R2-16: browser check, `hotspots.py`, inventory scope | rule 11; §6; §3.2 ("every PR that adds a hook") |
+| R2-H5: `useShellLayerState` slot | W-final (3) |
+| R2-H6: W7 (c) two slots | W7 (c) |
+| R2-H7: inventory gaps | §3.2 (1450 → 1451 dropped; two more listeners) |
+| R2-H8: handoff is an effect body | §3.2; W11b; §5 |
+| R2-H9: W9 util range | W9 names the pure parts |
+| R2-H10: `MapScreen` reason inverted | §3.2 quotes the comment |
+
+---
+
+## 9. Phase log
+
+Each row records the step's measured counts after it lands (rule 13).
+
+| step | branch | PR | date | file counted | function counted / statements / complexity | notes |
+|---|---|---|---|---|---|---|
+| plan | `docs/shell-app-split-plan` | — | 2026-12-15 | App 609; shell 1,647 | `AppInner` 408 / 71 / 45; shell 1,495 / 227 / 248 | Drafts 1–3; six-lens review of draft 1, two-lens review of draft 2. |

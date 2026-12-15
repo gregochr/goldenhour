@@ -371,6 +371,10 @@ phone snapshot (`MapViewResponsivePhone`, `MapViewMobilePeekSheet` against `MapV
 `WindowControl.jsx`. One PR per file, clusters chosen at planning time from the file's hook and helper groups, with
 the same structure note (helpers / body / JSX) and line estimates as §4.
 
+`WindowFirstShell.jsx` and `App.jsx` are the exception to "one PR per file": each is a series of PRs with its own plan,
+`shell-app-split-plan.md` (cluster tables, order, ordering inventory and the extra rules). Its §9 is the per-step log;
+this plan's log gets one line when each of its two tracks finishes.
+
 **Phase 4** is the backend. Its cheapest PR (4b's `SchedulerJobCatalogue`) can run in parallel with Phase 2 as a
 backend warm-up without contention.
 
