@@ -632,15 +632,21 @@ jobs:
         if: needs.changes.outputs.docs_only != 'true'
         run: cd frontend && npm run build
 
-      # Keyed on the exact pinned version (package.json pins @playwright/test with no caret). The cache holds
-      # the browser only; the apt packages it needs are NOT cached, so install-deps always runs.
+      # Keyed on the installed playwright-core version (read after npm ci), so a bump that changes the browser
+      # revision misses the cache and reinstalls. The cache holds the browser only; the apt packages are NOT cached,
+      # so install-deps always runs.
+      - name: Read the installed Playwright version
+        if: needs.changes.outputs.docs_only != 'true'
+        id: pw-version
+        run: echo "version=$(node -p "require('./frontend/node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
         if: needs.changes.outputs.docs_only != 'true'
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-1.65.1
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
 
       - name: Install Chromium
         if: needs.changes.outputs.docs_only != 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
