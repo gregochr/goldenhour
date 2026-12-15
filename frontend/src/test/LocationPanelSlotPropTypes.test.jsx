@@ -1,18 +1,10 @@
-import PropTypes from 'prop-types';
+import { reported } from './propTypesReported.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 const BAD = {
   adding: 'x', editing: 'y', selected: 'z', stored: 'w', editor: 1, add: 2, toggle: 3, failureReset: 4,
   unroutable: 5, regions: 'r', subRegions: 's', aliasesFailed: 'a', onSubmit: 1, onClose: 2, onCancelEdit: 3,
 };
-
-function reported(Component, props, label) {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  PropTypes.checkPropTypes(Component.propTypes, props, 'prop', label);
-  const messages = spy.mock.calls.map((call) => call[0]);
-  spy.mockRestore();
-  return messages;
-}
 
 const wrong = (name, got, want) => `Warning: Failed prop type: Invalid prop \`${name}\` of type \`${got}\` supplied to \`Slot\`, expected \`${want}\`.`;
 const missing = (name) => `Warning: Failed prop type: The prop \`${name}\` is marked as required in \`SlotEmpty\`, but its value is \`undefined\`.`;

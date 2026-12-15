@@ -4,6 +4,13 @@ import {
   ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, planAdd,
 } from '../utils/locationEdit.js';
 
+/** Shown when the add timed out: the server may have saved the place all the same. */
+export const ADD_TIMED_OUT_MESSAGE = 'Saving took too long, so this location may still have been added. '
+  + 'Check the list before adding it again.';
+
+/** True for an axios request that hit its timeout (no answer, which is not a refusal). */
+const isTimeout = (err) => err?.code === 'ECONNABORTED';
+
 /**
  * The state and logic of adding a location: the place lookup (geocode, then enrichment in the background), manual
  * coordinates, the type, light, tide and region choices, validation, and the save.
@@ -127,6 +134,18 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
     ? Boolean(form.manualName.trim() && form.manualLat && form.manualLon)
     : Boolean(form.geocodeResult) && !enriching;
 
+  /** A timeout is no refusal: the place may have been saved, so re-read the list; the form (and its text) stays. */
+  async function recoverFromTimeout() {
+    setError(ADD_TIMED_OUT_MESSAGE);
+    setErrorField(null);
+    try {
+      await refreshLocations();
+    } catch (refreshErr) {
+      console.error('Re-reading locations after a timed-out add failed:', refreshErr);
+    }
+    return null;
+  }
+
   /**
    * Validates and adds the location, then re-reads the locations and the areas. Resolves with the server's reply
    * (which carries the new id), or null when nothing was added (a message is in {@code error}).
@@ -148,6 +167,7 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
       await refreshAreas();
       return created ?? {};
     } catch (err) {
+      if (isTimeout(err)) return await recoverFromTimeout();
       setError(err?.response?.data?.error ?? err.message ?? 'Failed to save location.');
       // 422 NO_ROAD_ROUTE: no road reaches the new place. The sentence belongs to the drive-point field, which
       // becomes required (reach-scoped-card-plan R1c).

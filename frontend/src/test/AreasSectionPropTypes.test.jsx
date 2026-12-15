@@ -1,4 +1,4 @@
-import PropTypes from 'prop-types';
+import { reported } from './propTypesReported.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 const area = { id: 'x', kind: 1, name: 2, regionName: 3, aliases: 'x', locationIds: 'y' };
@@ -206,14 +206,6 @@ const EXPECTED = {
     ],
   },
 };
-
-function reported(Component, props, label) {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  PropTypes.checkPropTypes(Component.propTypes, props, 'prop', label);
-  const messages = spy.mock.calls.map((call) => call[0]);
-  spy.mockRestore();
-  return messages;
-}
 
 describe('Areas section prop contracts', () => {
   afterEach(() => vi.restoreAllMocks());

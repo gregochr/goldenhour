@@ -7,7 +7,7 @@ vi.mock('../api/axiosClient.js', () => ({
 import apiClient from '../api/axiosClient.js';
 import {
   peekForecastDetail, cacheForecastDetail, clearForecastDetailCache, fetchForecasts, fetchForecastsForDate,
-  getForecastDetail, refreshTideData, backfillTideData, fetchLocations, addLocation, updateLocation,
+  ADD_LOCATION_TIMEOUT_MS, getForecastDetail, refreshTideData, backfillTideData, fetchLocations, addLocation, updateLocation,
   setLocationEnabled, resetLocationFailures, enrichLocation, fetchValleyFloorCandidates, fetchValleyFloorCell,
   geocodePlace,
 } from '../api/forecastApi.js';
@@ -64,13 +64,18 @@ describe('forecastApi', () => {
   });
 
   it.each([
-    ['addLocation', () => addLocation({ name: 'N' }), 'post', '/api/locations', { name: 'N' }],
     ['updateLocation', () => updateLocation(5, { name: 'M' }), 'put', '/api/locations/5', { name: 'M' }],
     ['setLocationEnabled', () => setLocationEnabled(5, false), 'put', '/api/locations/5/enabled',
       { enabled: false }],
   ])('%s sends its body and returns the data', async (_n, call, verb, url, body) => {
     expect(await call()).toBe('body');
     expect(apiClient[verb]).toHaveBeenCalledWith(url, body);
+  });
+
+  it('addLocation sends its body with a ceiling, so a hung request cannot leave the form saving for ever', async () => {
+    expect(ADD_LOCATION_TIMEOUT_MS).toBe(90_000);
+    expect(await addLocation({ name: 'N' })).toBe('body');
+    expect(apiClient.post).toHaveBeenCalledWith('/api/locations', { name: 'N' }, { timeout: ADD_LOCATION_TIMEOUT_MS });
   });
 
   it('resetLocationFailures PUTs a null body with the name as a query param and resolves to nothing', async () => {

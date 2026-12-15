@@ -8,7 +8,7 @@ vi.mock('../api/forecastApi.js', () => ({
 }));
 
 import { addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js';
-import useLocationAdd from '../hooks/useLocationAdd.js';
+import useLocationAdd, { ADD_TIMED_OUT_MESSAGE } from '../hooks/useLocationAdd.js';
 
 function deferred() {
   let resolve;
@@ -390,6 +390,57 @@ describe('useLocationAdd.submit', () => {
     const { result } = setup();
     act(() => result.current.setError('Something else'));
     expect(result.current.error).toBe('Something else');
+  });
+});
+
+describe('useLocationAdd.submit when the request times out', () => {
+  const timeout = () => Object.assign(new Error('timeout of 90000ms exceeded'), { code: 'ECONNABORTED' });
+
+  function manualSetup() {
+    const hook = setup();
+    act(() => hook.result.current.enterManually());
+    act(() => {
+      hook.result.current.set('manualName', 'Spot');
+      hook.result.current.set('manualLat', '55.1');
+      hook.result.current.set('manualLon', '-1.5');
+    });
+    return hook;
+  }
+
+  it('clears saving, re-reads the locations, says the save may have gone through, and keeps the form', async () => {
+    const reply = deferred();
+    addLocation.mockReturnValueOnce(reply.promise);
+    const { result } = manualSetup();
+    let pending;
+    act(() => { pending = result.current.submit(); });
+    expect(result.current.saving).toBe(true);
+    await act(async () => { reply.reject(timeout()); await pending; });
+    expect(await pending).toBeNull();
+    expect(result.current.saving).toBe(false);
+    expect(refreshLocations).toHaveBeenCalledTimes(1);
+    expect(refreshAreas).not.toHaveBeenCalled();
+    expect(result.current.error).toBe(ADD_TIMED_OUT_MESSAGE);
+    expect(result.current.errorField).toBeNull();
+    expect(result.current.form.manualName).toBe('Spot');
+    expect(result.current.form.manualLat).toBe('55.1');
+  });
+
+  it('still clears saving and shows the message when the re-read itself fails', async () => {
+    addLocation.mockRejectedValueOnce(timeout());
+    refreshLocations.mockRejectedValueOnce(new Error('down'));
+    const { result } = manualSetup();
+    await act(async () => { await result.current.submit(); });
+    expect(result.current.saving).toBe(false);
+    expect(result.current.error).toBe(ADD_TIMED_OUT_MESSAGE);
+  });
+
+  it('takes the old path for any other failure: its own message, and no re-read', async () => {
+    addLocation.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+    const { result } = manualSetup();
+    await act(async () => { await result.current.submit(); });
+    expect(result.current.error).toBe('Network Error');
+    expect(refreshLocations).not.toHaveBeenCalled();
+    expect(result.current.saving).toBe(false);
   });
 });
 

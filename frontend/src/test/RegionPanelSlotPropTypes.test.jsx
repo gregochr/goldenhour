@@ -1,4 +1,4 @@
-import PropTypes from 'prop-types';
+import { reported } from './propTypesReported.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 const BAD = {
@@ -6,14 +6,6 @@ const BAD = {
   toggleError: { id: 'a', message: 2 },
   onClose: 1, onSetMode: 2, onSaved: 3, onRefresh: 4, onToggle: 5,
 };
-
-function reported(Component, props, label) {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  PropTypes.checkPropTypes(Component.propTypes, props, 'prop', label);
-  const messages = spy.mock.calls.map((call) => call[0]);
-  spy.mockRestore();
-  return messages;
-}
 
 describe('RegionPanelSlot prop contract', () => {
   afterEach(() => vi.restoreAllMocks());

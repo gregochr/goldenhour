@@ -1,13 +1,5 @@
-import PropTypes from 'prop-types';
+import { reported } from './propTypesReported.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-
-function reported(Component, props, label) {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  PropTypes.checkPropTypes(Component.propTypes, props, 'prop', label);
-  const messages = spy.mock.calls.map((call) => call[0]);
-  spy.mockRestore();
-  return messages;
-}
 
 describe('LocationManagementView prop contract', () => {
   afterEach(() => vi.restoreAllMocks());
