@@ -1,4 +1,4 @@
-import PropTypes from 'prop-types';
+import { reported } from './propTypesReported.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ScheduleSwitchDialog, SolarEditForm } from '../components/SolarScheduleControls.jsx';
@@ -103,14 +103,6 @@ describe('SolarEditForm save', () => {
 
 // A fresh load per case: the propTypes tables are built when the module is first evaluated and ignoreStatic skips
 // them, so only a module loaded inside the test can see a changed table.
-function reported(Component, props, label) {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  PropTypes.checkPropTypes(Component.propTypes, props, 'prop', label);
-  const messages = spy.mock.calls.map((call) => call[0]);
-  spy.mockRestore();
-  return messages;
-}
-
 const badProps = (C, P) => ({
   ScheduleSwitchDialog: [C.ScheduleSwitchDialog, {
     job: { jobKey: 1, displayName: 2, scheduleType: 3, nextFireTime: 4 },

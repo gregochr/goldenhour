@@ -2,30 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
-vi.mock('../api/forecastApi', () => ({
-  fetchLocations: vi.fn(),
-  addLocation: vi.fn(),
-  updateLocation: vi.fn(),
-  setLocationEnabled: vi.fn(),
-  geocodePlace: vi.fn(),
-  enrichLocation: vi.fn(),
-  resetLocationFailures: vi.fn(),
-  fetchValleyFloorCandidates: vi.fn(),
-  fetchValleyFloorCell: vi.fn(),
-}));
-vi.mock('../api/regionApi', () => ({ fetchRegions: vi.fn() }));
-vi.mock('../api/areaApi', () => ({
-  fetchAreas: vi.fn(),
-  fetchUncoveredLocations: vi.fn(),
-  createArea: vi.fn(),
-  updateArea: vi.fn(),
-  setAreaLocations: vi.fn(),
-  deleteArea: vi.fn(),
-  fetchLocationAliases: vi.fn(),
-  setLocationAliases: vi.fn(),
-}));
-vi.mock('../api/tideApi', () => ({ fetchTideStats: vi.fn(), fetchAllTideStats: vi.fn() }));
-vi.mock('../api/driveTimesAdminApi', () => ({ fetchUnroutableLocations: vi.fn(() => Promise.resolve([])) }));
+vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
+vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
+vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
+vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
+vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManagementMocks.js')).driveTimesAdminApiMock());
 
 import {
   fetchLocations, addLocation, updateLocation, geocodePlace, enrichLocation, setLocationEnabled,
@@ -45,6 +26,14 @@ const row = (name) => screen.findByRole('button', { name: new RegExp(`^${name},`
 
 function renderView(props = {}) {
   return render(<LocationManagementView onLocationsChanged={() => {}} {...props} />);
+}
+
+/** Opens Add location from the list pane's button and looks Latrigg up, leaving the form ready to submit. */
+async function openAddAndLookUpLatrigg() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+  fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
+  fireEvent.click(screen.getByTestId('geocode-btn'));
+  await screen.findByTestId('location-geocode-result');
 }
 
 function hashChanged(hash) {
@@ -201,10 +190,7 @@ describe('LocationManagementView — its named steps', () => {
     fetchLocations.mockResolvedValueOnce([ALNMOUTH, BAMBURGH]).mockResolvedValue([ALNMOUTH, BAMBURGH, created]);
     const onChanged = vi.fn();
     renderView({ onLocationsChanged: onChanged });
-    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
-    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
-    fireEvent.click(screen.getByTestId('geocode-btn'));
-    await screen.findByTestId('location-geocode-result');
+    await openAddAndLookUpLatrigg();
     fireEvent.click(screen.getByTestId('location-add-submit'));
     expect(await screen.findByRole('complementary', { name: 'Location Latrigg' })).toBeInTheDocument();
     expect(screen.queryByTestId('location-add-submit')).toBeNull();
@@ -216,10 +202,7 @@ describe('LocationManagementView — its named steps', () => {
     addLocation.mockResolvedValue({});
     const onChanged = vi.fn();
     renderView({ onLocationsChanged: onChanged });
-    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
-    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
-    fireEvent.click(screen.getByTestId('geocode-btn'));
-    await screen.findByTestId('location-geocode-result');
+    await openAddAndLookUpLatrigg();
     fireEvent.click(screen.getByTestId('location-add-submit'));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByTestId('location-add-submit')).toBeNull());
@@ -232,10 +215,7 @@ describe('LocationManagementView — its named steps', () => {
     let finish;
     addLocation.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     renderView();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
-    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
-    fireEvent.click(screen.getByTestId('geocode-btn'));
-    await screen.findByTestId('location-geocode-result');
+    await openAddAndLookUpLatrigg();
     fireEvent.click(screen.getByTestId('location-add-submit'));
     await waitFor(() => expect(addLocation).toHaveBeenCalledTimes(1));
     fireEvent.keyDown(document.body, { key: 'Escape' });
@@ -247,10 +227,7 @@ describe('LocationManagementView — its named steps', () => {
   it('adds the created location to the list when the re-read lacks it', async () => {
     addLocation.mockResolvedValue({ ...base, id: 99, name: 'Latrigg' });
     renderView();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
-    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
-    fireEvent.click(screen.getByTestId('geocode-btn'));
-    await screen.findByTestId('location-geocode-result');
+    await openAddAndLookUpLatrigg();
     fireEvent.click(screen.getByTestId('location-add-submit'));
     expect(await screen.findByRole('complementary', { name: 'Location Latrigg' })).toBeInTheDocument();
     expect(await row('Latrigg')).toBeInTheDocument();
@@ -262,10 +239,7 @@ describe('LocationManagementView — its named steps', () => {
     fetchLocations.mockResolvedValueOnce([ALNMOUTH, BAMBURGH]).mockResolvedValue([ALNMOUTH, BAMBURGH, { ...base, id: 99, name: 'Latrigg' }]);
     const onChanged = vi.fn();
     renderView({ onLocationsChanged: onChanged });
-    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
-    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
-    fireEvent.click(screen.getByTestId('geocode-btn'));
-    await screen.findByTestId('location-geocode-result');
+    await openAddAndLookUpLatrigg();
     fireEvent.click(screen.getByTestId('location-add-submit'));
     fireEvent.click(await row('Bamburgh'));
     finish({ ...base, id: 99, name: 'Latrigg' });
