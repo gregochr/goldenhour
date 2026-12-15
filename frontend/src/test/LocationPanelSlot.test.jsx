@@ -1,133 +1,183 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LocationPanelSlot from '../components/locations/LocationPanelSlot.jsx';
+import useLocationEditor from '../hooks/useLocationEditor.js';
+import useLocationAdd from '../hooks/useLocationAdd.js';
+import useLocationFailureReset from '../hooks/useLocationFailureReset.js';
 
-vi.mock('../components/locations/LocationAddForm.jsx', () => ({
-  default: ({ add, regions, subRegions, onSubmit, onCancel }) => (
-    <div aria-label={`add form ${add.tag} ${regions.length} ${subRegions.length}`}>
-      <button type="button" onClick={onSubmit}>add-submit</button>
-      <button type="button" onClick={onCancel}>add-cancel</button>
-    </div>
-  ),
+vi.mock('../api/forecastApi', () => ({
+  updateLocation: vi.fn(),
+  addLocation: vi.fn(),
+  geocodePlace: vi.fn(),
+  enrichLocation: vi.fn(),
+  resetLocationFailures: vi.fn(),
+  fetchValleyFloorCandidates: vi.fn(),
+  fetchValleyFloorCell: vi.fn(),
 }));
-vi.mock('../components/locations/LocationEditForm.jsx', () => ({
-  default: ({ location, editor, aliasesFailed, onClose, onCancel }) => (
-    <div aria-label={`edit form ${location.id} ${editor.tag} ${aliasesFailed}`}>
-      <button type="button" onClick={onClose}>edit-close</button>
-      <button type="button" onClick={onCancel}>edit-cancel</button>
-    </div>
-  ),
-}));
-vi.mock('../components/locations/LocationPanel.jsx', () => ({
-  default: (p) => (
-    <div
-      aria-label={`panel ${p.location.id} toggling=${p.toggling} stored=${p.failureLocation?.id} `
-        + `unroutable=${JSON.stringify(p.unroutable)} toggleError=[${p.toggleError}] resetting=${p.resetting} `
-        + `resetError=${JSON.stringify(p.resetError)}`}
-    >
-      <button type="button" onClick={p.onClose}>panel-close</button>
-      <button type="button" onClick={p.onEdit}>panel-edit</button>
-      <button type="button" onClick={p.onToggle}>panel-toggle</button>
-      <button type="button" onClick={() => p.onReset('fallback')}>panel-reset</button>
-    </div>
-  ),
-}));
+vi.mock('../api/areaApi', () => ({ setLocationAliases: vi.fn() }));
+vi.mock('../api/tideApi', () => ({ fetchTideStats: vi.fn(), fetchAllTideStats: vi.fn() }));
 
-const SELECTED = { id: 5, name: 'Blea Tarn' };
+import { geocodePlace, enrichLocation, resetLocationFailures } from '../api/forecastApi';
 
-function setup(overrides = {}) {
-  const props = {
-    adding: false,
-    editing: false,
-    selected: SELECTED,
-    stored: { id: 5, name: 'Blea Tarn' },
-    editor: { tag: 'ed', start: vi.fn() },
-    add: { tag: 'ad' },
-    toggle: { toggle: vi.fn(), pendingIds: new Set(), error: null },
-    failureReset: { pending: new Set(), errors: {}, reset: vi.fn() },
-    unroutable: new Map(),
-    regions: [{ id: 1 }],
-    subRegions: [{ id: 2 }, { id: 3 }],
-    aliasesFailed: false,
-    onSubmit: vi.fn(),
-    onClose: vi.fn(),
-    onCancelEdit: vi.fn(),
-    ...overrides,
-  };
-  render(<LocationPanelSlot {...props} />);
-  return props;
+const REASON = 'Auto-disabled after 3 consecutive failed scheduled runs.';
+const SELECTED = {
+  id: 5, name: 'Blea Tarn', lat: 54.4, lon: -3.1, enabled: true, solarEventType: ['SUNRISE'], locationType: ['LANDSCAPE'],
+  tideType: [], region: null, subRegionName: null, consecutiveFailures: 0, mistProne: false,
+};
+// A different place from the selected one, so passing the selected place as the failure box's location would show.
+const STORED = { ...SELECTED, id: 55, enabled: false, consecutiveFailures: 3, disabledReason: REASON };
+
+/** Real hooks and real children: only the API modules are mocked. */
+function Harness({ adding, callbacks, toggle, unroutable, selected, stored }) {
+  const editor = useLocationEditor({
+    areas: [], subRegions: [], aliasesByLocation: {}, setAliasesByLocation: () => {},
+    refreshLocations: async () => {}, refreshAreas: async () => {}, onLocationsChanged: () => {},
+  });
+  const add = useLocationAdd({ refreshLocations: async () => {}, refreshAreas: async () => {} });
+  const failureReset = useLocationFailureReset(() => {});
+  const editing = selected != null && editor.editingId === selected.id && editor.values != null;
+  return (
+    <LocationPanelSlot
+      adding={adding}
+      editing={editing}
+      selected={selected}
+      stored={stored}
+      editor={editor}
+      add={add}
+      toggle={toggle}
+      failureReset={failureReset}
+      unroutable={unroutable}
+      regions={[]}
+      subRegions={[]}
+      aliasesFailed={false}
+      onSubmit={callbacks.onSubmit}
+      onClose={callbacks.onClose}
+      onCancelEdit={editor.cancel}
+    />
+  );
+}
+
+function setup({ adding = false, selected = SELECTED, stored = SELECTED, toggle = {}, unroutable = new Map() } = {}) {
+  const callbacks = { onSubmit: vi.fn(), onClose: vi.fn() };
+  const toggleProp = { toggle: vi.fn(), pendingIds: new Set(), error: null, ...toggle };
+  const view = render(
+    <Harness
+      adding={adding}
+      callbacks={callbacks}
+      toggle={toggleProp}
+      unroutable={unroutable}
+      selected={selected}
+      stored={stored}
+    />,
+  );
+  return { callbacks, toggle: toggleProp, view };
 }
 
 describe('LocationPanelSlot', () => {
-  it('renders the Add location form while adding, wired to submit and close', async () => {
-    const props = setup({ adding: true });
-    expect(screen.getByLabelText('add form ad 1 2')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'add-submit' }));
-    await userEvent.click(screen.getByRole('button', { name: 'add-cancel' }));
-    expect(props.onSubmit).toHaveBeenCalledTimes(1);
-    expect(props.onClose).toHaveBeenCalledTimes(1);
-    expect(props.onCancelEdit).not.toHaveBeenCalled();
-  });
-
-  it('prefers the Add location form over a selection that is being edited', () => {
-    setup({ adding: true, editing: true });
-    expect(screen.getByLabelText('add form ad 1 2')).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^edit form/)).toBeNull();
-  });
-
-  it('renders the edit form for the selected location, with close and cancel wired separately', async () => {
-    const props = setup({ editing: true, aliasesFailed: true });
-    expect(screen.getByLabelText('edit form 5 ed true')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'edit-close' }));
-    expect(props.onClose).toHaveBeenCalledTimes(1);
-    expect(props.onCancelEdit).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'edit-cancel' }));
-    expect(props.onCancelEdit).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders the location panel with its idle state, and wires edit, toggle, reset and close', async () => {
-    const props = setup();
-    expect(screen.getByLabelText(
-      'panel 5 toggling=false stored=5 unroutable=null toggleError=[] resetting=false resetError=null',
-    )).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'panel-edit' }));
-    expect(props.editor.start).toHaveBeenCalledWith(SELECTED);
-    await userEvent.click(screen.getByRole('button', { name: 'panel-toggle' }));
-    expect(props.toggle.toggle).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole('button', { name: 'panel-reset' }));
-    expect(props.failureReset.reset).toHaveBeenCalledWith('Blea Tarn', 'fallback');
-    await userEvent.click(screen.getByRole('button', { name: 'panel-close' }));
-    expect(props.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('passes the toggling, unroutable, toggle error and reset state of the selected location to the panel', () => {
-    setup({
-      toggle: { toggle: vi.fn(), pendingIds: new Set([5]), error: { id: 5, message: 'Server said no' } },
-      failureReset: { pending: new Set(['Blea Tarn']), errors: { 'Blea Tarn': 'Reset failed' }, reset: vi.fn() },
-      unroutable: new Map([[5, { reason: 'x' }]]),
+  beforeEach(() => {
+    vi.clearAllMocks();
+    geocodePlace.mockResolvedValue({ lat: 54.6, lon: -3.1, displayName: 'Latrigg, UK' });
+    enrichLocation.mockResolvedValue({
+      bortleClass: 3, skyBrightnessSqm: 21.7, elevationMetres: 368, gridLat: 54.6, gridLng: -3.1,
     });
-    expect(screen.getByLabelText(
-      'panel 5 toggling=true stored=5 unroutable={"reason":"x"} toggleError=[Server said no] resetting=true '
-      + 'resetError="Reset failed"',
-    )).toBeInTheDocument();
+    resetLocationFailures.mockResolvedValue({});
+  });
+
+  it('renders the Add location form while adding, ahead of a selection, wired to submit and cancel', async () => {
+    const { callbacks } = setup({ adding: true });
+    expect(screen.getByTestId('location-add-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('location-view-panel')).toBeNull();
+    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
+    fireEvent.click(screen.getByTestId('geocode-btn'));
+    await screen.findByTestId('location-geocode-result');
+    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    expect(callbacks.onSubmit).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the location panel for the selection, and Edit swaps it for the edit form', () => {
+    setup();
+    expect(screen.getByTestId('location-view-panel')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByTestId('location-edit-name')).toHaveValue('Blea Tarn');
+    expect(screen.queryByTestId('location-view-panel')).toBeNull();
+  });
+
+  it('closes the whole panel from the edit form header, and Cancel steps back to the panel', () => {
+    const { callbacks } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('location-view-panel')).toBeInTheDocument();
+    expect(callbacks.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Close / }));
+    expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes from the location panel', () => {
+    const { callbacks } = setup();
+    fireEvent.click(screen.getByRole('button', { name: /^Close / }));
+    expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('describes the stored place in the failure box, not the selected one', () => {
+    setup({ stored: STORED });
+    expect(screen.getByTestId('location-turn-back-on')).toHaveTextContent('Turn back on');
+  });
+
+  it('shows no failure box for a selected place with no failures when the stored place is the same', () => {
+    setup();
+    expect(screen.queryByTestId('location-turn-back-on')).toBeNull();
+    expect(screen.queryByTestId('location-reset-failures')).toBeNull();
+  });
+
+  it('resets the selected place by name from the failure box', async () => {
+    setup({ stored: STORED });
+    fireEvent.click(screen.getByTestId('location-turn-back-on'));
+    await waitFor(() => expect(resetLocationFailures).toHaveBeenCalledWith('Blea Tarn'));
+  });
+
+  it('turns the selected place off through the toggle', () => {
+    const { toggle } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    expect(toggle.toggle).toHaveBeenCalledWith(SELECTED);
+  });
+
+  it('marks the toggle busy only while this location is pending', () => {
+    setup({ toggle: { pendingIds: new Set([5]) } });
+    expect(screen.getByRole('button', { name: 'Turn off' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('does not mark the toggle busy for another location pending', () => {
+    setup({ toggle: { pendingIds: new Set([9]) } });
+    expect(screen.getByRole('button', { name: 'Turn off' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('shows the toggle error of this location', () => {
+    setup({ toggle: { error: { id: 5, message: 'Server said no' } } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Server said no');
   });
 
   it('shows no toggle error that belongs to another location', () => {
-    setup({ toggle: { toggle: vi.fn(), pendingIds: new Set([9]), error: { id: 9, message: 'Elsewhere' } } });
-    expect(screen.getByLabelText(
-      'panel 5 toggling=false stored=5 unroutable=null toggleError=[] resetting=false resetError=null',
-    )).toBeInTheDocument();
+    setup({ toggle: { error: { id: 9, message: 'Elsewhere' } } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the drive point flag for the selected place only', () => {
+    const flag = { locationId: 5, unroutableHomes: 3, judgedHomes: 3, unroutableBases: 2, judgedBases: 4 };
+    setup({ unroutable: new Map([[5, flag]]) });
+    expect(screen.getByTestId('location-drive-flag-text'))
+      .toHaveTextContent('Needs a drive point · no route from 3 of 3 homes, 2 of 4 bases');
+  });
+
+  it('shows no drive point flag when another location is flagged', () => {
+    setup({ unroutable: new Map([[9, { locationId: 9 }]]) });
+    expect(screen.queryByTestId('location-drive-flag-text')).toBeNull();
   });
 
   it('renders nothing when nothing is selected and nothing is being added', () => {
-    const { container } = render(
-      <LocationPanelSlot
-        adding={false} editing={false} editor={{}} add={{}} toggle={{}} failureReset={{}} unroutable={new Map()}
-        regions={[]} subRegions={[]} aliasesFailed={false} onSubmit={() => {}} onClose={() => {}}
-        onCancelEdit={() => {}}
-      />,
-    );
-    expect(container).toBeEmptyDOMElement();
+    const { view } = setup({ selected: null, stored: null });
+    expect(view.container).toBeEmptyDOMElement();
   });
 });

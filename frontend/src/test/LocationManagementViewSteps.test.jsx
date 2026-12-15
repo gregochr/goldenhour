@@ -28,7 +28,7 @@ vi.mock('../api/tideApi', () => ({ fetchTideStats: vi.fn(), fetchAllTideStats: v
 vi.mock('../api/driveTimesAdminApi', () => ({ fetchUnroutableLocations: vi.fn(() => Promise.resolve([])) }));
 
 import {
-  fetchLocations, addLocation, updateLocation, geocodePlace, enrichLocation,
+  fetchLocations, addLocation, updateLocation, geocodePlace, enrichLocation, setLocationEnabled,
 } from '../api/forecastApi';
 import { fetchRegions } from '../api/regionApi';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases } from '../api/areaApi';
@@ -104,7 +104,7 @@ describe('LocationManagementView — its named steps', () => {
     expect(screen.getByRole('complementary', { name: 'Location Alnmouth' })).toBeInTheDocument();
   });
 
-  it('closing the panel from the edit form cancels the edit, so reopening the row shows the view', async () => {
+  it('closing the panel from the edit form and reopening the row shows the location panel, not the edit form', async () => {
     renderView();
     fireEvent.click(await row('Alnmouth'));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -115,7 +115,7 @@ describe('LocationManagementView — its named steps', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
-  it('Add location cancels an open edit and clears the selected address', async () => {
+  it('Add location while editing clears the address, and reopening the row after cancelling shows the location panel', async () => {
     renderView();
     fireEvent.click(await row('Alnmouth'));
     expect(window.location.hash).toBe('#manage/locations/1');
@@ -135,9 +135,11 @@ describe('LocationManagementView — its named steps', () => {
     expect(await screen.findByRole('complementary', { name: 'Location Bamburgh' })).toBeInTheDocument();
   });
 
-  it('keeps Add location open when the address is cleared', async () => {
+  it('keeps Add location open when a selected location is cleared from the address while adding', async () => {
     renderView();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+    fireEvent.click(await row('Alnmouth'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    expect(screen.getByRole('complementary', { name: 'Add location' })).toBeInTheDocument();
     hashChanged('#manage/locations');
     expect(screen.getByRole('complementary', { name: 'Add location' })).toBeInTheDocument();
   });
@@ -150,7 +152,7 @@ describe('LocationManagementView — its named steps', () => {
     await row('Alnmouth');
     await waitFor(() => expect(window.location.hash).toBe('#manage/locations'));
     expect(push).not.toHaveBeenCalled();
-    expect(replace).toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith(undefined, '', '#manage/locations');
   });
 
   it('does not close the panel on Escape while a save is in flight', async () => {
@@ -210,6 +212,38 @@ describe('LocationManagementView — its named steps', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it('closes the Add location form after an add whose reply has no id, selecting nothing', async () => {
+    addLocation.mockResolvedValue({});
+    const onChanged = vi.fn();
+    renderView({ onLocationsChanged: onChanged });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
+    fireEvent.click(screen.getByTestId('geocode-btn'));
+    await screen.findByTestId('location-geocode-result');
+    fireEvent.click(screen.getByTestId('location-add-submit'));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('location-add-submit')).toBeNull());
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(window.location.hash).toBe('#manage/locations');
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close the Add location form on Escape while the add is saving', async () => {
+    let finish;
+    addLocation.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
+    fireEvent.click(screen.getByTestId('geocode-btn'));
+    await screen.findByTestId('location-geocode-result');
+    fireEvent.click(screen.getByTestId('location-add-submit'));
+    await waitFor(() => expect(addLocation).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('complementary', { name: 'Add location' })).toBeInTheDocument();
+    finish({ ...base, id: 99, name: 'Latrigg' });
+    expect(await screen.findByRole('complementary', { name: 'Location Latrigg' })).toBeInTheDocument();
+  });
+
   it('adds the created location to the list when the re-read lacks it', async () => {
     addLocation.mockResolvedValue({ ...base, id: 99, name: 'Latrigg' });
     renderView();
@@ -222,9 +256,10 @@ describe('LocationManagementView — its named steps', () => {
     expect(await row('Latrigg')).toBeInTheDocument();
   });
 
-  it('leaves the new location for the list when another row was opened while the add was saving', async () => {
+  it('keeps the opened row selected when an add finishes after another row was opened while it was saving', async () => {
     let finish;
     addLocation.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    fetchLocations.mockResolvedValueOnce([ALNMOUTH, BAMBURGH]).mockResolvedValue([ALNMOUTH, BAMBURGH, { ...base, id: 99, name: 'Latrigg' }]);
     const onChanged = vi.fn();
     renderView({ onLocationsChanged: onChanged });
     fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
@@ -237,15 +272,29 @@ describe('LocationManagementView — its named steps', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('complementary', { name: 'Location Bamburgh' })).toBeInTheDocument();
     expect(window.location.hash).toBe('#manage/locations/2');
+    expect(await row('Latrigg')).toBeInTheDocument();
   });
 
-  it('reports the attention count once loaded, from the stored list', async () => {
+  it('reports the attention count once loaded', async () => {
     const failing = { ...BAMBURGH, consecutiveFailures: 2, lastFailureAt: '2026-10-02T03:00:00' };
     fetchLocations.mockResolvedValue([ALNMOUTH, failing]);
     const onCount = vi.fn();
     renderView({ onAttentionCountChange: onCount });
     await row('Alnmouth');
     await waitFor(() => expect(onCount).toHaveBeenCalledWith(1));
+    expect(onCount).not.toHaveBeenCalledWith(0);
+  });
+
+  it('keeps the attention count from the stored list while Turn back on is still in flight', async () => {
+    const off = { ...BAMBURGH, enabled: false, disabledReason: 'Auto-disabled after 3 consecutive failed scheduled runs.' };
+    fetchLocations.mockResolvedValue([ALNMOUTH, off]);
+    setLocationEnabled.mockReturnValue(new Promise(() => {}));
+    const onCount = vi.fn();
+    renderView({ onAttentionCountChange: onCount });
+    fireEvent.click(await row('Bamburgh'));
+    await waitFor(() => expect(onCount).toHaveBeenCalledWith(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    await waitFor(() => expect(setLocationEnabled).toHaveBeenCalledWith(2, true));
     expect(onCount).not.toHaveBeenCalledWith(0);
   });
 

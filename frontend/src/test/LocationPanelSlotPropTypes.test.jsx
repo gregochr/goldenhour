@@ -34,7 +34,7 @@ describe('LocationPanelSlot prop contract', () => {
       wrong('add', 'number', 'object'),
       wrong('toggle', 'number', 'object'),
       wrong('failureReset', 'number', 'object'),
-      wrong('unroutable', 'number', 'object'),
+      'Warning: Failed prop type: Invalid prop `unroutable` of type `Number` supplied to `Slot`, expected instance of `Map`.',
       wrong('regions', 'string', 'an array').replace('`an array`', 'an array'),
       wrong('subRegions', 'string', 'an array').replace('`an array`', 'an array'),
       wrong('aliasesFailed', 'string', 'boolean'),

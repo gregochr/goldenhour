@@ -27,7 +27,10 @@ const TAB = 'locations';
 /** A location's id; module-level so the selection guard's dependencies stay stable. */
 const locationId = (loc) => loc.id;
 
-/** The unroutable flag by location id, and its refetch. Admin-only decoration: a failed read flags nothing. */
+/**
+ * The unroutable flag by location id, and its refetch. Admin-only decoration (this view is withheld from everyone
+ * else): a failed read flags nothing.
+ */
 function useUnroutableLookup() {
   const { rows, refetch } = useUnroutableLocations();
   const unroutable = useMemo(() => unroutableById(rows), [rows]);
@@ -102,10 +105,7 @@ function useSelectionReset({ selectedId, setAdding, writes }) {
 }
 
 /**
- * Closing, Esc and the selection handlers. Esc steps back from the edit form to the panel first, then closes it. The
- * hook leaves the key alone when a dialog is open, when focus is in a text field outside the panel's form, and when
- * the Operations pane is hidden; in the edit form's own fields it cancels the edit, as the inline editor did. A save
- * in flight is not interrupted.
+ * Closing, Esc and the selection handlers.
  */
 function usePanelActions({ view, writes, hash, panelState, data, onLocationsChanged }) {
   const { selectedId, select, clear } = hash;
@@ -123,6 +123,9 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
     selectedId, items: filters.filtered, getId: locationId, filterKey: filters.filterKey, onClose: closePanel,
   });
 
+  // Esc steps back from the edit form to the panel first, then closes it. The hook leaves the key alone when a dialog
+  // is open, when focus is in a text field outside the panel's form, and when the Operations pane is hidden; in the
+  // edit form's own fields it cancels the edit, as the inline editor did. A save in flight is not interrupted.
   usePanelEscape({
     active: panelOpen,
     panelRef,

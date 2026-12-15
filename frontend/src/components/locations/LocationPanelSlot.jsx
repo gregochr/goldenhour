@@ -67,7 +67,7 @@ LocationPanelSlot.propTypes = {
   add: PropTypes.object.isRequired,
   toggle: PropTypes.object.isRequired,
   failureReset: PropTypes.object.isRequired,
-  unroutable: PropTypes.object.isRequired,
+  unroutable: PropTypes.instanceOf(Map).isRequired,
   regions: PropTypes.arrayOf(PropTypes.object).isRequired,
   subRegions: PropTypes.arrayOf(PropTypes.object).isRequired,
   aliasesFailed: PropTypes.bool.isRequired,
