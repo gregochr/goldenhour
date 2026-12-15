@@ -118,6 +118,122 @@ carries the ones that apply to it.
   gone note, Lite upsells, empty hint, phone place sheet, Ask open, dialogs, Operations, 320 px,
   640 to 1023 px).
 
+## F2 plan (drafted 2026-12-15, before its review)
+
+Inventory taken on `main` at fac6399: 100 `--color-*` tokens in `index.css`. Non-test use of the
+neutrals: `plex-text-secondary` 681, `plex-text` 526, `plex-text-muted` 396, `plex-border` 329,
+`plex-gold` 269, `plex-border-light` 130, `plex-coral` 98, `plex-surface` 80, `plex-surface-light`
+77, `plex-panel` 75, `plex-bg` 68, `plex-error` 45, `plex-ok` 22. About 500 colour literals
+(hex, `rgb()`, `oklch()`) sit outside token declarations: 310 in `index.css`, 190 in 51 JS/JSX
+files (`skyEval.js` 21, `topicPalette.js` 17, `scoreRamp.js` 15, `MastheadLight.jsx` 12,
+`warnings.js` 10, …).
+
+### F2a: rename only (zero visual change)
+
+A committed codemod (`frontend/scripts/fell-rename-tokens.mjs`, deleted in F2c once the guard
+holds) rewrites names, never values. It touches `--color-<old>` and Tailwind utilities
+`<prefix>-<old>` with any variants and an opacity modifier (`hover:bg-plex-gold/20`), in
+`frontend/src` (tests included), `frontend/index.html`, `landing/photocast.css` comments,
+`landing/README.md` and `docs/engineering/` (reference docs and `screen-spec.md`). It never
+rewrites a bare word: `home` and `tide` are also test ids and class names, and both keep their
+token names anyway.
+
+| Old | New | Note |
+|---|---|---|
+| `plex-bg` | `bg` | |
+| `plex-panel` | `panel` | folded into `surface` in F2b |
+| `plex-surface` | `surface` | |
+| `plex-surface-light` | `chip` | |
+| `plex-text` | `ink` | |
+| `plex-text-secondary`, `panel-ink` | `ink-2` | identical values, so the two names merge here |
+| `plex-text-muted` | `ink-3` | its two scoped overrides (the map view and `bottom-sheet-root`) stay as `--color-ink-3: var(--color-ink-2)` until F2b |
+| `plex-text-faint` | `ink-4` | decorative only, never text |
+| `plex-gold` | `focus` on `outline-*`, `ring-*` and stylesheet `outline` / focus `box-shadow` lines; `on` everywhere else | split by role so F2b can colour focus blue without touching fills. Every split site is listed in the PR |
+| `plex-gold-light` | `on-hover` | |
+| `plex-border` | `line` | |
+| `plex-border-light` | `line-2` | |
+| `plex-coral`, `plex-coral-bright` | `alert`, `alert-2` | |
+| `plex-error` | `danger` | |
+| `plex-ok` | `ok` | stays apart from `verdict-go` (the index.css note: a form result is not a forecast verdict) |
+| `plex-astro*`, `plex-aurora*`, `plex-dawn` | the same without `plex-` | |
+| `--wf-yours`, `--wf-mast-edge` | `--color-yours`, `var(--color-line)` | the mast edge is `plex-border`'s value as a literal |
+
+Every other token keeps its name (they already name a channel). Before writing, the codemod
+asserts no new name already exists. Proof of zero visual change: Sonnet captures the E2E smoke
+stack's screens (This week, the map view, the location sheet, Operations; desktop and 390 px) on
+`main` and on the branch and shows they are pixel-identical; a split site that differs is a bug.
+Tests: the codemod rewrites class assertions with the source; `map-glance.spec.js`'s
+`span.text-plex-text` becomes `span.text-ink`. A new test asserts no `plex-` string in
+`frontend/src` outside `src/test`. F2a opens when no other UI PR is open and merges as soon as
+it is green, because it touches about 2,000 lines.
+
+### F2b: Fell dark values
+
+| Token | Value | Measured (bg / surface / chip) |
+|---|---|---|
+| `bg` | `#0E141B` | |
+| `surface` | `#172029`; `panel` deleted, its sites move to `surface` | |
+| `chip` | `#1F2A36` | |
+| `ink` | `#EDF2F7` | |
+| `ink-2` | `#A9B6C5` | |
+| `ink-3` | `#93A1B2`; both scoped overrides deleted | 7.03 / 6.26 / 5.53 |
+| `ink-4` | `#56657A` | 3.12 / 2.77 / 2.45, decorative only |
+| `on`, `on-ink`, `on-hover` | `#EDF2F7`, `#0E141B` (new; text on an `on` fill, replacing `text-bg` on gold fills), `#FFFFFF` | |
+| `focus` | `#8DB4FF` | focus rings turn blue: intended |
+| `accent`, `go`, `go-ink` | `#F2A94B`, `#F2A94B`, `#1A1206` (new) | accent 9.30 / 8.28 / 7.31 |
+| `verdict-5`, `-4`, `-3` | `#FFB35C`, `#F3C27A`, `#C8D1DC` (new; star text) | |
+| `line` | `#26323F`, decorative hairlines only | 1.42 / 1.26 / 1.12 |
+| `line-2` → `edge` | `#64768B`, the 1 px boundary of chips and inputs (D2) | 3.97 / 3.53 / 3.12 |
+| `alert`, `alert-2`, `danger` | one token, `danger` `#FF7B72`; `danger-2` `#FF9B94` for hover | 7.34 / 6.53 / 5.77 |
+| `ok` | `#6FCF97` | 9.74 / 8.66 / 7.66 |
+| `yours`, `tide`, `topic-night-sky`, `topic-sun-moon` | `#C9A0E8`, `#6CC3E0`, `#B8A4F0` (the README's meteor), `#F2A94B` (sun); `tide-light` and `tide-pale` re-derived from the new tide | |
+| `heat-sea` | `#0B1016` (the README's sea); land and coast belong to F3 with the map | |
+| `ring-best`, `ring-best-glow` | `#F2A94B`, `rgba(242,169,75,.38)` | |
+| `card-line` (new) | `transparent` in dark; F4 sets light's | |
+
+The planner picked `ink-4`, `line`, `on-hover`, `danger`, `danger-2`, `ok` and `card-line`; the
+README names none of them. Each is measured above; the owner may veto any in the PR.
+
+F2b also:
+- Gives cards the surface step: radius 16, `border-card-line` in place of each uniform card
+  outline, no shadow in dark. Borders that carry meaning (focus, the selected place, the best
+  window) stay.
+- Sets radii: controls 12, cards 16, panels 18 (`--r-ctl`, a new `--r-card`, `--r-panel`), and
+  amends `screen-spec.md` §3 C7 and the Side-column scale (`--side-radius`), C1 ("gold focus
+  ring") and C4 ("Primary (gold …)", "border-light").
+- Draws the best window's 2 px ring and glow (it is the only card that glows) and its accent
+  "Best this week" line.
+- Re-measures every channel token that keeps its name (`verdict-*`, `topic-*`, `badge-*`,
+  `run-*`, `runbar-*`, `sky-*`, `standdown-*`, `outside-*`, `star*`, `eclipse`, `nlc`, `snow`,
+  `aurora*`, `astro*`, `dawn`, `scheduler-*`, `test-*`, `skyeval-version`, `close-to-home*`,
+  `home`, `segment-active`, `picks-*`) on `bg`, `surface` and `chip` at the size it is drawn, and
+  lists each failure with a replacement. Warm-tinted neutrals (the `runbar` ramp built on bone,
+  `star-off`, `sky-track`, `scheduler-repeating`, `picks-outline`, `outside-plate`) move to slate.
+  A token with no consumer is deleted.
+- Sets `index.html`'s `theme-color` to `#0E141B`.
+- Rewrites the tests that pin old values: `authTokens.test.js` (`#181210` as the page),
+  `topicPalette.test.js` (contrast against `#181210`), `mastheadColours`, and any other the suite
+  finds. A test that measures contrast keeps measuring it, against the new surfaces.
+
+### F2c: literals and the colour guard
+
+- Each literal becomes a token, a `color-mix()` of tokens, or is deleted. JS that paints a canvas
+  or a Leaflet layer (`topicPalette.js`, `heatFieldDraw.js`, `skyEval.js`, `auroraRamp.js`, …)
+  cannot use a Tailwind class, so its colours move into one module, `utils/palette.js`, named by
+  role; F4 makes that module read the active theme.
+- The guard (a rule in `controlsStandard.scan.js`, so it shares the allowlist mechanics) fails on a
+  hex, `rgb()`, `hsl()` or `oklch()` literal anywhere in `frontend/src` except: token declarations
+  in `index.css`, `utils/palette.js`, the Met Office level colours (`utils/warnings.js`), the heat
+  ramp stops (`scoreRamp.js` until F3 moves them) and `src/test`. Comments are skipped. The
+  allowlist starts empty.
+- The F2a codemod and its script are deleted.
+- `screen-spec.md` §3 C8 gains the colour rule.
+
+**Tests that pin the old palette, for the F2 briefs:** `heatTokens`, `scoreRamp*` (F3's, not
+F2's, unless a stop moves), `topicPalette*`, `authTokens`, `mastheadColours`, about 100
+`toHaveClass('text-plex-…')`, `map-glance.spec.js:99`, `lens-collapse.spec.js:274`
+(`rgb(224, 165, 66)`, `verdict-marginal`, unchanged unless F2b re-picks it).
+
 ## Owner decisions
 
 Decided 2026-12-15 (D1, D2, D5, D8, D13; recommended by the Claude Design session and passed on
@@ -128,8 +244,9 @@ by the owner):
 - **D2:** the contrast replacements in the review log are accepted.
 - **D5:** Appearance is stored per device (local storage), default Follow system. No migration.
 - **D8:** Leave by keeps today's rule (`leaveBy.js`: the place's event time minus the drive minus
-  `SETUP_MINUTES`). The button's sub-line says what you arrive for, e.g. "1 h 48 drive, set up by
-  08:01", from `calloutLeaveBy`'s served-derived values. Blue-hour arrival is a separate change.
+  `SETUP_MINUTES`). The button's sub-line keeps today's wording, "1 h 48 drive, arrive 08:01,
+  20 min before sunrise" (`DECISIONS.md` D8 replaced the round-one "set up by"). Blue-hour arrival
+  is a separate change.
 - **D13:** Claude Design draws the unmocked states (quiet days, Lite upsells, the phone place
   sheet, Ask open) and the two 390 px fixes: Your places fades at its right edge to show it
   scrolls; Rating becomes one "Any rating ⌄" button that opens its three choices, so Drive and
