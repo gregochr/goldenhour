@@ -219,24 +219,27 @@ jobs:
           python3 -I scripts/quality/checkstyle_budget.py check
 
       # The budget's SUM may never rise (section 2.3). The per-file check above cannot stop a PR that re-baselines
-      # the whole file, so this compares the sum with the base branch's copy. A base without the file (the PR that
-      # adds it) passes, but only when the base commit verifiably has no such file: `git cat-file -e` decides that,
-      # so a failed fetch or a mistyped ref fails the step (set -e) instead of looking like a first PR. Pull
-      # requests only: a push to main has no base. Failure mode: someone edited the JSON upward by hand, or added
-      # debt and raised a row; fix the code instead.
+      # the whole file, so this compares the sum with the base branch's copy. The base is the commit the checkout
+      # was merged onto (HEAD^1 of the pull_request merge commit), NOT a freshly fetched origin/<base>: a PR that
+      # merged to main after this run's checkout would otherwise lower the base under an unchanged head and fail a
+      # PR that raised nothing (scripts/quality/ratchet_base.sh, which falls back to origin/<base> only for a
+      # non-merge checkout). A base without the file (the PR that adds it) passes, but only when the base commit
+      # verifiably has no such file (exit 3 from the script, decided by `git cat-file -e`), so a failed fetch or a
+      # mistyped ref fails the step (set -e) instead of looking like a first PR. Pull requests only: a push to main
+      # has no base. Failure mode: someone edited the JSON upward by hand, or added debt and raised a row; fix the
+      # code instead.
       - name: Metrics budget never rises
         if: needs.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "$BASE_REF"
           BASE_FILE=/nonexistent
-          if git cat-file -e "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" 2>/dev/null; then
+          if scripts/quality/ratchet_base.sh backend/checkstyle-metrics-budget.json "$RUNNER_TEMP/base-budget.json"; then
             BASE_FILE="$RUNNER_TEMP/base-budget.json"
-            git show "origin/$BASE_REF:backend/checkstyle-metrics-budget.json" > "$BASE_FILE"
           else
-            echo "base has no budget file (first PR)"
+            rc=$?
+            [ "$rc" -eq 3 ] || exit "$rc"
           fi
           python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head backend/checkstyle-metrics-budget.json
 
@@ -320,23 +323,26 @@ jobs:
 
       # The size and complexity baseline (frontend/eslint-suppressions.json) may only shrink. Lint already fails on
       # a new violation, but a re-run of `--suppress-all` would quietly re-baseline it; this compares the sum of
-      # the counts with the base branch's file and fails when it rose. A base without the file (the first PR to add it)
-      # passes, decided by `git cat-file`, never by an empty or failed `git show`, so a failed fetch or a wrong ref fails
-      # the step instead of reading as a first PR. The checkout is fetch-depth 0, so origin/<base> exists. Failure mode: a PR that raised a count or
-      # added an entry: remove the new violation, or prune and re-home a moved one (eslint-suppressions.README.md).
+      # the counts with the base branch's file and fails when it rose. The base is the commit the checkout was merged
+      # onto (HEAD^1 of the pull_request merge commit), not a freshly fetched origin/<base>: another PR merging to
+      # main after this run's checkout would otherwise lower the base under an unchanged head and fail a PR that
+      # raised nothing (scripts/quality/ratchet_base.sh; a non-merge checkout falls back to origin/<base>). A base
+      # without the file (the first PR to add it) passes, decided by `git cat-file` (exit 3 from the script), never by
+      # an empty or failed `git show`, so a failed fetch or a wrong ref fails the step instead of reading as a first
+      # PR. Failure mode: a PR that raised a count or added an entry: remove the new violation, or prune and re-home
+      # a moved one (eslint-suppressions.README.md).
       - name: Lint suppressions never rise
         if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "$BASE_REF"
           BASE_FILE=/nonexistent
-          if git cat-file -e "origin/$BASE_REF:frontend/eslint-suppressions.json" 2>/dev/null; then
+          if scripts/quality/ratchet_base.sh frontend/eslint-suppressions.json "$RUNNER_TEMP/base-suppressions.json"; then
             BASE_FILE="$RUNNER_TEMP/base-suppressions.json"
-            git show "origin/$BASE_REF:frontend/eslint-suppressions.json" > "$BASE_FILE"
           else
-            echo "base has no suppressions file (first PR)"
+            rc=$?
+            [ "$rc" -eq 3 ] || exit "$rc"
           fi
           python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head frontend/eslint-suppressions.json
 
