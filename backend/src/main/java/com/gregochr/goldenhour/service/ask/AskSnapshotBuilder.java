@@ -408,15 +408,38 @@ public class AskSnapshotBuilder {
             return null;
         }
         BriefingWindow window = summary.window();
-        if (window.tideFacts() == null || window.tideFacts().isEmpty()
-                || PlanWindowProjector.hasPassed(window.eventTime(), now)) {
+        if (hasNoLiveTide(window, now)) {
             return null;
         }
-        boolean askWindow = rendered.contains(new AskWindowKey(date, summary.targetType()))
+        if (isAskWindow(date, summary, travel, rendered)) {
+            return null;
+        }
+        List<AskSnapshot.LaterTide> tides = laterTides(window, roster);
+        if (tides.isEmpty()) {
+            return null;
+        }
+        return new AskSnapshot.LaterWindow(AskWindowId.format(date, summary.targetType()), date,
+                summary.targetType(), window.eventTime(), tides);
+    }
+
+    /** Whether a window has no tide facts, or has already passed: either way it is not a later window. */
+    static boolean hasNoLiveTide(BriefingWindow window, LocalDateTime now) {
+        return window.tideFacts() == null || window.tideFacts().isEmpty()
+                || PlanWindowProjector.hasPassed(window.eventTime(), now);
+    }
+
+    /**
+     * Whether Ask itself rates this event: it is one of the rendered whole days and not a travel day. The travel
+     * test is made, and remembered in {@code travel}, only for a rendered event.
+     */
+    boolean isAskWindow(LocalDate date, BriefingEventSummary summary, Map<LocalDate, Boolean> travel,
+            Set<AskWindowKey> rendered) {
+        return rendered.contains(new AskWindowKey(date, summary.targetType()))
                 && !travel.computeIfAbsent(date, travelDayService::isTravelDay);
-        if (askWindow) {
-            return null;
-        }
+    }
+
+    /** The window's tide facts whose place is on the roster, in the facts' order; others are skipped. */
+    static List<AskSnapshot.LaterTide> laterTides(BriefingWindow window, Map<Long, LocationEntity> roster) {
         List<AskSnapshot.LaterTide> tides = new ArrayList<>();
         for (LocationTideFact fact : window.tideFacts()) {
             LocationEntity location = fact == null || fact.locationId() == null ? null
@@ -429,11 +452,7 @@ public class AskSnapshotBuilder {
                     Boolean.TRUE.equals(fact.tideAligned()), fact.tideFitPhrase(),
                     fact.nearestSolarOffsetPhrase()));
         }
-        if (tides.isEmpty()) {
-            return null;
-        }
-        return new AskSnapshot.LaterWindow(AskWindowId.format(date, summary.targetType()), date,
-                summary.targetType(), window.eventTime(), tides);
+        return tides;
     }
 
     /** The named areas and location aliases, or none when they cannot be read: Ask must still answer. */
@@ -685,7 +704,7 @@ public class AskSnapshotBuilder {
     }
 
     /** A rendered event's identity: its date and target type. */
-    private record AskWindowKey(LocalDate date, TargetType targetType) {
+    record AskWindowKey(LocalDate date, TargetType targetType) {
     }
 
     /**
