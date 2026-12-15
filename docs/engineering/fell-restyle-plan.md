@@ -130,35 +130,51 @@ carries the ones that apply to it.
   the scanner's own constants; the codemod rewrote historical plans and outlived its PR; the
   pinned-value test list was 5 of 31. All amended above.
 
-## F1c plan (2026-12-15)
+## F1c plan (2026-12-15, amended after one review lens)
 
 The prompt's rule: middots between facts ("08:11 · 2°C · 6.9 mph") become separate spans with a
 gap; "·" stays only inside real prose. Inventory on `main`: about 300 non-comment source lines in
 183 files carry "·", and about 1,150 test lines pin them; the backend serves some (`GlanceLine`,
 `BriefingSlot`, `HotTopic`, `TideRunDay` …).
 
-**Scope, so F1c is not thrown away by F5:**
-- *In:* the This week surfaces F5 keeps (the heat card and its facts, `windowFirstCards.js`,
-  `WindowSpotCard`, `WindowSpotSheet`, `WindowGlanceLanesParts`, `LocationSheetRow`, `AreaSheet`,
-  `locationSheet.js`), Ask (`AskPickFacts`, `AskContextChips`, `AskAnswerFoot`, `askPickChip.js`),
-  Find (`PlanSearch`, `planSearch.js`) and the aurora banner (`AuroraBannerCard`,
-  `auroraBannerModel.js`).
-- *Out, to F5:* the map view's panel, callout, chrome and peek (`MapPlaceBody`, `MapRegionPanel`,
-  `MapWindowPanel`, `MapPhonePeek`, `mapCallout.js`, the topic strip that F5 deletes), the
-  masthead tick line (F5 rebuilds the header) and Further ahead (`windowComingUpEntryModel.js`).
-  F5's brief carries the same rule.
-- *Out, kept:* Operations (dense admin meta lines; one reader, no change in meaning), served
-  backend strings (the frontend renders them as served; a later backend change, not this
-  restyle), keyboard hints ("↑↓ move · ↵ open"), and clause-like copy that reads as one sentence
-  ("Ready answer · no question used" becomes ", " or stays as prose: decided site by site, listed).
+**In** (the surfaces F5 keeps; F1c changes rendering, not the utils' return shapes):
+- Heat card: `windowFirstCards.js`, `heatstrip/HeatSkyRow.jsx:30`, `HeatEmptyCell.jsx:30`,
+  `HeatQuietFold.jsx:32,41`, `HeatStripChange.jsx:42`, `HeatStripBeyond.jsx:31`,
+  `bestReachLine.js:280` (a `title`: joins with ", ").
+- This week: `WindowSpotCard`, `WindowSpotSheet`, `WindowGlanceLanesParts`, `LocationSheetRow`,
+  `AreaSheet`, `LocationSheetSections.jsx:50` (the renderer of `locationSheet.js`'s
+  `sheetMetaFacts`; `locationSheet.js` itself is shared with the map and keeps its shapes),
+  `YourPlacesRow.jsx:301`, `watchedDates.js:256,335` and `WatchDateControl.jsx:37` (accessible
+  names: ", "), `HourlyComfortTable.jsx:109`.
+- Ask: `AskPickFacts`, `AskContextChips`, `AskAnswerFoot`, `AskEmptyState.jsx:29`,
+  `AskDock.jsx:170`, `AskConversation.jsx:172`, `askModel.js:183`, `askPlan.js:55`.
+- Find: `PlanSearch.jsx:374-384` only (delete the `aria-hidden` dot span, add the gap);
+  `planSearch.js`'s `sub` strings are read only by tests and stay.
+- Aurora and NLC: `AuroraBannerCard`, `AuroraBannerStrip.jsx:32,39`, `LiteAuroraBanner.jsx:130`,
+  `NlcSightingBanner.jsx:93,130`, `AuroraFieldThumb.jsx:75`.
 
-**How:** one shared component, `components/shared/Facts.jsx` (`<Facts items={[…]} />`, PropTypes,
-falsy items dropped, a `wf-facts` flex row with a gap from the type scale, no separator glyph), and
-for strings built in utils, the util returns an array instead of a joined string. Accessible
-names: where a joined string fed an `aria-label` or `title`, it joins with ", " so screen readers
-pause. Tests change with their sites (text matchers move from "a · b" to the separate spans or the
-", " label); no assertion is deleted. No guard: "prose or facts" cannot be told apart by a scan.
-Gates as F1, plus the E2E smoke (the heat card's width budgets are measured there).
+**Out, to F5** (F5 rebuilds them; its brief carries the same rule): the map view's panel, callout,
+chrome, labels and peek (`MapPlaceBody`, `MapRegionPanel`, `MapWindowPanel`, `MapPhonePeek`,
+`mapCallout.js`, `askPickChip.js`'s rank badge, whose width `mapLabelLayout.js:23,49` measures),
+the topic strip (deleted), the masthead tick line, the phone lens (`WindowFirstLensBar.jsx`,
+whose `84-98` regex splits on " · "), the origin line (`WindowFirstShell.jsx:2783`) and Further
+ahead (`windowComingUpEntryModel.js`; `further-ahead.spec.js:34` stays).
+
+**Out, kept:** Operations (dense admin meta lines, `planConflicts.js`, `traveldays/*`), served
+backend strings, keyboard hints ("↑↓ move · ↵ open"), and phrases that read as one: "5★ ·
+Sunset" ties the star to its window (`AreaSheet.jsx:96`: becomes "5★ sunset"), the aurora pills
+(`auroraBannerModel.js:190,197`) and "Forecast · tonight" (`:312`) stay one phrase; "Dark sky 2 ·
+dark" and "Coastal · the tide matters here" become prose with a comma. Each such call is listed
+in the PR.
+
+**How:** `components/shared/Facts.jsx` (`<Facts items={[…]} />`, PropTypes, falsy items dropped)
+renders a flex row with a fixed 6 px gap and no font size, and puts `<span className="sr-only">, 
+</span>` between items, so a fact run inside a button (`WindowSpotCard.jsx:72,196`,
+`AreaSheet.jsx:79-96`, `LocationSheetRow.jsx:151,178`) keeps a pause in its accessible name and
+tests match on ", ". The class is new (`wf-fact-row`); the dead `.wf-facts` block
+(`index.css:10043-10070`, mono, no JSX user) is deleted. Tests change with their sites; no
+assertion is deleted. No guard: "prose or facts" cannot be told apart by a scan. Gates as F1,
+plus the E2E smoke.
 
 ## F2 plan (reviewed 2026-12-15)
 
