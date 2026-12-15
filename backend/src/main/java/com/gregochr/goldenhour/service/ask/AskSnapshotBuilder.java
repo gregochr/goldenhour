@@ -442,8 +442,8 @@ public class AskSnapshotBuilder {
     static List<AskSnapshot.LaterTide> laterTides(BriefingWindow window, Map<Long, LocationEntity> roster) {
         List<AskSnapshot.LaterTide> tides = new ArrayList<>();
         for (LocationTideFact fact : window.tideFacts()) {
-            LocationEntity location = fact == null || fact.locationId() == null ? null
-                    : roster.get(fact.locationId());
+            // BriefingWindow copies its facts with List.copyOf, so a fact is never null.
+            LocationEntity location = fact.locationId() == null ? null : roster.get(fact.locationId());
             if (location == null) {
                 continue;
             }

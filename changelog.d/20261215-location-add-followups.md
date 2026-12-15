@@ -6,5 +6,5 @@ added and to check the list before adding it again; nothing typed is lost. Other
 
 Test-only: the location management tests share one set of API mocks and one prop-contract helper (removing the
 duplication SonarCloud flagged), and the add flow has a deterministic test suite driven by test-controlled promises.
-`AskSnapshotBuilder.laterTides`' null-fact branch cannot be reached (`BriefingWindow` copies its facts with
-`List.copyOf`, which refuses a null), so it has no test.
+`AskSnapshotBuilder.laterTides` lost a dead `fact == null` check: `BriefingWindow` copies its facts with
+`List.copyOf`, which refuses a null, so a null fact can never arrive.
