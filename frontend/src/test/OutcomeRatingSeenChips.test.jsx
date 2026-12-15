@@ -53,7 +53,7 @@ describe('the "what did you see" chips — when they are drawn', () => {
     render(<Harness />);
     expect(screen.getByTestId('outcome-rating-change')).toBeTruthy();
     expect(row()).not.toBeNull();
-    expect(chips().map((c) => c.textContent)).toEqual(['Colour', 'Mist', 'Inversion', 'Flat']);
+    expect(chips().map((c) => c.textContent)).toEqual(['Colour', 'Mist', 'Inversion', 'Flat', 'No clouds']);
   });
 
   it('is absent from a "didn\'t see it" record, which carries NOT_SEEN on its own', () => {
@@ -63,7 +63,7 @@ describe('the "what did you see" chips — when they are drawn', () => {
 
   it('has no NOT_SEEN chip: "Didn\'t see it" is its own button', () => {
     render(<Harness />);
-    expect(chips().map((c) => c.dataset.tag)).toEqual(['COLOUR', 'MIST', 'INVERSION', 'FLAT']);
+    expect(chips().map((c) => c.dataset.tag)).toEqual(['COLOUR', 'MIST', 'INVERSION', 'FLAT', 'CLEAR']);
     expect(SEEN_TAGS.some((t) => t.tag === 'NOT_SEEN')).toBe(false);
   });
 
@@ -93,7 +93,7 @@ describe('the "what did you see" chips — pressing', () => {
   it('marks the held tag aria-pressed and the others not', () => {
     render(<Harness mine={{ rating: 4, updatedAt: 'now', seen: 'MIST' }} />);
     expect(chip('MIST').getAttribute('aria-pressed')).toBe('true');
-    for (const other of ['COLOUR', 'INVERSION', 'FLAT']) {
+    for (const other of ['COLOUR', 'INVERSION', 'FLAT', 'CLEAR']) {
       expect(chip(other).getAttribute('aria-pressed')).toBe('false');
     }
   });
@@ -117,6 +117,13 @@ describe('the "what did you see" chips — pressing', () => {
     render(<Harness onTag={onTag} />);
     fireEvent.click(chip('INVERSION'));
     expect(onTag).toHaveBeenCalledExactlyOnceWith('INVERSION');
+  });
+
+  it('a "No clouds" tap saves CLEAR', () => {
+    const onTag = vi.fn(async () => true);
+    render(<Harness onTag={onTag} />);
+    fireEvent.click(screen.getByText('No clouds'));
+    expect(onTag).toHaveBeenCalledExactlyOnceWith('CLEAR');
   });
 
   it('a tap on the held tag clears it (null)', () => {
@@ -232,11 +239,12 @@ describe('the "what did you see" chips — the Lite lock', () => {
 });
 
 describe('seenLabel', () => {
-  it('words the four sightings and nothing else', () => {
+  it('words the five sightings and nothing else', () => {
     expect(seenLabel('COLOUR')).toBe('Colour');
     expect(seenLabel('MIST')).toBe('Mist');
     expect(seenLabel('INVERSION')).toBe('Inversion');
     expect(seenLabel('FLAT')).toBe('Flat');
+    expect(seenLabel('CLEAR')).toBe('No clouds');
     expect(seenLabel('NOT_SEEN')).toBeNull();
     expect(seenLabel(null)).toBeNull();
     expect(seenLabel(undefined)).toBeNull();
@@ -259,6 +267,14 @@ describe('the Admin list shows each reader\'s tag', () => {
       />
     );
   }
+
+  it('shows "No clouds" for a CLEAR row', () => {
+    render(<Admin rows={[
+      { username: 'zoe', rating: 2, updatedAt: '2026-10-16T10:30:00Z', mine: false, seen: 'CLEAR' },
+    ]}
+    />);
+    expect(screen.getByTestId('outcome-admin-seen').textContent).toBe('Saw: No clouds');
+  });
 
   it('beside the rating, as a word, and nothing for an untagged row', () => {
     render(<Admin rows={[

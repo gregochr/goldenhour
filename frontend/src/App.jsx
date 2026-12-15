@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo
 import PropTypes from 'prop-types';
 import { computeAutoSelection, colourForecastDates } from './utils/conversions.js';
 import { normalizeMapTrigger, doorFromTrigger } from './utils/mapDoor.js';
+import { inPlaceMapHandoff, planMapHandoff } from './utils/mapHandoff.js';
 import SessionExpiryBanner from './components/SessionExpiryBanner.jsx';
 import AuroraBannerRoot from './components/AuroraBannerRoot.jsx';
 import NlcSightingBanner from './components/NlcSightingBanner.jsx';
@@ -816,43 +817,12 @@ function AppInner() {
       // convergence C5, and the pane drops it). The payload rides the STRUCTURED channel, where the
       // event is treated as an explicit selection, and carries no lens fields at all — `MapView` skips the lens/scope/camera block
       // and the landing strip for a map-sourced one.
-      setMapTabHandoff({
-        source: 'map',
-        eventType: door.targetType,
-        date: door.date,
-        locationName: door.locationName ?? null,
-        // The aurora banner pressed on the Map tab itself (overlay convergence C4) names a NIGHT:
-        // `MapView` follows its row, and still writes no lens, scope or camera.
-        ...(door.night ? { night: door.night } : {}),
-        nonce: handoffNonce.current++,
-      });
+      setMapTabHandoff({ ...inPlaceMapHandoff(door), nonce: handoffNonce.current++ });
       return;
     }
     // The shell shows the view (`openMap`): this only hands the map its landing, and the view's own opener (the
     // shell's `openMap`, which called this) raises it in the same batch.
-    setMapTabHandoff({
-      source: 'plan',
-      eventType: door.targetType,
-      date: door.date,
-      region: door.region ?? null,
-      minRating: door.minRating ?? null,
-      limitMinutes: door.limitMinutes ?? null,
-      locationName: door.locationName ?? null,
-      // A window door's camera: home and the best place together. ABSENT unless the door asked.
-      ...(door.frame ? { frame: door.frame } : {}),
-      // The overlay-convergence fields (C1, C4). ABSENT, not null, when the door carries none, so a
-      // plain door's payload is exactly what it was and `MapView` reads absence as "not asked".
-      ...(door.night ? { night: door.night } : {}),
-      ...(door.focusNames?.length ? { focusNames: door.focusNames } : {}),
-      ...(door.focusPoints?.length ? { focusPoints: door.focusPoints } : {}),
-      ...(door.filterAction ? { filterAction: door.filterAction } : {}),
-      ...(door.darkSky ? { darkSky: true } : {}),
-      // A warning's places picked out on the Map (the warning lens, weather-warnings-plan.md section 16.6).
-      ...(door.warnFilter ? { warnFilter: door.warnFilter } : {}),
-      // The hot-topic chip the Map selects on arrival (a Coming up weather chip's door); ABSENT otherwise.
-      ...(door.topicType ? { topicType: door.topicType } : {}),
-      nonce: handoffNonce.current++,
-    });
+    setMapTabHandoff({ ...planMapHandoff(door), nonce: handoffNonce.current++ });
   };
 
   /**

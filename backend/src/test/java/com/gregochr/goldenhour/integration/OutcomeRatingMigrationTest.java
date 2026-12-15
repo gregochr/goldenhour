@@ -183,6 +183,9 @@ class OutcomeRatingMigrationTest extends IntegrationTestBase {
                 null, NOW, "NOT_SEEN");
         ratings.insertRow(user, location, DAY.minusDays(3), "SUNRISE", null, EVENT, null, null, null, null,
                 null, NOW, null);
+        // V234: CLEAR ("No clouds") is a sighting tag, so it goes with a star ...
+        ratings.insertRow(user, location, DAY.minusDays(4), "SUNSET", 2, EVENT, null, null, null, null,
+                null, NOW, "CLEAR");
 
         assertThatThrownBy(() -> ratings.insertRow(user, location, DAY, "SUNSET", 3, EVENT, null, null, null,
                 null, null, NOW, "FOG")).isInstanceOf(DataIntegrityViolationException.class)
@@ -192,6 +195,10 @@ class OutcomeRatingMigrationTest extends IntegrationTestBase {
                 .hasMessageContaining("ck_outcome_rating_seen_pairs_rating");
         assertThatThrownBy(() -> ratings.insertRow(user, location, DAY, "SUNSET", null, EVENT, null, null,
                 null, null, null, NOW, "MIST")).isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_outcome_rating_seen_pairs_rating");
+        // ... and never with "didn't see it": the pairs CHECK is untouched by V234.
+        assertThatThrownBy(() -> ratings.insertRow(user, location, DAY, "SUNSET", null, EVENT, null, null,
+                null, null, null, NOW, "CLEAR")).isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_outcome_rating_seen_pairs_rating");
     }
 
