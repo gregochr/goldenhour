@@ -3,12 +3,165 @@ import PropTypes from 'prop-types';
 import {
   fetchAreas, fetchUncoveredLocations, createArea, updateArea, setAreaLocations, deleteArea,
 } from '../api/areaApi.js';
-import { parseAliases, formatAliases, errorText } from '../utils/aliasText.js';
+import { parseAliases, formatAliases } from '../utils/aliasText.js';
+import {
+  buildLocationNames, coverageLine, failureFor, failureIsFor, filterLocationsByName, hasSubRegionArea,
+  showEmptyLine, sortLocationsByName, toggleMemberId,
+} from './areasSectionModel.js';
+import {
+  AreaRow, AreasHeader, CreateForm, UncoveredLine,
+} from './AreasSectionParts.jsx';
 
-/** The most uncovered locations the coverage line names before it says "and N more". */
-const UNCOVERED_NAMES_SHOWN = 12;
+/**
+ * Reads the areas and the uncovered locations once, on mount. A late result is dropped after unmount.
+ *
+ * @returns {{areas: Array<object>, setAreas: Function, uncovered: Array<object>|null, loading: boolean,
+ *   loadError: string}}
+ */
+function useAreasLoad() {
+  const [areas, setAreas] = useState([]);
+  // Enabled, regioned locations with no sub-region: null until read, and left null when the read fails.
+  const [uncovered, setUncovered] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
-const inputClass = 'w-full bg-plex-surface-light border border-plex-border rounded px-2 py-1 text-xs text-plex-text placeholder-plex-text-muted focus:outline-hidden focus:ring-1 focus:ring-plex-gold max-[639px]:min-h-11';
+  useEffect(() => {
+    let cancelled = false;
+    fetchAreas()
+      .then((data) => { if (!cancelled) { setLoadError(''); setAreas(data); } })
+      .catch(() => { if (!cancelled) setLoadError('Could not load areas.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    fetchUncoveredLocations()
+      .then((data) => { if (!cancelled) setUncovered(data); })
+      .catch(() => { /* the coverage line is simply not shown */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  return {
+    areas, setAreas, uncovered, loading, loadError,
+  };
+}
+
+/** The name/alias form (create and rename share it) and the member picker's state. */
+function useAreaForm() {
+  const [nameText, setNameText] = useState('');
+  const [aliasText, setAliasText] = useState('');
+  const [members, setMembers] = useState(() => new Set());
+  const [memberFilter, setMemberFilter] = useState('');
+  return {
+    nameText, setNameText, aliasText, setAliasText, members, setMembers, memberFilter, setMemberFilter,
+  };
+}
+
+/**
+ * The request in flight, its failure and the last "Saved" marker. {@code attempt} runs one request: busy and the
+ * old failure cleared first (and the old "Saved" for the two saves), the failure scoped to the form it came
+ * from, busy cleared last. The failure carries WHICH form it belongs to ('new', 'edit-<id>', 'delete-<id>'), so
+ * a late result can never show inside a different area's editor.
+ */
+function useAttempt() {
+  const [failure, setFailure] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function attempt(work, { key, fallback, clearSaved }) {
+    setBusy(true);
+    setFailure(null);
+    if (clearSaved) setSaved(null);
+    try {
+      await work();
+    } catch (err) {
+      setFailure(failureFor(key, err, fallback));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    failure, setFailure, saved, setSaved, busy, attempt,
+  };
+}
+
+/** Which form is open, and the four requests (create, save names, save members, delete). */
+function useAreaActions(setAreas, form) {
+  const {
+    failure, setFailure, saved, setSaved, busy, attempt,
+  } = useAttempt();
+  const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  function replaceArea(savedArea) {
+    setAreas((prev) => prev.map((a) => (a.id === savedArea.id ? savedArea : a)));
+  }
+
+  function closeForms() {
+    setCreating(false);
+    setEditingId(null);
+    setConfirmDeleteId(null);
+    setFailure(null);
+    setSaved(null);
+    form.setMemberFilter('');
+  }
+
+  function startCreate() {
+    closeForms();
+    setCreating(true);
+    form.setNameText('');
+    form.setAliasText('');
+  }
+
+  function startEdit(area) {
+    closeForms();
+    setEditingId(area.id);
+    form.setNameText(area.name);
+    form.setAliasText(formatAliases(area.aliases));
+    form.setMembers(new Set(area.locationIds));
+  }
+
+  function askDelete(id) {
+    setFailure(null);
+    setConfirmDeleteId(id);
+  }
+
+  function handleCreate() {
+    return attempt(async () => {
+      const created = await createArea({ name: form.nameText, aliases: parseAliases(form.aliasText) });
+      setAreas((prev) => [...prev, created]);
+      setCreating(false);
+    }, { key: 'new', fallback: 'Failed to create the area.', clearSaved: false });
+  }
+
+  function handleSaveNames() {
+    const id = editingId;
+    return attempt(async () => {
+      replaceArea(await updateArea(id, { name: form.nameText, aliases: parseAliases(form.aliasText) }));
+      setSaved(`names-${id}`);
+    }, { key: `edit-${id}`, fallback: 'Failed to save the names.', clearSaved: true });
+  }
+
+  function handleSaveMembers() {
+    const id = editingId;
+    return attempt(async () => {
+      replaceArea(await setAreaLocations(id, [...form.members]));
+      setSaved(`members-${id}`);
+    }, { key: `edit-${id}`, fallback: 'Failed to save the members.', clearSaved: true });
+  }
+
+  function handleDelete(id) {
+    return attempt(async () => {
+      await deleteArea(id);
+      setAreas((prev) => prev.filter((a) => a.id !== id));
+      setConfirmDeleteId(null);
+      if (editingId === id) setEditingId(null);
+    }, { key: `delete-${id}`, fallback: 'Failed to delete the area.', clearSaved: false });
+  }
+
+  return {
+    failure, saved, creating, editingId, confirmDeleteId, busy, closeForms, startCreate, startEdit, askDelete,
+    keepArea: () => setConfirmDeleteId(null), handleCreate, handleSaveNames, handleSaveMembers, handleDelete,
+  };
+}
 
 /**
  * The Areas sub-tab (Operations → Places → Areas, admin only): the named areas Ask understands, such as
@@ -23,215 +176,57 @@ const inputClass = 'w-full bg-plex-surface-light border border-plex-border round
  * (its edit form), so the one-per-location rule cannot be broken from here. A line under the heading names the
  * enabled locations that have a region but no sub-region yet.
  *
+ * <p>The state, effects and requests live here; the pure decisions are in {@code areasSectionModel.js} and the
+ * stateless JSX is in {@code AreasSectionParts.jsx}.
+ *
  * @param {object} props
  * @param {Array<{id: number, name: string, enabled?: boolean}>} props.locations every location, for the picker
  */
 export default function AreasSection({ locations }) {
-  const [areas, setAreas] = useState([]);
-  // Enabled, regioned locations with no sub-region: null until read, and left null when the read fails.
-  const [uncovered, setUncovered] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  // The failure message and WHICH form it belongs to ('new', 'edit-<id>', 'delete-<id>'), so a late result can
-  // never show inside a different area's editor.
-  const [failure, setFailure] = useState(null);
-  const [saved, setSaved] = useState(null);
-  const [creating, setCreating] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const {
+    areas, setAreas, uncovered, loading, loadError,
+  } = useAreasLoad();
+  const form = useAreaForm();
+  const ui = useAreaActions(setAreas, form);
 
-  // The name/alias form (create and rename share it) and the member picker.
-  const [nameText, setNameText] = useState('');
-  const [aliasText, setAliasText] = useState('');
-  const [members, setMembers] = useState(() => new Set());
-  const [memberFilter, setMemberFilter] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchAreas()
-      .then((data) => { if (!cancelled) { setLoadError(''); setAreas(data); } })
-      .catch(() => { if (!cancelled) setLoadError('Could not load areas.'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    fetchUncoveredLocations()
-      .then((data) => { if (!cancelled) setUncovered(data); })
-      .catch(() => { /* the coverage line is simply not shown */ });
-    return () => { cancelled = true; };
-  }, []);
-
-  const locationNames = useMemo(() => new Map(locations.map((l) => [l.id, l.name])), [locations]);
-  const hasSubRegions = areas.some((a) => a.kind === 'SUB_REGION');
-
-  const sortedLocations = useMemo(
-    () => [...locations].sort((a, b) => a.name.localeCompare(b.name)),
-    [locations],
+  const locationNames = useMemo(() => buildLocationNames(locations), [locations]);
+  const sortedLocations = useMemo(() => sortLocationsByName(locations), [locations]);
+  const shownLocations = useMemo(
+    () => filterLocationsByName(sortedLocations, form.memberFilter),
+    [sortedLocations, form.memberFilter],
   );
-  const shownLocations = useMemo(() => {
-    const needle = memberFilter.trim().toLowerCase();
-    return needle ? sortedLocations.filter((l) => l.name.toLowerCase().includes(needle)) : sortedLocations;
-  }, [sortedLocations, memberFilter]);
 
-  function replaceArea(saved) {
-    setAreas((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
-  }
-
-  function closeForms() {
-    setCreating(false);
-    setEditingId(null);
-    setConfirmDeleteId(null);
-    setFailure(null);
-    setSaved(null);
-    setMemberFilter('');
-  }
-
-  function startCreate() {
-    closeForms();
-    setCreating(true);
-    setNameText('');
-    setAliasText('');
-  }
-
-  function startEdit(area) {
-    closeForms();
-    setEditingId(area.id);
-    setNameText(area.name);
-    setAliasText(formatAliases(area.aliases));
-    setMembers(new Set(area.locationIds));
-  }
-
-  async function handleCreate() {
-    setBusy(true);
-    setFailure(null);
-    try {
-      const created = await createArea({ name: nameText, aliases: parseAliases(aliasText) });
-      setAreas((prev) => [...prev, created]);
-      setCreating(false);
-    } catch (err) {
-      setFailure({ key: 'new', message: errorText(err, 'Failed to create the area.') });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleSaveNames() {
-    const id = editingId;
-    setBusy(true);
-    setFailure(null);
-    setSaved(null);
-    try {
-      replaceArea(await updateArea(id, { name: nameText, aliases: parseAliases(aliasText) }));
-      setSaved(`names-${id}`);
-    } catch (err) {
-      setFailure({ key: `edit-${id}`, message: errorText(err, 'Failed to save the names.') });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleSaveMembers() {
-    const id = editingId;
-    setBusy(true);
-    setFailure(null);
-    setSaved(null);
-    try {
-      replaceArea(await setAreaLocations(id, [...members]));
-      setSaved(`members-${id}`);
-    } catch (err) {
-      setFailure({ key: `edit-${id}`, message: errorText(err, 'Failed to save the members.') });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleDelete(id) {
-    setBusy(true);
-    setFailure(null);
-    try {
-      await deleteArea(id);
-      setAreas((prev) => prev.filter((a) => a.id !== id));
-      setConfirmDeleteId(null);
-      if (editingId === id) setEditingId(null);
-    } catch (err) {
-      setFailure({ key: `delete-${id}`, message: errorText(err, 'Failed to delete the area.') });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function toggleMember(id) {
-    setMembers((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function renderNameFields(prefix, subRegion = false) {
-    return (
-      <div className="flex flex-col gap-2">
-        <div>
-          <label htmlFor={`${prefix}-name`} className="block text-xs text-plex-text-secondary mb-1">Area name</label>
-          <input
-            id={`${prefix}-name`}
-            type="text"
-            className={inputClass}
-            value={nameText}
-            onChange={(e) => setNameText(e.target.value)}
-            placeholder="e.g. Hadrian's Wall"
-            data-testid="area-name-input"
-          />
-        </div>
-        <div>
-          <label htmlFor={`${prefix}-aliases`} className="block text-xs text-plex-text-secondary mb-1">
-            {subRegion
-              ? 'Also known as (comma-separated, one word or more each)'
-              : 'Also known as (comma-separated, each at least two words)'}
-          </label>
-          <input
-            id={`${prefix}-aliases`}
-            type="text"
-            className={inputClass}
-            value={aliasText}
-            onChange={(e) => setAliasText(e.target.value)}
-            placeholder="e.g. Roman Wall, Hadrian Wall"
-            data-testid="area-aliases-input"
-          />
-        </div>
-      </div>
-    );
-  }
+  const coverage = coverageLine(uncovered, hasSubRegionArea(areas));
+  const fields = {
+    nameText: form.nameText,
+    aliasText: form.aliasText,
+    onNameChange: form.setNameText,
+    onAliasChange: form.setAliasText,
+  };
+  const picker = {
+    locationNames,
+    members: form.members,
+    memberFilter: form.memberFilter,
+    onFilterChange: form.setMemberFilter,
+    shownLocations,
+    onToggle: (id) => form.setMembers((prev) => toggleMemberId(prev, id)),
+  };
+  const actions = {
+    onClose: ui.closeForms,
+    onEdit: ui.startEdit,
+    onAskDelete: ui.askDelete,
+    onKeep: ui.keepArea,
+    onDelete: ui.handleDelete,
+    onSaveNames: ui.handleSaveNames,
+    onSaveMembers: ui.handleSaveMembers,
+  };
 
   return (
     <section className="flex flex-col gap-3" data-testid="areas-section">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-plex-text">Areas</p>
-          <p className="text-xs text-plex-text-muted">
-            Named groups of places, such as a landmark, that Ask can answer about.
-          </p>
-        </div>
-        {!loadError && (
-        <button
-          type="button"
-          className="btn-secondary text-xs shrink-0 max-[639px]:min-h-11"
-          onClick={startCreate}
-          disabled={busy}
-          data-testid="add-area-btn"
-        >
-          + Add Area
-        </button>
-        )}
-      </div>
+      <AreasHeader loadError={loadError} busy={ui.busy} onAdd={ui.startCreate} />
 
-      {uncovered !== null && uncovered.length > 0 && (
-        <p className="text-xs text-amber-400" data-testid="areas-uncovered">
-          {uncovered.length} enabled {uncovered.length === 1 ? 'location has' : 'locations have'} no sub-region:{' '}
-          {uncovered.slice(0, UNCOVERED_NAMES_SHOWN).map((l) => `${l.name} (${l.regionName})`).join(', ')}
-          {uncovered.length > UNCOVERED_NAMES_SHOWN ? `, and ${uncovered.length - UNCOVERED_NAMES_SHOWN} more` : ''}
-        </p>
-      )}
-      {uncovered !== null && uncovered.length === 0 && hasSubRegions && (
+      {coverage === 'listed' && <UncoveredLine uncovered={uncovered} />}
+      {coverage === 'allCovered' && (
         <p className="text-xs text-plex-text-muted" data-testid="areas-all-covered">
           Every enabled location with a region is in a sub-region.
         </p>
@@ -240,204 +235,37 @@ export default function AreasSection({ locations }) {
       {loading && <p className="text-sm text-plex-text-muted animate-pulse">Loading areas...</p>}
       {loadError && <p className="text-xs text-red-400" data-testid="areas-load-error">{loadError}</p>}
 
-      {creating && (
-        <div className="border border-plex-border rounded p-3 flex flex-col gap-2" data-testid="area-create-form">
-          {renderNameFields('area-new')}
-          {failure?.key === 'new' && <p className="text-xs text-red-400" data-testid="area-error">{failure.message}</p>}
-          <div className="flex gap-2 justify-end">
-            <button type="button" className="btn-secondary text-xs max-[639px]:min-h-11" onClick={closeForms} disabled={busy}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn-primary text-xs max-[639px]:min-h-11"
-              onClick={handleCreate}
-              disabled={busy}
-              data-testid="area-create-btn"
-            >
-              {busy ? 'Saving...' : 'Create'}
-            </button>
-          </div>
-        </div>
+      {ui.creating && (
+        <CreateForm
+          {...fields}
+          error={failureIsFor(ui.failure, 'new') ? ui.failure : null}
+          busy={ui.busy}
+          onCancel={ui.closeForms}
+          onCreate={ui.handleCreate}
+        />
       )}
 
-      {!loading && !loadError && areas.length === 0 && !creating && (
+      {showEmptyLine({
+        loading, loadError, areas, creating: ui.creating,
+      }) && (
         <p className="text-xs text-plex-text-muted" data-testid="areas-empty">No areas yet.</p>
       )}
 
       <ul className="flex flex-col gap-2">
-        {areas.map((area) => {
-          const editing = editingId === area.id;
-          return (
-            <li
-              key={area.id}
-              className="border border-plex-border rounded p-3 flex flex-col gap-2"
-              data-testid={`area-row-${area.id}`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm text-plex-text" data-testid={`area-name-${area.id}`}>{area.name}</p>
-                  <p className="text-xs text-plex-text-muted" data-testid={`area-kind-${area.id}`}>
-                    {area.kind === 'SUB_REGION' ? `Sub-region of ${area.regionName ?? 'its region'}` : 'Named area'}
-                  </p>
-                  <p className="text-xs text-plex-text-secondary" data-testid={`area-aliases-${area.id}`}>
-                    {area.aliases.length > 0 ? `Also: ${formatAliases(area.aliases)}` : 'No other names'}
-                  </p>
-                  <p className="text-xs text-plex-text-muted" data-testid={`area-count-${area.id}`}>
-                    {area.locationIds.length} {area.locationIds.length === 1 ? 'place' : 'places'}
-                  </p>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    type="button"
-                    className="btn-secondary text-xs max-[639px]:min-h-11"
-                    onClick={() => (editing ? closeForms() : startEdit(area))}
-                    disabled={busy}
-                    data-testid={`area-edit-${area.id}`}
-                  >
-                    {editing ? 'Close' : 'Edit'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary text-xs max-[639px]:min-h-11"
-                    onClick={() => { setFailure(null); setConfirmDeleteId(area.id); }}
-                    disabled={busy}
-                    data-testid={`area-delete-${area.id}`}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-
-              {confirmDeleteId === area.id && (
-                <div className="flex items-center gap-2 text-xs" data-testid={`area-delete-confirm-${area.id}`}>
-                  <span className="text-plex-text">
-                    {area.kind === 'SUB_REGION'
-                      ? `Delete ${area.name}? Only a sub-region with no locations can be deleted.`
-                      : `Delete ${area.name}? Its places stay; only the area goes.`}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-secondary text-xs max-[639px]:min-h-11"
-                    onClick={() => setConfirmDeleteId(null)}
-                    disabled={busy}
-                  >
-                    Keep
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-primary text-xs max-[639px]:min-h-11"
-                    onClick={() => handleDelete(area.id)}
-                    disabled={busy}
-                    data-testid={`area-delete-yes-${area.id}`}
-                  >
-                    Delete area
-                  </button>
-                  {failure?.key === `delete-${area.id}` && (
-                    <span className="text-red-400" data-testid="area-error">{failure.message}</span>
-                  )}
-                </div>
-              )}
-
-              {editing && (
-                <div className="flex flex-col gap-3" data-testid={`area-editor-${area.id}`}>
-                  {renderNameFields(`area-${area.id}`, area.kind === 'SUB_REGION')}
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      className="btn-primary text-xs max-[639px]:min-h-11"
-                      onClick={handleSaveNames}
-                      disabled={busy}
-                      data-testid="area-save-names"
-                    >
-                      Save names
-                    </button>
-                  </div>
-                  {saved === `names-${area.id}` && (
-                    <p className="text-xs text-plex-text-secondary" data-testid="area-saved">Saved</p>
-                  )}
-
-                  {area.kind === 'SUB_REGION' ? (
-                    <div className="flex flex-col gap-1" data-testid={`area-readonly-members-${area.id}`}>
-                      <p className="text-xs text-plex-text-secondary">
-                        Places in this sub-region ({area.locationIds.length})
-                      </p>
-                      <p className="text-xs text-plex-text-muted">
-                        Membership is set on the location (its Sub-region field when you edit it), not here.
-                      </p>
-                      <ul className="max-h-48 overflow-y-auto border border-plex-border rounded p-1" data-testid="area-member-readonly-list">
-                        {area.locationIds.map((id) => (
-                          <li key={id} className="text-xs text-plex-text py-0.5">
-                            {locationNames.get(id) ?? `Location ${id}`}
-                          </li>
-                        ))}
-                        {area.locationIds.length === 0 && (
-                          <li className="text-xs text-plex-text-muted p-1">No places yet.</li>
-                        )}
-                      </ul>
-                    </div>
-                  ) : (
-                    <>
-                      <fieldset className="flex flex-col gap-1">
-                        <legend className="text-xs text-plex-text-secondary">
-                          Places in this area ({members.size} selected)
-                        </legend>
-                        <label htmlFor={`area-${area.id}-filter`} className="block text-xs text-plex-text-secondary">
-                          Filter places
-                        </label>
-                        <input
-                          id={`area-${area.id}-filter`}
-                          type="text"
-                          className={inputClass}
-                          value={memberFilter}
-                          onChange={(e) => setMemberFilter(e.target.value)}
-                          placeholder="Filter places by name"
-                          data-testid="area-member-filter"
-                        />
-                        <ul className="max-h-48 overflow-y-auto border border-plex-border rounded p-1" data-testid="area-member-list">
-                          {shownLocations.map((loc) => (
-                            <li key={loc.id}>
-                              <label className="flex items-center gap-2 text-xs text-plex-text cursor-pointer py-0.5 max-[639px]:min-h-11 max-[639px]:py-0">
-                                <input
-                                  type="checkbox"
-                                  className="max-[639px]:size-5"
-                                  checked={members.has(loc.id)}
-                                  onChange={() => toggleMember(loc.id)}
-                                  data-testid={`area-member-${loc.id}`}
-                                />
-                                <span>{loc.name}{loc.enabled === false ? ' (disabled)' : ''}</span>
-                              </label>
-                            </li>
-                          ))}
-                          {shownLocations.length === 0 && (
-                            <li className="text-xs text-plex-text-muted p-1">No places match.</li>
-                          )}
-                        </ul>
-                      </fieldset>
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          className="btn-primary text-xs max-[639px]:min-h-11"
-                          onClick={handleSaveMembers}
-                          disabled={busy}
-                          data-testid="area-save-members"
-                        >
-                          Save members
-                        </button>
-                      </div>
-                      {saved === `members-${area.id}` && (
-                        <p className="text-xs text-plex-text-secondary" data-testid="area-saved">Saved</p>
-                      )}
-                    </>
-                  )}
-                  {failure?.key === `edit-${area.id}` && (
-                    <p className="text-xs text-red-400" data-testid="area-error">{failure.message}</p>
-                  )}
-                </div>
-              )}
-            </li>
-          );
-        })}
+        {areas.map((area) => (
+          <AreaRow
+            key={area.id}
+            area={area}
+            busy={ui.busy}
+            editing={ui.editingId === area.id}
+            confirming={ui.confirmDeleteId === area.id}
+            failure={ui.failure}
+            saved={ui.saved}
+            fields={fields}
+            picker={picker}
+            actions={actions}
+          />
+        ))}
       </ul>
     </section>
   );

@@ -33,14 +33,6 @@
       "count": 1
     }
   },
-  "src/components/AreasSection.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/components/AuroraForecastModal.jsx": {
     "complexity": {
       "count": 1
