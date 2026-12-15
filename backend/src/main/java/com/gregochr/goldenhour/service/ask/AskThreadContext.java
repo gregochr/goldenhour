@@ -257,7 +257,11 @@ final class AskThreadContext {
         if (slot.isEmpty()) {
             return nameOf(ref.locationId()) + " · no longer in the forecast";
         }
-        AskSnapshot.Candidate c = slot.get();
+        return solarPickLine(ref, slot.get());
+    }
+
+    /** An earlier solar pick whose slot is still in the snapshot: the reason it is not offered, else its live line. */
+    private String solarPickLine(PickRef ref, AskSnapshot.Candidate c) {
         if (!scope.contains(c.region().name())) {
             return c.slot().name() + " · outside the area you are now asking about";
         }
@@ -275,6 +279,12 @@ final class AskThreadContext {
                 .append(" · ").append(AskTools.dayWord(c.window().date(), snapshot.today())).append(' ')
                 .append(c.window().targetType().name().toLowerCase(Locale.ROOT))
                 .append(" · ").append(spot.rating()).append('★');
+        appendSolarFigures(line, spot);
+        return line.toString();
+    }
+
+    /** The optional tail of a solar pick line: verdict, the asker's drive, and whether the tide suits. */
+    private static void appendSolarFigures(StringBuilder line, AskTools.SpotInfo spot) {
         if (spot.verdict() != null) {
             line.append(" · ").append(spot.verdict());
         }
@@ -287,7 +297,6 @@ final class AskThreadContext {
             line.append(" · tide ").append(spot.tideState().toLowerCase(Locale.ROOT))
                     .append(", not the water it wants");
         }
-        return line.toString();
     }
 
     /**
@@ -309,6 +318,11 @@ final class AskThreadContext {
         if (!AskSnapshot.isNightPickEligible(night.kind(), spot, canSeeAurora)) {
             return spot.name() + " · no longer rated well enough to pick";
         }
+        return nightPickLine(ref, night, spot);
+    }
+
+    /** The live line of an earlier night pick that is still offered. */
+    private String nightPickLine(PickRef ref, AskSnapshot.Night night, AskSnapshot.NightSpot spot) {
         StringBuilder line = new StringBuilder(spot.name()).append(" (").append(spot.regionName()).append(") · ")
                 .append("locationId ").append(spot.locationId()).append(" · windowId ").append(night.id())
                 .append(" · ").append(night.date().equals(snapshot.nights().tonight()) ? "tonight"
@@ -318,28 +332,37 @@ final class AskThreadContext {
         if (spot.bortleClass() != null) {
             line.append(" · Bortle ").append(spot.bortleClass());
         }
-        if (night.kind() == AskWindowKind.ASTRO && spot.cloudExplanation() != null) {
-            line.append(" · ").append(AskTools.cap(spot.cloudExplanation(), AskTools.CLEAR_SKY_CAP));
-        }
-        if (night.kind() == AskWindowKind.AURORA && canSeeAurora) {
-            // The CURRENT aurora facts, so "what Kp was that?" or "why is the aurora good there?" can be answered
-            // without another ranking call. Only for an asker who may see aurora: the hidden branch above has
-            // already reported an aurora pick as gone for anyone else, and this repeats the gate.
-            if (spot.alertLevel() != null) {
-                line.append(" · alert ").append(spot.alertLevel().toLowerCase(Locale.ROOT));
-            }
-            if (spot.maxKp() != null) {
-                line.append(String.format(Locale.ROOT, " · max Kp %.1f", spot.maxKp()));
-            }
-            if (spot.auroraSummary() != null) {
-                line.append(" · ").append(AskTools.cap(spot.auroraSummary(), AskTools.NIGHT_SUMMARY_CAP));
-            }
-        }
+        appendKindFigures(line, night.kind(), spot);
         Integer drive = tools.driveMinutesOf(ref.locationId());
         if (drive != null) {
             line.append(" · ").append(drive).append(" min from home");
         }
         return line.toString();
+    }
+
+    /** The figures only one kind of night window carries: the astro clear-sky line, the aurora facts. */
+    private void appendKindFigures(StringBuilder line, AskWindowKind kind, AskSnapshot.NightSpot spot) {
+        if (kind == AskWindowKind.ASTRO && spot.cloudExplanation() != null) {
+            line.append(" · ").append(AskTools.cap(spot.cloudExplanation(), AskTools.CLEAR_SKY_CAP));
+        }
+        if (kind == AskWindowKind.AURORA && canSeeAurora) {
+            // The CURRENT aurora facts, so "what Kp was that?" or "why is the aurora good there?" can be answered
+            // without another ranking call. Only for an asker who may see aurora: the hidden branch above has
+            // already reported an aurora pick as gone for anyone else, and this repeats the gate.
+            appendAuroraFacts(line, spot);
+        }
+    }
+
+    private static void appendAuroraFacts(StringBuilder line, AskSnapshot.NightSpot spot) {
+        if (spot.alertLevel() != null) {
+            line.append(" · alert ").append(spot.alertLevel().toLowerCase(Locale.ROOT));
+        }
+        if (spot.maxKp() != null) {
+            line.append(String.format(Locale.ROOT, " · max Kp %.1f", spot.maxKp()));
+        }
+        if (spot.auroraSummary() != null) {
+            line.append(" · ").append(AskTools.cap(spot.auroraSummary(), AskTools.NIGHT_SUMMARY_CAP));
+        }
     }
 
     private String nameOf(Long locationId) {
