@@ -37,7 +37,7 @@ the surfaces that carried them:
    spots per window but does not rank windows);
 2. the week-wide lens **count** (`116 spots · 7 windows`); per window the map's counts footer says `N of M shown`;
 3. the `top N%` of the year per tide day and the dashed average range (the handoff deletes them by name); a tide run
-   keeps its `+1.9 m vs avg` delta in the facts line.
+   keeps its `+1.9 m vs avg` delta in the facts line. *Reversed 2026-12-15 by the owner ("I'd like it back"): see SB4.*
 
 ## SB1, This week cards (`WindowFirstHeatStrip.jsx` `renderCard`)
 
@@ -190,3 +190,21 @@ scans, and adds scans with This week's `?` open and at phone size with the chips
 - Further ahead is one chronological list of one-line rows; only watched rows open; no 0-count chip, no Open all, no
   stats lines; Watch only inside an opened row.
 - Page height at 1280 px drops by at least 30% on the illustrative data. axe passes. Coverage floors hold.
+
+## SB4, the day range bars return (owner, 2026-12-15)
+
+The owner reversed accepted loss 3. An opened tide-run row's day strip again draws, per day, the `top N%` pill, the
+range bar, the metres label, the dashed AVG line and the `AVG / range` axis, exactly as before SB3 (#2051, commit
+`b29f24bab`). Everything else SB3 did stays (one-line rows, compact facts line, no sparkline, the short captions).
+
+- **Backend**: `ComingUpDayRange.rangePercentile` (NON_NULL) and `ComingUpEntry.rangeAverageMetres` (NON_NULL) return
+  to `/api/almanac`, filled by `ComingUpAssembler` from the same year sample as before; the coincidence line's
+  `top N% of the year` reads the served day percentile again rather than the server-internal one. `ComingUpTide.delta`
+  reverts to its pre-SB3 doc (it uses the served average when present). The role shaper and the Lite strip are unchanged
+  (range bars were never Pro-only).
+- **Frontend**: `comingUpFeed.js` serves `rangeScale`, `rangeAverage` and the per-chip `rangePercentile`/`rangePeak`
+  again; `WindowComingUpEntry.jsx`'s `DayChips` gets back the ranged columns, the axis, the per-chip accessible range
+  and rank text and the under-row note; the CSS and `comingUpRangeBars.test.jsx` return. The SB3 caption wording stays.
+- **Guards**: the controls allowlist regains the range-pill entries it lost in SB3 (screen-spec C8 amended).
+- **Docs**: screen-spec, `hot-topics-tides-eclipse.md` and `api-endpoints.md` say the bars are back. The public guide's
+  `further-ahead-tide.webp` and its alt text are left for a follow-up retake.
