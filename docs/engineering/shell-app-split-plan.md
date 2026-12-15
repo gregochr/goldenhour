@@ -427,3 +427,4 @@ Each row records the step's measured counts after it lands (rule 13).
 | step | branch | PR | date | file counted | function counted / statements / complexity | notes |
 |---|---|---|---|---|---|---|
 | plan | `docs/shell-app-split-plan` | — | 2026-12-15 | App 609; shell 1,647 | `AppInner` 408 / 71 / 45; shell 1,495 / 227 / 248 | Drafts 1–3; six-lens review of draft 1, two-lens review of draft 2. |
+| A1 | `refactor/app-map-handoff` | — | 2026-12-15 | App 586 | `AppInner` 384 / 71 / 45; new `mapHandoff.js` 35 lines (`inPlaceMapHandoff` 10 / 1 / 3, `optionalHandoffFields` 12 / 1 / 11, `planMapHandoff` 13 / 1 / 5) | App.jsx `complexity` 2 → 1; frontend sum 338 → 337. The arrow is now 18 counted lines. |
