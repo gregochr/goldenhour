@@ -39,6 +39,9 @@ import java.util.Objects;
  * @param prose         nullable — feature cards only ("say the definition once": the first
  *                      occurrence of a type in the window)
  * @param facts         ordered fact rows; no HTML crosses the wire
+ * @param threshold     nullable — the bar this occurrence cleared, e.g. {@code The other 4 runs in this window
+ *                      ranged 3.6–4.3 m.}; set on a tide run (and copied onto a merged entry whichever topic
+ *                      hosts)
  * @param scoreNote     nullable server-authored sentence explaining a high-band score, read by both
  *                      the card and P5's since-line
  * @param action        exactly one destination into the rest of the app
@@ -89,6 +92,7 @@ public record ComingUpEntry(
         String prose,
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         List<ComingUpFact> facts,
+        String threshold,
         String scoreNote,
         ComingUpAction action,
         Double bits,
@@ -131,11 +135,11 @@ public record ComingUpEntry(
             String title, String detail, Map<String, String> meta, List<String> regions,
             LocalDate enteredWindow, String id, String family, String superlative,
             String metric, String prose, List<ComingUpFact> facts,
-            String scoreNote, ComingUpAction action, Double bits, boolean interim, ComingUpTide tide,
+            String threshold, String scoreNote, ComingUpAction action, Double bits, boolean interim, ComingUpTide tide,
             List<ComingUpCoincidenceLine> coincidence, String joinNote, List<ComingUpDayMark> dayMarks,
             List<ComingUpDayRange> dayRanges, Double rangeAverageMetres) {
         this(startDate, endDate, kind, type, title, detail, meta, regions, enteredWindow, id, family,
-                superlative, metric, prose, facts, scoreNote, action, bits,
+                superlative, metric, prose, facts, threshold, scoreNote, action, bits,
                 interim, tide, coincidence, joinNote, dayMarks, dayRanges, rangeAverageMetres, false);
     }
 
@@ -147,7 +151,7 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withFacts(List<ComingUpFact> newFacts) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, superlative, metric, prose, newFacts, scoreNote,
+                enteredWindow, id, family, superlative, metric, prose, newFacts, threshold, scoreNote,
                 action, bits, interim, tide, coincidence, joinNote, dayMarks,
                 dayRanges, rangeAverageMetres, lightRowsWithheld);
     }
@@ -160,7 +164,7 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withCoincidence(List<ComingUpCoincidenceLine> newCoincidence) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, superlative, metric, prose, facts, scoreNote,
+                enteredWindow, id, family, superlative, metric, prose, facts, threshold, scoreNote,
                 action, bits, interim, tide, newCoincidence, joinNote, dayMarks,
                 dayRanges, rangeAverageMetres, lightRowsWithheld);
     }
@@ -173,7 +177,7 @@ public record ComingUpEntry(
      */
     public ComingUpEntry withLightRowsWithheld(boolean withheld) {
         return new ComingUpEntry(startDate, endDate, kind, type, title, detail, meta, regions,
-                enteredWindow, id, family, superlative, metric, prose, facts, scoreNote,
+                enteredWindow, id, family, superlative, metric, prose, facts, threshold, scoreNote,
                 action, bits, interim, tide, coincidence, joinNote, dayMarks,
                 dayRanges, rangeAverageMetres, withheld);
     }
@@ -193,7 +197,7 @@ public record ComingUpEntry(
         String id = event.type() + ":" + event.startDate() + ":" + event.endDate();
         return new ComingUpEntry(event.startDate(), event.endDate(), event.kind(), event.type(),
                 event.title(), event.detail(), event.meta(), event.regions(), enteredWindow,
-                id, "night-sky", null, null, null, List.of(), null,
+                id, "night-sky", null, null, null, List.of(), null, null,
                 new ComingUpAction("See the plan for " + event.startDate() + " →", "plan",
                         event.startDate()),
                 null, true, null, List.of(), null, List.of(), List.of(), null);

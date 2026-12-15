@@ -61,6 +61,7 @@ describe('buildEntryView — served fields ride through unchanged', () => {
     expect(view.superlative).toBe('Biggest of the year');
     expect(view.metric).toEqual({ label: 'Range', value: '9.1 m' });
     expect(view.prose).toBe('Why it matters');
+    expect(view.threshold).toBe('Above 8.5 m');
     expect(view).not.toHaveProperty('isFeature');
   });
 

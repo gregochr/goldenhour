@@ -517,6 +517,7 @@ export function buildEntryView(entry, todayStr, lastSeenDate, forecastDates) {
     // The one or two plain sentences the opened row leads with when the entry carries no prose (SB3).
     detail: entry.detail ?? null,
     facts: entry.facts ?? [],
+    threshold: entry.threshold ?? null,
     action,
     interactive: dayChips === null && INTERACTIVE_ACTION_KINDS.includes(action.kind) && !actionWithheld,
     dayChips,
