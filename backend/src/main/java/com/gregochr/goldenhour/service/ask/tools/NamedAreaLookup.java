@@ -62,81 +62,125 @@ final class NamedAreaLookup {
             List<AskSnapshot.Area> otherAreas, List<AskSnapshot.Window> requested,
             Map<Long, PlaceMatch> partialPlaces, String closestTo) {
         List<AskSnapshot.Window> shown = requested.stream().limit(MAX_AREA_WINDOWS).toList();
-        List<AreaWindow> windows = new ArrayList<>();
-        Map<String, String> reasons = new LinkedHashMap<>();
-        Set<Long> inScopeMembers = new HashSet<>();
-        boolean anyOutOfScope = false;
-        boolean placesCut = false;
+        Walk walk = new Walk();
         for (AskSnapshot.Window w : shown) {
-            List<AreaMember> members = new ArrayList<>();
-            int rated = 0;
-            int fourPlus = 0;
-            for (AskSnapshot.Region r : w.regions()) {
-                boolean visible = ctx.scope.contains(r.name());
-                for (AskSnapshot.Slot slot : r.slots()) {
-                    if (slot.locationId() == null || slot.name() == null
-                            || !area.locationIds().contains(slot.locationId())) {
-                        continue;
-                    }
-                    if (!visible) {
-                        anyOutOfScope = true;
-                        continue;
-                    }
-                    inScopeMembers.add(slot.locationId());
-                    PlaceStatus status = classify(r, slot);
-                    members.add(new AreaMember(new AreaPlace(slot.locationId(), slot.name(),
-                            status == PlaceStatus.UNRATED ? null : slot.rating(), status.name()), r));
-                    if (status != PlaceStatus.UNRATED && status != PlaceStatus.CANOPY) {
-                        rated++;
-                        fourPlus += slot.rating() >= AskSnapshot.Spread.GAME_ON_FROM ? 1 : 0;
-                    }
-                }
+            addWindow(area, w, walk);
+        }
+        String note = windowsNote(requested.size(), walk.placesCut);
+        note = alsoMatchedNote(note, partialPlaces, otherAreas, area);
+        if (walk.windows.isEmpty()) {
+            note = joinNotes(note, walk.anyOutOfScope ? AREA_OUT_OF_SCOPE_NOTE : AREA_NO_PLACES_NOTE);
+        }
+        note = joinNotes(note, AREA_SUGGEST_NOTE);
+        AreaInfo info = new AreaInfo(area.name(), walk.inScopeMembers.size(), walk.windows);
+        // Deliberately nothing recorded as evidence: a named area is explained, never offered as a pick.
+        return ctx.finish(LOOK_UP, new LookUpPlaceResult(List.of(), walk.reasons.isEmpty() ? null : walk.reasons,
+                note, info, closestTo, null), () -> { });
+    }
+
+    /** What the walk over the shown windows accumulates: the answered windows, reasons, members and flags. */
+    private static final class Walk {
+        final List<AreaWindow> windows = new ArrayList<>();
+        final Map<String, String> reasons = new LinkedHashMap<>();
+        final Set<Long> inScopeMembers = new HashSet<>();
+        boolean anyOutOfScope;
+        boolean placesCut;
+    }
+
+    /** One window's members and the counts of its rated and four-plus places. */
+    private static final class WindowMembers {
+        final List<AreaMember> members = new ArrayList<>();
+        int rated;
+        int fourPlus;
+    }
+
+    /** Answers one window: its members sorted and cut, the status reasons they need, and the window's line. */
+    private void addWindow(AskSnapshot.Area area, AskSnapshot.Window w, Walk walk) {
+        WindowMembers found = new WindowMembers();
+        for (AskSnapshot.Region r : w.regions()) {
+            collectRegion(area, r, found, walk);
+        }
+        List<AreaMember> members = found.members;
+        if (members.isEmpty()) {
+            return;
+        }
+        sortMembers(members);
+        walk.placesCut |= members.size() > MAX_AREA_PLACES;
+        List<AreaMember> listed = members.stream().limit(MAX_AREA_PLACES).toList();
+        for (AreaMember member : listed) {
+            String reason = statusReason(PlaceStatus.valueOf(member.place().status()), member.region());
+            if (reason != null) {
+                walk.reasons.putIfAbsent(member.place().status(), reason);
             }
-            if (members.isEmpty()) {
+        }
+        walk.windows.add(new AreaWindow(w.id(), ctx.dayWord(w.date()), w.targetType().name().toLowerCase(Locale.ROOT),
+                found.rated, found.fourPlus, listed.stream().map(AreaMember::place).toList()));
+    }
+
+    /** Reads one region's slots into the window's members; a region out of scope only raises the flag. */
+    private void collectRegion(AskSnapshot.Area area, AskSnapshot.Region r, WindowMembers found, Walk walk) {
+        boolean visible = ctx.scope.contains(r.name());
+        for (AskSnapshot.Slot slot : r.slots()) {
+            if (!isAreaMember(area, slot)) {
                 continue;
             }
-            members.sort(Comparator.<AreaMember, Integer>comparing(m -> m.place().rating(),
-                            Comparator.nullsLast(Comparator.reverseOrder()))
-                    .thenComparing(m -> m.place().name(), String.CASE_INSENSITIVE_ORDER)
-                    .thenComparingLong(m -> m.place().locationId()));
-            placesCut |= members.size() > MAX_AREA_PLACES;
-            List<AreaMember> listed = members.stream().limit(MAX_AREA_PLACES).toList();
-            for (AreaMember member : listed) {
-                String reason = statusReason(PlaceStatus.valueOf(member.place().status()), member.region());
-                if (reason != null) {
-                    reasons.putIfAbsent(member.place().status(), reason);
-                }
+            if (!visible) {
+                walk.anyOutOfScope = true;
+                continue;
             }
-            windows.add(new AreaWindow(w.id(), ctx.dayWord(w.date()), w.targetType().name().toLowerCase(Locale.ROOT),
-                    rated, fourPlus, listed.stream().map(AreaMember::place).toList()));
+            walk.inScopeMembers.add(slot.locationId());
+            PlaceStatus status = classify(r, slot);
+            found.members.add(new AreaMember(new AreaPlace(slot.locationId(), slot.name(),
+                    status == PlaceStatus.UNRATED ? null : slot.rating(), status.name()), r));
+            if (status != PlaceStatus.UNRATED && status != PlaceStatus.CANOPY) {
+                found.rated++;
+                found.fourPlus += slot.rating() >= AskSnapshot.Spread.GAME_ON_FROM ? 1 : 0;
+            }
         }
+    }
+
+    /** Whether the slot has an id and a name and is one of the area's locations. */
+    private static boolean isAreaMember(AskSnapshot.Area area, AskSnapshot.Slot slot) {
+        return slot.locationId() != null && slot.name() != null && area.locationIds().contains(slot.locationId());
+    }
+
+    /** Best rating first (unrated last), then name ignoring case, then location id. */
+    private static void sortMembers(List<AreaMember> members) {
+        members.sort(Comparator.<AreaMember, Integer>comparing(m -> m.place().rating(),
+                        Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(m -> m.place().name(), String.CASE_INSENSITIVE_ORDER)
+                .thenComparingLong(m -> m.place().locationId()));
+    }
+
+    /** The note for windows beyond the cap and for places cut from a window; null when neither happened. */
+    private static String windowsNote(int requestedCount, boolean placesCut) {
         String note = null;
-        if (requested.size() > MAX_AREA_WINDOWS) {
-            note = "Showing " + MAX_AREA_WINDOWS + " of " + requested.size()
+        if (requestedCount > MAX_AREA_WINDOWS) {
+            note = "Showing " + MAX_AREA_WINDOWS + " of " + requestedCount
                     + " windows; pass windowIds to narrow.";
         }
         if (placesCut) {
             note = joinNotes(note, AREA_PLACES_CUT_NOTE);
         }
+        return note;
+    }
+
+    /** Appends the notes naming the other places and the other areas the words also matched. */
+    private static String alsoMatchedNote(String note, Map<Long, PlaceMatch> partialPlaces,
+            List<AskSnapshot.Area> otherAreas, AskSnapshot.Area area) {
+        String result = note;
         List<String> alsoMatched = partialPlaces.values().stream().map(m -> m.name)
                 .sorted(String.CASE_INSENSITIVE_ORDER).limit(MAX_ALSO_MATCHED).toList();
         if (!alsoMatched.isEmpty()) {
-            note = joinNotes(note, "Also matched places: " + String.join(", ", alsoMatched)
+            result = joinNotes(result, "Also matched places: " + String.join(", ", alsoMatched)
                     + "; ask about one by name.");
         }
         if (!otherAreas.isEmpty()) {
-            note = joinNotes(note, "Also matched areas: "
+            result = joinNotes(result, "Also matched areas: "
                     + String.join(", ", otherAreas.stream().map(AskSnapshot.Area::name).limit(MAX_ALSO_AREAS)
                     .toList())
                     + "; this result is for " + area.name() + " only, so call look_up_place once per area.");
         }
-        if (windows.isEmpty()) {
-            note = joinNotes(note, anyOutOfScope ? AREA_OUT_OF_SCOPE_NOTE : AREA_NO_PLACES_NOTE);
-        }
-        note = joinNotes(note, AREA_SUGGEST_NOTE);
-        AreaInfo info = new AreaInfo(area.name(), inScopeMembers.size(), windows);
-        // Deliberately nothing recorded as evidence: a named area is explained, never offered as a pick.
-        return ctx.finish(LOOK_UP, new LookUpPlaceResult(List.of(), reasons.isEmpty() ? null : reasons, note, info,
-                closestTo, null), () -> { });
+        return result;
     }
 }
