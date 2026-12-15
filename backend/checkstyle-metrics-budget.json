@@ -488,11 +488,6 @@
     "ClassFanOutComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/runs/RunsTimingService.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/runs/ScheduledFiresLister.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1

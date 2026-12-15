@@ -109,18 +109,8 @@ public class RunsTimingService {
      */
     public RunTimingResponse timing(String typeText, Integer requestDays, String measureText) {
         RunDeepType type = parseType(typeText);
-        int days = requestDays == null ? DEFAULT_RANGE : requestDays;
-        if (!RANGES.contains(days)) {
-            throw new RunsRequestException("days must be one of " + RANGES);
-        }
-        String measure = measureText == null || measureText.isBlank() ? CYCLE
-                : measureText.trim().toLowerCase(Locale.ROOT);
-        if (!CYCLE.equals(measure) && !READY.equals(measure)) {
-            throw new RunsRequestException("measure must be cycle or ready");
-        }
-        if (READY.equals(measure) && !type.isCycle()) {
-            throw new RunsRequestException("measure=ready applies only to the cycle types");
-        }
+        int days = resolveDays(requestDays);
+        String measure = resolveMeasure(measureText, type);
 
         LocalDate today = bounds.today();
         LocalDate firstDay = today.minusDays(days - 1L);
@@ -129,19 +119,10 @@ public class RunsTimingService {
         Instant to = ForecastHorizon.ukDayStartUtc(today.plusDays(1)).toInstant(ZoneOffset.UTC);
         List<DeepRun> rows = loader.load(from, to).rows();
 
-        Map<String, Long> typeMedians = new LinkedHashMap<>();
-        for (RunDeepType t : RunDeepType.values()) {
-            if (t != RunDeepType.OTHER) {
-                typeMedians.put(t.name(), median(durations(samples(rows, t, CYCLE))));
-            }
-        }
-
+        Map<String, Long> typeMedians = typeMedians(rows);
         List<Sample> samples = samples(rows, type, measure);
-        int withoutLink = READY.equals(measure) ? (int) measurable(rows, type).stream()
-                .filter(r -> r.answersReadyAt() == null).count() : 0;
-        Map<LocalDate, Instant> sunsets = new HashMap<>();
-        List<TimingRun> runs = samples.stream().map(s -> new TimingRun(s.run().id(), s.run().startedAt(), s.date(),
-                s.seconds(), sunsets.computeIfAbsent(s.date(), this::sunset))).toList();
+        int withoutLink = withoutAnswersLink(rows, type, measure);
+        List<TimingRun> runs = timingRuns(samples);
         TimingStats stats = stats(samples, midDay, MANUAL_FLAGGED.contains(type));
 
         Trigger trigger = null;
@@ -150,32 +131,84 @@ public class RunsTimingService {
             trigger = afternoonTrigger();
             todaySunset = sunset(today);
         }
-        Instant startsAt = null;
+        ReadyBy ready = readyBy(rows, type, today);
+        return new RunTimingResponse(type, type.label(), days, measure, runs, stats, typeMedians, withoutLink,
+                trigger, todaySunset, ready.startsAt(), ready.typical(), ready.p90(), ready.worst(), ready.basis(),
+                ready.sunrise(), ready.slack());
+    }
+
+    private static int resolveDays(Integer requestDays) {
+        int days = requestDays == null ? DEFAULT_RANGE : requestDays;
+        if (!RANGES.contains(days)) {
+            throw new RunsRequestException("days must be one of " + RANGES);
+        }
+        return days;
+    }
+
+    private static String resolveMeasure(String measureText, RunDeepType type) {
+        String measure = measureText == null || measureText.isBlank() ? CYCLE
+                : measureText.trim().toLowerCase(Locale.ROOT);
+        if (!CYCLE.equals(measure) && !READY.equals(measure)) {
+            throw new RunsRequestException("measure must be cycle or ready");
+        }
+        if (READY.equals(measure) && !type.isCycle()) {
+            throw new RunsRequestException("measure=ready applies only to the cycle types");
+        }
+        return measure;
+    }
+
+    private static Map<String, Long> typeMedians(List<DeepRun> rows) {
+        Map<String, Long> typeMedians = new LinkedHashMap<>();
+        for (RunDeepType t : RunDeepType.values()) {
+            if (t != RunDeepType.OTHER) {
+                typeMedians.put(t.name(), median(durations(samples(rows, t, CYCLE))));
+            }
+        }
+        return typeMedians;
+    }
+
+    private static int withoutAnswersLink(List<DeepRun> rows, RunDeepType type, String measure) {
+        return READY.equals(measure) ? (int) measurable(rows, type).stream()
+                .filter(r -> r.answersReadyAt() == null).count() : 0;
+    }
+
+    private List<TimingRun> timingRuns(List<Sample> samples) {
+        Map<LocalDate, Instant> sunsets = new HashMap<>();
+        return samples.stream().map(s -> new TimingRun(s.run().id(), s.run().startedAt(), s.date(),
+                s.seconds(), sunsets.computeIfAbsent(s.date(), this::sunset))).toList();
+    }
+
+    /** The "when results are ready" facts of the two fixed-time cycles; all null for every other type. */
+    private record ReadyBy(Instant startsAt, Instant typical, Instant p90, Instant worst, String basis,
+            Instant sunrise, Long slack) {
+        private static final ReadyBy NONE = new ReadyBy(null, null, null, null, null, null, null);
+    }
+
+    private ReadyBy readyBy(List<DeepRun> rows, RunDeepType type, LocalDate today) {
+        if (type != RunDeepType.OVERNIGHT && type != RunDeepType.EVENING) {
+            return ReadyBy.NONE;
+        }
+        List<Long> ready = durations(samples(rows, type, READY));
+        String basis = ready.isEmpty() ? CYCLE : READY;
+        List<Long> basisDurations = ready.isEmpty() ? durations(samples(rows, type, CYCLE)) : ready;
+        Instant startsAt = startsToday(type, today).orElse(null);
         Instant typical = null;
         Instant p90 = null;
         Instant worst = null;
-        String basis = null;
+        if (startsAt != null && !basisDurations.isEmpty()) {
+            typical = startsAt.plusSeconds(median(basisDurations));
+            Long p90Seconds = p90(basisDurations);
+            p90 = p90Seconds == null ? null : startsAt.plusSeconds(p90Seconds);
+            worst = startsAt.plusSeconds(basisDurations.get(basisDurations.size() - 1));
+        }
         Instant sunrise = null;
         Long slack = null;
-        if (type == RunDeepType.OVERNIGHT || type == RunDeepType.EVENING) {
-            List<Long> ready = durations(samples(rows, type, READY));
-            basis = ready.isEmpty() ? CYCLE : READY;
-            List<Long> basisDurations = ready.isEmpty() ? durations(samples(rows, type, CYCLE)) : ready;
-            startsAt = startsToday(type, today).orElse(null);
-            if (startsAt != null && !basisDurations.isEmpty()) {
-                typical = startsAt.plusSeconds(median(basisDurations));
-                Long p90Seconds = p90(basisDurations);
-                p90 = p90Seconds == null ? null : startsAt.plusSeconds(p90Seconds);
-                worst = startsAt.plusSeconds(basisDurations.get(basisDurations.size() - 1));
-            }
-            if (type == RunDeepType.OVERNIGHT) {
-                sunrise = solar.sunriseUtc(referencePoint.lat(), referencePoint.lon(), today)
-                        .toInstant(ZoneOffset.UTC);
-                slack = p90 == null ? null : Duration.between(p90, sunrise).toMinutes();
-            }
+        if (type == RunDeepType.OVERNIGHT) {
+            sunrise = solar.sunriseUtc(referencePoint.lat(), referencePoint.lon(), today)
+                    .toInstant(ZoneOffset.UTC);
+            slack = p90 == null ? null : Duration.between(p90, sunrise).toMinutes();
         }
-        return new RunTimingResponse(type, type.label(), days, measure, runs, stats, typeMedians, withoutLink,
-                trigger, todaySunset, startsAt, typical, p90, worst, basis, sunrise, slack);
+        return new ReadyBy(startsAt, typical, p90, worst, basis, sunrise, slack);
     }
 
     private static RunDeepType parseType(String text) {
