@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -8,6 +8,7 @@ import {
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import { AskProvider } from '../context/AskContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { installViewport, resetViewport } from './askViewport.js';
 import { matrixCtx, shellCtx, TODAY } from './askShellHarness.jsx';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
@@ -48,6 +49,12 @@ let browser;
 let doors;
 
 function StubPane() {
+  const mapScreen = useMapScreen();
+  useEffect(() => {
+    mapScreen?.publishHeader({
+      title: 'Tonight Sunset', verdictLabel: 'Worth it', best: null, confidence: 'HIGH', light: null,
+    });
+  }, [mapScreen]);
   return <div className="wf-map-tab" data-testid="map-pane-stub" tabIndex={-1} />;
 }
 
@@ -82,13 +89,19 @@ async function open(request) {
 }
 
 const hash = () => browser.win.location.hash;
-const viewIsOpen = () => !screen.getByTestId('map-screen').hasAttribute('hidden');
+const view = () => screen.queryByRole('region', { name: 'Tonight Sunset' });
+const viewIsOpen = () => view() !== null;
 const sent = (onOpenMapTab) => onOpenMapTab.mock.calls.at(-1)[0];
 
-/** What a door carries on top of its identity: the lenses read live, the outlier keys and the in-place flag. */
-const rest = (door, inPlace = false) => ({
-  minRating: door.minRating, limitMinutes: door.limitMinutes, outlierKeys: expect.any(Set), inPlace,
+/**
+ * What a door carries on top of its identity: the outlier keys and the in-place flag, then the Plan's lenses read
+ * live (this harness has no rating floor and a 45-minute reach tier).
+ */
+const rest = (inPlace = false) => ({
+  outlierKeys: expect.any(Set), inPlace, minRating: null, limitMinutes: 45,
 });
+/** The keys a door carries after its own, in order: what `decorateDoor` and `openMapDoor` add. */
+const TAIL = ['outlierKeys', 'inPlace', 'minRating', 'limitMinutes'];
 
 beforeEach(() => {
   getReady.mockResolvedValue(readyResponse());
@@ -107,97 +120,102 @@ afterEach(() => {
   document.documentElement.style.overflow = '';
 });
 
+/**
+ * Asserts a sent door whole: its own fields, then the keys `decorateDoor` and `openMapDoor` add, in that order. `toEqual`
+ * ignores keys whose value is `undefined` and their order, so the keys are pinned on their own.
+ */
+function expectDoor(door, identity, inPlace = false) {
+  expect(door).toEqual({ ...identity, ...rest(inPlace) });
+  expect(Object.keys(door)).toEqual([...Object.keys(identity), ...TAIL]);
+}
+
 describe('the door a request becomes', () => {
   it('a warning focus is the warning door, with its region when it names one', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'warning', warningId: 'w-1', regionId: 7 } });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({
-      kind: 'warning', date: TODAY, eventType: 'SUNSET', warningId: 'w-1', regionId: 7, ...rest(door),
+    expectDoor(sent(onOpenMapTab), {
+      kind: 'warning', date: TODAY, eventType: 'SUNSET', warningId: 'w-1', regionId: 7,
     });
   });
 
   it('a warning focus with no region carries a null region, not an absent one', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'warning', warningId: 'w-1' } });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({
-      kind: 'warning', date: TODAY, eventType: 'SUNSET', warningId: 'w-1', regionId: null, ...rest(door),
+    expectDoor(sent(onOpenMapTab), {
+      kind: 'warning', date: TODAY, eventType: 'SUNSET', warningId: 'w-1', regionId: null,
     });
   });
 
   it('an astro focus is the astro door for the window\'s date', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: { date: TODAY, eventType: 'ASTRO' }, focus: { kind: 'astro' } });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({ kind: 'astro', date: TODAY, ...rest(door) });
+    expectDoor(sent(onOpenMapTab), { kind: 'astro', date: TODAY });
   });
 
   it('an aurora focus is exactly the aurora door', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: { date: TODAY, eventType: 'AURORA' }, focus: { kind: 'aurora' } });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({ kind: 'aurora', date: TODAY, ...rest(door) });
+    expectDoor(sent(onOpenMapTab), { kind: 'aurora', date: TODAY });
   });
 
   it('a names focus is a plain door with no kind, no region and no place', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'names', focusNames: ['Whitby', 'Saltburn'] } });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({
+    expectDoor(sent(onOpenMapTab), {
       date: TODAY,
       targetType: 'SUNSET',
       region: null,
       locationName: null,
       focusNames: ['Whitby', 'Saltburn'],
-      ...rest(door),
     });
   });
 
   it('a region focus is the region door named for the focus', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'region', name: 'North York Moors & Coast' } });
-    const door = sent(onOpenMapTab);
-    expect(door.kind).toBe('region');
-    expect(door.region).toBe('North York Moors & Coast');
-    expect(door.date).toBe(TODAY);
-    expect(door.eventType).toBe('SUNSET');
+    expectDoor(sent(onOpenMapTab), {
+      kind: 'region',
+      region: 'North York Moors & Coast',
+      date: TODAY,
+      eventType: 'SUNSET',
+      locationNames: null,
+      label: null,
+      filterAction: null,
+    });
   });
 
   it('a place named in the focus is the location door, with no roster lookup needed', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'location', name: 'Saltburn' } });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({
-      kind: 'location', locationName: 'Saltburn', date: TODAY, eventType: 'SUNSET', ...rest(door),
+    expectDoor(sent(onOpenMapTab), {
+      kind: 'location', locationName: 'Saltburn', date: TODAY, eventType: 'SUNSET',
     });
   });
 
   it('a place by id with a name of its own uses that name, not the roster\'s', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'location', id: 11, name: 'Whitby Abbey' } });
-    expect(sent(onOpenMapTab).locationName).toBe('Whitby Abbey');
+    expectDoor(sent(onOpenMapTab), {
+      kind: 'location', locationName: 'Whitby Abbey', date: TODAY, eventType: 'SUNSET',
+    });
   });
 
   it('a place by id the roster does not hold falls back to the event door', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'location', id: 999 } });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({
-      kind: 'event', date: TODAY, eventType: 'SUNSET', ...rest(door),
-    });
+    expectDoor(sent(onOpenMapTab), { kind: 'event', date: TODAY, eventType: 'SUNSET' });
   });
 
   it('a place by id with no roster at all falls back to the event door', async () => {
     const { onOpenMapTab } = mount({ locations: null });
     await open({ window: win, focus: { kind: 'location', id: 11 } });
-    expect(sent(onOpenMapTab).kind).toBe('event');
+    expectDoor(sent(onOpenMapTab), { kind: 'event', date: TODAY, eventType: 'SUNSET' });
   });
 
   it('a focus of a kind nobody knows is the event door', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'mystery', name: 'Whitby' } });
-    expect(sent(onOpenMapTab).kind).toBe('event');
+    expectDoor(sent(onOpenMapTab), { kind: 'event', date: TODAY, eventType: 'SUNSET' });
   });
 
   it('a normalised trigger wins over the window and the focus, and is sent whole', async () => {
@@ -206,24 +224,24 @@ describe('the door a request becomes', () => {
       kind: 'location', locationName: 'Saltburn', date: '2026-10-06', eventType: 'SUNRISE',
     };
     await open({ window: win, focus: { kind: 'aurora' }, trigger });
-    const door = sent(onOpenMapTab);
-    expect(door).toEqual({ ...trigger, ...rest(door) });
+    expectDoor(sent(onOpenMapTab), trigger);
   });
 
-  it('a trigger alone, with no window, is sent', async () => {
+  it('a trigger alone, with no window, is sent whole', async () => {
     const { onOpenMapTab } = mount();
-    await open({ trigger: { kind: 'event', date: '2026-10-06', eventType: 'SUNRISE' } });
-    expect(sent(onOpenMapTab).date).toBe('2026-10-06');
+    const trigger = { kind: 'event', date: '2026-10-06', eventType: 'SUNRISE' };
+    await open({ trigger });
+    expectDoor(sent(onOpenMapTab), trigger);
   });
 
-  it('a window with no date and no trigger makes no door: the layers close and the view opens', async () => {
+  it('a window with no date and no trigger makes no door, and the view opens', async () => {
     const { onOpenMapTab } = mount();
     await open({ window: { eventType: 'SUNSET' }, focus: { kind: 'aurora' } });
     expect(onOpenMapTab).not.toHaveBeenCalled();
     expect(viewIsOpen()).toBe(true);
   });
 
-  it('no request at all makes no door either', async () => {
+  it('no request at all makes no door either, and the view opens', async () => {
     const { onOpenMapTab } = mount();
     await open();
     expect(onOpenMapTab).not.toHaveBeenCalled();
@@ -328,16 +346,18 @@ describe('the address the view is seeded with', () => {
     const { onOpenMapTab } = mount();
     await open({ window: win, focus: { kind: 'location', id: 12, name: 'Saltburn' } });
     await open({ window: { date: '2026-10-06', eventType: 'SUNRISE' }, focus: { kind: 'location', id: 11 } });
-    expect(sent(onOpenMapTab)).toMatchObject({ kind: 'location', locationName: 'Whitby', inPlace: true });
+    expectDoor(sent(onOpenMapTab), {
+      kind: 'location', locationName: 'Whitby', date: '2026-10-06', eventType: 'SUNRISE',
+    }, true);
     expect(hash()).toBe(`#map/${TODAY}/sunset/12`);
   });
 });
 
 describe('the note', () => {
-  it('a note on the request is shown under the header, and a request without one shows none', async () => {
+  it('a note on the request is shown under the header', async () => {
     mount();
     await open({ window: win, note: 'That sunrise has passed' });
-    expect(screen.getByTestId('screen-note')).toHaveTextContent('That sunrise has passed');
+    expect(screen.getByTestId('screen-note')).toHaveTextContent(/^That sunrise has passed$/);
   });
 
   it('with no note nothing is shown', async () => {
@@ -348,13 +368,42 @@ describe('the note', () => {
 });
 
 describe('the defaults', () => {
-  it('an explicit null for every field behaves as the default', async () => {
+  it('a null for every field, loadTime included, behaves as the default', async () => {
     const { onOpenMapTab } = mount();
     await open({
-      window: null, focus: null, from: null, trigger: null, loadTime: false, note: null, frame: null,
+      window: null, focus: null, from: null, trigger: null, loadTime: null, note: null, frame: null,
     });
     expect(onOpenMapTab).not.toHaveBeenCalled();
     expect(viewIsOpen()).toBe(true);
     expect(screen.queryByTestId('screen-note')).toBeNull();
+  });
+});
+
+describe('the view the request opens', () => {
+  it('a load-time open is activation-gated: no history entry until the first gesture', async () => {
+    mount();
+    await act(async () => { doors.open({ window: win, loadTime: true }); });
+    await browser.settle();
+    expect(browser.history.pushState).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(document.body); });
+    await browser.settle();
+    expect(browser.history.pushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('a press is not load-time: the entry is pushed on the open itself', async () => {
+    mount();
+    await act(async () => { doors.open({ window: win }); });
+    await browser.settle();
+    expect(browser.history.pushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('closing returns focus to the element the request named', async () => {
+    mount();
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    await act(async () => { doors.open({ window: win, from: opener }); });
+    await act(async () => { doors.close(); });
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 });

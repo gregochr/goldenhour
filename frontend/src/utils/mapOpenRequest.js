@@ -64,7 +64,8 @@ const FOCUS_DOORS = {
  */
 export function doorFromRequest({ win, focus, trigger }, locations) {
   if (trigger || !win?.date) return trigger;
-  const make = Object.hasOwn(FOCUS_DOORS, focus?.kind) ? FOCUS_DOORS[focus.kind] : null;
+  const kind = focus?.kind;
+  const make = typeof kind === 'string' && Object.hasOwn(FOCUS_DOORS, kind) ? FOCUS_DOORS[kind] : null;
   if (make) return make(win, focus);
   const place = focusPlaceName(focus, locations);
   if (place) return normalizeMapTrigger(win.date, win.eventType, place);
@@ -72,8 +73,9 @@ export function doorFromRequest({ win, focus, trigger }, locations) {
 }
 
 /**
- * The door as the map receives it: the outlier keys on it, and the camera frame when the request named one. A window
- * door's frame (`'home-and-place'`) is set only by callers that open a window.
+ * The door as the map receives it: the outlier keys on it, and the camera frame when the request named one. A WINDOW
+ * door's camera (`'home-and-place'`), set only by the callers that open a window (a Glance card, a lane, a Your places
+ * chip); a door about a place (the location sheet, Find, Ask, the area sheet) never passes one.
  *
  * @param {*} door the door, or a falsy value for none
  * @param {Set<string>} outlierKeys the served briefing's outlier slots

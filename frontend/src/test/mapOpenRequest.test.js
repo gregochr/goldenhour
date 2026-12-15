@@ -151,6 +151,34 @@ describe('doorFromRequest', () => {
     expect(door({ win: WIN, focus: { kind: '__proto__' } }).kind).toBe('event');
   });
 
+  it('a kind that is not a string is never coerced into an arm', () => {
+    const event = {
+      kind: 'event', date: DATE, eventType: 'SUNSET',
+    };
+    expect(door({ win: WIN, focus: { kind: ['names'] } })).toEqual(event);
+    expect(door({ win: WIN, focus: { kind: ['region'] } })).toEqual(event);
+    expect(door({ win: WIN, focus: { kind: Object('region') } })).toEqual(event);
+    expect(door({ win: WIN, focus: { kind: { toString: () => 'warning' } } })).toEqual(event);
+    expect(door({ win: WIN, focus: { kind: Symbol('aurora') } })).toEqual(event);
+  });
+
+  it('every door has exactly its own keys, in order, with none left undefined', () => {
+    const keys = (focus) => Object.keys(door({ win: WIN, focus }));
+    expect(keys({ kind: 'names', focusNames: ['A'] })).toEqual([
+      'date', 'targetType', 'region', 'locationName', 'focusNames',
+    ]);
+    expect(keys({ kind: 'aurora' })).toEqual(['kind', 'date']);
+    expect(keys({ kind: 'astro' })).toEqual(['kind', 'date']);
+    expect(keys({ kind: 'warning', warningId: 'w' })).toEqual([
+      'kind', 'date', 'eventType', 'warningId', 'regionId',
+    ]);
+    expect(keys({ kind: 'region', name: 'Moors' })).toEqual([
+      'kind', 'region', 'date', 'eventType', 'locationNames', 'label', 'filterAction',
+    ]);
+    expect(keys({ kind: 'location', id: 11 })).toEqual(['kind', 'locationName', 'date', 'eventType']);
+    expect(keys(null)).toEqual(['kind', 'date', 'eventType']);
+  });
+
   it('a kind is matched exactly, with no case folding', () => {
     expect(door({ win: WIN, focus: { kind: 'Aurora' } }).kind).toBe('event');
   });
