@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
 vi.mock('../api/forecastApi', () => ({
@@ -41,9 +41,13 @@ const base = {
 const ALNMOUTH = { ...base, id: 1, name: 'Alnmouth' };
 const LATRIGG = { ...base, id: 99, name: 'Latrigg' };
 
+// The list pane's own button, scoped to the pane: while a form is open its submit button can share the name.
+const listAddButton = () => within(screen.getByTestId('locations-list-pane')).getByRole('button', { name: 'Add location' });
+
 // Open Add location, look up Latrigg and press the form's own submit button.
 async function fillAndSubmit() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Add location' }));
+  await screen.findByTestId('locations-list-pane');
+  fireEvent.click(listAddButton());
   fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
   fireEvent.click(screen.getByTestId('geocode-btn'));
   await screen.findByTestId('location-geocode-result');
@@ -85,8 +89,7 @@ describe('LocationManagementView — Add location pressed while an add is saving
     fetchLocations.mockResolvedValueOnce([ALNMOUTH]).mockResolvedValue([ALNMOUTH, LATRIGG]);
     render(<LocationManagementView onLocationsChanged={() => {}} />);
     await fillAndSubmit();
-    // While saving, the form's own button reads "Adding…", so this name is the list pane's button alone.
-    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    fireEvent.click(listAddButton());
     expect(screen.getByRole('complementary', { name: 'Add location' })).toBeInTheDocument();
     expect(screen.getByTestId('place-name-input')).toHaveValue('Latrigg');
     expect(screen.getByTestId('location-geocode-result')).toBeInTheDocument();
@@ -102,10 +105,12 @@ describe('LocationManagementView — Add location pressed while an add is saving
     render(<LocationManagementView onLocationsChanged={() => {}} />);
     await fillAndSubmit();
     await waitFor(() => expect(screen.queryByTestId('location-add-submit')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    fireEvent.click(listAddButton());
     expect(screen.getByRole('complementary', { name: 'Add location' })).toBeInTheDocument();
     expect(screen.getByTestId('place-name-input')).toHaveValue('');
     expect(screen.queryByTestId('location-geocode-result')).toBeNull();
+    expect(addLocation).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#manage/locations');
   });
 
   it('still starts a fresh blank form when pressed after the save failed', async () => {
@@ -114,8 +119,7 @@ describe('LocationManagementView — Add location pressed while an add is saving
     await fillAndSubmit();
     await act(async () => { fail(new Error('boom')); });
     await waitFor(() => expect(screen.getByTestId('location-add-submit')).toHaveTextContent('Add location'));
-    // The failed form is still open, so its submit button shares the name; the list pane's button is the first.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add location' })[0]);
+    fireEvent.click(listAddButton());
     expect(screen.getByRole('complementary', { name: 'Add location' })).toBeInTheDocument();
     expect(screen.getByTestId('place-name-input')).toHaveValue('');
     expect(screen.queryByTestId('location-geocode-result')).toBeNull();
