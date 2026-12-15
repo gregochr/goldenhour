@@ -102,6 +102,30 @@ public class AskService {
         }
     }
 
+    /** Who asked what, and when: the facts the response and the log lines share. */
+    private record Asked(long userId, AppUserEntity user, AskQuestion question, long startedAt) {
+    }
+
+    /**
+     * One typed question once the snapshot exists: the asked facts, the snapshot, the asker's context, the
+     * thread as the engine will see it (after any reset), the carry, today and the asker's daily limit.
+     */
+    private record Turn(Asked asked, AskSnapshot snapshot, AskUserContext context, AskThread thread,
+            Carry carry, LocalDate day, int limit) {
+
+        long userId() {
+            return asked.userId();
+        }
+
+        AskQuestion question() {
+            return asked.question();
+        }
+
+        long startedAt() {
+            return asked.startedAt();
+        }
+    }
+
     /** How many other Ready questions a can't-answer suggests. */
     static final int TRY_COUNT = 2;
 
@@ -236,101 +260,163 @@ public class AskService {
 
         // 1. The rate limit was applied by admit(), before the body was converted.
         // 2. Sanitise and validate.
-        Validated validated;
-        try {
-            validated = validate(request);
-        } catch (AskRefusal refusal) {
-            throw denied(userId, refusal);
-        }
+        Validated validated = validateOrDeny(userId, request);
         AskQuestion question = validated.question();
 
         // 3. Can't-answer pre-filter.
         Optional<AskAnswer> refused = preFilter.refuse(question);
         if (refused.isPresent()) {
             // Before the snapshot exists the thread cannot yet be reconciled: the size is what was sent.
-            return cant(userId, user, refused.get(), question, startedAt, AskLog.Outcome.PREFILTER_CANT,
+            return cant(new Asked(userId, user, question, startedAt), refused.get(), AskLog.Outcome.PREFILTER_CANT,
                     snapshotBuilder.current().orElse(null), new Carry(validated.thread().size(), null));
         }
 
         // 4. Snapshot — the first place it is built.
         AskSnapshot snapshot = snapshotBuilder.current()
                 .orElseThrow(() -> denied(userId, new AskRefusal(AskErrorCode.TYPED_UNAVAILABLE)));
-        question = withWindow(question, snapshot, user.getRole());
-        // The reset rules (plan §2.2): a typed exchange answered against another run ends the thread, and
-        // so does any exchange, typed or Ready, whose night version is no longer the live one.
-        String resetReason = validated.thread().staleAgainst(snapshot.generatedAt())
-                ? AskResponse.THREAD_RESET_REASON
-                : validated.thread().nightStaleAgainst(snapshot, AskUserContext.mayViewAurora(user.getRole()))
-                        ? AskResponse.NIGHT_THREAD_RESET_REASON : null;
-        AskThread thread = resetReason != null ? AskThread.EMPTY : validated.thread();
-        Carry carry = new Carry(thread.size(), resetReason);
-        // Favourites are a Pro and Admin feature: a reader of another role never has any read for them.
-        FavouriteLocations favourites = AskUserContext.mayUseAsk(user.getRole())
-                ? favouritesService.forAsk(userId) : FavouriteLocations.NONE;
-        AskUserContext context = new AskUserContext(userId, user.getRole(),
-                driveTimeResolver.hasDriveTimes(userId), homeOf(user), favourites);
-        LocalDate day = ForecastHorizon.today(clock);
-        int limit = properties.limitFor(user.getRole());
+        Turn turn = openTurn(user, userId, startedAt, validated, snapshot);
 
         // 5. Ready intent match: free. Skipped for a follow-up, which is never a catalogue question.
-        Optional<AskReadyResponse.Question> ready = thread.isEmpty()
-                ? intentMatcher.match(question, snapshot) : Optional.empty();
+        Optional<AskResponse> ready = readyMatch(turn);
         if (ready.isPresent()) {
-            AskReadyResponse.Answer answer = ready.get().answer();
-            AskResponse response = new AskResponse(true, AskResponse.KIND_READY, answer.summary(),
-                    answer.picks(), answer.events(), null, answer.tryThese(), left(userId, day, limit),
-                    limit, false, ready.get().generatedAt(), ready.get().runLabel(), null, null, null,
-                    answer.windows());
-            log(userId, question, AskLog.Outcome.READY_MATCH, null, startedAt, carry);
-            return carry.apply(response);
+            return ready.get();
         }
 
         // 6. Typed cache: free. Neither read nor written for a follow-up (its key would need the thread).
-        Optional<AskAnswer> hit = thread.isEmpty() ? cache.lookup(question, snapshot, context)
-                : Optional.empty();
+        Optional<AskResponse> hit = cacheHit(turn);
         if (hit.isPresent()) {
-            AskResponse response = own(hit.get(), snapshot, left(userId, day, limit), limit, false);
-            log(userId, question, AskLog.Outcome.CACHE_HIT, null, startedAt, carry);
-            return carry.apply(response);
+            return hit.get();
         }
 
+        // 7. Spend cap and the accounting latch, then 8. the daily ceilings: nothing is reserved before the cap.
+        reserveAllowance(turn);
+
+        // 9. Engine, then 10. respond.
+        return runAndRespond(turn);
+    }
+
+    /**
+     * Step 2 with its refusal counted: a refusal from {@link #validate} is a denied request.
+     */
+    private Validated validateOrDeny(long userId, AskRequest request) {
+        try {
+            return validate(request);
+        } catch (AskRefusal refusal) {
+            throw denied(userId, refusal);
+        }
+    }
+
+    /**
+     * Step 4 onward, once the snapshot exists: the question with its window settled, the thread reconciled with
+     * the live forecast, the asker's context, today and the asker's allowance.
+     */
+    private Turn openTurn(AppUserEntity user, long userId, long startedAt, Validated validated,
+            AskSnapshot snapshot) {
+        AskQuestion question = withWindow(validated.question(), snapshot, user.getRole());
+        // The reset rules (plan §2.2): a typed exchange answered against another run ends the thread, and
+        // so does any exchange, typed or Ready, whose night version is no longer the live one.
+        String resetReason = resetReasonOf(validated.thread(), snapshot, user.getRole());
+        AskThread thread = resetReason != null ? AskThread.EMPTY : validated.thread();
+        Carry carry = new Carry(thread.size(), resetReason);
+        AskUserContext context = contextOf(user, userId);
+        LocalDate day = ForecastHorizon.today(clock);
+        int limit = properties.limitFor(user.getRole());
+        return new Turn(new Asked(userId, user, question, startedAt), snapshot, context, thread, carry, day, limit);
+    }
+
+    /**
+     * Why a request's thread is dropped against the live snapshot: the briefing moved (checked first), or only a
+     * night forecast did; null when the thread stands. Package-private for AskServiceStepsTest.
+     */
+    static String resetReasonOf(AskThread thread, AskSnapshot snapshot, UserRole role) {
+        if (thread.staleAgainst(snapshot.generatedAt())) {
+            return AskResponse.THREAD_RESET_REASON;
+        }
+        return thread.nightStaleAgainst(snapshot, AskUserContext.mayViewAurora(role))
+                ? AskResponse.NIGHT_THREAD_RESET_REASON : null;
+    }
+
+    private AskUserContext contextOf(AppUserEntity user, long userId) {
+        // Favourites are a Pro and Admin feature: a reader of another role never has any read for them.
+        FavouriteLocations favourites = AskUserContext.mayUseAsk(user.getRole())
+                ? favouritesService.forAsk(userId) : FavouriteLocations.NONE;
+        return new AskUserContext(userId, user.getRole(),
+                driveTimeResolver.hasDriveTimes(userId), homeOf(user), favourites);
+    }
+
+    /** Step 5: the Ready answer to serve, when the question matches one (logged), else empty. */
+    private Optional<AskResponse> readyMatch(Turn turn) {
+        Optional<AskReadyResponse.Question> ready = turn.thread().isEmpty()
+                ? intentMatcher.match(turn.question(), turn.snapshot()) : Optional.empty();
+        if (ready.isEmpty()) {
+            return Optional.empty();
+        }
+        AskReadyResponse.Answer answer = ready.get().answer();
+        AskResponse response = new AskResponse(true, AskResponse.KIND_READY, answer.summary(),
+                answer.picks(), answer.events(), null, answer.tryThese(), left(turn), turn.limit(), false,
+                ready.get().generatedAt(), ready.get().runLabel(), null, null, null,
+                answer.windows());
+        log(turn.userId(), turn.question(), AskLog.Outcome.READY_MATCH, null, turn.startedAt(), turn.carry());
+        return Optional.of(turn.carry().apply(response));
+    }
+
+    /** Step 6: the cached typed answer to serve, when there is one (logged), else empty. */
+    private Optional<AskResponse> cacheHit(Turn turn) {
+        Optional<AskAnswer> hit = turn.thread().isEmpty()
+                ? cache.lookup(turn.question(), turn.snapshot(), turn.context()) : Optional.empty();
+        if (hit.isEmpty()) {
+            return Optional.empty();
+        }
+        AskResponse response = own(hit.get(), turn.snapshot(), left(turn), turn.limit(), false);
+        log(turn.userId(), turn.question(), AskLog.Outcome.CACHE_HIT, null, turn.startedAt(), turn.carry());
+        return Optional.of(turn.carry().apply(response));
+    }
+
+    /**
+     * Steps 7 and 8: the spend cap and the accounting latch, then one atomic reservation of the allowance and
+     * the engine-call ceiling, then the cap asked again at the last moment (a refusal there refunds).
+     */
+    private void reserveAllowance(Turn turn) {
+        long userId = turn.userId();
         // 7. Spend cap and the accounting latch — before anything is reserved.
         if (spendGuard.refuse()) {
             throw denied(userId, new AskRefusal(AskErrorCode.TYPED_UNAVAILABLE));
         }
 
         // 8. Daily ceilings: one atomic reservation of the allowance and the engine-call ceiling.
-        reserve(userId, day, limit, properties.engineCeilingFor(user.getRole()));
+        reserve(userId, turn.day(), turn.limit(), properties.engineCeilingFor(turn.asked().user().getRole()));
 
         // The cap and the reservation are separate steps: ask the cap again at the last moment.
         if (spendGuard.refuse()) {
-            usageStore.refund(userId, day);
+            usageStore.refund(userId, turn.day());
             throw denied(userId, new AskRefusal(AskErrorCode.TYPED_UNAVAILABLE));
         }
+    }
 
-        // 9. Engine.
-        AskRun run = runEngine(question, snapshot, context, thread);
+    /** Steps 9 and 10: runs the engine, then answers (a can't-answer or a charged answer) or refuses. */
+    private AskResponse runAndRespond(Turn turn) {
+        AskRun run = runEngine(turn.question(), turn.snapshot(), turn.context(), turn.thread());
         AskOutcome outcome = run.outcome();
         if (outcome.status() == AskOutcome.Status.FAILED || outcome.answer() == null) {
-            usageStore.refund(userId, day);
-            log(userId, question, AskLog.Outcome.CLAUDE_FAILED, null, startedAt, carry);
+            usageStore.refund(turn.userId(), turn.day());
+            log(turn.userId(), turn.question(), AskLog.Outcome.CLAUDE_FAILED, null, turn.startedAt(), turn.carry());
             throw new AskRefusal(run.accountingUnavailable() ? AskErrorCode.TYPED_UNAVAILABLE
                     : AskErrorCode.ENGINE_FAILED);
         }
         if (outcome.status() == AskOutcome.Status.CANT) {
-            usageStore.refund(userId, day);
-            return cant(userId, user, outcome.answer(), question, startedAt, AskLog.Outcome.CLAUDE_CANT,
-                    snapshot, carry);
+            usageStore.refund(turn.userId(), turn.day());
+            return cant(turn.asked(), outcome.answer(), AskLog.Outcome.CLAUDE_CANT, turn.snapshot(), turn.carry());
         }
 
         // 10. Respond, cache (a fresh question only, and never a night answer), log.
-        if (thread.isEmpty() && !outcome.uncacheable()) {
-            offerToCache(question, snapshot, context, outcome);
+        if (turn.thread().isEmpty() && !outcome.uncacheable()) {
+            offerToCache(turn.question(), turn.snapshot(), turn.context(), outcome);
         }
-        AskResponse response = own(outcome.answer(), snapshot, left(userId, day, limit), limit, true)
-                .withNightVersion(nightVersion(snapshot, context, outcome));
-        log(userId, question, AskLog.Outcome.CLAUDE_OK, outcome.answer().missing(), startedAt, carry);
-        return carry.apply(response);
+        AskResponse response = own(outcome.answer(), turn.snapshot(), left(turn), turn.limit(), true)
+                .withNightVersion(nightVersion(turn.snapshot(), turn.context(), outcome));
+        log(turn.userId(), turn.question(), AskLog.Outcome.CLAUDE_OK, outcome.answer().missing(),
+                turn.startedAt(), turn.carry());
+        return turn.carry().apply(response);
     }
 
     /**
@@ -518,10 +604,12 @@ public class AskService {
      * other fresh Ready questions to try, never charged. The allowance shown is the asker's after
      * any refund.
      */
-    private AskResponse cant(long userId, AppUserEntity user, AskAnswer answer, AskQuestion question,
-            long startedAt, AskLog.Outcome outcome, AskSnapshot snapshot, Carry carry) {
+    private AskResponse cant(Asked asked, AskAnswer answer, AskLog.Outcome outcome, AskSnapshot snapshot,
+            Carry carry) {
+        long userId = asked.userId();
+        AskQuestion question = asked.question();
         LocalDate day = ForecastHorizon.today(clock);
-        int limit = properties.limitFor(user.getRole());
+        int limit = properties.limitFor(asked.user().getRole());
         List<AskReadyResponse.Suggestion> suggestions = snapshot == null ? List.of()
                 : readyServing.suggestions(question.scope().readyScope(), snapshot, TRY_COUNT);
         LocalDateTime generatedAt = snapshot == null ? null : snapshot.generatedAt();
@@ -529,8 +617,12 @@ public class AskService {
         AskResponse response = new AskResponse(false, AskResponse.KIND_CANT, answer.summary(), List.of(),
                 List.of(), answer.missing(), suggestions, left(userId, day, limit), limit, false,
                 generatedAt, runLabel).withWarnings(answer.warnings());
-        log(userId, question, outcome, answer.missing(), startedAt, carry);
+        log(userId, question, outcome, answer.missing(), asked.startedAt(), carry);
         return carry.apply(response);
+    }
+
+    private Integer left(Turn turn) {
+        return left(turn.userId(), turn.day(), turn.limit());
     }
 
     /**
