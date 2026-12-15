@@ -427,3 +427,4 @@ Each row records the step's measured counts after it lands (rule 13).
 | step | branch | PR | date | file counted | function counted / statements / complexity | notes |
 |---|---|---|---|---|---|---|
 | plan | `docs/shell-app-split-plan` | — | 2026-12-15 | App 609; shell 1,647 | `AppInner` 408 / 71 / 45; shell 1,495 / 227 / 248 | Drafts 1–3; six-lens review of draft 1, two-lens review of draft 2. |
+| W1 | `refactor/shell-map-open-request` | — | 2026-12-15 | shell 1,608 | `WindowFirstShell` 1,453 / 227 / 248; `openMapBody` now under every limit (complexity 60 before) | `utils/mapOpenRequest.js`; `complexity` rows for the file 2 → 1; suppression sum 338 → 337. |
