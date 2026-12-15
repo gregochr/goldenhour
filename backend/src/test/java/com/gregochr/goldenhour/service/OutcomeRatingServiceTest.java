@@ -554,7 +554,8 @@ class OutcomeRatingServiceTest {
     @Test
     @DisplayName("rate: a sighting tag beside 'didn't see it' (no star) is a 400, before any lookup")
     void rate_sightingTagWithNoStarIsRefused() {
-        for (SeenTag tag : List.of(SeenTag.COLOUR, SeenTag.MIST, SeenTag.INVERSION, SeenTag.FLAT)) {
+        for (SeenTag tag : List.of(SeenTag.COLOUR, SeenTag.MIST, SeenTag.INVERSION, SeenTag.FLAT,
+                SeenTag.CLEAR)) {
             assertThatThrownBy(() -> service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, null,
                     new SeenChoice(tag)))
                     .as("tag %s", tag)

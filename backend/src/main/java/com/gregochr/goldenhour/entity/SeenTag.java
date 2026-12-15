@@ -22,6 +22,9 @@ public enum SeenTag {
     /** Nothing to photograph: a flat, grey or blank sky. */
     FLAT,
 
+    /** No clouds: a clear sky with nothing to catch the light. */
+    CLEAR,
+
     /** The reader did not see it. Goes with the "didn't see it" record (no star) and only with it. */
     NOT_SEEN
 }

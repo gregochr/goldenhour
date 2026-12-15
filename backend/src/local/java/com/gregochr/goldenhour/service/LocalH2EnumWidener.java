@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.entity.ImoCalendarFetchOutcome;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
 import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
+import com.gregochr.goldenhour.entity.SeenTag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -85,7 +86,8 @@ public class LocalH2EnumWidener implements SmartInitializingSingleton {
             new Target("sky_rating_eval_run", "model", EvaluationModel.class),
             new Target("scheduler_fire_log", "status", SchedulerFireStatus.class),
             new Target("scheduler_fire_log", "trigger", SchedulerFireTrigger.class),
-            new Target("imo_calendar_fetch", "outcome", ImoCalendarFetchOutcome.class));
+            new Target("imo_calendar_fetch", "outcome", ImoCalendarFetchOutcome.class),
+            new Target("outcome_rating", "seen", SeenTag.class));
 
     private final DataSource dataSource;
 

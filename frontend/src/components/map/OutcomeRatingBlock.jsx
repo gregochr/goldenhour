@@ -162,7 +162,7 @@ Glyphs.propTypes = { rating: PropTypes.number.isRequired };
  * @param {function(?number): Promise<boolean>} props.onRate 1..5, or null for "didn't see it";
  *        resolves true when the save landed
  * @param {function(?string): Promise<boolean>} [props.onTag] saves the "what did you see" tag
- *        ({@code COLOUR|MIST|INVERSION|FLAT}, or null to clear) against the current star
+ *        ({@code COLOUR|MIST|INVERSION|FLAT|CLEAR}, or null to clear) against the current star
  * @param {boolean} [props.tagSaving] a tag save for this slot is in flight
  * @param {boolean} [props.tagSaveError] the last tag save for this slot failed
  * @param {function(): void} [props.onClearError] clears this slot's save error — pressed Change, and on unmount

@@ -40,7 +40,7 @@ export async function fetchMyRatings(from, to) {
  * @param {'SUNRISE'|'SUNSET'} body.eventType
  * @param {?number} body.rating 1..5, or null for "not seen"
  * @param {?string} [body.seen] what the reader says they saw (valley-mist-plan M3): `COLOUR`, `MIST`,
- *   `INVERSION`, `FLAT` or `NOT_SEEN`. THREE states, and the difference is the contract: left out
+ *   `INVERSION`, `FLAT`, `CLEAR` or `NOT_SEEN`. THREE states, and the difference is the contract: left out
  *   (`undefined`) the server keeps the earlier tag; `null` clears it; a name sets it. `NOT_SEEN`
  *   goes with a null rating only, a sighting with a star only (400 otherwise).
  * @returns {Promise<{locationId: number, eventDate: string, eventType: string, rating: ?number,
