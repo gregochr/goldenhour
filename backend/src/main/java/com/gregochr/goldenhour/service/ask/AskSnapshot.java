@@ -86,13 +86,13 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
 
     /** Canonical constructor: takes immutable copies; a null list reads as empty, null nights as none. */
     public AskSnapshot {
-        windows = windows == null ? List.of() : List.copyOf(windows);
-        hotTopics = hotTopics == null ? List.of() : List.copyOf(hotTopics);
-        comingUp = comingUp == null ? List.of() : List.copyOf(comingUp);
+        windows = copyOrEmpty(windows);
+        hotTopics = copyOrEmpty(hotTopics);
+        comingUp = copyOrEmpty(comingUp);
         nights = nights == null ? Nights.NONE : nights;
-        areas = areas == null ? List.of() : List.copyOf(areas);
+        areas = copyOrEmpty(areas);
         locationAliases = locationAliases == null ? Map.of() : copyAliases(locationAliases);
-        laterWindows = laterWindows == null ? List.of() : List.copyOf(laterWindows);
+        laterWindows = copyOrEmpty(laterWindows);
         warnings = warnings == null ? Warnings.NONE : warnings;
     }
 
@@ -299,6 +299,11 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
     public AskSnapshot withNames(List<Area> newAreas, Map<Long, List<String>> newAliases) {
         return new AskSnapshot(generatedAt, runLabel, today, windows, hotTopics, comingUp, briefingStale, nights,
                 newAreas, newAliases, laterWindows, warnings);
+    }
+
+    /** An immutable copy of the list; null reads as empty. */
+    private static <T> List<T> copyOrEmpty(List<T> list) {
+        return list == null ? List.of() : List.copyOf(list);
     }
 
     private static Map<Long, List<String>> copyAliases(Map<Long, List<String>> aliases) {
@@ -804,78 +809,102 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
          * @return the spread; its {@code rated} is 0 and its bands empty when no counted region is rated
          */
         public static Spread of(Window window, AskScope scope) {
-            int[] bands = new int[STARS];
-            int unrated = 0;
-            int slotsStoodDown = 0;
-            int heldBack = 0;
-            int counted = 0;
-            int thin = 0;
-            int regionsStoodDown = 0;
-            int notScored = 0;
-            List<Pocket> pockets = new ArrayList<>();
+            Tally tally = new Tally();
             for (Region region : window.regions()) {
-                if (!scope.contains(region.name())) {
-                    continue;
+                if (scope.contains(region.name())) {
+                    tally.addRegion(region);
                 }
+            }
+            return tally.toSpread(scope);
+        }
+
+        /** The running counts of one {@link #of} fold, filled region by region. */
+        private static final class Tally {
+            private final int[] bands = new int[STARS];
+            private final List<Pocket> pockets = new ArrayList<>();
+            private int unrated;
+            private int slotsStoodDown;
+            private int heldBack;
+            private int counted;
+            private int thin;
+            private int regionsStoodDown;
+            private int notScored;
+
+            /** Files one in-scope region: stood down or not scored, thin, or counted slot by slot. */
+            void addRegion(Region region) {
                 if (region.slots().isEmpty()) {
                     if (region.coverageReason() == CoverageReason.STOOD_DOWN) {
                         regionsStoodDown++;
                     } else {
                         notScored++;
                     }
-                    continue;
+                    return;
                 }
                 if (!region.verdictEligible()) {
                     thin++;
-                    continue;
+                    return;
                 }
                 counted++;
-                int regionRated = 0;
-                int regionGameOn = 0;
-                int regionSum = 0;
+                RegionTally regionTally = new RegionTally();
                 for (Slot slot : region.slots()) {
-                    if (slot.canopy()) {
-                        continue;
-                    }
-                    if (slot.neighbourOutlier() && slotMeetsPickRules(slot)) {
-                        // The spread is a VERDICT question: the region is verdict-eligible here
-                        // (checked above), so the mark alone holds the slot back, as before the
-                        // pick/verdict split of 2026-10-22.
-                        heldBack++;
-                    } else if (RatingValidator.isInRange(slot.rating())) {
-                        bands[slot.rating() - 1]++;
-                        regionRated++;
-                        regionSum += slot.rating();
-                        regionGameOn += slot.rating() >= GAME_ON_FROM ? 1 : 0;
-                    } else {
-                        unrated++;
-                        slotsStoodDown += slot.verdict() == DisplayVerdict.STAND_DOWN ? 1 : 0;
-                    }
+                    addSlot(slot, regionTally);
                 }
-                if (regionGameOn > 0) {
-                    pockets.add(new Pocket(region.name(), regionGameOn,
-                            Math.round(regionSum * 10.0 / regionRated) / 10.0));
+                if (regionTally.gameOn > 0) {
+                    pockets.add(new Pocket(region.name(), regionTally.gameOn,
+                            Math.round(regionTally.sum * 10.0 / regionTally.rated) / 10.0));
                 }
             }
-            pockets.sort(Comparator.comparingInt(Pocket::gameOn).reversed()
-                    .thenComparing(Comparator.comparingDouble(Pocket::mean).reversed())
-                    .thenComparing(Pocket::region));
-            int rated = 0;
-            for (int n : bands) {
-                rated += n;
+
+            /** Files one slot of a counted region: skipped (canopy), held back, banded by rating, or unrated. */
+            private void addSlot(Slot slot, RegionTally regionTally) {
+                if (slot.canopy()) {
+                    return;
+                }
+                if (slot.neighbourOutlier() && slotMeetsPickRules(slot)) {
+                    // The spread is a VERDICT question: the region is verdict-eligible here
+                    // (checked above), so the mark alone holds the slot back, as before the
+                    // pick/verdict split of 2026-10-22.
+                    heldBack++;
+                } else if (RatingValidator.isInRange(slot.rating())) {
+                    bands[slot.rating() - 1]++;
+                    regionTally.rated++;
+                    regionTally.sum += slot.rating();
+                    regionTally.gameOn += slot.rating() >= GAME_ON_FROM ? 1 : 0;
+                } else {
+                    unrated++;
+                    slotsStoodDown += slot.verdict() == DisplayVerdict.STAND_DOWN ? 1 : 0;
+                }
             }
-            int gameOn = bands[GAME_ON_FROM - 1] + bands[STARS - 1];
-            List<Integer> bandList = new ArrayList<>(STARS);
-            for (int n : bands) {
-                bandList.add(n);
+
+            /** Orders the pockets and assembles the spread over the scope. */
+            Spread toSpread(AskScope scope) {
+                pockets.sort(Comparator.comparingInt(Pocket::gameOn).reversed()
+                        .thenComparing(Comparator.comparingDouble(Pocket::mean).reversed())
+                        .thenComparing(Pocket::region));
+                int rated = 0;
+                for (int n : bands) {
+                    rated += n;
+                }
+                int gameOn = bands[GAME_ON_FROM - 1] + bands[STARS - 1];
+                List<Integer> bandList = new ArrayList<>(STARS);
+                for (int n : bands) {
+                    bandList.add(n);
+                }
+                return new Spread(overName(scope), rated, bandList, gameOn,
+                        rated == 0 ? 0 : (int) Math.round(100.0 * gameOn / rated), bands[STARS - 1],
+                        rated - gameOn, bands[0] + bands[1], orNull(unrated), orNull(slotsStoodDown),
+                        orNull(heldBack),
+                        new Regions(counted, orNull(thin), orNull(regionsStoodDown), orNull(notScored)),
+                        pockets.size() > MAX_POCKETS ? pockets.subList(0, MAX_POCKETS) : pockets,
+                        pockets.size() > MAX_POCKETS ? pockets.size() - MAX_POCKETS : null);
             }
-            return new Spread(overName(scope), rated, bandList, gameOn,
-                    rated == 0 ? 0 : (int) Math.round(100.0 * gameOn / rated), bands[STARS - 1],
-                    rated - gameOn, bands[0] + bands[1], orNull(unrated), orNull(slotsStoodDown),
-                    orNull(heldBack),
-                    new Regions(counted, orNull(thin), orNull(regionsStoodDown), orNull(notScored)),
-                    pockets.size() > MAX_POCKETS ? pockets.subList(0, MAX_POCKETS) : pockets,
-                    pockets.size() > MAX_POCKETS ? pockets.size() - MAX_POCKETS : null);
+        }
+
+        /** One counted region's rated places, game-on places and rating sum, for its pocket. */
+        private static final class RegionTally {
+            private int rated;
+            private int gameOn;
+            private int sum;
         }
 
         private static Integer orNull(int count) {
