@@ -692,9 +692,15 @@ describe('buildEntryView', () => {
     expect(view.joinNote).toBe('Same cause.');
   });
 
-  it('no longer returns the card-era fields (aside, threshold, isFeature)', () => {
-    const view = buildEntryView(entry({ aside: 'x', threshold: 'y', prose: 'z', superlative: 'w' }), TODAY);
-    for (const gone of ['aside', 'threshold', 'isFeature']) {
+  it('passes the served threshold through, null when absent', () => {
+    expect(buildEntryView(entry(), TODAY).threshold).toBeNull();
+    expect(buildEntryView(entry({ threshold: 'The other 4 runs in this window ranged 3.6–4.3 m.' }), TODAY).threshold)
+      .toBe('The other 4 runs in this window ranged 3.6–4.3 m.');
+  });
+
+  it('no longer returns the card-era fields (aside, isFeature)', () => {
+    const view = buildEntryView(entry({ aside: 'x', prose: 'z', superlative: 'w' }), TODAY);
+    for (const gone of ['aside', 'isFeature']) {
       expect(view).not.toHaveProperty(gone);
     }
   });
