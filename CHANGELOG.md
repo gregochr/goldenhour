@@ -5,6 +5,166 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.4] - 2026-12-15
+
+### Changed — Further ahead: the tide threshold line returns
+
+An opened tide-run row again shows the server's comparison with the other tide runs in the window, for example `The other 4 runs in this window ranged 3.6–4.3 m.`, as a muted mono line after the coincidence lines and before the day strip. `/api/almanac` serves `threshold` again. The lunar eclipse exposure note stays out.
+
+### Changed — Further ahead: the tide day range bars, top N% and sparkline return
+
+An opened tide-run row's day strip again draws, per day, the `top N%` pill, the range bar, the metres label, the dashed AVG line and the `AVG / range` axis, and the run's tide sparkline heads its facts block again (its label carries the range and `vs avg`, so the facts line no longer leads with `+x m vs avg` while the sparkline draws). `/api/almanac` serves `ComingUpDayRange.rangePercentile` and `ComingUpEntry.rangeAverageMetres` again. The one-line rows, the compact facts line and the short captions from the strip-back stay.
+
+### Refactor — SolarScheduleControls.jsx's long component becomes named parts and steps
+
+The switch dialog's before/after sentences and the edit form's change and save decisions moved into a React-free `solarScheduleControlsModel.js`, and their stateless JSX into `SolarScheduleControlsParts.jsx`, so the two forms are short. Nothing changes on screen, and the frontend lint suppressions fall by 3 (344 to 341 on main as of this change).
+
+### Refactor — WindowFirstShell's openMapBody becomes pure helpers
+
+The decisions inside `openMapBody` (the request's defaults, the door a request becomes, and the address the map view is seeded with) moved into pure helpers in `utils/mapOpenRequest.js`, with no visible change; the body keeps every setter call and the call order. The frontend lint suppression sum falls by one (338 to 337 on main as of this change).
+
+### Docs — a reviewed plan for splitting App.jsx and WindowFirstShell.jsx
+
+`docs/engineering/shell-app-split-plan.md` plans how the last two frontend hotspots in the code-quality programme come
+apart. It sets out ten `App.jsx` steps and about seventeen `WindowFirstShell.jsx` steps, each one a pure refactor. It
+fixes what must stay in the shell (the close list, the Back layers, the order of the layout effects and document
+listeners) and the rules each step follows. Two rounds of adversarial review are folded in. The last cut for each file
+is written later, in its own docs PR, from a measured prototype; if a file cannot reach the lint limits without worse
+code, that PR asks for an amendment then. `code-quality-plan.md` §5 points to it.
+
+### Added — "No clouds" when rating a sunrise or sunset
+
+After rating a past sunrise or sunset you can now tag it "No clouds": a clear sky with nothing to catch the light. It sits after Flat in the "What did you see?" chips, so a clear but canvas-less sky is told apart from a flat grey one when forecasts are checked against what readers saw.
+
+### Refactor — RunsTimingService's long methods become named steps
+
+`RunsTimingService.timing` is now a short sequence of named private steps (range and measure resolution, type medians, per-run sunsets, ready-by facts); behaviour is unchanged. The backend code-metrics budget falls by 3 (241 to 238 on main as of this change).
+
+### Refactor — RegionManagementView.jsx's long component becomes named parts and steps
+
+The Regions view's data loading, panel state, optimistic toggle and panel actions moved into same-file hooks, its pure decisions (optimistic toggle, decoration split, off-group selection, labels, keys) into `regionManagementModel.js`, and the panel body's Add / Rename / Edit base / region switch into `regions/RegionPanelSlot.jsx`. Nothing visible changes; the view's lint suppressions fall (341 to 338 on main as of this change).
+
+### Refactor — NamedAreaLookup's long methods become named steps
+
+`NamedAreaLookup.namedAreaResult` is split into named private steps (window walk, region read, member filter, sort, notes); its output is unchanged. The code-metrics budget falls by 3 (244 to 241 on main as of this change).
+
+### Refactor — MapTideStrip.jsx's long component becomes named parts and steps
+
+- The map view's tide strip is now a short component over its decisions and drawing: the pure steps (prop defaults, the footer copy, the curve paths and overlay positions) live in `mapTideStripModel.js`, the stateless chart pieces and the teaser and collapsed rows in `MapTideStripParts.jsx`, and its three effects became named hooks in the same file. Nothing changes on screen, and the lint suppressions fall by 4 (348 to 344 on main as of this change).
+
+### Refactor — LunarEclipseCatalog's long methods become named steps
+
+The lunar eclipse record's validating constructor is split into named checks, and the seed builder takes one contacts value instead of nine arguments. Behaviour is unchanged; the code-metrics budget falls by 3 (229 to 226 on main as of this change).
+
+### Refactor — LocationManagementView.jsx's long component becomes named parts and steps
+
+The Locations view's long component is now a short one that calls named same-file hooks, with its pure decisions in `locationManagementModel.js` and the panel body in `locations/LocationPanelSlot.jsx`. Nothing visible changes. The frontend lint suppression ratchet falls by 3 (337 to 334 on main as of this change).
+
+### Fixed — Add location no longer interrupts a location that is still saving
+
+Pressing Add location while a new location was saving used to blank the form and then close it when the save finished. The press is now ignored until the save ends, as Esc already was.
+
+### Chore — jsdom 31.2.0
+jsdom 31.2.0 now ships its own `matchMedia`, which reports `(pointer: fine)` as matching, so the test setup's "no match" stand-in was no longer installed and the postcode overlay autofocused its field; `src/test/setup.js` now always installs the stand-in.
+
+### Changed — Figtree everywhere, no monospace or uppercase labels
+
+The app now sets everything in one typeface, Figtree, self-hosted. The monospace and serif faces are gone, and so are the small uppercase, letter-spaced labels: section kickers, badges and map labels read as ordinary sentence-case text in semibold, and times, ratings, heights and counts keep their figures aligned with tabular numbers. Headings and the PhotoCast wordmark are extra bold with a slightly tighter track, and the masthead no longer carries the "Field guide to light" line. The small 9 px badges grew to 10 px. The Pro pill now reads "Pro", and the Further ahead range column's "AVG" is "avg". Colours are unchanged. Italics are gone too, and labels that were written in capitals are in sentence case. The controls guard now fails on `font-mono`, `font-serif`, `uppercase`, `italic`, small caps, monospace or serif font families and `text-transform: uppercase` anywhere in `src`.
+
+### Test — The E2E smoke suite runs on a pinned clock
+
+The smoke suite's backend and browsers now start from one midday instant (12:00 UTC on the UK date the run began) and tick on from it, so a run that starts just before UK midnight can no longer see the seeded fixture and the browser disagree about today. The pin lives in local-only test code; production behaviour is unchanged.
+
+### Refactor — DriveTimeRefreshJob's long methods become named steps
+
+`DriveTimeRefreshJob.run` is split into named steps (eligible users, one user's refresh, omitted-location collection and the run summary) with no change in behaviour, taking the backend code-metrics budget down by 2 (214 to 212 on main as of this change).
+
+### Refactor — ClaudeAuroraInterpreter's long methods become named steps
+
+`ClaudeAuroraInterpreter.buildUserMessage` is now a short sequence of named steps (trigger and time, alert level, Kp trend, Kp forecast, OVATION, solar wind, NOAA alerts, lunar conditions, location list), with no change to the prompt or any behaviour. The code-metrics budget falls from 232 to 229 on main as of this change.
+
+### Refactor — ClaudeAskEngine's long methods become named steps
+
+The Claude tool loop's one long method now reads as small named steps: opening the loop and its prompt, the guards before a turn, the call, and the handling of a reply and its tool calls. Nothing changes in what Ask sends to Claude or returns, and the code-metrics budget falls by 4 (218 to 214 on main as of this change).
+
+### Fixed — the ratchet steps compare against the base the PR was merged onto
+
+The lint-suppressions and metrics-budget ratchet steps now read the base file from the first parent of the checked-out merge commit instead of a freshly fetched `origin/main`, so another PR merging mid-run no longer fails a PR that raised nothing. A non-merge checkout still fetches and uses `origin/<base>`.
+
+### CI — The Playwright browser cache follows the installed version
+
+The E2E and accessibility workflows now key the Playwright browser cache on the installed `playwright-core` version instead of a hardcoded number, so a Playwright bump that changes the browser build reinstalls it rather than restoring a stale cache and failing every test.
+
+### Refactor — BriefingCandidateCollector's long methods become named steps
+
+`BriefingCandidateCollector.collectForecastCandidates` is split into named private steps (per day, per region, per slot, and the whole-day skips), with no change to what it collects, skips or logs. The metrics budget falls by 3 (238 to 235 on main as of this change).
+
+### Refactor — BatchCachePrimer's long methods become named steps
+
+`BatchCachePrimer.primeInternal` is split into named steps (collecting the prefixes, submitting the primers, marking the unended ones, picking the warmed prefixes); behaviour is unchanged. The code-metrics budget falls by 3 (235 to 232 on main as of this change).
+
+### Refactor — AskThreadContext's long methods become named steps
+
+The two long, branchy pick-line methods in `AskThreadContext` (the solar and the night line an earlier Ask pick is
+re-joined into) are cut into small named steps, with the same text out and no behaviour change. The code-metrics budget
+falls by three (247 to 244 on main as of this change).
+
+### Refactor — AskSnapshot's long methods become named steps
+
+`AskSnapshot.Spread.of` and the snapshot's canonical constructor are split into small named steps; behaviour is unchanged. The code-metrics budget falls by 4 (226 to 222 on main as of this change).
+
+### Refactor — AskSnapshotBuilder's long methods become named steps
+
+The later-window build in `AskSnapshotBuilder` is split into named steps (no live tide, the Ask-window test, the later tides), with no change to what Ask reads. The backend code-metrics budget falls by 2 (212 to 210 on main as of this change).
+
+### Refactor — AskService's long methods become named steps
+
+`AskService.ask` is split into named private steps (the Ready match, the typed-cache read, the reservation and the engine response), and the can't-answer builder takes one `Asked` record instead of eight parameters, with no change in behaviour. This retires four code-metrics findings (222 to 218 on main as of this change).
+
+### Refactor — AreasSection.jsx's long component becomes named parts and steps
+
+The Operations Areas sub-tab's one long component is now split: the pure decisions (coverage line, labels, member filter and toggle, failure scoping) moved to `areasSectionModel.js`, the stateless JSX to `AreasSectionParts.jsx`, and the requests and form state into named hooks in `AreasSection.jsx`. Nothing changes on screen; its four lint suppressions are gone (352 to 348 on main as of this change).
+
+### Refactor — App.jsx's map handoff payloads become pure helpers
+
+The two payload shapes that `openMapTabFromPlan` hands the Map pane moved into `utils/mapHandoff.js` (`inPlaceMapHandoff`, `planMapHandoff` and `optionalHandoffFields`), with no visible change. App.jsx's `complexity` suppression falls from 2 to 1 and the frontend sum from 334 to 333 (on main as of this change).
+
+### Fixed — Late-downgrade printout names a U trigger slot
+
+- The trigger-slot lines of the late-downgrade study printed an empty "()" when a slot was a late upgrade (a U slot), as Bamburgh Castle on 5 December did. They now say so, with the driver and which run ERA5 sides with. Display only.
+
+### Docs — Late low-cloud downgrades: no late-run flaw
+
+- The pre-registered late-downgrade study ran on the full history. ERA5 sides with whichever forecast run reads less low cloud, whether the morning run raised or lowered it, so the morning run is not specially wrong. Nothing changes.
+
+### Fixed — "Sunrise or sunset?" ready answers carry spot cards
+
+The "Sunrise or sunset?" ready answer is now asked for its places, so it carries spot cards instead of being
+thrown away for having none. Operations now says "answers not stored" (not "requests errored") for this job.
+
+### Fixed — the far-cloud R1 prompt patch matches the Red Sky wording again
+
+Replacement 5 of `scripts/far-cloud-p1/r1_system_prompt_patch.md` quoted the sky prompt's old "ideal canvas for fiery sky" phrase, which #1903 renamed to "red sky", so `replay_set.py build-r1` refused to build the R1 prompt and the folder's two PatchTest checks failed; the old and new text now say "red sky", with the patch's intent unchanged.
+
+### Tooling — Late low-cloud downgrade measurement script
+
+- `scripts/far-cloud-p1/latedown.py` measures, from the forecast export, whether a morning run that cut a rating after reading more horizon low cloud is more often right or wrong against ERA5, with a control for ERA5's general under-reading and the verdict rules fixed in `docs/engineering/late-downgrade-plan.md`. It also corrects a stale note in `lowdeck.py` (the low-cloud triage line has been 60%, not 80%, since 2026-11-16). Measurement only; nothing changes in production.
+
+### Docs — Pre-registered plan: late low-cloud downgrades against ERA5
+
+- A new plan, `docs/engineering/late-downgrade-plan.md`, fixes in advance how to measure whether a morning run that cuts a rating for horizon low cloud is more often wrong than right against ERA5, with a level-matched control for ERA5's general under-reading. Measurement only; nothing changes.
+
+### Docs — Two observed outcomes for the over-forecast low deck
+
+- The far-cloud P1 plan records the Copt Hill (30 November) and Bamburgh Castle (5 December) sunrises: both morning runs dropped a star on horizon low cloud that ERA5 shows was thinner or absent, and both skies did better. Measurement only; nothing changes.
+
+### Fixed — far-cloud case report's Meteosat window follows the case's own sunrise or sunset
+
+The Meteosat step in the far-cloud case report used a fixed 15:30-17:20 UTC window copied from the
+Angel of the North sunset, so sunrise cases were pointed at the afternoon. The window is now derived
+from the case's own solar event: the Angel is unchanged at 15:30-17:20 UTC, and a sunrise case such
+as Bamburgh on 2026-12-05 now gets 08:10-10:00 UTC.
+
 ## [v2.44.3] - 2026-12-11
 
 ### Changed — Dependabot PRs that someone else has pushed to no longer auto-merge
