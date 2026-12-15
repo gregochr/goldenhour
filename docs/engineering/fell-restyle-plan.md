@@ -165,11 +165,14 @@ Planner notes for the build briefs:
 - The light ramp fades poor ratings into the pale basemap; F4's real-browser screenshot over Esri
   Light Gray checks 1★ markers stay findable.
 
-Still open:
+- **4-day topic strip (owner, 2026-12-15): cut**, on two conditions F5 must meet in the same PR:
+  each "Also this window" chip in the stepper pull-down turns its topic's map highlight on and off
+  (the strip's toggle, so the phone keeps a route to every topic when the big-seas line hides the
+  chips), and the big-seas chip's detail carries the high-water times with the jump to each
+  high-water window (the strip's HW ticks). `MapTopicStrip`, its model, its storage keys, CSS,
+  tests and guide text go with it.
 
-- **The 4-day topic strip.** This week shows the same days, but the strip alone turns a topic's
-  map highlight on and off, carries the big-seas high-water ticks, and is the phone's only route
-  to other topics when the big-seas line hides the chips.
+All D1 to D13 are decided; nothing is waiting on the owner.
 
 | | Decision | Blocks |
 |---|---|---|
