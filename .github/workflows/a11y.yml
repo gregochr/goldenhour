@@ -73,13 +73,18 @@ jobs:
       - name: Build the frontend
         run: cd frontend && npm run build
 
-      # Keyed on the exact pinned version, as in the smoke job. The cache holds the browser only.
+      # Keyed on the installed playwright-core version (read after npm ci), as in the smoke job. The cache holds the
+      # browser only.
+      - name: Read the installed Playwright version
+        id: pw-version
+        run: echo "version=$(node -p "require('./frontend/node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-1.65.1
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
 
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'

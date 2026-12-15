@@ -41,22 +41,22 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-// jsdom has no matchMedia, so any component reaching for a media query (useIsMobile) throws on
-// first render. Defaults to "no match" — i.e. the desktop branch — which is what tests that render
-// a component without saying otherwise mean. A test needing the mobile branch mocks the hook
-// itself, as the MapView suites already do.
-if (typeof globalThis.matchMedia !== 'function') {
-  globalThis.matchMedia = (query) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent() { return false; },
-  });
-}
+// Always "no match" — i.e. the desktop branch, a coarse/hover-less pointer — which is what tests that
+// render a component without saying otherwise mean. jsdom older than 31.2 had no matchMedia at all
+// (components reaching for a media query, e.g. useIsMobile, threw on first render); 31.2 ships a real
+// one that reports `(pointer: fine)` as matching, which would silently switch every pointer-gated
+// behaviour (autofocus) on. A test needing the mobile branch mocks the hook itself, as the MapView
+// suites already do.
+globalThis.matchMedia = (query) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener() {},
+  removeEventListener() {},
+  addListener() {},
+  removeListener() {},
+  dispatchEvent() { return false; },
+});
 
 // jsdom localStorage polyfill — ensures getItem/setItem/removeItem/clear are available
 if (typeof globalThis.localStorage === 'undefined' || typeof globalThis.localStorage.getItem !== 'function') {
