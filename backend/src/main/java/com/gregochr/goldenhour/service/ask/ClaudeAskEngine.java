@@ -340,16 +340,72 @@ public class ClaudeAskEngine implements AskEngine {
 
     private AskRun converse(AskConversation conversation, AskQuestion question, AskSnapshot snapshot,
             AskUserContext user, long startRunId, boolean ready, EvaluationModel model) {
-        AskTools tools = conversation.tools();
+        Loop loop = openLoop(conversation, question, snapshot, user, startRunId, ready, model);
+        for (int turn = 1; turn <= properties.getMaxTurns(); turn++) {
+            AskRun ended = playTurn(loop, turn);
+            if (ended != null) {
+                return ended;
+            }
+        }
+        return conversation.fail("no submit_answer within " + properties.getMaxTurns() + " turns", loop.turns,
+                loop.trace);
+    }
+
+    /** The request parts every turn of one conversation repeats: the rules, the question and the tools. */
+    private record Prompt(AskPromptBuilder.SystemPrompt system, String userMessage, List<Tool> tools) {
+    }
+
+    /** What the turns of one conversation share, and the little that changes from turn to turn. */
+    private static final class Loop {
+
+        private final AskConversation conversation;
+        private final EvaluationModel model;
+        private final boolean ready;
+        private final long startRunId;
+        private final Prompt prompt;
+        private final Instant deadline;
+        private final List<AskTools.ToolCall> trace = new ArrayList<>();
+        private final List<Message> assistantTurns = new ArrayList<>();
+        private final List<List<ContentBlockParam>> toolResults = new ArrayList<>();
+        private int turns;
+        private long runId;
+        private Duration remaining;
+        private Duration callTimeout;
+        private Instant started;
+
+        Loop(AskConversation conversation, EvaluationModel model, boolean ready, long startRunId, Prompt prompt,
+                Instant deadline) {
+            this.conversation = conversation;
+            this.model = model;
+            this.ready = ready;
+            this.startRunId = startRunId;
+            this.prompt = prompt;
+            this.deadline = deadline;
+        }
+    }
+
+    /** Builds what every turn repeats, once: the system prompt, the question message and the tool list. */
+    private Loop openLoop(AskConversation conversation, AskQuestion question, AskSnapshot snapshot,
+            AskUserContext user, long startRunId, boolean ready, EvaluationModel model) {
+        AskThreadContext thread = conversation.thread();
+        AskPromptBuilder.SystemPrompt system = systemPrompt(conversation, question, snapshot, user);
+        // Built once: re-joining the thread reads the asker's drive times and, for a place that has left
+        // the forecast, one query for names, neither of which should repeat each turn.
+        String userMessage = promptBuilder.userMessage(question.sanitised(), thread);
+        List<Tool> toolDefinitions = AskToolSchemas.tools(user.hasUser(), !thread.isEmpty(), !ready);
+        Instant deadline = clock.instant().plusSeconds(properties.getDeadlineSeconds());
+        return new Loop(conversation, model, ready, startRunId,
+                new Prompt(system, userMessage, toolDefinitions), deadline);
+    }
+
+    /** The system prompt for one conversation: its date, scope, context and the facts its tools can serve. */
+    private AskPromptBuilder.SystemPrompt systemPrompt(AskConversation conversation, AskQuestion question,
+            AskSnapshot snapshot, AskUserContext user) {
         AskSnapshot.Window contextWindow = question.windowId() == null
                 ? null : snapshot.window(question.windowId()).orElse(null);
         AskThreadContext thread = conversation.thread();
-        // A night the Map is on (its Ask-local id): only a night the snapshot holds, and an aurora one only for
-        // an asker who may see aurora; anything else is no context, as an unresolved solar id is.
-        AskSnapshot.Night contextNight = question.windowId() == null ? null
-                : snapshot.nights().night(question.windowId())
-                        .filter(n -> n.kind() != AskWindowKind.AURORA || user.canSeeAurora()).orElse(null);
-        AskPromptBuilder.SystemPrompt system = promptBuilder.systemPromptBlocks(
+        AskSnapshot.Night contextNight = contextNight(question, snapshot, user);
+        return promptBuilder.systemPromptBlocks(
                 AskPromptBuilder.SystemPromptRequest.of(snapshot.today(), conversation.scope(), user.hasUser())
                         .withContextWindow(contextWindow)
                         .withContextNight(contextNight, snapshot.nights().tonight())
@@ -359,90 +415,118 @@ public class ClaudeAskEngine implements AskEngine {
                         .withEmptyDates(emptyCoveredDates(conversation, snapshot))
                         .withAllStayHome(allStayHome(conversation, snapshot))
                         .withComparisonPicks(comparisonPicks(conversation, snapshot)));
-        // Built once: re-joining the thread reads the asker's drive times and, for a place that has left
-        // the forecast, one query for names, neither of which should repeat each turn.
-        String userMessage = promptBuilder.userMessage(question.sanitised(), thread);
-        List<Tool> toolDefinitions = AskToolSchemas.tools(user.hasUser(), !thread.isEmpty(), !ready);
-        List<AskTools.ToolCall> trace = new ArrayList<>();
-        List<Message> assistantTurns = new ArrayList<>();
-        List<List<ContentBlockParam>> toolResults = new ArrayList<>();
-        Instant deadline = clock.instant().plusSeconds(properties.getDeadlineSeconds());
-        int turns = 0;
+    }
 
-        for (int turn = 1; turn <= properties.getMaxTurns(); turn++) {
-            // A turn paid for earlier in this very conversation may not have reached the database. Each
-            // further turn would be more spend that cannot be recorded, so stop here (the answer a
-            // previous turn carried, if any, has already been returned).
-            if (turn > 1 && !accountingOpen()) {
-                return conversation.fail(AskRun.ACCOUNTING_UNAVAILABLE, turns, trace);
-            }
-            // The run this turn is billed to: for a typed turn, the daily run as of NOW, so a
-            // conversation that crosses UK midnight books its later turns to the new day (the day the
-            // spend figure counts them in). Cached, so cheap; if it cannot be resolved nothing is spent.
-            long runId;
-            try {
-                runId = ready ? startRunId : jobRuns.dailyRunId();
-            } catch (RuntimeException e) {
-                LOG.error("[ASK] Could not resolve the job run before turn {}: {}", turn, e.getMessage());
-                return conversation.fail("the job run could not be opened: " + describe(e), turns, trace);
-            }
-            Duration remaining = Duration.between(clock.instant(), deadline);
-            if (remaining.isZero() || remaining.isNegative()) {
-                return conversation.fail("the deadline passed before turn " + turn, turns, trace);
-            }
-            Duration callTimeout = min(Duration.ofSeconds(properties.getCallTimeoutSeconds()), remaining);
-            MessageCreateParams params = buildParams(model, system, toolDefinitions, userMessage,
-                    assistantTurns, toolResults, turn == properties.getMaxTurns());
-            turns = turn;
+    /**
+     * A night the Map is on (its Ask-local id): only a night the snapshot holds, and an aurora one only for
+     * an asker who may see aurora; anything else is no context, as an unresolved solar id is.
+     *
+     * @param question the question, whose window id may name a night
+     * @param snapshot the snapshot the night is read from
+     * @param user     the asker, who decides whether an aurora night is visible
+     * @return the night, or null when there is none to name
+     */
+    static AskSnapshot.Night contextNight(AskQuestion question, AskSnapshot snapshot, AskUserContext user) {
+        return question.windowId() == null ? null
+                : snapshot.nights().night(question.windowId())
+                        .filter(n -> n.kind() != AskWindowKind.AURORA || user.canSeeAurora()).orElse(null);
+    }
 
-            Instant started = clock.instant();
-            Message response;
-            try {
-                response = callModel(params, callTimeout, remaining);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                logTurn(runId, ready, model, started, null, false, "interrupted", null, null);
-                return conversation.fail("interrupted", turns, trace);
-            } catch (AnthropicApiClient.CallRefusedException e) {
-                // The gate refused the attempt, so no request was made for this turn (a retry's
-                // refused second attempt follows a first that returned no usage): nothing to log,
-                // and this turn did not happen.
-                return conversation.fail(AskRun.ACCOUNTING_UNAVAILABLE, turn - 1, trace);
-            } catch (Exception e) {
-                logFailedTurn(runId, ready, model, started, e);
-                return conversation.fail("the model call failed: " + describe(e), turns, trace);
-            }
-
-            TokenUsage usage = response.usage() == null ? null : TokenUsage.from(response.usage());
-            String stopProblem = stopProblem(response);
-            if (stopProblem != null) {
-                logTurn(runId, ready, model, started, HTTP_OK, false, stopProblem, usage, response);
-                return conversation.fail(stopProblem, turns, trace);
-            }
-            List<ToolUseBlock> toolUses = response.content().stream()
-                    .filter(ContentBlock::isToolUse).map(ContentBlock::asToolUse).toList();
-            if (toolUses.isEmpty()) {
-                String reason = "the turn asked for a tool but carried no tool call";
-                logTurn(runId, ready, model, started, HTTP_OK, false, reason, usage, response);
-                return conversation.fail(reason, turns, trace);
-            }
-            logTurn(runId, ready, model, started, HTTP_OK, true, null, usage, response);
-
-            List<ContentBlockParam> results = new ArrayList<>();
-            for (ToolUseBlock block : toolUses) {
-                if (AskToolSchemas.SUBMIT_ANSWER.equals(block.name())) {
-                    return submit(block, conversation, turns, trace);
-                }
-                AskToolResult<?> result = dispatch(block, tools, trace);
-                results.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
-                        .toolUseId(block.id()).content(result.content()).isError(result.error())
-                        .build()));
-            }
-            assistantTurns.add(response);
-            toolResults.add(results);
+    /** One model turn: the guards, the call, then the reply. Null when the loop goes on to another turn. */
+    private AskRun playTurn(Loop loop, int turn) {
+        AskRun stopped = beginTurn(loop, turn);
+        if (stopped != null) {
+            return stopped;
         }
-        return conversation.fail("no submit_answer within " + properties.getMaxTurns() + " turns", turns,
-                trace);
+        MessageCreateParams params = buildParams(loop.model, loop.prompt.system(), loop.prompt.tools(),
+                loop.prompt.userMessage(), loop.assistantTurns, loop.toolResults,
+                turn == properties.getMaxTurns());
+        loop.turns = turn;
+
+        loop.started = clock.instant();
+        Message response;
+        try {
+            response = callModel(params, loop.callTimeout, loop.remaining);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logTurn(loop, null, false, "interrupted", null, null);
+            return loop.conversation.fail("interrupted", loop.turns, loop.trace);
+        } catch (AnthropicApiClient.CallRefusedException e) {
+            // The gate refused the attempt, so no request was made for this turn (a retry's
+            // refused second attempt follows a first that returned no usage): nothing to log,
+            // and this turn did not happen.
+            return loop.conversation.fail(AskRun.ACCOUNTING_UNAVAILABLE, turn - 1, loop.trace);
+        } catch (Exception e) {
+            logFailedTurn(loop, e);
+            return loop.conversation.fail("the model call failed: " + describe(e), loop.turns, loop.trace);
+        }
+        return handleReply(loop, response);
+    }
+
+    /**
+     * The guards before a turn's call: the accounting latch, the run the turn is billed to and the deadline.
+     * Sets the turn's run, the time left and the call's timeout; returns the failed run when one guard stops
+     * the conversation, else null.
+     */
+    private AskRun beginTurn(Loop loop, int turn) {
+        // A turn paid for earlier in this very conversation may not have reached the database. Each
+        // further turn would be more spend that cannot be recorded, so stop here (the answer a
+        // previous turn carried, if any, has already been returned).
+        if (turn > 1 && !accountingOpen()) {
+            return loop.conversation.fail(AskRun.ACCOUNTING_UNAVAILABLE, loop.turns, loop.trace);
+        }
+        // The run this turn is billed to: for a typed turn, the daily run as of NOW, so a
+        // conversation that crosses UK midnight books its later turns to the new day (the day the
+        // spend figure counts them in). Cached, so cheap; if it cannot be resolved nothing is spent.
+        try {
+            loop.runId = loop.ready ? loop.startRunId : jobRuns.dailyRunId();
+        } catch (RuntimeException e) {
+            LOG.error("[ASK] Could not resolve the job run before turn {}: {}", turn, e.getMessage());
+            return loop.conversation.fail("the job run could not be opened: " + describe(e), loop.turns,
+                    loop.trace);
+        }
+        loop.remaining = Duration.between(clock.instant(), loop.deadline);
+        if (loop.remaining.isZero() || loop.remaining.isNegative()) {
+            return loop.conversation.fail("the deadline passed before turn " + turn, loop.turns, loop.trace);
+        }
+        loop.callTimeout = min(Duration.ofSeconds(properties.getCallTimeoutSeconds()), loop.remaining);
+        return null;
+    }
+
+    /** Logs and reads a turn's reply: a stop or a missing tool call ends the conversation, else its tools run. */
+    private AskRun handleReply(Loop loop, Message response) {
+        TokenUsage usage = response.usage() == null ? null : TokenUsage.from(response.usage());
+        String stopProblem = stopProblem(response);
+        if (stopProblem != null) {
+            logTurn(loop, HTTP_OK, false, stopProblem, usage, response);
+            return loop.conversation.fail(stopProblem, loop.turns, loop.trace);
+        }
+        List<ToolUseBlock> toolUses = response.content().stream()
+                .filter(ContentBlock::isToolUse).map(ContentBlock::asToolUse).toList();
+        if (toolUses.isEmpty()) {
+            String reason = "the turn asked for a tool but carried no tool call";
+            logTurn(loop, HTTP_OK, false, reason, usage, response);
+            return loop.conversation.fail(reason, loop.turns, loop.trace);
+        }
+        logTurn(loop, HTTP_OK, true, null, usage, response);
+        return runTools(loop, response, toolUses);
+    }
+
+    /** Runs a turn's tool calls; the {@code submit_answer} call ends the conversation, else null. */
+    private AskRun runTools(Loop loop, Message response, List<ToolUseBlock> toolUses) {
+        List<ContentBlockParam> results = new ArrayList<>();
+        for (ToolUseBlock block : toolUses) {
+            if (AskToolSchemas.SUBMIT_ANSWER.equals(block.name())) {
+                return submit(block, loop.conversation, loop.turns, loop.trace);
+            }
+            AskToolResult<?> result = dispatch(block, loop.conversation.tools(), loop.trace);
+            results.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
+                    .toolUseId(block.id()).content(result.content()).isError(result.error())
+                    .build()));
+        }
+        loop.assistantTurns.add(response);
+        loop.toolResults.add(results);
+        return null;
     }
 
     /**
@@ -647,10 +731,10 @@ public class ClaudeAskEngine implements AskEngine {
      * {@link #accountingOpen}). The request and response bodies are not stored: the request is the
      * reader's question.
      */
-    private void logTurn(long runId, boolean ready, EvaluationModel model, Instant started,
-            Integer status, boolean succeeded, String error, TokenUsage usage, Message response) {
-        jobRuns.recordTurn(new AskJobRunService.Turn(runId, ready, model, elapsedMs(started), status, succeeded,
-                error, usage, CacheDiagnostics.from(response), null, null));
+    private void logTurn(Loop loop, Integer status, boolean succeeded, String error, TokenUsage usage,
+            Message response) {
+        jobRuns.recordTurn(new AskJobRunService.Turn(loop.runId, loop.ready, loop.model, elapsedMs(loop.started),
+                status, succeeded, error, usage, CacheDiagnostics.from(response), null, null));
     }
 
     /**
@@ -658,8 +742,8 @@ public class ClaudeAskEngine implements AskEngine {
      * with (none for an I/O failure) and the failure's classification, which carries Anthropic's error
      * code when the API named one.
      */
-    private void logFailedTurn(long runId, boolean ready, EvaluationModel model, Instant started, Exception e) {
-        jobRuns.recordTurn(new AskJobRunService.Turn(runId, ready, model, elapsedMs(started),
+    private void logFailedTurn(Loop loop, Exception e) {
+        jobRuns.recordTurn(new AskJobRunService.Turn(loop.runId, loop.ready, loop.model, elapsedMs(loop.started),
                 EvaluationFailure.httpStatusOf(e), false, describe(e), null, null,
                 EvaluationFailure.errorTypeOf(e), EvaluationFailure.requestIdOf(e)));
     }
