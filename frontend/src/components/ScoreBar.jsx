@@ -67,7 +67,7 @@ export default function ScoreBar({
     return (
       <div data-testid={testId} data-score={score} className="mt-1.5">
         <div
-          className={`mb-[3px] flex items-center justify-between font-mono text-kicker${labelClassName ? ` ${labelClassName}` : ''}`}
+          className={`mb-[3px] flex items-center justify-between tabular-nums text-kicker${labelClassName ? ` ${labelClassName}` : ''}`}
         >
           <span className="text-plex-text-secondary">{label}</span>
           <span className="font-semibold text-plex-text">{pct}</span>
@@ -86,7 +86,7 @@ export default function ScoreBar({
           {label}
           {tooltip}
         </span>
-        <span className={`font-mono font-semibold ${pct != null ? 'text-plex-text' : 'text-plex-text-muted'}`}>{pct != null ? pct : '\u2014'}</span>
+        <span className={`tabular-nums font-semibold ${pct != null ? 'text-plex-text' : 'text-plex-text-muted'}`}>{pct != null ? pct : '\u2014'}</span>
       </div>
       <div className="relative h-1.5 overflow-hidden rounded-full" style={{ background: fill ?? 'var(--color-plex-surface-light)' }}>
         <div

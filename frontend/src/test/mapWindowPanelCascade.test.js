@@ -322,8 +322,8 @@ describe('the region panel differs from the level above only where its tracks do
     expect(decl(ruleFor('.wf-maplab-chip-tw'), 'color')).toBe('var(--color-tide)');
   });
 
-  it('sets the narrative in the map\'s prose voice rather than the figures\' mono', () => {
-    expect(decl(ruleFor('.wf-reg-gloss'), 'font-family')).toBe('var(--font-serif)');
+  it('sets the narrative in the map\'s prose voice rather than the figures\' tabular type', () => {
+    expect(decl(ruleFor('.wf-reg-gloss'), 'font-family')).toBeNull();
     expect(decl(ruleFor('.wf-reg-gloss'), 'font-style')).toBe('italic');
   });
 });

@@ -38,7 +38,7 @@ describe('HotTopicSimulation', () => {
   it('when off, says how many topics are selected and hides the tab hint', async () => {
     getSimulationState.mockResolvedValue(state(false, [true, false, true]));
     render(<HotTopicSimulation />);
-    expect(await screen.findByTestId('simulation-master-toggle')).toHaveTextContent('OFF');
+    expect(await screen.findByTestId('simulation-master-toggle')).toHaveTextContent('Off');
     expect(screen.getByText('2 of 3 topics selected — toggle ON to activate')).toBeInTheDocument();
     expect(screen.queryByText(/Scroll up to This week/)).toBeNull();
     expect(screen.getByTestId('simulation-checkbox-KING_TIDE')).toBeChecked();
@@ -56,7 +56,7 @@ describe('HotTopicSimulation', () => {
   it('when on, says what is being simulated and shows the tab hint', async () => {
     getSimulationState.mockResolvedValue(state(true, [true, false, false]));
     render(<HotTopicSimulation />);
-    expect(await screen.findByTestId('simulation-master-toggle')).toHaveTextContent('ON');
+    expect(await screen.findByTestId('simulation-master-toggle')).toHaveTextContent('On');
     expect(screen.getByText('Simulating 1 of 3 topics')).toBeInTheDocument();
     expect(screen.getByText('Scroll up to This week to see the pills')).toBeInTheDocument();
   });
@@ -68,7 +68,7 @@ describe('HotTopicSimulation', () => {
     fireEvent.click(await screen.findByTestId('simulation-master-toggle'));
     expect(await screen.findByText('Simulating 3 of 3 topics')).toBeInTheDocument();
     expect(toggleSimulation).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('simulation-master-toggle')).toHaveTextContent('ON');
+    expect(screen.getByTestId('simulation-master-toggle')).toHaveTextContent('On');
   });
 
   it('a failed master toggle replaces the panel with an error', async () => {

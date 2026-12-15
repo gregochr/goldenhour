@@ -48,7 +48,7 @@ function Subtitle({ job }) {
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="scheduler-panel-meta">
       <span>{c.alias}</span>
       <span aria-hidden="true">{'·'}</span>
-      <span className="rounded border border-plex-border-light px-1.5 py-px font-mono text-kicker uppercase leading-4 tracking-[0.06em]">
+      <span className="rounded border border-plex-border-light px-1.5 py-px text-kicker leading-4 font-semibold ">
         {c.purpose}
       </span>
     </span>

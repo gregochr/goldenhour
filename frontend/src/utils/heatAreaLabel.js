@@ -8,7 +8,7 @@
  * conjunct too (`scripts/dev-seed-locations.sh`). The tables were authored without either, so
  * every production lookup missed — and the fallback that caught them is not the harmless degrade
  * this comment once claimed: the tiny set keeps only the FIRST word, so both Lakes and Dales
- * rendered as the single word `THE` on every phone-width card, and the Moors as `YORK`.
+ * rendered as the single word `The` on every phone-width card, and the Moors as `York`.
  *
  * <p>{@link areaLabel} now tries the served name first and its plain form second, so the table is
  * reached whichever way a region is named. Two of the seed's four regions reach it and two still
@@ -20,23 +20,23 @@
  * registry, which is why the fix above went into the lookup rather than into these keys.
  */
 export const AREA_FULL = {
-  Northumberland: 'NORTHUMBERLAND',
-  'North Pennines': 'NORTH PENNINES',
-  'North York Moors': 'NORTH YORK MOORS',
-  'Lake District': 'LAKE DISTRICT',
-  'Yorkshire Dales': 'YORKSHIRE DALES',
-  Borders: 'BORDERS',
-  'Peak District': 'PEAK DISTRICT',
+  Northumberland: 'Northumberland',
+  'North Pennines': 'North Pennines',
+  'North York Moors': 'North York Moors',
+  'Lake District': 'Lake District',
+  'Yorkshire Dales': 'Yorkshire Dales',
+  Borders: 'Borders',
+  'Peak District': 'Peak District',
 };
 /** @see AREA_FULL */
 export const AREA_TINY = {
-  Northumberland: 'NORTHUMB.',
-  'North Pennines': 'PENNINES',
-  'North York Moors': 'N Y MOORS',
-  'Lake District': 'LAKES',
-  'Yorkshire Dales': 'DALES',
-  Borders: 'BORDERS',
-  'Peak District': 'PEAK',
+  Northumberland: 'Northumb.',
+  'North Pennines': 'Pennines',
+  'North York Moors': 'N Y Moors',
+  'Lake District': 'Lakes',
+  'Yorkshire Dales': 'Dales',
+  Borders: 'Borders',
+  'Peak District': 'Peak',
 };
 
 /**
@@ -129,21 +129,21 @@ export function plainName(regionName) {
  * the payload happens to article- or conjunct-qualify.
  *
  * <p>⚠️ <b>The second lookup is TINY-ONLY, and that is load-bearing.</b> Every {@link AREA_FULL}
- * value is exactly its own key uppercased — the full table carries no curation at all — so a plain
+ * value is exactly its own key — the full table carries no curation at all — so a plain
  * lookup there could never return anything the fallback would not, and could only return something
  * SHORTER. Wiring it up on both tables (the first cut of this fix did) silently retitled
- * `Northumberland & Tyneside` as `NORTHUMBERLAND` on every full-width card: half the name dropped
+ * `Northumberland & Tyneside` as `Northumberland` on every full-width card: half the name dropped
  * where there was room for it, and a fresh disagreement with the Map tab, which renders the served
  * name verbatim (`MapLabels.jsx`). The curation this reduction exists to reach lives in
  * {@link AREA_TINY} alone.
  *
  * <p>The two fallbacks are deliberately different shapes. The full set falls back to the
- * uppercased name unchanged — always legible, if long. The tiny set does NOT take that fallback:
+ * name unchanged — always legible, if long. The tiny set does NOT take that fallback:
  * a long name at under {@link TINY_NAME_WIDTH} fails {@code placeWithNudges} outright and the
  * region silently loses its label, so the tiny fallback derives a short one instead — from the
- * PLAIN name, drop leading directionals, keep the first remaining word, uppercase it. The drop
- * loops rather than stepping once, so `North West Highlands` reaches `HIGHLANDS` rather than
- * stopping on `WEST`; it always leaves one word standing, so a region named only `North` keeps it.
+ * PLAIN name, drop leading directionals, keep the first remaining word. The drop
+ * loops rather than stepping once, so `North West Highlands` reaches `Highlands` rather than
+ * stopping on `West`; it always leaves one word standing, so a region named only `North` keeps it.
  *
  * <p>Warns once per miss, dev-mode only, so a rename or roster growth surfaces at the next local
  * session rather than as an unlabeled blob (§2.4's three guards). ⚠️ It did not catch the defect
@@ -171,10 +171,10 @@ export function areaLabel(regionName, tiny) {
       + 'table is a styling nicety, not a registry (field-geography plan §2.4).',
     );
   }
-  if (!tiny) return String(regionName ?? '').toUpperCase();
+  if (!tiny) return String(regionName ?? '');
   // `plain` is single-space joined, so a plain split gives its words.
   const words = plain.split(' ');
   const { directional } = areaPatterns();
   while (words.length > 1 && directional.test(words[0])) words.shift();
-  return (words[0] ?? '').toUpperCase();
+  return words[0] ?? '';
 }

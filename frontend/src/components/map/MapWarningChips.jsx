@@ -80,7 +80,7 @@ function WarningRegion({
       className="wf-warning-region flex max-h-[300px] flex-col gap-2 overflow-y-auto border-t border-plex-border bg-plex-surface px-2.5 pb-2.5 pt-2 max-sm:max-h-[44vh]"
     >
       {where}
-      {full && <p data-testid="map-warning-full-validity" className="font-mono text-meta text-plex-text-secondary">{full}</p>}
+      {full && <p data-testid="map-warning-full-validity" className="tabular-nums text-meta text-plex-text-secondary">{full}</p>}
       <WarningDetail
         warning={warning}
         locations={locations}
@@ -191,7 +191,7 @@ function WhereRow({
             <span
               data-testid="map-warning-regions"
               aria-hidden="true"
-              className="font-mono text-meta text-plex-text-secondary"
+              className="tabular-nums text-meta text-plex-text-secondary"
             >
               {regions}
             </span>
@@ -200,7 +200,7 @@ function WhereRow({
           <span
             data-testid="map-warning-where-count"
             aria-hidden="true"
-            className="whitespace-nowrap font-mono text-meta text-plex-text-secondary"
+            className="whitespace-nowrap tabular-nums text-meta text-plex-text-secondary"
           >
             {count}
           </span>
@@ -220,7 +220,7 @@ function WhereRow({
         <span
           data-testid="map-warning-regions"
           aria-hidden="true"
-          className="min-w-[8rem] flex-1 font-mono text-meta text-plex-text-secondary"
+          className="min-w-[8rem] flex-1 tabular-nums text-meta text-plex-text-secondary"
         >
           {regions}
         </span>
@@ -229,7 +229,7 @@ function WhereRow({
       <span
         data-testid="map-warning-where-count"
         aria-hidden="true"
-        className="ml-auto whitespace-nowrap font-mono text-meta text-plex-text-secondary"
+        className="ml-auto whitespace-nowrap tabular-nums text-meta text-plex-text-secondary"
       >
         {count}
       </span>
@@ -254,7 +254,7 @@ function RowValidity({ validity }) {
       <span
         data-testid="map-warning-validity"
         aria-hidden="true"
-        className="whitespace-nowrap font-mono text-meta text-plex-text"
+        className="whitespace-nowrap tabular-nums text-meta text-plex-text"
       >
         {validity}
       </span>
@@ -369,7 +369,7 @@ function WarningsStrip({
         <button
           type="button"
           data-testid="map-warning-more"
-          className="w-full border-t border-plex-border px-2 py-1.5 text-left font-mono text-meta text-plex-text-secondary hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
+          className="w-full border-t border-plex-border px-2 py-1.5 text-left tabular-nums text-meta text-plex-text-secondary hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
           onClick={onShowAll}
         >
           {moreLabel(extra)}

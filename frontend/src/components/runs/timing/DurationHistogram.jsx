@@ -40,7 +40,7 @@ export default function DurationHistogram({ timing }) {
   const heading = (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-hist-title">How long {typeLabel} takes</h3>
-      <span className="font-mono text-meta text-plex-text-secondary">
+      <span className="tabular-nums text-meta text-plex-text-secondary">
         {what} {'·'} each bar counts runs {'·'} curve is the smoothed shape
       </span>
     </div>
@@ -93,7 +93,7 @@ export default function DurationHistogram({ timing }) {
           {gridlines.map((count) => (
             <g key={count}>
               <line x1={LEFT} x2={LEFT + plotW} y1={y(count)} y2={y(count)} className="stroke-plex-border" strokeWidth="1" />
-              <text x={LEFT - 6} y={y(count) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted font-mono">{count}</text>
+              <text x={LEFT - 6} y={y(count) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted tabular-nums">{count}</text>
             </g>
           ))}
           {bins.map((bin) => (
@@ -132,7 +132,7 @@ export default function DurationHistogram({ timing }) {
                   y={TOP - 22 + i * MARKER_STAGGER}
                   fontSize="11"
                   textAnchor={flip ? 'end' : 'start'}
-                  className={`${marker.text} font-mono`}
+                  className={`${marker.text} tabular-nums`}
                 >
                   {marker.label} {formatSeconds(marker.seconds)}
                 </text>
@@ -140,7 +140,7 @@ export default function DurationHistogram({ timing }) {
             );
           })}
           {ticks.map((t) => (
-            <text key={t} x={x(t)} y={HEIGHT - 5} fontSize="10" textAnchor="middle" className="fill-plex-text-muted font-mono">
+            <text key={t} x={x(t)} y={HEIGHT - 5} fontSize="10" textAnchor="middle" className="fill-plex-text-muted tabular-nums">
               {formatSeconds(t)}
             </text>
           ))}

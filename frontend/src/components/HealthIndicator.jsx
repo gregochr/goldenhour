@@ -251,7 +251,7 @@ export default function HealthIndicator({
         type="button"
         // Type and radius come from the scale (`text-meta`, `rounded-ctl`), the same names the rest of
         // the masthead's controls use; only the status tone is dynamic and stays inline.
-        className="flex items-center gap-2 font-mono text-meta rounded-ctl px-2.5 py-[5px] border cursor-pointer transition-colors"
+        className="flex items-center gap-2 tabular-nums text-meta rounded-ctl px-2.5 py-[5px] border cursor-pointer transition-colors"
         style={{
           backgroundColor: tone.fill, borderColor: tone.border, color: tone.ink,
         }}
@@ -282,7 +282,7 @@ export default function HealthIndicator({
           style={{ top: panelPos.top, right: panelPos.right }}
           // The arm's own floating-panel shell — `.wf-peek`'s surface, edge and shadow. A popover
           // that kept the frame's background would read as part of the page it is covering.
-          className="fixed z-[9999] w-72 rounded-lg border border-plex-border-light bg-plex-surface-light shadow-xl font-mono text-meta"
+          className="fixed z-[9999] w-72 rounded-lg border border-plex-border-light bg-plex-surface-light shadow-xl tabular-nums text-meta"
           data-testid="health-panel"
           id="health-panel"
         >

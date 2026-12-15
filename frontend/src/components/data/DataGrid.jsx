@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import Chevron from '../shared/Chevron.jsx';
 
 /** The header label: mono 10px uppercase, ink-3 (ink-2 when it is the sorted column). */
-const HEADER_LABEL = 'font-mono text-kicker uppercase tracking-[0.12em]';
+const HEADER_LABEL = 'text-kicker font-semibold ';
 
 /** The shared column-position classes of a cell and its header cell. */
 function columnClass(column) {
@@ -128,7 +128,7 @@ export default function DataGrid({
               key={`group-${row.id}`}
               role="heading"
               aria-level={3}
-              className="flex min-h-9 w-full items-baseline gap-2 border-b border-plex-border/60 px-3 py-2 font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted @max-[540px]:px-1"
+              className="flex min-h-9 w-full items-baseline gap-2 border-b border-plex-border/60 px-3 py-2 text-kicker text-plex-text-muted @max-[540px]:px-1 font-semibold"
               data-testid={`${testIdPrefix}-group-${row.id}`}
             >
               <span>{row.label}</span>
@@ -149,7 +149,7 @@ export default function DataGrid({
               type="button"
               aria-expanded={row.expanded}
               onClick={row.onToggle}
-              className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-b border-plex-border/60 px-3 py-2 text-left font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted transition-colors hover:text-plex-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold @max-[540px]:min-h-11 @max-[540px]:px-1"
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-b border-plex-border/60 px-3 py-2 text-left text-kicker text-plex-text-muted transition-colors hover:text-plex-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold @max-[540px]:min-h-11 @max-[540px]:px-1 font-semibold"
               data-testid={`${testIdPrefix}-group-${row.id}`}
             >
               <Chevron open={row.expanded} variant="tree" />

@@ -228,7 +228,7 @@ export default function DayPicture({
           ))}
           {hasRepeating && (
             <div
-              className="flex h-6 items-end pb-1 font-mono text-kicker tracking-wider text-plex-text-muted"
+              className="flex h-6 items-end pb-1 tabular-nums text-kicker tracking-wider text-plex-text-muted"
               data-testid="scheduler-day-repeating-divider"
             >
               REPEATING THROUGH THE DAY
@@ -274,7 +274,7 @@ export default function DayPicture({
                     x={xOf(line.ms)}
                     y={height - 6}
                     textAnchor={i === 0 ? 'start' : i === grid.length - 1 ? 'end' : 'middle'}
-                    className="fill-plex-text-muted font-mono text-kicker"
+                    className="fill-plex-text-muted tabular-nums text-kicker"
                     data-testid={`scheduler-day-grid-${line.label}`}
                   >
                     {line.label}
@@ -284,7 +284,7 @@ export default function DayPicture({
               {sunrise != null && onAxis(sunrise, axis) && (
                 <g data-testid="scheduler-day-sunrise">
                   <line x1={xOf(sunrise)} x2={xOf(sunrise)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-skyeval-version/60" />
-                  <text x={xOf(sunrise)} y={TOP_PAD - 18} textAnchor="middle" className="fill-skyeval-version font-mono text-kicker">
+                  <text x={xOf(sunrise)} y={TOP_PAD - 18} textAnchor="middle" className="fill-skyeval-version tabular-nums text-kicker">
                     {`Sunrise ${formatClock(day.sunrise)}`}
                   </text>
                 </g>
@@ -292,7 +292,7 @@ export default function DayPicture({
               {sunset != null && onAxis(sunset, axis) && (
                 <g data-testid="scheduler-day-sunset">
                   <line x1={xOf(sunset)} x2={xOf(sunset)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-plex-coral/60" />
-                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-plex-coral font-mono text-kicker">
+                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-plex-coral tabular-nums text-kicker">
                     {`Sunset ${formatClock(day.sunset)}`}
                   </text>
                 </g>
@@ -441,7 +441,7 @@ export default function DayPicture({
             {showNow && (
               <g data-testid="scheduler-day-now">
                 <line x1={xOf(nowMs)} x2={xOf(nowMs)} y1={TOP_PAD - 6} y2={plotBottom} strokeWidth="1.5" className="stroke-tide" />
-                <text x={xOf(nowMs) + 4} y={plotBottom - 2} className="fill-tide font-mono text-kicker">
+                <text x={xOf(nowMs) + 4} y={plotBottom - 2} className="fill-tide tabular-nums text-kicker">
                   {`Now ${formatClock(new Date(nowMs).toISOString())}`}
                 </text>
               </g>

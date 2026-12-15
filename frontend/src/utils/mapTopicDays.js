@@ -108,7 +108,7 @@ export function topicDays(grid) {
       index,
       date: day.date,
       dow: day.dow,
-      label: day.dow.slice(0, 3).toUpperCase(),
+      label: day.dow.slice(0, 3),
       current,
       topicCount: topics.length,
       dots,

@@ -213,7 +213,7 @@ export default function UserManagementView() {
           </p>
           <div className="flex items-center gap-2">
             <code
-              className="flex-1 font-mono text-base bg-plex-surface-light border border-plex-border rounded px-3 py-2 text-green-300 tracking-widest select-all"
+              className="flex-1 tabular-nums text-base bg-plex-surface-light border border-plex-border rounded px-3 py-2 text-green-300 tracking-widest select-all"
               data-testid="temp-password-value"
             >
               {tempPassword.password}

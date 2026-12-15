@@ -267,17 +267,17 @@ describe('MapPeekSheet — one body at a time', () => {
 });
 
 describe('MapPeekSheet — the peek row: presses, aria-expanded, the fixed key and its chevron', () => {
-  it('the "Other windows" button reads "OTHER WINDOWS" when collapsed and calls onPressWindows on press', () => {
+  it('the "Other windows" button reads "Other windows" when collapsed and calls onPressWindows on press', () => {
     const onPressWindows = vi.fn();
     render(<MapPeekSheet section={null} onPressWindows={onPressWindows} onPressLayers={() => {}} />);
     const btn = screen.getByTestId('wf-map-peek-btn-win');
-    expect(btn.textContent).toContain('OTHER WINDOWS');
+    expect(btn.textContent).toContain('Other windows');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(btn);
     expect(onPressWindows).toHaveBeenCalledTimes(1);
   });
 
-  it('⚠️ the key never swaps to a close word: it stays "OTHER WINDOWS" and the docked chevron turns while the section is open', () => {
+  it('⚠️ the key never swaps to a close word: it stays "Other windows" and the docked chevron turns while the section is open', () => {
     const { rerender } = render(<MapPeekSheet section={null} onPressWindows={() => {}} onPressLayers={() => {}} />);
     expect(screen.getByTestId('wf-map-peek-btn-win').querySelector('svg.wf-chev')).toHaveClass('wf-chev--up');
     expect(screen.getByTestId('wf-map-peek-btn-win').querySelector('svg.wf-chev')).not.toHaveClass('wf-chev--open');
@@ -285,7 +285,7 @@ describe('MapPeekSheet — the peek row: presses, aria-expanded, the fixed key a
     const btn = screen.getByTestId('wf-map-peek-btn-win');
     expect(btn.querySelector('svg.wf-chev')).toHaveClass('wf-chev--open');
     expect(btn.textContent).not.toContain('CLOSE');
-    expect(btn.textContent).toContain('OTHER WINDOWS');
+    expect(btn.textContent).toContain('Other windows');
     expect(btn).toHaveAttribute('aria-expanded', 'true');
     expect(btn.className).toContain('wf-map-peek-btn-on');
   });
@@ -294,7 +294,7 @@ describe('MapPeekSheet — the peek row: presses, aria-expanded, the fixed key a
     const onPressLayers = vi.fn();
     render(<MapPeekSheet section="win" onPressWindows={() => {}} onPressLayers={onPressLayers} />);
     const btn = screen.getByTestId('wf-map-peek-btn-lay');
-    expect(btn.textContent).toContain('LAYERS');
+    expect(btn.textContent).toContain('Layers');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(btn);
     expect(onPressLayers).toHaveBeenCalledTimes(1);
@@ -369,7 +369,7 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
       />,
     );
     const btn = screen.getByTestId('wf-map-peek-btn-tide');
-    expect(btn.textContent).toContain('TIDE');
+    expect(btn.textContent).toContain('Tide');
     expect(btn.textContent).not.toContain('AT THIS LIGHT');
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     expect(btn).toHaveAttribute('aria-controls', 'wf-map-peek-body');
@@ -384,7 +384,7 @@ describe('MapPeekSheet — the Tide button (map-mobile-sheet-plan.md §3 M3 task
       />,
     );
     const openBtn = screen.getByTestId('wf-map-peek-btn-tide');
-    expect(openBtn.textContent).toContain('TIDE');
+    expect(openBtn.textContent).toContain('Tide');
     expect(openBtn.textContent).not.toContain('CLOSE');
     expect(openBtn).toHaveAttribute('aria-expanded', 'true');
     expect(openBtn.className).toContain('wf-map-peek-btn-on');

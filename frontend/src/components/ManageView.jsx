@@ -274,7 +274,7 @@ export default function ManageView({ onComplete }) {
         >
           <p
             id={`manage-sidebar-heading-${group.value}`}
-            className="text-kicker font-semibold uppercase tracking-wider text-plex-text-muted px-2"
+            className="text-kicker font-semibold text-plex-text-muted px-2"
           >
             {group.label}
           </p>

@@ -57,7 +57,7 @@ function GroupedPicks({ picks, counts, testId }) {
               <li key={pick.areaId} className="text-sm text-plex-text">
                 {pick.name}
                 {counts.has(pick.areaId) && (
-                  <span className="ml-2 font-mono text-meta text-plex-text-muted">{counts.get(pick.areaId)}</span>
+                  <span className="ml-2 tabular-nums text-meta text-plex-text-muted">{counts.get(pick.areaId)}</span>
                 )}
               </li>
             ))}
@@ -391,7 +391,7 @@ export default function UserReaderPanel({
           label="Sub-regions"
           testId="panel-sub-regions"
           action={isLite && state ? (
-            <span className="font-mono text-xs text-plex-text-secondary" data-testid="panel-pick-count">
+            <span className="tabular-nums text-xs text-plex-text-secondary" data-testid="panel-pick-count">
               {state.picks.length} of {state.limit}
             </span>
           ) : null}

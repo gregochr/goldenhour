@@ -28,7 +28,7 @@ describe('BrandLockup', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'PhotoCast' })).toBeInTheDocument();
     expect(screen.getByTestId('brand-lockup-spine')).toBeInTheDocument();
-    expect(screen.queryByText('Field guide to light')).not.toBeInTheDocument();
+    expect(screen.queryByText('For landscape photographers')).not.toBeInTheDocument();
     expect(screen.queryByText(/Golden hour, forecast/)).not.toBeInTheDocument();
   });
 
@@ -88,31 +88,26 @@ describe('BrandLockup', () => {
 
   it('names the audience on the auth variant, and only there', () => {
     // A stranger on the sign-in screen has no landing-page context, so this is the one surface
-    // where the kicker says who the app is for. Verbatim the landing page's own eyebrow. The
-    // signed-in variants keep 'Field guide to light' — the reader there already knows.
+    // where a kicker says who the app is for. Verbatim the landing page's own eyebrow. The
+    // signed-in variants carry no kicker at all: the reader already knows ("Field guide to light"
+    // left the masthead with the Fell type pass).
     const { rerender } = render(<BrandLockup variant="auth" />);
     expect(screen.getByText('For landscape photographers')).toBeInTheDocument();
-    expect(screen.queryByText('Field guide to light')).not.toBeInTheDocument();
 
     rerender(<BrandLockup />);
-    expect(screen.getByText('Field guide to light')).toBeInTheDocument();
     expect(screen.queryByText('For landscape photographers')).not.toBeInTheDocument();
+    expect(screen.queryByText('Field guide to light')).not.toBeInTheDocument();
   });
 
   describe('masthead', () => {
-    it('buys back the kicker and the wordmark, but not the tagline', () => {
-      // The whole point of the variant: presence without height. The tagline is the line that
-      // costs a full row and says least to someone already signed in, so it stays gone.
+    it('carries the wordmark alone: no kicker and no tagline', () => {
+      // The whole point of the variant: presence without height. The kicker went with the Fell type
+      // pass and the tagline is the line that costs a full row and says least to someone signed in.
       render(<BrandLockup variant="masthead" />);
 
       expect(screen.getByRole('heading', { level: 1, name: 'PhotoCast' })).toBeInTheDocument();
-      expect(screen.getByText('Field guide to light')).toBeInTheDocument();
+      expect(screen.queryByText('Field guide to light')).not.toBeInTheDocument();
       expect(screen.queryByText(/Golden hour, forecast/)).not.toBeInTheDocument();
-    });
-
-    it('carries the kicker on coral, like every other variant that has one', () => {
-      render(<BrandLockup variant="masthead" />);
-      expect(screen.getByText('Field guide to light').className).toContain('text-plex-coral');
     });
 
     it('takes the same non-compact gauge as auth, not the compact one', () => {
@@ -140,26 +135,6 @@ describe('BrandLockup', () => {
       const sizes = [...wordmark.className.matchAll(/text-\[(\d+)px\]/g)].map((m) => Number(m[1]));
       expect(Math.min(...sizes)).toBeGreaterThanOrEqual(21);
     });
-
-    it('keeps the kicker above the 8.5px floor at phone width', () => {
-      render(<BrandLockup variant="masthead" />);
-      const kicker = screen.getByText('Field guide to light');
-      const sizes = [...kicker.className.matchAll(/text-\[([\d.]+)px\]/g)].map((m) => Number(m[1]));
-
-      expect(sizes.length).toBeGreaterThan(0);
-      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(8.5);
-    });
-
-    it('puts the kicker below the wordmark, not above it', () => {
-      // At the top edge of the screen a 9.5px line above the wordmark reads as a stray label
-      // rather than as part of the lockup — the reason this variant inverts the stack.
-      render(<BrandLockup variant="masthead" />);
-      const wordmark = screen.getByRole('heading', { level: 1 });
-      const kicker = screen.getByText('Field guide to light');
-
-      expect(wordmark.compareDocumentPosition(kicker) & Node.DOCUMENT_POSITION_FOLLOWING)
-        .toBeTruthy();
-    });
   });
 
   it('drops the logo image — the lockup is type and texture, no bitmap', () => {
@@ -172,11 +147,19 @@ describe('BrandLockup', () => {
     expect(screen.getByTestId('brand-lockup-spine')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('carries the kicker on the coral accent, not on ink', () => {
-    // The one coral in the system. If this reverts to text-plex-gold it renders bone — identical
-    // to the wordmark — and the three lines flatten into one tone with nothing to catch the eye.
+  it('carries the auth kicker on the coral accent, not on ink', () => {
+    // The one coral in the system. If this reverts to text-plex-gold it renders bone, identical
+    // to the wordmark, and the lines flatten into one tone.
+    render(<BrandLockup variant="auth" />);
+    expect(screen.getByText('For landscape photographers').className).toContain('text-plex-coral');
+  });
+
+  it('sets the wordmark in the heading weight with the Fell track', () => {
     render(<BrandLockup />);
-    expect(screen.getByText('Field guide to light').className).toContain('text-plex-coral');
+    const wordmark = screen.getByRole('heading', { level: 1 });
+    expect(wordmark.className).toContain('font-extrabold');
+    expect(wordmark.className).toContain('tracking-[-0.015em]');
+    expect(wordmark.className).not.toContain('font-serif');
   });
 
   it('sizes the auth variant wordmark', () => {

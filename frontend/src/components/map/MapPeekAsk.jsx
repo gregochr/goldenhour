@@ -102,7 +102,7 @@ export function MapPeekAskButton({
         onPress();
       }}
     >
-      <span className="wf-map-peek-k">ASK</span>
+      <span className="wf-map-peek-k">Ask</span>
       <span className="wf-map-peek-v" aria-hidden="true">&#10022;</span>
     </button>
   );
@@ -508,7 +508,7 @@ function MinimisedLine({
           onOpenLayers();
         }}
       >
-        <span className="wf-map-peek-k" aria-hidden="true">LAYERS</span>
+        <span className="wf-map-peek-k" aria-hidden="true">Layers</span>
         <span className="wf-map-peek-mini-lay-g" aria-hidden="true">&#9776;</span>
       </button>
     </div>

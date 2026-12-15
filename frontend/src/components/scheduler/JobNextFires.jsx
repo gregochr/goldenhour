@@ -28,7 +28,7 @@ export function ReferenceValue({ preview }) {
   return (
     <span data-testid="solar-reference">
       Durham, unless configured otherwise {'·'}{' '}
-      <span className="font-mono text-row">{formatReferencePoint(preview.referencePoint)}</span>
+      <span className="tabular-nums text-row">{formatReferencePoint(preview.referencePoint)}</span>
       <span className="block text-xs text-plex-text-muted">Computed {formatUkDateTime(preview.generatedAt)}</span>
     </span>
   );
@@ -58,8 +58,8 @@ function DayRow({ label, day, testId, now, mayHaveRun }) {
         {label}
         <span className="block text-xs text-plex-text-muted">{formatCivilDate(day.date)}</span>
       </th>
-      <td className="py-1.5 pr-3 font-mono text-row">{day.eventInstant ? formatUkTime(day.eventInstant) : 'n/a'}</td>
-      <td className="py-1.5 pr-3 font-mono text-row">
+      <td className="py-1.5 pr-3 tabular-nums text-row">{day.eventInstant ? formatUkTime(day.eventInstant) : 'n/a'}</td>
+      <td className="py-1.5 pr-3 tabular-nums text-row">
         {day.fallback ? (
           <span className={`${AMBER} [overflow-wrap:anywhere]`}>
             Stored cron used{day.fallbackReason ? `: ${day.fallbackReason}` : ''}
@@ -127,7 +127,7 @@ function CyclePreview({ preview: job, reference = null, status }) {
     <div className="flex flex-col gap-3" data-testid={`solar-panel-${job.jobKey}`}>
       {isProposed && (
         <div className="flex flex-col gap-1">
-          <p className="font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted" data-testid={`solar-proposed-label-${job.jobKey}`}>
+          <p className="text-kicker text-plex-text-muted font-semibold" data-testid={`solar-proposed-label-${job.jobKey}`}>
             Proposed rule
           </p>
           <p className="text-xs text-plex-text-secondary" data-testid={`solar-panel-rule-${job.jobKey}`}>
@@ -143,7 +143,7 @@ function CyclePreview({ preview: job, reference = null, status }) {
       <div className="overflow-hidden rounded border border-plex-border">
         <table className="w-full text-ctl text-plex-text-secondary">
           <thead>
-            <tr className="border-b border-plex-border font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-muted">
+            <tr className="border-b border-plex-border text-kicker text-plex-text-muted font-semibold">
               <th scope="col" className="py-1.5 pl-3 pr-3 text-left font-normal">
                 <span className="sr-only">Day</span>
               </th>
@@ -284,8 +284,8 @@ export function SunTimingNotes({ jobKey }) {
             cycles, 2 h for the evening refresh. From late May to late July the afternoon
             cycle can still be finishing when the evening one starts; their briefing builds then run
             one after the other. These are the plan&apos;s figures; the live settings are{' '}
-            <span className="break-all font-mono">photocast.pipeline.safety-timeout</span> and{' '}
-            <span className="break-all font-mono">photocast.pipeline.evening-safety-timeout</span>,
+            <span className="break-all tabular-nums">photocast.pipeline.safety-timeout</span> and{' '}
+            <span className="break-all tabular-nums">photocast.pipeline.evening-safety-timeout</span>,
             and neither is read here.
           </li>
           <li>

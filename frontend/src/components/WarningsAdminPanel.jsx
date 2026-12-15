@@ -197,7 +197,7 @@ export default function WarningsAdminPanel() {
         ) : (
           <ul className="flex flex-col gap-1 text-sm text-plex-text" data-testid="warnings-admin-unknown-list">
             {unknown.map(([type, count]) => (
-              <li key={type}><span className="font-mono">{type}</span> seen {count}</li>
+              <li key={type}><span className="tabular-nums">{type}</span> seen {count}</li>
             ))}
           </ul>
         )}
@@ -218,7 +218,7 @@ export default function WarningsAdminPanel() {
                 data-testid={`warnings-admin-warning-${w.warningId}`}
               >
                 <p className="font-semibold">
-                  <span className="font-mono">{w.warningId}</span> v{w.warningVersion} · {w.level}
+                  <span className="tabular-nums">{w.warningId}</span> v{w.warningVersion} · {w.level}
                   {w.simulated && <span className="ml-2 text-verdict-marginal">Simulated</span>}
                   {w.upgradedFrom && (
                     <span className="ml-2 text-verdict-marginal">Upgraded from {w.upgradedFrom}</span>
@@ -278,7 +278,7 @@ export default function WarningsAdminPanel() {
             )}
             {created && (
               <p role="status" className="text-sm text-plex-text-secondary" data-testid="warnings-simulate-done">
-                Created <span className="font-mono">{created}</span>
+                Created <span className="tabular-nums">{created}</span>
               </p>
             )}
           </div>

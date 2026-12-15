@@ -110,7 +110,7 @@ describe('the night pick card', () => {
     expect(await screen.findByTestId('ask-pick-1')).toBeInTheDocument();
     expect(screen.getByTestId('ask-pick-name-1')).toHaveTextContent('Kielder Observatory');
     expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('4★ sky');
-    expect(within(screen.getByTestId('ask-pick-1')).getByText('ASTRO')).toHaveAttribute('data-target', 'ASTRO');
+    expect(within(screen.getByTestId('ask-pick-1')).getByText('Astro')).toHaveAttribute('data-target', 'ASTRO');
     expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Tonight · 20:40–05:10');
     expect(screen.getByTestId('ask-pick-bortle-1')).toHaveTextContent('Bortle 3');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('1h 35min');

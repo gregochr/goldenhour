@@ -16,7 +16,7 @@ import {
  */
 export function SubRegionCount({ count, limit, read = false, testId = 'sub-region-picker-count' }) {
   return (
-    <p className="font-mono text-xs text-plex-text" aria-live="polite" data-testid={testId}>
+    <p className="tabular-nums text-xs text-plex-text" aria-live="polite" data-testid={testId}>
       {read ? `${count} chosen` : `${count} of ${limit} chosen`}
     </p>
   );
@@ -94,7 +94,7 @@ export function RegionHeader({ region, regionOpen, panelId, k, onToggle }) {
       onClick={onToggle}
     >
       <span className="min-w-0">{region.regionName}</span>
-      <span className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-xs">
+      <span className="flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums text-xs">
         {k > 0 ? (
           <span className="text-verdict-marginal">{k} chosen</span>
         ) : (

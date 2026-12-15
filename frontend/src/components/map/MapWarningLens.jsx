@@ -52,7 +52,7 @@ export default function MapWarningLens({
             the words drop under the chip (never over the ✕) where the chip is wide, as an Amber "Updated" one is. */}
         <div className="relative flex min-h-[36px] flex-wrap items-center gap-x-2 gap-y-0.5 py-1 pl-2 pr-9">
           <WarningChip warning={warning} />
-          <p data-testid="map-warn-lens-text" className="min-w-[11rem] flex-1 font-mono text-meta leading-snug text-plex-text">
+          <p data-testid="map-warn-lens-text" className="min-w-[11rem] flex-1 tabular-nums text-meta leading-snug text-plex-text">
             {/* Each part stays whole and a long line breaks between them, never inside "5 hidden by filters". */}
             {parts.map((part, index) => (
               <span key={part} className="whitespace-nowrap">{`${index > 0 ? '· ' : ''}${part}`}</span>

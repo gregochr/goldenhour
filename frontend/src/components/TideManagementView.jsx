@@ -107,7 +107,7 @@ const COLUMNS = [
     width: '.6fr',
     sortKey: 'avgRange',
     cell: (row) => (
-      <span className="font-mono text-row" data-testid={`tide-avg-range-${row.id}`}>
+      <span className="tabular-nums text-row" data-testid={`tide-avg-range-${row.id}`}>
         {fmtMetres(row.stats.avgRangeMetres)}
       </span>
     ),
@@ -118,7 +118,7 @@ const COLUMNS = [
     width: '.6fr',
     sortKey: 'p95High',
     cell: (row) => (
-      <span className="font-mono text-row">{fmtMetres(row.stats.p95HighMetres)}</span>
+      <span className="tabular-nums text-row">{fmtMetres(row.stats.p95HighMetres)}</span>
     ),
   },
   {
@@ -128,7 +128,7 @@ const COLUMNS = [
     sortKey: 'spring',
     secondary: true,
     cell: (row) => (
-      <span className="font-mono text-row text-plex-text-secondary">{fmtPercent(row.stats.springTideFrequency)}</span>
+      <span className="tabular-nums text-row text-plex-text-secondary">{fmtPercent(row.stats.springTideFrequency)}</span>
     ),
   },
   {
@@ -139,7 +139,7 @@ const COLUMNS = [
     secondary: true,
     cell: (row) => (
       <span
-        className={`font-mono text-row ${isThin(row) ? 'text-verdict-marginal' : 'text-plex-text-secondary'}`}
+        className={`tabular-nums text-row ${isThin(row) ? 'text-verdict-marginal' : 'text-plex-text-secondary'}`}
         data-testid={`tide-readings-${row.id}`}
       >
         {fmtCount(row.stats.dataPoints)}
@@ -150,7 +150,7 @@ const COLUMNS = [
     key: 'card-status',
     card: 'status',
     cardOnly: true,
-    cell: (row) => <span className="font-mono text-row">{metresText(row.stats.avgRangeMetres)}</span>,
+    cell: (row) => <span className="tabular-nums text-row">{metresText(row.stats.avgRangeMetres)}</span>,
   },
 ];
 
@@ -292,7 +292,7 @@ export default function TideManagementView() {
     <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="tides-list-pane">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold text-plex-text">Tides</h2>
-        <span className="font-mono text-meta text-plex-text-muted" data-testid="tides-total">
+        <span className="tabular-nums text-meta text-plex-text-muted" data-testid="tides-total">
           {rows.length} coastal location{rows.length === 1 ? '' : 's'} · heights in metres
         </span>
       </div>

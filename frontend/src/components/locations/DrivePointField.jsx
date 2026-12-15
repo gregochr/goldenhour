@@ -80,7 +80,7 @@ export default function DrivePointField({
         {value ? (
           <>
             <span className="text-ctl text-plex-text" data-testid={`${testIdPrefix}-name`}>{value.name}</span>
-            <span className="font-mono text-xs text-plex-text-secondary">
+            <span className="tabular-nums text-xs text-plex-text-secondary">
               {Number(value.lat).toFixed(4)}, {Number(value.lon).toFixed(4)}
             </span>
             <button type="button" className={miniButtonClass} onClick={clear} data-testid={`${testIdPrefix}-clear`}>

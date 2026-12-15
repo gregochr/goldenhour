@@ -69,7 +69,7 @@ function LastRunCell({ job }) {
   return (
     <span className="flex flex-col gap-0.5" data-testid={testId}>
       <StatusDot tone={status.tone} halo={status.halo} tintText>{status.label}</StatusDot>
-      <span className="font-mono text-row text-plex-text-muted" data-testid={`last-fire-${job.jobKey}`}>
+      <span className="tabular-nums text-row text-plex-text-muted" data-testid={`last-fire-${job.jobKey}`}>
         {[relativeTime(fire.firedAt), took].filter(Boolean).join(' · ')}
       </span>
     </span>
@@ -85,7 +85,7 @@ function NextCell({ job }) {
   }
   return (
     <span className="flex flex-col gap-0.5" data-testid={`scheduler-next-${job.jobKey}`}>
-      <span className="font-mono text-row">{formatNextFire(job.nextFireTime)}</span>
+      <span className="tabular-nums text-row">{formatNextFire(job.nextFireTime)}</span>
       <span className="text-xs text-plex-text-muted" data-testid={`next-fire-${job.jobKey}`}>
         {relativeTime(job.nextFireTime, { future: true })}
       </span>
@@ -100,7 +100,7 @@ function Tag({ children, gold = false, testId = undefined }) {
   const tone = gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-plex-border-light text-plex-text-secondary';
   return (
     <span
-      className={`inline-block rounded border px-1.5 py-px font-mono text-kicker uppercase leading-4 tracking-[0.06em] ${tone}`}
+      className={`inline-block rounded border px-1.5 py-px text-kicker leading-4 ${tone} font-semibold`}
       data-testid={testId}
     >
       {children}
@@ -164,7 +164,7 @@ function columns(preview) {
         return (
           <>
             <span className="block text-ctl" data-testid={`scheduler-schedule-${job.jobKey}`}>{schedule.words}</span>
-            <span className="block font-mono text-meta text-plex-text-muted">
+            <span className="block tabular-nums text-meta text-plex-text-muted">
               {schedule.recognised ? schedule.type : `Unrecognised schedule type: ${schedule.type}`}
               {today && ` · today ${today}`}
             </span>

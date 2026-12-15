@@ -79,12 +79,12 @@ describe('kindClass', () => {
 });
 
 describe('dayHeading', () => {
-  it('upper-cases the weekday and drops the leading zero of the day', () => {
-    expect(dayHeading('2026-09-05')).toBe('SAT 5');
+  it('sentence-cases the weekday and drops the leading zero of the day', () => {
+    expect(dayHeading('2026-09-05')).toBe('Sat 5');
   });
 
   it('keeps a two-digit day', () => {
-    expect(dayHeading('2026-09-12')).toBe('SAT 12');
+    expect(dayHeading('2026-09-12')).toBe('Sat 12');
   });
 });
 

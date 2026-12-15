@@ -4,8 +4,8 @@ import PropTypes from 'prop-types';
 /** Card-variant classes for the accent-bordered mechanism tooltip (mono heading + serif body). */
 const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-plex-border-light '
   + 'bg-plex-surface-light px-[13px] py-[11px] shadow-[0_16px_40px_rgba(0,0,0,0.6)]';
-const CARD_HEADING_CLASS = 'mb-1.5 block font-mono text-kicker font-semibold uppercase tracking-[0.04em]';
-const CARD_BODY_CLASS = 'block whitespace-normal font-serif text-row italic leading-[1.52] text-plex-text-secondary';
+const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold ';
+const CARD_BODY_CLASS = 'block whitespace-normal text-row italic leading-[1.52] text-plex-text-secondary';
 
 /**
  * Tap/click-to-reveal info popover. Replaces hover-only title attributes

@@ -23,7 +23,7 @@ function Cell({ label, value, sub = '', valueClass = 'text-plex-text', className
   return (
     <div className={`min-w-0 bg-plex-surface px-4 py-3 max-[639px]:px-3 ${className}`} data-testid={testId}>
       <p className="text-row text-plex-text-secondary">{label}</p>
-      <p className={`mt-0.5 font-mono text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
+      <p className={`mt-0.5 tabular-nums text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
       <p className="mt-0.5 min-h-4 text-row text-plex-text-secondary" data-testid={`${testId}-sub`}>{sub}</p>
     </div>
   );
@@ -128,7 +128,7 @@ export default function RunsTimingView({
         {timing.error && <ViewStaleNote message={timing.error} onRetry={timing.refresh} testId="runs-timing-stale" />}
         <StatStrip timing={data} />
         {measure === 'ready' && data.withoutAnswersLink > 0 && (
-          <p className="font-mono text-meta text-plex-text-secondary" data-testid="runs-timing-unlinked">
+          <p className="tabular-nums text-meta text-plex-text-secondary" data-testid="runs-timing-unlinked">
             {data.withoutAnswersLink} {data.withoutAnswersLink === 1 ? 'cycle has' : 'cycles have'} no linked answers run and {data.withoutAnswersLink === 1 ? 'is' : 'are'} left out of this measure.
           </p>
         )}

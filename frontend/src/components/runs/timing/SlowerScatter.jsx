@@ -55,7 +55,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
   const heading = (
     <div>
       <h3 className="text-ctl font-semibold text-plex-text">Is it getting slower?</h3>
-      <p className="font-mono text-meta text-plex-text-secondary">each dot is a run {'·'} line is the rolling median</p>
+      <p className="tabular-nums text-meta text-plex-text-secondary">each dot is a run {'·'} line is the rolling median</p>
     </div>
   );
   if (runs.length === 0) {
@@ -90,7 +90,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
       <g transform={`translate(${tx} ${ty})`} pointerEvents="none" data-testid="runs-scatter-tooltip">
         <rect width={TOOLTIP_W} height="54" rx="6" className="fill-plex-bg stroke-plex-border-light" />
         <text x="10" y="16" fontSize="11" className="fill-plex-text font-semibold">{formatDay(hovered.date)} {formatClockUk(hovered.startedAt)}</text>
-        <text x="10" y="31" fontSize="11" className="fill-plex-text font-mono">
+        <text x="10" y="31" fontSize="11" className="fill-plex-text tabular-nums">
           {formatSeconds(hovered.durationSeconds)}{slow ? ' · slower than 9 in 10' : ''}
         </text>
         <text x="10" y="46" fontSize="10" className="fill-plex-text-muted">click to open the day</text>
@@ -113,7 +113,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
           {gridlines.map((seconds) => (
             <g key={seconds}>
               <line x1={LEFT} x2={LEFT + plotW} y1={y(seconds)} y2={y(seconds)} className="stroke-plex-border" strokeWidth="1" />
-              <text x={LEFT - 6} y={y(seconds) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted font-mono">{formatSeconds(seconds)}</text>
+              <text x={LEFT - 6} y={y(seconds) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted tabular-nums">{formatSeconds(seconds)}</text>
             </g>
           ))}
           {runs.map((run, i) => {
@@ -177,7 +177,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
             if (i === 0) anchor = 'start';
             else if (i === X_TICKS) anchor = 'end';
             return (
-              <text key={ms} x={x(ms)} y={HEIGHT - 5} fontSize="10" textAnchor={anchor} className="fill-plex-text-muted font-mono">
+              <text key={ms} x={x(ms)} y={HEIGHT - 5} fontSize="10" textAnchor={anchor} className="fill-plex-text-muted tabular-nums">
                 {formatDayMonth(ukDateStr(new Date(ms)), now)}
               </text>
             );

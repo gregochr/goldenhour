@@ -329,7 +329,7 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   it('words the label, ends and note for an aurora night', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" />);
     const panel = screen.getByTestId('wf-legend-panel');
-    expect(panel).toHaveTextContent('COLOUR = AURORA RATING');
+    expect(panel).toHaveTextContent('Colour = aurora rating');
     expect(panel).toHaveTextContent('1\u2605 dark sky, no show');
     expect(panel).toHaveTextContent('3\u2605');
     expect(panel).toHaveTextContent('5\u2605 aurora green');

@@ -99,11 +99,11 @@ export default function ExternalCallsTable({ runId, logged }) {
                     </span>
                   )}
                 </td>
-                <td className="w-[18%] px-3 py-2 font-mono text-plex-text-secondary @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{callsText(service)}</td>
-                <td className="hidden w-[11%] px-3 py-2 font-mono text-plex-text-secondary @min-[640px]:table-cell @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:block @max-[440px]:w-auto @max-[440px]:p-0">
+                <td className="w-[18%] px-3 py-2 tabular-nums text-plex-text-secondary @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{callsText(service)}</td>
+                <td className="hidden w-[11%] px-3 py-2 tabular-nums text-plex-text-secondary @min-[640px]:table-cell @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:block @max-[440px]:w-auto @max-[440px]:p-0">
                   {formatMs(service.durationMs)}
                 </td>
-                <td className="w-[11%] px-3 py-2 font-mono text-plex-text-secondary @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{costText(service)}</td>
+                <td className="w-[11%] px-3 py-2 tabular-nums text-plex-text-secondary @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{costText(service)}</td>
                 <td className="w-[11%] px-3 py-2 @max-[440px]:order-2 @max-[440px]:w-auto @max-[440px]:p-0">
                   <StatusDot tone={status.tone} tintText>{status.label}</StatusDot>
                 </td>
@@ -119,7 +119,7 @@ export default function ExternalCallsTable({ runId, logged }) {
   const heading = logged && count > 0 ? `External calls · ${count} ${count === 1 ? 'service' : 'services'}` : 'External calls';
   return (
     <div className="@container mt-2 overflow-hidden rounded-lg border border-plex-border bg-plex-bg/40" data-testid="runs-calls">
-      <p className="border-b border-plex-border px-3 py-1.5 font-mono text-kicker uppercase tracking-[0.12em] text-plex-text-secondary">
+      <p className="border-b border-plex-border px-3 py-1.5 text-kicker text-plex-text-secondary font-semibold">
         {heading}
       </p>
       {body}

@@ -27,15 +27,15 @@ const SPINE_GAUGE = {
 };
 
 /**
- * Kicker copy, by variant — the one line of the lockup that changes with where it is read.
+ * Kicker copy for the `auth` variant, the one line above the wordmark.
  *
  * <p>`auth` names the audience because a stranger on the sign-in screen has no landing-page
  * context; it is verbatim the landing page's own eyebrow. Everywhere else the reader has already
- * signed in and knows who the app is for, so the kicker says what the app is instead.
+ * signed in and knows who the app is for, so there is no kicker at all (the masthead's "Field
+ * guide to light" went with the Fell type pass).
  */
 const KICKER = {
   auth: 'For landscape photographers',
-  default: 'Field guide to light',
 };
 
 /**
@@ -45,7 +45,7 @@ const KICKER = {
  *
  * <p>Brand presence comes from texture rather than a badge, so there is no image here at all. The
  * browser-tab, home-screen and installed-app icons (`public/favicon.svg` and the PNGs beside it) are
- * derived from this lockup instead: a "P" in the same Newsreader 600, drawn as an outline, beside the
+ * derived from this lockup instead: a "P" in the same Figtree 800, drawn as an outline, beside the
  * same coral perforation spine, so the bitmap and the masthead stay one mark. `logo.png` is gone.
  *
  * <p>The spine is the whole visual device, which is why the lockup is always flush left: centred,
@@ -57,7 +57,7 @@ const KICKER = {
  * heading — {@code src/test/e2e/forecast.spec.js} locates the signed-in app by it.
  *
  * <p><b>The compact variant drops the kicker and tagline, never the spine.</b> The spine is the
- * whole visual device — without it the wordmark is just a serif word, and the lockup stops being a
+ * whole visual device — without it the wordmark is just a word, and the lockup stops being a
  * lockup. What goes instead is the prose, because the window-first masthead is ~50px tall against
  * this one's ~90px and that budget is the entire point of the redesign. Keeping the spine means
  * keeping it *legible* at that height, which is a change of gauge rather than a change of size —
@@ -67,10 +67,10 @@ const KICKER = {
  * suite the moment the window-first layout became the default.
  *
  * <p><b>`masthead` is what `compact` became once the slim bar had to carry brand presence again.</b>
- * Compacting the signed-in header to one line cost the wordmark two thirds of its size, the coral
- * kicker and the whole spine pattern, and the result read as chrome rather than as a masthead. This
+ * Compacting the signed-in header to one line cost the wordmark two thirds of its size and the
+ * whole spine pattern, and the result read as chrome rather than as a masthead. This
  * variant buys the presence back without buying back the height: the wordmark returns to 28px (25
- * on a tablet, 21 on a phone, which is the type floor) and the kicker returns, but the italic
+ * on a tablet, 21 on a phone, which is the type floor) and the italic
  * tagline does not — it is the line that costs a whole row and says least to someone already signed
  * in. Because the lockup is ~50px again, the spine goes back to the header gauge; `compact` keeps
  * its own tighter one and stays in use where the prose genuinely cannot fit
@@ -78,14 +78,13 @@ const KICKER = {
  *
  * <p><b>The tagline renders for every variant except `compact` and `masthead` — including `auth`.</b>
  * It is gated on `!isCompact && !isMasthead`, not on any header-only flag, so the sign-in, register
- * and change-password screens keep it alongside the kicker. The kicker differs only between `auth`
- * (its own audience-naming copy, `KICKER.auth`) and everywhere else that renders one (`KICKER.default`,
- * read either through the shared kicker paragraph or `masthead`'s own).
+ * and change-password screens keep it alongside the kicker. Only `auth` has a kicker
+ * (`KICKER.auth`, the audience-naming copy).
  *
  * @param {object} props
  * @param {'auth'|'compact'|'masthead'} [props.variant] - `auth` (34px) for the sign-in, register
  *   and change-password screens; `compact` (20px, no kicker or tagline) for a lockup with no room
- *   for prose; `masthead` (21/25/28px, kicker, no tagline) for the window-first band, and the
+ *   for prose; `masthead` (21/25/28px, wordmark only) for the window-first band, and the
  *   default now that the v1 header this component used to also serve is gone.
  */
 export default function BrandLockup({ variant = 'masthead' }) {
@@ -105,32 +104,25 @@ export default function BrandLockup({ variant = 'masthead' }) {
         className="absolute left-0 top-0 bottom-0 w-[11px] border-r border-plex-border"
         style={{ background: isCompact ? SPINE_GAUGE.compact : SPINE_GAUGE.header }}
       />
-      {/* Above the wordmark everywhere except the window-first band, where it sits under it: there
-          the wordmark is the top edge of the whole screen, and a 9.5px line above it reads as a
-          stray label rather than as part of the lockup. */}
+      {/* Above the wordmark, auth only: the signed-in bands carry the wordmark alone. */}
       {!isCompact && !isMasthead && (
-        <p className="font-mono text-kicker uppercase tracking-[0.2em] text-plex-coral">
+        <p className="text-kicker text-plex-coral font-semibold">
           {KICKER.auth}
         </p>
       )}
       <h1
-        className={`font-serif font-semibold text-plex-text leading-none ${
+        className={`font-extrabold text-plex-text leading-none ${
           isMasthead
-            ? 'tracking-[-0.022em] text-[21px] sm:text-[25px] lg:text-[28px]'
-            : 'tracking-[-0.025em]'
+            ? 'tracking-[-0.015em] text-[21px] sm:text-[25px] lg:text-[28px]'
+            : 'tracking-[-0.015em]'
         } ${isCompact ? 'text-[20px]' : ''} ${!isCompact && !isMasthead ? 'mt-[7px]' : ''} ${
           variant === 'auth' ? 'text-[34px]' : ''
         }`}
       >
         PhotoCast
       </h1>
-      {isMasthead && (
-        <p className="font-mono uppercase text-plex-coral text-[9px] tracking-[0.16em] mt-1 sm:text-kicker sm:tracking-[0.2em] sm:mt-1.5">
-          {KICKER.default}
-        </p>
-      )}
       {!isCompact && !isMasthead && (
-        <p className="font-serif italic text-base text-plex-text-secondary mt-[7px]">
+        <p className="italic text-base text-plex-text-secondary mt-[7px]">
           Golden hour, forecast and ranked by AI
         </p>
       )}

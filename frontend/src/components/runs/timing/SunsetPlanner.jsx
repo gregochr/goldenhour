@@ -121,12 +121,12 @@ export default function SunsetPlanner({ timing }) {
   return (
     <section className={CARD} data-testid="runs-planner">
       <h3 className="text-ctl font-semibold text-plex-text">Plan the afternoon refresh around sunset</h3>
-      <p className="font-mono text-meta text-plex-text-secondary" data-testid="runs-planner-meta">
+      <p className="tabular-nums text-meta text-plex-text-secondary" data-testid="runs-planner-meta">
         replays the last {replay.total} runs with a different start
       </p>
       <div className="mt-3 grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1">
         <label htmlFor="runs-planner-offset" className="text-ctl text-plex-text">Start before sunset</label>
-        <output htmlFor="runs-planner-offset" className="font-mono text-read text-plex-text" data-testid="runs-planner-offset-readout">
+        <output htmlFor="runs-planner-offset" className="tabular-nums text-read text-plex-text" data-testid="runs-planner-offset-readout">
           {formatMinutes(offset)}
         </output>
         <input
@@ -162,9 +162,9 @@ export default function SunsetPlanner({ timing }) {
         >
           <rect x={x(-buffer)} y={TOP} width={Math.max(0, x(hi) - x(-buffer))} height={plotH} className="fill-plex-coral/8" />
           <line x1={x(-offset)} x2={x(-offset)} y1={TOP - 4} y2={TOP + plotH} strokeDasharray="2 3" className="stroke-plex-text-muted" />
-          <text x={startLabelX} y={TOP - 7} fontSize="10" textAnchor={startAnchor} className="fill-plex-text-muted font-mono">Start</text>
+          <text x={startLabelX} y={TOP - 7} fontSize="10" textAnchor={startAnchor} className="fill-plex-text-muted tabular-nums">Start</text>
           <line x1={x(-buffer)} x2={x(-buffer)} y1={TOP - 4} y2={TOP + plotH} className="stroke-plex-gold" />
-          <text x={neededLabelX} y={TOP - 7} fontSize="10" textAnchor={neededAnchor} className="fill-plex-gold font-mono">
+          <text x={neededLabelX} y={TOP - 7} fontSize="10" textAnchor={neededAnchor} className="fill-plex-gold tabular-nums">
             {buffer === 0 ? 'Needed by sunset' : 'Needed by'}
           </text>
           <line x1={x(0)} x2={x(0)} y1={TOP - 4} y2={TOP + plotH} className="stroke-plex-coral" />
@@ -192,7 +192,7 @@ export default function SunsetPlanner({ timing }) {
               y={HEIGHT - 4}
               fontSize="10"
               textAnchor={m === 0 ? 'end' : 'middle'}
-              className={`${m === 0 ? 'fill-plex-coral' : 'fill-plex-text-muted'} font-mono`}
+              className={`${m === 0 ? 'fill-plex-coral' : 'fill-plex-text-muted'} tabular-nums`}
             >
               {m === 0 ? 'Sunset' : `${m < 0 ? '−' : '+'}${formatMinutes(Math.abs(m))}`}
             </text>
@@ -215,7 +215,7 @@ export default function SunsetPlanner({ timing }) {
         )}
       </p>
       {outside && (
-        <p className="mt-2 font-mono text-meta text-verdict-marginal" data-testid="runs-planner-outside">
+        <p className="mt-2 tabular-nums text-meta text-verdict-marginal" data-testid="runs-planner-outside">
           The current trigger, {formatMinutes(served)} before sunset, is outside the slider{'’'}s range (20m to 5h); the slider starts at the nearest end.
         </p>
       )}

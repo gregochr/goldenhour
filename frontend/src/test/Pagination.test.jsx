@@ -117,7 +117,7 @@ describe('Pagination', () => {
 
     const label = screen.getByTestId('pagination-summary');
     expect(label).toHaveTextContent('11–20 of 266');
-    expect(label.className).toContain('font-mono');
+    expect(label.className).toContain('tabular-nums');
     expect(label.className).toContain('text-meta');
   });
 

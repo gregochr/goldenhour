@@ -13,7 +13,7 @@ import CloseButton from './shared/CloseButton.jsx';
  */
 export default function ScreenNote({ text, onDismiss }) {
   return (
-    <div role="status" data-testid="screen-note" className="wf-screen-note font-mono">
+    <div role="status" data-testid="screen-note" className="wf-screen-note tabular-nums">
       <span>{text}</span>
       <CloseButton size="s" label="Dismiss this note" onClick={onDismiss} testId="screen-note-dismiss" />
     </div>

@@ -46,7 +46,7 @@ export function SheetHead({
     <div className="wf-sheet-head">
       <span data-testid="location-sheet-title" className="wf-sheet-t">{sheet.name}</span>
       {meta.length > 0 && (
-        <span data-testid="location-sheet-meta" className="wf-sheet-w font-mono">
+        <span data-testid="location-sheet-meta" className="wf-sheet-w tabular-nums">
           {meta.join(' · ')}
         </span>
       )}
@@ -56,11 +56,11 @@ export function SheetHead({
           badge directly above "45 min from Keswick" and read as a broken filter. */}
       {outsidePicks ? (
         // Outside the reader's sub-regions wins over the scope badge: one badge, the grey family (S5a-3).
-        <span data-testid="location-sheet-outside" data-scope="picks" className="wf-loc-out font-mono">
+        <span data-testid="location-sheet-outside" data-scope="picks" className="wf-loc-out tabular-nums">
           Outside your sub-regions
         </span>
       ) : sheet.outsideScope && (
-        <span data-testid="location-sheet-outside" className="wf-loc-out font-mono">
+        <span data-testid="location-sheet-outside" className="wf-loc-out tabular-nums">
           {sheet.outsideLabel}
         </span>
       )}
@@ -181,7 +181,7 @@ export function SheetNotes({
           Absent, never blank, when no roster record was joined — the roster and the briefing
           arrive over two fetches, so a sheet can legitimately open before the record does. */}
       {sheet.meta.length > 0 && (
-        <div data-testid="location-sheet-meta-row" className="wf-loc-smeta font-mono">
+        <div data-testid="location-sheet-meta-row" className="wf-loc-smeta tabular-nums">
           {sheet.meta.map((m) => <span key={m.key}>{m.text}</span>)}
         </div>
       )}
@@ -208,7 +208,7 @@ export function SheetNotes({
       )}
 
       {sheet.lead && !hourlyBody && !outsidePicks && (
-        <p data-testid="location-sheet-lead" className="wf-loc-lead font-mono">{sheet.lead}</p>
+        <p data-testid="location-sheet-lead" className="wf-loc-lead tabular-nums">{sheet.lead}</p>
       )}
 
       {sheet.rows.length === 0 && !hourlyBody && (
@@ -218,13 +218,13 @@ export function SheetNotes({
         // ⚠️ `.wf-loc-note`, NOT `.wf-loc-lead`, and the split arrived with M4's restyle. The
         // lead class is now a gold-washed uppercase kicker; sharing it dressed "nothing has
         // loaded" as the design's headline — emphasis on the one line that is an admission.
-        <p data-testid="location-sheet-empty" className="wf-loc-note font-mono">
+        <p data-testid="location-sheet-empty" className="wf-loc-note tabular-nums">
           No forecast loaded yet.
         </p>
       )}
 
       {hidePending && (
-        <p data-testid="location-sheet-hide-pending" className="wf-loc-note font-mono">
+        <p data-testid="location-sheet-hide-pending" className="wf-loc-note tabular-nums">
           Loading this place…
         </p>
       )}
@@ -266,17 +266,17 @@ export function HourlySection({ sheet, location, todayStr }) {
   );
   return (
     <section data-testid="location-sheet-hourly" className="wf-loc-hourly">
-      <p data-testid="location-sheet-hide-note" className="wf-loc-note font-mono">
+      <p data-testid="location-sheet-hide-note" className="wf-loc-note tabular-nums">
         Wildlife hide: never scored for sky colour. Its hourly comfort forecast, by day, in UK time.
       </p>
       {hourlyDays.length === 0 && (
-        <p data-testid="location-sheet-hourly-none" className="wf-loc-note font-mono">
+        <p data-testid="location-sheet-hourly-none" className="wf-loc-note tabular-nums">
           No hourly forecast yet.
         </p>
       )}
       {hourlyDays.map((day) => (
         <div key={day.date} data-testid="location-sheet-hourly-day" data-date={day.date}>
-          <h3 className="wf-loc-hourly-day font-mono">{day.label}</h3>
+          <h3 className="wf-loc-hourly-day tabular-nums">{day.label}</h3>
           {day.rows.length > 0 ? (
             <HourlyComfortTable
               rows={day.rows}
@@ -285,7 +285,7 @@ export function HourlySection({ sheet, location, todayStr }) {
               testId="location-sheet-hourly-table"
             />
           ) : (
-            <p data-testid="location-sheet-hourly-day-none" className="wf-loc-note font-mono">
+            <p data-testid="location-sheet-hourly-day-none" className="wf-loc-note tabular-nums">
               No hourly forecast for this day yet.
             </p>
           )}
@@ -322,7 +322,7 @@ export function SheetFooter({
   name, planFrom, onPlanFrom, onClose, handoff, onShowOnMap,
 }) {
   return (
-    <div className="wf-sheet-foot font-mono">
+    <div className="wf-sheet-foot tabular-nums">
       {/* ⚠️ CLOSE-THEN-MOVE, and the two calls are in this order deliberately (D-4, M4.3). The
           sheet takes ITSELF down before it asks the page to re-frame, because the only surface
           this component can guarantee is its own; the shell's handler takes every other layer

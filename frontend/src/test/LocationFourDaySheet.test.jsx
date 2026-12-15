@@ -428,7 +428,7 @@ describe('LocationFourDaySheet', () => {
     });
     // A Tailwind class is how a dimming regression would most plausibly arrive, and jsdom applies
     // no Tailwind — so the class list is asserted too.
-    expect(badge.className).toBe('wf-loc-st font-mono');
+    expect(badge.className).toBe('wf-loc-st tabular-nums');
   });
 
   it('⚠️ takes each row\'s confidence from the LOCATION\'S region, not the window\'s', () => {

@@ -5,7 +5,7 @@ import {
   WHERE_VISIBLE_REGIONS, areaNames, includesParts, includesSegments, regionRows,
 } from '../utils/warningWhere.js';
 
-const META = 'font-mono text-meta leading-snug text-plex-text-secondary';
+const META = 'tabular-nums text-meta leading-snug text-plex-text-secondary';
 
 /**
  * "Where, in PhotoCast": which of PhotoCast's own regions a warning covers (served, shared), what the reader has inside
@@ -50,7 +50,7 @@ export default function WarningWhere({
   const extra = rows ? rows.length - shown.length : 0;
   return (
     <div data-testid="window-warning-where" className="flex flex-col gap-1">
-      <h4 className="font-mono text-kicker font-semibold uppercase tracking-wider text-plex-text-secondary">
+      <h4 className="text-kicker font-semibold text-plex-text-secondary">
         Where, in PhotoCast
       </h4>
       {rows && rows.length > 0 && (
@@ -76,14 +76,14 @@ export default function WarningWhere({
                   {/* A text separator between the flex items, so the accessible name reads "Name 2 places" (label in
                       name); it renders nothing. */}
                   {' '}
-                  {row.count && <span className="flex-none font-mono text-meta text-plex-text-secondary">{row.count}</span>}
+                  {row.count && <span className="flex-none tabular-nums text-meta text-plex-text-secondary">{row.count}</span>}
                   {door.view && <span aria-hidden="true" className="flex-none text-plex-text">›</span>}
                   <span className="sr-only">, places on the map</span>
                 </button>
               ) : (
                 <>
                   <span className="min-w-0 text-plex-text">{row.name}</span>
-                  {row.count && <span className="flex-none font-mono text-meta text-plex-text-secondary">{row.count}</span>}
+                  {row.count && <span className="flex-none tabular-nums text-meta text-plex-text-secondary">{row.count}</span>}
                 </>
               )}
             </li>
@@ -99,7 +99,7 @@ export default function WarningWhere({
         <button
           type="button"
           data-testid="window-warning-regions-more"
-          className="self-start font-mono text-meta text-plex-text-secondary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="self-start tabular-nums text-meta text-plex-text-secondary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold"
           onClick={() => {
             revealed.current = true;
             setShowAll(true);

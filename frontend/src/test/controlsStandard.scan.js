@@ -12,9 +12,9 @@ export const LABEL_PREFIXES = ['Close ', 'Dismiss '];
 /** The radius values the standard allows (C7). */
 const RADIUS_OK = /^(0|0px|4px|9px|12px|999px|50%|var\(--r-[a-z-]+\)|inherit|initial|unset)$/;
 const MIN_FONT_PX = 9;
-/** Sizes of 18px and over are display type (Newsreader headings, the brand lockup) and are not on the scale. */
+/** Sizes of 18px and over are display type (headings, the brand lockup) and are not on the scale. */
 const DISPLAY_FONT_PX = 18;
-/** The type scale in px (C7: --fs-kicker 10 ... --fs-title 16, plus the 9px of an uppercase mono badge). */
+/** The type scale in px (C7: --fs-kicker 10 ... --fs-title 16, plus the 9px of the named fixed-fit sites). */
 const FONT_SCALE_PX = [9, 10, 11, 12.5, 13, 14, 16];
 /** The radius scale in px for a literal inline `borderRadius` (C7: --r-badge 4, --r-ctl 9, --r-panel 12). */
 const RADIUS_SCALE_PX = [4, 9, 12];
@@ -68,6 +68,36 @@ function arbitraryPxRadii(text) {
  */
 function namedOffScaleRadii(text) {
   return [...text.matchAll(/(?<![\w-])rounded(?:-[trblsexy]{1,2})?-(?:xs|3xl|4xl)(?![\w-])/g)].length;
+}
+
+/** The utility classes the type rules forbid anywhere in `src` (Fell F1: Figtree only, no uppercase labels). */
+const FORBIDDEN_CLASSES = [
+  ['class-font-mono', 'font-mono'],
+  ['class-font-serif', 'font-serif'],
+  ['class-uppercase', 'uppercase'],
+];
+
+/** True when `token` is a Tailwind-looking class: it carries a variant, a value, a size or an arbitrary part. */
+function looksLikeUtility(token) {
+  return /[-:[\]/]/.test(token);
+}
+
+/**
+ * Counts the forbidden type classes in one string. A string is a class list only when it is one of the forbidden
+ * tokens on its own, or holds another utility-looking token beside it, so prose that merely says the word ("One
+ * uppercase letter" in a password rule) is never a hit.
+ */
+function forbiddenClasses(text, counts) {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  // `sm:uppercase` and `!font-mono` are the same class behind a variant or an important marker.
+  const bare = tokens.map((t) => t.split(':').pop().replace(/^!/, ''));
+  for (const [rule, name] of FORBIDDEN_CLASSES) {
+    const hits = bare.filter((t) => t === name).length;
+    if (hits === 0) continue;
+    const isClassList = tokens.length === hits
+      || tokens.some((t, i) => bare[i] !== name && looksLikeUtility(t));
+    if (isClassList) bump(counts, rule, hits);
+  }
 }
 
 /** Reads a literal value node as {px} / {text}; null when the value is not a plain literal (it is dynamic). */
@@ -157,6 +187,7 @@ function walk(node, ancestors, counts) {
     bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(node.value));
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(node.value));
     bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(node.value));
+    forbiddenClasses(node.value, counts);
   } else if (node.type === 'TemplateElement') {
     const cooked = node.value.cooked ?? '';
     checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
@@ -164,6 +195,7 @@ function walk(node, ancestors, counts) {
     bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(cooked));
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(cooked));
     bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(cooked));
+    forbiddenClasses(cooked, counts);
   } else if (node.type === 'Property' && !node.computed) {
     const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
     if (key === 'fontSize' || key === 'borderRadius') {
@@ -259,7 +291,8 @@ function isOffScalePx(px) {
 
 /**
  * Counts CSS violations in one stylesheet: `font-size` (or `font:` shorthand) under 9px or off the type scale,
- * `border-radius` values off the token set, and `@media (pointer: coarse)` blocks.
+ * `border-radius` values off the token set, `@media (pointer: coarse)` blocks, and the Fell type rules
+ * (`text-transform: uppercase`, and any read or definition of the deleted `--font-mono` / `--font-serif`).
  *
  * @param {string} css
  * @returns {Object<string, number>}
@@ -273,7 +306,7 @@ export function scanCss(css) {
     const bare = fontPxOutsideVar(m[1]);
     if (bare !== null && isOffScalePx(bare)) bump(counts, 'css-font-off-scale');
     bump(counts, 'css-font-off-scale', fontVarFallbackPx(m[1]).filter(isOffScalePx).length);
-    // 9px is on the scale for uppercase mono badges only; every site is listed and reasoned in the allowlist.
+    // 9px is on the scale only for the named fixed-fit sites; every site is listed and reasoned in the allowlist.
     if (/(?<![\d.])9px/.test(m[1])) bump(counts, 'css-font-9');
   }
   for (const m of text.matchAll(/(?<![-\w])font\s*:\s*([^;}]+)/g)) {
@@ -289,6 +322,8 @@ export function scanCss(css) {
     if (parts.some((p) => !RADIUS_OK.test(p))) bump(counts, 'css-radius-off-token');
   }
   for (const m of text.matchAll(/@apply\s+([^;}]+)/g)) bump(counts, 'css-radius-named-off-scale', namedOffScaleRadii(m[1]));
+  bump(counts, 'css-text-transform-uppercase', (text.match(/(?<![-\w])text-transform\s*:\s*uppercase/g) || []).length);
+  bump(counts, 'css-font-mono-var', (text.match(/--font-(?:mono|serif)(?![\w-])/g) || []).length);
   bump(counts, 'css-pointer-coarse', (text.replace(/not\s*\(\s*(?:any-)?pointer\s*:\s*coarse\s*\)/g, '').match(/@media[^{]*pointer\s*:\s*coarse/g) || []).length);
   return counts;
 }

@@ -32,7 +32,7 @@ export default function OperationsScreen({ onClose, children }) {
         <button
           type="button"
           data-testid="operations-back"
-          className="wf-ops-back font-mono"
+          className="wf-ops-back tabular-nums"
           onClick={() => onClose?.()}
         >
           <span aria-hidden="true">‹ </span>
@@ -43,7 +43,7 @@ export default function OperationsScreen({ onClose, children }) {
           ref={headingRef}
           tabIndex={-1}
           data-testid="operations-title"
-          className="wf-ops-title font-serif"
+          className="wf-ops-title "
         >
           Operations
         </h2>

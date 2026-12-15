@@ -31,7 +31,7 @@ function RatingSlot({ row, outsidePicks }) {
     return (
       <span
         data-testid="location-sheet-rating"
-        className="wf-loc-st font-mono"
+        className="wf-loc-st tabular-nums"
         style={badge}
       >
         {/* NVDA at its default symbol level does not speak U+2605, so the row's
@@ -53,7 +53,7 @@ function RatingSlot({ row, outsidePicks }) {
   // pipeline at all, because that would be a claim about the forecast built
   // out of our own fetch (`scoresLoaded`'s own rule).
   return (
-    <span data-testid="location-sheet-state" className="wf-loc-none font-mono">
+    <span data-testid="location-sheet-state" className="wf-loc-none tabular-nums">
       {stateTextOf(row)}
     </span>
   );
@@ -94,7 +94,7 @@ function RowTitle({ row, bestKey, outsidePicks }) {
         </>
       )}
       <span className="wf-loc-w">{row.eventWord}</span>
-      {row.time && <span className="wf-loc-t font-mono">{row.time}</span>}
+      {row.time && <span className="wf-loc-t tabular-nums">{row.time}</span>}
       {/* Scoped in words, because "best" unqualified reads as the forecast's own
           Best pick — a different, server-owned claim about the whole roster
           (`pickKind` on the matrix card). This one is a max over one location's own
@@ -102,7 +102,7 @@ function RowTitle({ row, bestKey, outsidePicks }) {
           is hidden: this arm wraps every decorative `◎`, and VoiceOver says
           "bullseye" in the middle of the row's name otherwise. */}
       {row.key === bestKey && !outsidePicks && (
-        <span data-testid="location-sheet-best" className="wf-loc-tag font-mono">
+        <span data-testid="location-sheet-best" className="wf-loc-tag tabular-nums">
           <span aria-hidden="true">◎ </span>
           best here
         </span>
@@ -130,7 +130,7 @@ RowTitle.propTypes = {
  */
 function RowLeave({ leave, drive }) {
   return (
-    <span data-testid="location-sheet-leave" className="wf-loc-lv font-mono">
+    <span data-testid="location-sheet-leave" className="wf-loc-lv tabular-nums">
       <span aria-hidden="true">↰</span>
       {' leave '}
       {/* ⚠️ The day marker, and the whole reason this sheet reads `leaveByParts`
@@ -183,7 +183,7 @@ function RowToggle({
       aria-controls={bodyId}
       onClick={() => onToggle(row.key)}
     >
-      <span className="wf-loc-day font-mono" aria-hidden="true">
+      <span className="wf-loc-day tabular-nums" aria-hidden="true">
         <span className="wf-loc-dow">{row.dow}</span>
         <span className="wf-loc-dn">{row.dayNum}</span>
       </span>
@@ -277,7 +277,7 @@ function RowWhy({ row, scoresLocked, outsidePicks }) {
   }
   if (!showsNoWhy(row, scoresLocked, outsidePicks)) return null;
   return (
-    <p data-testid="location-sheet-nowhy" className="wf-loc-why muted font-mono">
+    <p data-testid="location-sheet-nowhy" className="wf-loc-why muted tabular-nums">
       {/* ⚠️ No "you". A travel day is the OPERATOR'S, not the reader's — the arm is
           scrupulously impersonal about it everywhere else (the away cell says
           "away — n windows not forecast", `windowFirstStrip` exports
@@ -316,7 +316,7 @@ function RowLight({ light }) {
   // so the polyfill's per-element whitespace trimming — which this arm's jsdom tests
   // keep hitting, and which browsers do not do — has nothing to act on here).
   return (
-    <p data-testid="location-sheet-light" className="wf-loc-light font-mono">
+    <p data-testid="location-sheet-light" className="wf-loc-light tabular-nums">
       {light.map((w, i) => (
         <React.Fragment key={w.label}>
           {i > 0 && ' · '}

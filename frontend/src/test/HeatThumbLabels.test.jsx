@@ -36,7 +36,7 @@ describe('HeatThumbLabels', () => {
     renderLabels();
     const home = screen.getByTestId('wf-heat-home');
     expect(home).toHaveStyle({ left: '-9999px', top: '0px', visibility: 'hidden' });
-    expect(home).toHaveTextContent('HOME');
+    expect(home).toHaveTextContent('Home');
     expect(screen.getAllByTestId('wf-heat-area')).toHaveLength(2);
     screen.getAllByTestId('wf-heat-area').forEach((area) => {
       expect(area).toHaveStyle({ left: '-9999px', visibility: 'hidden' });
@@ -46,8 +46,8 @@ describe('HeatThumbLabels', () => {
   it('draws the full form of a region name on a frame that is not tiny', () => {
     renderLabels();
     const [lakes, dales] = screen.getAllByTestId('wf-heat-area');
-    expect(lakes).toHaveTextContent(/^LAKE DISTRICT$/);
-    expect(dales).toHaveTextContent(/^YORKSHIRE DALES$/);
+    expect(lakes).toHaveTextContent(/^Lake District$/);
+    expect(dales).toHaveTextContent(/^Yorkshire Dales$/);
   });
 
   it('names each region and marks only the hot one', () => {
@@ -62,8 +62,8 @@ describe('HeatThumbLabels', () => {
   it('draws the tiny form of a region name on a tiny frame', () => {
     renderLabels({ geoFrame: { ...FRAME, tiny: true } });
     const [lakes, dales] = screen.getAllByTestId('wf-heat-area');
-    expect(lakes).toHaveTextContent(/^LAKES$/);
-    expect(dales).toHaveTextContent(/^DALES$/);
+    expect(lakes).toHaveTextContent(/^Lakes$/);
+    expect(dales).toHaveTextContent(/^Dales$/);
   });
 
   it('places measured labels at their boxes', () => {

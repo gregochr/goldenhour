@@ -47,7 +47,7 @@ const NO_REGIONS = warning({
 
 const SPOKEN_REGIONS = 'Yellow warning of rain covers 9 of its 40 places in Northumberland.'
   + ' Yellow warning of rain covers 4 of its 12 places in Tyne & Wear.';
-const FONT = 'font-mono text-meta text-plex-text-secondary';
+const FONT = 'tabular-nums text-meta text-plex-text-secondary';
 
 async function mount(served, props = {}) {
   getWarnings.mockResolvedValue(served);

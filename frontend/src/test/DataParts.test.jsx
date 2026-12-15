@@ -19,9 +19,9 @@ describe('PanelShell', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the title as a serif heading and the close, hidden on a phone where the back bar closes', () => {
+  it('draws the title as a heading and the close, hidden on a phone where the back bar closes', () => {
     render(<PanelShell title="Ada" onClose={vi.fn()} testIdPrefix="p">body</PanelShell>);
-    expect(screen.getByRole('heading', { name: 'Ada' }).className).toContain('font-serif');
+    expect(screen.getByRole('heading', { name: 'Ada' }).className).toContain('font-extrabold');
     const close = screen.getByRole('button', { name: 'Close Ada' });
     expect(close).toHaveClass('wf-close');
     expect(close.parentElement.className).toContain('max-[639px]:hidden');
@@ -96,8 +96,8 @@ describe('KvList', () => {
     />);
     expect(screen.getByText('Joined').tagName).toBe('DT');
     expect(screen.getByTestId('joined')).toHaveTextContent('2 Oct 2026');
-    expect(screen.getByTestId('joined').className).toContain('font-mono');
-    expect(screen.getByText('On').className).not.toContain('font-mono');
+    expect(screen.getByTestId('joined').className).toContain('tabular-nums');
+    expect(screen.getByText('On').className).not.toContain('tabular-nums');
   });
 
   it('shows an em dash for a null or empty value, never a blank', () => {

@@ -60,7 +60,7 @@ function SubRegionsCell({ user }) {
   return (
     <>
       <span className="block truncate text-xs text-plex-text-secondary">
-        <span className="font-mono font-bold text-plex-text">{cell.count}</span>
+        <span className="tabular-nums font-bold text-plex-text">{cell.count}</span>
         {' '}
         {cell.detail}
       </span>
@@ -155,7 +155,7 @@ const COLUMNS = [
     sortKey: 'lastActive',
     secondary: true,
     cell: (user) => (
-      <span className="whitespace-nowrap font-mono text-row text-plex-text-secondary">{formatLastActive(user.lastActiveAt)}</span>
+      <span className="whitespace-nowrap tabular-nums text-row text-plex-text-secondary">{formatLastActive(user.lastActiveAt)}</span>
     ),
   },
   {
@@ -165,7 +165,7 @@ const COLUMNS = [
     sortKey: 'joined',
     secondary: true,
     cell: (user) => (
-      <span className="font-mono text-row text-plex-text-secondary">{formatJoined(user.createdAt)}</span>
+      <span className="tabular-nums text-row text-plex-text-secondary">{formatJoined(user.createdAt)}</span>
     ),
   },
 ];
@@ -213,7 +213,7 @@ export default function UserListPane({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
           Users
-          <span className="font-mono text-meta font-normal text-plex-text-muted" data-testid="user-total">
+          <span className="tabular-nums text-meta font-normal text-plex-text-muted" data-testid="user-total">
             {users.length}
           </span>
         </h2>

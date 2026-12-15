@@ -238,11 +238,11 @@ export default function MapScreen({
                 ref={titleRef}
                 tabIndex={-1}
                 data-testid="map-screen-title"
-                className="wf-map-screen-title font-serif"
+                className="wf-map-screen-title "
               >
                 {title}
               </h2>
-              <p className="wf-map-screen-facts font-mono" data-testid="map-screen-facts">
+              <p className="wf-map-screen-facts tabular-nums" data-testid="map-screen-facts">
                 {facts.map((fact, index) => (
                   <span key={fact.key} data-testid={fact.testId} className={fact.className}>
                     {fact.content}

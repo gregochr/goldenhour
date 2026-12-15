@@ -178,7 +178,7 @@ export default function SkyEvalView() {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="sky-eval-view">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="font-serif text-[26px] font-semibold leading-none tracking-[-0.01em]">Sky Eval</h2>
+        <h2 className="text-[26px] font-extrabold leading-none tracking-[-0.01em]">Sky Eval</h2>
         <span className="ml-auto flex items-center gap-2">
           <button
             type="button"
@@ -251,8 +251,8 @@ export default function SkyEvalView() {
                 data-testid={`sky-eval-tab-${key}`}
               >
                 {TAB_LABELS[key]}
-                {key === 'fixtures' && <small className="font-mono text-meta font-normal text-plex-text-faint">{overview.fixtures.length}</small>}
-                {key === 'runs' && <small className="font-mono text-meta font-normal text-plex-text-faint">{overview.sessions.length} sessions</small>}
+                {key === 'fixtures' && <small className="tabular-nums text-meta font-normal text-plex-text-faint">{overview.fixtures.length}</small>}
+                {key === 'runs' && <small className="tabular-nums text-meta font-normal text-plex-text-faint">{overview.sessions.length} sessions</small>}
               </button>
             ))}
           </div>

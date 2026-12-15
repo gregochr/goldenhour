@@ -115,8 +115,8 @@ function eventTitle(targetType) {
  *
  * <p>⚠️ <b>The width was measured, not assumed.</b> {@code .wf-hc-vd} is {@code nowrap} +
  * {@code text-overflow: ellipsis} in a {@code 1fr} grid column, so a longer word here can only
- * ellipsise, never wrap. Measured in Chromium against the running app: "Not scored" is 66px at
- * 11px IBM Plex Mono, and the slot resolves to 252px or wider at every layout the strip
+ * ellipsise, never wrap. Measured in Chromium against the running app: "Not scored" is 55.9px at
+ * 11px/600 Figtree (re-measured for Fell F1), and the slot resolves to 252px or wider at every layout the strip
  * produces — 375px phone (day-major, 315px cards), 820px (182px), 1100px (four columns, 252px).
  * Nothing clips. A future card face that narrows that column has to re-check this word.
  */
@@ -130,8 +130,8 @@ export const VERDICT_LABEL = {
   // AWAITING ("nothing was said") and NOT Poor ("the weather said no"): ratings exist or the
   // weather passed, and neither is enough to recommend. 'Too few rated' is the WINDOW/REGION word
   // (card, pill, drilldown rows, rail, grid cell); a SLOT says 'Not rated' (SLOT_VERDICT_LABEL).
-  // 13 characters — wider than any other word here (85.8px at the card's 11px/600; the pill's
-  // 10px/700 uppercase tracked word is 83–91px), so every NARROW surface prints
+  // 13 characters — wider than any other word here (69.2px at the card's 11px/600 Figtree; the pill's
+  // 10px/700 sentence-case word is 63.6px), so every NARROW surface prints
   // {@link VERDICT_LABEL_SHORT} and keeps this full word in its accessible name.
   UNRATED: 'Too few rated',
   AWAITING: 'Not scored',

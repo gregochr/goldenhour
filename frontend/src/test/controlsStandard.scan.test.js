@@ -228,6 +228,47 @@ describe('scanJs: units, ternaries and the length: hint (U5 review)', () => {
   });
 });
 
+describe('scanJs: the Fell type rules (F1)', () => {
+  it('counts font-mono, font-serif and uppercase in class strings, templates and behind variants', () => {
+    const counts = scanJs(`
+      const a = 'font-mono text-meta';
+      const b = \`font-serif \${x} text-xl\`;
+      const c = 'sm:uppercase tracking-wide max-[639px]:font-mono';
+      const d = ['uppercase', cond && 'text-kicker uppercase'];
+    `);
+    expect(counts['class-font-mono']).toBe(2);
+    expect(counts['class-font-serif']).toBe(1);
+    expect(counts['class-uppercase']).toBe(3);
+  });
+
+  it('never takes prose that says the word, a comment or a longer class name for a hit', () => {
+    const counts = scanJs(`
+      // font-mono uppercase
+      const rule = { label: 'One uppercase letter' };
+      const other = 'not-uppercase text-meta font-monospace';
+      const jsx = <p>Use an uppercase letter</p>;
+    `);
+    expect(counts['class-font-mono']).toBeUndefined();
+    expect(counts['class-font-serif']).toBeUndefined();
+    expect(counts['class-uppercase']).toBeUndefined();
+  });
+});
+
+describe('scanCss: the Fell type rules (F1)', () => {
+  it('counts text-transform: uppercase and reads of the deleted font tokens, outside comments', () => {
+    const counts = scanCss(`
+      /* text-transform: uppercase; var(--font-mono) */
+      .a { text-transform: uppercase; }
+      .b { text-transform:uppercase }
+      .c { font-family: var(--font-mono); }
+      .d { font-family: var(--font-serif); }
+      .e { text-transform: none; font-family: var(--font-sans); }
+    `);
+    expect(counts['css-text-transform-uppercase']).toBe(2);
+    expect(counts['css-font-mono-var']).toBe(2);
+  });
+});
+
 describe('compareToAllowlist', () => {
   const entry = (over = {}) => ({ file: 'a.jsx', rule: 'close-glyph', count: 2, reason: 'U2: close', ...over });
 

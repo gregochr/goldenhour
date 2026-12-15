@@ -144,7 +144,7 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(name).toContain('font-size: var(--fs-row);');
     expect(name).toContain('font-weight: 600;');
     const val = ruleBody('.wf-lane-val');
-    expect(val).toContain('font-family: var(--font-mono);');
+    expect(val).toContain('font-variant-numeric: tabular-nums;');
     expect(val).toContain('font-size: var(--fs-meta);');
     expect(val).toContain('font-weight: 400;');
     expect(val).toContain('color: var(--color-plex-text-secondary);');
@@ -154,7 +154,7 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(ruleBody('.wf-lane-sw')).toContain('height: 8px;');
     expect(ruleBody('.wf-lane-sw')).toContain('border-radius: 2px;');
     expect(ruleBody('.wf-lane-sw')).toContain('background: var(--c);');
-    expect(ruleBody('.wf-lane-peak')).toContain('text-transform: uppercase;');
+    expect(ruleBody('.wf-lane-peak')).not.toContain('text-transform');
   });
 
   it('gives a focused lane the cards\' scroll margin so the sticky date row never covers it', () => {
@@ -236,9 +236,9 @@ describe('the slim empty slots', () => {
 });
 
 describe('the best-location name', () => {
-  it('is mono 10.5px, 400, secondary ink', () => {
+  it('is 10.5px, 400, secondary ink, tabular', () => {
     const body = ruleBody('.wf-hc-best');
-    expect(body).toContain('font-family: var(--font-mono);');
+    expect(body).toContain('font-variant-numeric: tabular-nums;');
     expect(body).toContain('font-size: var(--fs-meta);');
     expect(body).toContain('font-weight: 400;');
     expect(body).toContain('color: var(--color-plex-text-secondary);');

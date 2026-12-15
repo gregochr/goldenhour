@@ -119,13 +119,13 @@ describe('InfoTip', () => {
   });
 
   describe('accent card variant', () => {
-    it('renders an accent-coloured mono heading and a serif italic body', () => {
+    it('renders an accent-coloured sentence-case heading and an italic body', () => {
       render(<InfoTip text="Dust scatters blue light." heading="The science" accentColor="#f97316" />);
       fireEvent.click(screen.getByTestId('infotip-trigger'));
 
       expect(screen.getByText('The science')).toHaveStyle({ color: 'rgb(249, 115, 22)' });
-      expect(screen.getByText('The science')).toHaveClass('font-mono', 'uppercase', 'text-kicker');
-      expect(screen.getByText('Dust scatters blue light.')).toHaveClass('font-serif', 'italic', 'text-row');
+      expect(screen.getByText('The science')).toHaveClass('text-kicker', 'font-semibold');
+      expect(screen.getByText('Dust scatters blue light.')).toHaveClass('italic', 'text-row');
     });
 
     it('draws the accent left border on the card', () => {

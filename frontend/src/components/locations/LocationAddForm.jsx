@@ -14,7 +14,7 @@ import { LIGHT_TOKENS, bortleBlurb } from '../../utils/locationAdmin.js';
 const LIGHT_OPTIONS = LIGHT_TOKENS.map((t) => ({ value: t.value, label: t.word }));
 const TIDE_OPTIONS = TIDE_TYPES.map((t) => ({ value: t.value, label: t.fullLabel }));
 const BLOCK = 'flex flex-col gap-4 border-b border-plex-border px-[18px] py-4 max-[639px]:px-4';
-const MONO_INPUT = `${inputClass} font-mono`;
+const MONO_INPUT = `${inputClass} tabular-nums`;
 
 /** A found value, or an em dash. */
 function found(value, unit = '') {
@@ -33,7 +33,7 @@ function Detected({ enriching, data }) {
   if (!data) return null;
   return (
     <div data-testid="enrichment-panel">
-      <p className="mb-2 font-mono text-kicker uppercase tracking-[0.18em] text-plex-text-muted">Auto-detected</p>
+      <p className="mb-2 text-kicker text-plex-text-muted font-semibold">Auto-detected</p>
       <KvList
         items={[
           { label: 'Elevation', value: found(data.elevationMetres, ' m'), mono: true, testId: 'enrichment-elevation' },
@@ -147,7 +147,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
 
               {form.geocodeResult && (
                 <div className="rounded-md border border-plex-border bg-plex-surface-light px-3 py-2" data-testid="location-geocode-result">
-                  <p className="font-mono text-row text-plex-text">
+                  <p className="tabular-nums text-row text-plex-text">
                     {form.geocodeResult.lat.toFixed(4)}, {form.geocodeResult.lon.toFixed(4)}
                   </p>
                   <p className="mt-0.5 text-xs text-plex-text-secondary">{form.geocodeResult.displayName}</p>

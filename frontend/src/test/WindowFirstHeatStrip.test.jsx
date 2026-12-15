@@ -590,7 +590,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       ],
     });
     expect(screen.getAllByTestId('wf-heat-sun').map((s) => s.textContent))
-      .toEqual(['SUNRISE', 'SUNSET']);
+      .toEqual(['Sunrise', 'Sunset']);
   });
 
   it('tints the sunrise/sunset chip by which one it is (matrix-axis plan D13)', async () => {
@@ -2675,8 +2675,8 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
   });
 
   it.each([
-    [214, 'LAKES'],
-    [215, 'LAKE DISTRICT'],
+    [214, 'Lakes'],
+    [215, 'Lake District'],
   ])('picks the tiny table under 215px and the full table AT 215px (drawn width %ipx)', async (width, expected) => {
     await withMeasuredThumbs(width, () => withLabelBox(50, 12, async () => {
       drawGeo.mockImplementation(() => IDENTITY_PROJ);
@@ -2688,13 +2688,13 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     expect(label).toHaveAttribute('data-region', 'Lake District');
   });
 
-  it('falls back to the uppercased name for an unmapped region on the FULL table', async () => {
+  it('falls back to the served name for an unmapped region on the FULL table', async () => {
     await withMeasuredThumbs(300, () => withLabelBox(80, 12, async () => {
       drawGeo.mockImplementation(() => IDENTITY_PROJ);
       await renderStrip({ spots: [geoSpot('South Downs', 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area')).toHaveTextContent('SOUTH DOWNS');
+    expect(screen.getByTestId('wf-heat-area')).toHaveTextContent('South Downs');
   });
 
   it('derives a short abbreviation for an unmapped region on the TINY table — never the full-name fallback', async () => {
@@ -2706,7 +2706,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
       await renderStrip({ spots: [geoSpot('South Downs', 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area')).toHaveTextContent('DOWNS');
+    expect(screen.getByTestId('wf-heat-area')).toHaveTextContent('Downs');
   });
 
   /**
@@ -2722,10 +2722,10 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
    * table on any implementation and proves only that object lookup works.
    */
   const SERVED_REGIONS = [
-    ['The Lake District', 'LAKES'],
-    ['The Yorkshire Dales', 'DALES'],
-    ['North York Moors & Coast', 'N Y MOORS'],
-    ['Northumberland & Tyneside', 'NORTHUMB.'],
+    ['The Lake District', 'Lakes'],
+    ['The Yorkshire Dales', 'Dales'],
+    ['North York Moors & Coast', 'N Y Moors'],
+    ['Northumberland & Tyneside', 'Northumb.'],
   ];
 
   it.each(SERVED_REGIONS)('⚠️ reaches the curated TINY name for %s as served', async (served, tiny) => {
@@ -2753,7 +2753,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
       await renderStrip({ spots: [geoSpot(served, 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(served.toUpperCase());
+    expect(screen.getByTestId('wf-heat-area').textContent).toBe(served);
   });
 
   it('⚠️ loops the directional drop instead of stepping once — North West Highlands keeps HIGHLANDS', async () => {
@@ -2764,7 +2764,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
       await renderStrip({ spots: [geoSpot('North West Highlands', 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('HIGHLANDS');
+    expect(screen.getByTestId('wf-heat-area').textContent).toBe('Highlands');
   });
 
   it('drops a leading article from an UNMAPPED tiny name too, rather than rendering the article', async () => {
@@ -2775,10 +2775,10 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
       await renderStrip({ spots: [geoSpot('The Cheviots', 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('CHEVIOTS');
+    expect(screen.getByTestId('wf-heat-area').textContent).toBe('Cheviots');
   });
 
-  it('leaves the FULL fallback uppercasing the served name unchanged, article and all', async () => {
+  it('leaves the FULL fallback as the served name unchanged, article and all', async () => {
     // The asymmetry is deliberate (§2.4): at full width a long name is legible, so nothing is
     // dropped, and only the tiny set abbreviates. Pinned so a later tidy-up cannot quietly align
     // the two and start editing names on the surface that has room for them.
@@ -2787,7 +2787,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
       await renderStrip({ spots: [geoSpot('The Cheviots', 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('THE CHEVIOTS');
+    expect(screen.getByTestId('wf-heat-area').textContent).toBe('The Cheviots');
   });
 
   it('never derives an EMPTY tiny label — ` & Coast` degrades to `&`, not to nothing', async () => {
@@ -2821,7 +2821,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
       await renderStrip({ spots: [geoSpot(name, 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(name.toUpperCase());
+    expect(screen.getByTestId('wf-heat-area').textContent).toBe(name);
   });
 
   it('takes the fallback for a region whose name collides with Object.prototype', async () => {
@@ -2834,7 +2834,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
       await renderStrip({ spots: [geoSpot('constructor', 100, 100)] });
     }));
 
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('CONSTRUCTOR');
+    expect(screen.getByTestId('wf-heat-area').textContent).toBe('constructor');
   });
 
   it('⚠️ warns for an unmapped region and is SILENT for every name production serves', async () => {
@@ -2868,9 +2868,9 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
    * unnoticed one.
    */
   it.each([
-    ['The Scottish Borders', 'SCOTTISH', 'the seeded region the reduction does not reach: `Scottish Borders` is not the `Borders` key'],
+    ['The Scottish Borders', 'Scottish', 'the seeded region the reduction does not reach: `Scottish Borders` is not the `Borders` key'],
     ['N. York Moors & Coast', 'N.', 'no minimum-length floor: an abbreviated head survives as two characters'],
-    ['the lake district', 'LAKE', 'the table match is byte-exact, so a lower-cased name misses the LAKES curation'],
+    ['the lake district', 'lake', 'the table match is byte-exact, so a lower-cased name misses the LAKES curation'],
   ])('records an accepted degrade — %s stays %s', async (served, expected) => {
     await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
       drawGeo.mockImplementation(() => IDENTITY_PROJ);

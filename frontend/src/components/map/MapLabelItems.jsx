@@ -31,7 +31,7 @@ export function HomeLabel({ nodeRef, style }) {
       style={style}
     >
       <i className="wf-hm-mk" />
-      <span className="wf-hm-lb">HOME</span>
+      <span className="wf-hm-lb">Home</span>
     </span>
   );
 }

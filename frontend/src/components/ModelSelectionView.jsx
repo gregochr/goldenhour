@@ -196,10 +196,10 @@ function CostTable({ activeTab, costProfiles, gbpPerUsd, models, activeModel }) 
                       {modelInfoFor(model).name}
                       {isActive && <span className="text-xs ml-1.5 opacity-60">(active)</span>}
                     </td>
-                    <td className="py-1.5 pr-4 text-right font-mono text-xs">
+                    <td className="py-1.5 pr-4 text-right tabular-nums text-xs">
                       {cost ? formatMoney(cost.usdPerCall, gbpPerUsd) : '—'}
                     </td>
-                    <td className="py-1.5 pr-4 text-right font-mono text-xs">
+                    <td className="py-1.5 pr-4 text-right tabular-nums text-xs">
                       {cost ? formatMoney(cost.usdPerDay, gbpPerUsd) : '—'}
                     </td>
                     <td className="py-1.5 text-right text-xs">{cost ? cost.source : '—'}</td>
@@ -517,13 +517,13 @@ export default function ModelSelectionView() {
           </p>
           <div>
             <p className="font-medium text-plex-text mb-1">Near-term vs far-term</p>
-            <div className="space-y-2 font-mono text-xs mb-2">
+            <div className="space-y-2 tabular-nums text-xs mb-2">
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">NEAR-TERM</span>
+                <span className="text-plex-gold w-24 flex-shrink-0">Near-term</span>
                 <span>T+0 and T+1, at every stability; skipped only by triage or a fresh evaluation.</span>
               </div>
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">FAR-TERM</span>
+                <span className="text-plex-gold w-24 flex-shrink-0">Far-term</span>
                 <span>
                   Nightly cycle only: T+2 when settled or transitional, T+3 when settled, plus up to 6 GO
                   headline contenders at T+2/T+3 that the stability gate would skip.
@@ -538,17 +538,17 @@ export default function ModelSelectionView() {
               codes and wind-gust variance for each grid cell. Based on this it assigns one of three stability
               levels:
             </p>
-            <div className="space-y-2 font-mono text-xs">
+            <div className="space-y-2 tabular-nums text-xs">
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">SETTLED</span>
+                <span className="text-plex-gold w-24 flex-shrink-0">Settled</span>
                 <span>Clear high pressure pattern, low precipitation risk. T+0 to T+3.</span>
               </div>
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">TRANSITIONAL</span>
+                <span className="text-plex-gold w-24 flex-shrink-0">Transitional</span>
                 <span>Mixed signals — possible frontal approach or model uncertainty. T+0 to T+2.</span>
               </div>
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">UNSETTLED</span>
+                <span className="text-plex-gold w-24 flex-shrink-0">Unsettled</span>
                 <span>Active weather, falling pressure, or high precipitation variance. T+0 and T+1.</span>
               </div>
             </div>

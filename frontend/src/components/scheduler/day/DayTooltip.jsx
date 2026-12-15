@@ -120,7 +120,7 @@ export default function DayTooltip({ tip, width, height, compact = false }) {
     >
       <div className="font-medium" data-testid="scheduler-tip-name">{content.name}</div>
       {(content.status || meta) && (
-        <div className="font-mono text-meta text-plex-text-secondary" data-testid="scheduler-tip-status">
+        <div className="tabular-nums text-meta text-plex-text-secondary" data-testid="scheduler-tip-status">
           {content.status && <span className={TONE_TEXT[content.status.tone] ?? TONE_TEXT.off}>{content.status.label}</span>}
           {content.status && meta ? ' · ' : ''}
           {meta}

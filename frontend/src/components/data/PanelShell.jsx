@@ -3,7 +3,7 @@ import { PANEL_TITLE_ATTR } from './DataSplitLayout.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 
 /** The panel title's default look: the serif face at 22px. */
-const TITLE_CLASS = 'break-words font-serif text-[22px] font-semibold leading-tight text-plex-text';
+const TITLE_CLASS = 'break-words text-[22px] font-extrabold leading-tight text-plex-text';
 
 /**
  * The Data tabs' panel frame (handoff, shared rules): the title in the serif face, a one-line meta, the ×, then the

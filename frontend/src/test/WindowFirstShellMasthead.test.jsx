@@ -151,14 +151,14 @@ describe('WindowFirstShell — the lit band', () => {
     stops: [{ key: 'SUNRISE', position: 25.28 }, { key: 'SUNSET', position: 74.86 }],
   };
 
-  it('asks for the masthead lockup, which carries the wordmark and the kicker', () => {
+  it('asks for the masthead lockup, which carries the wordmark', () => {
     // Not `compact`. That variant drops the kicker and takes the wordmark to 20px, which is the
     // flatness this work exists to fix — and it is still in use elsewhere, so a revert here would
     // be invisible to every other test.
     renderShell();
 
     expect(screen.getByTestId('brand-lockup')).toHaveAttribute('data-variant', 'masthead');
-    expect(screen.getByText('Field guide to light')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /PhotoCast/ })).toBeInTheDocument();
   });
 
   it('puts the light rule inside the band, under the lockup', () => {
@@ -480,7 +480,7 @@ describe('WindowFirstShell — the compact phone masthead', () => {
     it('keeps the masthead lockup with its kicker, the ☰ menu with Settings and Sign out, and the tick line with times', () => {
       renderShell({ light: LIGHT, healthPill: PILL, healthDot: DOT, healthStatusLine: LINE });
       expect(screen.getByTestId('brand-lockup')).toHaveAttribute('data-variant', 'masthead');
-      expect(screen.getByText('Field guide to light')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /PhotoCast/ })).toBeInTheDocument();
       expect(screen.getByTestId('masthead-menu-button')).toBeInTheDocument();
       openMenu();
       expect(screen.getByTestId('window-first-settings')).toBeInTheDocument();

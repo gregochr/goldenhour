@@ -56,7 +56,7 @@ export default function AreaSheet({
       <div className="wf-sheet-card">
         <div className="wf-sheet-head">
           <span data-testid="area-sheet-title" className="wf-sheet-t">{sheet.name}</span>
-          <span data-testid="area-sheet-meta" className="wf-sheet-w font-mono">{meta.join(' · ')}</span>
+          <span data-testid="area-sheet-meta" className="wf-sheet-w tabular-nums">{meta.join(' · ')}</span>
           <FavouriteToggle kind="area" id={area.id ?? null} name={area.name} upsell={favouriteUpsell} testId="area-sheet-favourite" />
           <CloseButton label={`Close ${sheet.name}`} testId="area-sheet-close" onClick={onClose} />
         </div>
@@ -90,7 +90,7 @@ export default function AreaSheet({
                           .filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right font-mono text-xs text-plex-text">
+                    <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-plex-text">
                       {/* The words a row reads as: its own best window, or the honest reason there is none. */}
                       {row.gated && 'Outside your picks'}
                       {!row.gated && row.top && `${row.top.rating}★ · ${row.top.label}`}
@@ -103,7 +103,7 @@ export default function AreaSheet({
           )}
         </div>
 
-        <div className="wf-sheet-foot font-mono">
+        <div className="wf-sheet-foot tabular-nums">
           {onShowOnMap ? (
             <button type="button" data-testid="area-sheet-map" className="wf-loc-map" onClick={() => onShowOnMap(area)}>
               {'Show on map '}

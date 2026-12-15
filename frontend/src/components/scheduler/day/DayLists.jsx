@@ -26,7 +26,7 @@ export function NeedsALook({ look, jobsByKey, date, onSelect }) {
       aria-labelledby="scheduler-look-heading"
       data-testid="scheduler-look"
     >
-      <h3 id="scheduler-look-heading" className="px-3 pt-3 font-mono text-meta uppercase tracking-[0.08em] text-plex-text-muted">
+      <h3 id="scheduler-look-heading" className="px-3 pt-3 text-meta text-plex-text-muted font-semibold">
         {`Needs a look · ${look.total}`}
       </h3>
       <ul>
@@ -41,7 +41,7 @@ export function NeedsALook({ look, jobsByKey, date, onSelect }) {
               data-job-key={item.jobKey}
               data-status={item.status}
             >
-              <span className="font-mono text-plex-text-secondary" data-testid={`scheduler-look-time-${i}`}>{formatClock(item.at)}</span>
+              <span className="tabular-nums text-plex-text-secondary" data-testid={`scheduler-look-time-${i}`}>{formatClock(item.at)}</span>
               <button type="button" className={NAME_BUTTON} onClick={(event) => onSelect(item.jobKey, event.currentTarget)} data-testid={`scheduler-look-open-${i}`}>
                 {item.name}
               </button>

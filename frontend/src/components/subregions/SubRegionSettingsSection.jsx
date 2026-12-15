@@ -132,7 +132,7 @@ export default function SubRegionSettingsSection({
     return (
       <section data-testid="sub-regions-section">
         <div className="flex items-center justify-between gap-3 mb-2">
-          <h3 className="text-xs font-medium text-plex-text-muted uppercase tracking-wide">Your sub-regions</h3>
+          <h3 className="text-xs font-semibold text-plex-text-muted ">Your sub-regions</h3>
           <GuideLink section="subRegions" label="About sub-regions" />
         </div>
         <p className="flex items-baseline gap-2 text-sm text-plex-text-secondary" data-testid="sub-regions-pro-line">
@@ -293,7 +293,7 @@ export default function SubRegionSettingsSection({
     <section ref={sectionRef} data-testid="sub-regions-section">
       <div className="flex items-center justify-between gap-3 mb-2">
         <div className="flex items-center gap-2">
-          <h3 id="sub-regions-heading" className="text-xs font-medium text-plex-text-muted uppercase tracking-wide">
+          <h3 id="sub-regions-heading" className="text-xs font-semibold text-plex-text-muted ">
             Your sub-regions
           </h3>
           <GuideLink section="subRegions" label="About sub-regions" />

@@ -11,21 +11,21 @@ describe('HeatCardTop', () => {
     expect(container.firstChild).toHaveClass('wf-hc-top');
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true');
     const sun = screen.getByTestId('wf-heat-sun');
-    expect(sun).toHaveTextContent('SUNRISE');
+    expect(sun).toHaveTextContent('Sunrise');
     expect(sun).toHaveClass('wf-hc-sun', 'am');
   });
 
   it('prints SUNSET with the pm class for a sunset', () => {
     render(<HeatCardTop sunrise={false} warnings={[]} askRank={null} />);
     const sun = screen.getByTestId('wf-heat-sun');
-    expect(sun).toHaveTextContent('SUNSET');
+    expect(sun).toHaveTextContent('Sunset');
     expect(sun).toHaveClass('pm');
     expect(sun).not.toHaveClass('am');
   });
 
   it('reads as a sunset when no sunrise flag is given', () => {
     render(<HeatCardTop warnings={[]} />);
-    expect(screen.getByTestId('wf-heat-sun')).toHaveTextContent('SUNSET');
+    expect(screen.getByTestId('wf-heat-sun')).toHaveTextContent('Sunset');
   });
 
   it('draws no rank circle without an Ask rank, and one with it (rank zero included)', () => {

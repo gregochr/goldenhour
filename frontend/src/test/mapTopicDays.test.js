@@ -66,7 +66,7 @@ const satSunset = EVENTS[3];
 describe('topicDays', () => {
   it('returns one group per forecast day, labelled by weekday', () => {
     const days = topicDays(gridFor(satSunset));
-    expect(days.map((d) => d.label)).toEqual(['FRI', 'SAT', 'SUN', 'MON']);
+    expect(days.map((d) => d.label)).toEqual(['Fri', 'Sat', 'Sun', 'Mon']);
   });
 
   it('gives an empty day no dots and no tooltip', () => {

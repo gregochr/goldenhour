@@ -19,14 +19,14 @@
     background: linear-gradient(155deg, color-mix(in srgb, var(--nlc-accent) 88%, white 6%), color-mix(in srgb, var(--nlc-accent) 52%, black 36%)); }
   .nlc-body { flex: 1; min-width: 0; }
   .nlc-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-  .nlc-sev { font-size: 10px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase;
+  .nlc-sev { font-size: 10px; font-weight: 600; 
     padding: 3px 8px; border-radius: var(--r-badge); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
     background: color-mix(in srgb, var(--nlc-accent) 16%, transparent);
     color: color-mix(in srgb, var(--nlc-accent) 42%, white);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nlc-accent) 42%, transparent); }
   .nlc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--nlc-accent);
     box-shadow: 0 0 7px var(--nlc-accent); }
-  .nlc-when { font-size: 10px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase;
+  .nlc-when { font-size: 10px; font-weight: 600; 
     color: var(--color-plex-text-muted); }
   .nlc-title { font-size: 14px; font-weight: 700; line-height: 1.3; margin-top: 7px;
     color: var(--color-plex-text); text-wrap: pretty; }

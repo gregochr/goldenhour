@@ -2605,7 +2605,7 @@ export default function WindowFirstShell({
         {/* The hazard notice, page-level for the reason the memo records: the card list that used
             to guarantee it is on screen whenever a topic is has been deleted. */}
         {safety && (
-          <p data-testid="window-first-safety" className="wf-plan-safety font-mono">
+          <p data-testid="window-first-safety" className="wf-plan-safety tabular-nums">
             <span aria-hidden="true">⚠ </span>
             {safety.window ? `${safety.window} — ${safety.note}` : safety.note}
           </p>
@@ -2676,7 +2676,7 @@ export default function WindowFirstShell({
           {loading && paneItems.length === 0 && (
             <p
               data-testid="window-first-pane-pending"
-              className="font-mono text-meta text-plex-text-secondary"
+              className="tabular-nums text-meta text-plex-text-secondary"
             >
               {pendingSlow
                 ? 'Still loading the forecast — taking longer than usual.'
@@ -2687,7 +2687,7 @@ export default function WindowFirstShell({
           {!loading && paneItems.length === 0 && (
             <p
               data-testid="window-first-pane-empty"
-              className="font-mono text-meta text-plex-text-secondary"
+              className="tabular-nums text-meta text-plex-text-secondary"
             >
               No forecast to show.
             </p>
@@ -2757,7 +2757,7 @@ export default function WindowFirstShell({
             <button
               type="button"
               data-testid="map-screen-find"
-              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-plex-border-light bg-plex-surface font-mono text-xl leading-none text-plex-text hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold"
+              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-plex-border-light bg-plex-surface tabular-nums text-xl leading-none text-plex-text hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold"
               aria-label="Find"
               onClick={openFind}
               aria-keyshortcuts="Meta+K Control+K"
@@ -2768,7 +2768,7 @@ export default function WindowFirstShell({
             <button
               type="button"
               data-testid="map-screen-find"
-              className="wf-map-screen-btn font-mono"
+              className="wf-map-screen-btn tabular-nums"
               onClick={openFind}
               aria-keyshortcuts="Meta+K Control+K"
             >
@@ -2779,7 +2779,7 @@ export default function WindowFirstShell({
           origin={(origin?.baseName || homePlace) ? (
             <>
               {!isMobile && (
-                <span data-testid="map-screen-origin" className="wf-map-screen-btn wf-map-screen-origin font-mono">
+                <span data-testid="map-screen-origin" className="wf-map-screen-btn wf-map-screen-origin tabular-nums">
                   {origin?.baseName ? `From ${origin.baseName}` : `Home · ${homePlace}`}
                   {/* True on the map, where every drive time and leave-by is measured from this place. */}
                   <span className="hidden md:inline">{' · drive times from here'}</span>
@@ -2792,7 +2792,7 @@ export default function WindowFirstShell({
                 <button
                   type="button"
                   data-testid="map-screen-origin-home"
-                  className={isMobile ? 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-plex-border-light bg-plex-surface font-mono text-xl leading-none text-plex-text hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold' : 'wf-map-screen-btn font-mono'}
+                  className={isMobile ? 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-plex-border-light bg-plex-surface tabular-nums text-xl leading-none text-plex-text hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold' : 'wf-map-screen-btn tabular-nums'}
                   aria-label="Plan from home again"
                   onClick={() => {
                     mapTitleRef.current?.focus({ preventScroll: true });

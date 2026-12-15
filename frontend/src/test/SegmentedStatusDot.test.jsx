@@ -94,16 +94,16 @@ describe('Segmented on a phone', () => {
 });
 
 describe('PanelShell title look', () => {
-  it('defaults to the serif title', () => {
+  it('defaults to the heading title', () => {
     render(<PanelShell title="Start a run" onClose={vi.fn()} testIdPrefix="p" />);
-    expect(screen.getByTestId('p-title').className).toContain('font-serif');
+    expect(screen.getByTestId('p-title').className).toContain('font-extrabold');
   });
 
   it('takes a replacement look (a batch id in mono) and keeps it focusable and unfocused-ringed', () => {
-    render(<PanelShell title="msgbatch_01" titleClassName="font-mono text-[18px]" onClose={vi.fn()} testIdPrefix="p" />);
+    render(<PanelShell title="msgbatch_01" titleClassName="tabular-nums text-[18px]" onClose={vi.fn()} testIdPrefix="p" />);
     const title = screen.getByTestId('p-title');
-    expect(title.className).toContain('font-mono');
-    expect(title.className).not.toContain('font-serif');
+    expect(title.className).toContain('tabular-nums');
+    expect(title.className).not.toContain('font-extrabold');
     expect(title).toHaveAttribute('tabindex', '-1');
   });
 });

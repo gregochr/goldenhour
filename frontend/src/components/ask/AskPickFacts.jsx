@@ -79,9 +79,9 @@ NightScore.propTypes = {
   testId: PropTypes.string.isRequired,
 };
 
-/** The kind badge's word for a night card: "ASTRO" or "AURORA" — the Map's own night kind chips. */
+/** The kind badge's word for a night card: "Astro" or "Aurora" — the Map's own night kind chips. */
 export function nightKindWord(card) {
-  return card.kind === 'aurora' ? 'AURORA' : 'ASTRO';
+  return card.kind === 'aurora' ? 'Aurora' : 'Astro';
 }
 
 /**

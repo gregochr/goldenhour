@@ -83,34 +83,34 @@ export default function ReadyByCard({ timing }) {
     <section className={CARD} data-testid="runs-ready-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-ctl font-semibold text-plex-text">When results are ready</h3>
-        {fixed && <span className="font-mono text-meta text-plex-text-secondary" data-testid="runs-ready-trigger">Fixed time {'·'} {formatClockUk(timing.startsAt)}</span>}
+        {fixed && <span className="tabular-nums text-meta text-plex-text-secondary" data-testid="runs-ready-trigger">Fixed time {'·'} {formatClockUk(timing.startsAt)}</span>}
       </div>
       {fixed ? (
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-row" data-testid="runs-ready-facts">
           <dt className="text-plex-text-secondary">Starts</dt>
-          <dd className="font-mono text-plex-text">{formatClockUk(timing.startsAt)}</dd>
+          <dd className="tabular-nums text-plex-text">{formatClockUk(timing.startsAt)}</dd>
           {timing.typicalReadyAt && (
             <>
               <dt className="text-plex-text-secondary">Typical</dt>
-              <dd className="font-mono text-plex-text">ready {formatClockUk(timing.typicalReadyAt)}</dd>
+              <dd className="tabular-nums text-plex-text">ready {formatClockUk(timing.typicalReadyAt)}</dd>
             </>
           )}
           {timing.p90ReadyAt && (
             <>
               <dt className="text-plex-text-secondary">9 in 10 nights</dt>
-              <dd className="font-mono text-plex-text">ready by {formatClockUk(timing.p90ReadyAt)}</dd>
+              <dd className="tabular-nums text-plex-text">ready by {formatClockUk(timing.p90ReadyAt)}</dd>
             </>
           )}
           {timing.worstReadyAt && (
             <>
               <dt className="text-plex-text-secondary">Worst</dt>
-              <dd className="font-mono text-plex-text">ready {formatClockUk(timing.worstReadyAt)}</dd>
+              <dd className="tabular-nums text-plex-text">ready {formatClockUk(timing.worstReadyAt)}</dd>
             </>
           )}
           {timing.sunriseToday && (
             <>
               <dt className="text-plex-text-secondary">Sunrise</dt>
-              <dd className="font-mono text-plex-text" data-testid="runs-ready-sunrise">{sunriseText(timing)}</dd>
+              <dd className="tabular-nums text-plex-text" data-testid="runs-ready-sunrise">{sunriseText(timing)}</dd>
             </>
           )}
         </dl>

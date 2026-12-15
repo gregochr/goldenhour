@@ -70,7 +70,7 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
       {toast?.onUndo && (
         <button
           type="button"
-          className="rounded-md border border-plex-border-light bg-transparent px-3 py-1 font-mono text-xs uppercase tracking-wider text-plex-text hover:bg-plex-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="rounded-md border border-plex-border-light bg-transparent px-3 py-1 text-xs text-plex-text hover:bg-plex-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold font-semibold"
           data-testid="undo-toast-undo"
           onClick={() => closeAndReturn(toast.onUndo)}
         >

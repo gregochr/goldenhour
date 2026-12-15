@@ -151,8 +151,8 @@ describe('the rating block — sizes (spec §3)', () => {
     expect(declared('.wf-rate', 'gap')).toBe('7px');
   });
 
-  it('sets the meta in 9.5px mono, right-aligned and shrinkable (so it wraps instead of pushing the question)', () => {
-    expect(declared('.wf-rate-meta', 'font-family')).toBe('var(--font-mono)');
+  it('sets the meta in 10px tabular figures, right-aligned and shrinkable (so it wraps instead of pushing the question)', () => {
+    expect(declared('.wf-rate-meta', 'font-variant-numeric')).toBe('tabular-nums');
     expect(declared('.wf-rate-meta', 'font-size')).toBe('10px');
     expect(declared('.wf-rate-meta', 'text-align')).toBe('right');
     expect(declared('.wf-rate-meta', 'min-width')).toBe('0');
@@ -252,12 +252,12 @@ describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) 
     expect(declared('.wf-adm-u', 'overflow-wrap')).toBe('anywhere');
   });
 
-  it('sets the time and the footer in mono, muted: 10px and 9.5px', () => {
-    expect(declared('.wf-adm-t', 'font-family')).toBe('var(--font-mono)');
+  it('sets the time and the footer in tabular figures, muted, 10px', () => {
+    expect(declared('.wf-adm-t', 'font-variant-numeric')).toBe('tabular-nums');
     expect(declared('.wf-adm-t', 'font-size')).toBe('10px');
     expect(declared('.wf-adm-t', 'min-width')).toBe('56px');
     expect(declared('.wf-adm-t', 'text-align')).toBe('right');
-    expect(declared('.wf-adm-run', 'font-family')).toBe('var(--font-mono)');
+    expect(declared('.wf-adm-run', 'font-variant-numeric')).toBe('tabular-nums');
     expect(declared('.wf-adm-run', 'font-size')).toBe('10px');
     expect(declared('.wf-adm-run', 'color')).toBe('var(--color-plex-text-muted)');
     expect(declared('.wf-adm-run', 'border-top')).toBe('1px solid var(--color-plex-border)');

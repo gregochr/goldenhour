@@ -13,7 +13,6 @@ describe('the dock\'s scale properties', () => {
   const FINE_VALUES = {
     '--side-k': '10px',
     '--side-k-w': '600',
-    '--side-k-ls': '0.1em',
     '--side-val': '11px',
     '--side-row': '13px',
     '--side-row-h': '36px',
@@ -43,10 +42,8 @@ describe('the dock\'s scale properties', () => {
 
 describe('the rules read the scale with today\'s value as the fallback', () => {
   const READS = [
-    ['.wf-ask-k', 'font-size', 'var(--side-k, 9px)'],
-    ['.wf-ask-k', 'letter-spacing', 'var(--side-k-ls, .12em)'],
+    ['.wf-ask-k', 'font-size', 'var(--side-k, 10px)'],
     ['.wf-ask-dock-t', 'font-size', 'var(--side-k, 10px)'],
-    ['.wf-ask-dock-t', 'letter-spacing', 'var(--side-k-ls, .12em)'],
     ['.wf-ask-evc-k', 'font-size', 'var(--side-k, 10px)'],
     ['.wf-ask-cant-k', 'font-size', 'var(--side-k, 10px)'],
     ['.wf-ask-dock-ctx', 'font-size', 'var(--side-val, 10px)'],

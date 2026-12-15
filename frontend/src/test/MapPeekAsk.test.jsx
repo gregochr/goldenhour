@@ -114,11 +114,11 @@ beforeEach(() => {
 });
 
 describe('the Ask button — the third peek button', () => {
-  it('reads ASK over a ✦ (hidden from the name), is named "Ask PhotoCast", and toggles on a press', () => {
+  it('reads Ask over a ✦ (hidden from the name), is named "Ask PhotoCast", and toggles on a press', () => {
     mount('collapsed');
 
     const button = screen.getByTestId('wf-map-peek-btn-ask');
-    expect(button).toHaveTextContent('ASK');
+    expect(button).toHaveTextContent('Ask');
     expect(button).toHaveTextContent('✦');
     expect(button.querySelector('.wf-map-peek-v')).toHaveAttribute('aria-hidden', 'true');
     expect(button).toHaveAccessibleName(PEEK_ASK_LABEL);
@@ -760,7 +760,7 @@ describe('the Layers door — a SIBLING of the line, never inside it', () => {
     expect(onOpenLayers).toHaveBeenCalledTimes(1);
   });
 
-  it('is the Layers button in miniature: the LAYERS caption over ☰ (both hidden), named "Layers", closed, controlling the body', () => {
+  it('is the Layers button in miniature: the Layers caption over ☰ (both hidden), named "Layers", closed, controlling the body', () => {
     mockAsk = ask(variants[0][1]);
     mount('minimised');
 
@@ -769,7 +769,7 @@ describe('the Layers door — a SIBLING of the line, never inside it', () => {
     expect(door).toHaveAttribute('aria-expanded', 'false');
     expect(door).toHaveAttribute('aria-controls', 'wf-map-peek-body');
     expect(door).toHaveAttribute('type', 'button');
-    expect(door).toHaveTextContent('LAYERS☰');
+    expect(door).toHaveTextContent('Layers☰');
     expect(door.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
   });
 

@@ -57,7 +57,7 @@ function InlineScheduleForm({ job, onSave, onCancel }) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           aria-label={`${job.displayName} schedule`}
-          className={`${inputClass} font-mono`}
+          className={`${inputClass} tabular-nums`}
           data-testid={`edit-input-${job.jobKey}`}
         />
       </label>
@@ -214,7 +214,7 @@ export default function JobSchedule({
         testId: `solar-fallback-${job.jobKey}`,
         value: (
           <>
-            <span className="font-mono text-row">{job.cronExpression}</span> (UTC){' '}
+            <span className="tabular-nums text-row">{job.cronExpression}</span> (UTC){' '}
             <span className="text-plex-text-secondary">{describeCron(job.cronExpression)}</span>
           </>
         ),
@@ -224,7 +224,7 @@ export default function JobSchedule({
         label: 'Schedule',
         value: (
           <>
-            <span className="font-mono text-row">{job.cronExpression}</span>{' '}
+            <span className="tabular-nums text-row">{job.cronExpression}</span>{' '}
             <span className="text-plex-text-secondary">{describeCron(job.cronExpression, job.timeZone)}</span>
           </>
         ),

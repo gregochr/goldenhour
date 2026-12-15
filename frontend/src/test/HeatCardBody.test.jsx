@@ -39,7 +39,7 @@ const best = {
 describe('HeatCardBody', () => {
   it('draws the sun word, the time and the verdict row of a live card, all hidden from the tree', () => {
     render(<HeatCardBody card={card()} view={view()} anySky={false} />);
-    expect(screen.getByTestId('wf-heat-sun')).toHaveTextContent('SUNSET');
+    expect(screen.getByTestId('wf-heat-sun')).toHaveTextContent('Sunset');
     expect(screen.getByTestId('wf-heat-value-grid')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('wf-heat-value-grid')).toHaveClass('wf-hc-pls');
     expect(screen.getByTestId('wf-heat-time').textContent).toBe('21:11');

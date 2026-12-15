@@ -558,9 +558,9 @@ describe('ModelSelectionView', () => {
     });
 
     expect(screen.getByText('How scheduled batch runs work')).toBeInTheDocument();
-    expect(screen.getByText('SETTLED')).toBeInTheDocument();
-    expect(screen.getByText('TRANSITIONAL')).toBeInTheDocument();
-    expect(screen.getByText('UNSETTLED')).toBeInTheDocument();
+    expect(screen.getByText('Settled')).toBeInTheDocument();
+    expect(screen.getByText('Transitional')).toBeInTheDocument();
+    expect(screen.getByText('Unsettled')).toBeInTheDocument();
   });
 
   it('informational panel is absent on non-batch tabs', async () => {

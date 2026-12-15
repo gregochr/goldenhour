@@ -72,7 +72,7 @@ export default function DayDateBar({
       >
         <span className="flex items-baseline gap-2">
           <span className="text-ctl font-semibold text-plex-text" data-testid="runs-day-word">{word}</span>
-          <span className="font-mono text-row text-plex-text-secondary" data-testid="runs-day-date-text">{dateText}</span>
+          <span className="tabular-nums text-row text-plex-text-secondary" data-testid="runs-day-date-text">{dateText}</span>
         </span>
         <Chevron open={calendarOpen} />
       </button>
@@ -101,7 +101,7 @@ export default function DayDateBar({
         </span>
       )}
       <span
-        className="ml-auto font-mono text-meta text-plex-text-secondary max-[639px]:hidden"
+        className="ml-auto tabular-nums text-meta text-plex-text-secondary max-[639px]:hidden"
         data-testid="runs-day-hint"
       >
         {'←'} {'→'} to step {'·'} T for today

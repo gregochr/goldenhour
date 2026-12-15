@@ -32,11 +32,11 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
     <section className={CARD_CLASS} data-testid="sky-eval-all-models">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">All models</h3>
-        <span className="font-mono text-meta text-plex-text-muted">click models to compare them in the chart</span>
+        <span className="tabular-nums text-meta text-plex-text-muted">click models to compare them in the chart</span>
       </div>
       <div className="overflow-x-auto">
         <div className="flex min-w-[420px] flex-col">
-          <div className={`${ROW_GRID} px-1 font-mono text-kicker font-medium uppercase tracking-widest text-plex-text-muted`}>
+          <div className={`${ROW_GRID} px-1 text-kicker font-semibold text-plex-text-muted`}>
             <span>Model</span>
             <span className="max-[899px]:hidden">Used for</span>
             <span>Last 4 weekly</span>
@@ -62,7 +62,7 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
               </span>
               <span className="max-[899px]:hidden">
                 {m.lanes.length > 0 ? (
-                  <span className="whitespace-nowrap rounded border border-[rgba(201,162,75,0.5)] px-1 font-mono text-kicker font-medium uppercase tracking-[0.1em] text-skyeval-version">
+                  <span className="whitespace-nowrap rounded border border-[rgba(201,162,75,0.5)] px-1 text-kicker font-semibold text-skyeval-version">
                     {m.lanes.map(laneLabel).join(' · ')}
                   </span>
                 ) : (
@@ -70,19 +70,19 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
                 )}
               </span>
               {m.last4WeeklyPct == null ? (
-                <span className="font-mono text-row text-plex-text-muted">{'—'}</span>
+                <span className="tabular-nums text-row text-plex-text-muted">{'—'}</span>
               ) : (
-                <span className="flex items-center gap-2 font-mono text-row">
+                <span className="flex items-center gap-2 tabular-nums text-row">
                   {formatPct(m.last4WeeklyPct)}
                   <span className="block flex-1"><Bar widthPct={barWidthPct(m.last4WeeklyPct)} fillClass={barFill(m.last4WeeklyPct)} /></span>
                 </span>
               )}
-              <span className="text-right font-mono text-row">{formatPct(m.onHeadPct)}</span>
-              <span className="text-right font-mono text-row max-[899px]:hidden">
+              <span className="text-right tabular-nums text-row">{formatPct(m.onHeadPct)}</span>
+              <span className="text-right tabular-nums text-row max-[899px]:hidden">
                 {m.last4Ratings > 0 ? `${m.last4Below} / ${m.last4Above}` : '—'}
               </span>
-              <span className="text-right font-mono text-row">{formatGbp(m.costPerRunGbp)}</span>
-              <span className="text-right font-mono text-row max-[899px]:hidden">
+              <span className="text-right tabular-nums text-row">{formatGbp(m.costPerRunGbp)}</span>
+              <span className="text-right tabular-nums text-row max-[899px]:hidden">
                 {m.lastTestedAt ? formatAgo(m.lastTestedAt, now) : '—'}
                 {!m.fresh && m.lastTestedAt && <small className="block text-meta">older version</small>}
               </span>

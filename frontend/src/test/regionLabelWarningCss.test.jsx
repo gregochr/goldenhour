@@ -52,8 +52,8 @@ describe('the tiny-frame (phone) clip release for a warning label', () => {
 describe('the chip opts out of the label body', () => {
   const chip = () => ruleFor('.wf-maplab-region-chip');
 
-  it('is not uppercase, has no tracking, no text shadow, and is the meta size, not the label\'s kicker size', () => {
-    expect(chip()).toMatch(/text-transform:\s*none/);
+  it('has no tracking, no text shadow, and is the meta size, not the label\'s kicker size', () => {
+    expect(chip()).not.toMatch(/text-transform/);
     expect(chip()).toMatch(/letter-spacing:\s*0/);
     expect(chip()).toMatch(/text-shadow:\s*none/);
     expect(chip()).toContain('font-size: var(--fs-meta)');
@@ -75,7 +75,7 @@ describe('the chip opts out of the label body', () => {
 
   it('leaves the count in the label\'s own family, with no level colour', () => {
     const count = ruleFor('.wf-maplab-region-count');
-    expect(count).toMatch(/text-transform:\s*none/);
+    expect(count).not.toMatch(/text-transform/);
     expect(count).not.toMatch(/#(ca0a37|ff9900|ffe923)/i);
   });
 });

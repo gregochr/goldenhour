@@ -28,7 +28,7 @@ export default function SubRegionSaveConfirm({
   const title = date ? `Save and lock until ${date}?` : 'Save and lock your sub-regions?';
   return (
     <div className="flex flex-col gap-4" data-testid="sub-region-confirm">
-      <h2 className="font-serif font-semibold text-xl text-plex-text" data-testid="sub-region-confirm-title">
+      <h2 className="font-extrabold text-xl text-plex-text" data-testid="sub-region-confirm-title">
         {title}
       </h2>
       <p className="text-sm text-plex-text-secondary">
@@ -37,13 +37,13 @@ export default function SubRegionSaveConfirm({
       <dl className="flex flex-col gap-1.5 text-sm" data-testid="sub-region-confirm-changes">
         {adding.length > 0 && (
           <div className="flex gap-4">
-            <dt className="w-20 shrink-0 font-mono text-meta uppercase tracking-wider text-plex-text-muted pt-0.5">Adding</dt>
+            <dt className="w-20 shrink-0 text-meta text-plex-text-muted pt-0.5 font-semibold">Adding</dt>
             <dd className="text-plex-text">{adding.join(', ')}</dd>
           </div>
         )}
         {removing.length > 0 && (
           <div className="flex gap-4">
-            <dt className="w-20 shrink-0 font-mono text-meta uppercase tracking-wider text-plex-text-muted pt-0.5">Removing</dt>
+            <dt className="w-20 shrink-0 text-meta text-plex-text-muted pt-0.5 font-semibold">Removing</dt>
             <dd className="text-plex-text">{removing.join(', ')}</dd>
           </div>
         )}

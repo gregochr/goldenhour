@@ -158,7 +158,7 @@ export default function MapLegendPanel({
 
       {open && (
         <div ref={panelRef} id="wf-legend-panel" data-testid="wf-legend-panel" className="wf-legend-panel" role="dialog" aria-label="Map legend">
-          {aurora && <div className="wf-legend-ramp-label">COLOUR = AURORA RATING</div>}
+          {aurora && <div className="wf-legend-ramp-label">Colour = aurora rating</div>}
           <div
             data-testid="wf-legend-ramp"
             className={aurora ? 'wf-legend-ramp wf-legend-ramp-aurora' : 'wf-legend-ramp'}

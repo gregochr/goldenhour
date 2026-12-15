@@ -17,7 +17,7 @@ export default function HeatCardTop({ sunrise = false, warnings, askRank = null 
   return (
     <span className="wf-hc-top" aria-hidden="true">
       <span data-testid="wf-heat-sun" className={`wf-hc-sun ${sunrise ? 'am' : 'pm'}`}>
-        {sunrise ? 'SUNRISE' : 'SUNSET'}
+        {sunrise ? 'Sunrise' : 'Sunset'}
       </span>
       <WarningCardMarker warnings={warnings} />
       {/* The pick's rank, in the top row beside the word (F5): the gold border alone is the open

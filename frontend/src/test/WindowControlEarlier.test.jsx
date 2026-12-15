@@ -263,13 +263,13 @@ describe('the past days under EARLIER', () => {
 });
 
 describe('today in BOTH groups (no dedupe)', () => {
-  it('shows today\'s elapsed sunrise under the EARLIER sub-header and its sunset under "THU 16 · today"', () => {
+  it('shows today\'s elapsed sunrise under the EARLIER sub-header and its sunset under "Thu 16 · today"', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     renderControl();
     openMenu();
     expect(screen.getAllByTestId('wf-win-sub').map((el) => el.textContent)).toContain('Today');
     const days = screen.getAllByTestId('wf-win-day').map((el) => el.textContent);
-    expect(days).toEqual(['FRI 16 · today', 'SAT 17']);
+    expect(days).toEqual(['Fri 16 · today', 'Sat 17']);
     // Two groups with one date must not collide on a React key.
     const keyWarnings = errors.mock.calls.filter((call) => /same key/.test(String(call[0])));
     expect(keyWarnings).toEqual([]);
@@ -279,7 +279,7 @@ describe('today in BOTH groups (no dedupe)', () => {
   it('adds "· today" only where the date also heads an EARLIER sub-header', () => {
     renderControl({ events: [T_SET, TM_RISE], activeIndex: 0, canLoadOlder: false });
     openMenu();
-    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['FRI 16', 'SAT 17']);
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Fri 16', 'Sat 17']);
   });
 
   it('puts back the rule that separates the past from the future', () => {
@@ -442,10 +442,10 @@ describe('an older day that loaded with no rows (§4 #15, amended 2026-10-17)', 
     expect(screen.queryByTestId('wf-win-none')).not.toBeInTheDocument();
   });
 
-  it('the stylesheet gives it the Load row\'s sub-line voice (mono 9.5px, muted ink)', () => {
+  it('the stylesheet gives it the Load row\'s sub-line voice (tabular 10px, muted ink)', () => {
     const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
     const rule = css.match(/\.wf-win-none\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/font-family:\s*var\(--font-mono\)/);
+    expect(rule).toMatch(/font-variant-numeric:\s*tabular-nums/);
     expect(rule).toMatch(/font-size:\s*10px/);
     expect(rule).toMatch(/color:\s*var\(--color-plex-text-muted\)/);
     expect(rule).not.toMatch(/cursor:\s*pointer/);
@@ -597,24 +597,24 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
     return m ? m[1].trim() : null;
   };
 
-  it('.wf-win-earlier is the prototype\'s .wday.ear: mono 8.5px / 600, .13em, uppercase, space-between', () => {
+  it('.wf-win-earlier is the prototype\'s .wday.ear: 10px / 600, sentence case, space-between', () => {
     const body = bodyOf('.wf-win-earlier');
     expect(body).not.toBeNull();
     expect(decl(body, 'font-size')).toBe('var(--fs-kicker)');
     expect(decl(body, 'font-weight')).toBe('600');
-    expect(decl(body, 'letter-spacing')).toBe('0.13em');
-    expect(decl(body, 'text-transform')).toBe('uppercase');
+    expect(decl(body, 'letter-spacing')).toBeNull();
+    expect(decl(body, 'text-transform')).toBeNull();
     expect(decl(body, 'justify-content')).toBe('space-between');
   });
 
-  it('the hint is not uppercase, not tracked, weight 400', () => {
+  it('the hint is not tracked, weight 400', () => {
     const body = bodyOf('.wf-win-earlier-hint');
-    expect(decl(body, 'text-transform')).toBe('none');
+    expect(decl(body, 'text-transform')).toBeNull();
     expect(decl(body, 'letter-spacing')).toBe('0');
     expect(decl(body, 'font-weight')).toBe('400');
   });
 
-  it('.wf-win-sub is mono 9.5px / 600 in ink-2', () => {
+  it('.wf-win-sub is 10px / 600 in ink-2', () => {
     const body = bodyOf('.wf-win-sub');
     expect(decl(body, 'font-size')).toBe('10px');
     expect(decl(body, 'font-weight')).toBe('600');
