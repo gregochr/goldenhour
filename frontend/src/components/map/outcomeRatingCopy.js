@@ -108,6 +108,7 @@ export const SEEN_TAGS = [
   { tag: 'MIST', label: 'Mist' },
   { tag: 'INVERSION', label: 'Inversion' },
   { tag: 'FLAT', label: 'Flat' },
+  { tag: 'CLEAR', label: 'No clouds' },
 ];
 export const TAG_SAVE_FAILED = 'Tag not saved. Tap it again.';
 

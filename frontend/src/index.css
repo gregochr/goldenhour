@@ -10671,6 +10671,16 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-spark-delta { color: var(--color-plex-text-secondary); }
 /* The facts line: every served fact in served order, joined with " · ", in mono; a tide run's `+1.9 m vs avg` leads it only when no sparkline draws.
    Secondary, not muted: muted measures 3.49:1 at this size on the card ground. */
+/* The threshold line: the tide run's comparison with the other runs in the window. A `<span>` for the same
+   button-content-model reason the other panel lines are, block-level so it takes its own line. */
+.wf-cu-threshold {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  color: var(--color-plex-text-secondary);
+}
 .wf-cu-facts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .wf-cu-facts-line {
   margin: 0;

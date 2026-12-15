@@ -208,6 +208,7 @@ export const SHOTS = {
     const cd = await box2(run.getByTestId('coming-up-countdown'));
     const dl = await box2(run.getByTestId('coming-up-tide-sparkline-label'));
     const sunset = await box2(run.getByTestId('coming-up-fact').nth(2));
+    const thr = await box2(run.getByTestId('coming-up-threshold'));
     const chips = await box2(run.getByTestId('coming-up-day-chips'));
     const peak = await box2(run.locator('[data-testid="coming-up-day-chip"][data-peak="true"]'));
     const peakPill = await box2(run.locator('[data-tier="peak"] .wf-cu-day-range-pill'));
@@ -217,10 +218,11 @@ export const SHOTS = {
     cls(3, 15, cd.t + cd.h / 2);
     cls(4, 15, dl.t + dl.h / 2);
     cls(5, sunset.l + sunset.w + 16, sunset.t + sunset.h / 2);
-    cls(6, 15, chips.t + chips.h / 2);
+    cls(6, 15, thr.t + thr.h / 2);
+    cls(7, 15, chips.t + chips.h / 2);
     // Above the peak day's top-N% pill: the metres row sits directly under its chip, so a pin below would cover it.
-    cls(7, peak.l + peak.w / 2, peakPill.t - 14);
-    cls(8, cap.l + cap.w + 18, cap.t + cap.h / 2);
+    cls(8, peak.l + peak.w / 2, peakPill.t - 14);
+    cls(9, cap.l + cap.w + 18, cap.t + cap.h / 2);
     console.log(`further-ahead-tide: image ${total.w} x ${total.h} css`);
     await ctx.save(page, 'further-ahead-tide', clip, { pad });
   },
@@ -372,6 +374,7 @@ function bigTideRun(M) {
     const run = {
       ...tpl, id: `spring-tide:${M.dayIso(first)}:${M.dayIso(last)}`, startDate: M.dayIso(first), endDate: M.dayIso(last),
       superlative: 'Biggest until 22 Jan', metric: '4.1 m', rangeAverageMetres: 3.5,
+      threshold: 'The other 3 runs in this window ranged 3.6–3.9 m.',
       tide: { range: 4.1, delta: 0.6, phase: 'HW' },
       facts: [
         { segments: [{ text: 'range ', tone: 'base' }, { text: '4.1 m', tone: 'strong' }, { text: " at St. Mary's Lighthouse", tone: 'base' }] },

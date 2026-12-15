@@ -45,7 +45,7 @@ import java.util.Set;
  *
  * <p>{@code AlmanacService} still owns the source fan-out, eligibility filter and cache; this class
  * is purely the enrichment pass — bits (plan D4), server-ordered facts, the coincidence merge (D10),
- * superlatives, and the served {@code counts}/{@code bands}. Called once per cache
+ * superlatives, thresholds, and the served {@code counts}/{@code bands}. Called once per cache
  * rebuild, never per request.
  *
  * <p><b>Seven known types, one documented fallback.</b> The type-string constants below duplicate
@@ -153,7 +153,7 @@ public class ComingUpAssembler {
      * <p>{@code partnersOnly} events (those ending inside Plan's window) are staged but used ONLY as
      * D10 merge partners: one that pairs with an eligible event is merged into it, one that pairs
      * with nothing is dropped, and two of them never pair with each other (their union would end
-     * inside Plan's window). Superlatives are still computed over the eligible runs
+     * inside Plan's window). Superlatives and thresholds are still computed over the eligible runs
      * alone.
      *
      * @param builtFor       the UK civil date the feed is built for
@@ -194,7 +194,7 @@ public class ComingUpAssembler {
             }
         }
 
-        // Superlatives MUST run before the merge: they compare a tide run's own range
+        // Superlatives/thresholds MUST run before the merge: they compare a tide run's own range
         // against every other tide run in the window, and mergeCoincidences can fold a whole tide
         // run into a merged entry — dropping its Staged object, and its range, from the list
         // entirely. Computed here, every run's range is still in the comparison set even if it is
@@ -202,7 +202,7 @@ public class ComingUpAssembler {
         // "biggest until X" past a bigger run the reader can still see in that entry's own
         // coincidence factsLabel. Over the ELIGIBLE runs only: a Plan-owned partner is not a run
         // this feed lists.
-        markTideSuperlatives(eligibleStaged);
+        markTideSuperlativesAndThresholds(eligibleStaged);
         staged = mergeCoincidences(staged);
         resolveSuperlativeDates(staged);
         // Chronological BEFORE first-of-type: partners are appended after the eligible events, so a
@@ -228,7 +228,7 @@ public class ComingUpAssembler {
         return new ComingUpResponse(builtFor, bands, countsOf(entries), entries);
     }
 
-    // ── Staging: one entry, before merge/superlative passes ─────────
+    // ── Staging: one entry, before merge/superlative/threshold passes ─────────
 
     /** Mutable working state for one entry, converted to an immutable {@link ComingUpEntry} once
      * every pass has run. Package-private so tests can inspect intermediate scoring. */
@@ -245,6 +245,7 @@ public class ComingUpAssembler {
         String metric;
         String prose;
         List<ComingUpFact> facts = new ArrayList<>();
+        String threshold;
         String scoreNote;
         ComingUpAction action;
         double rarityBits;
@@ -297,7 +298,7 @@ public class ComingUpAssembler {
         ComingUpEntry toEntry() {
             return new ComingUpEntry(startDate, endDate, event.kind(), event.type(),
                     title, event.detail(), meta, event.regions(), enteredWindow,
-                    id, family, superlative, metric, prose, facts, scoreNote,
+                    id, family, superlative, metric, prose, facts, threshold, scoreNote,
                     action, round1(bits), interim, tide, coincidence, joinNote, dayMarks, dayRanges,
                     rangeAverageMetres);
         }
@@ -1020,6 +1021,7 @@ public class ComingUpAssembler {
         host.dayMarks = marks;
         host.dayRanges = tide.dayRanges;
         host.rangeAverageMetres = tide.rangeAverageMetres;
+        host.threshold = tide.threshold;
 
         // Facts by construction, never by text surgery: both event rows carry their own date, and a
         // hosting supermoon drops the "peaks" fact (the join note and its mark say it better).
@@ -1235,7 +1237,7 @@ public class ComingUpAssembler {
         return String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.getLast();
     }
 
-    // ── First-of-type prose, superlatives, score notes ─────────
+    // ── First-of-type prose, superlatives, thresholds, score notes ─────────
 
     private static void markFirstOfType(List<Staged> staged) {
         Set<String> seen = new HashSet<>();
@@ -1252,7 +1254,7 @@ public class ComingUpAssembler {
     }
 
     /**
-     * Superlatives for tide-run entries — the only P2 type with a comparable
+     * Superlatives and threshold lines for tide-run entries — the only P2 type with a comparable
      * numeric magnitude across occurrences in the same window (plan §5).
      *
      * <p>The superlative must be falsifiable-proof: "biggest until 26 Nov" is only true of a run
@@ -1260,7 +1262,7 @@ public class ComingUpAssembler {
      * runs is not enough — a run with a bigger one earlier in the same window was never "biggest"
      * at all, and would print a false claim a reader can falsify by scrolling up.
      */
-    private static void markTideSuperlatives(List<Staged> staged) {
+    private static void markTideSuperlativesAndThresholds(List<Staged> staged) {
         List<Staged> tideRuns = staged.stream()
                 .filter(s -> isTideRun(s.event.type()) && !Double.isNaN(s.tideRangeMetres))
                 .sorted(Comparator.comparing(s -> s.event.startDate()))
@@ -1283,6 +1285,7 @@ public class ComingUpAssembler {
                     }
                 }
             }
+            current.threshold = thresholdLine(current, tideRuns);
         }
     }
 
@@ -1301,6 +1304,17 @@ public class ComingUpAssembler {
                     ? s.superlativeUntil.mergedInto : s.superlativeUntil;
             s.superlative = "biggest until " + DATE_LABEL.format(shown.startDate);
         }
+    }
+
+    private static String thresholdLine(Staged current, List<Staged> tideRuns) {
+        List<Double> others = tideRuns.stream()
+                .filter(other -> other != current)
+                .map(other -> other.tideRangeMetres)
+                .toList();
+        double min = others.stream().mapToDouble(Double::doubleValue).min().orElse(current.tideRangeMetres);
+        double max = others.stream().mapToDouble(Double::doubleValue).max().orElse(current.tideRangeMetres);
+        return String.format(Locale.UK, "The other %d run%s in this window ranged %.1f–%.1f m.",
+                others.size(), others.size() == 1 ? "" : "s", min, max);
     }
 
     /**

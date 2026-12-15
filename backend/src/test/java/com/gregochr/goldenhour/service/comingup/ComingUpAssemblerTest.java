@@ -605,12 +605,12 @@ class ComingUpAssemblerTest {
         assertThat(bits).isCloseTo(springRarity + 1.0, org.assertj.core.data.Offset.offset(0.05));
     }
 
-    // ── superlative across tide runs in one window ────────────
+    // ── superlative and threshold across tide runs in one window ────────────
 
     @Test
     @DisplayName("the smaller of two tide runs gets 'biggest until <date>'; the bigger, later run "
-            + "gets none")
-    void superlativeAcrossTideRuns() {
+            + "gets none — and both get a threshold line naming the other's range")
+    void superlativeAndThresholdAcrossTideRuns() {
         when(tideRunBuilder.peakRange(eq(datesOf(DAY, DAY.plusDays(3))), eq(COASTAL_ROSTER)))
                 .thenReturn(Optional.of(new TideRunBuilder.RunPeak(SEAHAM, 4.0)));
         LocalDate secondStart = DAY.plusDays(14);
@@ -628,6 +628,8 @@ class ComingUpAssemblerTest {
         ComingUpEntry second = response.entries().get(1);
         assertThat(first.superlative()).isEqualTo("biggest until " + fmt(secondStart));
         assertThat(second.superlative()).isNull();
+        assertThat(first.threshold()).contains("5.0");
+        assertThat(second.threshold()).contains("4.0");
     }
 
     @Test
@@ -657,6 +659,7 @@ class ComingUpAssemblerTest {
         ComingUpEntry entryC = response.entries().get(2);
         // A (5.0) is biggest-so-far, and C (6.0) is bigger and later -> A claims "biggest until C".
         assertThat(entryA.superlative()).isEqualTo("biggest until " + fmt(cStart));
+        assertThat(entryA.threshold()).contains("3.0").contains("6.0");
         // B (3.0) is NOT biggest-so-far — A already beat it — so no claim, even though C is both
         // later and bigger than B. The pre-fix code compared B only against C and got this wrong.
         assertThat(entryB.superlative()).isNull();
@@ -701,9 +704,11 @@ class ComingUpAssemblerTest {
 
         // A still knows B (6.0, now the merged card) is the next bigger run.
         assertThat(entryA.superlative()).isEqualTo("biggest until " + fmt(bStart));
-        // B hosts, so its own superlative now appears on the merged card.
+        // B hosts, so its own superlative and threshold now appear on the merged card.
         assertThat(merged.superlative()).isEqualTo("biggest until " + fmt(cStart));
+        assertThat(merged.threshold()).contains("4.0").contains("7.0");
         assertThat(entryC.superlative()).isNull();
+        assertThat(entryC.threshold()).contains("4.0").contains("6.0");
     }
 
     // ── coincidence merge (plan D10; shape: supermoon-tide-run-plan.md) ──────
@@ -1538,7 +1543,8 @@ class ComingUpAssemblerTest {
         assertThat(response.entries()).hasSize(1);
         ComingUpEntry only = response.entries().getFirst();
         assertThat(only.id()).isEqualTo("spring-tide:2026-10-25:2026-10-30");
-        // The Plan-window run is not in the comparison set: no superlative.
+        // The Plan-window run is not in the comparison set: no threshold, no superlative.
+        assertThat(only.threshold()).isNull();
         assertThat(only.superlative()).isNull();
         // And, unpaired, it was never enriched: no repository read for its dates.
         verify(tideRunBuilder, never()).peakRange(eq(datesOf(oct(1), oct(4))), eq(COASTAL_ROSTER));

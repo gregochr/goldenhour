@@ -142,6 +142,7 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   }
 
   function startAdd() {
+    if (add.saving) return;
     cancelEdit();
     add.reset();
     setAdding(true);

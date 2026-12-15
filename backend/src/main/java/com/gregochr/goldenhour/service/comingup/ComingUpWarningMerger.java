@@ -145,7 +145,7 @@ public class ComingUpWarningMerger {
         LocalDate entered = start.minusDays(AlmanacService.DEFAULT_DAYS - 1L);
         return new ComingUpEntry(start, end, AlmanacKind.FORECAST, TYPE, title, warning.headline(),
                 meta(warning), List.of(), entered, TYPE + ":" + warning.warningId(), FAMILY,
-                null, null, null, List.of(), null, action(start, lastPlan, today),
+                null, null, null, List.of(), null, null, action(start, lastPlan, today),
                 null, true, null, List.of(), null, List.of(), List.of(), null);
     }
 

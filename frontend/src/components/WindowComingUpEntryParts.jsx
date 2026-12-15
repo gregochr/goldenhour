@@ -484,7 +484,7 @@ EntryDoor.propTypes = {
   onShowOnMap: PropTypes.func.isRequired,
 };
 
-/** The opened panel, in order: lead, facts, coincidence lines, door, the outside line, Watch this date. */
+/** The opened panel, in order: lead, facts, coincidence lines, the threshold line, door, the outside line, Watch this date. */
 export function EntryPanel({
   entry, lead, delta, isTideRun, onGoToPlan, onShowOnMap, outsideLine, watchedKeys, onWatchChange,
 }) {
@@ -495,6 +495,10 @@ export function EntryPanel({
       {hasFactsBlock(delta, entry) && <FactsBlock entry={entry} delta={delta} isTideRun={isTideRun} />}
 
       {entry.coincidence && entry.coincidence.length > 0 && <CoincidenceBlock entry={entry} />}
+
+      {entry.threshold && (
+        <span className="wf-cu-threshold" data-testid="coming-up-threshold">{entry.threshold}</span>
+      )}
 
       <EntryDoor entry={entry} onGoToPlan={onGoToPlan} onShowOnMap={onShowOnMap} />
 
@@ -514,6 +518,7 @@ EntryPanel.propTypes = {
   entry: PropTypes.shape({
     rail: PropTypes.object.isRequired,
     coincidence: PropTypes.arrayOf(PropTypes.object),
+    threshold: PropTypes.string,
   }).isRequired,
   lead: PropTypes.string,
   delta: PropTypes.string,
