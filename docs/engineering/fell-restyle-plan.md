@@ -1,6 +1,6 @@
 # Fell restyle plan
 
-**Status:** draft for adversarial review, 2026-12-15. Source: the Claude Design handoff in
+**Status:** reviewed 2026-12-15 (six lenses: spec and invariants, gates and phasing, contrast, heat ramp and map, data and settings, design against goals). F1 is cleared to build; F2 to F6 wait on the owner decisions below. Source: the Claude Design handoff in
 `docs/design/fell-restyle/` (`README.md` holds the token table and the four agreed refinements,
 `CLAUDE_CODE_PROMPT.md` the phase-by-phase build brief, `Fell Screens.html` the prototype,
 `screenshots/` the targets).
@@ -14,19 +14,22 @@ structure, the flow, the heat-map cards and every feature stay.
 deleted in the same PR (code, CSS, tokens, fonts, tests, docs). Sonnet builds each phase in its
 own worktree; one PR per phase, in order, each through CI and the Codex gate before the next.
 
-## Phases
+## Phases (amended after review)
 
-The detail of each phase is `CLAUDE_CODE_PROMPT.md`, F1 to F6. This plan holds only the
-planner's amendments and decisions; where they disagree with the prompt, this plan wins.
+The detail of each phase is `CLAUDE_CODE_PROMPT.md`; where it disagrees with this plan, this plan
+wins. The prompt's F1 and F2 were too large for one reviewable PR each, so they are split.
 
-| Phase | Scope |
-|---|---|
-| F1 | Type: Figtree, sentence case, no mono, no serif |
-| F2 | Fell dark palette, tokens named by role, no stray colours |
-| F3 | The heat ramp (`scoreRamp.js`), dark and light stop lists |
-| F4 | Light theme and the Appearance setting |
-| F5 | Layout fixes: warning chip, phone map top, place panel "Leave by", Further ahead month bar and browser list + detail, the header's light times |
-| F6 | Guide, landing page and docs |
+| Phase | Scope | Waits on |
+|---|---|---|
+| F1 | Type: Figtree, no mono, no serif, no uppercase kickers, ALL-CAPS display strings to sentence case, the guard rules, the spec's type text | nothing |
+| F1c | Middots between facts, through one shared facts component; site-by-site (about 320 source literals, 760 test assertions). Further ahead's middots are left to F5 | F1 |
+| F2a | Pure rename codemod of `plex-*` tokens to role names, values unchanged, zero visual change; merged fast when no other UI PR is open | F1c |
+| F2b | Fell dark values, collapsed duplicates, surface-step cards, the best-window ring | D1, D2 |
+| F2c | Raw hex and rgb literals become tokens; the colour guard (excludes `src/test`, Met Office colours, ramp stops) | F2b |
+| F3 | The dark heat ramp only, from a signed-off table of all 8 stops | D3, D4 |
+| F4 | Light tokens, the light ramp, theme repaint keys, Esri light basemap, Appearance setting | D5, D6 |
+| F5 | Layout: warning chip, map chrome table, place panel, Further ahead, header light times | D7 to D12, the second mock pass |
+| F6 | Landing and guide, visual only | F5 |
 
 ## Planner's amendments (before review)
 
@@ -51,6 +54,90 @@ planner's amendments and decisions; where they disagree with the prompt, this pl
 - F4: is the Appearance choice stored per user on the server (a settings column and migration),
   or per device in local storage? "No flash before first paint" needs a local copy either way.
 
-## Review log
+## Review log (2026-12-15)
 
-(filled after the adversarial review)
+Findings that change the plan, checked against the code by the planner. Each phase brief
+carries the ones that apply to it.
+
+**F1 (type)**
+- The "uppercase anywhere, no allowlist" guard cannot pass: user copy ("One uppercase letter" in
+  `auth/ResetPasswordPage.jsx`, `ChangePasswordPage.jsx`, `RegisterPage.jsx`), comments and tests.
+  The guards become rules in `controlsStandard.scan.js` that look at class tokens and CSS
+  declarations only, excluding `src/test` and comments.
+- `controlsStandard` justifies its 20 `css-font-9` entries and `BrandLockup`'s 9 px as "uppercase
+  mono badges"; F1 makes that false. Each site rises to 10 px or gets a new reason, and the C7
+  text changes with it.
+- Font metrics change, and the required E2E smoke measures layout (13 box assertions); F1 runs it
+  and re-measures the documented width budgets (`windowFirstCards.js` "66px at 11px IBM Plex Mono").
+- Literal capitals that tests pin by accessible name ("OTHER WINDOWS", "LAYERS") change with
+  their tests. Enum values (SUNRISE, TIDE…) are data, not display text, and stay.
+- `--color-plex-coral` has 37 users: its deletion moves to F2.
+- The masthead light strip only takes the font token in F1; F5 rebuilds it once.
+- Spec text F1 makes wrong: §3 Type, Side-column scale (mono kickers), C7 ("9 only for uppercase
+  mono badges"), C8's rule list, §4 gone note ("mono text"). SB4's `AVG / range` words and the
+  `PRO` pill go to sentence case ("avg", "Pro"); the PR names both for the owner.
+
+**F2 to F4 (colour and ramp)**
+- Contrast, measured: dark 3★ `#7F7C6C` takes neither ink at 4.5:1 (4.20 / 4.25), replace with
+  `#86826F`; light 1★ and 2★ are indistinguishable and the light ramp is not monotonic (1★
+  `#4F6888` proposed); light `sun` fails on chip (`#9A5500` proposed); chips and inputs need a
+  1 px boundary at 3:1 (dark `#64768B`, light `#6F8095`); the light best-window ring needs
+  `#B86E12`; region labels over the field need a halo; the a11y suite needs light projects.
+- For red-green colour vision 4★ and 5★ collapse to similar khaki: colour never carries a rating
+  alone (the star number is always shown) and 5★ gets a non-hue cue.
+- The README gives 6 heat colours; `STOPS_TEMP` has 8 stops at uneven positions. All 16 stops (dark
+  and light) are written out and signed off before F3. In Fell 4★ is brighter than 5★, reversing
+  the ramp's rule and the bloom's premise.
+- Canvases repaint only on threaded keys (`colourMode`); F4 adds `setTheme` and a theme key on
+  the same paths. `heatFieldDraw.js` hard-codes sea and land.
+- Appearance: settings load after auth, and the CSP blocks inline scripts, so no-flash needs an
+  external `theme-boot.js` either way. `index.html` hard-codes `theme-color`.
+
+**F5 (layout)**
+- About 15 things float over the map today with no home in the mock (Best bet · why, hot-topic
+  chips, big-seas line, Find rows, the colour key, the Legend panel with the reach-rings toggle
+  and hatch key, the 4-day topic strip, the desktop tide strip, the Lite viewline chip, counts
+  footer, lens note, scored toast, the desktop Ask field and origin chip). F5's plan maps each to
+  a destination in a table; nothing is deleted without the owner.
+- The phone has no stepper pull-down (`map/WindowControl.jsx`: "there is no listbox to open");
+  the desktop menu is a `role="listbox"`. From Home opens Find, a dialog. F5 names the real
+  surface and its layers.
+- Moving the light off the phone map header reverses D4 there too (§6.4, §10, `map-tab.md`).
+- The Met Office credit cannot move into the one-line map credit: it carries the licence link,
+  the stale line and the `?` (`WarningFooter`).
+- Leave by today is the place's event time minus drive minus `SETUP_MINUTES = 20`; "what the place
+  is rated for" is not served. Blue hour per place is not in briefing slots. Directions links are
+  new and carry only the place's coordinates.
+- Header light: "Golden 15:39" is the served sunset, the end of golden hour; golden-hour start is
+  not served. No postcode returns 204 (the nudge); away origins change the times.
+- Further ahead's labelled facts are not served (`ComingUpFact` has no label); `family` has seven
+  values, not four; "first row worth acting on" is not served.
+- Deleting "Zoom to it" leaves past-window panels with no action.
+- F6 must not regenerate `field-*.webp` (the owner's photograph, "Never replace them") or swap
+  the production `map-phone.webp` for a local capture; landing copy stays as written.
+
+**Design**
+- Fell still reads as a template, a generic SaaS dashboard; the photographs from the brief were
+  dropped. The type choice is one token once F1 lands, so it can change later at little cost.
+- The mock clips the Rating control and Your places at 390 px; day names are still mixed
+  ("Wed sunrise", "Tomorrow Wed 16", "Wednesday sunrise"); most states have no mock (quiet days,
+  gone note, Lite upsells, empty hint, phone place sheet, Ask open, dialogs, Operations, 320 px,
+  640 to 1023 px).
+
+## Owner decisions
+
+| | Decision | Blocks |
+|---|---|---|
+| D1 | Identity: keep Fell as is, or add one of a photograph in the place panel, a light-driven band, or a heading typeface | F2b |
+| D2 | Accept the contrast replacements above (`#86826F`, `#4F6888`, `#9A5500`, borders, ring) | F2b |
+| D3 | Sign off all 16 heat stops; keep or drop the bloom | F3 |
+| D4 | Keep or delete the verdict ramp setting | F3 |
+| D5 | Appearance stored per device (recommended) or per user on the server | F4 |
+| D6 | Bloom off in light mode | F4 |
+| D7 | The map chrome table (each floating item's destination) | F5 |
+| D8 | Leave by: keep today's rule, or anchor on blue-hour start for sunrise (needs a served field) | F5 |
+| D9 | Header light labels: sunrise and sunset times, or serve golden-hour start | F5 |
+| D10 | The Met Office credit stays with the warning row | F5 |
+| D11 | Keep "Zoom to it" on past windows | F5 |
+| D12 | Further ahead: labelled facts need a backend field; month bar and list + detail amend §5 item 6 | F5 |
+| D13 | A second Claude Design pass for the unmocked states and the 390 px clipping | F5 |
