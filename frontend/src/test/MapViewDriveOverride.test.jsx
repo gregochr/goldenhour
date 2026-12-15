@@ -209,10 +209,6 @@ async function renderTab(props = {}) {
       />,
     );
   });
-  // Let the async `getDriveTimes()` fetch resolve and its state update flush.
-  await act(async () => {
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-  });
   return result;
 }
 

@@ -106,7 +106,7 @@ vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn((date) => Promise.resolve(served.astro.get(date) ?? [])),
   getAstroAvailableDates: vi.fn(() => Promise.resolve(stored.astro)),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));

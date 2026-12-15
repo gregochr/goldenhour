@@ -68,7 +68,6 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../api/settingsApi.js', () => ({
-  getDriveTimes: vi.fn().mockResolvedValue({}),
   markComingUpSeen: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../api/astroApi.js', () => ({
