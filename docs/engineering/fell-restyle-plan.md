@@ -48,12 +48,6 @@ wins. The prompt's F1 and F2 were too large for one reviewable PR each, so they 
    the official colour is the rule. The chip (level word on the official colour, black text) is
    checked against that reference and the Met Office style rules in F5's plan.
 
-## Open questions for the owner
-
-- F3: does the verdict ramp (`STOPS_VERDICT`, a user setting) still earn its place?
-- F4: is the Appearance choice stored per user on the server (a settings column and migration),
-  or per device in local storage? "No flash before first paint" needs a local copy either way.
-
 ## Review log (2026-12-15)
 
 Findings that change the plan, checked against the code by the planner. Each phase brief
