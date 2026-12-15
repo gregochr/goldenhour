@@ -26,7 +26,6 @@ vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.f
 vi.mock('../api/settingsApi.js', () => ({
   getSettings: vi.fn(),
   getReach: vi.fn(),
-  getDriveTimes: vi.fn(),
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
@@ -83,7 +82,7 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
 import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach, getDriveTimes } from '../api/settingsApi.js';
+import { getSettings, getReach } from '../api/settingsApi.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getAuroraStatus } from '../api/auroraApi.js';
 import { getNlcSighting } from '../api/nlcApi.js';
@@ -138,7 +137,6 @@ beforeEach(() => {
   getAllEvaluationScores.mockReset().mockResolvedValue([]);
   getSettings.mockReset().mockResolvedValue({});
   getReach.mockReset().mockResolvedValue([]);
-  getDriveTimes.mockReset().mockResolvedValue({});
   fetchTravelDayRanges.mockReset().mockResolvedValue([]);
   getAuroraStatus.mockReset().mockResolvedValue(null);
   getNlcSighting.mockReset().mockResolvedValue(null);
@@ -524,5 +522,53 @@ describe('App — the forecast dates handed to the shell (plan §11.24)', () => 
     await screen.findByTestId('stub-shell');
     await act(async () => {});
     expect(ShellStub.lastProps.forecastDates).toEqual([]);
+  });
+});
+
+describe('App — every map handoff draws a fresh nonce', () => {
+  const IN_PLACE_DOOR = { date: TOMORROW, targetType: 'SUNSET', locationName: 'Bamburgh', inPlace: true };
+
+  /** Presses a door through the real `openMapTabFromPlan` the shell stub was handed, and reads the payload. */
+  const press = async (door) => {
+    await act(async () => { ShellStub.lastProps.onOpenMapTab(door); });
+    return MapPaneStub.lastProps.handoff;
+  };
+
+  it.each([
+    ['plan', DOOR],
+    ['map', IN_PLACE_DOOR],
+  ])('gives two presses of the same %s-sourced door different nonces, the second one higher', async (source, door) => {
+    renderApp();
+    await screen.findByTestId('stub-map-pane');
+
+    const first = await press(door);
+    const second = await press(door);
+
+    expect(first.source).toBe(source);
+    expect(second.source).toBe(source);
+    expect(second.nonce).not.toBe(first.nonce);
+    expect(second.nonce).toBe(first.nonce + 1);
+  });
+
+  it('shares one counter between the two branches', async () => {
+    renderApp();
+    await screen.findByTestId('stub-map-pane');
+
+    const plan = await press(DOOR);
+    const inPlace = await press(IN_PLACE_DOOR);
+
+    expect(inPlace.nonce).toBe(plan.nonce + 1);
+  });
+
+  it('puts the nonce last in the payload, after every door field', async () => {
+    renderApp();
+    await screen.findByTestId('stub-map-pane');
+
+    expect(Object.keys(await press(DOOR))).toEqual([
+      'source', 'eventType', 'date', 'region', 'minRating', 'limitMinutes', 'locationName', 'nonce',
+    ]);
+    expect(Object.keys(await press(IN_PLACE_DOOR))).toEqual([
+      'source', 'eventType', 'date', 'locationName', 'nonce',
+    ]);
   });
 });
