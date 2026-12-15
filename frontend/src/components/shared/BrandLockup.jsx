@@ -122,7 +122,7 @@ export default function BrandLockup({ variant = 'masthead' }) {
         PhotoCast
       </h1>
       {!isCompact && !isMasthead && (
-        <p className="italic text-base text-plex-text-secondary mt-[7px]">
+        <p className="text-base text-plex-text-secondary mt-[7px]">
           Golden hour, forecast and ranked by AI
         </p>
       )}

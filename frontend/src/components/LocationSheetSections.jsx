@@ -156,7 +156,7 @@ export function SheetNotes({
   const { hourlyBody, hidePending } = hide;
   return (
     <>
-      {/* The v3 lead block: the design's gold wash and its mono kicker treatment, carrying the
+      {/* The v3 lead block: the design's gold wash and its kicker treatment, carrying the
           SAME sentence P8 built. Omitted rather than zeroed when the ratings are unknown —
           `leadLine` carries why — and it states no denominator, which is the P8 lesson the plan
           restates for this phase (`2 windows at 4★+` / `none at 4★+`, never `1 OF 6`).
@@ -216,7 +216,7 @@ export function SheetNotes({
         // reads the roster — so a sheet can be opened before there are any windows to show. It
         // says so rather than rendering a title over an empty card with no footer.
         // ⚠️ `.wf-loc-note`, NOT `.wf-loc-lead`, and the split arrived with M4's restyle. The
-        // lead class is now a gold-washed uppercase kicker; sharing it dressed "nothing has
+        // lead class is now a gold-washed kicker; sharing it dressed "nothing has
         // loaded" as the design's headline — emphasis on the one line that is an admission.
         <p data-testid="location-sheet-empty" className="wf-loc-note tabular-nums">
           No forecast loaded yet.

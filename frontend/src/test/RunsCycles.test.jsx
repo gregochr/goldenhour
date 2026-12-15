@@ -381,7 +381,7 @@ describe('Runs: the cycle panel', () => {
       expect(screen.getByTestId('cycle-batch-status-9')).toHaveTextContent('Expired');
       expect(screen.getByTestId('cycle-batch-status-10')).toHaveTextContent('Cancelled');
       expect(screen.getByTestId('cycle-batch-status-11')).toHaveTextContent('Submitted');
-      expect(screen.getByTestId('pipeline-batch-retry-badge-8')).toHaveTextContent('RETRY');
+      expect(screen.getByTestId('pipeline-batch-retry-badge-8')).toHaveTextContent('Retry');
       expect(screen.queryByTestId('pipeline-batch-retry-badge-7')).toBeNull();
     });
 

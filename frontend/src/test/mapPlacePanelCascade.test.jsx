@@ -104,7 +104,7 @@ describe('the side-column scale (K6, defined in P1)', () => {
 describe('the write-up (K2)', () => {
   it('is Figtree at the prose size, upright, never italic', () => {
     expect(declared('.wf-place-panel .wf-callout-reason', 'font-family')).toBe('var(--font-sans)');
-    expect(declared('.wf-place-panel .wf-callout-reason', 'font-style')).toBe('normal');
+    expect(declared('.wf-place-panel .wf-callout-reason', 'font-style')).toBeNull();
     expect(declared('.wf-place-panel .wf-callout-reason', 'font-size')).toBe('var(--side-prose)');
     expect(declared('.wf-place-panel .wf-callout-reason', 'line-height')).toBe('1.5');
   });
@@ -117,9 +117,9 @@ describe('the write-up (K2)', () => {
     }
   });
 
-  it('leaves the phone card\'s italic prose alone', () => {
+  it('leaves the phone card\'s prose upright too', () => {
     expect(declared('.wf-callout-reason', 'font-family')).toBeNull();
-    expect(declared('.wf-callout-reason', 'font-style')).toBe('italic');
+    expect(declared('.wf-callout-reason', 'font-style')).toBeNull();
     expect(declared('.wf-callout-reason', 'font-size')).toBe('var(--fs-row)');
   });
 

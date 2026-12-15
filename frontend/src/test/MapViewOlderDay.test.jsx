@@ -433,7 +433,7 @@ describe('the phone sheet\'s Load row', () => {
     mockIsMobile = true;
     const { ctl, onLoad, onSelect } = await mount();
     fireEvent.click(pill());
-    expect(screen.getByTestId('wf-map-peek-earlier')).toHaveTextContent('EARLIER');
+    expect(screen.getByTestId('wf-map-peek-earlier')).toHaveTextContent('Earlier');
     const load = screen.getByTestId('wf-map-peek-load');
     expect(load).toHaveTextContent('Load Mon 12');
 

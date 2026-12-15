@@ -324,6 +324,6 @@ describe('the region panel differs from the level above only where its tracks do
 
   it('sets the narrative in the map\'s prose voice rather than the figures\' tabular type', () => {
     expect(decl(ruleFor('.wf-reg-gloss'), 'font-family')).toBeNull();
-    expect(decl(ruleFor('.wf-reg-gloss'), 'font-style')).toBe('italic');
+    expect(decl(ruleFor('.wf-reg-gloss'), 'font-style')).toBeNull();
   });
 });

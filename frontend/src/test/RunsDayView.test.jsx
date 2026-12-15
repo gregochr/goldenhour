@@ -160,7 +160,7 @@ describe('Day view: today\'s rows', () => {
   it('shows a cycle with its CYCLE tag, subline, duration, cost and Done', async () => {
     renderView();
     await loaded();
-    expect(screen.getByTestId('runs-day-cycle-tag-cycle-568')).toHaveTextContent('CYCLE');
+    expect(screen.getByTestId('runs-day-cycle-tag-cycle-568')).toHaveTextContent('Cycle');
     expect(screen.getByTestId('runs-day-name-cycle-568')).toHaveTextContent('Overnight cycle');
     expect(screen.getByTestId('runs-day-subline-cycle-568')).toHaveTextContent('Cycle #568 · nightly · 5 batches');
     expect(screen.getByTestId('runs-day-start-cycle-568')).toHaveTextContent('02:56');

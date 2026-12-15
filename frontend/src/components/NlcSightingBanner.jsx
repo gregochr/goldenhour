@@ -135,7 +135,7 @@ export default function NlcSightingBanner({ eligible = false }) {
             <p className="nlc-meta">
               {observerText && <span className="nlc-key">{observerText}</span>}
               {observerText && <span className="nlc-div" aria-hidden="true" />}
-              <span>Clear skies <strong className="italic">tonight</strong></span>
+              <span>Clear skies <strong>tonight</strong></span>
               {lookDirection && <span className="nlc-div" aria-hidden="true" />}
               {lookDirection && <span>Look {lookDirection}, low</span>}
             </p>

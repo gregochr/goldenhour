@@ -431,13 +431,14 @@ export function resolveSuggestions(suggestions, questions) {
 
 /**
  * The kicker over an event card: the served type, spelled for reading ({@code LUNAR_ECLIPSE} →
- * "LUNAR ECLIPSE"). A lexical map, not a catalogue — a new type needs no change here.
+ * "Lunar eclipse"). A lexical map, not a catalogue — a new type needs no change here.
  *
  * @param {?string} type the event's served type
  * @returns {string} the type with underscores read as spaces, or ''
  */
 export function eventKicker(type) {
-  return String(type ?? '').replace(/_/g, ' ').trim();
+  const words = String(type ?? '').replace(/_/g, ' ').trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**

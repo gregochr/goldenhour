@@ -175,7 +175,7 @@ describe('LocationFourDaySheet', () => {
   it('opens on the best window and marks it, with the others closed', () => {
     setup();
     const best = row('2026-08-15:SUNRISE');
-    expect(within(best).getByTestId('location-sheet-best')).toHaveTextContent('best here');
+    expect(within(best).getByTestId('location-sheet-best')).toHaveTextContent('Best here');
     expect(within(best).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
     expect(within(best).getByTestId('location-sheet-why'))
       .toHaveTextContent('A clear eastern horizon under mid cloud.');

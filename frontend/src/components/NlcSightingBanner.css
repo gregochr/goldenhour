@@ -33,6 +33,6 @@
   .nlc-meta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 8px;
     font-size: 12.5px; color: var(--color-plex-text-secondary); }
   .nlc-meta .nlc-key { font-weight: 600; color: var(--color-plex-text); }
-  .nlc-meta strong.italic { font-weight: 700; font-style: italic; }
+  .nlc-meta strong { font-weight: 700; }
   .nlc-div { width: 1px; height: 12px; background: var(--color-plex-border); display: inline-block; }
   .nlc-sub { font-size: 12.5px; color: var(--color-plex-text-secondary); margin-top: 5px; }

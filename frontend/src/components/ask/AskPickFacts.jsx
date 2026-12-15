@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import TideWave from '../map/TideWave.jsx';
 import { starsWord } from '../../utils/askModel.js';
+import { sentenceStart } from '../../utils/sentenceStart.js';
 import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
@@ -78,6 +79,11 @@ NightScore.propTypes = {
   }).isRequired,
   testId: PropTypes.string.isRequired,
 };
+
+/** The kind badge's word for a day card: the served SUNRISE / SUNSET type read as a word (the `data-target` keeps the enum). */
+export function dayKindWord(card) {
+  return sentenceStart(String(card.targetType ?? '').toLowerCase());
+}
 
 /** The kind badge's word for a night card: "Astro" or "Aurora" — the Map's own night kind chips. */
 export function nightKindWord(card) {

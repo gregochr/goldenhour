@@ -75,7 +75,19 @@ const FORBIDDEN_CLASSES = [
   ['class-font-mono', 'font-mono'],
   ['class-font-serif', 'font-serif'],
   ['class-uppercase', 'uppercase'],
+  ['class-italic', 'italic'],
 ];
+
+/** Base utilities that mark a string of plain words as a class list (`flex uppercase`), never as a sentence. */
+const BASE_UTILITIES = new Set([
+  'flex', 'grid', 'block', 'inline', 'inline-block', 'inline-flex', 'hidden', 'relative', 'absolute', 'fixed',
+  'sticky', 'truncate', 'underline', 'capitalize', 'lowercase', 'normal-case', 'contents', 'static',
+]);
+
+/** True when every token is made only of class characters (letters, digits, `-`, `:`, `[`, `]`, `/`, `.`, `!`). */
+function allClassTokens(tokens) {
+  return tokens.length > 0 && tokens.every((t) => /^[!\w:[\]/.-]+$/.test(t));
+}
 
 /** True when `token` is a Tailwind-looking class: it carries a variant, a value, a size or an arbitrary part. */
 function looksLikeUtility(token) {
@@ -95,10 +107,27 @@ function forbiddenClasses(text, counts) {
     const hits = bare.filter((t) => t === name).length;
     if (hits === 0) continue;
     const isClassList = tokens.length === hits
-      || tokens.some((t, i) => bare[i] !== name && looksLikeUtility(t));
+      || tokens.some((t, i) => bare[i] !== name && looksLikeUtility(t))
+      || (allClassTokens(tokens) && bare.some((t) => BASE_UTILITIES.has(t)));
     if (isClassList) bump(counts, rule, hits);
   }
 }
+
+/** Inline style keys the type rules forbid (Fell F1), with the value each may not take. */
+const INLINE_TYPE_KEYS = {
+  textTransform: /^\s*uppercase\s*$/i,
+  fontVariant: /small-caps/i,
+  fontVariantCaps: /small-caps|titling-caps|unicase/i,
+  fontStyle: /^\s*(italic|oblique)/i,
+  fontFamily: /(?<![-\w])(monospace|ui-monospace|serif|courier|plex|newsreader)(?![-\w])|\bmono\b/i,
+};
+const INLINE_TYPE_RULES = {
+  textTransform: 'jsx-inline-uppercase',
+  fontVariant: 'jsx-inline-small-caps',
+  fontVariantCaps: 'jsx-inline-small-caps',
+  fontStyle: 'jsx-inline-italic',
+  fontFamily: 'jsx-inline-font-family',
+};
 
 /** Reads a literal value node as {px} / {text}; null when the value is not a plain literal (it is dynamic). */
 function literalValue(node) {
@@ -198,6 +227,11 @@ function walk(node, ancestors, counts) {
     forbiddenClasses(cooked, counts);
   } else if (node.type === 'Property' && !node.computed) {
     const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
+    if (INLINE_TYPE_KEYS[key]) {
+      for (const lit of literalsOf(node.value)) {
+        if (INLINE_TYPE_KEYS[key].test(String(lit.value))) bump(counts, INLINE_TYPE_RULES[key]);
+      }
+    }
     if (key === 'fontSize' || key === 'borderRadius') {
       for (const lit of literalsOf(node.value)) {
         if (inlineSizeIsOffScale(key, lit.value)) bump(counts, 'jsx-inline-size');
@@ -285,6 +319,9 @@ function fontVarFallbackPx(value) {
   return sizes;
 }
 
+/** A font-family naming a monospace, a serif or a retired family (the stack is Figtree and the system sans only). */
+const FORBIDDEN_FAMILY = /(?<![-\w])(?:monospace|ui-monospace|serif|courier(?: new)?|menlo|consolas|lucida console|ibm plex|plex|newsreader|georgia)(?![-\w])/i;
+
 function isOffScalePx(px) {
   return px < DISPLAY_FONT_PX && !FONT_SCALE_PX.includes(px);
 }
@@ -323,6 +360,16 @@ export function scanCss(css) {
   }
   for (const m of text.matchAll(/@apply\s+([^;}]+)/g)) bump(counts, 'css-radius-named-off-scale', namedOffScaleRadii(m[1]));
   bump(counts, 'css-text-transform-uppercase', (text.match(/(?<![-\w])text-transform\s*:\s*uppercase/g) || []).length);
+  bump(counts, 'css-font-style-italic', (text.match(/(?<![-\w])font-style\s*:\s*(?:italic|oblique)/g) || []).length);
+  bump(counts, 'css-small-caps', (text.match(/(?<![-\w])font-variant(?:-caps)?\s*:[^;}]*(?:small-caps|titling-caps|unicase)/g) || []).length);
+  for (const m of text.matchAll(/(?<![-\w])font-family\s*:\s*([^;}]+)/g)) {
+    if (FORBIDDEN_FAMILY.test(m[1])) bump(counts, 'css-font-family-forbidden');
+  }
+  for (const m of text.matchAll(/@apply\s+([^;}]+)/g)) {
+    const forbidden = new Set(['uppercase', 'font-mono', 'font-serif', 'italic']);
+    const hits = m[1].split(/\s+/).filter((t) => forbidden.has(t.split(':').pop().replace(/^!/, ''))).length;
+    bump(counts, 'css-apply-type', hits);
+  }
   bump(counts, 'css-font-mono-var', (text.match(/--font-(?:mono|serif)(?![\w-])/g) || []).length);
   bump(counts, 'css-pointer-coarse', (text.replace(/not\s*\(\s*(?:any-)?pointer\s*:\s*coarse\s*\)/g, '').match(/@media[^{]*pointer\s*:\s*coarse/g) || []).length);
   return counts;

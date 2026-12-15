@@ -50,7 +50,7 @@ export function NextFiresList({ fires, paused = false }) {
 NextFiresList.propTypes = { fires: PropTypes.arrayOf(PropTypes.string), paused: PropTypes.bool };
 
 /** The marker for a fire that was not on the schedule: Run now, a catch-up after a missed fire, or a cycle retry. */
-const TRIGGER_MARKER = { MANUAL: 'manual', CATCH_UP: 'catch-up', RETRY: 'retry' };
+const TRIGGER_MARKER = { MANUAL: 'Manual', CATCH_UP: 'Catch-up', RETRY: 'Retry' };
 
 /**
  * The Last run section: the newest scheduler fire's status, when, how long it took and the job's own one-line result,

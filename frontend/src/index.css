@@ -1110,7 +1110,7 @@
 }
 
 /* ── The map tab's origin STATEMENT (map-tab-v2-plan.md §3 P11, README "Masthead change") ──────
-   `.wf-tick-origin`'s own typography (9.5px mono, `.13em`, uppercase) carries over unchanged — this
+   `.wf-tick-origin`'s own typography (Figtree, sentence case, no tracking) carries over unchanged — this
    is a `<span>`, not a `<button>`, so it needs none of that rule's interactive affordances, only its
    look. `data-statement='true'` on the SHARED `.wf-tick-group` wrapper neutralises that wrapper's own
    hover brightening (`:hover`/`[data-away='true']:hover`): a bordered pill that visibly reacts to the
@@ -1160,13 +1160,11 @@
    (`MastheadTickLine`: the row wrapped without room for it); the phone draws no times at all. */
 .wf-tick-today {
   white-space: nowrap;
-  letter-spacing: 0.1em;
   color: var(--color-plex-text-secondary);
 }
 /* Drawn only when the origin is away — see `MastheadTickLine`'s note on whose light this is. */
 .wf-tick-lbl {
   white-space: nowrap;
-  letter-spacing: 0.1em;
   color: var(--color-plex-text-secondary);
 }
 /* The NEW badge on the "Further ahead ↓" jump and its heading (design §6; one-screen-plan.md D6) — two shapes on one
@@ -1286,7 +1284,6 @@
     color: var(--color-plex-text-secondary);
     font-variant-numeric: tabular-nums;
     font-size: var(--fs-meta);
-    letter-spacing: 0.06em;
     white-space: nowrap;
   }
   .wf-mast-find:hover { color: var(--color-plex-text); border-color: var(--color-plex-border-light); }
@@ -1352,13 +1349,11 @@
   .wf-tick-search {
     min-height: 34px;
     padding: 2px 8px;
-    letter-spacing: 0.08em;
   }
   .wf-tick-home { min-width: 34px; min-height: 34px; }
   .wf-tick-times {
     gap: 9px;
     font-size: 10px;
-    letter-spacing: 0.08em;
   }
   .wf-tick-origin-set { gap: 6px; }
   /* 8px on a phone (screen-spec.md section 4); `<main>` gives no top padding there either (App.jsx). */
@@ -1383,7 +1378,6 @@
   border-radius: var(--r-ctl);
   color: var(--color-plex-text-secondary);
   font-size: var(--fs-read);
-  letter-spacing: 0.05em;
   line-height: 1;
 }
 .wf-mast-menu-btn::before { content: ''; position: absolute; inset: -5px; }
@@ -2976,9 +2970,9 @@ div.wf-hc:where([data-control]).also:hover {
      inside its 2-column track; without it the chip's desktop padding/letter-spacing can push a
      narrow card wider than its column. ⚠️ (0,2,0), the same specificity as `.wf-hc-sun.am`/`.pm`
      below — it wins any property they share on a tie, since it is later in source order. It sets
-     none today (spacing only, no colour), so the tint is untouched; a future addition here must
+     none today (padding only, no colour), so the tint is untouched; a future addition here must
      not add `color`/`background` without raising this rule's specificity to match. */
-  .wf-hstrip .wf-hc-sun { letter-spacing: 0.04em; padding: 2px 4px; }
+  .wf-hstrip .wf-hc-sun { padding: 2px 4px; }
 }
 
 /* ── "Centre on home" map control ──
@@ -3475,7 +3469,7 @@ div.wf-hc:where([data-control]).also:hover {
    design's bare `#8FC0C7`), `--color-verdict-marginal` for the sunrise/sunset rules (again set in
    the component, via `stroke="var(--color-verdict-marginal)" strokeOpacity="0.5"` — SVG presentation
    attributes resolve `var()` like any other CSS value), `--color-plex-text-muted` (`.66` under
-   `.wf-body--map`'s own override — never hard-code `.42`), `--color-plex-border`, `--font-mono`. The
+   `.wf-body--map`'s own override — never hard-code `.42`), `--color-plex-border`. The
    night wash, water-area fill and the HIGH/MID/LOW dashed rules stay the design's literal rgba — no
    named token exists for any of the three in this file.
 
@@ -5359,7 +5353,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overflow: hidden;
   text-overflow: ellipsis;
   /* Takes the slack the fixed width above now leaves, so the time and caret sit against the pill's
-     right edge instead of drifting left behind a short day label — the time is `tabular-nums` mono,
+     right edge instead of drifting left behind a short day label — the time is `tabular-nums`,
      so a right-anchored one holds a steady column as the reader steps, the same property the
      steppers get.
 
@@ -5392,7 +5386,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   white-space: nowrap;
 }
 /* The PAST tag (outcome-rating-plan.md §2 #2): where a verdict word would sit on a window that has
-   gone. mono 9.5px, uppercase, .08em, ink-3, 1px border-light, radius 4, padding 1px 5px — the
+   gone. Figtree 9.5px, sentence case, ink-3, 1px border-light, radius 4, padding 1px 5px — the
    design's `.wpast`, every value an existing token. `--color-plex-text-muted` IS the design's ink-3,
    and inside the Map tab it already resolves to the passing ink (the `.wf-body--map` override), so
    this clears 4.5:1 on the pill without a rule of its own. The text is "Past" in the DOM so the
@@ -5863,15 +5857,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     padding-left: 8px;
     padding-right: 8px;
   }
-  /* `.1em` of tracking on an 8-character uppercase word is ~8px of pure air. Half of it is the last
-     of the shortfall, and tighter tracking at a smaller size is the ordinary typographic direction
-     rather than a concession. */
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-word { letter-spacing: 0.04em; }
   /* ⚠️ **Residual, measured and accepted.** At exactly 320px — the WCAG 1.4.10 reflow width, and a
      640px window at 200% zoom — a row carrying a verdict is still 5px short, so a weekday day label
      renders "Wednesda…". The pre-L2 control did NOT clip there, so this IS a regression of this
      phase and is recorded as one rather than filed as a pre-existing limit. It was bought down from
-     11px by the three rules above; closing the last 5px means dropping either the time or the
+     11px by the two rules above; closing the last 5px means dropping either the time or the
      verdict word, and losing the verdict outright on the smallest phone is the worse trade. The
      full label stays in the pill's accessible name either way. 360px and up are clean. */
 }
@@ -6251,14 +6241,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-reg-tide[data-wide='true'] {
   width: 19px;
 }
-/* The region's served narrative. Serif italic is this app's prose voice on the map — the callout's
-   own `.wf-callout-reason` — so the one piece of real writing on either panel does not arrive in
-   the mono the figures are set in. */
+/* The region's served narrative. The region's prose is set in the sans at the row size, like the callout's
+   own `.wf-callout-reason`, so the one piece of real writing on either panel reads as prose rather
+   than as a figure. */
 .wf-reg-gloss {
   margin: 0;
   padding: 10px 12px;
   border-top: 1px solid var(--color-plex-border);
-  font-style: italic;
   font-size: var(--fs-row);
   line-height: 1.5;
   color: var(--color-plex-text-secondary);
@@ -7037,7 +7026,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 /* A stood-down region's label (big-seas plan F3): the name over `stood down · cause`, in the cool ink
    the hatch is ruled in. Replaces the region's ordinary label, so it keeps that label's box rules
-   (mono, uppercase, nowrap); two lines, centred, the cause a size smaller. */
+   (sentence case, nowrap); two lines, centred, the cause a size smaller. */
 .wf-maplab-region.wf-maplab-standdown {
   display: flex;
   flex-direction: column;
@@ -8483,7 +8472,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   white-space: normal;
 }
 
-/* The reason line — italic, the app's typographic mark for generated prose
+/* The reason line — upright prose in the sans
    (`.wf-loc-why`'s own comment), clamped to 3 lines (README §7 item 3) and, since increment §1, a
    BUTTON into the location sheet rather than a paragraph that stops at three dots.
 
@@ -8500,7 +8489,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 0;
   background: none;
   text-align: left;
-  font-style: italic;
   font-size: var(--fs-row);
   line-height: 1.5;
   color: var(--color-plex-text-secondary);
@@ -8542,7 +8530,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: block;
   margin-top: 3px;
   font-variant-numeric: tabular-nums;
-  font-style: normal;
   font-size: 10px;
   letter-spacing: 0.04em;
   color: var(--color-badge-tide);
@@ -8552,7 +8539,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    day. The note is mono and secondary, with `margin: 0` because the body is a flex column with an
    8px gap. The comfort block is a BUTTON into the
    four-day sheet, dressed like `.wf-callout-reason` (same focus ring, same unselectable-in-Firefox
-   fix) but mono rather than serif italic, because it is a set of readings, not generated prose, and
+   fix) but a plain label rather than prose, because it is a set of readings, not generated prose, and
    NOT line-clamped: it is two to five short lines, and clamping a figure away is worse than a longer
    card (the card scrolls its own body at the band ceiling). */
 /* The hide's verdict label — its own class, NOT `.wf-callout-verdict-score.unscored`, which sky
@@ -9209,14 +9196,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   outline: 2px solid var(--color-plex-gold);
   outline-offset: 2px;
 }
-/* The denial — design spec §4's `var(--ink-3)` italic. ⚠️ NOT `--color-plex-text-muted`: this file
+/* The denial — design spec §4's `var(--ink-3)`, upright. ⚠️ NOT `--color-plex-text-muted`: this file
    has already made this exact correction for small type at this size (its own repeated note, e.g.
    the callout/sheet secondary-ink corrections beside the deleted `.wf-frow`/`.wf-loc-*`) — `.42` measures
    ≈3.5:1 on both this block's hosts, under AA's 4.5:1 floor for text this size. Secondary ink
    keeps the denial visibly quieter than the jump beside it (`--color-tide`) without failing. */
 .wf-tide-fit-denial {
   margin-top: 2px;
-  font-style: italic;
   font-size: 10px;
   color: var(--color-plex-text-secondary);
 }
@@ -9540,10 +9526,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--color-plex-aurora-strong-bright);
 }
 
-/* K2: the whole write-up, in Plex Sans at the prose size, never clamped. The phone card keeps its serif clamp. */
+/* K2: the whole write-up, in Figtree at the prose size, never clamped. The phone card keeps its clamp. */
 .wf-place-panel .wf-callout-reason {
   font-family: var(--font-sans);
-  font-style: normal;
   font-size: var(--side-prose);
   line-height: 1.5;
   color: var(--color-plex-text);
@@ -9888,8 +9873,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    `overflow-x: auto` the base rule, having measured that wrapping grew a sticky bar to 77.3px in
    the 640–781px band. That was right about the tablet band and wrong about the phone: with the
    full fifteen-character caption inline — `HOW FAR TONIGHT` when P14 measured, `DRIVE FROM HOME`
-   since 2026-09-05, identical in width because `.wf-lens-k` is `--font-mono` at a fixed
-   letter-spacing — four tiers on a 390px screen simply did not fit, so the last
+   since 2026-09-05, two captions of the same length (the kicker is sentence case in Figtree now) — four tiers on a 390px screen simply did not fit, so the last
    two lived off the right edge of a scroller with a hidden scrollbar — invisible, and unreachable
    by anything but a horizontal drag on a sticky element. The handoff's answer is layout rather than
    an affordance ("a fade would advertise a scroll that shouldn't need to exist"), and the room
@@ -11740,7 +11724,7 @@ div.wf-lane { cursor: default; }
    (400% zoom) put the head, the lead and the footer over the whole budget and clipped the map
    action with nothing able to scroll. the retired pick dialog records the same defect; three bands is
    the shape both sibling dialogs already use. */
-/* The v3 lead block (plan-matrix §6 M4.1): the design's gold wash and its mono kicker treatment.
+/* The v3 lead block (plan-matrix §6 M4.1): the design's gold wash and its kicker treatment (Figtree, sentence case).
    ⚠️ It carries ONE line, not the design's two — the second is the best window's prose, and the
    best row arrives expanded eight pixels below, so `LocationFourDaySheet` refuses the repeat.
 
@@ -11750,9 +11734,8 @@ div.wf-lane { cursor: default; }
 
    9.5px rather than the design's 9, matching `.wf-loc-out`'s badge — that is the precedent, and a
    second number half a pixel away would be one more to keep in step. (It is NOT the arm's smallest
-   mono size: `.wf-loc-dow`, `.wf-loc-tag`, `.wf-loc-car` and the deleted `.wf-mhint` are all 9px.)
-   `text-transform` rather than uppercase text, so the DOM string and the accessible reading stay
-   sentence case. Measured: `--color-plex-text-secondary` over the 6% gold wash on
+   size: `.wf-loc-dow`, `.wf-loc-tag`, `.wf-loc-car` and the deleted `.wf-mhint` are all 9px.)
+   Measured: `--color-plex-text-secondary` over the 6% gold wash on
    `--color-plex-panel` gives 6.49:1 (6.33 is that same ink over `--color-plex-surface`, which is
    what the best row below sits on — two backdrops, two numbers). */
 .wf-loc-lead {
@@ -11765,7 +11748,7 @@ div.wf-lane { cursor: default; }
   color: var(--color-plex-text-secondary);
 }
 /* The sheet's quiet admissions — "No forecast windows are loaded yet." — which shared `.wf-loc-lead`
-   until M4 turned that class into a gold-washed uppercase kicker. A headline treatment on the one
+   until M4 turned that class into a gold-washed kicker. A headline treatment on the one
    line that says nothing has arrived reads as emphasis on an absence; this is the plain form the
    lead used to be. */
 .wf-loc-note {
@@ -12036,14 +12019,12 @@ div.wf-lane { cursor: default; }
 .wf-loc-why {
   margin: 0;
   max-width: 68ch;
-  font-style: italic;
   font-size: var(--fs-row);
   line-height: 1.55;
   color: var(--color-plex-text-secondary);
 }
 .wf-loc-why.muted {
   font-variant-numeric: tabular-nums;
-  font-style: normal;
   font-size: var(--fs-meta);
 }
 /* Overlay convergence C2 — the forecast detail the retired overlay popup showed, below a window row's prose:
@@ -12121,12 +12102,11 @@ div.wf-lane { cursor: default; }
   color: var(--color-plex-text-secondary);
 }
 /* Borrowed prose names its owner. A REGION's sky gloss shown under a location's name is labelled
-   with a mono kicker in the prose's own colour — non-italic, so it reads as a label on the prose
-   rather than as part of it — and the same rule dresses the callout's kicker below.
-   ⚠️ NOT uppercased, unlike this file's other kickers (`.wf-loc-lead`, `.wf-hc-k`, 0.1em): the
-   callout's copy sits INSIDE the reason button's accessible name, and a CSS-transformed "SKY" or
-   a short region name ("FIFE") can be announced as an initialism. So it is set as a mixed-case
-   mono caption at the caption family's 0.04em (`.wf-callout-reason-more`), not a kicker. */
+   with a kicker in the prose's own colour, so it reads as a label on the prose rather than as part
+   of it — and the same rule dresses the callout's kicker below.
+   ⚠️ Never CSS-uppercased: the callout's copy sits INSIDE the reason button's accessible name, and
+   a CSS-transformed "SKY" or a short region name ("FIFE") can be announced as an initialism. It
+   is a mixed-case caption in the caption family (`.wf-callout-reason-more`). */
 .wf-loc-why-region,
 .wf-callout-reason-region {
   font-variant-numeric: tabular-nums;
@@ -14028,7 +14008,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   font-weight: 600;
-  letter-spacing: .04em;
+  letter-spacing: -0.015em;
   color: var(--color-plex-text);
 }
 /* The opening door's note ("Last forecast run 6h ago"): its own line under the title, in the header's quiet voice. SECONDARY ink
@@ -14610,7 +14590,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-yp-mark { margin-right: 5px; }
 /* The words are drawn only at 640px and up (a phone's place word is sr-only). The toggle's two words differ in length
    (Bookmark / Bookmarked, Watch this date / Watching), so the word box holds the longer one and the header does not
-   shift when the toggle is pressed. The font is monospace, so `ch` is exact. */
+   shift when the toggle is pressed. The font is proportional, so `ch` is only a guide: the min-widths carry slack for the longer word. */
 .wf-fav-t { display: inline-block; min-width: 10ch; }
 .wf-fav-t-date { min-width: 15ch; }
 .wf-callout-head .wf-fav { padding: 2px 6px; font-size: 10px; }

@@ -151,7 +151,7 @@ On every width that is not the phone (`useIsMobile()` false, 640px and up) the p
 the map's right edge: full height of the map pane, `width: min(384px, 50%)`, a fixed head (name wrapping, the **icon**
 bookmark, ✕), one scrolling body, fixed actions (Zoom to it, Show in This week; `--side-ctl-h` tall, 44px, or 34px on a fine pointer with no coarse one, radius 9). It is **not modal** and
 not a Back layer (`role="group"`, `aria-label "<name>, selected"`, `data-testid="map-callout"`, `data-variant="panel"`).
-The phone keeps the floating `MapCallout` (`data-variant="card"`): its anchoring, measure pass, clamp, `panInside`, serif
+The phone keeps the floating `MapCallout` (`data-variant="card"`): its anchoring, measure pass, clamp, `panInside`, clamped
 reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` mounts one or the other from the same props.
 
 - **Content is shared.** `MapPlaceBody` (`variant: 'panel' | 'card'`) renders everything between the header and the
@@ -159,8 +159,8 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   warning layout strings) lives in `hooks/usePlaceBodyState`, called by BOTH parents and passed in as `state`.
   `placeCardPropTypes` is the shared prop list. The phone-only placement maths (`calloutBand`, `anchorCallout`,
   `CALLOUT_GAP/MARGIN/MIN_BAND`) moved to `utils/mapCalloutPhone.js`; `CALLOUT_WIDTH` (286) is gone.
-- **Panel-only content (K2, K3, K4).** The reason is Figtree 14/1.5, never clamped (the clamp and the serif italic
-  stay on the phone card, `.wf-place-panel .wf-callout-reason-text` undoes them). The verdict row is a **line**: the rating
+- **Panel-only content (K2, K3, K4).** The reason is Figtree 14/1.5, never clamped (the clamp
+  stays on the phone card, `.wf-place-panel .wf-callout-reason-text` undoes it). The verdict row is a **line**: the rating
   badge (or the state that replaces it: unscored, outside sub-regions, Loading…, retry, "Big seas") then a quiet tabular
   `sunrise tomorrow` (the kind word lower-cased, the day word lower-cased when it is one word; an aurora window keeps its
   `data-aurora-level` colour); the ramp box and the event time are gone. Leave by reads `Leave by 06:51 · arrive 07:38`

@@ -3186,11 +3186,11 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
 
   it('compacts the chip inside the phone media block, and only there', () => {
     const phone = phoneTransposeBlock();
-    expect(phone).toContain('.wf-hstrip .wf-hc-sun { letter-spacing: 0.04em; padding: 2px 4px; }');
+    expect(phone).toContain('.wf-hstrip .wf-hc-sun { padding: 2px 4px; }');
     // Outside the media block the compaction would apply at every width and break the desktop
     // rail's spacing — the member/non-member trap this test exists to catch.
     const outsidePhoneBlock = readCss().replace(phone, '');
-    expect(outsidePhoneBlock).not.toContain('letter-spacing: 0.04em; padding: 2px 4px;');
+    expect(outsidePhoneBlock).not.toContain('.wf-hstrip .wf-hc-sun { padding: 2px 4px; }');
   });
 
   it('deletes the on-state caption recolor (matrix-axis plan D15)', () => {

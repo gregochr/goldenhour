@@ -81,11 +81,11 @@ function renderControl(overrides = {}) {
 const openMenu = () => fireEvent.click(screen.getByTestId('wf-win-pill'));
 
 describe('the EARLIER header', () => {
-  it('reads EARLIER on the left and "rate how it went" on the right, above the windows', () => {
+  it('reads Earlier on the left and "rate how it went" on the right, above the windows', () => {
     renderControl();
     openMenu();
     const header = screen.getByTestId('wf-win-earlier');
-    expect(header).toHaveTextContent('EARLIER');
+    expect(header).toHaveTextContent('Earlier');
     expect(within(header).getByText('rate how it went')).toHaveClass('wf-win-earlier-hint');
   });
 

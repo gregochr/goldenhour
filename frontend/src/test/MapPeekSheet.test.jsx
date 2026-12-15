@@ -678,7 +678,7 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
   it('draws the EARLIER header with its hint, then the Load row, above the list', () => {
     renderSection();
     const header = screen.getByTestId('wf-map-peek-earlier');
-    expect(header).toHaveTextContent('EARLIER');
+    expect(header).toHaveTextContent('Earlier');
     expect(header).toHaveTextContent('rate how it went');
     const load = screen.getByTestId('wf-map-peek-load');
     expect(header.compareDocumentPosition(load) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

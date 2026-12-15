@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import Chevron from '../shared/Chevron.jsx';
 
-/** The header label: mono 10px uppercase, ink-3 (ink-2 when it is the sorted column). */
+/** The header label: 10px sentence case, ink-3 (ink-2 when it is the sorted column). */
 const HEADER_LABEL = 'text-kicker font-semibold ';
 
 /** The shared column-position classes of a cell and its header cell. */
@@ -62,7 +62,7 @@ function template(columns, lean) {
  * @param {{key: string, dir: 'asc'|'desc'}} [props.sort] the current sort, for the header's arrow and the sort button's accessible name
  * @param {(sortKey: string) => void} [props.onSort] called when a sortable header is pressed
  * <p>A row may instead be a <b>group header</b>, {@code {groupHeader: true, id, label, expanded, onToggle}}: one
- * full-width disclosure {@code <button aria-expanded>} (mono caption and a chevron) between the rows, test id
+ * full-width disclosure {@code <button aria-expanded>} (a caption and a chevron) between the rows, test id
  * {@code {prefix}-group-{id}}. It is not a row: not selectable, not passed to {@code getRowId}, {@code getRowLabel}
  * or {@code onSelect}. The caller decides where it sits and whether the rows under it are in {@code rows} (Regions:
  * the "Off" group, collapsed by default, so its rows are simply left out). A group header with no {@code onToggle} is

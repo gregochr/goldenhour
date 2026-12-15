@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
-/** Card-variant classes for the accent-bordered mechanism tooltip (mono heading + serif body). */
+/** Card-variant classes for the accent-bordered mechanism tooltip (sentence-case heading + body). */
 const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-plex-border-light '
   + 'bg-plex-surface-light px-[13px] py-[11px] shadow-[0_16px_40px_rgba(0,0,0,0.6)]';
-const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold ';
-const CARD_BODY_CLASS = 'block whitespace-normal text-row italic leading-[1.52] text-plex-text-secondary';
+const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold';
+const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-plex-text-secondary';
 
 /**
  * Tap/click-to-reveal info popover. Replaces hover-only title attributes
@@ -19,7 +19,7 @@ const CARD_BODY_CLASS = 'block whitespace-normal text-row italic leading-[1.52] 
  * @param {string} [props.className] - Optional extra classes on the wrapper.
  * @param {'above'|'below'} [props.position='above'] - Preferred placement.
  * @param {string} [props.heading] - Optional card heading; when set, renders the accent-card variant
- *   (mono uppercase heading + serif italic body) instead of the plain popover.
+ *   (sentence-case heading + body) instead of the plain popover.
  * @param {string} [props.accentColor] - Accent colour for the card heading, left border, and trigger.
  */
 export default function InfoTip({

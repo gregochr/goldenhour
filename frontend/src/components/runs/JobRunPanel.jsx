@@ -177,7 +177,7 @@ export default function JobRunPanel({
       <DiagnosticsSection apiCalls={calls.apiCalls} />
 
       {nothingToShow && (
-        <p className="px-[18px] py-4 text-sm italic text-plex-text-muted" data-testid="job-run-no-detail">
+        <p className="px-[18px] py-4 text-sm text-plex-text-muted" data-testid="job-run-no-detail">
           No detail available
         </p>
       )}

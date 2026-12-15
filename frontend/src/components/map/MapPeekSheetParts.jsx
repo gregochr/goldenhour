@@ -168,7 +168,7 @@ PeekScopeLine.propTypes = {
 export function PeekEarlierHeader() {
   return (
     <div data-testid="wf-map-peek-earlier" className="wf-map-peek-earlier">
-      EARLIER
+      Earlier
       <span className="wf-map-peek-earlier-hint">rate how it went</span>
     </div>
   );

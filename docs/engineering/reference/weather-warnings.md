@@ -474,7 +474,7 @@ with no total). Two warnings on a region: two lines, most severe first (`compare
 the warning row is on screen, so the lines come and go with the window. **Best effort:** region labels exist only below zoom 11.2, are
 built from the filtered pool and can be dropped by the greedy placement, and covered-region labels do not skip the budget; the Where
 row is the guaranteed carrier. The label layer stays `aria-hidden` and click-through. CSS: `data-warn` on the label, the `[data-tiny]` 90 px clip is
-released for it exactly as for the picks and stood-down variants, the chip opts out of uppercase, the .6 ink and the kicker size, the Yellow chip
+released for it exactly as for the picks and stood-down variants, the chip opts out of the .6 ink and the kicker size, the Yellow chip
 has a dark 1 px edge, and no fade (warning lens, topic dim, Ask) targets a region label. An Amber or Red warning on a region suppresses its `data-hot`
 (brighter "hottest region") ink (3.1c, an open owner question). The level colour is on the chip only.
 

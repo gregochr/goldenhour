@@ -27,7 +27,7 @@ describe('AskPickCard — the three lines', () => {
     renderCard(cardFor());
 
     const card = screen.getByTestId('ask-pick-1');
-    expect(within(card).getByText('SUNSET')).toHaveAttribute('data-target', 'SUNSET');
+    expect(within(card).getByText('Sunset')).toHaveAttribute('data-target', 'SUNSET');
     expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Mon 18:41');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('1h 35min');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('Drive from home');

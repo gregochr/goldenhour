@@ -104,7 +104,7 @@ afterEach(() => {
 describe('the Repeating section', () => {
   it('has a divider under the scheduled rows and one row per repeating job, each a button that opens the panel', async () => {
     mount();
-    expect(await screen.findByTestId('scheduler-day-repeating-divider')).toHaveTextContent('REPEATING THROUGH THE DAY');
+    expect(await screen.findByTestId('scheduler-day-repeating-divider')).toHaveTextContent('Repeating through the day');
     const row = screen.getByTestId('scheduler-row-aurora_polling');
     expect(row).toHaveAttribute('role', 'button');
     expect(row).toHaveAccessibleName('Aurora Polling, every 1 min, 2 problems, The weather watcher');

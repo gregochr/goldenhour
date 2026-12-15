@@ -200,9 +200,8 @@ VerdictAction.propTypes = {
  * survivable because the masthead's nudge renders at both widths; it is not a reason to give up the
  * hint on the width that has room for it.
  *
- * <p>The swap costs no width: {@code .wf-lens-k} is {@code --font-mono} at a fixed letter-spacing
- * and both captions are fifteen characters, so the phone reasoning in the next section holds
- * exactly rather than approximately — and the phone caption itself is unchanged. Measured in the
+ * <p>The swap costs no width: {@code .wf-lens-k} is set in Figtree and both captions are fifteen
+ * characters, so the phone reasoning in the next section holds closely — and the phone caption itself is unchanged. Measured in the
  * browser against the real stylesheet on 2026-09-05: both render at 105.313px, and the bar's height
  * (53.5px) and overflow are unchanged at 1440px and in the 640–781px band the CSS comment flags.
  *

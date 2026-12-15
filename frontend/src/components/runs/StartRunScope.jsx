@@ -19,7 +19,7 @@ export const pluralLocations = (n) => `${n} location${n === 1 ? '' : 's'}`;
 export function LocationSummary({ groups, total }) {
   if (total === 0) {
     return (
-      <p className="text-xs italic text-plex-text-muted" data-testid="start-run-scope-empty">
+      <p className="text-xs text-plex-text-muted" data-testid="start-run-scope-empty">
         No matching locations found.
       </p>
     );

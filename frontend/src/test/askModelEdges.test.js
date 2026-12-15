@@ -288,9 +288,9 @@ describe('readyBusyLine and eventKicker — edges', () => {
   });
 
   it('spells an event type for reading and trims the space it leaves', () => {
-    expect(eventKicker('LUNAR_ECLIPSE')).toBe('LUNAR ECLIPSE');
-    expect(eventKicker('_ECLIPSE_')).toBe('ECLIPSE');
-    expect(eventKicker(' ECLIPSE ')).toBe('ECLIPSE');
+    expect(eventKicker('LUNAR_ECLIPSE')).toBe('Lunar eclipse');
+    expect(eventKicker('_ECLIPSE_')).toBe('Eclipse');
+    expect(eventKicker(' ECLIPSE ')).toBe('Eclipse');
     expect(eventKicker(null)).toBe('');
     expect(eventKicker(undefined)).toBe('');
   });

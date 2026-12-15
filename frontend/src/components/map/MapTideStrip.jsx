@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import GuideLink from '../guide/GuideLink.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import { sentenceStart } from '../../utils/sentenceStart.js';
 import {
   TIDE_KICKER_TEXT, footerModel, hasTideCurve, nextFitCopy, statePhrase, headerMeta,
   resolveStripProps, stripIsDrawn, teaserIsShown, curvePaths, hasNightPositions, isDotPlaceable,
@@ -75,7 +76,7 @@ export function TideStripHeader({ tide, onToggleCollapse = undefined }) {
     <div className="wf-tide-strip-header" data-testid="wf-tide-strip-header">
       <span className="wf-tide-strip-kicker">{TIDE_KICKER_TEXT}</span>
       <span className="wf-tide-strip-state" data-testid="wf-tide-strip-state">
-        {statePhrase(tide)}
+        {sentenceStart(statePhrase(tide))}
       </span>
       {headerMeta(tide) && <span className="wf-tide-strip-meta">{headerMeta(tide)}</span>}
       <GuideLink section="mapTide" label="How the tide panel works" />

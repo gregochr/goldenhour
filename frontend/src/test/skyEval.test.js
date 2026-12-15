@@ -56,9 +56,9 @@ describe('formatting', () => {
     expect(formatShortDateUk(null)).toBe('');
   });
 
-  it('shows the stored SCHEDULED trigger as WEEKLY', () => {
-    expect(triggerLabel('SCHEDULED')).toBe('WEEKLY');
-    expect(triggerLabel('MANUAL')).toBe('MANUAL');
+  it('shows the stored SCHEDULED trigger as Weekly', () => {
+    expect(triggerLabel('SCHEDULED')).toBe('Weekly');
+    expect(triggerLabel('MANUAL')).toBe('Manual');
   });
 
   it('shortens a lane label for the All models table', () => {

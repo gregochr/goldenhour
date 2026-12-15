@@ -197,13 +197,15 @@ export function formatShortDateUk(value) {
 }
 
 /**
- * The label of a trigger. The stored trigger value SCHEDULED is shown as WEEKLY.
+ * The label of a trigger. The stored trigger value SCHEDULED is shown as Weekly.
  *
  * @param {string} trigger SCHEDULED | MANUAL
- * @returns {string} WEEKLY | MANUAL
+ * @returns {string} Weekly | Manual
  */
 export function triggerLabel(trigger) {
-  return trigger === 'SCHEDULED' ? 'WEEKLY' : trigger;
+  if (trigger === 'SCHEDULED') return 'Weekly';
+  const word = String(trigger ?? '').toLowerCase();
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 /**

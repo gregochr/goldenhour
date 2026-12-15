@@ -15,5 +15,5 @@ export const selectClass = 'w-full bg-plex-surface-light border border-plex-bord
 /** A text button that reads as a link (Edit, Clear filters, Cancel). */
 export const textButtonClass = 'text-sm text-plex-text-secondary hover:text-plex-text rounded-sm px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-plex-gold cursor-pointer max-[639px]:min-h-11';
 
-/** The mono uppercase label that heads a panel section. */
+/** The sentence-case label that heads a panel section. */
 export const sectionLabelClass = 'text-kicker text-plex-text-muted font-semibold';

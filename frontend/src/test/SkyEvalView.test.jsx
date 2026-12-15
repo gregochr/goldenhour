@@ -732,18 +732,18 @@ describe('SkyEvalView: Run a check panel', () => {
 describe('SkyEvalView: Runs tab', () => {
   const runsTab = async (ov = overview()) => mountView(ov, 'runs');
 
-  it('lists sessions with when, trigger (WEEKLY for SCHEDULED), version and status', async () => {
+  it('lists sessions with when, trigger (Weekly for SCHEDULED), version and status', async () => {
     await runsTab();
     const manual = screen.getByTestId('sky-eval-session-56');
     expect(manual).toHaveTextContent('50m ago');
     expect(manual).toHaveTextContent('Mon 2 Nov 08:36');
-    expect(within(manual).getByTestId('sky-eval-session-trigger')).toHaveTextContent('MANUAL');
+    expect(within(manual).getByTestId('sky-eval-session-trigger')).toHaveTextContent('Manual');
     expect(manual).toHaveTextContent('a91b0e2');
     expect(manual).toHaveTextContent('Prompt: stricter cirrus penalty');
     expect(manual).toHaveTextContent('£0.60');
     expect(within(manual).getByTestId('sky-eval-session-status')).toHaveTextContent('Done');
     const weekly = screen.getByTestId('sky-eval-session-40');
-    expect(within(weekly).getByTestId('sky-eval-session-trigger')).toHaveTextContent('WEEKLY');
+    expect(within(weekly).getByTestId('sky-eval-session-trigger')).toHaveTextContent('Weekly');
     expect(weekly).toHaveTextContent('c41e2d8');
   });
 

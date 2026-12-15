@@ -771,9 +771,8 @@ export default function UserSettingsModal({
                   // placeholder — the name of last resort, an instruction rather than a name, and
                   // out of sight whenever the field holds a value, which it does whenever a home
                   // is saved. Pointing at the heading keeps the visible words and the name one
-                  // string by construction (WCAG 2.5.3). Chromium reads it "HOME LOCATION", with
-                  // the heading's `uppercase` applied — the reading the heading itself gets
-                  // (measured).
+                  // string by construction (WCAG 2.5.3). Chromium reads it "Home location", the
+                  // reading the heading itself gets (measured).
                   //
                   // ⚠️ The placeholder is NOT folded into the name as well. It reaches assistive
                   // tech through its own hint property whatever the name is (HTML-AAM maps it as

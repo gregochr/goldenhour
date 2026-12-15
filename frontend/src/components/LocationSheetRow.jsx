@@ -104,7 +104,7 @@ function RowTitle({ row, bestKey, outsidePicks }) {
       {row.key === bestKey && !outsidePicks && (
         <span data-testid="location-sheet-best" className="wf-loc-tag tabular-nums">
           <span aria-hidden="true">◎ </span>
-          best here
+          Best here
         </span>
       )}
       <RatingSlot row={row} outsidePicks={outsidePicks} />
@@ -248,7 +248,7 @@ RowScores.propTypes = {
 };
 
 /**
- * The written why of a row, or the sentence saying there is none: serif italic prose naming its owner when it is
+ * The written why of a row, or the sentence saying there is none: prose naming its owner when it is
  * borrowed from the region, else (unless the reader's state forbids the sentence) "Nothing written" or its siblings.
  *
  * @param {object} props
@@ -259,8 +259,8 @@ RowScores.propTypes = {
  */
 function RowWhy({ row, scoresLocked, outsidePicks }) {
   if (row.summary) {
-    // Serif italic is this app's typographic mark for generated prose — the
-    // drill-down gloss, the map overlay's summary and the peek's clause all use it.
+    // Generated prose is set in the sans at the row size, in the secondary ink, like the
+    // drill-down gloss, the map overlay's summary and the peek's clause.
     return (
       <p data-testid="location-sheet-why" className="wf-loc-why">
         {/* Borrowed prose names its owner. A region's gloss printed bare under a

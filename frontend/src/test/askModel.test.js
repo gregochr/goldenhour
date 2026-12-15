@@ -349,8 +349,8 @@ describe('the Ready list', () => {
 
 describe('eventKicker and readyBusyLine', () => {
   it('reads an underscored type as words and tolerates nothing', () => {
-    expect(eventKicker('LUNAR_ECLIPSE')).toBe('LUNAR ECLIPSE');
-    expect(eventKicker('AURORA')).toBe('AURORA');
+    expect(eventKicker('LUNAR_ECLIPSE')).toBe('Lunar eclipse');
+    expect(eventKicker('AURORA')).toBe('Aurora');
     expect(eventKicker(null)).toBe('');
   });
 
