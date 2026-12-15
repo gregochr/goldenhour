@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { ensurePinnedClock } from './src/test/e2e/smoke/pinned-clock.js';
 
 /**
  * The E2E smoke gate (docs/engineering/engineering-gaps-plan.md, Phases 2 and 3a.1): a small Playwright
@@ -14,7 +15,7 @@ import { defineConfig, devices } from '@playwright/test';
  *   3. cd frontend && npm run test:e2e:smoke
  *
  * Reliability rules (the plan's list): chromium only, pinned; workers fixed at 2; retries 0; the
- * service worker blocked; traces kept on failure; no clock freezing in this phase.
+ * service worker blocked; traces kept on failure; ONE pinned clock for the backend and every browser (below).
  */
 
 // The ports are fixed in CI. Two checkouts running the suite on one machine would otherwise collide (and, with
@@ -56,6 +57,11 @@ if (NGINX_MODE) {
     throw new Error('E2E_WEB=nginx needs the built frontend: cd frontend && npm run build');
   }
 }
+
+// The run's one pinned instant (src/test/e2e/smoke/pinned-clock.js): set on this process so the workers inherit it,
+// and handed to the backend below, so the seeded fixture and the browser never disagree about "today", whatever
+// time CI starts.
+const PINNED = ensurePinnedClock();
 
 // LOCAL ONLY: lets a machine whose preinstalled Chromium does not match the pinned Playwright run the
 // suite. CI never sets it; it installs its own browser with `npx playwright install chromium`.
@@ -140,7 +146,13 @@ export default defineConfig({
       // Never reuse a backend in CI. Locally it is the developer's choice, but a reused backend
       // is not a fresh database, and the seeder refuses any database that already holds locations.
       reuseExistingServer: !process.env.CI,
-      env: { E2E_LOG_DIR: LOG_DIR, E2E_API_PORT: String(API_PORT), E2E_WEB_PORT: String(WEB_PORT) },
+      env: {
+        E2E_LOG_DIR: LOG_DIR,
+        E2E_API_PORT: String(API_PORT),
+        E2E_WEB_PORT: String(WEB_PORT),
+        E2E_FIXED_INSTANT: PINNED.fixedInstant,
+        E2E_PIN_REAL_START_MS: String(PINNED.realStartMs),
+      },
     },
     NGINX_MODE
       ? {

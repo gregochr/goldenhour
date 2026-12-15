@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
+import { pinnedNow, pinnedUkToday } from './pinned-clock.js';
 
 /**
  * The smoke suite's shared fixture (docs/engineering/engineering-gaps-plan.md, Phases 2 and 3a.1).
@@ -95,6 +96,13 @@ export function loginAsAdmin(page) {
 }
 
 export const test = base.extend({
+  // The pinned clock (pinned-clock.js): every page starts at the run's one fixed instant and ticks on in real time,
+  // so the browser's "today" is the backend's. Timers stay real; only Date and friends are moved.
+  context: async ({ context }, use) => {
+    await context.clock.install({ time: pinnedNow() });
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    await use(context);
+  },
   // How many basemap tile requests the page has made (each is fulfilled by the stub below). A spec polls it
   // with expect.poll rather than waitForRequest, which could arm after the request had already gone.
   tiles: async ({ page }, use) => {
@@ -515,7 +523,7 @@ export async function stepIntoPast(page) {
  */
 export async function stepIntoPastDay(page) {
   const pill = page.getByTestId('wf-win-pill');
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const today = pinnedUkToday();
   const isEarlierDay = async () => {
     const id = await activeWindowId(page);
     const date = id === undefined ? null : SOLAR_ID.exec(id)?.[1];

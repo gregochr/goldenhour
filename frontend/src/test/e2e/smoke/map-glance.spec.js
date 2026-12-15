@@ -2,6 +2,7 @@ import {
   test, expect, loginAndWaitForForecast, openMapView, activeWindowId, SOLAR_ID, visibleChips,
   installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
+import { pinnedUkToday } from './pinned-clock.js';
 
 /**
  * The Glance-to-Map doors on the seeded fixture (docs/engineering/glance-to-map-plan.md): a Plan card opens the Map on its
@@ -17,7 +18,7 @@ import {
  */
 /** Tomorrow's UK civil date as YYYY-MM-DD (the fixture's T+1), computed in Europe/London so no UTC day-lag shows. */
 function nextUkDay() {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const today = pinnedUkToday();
   const next = new Date(`${today}T12:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);
