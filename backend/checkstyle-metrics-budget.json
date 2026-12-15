@@ -336,10 +336,6 @@
     "FileLength": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/ask/AskThreadContext.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 2
-  },
   "com/gregochr/goldenhour/service/ask/AskTools.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1
