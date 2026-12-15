@@ -29,7 +29,8 @@ wins. The prompt's F1 and F2 were too large for one reviewable PR each, so they 
 | F3 | The dark heat ramp only, from a signed-off table of all 8 stops | D3, D4 |
 | F4 | Light tokens, the light ramp, theme repaint keys, Esri light basemap, Appearance setting | D5, D6 |
 | F5 | Layout: warning chip, map chrome table, place panel, Further ahead, header light times | D7 to D12, the second mock pass |
-| F6 | Landing and guide, visual only | F5 |
+| F6 | Landing and guide, visual only; `landing/acknowledgements.html` credits Figtree, not Plex and Newsreader | F5 |
+| F7 | Emails: `backend/src/main/resources/templates/*.html` and `fragments/email-brand.html` still load Plex and Newsreader, with uppercase mono labels and the coral kicker (found in F1's review); Figtree with a system fallback, sentence case, Fell colours | F2b |
 
 ## Planner's amendments (before review)
 
