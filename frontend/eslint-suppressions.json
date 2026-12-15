@@ -213,14 +213,6 @@
       "count": 1
     }
   },
-  "src/components/SolarScheduleControls.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/components/SubRegionPolicyCard.jsx": {
     "complexity": {
       "count": 1
