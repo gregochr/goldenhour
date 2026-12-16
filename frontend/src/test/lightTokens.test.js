@@ -36,7 +36,7 @@ describe('the light block is complete', () => {
 
   it('is a single unlayered block after the theme blocks, and there is no prefers-color-scheme twin', () => {
     // Whitespace-tolerant: a block written `:root[data-theme="light"]{` must not slip past the count.
-    const opener = new RegExp(`${LIGHT_BLOCK_SELECTOR.replace(/[[\]"]/g, '\\$&')}\\s*\\{`, 'g');
+    const opener = new RegExp(`${LIGHT_BLOCK_SELECTOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{`, 'g');
     expect([...css.matchAll(opener)]).toHaveLength(1);
     expect(css.search(opener)).toBeGreaterThan(css.indexOf('@theme static {'));
     expect(css).not.toMatch(/prefers-color-scheme/);

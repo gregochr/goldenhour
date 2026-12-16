@@ -24,7 +24,7 @@ export function blockBody(text, opener) {
 /** Every `--color-NAME: value;` declaration in {@code body}, as a Map name -> value text. */
 export function colourDeclarations(body) {
   const out = new Map();
-  for (const m of (body ?? '').matchAll(/--color-([a-z0-9-]+)\s*:\s*([^;]+);/g)) out.set(m[1], m[2].trim());
+  for (const m of (body ?? '').matchAll(/--color-([a-z0-9-]+)\s*:([^;]+);/g)) out.set(m[1], m[2].trim());
   return out;
 }
 

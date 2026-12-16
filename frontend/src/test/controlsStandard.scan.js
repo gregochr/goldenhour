@@ -537,7 +537,7 @@ function lightBlockViolations(text, special = true) {
   for (const block of themeBlocks(text, special)) {
     if (block.kind === 'theme') continue;
     if (/[{}]/.test(block.body)) n += 1;
-    for (const m of block.body.matchAll(/(?<![-\w])([-\w]+)\s*:\s*[^;{}]*;?/g)) {
+    for (const m of block.body.matchAll(/(?<![-\w])([-\w]+)\s*:[^;{}]*;?/g)) {
       if (!THEME_BLOCK_PROPERTY.test(m[1])) n += 1;
     }
   }
