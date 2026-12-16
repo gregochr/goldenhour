@@ -762,6 +762,49 @@ environment once the owner allows the call), pin the sampled values in the tests
   forecast from live.
 - D3, **skip**: dark 1★/2★ at 5.4 ΔE under deuteranopia; the two lowest aurora scores matter least.
 
+### F4b: aurora "lit" addendum (Claude Design v2, 2026-12-16; supersedes parts of the section above)
+
+Source: `docs/design/aurora-light/ADDENDUM-lit.md`, `Aurora Lit.html`, `screenshots/lit-*.png`. The owner
+told Claude Design the light ramp was "a little bland, it's not lighting up my screen how it can light
+up the night sky". This replaces the light ramp (item 3, map part), the light viewlines (item 5), the
+"not adopted: opaque core" note and the basemap-sampling gate above: none apply once the map is a night
+island. The banner (items 1, 2), the light chip/text values and the tests for those stand.
+
+**A. The aurora map is a night island (adopt).** While the map shows an aurora window, the map surface
+renders dark in both themes: the dark basemap and dark `--basemap-filter`, and every painter inside the
+map (heat field, bloom, viewlines, pins, place chips and labels, topic markers, the Leaflet reference
+layer) takes the dark palette. The toolbar, legend, panels, peek sheet and header stay in the page
+theme. Implementation: one derived value, `mapSurfaceTheme = auroraWindow ? 'dark' : theme`, threaded
+to the basemap and to `paletteFor`/`rampFor` for the map's painters only (amendment 3's repaint sites,
+map side), plus a scoped token block on the map pane (`MAP_PANE_SELECTOR`) for CSS-drawn map chrome,
+counted on amendment 8's allowlist beside the banner block. No-data follows the dark rule (unrated
+omitted). Entering or leaving an aurora window in light swaps the basemap (a tile reload; accepted).
+Tests: under `data-theme="light"` an aurora window paints with dark ramp and dark basemap URL, a
+sunrise window with light; the page chrome stays light in both.
+
+**B. A brighter aurora ramp (adopt in both themes, owner veto in the F4b PR).** `#3A4670 #245E80
+#14968A #23E3B2 #C2FFEC`; luminance strictly rises. Verified with the handoff's script: today's 4★ and
+5★ (`#3AC884`, `#76FFA0`) sit 8.5 and 8.7 ΔE76 from the score ramp's peach `#FFC98E` under CVD, below
+the repo's floor of 10; the new stops are ≥16.0. 3★ now takes dark ink (5.08:1), which `readableInkOn`
+already handles; the stop-3 AA deviation note in `auroraRamp.js` is rewritten. `--color-aurora`/
+`-strong` dark values follow only where they are ramp stops; the banner's text tokens keep their
+measured values unless the rendered banner proves otherwise. Bloom: `rgb(60,240,190)`, gate 4★, a
+30 px blur at 60% plus a 6 px core at 35%. The kernel's bloom is one pass today, so this is a
+two-pass aurora-only bloom option (`opts.bloomPasses`); the shared kernel's 3★ gate rule is unchanged.
+Test the 5★ core does not clip to white (sampled pixel).
+
+**C. Viewlines on the island (adopt):** cream `#EDF2F7` cores, live solid and forecast dashed 9/6, on a
+6 px `#0E141B` casing; no amber. This is D1 and D2 above, now in both themes.
+
+**D. The banner's curtain (adopt):** a faint aurora curtain along the plate's top edge (radial washes
+in the ramp's top colours, thin vertical rays, faded by 96 px); half strength for moderate; a 12 s ray
+drift only on a live strong alert, gated with today's breath and off under `prefers-reduced-motion`.
+CSS gradients only (CSP-safe, no image). Measured worst case over the curtain: pill text 5.08:1,
+when-line 5.56:1, title 13.2:1; a test samples rendered pixels behind the pill.
+
+**Scope note:** B and C change shipped dark. That is the owner's call: listed as the first item in the
+F4b PR body, and F4b can ship A and D alone if vetoed.
+
 ## F6 plan: the website in Fell (Claude Design handoff 2026-12-16, planner review)
 
 Source: `docs/design/website-fell/` (README, DECISIONS, `tokens.md`, three restyled stylesheets,
