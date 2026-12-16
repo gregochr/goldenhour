@@ -122,7 +122,7 @@ describe('FixturesTab: the grid', () => {
     const c = cell('alpha', 10);
     expect(c).toHaveAttribute('data-kind', 'inband');
     const fill = within(c).getByTestId('sky-eval-cell-fill');
-    expect(fill).toHaveAttribute('fill', 'var(--color-verdict-go)');
+    expect(fill).toHaveAttribute('fill', 'var(--color-ok)');
     expect(fill).toHaveAttribute('fill-opacity', '0.2');
     expect(c).not.toHaveTextContent('↓');
     expect(c).not.toHaveTextContent('↑');

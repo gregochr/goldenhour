@@ -63,13 +63,13 @@ describe('the "is better" line — one frame with the pill', () => {
     expect(body).toContain('margin-left: -4px');
   });
 
-  it('sets the design\'s type: mono 10px, .02em, nowrap, the Worth-it ink, a pointer', () => {
+  it('sets the design\'s type: mono 10px, .02em, nowrap, the 4-star verdict ink, a pointer', () => {
     const body = declarations(css, '.wf-win-better');
     expect(body).toContain('font-variant-numeric: tabular-nums');
     expect(body).toContain('font-size: 10px');
     expect(body).toContain('letter-spacing: 0.02em');
     expect(body).toContain('white-space: nowrap');
-    expect(body).toContain('color: var(--color-badge-go)');
+    expect(body).toContain('color: var(--color-verdict-4)');
     expect(body).toContain('cursor: pointer');
   });
 
@@ -81,30 +81,21 @@ describe('the "is better" line — one frame with the pill', () => {
   });
 
   it('hovers to the lighter ink with an underline and keeps the pill\'s focus ring', () => {
-    expect(declarations(css, '.wf-win-better:hover')).toMatch(/color: var\(--color-badge-go-hover\).*text-decoration: underline/);
+    expect(declarations(css, '.wf-win-better:hover')).toMatch(/color: var\(--color-verdict-5\).*text-decoration: underline/);
     expect(declarations(css, '.wf-win-better:focus-visible')).toContain('outline: 2px solid var(--color-focus)');
     expect(declarations(css, '.wf-win-pill:focus-visible')).toContain('outline: 2px solid var(--color-focus)');
-    expect(css).toContain('--color-badge-go-hover: #CFE3C2');
   });
 
-  it('wears the active window\'s tint, without the pill\'s inset bar', () => {
+  it('wears no tier tint: the pill keeps its edge border and the line is one edge frame (F3b)', () => {
     for (const tier of ['WORTH_IT', 'MAYBE', 'STAND_DOWN']) {
-      const line = declarations(css, `.wf-win-better[data-tier="${tier}"]`);
-      expect(line).toContain('--wf-better-tint: color-mix(');
-      expect(line).not.toContain('box-shadow');
-      expect(declarations(css, `.wf-win-pill[data-tier="${tier}"]`)).toContain('box-shadow: inset 3px 0 0');
+      expect(css).not.toContain(`.wf-win-better[data-tier="${tier}"]`);
+      const pill = declarations(css, `.wf-win-pill[data-tier="${tier}"]`);
+      expect(pill).toContain('box-shadow: inset 3px 0 0');
+      // The pill's border is the base `edge` one: a tinted border (a heat-3 mix sits below `edge`) is gone.
+      expect(pill).not.toMatch(/border/);
     }
-  });
-
-  it('tints top, right and bottom only: no tier rule touches the left separator', () => {
-    const tinted = declarations(css, '.wf-win-better[data-tier]');
-    expect(tinted).toContain('border-top-color: var(--wf-better-tint)');
-    expect(tinted).toContain('border-right-color: var(--wf-better-tint)');
-    expect(tinted).toContain('border-bottom-color: var(--wf-better-tint)');
-    expect(tinted).not.toMatch(/border-left|border-color/);
-    for (const tier of ['WORTH_IT', 'MAYBE', 'STAND_DOWN']) {
-      expect(declarations(css, `.wf-win-better[data-tier="${tier}"]`)).not.toMatch(/border/);
-    }
+    expect(css).not.toContain('--wf-better-tint');
+    expect(declarations(css, '.wf-win-better')).toContain('border: 1px solid var(--color-edge)');
     expect(declarations(css, '.wf-win-better')).toContain('border-left: 1px solid var(--color-edge)');
   });
 

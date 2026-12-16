@@ -45,7 +45,7 @@ function todayCells(summary, now) {
       label: 'Need attention',
       value: String(summary.needAttention),
       sub: attention ? (summary.attentionNames ?? []).join(', ') : 'Nothing so far',
-      valueClass: attention ? 'text-verdict-marginal' : 'text-ink',
+      valueClass: attention ? 'text-caution' : 'text-ink',
     },
     {
       testId: 'runs-summary-spend',
@@ -70,7 +70,7 @@ function pastCells(summary) {
   let spendSubClass = 'text-ink-2';
   if (vs != null) {
     spendSub = `${vs > 0 ? '+' : ''}${vs}% vs 30-day avg ${summary.avg30Gbp != null ? formatGbp(summary.avg30Gbp) : ''}`.trim();
-    if (vs > 10) spendSubClass = 'text-verdict-marginal';
+    if (vs > 10) spendSubClass = 'text-caution';
     else if (vs < -10) spendSubClass = 'text-ok';
   }
   const slow = summary.slowestCycle;
@@ -88,7 +88,7 @@ function pastCells(summary) {
       sub: attention
         ? joined(summary.partial > 0 ? `${summary.partial} partial` : '', summary.failed > 0 ? `${summary.failed} failed` : '')
         : 'Nothing needed attention',
-      valueClass: attention ? 'text-verdict-marginal' : 'text-ink',
+      valueClass: attention ? 'text-caution' : 'text-ink',
     },
     {
       testId: 'runs-summary-spend',

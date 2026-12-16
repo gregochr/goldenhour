@@ -16,8 +16,8 @@
 // ── The masthead light rule ────────────────────────────────────────────────────────────────────────
 
 /**
- * The golden-hour amber, as a literal rather than a token, and deliberately: `#E0A542` is
- * `--color-verdict-marginal`, a *verdict* semantic, and golden hour is not a verdict.
+ * The golden-hour amber, as a literal rather than a token, and deliberately: `#E0A542` was the retired verdict-marginal
+ * amber and no token carries it now; F5 retunes the masthead's gold, so it stays a literal until then.
  */
 export const LIGHT_GOLDEN = '#E0A542';
 
@@ -188,8 +188,8 @@ export const AURORA_MODERATE = { acc: '#3AC884', ink: '#8CE6B6' };
 export const VIEWLINE_LIVE = '#EDF2F7';
 /** The forecast viewline: amber. */
 export const VIEWLINE_FORECAST = '#ff9900';
-/** The viewline stroke on the aurora field thumbnail (`--color-verdict-marginal`). */
-export const VIEWLINE_THUMB = '#E0A542';
+/** The viewline stroke on the aurora field thumbnail (`--color-sun`, the same warm as its `.wf-aurora-vk` label). */
+export const VIEWLINE_THUMB = '#F2A94B';
 
 // ── Leaflet lines and badge ink ────────────────────────────────────────────────────────────────────
 

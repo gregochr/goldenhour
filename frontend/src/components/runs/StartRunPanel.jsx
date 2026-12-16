@@ -411,7 +411,7 @@ export default function StartRunPanel({
                   Injects fake NOAA data so the aurora UI can be tested.
                 </p>
                 <p
-                  className={`mt-0.5 text-row ${auroraStatus?.simulated ? 'text-verdict-marginal' : 'text-ink-3'}`}
+                  className={`mt-0.5 text-row ${auroraStatus?.simulated ? 'text-caution' : 'text-ink-3'}`}
                   data-testid="aurora-simulation-state"
                 >
                   {auroraStatus?.simulated ? 'On.' : 'Off.'}

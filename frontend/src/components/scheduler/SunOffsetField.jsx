@@ -54,7 +54,7 @@ export default function SunOffsetField({
   const line = previewLine(status, preview);
   const checking = status === 'pending';
   const words = describeSolarRuleCompact(event, offset);
-  const lineClass = { muted: 'text-ink-2', warn: 'text-verdict-marginal', error: 'text-danger' };
+  const lineClass = { muted: 'text-ink-2', warn: 'text-caution', error: 'text-danger' };
 
   return (
     <div className="flex flex-col gap-2" data-testid={`${idPrefix}-rule`}>

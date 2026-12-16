@@ -139,7 +139,7 @@ const COLUMNS = [
     secondary: true,
     cell: (row) => (
       <span
-        className={`tabular-nums text-row ${isThin(row) ? 'text-verdict-marginal' : 'text-ink-2'}`}
+        className={`tabular-nums text-row ${isThin(row) ? 'text-caution' : 'text-ink-2'}`}
         data-testid={`tide-readings-${row.id}`}
       >
         {fmtCount(row.stats.dataPoints)}
@@ -344,7 +344,7 @@ export default function TideManagementView() {
               Average low to average high
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="h-3.5 w-0.5 bg-verdict-marginal" aria-hidden="true" />
+              <span className="h-3.5 w-0.5 bg-topic-marker" aria-hidden="true" />
               P95 high
             </li>
           </ul>

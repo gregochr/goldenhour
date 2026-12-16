@@ -51,7 +51,7 @@ describe('SunOffsetField preview line', () => {
     renderField();
     const line = screen.getByTestId('f-preview');
     expect(line).toHaveTextContent("Couldn't check this schedule.");
-    expect(line).toHaveClass('text-verdict-marginal');
+    expect(line).toHaveClass('text-caution');
   });
 
   it('shows the served error for an invalid rule', () => {

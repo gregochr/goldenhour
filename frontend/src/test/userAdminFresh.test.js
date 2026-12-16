@@ -34,7 +34,7 @@ describe('userAdmin tables', () => {
   it('gives each status its own dot and text colour', () => {
     expect(mod.STATUS_TONES).toEqual({
       active: { dot: 'bg-ok', text: 'text-ink' },
-      awaiting: { dot: 'bg-verdict-marginal', text: 'text-ink' },
+      awaiting: { dot: 'bg-caution', text: 'text-ink' },
       disabled: { dot: 'bg-ink-3', text: 'text-ink-3' },
     });
   });

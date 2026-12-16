@@ -107,7 +107,7 @@ export default function JobRunPanel({
             <span
               key={tag.name}
               className={`rounded-sm border px-1.5 py-px tabular-nums text-meta ${
-                tag.jfdi ? 'border-verdict-marginal/60 text-verdict-marginal' : 'border-edge text-ink-2'
+                tag.jfdi ? 'border-caution/60 text-caution' : 'border-edge text-ink-2'
               }`}
               data-testid={`job-run-strategy-${tag.name}`}
             >

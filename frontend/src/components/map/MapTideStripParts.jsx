@@ -64,12 +64,12 @@ export function TideSunLines({ tide, vbHeight }) {
     <>
       <line
         x1={riseX} x2={riseX}
-        y1="0" y2={vbHeight} stroke="var(--color-verdict-marginal)" strokeOpacity="0.5"
+        y1="0" y2={vbHeight} stroke="var(--color-sun)" strokeOpacity="0.5"
         vectorEffect="non-scaling-stroke"
       />
       <line
         x1={setX} x2={setX}
-        y1="0" y2={vbHeight} stroke="var(--color-verdict-marginal)" strokeOpacity="0.5"
+        y1="0" y2={vbHeight} stroke="var(--color-sun)" strokeOpacity="0.5"
         vectorEffect="non-scaling-stroke"
       />
     </>

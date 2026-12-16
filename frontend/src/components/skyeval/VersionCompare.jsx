@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { changeTone, formatAgo, formatDayUk, formatPct, formatPts } from '../../utils/skyEval.js';
 import { CARD_CLASS, ModelName, ProdTag, VersionTag } from './parts.jsx';
 
-const CHANGE_TEXT = { bad: 'text-danger', good: 'text-verdict-go', neutral: '' };
+const CHANGE_TEXT = { bad: 'text-danger', good: 'text-ok', neutral: '' };
 const ROW_GRID =
   'grid grid-cols-[150px_64px_18px_64px_78px_minmax(0,1fr)] items-start gap-2.5 max-[759px]:grid-cols-[minmax(0,1fr)_48px_48px_64px]';
 
@@ -110,7 +110,7 @@ export default function VersionCompare({ comparisons, now }) {
                         <span className="text-ink-3">No fixture moved by 20 pts or more</span>
                       ) : r.moved.map((mv) => (
                         <span key={mv.fixture} className="flex flex-wrap gap-2" data-testid="sky-eval-compare-moved">
-                          <b className={`font-medium ${mv.direction === 'WORSE' ? 'text-danger' : 'text-verdict-go'}`}>
+                          <b className={`font-medium ${mv.direction === 'WORSE' ? 'text-danger' : 'text-ok'}`}>
                             {mv.direction === 'WORSE' ? 'worse' : 'better'}
                           </b>
                           {mv.fixture}

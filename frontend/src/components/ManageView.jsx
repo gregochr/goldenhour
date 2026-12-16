@@ -68,7 +68,7 @@ const WAITLIST_BADGE_CLASSES =
 
 /** The Locations sub-tab's count of places that need attention: plain amber text after the label, not a pill. */
 const ATTENTION_BADGE_CLASSES =
-  'ml-1.5 text-meta font-semibold text-verdict-marginal';
+  'ml-1.5 text-meta font-semibold text-caution';
 
 /** The live count beside Runs: tide text after the label, not a pill (the same shape as the Locations count). */
 const LIVE_COUNT_CLASSES = 'ml-1.5 text-meta font-semibold text-tide';

@@ -353,7 +353,7 @@ describe('JobRunPanel: Scope, strategies, completion and notes', () => {
     const note = screen.getByTestId('job-run-note');
     expect(note).toHaveTextContent('14 requests errored');
     expect(note).toHaveTextContent('Partial');
-    expect(note.querySelector('p').className).toContain('text-verdict-marginal');
+    expect(note.querySelector('p').className).toContain('text-caution');
   });
 
   it('shows no note box when the server served none', () => {
@@ -421,7 +421,7 @@ describe('JobRunPanel: Calls', () => {
     getApiCalls.mockResolvedValue({ data: calls });
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
-    expect(badge.className).toContain('text-verdict-marginal');
+    expect(badge.className).toContain('text-caution');
     expect(badge.className).not.toContain('text-danger');
   });
 
@@ -433,7 +433,7 @@ describe('JobRunPanel: Calls', () => {
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
     expect(badge.className).toContain('text-danger');
-    expect(badge.className).not.toContain('text-verdict-marginal');
+    expect(badge.className).not.toContain('text-caution');
   });
 
   it('shows the error percentage in the service row', async () => {

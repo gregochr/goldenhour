@@ -19,40 +19,30 @@ const PANEL_WIDTH_PX = 288;
 const PANEL_VIEWPORT_MARGIN_PX = 8;
 
 /**
- * This component's tones, in the window-first arm's own badge idiom.
+ * This component's tones: the status vocabulary (`ok`, `caution`, `danger`), never a forecast verdict.
  *
- * <p>Copied in shape, not in spirit, from the verdict badge treatment:
- * a fill at 12–14% of the hue, a border at 40–50%, and the <em>lifted</em> text variant for the
- * word, because this pill is 10.5px type on a tint of its own hue — precisely the size band
- * {@code --color-badge-*} exists for (see the palette note in {@code index.css}).
- *
- * <p>The dot takes the full-strength verdict token rather than the badge one. That is the palette's
- * own rule — "never use a {@code --color-badge-*} as a fill or a border" — and it still clears the
- * 3:1 non-text minimum against each tint it sits on (computed: 5.88:1 go, 3.48:1 stand-down).
- *
- * <p><b>These are the verdict hues, on the one surface where that is safe.</b> Chrome in this system
- * is bone and never colour, so that a green never competes with a forecast verdict — but the
- * masthead carries no forecast, which is the same exemption {@code --color-danger} is granted a
- * few lines above these tokens. It is also the only status vocabulary a reader already knows.
+ * <p>A fill at 12-14% of the hue, a border at 40-50%, and the same token as the word (each clears 4.5:1 on
+ * `--color-surface`, and the pill's own tint barely moves it). The masthead carries no forecast, so none of
+ * the verdict tokens belong here: they mean a served tier everywhere they appear (Fell F3b).
  */
 const MASTHEAD_TONE = {
   UP: {
-    dot: 'var(--color-verdict-go)',
-    fill: 'color-mix(in srgb, var(--color-verdict-go) 14%, transparent)',
-    border: 'color-mix(in srgb, var(--color-verdict-go) 50%, transparent)',
-    ink: 'var(--color-badge-go)',
+    dot: 'var(--color-ok)',
+    fill: 'color-mix(in srgb, var(--color-ok) 14%, transparent)',
+    border: 'color-mix(in srgb, var(--color-ok) 50%, transparent)',
+    ink: 'var(--color-ok)',
   },
   DEGRADED: {
-    dot: 'var(--color-verdict-marginal)',
-    fill: 'color-mix(in srgb, var(--color-verdict-marginal) 14%, transparent)',
-    border: 'color-mix(in srgb, var(--color-verdict-marginal) 50%, transparent)',
-    ink: 'var(--color-badge-maybe)',
+    dot: 'var(--color-caution)',
+    fill: 'color-mix(in srgb, var(--color-caution) 14%, transparent)',
+    border: 'color-mix(in srgb, var(--color-caution) 50%, transparent)',
+    ink: 'var(--color-caution)',
   },
   DOWN: {
-    dot: 'var(--color-verdict-standdown)',
-    fill: 'color-mix(in srgb, var(--color-verdict-standdown) 12%, transparent)',
-    border: 'color-mix(in srgb, var(--color-verdict-standdown) 40%, transparent)',
-    ink: 'var(--color-badge-poor)',
+    dot: 'var(--color-danger)',
+    fill: 'color-mix(in srgb, var(--color-danger) 12%, transparent)',
+    border: 'color-mix(in srgb, var(--color-danger) 40%, transparent)',
+    ink: 'var(--color-danger)',
   },
 };
 
@@ -61,10 +51,10 @@ const MASTHEAD_TONE = {
  * DEGRADED or UNKNOWN independently of the pill above it.
  */
 const MASTHEAD_BADGE_INK = {
-  UP: 'var(--color-badge-go)',
-  DOWN: 'var(--color-badge-poor)',
-  DEGRADED: 'var(--color-badge-maybe)',
-  UNKNOWN: 'var(--color-badge-maybe)',
+  UP: 'var(--color-ok)',
+  DOWN: 'var(--color-danger)',
+  DEGRADED: 'var(--color-caution)',
+  UNKNOWN: 'var(--color-caution)',
 };
 
 /**

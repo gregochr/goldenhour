@@ -116,7 +116,7 @@ describe('KvList', () => {
 describe('StatusDot', () => {
   it.each([
     ['go', 'bg-ok'],
-    ['amber', 'bg-verdict-marginal'],
+    ['amber', 'bg-caution'],
     ['danger', 'bg-danger'],
     ['off', 'bg-ink-4'],
   ])('draws the %s tone as %s, with the words beside it', (tone, dotClass) => {

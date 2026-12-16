@@ -58,7 +58,7 @@ describe('needsAttentionStatus', () => {
 describe('noteToneClass', () => {
   it('colours info as tide, a warning as amber and an error as danger', () => {
     expect(noteToneClass('INFO')).toBe('text-tide');
-    expect(noteToneClass('WARN')).toBe('text-verdict-marginal');
+    expect(noteToneClass('WARN')).toBe('text-caution');
     expect(noteToneClass('ERROR')).toBe('text-danger');
   });
 

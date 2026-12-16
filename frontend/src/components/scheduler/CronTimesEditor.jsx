@@ -177,7 +177,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
       <div id={liveId} aria-live="polite" className="flex flex-col gap-2" data-testid={`cron-live-${job.jobKey}`}>
         {serverNotice && (
           <p
-            className={`text-xs ${refused ? 'text-danger' : 'text-verdict-marginal'}`}
+            className={`text-xs ${refused ? 'text-danger' : 'text-caution'}`}
             data-testid={`cron-notice-${job.jobKey}`}
           >
             {serverNotice}
@@ -198,7 +198,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
         Saved times are UK time and follow the clocks.
       </p>
       {onUtc && (
-        <p className="text-xs text-verdict-marginal" data-testid={`cron-utc-notice-${job.jobKey}`}>
+        <p className="text-xs text-caution" data-testid={`cron-utc-notice-${job.jobKey}`}>
           This job runs on UTC today. Saving moves it to UK time, so its fires follow the clocks.
         </p>
       )}

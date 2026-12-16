@@ -14,7 +14,7 @@ import { STATUS_ACTIVE } from '../../utils/schedulerView.js';
 import Chevron from '../shared/Chevron.jsx';
 
 /** An amber note: a fallback or clamped day, a stale preview. */
-const AMBER = 'text-verdict-marginal';
+const AMBER = 'text-caution';
 
 /**
  * The reference point a sun-relative time is worked out for: "Durham, unless configured otherwise" and its

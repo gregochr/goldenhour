@@ -6,7 +6,7 @@ const STATE_BADGES = {
   FETCHING_WEATHER: { label: 'Weather', color: 'bg-tide/20 text-tide-pale' },
   FETCHING_CLOUD: { label: 'Cloud', color: 'bg-tide/30 text-tide-pale' },
   FETCHING_TIDES: { label: 'Tides', color: 'bg-tide/40 text-tide-pale' },
-  EVALUATING: { label: 'Evaluating', color: 'bg-caution/25 text-badge-maybe' },
+  EVALUATING: { label: 'Evaluating', color: 'bg-caution/25 text-caution' },
   COMPLETE: { label: 'Complete', color: 'bg-ok/25 text-ok' },
   FAILED: { label: 'Failed', color: 'bg-danger/20 text-danger-2' },
   SKIPPED: { label: 'Skipped', color: 'bg-chip text-ink-2' },

@@ -181,10 +181,10 @@ describe('the unset nudge is red on EVERY width (README §6)', () => {
   it.each(['base', 'phone'])('paints the group border and fill, and the label and pin ink (%s)', (arm) => {
     const css = rules(NEEDLES, arm);
     expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-verdict-standdown\) 75%, transparent\)/,
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 75%, transparent\)/,
     );
     expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-verdict-standdown\) 12%, transparent\)/,
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/,
     );
     expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
     // The place text inherits it rather than keeping its own primary ink.
@@ -194,7 +194,7 @@ describe('the unset nudge is red on EVERY width (README §6)', () => {
   it('brightens on hover: border .95, text nudge-2, fill unchanged', () => {
     const css = rules(NEEDLES, 'base');
     expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\]:hover \{[^}]*border-color: color-mix\(in srgb, var\(--color-verdict-standdown\) 95%, transparent\)[^}]*background: color-mix\(in srgb, var\(--color-verdict-standdown\) 12%, transparent\)/,
+      /\.wf-tick-group\[data-unset='true'\]:hover \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 95%, transparent\)[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/,
     );
     expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: var\(--color-nudge-2\); \}/);
   });

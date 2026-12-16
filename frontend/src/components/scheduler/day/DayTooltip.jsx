@@ -13,7 +13,7 @@ const TIP_LINE_HEIGHT = 16;
 /** The tone of a status word in the tooltip. Whole literals so Tailwind keeps them. */
 const TONE_TEXT = {
   go: 'text-ok',
-  amber: 'text-verdict-marginal',
+  amber: 'text-caution',
   danger: 'text-danger',
   tide: 'text-tide',
   off: 'text-ink-3',

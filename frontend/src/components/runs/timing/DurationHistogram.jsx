@@ -72,7 +72,7 @@ export default function DurationHistogram({ timing }) {
   for (let count = 0; count <= tallest; count += countStep) gridlines.push(count);
   const markers = [
     { key: 'median', label: 'Median', seconds: stats.medianSeconds, line: 'stroke-ink', text: 'fill-ink' },
-    { key: 'p90', label: '9 in 10', seconds: stats.p90Seconds, line: 'stroke-verdict-marginal', text: 'fill-verdict-marginal' },
+    { key: 'p90', label: '9 in 10', seconds: stats.p90Seconds, line: 'stroke-caution', text: 'fill-caution' },
     { key: 'slowest', label: 'Slowest', seconds: stats.slowest?.seconds ?? null, line: 'stroke-danger', text: 'fill-danger' },
   ];
   const tickStep = durationTickStep(to - from);

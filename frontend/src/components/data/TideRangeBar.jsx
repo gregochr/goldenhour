@@ -93,7 +93,7 @@ export default function TideRangeBar({
       />
       {p95 != null && (
         <span
-          className={`absolute top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-verdict-marginal ${large ? 'h-[22px]' : 'h-3.5'}`}
+          className={`absolute top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-topic-marker ${large ? 'h-[22px]' : 'h-3.5'}`}
           style={{ left: `${p95}%` }}
           aria-hidden="true"
           data-testid={`${testId}-p95`}

@@ -35,7 +35,7 @@ export default function LocationFailureBox({ location, pending, error, onReset }
   const lastFailed = lastFailedSentence(location);
   return (
     <div
-      className="border-b border-line bg-verdict-marginal/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4"
+      className="border-b border-line bg-caution/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4"
       data-testid="location-failure-box"
     >
       {autoDisabled ? (

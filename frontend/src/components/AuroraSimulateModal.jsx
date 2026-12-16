@@ -185,7 +185,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
               <button
                 onClick={handleClear}
                 disabled={clearing || submitting}
-                className="px-3 py-1.5 text-xs border border-caution/50 bg-caution/10 text-badge-maybe rounded-lg hover:bg-caution/20 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+                className="px-3 py-1.5 text-xs border border-caution/50 bg-caution/10 text-caution rounded-lg hover:bg-caution/20 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
                 data-testid="simulate-clear-btn"
               >
                 {clearing ? 'Clearing…' : 'Clear Simulation'}

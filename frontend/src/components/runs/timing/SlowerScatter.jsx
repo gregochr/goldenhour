@@ -144,7 +144,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
               onMouseEnter: () => setHover(i),
               onMouseLeave: () => setHover(null),
             };
-            const dotClass = `${slow ? 'fill-verdict-marginal' : typeStyle(type).fill}`;
+            const dotClass = `${slow ? 'fill-caution' : typeStyle(type).fill}`;
             // On a phone the 3px dot is far under a fingertip: a transparent 10px circle carries the press instead.
             return isMobile ? (
               <g key={run.id}>

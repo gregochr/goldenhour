@@ -71,7 +71,7 @@ export function needsAttentionStatus(status) {
 /** The text colour of a row or panel note by its served tone: info is tide, a warning amber, an error coral. */
 const NOTE_TONE_CLASS = {
   INFO: 'text-tide',
-  WARN: 'text-verdict-marginal',
+  WARN: 'text-caution',
   ERROR: 'text-danger',
 };
 

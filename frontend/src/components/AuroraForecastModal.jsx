@@ -141,7 +141,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
                     )}
                     {isSimulated && (
                       <span
-                        className="px-1.5 py-0.5 text-xs font-medium rounded bg-caution/15 text-badge-maybe border border-caution/40"
+                        className="px-1.5 py-0.5 text-xs font-medium rounded bg-caution/15 text-caution border border-caution/40"
                         title="Using simulated geomagnetic data"
                       >
                         🧪 SIM

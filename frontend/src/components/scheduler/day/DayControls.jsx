@@ -181,7 +181,7 @@ const LEGEND = [
 /** The status dots, in the design's order. */
 const LEGEND_DOTS = [
   { key: 'ok', dot: 'bg-ok', label: 'ok' },
-  { key: 'partial', dot: 'bg-verdict-marginal', label: 'partial' },
+  { key: 'partial', dot: 'bg-caution', label: 'partial' },
   { key: 'failed', dot: 'bg-danger', label: 'failed' },
   { key: 'missed', dot: 'border border-danger', label: 'missed' },
   { key: 'to-run', dot: 'border border-ink-3', label: 'to run' },

@@ -74,7 +74,7 @@ describe('DaySummary today', () => {
       />,
     );
     expect(text('runs-summary-attention-value')).toHaveTextContent('2');
-    expect(text('runs-summary-attention-value').className).toContain('text-verdict-marginal');
+    expect(text('runs-summary-attention-value').className).toContain('text-caution');
     expect(text('runs-summary-attention-sub')).toHaveTextContent('Tide refresh, Aurora poll');
   });
 
@@ -143,7 +143,7 @@ describe('DaySummary past day', () => {
   it('breaks attention into partial and failed counts', () => {
     render(<DaySummary summary={past({ needAttention: 3, partial: 2, failed: 1 })} isToday={false} now={NOW} />);
     expect(text('runs-summary-attention-sub')).toHaveTextContent('2 partial · 1 failed');
-    expect(text('runs-summary-attention-value').className).toContain('text-verdict-marginal');
+    expect(text('runs-summary-attention-value').className).toContain('text-caution');
   });
 
   it('shows only the failed count when none are partial', () => {
@@ -157,7 +157,7 @@ describe('DaySummary past day', () => {
     );
     const sub = text('runs-summary-spend-sub');
     expect(sub).toHaveTextContent('some costs not final · +25% vs 30-day avg £1.60');
-    expect(sub.className).toContain('text-verdict-marginal');
+    expect(sub.className).toContain('text-caution');
   });
 
   it('shows spend well below the average as ok with no plus sign', () => {
