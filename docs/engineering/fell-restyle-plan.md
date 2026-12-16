@@ -812,6 +812,21 @@ phase PR carries a handoff folder, it leaves out the `.py`/`.js` generator and `
 branch. A builder that needs a measurement script reads it from here, and tests reimplement what they
 assert.
 
+### F4 split, as scheduled (planner, 2026-12-16)
+
+F4b as written is too large for one reviewable PR, so it ships as two:
+
+- **F4b, the light theme:** every item of "F4b: the light theme" and the F4 review amendments
+  (selector block, boot script and CSP hash, light token values, contrast and completeness tests,
+  guard, Light Gray basemap and `--basemap-filter`, `mark-rim`, the Appearance setting, Playwright
+  projects, deleting `themeLock.js`), plus the two aurora items a light page cannot ship without:
+  the **banner dark island** (aurora section item 1, with breath item 2) and the **map night island**
+  (addendum A: `mapSurfaceTheme`). Aurora windows therefore paint with today's dark aurora ramp in
+  both themes; the light aurora ramp of item 3 is never built (superseded by A). The light aurora
+  chip and text values (`aurora-bright` `#00683F`, `aurora-strong-bright` `#003D17`) land here.
+- **F4c, the aurora "lit" pass (both themes):** addendum B (brighter ramp, two-pass bloom, the
+  `auroraRamp.js` note), C (cream cased viewlines, D1 and D2), D (banner curtain).
+
 ## The icon in Fell (Claude Design handoff 2026-12-16, planner review; its own small PR after F3b)
 
 Source: `docs/design/icon-fell/` (README, contact sheet, hinted SVG sources, the generator scripts, the
