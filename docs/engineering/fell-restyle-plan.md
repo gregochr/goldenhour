@@ -805,6 +805,32 @@ when-line 5.56:1, title 13.2:1; a test samples rendered pixels behind the pill.
 **Scope note:** B and C change shipped dark. **Owner approved (2026-12-16): "yes, go with the brighter
 aurora colours in dark too."** B and C ship in both themes; no veto item in the F4b PR.
 
+## The icon in Fell (Claude Design handoff 2026-12-16, planner review; its own small PR after F3b)
+
+Source: `docs/design/icon-fell/` (README, contact sheet, hinted SVG sources, the generator scripts, the
+final files). The mark is **B, "fell sunrise"**: an amber `#F2A94B` sun behind an ink `#EDF2F7`
+Lakeland ridge on `#0E141B`. The favicon gets a 1 px `#93A1B2` rim so it separates on dark tab bars
+(6.1:1 on `#202124`); the home-screen icons have no rim. 16 and 32 px are hand-hinted. Planner checked
+the contact sheet and the measurements: adopted as drawn.
+
+It needs nothing from F4–F6, so it ships as its own PR once F3b has merged, before F4a.
+
+**Build (Sonnet)**
+1. Overwrite `frontend/public/`: `favicon.svg`, `favicon.png`, `apple-touch-icon.png`,
+   `pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`. Overwrite `landing/`'s three
+   (`favicon.svg`, `favicon.png`, `apple-touch-icon.png`; the handoff's "same six in landing" is wrong,
+   the site has no PWA icons). Never ship `extra-favicon-16/32.png`.
+2. `frontend/vite.config.js`: rewrite the "film-spine P mark" comment (fell-sunrise mark; maskable
+   scaled to 0.72 inside the r=205 circle). Manifest entries and colours unchanged.
+3. `sizes="48x48"` on the PNG icon link in `frontend/index.html` and every landing page.
+4. Landing `theme-color`: each of the 14 pages' `#181210` becomes the dark/light media pair
+   (`#0E141B` / `#F2F5F8`). This is F6 amendment 3, moved here; F6 drops it.
+5. Tests: no landing HTML has `#181210` in a theme-color; `favicon.svg` (both copies) has no `<text>`
+   and no `<image>`; the two copies are byte-identical; each PNG has the size its name and the
+   manifest give; the maskable PNG's corner pixels are the ground (bleed to the edge).
+6. Changelog; PR body notes installed PWAs pick up the new icon when the browser refreshes the
+   manifest (not instantly), and that `facebook-cover.png`/`logo.png` stay old but unreferenced.
+
 ## F6 plan: the website in Fell (Claude Design handoff 2026-12-16, planner review)
 
 Source: `docs/design/website-fell/` (README, DECISIONS, `tokens.md`, three restyled stylesheets,
@@ -829,7 +855,7 @@ table heads become Figtree 600 sentence case (CSS only: the source text is alrea
    under `prefers-color-scheme: light` it draws the light ramp from `palette.js`'s light stops (F4b), and
    `.ramp-night` the light aurora ramp (`docs/design/aurora-light/`). `.sw-tide` light `#0B6F93`.
    A test pins each key's stops to `palette.js` in both themes so the guide cannot drift from the app.
-3. **`theme-color`:** every page's `<meta name="theme-color" content="#181210">` becomes a media pair
+3. **`theme-color`** (moved to the icon PR, which lands first): every page's `<meta name="theme-color" content="#181210">` becomes a media pair
    (`#0E141B` dark, `#F2F5F8` light). Markup, not copy; a test scans every `landing/**/*.html`.
 4. **Fonts:** every page's Google Fonts link swaps to Figtree (`ital,wght@0,400..800;1,400..600`); the
    CSP is unchanged (`fonts.googleapis.com` / `fonts.gstatic.com`). `acknowledgements.html` credits
