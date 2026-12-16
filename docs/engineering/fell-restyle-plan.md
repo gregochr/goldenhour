@@ -520,6 +520,18 @@ These override the draft above where they disagree.
 Checked sound: V147's column is nullable with no default, so inserts work with it unmapped; nothing
 else reads it; an old bundle's PUT fails into the dialog's error line; the 8 stops match D3.
 
+### F3b as built (planner deviation after the build review, 2026-12-16)
+
+Overrides amendments 2, 5 and 6 above where they disagree. Review found the 5★ lift mixed an
+in-reach word with an out-of-reach star, differed across surfaces, was absent for Lite and measured
+1.08:1; caution sat 1.12:1 from verdict-4; and the fills inverted salience. So:
+- **One token per served tier, on every surface** (card, pill, panels, jump, peeks, map pick rank,
+  Ask): WORTH_IT `verdict-5`, MAYBE `verdict-4`, STAND_DOWN `ink-3`, UNRATED/AWAITING/AWAY `ink-2`.
+  `verdictWordTone` takes no star; `verdict-3` is retired. `verdictToneSurfaces.test.js` pins it.
+- **Fills:** WORTH_IT `heat-5`, MAYBE `heat-4`, STAND_DOWN `ink-4`; the pill keeps its `edge` border.
+- **`caution` `#E8E24A`** (lemon): CIEDE2000 ≥15 from verdict-5, verdict-4, sun, ring-best and
+  danger, tested (`colourDelta.js`); ≥4.5:1 with its washes.
+
 ## F4 plan (drafted and reviewed 2026-12-16)
 
 Branches from `main` after F3b. Line numbers are from main at cd1ea421 or F3a's branch; re-grep.
