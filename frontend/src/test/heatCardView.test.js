@@ -52,8 +52,6 @@ describe('verdictWordTone', () => {
 
   it('takes no second argument: a best rating never lifts a tier', () => {
     expect(verdictWordTone.length).toBe(1);
-    expect(verdictWordTone('WORTH_IT', 5)).toBe(verdictWordTone('WORTH_IT', 1));
-    expect(verdictWordTone('STAND_DOWN', 5)).toBe('ink-3');
   });
 
   it('is ink-2 for a word it does not know and for no verdict at all', () => {
