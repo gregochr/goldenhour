@@ -171,6 +171,11 @@ Checkstyle and SpotBugs gate those in CI.
     are in `PromptBuilder.buildUserMessage`, never the system prompt (the batch cache prefix every
     site shares). Do not add text to a disposition `detail` for a mist candidate: the "Fog
     forecast" wording matches that column's free text.
+14. **The production JVM runs with `-XX:+UseCompactObjectHeaders`** (JEP 519, owner 2026-12-16).
+    It is in `backend/Dockerfile`'s `ENTRYPOINT` (the image `deploy.yml` builds; the root
+    `Dockerfile` is not deployed), not in compose's `JAVA_TOOL_OPTIONS`, and in the Surefire
+    `argLine` and PIT `jvmArgs` so the tests run as production does. Keep it in the image. There
+    is no AppCDS or AOT cache; one would have to be created with the same flag or the JVM ignores it.
 
 ### Bugs that were fixed and must not come back
 
