@@ -154,7 +154,7 @@ function TestingRows({ data, allTime }) {
         )}
         <span role="cell" className="@max-[640px]:hidden" />
       </div>
-      <div className={`${grid} border-b border-dashed border-line-2 pb-1.5 pt-4`} role="row" data-testid="runs-cost-testing-group">
+      <div className={`${grid} border-b border-dashed border-line pb-1.5 pt-4`} role="row" data-testid="runs-cost-testing-group">
         <span role="cell" className="col-span-full text-kicker text-ink-3 font-semibold">
           Testing {'·'} CI tests
         </span>

@@ -142,9 +142,9 @@ describe('the big-seas tokens', () => {
   const css = readCss();
 
   it('adds the two tide tints beside --color-tide, in the --color-* convention', () => {
-    expect(css).toMatch(/--color-tide:\s*#6FA8B0;/);
-    expect(css).toMatch(/--color-tide-light:\s*#8FC0C7;/);
-    expect(css).toMatch(/--color-tide-pale:\s*#A9D6DC;/);
+    expect(css).toMatch(/--color-tide:\s*#6CC3E0;/);
+    expect(css).toMatch(/--color-tide-light:\s*#92D6EC;/);
+    expect(css).toMatch(/--color-tide-pale:\s*#B5E4F3;/);
   });
 
   it('never draws the storm-surge amber in the big-seas rules', () => {

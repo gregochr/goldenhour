@@ -162,8 +162,8 @@ describe('the Ask entry stylesheet (F1b) — what jsdom cannot see', () => {
     expect(body).toMatch(/border-style:\s*dashed/);
   });
 
-  it('draws the question field\'s edge at 3:1 or better (the bone ink at .4 alpha), not border-light', () => {
-    expect(ruleBody('.wf-ask-in-field')).toMatch(/border:\s*1px solid rgba\(242, 231, 211, \.4\)/);
+  it('draws the question field\'s edge with `edge` (3.5:1), not `line`', () => {
+    expect(ruleBody('.wf-ask-in-field')).toMatch(/border:\s*1px solid var\(--color-edge\)/);
   });
 
 });
@@ -224,7 +224,7 @@ describe('the Ask entries, locked (a reader who is not PRO or ADMIN) — a live 
   });
 
   it('keeps the bar the opaque fixed box, with no inner lock span left in the stylesheet', () => {
-    expect(ruleBody('.wf-ask-bar')).toMatch(/background:\s*rgba\(20, 15, 12, \.96\)/);
+    expect(ruleBody('.wf-ask-bar')).toMatch(/background:\s*rgba\(14, 20, 27, \.96\)/);
     expect(ruleBody('.wf-ask-bar-inner')).toBeNull();
   });
 

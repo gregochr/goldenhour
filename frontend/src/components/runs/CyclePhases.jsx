@@ -8,7 +8,7 @@ import { TIDE_HALO_CLASS } from '../../utils/tideHalo.js';
 function dotClass(status) {
   if (status === 'COMPLETED') return 'bg-ok';
   if (status === 'RUNNING') return `bg-tide ${TIDE_HALO_CLASS}`;
-  if (status === 'FAILED') return 'bg-coral';
+  if (status === 'FAILED') return 'bg-danger';
   return 'border border-ink-4 bg-transparent';
 }
 
@@ -87,7 +87,7 @@ export default function CyclePhases({ detail }) {
                   <span className="sr-only">{STATE_WORD[phase.status] ?? 'Not yet run'}: </span>
                   {phaseLabel(phase.phase)}
                   {phase.status === 'FAILED' && (
-                    <span className="ml-2 text-meta font-semibold text-coral" data-testid={`cycle-phase-failed-${phase.phase}`}>
+                    <span className="ml-2 text-meta font-semibold text-danger" data-testid={`cycle-phase-failed-${phase.phase}`}>
                       Failed
                     </span>
                   )}

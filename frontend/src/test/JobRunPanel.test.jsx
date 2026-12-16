@@ -422,17 +422,17 @@ describe('JobRunPanel: Calls', () => {
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
     expect(badge.className).toContain('text-verdict-marginal');
-    expect(badge.className).not.toContain('text-coral');
+    expect(badge.className).not.toContain('text-danger');
   });
 
-  it('marks an error rate of 5% or more coral', async () => {
+  it('marks an error rate of 5% or more danger', async () => {
     // 1 error out of 10 calls is 10%.
     const calls = Array.from({ length: 9 }, (_, i) => ({ ...ANTHROPIC_CALL, id: i + 1, succeeded: true }));
     calls.push({ ...ANTHROPIC_CALL, id: 10, succeeded: false, errorMessage: 'rate limit' });
     getApiCalls.mockResolvedValue({ data: calls });
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
-    expect(badge.className).toContain('text-coral');
+    expect(badge.className).toContain('text-danger');
     expect(badge.className).not.toContain('text-verdict-marginal');
   });
 

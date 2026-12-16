@@ -51,7 +51,7 @@ describe('InfoTip branches', () => {
     const popover = screen.getByTestId('infotip-popover');
     expect(popover).toHaveTextContent('Mechanism');
     expect(popover).toHaveClass('border-l-[3px]');
-    expect(popover.style.borderLeftColor).toBe('var(--color-line-2)');
+    expect(popover.style.borderLeftColor).toBe('var(--color-line)');
     expect(screen.getByText('Mechanism').style.color).toBe('var(--color-ink)');
   });
 

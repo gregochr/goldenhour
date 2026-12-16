@@ -467,7 +467,7 @@ export default function MapWarningChips({
     <div className="pointer-events-none w-[24rem] min-w-full max-w-full" data-testid="wf-map-warnings-row">
       <div
         data-testid="wf-map-warnings"
-        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line-2 bg-surface/90"
+        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line bg-surface/90"
       >
         <WarningsStrip
           warnings={warnings}

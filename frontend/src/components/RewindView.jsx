@@ -141,7 +141,7 @@ export default function RewindView() {
                   disabled={!offerable(event)}
                   aria-label={`Rewind to ${formatEventTimeUk(event.rewindTo)}, before the ${(EVENT_WORD[event.eventType] ?? event.eventType).toLowerCase()} of ${dayLabel(event.date)}`}
                   onClick={() => rewindToEvent(event)}
-                  className="rounded bg-surface border border-line px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
+                  className="rounded bg-surface border border-edge px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
                 >
                   Rewind to {formatEventTimeUk(event.rewindTo)}
                 </button>
@@ -164,7 +164,7 @@ export default function RewindView() {
             min={toLocalInputValue(new Date(wallNow.getTime() - maxAgeDays * DAY_MS))}
             max={toLocalInputValue(wallNow)}
             onChange={(e) => setCustom(e.target.value)}
-            className="rounded border border-line bg-surface px-2 py-1 text-sm text-ink max-[639px]:min-h-11"
+            className="rounded border border-edge bg-surface px-2 py-1 text-sm text-ink max-[639px]:min-h-11"
             data-testid="rewind-custom"
           />
           <button
@@ -172,7 +172,7 @@ export default function RewindView() {
             data-testid="rewind-custom-go"
             disabled={!customInRange(custom, wallNow, maxAgeDays)}
             onClick={rewindToCustom}
-            className="rounded bg-surface border border-line px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
+            className="rounded bg-surface border border-edge px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
           >
             Rewind
           </button>

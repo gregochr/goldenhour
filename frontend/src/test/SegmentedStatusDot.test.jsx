@@ -60,18 +60,18 @@ describe('StatusDot tone and halo', () => {
   });
 
   it('always carries the words, with the dot hidden from assistive tech', () => {
-    render(<StatusDot tone="coral" testId="dot">Failed</StatusDot>);
+    render(<StatusDot tone="danger" testId="dot">Failed</StatusDot>);
     expect(screen.getByTestId('dot')).toHaveTextContent('Failed');
     expect(screen.getByTestId('dot').querySelector('span')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 
 describe('StatusDot tintText', () => {
-  it('tints amber and coral words with the dot when asked', () => {
+  it('tints amber and danger words with the dot when asked', () => {
     const { rerender } = render(<StatusDot tone="amber" tintText testId="dot">Partial</StatusDot>);
     expect(screen.getByTestId('dot').className).toContain('text-verdict-marginal');
-    rerender(<StatusDot tone="coral" tintText testId="dot">Failed</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-coral');
+    rerender(<StatusDot tone="danger" tintText testId="dot">Failed</StatusDot>);
+    expect(screen.getByTestId('dot').className).toContain('text-danger');
   });
 
   it('leaves the words plain without it, so the Data tabs are unchanged', () => {

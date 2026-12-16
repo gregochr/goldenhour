@@ -72,19 +72,19 @@ describe('the rules read the scale with today\'s value as the fallback', () => {
 
   it('leaves the base question field at 16px and the bone edge for the phone sheet and the map peek', () => {
     expect(declared('.wf-ask-in-field', 'font-size')).toBe('16px');
-    expect(declared('.wf-ask-in-field', 'border')).toBe('1px solid rgba(242, 231, 211, .4)');
+    expect(declared('.wf-ask-in-field', 'border')).toBe('1px solid var(--color-edge)');
   });
 });
 
 describe('the field borders (K6)', () => {
-  const GOLD = 'rgba(201, 162, 75, .6)';
+  const EDGE = 'var(--color-edge)';
 
-  it('the masthead field is gold at .6 (3.42:1 on the surface, 3.71:1 on the page)', () => {
-    expect(declared('.wf-askf', 'border')).toBe(`1px solid ${GOLD}`);
+  it('the masthead field takes `edge` (3.5:1 on the surface)', () => {
+    expect(declared('.wf-askf', 'border')).toBe(`1px solid ${EDGE}`);
   });
 
-  it('the dock input alone is gold at .6, and a locked field keeps its quiet edge', () => {
-    expect(declared('.wf-ask-dock[data-band] .wf-ask-in-field:not([aria-disabled="true"])', 'border-color')).toBe(GOLD);
-    expect(declared('.wf-ask-in-field[aria-disabled="true"]', 'border-color')).toBe('var(--color-line-2)');
+  it('the dock input takes `edge`, and a locked field keeps its quiet `line`', () => {
+    expect(declared('.wf-ask-dock[data-band] .wf-ask-in-field:not([aria-disabled="true"])', 'border-color')).toBe(EDGE);
+    expect(declared('.wf-ask-in-field[aria-disabled="true"]', 'border-color')).toBe('var(--color-line)');
   });
 });

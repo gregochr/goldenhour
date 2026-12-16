@@ -8,7 +8,7 @@ import { formatEventTimeUk } from '../utils/conversions.js';
  * Pale cream — the live viewline boundary and fill. Not green: the aurora heat field is green, and a
  * green line on a green field disappears.
  */
-const LIVE_CREAM = '#F2E7D3';
+const LIVE_CREAM = '#EDF2F7';
 
 /** Opacity of the live line. */
 const LIVE_LINE_OPACITY = 0.85;

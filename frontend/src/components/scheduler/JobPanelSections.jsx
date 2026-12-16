@@ -102,7 +102,7 @@ export function LastRunSection({ job, detail }) {
             </span>
             {marker && (
               <span
-                className="rounded border border-line-2 px-1.5 py-px text-kicker leading-4 text-ink-2 font-semibold"
+                className="rounded border border-edge px-1.5 py-px text-kicker leading-4 text-ink-2 font-semibold"
                 data-testid="scheduler-panel-trigger"
               >
                 {marker}
@@ -172,7 +172,7 @@ export function ClaudeCostSection({ catalogue, detail, loading, error }) {
   } else if (loading) {
     body = <p className="text-xs text-ink-3" data-testid="scheduler-panel-cost-loading">Loading cost{'…'}</p>;
   } else if (error || detail == null) {
-    body = <p className="text-xs text-coral" data-testid="scheduler-panel-cost-error">Couldn&apos;t load the Claude cost.</p>;
+    body = <p className="text-xs text-danger" data-testid="scheduler-panel-cost-error">Couldn&apos;t load the Claude cost.</p>;
   } else {
     const cost = detail.claudeCost30d;
     if (cost != null && cost.gbp != null && cost.runs === 0) {
@@ -222,7 +222,7 @@ function ServiceChip({ name }) {
   return (
     <li
       className={`rounded border px-2 py-0.5 tabular-nums text-row ${
-        gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-line-2 text-ink-2'
+        gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-edge text-ink-2'
       }`}
     >
       {name}

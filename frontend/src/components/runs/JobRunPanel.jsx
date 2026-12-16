@@ -78,7 +78,7 @@ export default function JobRunPanel({
       {backRow}
       <PanelShell title="Job run" onClose={onClose} testIdPrefix="job-run-panel">
         <p
-          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-coral' : 'text-ink-3'}`}
+          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-danger' : 'text-ink-3'}`}
           data-testid="job-run-panel-state"
         >
           {message}
@@ -107,7 +107,7 @@ export default function JobRunPanel({
             <span
               key={tag.name}
               className={`rounded-sm border px-1.5 py-px tabular-nums text-meta ${
-                tag.jfdi ? 'border-verdict-marginal/60 text-verdict-marginal' : 'border-line text-ink-2'
+                tag.jfdi ? 'border-verdict-marginal/60 text-verdict-marginal' : 'border-edge text-ink-2'
               }`}
               data-testid={`job-run-strategy-${tag.name}`}
             >

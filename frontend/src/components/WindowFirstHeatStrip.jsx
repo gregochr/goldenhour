@@ -185,6 +185,7 @@ export { VERDICT_TINT, verdictTint } from '../utils/heatCardView.js';
  * @param {Array}    [props.hotTopics] the served {@code briefing.hotTopics}, for the scope filter
  *                                    and (at M2) the science notes. Absent simply means no topic is
  *                                    scope-filtered — see {@code windowFirstTopics.js}
+ * @param {?{date: string, eventType: string}} [props.bestWindow] the week's best window (`weekBestOf`), which wears the ring
  * @param {?Map<string, number>} [props.highlightKeys] Ask PhotoCast's selected pick, as the window key
  *                                    its card carries mapped to the pick's rank (F5, plan §2.8 — a Map
  *                                    and not a Set because the rank is drawn on the card). Empty or
@@ -221,7 +222,7 @@ export default function WindowFirstHeatStrip(props) {
   // The props with their defaults applied (utils/heatStripProps.js): only an `undefined` prop takes its default.
   const {
     cards, pointSets, unratedSets, stoodSets, spots, reachById, fieldReachById, hotTopics, todayStr, runAge, onOpenWindow,
-    origin, onSearchRegion, colourMode, homeCoords, highlightKeys,
+    origin, onSearchRegion, colourMode, homeCoords, highlightKeys, bestWindow,
     picksLocked, groundSets, picks,
     comingUpEntries, renderedEntryIds, openableKeys, forecastDates,
     onLaneEntryIds, onShowOnMap, onOpenLaneOnMap, onOpenWatched,
@@ -423,6 +424,7 @@ export default function WindowFirstHeatStrip(props) {
   const cardCtx = {
     unscored,
     highlightKeys,
+    bestWindow,
     derived,
     stoodInFrame,
     shaped,
@@ -839,6 +841,7 @@ WindowFirstHeatStrip.propTypes = {
   fieldReachById: PropTypes.instanceOf(Map),
   /** The served hot topics, for the scope filter. Absent means nothing is scope-filtered. */
   hotTopics: PropTypes.array,
+  bestWindow: PropTypes.shape({ date: PropTypes.string, eventType: PropTypes.string }),
   highlightKeys: PropTypes.instanceOf(Map),
   todayStr: PropTypes.string,
   runAge: PropTypes.string,

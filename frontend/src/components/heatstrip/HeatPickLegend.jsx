@@ -9,20 +9,23 @@ import PropTypes from 'prop-types';
  *
  * @param {object} props
  * @param {'best'|'also'} props.pickKind the served pick kind
+ * @param {boolean} [props.bestWeek] true on the week's best window: the notch then reads "Best this week" in the accent
  */
-export default function HeatPickLegend({ pickKind }) {
+export default function HeatPickLegend({ pickKind, bestWeek = false }) {
   return (
     <span
       data-testid="wf-heat-legend"
       data-pick={pickKind}
+      data-best-week={bestWeek ? 'true' : undefined}
       className="wf-hc-lg"
       aria-hidden="true"
     >
-      {pickKind === 'best' ? 'Best bet' : 'Also good'}
+      {bestWeek ? 'Best this week' : (pickKind === 'best' ? 'Best bet' : 'Also good')}
     </span>
   );
 }
 
 HeatPickLegend.propTypes = {
   pickKind: PropTypes.string.isRequired,
+  bestWeek: PropTypes.bool,
 };

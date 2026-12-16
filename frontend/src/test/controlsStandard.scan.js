@@ -10,14 +10,14 @@ export const CLOSE_TEXTS = ['Close', 'Close · Esc', 'Dismiss'];
 export const LABEL_PREFIXES = ['Close ', 'Dismiss '];
 
 /** The radius values the standard allows (C7). */
-const RADIUS_OK = /^(0|0px|4px|9px|12px|999px|50%|var\(--r-[a-z-]+\)|inherit|initial|unset)$/;
+const RADIUS_OK = /^(0|0px|4px|12px|16px|18px|999px|50%|var\(--r-[a-z-]+\)|inherit|initial|unset)$/;
 const MIN_FONT_PX = 9;
 /** Sizes of 18px and over are display type (headings, the brand lockup) and are not on the scale. */
 const DISPLAY_FONT_PX = 18;
 /** The type scale in px (C7: --fs-kicker 10 ... --fs-title 16, plus the 9px of the named fixed-fit sites). */
 const FONT_SCALE_PX = [9, 10, 11, 12.5, 13, 14, 16];
-/** The radius scale in px for a literal inline `borderRadius` (C7: --r-badge 4, --r-ctl 9, --r-panel 12). */
-const RADIUS_SCALE_PX = [4, 9, 12];
+/** The radius scale in px for a literal inline `borderRadius` (C7: --r-badge 4, --r-ctl 12, --r-card 16, --r-panel 18). */
+const RADIUS_SCALE_PX = [4, 12, 16, 18];
 
 function bump(counts, rule, by = 1) {
   if (by > 0) counts[rule] = (counts[rule] || 0) + by;

@@ -3101,12 +3101,12 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
   it('declares the two matrix-axis tokens inside @theme static, not the pruned plain block', () => {
     const themeStatic = blockNamed('@theme static');
     expect(themeStatic).toContain('--color-dawn: #8FA8C4;');
-    expect(themeStatic).toContain('--color-coral-2: #EE8064;');
+    expect(themeStatic).toContain('--color-sun: #F2A94B;');
     // The failure this guards: passing on a whole-file grep while the declaration actually sits in
     // the plain @theme block above, where Tailwind prunes an unreferenced token to nothing.
     const plainTheme = readCss().slice(readCss().indexOf('@theme {'), readCss().indexOf('@theme static'));
     expect(plainTheme).not.toContain('--color-dawn');
-    expect(plainTheme).not.toContain('--color-coral-2');
+    expect(plainTheme).not.toContain('--color-sun');
   });
 
   it('gives the chip its padding and rounded corners', () => {
@@ -3149,8 +3149,8 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     // Its own selector, not a shared list with AWAITING or the base.
     expect(css).not.toMatch(/\.wf-hc-vd\[data-verdict="UNRATED"\],/);
     expect(css).not.toMatch(/,\s*\.wf-hc-vd\[data-verdict="UNRATED"\]/);
-    expect(css).toMatch(/\.wf-win-panel-verdict\[data-tier="UNRATED"\] \{ color: rgba\(242, 231, 211, 0\.52\); \}/);
-    expect(css).toMatch(/\.wf-win-panel-word\[data-tier="UNRATED"\] \{ color: rgba\(242, 231, 211, 0\.52\); \}/);
+    expect(css).toMatch(/\.wf-win-panel-verdict\[data-tier="UNRATED"\] \{ color: rgba\(237, 242, 247, 0\.52\); \}/);
+    expect(css).toMatch(/\.wf-win-panel-word\[data-tier="UNRATED"\] \{ color: rgba\(237, 242, 247, 0\.52\); \}/);
     // And it never took go/maybe/poor ink.
     expect(css).not.toMatch(/\[data-(?:verdict|tier)="UNRATED"\][^{]*\{[^}]*(?:badge-go|badge-maybe|badge-poor)/);
   });
@@ -3163,14 +3163,14 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     // verdict tint bleed through and dropped contrast below 4.5:1. The full string is asserted,
     // not just the `15%` prefix, so a regression back to `transparent` — which would silently
     // reintroduce that failure — actually fails this test instead of passing on the shared prefix.
-    expect(am).toContain('background: color-mix(in srgb, var(--color-dawn) 15%, var(--color-panel));');
+    expect(am).toContain('background: color-mix(in srgb, var(--color-dawn) 15%, var(--color-surface));');
     expect(am).toContain('box-shadow: inset 0 0 0 1px');
   });
 
   it('tints the sunset chip — wash, ring and ink, not just the token name', () => {
     const pm = flatRule('.wf-hc-sun.pm');
-    expect(pm).toContain('color: var(--color-coral-2);');
-    expect(pm).toContain('background: color-mix(in srgb, var(--color-coral) 15%, var(--color-panel));');
+    expect(pm).toContain('color: var(--color-sun);');
+    expect(pm).toContain('background: color-mix(in srgb, var(--color-sun) 15%, var(--color-surface));');
     expect(pm).toContain('box-shadow: inset 0 0 0 1px');
   });
 

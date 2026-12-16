@@ -11,7 +11,7 @@ const ROW_GRID =
 function barFill(pct) {
   if (pct >= GREEN_PCT) return 'fill-verdict-go';
   if (pct >= AMBER_PCT) return 'fill-verdict-marginal';
-  return 'fill-coral';
+  return 'fill-danger';
 }
 
 /**
@@ -51,8 +51,8 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
               type="button"
               aria-pressed={highlighted.includes(m.model)}
               onClick={() => onToggle(m.model)}
-              className={`${ROW_GRID} w-full cursor-pointer border-t border-line px-1 py-[9px] text-left text-ctl hover:bg-[rgba(242,231,211,0.03)] focus-visible:outline-2 focus-visible:outline-focus ${
-                highlighted.includes(m.model) ? 'bg-[rgba(242,231,211,0.05)]' : ''
+              className={`${ROW_GRID} w-full cursor-pointer border-t border-line px-1 py-[9px] text-left text-ctl hover:bg-[rgba(237,242,247,0.03)] focus-visible:outline-2 focus-visible:outline-focus ${
+                highlighted.includes(m.model) ? 'bg-[rgba(237,242,247,0.05)]' : ''
               } ${m.fresh ? '' : 'text-ink-3 opacity-70'}`}
               data-testid={`sky-eval-model-row-${m.model}`}
               data-fresh={m.fresh}
@@ -62,7 +62,7 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
               </span>
               <span className="max-[899px]:hidden">
                 {m.lanes.length > 0 ? (
-                  <span className="whitespace-nowrap rounded border border-[rgba(201,162,75,0.5)] px-1 text-kicker font-semibold text-skyeval-version">
+                  <span className="whitespace-nowrap rounded border border-[rgba(168,188,216,0.5)] px-1 text-kicker font-semibold text-skyeval-version">
                     {m.lanes.map(laneLabel).join(' · ')}
                   </span>
                 ) : (

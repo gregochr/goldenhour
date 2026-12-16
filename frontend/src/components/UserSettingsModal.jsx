@@ -824,7 +824,7 @@ export default function UserSettingsModal({
                 <div className="mt-1">
                   <button
                     type="button"
-                    className="text-xs text-on hover:underline rounded-sm py-1.5 -my-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                    className="text-xs text-on underline underline-offset-2 hover:decoration-2 rounded-sm py-1.5 -my-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                     onClick={handleLocate}
                     aria-disabled={locating || lookingUp || saving || undefined}
                     data-testid="settings-use-location"
@@ -1204,7 +1204,7 @@ export default function UserSettingsModal({
         <button
           type="button"
           onClick={() => openGuide('settings')}
-          className="ml-auto mr-3 w-6 h-6 rounded-full border border-line text-ink-3 hover:text-ink text-sm tabular-nums leading-none"
+          className="ml-auto mr-3 w-6 h-6 rounded-full border border-edge text-ink-3 hover:text-ink text-sm tabular-nums leading-none"
           aria-label="Guide for Settings"
           data-testid="settings-guide"
         >

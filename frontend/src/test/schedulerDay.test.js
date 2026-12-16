@@ -204,10 +204,10 @@ describe('status and kind styles', () => {
   it('maps every served status to a colour, with the ones that did not happen hollow', () => {
     expect(fireStatusStyle('SUCCEEDED')).toMatchObject({ label: 'OK', fill: 'fill-ok', hollow: false });
     expect(fireStatusStyle('PARTIAL')).toMatchObject({ label: 'Partial', fill: 'fill-verdict-marginal', hollow: false });
-    expect(fireStatusStyle('FAILED')).toMatchObject({ label: 'Failed', fill: 'fill-coral', hollow: false });
+    expect(fireStatusStyle('FAILED')).toMatchObject({ label: 'Failed', fill: 'fill-danger', hollow: false });
     expect(fireStatusStyle('RUNNING')).toMatchObject({ label: 'Running', fill: 'fill-tide', hollow: false });
     expect(fireStatusStyle('SKIPPED')).toMatchObject({ label: 'Skipped', hollow: false });
-    expect(fireStatusStyle('MISSED')).toMatchObject({ label: 'Missed', stroke: 'stroke-coral', hollow: true });
+    expect(fireStatusStyle('MISSED')).toMatchObject({ label: 'Missed', stroke: 'stroke-danger', hollow: true });
     expect(fireStatusStyle('SCHEDULED')).toMatchObject({ label: 'To run', hollow: true });
   });
 

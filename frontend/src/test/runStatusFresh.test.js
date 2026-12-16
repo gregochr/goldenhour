@@ -15,7 +15,7 @@ describe('runStatus tables', () => {
     expect(status.runStatusView('DONE')).toStrictEqual({ label: 'Done', tone: 'go', halo: false });
     expect(status.runStatusView('DEGRADED')).toStrictEqual({ label: 'Degraded', tone: 'amber', halo: false });
     expect(status.runStatusView('PARTIAL')).toStrictEqual({ label: 'Partial', tone: 'amber', halo: false });
-    expect(status.runStatusView('FAILED')).toStrictEqual({ label: 'Failed', tone: 'coral', halo: false });
+    expect(status.runStatusView('FAILED')).toStrictEqual({ label: 'Failed', tone: 'danger', halo: false });
     expect(status.runStatusView('SCHEDULED')).toStrictEqual({
       label: 'Scheduled', tone: 'off', halo: false, hollow: true,
     });
@@ -24,8 +24,8 @@ describe('runStatus tables', () => {
   it('words, tones and halos for every batch status, with only Submitted haloed', () => {
     expect(status.batchStatusView('SUBMITTED')).toStrictEqual({ label: 'Submitted', tone: 'tide', halo: true });
     expect(status.batchStatusView('COMPLETED')).toStrictEqual({ label: 'Completed', tone: 'go', halo: false });
-    expect(status.batchStatusView('FAILED')).toStrictEqual({ label: 'Failed', tone: 'coral', halo: false });
-    expect(status.batchStatusView('EXPIRED')).toStrictEqual({ label: 'Expired', tone: 'coral', halo: false });
+    expect(status.batchStatusView('FAILED')).toStrictEqual({ label: 'Failed', tone: 'danger', halo: false });
+    expect(status.batchStatusView('EXPIRED')).toStrictEqual({ label: 'Expired', tone: 'danger', halo: false });
     expect(status.batchStatusView('CANCELLED')).toStrictEqual({ label: 'Cancelled', tone: 'off', halo: false });
   });
 
@@ -35,10 +35,10 @@ describe('runStatus tables', () => {
       .toEqual([false, false, false, false]);
   });
 
-  it('colours a note by its tone: info tide, warning amber, error coral, anything else the quiet ink', () => {
+  it('colours a note by its tone: info tide, warning amber, error danger, anything else the quiet ink', () => {
     expect(status.noteToneClass('INFO')).toBe('text-tide');
     expect(status.noteToneClass('WARN')).toBe('text-verdict-marginal');
-    expect(status.noteToneClass('ERROR')).toBe('text-coral');
+    expect(status.noteToneClass('ERROR')).toBe('text-danger');
     expect(status.noteToneClass('OTHER')).toBe('text-ink-2');
   });
 

@@ -156,7 +156,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
                 disabled={saving}
                 onClick={() => toggleDay(code)}
                 className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
-                  on ? 'border-on bg-on/10 text-ink' : 'border-line text-ink-2 hover:text-ink'
+                  on ? 'border-on bg-on/10 text-ink' : 'border-edge text-ink-2 hover:text-ink'
                 }`}
                 data-testid={`cron-day-${job.jobKey}-${code.toLowerCase()}`}
               >
@@ -166,7 +166,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
           })}
         </div>
       )}
-      <div id={messageId} role="status" className="text-xs text-coral" data-testid={`cron-message-${job.jobKey}`}>
+      <div id={messageId} role="status" className="text-xs text-danger" data-testid={`cron-message-${job.jobKey}`}>
         {shownMessage}
       </div>
       {status === 'pending' && body != null && (
@@ -177,7 +177,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
       <div id={liveId} aria-live="polite" className="flex flex-col gap-2" data-testid={`cron-live-${job.jobKey}`}>
         {serverNotice && (
           <p
-            className={`text-xs ${refused ? 'text-coral' : 'text-verdict-marginal'}`}
+            className={`text-xs ${refused ? 'text-danger' : 'text-verdict-marginal'}`}
             data-testid={`cron-notice-${job.jobKey}`}
           >
             {serverNotice}

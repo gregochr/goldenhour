@@ -149,7 +149,7 @@ export default function WindowSpotCard({
 
           The time takes the card's brightest ink at 600 while the words stay secondary: the
           design's own two-tone (`.lv` / `.lv b`), expressed in this app's tokens rather than in its
-          #EBD9A8. That hex is `--color-segment-active`, whose meaning on this screen is "this
+          #C8D6EA. That hex was the retired `--color-segment-active` (a pressed segment is now a solid `--color-on`), whose meaning on this screen was "this
           control is on", and it would be a third gold on a card already carrying the lead wash and
           the badge — so the design's gold is REJECTED here and `--color-ink` carries the
           emphasis instead. Measured over the card's own composited backdrop: 14.99:1 for the time

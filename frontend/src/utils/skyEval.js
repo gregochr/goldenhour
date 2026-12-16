@@ -212,13 +212,13 @@ export function triggerLabel(trigger) {
  * The ink tone of a pass rate: ink at 97 or above, amber at 92 or above, coral below.
  *
  * @param {number|null|undefined} pct 0 to 100
- * @returns {'none'|'ink'|'amber'|'coral'} the tone key
+ * @returns {'none'|'ink'|'amber'|'danger'} the tone key
  */
 export function passTone(pct) {
   if (pct == null) return 'none';
   if (pct >= GREEN_PCT) return 'ink';
   if (pct >= AMBER_PCT) return 'amber';
-  return 'coral';
+  return 'danger';
 }
 
 /**
@@ -498,14 +498,14 @@ export const CELL = {
 
 /** Cell fills as raw colours for SVG attributes: in-band green, below-the-band tide, above-the-band coral. */
 export const CELL_FILL = {
-  inband: '#8AAE72', below: '#6FA8B0', above: '#E8593F', failed: '#9A9086',
+  inband: '#8AAE72', below: '#6CC3E0', above: '#FF7B72', failed: '#8E9CAD',
 };
 
 /** Fill opacity of an all-in-band cell. */
 export const INBAND_OPACITY = 0.2;
 
 /** The version-change border colour as a raw colour for SVG attributes (the same as --color-skyeval-version). */
-export const VERSION_GOLD = '#EBD9A8';
+export const VERSION_GOLD = '#C8D6EA';
 
 /** The last-4 percentage under which a fixture row's figure turns coral. */
 export const LAST4_CORAL_PCT = 90;

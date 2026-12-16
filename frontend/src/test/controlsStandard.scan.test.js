@@ -84,11 +84,16 @@ describe('scanCss', () => {
   });
 
   it('counts radii off the token set, and accepts every token', () => {
-    const ok = scanCss('a{border-radius:0}b{border-radius:4px}c{border-radius:9px 12px}d{border-radius:999px}'
+    const ok = scanCss('a{border-radius:0}b{border-radius:4px}c{border-radius:12px 16px 18px}d{border-radius:999px}'
       + 'e{border-radius:50%}f{border-radius:var(--r-ctl)}g{border-radius:inherit}h{border-radius:4px 4px 0 0 !important}');
     expect(ok).toEqual({});
     const bad = scanCss('a{border-radius:7px}b{border-radius:9px 3px}c{border-radius:9999px}d{border-radius:calc(1px + 2px)}');
     expect(bad['css-radius-off-token']).toBe(4);
+  });
+
+  it('rejects the old 9px control radius: the scale is 4, 12, 16, 18 and the pill', () => {
+    expect(scanCss('a{border-radius:9px}')['css-radius-off-token']).toBe(1);
+    expect(scanCss('a{border-radius:9px;border-radius:12px}')['css-radius-off-token']).toBe(1);
   });
 
   it('does not count the negated form inside a fine-pointer query, but counts a positive any-pointer block', () => {
@@ -191,7 +196,7 @@ describe('scanJs: the type and radius scale (U5)', () => {
       const a = { fontSize: '10px', fontSize2: 3, borderRadius: '50%' };
       const b = { fontSize: 12.5, borderRadius: '999px', fontSize: 'var(--fs-meta)', borderRadius: 'var(--r-ctl)' };
       const c = (n) => ({ fontSize: n, borderRadius: \`\${n}px\`, fontSize: inherit, [fontSize]: '3px' });
-      const d = { borderRadius: 9, borderRadius: '12px', borderRadius: 4, borderRadius: 0, borderRadius: 'inherit' };
+      const d = { borderRadius: 16, borderRadius: '12px', borderRadius: 4, borderRadius: 0, borderRadius: 'inherit' };
       const e = <text fontSize="10" x="1">t</text>;
     `);
     expect(counts['jsx-inline-size']).toBeUndefined();
@@ -214,11 +219,11 @@ describe('scanJs: units, ternaries and the length: hint (U5 review)', () => {
 
   it('checks both branches of a conditional and a logical value for inline sizes', () => {
     const counts = scanJs(`
-      const a = (x) => ({ fontSize: x ? '10.5px' : '13px', borderRadius: x ? 5 : 9 });
+      const a = (x) => ({ fontSize: x ? '10.5px' : '13px', borderRadius: x ? 5 : 16 });
       const b = (x) => ({ fontSize: x && '12px', borderRadius: x || '7px' });
       const c = (x) => ({ fontSize: x ? (x > 1 ? '14px' : '15px') : 11 });
     `);
-    // 10.5, 5, 12, 7 and 15 are off the scale; 13, 9, 14 and 11 are on it.
+    // 10.5, 5, 12, 7 and 15 are off the scale; 13, 16, 14 and 11 are on it.
     expect(counts['jsx-inline-size']).toBe(5);
   });
 

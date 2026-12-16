@@ -16,7 +16,7 @@ const RUN_GRID =
 const STATUS_VIEW = {
   DONE: { label: 'Done', dot: 'bg-verdict-go', text: '' },
   COMPLETED: { label: 'Done', dot: 'bg-verdict-go', text: '' },
-  FAILED: { label: 'Failed', dot: 'bg-coral', text: 'text-coral' },
+  FAILED: { label: 'Failed', dot: 'bg-danger', text: 'text-danger' },
   RUNNING: { label: 'Running', dot: 'bg-tide animate-pulse motion-reduce:animate-none', text: 'text-tide' },
 };
 
@@ -40,7 +40,7 @@ function SessionRuns({ session, onSeeFixtures }) {
       className="mt-1 flex flex-col overflow-hidden rounded-lg border border-line"
       data-testid={`sky-eval-session-runs-${session.id}`}
     >
-      <div className={`${RUN_GRID} bg-panel px-2.5 py-[7px] text-kicker font-semibold text-ink-3`}>
+      <div className={`${RUN_GRID} bg-surface px-2.5 py-[7px] text-kicker font-semibold text-ink-3`}>
         <span>Run</span>
         <span className="text-right">In band</span>
         <span className="text-right max-[759px]:hidden">Below / above</span>
@@ -70,8 +70,8 @@ function SessionRuns({ session, onSeeFixtures }) {
           )}
           {r.status === 'FAILED' && (
             <>
-              <span className="text-right tabular-nums text-xs text-coral">{'—'}</span>
-              <span className="text-right text-row text-coral max-[759px]:hidden" data-testid={`sky-eval-run-error-${r.id}`}>
+              <span className="text-right tabular-nums text-xs text-danger">{'—'}</span>
+              <span className="text-right text-row text-danger max-[759px]:hidden" data-testid={`sky-eval-run-error-${r.id}`}>
                 {r.errorMessage ?? 'Failed'}
               </span>
               <span className="text-right tabular-nums text-xs">{formatGbp(r.costGbp)}</span>
@@ -124,8 +124,8 @@ function SessionRow({ session, open, onToggle, onSeeFixtures, versionMessages, n
         type="button"
         aria-expanded={open}
         onClick={() => onToggle(session.id)}
-        className={`${SESSION_GRID} w-full cursor-pointer px-1.5 py-2.5 text-left text-ctl hover:bg-[rgba(242,231,211,0.03)] focus-visible:outline-2 focus-visible:outline-focus ${
-          open ? 'bg-[rgba(242,231,211,0.05)] shadow-[inset_2px_0_0_var(--color-ink)]' : ''
+        className={`${SESSION_GRID} w-full cursor-pointer px-1.5 py-2.5 text-left text-ctl hover:bg-[rgba(237,242,247,0.03)] focus-visible:outline-2 focus-visible:outline-focus ${
+          open ? 'bg-[rgba(237,242,247,0.05)] shadow-[inset_2px_0_0_var(--color-ink)]' : ''
         }`}
         data-testid={`sky-eval-session-toggle-${session.id}`}
       >
@@ -134,7 +134,7 @@ function SessionRow({ session, open, onToggle, onSeeFixtures, versionMessages, n
           <span className="tabular-nums text-meta text-ink-3">{formatDayUk(session.startedAt)} {formatClockUk(session.startedAt)}</span>
         </span>
         <span>
-          <span className="whitespace-nowrap rounded border border-line-2 px-1 text-kicker font-semibold text-ink-3" data-testid="sky-eval-session-trigger">
+          <span className="whitespace-nowrap rounded border border-edge px-1 text-kicker font-semibold text-ink-3" data-testid="sky-eval-session-trigger">
             {triggerLabel(session.trigger)}
           </span>
         </span>
@@ -150,7 +150,7 @@ function SessionRow({ session, open, onToggle, onSeeFixtures, versionMessages, n
         </span>
         <span className="flex flex-wrap gap-1.5 max-[899px]:order-last max-[899px]:col-span-3" data-testid="sky-eval-session-models">
           {session.byModel.map((b) => (
-            <span key={b.model} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-[7px] py-px tabular-nums text-row">
+            <span key={b.model} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-edge px-[7px] py-px tabular-nums text-row">
               <Swatch model={b.model} />
               {modelLabel(b.model)}
               {b.runCount > 1 && <em className="not-italic text-ink-3">{'×'}{b.runCount}</em>}
@@ -221,7 +221,7 @@ export default function RunsTab({ sessions, versions, openId, onToggle, onSeeFix
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="min-h-8 w-fit cursor-pointer rounded-lg border border-line bg-chip px-3 py-1.5 text-ctl font-medium hover:border-line-2 focus-visible:outline-2 focus-visible:outline-focus"
+          className="min-h-8 w-fit cursor-pointer rounded-lg border border-edge bg-chip px-3 py-1.5 text-ctl font-medium hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-focus"
           data-testid="sky-eval-sessions-more"
         >
           Show {hidden} older session{hidden === 1 ? '' : 's'}

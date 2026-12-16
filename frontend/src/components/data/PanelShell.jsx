@@ -64,7 +64,7 @@ export default function PanelShell({
       <div className="min-h-0 flex-1 overflow-y-auto" data-testid={`${testIdPrefix}-body`}>{children}</div>
       {footer && (
         <div
-          className="shrink-0 border-t border-line bg-panel max-[639px]:sticky max-[639px]:bottom-0"
+          className="shrink-0 border-t border-line bg-surface max-[639px]:sticky max-[639px]:bottom-0"
           data-testid={`${testIdPrefix}-footer`}
         >
           {footer}

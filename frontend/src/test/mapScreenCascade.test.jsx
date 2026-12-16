@@ -77,8 +77,8 @@ describe('the map view\'s rules', () => {
     expect(declared(topLevelRule('.wf-map-screen .wf-map-tab'), 'transition')).toMatch(/^opacity \.12s/);
   });
 
-  it('carries the map\'s passing ink, as the Map tab\'s panel did', () => {
-    expect(declared(view, '--color-ink-3')).toBe('var(--color-ink-2)');
+  it('declares no ink override of its own: --color-ink-3 clears 4.5:1 everywhere (Fell)', () => {
+    expect(declared(view, '--color-ink-3')).toBeNull();
   });
 
   it('is the whole dynamic viewport on a phone, with no scrim and no inset', () => {

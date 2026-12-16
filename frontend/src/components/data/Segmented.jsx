@@ -17,7 +17,7 @@ import PropTypes from 'prop-types';
 export default function Segmented({ label, options, value, onChange, testId, disabled = false }) {
   return (
     <div
-      className="inline-flex shrink-0 self-start overflow-hidden rounded-lg border border-line"
+      className="inline-flex shrink-0 self-start overflow-hidden rounded-lg border border-edge"
       role="group"
       aria-label={label}
       data-testid={testId}
@@ -31,9 +31,9 @@ export default function Segmented({ label, options, value, onChange, testId, dis
             aria-pressed={on}
             disabled={disabled}
             onClick={() => onChange(option.value)}
-            className={`cursor-pointer px-3 py-1.5 tabular-nums text-meta transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 ${
-              index > 0 ? 'border-l border-line' : ''
-            } ${on ? 'bg-on/10 text-ink' : 'text-ink-2 hover:text-ink'}`}
+            className={`cursor-pointer px-3 py-1.5 tabular-nums text-meta transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 ${
+              index > 0 ? 'border-l border-edge' : ''
+            } ${on ? 'bg-on text-on-ink focus-visible:outline-on-ink' : 'text-ink-2 hover:text-ink focus-visible:outline-focus'}`}
             aria-label={option.ariaLabel}
             data-testid={`${testId}-${option.value.toLowerCase()}`}
           >

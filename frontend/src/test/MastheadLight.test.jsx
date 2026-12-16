@@ -48,9 +48,9 @@ describe('buildRuleGradient', () => {
     // gradient built from constants would render identically on 21 June and 21 December.
     const gradient = buildRuleGradient(LIGHT.stops);
 
-    expect(gradient).toContain('#E8593F 25.28%'); // sunrise
-    expect(gradient).toContain('#E8593F 74.86%'); // sunset
-    expect(gradient).toContain('#F2E7D3 50.2%'); // solar noon
+    expect(gradient).toContain('#F2A94B 25.28%'); // sunrise
+    expect(gradient).toContain('#F2A94B 74.86%'); // sunset
+    expect(gradient).toContain('#EDF2F7 50.2%'); // solar noon
     expect(gradient.startsWith('linear-gradient(90deg,')).toBe(true);
   });
 
@@ -65,7 +65,7 @@ describe('buildRuleGradient', () => {
       { key: 'NIGHT_END', position: 100 },
     ]);
 
-    expect(winter).toContain('#E8593F 34.7%');
+    expect(winter).toContain('#F2A94B 34.7%');
     expect(winter).not.toBe(buildRuleGradient(LIGHT.stops));
   });
 
@@ -94,7 +94,7 @@ describe('buildRuleGradient', () => {
     // One stop is not a gradient, and a malformed payload must degrade to the honest empty picture
     // rather than to a CSS string the browser silently discards.
     expect(buildRuleGradient(stops)).toBe(
-      'linear-gradient(90deg,rgba(74,58,46,0.72),rgba(74,58,46,0.2))',
+      'linear-gradient(90deg,rgba(100,118,139,0.72),rgba(100,118,139,0.2))',
     );
   });
 });
@@ -128,7 +128,7 @@ describe('MastheadLight — the three states', () => {
     // Never a fabricated gradient. An unlit rule is the honest picture of "we do not know where
     // you are", and it is the thing the nudge underneath explains.
     renderLight({ light });
-    expect(ruleBackground()).toContain('rgba(74, 58, 46, 0.72)');
+    expect(ruleBackground()).toContain('rgba(100, 118, 139, 0.72)');
   });
 
   it('lights the rule from the served stops once the day resolves', () => {

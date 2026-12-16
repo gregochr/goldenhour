@@ -597,7 +597,7 @@ describe('Timing', () => {
       expect(screen.getByTestId('runs-planner-offset')).toHaveValue('300');
     });
 
-    it('re-counts when the slider moves, and goes coral when under 75% would be in time', async () => {
+    it('re-counts when the slider moves, and goes danger when under 75% would be in time', async () => {
       await openTiming();
       await screen.findByTestId('runs-planner');
       fireEvent.change(screen.getByTestId('runs-planner-offset'), { target: { value: '55' } });
@@ -605,7 +605,7 @@ describe('Timing', () => {
       // Ready at -55 + minutes: in time (<= -30) for runs up to 25 minutes (1500s): 8 of the 10.
       expect(textOf('runs-planner-result')).toContain('8 of 10 runs (80%)');
       fireEvent.change(screen.getByTestId('runs-planner-offset'), { target: { value: '35' } });
-      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-coral');
+      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-danger');
       expect(screen.getAllByTestId('runs-planner-dot').filter((d) => d.dataset.inTime === 'false').length).toBeGreaterThan(0);
     });
 

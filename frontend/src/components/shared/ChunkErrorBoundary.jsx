@@ -95,7 +95,7 @@ export default class ChunkErrorBoundary extends React.Component {
             type="button"
             onClick={this.handleReload}
             data-testid="chunk-error-reload"
-            className="border border-line text-ink px-3 py-1 rounded"
+            className="border border-edge text-ink px-3 py-1 rounded"
           >
             Reload
           </button>
@@ -104,7 +104,7 @@ export default class ChunkErrorBoundary extends React.Component {
               type="button"
               onClick={this.handleClose}
               data-testid="chunk-error-close"
-              className="border border-line text-ink-3 px-3 py-1 rounded"
+              className="border border-edge text-ink-3 px-3 py-1 rounded"
             >
               Dismiss error
             </button>

@@ -143,7 +143,7 @@ const COAST_STROKE_MAX_ZOOM = 11;
 const COAST_STROKE_FADE_SPAN = 1.6;
 const COAST_STROKE_MAX_ALPHA = 0.5;
 const COAST_STROKE_WIDTH = 0.8;
-const COAST_STROKE_RGB = '242,231,211';
+const COAST_STROKE_RGB = '237,242,247';
 
 /**
  * The coastline stroke's alpha at a given zoom — {@code clamp((11 − zoom) / 1.6, 0, 1) × 0.5}.
@@ -175,7 +175,7 @@ export function coastAlphaAt(zoom) {
  */
 const RING_MAX_ZOOM = 10.6;
 const RING_DASH = [3, 4];
-const RING_STROKE = 'rgba(201,162,75,.42)';
+const RING_STROKE = 'rgba(168, 188, 216,.42)';
 const RING_LINE_WIDTH = 1;
 
 /**

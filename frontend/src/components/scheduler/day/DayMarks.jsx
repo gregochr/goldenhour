@@ -245,7 +245,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
             y={cy - 9}
             width="3"
             height="18"
-            className={partial ? 'fill-verdict-marginal' : 'fill-coral'}
+            className={partial ? 'fill-verdict-marginal' : 'fill-danger'}
             data-testid={`scheduler-problem-${row.jobKey}-${i}`}
             data-status={problem.status}
             data-tone={style.tone}
@@ -279,7 +279,7 @@ export function WatchdogBand({ span, xOf, width, cy, tip = undefined }) {
       y={cy - WATCHDOG_HALF_HEIGHT}
       width={x1 - x0}
       height={WATCHDOG_HALF_HEIGHT * 2}
-      className="fill-coral/10"
+      className="fill-danger/10"
       data-testid={`scheduler-watchdog-${span.jobKey}`}
       data-budget-only={span.budgetOnly ? 'true' : 'false'}
       aria-hidden="true"
@@ -307,7 +307,7 @@ export function WatchdogDeadline({ span, xOf, width, cy, tip = undefined }) {
       y={cy - WATCHDOG_HALF_HEIGHT}
       width="2"
       height={WATCHDOG_HALF_HEIGHT * 2}
-      className="fill-coral"
+      className="fill-danger"
       data-testid={`scheduler-watchdog-deadline-${span.jobKey}`}
       aria-hidden="true"
       {...tip}

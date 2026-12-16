@@ -424,11 +424,11 @@ describe('the rating badge', () => {
   });
 
   it('would fail AA at 2★ on the app\'s own cream, which is why the light ink is white', () => {
-    // The defect the ramp swap would have shipped: against #C8452F, cream (#F2E7D3) measures 3.94
+    // The defect the ramp swap would have shipped: against #C8452F, cream (#EDF2F7) measures 3.94
     // and the dark ink 3.70 — neither reaches 4.5, so a two-ink badge keeping the old pair had no
     // readable answer at that step. Stated as arithmetic so re-introducing the cream fails here
     // with its own reason rather than somewhere downstream.
-    expect(contrast(rampHex(2), '#F2E7D3')).toBeLessThan(4.5);
+    expect(contrast(rampHex(2), '#EDF2F7')).toBeLessThan(4.5);
     expect(contrast(rampHex(2), '#0F172A')).toBeLessThan(4.5);
     expect(contrast(rampHex(2), '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });

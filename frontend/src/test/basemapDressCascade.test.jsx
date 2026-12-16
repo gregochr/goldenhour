@@ -205,7 +205,7 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
     // win with.
     expect(appRules, 'no .leaflet-control-attribution rules were extracted from index.css').not.toBe('');
     expect(appRules).toContain('!important');
-    expect(appRules).toContain('rgba(20, 16, 13, 0.62)');
+    expect(appRules).toContain('rgba(14, 20, 27, 0.62)');
     expect(leafletRules, 'no .leaflet-control-attribution rules were extracted from leaflet.css').not.toBe('');
     expect(leafletRules).toContain('.leaflet-container .leaflet-control-attribution');
     expect(leafletRules).toContain('rgba(255, 255, 255, 0.8)');
@@ -241,7 +241,7 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
 
   it('wins the background over Leaflet\'s own compound selector — the exact case !important protects', () => {
     const attribution = container.querySelector('.leaflet-control-attribution');
-    expect(getComputedStyle(attribution).backgroundColor).toBe('rgba(20, 16, 13, 0.62)');
+    expect(getComputedStyle(attribution).backgroundColor).toBe('rgba(14, 20, 27, 0.62)');
     // The control, asserted explicitly rather than only by omission: Leaflet's own value, so a
     // slice that extracted nothing from one side (both '') could not pass the line above for the
     // wrong reason and still fail this one for the right one.

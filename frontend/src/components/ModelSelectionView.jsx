@@ -421,7 +421,7 @@ export default function ModelSelectionView() {
               className={`card border-2 transition-colors ${
                 isActive
                   ? 'border-on bg-on/5'
-                  : 'border-line hover:border-line-2'
+                  : 'border-edge hover:border-ink-3'
               }`}
             >
               <div className="flex items-start justify-between mb-3">

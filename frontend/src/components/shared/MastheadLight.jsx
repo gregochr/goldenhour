@@ -21,9 +21,9 @@ export const GOLDEN = '#E0A542';
  * drawn in a default colour, so a future backend stop cannot paint the rule grey by surprise.
  *
  * <p><b>Three of these are byte-copies of live design tokens, and they stay literals deliberately.</b>
- * SUNRISE/SUNSET are `--color-coral` and SOLAR_NOON is `--color-ink` — the design spec
+ * SUNRISE/SUNSET are `--color-sun` and SOLAR_NOON is `--color-ink` — the design spec
  * names those tokens for those stops, so the duplication is real and a retune of either would
- * otherwise leave one band wearing two corals. The obvious fix, `var(--color-coral)` inside the
+ * otherwise leave one band wearing two ambers. The obvious fix, `var(--color-sun)` inside the
  * gradient, is worse than the problem: both tokens live in the PRUNABLE `@theme` block (only
  * `@theme static` at index.css:80 is exempt), they survive today only because unrelated
  * `text-*` colour classes keep them emitted, and a `linear-gradient` containing one unresolved colour
@@ -35,11 +35,11 @@ const RULE_COLOURS = {
   NIGHT_START: '#26313F',
   NAUTICAL_DAWN: '#4A3550',
   CIVIL_DAWN: '#B4553C',
-  SUNRISE: '#E8593F',
+  SUNRISE: '#F2A94B',
   GOLDEN_MORNING_END: GOLDEN,
-  SOLAR_NOON: '#F2E7D3',
+  SOLAR_NOON: '#EDF2F7',
   GOLDEN_EVENING_START: GOLDEN,
-  SUNSET: '#E8593F',
+  SUNSET: '#F2A94B',
   CIVIL_DUSK: '#7C4A56',
   NAUTICAL_DUSK: '#2E3446',
   NIGHT_END: '#26313F',
@@ -49,7 +49,7 @@ const RULE_COLOURS = {
  * The rule with no day behind it — a flat, unlit bar. Never a fabricated gradient: an unlit rule is
  * the honest picture of "we do not know where you are", and it is what the nudge beneath explains.
  */
-const DIM_RULE = 'linear-gradient(90deg,rgba(74,58,46,0.72),rgba(74,58,46,0.2))';
+const DIM_RULE = 'linear-gradient(90deg,rgba(100,118,139,0.72),rgba(100,118,139,0.2))';
 
 /**
  * Builds the rule's CSS gradient from the served stops.

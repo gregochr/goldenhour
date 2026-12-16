@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
 /** Card-variant classes for the accent-bordered mechanism tooltip (sentence-case heading + body). */
-const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-line-2 '
+const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-line '
   + 'bg-chip px-[13px] py-[11px] shadow-[0_16px_40px_rgba(0,0,0,0.6)]';
 const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold';
 const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-ink-2';
@@ -100,7 +100,7 @@ export default function InfoTip({
           className={CARD_CLASS}
           style={{
             ...popoverStyle,
-            borderLeftColor: accentColor || 'var(--color-line-2)',
+            borderLeftColor: accentColor || 'var(--color-line)',
           }}
           data-testid="infotip-popover"
           onClick={(e) => e.stopPropagation()}

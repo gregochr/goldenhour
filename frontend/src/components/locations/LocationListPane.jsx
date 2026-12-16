@@ -39,7 +39,7 @@ function Tokens({ tokens, held, testIdPrefix }) {
       {tokens.map((t) => (
         <span
           key={t.value}
-          className={held.includes(t.value) ? 'text-ink' : 'text-ink-4'}
+          className={held.includes(t.value) ? 'text-ink' : 'text-ink-3'}
           data-testid={`${testIdPrefix}-${t.value}`}
         >
           {t.label}

@@ -2616,6 +2616,7 @@ export default function WindowFirstShell({
             goes at M2. Inside the greyed region, because it is forecast content. */}
         <Suspense fallback={null}>
           <WindowFirstHeatStrip
+            bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
             colourMode={mapColourScale}
             cards={heatStripCards}
             pointSets={heatPointSets}
@@ -2757,7 +2758,7 @@ export default function WindowFirstShell({
             <button
               type="button"
               data-testid="map-screen-find"
-              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-line-2 bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-edge bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               aria-label="Find"
               onClick={openFind}
               aria-keyshortcuts="Meta+K Control+K"
@@ -2792,7 +2793,7 @@ export default function WindowFirstShell({
                 <button
                   type="button"
                   data-testid="map-screen-origin-home"
-                  className={isMobile ? 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-line-2 bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : 'wf-map-screen-btn tabular-nums'}
+                  className={isMobile ? 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-edge bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : 'wf-map-screen-btn tabular-nums'}
                   aria-label="Plan from home again"
                   onClick={() => {
                     mapTitleRef.current?.focus({ preventScroll: true });

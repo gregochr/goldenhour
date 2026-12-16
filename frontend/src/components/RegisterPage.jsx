@@ -348,11 +348,11 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                   native accessibility tree. */}
               <span>
                 I agree to the{' '}
-                <a href="https://photocast.online/terms.html" target="_blank" rel="noopener noreferrer" className="text-on hover:underline">
+                <a href="https://photocast.online/terms.html" target="_blank" rel="noopener noreferrer" className="text-on underline underline-offset-2 hover:decoration-2">
                   Terms &amp; Conditions
                 </a>{' '}
                 and{' '}
-                <a href="https://photocast.online/privacy.html" target="_blank" rel="noopener noreferrer" className="text-on hover:underline">
+                <a href="https://photocast.online/privacy.html" target="_blank" rel="noopener noreferrer" className="text-on underline underline-offset-2 hover:decoration-2">
                   Privacy Policy
                 </a>
               </span>

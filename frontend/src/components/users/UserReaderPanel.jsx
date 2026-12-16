@@ -434,7 +434,7 @@ export default function UserReaderPanel({
               </div>
               {!state.enforced && !awaiting && (
                 <p
-                  className="rounded border border-dashed border-line-2 px-3 py-2 text-xs text-ink-2"
+                  className="rounded border border-dashed border-line px-3 py-2 text-xs text-ink-2"
                   data-testid="filtering-off-note"
                 >
                   Filtering is off. Picks are saved but don&apos;t limit this reader&apos;s ratings yet.
@@ -501,7 +501,7 @@ export default function UserReaderPanel({
           <ActionRow title="Delete account" hint="Permanent. They get an email saying so.">
             <button
               type="button"
-              className="shrink-0 rounded-lg border border-coral px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-focus"
+              className="shrink-0 rounded-lg border border-danger px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus"
               onClick={handleDelete}
               data-testid={`delete-user-${user.id}`}
             >

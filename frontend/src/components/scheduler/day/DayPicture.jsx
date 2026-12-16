@@ -210,7 +210,7 @@ export default function DayPicture({
     >
       <div className={`flex ${isMobile ? 'min-w-[720px]' : ''}`} data-testid="scheduler-day-picture" data-zoom={zoom}>
         <div
-          className={`shrink-0 pt-9 ${isMobile ? 'sticky left-0 z-10 w-[148px] bg-panel' : 'w-[200px]'}`}
+          className={`shrink-0 pt-9 ${isMobile ? 'sticky left-0 z-10 w-[148px] bg-surface' : 'w-[200px]'}`}
           data-testid="scheduler-day-labels"
         >
           {drawnRows.map((row) => (
@@ -291,8 +291,8 @@ export default function DayPicture({
               )}
               {sunset != null && onAxis(sunset, axis) && (
                 <g data-testid="scheduler-day-sunset">
-                  <line x1={xOf(sunset)} x2={xOf(sunset)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-coral/60" />
-                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-coral tabular-nums text-kicker">
+                  <line x1={xOf(sunset)} x2={xOf(sunset)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-sun/60" />
+                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-sun tabular-nums text-kicker">
                     {`Sunset ${formatClock(day.sunset)}`}
                   </text>
                 </g>

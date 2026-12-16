@@ -257,7 +257,7 @@ describe('fire formatting', () => {
   });
 
   it.each([
-    ['SUCCEEDED', 'OK', 'go'], ['PARTIAL', 'Partial', 'amber'], ['FAILED', 'Failed', 'coral'],
+    ['SUCCEEDED', 'OK', 'go'], ['PARTIAL', 'Partial', 'amber'], ['FAILED', 'Failed', 'danger'],
     ['SKIPPED', 'Skipped', 'off'], ['RUNNING', 'Running', 'tide'], ['WEIRD', 'WEIRD', 'off'],
   ])('reads fire status %s as %s in the %s tone', (status, label, tone) => {
     expect(fireStatusView(status)).toMatchObject({ label, tone });

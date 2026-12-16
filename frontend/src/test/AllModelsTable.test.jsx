@@ -69,7 +69,7 @@ describe('AllModelsTable', () => {
     expect(r.className).not.toContain('opacity-70');
   });
 
-  it('colours the bar green from 97, amber from 92 and coral below', () => {
+  it('colours the bar green from 97, amber from 92 and danger below', () => {
     setup([
       model('GREEN', { last4WeeklyPct: 97 }),
       model('AMBER', { last4WeeklyPct: 92 }),
@@ -77,7 +77,7 @@ describe('AllModelsTable', () => {
     ]);
     expect(barClass('GREEN')).toContain('fill-verdict-go');
     expect(barClass('AMBER')).toContain('fill-verdict-marginal');
-    expect(barClass('CORAL')).toContain('fill-coral');
+    expect(barClass('CORAL')).toContain('fill-danger');
   });
 
   it('shows a dash instead of a bar when there is no weekly accuracy', () => {
@@ -127,8 +127,8 @@ describe('AllModelsTable', () => {
     expect(row('SONNET')).toHaveAttribute('aria-pressed', 'true');
     expect(row('OPUS')).toHaveAttribute('aria-pressed', 'true');
     expect(row('HAIKU')).toHaveAttribute('aria-pressed', 'false');
-    expect(row('SONNET').className).toContain('bg-[rgba(242,231,211,0.05)]');
-    expect(row('HAIKU').className).not.toContain('bg-[rgba(242,231,211,0.05)]');
+    expect(row('SONNET').className).toContain('bg-[rgba(237,242,247,0.05)]');
+    expect(row('HAIKU').className).not.toContain('bg-[rgba(237,242,247,0.05)]');
   });
 
   it('presses nothing when no model is selected', () => {

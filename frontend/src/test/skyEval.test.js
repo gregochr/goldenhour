@@ -68,11 +68,11 @@ describe('formatting', () => {
 });
 
 describe('tones', () => {
-  it('colours a pass rate ink at 97, amber at 92, coral below', () => {
+  it('colours a pass rate ink at 97, amber at 92, danger below', () => {
     expect(passTone(97)).toBe('ink');
     expect(passTone(96.9)).toBe('amber');
     expect(passTone(92)).toBe('amber');
-    expect(passTone(91.9)).toBe('coral');
+    expect(passTone(91.9)).toBe('danger');
     expect(passTone(null)).toBe('none');
   });
 
@@ -320,13 +320,13 @@ describe('Fixtures grid helpers', () => {
 
     it('is tide when mostly below, with .18 + .6 x the miss ratio', () => {
       const c = cellState(rf(1, 'a', { inBand: 4, below: 4 }));
-      expect(c).toMatchObject({ kind: 'below', fill: '#6FA8B0', text: '↓4', misses: 4 });
+      expect(c).toMatchObject({ kind: 'below', fill: '#6CC3E0', text: '↓4', misses: 4 });
       expect(c.fillOpacity).toBeCloseTo(0.18 + 0.6 * 0.5, 10);
     });
 
-    it('is coral when mostly above, and names both directions when mixed', () => {
+    it('is danger when mostly above, and names both directions when mixed', () => {
       const c = cellState(rf(1, 'a', { inBand: 4, below: 1, above: 3 }));
-      expect(c).toMatchObject({ kind: 'above', fill: '#E8593F', text: '↓1↑3', misses: 4 });
+      expect(c).toMatchObject({ kind: 'above', fill: '#FF7B72', text: '↓1↑3', misses: 4 });
       expect(c.fillOpacity).toBeCloseTo(0.18 + 0.6 * 0.5, 10);
     });
 
@@ -472,7 +472,7 @@ describe('Fixtures grid helpers', () => {
       expect(historyX(5, 5, 5)).toBe(HISTORY.left);
     });
 
-    it('picks the dot colour by side: model when all in band, tide below, coral above', () => {
+    it('picks the dot colour by side: model when all in band, tide below, danger above', () => {
       expect(dotKind({ n: 8, inBand: 8, below: 0, above: 0 })).toBe('model');
       expect(dotKind({ n: 8, inBand: 4, below: 3, above: 1 })).toBe('below');
       expect(dotKind({ n: 8, inBand: 4, below: 1, above: 3 })).toBe('above');

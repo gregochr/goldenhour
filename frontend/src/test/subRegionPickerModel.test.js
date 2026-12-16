@@ -143,7 +143,7 @@ describe('subRegionPickerModel row state', () => {
 });
 
 describe('subRegionPickerModel classes', () => {
-  const chipBase = 'inline-flex items-center gap-1 rounded-full border border-line bg-chip py-1 text-xs text-ink ';
+  const chipBase = 'inline-flex items-center gap-1 rounded-full border border-edge bg-chip py-1 text-xs text-ink ';
 
   it('chipClass pads a plain chip evenly', () => {
     expect(chipClass(true)).toBe(`${chipBase}px-3`);
@@ -170,12 +170,12 @@ describe('subRegionPickerModel classes', () => {
 
   it('boxClass dashes an unchosen blocked box', () => {
     expect(boxClass({ isChosen: false, read: false, isLocked: false, blocked: true }))
-      .toBe(`${BASE} border-line-2 border-dashed`);
+      .toBe(`${BASE} border-edge border-dashed`);
   });
 
   it('boxClass leaves an unchosen free box solid, with the trailing space', () => {
     expect(boxClass({ isChosen: false, read: false, isLocked: false, blocked: false }))
-      .toBe(`${BASE} border-line-2 `);
+      .toBe(`${BASE} border-edge `);
   });
 
   it('labelClass shows a default cursor when blocked', () => {

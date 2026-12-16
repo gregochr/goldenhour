@@ -208,7 +208,7 @@ describe('paintOutline', () => {
     expect(ctx.calls.filter((c) => c.name === 'moveTo').map((c) => c.args)).toEqual([[1, 2], [7, 8]]);
     expect(ctx.calls.filter((c) => c.name === 'lineTo').map((c) => c.args)).toEqual([[3, 4], [5, 6], [9, 10]]);
     expect(ctx.calls.find((c) => c.name === 'stroke')).toMatchObject({
-      stroke: 'rgba(242,231,211,.85)', line: 1.4, dash: [5, 3], alpha: 1, filter: 'none',
+      stroke: 'rgba(237, 242, 247,.85)', line: 1.4, dash: [5, 3], alpha: 1, filter: 'none',
     });
   });
 

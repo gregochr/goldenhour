@@ -86,7 +86,7 @@ export default function HeatCardBody({
           </>
         )}
       </span>
-      {card.pickKind && <HeatPickLegend pickKind={card.pickKind} />}
+      {card.pickKind && <HeatPickLegend pickKind={card.pickKind} bestWeek={view.bestWeek} />}
     </>
   );
 }

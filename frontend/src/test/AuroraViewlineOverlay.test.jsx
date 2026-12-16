@@ -80,8 +80,8 @@ describe('AuroraViewlineOverlay', () => {
 
   it('live line is solid pale cream, not green, at .85', () => {
     render(<AuroraViewlineOverlay viewline={activeViewline} />);
-    expect(screen.getByTestId('viewline-polygon')).toHaveAttribute('data-fill-color', '#F2E7D3');
-    expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', '#F2E7D3');
+    expect(screen.getByTestId('viewline-polygon')).toHaveAttribute('data-fill-color', '#EDF2F7');
+    expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', '#EDF2F7');
     expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-opacity', '0.85');
   });
 
@@ -155,7 +155,7 @@ describe('AuroraViewlineOverlay', () => {
     const legacyViewline = { ...activeViewline };
     delete legacyViewline.isForecast;
     render(<AuroraViewlineOverlay viewline={legacyViewline} />);
-    expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', '#F2E7D3');
+    expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', '#EDF2F7');
     expect(screen.getByTestId('viewline-polyline').getAttribute('data-dash-array')).toBeNull();
   });
 });

@@ -30,9 +30,9 @@ export function AskUpsellPreview() {
     >
       <rect x="0" y="2" width="250" height="10" rx="5" fill="var(--color-ink-2)" fillOpacity="0.55" />
       <circle cx="10" cy="34" r="8" fill="none" stroke="var(--color-on)" strokeWidth="1.5" />
-      <rect x="28" y="30" width="392" height="8" rx="4" fill="var(--color-line-2)" />
+      <rect x="28" y="30" width="392" height="8" rx="4" fill="var(--color-chip)" />
       <circle cx="10" cy="58" r="8" fill="none" stroke="var(--color-on)" strokeWidth="1.5" />
-      <rect x="28" y="54" width="300" height="8" rx="4" fill="var(--color-line-2)" />
+      <rect x="28" y="54" width="300" height="8" rx="4" fill="var(--color-chip)" />
     </svg>
   );
 }

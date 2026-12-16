@@ -147,11 +147,10 @@ describe('BrandLockup', () => {
     expect(screen.getByTestId('brand-lockup-spine')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('carries the auth kicker on the coral accent, not on ink', () => {
-    // The one coral in the system. If this reverts to text-on it renders bone, identical
-    // to the wordmark, and the lines flatten into one tone.
+  it('carries the auth kicker in secondary ink, not in the wordmark\'s ink and not in a colour', () => {
+    // Fell: the only warm colour is good light, so the kicker is quiet slate, one step under the wordmark.
     render(<BrandLockup variant="auth" />);
-    expect(screen.getByText('For landscape photographers').className).toContain('text-coral');
+    expect(screen.getByText('For landscape photographers').className).toContain('text-ink-2');
   });
 
   it('sets the wordmark in the heading weight with the Fell track', () => {

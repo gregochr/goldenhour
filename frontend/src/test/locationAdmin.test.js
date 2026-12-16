@@ -45,7 +45,7 @@ describe('locationStatus', () => {
     expect(locationStatus({ ...ON, consecutiveFailures: 2 })).toMatchObject({ tone: 'amber', label: '2 failed runs' });
     expect(locationStatus({ ...ON, enabled: false })).toMatchObject({ tone: 'off', label: 'Disabled' });
     expect(locationStatus({ ...ON, enabled: false, disabledReason: 'x' }))
-      .toMatchObject({ tone: 'coral', label: 'Disabled after failures' });
+      .toMatchObject({ tone: 'danger', label: 'Disabled after failures' });
   });
 
   it('does not call a switched-off place with a failure count "failed runs" (off wins)', () => {

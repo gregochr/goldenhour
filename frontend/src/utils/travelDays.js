@@ -347,7 +347,7 @@ export function cellClasses(state) {
     joinLeft ? '-ml-[3px] rounded-l-none' : 'rounded-l-ctl',
     joinRight ? 'rounded-r-none' : 'rounded-r-ctl',
     bg, text, opacity, ring, hover,
-    cursor ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-ink' : '',
+    cursor ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus' : '',
   ].filter(Boolean).join(' ');
 }
 

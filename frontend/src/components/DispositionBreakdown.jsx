@@ -21,7 +21,7 @@ import Chevron from './shared/Chevron.jsx';
 const CATEGORY_DISPLAY = [
   { key: 'EVALUATED',                  label: 'Evaluated',          swatch: 'bg-ok' },
   { key: 'FORCE_EVALUATED',            label: 'Force evaluated',    swatch: 'bg-ok' },
-  { key: 'SUBMISSION_FAILED',          label: 'Submission failed',  swatch: 'bg-coral' },
+  { key: 'SUBMISSION_FAILED',          label: 'Submission failed',  swatch: 'bg-danger' },
   { key: 'SKIPPED_HARD_CONSTRAINT',    label: 'Hard constraint',    swatch: 'bg-verdict-marginal' },
   { key: 'SKIPPED_TRIAGED',            label: 'Triaged',            swatch: 'bg-verdict-marginal' },
   { key: 'SKIPPED_NO_PROMPT',          label: 'No prompt',          swatch: 'bg-verdict-marginal' },
@@ -29,8 +29,8 @@ const CATEGORY_DISPLAY = [
   { key: 'SKIPPED_PAST_DATE',          label: 'Past date',          swatch: 'bg-ink-3' },
   { key: 'SKIPPED_TRAVEL_DAY',         label: 'Travel day',         swatch: 'bg-ink-3' },
   { key: 'SKIPPED_STABILITY',          label: 'Stability gate',     swatch: 'bg-ink-3' },
-  { key: 'SKIPPED_UNKNOWN_LOCATION',   label: 'Unknown location',   swatch: 'bg-coral' },
-  { key: 'SKIPPED_ERROR',              label: 'Error',              swatch: 'bg-coral' },
+  { key: 'SKIPPED_UNKNOWN_LOCATION',   label: 'Unknown location',   swatch: 'bg-danger' },
+  { key: 'SKIPPED_ERROR',              label: 'Error',              swatch: 'bg-danger' },
   { key: 'SKIPPED_NO_REFRESH_NEEDED',  label: 'No refresh needed',  swatch: 'bg-ink-3' },
 ];
 

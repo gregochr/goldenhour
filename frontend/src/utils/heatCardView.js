@@ -225,26 +225,29 @@ function forecastClauses(card, view) {
  *
  * @param {object} card the thumbnail descriptor
  * @param {?number} askRank Ask PhotoCast's rank for this card, or null
+ * @param {boolean} bestWeek whether the name already says "Best this week" (so "best bet" is not said twice)
  * @returns {Array<string>} the clauses
  */
-function pickClauses(card, askRank) {
+function pickClauses(card, askRank, bestWeek) {
   return []
-    .concat(card.pickKind === 'best' ? ['best bet'] : [])
+    .concat(card.pickKind === 'best' && !bestWeek ? ['best bet'] : [])
     .concat(card.pickKind === 'also' ? ['also good'] : [])
     .concat(askRank !== null ? [`Ask pick ${askRank}`] : []);
 }
 
 /**
- * The card's class list: the base class, the verdict tint, the solo marker and the pick kind.
+ * The card's class list: the base class, the best-window ring, the verdict tint, the solo marker and the pick kind.
  *
  * @param {object} card the thumbnail descriptor
  * @param {?string} tint the verdict tint class, or null
  * @param {boolean} solo whether this card's day holds only one window
+ * @param {boolean} bestWeek whether this is the week's best window (the ring and its line)
  * @returns {string} the space-separated classes
  */
-function cardClassName(card, tint, solo) {
+function cardClassName(card, tint, solo, bestWeek) {
   return [
     'wf-hc',
+    bestWeek ? 'wf-hc-bestweek' : null,
     tint,
     solo ? 'solo' : null,
     card.pickKind === 'best' ? 'best' : null,
@@ -288,8 +291,12 @@ export function heatCardView(card, ctx, solo) {
   // triage-fallback verdict, an unrated window, an away cell — is SILENCE in both the face and the
   // sentence: no mean standing behind a word is itself the disclosure that no rating does.
   const regionMean = card.away ? null : formatRegionMean(card.verdictMean);
+  // The week's best window, as This week's bar names it (`weekBestOf`, served): the one card that wears the ring.
+  const bestWeek = !card.away && ctx.bestWindow != null
+    && ctx.bestWindow.date === card.date && ctx.bestWindow.eventType === card.targetType;
   const warningsHere = card.away ? [] : (ctx.cardWarnings.get(card.key) ?? []);
   const part = {
+    bestWeek,
     notScored,
     askRank,
     facts: ctx.derived.get(card.key),
@@ -306,13 +313,14 @@ export function heatCardView(card, ctx, solo) {
   return {
     ...view,
     accessibleName: [
+      ...(bestWeek ? ['Best this week'] : []),
       ...leadClauses(card, view),
       ...notScoredClauses(card, view),
       ...bestClauses(view),
       ...forecastClauses(card, view),
-      ...pickClauses(card, askRank),
+      ...pickClauses(card, askRank, bestWeek),
     ].join(', '),
     nameId: `wf-heat-name-${card.key.replace(/:/g, '-')}`,
-    className: cardClassName(card, tint, solo),
+    className: cardClassName(card, tint, solo, bestWeek),
   };
 }

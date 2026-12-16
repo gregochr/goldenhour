@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import StatusDot from '../components/data/StatusDot.jsx';
 
-// A hollow StatusDot keeps its tone: a coral hollow dot is a coral ring; only the quiet "off" tone is the grey dashed ring.
+// A hollow StatusDot keeps its tone: a danger hollow dot is a danger ring; only the quiet "off" tone is the grey dashed ring.
 
 const ring = (testId) => screen.getByTestId(testId).querySelector('span[aria-hidden="true"]');
 
@@ -10,13 +10,13 @@ describe('StatusDot hollow', () => {
   it('keeps the tone\'s colour as a solid ring', () => {
     render(
       <>
-        <StatusDot tone="coral" hollow testId="c">Missed</StatusDot>
+        <StatusDot tone="danger" hollow testId="c">Missed</StatusDot>
         <StatusDot tone="go" hollow testId="g">OK</StatusDot>
         <StatusDot tone="amber" hollow testId="a">Partial</StatusDot>
         <StatusDot tone="tide" hollow testId="t">Running</StatusDot>
       </>,
     );
-    expect(ring('c')).toHaveClass('border', 'border-coral');
+    expect(ring('c')).toHaveClass('border', 'border-danger');
     expect(ring('c')).not.toHaveClass('border-dashed');
     expect(ring('g')).toHaveClass('border-ok');
     expect(ring('a')).toHaveClass('border-verdict-marginal');
@@ -29,8 +29,8 @@ describe('StatusDot hollow', () => {
   });
 
   it('is still a filled dot without hollow', () => {
-    render(<StatusDot tone="coral" testId="f">Failed</StatusDot>);
-    expect(ring('f')).toHaveClass('bg-coral');
+    render(<StatusDot tone="danger" testId="f">Failed</StatusDot>);
+    expect(ring('f')).toHaveClass('bg-danger');
     expect(ring('f')).not.toHaveClass('border');
   });
 });

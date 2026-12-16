@@ -37,7 +37,7 @@ const BUFFER_OPTIONS = PLANNER_BUFFERS.map((minutes) => ({
 function resultTone(share) {
   if (share == null) return 'border-line';
   if (share >= GOOD_SHARE) return 'border-verdict-go';
-  if (share < BAD_SHARE) return 'border-coral';
+  if (share < BAD_SHARE) return 'border-danger';
   return 'border-line';
 }
 
@@ -160,14 +160,14 @@ export default function SunsetPlanner({ timing }) {
           aria-label={`Each of ${replay.total} runs placed by when its answers would be ready relative to sunset`}
           data-testid="runs-planner-svg"
         >
-          <rect x={x(-buffer)} y={TOP} width={Math.max(0, x(hi) - x(-buffer))} height={plotH} className="fill-coral/8" />
+          <rect x={x(-buffer)} y={TOP} width={Math.max(0, x(hi) - x(-buffer))} height={plotH} className="fill-danger/8" />
           <line x1={x(-offset)} x2={x(-offset)} y1={TOP - 4} y2={TOP + plotH} strokeDasharray="2 3" className="stroke-ink-3" />
           <text x={startLabelX} y={TOP - 7} fontSize="10" textAnchor={startAnchor} className="fill-ink-3 tabular-nums">Start</text>
           <line x1={x(-buffer)} x2={x(-buffer)} y1={TOP - 4} y2={TOP + plotH} className="stroke-on" />
           <text x={neededLabelX} y={TOP - 7} fontSize="10" textAnchor={neededAnchor} className="fill-on tabular-nums">
             {buffer === 0 ? 'Needed by sunset' : 'Needed by'}
           </text>
-          <line x1={x(0)} x2={x(0)} y1={TOP - 4} y2={TOP + plotH} className="stroke-coral" />
+          <line x1={x(0)} x2={x(0)} y1={TOP - 4} y2={TOP + plotH} className="stroke-sun" />
           {replay.points.map((point) => (
             <circle
               key={point.index}
@@ -175,7 +175,7 @@ export default function SunsetPlanner({ timing }) {
               cy={TOP + DOT_INSET + ((point.index * JITTER_PRIME) % Math.max(1, plotH - 2 * DOT_INSET))}
               r={DOT_R}
               opacity="0.85"
-              className={point.inTime ? 'fill-verdict-go' : 'fill-transparent stroke-coral'}
+              className={point.inTime ? 'fill-verdict-go' : 'fill-transparent stroke-danger'}
               strokeWidth={point.inTime ? undefined : '1.5'}
               data-in-time={point.inTime ? 'true' : 'false'}
               data-testid="runs-planner-dot"
@@ -192,7 +192,7 @@ export default function SunsetPlanner({ timing }) {
               y={HEIGHT - 4}
               fontSize="10"
               textAnchor={m === 0 ? 'end' : 'middle'}
-              className={`${m === 0 ? 'fill-coral' : 'fill-ink-3'} tabular-nums`}
+              className={`${m === 0 ? 'fill-sun' : 'fill-ink-3'} tabular-nums`}
             >
               {m === 0 ? 'Sunset' : `${m < 0 ? '−' : '+'}${formatMinutes(Math.abs(m))}`}
             </text>

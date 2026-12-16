@@ -76,7 +76,7 @@ function OptionRadio({
       <span
         aria-hidden="true"
         className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border ${
-          checked ? 'border-on' : 'border-line-2'
+          checked ? 'border-on' : 'border-edge'
         }`}
       >
         {checked && <span className="size-2 rounded-full bg-on" />}
@@ -368,7 +368,7 @@ export default function StartRunPanel({
                         <div
                           key={option.key}
                           className={`rounded-lg border ${
-                            checked ? 'border-on/60 bg-on/5' : 'border-line'
+                            checked ? 'border-on/60 bg-on/5' : 'border-edge'
                           }`}
                         >
                           <OptionRadio

@@ -196,7 +196,7 @@ describe('Day view: today\'s rows', () => {
     expect(filled.className).toContain('bg-ok');
   });
 
-  it('colours Partial amber, Failed coral and Running tide; the words always show', async () => {
+  it('colours Partial amber, Failed danger and Running tide; the words always show', async () => {
     serveDays([
       dayRow({ id: 'job-1', jobRunId: 1, status: 'PARTIAL', note: 'Some regions errored', noteTone: 'WARN' }),
       dayRow({ id: 'job-2', jobRunId: 2, status: 'FAILED', note: 'Did not finish', noteTone: 'ERROR' }),
@@ -205,11 +205,11 @@ describe('Day view: today\'s rows', () => {
     renderView();
     expect((await screen.findByTestId('runs-day-status-job-1')).className).toContain('text-verdict-marginal');
     expect(screen.getByTestId('runs-day-status-job-1')).toHaveTextContent('Partial');
-    expect(screen.getByTestId('runs-day-status-job-2').className).toContain('text-coral');
+    expect(screen.getByTestId('runs-day-status-job-2').className).toContain('text-danger');
     expect(screen.getByTestId('runs-day-status-job-2')).toHaveTextContent('Failed');
     expect(screen.getByTestId('runs-day-status-job-3').className).toContain('text-tide');
     expect(screen.getByTestId('runs-day-note-job-1').className).toContain('text-verdict-marginal');
-    expect(screen.getByTestId('runs-day-note-job-2').className).toContain('text-coral');
+    expect(screen.getByTestId('runs-day-note-job-2').className).toContain('text-danger');
     expect(screen.queryByTestId('runs-day-note-job-3')).toBeNull();
   });
 
@@ -1027,7 +1027,7 @@ describe('Day view: the external calls table', () => {
     expect(anthropic).toHaveTextContent('£1.38');
   });
 
-  it('shows error detail under the purpose, amber for some errors and coral for all, with the status words', async () => {
+  it('shows error detail under the purpose, amber for some errors and danger for all, with the status words', async () => {
     fetchRunCalls.mockResolvedValue(callsResponse([
       callService({
         service: 'anthropic', label: 'Anthropic', purpose: 'Messages · ready answers', errors: 3, status: 'ERRORS',
@@ -1044,7 +1044,7 @@ describe('Day view: the external calls table', () => {
     expect(within(ok).getByTestId('runs-calls-error-summary').className).toContain('text-verdict-marginal');
     const failed = screen.getByTestId('runs-calls-row-light-pollution');
     expect(failed).toHaveTextContent('Failed');
-    expect(within(failed).getByTestId('runs-calls-error-summary').className).toContain('text-coral');
+    expect(within(failed).getByTestId('runs-calls-error-summary').className).toContain('text-danger');
   });
 
   it('says a failed fetch is a failed fetch, distinct from a run whose calls errored, and retries', async () => {
@@ -1173,7 +1173,7 @@ describe('Day view: the strip', () => {
     expect(screen.getByTestId('runs-strip-title')).toHaveTextContent('The day at a glance');
   });
 
-  it('draws a scheduled block dashed and unfilled, a partial one with an amber ring, a failed one coral', async () => {
+  it('draws a scheduled block dashed and unfilled, a partial one with an amber ring, a failed one danger', async () => {
     serveDays([
       scheduledRow({ id: 'sched-1' }),
       dayRow({ id: 'job-2', jobRunId: 2, status: 'PARTIAL' }),
@@ -1184,7 +1184,7 @@ describe('Day view: the strip', () => {
     expect(scheduled).toHaveAttribute('stroke-dasharray', '3 2');
     expect(scheduled.getAttribute('class')).toContain('fill-transparent');
     expect(screen.getByTestId('runs-strip-block-job-2').querySelector('rect').getAttribute('class')).toContain('stroke-verdict-marginal');
-    expect(screen.getByTestId('runs-strip-block-job-3').querySelector('rect').getAttribute('class')).toContain('stroke-coral');
+    expect(screen.getByTestId('runs-strip-block-job-3').querySelector('rect').getAttribute('class')).toContain('stroke-danger');
   });
 
   it('colours a block by its type, from the --color-run-* tokens', async () => {

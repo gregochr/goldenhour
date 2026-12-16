@@ -114,7 +114,7 @@ export default function JobActions({ job, actions, onRunNow, onPause, onResume }
           </button>
         </div>
         {actions.error && (
-          <p className="text-xs text-coral" role="alert" data-testid="scheduler-action-error">
+          <p className="text-xs text-danger" role="alert" data-testid="scheduler-action-error">
             {actions.error}
           </p>
         )}

@@ -184,7 +184,7 @@ export default function SkyEvalView() {
             type="button"
             onClick={() => (panelOpen ? setPanelOpen(false) : openPanel(null))}
             disabled={!overview || submitting}
-            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#0E141B] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
             data-testid="sky-eval-open-check"
           >
             Run a check
@@ -251,8 +251,8 @@ export default function SkyEvalView() {
                 data-testid={`sky-eval-tab-${key}`}
               >
                 {TAB_LABELS[key]}
-                {key === 'fixtures' && <small className="tabular-nums text-meta font-normal text-ink-4">{overview.fixtures.length}</small>}
-                {key === 'runs' && <small className="tabular-nums text-meta font-normal text-ink-4">{overview.sessions.length} sessions</small>}
+                {key === 'fixtures' && <small className="tabular-nums text-meta font-normal text-ink-3">{overview.fixtures.length}</small>}
+                {key === 'runs' && <small className="tabular-nums text-meta font-normal text-ink-3">{overview.sessions.length} sessions</small>}
               </button>
             ))}
           </div>

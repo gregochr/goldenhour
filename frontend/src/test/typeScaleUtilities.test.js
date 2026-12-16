@@ -37,7 +37,7 @@ function rule(css, selector) {
 
 describe('the type and radius scale as Tailwind utilities', () => {
   const SIZES = { kicker: '10px', meta: '11px', row: '12.5px', ctl: '13px', read: '14px', title: '16px' };
-  const RADII = { badge: '4px', ctl: '9px', panel: '12px' };
+  const RADII = { badge: '4px', ctl: '12px', card: '16px', panel: '18px' };
 
   it('compiles text-<name> to the size token alone, with no line-height, and keeps variant prefixes', async () => {
     const css = await build([...Object.keys(SIZES).map((n) => `text-${n}`), 'sm:text-ctl']);

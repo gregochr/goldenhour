@@ -550,7 +550,7 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     try {
       const style = computedStyleFor('leaflet-control-attribution');
       expect(style.fontSize).toBe('9px');
-      expect(style.color).toBe('rgba(242, 231, 211, 0.3)');
+      expect(style.color).toBe('rgba(237, 242, 247, 0.3)');
     } finally {
       cleanup();
     }
@@ -818,7 +818,7 @@ describe('the phone attribution is ONE tappable line, below the sheet (C2)', () 
       const style = computedStyleFor('leaflet-control-attribution wf-attr-full', ['wf-map-tab']);
       expect(style.whiteSpace).toBe('normal');
       expect(style.maxWidth).toBe('370px');
-      expect(style.backgroundColor).toBe('rgb(20, 16, 13)');
+      expect(style.backgroundColor).toBe('rgb(14, 20, 27)');
     } finally {
       cleanup();
     }

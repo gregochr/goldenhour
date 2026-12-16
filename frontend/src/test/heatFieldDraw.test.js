@@ -63,10 +63,10 @@ describe('drawGeoOn', () => {
 
     expect(typeof projection).toBe('function');
     const fills = ctx.calls.filter((c) => c.name === 'fillRect' || c.name === 'fill');
-    expect(fills.map((c) => [c.name, c.fill])).toEqual([['fillRect', '#13100e'], ['fill', '#241d18']]);
+    expect(fills.map((c) => [c.name, c.fill])).toEqual([['fillRect', '#0B1016'], ['fill', '#172029']]);
     expect(ctx.calls.find((c) => c.name === 'fillRect').args).toEqual([0, 0, 200, 140]);
     const last = ctx.calls[ctx.calls.length - 1];
-    expect(last).toMatchObject({ name: 'stroke', stroke: 'rgba(242,231,211,.30)', line: 0.7 });
+    expect(last).toMatchObject({ name: 'stroke', stroke: 'rgba(237, 242, 247,.30)', line: 0.7 });
   });
 
   it('takes the sea, plate, stroke and line from the options', () => {
