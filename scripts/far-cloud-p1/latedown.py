@@ -806,16 +806,31 @@ def missing_t0_lines(built: Dict[str, object]) -> List[str]:
             + premise.md_table(['month', 'event', 'pairs', 'T+1 only', 'share with no T+0'], rows))
 
 
+def sunrise_counts(d_items: Sequence[dict], u_items: Sequence[dict]) -> Tuple[List[dict], List[dict]]:
+    """The sunrise D and U items, ties excluded (the slots the count gates are read from)."""
+    return ([i for i in d_items if i['pair']['event'] == 'SUNRISE' and i['side'] != 'tie'],
+            [i for i in u_items if i['pair']['event'] == 'SUNRISE' and i['side'] != 'tie'])
+
+
+def sunrise_passes_gates(d_items: Sequence[dict], u_items: Sequence[dict]) -> bool:
+    """True when sunrise pairs pass the D and U count gates on their own."""
+    d, u = sunrise_counts(d_items, u_items)
+    return (len(d) >= D_MIN_SLOTS and distinct_dates(d) >= D_MIN_DATES
+            and len(u) >= U_MIN_SLOTS and distinct_dates(u) >= U_MIN_DATES)
+
+
 def sunrise_scope_line(d_items: Sequence[dict], u_items: Sequence[dict]) -> str:
     """Whether the verdict covers sunsets only: it does unless sunrise pairs pass the D and U count gates alone."""
-    d = [i for i in d_items if i['pair']['event'] == 'SUNRISE' and i['side'] != 'tie']
-    u = [i for i in u_items if i['pair']['event'] == 'SUNRISE' and i['side'] != 'tie']
-    ok = (len(d) >= D_MIN_SLOTS and distinct_dates(d) >= D_MIN_DATES
-          and len(u) >= U_MIN_SLOTS and distinct_dates(u) >= U_MIN_DATES)
-    return ('- **Scope of the verdict: %s.** Sunrise pairs on their own: D %d slots on %d dates (gate %d on %d), U %d '
-            'slots on %d dates (gate %d on %d), so they %s the count gates. No separate sunrise verdict is computed.'
-            % ('sunrises and sunsets' if ok else 'sunsets only', len(d), distinct_dates(d), D_MIN_SLOTS, D_MIN_DATES,
-               len(u), distinct_dates(u), U_MIN_SLOTS, U_MIN_DATES, 'pass' if ok else 'do not pass'))
+    d, u = sunrise_counts(d_items, u_items)
+    ok = sunrise_passes_gates(d_items, u_items)
+    counts = ('Sunrise pairs on their own: D %d slots on %d dates (gate %d on %d), U %d slots on %d dates (gate %d on '
+              '%d), so they %s the count gates.' % (len(d), distinct_dates(d), D_MIN_SLOTS, D_MIN_DATES, len(u),
+                                                    distinct_dates(u), U_MIN_SLOTS, U_MIN_DATES,
+                                                    'pass' if ok else 'do not pass'))
+    if ok:
+        return '- **Scope of the verdict: sunrises and sunsets.** %s No separate sunrise verdict is computed.' % counts
+    return ('- **Scope of the verdict: sunsets only.** %s Sunrise slots are left out of the verdict, the subsets, the '
+            'sensitivities, the splits and the CSV.' % counts)
 
 
 def selection_lines(built: Dict[str, object], d_items: Sequence[dict], u_items: Sequence[dict], mode: Mode
@@ -892,7 +907,12 @@ def subset_lines(o_items: Sequence[dict], o2_items: Sequence[dict], draws: int, 
 
 
 def sensitivity_rows(pairs: Sequence[dict], draws: int, seed: int, span: Sequence[str],
-                     mode: Mode = DEFAULT_MODE, export_rows: Sequence[dict] = ()) -> List[List[object]]:
+                     mode: Mode = DEFAULT_MODE, export_rows: Sequence[dict] = (),
+                     event: Optional[str] = None) -> List[List[object]]:
+    """Sensitivity rows. `event` restricts every pair set, the rebuilt ones included, to that event."""
+    def scoped(ps):
+        return [p for p in ps if p['event'] == event] if event else ps
+    pairs = scoped(pairs)
     d0, u0, _ = items_of(pairs)
     d30, u30, _ = items_of(pairs, RISE_MIN_SENSITIVITY)
 
@@ -914,8 +934,8 @@ def sensitivity_rows(pairs: Sequence[dict], draws: int, seed: int, span: Sequenc
     if mode.same_day:
         def no_stand_down(items):
             return [i for i in items if 'stand-down' not in (i['pair']['how0'], i['pair']['how1'])]
-        wide = items_of(build_pairs(export_rows, mode._replace(min_gap_hours=SAME_DAY_GAP_SENSITIVITY))['pairs'])
-        first = items_of(build_pairs(export_rows, mode._replace(first_run=True))['pairs'])
+        wide = items_of(scoped(build_pairs(export_rows, mode._replace(min_gap_hours=SAME_DAY_GAP_SENSITIVITY))['pairs']))
+        first = items_of(scoped(build_pairs(export_rows, mode._replace(first_run=True))['pairs']))
         cases[2:2] = [('gap between %s and %s of %g hours or more instead of %g' % (
             mode.early, mode.late, SAME_DAY_GAP_SENSITIVITY, mode.min_gap_hours), wide[0], wide[1]),
             ('%s as the first eligible T+0 run at least %g h before %s, instead of the latest' % (
@@ -1006,20 +1026,28 @@ def render(rows: Sequence[dict], draws: int = DEFAULT_DRAWS, seed: int = DEFAULT
     span_dates = sorted({p['date'] for p in pairs if p['sky']})
     span = [span_dates[0], span_dates[-1]] if span_dates else []
     d_items, u_items, missing = items_of(pairs)
-    s = summarise(d_items, u_items, draws, seed, span, BLOCK_DAYS)
+    # Same-day: when sunrise fails its own count gates the verdict covers sunsets only, so everything that feeds a
+    # number is built from the sunset pairs. The selection report, population and ERA5 check stay over all events.
+    only_sunsets = mode.same_day and not sunrise_passes_gates(d_items, u_items)
+    if only_sunsets:
+        v_d, v_u, _ = items_of([p for p in pairs if p['event'] == 'SUNSET'])
+    else:
+        v_d, v_u = d_items, u_items
+    s = summarise(v_d, v_u, draws, seed, span, BLOCK_DAYS)
     L = ['# %s (%s)' % (mode.title, mode.plan), '']
     L += headline_lines(s, draws, seed, eligible, nbad, mode)
     details: Dict[str, object] = {'stopped': False, 'summary': s, 'eligible': eligible, 'bad': nbad}
     if mode.same_day:
-        o_items, o2_items = subset_items(d_items, u_items)
+        o_items, o2_items = subset_items(v_d, v_u)
         o_ids, o2_ids = {id(i) for i in o_items}, {id(i) for i in o2_items}
-        for it in d_items + u_items:
+        for it in v_d + v_u:
             it['subset'] = 'O' if id(it) in o_ids else ("O'" if id(it) in o2_ids else '')
         L += subset_lines(o_items, o2_items, draws, seed, span, mode)
         details['subsets'] = (o_items, o2_items)
     L += ['## Sensitivities (printed beside the verdict; they never change it)', '']
     L += premise.md_table(['case', 'D', 'D dates', 'a', 'a B 5-day', 'U', 'u_w', 'S points', 'S B 5-day',
-                           'would read'], sensitivity_rows(pairs, draws, seed, span, mode, rows))
+                           'would read'], sensitivity_rows(pairs, draws, seed, span, mode, rows,
+                                                       'SUNSET' if only_sunsets else None))
     L += ['## The trigger slot%s' % ('s' if len(mode.trigger_slots) > 1 else '') if mode.same_day
           else '## The two trigger slots', ''] + trigger_lines(rows, built['by_key'], mode)
     L += population_lines(rows, built, d_items, u_items, missing, mode)
@@ -1030,7 +1058,7 @@ def render(rows: Sequence[dict], draws: int = DEFAULT_DRAWS, seed: int = DEFAULT
         L += ['No follow-on plan may be justified by a split. The 40-point swing split, the 4-hour sensitivity and the '
               'O definition all come from one evening, so they describe; they never decide.', '']
     for title, key in splits_for(mode):
-        L += ['### By %s' % title, ''] + split_table(d_items, u_items, key, mode)
+        L += ['### By %s' % title, ''] + split_table(v_d, v_u, key, mode)
     L += ['## Definitions', '',
           '- **D:** rating(T+0) < rating(T+1) and the driver rose by at least %d points. **U:** rating(T+0) > '
           'rating(T+1) and the driver fell by at least %d. The driver is the variable (cone: `solar_low_cloud` vs '
@@ -1048,7 +1076,7 @@ def render(rows: Sequence[dict], draws: int = DEFAULT_DRAWS, seed: int = DEFAULT
     if mode.same_day:
         L += same_day_definitions(mode)
     L.append('')
-    return '\n'.join(L), d_items + u_items, details
+    return '\n'.join(L), v_d + v_u, details
 
 
 CSV_HEADER = ['kind', 'location', 'location_id', 'date', 'event', 'driver', 'rating_t1', 'rating_t0', 'how_t1',

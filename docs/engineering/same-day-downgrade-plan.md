@@ -142,3 +142,4 @@ One adversarial review before any data was pulled. Every finding is folded in:
 - **The 60% line can make a D by itself.** A no-stand-down sensitivity is added.
 - **Forking paths:** no follow-on plan may rest on a split.
 - **The build:** the functions that need parameters are named, and the ERA5 wait is gated on verification, not a date.
+- **Codex (PR #2267):** the verdict was labelled sunsets only while sunrise pairs still fed it; when sunrise fails its own gates, sunrise slots are now left out of the verdict, subsets, sensitivities, splits and CSV.

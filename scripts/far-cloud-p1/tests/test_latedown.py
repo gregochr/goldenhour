@@ -960,6 +960,58 @@ class SelectionReportTest(unittest.TestCase):
         self.assertIn('sunsets only', sd_text(rows)[0])
 
 
+class SunsetOnlyPopulationTest(unittest.TestCase):
+    """When sunrise fails its own gates the verdict is computed from sunset pairs only (Codex, PR #2267)."""
+    SUNRISE = dict(event='SUNRISE', ev_hm=(9, 0), hms=((0, 30), (5, 0)))
+
+    def failing_rows(self):
+        # Sunset D 29 and U 20 (D gate not met alone); sunrise D 29 (fails alone); combined D 58 would pass.
+        return (sd_many(sd_d, 29, 20) + sd_many(sd_u, 20, 8) + sd_many(sd_d, 29, 20, **self.SUNRISE))
+
+    def test_verdict_uses_the_sunset_population_only(self):
+        text, items, details = sd_text(self.failing_rows())
+        self.assertIn('**Scope of the verdict: sunsets only.**', text)
+        self.assertIn('Sunrise slots are left out of the verdict', text)
+        self.assertEqual(details['summary']['n_d'], 29)
+        self.assertEqual(details['summary']['n_u'], 20)
+        self.assertNotIn('## Verdict: LATE-RISE FLAW', text)
+        self.assertIn('D 29 slots on 29 dates (needs 30 on 10): NOT met', text)
+        self.assertEqual({i['pair']['event'] for i in items}, {'SUNSET'})
+
+    def test_subsets_and_sensitivities_hold_no_sunrise_items(self):
+        rows = self.failing_rows() + sd_many(sd_o, 10, 8, **self.SUNRISE) + sd_many(sd_o, 10, 8)
+        text, items, details = sd_text(rows)
+        o_items, o2_items = details['subsets']
+        self.assertTrue(o_items)
+        self.assertEqual({i['pair']['event'] for i in o_items + o2_items + items}, {'SUNSET'})
+        built = sd_run_pair(rows)
+        span = sorted({p['date'] for p in built['pairs']})
+        sens = ld.sensitivity_rows(built['pairs'], DRAWS, SEED, [span[0], span[-1]], ld.same_day_mode(), rows,
+                                   'SUNSET')
+        unfiltered = ld.sensitivity_rows(built['pairs'], DRAWS, SEED, [span[0], span[-1]], ld.same_day_mode(), rows)
+        by = {r[0]: r for r in sens}
+        self.assertEqual(by['rise threshold 30 instead of 20'][1], 39)
+        wide = [v for k, v in by.items() if k.startswith('gap between')][0]
+        first = [v for k, v in by.items() if 'first eligible T+0 run' in k][0]
+        self.assertEqual((wide[1], first[1]), (39, 39))
+        for r in unfiltered:
+            if r[0].startswith(('rise threshold', 'gap between', 'earlier T+0 as the first')):
+                self.assertGreater(r[1], 39, r[0])
+
+    def test_descriptive_sections_still_cover_all_events(self):
+        text = sd_text(self.failing_rows())[0]
+        self.assertIn('| SUNRISE | 29 | 0 | 100.0% |', text)
+        self.assertIn('Sunrise pairs on their own: D 29 slots on 29 dates', text)
+
+    def test_both_events_are_kept_when_sunrise_passes(self):
+        rows = (sd_many(sd_d, 40, 30) + sd_many(sd_u, 30, 10)
+                + sd_many(sd_d, 40, 30, **self.SUNRISE) + sd_many(sd_u, 30, 10, **self.SUNRISE))
+        text, items, details = sd_text(rows)
+        self.assertIn('**Scope of the verdict: sunrises and sunsets.**', text)
+        self.assertEqual({i['pair']['event'] for i in items}, {'SUNRISE', 'SUNSET'})
+        self.assertEqual(details['summary']['n_d'], 80)
+
+
 class SixteenDecemberTest(unittest.TestCase):
     """The Copt Hill 16 Dec shape lands in D and O: E 05:00 rated 4 (cone 21), L 13:16 stood down (cone 81)."""
 
