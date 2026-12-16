@@ -45,7 +45,7 @@ function MapHeatLegend({ colourKey }) {
       <span
         aria-hidden="true"
         data-testid="wf-map-heat-legend-ramp"
-        className="wf-map-key-ramp"
+        className={colourKey.aurora ? 'wf-map-key-ramp wf-map-key-ramp-aurora' : 'wf-map-key-ramp'}
         style={{ background: colourKey.gradient }}
       />
       <span aria-hidden="true">{colourKey.high}</span>
@@ -55,6 +55,7 @@ function MapHeatLegend({ colourKey }) {
 
 const COLOUR_KEY_SHAPE = PropTypes.shape({
   label: PropTypes.string.isRequired,
+  aurora: PropTypes.bool,
   low: PropTypes.string.isRequired,
   high: PropTypes.string.isRequired,
   gradient: PropTypes.string.isRequired,

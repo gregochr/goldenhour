@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import GuideLink from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import {
-  AuroraGlyph, AuroraToggle, MODEL_SHAPE, Stars,
+  AuroraCurtain, AuroraGlyph, AuroraToggle, MODEL_SHAPE, Stars,
 } from './AuroraBannerParts.jsx';
 import {
   activationProps, ctaText, rootClassName, rootVars, stripDetail, stripHeadline,
@@ -85,6 +85,7 @@ export default function AuroraStrip({
         // no-noninteractive-tabindex were disabled here before); this spread hides the props from those rules.
         {...activationProps(onActivate)}
       >
+        <AuroraCurtain />
         <span className="wf-aurora-glyph" aria-hidden="true">
           {m.simulated ? '🧪' : <AuroraGlyph />}
         </span>

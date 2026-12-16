@@ -7137,6 +7137,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   height: 6px;
   border-radius: 999px;
 }
+/* The aurora key's pale 5-star end is 1.12:1 on a light page: the legend bar's edge (an ink ring in light, a glow in dark). */
+.wf-map-key-ramp-aurora {
+  box-shadow: var(--shadow-legend-aurora);
+}
 
 /* ── The Map tab's label layer (map-tab-v2-plan.md §3 P8, README §6) ───────────────────────────
    z-index 650 (Leaflet pane, set in JS — see `MapLabels.jsx`'s `LABEL_PANE_Z`), NOT the design
@@ -7760,8 +7764,15 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-filters-dot,
 .wf-jump-score i,
 .wf-win-row-score i,
-.wf-win-panel-swatch {
+.wf-win-panel-swatch,
+.wf-map-peek-wr-verdict > i {
   box-shadow: inset 0 0 0 1px var(--color-mark-rim);
+}
+/* The peek sheet's best-of-night dot (an inline `<i>` with only a background): given a size so it shows at all. */
+.wf-map-peek-wr-verdict > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 .wf-maplab-chip-m:not([data-unrated='true']):not([data-gated='true']) {
   box-shadow: 0 0 0 1px var(--color-mark-rim);
@@ -12944,47 +12955,64 @@ div.wf-lane { cursor: default; }
   z-index: 19;
 }
 /* The curtain (Fell F4c, aurora-light ADDENDUM-lit D): a faint aurora along the plate's top edge, CSS gradients only
-   (no image, so nothing for the CSP). Radial washes in the ramp's top colours, thin vertical rays, masked out by 96px.
-   `--curtain` is the strength (1 strong, .5 moderate, from `rootVars`). It sits behind the words (z-index -1 inside the
-   root's own stacking context) and never takes a click. The root's `overflow: hidden` on the strip clips it to 56px. */
+   (no image, so nothing for the CSP). An empty `<span class="wf-aurora-curtain">` is the root's FIRST child (the Pro card
+   and strip and the Lite ones alike): radial washes in the ramp's top colours, masked out by 96px; its `::before` carries
+   the thin vertical rays. `--curtain` is the strength (1 strong, .5 moderate, from `rootVars`). The root isolates its own
+   stacking context, so the curtain's z-index -1 sits above the plate and its hatch and below every word. The curtain is
+   clipped to its own box (96px, `max-height: 100%`), so a 56px strip, Lite included (whose root is overflow: visible),
+   never paints below the plate. ⚠️ A stacking context traps the Lite door's popover (z 19 inside it), so the two Lite
+   roots take z-index 19 themselves: the popover keeps its level over the page's later positioned content. */
 .wf-aurora-card,
 .wf-aurora-strip {
   isolation: isolate;
 }
-.wf-aurora-card::before,
-.wf-aurora-strip::before {
-  content: '';
+.wf-aurora-card--lite,
+.wf-aurora-strip--lite {
+  z-index: 19;
+}
+.wf-aurora-curtain {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 96px;
+  max-height: 100%;
   z-index: -1;
+  overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
   opacity: var(--curtain, 0.5);
   background-image:
-    repeating-linear-gradient(90deg, transparent 0 9px, color-mix(in srgb, var(--color-aurora-strong) 10%, transparent) 9px 11px, transparent 11px 23px, color-mix(in srgb, var(--color-aurora) 14%, transparent) 23px 26px),
     radial-gradient(55% 130% at 24% -25%, color-mix(in srgb, var(--color-aurora) 85%, transparent), transparent 72%),
     radial-gradient(45% 120% at 60% -35%, color-mix(in srgb, var(--color-aurora-strong) 65%, transparent), transparent 72%),
     radial-gradient(40% 130% at 88% -35%, color-mix(in srgb, var(--color-aurora-ramp-2) 90%, transparent), transparent 72%);
-  background-size: 26px 100%, auto, auto, auto;
   mask-image: linear-gradient(180deg, var(--color-halo) 0%, color-mix(in srgb, var(--color-halo) 55%, transparent) 45%, transparent 100%);
 }
+.wf-aurora-curtain::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -26px;
+  right: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0 9px, color-mix(in srgb, var(--color-aurora-strong) 10%, transparent) 9px 11px, transparent 11px 23px, color-mix(in srgb, var(--color-aurora) 14%, transparent) 23px 26px);
+  background-size: 26px 100%;
+}
 /* The strip is 56px tall, so the same curtain would sit under both its lines: it takes half the card's strength. */
-.wf-aurora-strip::before {
+.wf-aurora-strip > .wf-aurora-curtain {
   opacity: calc(var(--curtain, 0.5) * 0.5);
 }
-/* On a live strong alert (the same gate as the breath) the rays drift slowly, one 26px period per 12s. */
-.wf-aurora-breathe::before {
+/* On a live strong alert (the same gate as the breath) the rays drift slowly, one 26px period per 12s, by TRANSFORM so the
+   compositor moves the layer and nothing repaints. */
+.wf-aurora-breathe > .wf-aurora-curtain::before {
   animation: curtain-drift 12s linear infinite;
 }
 @keyframes curtain-drift {
-  from { background-position: 0 0, 0 0, 0 0, 0 0; }
-  to { background-position: 26px 0, 0 0, 0 0, 0 0; }
+  from { transform: translateX(0); }
+  to { transform: translateX(26px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wf-aurora-breathe::before {
+  .wf-aurora-breathe > .wf-aurora-curtain::before {
     animation: none;
   }
 }

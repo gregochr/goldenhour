@@ -427,12 +427,12 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   it('takes its swatch from an injected rampHex (aurora), leaving the numeral and name alone', async () => {
     restoreMeasure = withMeasuredLabels(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
-    await mount({ rampHex: () => '#76ffa0' });
+    await mount({ rampHex: () => '#c2ffec' });
     await act(async () => { runFrames(); });
     const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
       .find((el) => el.textContent.includes('Bamburgh'));
     const probe = document.createElement('div');
-    probe.style.background = '#76ffa0';
+    probe.style.background = '#c2ffec';
     expect(chip.querySelector('.wf-maplab-chip-m').style.background).toBe(probe.style.background);
     expect(chip).toHaveAttribute('aria-label', 'Bamburgh, 5 star');
   });

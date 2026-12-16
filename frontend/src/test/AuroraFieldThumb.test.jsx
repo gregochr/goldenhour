@@ -186,7 +186,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
   const label = () => screen.queryByTestId('aurora-banner-viewline-label');
   const dashed = () => ctx.calls.filter(([n]) => n === 'setLineDash');
 
-  it('draws a dashed cream 1.2px line across the 96px at the projected latitude, fenced by save/restore', async () => {
+  it('draws a dashed cream 1.2px line on a solid 3px casing across the 96px at the projected latitude, fenced by save/restore', async () => {
     const projection = projectionAt(60);
     drawGeo.mockReturnValue(projection);
     await mount({ viewline: VIEWLINE });
@@ -194,10 +194,12 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     expect(projection).toHaveBeenCalledWith([-2, 54.5]);
     expect(ctx.calls).toEqual([
       ['save'],
-      ['setLineDash', [4, 3]],
       ['beginPath'],
       ['moveTo', 0, 60],
       ['lineTo', 96, 60],
+      // The casing first, solid and 3px (cream alone is 1.05:1 on the 4 and 5 star glow), then the dashed cream core.
+      ['stroke', '#0E141B', 3],
+      ['setLineDash', [4, 3]],
       ['stroke', '#EDF2F7', 1.2],
       ['restore'],
     ]);
@@ -274,6 +276,17 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await mount({ viewline: VIEWLINE });
     expect(dashed()).toEqual([]);
     expect(label()).toBeNull();
+  });
+
+  it('casts the casing on the clamped bottom edge too (mode south, the worst case on a bright field)', async () => {
+    drawGeo.mockReturnValue(projectionAt(300));
+    await mount({ viewline: VIEWLINE });
+    const strokes = ctx.calls.filter(([n]) => n === 'stroke');
+    expect(strokes).toEqual([['stroke', '#0E141B', 3], ['stroke', '#EDF2F7', 1.2]]);
+    expect(ctx.calls.filter(([n]) => n === 'moveTo').every(([, , y]) => y === 116)).toBe(true);
+    // The casing is solid: it is stroked before the dash is set.
+    const names = ctx.calls.map(([n]) => n);
+    expect(names.indexOf('stroke')).toBeLessThan(names.indexOf('setLineDash'));
   });
 
   it('draws no line when the projection cannot place the latitude', async () => {

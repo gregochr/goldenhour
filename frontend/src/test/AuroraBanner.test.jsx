@@ -507,6 +507,15 @@ describe('AuroraBanner', () => {
   // ---------------------------------------------------------------------------
 
   describe('layout', () => {
+    it.each([['card', false], ['strip', true]])('puts the decorative curtain first in the %s, at the severity\'s strength', (_n, mobile) => {
+      mockIsMobile = mobile;
+      renderBanner({ ...STRONG });
+      const root = screen.getByTestId('aurora-banner');
+      expect(root.firstElementChild).toBe(screen.getByTestId('aurora-curtain'));
+      expect(root.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+      expect(root.style.getPropertyValue('--curtain')).toBe('1');
+    });
+
     it('renders the card, with the thumbnail slot, when the viewport is not mobile', () => {
       mockIsMobile = false;
       renderBanner({ ...MODERATE, forecastKp: 6 });

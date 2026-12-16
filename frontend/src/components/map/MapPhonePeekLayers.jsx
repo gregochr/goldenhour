@@ -18,6 +18,7 @@ const COLOUR_KEY_PROP_TYPE = PropTypes.shape({
   low: PropTypes.node,
   high: PropTypes.node,
   gradient: PropTypes.string,
+  aurora: PropTypes.bool,
 });
 
 /**
@@ -137,7 +138,7 @@ function LayersHeatKey({ heatOffered, unscoredLineShown, unscoredLineText = null
             <span
               aria-hidden="true"
               data-testid="wf-map-peek-legend-ramp"
-              className="wf-map-key-ramp"
+              className={colourKey.aurora ? 'wf-map-key-ramp wf-map-key-ramp-aurora' : 'wf-map-key-ramp'}
               style={{ background: colourKey.gradient }}
             />
             <span aria-hidden="true">{colourKey.high}</span>

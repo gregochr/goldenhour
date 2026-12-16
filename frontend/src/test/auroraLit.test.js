@@ -253,26 +253,42 @@ describe('the cream viewlines (C)', () => {
 
 describe('the banner curtain (D)', () => {
   const rule = (sel) => new RegExp(`(?:^|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm').exec(css);
-  const body = (rule('.wf-aurora-card::before,\n.wf-aurora-strip::before') || rule('.wf-aurora-card::before, .wf-aurora-strip::before'))?.[1] ?? '';
+  const body = rule('.wf-aurora-curtain')?.[1] ?? '';
+  const raysBody = rule('.wf-aurora-curtain::before')?.[1] ?? '';
 
   it('finds the curtain rule at all', () => {
     expect(body).toContain('height: 96px');
     expect(body).toContain('z-index: -1');
+    // Inside the plate: its own box clips it, and a root shorter than 96px (the 56px strip, Lite included) shrinks it.
+    expect(body).toContain('max-height: 100%');
+    expect(body).toContain('overflow: hidden');
     expect(body).toContain('pointer-events: none');
     expect(body).toContain('opacity: var(--curtain, 0.5)');
   });
 
   it('is CSS gradients only: no url(), no image, no inline style', () => {
-    expect(body).not.toMatch(/url\(/);
+    expect(body + raysBody).not.toMatch(/url\(/);
     expect(body).toMatch(/radial-gradient/);
-    expect(body).toMatch(/repeating-linear-gradient/);
+    expect(raysBody).toMatch(/repeating-linear-gradient/);
     expect(body).toMatch(/mask-image: linear-gradient/);
   });
 
-  it('drifts only under the breath (a live strong alert) and is off under reduced motion', () => {
-    expect(css).toMatch(/\.wf-aurora-breathe::before\s*\{\s*animation:\s*curtain-drift 12s linear infinite;\s*\}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.wf-aurora-breathe::before\s*\{\s*animation:\s*none;\s*\}\s*\}/);
-    expect(css.indexOf('animation: curtain-drift')).toBeLessThan(css.indexOf('.wf-aurora-breathe::before {\n    animation: none'));
+  it('drifts only under the breath (a live strong alert), by transform, and is off under reduced motion', () => {
+    expect(css).toMatch(/\.wf-aurora-breathe > \.wf-aurora-curtain::before\s*\{\s*animation:\s*curtain-drift 12s linear infinite;\s*\}/);
+    expect(css).toMatch(/@keyframes curtain-drift\s*\{\s*from\s*\{\s*transform:\s*translateX\(0\);\s*\}\s*to\s*\{\s*transform:\s*translateX\(26px\);\s*\}\s*\}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.wf-aurora-breathe > \.wf-aurora-curtain::before\s*\{\s*animation:\s*none;\s*\}\s*\}/);
+    expect(css.indexOf('animation: curtain-drift')).toBeLessThan(css.indexOf('.wf-aurora-breathe > .wf-aurora-curtain::before {\n    animation: none'));
+    expect(css).not.toMatch(/@keyframes curtain-drift[^}]*background-position/);
+  });
+
+  it('keeps the rays one period (26px) wider than the box, so the drift loops seamlessly', () => {
+    expect(raysBody).toContain('left: -26px');
+    expect(raysBody).toContain('background-size: 26px 100%');
+  });
+
+  it('puts the root in its own stacking context, and lifts the two Lite roots to 19 so the door popover keeps its level', () => {
+    expect(css).toMatch(/\.wf-aurora-card,\s*\.wf-aurora-strip\s*\{\s*isolation:\s*isolate;\s*\}/);
+    expect(css).toMatch(/\.wf-aurora-card--lite,\s*\.wf-aurora-strip--lite\s*\{\s*z-index:\s*19;\s*\}/);
   });
 
   // The text over the curtain, composited from the shipped CSS: its gradients are parsed, its mask is evaluated and the
@@ -280,19 +296,20 @@ describe('the banner curtain (D)', () => {
   const PLATE = hexToken('surface');
   const layerSpecs = [...body.matchAll(/radial-gradient\((\d+)% (\d+)% at (\d+)% (-?\d+)%, color-mix\(in srgb, var\(--color-([a-z0-9-]+)\) (\d+)%/g)]
     .map((m) => ({ rx: +m[1] / 100, ry: +m[2] / 100, cx: +m[3] / 100, cy: +m[4] / 100, hex: hexToken(m[5]), a: +m[6] / 100 }));
-  const stripes = [...body.slice(0, body.indexOf('radial-gradient')).matchAll(/color-mix\(in srgb, var\(--color-([a-z0-9-]+)\) (\d+)%/g)]
+  const stripes = [...raysBody.matchAll(/color-mix\(in srgb, var\(--color-([a-z0-9-]+)\) (\d+)%/g)]
     .map((m) => ({ hex: hexToken(m[1]), a: +m[2] / 100 }));
   const HEIGHT = 96;
-  const maskAt = (y) => (y <= 0.45 * HEIGHT ? 1 - (0.45 * (y / (0.45 * HEIGHT))) : 0.55 * (1 - (y - 0.45 * HEIGHT) / (0.55 * HEIGHT)));
+  /** The mask at y for a curtain box H tall (96, or the root's own height when it is shorter: `max-height: 100%`). */
+  const maskAt = (y, H = HEIGHT) => (y <= 0.45 * H ? 1 - (0.45 * (y / (0.45 * H))) : 0.55 * (1 - (y - 0.45 * H) / (0.55 * H)));
   const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
   /** The plate with the curtain over it at (x, y) of a W-wide root, a stripe optionally on top; opacity is the severity's. */
-  function pixel(W, x, y, strength, stripe) {
+  function pixel({ W, H }, x, y, strength, stripe) {
     // Washes, bottom (last) to top, as premultiplied colour + alpha over transparent.
     let P = [0, 0, 0];
     let A = 0;
     [...layerSpecs].reverse().forEach((l) => {
-      const t = Math.hypot((x - l.cx * W) / (l.rx * W), (y - l.cy * HEIGHT) / (l.ry * HEIGHT));
+      const t = Math.hypot((x - l.cx * W) / (l.rx * W), (y - l.cy * H) / (l.ry * H));
       const a = t >= 0.72 ? 0 : l.a * (1 - t / 0.72);
       const c = hexRgb(l.hex);
       P = P.map((v, k) => c[k] * a + v * (1 - a));
@@ -303,18 +320,21 @@ describe('the banner curtain (D)', () => {
       P = P.map((v, k) => c[k] * stripe.a + v * (1 - stripe.a));
       A = stripe.a + A * (1 - stripe.a);
     }
-    const k = maskAt(y) * strength;
+    const k = maskAt(y, H) * strength;
     const plate = hexRgb(PLATE);
     return hexOfRgb(plate.map((p, i) => Math.round(P[i] * k + p * (1 - A * k))));
   }
 
+  /** A root's width and its curtain's height: 96, or the root's own when it is shorter (`max-height: 100%`). */
+  const box = (W, H = HEIGHT) => ({ W, H });
+
   /** The lowest contrast of `ink` over the worst sampled pixel in a text row. */
-  function worst(W, xs, ys, strength, ink) {
+  function worst(boxOf, xs, ys, strength, ink) {
     let min = Infinity;
     for (let x = xs[0]; x <= xs[1]; x += 3) {
       for (let y = ys[0]; y <= ys[1]; y += 3) {
         [null, ...stripes].forEach((s) => {
-          const bg = pixel(W, x, y, strength, s);
+          const bg = pixel(boxOf, x, y, strength, s);
           min = Math.min(min, contrast(ink, bg));
         });
       }
@@ -337,18 +357,30 @@ describe('the banner curtain (D)', () => {
     expect(pillBody).toContain('background: color-mix(in srgb, var(--acc) 14%, var(--color-surface))');
     const pill = contrast(hexToken(inkToken), composite(hexToken(acc), PLATE, 0.14));
     // Rows of the card at 700px: the when-line about y 41 to 57, the title 61 to 96; text starts right of the 96px thumb.
-    const when = worst(W, [119, 400], [41, 57], strength, hexToken('ink-2'));
-    const title = worst(W, [119, 680], [61, 96], strength, hexToken('ink'));
+    const when = worst(box(W), [119, 400], [41, 57], strength, hexToken('ink-2'));
+    const title = worst(box(W), [119, 680], [61, 96], strength, hexToken('ink'));
     expect(pill).toBeGreaterThanOrEqual(4.5);
     expect(when).toBeGreaterThanOrEqual(4.5);
     expect(title).toBeGreaterThanOrEqual(7);
   });
 
   it('keeps the strip\'s two lines legible over its half-strength curtain on a 358px phone', () => {
-    expect(css).toMatch(/\.wf-aurora-strip::before\s*\{\s*opacity:\s*calc\(var\(--curtain, 0\.5\) \* 0\.5\);\s*\}/);
+    expect(css).toMatch(/\.wf-aurora-strip > \.wf-aurora-curtain\s*\{\s*opacity:\s*calc\(var\(--curtain, 0\.5\) \* 0\.5\);\s*\}/);
     const W = 358;
-    expect(worst(W, [40, 300], [8, 26], 0.5, hexToken('ink'))).toBeGreaterThanOrEqual(7);
-    expect(worst(W, [40, 300], [28, 46], 0.5, hexToken('ink-2'))).toBeGreaterThanOrEqual(4.5);
+    // The curtain shrinks to the 56px strip (`max-height: 100%`), so its washes and mask compress with it.
+    expect(worst(box(W, 56), [40, 300], [8, 26], 0.5, hexToken('ink'))).toBeGreaterThanOrEqual(7);
+    expect(worst(box(W, 56), [40, 300], [28, 46], 0.5, hexToken('ink-2'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([['strong', 1], ['moderate', 0.5]])('keeps the LITE card\'s text legible (%s): it has no thumbnail, so its words start at x=14', (_n, strength) => {
+    const W = 700;
+    expect(worst(box(W), [14, 400], [41, 57], strength, hexToken('ink-2'))).toBeGreaterThanOrEqual(4.5);
+    expect(worst(box(W), [14, 680], [61, 96], strength, hexToken('ink'))).toBeGreaterThanOrEqual(7);
+  });
+
+  it('keeps the LITE strip legible too: a 56px box, words from the left edge to the door', () => {
+    expect(worst(box(358, 56), [10, 300], [8, 26], 0.5, hexToken('ink'))).toBeGreaterThanOrEqual(7);
+    expect(worst(box(358, 56), [10, 300], [28, 46], 0.5, hexToken('ink-2'))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('is fully faded by 96px: the mask is transparent at the bottom edge', () => {
@@ -377,5 +409,18 @@ describe('the legend ramp and the window control\'s aurora chip, in both themes 
       const chip = composite(hexToken(fill, theme), surface, 0.18);
       expect(contrast(hexToken(ink, theme), chip), `${ink} on ${theme} chip`).toBeGreaterThanOrEqual(4.5);
     });
+  });
+});
+
+describe('the light-page aurora ramp marks (F4c review)', () => {
+  it('gives the map key ramp (toolbar and phone Layers) the legend bar\'s edge token, and the peek best-of-night dot a rim and a size', () => {
+    expect(css).toMatch(/\.wf-map-key-ramp-aurora\s*\{\s*box-shadow:\s*var\(--shadow-legend-aurora\);\s*\}/);
+    expect(css).toMatch(/\.wf-map-peek-wr-verdict > i\s*\{\s*width:\s*8px;\s*height:\s*8px;\s*border-radius:\s*50%;\s*\}/);
+    const rim = /\.wf-filters-dot,[^{]*\.wf-map-peek-wr-verdict > i\s*\{\s*box-shadow:\s*inset 0 0 0 1px var\(--color-mark-rim\);\s*\}/;
+    expect(css).toMatch(rim);
+  });
+
+  it('keeps the rim\'s own edge on the light panel at 3:1 or better against a 5-star dot', () => {
+    expect(contrast(hexToken('mark-rim', 'light'), hexToken('surface', 'light'))).toBeGreaterThanOrEqual(3);
   });
 });

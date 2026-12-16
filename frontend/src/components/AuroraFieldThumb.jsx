@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { drawGeo, load } from '../utils/heatField.js';
 import { AURORA_BLOOM, AURORA_RAMP } from '../utils/auroraRamp.js';
-import { BANNER_PALETTE } from '../utils/palette.js';
+import { BANNER_PALETTE, VIEWLINE_CASING } from '../utils/palette.js';
 
 /**
  * The thumbnail slot's size in CSS px. The same numbers are `.wf-aurora-thumb` and `.wf-aurora-field`
@@ -25,7 +25,7 @@ const DRAW_OPTS = {
   bloom: true,
   bloomFrom: AURORA_BLOOM.from,
   bloomRGB: AURORA_BLOOM.rgb,
-  // The thumbnail's own strength (the spec's 140), deliberately not AURORA_BLOOM.a (150, the Map's).
+  // The thumbnail's own strength (the spec's 140), deliberately not AURORA_BLOOM.a (153, the Map's).
   bloomA: 140,
   bloomBlur: 1.6,
 };
@@ -39,6 +39,8 @@ const WIN = 0;
  * aqua and a green line would vanish into it (the Map's lines are cream for the same reason). The colour is `viewlineThumb`.
  */
 const VIEWLINE_WIDTH = 1.2;
+/** The solid casing under the dashes, in CSS px. */
+const VIEWLINE_CASING_WIDTH = 3;
 const VIEWLINE_DASH = [4, 3];
 /**
  * The longitude the line's latitude is read at. The FORECAST response's `southernmostLatitude` is
@@ -98,12 +100,16 @@ function drawViewline(ctx, projection, lat, colour) {
   const placed = placeLine(y0);
   ctx.save();
   try {
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = VIEWLINE_WIDTH;
-    ctx.setLineDash(VIEWLINE_DASH);
+    // A solid dark casing first (cream alone is 1.05:1 on the 4 and 5 star glow), then the dashed cream core.
     ctx.beginPath();
     ctx.moveTo(0, placed.y);
     ctx.lineTo(THUMB_WIDTH, placed.y);
+    ctx.strokeStyle = VIEWLINE_CASING;
+    ctx.lineWidth = VIEWLINE_CASING_WIDTH;
+    ctx.stroke();
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = VIEWLINE_WIDTH;
+    ctx.setLineDash(VIEWLINE_DASH);
     ctx.stroke();
   } finally {
     ctx.restore();
