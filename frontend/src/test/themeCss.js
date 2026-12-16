@@ -32,8 +32,8 @@ export function colourDeclarations(body) {
 export const themeBlocksText = ['@theme {', '@theme static {'].map((o) => blockBody(css, o)).join('\n');
 /** The light block's body, and the island block's. */
 export const lightBody = blockBody(css, `${LIGHT_BLOCK_SELECTOR} {`);
-export const islandBody = blockBody(css, `${NIGHT_ISLAND_SELECTORS[0].replace(/\s+/g, ' ')},\n${NIGHT_ISLAND_SELECTORS[1]} {`)
-  ?? blockBody(css, `${NIGHT_ISLAND_SELECTORS[1]} {`);
+const islandAt = css.indexOf(NIGHT_ISLAND_SELECTORS[0]);
+export const islandBody = islandAt < 0 ? null : blockBody(css, css.slice(islandAt, css.indexOf('{', islandAt) + 1));
 
 export const DARK = colourDeclarations(themeBlocksText);
 export const LIGHT = colourDeclarations(lightBody);

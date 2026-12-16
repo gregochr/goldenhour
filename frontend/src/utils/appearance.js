@@ -51,6 +51,12 @@ function mediaList() {
   return media;
 }
 
+/** Whether the system asks for light RIGHT NOW (a live read: a stored copy goes stale while an explicit choice holds no listener). */
+function systemIsLight() {
+  const list = mediaList();
+  return list ? list.matches : false;
+}
+
 /** Writes `data-theme` and the theme-color meta for {@code theme}. */
 function applyToDocument(theme) {
   if (typeof document === 'undefined') return;
@@ -90,7 +96,7 @@ function syncMediaListener() {
 /** Another tab changed the stored preference. */
 function onStorage(event) {
   if (event.key !== null && event.key !== APPEARANCE_KEY) return;
-  commit({ preference: readPreference(), systemLight: state.systemLight });
+  commit({ preference: readPreference(), systemLight: systemIsLight() });
   syncMediaListener();
 }
 
@@ -100,8 +106,7 @@ function onStorage(event) {
  */
 export function initAppearance() {
   if (state) return;
-  const list = mediaList();
-  commit({ preference: readPreference(), systemLight: list ? list.matches : false });
+  commit({ preference: readPreference(), systemLight: systemIsLight() });
   syncMediaListener();
   if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
 }
@@ -140,7 +145,7 @@ export function setAppearance(preference) {
   if (!PREFERENCES.includes(preference)) return;
   initAppearance();
   writeMapFilter(APPEARANCE_KEY, preference);
-  commit({ preference, systemLight: state.systemLight });
+  commit({ preference, systemLight: systemIsLight() });
   syncMediaListener();
 }
 

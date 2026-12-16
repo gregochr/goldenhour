@@ -656,6 +656,6 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
 
   it('a past row\'s time is ink-2 and "Not rated" is quieter than a real score', () => {
     expect(decl(bodyOf('.wf-win-row-pasttime'), 'color')).toBe('var(--color-ink-2)');
-    expect(decl(bodyOf('.wf-win-notrated'), 'color')).toBe('color-mix(in srgb, var(--color-ink) 60%, transparent)');
+    expect(decl(bodyOf('.wf-win-notrated'), 'color')).toBe('var(--color-ink-a60)');
   });
 });

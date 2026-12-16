@@ -41,6 +41,11 @@ describe('AppearanceSetting', () => {
     expect(screen.getByTestId('settings-appearance')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Appearance' })).toBeInTheDocument();
     expect(['Follow system', 'Dark', 'Light'].map((n) => screen.getByRole('button', { name: n }))).toHaveLength(3);
+    // The main screen's segmented control (screen-spec §3 C5), not a second one.
+    const group = screen.getByTestId('settings-appearance-choice');
+    expect(group).toHaveClass('wf-seg');
+    expect(group).toHaveAttribute('role', 'group');
+    expect(group.querySelectorAll('button.wf-seg-btn')).toHaveLength(3);
     expect(pressed('system')).toBe('true');
     expect(pressed('dark')).toBe('false');
     expect(pressed('light')).toBe('false');

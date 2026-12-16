@@ -259,6 +259,13 @@ const DARK = deepFreeze({
   // The heat bloom's ember (D6: dark only). `null` means "no bloom"; a host blooms only when it is allowed to AND
   // the palette carries one.
   bloom: HEAT_BLOOM_RGB,
+  // How the bloom layer composites onto the field: additive light, here. The light set's is subtractive ink (`multiply`).
+  bloomComposite: 'lighter',
+  // Dials a theme may override for the field itself; null / 0.92 are the kernel's and the host's own defaults, so dark is
+  // exactly what it was before the light theme existed.
+  bloomA: null,
+  fieldAlpha: null,
+  fieldOpacity: 0.92,
   mapCoastStroke,
   mapRingStroke: MAP_RING_STROKE,
   viewlineLive: VIEWLINE_LIVE,
@@ -274,7 +281,7 @@ const DARK = deepFreeze({
 /**
  * The light twin of {@link DARK} (Fell F4b). The hexes are the light tokens' own where one exists (`--color-heat-sea`,
  * `--color-sun` and the rest, in `index.css`'s `:root[data-theme="light"]` block) and are measured in
- * `lightPalette.test.js`. Everything that paints with additive light is off: `bloom` is null (D6). The aurora entries
+ * `lightPalette.test.js`. Additive light is off: the bloom is a subtractive ink bloom (D6 revised, P1). The aurora entries
  * (`viewlineLive`, `viewlineThumb`) stay the dark values on purpose: an aurora window always renders on a night island
  * (the map's `mapSurfaceTheme`, the banner's dark plate), so no light page ever draws them.
  */
@@ -289,7 +296,15 @@ const LIGHT = deepFreeze({
     veilFill: 'rgba(110,112,114,.16)',
     outlineInk: 'rgba(19, 32, 48,.85)',
   },
-  bloom: null,
+  // The light "ink bloom" (F4b review P1, D6 revised): the subtractive twin of dark's additive ember. Additive light over a
+  // pale map clips to white and adds nothing, so light darkens instead: the 5-star ramp stop's own rgb ([163, 58, 23],
+  // `--color-heat-5`) multiplied in at ink alpha 255/255 (full) over the same gate, coverage and confidence as the ember.
+  bloom: [163, 58, 23],
+  bloomComposite: 'multiply',
+  bloomA: 255,
+  // A pale ground wants no 0.92 layer factor; the field alpha (120) keeps the 3-star core near 1.4:1 so the ink bloom, not the base ramp, carries the climb.
+  fieldAlpha: 120,
+  fieldOpacity: 1,
   mapCoastStroke: (alpha) => `rgba(19,32,48,${alpha.toFixed(3)})`,
   mapRingStroke: 'rgba(63,101,146,.5)',
   viewlineLive: VIEWLINE_LIVE,
@@ -331,13 +346,13 @@ const LIGHT = deepFreeze({
     SNOW_MIST: '#7A838E',
     SNOW_TOPS: '#6B84A4',
   },
-  topicBigSeas: '#2F7F9E',
+  topicBigSeas: '#0A6584',
   topicFallback: '#6B7788',
 });
 
 /**
- * The themed colours by theme. `light` is the Fell light set ({@link LIGHT}); its bloom is null (D6: additive light over
- * a pale map clips), so a host blooms only when it is allowed to AND the palette carries one.
+ * The themed colours by theme. `light` is the Fell light set ({@link LIGHT}); its bloom is subtractive ink (D6 revised:
+ * additive light over a pale map clips), so a host blooms only when it is allowed to AND the palette carries one.
  */
 export const PALETTE = Object.freeze({ dark: DARK, light: LIGHT });
 

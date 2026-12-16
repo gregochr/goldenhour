@@ -192,7 +192,7 @@ describe('the window panel\'s own rows and controls', () => {
     // made the no-answer marker the same ink as a real score. `.wf-win-row-unscored` and
     // `.wf-jump-unscored` each record the same flattening and cure it the same way.
     // A literal alpha mix of `ink`, not `ink-3`: the muted token is flattened to `ink-2` inside `.wf-body--map`.
-    const literal = 'color-mix(in srgb, var(--color-ink) 52%, transparent)';
+    const literal = 'var(--color-ink-a52)';
 
     expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).toBe(literal);
     expect(decl(ruleFor('.wf-win-panel-word'), 'color')).toBe(literal);

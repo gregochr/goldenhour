@@ -307,6 +307,7 @@ function walk(node, ancestors, counts) {
     bump(counts, 'colour-literal', colourLiterals(node.value) + arbitraryColours(node.value));
     bump(counts, 'tw-palette-colour', paletteUtilities(node.value));
     bump(counts, 'data-theme-selector', (node.value.match(/\[data-theme\b/g) || []).length);
+    bump(counts, 'prefers-color-scheme', themeMediaHits(node.value));
   } else if (node.type === 'TemplateElement') {
     const cooked = node.value.cooked ?? '';
     checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
@@ -318,6 +319,7 @@ function walk(node, ancestors, counts) {
     bump(counts, 'colour-literal', colourLiterals(cooked) + arbitraryColours(cooked));
     bump(counts, 'tw-palette-colour', paletteUtilities(cooked));
     bump(counts, 'data-theme-selector', (cooked.match(/\[data-theme\b/g) || []).length);
+    bump(counts, 'prefers-color-scheme', themeMediaHits(cooked));
   } else if (node.type === 'Property' && !node.computed) {
     const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
     if (INLINE_TYPE_KEYS[key]) {
@@ -452,6 +454,15 @@ const CSS_NAMED_COLOURS = new Set((
 /** The properties whose value can be a colour (a custom property takes any value, so it counts too). */
 const COLOUR_PROPERTY = /(?:color|background|border|outline|fill|stroke|shadow|decoration|^--|^mask|^filter$|^column-rule|^box-shadow$)/;
 
+/**
+ * The two ways a component could read the colour scheme behind the store's back (Fell F4b): the media query itself, and
+ * a Tailwind `dark:` variant. The theme is `data-theme`, written by `utils/appearance.js` (the one allowlisted reader, with
+ * the boot script in `index.html`, which is outside `src`); nothing else may branch on the system scheme.
+ */
+function themeMediaHits(text) {
+  return (text.match(/prefers-color-scheme/g) || []).length + (text.match(/(?:^|[\s:'"`])dark:[!\w[-]/g) || []).length;
+}
+
 /** The light theme's one token block (Fell F4b): `:root[data-theme="light"] { ... }`, after `@theme static`. */
 export const LIGHT_BLOCK_SELECTOR = ':root[data-theme="light"]';
 
@@ -463,6 +474,10 @@ export const LIGHT_BLOCK_SELECTOR = ':root[data-theme="light"]';
 export const NIGHT_ISLAND_SELECTORS = [
   ':root[data-theme="light"] :is(.wf-aurora-card, .wf-aurora-strip, .nlc-a, .wf-lane[data-topic="AURORA"])',
   ':root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .leaflet-pane',
+  // The selection ring is portalled to the chrome root (MapCallout, MapPlacePanel), outside `.leaflet-pane`, yet is a map
+  // mark drawn over the dark basemap: it takes the night values too, or its light-theme ink vanishes on an aurora window.
+  ':root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .wf-selmk',
+  ':root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .wf-selmk--panel',
 ];
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -470,8 +485,10 @@ const BLOCK_OPENERS = new RegExp(
   `(@theme(?:\\s+static)?)\\s*\\{|(${escapeRe(LIGHT_BLOCK_SELECTOR)})\\s*\\{|(${NIGHT_ISLAND_SELECTORS.map(escapeRe).join(',\\s*')})\\s*\\{`,
   'g',
 );
+/** `@theme` blocks only: what every stylesheet other than `index.css` may open (the light and island blocks are index.css's alone). */
+const THEME_ONLY_OPENERS = /(@theme(?:\s+static)?)\s*\{/g;
 /** What each block may declare: colour tokens, shadows, the basemap filters and `color-scheme`, and nothing else. */
-const THEME_BLOCK_PROPERTY = /^(?:--color-[\w-]+|--shadow-[\w-]+|--basemap-[\w-]+|color-scheme)$/;
+const THEME_BLOCK_PROPERTY = /^(?:--color-[\w-]+|--shadow-[\w-]+|--basemap-[\w-]+|--opacity-[\w-]+|color-scheme)$/;
 
 /**
  * Finds the named theme blocks: `@theme` and `@theme static` (where a token's colour is written once), the light block
@@ -481,9 +498,9 @@ const THEME_BLOCK_PROPERTY = /^(?:--color-[\w-]+|--shadow-[\w-]+|--basemap-[\w-]
  * @param {string} text the stylesheet
  * @returns {Array<{kind: 'theme'|'light'|'island', start: number, end: number, body: string}>}
  */
-function themeBlocks(text) {
+function themeBlocks(text, special = true) {
   const found = [];
-  const open = new RegExp(BLOCK_OPENERS.source, 'g');
+  const open = new RegExp((special ? BLOCK_OPENERS : THEME_ONLY_OPENERS).source, 'g');
   for (let m = open.exec(text); m; m = open.exec(text)) {
     let depth = 1;
     let j = m.index + m[0].length;
@@ -504,10 +521,10 @@ function themeBlocks(text) {
  * Blanks the named theme blocks (`@theme`, `@theme static`, the light block and the night-island block) with spaces and
  * returns the stylesheet outside them. A theme block is where a token's colour is written once; nothing else may hold one.
  */
-function withoutThemeBlocks(text) {
+function withoutThemeBlocks(text, special = true) {
   let out = '';
   let i = 0;
-  for (const block of themeBlocks(text)) {
+  for (const block of themeBlocks(text, special)) {
     out += text.slice(i, block.start) + ' '.repeat(block.end - block.start);
     i = block.end;
   }
@@ -515,9 +532,9 @@ function withoutThemeBlocks(text) {
 }
 
 /** The declarations in a light or island block that are not a colour token, a shadow, a basemap filter or `color-scheme`. */
-function lightBlockViolations(text) {
+function lightBlockViolations(text, special = true) {
   let n = 0;
-  for (const block of themeBlocks(text)) {
+  for (const block of themeBlocks(text, special)) {
     if (block.kind === 'theme') continue;
     if (/[{}]/.test(block.body)) n += 1;
     for (const m of block.body.matchAll(/(?<![-\w])([-\w]+)\s*:\s*[^;{}]*;?/g)) {
@@ -543,10 +560,10 @@ function cssColourLiterals(text) {
  * colour in a colour property, a default-palette utility in `@apply`, and a `--color-*` declaration (a token is
  * declared only inside `@theme` / `@theme static`).
  */
-function scanCssColours(text, counts) {
-  const outside = withoutThemeBlocks(text);
+function scanCssColours(text, counts, special = true) {
+  const outside = withoutThemeBlocks(text, special);
   // Fell F4b: the light and night-island blocks hold tokens only, and no rule outside them reads the theme.
-  bump(counts, 'light-block-content', lightBlockViolations(text));
+  bump(counts, 'light-block-content', lightBlockViolations(text, special));
   bump(counts, 'data-theme-selector', (outside.match(/\[data-theme\b/g) || []).length);
   bump(counts, 'colour-literal', cssColourLiterals(bareColourValue(outside.replace(/@apply\s+[^;}]+/g, ' '))));
   for (const m of outside.matchAll(/@apply\s+([^;}]+)/g)) {
@@ -568,8 +585,9 @@ function scanCssColours(text, counts) {
  * @param {string} css
  * @returns {Object<string, number>}
  */
-export function scanCss(css) {
+export function scanCss(css, file = 'index.css') {
   const text = stripCssComments(css);
+  const special = /(?:^|[\\/])index\.css$/.test(file);
   const counts = {};
   for (const m of text.matchAll(/(?<![-\w])font-size\s*:\s*([^;}]+)/g)) {
     const size = pxOf(m[1]);
@@ -605,7 +623,8 @@ export function scanCss(css) {
     bump(counts, 'css-apply-type', hits);
   }
   bump(counts, 'css-font-mono-var', (text.match(/--font-(?:mono|serif)(?![\w-])/g) || []).length);
-  scanCssColours(text, counts);
+  scanCssColours(text, counts, special);
+  bump(counts, 'prefers-color-scheme', (text.match(/prefers-color-scheme/g) || []).length);
   bump(counts, 'css-pointer-coarse', (text.replace(/not\s*\(\s*(?:any-)?pointer\s*:\s*coarse\s*\)/g, '').match(/@media[^{]*pointer\s*:\s*coarse/g) || []).length);
   return counts;
 }

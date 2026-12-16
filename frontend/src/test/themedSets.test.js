@@ -12,8 +12,10 @@ describe('the themed sets (Fell F4b)', () => {
     expect(rampFor('mauve-theme')).toBe(RAMPS.dark);
   });
 
-  it('takes no bloom in light and keeps it in dark', () => {
-    expect(paletteFor('light').bloom).toBeNull();
+  it('blooms in both themes: additive ember in dark, subtractive ink in light', () => {
+    expect(paletteFor('light').bloom).toEqual([163, 58, 23]);
+    expect(paletteFor('light').bloomComposite).toBe('multiply');
+    expect(paletteFor('dark').bloomComposite).toBe('lighter');
     expect(paletteFor('dark').bloom).toEqual([255, 138, 66]);
   });
 });

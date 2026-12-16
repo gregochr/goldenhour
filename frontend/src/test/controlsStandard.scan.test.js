@@ -1,6 +1,8 @@
 // The controls guard's own scanners (controlsStandard.scan.js): what they see and what they must not.
 import { describe, it, expect } from 'vitest';
-import { scanJs, scanCss, stripCssComments, compareToAllowlist, phaseRank } from './controlsStandard.scan.js';
+import {
+  scanJs, scanCss, stripCssComments, compareToAllowlist, phaseRank, NIGHT_ISLAND_SELECTORS,
+} from './controlsStandard.scan.js';
 import { parseTable } from './controlsStandard.allowlist.js';
 
 describe('scanJs', () => {
@@ -330,8 +332,7 @@ describe('scanCss: the Fell type rules, second pass', () => {
 });
 
 describe('scanCss: the light theme blocks (F4b)', () => {
-  const ISLAND = `:root[data-theme="light"] :is(.wf-aurora-card, .wf-aurora-strip, .nlc-a, .wf-lane[data-topic="AURORA"]),
-:root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .leaflet-pane`;
+  const ISLAND = NIGHT_ISLAND_SELECTORS.join(',\n');
 
   it('lets the light block and the island block hold colour tokens, shadows, basemap filters and color-scheme', () => {
     const counts = scanCss(`
@@ -361,6 +362,31 @@ describe('scanCss: the light theme blocks (F4b)', () => {
   it('does not sanction a third island or a wider island scope', () => {
     expect(scanCss(':root[data-theme="light"] .wf-card { --color-bg: #fff; }')['data-theme-selector']).toBe(1);
     expect(scanCss(':root[data-theme="light"] .wf-map-tab[data-map-surface="night"] { --color-bg: #fff; }')['data-theme-selector']).toBe(1);
+  });
+
+  it('honours the light and island blocks in index.css only: the same text in another stylesheet is all violations', () => {
+    const block = ':root[data-theme="light"] { color-scheme: light; --color-bg: #F2F5F8; }';
+    expect(scanCss(block, 'index.css')['light-block-content'] ?? 0).toBe(0);
+    expect(scanCss(block, 'src/components/Other.css')['data-theme-selector']).toBe(1);
+    expect(scanCss(block, 'src/components/Other.css')['colour-literal']).toBeGreaterThan(0);
+    expect(scanCss(`${ISLAND} { --color-bg: #0E141B; }`, 'Other.css')['data-theme-selector']).toBeGreaterThan(0);
+    // `@theme` stays honoured anywhere.
+    expect(scanCss('@theme static { --color-bg: #0E141B; }', 'Other.css')['colour-literal'] ?? 0).toBe(0);
+  });
+
+  it('allows --opacity-* in a light block, and nothing else that is not a token', () => {
+    expect(scanCss(':root[data-theme="light"] { --opacity-away: 1; }')['light-block-content'] ?? 0).toBe(0);
+    expect(scanCss(':root[data-theme="light"] { opacity: 1; }')['light-block-content']).toBe(1);
+  });
+
+  it('counts prefers-color-scheme in a stylesheet or a JS string, and a Tailwind dark: variant, never in a comment', () => {
+    expect(scanCss('@media (prefers-color-scheme: light) { .a { color: var(--color-ink); } }')['prefers-color-scheme']).toBe(1);
+    expect(scanCss('/* prefers-color-scheme */ .a { color: var(--color-ink); }')['prefers-color-scheme'] ?? 0).toBe(0);
+    expect(scanJs("const q = window.matchMedia('(prefers-color-scheme: light)');")['prefers-color-scheme']).toBe(1);
+    expect(scanJs('const c = "bg-white dark:bg-black";')['prefers-color-scheme']).toBe(1);
+    expect(scanJs('const c = `p-2 hover:dark:text-ink`;')['prefers-color-scheme']).toBe(1);
+    expect(scanJs('// prefers-color-scheme\nconst a = 1;')['prefers-color-scheme'] ?? 0).toBe(0);
+    expect(scanJs("const c = 'dark mode';")['prefers-color-scheme'] ?? 0).toBe(0);
   });
 
   it('counts a [data-theme in a JS string or template, and not in a comment', () => {

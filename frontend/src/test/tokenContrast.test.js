@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { contrast } from './colourContrast.js';
+import { composite, contrast } from './colourContrast.js';
 import { deltaE2000 } from './colourDelta.js';
 import { sourceFiles } from './srcFiles.js';
 import { regexEscape } from './regexEscape.js';
@@ -67,14 +67,14 @@ describe('the light theme\'s text roles clear 4.5:1 on bg, surface and chip', ()
     'close-to-home', 'close-to-home-light', 'standdown-ink', 'standdown-ink-2', 'standdown-count', 'outside-ink',
     'picks-label', 'skyeval-version', 'snow', 'tide-pale', 'astro-bright', 'badge-rare', 'badge-nlc', 'badge-snow',
     'badge-eclipse', 'eclipse-ink', 'tone-amber', 'tone-violet', 'tone-violet-deep', 'tone-blue', 'tone-indigo',
-    'aurora-bright', 'aurora-strong-bright', 'test-sky', 'test-ask', 'test-smoke'])('%s', (name) => {
+    'aurora-bright', 'aurora-strong-bright', 'test-sky', 'test-ask', 'test-smoke', 'tide-light', 'topic-marker', 'star'])('%s', (name) => {
     for (const surface of SURFACES) {
       expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it.each(['ring-best', 'tide-light', 'topic-marker', 'mark-rim', 'sky-sun', 'sky-cloud', 'sky-cloud-dark', 'sky-rain',
-    'sky-bolt', 'wx-temperature', 'wx-wind', 'wx-rain', 'star', 'star-off', 'scheduler-repeating', 'aurora', 'aurora-strong',
+  it.each(['ring-best', 'mark-rim', 'sky-sun', 'sky-cloud', 'sky-cloud-dark', 'sky-rain', 'sky-snow', 'sky-moon',
+    'sky-bolt', 'wx-temperature', 'wx-wind', 'wx-rain', 'star-off', 'scheduler-repeating', 'aurora', 'aurora-strong',
   ])('%s clears 3:1 as a graphic on the surface and the chip', (name) => {
     for (const surface of ['surface', 'chip']) {
       expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(3);
@@ -293,5 +293,74 @@ describe.each(THEMES)('error fills carry readable text (%s)', (theme) => {
 
   it('on-ink reads on the solid danger fill of the destructive button', () => {
     expect(contrast(token('on-ink', theme), token('danger', theme))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+/**
+ * Faded ink used as TEXT (Fell F4b review H1). Rules once wrote `color-mix(in srgb, var(--color-ink) N%, transparent)`, a
+ * colour that is a different grey on every ground and cannot be darkened for light. They now read `--color-ink-aN`: in
+ * dark the very same composite (so dark is pixel-identical), in light a solid that clears 4.5:1 on every ground its
+ * text sits on, checked here as composites, never as bare tokens.
+ */
+describe('faded-ink text tokens', () => {
+  const STEPS = { a30: 0.3, a42: 0.42, a52: 0.52, a60: 0.6, a62: 0.62, a75: 0.75 };
+
+  it.each(Object.entries(STEPS))('dark ink-%s is exactly the old color-mix composite of ink at %s', (key, alpha) => {
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(token('ink', 'dark').slice(i, i + 2), 16));
+    expect(tokenValue(`ink-${key}`, 'dark')).toBe(`rgba(${r}, ${g}, ${b}, ${alpha})`);
+  });
+
+  it.each(Object.keys(STEPS))('light ink-%s is a solid and clears 4.5:1 on bg, surface and chip', (key) => {
+    expect(tokenValue(`ink-${key}`, 'light')).toMatch(/^#[0-9A-F]{6}$/);
+    for (const surface of SURFACES) {
+      expect(contrast(token(`ink-${key}`, 'light'), token(surface, 'light')), `ink-${key} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('map region labels (a60, a62) read on every ground the basemap gives them: white halo, land, sea', () => {
+    for (const key of ['a60', 'a62']) {
+      for (const ground of ['#FFFFFF', '#EFEFEF', '#E8E8E8', '#D0CFD1']) {
+        expect(contrast(token(`ink-${key}`, 'light'), ground), `ink-${key} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('no rule reads a faded ink composite as text any more: color-mix(ink N%) is only ever a border, fill or shadow', () => {
+    const textMixes = [...css.matchAll(/(?<![-\w])color:\s*color-mix\(in srgb, var\(--color-ink(?:-[0-9])?\) \d+%, transparent\)/g)];
+    expect(textMixes.map((m) => m[0])).toEqual([]);
+  });
+});
+
+describe('the light tide-light, star and topic-marker are text colours too', () => {
+  it('tide-light reads on the wash it sits on: the 16% tide chip wash and the Lite pill\'s bg-tide/15', () => {
+    const tideLight = token('tide-light', 'light');
+    for (const ground of ['surface', 'bg']) {
+      expect(contrast(tideLight, composite(token('tide', 'light'), token(ground, 'light'), 0.16)), `16% wash on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(tideLight, composite(token('tide', 'light'), token(ground, 'light'), 0.15)), `15% wash on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(token('bg', 'light'), tideLight), 'bg text on a tide-light fill').toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the amber star and topic marker still read as amber (hue between 35 and 50 degrees), not as brown ink', () => {
+    for (const name of ['star', 'topic-marker']) {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(token(name, 'light').slice(i, i + 2), 16));
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const hue = ((60 * (g - b)) / (max - min) + 360) % 360;
+      expect(hue, name).toBeGreaterThan(35);
+      expect(hue, name).toBeLessThan(50);
+    }
+  });
+});
+
+describe('the away cell\'s dim (light) never lowers its text under 4.5:1', () => {
+  it('is a custom property: dark 0.87 as before, light 1, because ink-3 on chip is 4.64:1 with no room to dim', () => {
+    expect(css).toMatch(/\.wf-hc-away\s*\{\s*opacity:\s*var\(--opacity-away\);\s*\}/);
+    expect(css).toMatch(/:root \{\n {2}color-scheme: dark;[^}]*--opacity-away: 0\.87;/);
+    const light = /:root\[data-theme="light"\] \{[^}]*--opacity-away:\s*([\d.]+);/.exec(css);
+    expect(Number(light[1])).toBe(1);
+    // and were it dimmed, the composite is what would be measured:
+    const dimmed = composite(token('ink-3', 'light'), token('chip', 'light'), 0.87);
+    expect(contrast(dimmed, token('chip', 'light'))).toBeLessThan(4.5);
   });
 });

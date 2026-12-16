@@ -35,8 +35,10 @@ describe('the light block is complete', () => {
   });
 
   it('is a single unlayered block after the theme blocks, and there is no prefers-color-scheme twin', () => {
-    expect(css.split(`${LIGHT_BLOCK_SELECTOR} {`)).toHaveLength(2);
-    expect(css.indexOf(`${LIGHT_BLOCK_SELECTOR} {`)).toBeGreaterThan(css.indexOf('@theme static {'));
+    // Whitespace-tolerant: a block written `:root[data-theme="light"]{` must not slip past the count.
+    const opener = new RegExp(`${LIGHT_BLOCK_SELECTOR.replace(/[[\]"]/g, '\\$&')}\\s*\\{`, 'g');
+    expect([...css.matchAll(opener)]).toHaveLength(1);
+    expect(css.search(opener)).toBeGreaterThan(css.indexOf('@theme static {'));
     expect(css).not.toMatch(/prefers-color-scheme/);
   });
 
@@ -46,7 +48,7 @@ describe('the light block is complete', () => {
   });
 
   it('carries the non-colour values per theme as custom properties: card shadow, basemap filters', () => {
-    expect(css).toMatch(/--shadow-card:\s*none;/);
+    expect(css).toMatch(/--shadow-card:\s*0 0 0 0 transparent;/);
     expect(lightBody).toMatch(/--shadow-card:\s*0 1px 2px[^;]*0 6px 18px/);
     expect(lightBody).toMatch(/--basemap-filter:\s*saturate\(\.4\);/);
     expect(lightBody).toMatch(/--basemap-ref-filter:/);
@@ -94,14 +96,19 @@ describe('the mark rim (a ramp mark stays findable)', () => {
 });
 
 describe('the night island', () => {
-  it('is one block whose selector list is exactly the two sanctioned scopes', () => {
+  it('is one block whose selector list is exactly the four sanctioned scopes (banner, aurora lane, map pane, selection ring)', () => {
     const opener = `${NIGHT_ISLAND_SELECTORS.join(',\n')} {`;
     expect(css.split(opener)).toHaveLength(2);
+    expect(NIGHT_ISLAND_SELECTORS).toHaveLength(4);
     expect(islandBody).not.toBeNull();
   });
 
   it('puts every light-overridden colour back at its dark value, byte for byte, and nothing else', () => {
-    expect([...ISLAND.keys()].sort()).toEqual([...LIGHT.keys()].sort());
+    // Every light-overridden token, plus every ALIAS: an alias resolves at :root, so inside the island it would stay light
+    // unless restated there (the banner's NLC text reads `--color-astro`, an alias).
+    const aliases = [...DARK.keys()].filter((name) => isAlias(DARK.get(name)));
+    expect(aliases.length).toBeGreaterThan(0);
+    expect([...ISLAND.keys()].sort()).toEqual([...new Set([...LIGHT.keys(), ...aliases])].sort());
     for (const [name, value] of ISLAND) expect(value, `--color-${name}`).toBe(DARK.get(name));
     expect(islandBody).toMatch(/color-scheme:\s*dark/);
     expect(islandBody).toMatch(/--basemap-filter:\s*saturate\(\.5\) sepia\(\.32\) brightness\(\.9\) contrast\(1\.08\)/);

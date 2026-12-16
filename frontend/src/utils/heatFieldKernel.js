@@ -298,7 +298,7 @@ function writeBloomCell(fc, k, s0, cov) {
  * soft-mask routes below {@link paint} so both draw the same two layers in the same order (the
  * bundle's `_blit` split, kept private: nothing outside {@link paint} needs it).
  *
- * <p>The bloom pass is additive (`globalCompositeOperation:'lighter'`) and drawn INSIDE the same
+ * <p>The bloom pass is additive (`globalCompositeOperation:'lighter'`; the light theme passes `opts.bloomComposite: 'multiply'`, a subtractive ink bloom) and drawn INSIDE the same
  * surface as the field it just drew, which is why it works where a blend against the basemap
  * tiles could not: the tile host's overlay canvas is a DOM sibling of the tile pane and is
  * cleared every frame, so a canvas-level blend against the tiles has nothing to composite
@@ -315,7 +315,7 @@ function blitField(ctx, f, opts) {
   ctx.globalAlpha = opts.opacity == null ? 0.92 : opts.opacity;
   ctx.drawImage(f.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
   if (f.bloom) {
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = opts.bloomComposite || 'lighter';
     ctx.filter = `blur(${(opts.blur || 3) * (opts.bloomBlur == null ? 2.4 : opts.bloomBlur) + f.unc * 3}px)`;
     ctx.drawImage(f.bloom, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
   }

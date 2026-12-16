@@ -10,14 +10,11 @@
          once the bundle runs, so a blocked script still ends right. Inline, not a file, so no request blocks render. -->
     <script id="theme-boot">
       (function () {
-        var theme = 'dark';
-        try {
-          var stored = window.localStorage.getItem('photocast.appearance');
-          if (stored === 'light'
-            || (stored !== 'dark' && window.matchMedia('(prefers-color-scheme: light)').matches)) theme = 'light';
-        } catch (e) {
-          theme = 'dark';
-        }
+        var stored = null;
+        var systemLight = false;
+        try { stored = window.localStorage.getItem('photocast.appearance'); } catch (e) { stored = null; }
+        try { systemLight = window.matchMedia('(prefers-color-scheme: light)').matches; } catch (e) { systemLight = false; }
+        var theme = stored === 'light' || (stored !== 'dark' && systemLight) ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', theme);
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', theme === 'light' ? '#F2F5F8' : '#0E141B');

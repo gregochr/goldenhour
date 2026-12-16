@@ -17,7 +17,7 @@ vi.mock('react-leaflet', () => ({
 }));
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
-import { LIGHT_SWATCH, LIGHT_VALUES, themeState } from './themeFakes.js';
+import { LIGHT_INK_BLOOM, LIGHT_SWATCH, LIGHT_VALUES, themeState } from './themeFakes.js';
 import { BANNER_PALETTE, paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { drawGeo, load } from '../utils/heatField.js';
@@ -211,6 +211,6 @@ describe('the canvas painters repaint on a theme change', () => {
     const opts = drawGeo.mock.calls.at(-1)[5];
     expect(opts.palette).toBe(paletteFor('light'));
     expect(opts.ramp).toBe(rampFor('light').rgb);
-    expect('bloom' in opts).toBe(false);
+    expect(opts).toMatchObject({ bloom: 1, bloomRGB: LIGHT_INK_BLOOM, bloomComposite: 'multiply', bloomA: 77 });
   });
 });

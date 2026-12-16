@@ -31,7 +31,6 @@ import { rampFor } from '../utils/scoreRamp.js';
 import { paletteFor } from '../utils/palette.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
-import { topicStyle } from '../utils/topicPalette.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
 import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
 import MapPhonePeek from './map/MapPhonePeek.jsx';
@@ -43,7 +42,7 @@ import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
 import {
-  BIG_SEAS_TYPE, fourDayGrid, mapScopeNames, topicAnnouncement, topicsOnRow,
+  BIG_SEAS_TYPE, fourDayGrid, mapScopeNames, topicAnnouncement, topicRingColourFor, topicsOnRow,
 } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { scopeRegions } from '../utils/planOrigin.js';
@@ -3768,11 +3767,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     tideLocked]);
   const activeTopicChip = topicChips.find((chip) => chip.type === selectedTopic) ?? null;
   // The ring paints on the map surface, so under a night island on a light page it takes the dark swatch, not the chip's.
-  const topicRingColour = mapSurfaceTheme === theme || !activeTopicChip
-    ? activeTopicChip?.colour
-    : (activeTopicChip.type === BIG_SEAS_TYPE
-      ? paletteFor(mapSurfaceTheme).topicBigSeas
-      : topicStyle(activeTopicChip.type, activeTopicChip.name, paletteFor(mapSurfaceTheme)).colour);
+  const topicRingColour = topicRingColourFor(activeTopicChip, mapSurfaceTheme, theme, paletteFor);
   // The four-day strip (M2): desktop and tablet; the phone shows the same grid in the peek sheet (M4). Built from the same index and
   // scope as the chips, never from `row.badges`; no rows means no strip.
   // The clock the Big seas test reads is the one `bigSeasFor` reads (`appNow()`), re-evaluated each minute

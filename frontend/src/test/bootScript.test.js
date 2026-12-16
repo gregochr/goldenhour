@@ -55,13 +55,22 @@ describe('index.html boot script', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 
-  it('falls back to dark when storage throws, or there is no matchMedia, and never throws', () => {
-    systemIs(true);
+  it.each([[true], [false]])('behaves as Follow system when storage throws (system light=%s), like the store, and never throws', (light) => {
+    systemIs(light);
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
     expect(boot).not.toThrow();
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    vi.restoreAllMocks();
+    expect(document.documentElement.dataset.theme).toBe(resolveTheme('system', light));
+  });
+
+  it('falls back to a stored choice, or dark, when there is no matchMedia, and never throws', () => {
     window.matchMedia = undefined;
+    expect(boot).not.toThrow();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    localStorage.setItem(APPEARANCE_KEY, 'light');
+    expect(boot).not.toThrow();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    window.matchMedia = vi.fn(() => { throw new Error('no media'); });
+    localStorage.setItem(APPEARANCE_KEY, 'dark');
     expect(boot).not.toThrow();
     expect(document.documentElement.dataset.theme).toBe('dark');
   });

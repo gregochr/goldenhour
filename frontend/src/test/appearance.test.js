@@ -159,3 +159,41 @@ describe('resolveTheme', () => {
     expect(resolveTheme(preference, systemLight)).toBe(expected);
   });
 });
+
+describe('the system setting is read fresh when the preference changes (F4b review B2)', () => {
+  it.each([
+    [false, true, 'light'],
+    [true, false, 'dark'],
+  ])('Dark or Light held while the system moves (light %s to %s), then Follow system resolves %s', (before, after, expected) => {
+    media = fakeMedia(before);
+    window.matchMedia = vi.fn(() => media);
+    setAppearance(before ? 'light' : 'dark');
+    // An explicit choice holds no media listener, so the store never hears this change:
+    expect(media.count()).toBe(0);
+    media.fire(after);
+    expect(getTheme()).toBe(before ? 'light' : 'dark');
+    setAppearance('system');
+    expect(getTheme()).toBe(expected);
+    expect(document.documentElement.dataset.theme).toBe(expected);
+    expect(media.count()).toBe(1);
+  });
+
+  it('a storage event from another tab back to Follow system reads the live system setting too', () => {
+    media = fakeMedia(false);
+    window.matchMedia = vi.fn(() => media);
+    localStorage.setItem(APPEARANCE_KEY, 'dark');
+    expect(getTheme()).toBe('dark');
+    media.fire(true);
+    localStorage.removeItem(APPEARANCE_KEY);
+    window.dispatchEvent(new StorageEvent('storage', { key: APPEARANCE_KEY }));
+    expect(getTheme()).toBe('light');
+  });
+
+  it('with storage denied the store behaves as Follow system, which the boot script matches', () => {
+    media = fakeMedia(true);
+    window.matchMedia = vi.fn(() => media);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    expect(getPreference()).toBe('system');
+    expect(getTheme()).toBe(resolveTheme('system', true));
+  });
+});

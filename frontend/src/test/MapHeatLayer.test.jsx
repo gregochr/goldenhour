@@ -57,7 +57,8 @@ vi.mock('../utils/landMask.js', () => ({
 
 import { paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
-import { LIGHT_VALUES, setFakeTheme } from './themeFakes.js';
+import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
+import { LIGHT_INK_BLOOM, LIGHT_VALUES, setFakeTheme } from './themeFakes.js';
 import MapHeatLayer, { coastAlphaAt, fadeAt, outlineWidthAt } from '../components/MapHeatLayer.jsx';
 
 /**
@@ -1502,8 +1503,8 @@ describe('MapHeatLayer — outside your sub-regions (sub-regions-plan S5a-1)', (
 
 /**
  * Fell F4a: the host reads `useTheme()`, so a theme flip repaints with the theme's palette and ramp: the coast and the
- * reach rings take the palette's strokes, the kernel gets the palette and the ramp's `rgb`, and a light theme (whose
- * palette carries no bloom, D6) asks for no ember bloom at all.
+ * reach rings take the palette's strokes, the kernel gets the palette and the ramp's `rgb`, and a light theme asks for
+ * its subtractive ink bloom (D6, revised).
  */
 describe('MapHeatLayer — it follows the theme (Fell F4a)', () => {
   const HOME = { lat: 54.9, lon: -1.4 };
@@ -1522,7 +1523,7 @@ describe('MapHeatLayer — it follows the theme (Fell F4a)', () => {
 
   afterEach(() => { act(() => { setFakeTheme('dark'); }); });
 
-  it('repaints with the light palette, ramp, coast and ring colours, and no bloom', async () => {
+  it('repaints with the light palette, ramp, coast, ring colours and ink bloom', async () => {
     currentMap = makeMap({ zoom: 9, panes: markerPanes() });
     currentMap.latLngToContainerPoint = ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 111.2 });
     radiusFor.mockImplementation((_map, metres) => metres / 100);
@@ -1543,9 +1544,37 @@ describe('MapHeatLayer — it follows the theme (Fell F4a)', () => {
     expect(lightOpts.palette).not.toBe(darkOpts.palette);
     expect(lightOpts.ramp).toBe(rampFor('light').rgb);
     expect(lightOpts.ramp).not.toBe(darkOpts.ramp);
-    expect('bloom' in lightOpts).toBe(false);
-    expect('bloomRGB' in lightOpts).toBe(false);
+    // A light page asks for the subtractive ink bloom, in the palette's colour, strength and composite.
+    expect(lightOpts).toMatchObject({
+      bloom: 1, bloomRGB: LIGHT_INK_BLOOM, bloomComposite: 'multiply', bloomA: 77, alpha: 201,
+    });
+    expect(lightOpts.opacity).toBeCloseTo(0.5 * fadeAt(9).heat, 6);
+    expect('bloomComposite' in darkOpts).toBe(false);
+    expect('alpha' in darkOpts).toBe(false);
     expect(strokes).toContain(LIGHT_VALUES.mapRingStroke);
     expect(strokes.some((c) => c.startsWith('rgba(9,8,7,'))).toBe(true);
+  });
+
+  it('paints with the DARK palette, ramp and ember under the night island, even on a light page', async () => {
+    currentMap = makeMap({ zoom: 9, panes: markerPanes() });
+    currentMap.latLngToContainerPoint = ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 111.2 });
+    radiusFor.mockImplementation((_map, metres) => metres / 100);
+    await act(async () => { setFakeTheme('light'); });
+    let result;
+    await act(async () => {
+      result = render(
+        <MapSurfaceThemeContext.Provider value="dark">
+          <MapHeatLayer points={POINTS} conf={1} homeCoords={HOME} rings />
+        </MapSurfaceThemeContext.Provider>,
+      );
+    });
+    const opts = drawTiles.mock.calls.at(-1)[4];
+    expect(opts.palette).toBe(paletteFor('dark'));
+    expect(opts.ramp).toBe(rampFor('dark').rgb);
+    expect(opts).toMatchObject({ bloom: 1, bloomRGB: paletteFor('dark').bloom });
+    expect('bloomComposite' in opts).toBe(false);
+    expect('alpha' in opts).toBe(false);
+    expect(strokes).toContain(paletteFor('dark').mapRingStroke);
+    result.unmount();
   });
 });

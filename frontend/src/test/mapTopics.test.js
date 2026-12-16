@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { BIG_SEAS_TYPE, barTarget, bigSeasPlaces, columnWord, currentColumnOf, labelTarget, mapScopeNames, placesFor, skyWideNotice, topicAnnouncement } from '../utils/mapTopics.js';
+import { paletteFor } from '../utils/palette.js';
+import { BIG_SEAS_TYPE, barTarget, topicRingColourFor, bigSeasPlaces, columnWord, currentColumnOf, labelTarget, mapScopeNames, placesFor, skyWideNotice, topicAnnouncement } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { spotsNamed } from '../utils/mapDoor.js';
 import { SATURDAY } from './bigSeasFixtures.js';
@@ -600,5 +601,22 @@ describe('the strip never selects a type the chips would clear', () => {
       const onColumn = grid.rows.filter((r) => r.on[col.index]).map((r) => r.type);
       expect(chips.map((c) => c.type), `column ${col.index}`).toEqual(expect.arrayContaining(onColumn));
     }
+  });
+});
+
+describe('topicRingColourFor (the rings paint on the map surface, which can be a night island)', () => {
+  const chip = { type: 'SPRING_TIDE', name: 'Spring tide', colour: 'CHIP' };
+  const seas = { type: BIG_SEAS_TYPE, name: 'Big seas', colour: 'CHIP' };
+
+  it('keeps the chip colour when the surface and the page agree, and has none without a chip', () => {
+    expect(topicRingColourFor(chip, 'light', 'light', paletteFor)).toBe('CHIP');
+    expect(topicRingColourFor(chip, 'dark', 'dark', paletteFor)).toBe('CHIP');
+    expect(topicRingColourFor(null, 'dark', 'light', paletteFor)).toBeUndefined();
+  });
+
+  it('takes the dark swatch under a night island on a light page', () => {
+    expect(topicRingColourFor(chip, 'dark', 'light', paletteFor)).toBe(paletteFor('dark').topicSwatch.SPRING_TIDE);
+    expect(topicRingColourFor(chip, 'dark', 'light', paletteFor)).not.toBe(paletteFor('light').topicSwatch.SPRING_TIDE);
+    expect(topicRingColourFor(seas, 'dark', 'light', paletteFor)).toBe(paletteFor('dark').topicBigSeas);
   });
 });

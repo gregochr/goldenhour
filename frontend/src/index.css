@@ -39,6 +39,13 @@
   --color-chip: #1F2A36;
   /* Ink: 16.4 / 14.6 / 12.9 on bg / surface / chip. `on` is a pressed segment's fill, `on-ink` its text. */
   --color-ink: #EDF2F7;
+  /* Faded ink used as TEXT: the dark values are the old color-mix(ink N%, transparent) composites, exactly. */
+  --color-ink-a30: rgba(237, 242, 247, 0.3);
+  --color-ink-a42: rgba(237, 242, 247, 0.42);
+  --color-ink-a52: rgba(237, 242, 247, 0.52);
+  --color-ink-a60: rgba(237, 242, 247, 0.6);
+  --color-ink-a62: rgba(237, 242, 247, 0.62);
+  --color-ink-a75: rgba(237, 242, 247, 0.75);
   --color-ink-2: #A9B6C5;
   /* 7.0 / 6.3 / 5.5: the quietest TEXT colour, so it clears 4.5:1 on all three surfaces. */
   --color-ink-3: #93A1B2;
@@ -396,8 +403,8 @@
    below (the aurora banner and the map's aurora window stay dark inside a light page) and nothing else
    (`controlsStandard.scan.js`, rule `light-block-content`, pins what each block may hold).
    Every colour token is written here, apart from the named invariants (`go`, `go-ink`, `shade`, and the aurora
-   plate and ramp stops, which are dark in both themes) and the aliases, which follow the token they name
-   (`lightTokens.test.js` reads both theme blocks and fails on a token that is none of the three). */
+   plate and ramp stops, which are dark in both themes) and the aliases, which follow the token they name at :root (and are restated in the night island, which a custom
+   property would not otherwise re-resolve; `lightTokens.test.js` reads both theme blocks and fails on a token that is none of the three). */
 
 :root[data-theme="light"] {
   color-scheme: light;
@@ -405,6 +412,12 @@
   --color-surface: #FFFFFF;
   --color-chip: #E5EAF0;
   --color-ink: #132030;
+  --color-ink-a30: #5A697B;
+  --color-ink-a42: #5A697B;
+  --color-ink-a52: #5A697B;
+  --color-ink-a60: #445366;
+  --color-ink-a62: #445366;
+  --color-ink-a75: #445366;
   --color-ink-2: #445366;
   --color-ink-3: #5A697B;
   --color-ink-4: #8896A8;
@@ -417,7 +430,7 @@
   --color-card-line: transparent;
   --color-yours: #7A4FB5;
   --color-tide: #0B6F93;
-  --color-tide-light: #2F7F9E;
+  --color-tide-light: #0A6584;
   --color-tide-pale: #0A5A78;
   --color-standdown-ink: #4E5A6E;
   --color-standdown-ink-2: #4A5C78;
@@ -476,7 +489,7 @@
   --color-sky-cloud: #7D848D;
   --color-sky-cloud-dark: #6C7A8C;
   --color-sky-rain: #5687B8;
-  --color-sky-snow: #6F8CA6;
+  --color-sky-snow: #5F7F9B;
   --color-sky-bolt: #9C8101;
   --color-sky-moon: #7B7399;
   --color-sky-track: rgba(90, 105, 123, 0.18);
@@ -489,7 +502,7 @@
   --color-topic-night-sky: #5B47B0;
   --color-topic-dust: #88621E;
   --color-topic-eclipse: #9A4553;
-  --color-topic-marker: #B07901;
+  --color-topic-marker: #8A5F00;
   --color-home: #3F6592;
   --color-badge-nlc: #5B4FA0;
   --color-badge-snow: #46687F;
@@ -514,7 +527,7 @@
   --color-aurora-bright: #00683F;
   --color-aurora-strong: #003410;
   --color-aurora-strong-bright: #003D17;
-  --color-star: #B07900;
+  --color-star: #8A5F00;
   --color-star-off: #6B7C90;
   --color-star-selected-bg: rgba(176, 121, 0, 0.14);
   --color-mark-rim: #5F7186;
@@ -523,6 +536,9 @@
   /* The aurora banner is a dark island on a light page: the shadow, not an edge, lifts it (aurora-light README, decision 1). */
   --shadow-banner: 0 2px 4px color-mix(in srgb, var(--color-shade) 10%, transparent), 0 10px 28px color-mix(in srgb, var(--color-shade) 20%, transparent);
   /* The live-alert breath in light: the drawn shadow, then a 4px ring in light `aurora` at 55%. */
+  --shadow-legend-aurora: 0 0 0 0 transparent;
+  /* The away cell's dim: text inside it is ink-3 on the chip at 4.64:1, which any opacity below 1 would break. */
+  --opacity-away: 1;
   --shadow-breath-rest: var(--shadow-banner);
   --shadow-breath-peak: var(--shadow-banner), 0 0 0 4px color-mix(in srgb, var(--color-aurora) 55%, transparent);
   --basemap-filter: saturate(.4);
@@ -536,12 +552,20 @@
    The toolbar, legend, panels, header and peek sheet are not inside either selector and stay in the page theme. The
    values are the dark block's own, byte for byte (`lightTokens.test.js` fails on drift); the selector list is pinned. */
 :root[data-theme="light"] :is(.wf-aurora-card, .wf-aurora-strip, .nlc-a, .wf-lane[data-topic="AURORA"]),
-:root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .leaflet-pane {
+:root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .leaflet-pane,
+:root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .wf-selmk,
+:root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .wf-selmk--panel {
   color-scheme: dark;
   --color-bg: #0E141B;
   --color-surface: #172029;
   --color-chip: #1F2A36;
   --color-ink: #EDF2F7;
+  --color-ink-a30: rgba(237, 242, 247, 0.3);
+  --color-ink-a42: rgba(237, 242, 247, 0.42);
+  --color-ink-a52: rgba(237, 242, 247, 0.52);
+  --color-ink-a60: rgba(237, 242, 247, 0.6);
+  --color-ink-a62: rgba(237, 242, 247, 0.62);
+  --color-ink-a75: rgba(237, 242, 247, 0.75);
   --color-ink-2: #A9B6C5;
   --color-ink-3: #93A1B2;
   --color-ink-4: #56657A;
@@ -655,9 +679,16 @@
   --color-star-off: #6B7C90;
   --color-star-selected-bg: rgba(229, 160, 13, 0.12);
   --color-mark-rim: #64768B;
-  --shadow-card: none;
+  --shadow-card: 0 0 0 0 transparent;
   --basemap-filter: saturate(.5) sepia(.32) brightness(.9) contrast(1.08);
   --basemap-ref-filter: saturate(.35) sepia(.3) brightness(1.02);
+  /* Aliases resolve at :root, so they are restated here to resolve against the dark tokens inside the island. */
+  --color-nudge: var(--color-ink-2);
+  --color-nudge-2: var(--color-ink);
+  --color-topic-coastal: var(--color-tide);
+  --color-topic-sun-moon: var(--color-sun);
+  --color-badge-tide: var(--color-tide);
+  --color-astro: var(--color-topic-night-sky);
 }
 
 /* ── Safe areas ──────────────────────────────────────────────────────────────────────────────────
@@ -736,8 +767,10 @@
 :root {
   color-scheme: dark;
   /* Per-theme non-colour values (a custom property, so no component rule needs a theme selector). */
-  --shadow-card: none;
+  --shadow-card: 0 0 0 0 transparent;
   --shadow-banner: none;
+  --shadow-legend-aurora: 0 0 10px color-mix(in srgb, var(--color-aurora-strong) 25%, transparent);
+  --opacity-away: 0.87;
   --basemap-filter: saturate(.5) sepia(.32) brightness(.9) contrast(1.08);
   --basemap-ref-filter: saturate(.35) sepia(.3) brightness(1.02);
 }
@@ -1037,14 +1070,14 @@
 .leaflet-container { font-family: var(--font-sans) !important; }
 .leaflet-control-attribution {
   background: color-mix(in srgb, var(--color-bg) 62%, transparent) !important;
-  color: color-mix(in srgb, var(--color-ink) 30%, transparent) !important;
+  color: var(--color-ink-a30) !important;
   font-size: 9px !important;
   padding: 1px 5px !important;
   border-radius: 4px 0 0 0;
 }
 
 .leaflet-control-attribution a {
-  color: color-mix(in srgb, var(--color-ink) 42%, transparent) !important;
+  color: var(--color-ink-a42) !important;
 }
 
 .leaflet-control-attribution a:hover {
@@ -2384,7 +2417,7 @@ div.wf-hc:where([data-control]):hover {
    here that may be dimmed below legibility; the chip is now a third. The mock has no away card;
    its `.ev.weak{opacity:.62}` is a different element. */
 .wf-hc-away {
-  opacity: 0.87;
+  opacity: var(--opacity-away);
 }
 /* The slim "Not forecast" card (days-ahead-lanes-plan.md §1.4), desktop / tablet only: it sits at the top of its
    cell and takes its own height instead of the rated cards'. It stays a column; its sun chip is hidden here (the
@@ -2656,7 +2689,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   position: absolute;
   font-size: var(--fs-kicker);
   font-weight: 600;
-  color: color-mix(in srgb, var(--color-ink) 62%, transparent);
+  color: var(--color-ink-a62);
   line-height: 1.2;
   white-space: nowrap;
   text-shadow: 0 1px 3px color-mix(in srgb, var(--color-halo) 95%, transparent), 0 0 8px color-mix(in srgb, var(--color-halo) 80%, transparent);
@@ -3254,10 +3287,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   animation: popup-refresh 300ms ease-out;
 }
 
-/* Native date inputs — make the calendar picker indicator visible on the dark theme
-   and let the whole field act as a calendar trigger (paired with showPicker on click). */
+/* Native date inputs — the calendar picker indicator takes its colour from `color-scheme` (light on dark, dark on light),
+   so there is no `filter` here; and let the whole field act as a calendar trigger (paired with showPicker on click). */
 .date-field::-webkit-calendar-picker-indicator {
-  filter: invert(0.7);
   cursor: pointer;
   opacity: 0.85;
 }
@@ -6140,7 +6172,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-win-panel-verdict {
   align-self: center;
   /* The base ink for an absent or unrecognised tier — see the AWAITING rule below for why. */
-  color: color-mix(in srgb, var(--color-ink) 52%, transparent);
+  color: var(--color-ink-a52);
   font-size: var(--fs-kicker);
   font-weight: 700;
   white-space: nowrap;
@@ -6157,11 +6189,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    sibling did not, and a review lens measured the gap when L6 mounted the chip a second time. It
    lives on the base block above; every `[data-tier]` rule out-specifies it (0,2,0 vs 0,1,0), so the
    four real tiers are unaffected wherever it sits. */
-.wf-win-panel-verdict[data-tier="AWAITING"] { color: color-mix(in srgb, var(--color-ink) 52%, transparent); }
+.wf-win-panel-verdict[data-tier="AWAITING"] { color: var(--color-ink-a52); }
 /* UNRATED ("Too few rated") — the same neutral, on its OWN selector rather than a shared list
    (unrated-verdict-plan.md U2): a verdict hue here would put "Worth it"'s green back on a window no
    rating has called. */
-.wf-win-panel-verdict[data-tier="UNRATED"] { color: color-mix(in srgb, var(--color-ink) 52%, transparent); }
+.wf-win-panel-verdict[data-tier="UNRATED"] { color: var(--color-ink-a52); }
 /* The drive-tier scope beside the header word (reach-scoped-card-plan R3): smaller and calmer than the word. */
 .wf-win-panel-verdict-scope {
   margin-left: 6px;
@@ -6239,14 +6271,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   /* ⚠️ An explicit literal, not `--color-ink-3` — §6 sets muted == secondary inside a
      panel, so reading the token made the no-answer marker the same ink as a real score. The same
      flattening `.wf-win-row-unscored` and `.wf-jump-unscored` each record and cure the same way. */
-  color: color-mix(in srgb, var(--color-ink) 52%, transparent);
+  color: var(--color-ink-a52);
 }
 .wf-win-panel-word[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
 .wf-win-panel-word[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-win-panel-word[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }
 /* UNRATED: the base's neutral, stated (unrated-verdict-plan.md U2) — a region row whose sample the
    gate withheld a verdict from takes no verdict hue, only the word and its mean. */
-.wf-win-panel-word[data-tier="UNRATED"] { color: color-mix(in srgb, var(--color-ink) 52%, transparent); }
+.wf-win-panel-word[data-tier="UNRATED"] { color: var(--color-ink-a52); }
 .wf-win-panel-best {
   grid-column: 3;
   grid-row: 1 / span 2;
@@ -6267,7 +6299,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex: none;
 }
 /* Its own literal, for the reason `.wf-win-panel-word`'s default records. */
-.wf-win-panel-unscored { color: color-mix(in srgb, var(--color-ink) 52%, transparent); }
+.wf-win-panel-unscored { color: var(--color-ink-a52); }
 .wf-win-panel-empty {
   margin: 0;
   padding: 12px;
@@ -6717,7 +6749,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    10.5px while reading a step quieter than the text around it. Recessiveness inside a panel is
    opt-in from a rule that names its own colour — which is exactly what the increment's §6 asks for
    and what this is. */
-.wf-win-row-unscored { color: color-mix(in srgb, var(--color-ink) 52%, transparent); }
+.wf-win-row-unscored { color: var(--color-ink-a52); }
 .wf-win-row-topics {
   font-size: var(--fs-meta);
   min-width: 14px;
@@ -6987,7 +7019,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    count is the design's star gold (`--color-star`). The 0.6 (not .52) keeps `Not rated` above 4.5:1 on
    the selected row's gold wash (`.wf-win-row.on`) as well as on the plate, while still a step quieter
    than the secondary ink of the time beside it. */
-.wf-win-notrated { color: color-mix(in srgb, var(--color-ink) 60%, transparent); font-weight: 400; }
+.wf-win-notrated { color: var(--color-ink-a60); font-weight: 400; }
 .wf-win-rated { color: var(--color-star); }
 /* The Load row: a two-line row whose chip slot holds `↑` in the tide teal on a 1px teal border (the
    prototype's `.wk.lo`), the title in teal and the sub-line in the quiet mono. It has no score or
@@ -7135,7 +7167,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   position: absolute;
   font-size: var(--fs-kicker);
   font-weight: 600;
-  color: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  color: var(--color-ink-a60);
   white-space: nowrap;
   text-shadow: 0 1px 3px color-mix(in srgb, var(--color-halo) 90%, transparent), 0 0 8px color-mix(in srgb, var(--color-halo) 80%, transparent);
 }
@@ -7248,7 +7280,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: var(--fs-kicker);
   font-weight: 500;
   letter-spacing: .04em;
-  color: color-mix(in srgb, var(--color-ink) 75%, transparent);
+  color: var(--color-ink-a75);
 }
 /* The tiny-frame clip must not take the warning lines, and the name takes the released width too: a name clipped to 90px
    ("YORKSHIRE DA...") above a wider warning line reads as a broken label. The labels never wrap (nowrap), so the width
@@ -8037,7 +8069,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    `AURORA_RAMP.gradientCss()`, exactly as the solar bar's is from `rampGradientCss()`; only the
    aurora glow lives here. */
 .wf-legend-ramp-aurora {
-  box-shadow: 0 0 10px color-mix(in srgb, var(--color-aurora-strong) 25%, transparent);
+  box-shadow: var(--shadow-legend-aurora);
 }
 .wf-legend-ramp-row {
   display: flex;
@@ -8364,7 +8396,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 999px;
 }
 /* Its own colour, for the reason `.wf-win-row-unscored` records. */
-.wf-jump-unscored { color: color-mix(in srgb, var(--color-ink) 52%, transparent); }
+.wf-jump-unscored { color: var(--color-ink-a52); }
 /* The row's second line when the menu is ordered best-first (glance-to-map-plan.md G1): the served verdict word and
    the drilldown's "k of m at 4★+", one line across the whole row. Wraps rather than clips at 390px. */
 .wf-jump-sub {
@@ -9444,7 +9476,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 999px;
 }
 /* Its own colour, for the reason `.wf-win-row-unscored` records. */
-.wf-callout-strip-score.unscored { color: color-mix(in srgb, var(--color-ink) 52%, transparent); }
+.wf-callout-strip-score.unscored { color: var(--color-ink-a52); }
 
 .wf-callout-actions {
   display: flex;
@@ -10562,7 +10594,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-ent-fc { border-left-style: dashed; }
 /* An arrived-since-last-view entry: clears together with the badge and the NEW flag, all keyed off `entry.isNew`. */
 .wf-cu-ent-fresh {
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-rare) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-rare) 24%, transparent), var(--shadow-card);
 }
 /* A watched entry: its border takes the "yours" tint (the bookmark mark beside its name says it in words). */
 .wf-cu-ent-watched {

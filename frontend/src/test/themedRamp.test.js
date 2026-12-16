@@ -159,9 +159,11 @@ describe('paletteFor', () => {
     expect(dark.topicFallback).toBe('#9CA3AF');
   });
 
-  it('keeps the bloom a dark-only thing: the light set carries none (D6)', () => {
+  it('blooms in both themes (D6 revised): an additive ember in dark, a subtractive ink bloom in light', () => {
     expect(PALETTE.dark.bloom).toEqual([255, 138, 66]);
-    expect(PALETTE.light.bloom).toBeNull();
+    expect(PALETTE.dark.bloomComposite).toBe('lighter');
+    expect(PALETTE.light.bloom).toEqual([163, 58, 23]);
+    expect(PALETTE.light.bloomComposite).toBe('multiply');
   });
 
   it('keeps the aurora banner theme-invariant: its own group, and a dark-island palette in both themes', () => {
