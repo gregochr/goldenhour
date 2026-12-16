@@ -24,12 +24,20 @@ import { ukDateStr } from '../utils/mapDates.js';
  *
  * <p>A failure resolving to `undefined` rather than `null` is deliberate: see the catch below.
  *
+ * <p><b>Away.</b> `originRegionId` (default none, which is home) asks for that region base's light.
+ * A change of origin refetches, and the answer is keyed on the origin it was fetched for: an answer
+ * for a previous origin is never returned for the current one, so a slow reply for the old origin
+ * cannot paint under the new one's name. Nothing passes an origin yet (Fell F5c wires the shell).
+ *
  * @param {number} [settingsVersion] bumped when the caller's home settings may have changed
+ * @param {number|null} [originRegionId] the away origin's region id, or null for home
  * @returns {object|null|undefined} the day's light, null when no home is saved, undefined while
  *   the answer is outstanding
  */
-export default function useTodaysLight(settingsVersion = 0) {
-  const [light, setLight] = useState(undefined);
+export default function useTodaysLight(settingsVersion = 0, originRegionId = null) {
+  const origin = originRegionId ?? null;
+  // The answer travels with the origin it was fetched for; see the away note above.
+  const [answer, setAnswer] = useState({ origin: null, light: undefined });
   // Bumped when the tab returns on a later UK day; drives the refetch through the same effect.
   const [dayTick, setDayTick] = useState(0);
   // The UK civil date the current answer describes. A ref, not state: it is read inside an event
@@ -39,9 +47,9 @@ export default function useTodaysLight(settingsVersion = 0) {
   useEffect(() => {
     let live = true;
     answeredFor.current = ukDateStr();
-    getTodaysLight()
+    getTodaysLight(origin ?? undefined)
       .then((result) => {
-        if (live) setLight(result ?? null);
+        if (live) setAnswer({ origin, light: result ?? null });
       })
       // ⚠️ `undefined`, NOT `null`. A failed request and a 204 are different facts and the masthead
       // says different things about them: `null` renders "Set your home postcode…", which is a
@@ -50,10 +58,10 @@ export default function useTodaysLight(settingsVersion = 0) {
       // honest picture and needs no fourth state. This was `null` and an adversarial review caught
       // that it contradicted the principle stated two lines up in MastheadLight's own docs.
       .catch(() => {
-        if (live) setLight(undefined);
+        if (live) setAnswer({ origin, light: undefined });
       });
     return () => { live = false; };
-  }, [settingsVersion, dayTick]);
+  }, [settingsVersion, dayTick, origin]);
 
   useEffect(() => {
     const refetchIfTheDayTurned = () => {
@@ -73,5 +81,5 @@ export default function useTodaysLight(settingsVersion = 0) {
     };
   }, []);
 
-  return light;
+  return answer.origin === origin ? answer.light : undefined;
 }

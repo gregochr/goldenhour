@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gregochr.goldenhour.entity.RegionEntity;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
@@ -12,13 +13,16 @@ import org.springframework.security.core.Authentication;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.NoSuchElementException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -51,11 +55,14 @@ class TodaysLightServiceTest {
     private UserSettingsService settingsService;
 
     @Mock
+    private RegionService regionService;
+
+    @Mock
     private Authentication auth;
 
     /** A service whose "now" is fixed, so no test's expectations depend on the day it runs. */
     private TodaysLightService serviceAt(String instant) {
-        return new TodaysLightService(solarService, settingsService,
+        return new TodaysLightService(solarService, settingsService, regionService,
                 Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
     }
 
@@ -351,9 +358,59 @@ class TodaysLightServiceTest {
         SolarService polar = mock(SolarService.class);
         when(polar.sunriseUtc(eq(LAT), eq(LON), eq(MIDSUMMER))).thenReturn(null);
 
-        TodaysLightService service = new TodaysLightService(polar, settingsService,
+        TodaysLightService service = new TodaysLightService(polar, settingsService, mock(RegionService.class),
                 Clock.fixed(Instant.parse("2026-06-21T09:00:00Z"), ZoneOffset.UTC));
 
         assertThat(service.buildFor(LAT, LON, POSTCODE, MIDSUMMER)).isNull();
+    }
+
+    private static RegionEntity region(boolean enabled, String baseName, Double lat, Double lon) {
+        RegionEntity r = new RegionEntity();
+        r.setName("Lake District");
+        r.setEnabled(enabled);
+        r.setBaseName(baseName);
+        r.setBaseLat(lat);
+        r.setBaseLon(lon);
+        return r;
+    }
+
+    @Test
+    @DisplayName("An away origin builds the base's times, labelled with the base, never consulting home")
+    void awayOrigin_usesTheBaseAndItsName() {
+        when(regionService.findById(3L)).thenReturn(region(true, "Keswick", 54.6013, -3.1347));
+
+        TodaysLightResponse light = serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 3L);
+
+        assertThat(light.label()).isEqualTo("Keswick");
+        assertThat(light.shortLabel()).isEqualTo("Keswick");
+        assertThat(light.sunrise()).isEqualTo(clockAt(solarService.sunriseUtc(54.6013, -3.1347, MIDSUMMER)));
+        verifyNoInteractions(settingsService);
+    }
+
+    @Test
+    @DisplayName("A disabled region is a 404, not home's times under another name")
+    void disabledOrigin_isNotFound() {
+        when(regionService.findById(3L)).thenReturn(region(false, "Keswick", 54.6, -3.1));
+
+        assertThatThrownBy(() -> serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 3L))
+                .isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    @DisplayName("A region with no base cannot be an origin")
+    void originWithoutBase_isRejected() {
+        when(regionService.findById(3L)).thenReturn(region(true, null, null, null));
+
+        assertThatThrownBy(() -> serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 3L))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("An unknown region propagates the 404 from the region service")
+    void unknownOrigin_isNotFound() {
+        when(regionService.findById(9L)).thenThrow(new NoSuchElementException("No region with id 9"));
+
+        assertThatThrownBy(() -> serviceAt("2026-06-21T09:00:00Z").getTodaysLight(auth, 9L))
+                .isInstanceOf(NoSuchElementException.class);
     }
 }

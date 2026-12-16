@@ -25,6 +25,9 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -312,7 +315,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     @WithMockUser
     @DisplayName("GET /api/user/settings/light returns the labelled row and the gradient stops")
     void getTodaysLight_returnsTheDaysLight() throws Exception {
-        when(todaysLightService.getTodaysLight(any())).thenReturn(new TodaysLightResponse(
+        when(todaysLightService.getTodaysLight(any(), isNull())).thenReturn(new TodaysLightResponse(
                 "Home · NE66 1NG", "NE66 1NG", "05:32", "06:04", "19:58", "20:31",
                 List.of(new TodaysLightResponse.Stop("NIGHT_START", 0),
                         new TodaysLightResponse.Stop("SUNRISE", 25.28),
@@ -326,6 +329,37 @@ class UserSettingsControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.stops.length()").value(3))
                 .andExpect(jsonPath("$.stops[1].key").value("SUNRISE"))
                 .andExpect(jsonPath("$.stops[1].position").value(25.28));
+
+        verify(todaysLightService).getTodaysLight(any(), isNull());
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("GET /api/user/settings/light?origin= serves the region's light, and is 200 with no postcode")
+    void getTodaysLight_away_returns200() throws Exception {
+        when(todaysLightService.getTodaysLight(any(), eq(3L))).thenReturn(new TodaysLightResponse(
+                "Keswick", "Keswick", "04:10", "05:12", "21:30", "22:31",
+                List.of(new TodaysLightResponse.Stop("NIGHT_START", 0),
+                        new TodaysLightResponse.Stop("NIGHT_END", 100))));
+
+        mockMvc.perform(get("/api/user/settings/light").param("origin", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value("Keswick"));
+
+        verify(todaysLightService).getTodaysLight(any(), eq(3L));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("GET /api/user/settings/light?origin= is 404 for an unknown or disabled region")
+    void getTodaysLight_unknownOrDisabledRegion_returns404() throws Exception {
+        when(todaysLightService.getTodaysLight(any(), eq(9L)))
+                .thenThrow(new java.util.NoSuchElementException("No region with id 9"));
+
+        mockMvc.perform(get("/api/user/settings/light").param("origin", "9"))
+                .andExpect(status().isNotFound());
+
+        verify(todaysLightService).getTodaysLight(any(), eq(9L));
     }
 
     @Test
@@ -334,10 +368,12 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     void getTodaysLight_noHome_returns204() throws Exception {
         // The masthead's empty state — a dim rule and a nudge. A 4xx here would make the first-run
         // state read as a fault in the console of every new user.
-        when(todaysLightService.getTodaysLight(any())).thenReturn(null);
+        when(todaysLightService.getTodaysLight(any(), isNull())).thenReturn(null);
 
         mockMvc.perform(get("/api/user/settings/light"))
                 .andExpect(status().isNoContent());
+
+        verify(todaysLightService).getTodaysLight(any(), isNull());
     }
 
     @Test

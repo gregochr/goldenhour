@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.model.TodaysLightResponse;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.security.core.Authentication;
@@ -14,6 +15,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.function.Predicate;
 
 /**
@@ -66,6 +68,7 @@ public class TodaysLightService {
 
     private final SolarService solarService;
     private final UserSettingsService settingsService;
+    private final RegionService regionService;
     private final Clock clock;
 
     /**
@@ -73,11 +76,14 @@ public class TodaysLightService {
      *
      * @param solarService    the solar time calculator
      * @param settingsService resolves the caller's saved home
+     * @param regionService   resolves an away origin region
      * @param clock           supplies "today" on the UK civil calendar
      */
-    public TodaysLightService(SolarService solarService, UserSettingsService settingsService, Clock clock) {
+    public TodaysLightService(SolarService solarService, UserSettingsService settingsService,
+            RegionService regionService, Clock clock) {
         this.solarService = solarService;
         this.settingsService = settingsService;
+        this.regionService = regionService;
         this.clock = clock;
     }
 
@@ -89,6 +95,34 @@ public class TodaysLightService {
      *         (or the day has no sunrise or sunset to draw)
      */
     public TodaysLightResponse getTodaysLight(Authentication auth) {
+        return getTodaysLight(auth, null);
+    }
+
+    /**
+     * Today's light at home, or at an away origin region's base.
+     *
+     * <p>With an origin the times are for the region base's coordinates and the labels name the base
+     * (for example "Keswick"); the caller's home is not consulted, so a reader with no postcode still
+     * gets the region's light. An origin never falls back to home's times under another name.
+     *
+     * @param auth           the current authentication context
+     * @param originRegionId the away origin's region id, or null for home
+     * @return the day's light, or null when home is wanted and no postcode is saved
+     * @throws java.util.NoSuchElementException if the region does not exist or is disabled (a 404)
+     * @throws IllegalArgumentException         if the region has no base to plan from (a 400)
+     */
+    public TodaysLightResponse getTodaysLight(Authentication auth, Long originRegionId) {
+        if (originRegionId != null) {
+            RegionEntity origin = regionService.findById(originRegionId);
+            if (!origin.isEnabled()) {
+                throw new NoSuchElementException("No region with id " + originRegionId);
+            }
+            if (!RegionDriveDurationService.hasBase(origin)) {
+                throw new IllegalArgumentException("Region " + origin.getName() + " has no base to plan from");
+            }
+            return buildFor(origin.getBaseLat(), origin.getBaseLon(), origin.getBaseName(), origin.getBaseName(),
+                    ForecastHorizon.today(clock));
+        }
         UserSettingsService.HomeLocation home = settingsService.getHomeLocation(auth);
         if (home.latitude() == null || home.longitude() == null || home.postcode() == null) {
             return null;
@@ -108,6 +142,21 @@ public class TodaysLightService {
      * @return the day's light, or null when it has no sunrise or sunset
      */
     TodaysLightResponse buildFor(double lat, double lon, String postcode, LocalDate date) {
+        return buildFor(lat, lon, "Home · " + postcode, postcode, date);
+    }
+
+    /**
+     * Builds the response for one point and date under explicit labels.
+     *
+     * @param lat        latitude in decimal degrees
+     * @param lon        longitude in decimal degrees
+     * @param label      the row's full label
+     * @param shortLabel the row's short label
+     * @param date       the UK civil date to draw
+     * @return the day's light, or null when it has no sunrise or sunset
+     */
+    private TodaysLightResponse buildFor(double lat, double lon, String label, String shortLabel,
+            LocalDate date) {
         LocalDateTime sunrise = solarService.sunriseUtc(lat, lon, date);
         LocalDateTime sunset = solarService.sunsetUtc(lat, lon, date);
         // A day with no sunrise or no sunset has no rule to draw. Impossible in the UK, and the
@@ -147,8 +196,8 @@ public class TodaysLightService {
                 new TodaysLightResponse.Stop("NIGHT_END", 100)));
 
         return new TodaysLightResponse(
-                "Home · " + postcode,
-                postcode,
+                label,
+                shortLabel,
                 clockOf(civilDawn),
                 clockOf(sunrise),
                 clockOf(sunset),

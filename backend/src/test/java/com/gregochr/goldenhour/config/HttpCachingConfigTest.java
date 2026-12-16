@@ -151,6 +151,15 @@ class HttpCachingConfigTest {
     }
 
     @Test
+    @DisplayName("Today's light at an away origin (query form) is never ETag-filtered")
+    void awayLightQueryFormIsNeverFiltered() {
+        MockHttpServletRequest request = get("/api/user/settings/light");
+        request.setQueryString("origin=3");
+        request.setParameter("origin", "3");
+        assertThat(filter.shouldNotFilter(request)).isTrue();
+    }
+
+    @Test
     @DisplayName("The admin unroutable-places read is never ETag-filtered (admin data stays no-store)")
     void adminUnroutableDriveTimesAreNeverFiltered() {
         assertThat(filter.shouldNotFilter(get("/api/admin/drive-times/unroutable"))).isTrue();
