@@ -7,6 +7,7 @@
 // opens, which spot set it narrows to, what it is called) lives here as `resolveDoor`.
 import { DARK_SKY_THRESHOLD } from './darkSky.js';
 import { NEIGHBOUR_NAMED_FLOOR } from './windowFirstCards.js';
+import { dayName } from './dayNames.js';
 
 /** Formats an ISO datetime's clock time as "HH:MM" (local London), or '' when absent. */
 function formatClock(iso) {
@@ -16,13 +17,6 @@ function formatClock(iso) {
   return d.toLocaleTimeString('en-GB', {
     hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/London',
   });
-}
-
-/** "Today" / "Tomorrow" / "Sat" for a card lead. */
-function dayLabel(dateStr, todayStr, tomorrowStr) {
-  if (dateStr === todayStr) return 'Today';
-  if (dateStr === tomorrowStr) return 'Tomorrow';
-  return new Date(`${dateStr}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /** The lower-case event word for a headline ("sunrise", "sunset"). */
@@ -543,7 +537,7 @@ export function resolveRegionOrEventDoor(trigger, enabled, slot, dl) {
  * @param {Object} trigger  normalised trigger ({@link normalizeMapTrigger}):
  *   { kind: 'region'|'event'|'location'|'further-ahead'|'aurora', region?, locationName?, filterAction?,
  *     darkSky?, label?, date, eventType }
- * @param {Object} ctx  { locations, briefingScores, todayStr, tomorrowStr, outlierKeys? } -
+ * @param {Object} ctx  { locations, briefingScores, todayStr, outlierKeys? } -
  *   `outlierKeys` ({@link outlierKeysOf}) is absent on a caller with no briefing, which reads as
  *   none marked.
  *
@@ -558,11 +552,11 @@ export function resolveRegionOrEventDoor(trigger, enabled, slot, dl) {
  */
 export function resolveDoor(trigger, ctx) {
   const {
-    locations = [], briefingScores = new Map(), todayStr, tomorrowStr, outlierKeys = null,
+    locations = [], briefingScores = new Map(), todayStr, outlierKeys = null,
   } = ctx;
   const { date, eventType } = trigger;
   const enabled = locations.filter((l) => l.enabled !== false && l.lat != null && l.lon != null);
-  const dl = date ? dayLabel(date, todayStr, tomorrowStr) : '';
+  const dl = date ? dayName(date, todayStr).label : '';
   const slot = { date, eventType, briefingScores, outlierKeys };
 
   const fixed = resolveFixedKindDoor(trigger, date, eventType);

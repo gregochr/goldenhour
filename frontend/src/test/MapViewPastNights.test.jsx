@@ -370,7 +370,7 @@ describe('MapView — D-14: the window list offers no night that is over', () =>
 describe('MapView — D-14: how a night ends while the reader is on it', () => {
   it.each([
     ['at 23:30 on Thursday, as "Tonight"', THURSDAY_LATE, /Tonight/],
-    ['at 02:00 on Friday, as "Thursday night"', FRIDAY_SMALL_HOURS, /Thursday night/],
+    ['at 02:00 on Friday, as "Thu 13 night"', FRIDAY_SMALL_HOURS, /Thu 13 night/],
   ])('a night picked %s is handed to App, and App moves the map on at dawn', async (_, pickedAt, pillBefore) => {
     // One ending, whichever side of midnight the night was picked. Until D-14's forwarding change
     // the 02:00 pick was kept local and stayed on screen, ended, while the 23:30 pick moved on.
@@ -408,7 +408,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
     await pick(await openWindowList(), `aur:${THURSDAY}:AURORA`);
 
     expect(onSelectDate).toHaveBeenCalledWith(THURSDAY, { isNight: true });
-    expectPillNaming(/Thursday night/);
+    expectPillNaming(/Thu 13 night/);
 
     vi.setSystemTime(new Date(FRIDAY_AFTER_DAWN));
     await rerenderMap(result, props, 1, MapUnderAppClamp);
@@ -465,7 +465,7 @@ describe('MapView — D-14: how a night ends while the reader is on it', () => {
 
     // Not "No forecast": the pill still names the night the map is painting, now by its weekday.
     expect(screen.queryByTestId('wf-win-no-match')).toBeNull();
-    expectPillNaming(/Thursday night/);
+    expectPillNaming(/Thu 13 night/);
   });
 
   it('keeps that ended night in the preview, so its row keeps its best', async () => {

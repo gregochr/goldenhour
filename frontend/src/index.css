@@ -1952,6 +1952,11 @@
   color: var(--color-ink-2);
   font-variant-numeric: tabular-nums;
 }
+/* A day's name (`shared/DayName`, screen-spec.md section 3 "Day names"): the word, then the date a step quieter. */
+.wf-dn-date {
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
 .wf-hday-rule {
   flex: 1;
   min-width: 10px;

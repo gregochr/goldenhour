@@ -2053,8 +2053,8 @@ export default function WindowFirstShell({
    * for a Lite reader or an origin that has scoped the pick away. Never ranked here (`utils/weekBest.js`).
    */
   const weekBest = useMemo(
-    () => (showOnMap ? weekBestOf(heatStripCards, forecastDates) : null),
-    [showOnMap, heatStripCards, forecastDates],
+    () => (showOnMap ? weekBestOf(heatStripCards, forecastDates, todayStr) : null),
+    [showOnMap, heatStripCards, forecastDates, todayStr],
   );
   /** The bar's best button: the map view on that window, framing home and the pick's place, focus returning to it. */
   const openWeekBest = (event) => {
@@ -2540,7 +2540,7 @@ export default function WindowFirstShell({
               {/* No aria-label: the accessible name STARTS with the visible words (WCAG 2.5.3), the stars spoken as
                   words by StarFigure, then a screen-reader-only tail naming what the button is and does. */}
               <span className="wf-sec-best-t">
-                {`Best ${weekBest.dow} ${weekBest.event}, ${weekBest.place}`}
+                {`Best ${weekBest.name}, ${weekBest.place}`}
                 {weekBest.rating != null && (
                   <>
                     {' '}

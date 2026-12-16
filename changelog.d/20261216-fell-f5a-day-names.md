@@ -1,0 +1,5 @@
+### Changed — one day-name formatter: "Tomorrow sunrise", "Thu 17 sunset"
+
+- Every day name on the screen now comes from one formatter, `utils/dayNames.js`. `Yesterday` (past windows only), `Today` and `Tomorrow` are followed by the date in a quieter weight ("Tomorrow  Wed 16"); any other day is the short weekday and date ("Thu 17"); events read "Tomorrow sunrise" and "Thu 17 sunset"; a screen reader hears "Tomorrow, Wed 16". The full weekday ("Wednesday") is gone from display text.
+- It applies to the This week day headers and quiet folds, the best line, the Your places chips, the map title (the date follows the title in the quieter weight) and stepper, the window menu's day headings and Find's result captions. Find still matches "wednesday" as a search word. Further ahead, Ask, the outcome-rating copy and Operations are unchanged.
+- The old helpers (`dayLabelFor`, `pastDayLabel`, `dowDayLabel`, the window menu's `dayHeading` and the map door's own `dayLabel`) are deleted. The window menu's "· today" tail goes too: its heading now says "Today" itself.

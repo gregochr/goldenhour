@@ -1,6 +1,6 @@
 /**
- * The week's best, as the This week bar names it (docs/engineering/screen-spec.md D3): `best Fri sunrise, Crimdon Beach
- * 4★ →`, from the served Best bet and nothing else.
+ * The week's best, as the This week bar names it (docs/engineering/screen-spec.md D3): `Best Tomorrow sunrise, Crimdon Beach
+ * 4★ →` (the day named by `dayNames.js`), from the served Best bet and nothing else.
  *
  * <p>Nothing here ranks. The window is the card whose served {@code pick.kind} is {@code best} (the server serves
  * exactly one, and withholds it from a Lite reader and from an origin that has scoped its region away), found by that
@@ -8,6 +8,8 @@
  * ({@code pickRating}, read in {@code windowFirstCards}), which can sit below the card's best because the pick is the
  * best place of the top-ranked region, not of the week. No slot rating means no stars, never a guess from the card.
  */
+
+import { eventName } from './dayNames.js';
 
 /** A target type's word in the line. */
 const EVENT_WORD = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
@@ -17,11 +19,12 @@ const EVENT_WORD = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
  *
  * @param {Array<object>} cards the strip's descriptors (`buildHeatStripCards`)
  * @param {?Array<string>} forecastDates the days the screen shows; null leaves every card eligible
+ * @param {?string} todayStr the UK civil today, for the day name
  * @returns {?{date: string, eventType: string, locationId: ?number, place: string, rating: ?number,
- *   dow: string, event: string}} what the bar draws, or null when no served Best
+ *   name: string}} what the bar draws, or null when no served Best
  *   pick sits in the four days (Lite, scoped away, none served)
  */
-export function weekBestOf(cards, forecastDates) {
+export function weekBestOf(cards, forecastDates, todayStr = null) {
   const pool = Array.isArray(forecastDates)
     ? (cards || []).filter((card) => forecastDates.includes(card.date))
     : (cards || []);
@@ -39,7 +42,6 @@ export function weekBestOf(cards, forecastDates) {
     locationId: card.pickLocationId ?? null,
     place,
     rating,
-    dow: card.dow,
-    event: eventWord,
+    name: eventName(card.date, eventWord, todayStr),
   };
 }

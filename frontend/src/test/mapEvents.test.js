@@ -875,9 +875,9 @@ describe('buildMapEvents — night labels', () => {
     expect(nightLabel(TOMORROW, TODAY, TOMORROW)).toBe('Tomorrow night');
   });
 
-  it('names a further day "<Weekday> night"', () => {
+  it('names a further day "<Day> night" (Sat 5 night)', () => {
     // 2026-09-05 is a Saturday.
-    expect(nightLabel('2026-09-05', TODAY, TOMORROW)).toBe('Saturday night');
+    expect(nightLabel('2026-09-05', TODAY, TOMORROW)).toBe('Sat 5 night');
   });
 });
 
@@ -910,15 +910,15 @@ describe('buildMapEvents — dayLabel strips the trailing kind word (kind-chip d
     expect(sunrise.dayLabel).toBe('Today');
   });
 
-  it('strips a D-13 filler row\'s own label the same way: "Thursday sunset" -> "Thursday"', () => {
+  it('strips a D-13 filler row\'s own label the same way: "Thu 10 sunset" -> "Thu 10"', () => {
     const FAR = '2026-09-10'; // a Thursday
     const events = buildMapEvents({
       ...baseArgs(),
       forecastDates: [TODAY, FAR],
     });
     const far = events.find((e) => e.date === FAR && e.eventType === 'SUNSET');
-    expect(far.label).toBe('Thursday sunset');
-    expect(far.dayLabel).toBe('Thursday');
+    expect(far.label).toBe('Thu 10 sunset');
+    expect(far.dayLabel).toBe('Thu 10');
   });
 
   it('a night row\'s dayLabel is identical to its label — no event word to strip', () => {

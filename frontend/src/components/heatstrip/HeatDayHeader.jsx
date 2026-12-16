@@ -14,6 +14,7 @@ import { MATRIX_ROW } from '../../utils/windowFirstMatrix.js';
  * @param {number} props.column the grid column, 1-based
  */
 export default function HeatDayHeader({ day, column }) {
+  const { name } = day;
   return (
     <div
       data-testid="wf-heat-day"
@@ -33,9 +34,11 @@ export default function HeatDayHeader({ day, column }) {
             still below the matrix rescue it this phase; M2 deletes them, so restoring the
             word now is cheaper than restoring it as an M2 blocker. Same slot, same size,
             no second row — only the tile is a few pixels wider, which shortens its own
-            rule and nothing else. */}
-        <span className="wf-hday-dow">{day.today ? 'Today' : day.dow}</span>
-        <span className="wf-hday-dn">{day.dn}</span>
+            rule and nothing else. Since Fell F5a the slots hold the one day-name formatter's parts (the word and
+            the date after it, else the weekday over the day number) and a screen reader gets its `spoken` form. */}
+        <span className="wf-hday-dow" aria-hidden="true">{name.word ?? name.weekday}</span>
+        <span className="wf-hday-dn" aria-hidden="true">{name.word ? name.date : name.dayOfMonth}</span>
+        <span className="sr-only">{name.spoken}</span>
       </span>
       <span className="wf-hday-rule" aria-hidden="true" />
     </div>
@@ -45,8 +48,13 @@ export default function HeatDayHeader({ day, column }) {
 HeatDayHeader.propTypes = {
   day: PropTypes.shape({
     date: PropTypes.string.isRequired,
-    dow: PropTypes.string,
-    dn: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    name: PropTypes.shape({
+      word: PropTypes.string,
+      date: PropTypes.string.isRequired,
+      weekday: PropTypes.string.isRequired,
+      dayOfMonth: PropTypes.string.isRequired,
+      spoken: PropTypes.string.isRequired,
+    }).isRequired,
     today: PropTypes.bool,
   }).isRequired,
   column: PropTypes.number.isRequired,

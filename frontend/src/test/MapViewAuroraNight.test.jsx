@@ -534,7 +534,7 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
     // night in progress on purpose (its row must carry a best), so that fetch proves nothing now.
     // KEPT_LOCAL_NIGHT, 2026-08-17, is a Monday.
     await waitFor(() => expect(getAuroraForecastResults).toHaveBeenCalledWith(KEPT_LOCAL_NIGHT));
-    expect(screen.getByRole('button', { name: /Monday night/ })).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(screen.getByRole('button', { name: /Mon 17 night/ })).toHaveAttribute('aria-haspopup', 'listbox');
   });
 });
 
@@ -645,7 +645,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     // So the pick is never handed over — asking is what stranded it on #803 — and the map stays on
     // the night: the pill still names it.
     expect(onSelectDate).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Thursday night/ })).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(screen.getByRole('button', { name: /Thu 13 night/ })).toHaveAttribute('aria-haspopup', 'listbox');
   });
 
   it('reports night provenance even when the date is UNCHANGED (Codex, #803)', async () => {

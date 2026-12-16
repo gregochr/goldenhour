@@ -69,7 +69,7 @@ import {
   solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel,
   EVENT_KIND, HIGH_WATER, nextClockBoundary,
 } from '../utils/mapEvents.js';
-import { dowDayLabel, pastDayLabel } from '../utils/windowFirstCards.js';
+import { dayName } from '../utils/dayNames.js';
 import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
 import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
@@ -2817,6 +2817,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
     : null;
   const headerTitle = activeMapEvent?.label ?? null;
+  // The date a day WORD ("Tomorrow sunrise") leaves unsaid, drawn after the title in the quieter weight; null for a
+  // title that already carries it ("Thu 17 sunset"), and for no window.
+  const headerTitleDate = activeMapEvent?.date && dayName(activeMapEvent.date, mapTodayStr).word
+    ? dayName(activeMapEvent.date, mapTodayStr).date
+    : null;
   const headerVerdict = headerCard?.verdictLabel ?? null;
   const headerConfidence = headerCard?.confidence ?? null;
   /**
@@ -2884,9 +2889,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const publishHeader = mapScreen?.publishHeader;
   useEffect(() => {
     publishHeader?.({
-      title: headerTitle, verdictLabel: headerVerdict, best: headerBest, confidence: headerConfidence, light: headerLight,
+      title: headerTitle, titleDate: headerTitleDate, verdictLabel: headerVerdict, best: headerBest,
+      confidence: headerConfidence, light: headerLight,
     });
-  }, [publishHeader, headerTitle, headerVerdict, headerBest, headerConfidence, headerLight]);
+  }, [publishHeader, headerTitle, headerTitleDate, headerVerdict, headerBest, headerConfidence, headerLight]);
   const routeDate = activeMapEvent?.date ?? null;
   const routeEventType = activeMapEvent?.eventType ?? null;
   const routeLocationId = selectedLocationName == null
@@ -3412,11 +3418,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setOpenMapMenu(null);
     startOlderLoad();
   }
-  const olderDayLabel = olderDayDate ? pastDayLabel(olderDayDate, mapTodayStr) : null;
+  const olderDayLabel = olderDayDate ? dayName(olderDayDate, mapTodayStr).label : null;
   // The most recently loaded older day, if it had no rows: the calendar form (`Fri 16`), since the line
   // is a sentence about that one day (outcome-rating-plan.md §4 #15, amended 2026-10-17).
-  const emptyOlderDayLabel = emptyOlderDayDate ? dowDayLabel(emptyOlderDayDate) : null;
-  const olderDayLoadingLabel = olderDayLoading ? pastDayLabel(olderDayLoading, mapTodayStr) : null;
+  const emptyOlderDayLabel = emptyOlderDayDate ? dayName(emptyOlderDayDate, mapTodayStr).date : null;
+  const olderDayLoadingLabel = olderDayLoading ? dayName(olderDayLoading, mapTodayStr).label : null;
 
   /**
    * The peek sheet's "Other windows" button value (map-mobile-sheet-plan.md §3 M2 task 3) — a scan

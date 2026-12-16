@@ -1281,9 +1281,6 @@
   "src/utils/windowFirstStrip.js": {
     "complexity": {
       "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   }
 }

@@ -2,12 +2,14 @@ import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import HeatQuietFold from '../components/heatstrip/HeatQuietFold.jsx';
+import { dayName } from '../utils/dayNames.js';
 
 afterEach(cleanup);
 
 const DAY = {
-  date: '2026-08-05', dow: 'Wed', dn: 5, today: false,
+  date: '2026-08-05', name: dayName('2026-08-05', '2026-08-01'), today: false,
 };
+const TODAY = { ...DAY, name: dayName('2026-08-05', '2026-08-05'), today: true };
 
 describe('HeatQuietFold', () => {
   it('is one button naming the day, the date, and that nothing is above two stars', () => {
@@ -23,10 +25,10 @@ describe('HeatQuietFold', () => {
   });
 
   it('says Today for today\'s column and marks the button', () => {
-    render(<HeatQuietFold day={{ ...DAY, today: true }} controls="b" open={false} topics={0} />);
+    render(<HeatQuietFold day={TODAY} controls="b" open={false} topics={0} />);
     const fold = screen.getByTestId('wf-quiet-fold');
     expect(fold).toHaveClass('wf-quiet-fold', 'today');
-    expect(fold.querySelector('.wf-quiet-day').textContent).toBe('Today 5,');
+    expect(fold.querySelector('.wf-quiet-day').textContent).toBe('Today, Wed 5,');
   });
 
   it('reports its state and its body through aria', () => {

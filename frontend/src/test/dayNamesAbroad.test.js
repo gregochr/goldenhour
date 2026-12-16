@@ -1,5 +1,5 @@
 /**
- * `windowFirstCards.pastDayLabel` read from a device that is NOT in the UK
+ * `dayNames.dayName` read from a device that is NOT in the UK
  * (outcome-rating-plan.md §3 O3a step 1: "pinned in UTC and under a non-UK zone").
  *
  * <p>The label is a calendar date's own name — the weekday and day of month of an ISO string — so
@@ -16,9 +16,9 @@
 process.env.TZ = 'Pacific/Auckland';
 
 import { describe, it, expect } from 'vitest';
-import { pastDayLabel } from '../utils/windowFirstCards.js';
+import { dayName } from '../utils/dayNames.js';
 
-describe('pastDayLabel — device on Pacific/Auckland', () => {
+describe('dayName — device on Pacific/Auckland', () => {
   it('the pin is in force: noon UTC on the 16th is the 17th on this device', () => {
     // The guard the standards ask for, measured where the assertions are: if the pin were lost the
     // device date would equal the UTC date and the cases below would pass for the wrong reason.
@@ -27,11 +27,11 @@ describe('pastDayLabel — device on Pacific/Auckland', () => {
 
   it('names a weekday day by the date itself, not the device\'s calendar', () => {
     // 2026-10-16 is a Friday. A local-getter implementation reads Saturday the 17th here.
-    expect(pastDayLabel('2026-10-16', '2026-10-20')).toBe('Fri 16');
+    expect(dayName('2026-10-16', '2026-10-20').label).toBe('Fri 16');
   });
 
   it('keeps Today and Yesterday on the date arithmetic, whatever the zone', () => {
-    expect(pastDayLabel('2026-10-20', '2026-10-20')).toBe('Today');
-    expect(pastDayLabel('2026-10-19', '2026-10-20')).toBe('Yesterday');
+    expect(dayName('2026-10-20', '2026-10-20').label).toBe('Today');
+    expect(dayName('2026-10-19', '2026-10-20').label).toBe('Yesterday');
   });
 });

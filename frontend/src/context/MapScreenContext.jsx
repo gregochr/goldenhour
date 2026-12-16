@@ -8,7 +8,7 @@ import { createContext, useContext } from 'react';
  * Inside it the value is `{windowSlot, publishHeader, publishRoute, publishEscape}`:
  * <ul>
  *   <li>{@code windowSlot}, the header's DOM node, into which `MapView` portals its ONE `WindowControl`;</li>
- *   <li>{@code publishHeader({title, verdictLabel, best, confidence, light})}, the served fields the header names:
+ *   <li>{@code publishHeader({title, titleDate, verdictLabel, best, confidence, light})}, the served fields the header names (titleDate: the date a day word in the title leaves unsaid):
  *       {@code best} is {@code {rating, text, withheld, within, spoken}} (the Plan card's Best line: the best place within
  *       reach, named, or "no clear pick"; {@code within} is the reach tier such as "45 min", or null) or null;
  *       {@code light} is {@code {place, atBest, windows: [{label, range}]}}, the window's blue and golden hour at the

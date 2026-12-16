@@ -1,5 +1,6 @@
 import { formatTime, getEventTime } from './briefingDisplay.js';
-import { dayLabelFor, eventWord } from './windowFirstCards.js';
+import { eventWord } from './windowFirstCards.js';
+import { eventName } from './dayNames.js';
 
 /**
  * The heat strip's thumbnail descriptors — one per rendered solar window, in the payload's own
@@ -58,7 +59,6 @@ export const AWAY_STATE_LABEL = 'Not forecast';
  * @param {?Set}   travelDayDates dates the operator is away
  * @param {Array}  briefingDays   {@code briefing.days}, for an away window's own sun time
  * @param {string} todayStr       today's ISO date in Europe/London
- * @param {string} tomorrowStr    tomorrow's ISO date in Europe/London
  * @returns {Array<{key: string, date: string, targetType: string, dow: string, sunrise: boolean,
  *   label: string, time: string, verdict: ?string, verdictLabel: string, bestRating: ?number,
  *   pickKind: ?string, away: boolean, confidence: ?string, movement: ?object, pool: Array,
@@ -67,7 +67,7 @@ export const AWAY_STATE_LABEL = 'Not forecast';
  *   hotRegionName: ?string, tide: ?object}>} descriptors
  */
 export function buildHeatStripCards(
-  upcomingEvents, windowCards, travelDayDates, briefingDays, todayStr, tomorrowStr,
+  upcomingEvents, windowCards, travelDayDates, briefingDays, todayStr,
 ) {
   const byKey = new Map((windowCards || []).map((card) => [card.key, card]));
   return (upcomingEvents || []).map(({ date, targetType }) => {
@@ -93,7 +93,7 @@ export function buildHeatStripCards(
       // same way `buildWindowCards` builds its non-lead form — an away day is never the lead.
       label: card
         ? [card.kicker, card.when].filter(Boolean).join(' ')
-        : `${dayLabelFor(date, todayStr, tomorrowStr)} ${eventWord(targetType)}`,
+        : eventName(date, eventWord(targetType), todayStr),
       time: card ? card.time : (formatTime(es ? getEventTime(es) : null) || ''),
       // Null verdict is the away state, and it is what stops the thumbnail taking a verdict
       // colour. A live window with no card cannot happen — `buildWindowCards` builds one for every

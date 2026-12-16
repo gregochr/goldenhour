@@ -1,7 +1,6 @@
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL, badgeChannel } from '../../utils/windowFirstCards.js';
-import { calDow } from '../../utils/windowFirstStrip.js';
 import { noStoredForecast } from './outcomeRatingCopy.js';
 
 /**
@@ -44,12 +43,6 @@ export function kindClass(row) {
   if (row.kind === 'solar') return row.eventType === 'SUNRISE' ? 'am' : 'pm';
   if (row.kind === 'hw') return 'hw';
   return row.eventType === 'AURORA' ? 'aurora' : 'night';
-}
-
-/** "Sat 12" — the dropdown's day heading, from the app's own weekday abbreviation. */
-export function dayHeading(dateStr) {
-  const dayNum = Number(dateStr.split('-')[2]);
-  return `${calDow(dateStr)} ${dayNum}`;
 }
 
 /** The row at {@code index}, or null when the index is outside the list. */
@@ -288,12 +281,6 @@ export function showEarlierGroup(earlierGroups, loadable, noStoredLine) {
 /** The class on a future day's heading: the first one under an EARLIER group wears the extra rule. */
 export function dayHeadingClass(index, earlierCount) {
   return `wf-win-day${index === 0 && earlierCount > 0 ? ' wf-win-day-after-earlier' : ''}`;
-}
-
-/** The ` · today` tail, drawn only when the same date also heads an EARLIER sub-header. */
-export function todaySuffix(group, earlierDates) {
-  return earlierDates.has(group.date) && group.rows.some((row) => row.dayLabel === 'Today')
-    ? ' · today' : '';
 }
 
 /** The topic glyphs of a row's badges: one per channel, in badge order, a plain dot for an unknown channel. */

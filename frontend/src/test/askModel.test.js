@@ -413,7 +413,7 @@ describe('buildPickCards — a NIGHT pick (docs/engineering/ask-night-plan.md §
     const nights = nightsOf({ astro: new Map([[TOMORROW, [astroRow()]], ['2026-10-09', [astroRow()]]]) });
 
     expect(build([nightPick({ date: TOMORROW })], nights)[0].nightWord).toBe('Tomorrow night');
-    expect(build([nightPick({ date: '2026-10-09' })], nights)[0].nightWord).toBe('Friday night');
+    expect(build([nightPick({ date: '2026-10-09' })], nights)[0].nightWord).toBe('Fri 9 night');
   });
 
   it('has no verdict and no tide — a night has neither — and says so rather than inventing a word', () => {

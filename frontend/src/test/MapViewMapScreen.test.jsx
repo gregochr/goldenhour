@@ -137,6 +137,7 @@ import MapScreen from '../components/MapScreen.jsx';
 import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import { escapeAnswered } from '../utils/mapEscape.js';
 import { buildScoreIndex, lightWindows, lookupForWindow } from '../utils/locationSheet.js';
+import { setRewind } from '../utils/rewind.js';
 
 const TODAY = '2026-01-15';
 
@@ -254,14 +255,24 @@ describe('MapView inside the map view: what it publishes', () => {
   it('names the window on screen and states its served fields, from the Plan card', async () => {
     await renderTab();
     expect(header).toHaveBeenLastCalledWith({
-      title: expect.stringMatching(/sunset/i), verdictLabel: 'Worth it', best: null, confidence: 'high', light: null,
+      title: expect.stringMatching(/sunset/i), titleDate: null, verdictLabel: 'Worth it', best: null, confidence: 'high', light: null,
     });
+  });
+
+  it('publishes the date a day word leaves unsaid, for the title to draw in the quieter weight (F5a)', async () => {
+    setRewind(`${TODAY}T09:00:00Z`);
+    try {
+      await renderTab();
+      expect(header).toHaveBeenLastCalledWith(expect.objectContaining({ titleDate: 'Thu 15' }));
+    } finally {
+      setRewind(null);
+    }
   });
 
   it('states nothing about a window the Plan has no card for', async () => {
     await renderTab({ windowCardsByKey: new Map() });
     expect(header).toHaveBeenLastCalledWith({
-      title: expect.stringMatching(/sunset/i), verdictLabel: null, best: null, confidence: null, light: null,
+      title: expect.stringMatching(/sunset/i), titleDate: null, verdictLabel: null, best: null, confidence: null, light: null,
     });
   });
 
