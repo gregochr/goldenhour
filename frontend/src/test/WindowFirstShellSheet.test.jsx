@@ -214,7 +214,7 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
    * against the real settings dialog. These are the shell's half, rendered WITHOUT `App`.
    */
   describe('the routes into settings', () => {
-    const NUDGE = 'Set a postcode for light and drive times';
+    const NUDGE = 'Set a postcode to see sunrise and sunset';
     const noHome = { homePlace: null };
 
     describe('the postcode nudge', () => {
@@ -254,7 +254,7 @@ describe('WindowFirstShell — the dialogs around the four-day sheet', () => {
         expect(screen.queryAllByRole('dialog')).toHaveLength(0);
       });
 
-      it('hands the handler the argument the tick line gave it, untouched', () => {
+      it('hands the handler the argument the masthead gave it, untouched', () => {
         // What the tick line hands its handler is the tick line's business, so the shell's wrapper must pass it
         // through as it came. Today it is the origin slot's resolver — a function returning the slot's current
         // element, for the settings dialog's close — which makes IDENTITY assertable rather than only the count.

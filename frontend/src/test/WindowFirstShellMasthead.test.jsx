@@ -4,6 +4,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
+import { getTodaysLight } from '../api/lightApi.js';
 
 /**
  * The Plan's masthead, and specifically the status pill it inherited from the app header it
@@ -22,6 +23,8 @@ const TODAY = '2026-08-08';
 // did; the phone twins at the bottom flip this flag.
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
+// The shell fetches the AWAY light itself (Fell F5c, review H1): the answer is the test's to give.
+vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
 
 /** Stands in for the real pill — this file's subject is the slot, not what fills it. */
 const PILL = <span data-testid="health-indicator">UP</span>;
@@ -79,6 +82,8 @@ const renderShell = (extraProps = {}, ctxOverrides = {}) => {
 beforeEach(() => {
   localStorage.clear();
   mockIsMobile = false;
+  getTodaysLight.mockReset();
+  getTodaysLight.mockRejectedValue(new Error('no away light in this test'));
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -136,7 +141,7 @@ describe('WindowFirstShell — the masthead status pill', () => {
  * and gives the band something to do — the rule under the wordmark draws today's light, so the top
  * of the screen is the first piece of forecast rather than ornament.
  *
- * <p>Everything about how the rule itself is drawn lives in {@code MastheadLight.test.jsx}. What is
+ * <p>Everything about how the rule itself is drawn lives in {@code MastheadToday.test.jsx}. What is
  * pinned here is only what the shell is responsible for: which lockup it asks for, that the band is
  * part of the masthead, and that the nudge always has somewhere to go.
  */
@@ -148,7 +153,6 @@ describe('WindowFirstShell — the lit band', () => {
     sunrise: '06:04',
     sunset: '19:58',
     civilDusk: '20:31',
-    stops: [{ key: 'SUNRISE', position: 25.28 }, { key: 'SUNSET', position: 74.86 }],
   };
 
   it('asks for the masthead lockup, which carries the wordmark', () => {
@@ -161,28 +165,31 @@ describe('WindowFirstShell — the lit band', () => {
     expect(screen.getByRole('heading', { name: /PhotoCast/ })).toBeInTheDocument();
   });
 
-  it('puts the light rule inside the band, under the lockup', () => {
+  it('puts today\'s light inside the band, after the lockup, with no gradient rule', () => {
     renderShell({ light: LIGHT });
     const masthead = screen.getByTestId('window-first-masthead');
 
-    expect(masthead).toContainElement(screen.getByTestId('masthead-light-rule'));
-    expect(masthead).toContainElement(screen.getByTestId('masthead-light-times'));
+    expect(masthead).toContainElement(screen.getByTestId('masthead-today'));
     const lockup = screen.getByTestId('brand-lockup');
-    expect(lockup.compareDocumentPosition(screen.getByTestId('masthead-light-rule'))
+    expect(lockup.compareDocumentPosition(screen.getByTestId('masthead-today'))
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId('masthead-light-rule')).toBeNull();
+    expect(screen.queryByTestId('window-first-tickline')).toBeNull();
   });
 
   it('hands the day straight through, rather than deriving one of its own', () => {
     renderShell({ light: LIGHT });
-    expect(screen.getByTestId('masthead-light-times')).toHaveTextContent('06:04');
-    expect(screen.getByTestId('masthead-light-times')).toHaveTextContent('19:58');
+    expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('06:04');
+    expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('blue from 05:32');
+    expect(screen.getByTestId('masthead-sunset')).toHaveTextContent('19:58');
+    expect(screen.getByTestId('masthead-sunset')).toHaveTextContent('blue until 20:31');
   });
 
   it('sends the nudge to the postcode field when one handler is given', () => {
     // ⚠️ `homePlace: null` as well as `light: null`. `homePlace` is the AUTHORITY for this state
     // and the light is consulted only while it is unknown, so a fixture with a saved home renders
     // the origin button and this test would look for a control that is not there. That narrowing is
-    // deliberate — see `MastheadTickLine`'s note on the save-flicker it removes.
+    // deliberate — see `MastheadToday`'s nudge-focus note.
     const onSetPostcode = vi.fn();
     renderShell({ light: null, onSetPostcode }, { homePlace: null });
 
@@ -210,36 +217,31 @@ describe('WindowFirstShell — the lit band', () => {
    * control is swapped for another — which is precisely the substitution a later phase could make
    * without noticing.
    */
-  it('⚠️ keeps the origin button when only the LIGHT says there is no home', () => {
-    // The narrowing M3's review forced. `homePlace` is the authority; a stale or 204 light beside a
-    // saved home must not delete the origin control, which is what an OR did on the round trip
-    // right after a reader saved their postcode.
+  it('⚠️ keeps the home when only the LIGHT says there is no home: no nudge', () => {
+    // `homePlace` is the authority; a stale or 204 light beside a saved home must not draw the nudge, which is what an
+    // OR did on the round trip right after a reader saved their postcode.
     renderShell({ light: null });
 
     expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
-    expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent('Home · Newcastle');
   });
 
-  it('carries exactly the tick line\'s controls beside the ☰ menu it already had', () => {
+  it('carries exactly Find and the ☰ menu at home, and no way home (the menu has it)', () => {
     renderShell({ light: LIGHT });
     const masthead = screen.getByTestId('window-first-masthead');
 
     expect(within(masthead).getAllByRole('button').map((b) => b.getAttribute('data-testid')))
-      .toEqual(['masthead-menu-button', 'window-first-origin-chip', 'window-first-search']);
-    // No home button at home, and no nudge once the light has resolved.
+      .toEqual(['window-first-search', 'masthead-menu-button']);
     expect(screen.queryByTestId('window-first-origin-home')).toBeNull();
     expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
   });
 
-  it('swaps the origin button for the nudge when no home is saved, rather than adding one', () => {
-    // ⚠️ A SWAP, not an addition. The nudge IS the origin button's empty state (M3.1), so the band
-    // gains no control — which is what keeps the phone row the same width in the state that also
-    // has the longest label.
+  it('puts the nudge where the sunrise and sunset would be, beside the Find field and the menu', () => {
     renderShell({ light: null }, { homePlace: null });
     const masthead = screen.getByTestId('window-first-masthead');
 
     expect(within(masthead).getAllByRole('button').map((b) => b.getAttribute('data-testid')))
-      .toEqual(['masthead-menu-button', 'masthead-set-postcode', 'window-first-search']);
+      .toEqual(['masthead-set-postcode', 'window-first-search', 'masthead-menu-button']);
+    expect(screen.getByTestId('masthead-set-postcode')).toHaveAccessibleName('Set a postcode to see sunrise and sunset');
   });
 
   it('stays out of the greying a DOWN backend applies, like the rest of the band', () => {
@@ -247,18 +249,6 @@ describe('WindowFirstShell — the lit band', () => {
     renderShell({ light: null, contentDisabled: true }, { homePlace: null });
 
     expect(screen.getByTestId('masthead-set-postcode').closest('.pointer-events-none')).toBeNull();
-  });
-
-  it('puts the tick line inside the band, under the rule', () => {
-    // The rail footer it replaces sat OUTSIDE the band; a reader who has just moved the origin
-    // should not have to look in two places to see where they moved it to.
-    renderShell({ light: LIGHT });
-    const masthead = screen.getByTestId('window-first-masthead');
-    const tick = screen.getByTestId('window-first-tickline');
-
-    expect(masthead).toContainElement(tick);
-    expect(screen.getByTestId('masthead-light-rule')
-      .compareDocumentPosition(tick) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -278,7 +268,6 @@ describe('WindowFirstShell — the compact phone masthead', () => {
     sunrise: '06:04',
     sunset: '19:58',
     civilDusk: '20:31',
-    stops: [{ key: 'SUNRISE', position: 25.28 }, { key: 'SUNSET', position: 74.86 }],
   };
   const MAP = <p data-testid="map-pane">map pane</p>;
   const LAKES = { name: 'The Lake District', baseName: 'Keswick' };
@@ -304,12 +293,16 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.getByTestId('masthead-menu-button')).toBeInTheDocument();
     });
 
-    it('draws no light times at all: the phone masthead is the brand, ⌕ Find and ☰ (screen-spec.md P4)', () => {
+    it('draws sunrise over sunset between the wordmark and ⌕ Find (screen-spec.md section 4)', () => {
       renderShell({ light: LIGHT });
-      expect(screen.queryByTestId('masthead-phone-times')).toBeNull();
-      expect(screen.queryByTestId('masthead-light-times')).toBeNull();
-      expect(screen.queryByTestId('masthead-light-today')).toBeNull();
-      expect(document.querySelector('.wf-mast-times')).toBeNull();
+      const row = screen.getByTestId('window-first-mast-row');
+      const button = within(row).getByTestId('masthead-light-button');
+      expect(button).toHaveTextContent('06:0419:58');
+      expect(screen.getByTestId('brand-lockup').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING)
+        .toBeTruthy();
+      expect(button.compareDocumentPosition(within(row).getByTestId('window-first-search'))
+        & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.queryByTestId('masthead-today')).toBeNull();
     });
 
     it('is ONE line: no tick line, no origin chip, Find in the brand row beside the menu', () => {
@@ -323,14 +316,12 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('window-first-origin-home')).toBeNull();
     });
 
-    it('draws the unset-postcode nudge as a slim line under the brand row, and only then', () => {
+    it('draws "Set a postcode" in the row itself, not on a line of its own', () => {
       renderShell({ light: null }, { homePlace: null });
-      const line = screen.getByTestId('window-first-tickline');
-      expect(line).toHaveClass('wf-tick-phone');
-      expect(within(line).getByTestId('masthead-set-postcode')).toBeInTheDocument();
-      expect(within(line).queryByTestId('window-first-search')).toBeNull();
-      // Find stays one tap away, in the brand row.
-      expect(within(screen.getByTestId('window-first-mast-row')).getByTestId('window-first-search')).toBeInTheDocument();
+      const row = screen.getByTestId('window-first-mast-row');
+      expect(within(row).getByTestId('masthead-set-postcode')).toHaveAccessibleName('Set a postcode');
+      expect(screen.queryByTestId('window-first-tickline')).toBeNull();
+      expect(within(row).getByTestId('window-first-search')).toBeInTheDocument();
     });
 
     it('takes Find out of the Tab order while the search panel covers the masthead, like the tick line did', () => {
@@ -365,10 +356,45 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('masthead-menu-home')).toBeNull();
     });
 
-    it('draws the thinner rule', () => {
+    it('names an away origin in the light ("At Keswick", the away times) and never shows home\'s', async () => {
+      getTodaysLight.mockResolvedValue({ ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' });
+      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
+      expect(await screen.findByTestId('masthead-today-away')).toHaveTextContent('At Keswick');
+      expect(screen.getByTestId('masthead-light-button')).toHaveTextContent('06:0919:50');
+      expect(screen.queryByText('06:04')).toBeNull();
+      expect(getTodaysLight).toHaveBeenCalledWith(3);
+    });
+
+    it('away with no light for the origin (404): the label alone, never home\'s times', async () => {
+      getTodaysLight.mockRejectedValue(new Error('404'));
+      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
+      expect(await screen.findByTestId('masthead-today-phone-name')).toHaveTextContent('At Keswick');
+      expect(screen.queryByText('06:04')).toBeNull();
+    });
+
+    it('closeShellLayers closes the light popover, like the ☰ menu', () => {
+      renderShell({ light: LIGHT }, {});
+      fireEvent.click(screen.getByTestId('masthead-light-button'));
+      expect(screen.getByTestId('masthead-light-popover')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('further-ahead-jump'));
+      expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
+    });
+
+    it('"Times for another place ›" opens Find', () => {
       renderShell({ light: LIGHT });
-      expect(screen.getByTestId('masthead-light-rule')).toHaveClass('h-0.5');
-      expect(screen.getByTestId('masthead-light-rule')).not.toHaveClass('h-1');
+      fireEvent.click(screen.getByTestId('masthead-light-button'));
+      fireEvent.click(screen.getByTestId('masthead-light-another'));
+      expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
+      expect(screen.getByTestId('window-first-search')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('the nudge still routes through closeShellLayers: it closes an open light popover and menu first', () => {
+      const onSetPostcode = vi.fn();
+      renderShell({ light: null, onSetPostcode }, { homePlace: null });
+      openMenu();
+      fireEvent.click(screen.getByTestId('masthead-set-postcode'));
+      expect(screen.queryByTestId('masthead-menu')).toBeNull();
+      expect(onSetPostcode).toHaveBeenCalledTimes(1);
     });
 
     it('draws the admin dot beside ⋯ and NO pill; draws neither for a reader handed none', () => {
@@ -457,7 +483,6 @@ describe('WindowFirstShell — the compact phone masthead', () => {
 
     it('the masthead is the same with the map view open: the view\'s own header carries Find and the origin (D12)', () => {
       renderShell({ light: LIGHT, mapPane: MAP }, { });
-      expect(screen.queryByTestId('window-first-tickline')).toBeNull();
       mapTab();
       // Inert behind the view, but not rewritten for it: still the one line, with no tick line and no origin chip.
       expect(screen.queryByTestId('window-first-tickline')).toBeNull();
@@ -468,16 +493,15 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.getByTestId('map-screen-origin')).toHaveAccessibleName('Plan from: Home, Newcastle. Change');
     });
 
-    it('draws the red nudge row on the Map tab with no postcode', () => {
+    it('keeps the nudge on the Map tab with no postcode, a button into settings', () => {
       renderShell({ light: null, mapPane: MAP }, { homePlace: null });
       mapTab();
-      expect(screen.getByTestId('masthead-set-postcode').closest('.wf-tick-group'))
-        .toHaveAttribute('data-unset', 'true');
+      expect(screen.getByTestId('masthead-set-postcode')).toHaveAttribute('data-unset', 'true');
     });
   });
 
   describe('off the phone (desktop and tablet provably unchanged)', () => {
-    it('keeps the masthead lockup with its kicker, the ☰ menu with Settings and Sign out, and the tick line with times', () => {
+    it('keeps the masthead lockup with its kicker, the ☰ menu with Settings and Sign out, and today\'s light', () => {
       renderShell({ light: LIGHT, healthPill: PILL, healthDot: DOT, healthStatusLine: LINE });
       expect(screen.getByTestId('brand-lockup')).toHaveAttribute('data-variant', 'masthead');
       expect(screen.getByRole('heading', { name: /PhotoCast/ })).toBeInTheDocument();
@@ -485,18 +509,43 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       openMenu();
       expect(screen.getByTestId('window-first-settings')).toBeInTheDocument();
       expect(screen.getByTestId('window-first-signout')).toBeInTheDocument();
-      expect(screen.getByTestId('masthead-light-times')).toHaveTextContent('06:04');
+      expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('06:04');
       expect(screen.getByTestId('health-indicator')).toBeInTheDocument();
     });
 
-    it('labels the desktop and tablet times "today", and offers neither the phone Find nor the away row', () => {
+    it('labels the desktop and tablet light "Today", as a statement and not a control, with Find a field in the row', () => {
       renderShell({ light: LIGHT });
-      expect(screen.getByTestId('masthead-light-times')).toHaveTextContent('today');
-      expect(screen.getByTestId('masthead-light-today')).toBeVisible();
-      expect(screen.getByTestId('window-first-search')).toHaveClass('wf-tick-search');
-      expect(screen.getByTestId('window-first-origin-chip')).toBeInTheDocument();
+      expect(screen.getByTestId('masthead-today-label')).toHaveTextContent(/^Today$/);
+      expect(screen.getByTestId('masthead-today').querySelector('button')).toBeNull();
+      expect(screen.getByTestId('window-first-search')).toHaveClass('wf-findfield');
+      expect(screen.queryByTestId('masthead-light-button')).toBeNull();
       openMenu();
       expect(screen.queryByTestId('masthead-menu-home')).toBeNull();
+    });
+
+    it('away: "Today at Keswick" with the away times, undone from the ☰ menu (the same row as the phone)', async () => {
+      getTodaysLight.mockResolvedValue({ ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' });
+      const setOrigin = vi.fn();
+      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin });
+      expect(await screen.findByText('Today at Keswick')).toBeInTheDocument();
+      expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('06:09');
+      expect(screen.queryByText('06:04')).toBeNull();
+      openMenu();
+      fireEvent.click(screen.getByTestId('masthead-menu-home'));
+      expect(setOrigin).toHaveBeenCalledWith(null);
+    });
+
+    it('away with no light for the origin (404): "Today at Keswick" alone, never home\'s times', async () => {
+      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
+      expect(await screen.findByText('Today at Keswick')).toBeInTheDocument();
+      expect(screen.queryByTestId('masthead-sunrise')).toBeNull();
+      expect(screen.queryByText('06:04')).toBeNull();
+    });
+
+    it('draws nothing for an unresolved home light (a failed fetch is no claim)', () => {
+      renderShell({ light: undefined });
+      expect(screen.queryByTestId('masthead-today')).toBeNull();
+      expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
     });
 
     it('renders none of the phone-only chrome (the ☰ menu is every width\'s, but its status line is the phone\'s)', () => {
@@ -508,17 +557,14 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('health-status-line')).toBeNull();
     });
 
-    it('keeps the 4px rule and its sm: offsets', () => {
+    it('asks for nothing at home: the away light is fetched only while away', () => {
       renderShell({ light: LIGHT });
-      const rule = screen.getByTestId('masthead-light-rule');
-      expect(rule).toHaveClass('h-1');
-      expect(rule).toHaveClass('sm:mt-[14px]');
+      expect(getTodaysLight).not.toHaveBeenCalled();
     });
 
-    it('is red when unset here too', () => {
+    it('keeps the nudge, a button into settings, in the unset state here too', () => {
       renderShell({ light: null }, { homePlace: null });
-      expect(screen.getByTestId('masthead-set-postcode').closest('.wf-tick-group'))
-        .toHaveAttribute('data-unset', 'true');
+      expect(screen.getByTestId('masthead-set-postcode')).toHaveAttribute('data-unset', 'true');
     });
   });
 });

@@ -120,10 +120,10 @@ public class ReachVerdictService {
      * @return the three tiers in one body; every tier list empty when the origin has no measured drive or there is
      *         no briefing
      * @throws IllegalArgumentException if {@code originRegionId} names a region with no base (a 400)
-     * @throws java.util.NoSuchElementException if no such region exists (a 404)
+     * @throws java.util.NoSuchElementException if no such region exists, or it is disabled (a 404)
      */
     public ReachVerdictResponse compute(Authentication auth, Long originRegionId) {
-        RegionEntity origin = originRegionId == null ? null : regionService.findById(originRegionId);
+        RegionEntity origin = originRegionId == null ? null : requireEnabledOrigin(originRegionId);
         if (origin != null && !RegionDriveDurationService.hasBase(origin)) {
             throw new IllegalArgumentException("Region " + origin.getName() + " has no base to plan from");
         }
@@ -232,6 +232,22 @@ public class ReachVerdictService {
         }
         Cell cell = cells.get(slot.locationId());
         return cell == null || cell.inReach(tier);
+    }
+
+    /**
+     * Resolves an away origin, treating a disabled region as absent: the same rule as today's light, so one origin
+     * never resolves for drive times and 404s for its light.
+     *
+     * @param originRegionId the region id
+     * @return the enabled region
+     * @throws java.util.NoSuchElementException if it does not exist or is disabled
+     */
+    private RegionEntity requireEnabledOrigin(Long originRegionId) {
+        RegionEntity origin = regionService.findById(originRegionId);
+        if (!origin.isEnabled()) {
+            throw new java.util.NoSuchElementException("No region with id " + originRegionId);
+        }
+        return origin;
     }
 
     /** The served render horizon, so a pruned pick can only land on a window that has a card. */

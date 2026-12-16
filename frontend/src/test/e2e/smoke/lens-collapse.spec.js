@@ -15,8 +15,7 @@ async function withHome(page) {
   });
   await page.route(/\/api\/user\/settings\/light$/, (route) => route.fulfill({
     json: {
-      label: 'Home · NE66 1NG', shortLabel: 'NE66 1NG', civilDawn: '07:11', sunrise: '07:54', sunset: '15:52', civilDusk: '16:34',
-      stops: [{ key: 'NIGHT_START', position: 0 }, { key: 'CIVIL_DAWN', position: 0.3 }, { key: 'SUNRISE', position: 0.33 }, { key: 'SUNSET', position: 0.66 }, { key: 'CIVIL_DUSK', position: 0.7 }, { key: 'NIGHT_END', position: 1 }],
+      label: 'Home · NE66 1NG', shortLabel: 'NE66 1NG', civilDawn: '07:11', sunrise: '07:54', sunset: '15:52', civilDusk: '16:34'
     },
   }));
 }
@@ -64,11 +63,20 @@ async function scrollPastWeek(page) {
   });
 }
 
+/** How far the wide row's last control ends past the row's own right edge (the ☰ button's glyph box is not the control). */
+function wideRowOverflow(page) {
+  return page.getByTestId('window-first-mast-row-wide').evaluate((row) => {
+    const edge = row.getBoundingClientRect().right;
+    return Math.max(...[...row.querySelectorAll('button, [data-testid="masthead-today"]')]
+      .map((el) => el.getBoundingClientRect().right - edge));
+  });
+}
+
 for (const W of [360, 375, 390]) {
   test.describe(`The phone masthead and lens at ${W}`, () => {
     test.use({ viewport: { width: W, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-    test('the masthead is one line: brand, Find and the menu, with no times and no origin chip', async ({ page }) => {
+    test('the masthead is one line: brand, today\'s sunrise over sunset, Find and the menu, within 52px', async ({ page }) => {
       await withHome(page);
       await loginAndWaitForForecast(page, 'pro');
       const mast = await page.getByTestId('window-first-masthead').boundingBox();
@@ -79,20 +87,36 @@ for (const W of [360, 375, 390]) {
       await expect(page.getByTestId('window-first-search')).toBeVisible();
       await expect(page.getByTestId('window-first-search')).toHaveAccessibleName('Find');
       await expect(page.getByTestId('masthead-menu-button')).toBeVisible();
-      await expect(page.getByTestId('masthead-phone-times')).toHaveCount(0);
       await expect(page.getByTestId('window-first-origin-chip')).toHaveCount(0);
       await expect(page.getByTestId('window-first-tickline')).toHaveCount(0);
+      // Fell F5c: sunrise over sunset, stacked, between the wordmark and Find, inside the same 52px.
+      const light = page.getByTestId('masthead-light-button');
+      await expect(light).toBeVisible();
+      const lb = await light.boundingBox();
+      const brand = await page.getByTestId('brand-lockup').boundingBox();
+      const find = await page.getByTestId('window-first-search').boundingBox();
+      expect(lb.x, 'after the wordmark').toBeGreaterThanOrEqual(brand.x + brand.width - 1);
+      expect(lb.x + lb.width, 'before Find').toBeLessThanOrEqual(find.x + 1);
+      expect(lb.y + lb.height, 'inside the masthead').toBeLessThanOrEqual(mast.y + mast.height + 1);
+      // The disclosure: opens a non-modal popover, Escape closes it, focus returns to the button.
+      await light.click();
+      await expect(page.getByTestId('masthead-light-popover')).toBeVisible();
+      await expect(light).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('masthead-light-popover')).toHaveCount(0);
+      await expect(light).toBeFocused();
       // Find is one tap away, and opens the search dialog.
       await page.getByTestId('window-first-search').click();
       await expect(page.getByRole('dialog')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(W);
     });
 
-    test('with no postcode saved the masthead adds ONE slim nudge line, and Find is still in the brand row', async ({ page }) => {
+    test('with no postcode saved "Set a postcode" sits in the row itself, adds no line, and Find is still there', async ({ page }) => {
       await loginAndWaitForForecast(page, 'pro');
       const nudge = page.getByTestId('masthead-set-postcode');
       await expect(nudge).toBeVisible();
-      expect((await page.getByTestId('window-first-tickline').boundingBox()).height, 'a slim line').toBeLessThanOrEqual(40);
+      expect((await page.getByTestId('window-first-masthead').boundingBox()).height, 'no extra line').toBeLessThanOrEqual(52);
+      await expect(page.getByTestId('window-first-mast-row').getByTestId('masthead-set-postcode')).toBeVisible();
       await expect(page.getByTestId('window-first-mast-row').getByTestId('window-first-search')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(W);
     });
@@ -211,39 +235,56 @@ for (const [name, viewport] of [['tablet', { width: 768, height: 1024 }], ['desk
   });
 }
 
-test.describe('The desktop masthead', () => {
-  test('desktop keeps the origin chip and today\'s times, labelled "today"', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await withHome(page);
-    await loginAndWaitForForecast(page, 'pro');
-    await expect(page.getByTestId('window-first-origin-chip')).toBeVisible();
-    await expect(page.getByTestId('window-first-search')).toHaveClass(/wf-tick-search/);
-    await expect(page.getByTestId('masthead-light-today')).toBeVisible();
+for (const W of [320, 390]) {
+  test.describe(`The phone masthead is at most 52px tall at ${W}`, () => {
+    test.use({ viewport: { width: W, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+    test('with a home saved, and with none', async ({ page }) => {
+      await withHome(page);
+      await loginAndWaitForForecast(page, 'pro');
+      expect((await page.getByTestId('window-first-masthead').boundingBox()).height).toBeLessThanOrEqual(52);
+      await expect(page.getByTestId('masthead-light-button')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(W);
+    });
   });
+}
+
+test.describe('The desktop masthead: Today, then the sunrise and sunset, on one line with the Find and Ask fields', () => {
+  for (const width of [1024, 1280, 1440]) {
+    test(`${width}px: a statement, not a control, and the row does not wrap`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await withHome(page);
+      await loginAndWaitForForecast(page, 'pro');
+      const today = page.getByTestId('masthead-today');
+      await expect(today).toBeVisible();
+      await expect(page.getByTestId('masthead-today-label')).toHaveText('Today');
+      await expect(page.getByTestId('masthead-sunrise')).toBeVisible();
+      await expect(page.getByTestId('masthead-sunset')).toBeVisible();
+      expect(await today.locator('button').count(), 'the desktop "Today" is never a control').toBe(0);
+      await expect(page.getByTestId('window-first-search')).toHaveClass(/wf-findfield/);
+      const row = await page.getByTestId('window-first-mast-row-wide').boundingBox();
+      expect(row.height, 'one line, not two').toBeLessThanOrEqual(60);
+      const strip = await today.boundingBox();
+      expect(strip.height, 'the strip does not wrap').toBeLessThanOrEqual(26);
+      expect(await wideRowOverflow(page), 'nothing overflows the row').toBeLessThanOrEqual(1);
+      const find = await page.getByTestId('window-first-search').boundingBox();
+      expect(find.x, 'Find is after the strip').toBeGreaterThanOrEqual(strip.x + strip.width - 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(width);
+    });
+  }
 });
 
-test.describe('The 640-809px band keeps the tick row on one line', () => {
+test.describe('The 640-809px band keeps the masthead on one line', () => {
   for (const width of [640, 700, 768, 809]) {
-    test(`${width}px: the sr-only today label does not wrap the times`, async ({ page }) => {
+    test(`${width}px: the row does not wrap, and the labels are read rather than drawn`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await withHome(page);
       await loginAndWaitForForecast(page, 'pro');
-      const tick = await page.getByTestId('window-first-tickline').boundingBox();
-      expect(tick.height, 'one line (45px), not two (63px)').toBeLessThanOrEqual(50);
-      // Read, not drawn: a 1px box, still in the row's spoken answer.
-      const today = page.getByTestId('masthead-light-today');
-      await expect(today).toHaveText('today');
-      expect((await today.boundingBox())?.width ?? 0).toBeLessThanOrEqual(2);
+      expect((await page.getByTestId('window-first-mast-row-wide').boundingBox()).height, 'one line').toBeLessThanOrEqual(60);
+      expect(await wideRowOverflow(page), 'nothing overflows the row').toBeLessThanOrEqual(1);
+      await expect(page.getByTestId('masthead-sunrise')).toBeVisible();
     });
   }
-
-  test('810px and up: the label is drawn', async ({ page }) => {
-    await page.setViewportSize({ width: 810, height: 900 });
-    await withHome(page);
-    await loginAndWaitForForecast(page, 'pro');
-    expect((await page.getByTestId('window-first-tickline').boundingBox()).height).toBeLessThanOrEqual(50);
-    expect((await page.getByTestId('masthead-light-today').boundingBox()).width).toBeGreaterThan(20);
-  });
 });
 
 test.describe('The map view header carries the light', () => {

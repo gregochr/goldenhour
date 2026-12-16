@@ -27,14 +27,16 @@ import { ukDateStr } from '../utils/mapDates.js';
  * <p><b>Away.</b> `originRegionId` (default none, which is home) asks for that region base's light.
  * A change of origin refetches, and the answer is keyed on the origin it was fetched for: an answer
  * for a previous origin is never returned for the current one, so a slow reply for the old origin
- * cannot paint under the new one's name. Nothing passes an origin yet (Fell F5c wires the shell).
+ * cannot paint under the new one's name. The shell fetches the away light with it (Fell F5c), while `App` keeps the
+ * home light for the heat strip's "Sunrise · gone" note: two values, never one hook switching between them.
  *
  * @param {number} [settingsVersion] bumped when the caller's home settings may have changed
  * @param {number|null} [originRegionId] the away origin's region id, or null for home
+ * @param {{enabled?: boolean}} [options] `enabled: false` asks for nothing at all (the shell's away light while at home)
  * @returns {object|null|undefined} the day's light, null when no home is saved, undefined while
  *   the answer is outstanding
  */
-export default function useTodaysLight(settingsVersion = 0, originRegionId = null) {
+export default function useTodaysLight(settingsVersion = 0, originRegionId = null, { enabled = true } = {}) {
   const origin = originRegionId ?? null;
   // The answer travels with the origin it was fetched for; see the away note above.
   const [answer, setAnswer] = useState({ origin: null, light: undefined });
@@ -45,6 +47,7 @@ export default function useTodaysLight(settingsVersion = 0, originRegionId = nul
   const answeredFor = useRef(null);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let live = true;
     answeredFor.current = ukDateStr();
     getTodaysLight(origin ?? undefined)
@@ -56,12 +59,12 @@ export default function useTodaysLight(settingsVersion = 0, originRegionId = nul
       // positive claim about the reader's ACCOUNT that a 502 or a dropped connection is no evidence
       // for. `undefined` renders the unlit rule and a blank row — no claim at all, which is the
       // honest picture and needs no fourth state. This was `null` and an adversarial review caught
-      // that it contradicted the principle stated two lines up in MastheadLight's own docs.
+      // that it contradicted the principle stated two lines up.
       .catch(() => {
         if (live) setAnswer({ origin, light: undefined });
       });
     return () => { live = false; };
-  }, [settingsVersion, dayTick, origin]);
+  }, [settingsVersion, dayTick, origin, enabled]);
 
   useEffect(() => {
     const refetchIfTheDayTurned = () => {
@@ -81,5 +84,5 @@ export default function useTodaysLight(settingsVersion = 0, originRegionId = nul
     };
   }, []);
 
-  return answer.origin === origin ? answer.light : undefined;
+  return enabled && answer.origin === origin ? answer.light : undefined;
 }

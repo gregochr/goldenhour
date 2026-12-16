@@ -3,21 +3,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The masthead's colour literals, pinned against the stylesheet they duplicate.
+ * The masthead's nudge colours, pinned against the stylesheet.
  *
- * <p>Three of `LIGHT_RULE_COLOURS`' entries (`utils/palette.js`) are byte-copies of live design tokens, and the
- * module's own doc explains why they stay literals: a `linear-gradient` containing one unresolved colour is invalid
- * in its entirety, so a `var()` inside the gradient would trade a cosmetic drift for a vanished rule.
- *
- * <p>What that leaves is the drift, which is what this file is for. It reads the stylesheet as text
- * rather than through the cascade because jsdom does not resolve `var()`, and because the failure
- * being caught is a source edit: someone retunes `--color-coral` — a knob the token's own
- * comment already frets about — and the kicker moves while the sunrise and sunset stops two lines
- * beneath it do not. One band, two corals, and nothing else in the suite notices.
- *
- * <p>The unset-postcode nudge is no longer coral (map-mobile-compact README §6): it is calm slate, its text the
- * `--color-nudge` token (an alias of `ink-2`) and its hover `--color-nudge-2` (an alias of `ink`), which the tick line must not shadow
- * with a Tailwind colour of its own. They are pinned at the bottom of this file.
+ * <p>The light rule and its literal colour table are gone (Fell F5c), and the sun glyphs and any golden time take the
+ * `sun` token, so no literal here can drift from a token. What remains is the unset-postcode nudge, which is calm slate
+ * (owner, 2026-12-16): its text the `--color-nudge` token (an alias of `ink-2`) and its hover `--color-nudge-2` (an alias
+ * of `ink`). It reads the stylesheet as text because jsdom does not resolve `var()`.
  */
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -28,64 +19,28 @@ const cssToken = (css, name) => {
   return match[1].toUpperCase();
 };
 
-const jsLiteral = (src, key) => {
-  const match = new RegExp(`${key}:\\s*'(#[0-9A-Fa-f]{3,8})'`).exec(src);
-  if (!match) throw new Error(`${key} is not a hex literal in palette.js`);
-  return match[1].toUpperCase();
-};
-
-describe('masthead rule colours vs the tokens they copy', () => {
+describe('the masthead nudge and the sun glyph colours', () => {
   const css = read('../index.css');
-  const palette = read('../utils/palette.js');
-  // M3 split the band in two. The rule's stop table stayed with the light; the amber's Tailwind
-  // hover class went with the nudge it styles, because Tailwind's scanner reads the source file
-  // that USES the class. So the pair below is now a CROSS-FILE equality, which is the one the
-  // drift could actually happen across.
-  const tickLine = read('../components/MastheadTickLine.jsx');
+  const today = read('../components/MastheadToday.jsx');
 
-  it.each([
-    ['SUNRISE', 'color-sun'],
-    ['SUNSET', 'color-sun'],
-    ['SOLAR_NOON', 'color-ink'],
-  ])('keeps the %s stop equal to --%s', (stop, token) => {
-    expect(jsLiteral(palette, stop)).toBe(cssToken(css, token));
-  });
-
-  it('has the tick line IMPORT the amber rather than re-declare it', () => {
-    // The nudge's amber hover class is gone (the nudge hovers to a lighter red now), so the old
-    // cross-file equality has nothing to compare. What remains is the import: the two golden clock
-    // times paint with the palette's `lightGolden`, and a second literal in the tick line could drift from the rule's.
-    expect(tickLine).toContain('paletteFor(useTheme()).lightGolden');
-    expect(tickLine).not.toMatch(/^const GOLDEN = /m);
-    expect(tickLine).not.toContain('GOLDEN_HOVER');
-  });
-
-  it('pins the unset nudge to the red group, in the stylesheet and nowhere else', () => {
-    // Spec §6: text and pin `nudge` (#EE8064, the SUNSET tag's ink), hover `nudge-2` (#F49A84), border and fill on the
-    // GROUP. The tick line must not carry a Tailwind colour that would beat the group's rule, and the
-    // old coral-only `.wf-tick-nudge` colour must stay deleted.
-    // Calm slate (owner, 2026-12-16): the two tokens are aliases of the ink steps, so they follow the theme.
+  it('pins the unset nudge to the calm `nudge` tokens, in the stylesheet and nowhere else', () => {
     expect(css).toMatch(/--color-nudge:\s*var\(--color-ink-2\);/);
     expect(css).toMatch(/--color-nudge-2:\s*var\(--color-ink\);/);
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
-    expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: var\(--color-nudge-2\); \}/,
-    );
-    expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 75%, transparent\)/,
-    );
-    expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/,
-    );
-    expect(css).not.toMatch(/\.wf-tick-nudge \{ color: var\(--color-coral\)/);
-    expect(tickLine).not.toMatch(/wf-tick-nudge[^'"`]*(?:hover:)?text-\[/);
-    expect(tickLine).toContain("data-unset={noHome ? 'true' : undefined}");
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*border: 1px solid color-mix\(in srgb, var\(--color-nudge\) 75%, transparent\)/);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*color: var\(--color-nudge\);/);
+    expect(css).toMatch(/\.wf-today-nudge:hover \{[^}]*color: var\(--color-nudge-2\);/);
+    expect(today).not.toMatch(/wf-today-nudge[^'"`]*text-\[/);
+    expect(today).toContain('data-unset="true"');
+  });
+
+  it('draws the sun glyphs in --color-sun and the dark topic marker at the same amber, with no amber literal left', () => {
+    expect(css).toMatch(/\.wf-today-glyph \{[^}]*color: var\(--color-sun\)/);
+    expect(css.match(/--color-topic-marker: #F2A94B;/g)).toHaveLength(2);
+    expect(css).not.toMatch(/#E0A542/i);
   });
 
   it('reads a token that really is declared, so the parse cannot silently pass', () => {
-    // If the regexes stopped matching, every assertion above would throw rather than pass — but a
-    // future index.css that declares the token via another token would parse to something that is
-    // not a hex and this would catch it before the comparisons do.
     expect(cssToken(css, 'color-sun')).toMatch(/^#[0-9A-F]{6}$/);
   });
 });

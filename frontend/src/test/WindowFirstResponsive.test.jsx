@@ -48,7 +48,7 @@ describe('P14 responsive hooks — shell chrome', () => {
   it.each([
     ['window-first-shell', 'wf-shell'],
     ['window-first-masthead', 'wf-mast'],
-    ['window-first-tickline', 'wf-tick'],
+    ['window-first-mast-row-wide', 'wf-mast-wide'],
     ['window-first-pane', 'wf-body'],
   ])('%s carries %s, the class its phone rule selects', (testId, className) => {
     renderShell();
@@ -61,7 +61,7 @@ describe('P14 responsive hooks — shell chrome', () => {
   it('declares the gutter on an ancestor of everything that consumes it', () => {
     renderShell();
     const shell = screen.getByTestId('window-first-shell');
-    ['window-first-masthead', 'window-first-tickline', 'window-first-pane']
+    ['window-first-masthead', 'window-first-mast-row-wide', 'window-first-pane']
       .forEach((testId) => expect(shell).toContainElement(screen.getByTestId(testId)));
   });
 
@@ -88,7 +88,7 @@ describe('P14 responsive hooks — shell chrome', () => {
   // the one menu button is drawn at every width). The rule is unconditional on purpose: a CSS-only hide would leave this green while pinning nothing, so if
   // this ever needs to become "two at desktop" it must be a JS branch, and this test must fail.
   //
-  // ⚠️ M3 added the tick line's two controls to the same band, so the row is asserted as an EXACT
+  // ⚠️ M3 added the tick line's two controls to the same band (Fell F5c: the tick line is gone and Find is a field in the row), so the row is asserted as an EXACT
   // list of testids rather than as a count or as `toContain`. A count passes when one control is
   // swapped for another; a `toContain` passes when a phone-only extra is added — which is exactly
   // the axis this file exists to guard.
@@ -96,7 +96,7 @@ describe('P14 responsive hooks — shell chrome', () => {
     renderShell();
     const masthead = screen.getByTestId('window-first-masthead');
     expect(within(masthead).getAllByRole('button').map((b) => b.getAttribute('data-testid')))
-      .toEqual(['masthead-menu-button', 'window-first-origin-chip', 'window-first-search']);
+      .toEqual(['window-first-search', 'masthead-menu-button']);
   });
 
   // Same argument one row down. "Edit reach" was the rail footer's escape hatch and M3 deleted the
@@ -106,7 +106,7 @@ describe('P14 responsive hooks — shell chrome', () => {
   // its keyboard chip on a phone, never the button.
   it('keeps the search affordance at every width', () => {
     renderShell();
-    const tick = screen.getByTestId('window-first-tickline');
-    expect(within(tick).getByTestId('window-first-search')).toBeInTheDocument();
+    const row = screen.getByTestId('window-first-mast-row-wide');
+    expect(within(row).getByTestId('window-first-search')).toBeInTheDocument();
   });
 });

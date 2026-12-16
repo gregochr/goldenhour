@@ -4,8 +4,9 @@ import React, {
 import PropTypes from 'prop-types';
 import { ASK_PROMPT } from '../utils/askModel.js';
 import BrandLockup from './shared/BrandLockup.jsx';
-import MastheadLight from './shared/MastheadLight.jsx';
-import MastheadTickLine, { MastheadFind } from './MastheadTickLine.jsx';
+import MastheadToday from './MastheadToday.jsx';
+import { MastheadFind, MastheadFindField } from './MastheadFind.jsx';
+import useTodaysLight from '../hooks/useTodaysLight.js';
 import MastheadMenu from './MastheadMenu.jsx';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
@@ -262,10 +263,9 @@ const NO_ENTRY_IDS = new Set();
  *
  * <h2>The rail footer is gone, and the tick line is where three of its four jobs went</h2>
  *
- * <p>It outlived the rail it was named for and did not outlive M3. The masthead's tick line
- * ({@link MastheadTickLine}) is now, in the design's words, "the ONLY statement of where the plan
- * is computed from; there is no separate origin chip or breadcrumb anywhere in the tab", so the
- * origin control moved into it and the "Home not set" line became its empty state — the same
+ * <p>It outlived the rail it was named for and did not outlive M3. The masthead's light
+ * ({@link MastheadToday}) is now the statement of where the plan is computed from at an away origin ("Today at
+ * Keswick"), undone from the ☰ menu, so the "Home not set" line became its empty state — the same
  * three-way rule, unchanged: {@code Home · <place>} when one is known, the prompt when the settings
  * response says there is none, and <b>nothing at all</b> while that is still unknown, because
  * telling a user who has a home that they have not set one, on the strength of a dropped request,
@@ -319,14 +319,13 @@ const NO_ENTRY_IDS = new Set();
  *        <p><b>The pane, never the chrome.</b> The masthead is inside the shell, so gating the
  *        whole subtree would take the cog and Sign out with it — leaving a user staring at a
  *        greyed page with no route anywhere, at exactly the moment they most need one.
- * @param {object|null} [props.light] today's light at the reader's home, for the masthead's light
- *        rule. Resolved by {@code App}, not here, so the shell stays a render layer and every test
+ * @param {object|null} [props.light] today's light at the reader's home, for the masthead's sunrise and
+ *        sunset (the shell fetches the AWAY light itself) and the heat strip's gone note. Resolved by {@code App}, not here, so the shell stays a render layer and every test
  *        can put the band in any of its three states. {@code undefined} is "not yet answered" and
- *        {@code null} is "answered, no home saved" — see {@link MastheadLight}.
+ *        {@code null} is "answered, no home saved" — see {@link MastheadToday}.
  * @param {function} [props.onSetPostcode] opens settings on the home-postcode field, for the
  *        band's nudge. Defaults to {@code onOpenSettings}, so the nudge can never be a dead end.
- *        Called with the tick line's origin-slot resolver, passed through untouched — see
- *        {@link MastheadTickLine}'s {@code onSetPostcode}.
+ *        Called with the focus resolver {@link MastheadToday} hands over, passed through untouched.
  * @param {?object} [props.homeCoords] {@code {lat, lon}}, or null with no postcode saved — reused
  *        by the heat strip's home marker and (at G3) the deleted window popup field's reach rings. `App` hands
  *        `undefined` while the home is not known, and the default folds that into null here, which
@@ -401,10 +400,16 @@ export default function WindowFirstShell({
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
   const areaFind = useAreaFind(searchSeed != null || areaSheet != null);
   // The masthead's ☰ menu (one-screen-plan.md D9, D14), at every width: whether it is open, and its button, which is
-  // also the focus fallback for the tick line when its origin slot is empty and where Operations returns focus.
+  // also the focus fallback for the masthead's light when its nudge leaves and where Operations returns focus.
   const isMobile = useIsMobile();
   const [mastMenuOpen, setMastMenuOpen] = useState(false);
   const menuBtnRef = useRef(null);
+  // The phone's light popover (Fell F5c): a non-modal disclosure like the ☰ menu, so SHELL state, cleared in
+  // `closeShellLayers`. No history entry, no `useBackLayer`.
+  const [lightPopOpen, setLightPopOpen] = useState(false);
+  // The AWAY light (Fell F5c, review H1). `light` is HOME's and also feeds the heat strip's "Sunrise · gone" note, which
+  // stays home-only; the header shows this one while away. Nothing is requested while at home.
+  const awayLight = useTodaysLight(0, origin?.id ?? null, { enabled: Boolean(origin) });
   /**
    * Whether Ask PhotoCast's sheet is open (plan §2.6: whether Ask is OPEN is SHELL state).
    *
@@ -665,6 +670,8 @@ export default function WindowFirstShell({
     // The phone's ⋯ menu is a layer too (compact-chrome plan R4): every route out of the masthead
     // closes it, so settings never opens over it. Our own setter, as this body requires.
     setMastMenuOpen(false);
+    // ...and the phone's light popover, on the same terms.
+    setLightPopOpen(false);
   };
   /**
    * A Further ahead entry's "plan" action: back up to This week. It is the same screen, so there is nothing to select;
@@ -2297,15 +2304,43 @@ export default function WindowFirstShell({
       }}
       onSignOut={onSignOut}
       onWarmSettings={warmSettingsModal}
-      // The phone's masthead has no origin chip, so while away the menu carries the way back home (P4).
-      onGoHome={isMobile && origin ? () => { closeShellLayers(); setOrigin?.(null); } : undefined}
-      awayFrom={isMobile && origin ? (origin.baseName ?? null) : null}
+      // The away origin is named by the masthead's "Today at Keswick" / "At Keswick" and undone from here, at every width
+      // (Fell F5c: the desktop's old ⌂ went with the tick line).
+      onGoHome={origin ? () => { closeShellLayers(); setOrigin?.(null); } : undefined}
+      awayFrom={origin ? (origin.baseName ?? null) : null}
       onGuide={guideScreenPage ? toggleGuide : undefined}
       guideOpen={guide.open}
       guideControls={guideDockShown ? 'wf-guide-dock' : undefined}
       onOperations={onOpenOperations && operationsPane != null
         ? () => { closeShellLayers(); onOpenOperations(); }
         : undefined}
+    />
+  );
+
+  /**
+   * Today's light, drawn in the brand row (Fell F5c). The nudge's route into settings goes through
+   * {@link closeShellLayers}, exactly as the ☰ menu's rows do, and "Times for another place" opens Find.
+   */
+  const todayLight = (phone) => (
+    <MastheadToday
+      light={light}
+      awayLight={awayLight}
+      origin={origin ?? null}
+      homePlace={homePlace}
+      phone={phone}
+      popoverOpen={lightPopOpen}
+      onPopoverOpenChange={setLightPopOpen}
+      onOpenSearch={findOffered ? openFind : undefined}
+      // The cog's rule: with a sheet open this row keeps its tab stops, so the nudge takes the dialogs down first or
+      // settings would open OVER the sheet. The arguments are FORWARDED, whatever they are.
+      onSetPostcode={(...args) => {
+        closeShellLayers();
+        (onSetPostcode ?? onOpenSettings)?.(...args);
+      }}
+      // Out of the tab order while the anchored search panel covers this row, or a sheet layer makes Find refuse.
+      searchOpen={searchSeed != null || stackedOverLayer}
+      // The nudge can leave the row on a saved postcode: focus lands on ☰, never <body>.
+      fallbackFocus={() => menuBtnRef.current}
     />
   );
 
@@ -2357,13 +2392,16 @@ export default function WindowFirstShell({
         data-testid="window-first-masthead"
         className="wf-mast border-b border-line"
       >
+        {/* Today's light (Fell F5c) is a part of the brand row at every width: the shell hands it HOME's light and the AWAY
+            origin's, and it draws one (the away light while away; an away origin with no light shows its label alone,
+            never home's times). The same component draws the phone's stacked button and the wide statement. */}
         {isMobile ? (
-          // The phone's one line (screen-spec.md section 4, P4): the compact wordmark, then ⌕ Find, the admin's status dot
-          // and the ☰ menu (Settings, Change home postcode, Plan from home again while away, Guide, Sign out). There are no
-          // light times on a phone (the map view's header and the desktop masthead carry them), and the origin chip lives
-          // in the lens caption and the menu. Every width above 639px takes the arm below, unchanged.
+          // The phone's one line (screen-spec.md section 4): the compact wordmark, today's sunrise over sunset, then ⌕ Find,
+          // the admin's status dot and the ☰ menu. The away origin is named by the light's caption and by the lens caption,
+          // and undone from the ☰ menu. Every width above 639px takes the arm below.
           <div className="wf-mast-row" data-testid="window-first-mast-row">
             <BrandLockup variant="compact" />
+            {todayLight(true)}
             <div className="wf-mast-right">
               {findOffered && (
                 <MastheadFind onOpen={openFind} searchOpen={searchSeed != null || stackedOverLayer} />
@@ -2373,75 +2411,22 @@ export default function WindowFirstShell({
             </div>
           </div>
         ) : (
-        <div className="flex items-center gap-3" data-testid="window-first-mast-row-wide">
+        <div className="wf-mast-wide" data-testid="window-first-mast-row-wide">
           <BrandLockup variant="masthead" />
-          {/* Brand, then (right) the admin's health pill, the Ask field and the ☰ menu (D14). The origin chip and Find
-              are the tick line's, below. Settings, the guide and Sign out are the menu's rows now. The Ask field is
-              drawn here while the screen shows and in the map view's header while the view is open. */}
+          {todayLight(false)}
+          {/* Then (right) the Find field and the Ask field, the admin's health pill and the ☰ menu (D14). Settings, the
+              guide, Plan from home again and Sign out are the menu's rows. The Ask field is drawn here while the screen
+              shows and in the map view's header while the view is open. */}
           <div className="wf-mast-tools flex flex-1 min-w-0 items-center justify-end gap-2">
+            {findOffered && (
+              <MastheadFindField onOpen={openFind} searchOpen={searchSeed != null || stackedOverLayer} />
+            )}
             {healthPill}
             <div className="wf-mast-askwrap" data-testid="masthead-ask-room">{!mapOpen && askFields}</div>
             {mastMenu}
           </div>
         </div>
         )}
-        <MastheadLight light={light} compact={isMobile} />
-        {/* The tick line — the plan's origin, the way to change it, and today's times, in the one
-            row the design allows for all three. It is inside the band deliberately: the rail
-            footer it replaces sat outside, and a reader who has just moved the origin should not
-            have to look in two places to see where they moved it to. */}
-        <MastheadTickLine
-          light={light}
-          origin={origin ?? null}
-          homePlace={homePlace}
-          // ⚠️ HANDED OVER ON PLAN, COMING UP AND MAP (find-and-favourites-plan.md F1). It was the Plan tab
-          // alone, because every pick acted on the Plan: on Coming up a window or a place opened a Plan
-          // dialog over the almanac feed — the state `closeShellLayers` exists to prevent.
-          // Each tab now gives a pick its own meaning (`pickFindLocation`, `pickFindWindow`,
-          // `pickFindRegion`), so both doors are offered on all three. WITHHELD rather than refused on
-          // Operations, which has no meaning for a pick: with no handler the tick line draws the origin as
-          // a statement and no Find button, where a handler that did nothing would leave two controls with
-          // no visible effect (plan-matrix §3 rule 14). The beyond line, the third trigger, sits inside
-          // the Plan pane and is hidden with it.
-          //
-          // ⚠️ And the SAME stacking guard the old `/` search shortcut carried, which M5 added because
-          // the button did not. Measured in a browser: from an open location sheet a keyboard reader
-          // reached this control on the seventeenth Tab and opened search as a THIRD layer — and
-          // `Modal` gives every dialog `fixed inset-0 z-50`, so with equal z-index paint order is DOM
-          // order and the sheet, which renders after search, painted its scrim and its whole card
-          // OVER the search panel. The reader typed into a box behind a dead, dimmed sheet. The
-          // shortcut's own comment (since deleted with it) had settled the rule this restores — "those
-          // are already stacked, and a third layer has nowhere to go" — so the button was
-          // simply bypassing it.
-          onOpenSearch={findOffered ? openFind : undefined}
-          // Takes the sheet layer down first: moving the origin under an open sheet is the case the close-then-move
-          // footer exists to rule out. Focus is the tick line's to settle, not this handler's.
-          onGoHome={() => { openSheetLayer(null); setOrigin?.(null); }}
-          // ⚠️ The cog's rule, which this route went without: `App` wired the nudge straight to its
-          // own handler, so with a sheet open — where `searchOpen` is false and this row
-          // keeps its tab stops — a reader who Tabbed out onto the nudge opened settings OVER the
-          // sheet, two `aria-modal` elements with the sheet's Escape listener still armed beneath.
-          // It closes through the same `closeShellLayers()` the menu's Settings row does. Search is a belt here, exactly as
-          // it is for `onGoHome`: under it this row is out of the tab order.
-          //
-          // The arguments are FORWARDED, whatever they are: what the nudge hands its handler is the
-          // tick line's business, and a wrapper here that swallowed them would change that contract
-          // without either end noticing.
-          onSetPostcode={(...args) => {
-            closeShellLayers();
-            (onSetPostcode ?? onOpenSettings)?.(...args);
-          }}
-          // Out of the tab order for TWO reasons now, which is why the prop is no longer named for
-          // one of them. The anchored search panel covers this row exactly (WCAG 2.4.11) — and a
-          // sheet layer makes the search button refuse, so leaving it tabbable
-          // would be a control with no visible effect, which plan §3 rule 14 bans outright.
-          searchOpen={searchSeed != null || stackedOverLayer}
-          // Phone: the row is only the unset-postcode nudge (nothing otherwise); Find is the brand row's own button.
-          // Desktop and tablet keep the whole row, with today's times labelled "today".
-          phone={isMobile}
-          // Once a postcode is saved the phone's row is gone, and the nudge with it: focus lands on ☰, never <body>.
-          fallbackFocus={isMobile ? () => menuBtnRef.current : undefined}
-        />
       </div>
 
       {/* ⚠️ THE RAIL FOOTER IS GONE: `PlanOriginChip` and the "Home not set" line are the tick line's origin button and its
@@ -3235,15 +3220,15 @@ WindowFirstShell.propTypes = {
   healthDot: PropTypes.node,
   healthStatusLine: PropTypes.node,
   /**
-   * Today's light for the masthead's rule. Three states in one value — undefined while the answer
+   * Today's light at home, for the masthead and the heat strip. Three states in one value — undefined while the answer
    * is outstanding, null once it has arrived with no home saved, the day otherwise. Deliberately
-   * not shape-checked here: {@link MastheadLight} owns that contract, and restating it would give
+   * not shape-checked here: {@link MastheadToday} owns that contract, and restating it would give
    * one payload two definitions that can drift.
    */
   light: PropTypes.object,
   /**
    * Opens settings on the postcode field for the band's nudge; falls back to onOpenSettings. Called
-   * with a function returning the tick line's origin-slot element, for the dialog's close.
+   * with a function returning the element the dialog's close should restore focus to.
    */
   onSetPostcode: PropTypes.func,
   /**

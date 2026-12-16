@@ -29,7 +29,7 @@
  * </ul>
  *
  * <p>Kept to those rules, a record the owner acts on was made in that same commit, while the reader
- * was on the node (a hidden subtree is the exception below). `MastheadTickLine`
+ * was on the node (a hidden subtree is the exception below). `MastheadToday`
  * says in its class comment why their landing is the right one. Compare
  * `hooks/useRowFocusRescue.js`, which records from focus events and keeps the record after focus
  * has gone, so it can act while the reader's attention is elsewhere — which is why it guards against

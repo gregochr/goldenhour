@@ -177,11 +177,12 @@ describe('WindowFirstShell — the screen has no tabs', () => {
     expect(screen.queryByTestId('map-screen')).toBeNull();
   });
 
-  it('keeps the masthead and its tick line, and a rule under the masthead rather than under a tab row', async () => {
+  it('keeps the masthead and its one row, and a rule under the masthead rather than under a tab row', async () => {
     renderShell();
     await settle();
     expect(screen.getByTestId('window-first-masthead')).toBeInTheDocument();
-    expect(screen.getByTestId('window-first-tickline')).toBeInTheDocument();
+    expect(screen.getByTestId('window-first-mast-row-wide')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-tickline')).toBeNull();
     expect(screen.queryByTestId('window-first-tabrule')).toBeNull();
   });
 });
@@ -359,45 +360,38 @@ describe('WindowFirstShell — the ☰ menu at every width', () => {
 });
 
 describe('WindowFirstShell — Find on the one screen (find-and-favourites-plan.md F1)', () => {
-  const FIND_CONTROLS = ['masthead-menu-button', 'window-first-origin-chip', 'window-first-search'];
+  const FIND_CONTROLS = ['window-first-search', 'masthead-menu-button'];
 
   /** The band's buttons in DOM order, as an exact list — a count passes when one is swapped. */
   const mastheadControls = () => within(screen.getByTestId('window-first-masthead'))
     .getAllByRole('button').map((b) => b.getAttribute('data-testid'));
 
   it.each([
-    ['at home', {}, FIND_CONTROLS, 'Home · Newcastle'],
-    ['away, where the way home stays', { origin: { id: 7, name: 'The Lake District', baseName: 'Keswick' } },
-      [...FIND_CONTROLS, 'window-first-origin-home'],
-      'The Lake District · from Keswick'],
-  ])('⚠️ offers both Find doors, %s — the origin button and the Find button', async (
-    _label, overrides, controls, place,
-  ) => {
+    ['at home', {}, null],
+    ['away, where the way home is the ☰ menu\'s', { origin: { id: 7, name: 'The Lake District', baseName: 'Keswick' } },
+      'Today at Keswick'],
+  ])('⚠️ offers Find as a field, %s — and the origin is a statement, never a control', async (_label, overrides, label) => {
     renderShell(overrides);
     await settle();
 
-    expect(mastheadControls()).toEqual(controls);
+    expect(mastheadControls()).toEqual(FIND_CONTROLS);
     expect(screen.getByRole('button', { name: /Find a place, region or day/ })).toBeInTheDocument();
-    expect(screen.queryByTestId('window-first-origin-statement')).toBeNull();
-    expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent(place);
+    expect(screen.queryByTestId('window-first-origin-chip')).toBeNull();
+    expect(screen.queryByTestId('window-first-origin-home')).toBeNull();
+    // Away, the origin is named even with no light for it; at home nothing is drawn without a served light.
+    if (label) expect(screen.getByTestId('masthead-today-label').textContent).toBe(label);
+    else expect(screen.queryByTestId('masthead-today')).toBeNull();
   });
 
   it('keeps the postcode nudge, because it opens settings rather than Find', async () => {
-    // CLAUDE.md: never re-gate the postcode input. The nudge is the origin button's empty state, but
-    // its job is a setting. Find sits beside it.
+    // CLAUDE.md: never re-gate the postcode input. The nudge stands where the sunrise and sunset would be, and its job
+    // is a setting. Find sits beside it.
     const { onOpenSettings } = renderShell({ homePlace: null });
     await settle();
 
-    expect(mastheadControls()).toEqual(['masthead-menu-button', 'masthead-set-postcode', 'window-first-search']);
-    fireEvent.click(screen.getByRole('button', { name: 'Set a postcode for light and drive times' }));
+    expect(mastheadControls()).toEqual(['masthead-set-postcode', 'window-first-search', 'masthead-menu-button']);
+    fireEvent.click(screen.getByRole('button', { name: 'Set a postcode to see sunrise and sunset' }));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
-  });
-
-  it('opens Find from the place in the tick line', async () => {
-    renderShell();
-    await settle();
-    fireEvent.click(within(screen.getByTestId('window-first-tickline')).getByText('Home · Newcastle'));
-    expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
   });
 
   it('⚠️ offers Find in the map view, with the "drive times from here" caption kept on its origin chip', async () => {
@@ -412,7 +406,7 @@ describe('WindowFirstShell — Find on the one screen (find-and-favourites-plan.
     expect(screen.queryByTestId('masthead-origin-caption')).toBeNull();
 
     fireEvent.click(screen.getByTestId('map-screen-close'));
-    expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent('Home · Newcastle');
+    expect(screen.getByTestId('window-first-search')).toBeInTheDocument();
     expect(screen.queryByTestId('masthead-origin-caption')).toBeNull();
   });
 });

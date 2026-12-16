@@ -26,8 +26,6 @@ import { drawGeo, load } from '../utils/heatField.js';
 import ScoreBar from '../components/ScoreBar.jsx';
 import MapLegendPanel from '../components/map/MapLegendPanel.jsx';
 import FiltersPopover from '../components/map/FiltersPopover.jsx';
-import MastheadLight from '../components/shared/MastheadLight.jsx';
-import MastheadTickLine from '../components/MastheadTickLine.jsx';
 import AuroraViewlineOverlay from '../components/AuroraViewlineOverlay.jsx';
 import AuroraFieldThumb from '../components/AuroraFieldThumb.jsx';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
@@ -106,30 +104,6 @@ describe('the DOM ramp users repaint on a theme change', () => {
 });
 
 describe('the DOM palette users repaint on a theme change', () => {
-  it('MastheadLight takes the new dim rule', () => {
-    const el = <MastheadLight light={undefined} />;
-    const view = render(el);
-    const rule = () => screen.getByTestId('masthead-light-rule').style.background;
-    const before = rule();
-    flipToLight(view, el);
-    expect(rule()).not.toBe(before);
-    expect(rule()).toContain('rgba(1, 2, 3, 0.5)');
-  });
-
-  it('MastheadTickLine paints the golden clock times with the new amber', () => {
-    const light = {
-      blueMorning: '05:00', goldenMorning: '06:00', goldenEvening: '19:00', blueEvening: '20:00', stops: [],
-    };
-    const element = (
-      <MastheadTickLine light={light} homeName="Home" originName={null} onOpenOrigin={vi.fn()} onOpenSettings={vi.fn()} />
-    );
-    const view = render(element);
-    const gold = () => view.container.querySelector('[data-testid="masthead-light-golden"]')?.style.color;
-    expect(gold()).toBe('rgb(224, 165, 66)');
-    flipToLight(view, element);
-    expect(gold()).toBe('rgb(7, 8, 9)');
-  });
-
   it('AuroraViewlineOverlay strokes the live line with the new colour', () => {
     const viewline = {
       points: [{ longitude: -5, latitude: 54 }, { longitude: 2, latitude: 56 }],

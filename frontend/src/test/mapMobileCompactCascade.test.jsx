@@ -79,12 +79,12 @@ afterEach(() => {
 });
 
 describe('the masthead line (README §1)', () => {
-  it('is one 34px row with an 8px top inset, on the phone only', () => {
+  it('is one 51px row (52px with the band\'s 1px border) and no vertical inset, on the phone only', () => {
     inject(rules(['.wf-mast'], 'phone'));
     document.body.innerHTML = '<div class="wf-mast-row" id="r"></div>';
-    expect(getComputedStyle(document.getElementById('r')).height).toBe('34px');
-    // `padding: 8px var(--wf-gutter) 0`, read as text for the same reason as the tab bar's.
-    expect(rules(['.wf-mast'], 'phone')).toMatch(/\.wf-mast \{ padding: 8px var\(--wf-gutter\) 0; \}/);
+    expect(getComputedStyle(document.getElementById('r')).height).toBe('51px');
+    // `padding: 0 var(--wf-gutter)`, read as text for the same reason as the tab bar's.
+    expect(rules(['.wf-mast'], 'phone')).toMatch(/\.wf-mast \{ padding: 0 var\(--wf-gutter\); \}/);
   });
 
   it('draws the ⋯ box at 30px with a 40px hit area, rows at 44px, a 210px popover', () => {
@@ -117,18 +117,17 @@ describe('the masthead line (README §1)', () => {
     expect(rules(['.wf-banners'], 'base')).toBe('');
   });
 
-  it('draws ⌕ Find as a 30px box in the brand row and the nudge as a slim line', () => {
-    const css = rules(['.wf-mast-find', '.wf-tick-phone'], 'phone');
+  it('draws ⌕ Find as a 30px box in the brand row, and the light as a 44px stacked 13px 700 button', () => {
+    const css = rules(['.wf-mast-find', '.wf-today-btn'], 'phone');
     expect(css).toMatch(/\.wf-mast-find \{[^}]*height: 30px[^}]*border: 1px solid var\(--color-edge\)/);
     expect(css).toMatch(/\.wf-mast-find:focus-visible \{[^}]*box-shadow: inset/);
-    expect(css).toMatch(/\.wf-tick-phone \{[^}]*padding: 2px 0 6px/);
+    expect(css).toMatch(/\.wf-today-btn \{[^}]*flex-direction: column[^}]*min-height: 44px[^}]*font-size: 13px[^}]*font-weight: 700/);
   });
 
-  it('draws the compact origin row at 36px with a 28px group and a 32×28 ⌂', () => {
-    const css = rules(['.wf-tick[data-compact'], 'phone');
-    expect(css).toMatch(/\.wf-tick\[data-compact='true'\] \{[^}]*height: 36px/);
-    expect(css).toMatch(/\.wf-tick-group \{[^}]*height: 28px/);
-    expect(css).toMatch(/\.wf-tick-home \{[^}]*min-width: 32px[^}]*height: 28px/);
+  it('draws the light popover under the row, non-modal, above a transparent catcher', () => {
+    const css = rules(['.wf-today-pop', '.wf-today-catcher'], 'phone');
+    expect(css).toMatch(/\.wf-today-catcher \{[^}]*position: fixed[^}]*inset: 0/);
+    expect(css).toMatch(/\.wf-today-pop \{[^}]*position: absolute[^}]*top: calc\(100% \+ 6px\)[^}]*width: 250px/);
   });
 
   it('hides the lens past This week with visibility, at EVERY width, keeping its sticky slot (no display, no spacer)', () => {
@@ -152,10 +151,10 @@ describe('the masthead line (README §1)', () => {
   });
 
   it('⚠️ keeps every phone-only rule out of the base stylesheet, so desktop and tablet cannot see it', () => {
-    const base = rules(['.wf-mast-row', '.wf-mast-find', '.wf-tick-phone', '.wf-mast-dot', '.wf-tick[data-compact'], 'base');
+    const base = rules(['.wf-mast-row', '.wf-mast-find', '.wf-today-btn', '.wf-today-pop', '.wf-today-catcher', '.wf-mast-dot'], 'base');
     expect(base).toBe('');
     // …and the desktop masthead padding is still the base 14px.
-    expect(rules(['.wf-mast'], 'base')).toMatch(/\.wf-mast \{[^}]*padding: 14px var\(--wf-gutter\) 0;/);
+    expect(rules(['.wf-mast'], 'base')).toMatch(/\.wf-mast \{[^}]*padding: 14px var\(--wf-gutter\);/);
   });
 });
 
@@ -169,45 +168,27 @@ describe('the ☰ menu is drawn at EVERY width (one-screen-plan.md D14)', () => 
 });
 
 describe('the unset nudge is calm slate on EVERY width (README §6)', () => {
-  const NEEDLES = ['.wf-tick-group', '.wf-tick-nudge'];
+  const NEEDLES = ['.wf-today-nudge'];
 
   it('lives in the base stylesheet, not a media block, so it applies at every width', () => {
     const base = rules(NEEDLES, 'base');
-    expect(base).toMatch(/\.wf-tick-group\[data-unset='true'\]/);
-    expect(base).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
+    expect(base).toMatch(/\.wf-today-nudge \{[^}]*color: var\(--color-nudge\)/);
   });
 
   // jsdom resolves neither `var()` nor `color-mix()`, so the colours are read as the declarations the rules carry.
-  it.each(['base', 'phone'])('paints the group border and fill, and the label and pin ink (%s)', (arm) => {
+  it.each(['base', 'phone'])('paints the border and fill, and the label and pin ink (%s)', (arm) => {
     const css = rules(NEEDLES, arm);
-    expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 75%, transparent\)/,
-    );
-    expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/,
-    );
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
-    // The place text inherits it rather than keeping its own primary ink.
-    expect(css).toMatch(/\.wf-tick-nudge \.wf-tick-place \{ color: inherit; \}/);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*border: 1px solid color-mix\(in srgb, var\(--color-nudge\) 75%, transparent\)/);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/);
+    expect(css).toMatch(/\.wf-today-nudge \{[^}]*color: var\(--color-nudge\)/);
   });
 
-  it('brightens on hover: border .95, text nudge-2, fill unchanged', () => {
+  it('brightens on hover: border .95, text nudge-2', () => {
     const css = rules(NEEDLES, 'base');
-    expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\]:hover \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 95%, transparent\)[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/,
-    );
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: var\(--color-nudge-2\); \}/);
+    expect(css).toMatch(/\.wf-today-nudge:hover \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 95%, transparent\)[^}]*color: var\(--color-nudge-2\)/);
   });
 
-  it('does not touch a group that is not unset', () => {
-    inject(rules(NEEDLES, 'base'));
-    document.body.innerHTML = '<span class="wf-tick-group" id="g" data-away="false"></span>';
-    const g = getComputedStyle(document.getElementById('g'));
-    expect(g.borderTopColor).not.toBe('rgba(200, 69, 47, 0.75)');
-    expect(g.backgroundColor).not.toBe('rgba(200, 69, 47, 0.12)');
-  });
-
-  it('has dropped the coral-only label rule', () => {
-    expect(rules(['.wf-tick-nudge'], 'base')).not.toMatch(/var\(--color-coral\)/);
+  it('has no coral rule', () => {
+    expect(rules(NEEDLES, 'base')).not.toMatch(/var\(--color-coral\)/);
   });
 });

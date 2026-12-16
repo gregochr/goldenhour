@@ -44,8 +44,6 @@ export const LIGHT_VALUES = {
   mapRingStroke: 'rgba(9, 9, 9, 1)',
   viewlineLive: '#040506',
   viewlineThumb: '#010203',
-  lightGolden: '#070809',
-  lightRuleDim: 'linear-gradient(90deg,rgba(1,2,3,0.5),rgba(1,2,3,0.5))',
 };
 
 /** @returns {object} the module `useTheme.js` is replaced with */

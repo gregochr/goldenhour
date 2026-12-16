@@ -25,11 +25,6 @@ describe('the light palette copies its tokens', () => {
   it.each([
     ['heat.sea', () => light.heat.sea, 'heat-sea'],
     ['topicBigSeas', () => light.topicBigSeas, 'tide-light'],
-    ['lightGolden', () => light.lightGolden, 'accent'],
-    ['lightRuleColours.SUNRISE', () => light.lightRuleColours.SUNRISE, 'sun'],
-    ['lightRuleColours.SUNSET', () => light.lightRuleColours.SUNSET, 'sun'],
-    ['lightRuleColours.SOLAR_NOON', () => light.lightRuleColours.SOLAR_NOON, 'ink'],
-    ['lightRuleColours.GOLDEN_MORNING_END', () => light.lightRuleColours.GOLDEN_MORNING_END, 'accent'],
   ])('%s equals --color-%s', (_label, value, name) => {
     expect(value().toUpperCase()).toBe(token(name));
   });
@@ -52,12 +47,10 @@ describe('the light palette copies its tokens', () => {
   });
 });
 
-describe('the light masthead rule reads against the light page', () => {
-  it('has the night colours paler than the page ink, and the noon the ink', () => {
-    const rule = light.lightRuleColours;
-    expect(contrast(rule.NIGHT_START, token('bg'))).toBeLessThan(2);
-    expect(contrast(rule.SOLAR_NOON, token('bg'))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(rule.SUNRISE, token('bg'))).toBeGreaterThanOrEqual(4.5);
+describe('the masthead sun glyphs read against the light page', () => {
+  it('draws them in --color-sun, a graphic (3:1) on the page and the surface', () => {
+    expect(contrast(token('sun'), token('bg'))).toBeGreaterThanOrEqual(3);
+    expect(contrast(token('sun'), token('surface'))).toBeGreaterThanOrEqual(3);
   });
 });
 

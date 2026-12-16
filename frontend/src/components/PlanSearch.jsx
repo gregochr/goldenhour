@@ -70,15 +70,13 @@ function useTickLineBox() {
     // ⚠️ The CLASS, not the testid. A `data-testid` is a test contract; making it the only coupling
     // between this dialog and the row it anchors to means a rename in a later sweep leaves the box
     // working, centred, with nothing failing — `null` is a legitimate return here, so the degrade
-    // path would swallow the breakage. `.wf-tick` is a layout hook the responsive suite already
-    // pins, which is the nearest thing this arm has to a structural selector.
-    // ⚠️ On a phone the tick line is drawn only while no postcode is saved (screen-spec.md P4), so the anchor there is the
-    // masthead's brand row (`.wf-mast-row`), which is always present: the panel's place never depends on postcode state.
+    // path would swallow the breakage. The anchor is the masthead's one row (Fell F5c: the tick line is gone): the
+    // phone's `.wf-mast-row` or the wide `.wf-mast-wide`, always present whatever the postcode or origin state.
     const phone = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px)').matches;
-    const node = (phone ? document.querySelector('.wf-mast-row') : null) ?? document.querySelector('.wf-tick');
+    const node = (phone ? document.querySelector('.wf-mast-row') : null) ?? document.querySelector('.wf-mast-wide');
     const rect = node?.getBoundingClientRect?.();
     if (!rect || rect.width <= 0) { cache.current = null; return null; }
-    // The tick line is not sticky, so a reader scrolled far down (Further ahead is the bottom of the screen) has it
+    // The masthead is not sticky, so a reader scrolled far down (Further ahead is the bottom of the screen) has it
     // above the viewport, and a panel that followed it would open off-screen. Out of view, the panel sits at the top
     // of the viewport instead, over whatever is there (the Modal covers the sticky bars too).
     const outOfView = rect.bottom < OFF_SCREEN_BELOW;
@@ -281,7 +279,7 @@ export default function PlanSearch({
         // `absolute` inside `Modal`'s `fixed inset-0` overlay, so the numbers are viewport
         // coordinates either way and the flex centring above is simply not consulted.
         // The three controls the panel covers are taken out of the tab order by the shell while
-        // this is open — see `MastheadTickLine`'s `searchOpen`. Reported here because the covering
+        // this is open — see `MastheadToday`'s `searchOpen`. Reported here because the covering
         // is this component's doing.
         style={anchor ? {
           top: `${anchor.top}px`,

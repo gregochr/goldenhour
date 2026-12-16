@@ -61,7 +61,7 @@ describe('WindowFirstShell', () => {
     renderShell();
     const masthead = screen.getByTestId('window-first-masthead');
     const ids = within(masthead).getAllByRole('button').map((b) => b.getAttribute('data-testid'));
-    expect(ids).toEqual(['masthead-menu-button', 'window-first-origin-chip', 'window-first-search']);
+    expect(ids).toEqual(['window-first-search', 'masthead-menu-button']);
   });
 
   it('renders the masthead + tab bar at the design\'s 1080px frame', () => {
@@ -105,7 +105,7 @@ describe('WindowFirstShell', () => {
     renderShell({ contentDisabled: true });
 
     expect(screen.getByTestId('window-first-masthead').className).not.toContain('pointer-events-none');
-    expect(screen.getByTestId('window-first-tickline').className)
+    expect(screen.getByTestId('window-first-mast-row-wide').className)
       .not.toContain('pointer-events-none');
   });
 
@@ -834,15 +834,15 @@ describe('WindowFirstShell — the strip it hosts', () => {
     });
   });
 
-  describe('the tick line\'s home prompt', () => {
+  describe('the masthead\'s home prompt', () => {
     // ⚠️ P7 moved the `Home · <place>` LINE onto the origin chip, which states the same fact and
     // can be acted on (plan §4.8); M3 moved the chip into the masthead's tick line and folded the
     // separate "Home not set" prompt into its empty state. The three-state rule is unchanged
     // through both moves and is what is pinned here: a place is named only when one is known, and
     // the prompt still fires only on an answered-with-no-home response.
-    it('names the home the reach figures are measured from', () => {
+    it('draws no nudge once a home is known (the lens caption names the place)', () => {
       renderWithBriefing({ ...briefingWith('2026-08-04T12:00:00'), homePlace: 'Morpeth' });
-      expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent('Home · Morpeth');
+      expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
     });
 
     it('says so when the settings response came back with no home', () => {
@@ -862,10 +862,8 @@ describe('WindowFirstShell — the strip it hosts', () => {
       // saved. What must not appear is a place name, or the "not set" prompt.
       renderWithBriefing({ ...briefingWith('2026-08-04T12:00:00'), homePlace: undefined });
       expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
-      // The pin is an SVG rather than a glyph since M3, so the button's text is the label alone.
-      expect(screen.getByTestId('window-first-origin-chip').textContent).toBe('Home');
-      expect(screen.getByTestId('window-first-tickline').textContent)
-        .not.toMatch(/not set|·/i);
+      expect(screen.getByTestId('window-first-mast-row-wide').textContent)
+        .not.toMatch(/not set|set a postcode/i);
     });
 
     it('offers exactly ONE route to the settings that set it, and the nudge shares it', () => {
@@ -897,7 +895,7 @@ describe('WindowFirstShell — the strip it hosts', () => {
         .toContain('pointer-events-none');
       // Both survivors, so this cannot pass on a masthead the tick line has fallen out of.
       expect(dimmedAncestorOf(screen.getByTestId('masthead-menu-button'))).toBeNull();
-      expect(dimmedAncestorOf(screen.getByTestId('window-first-tickline'))).toBeNull();
+      expect(dimmedAncestorOf(screen.getByTestId('window-first-mast-row-wide'))).toBeNull();
     });
 
   });

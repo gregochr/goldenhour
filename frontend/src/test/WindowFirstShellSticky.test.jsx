@@ -42,7 +42,7 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
  * <p>⚠️ Resolved from the runner's cwd (the `frontend` package root), NOT from `import.meta.url`.
  * MEASURED, not reasoned: in this file `new URL('../index.css', import.meta.url)` evaluates to
  * `http://localhost:3000/src/index.css`, which `readFileSync` rejects with "The URL must be of
- * scheme file". Two sibling guards (`mastheadColours.test.js`, `MastheadTickLine.test.jsx`) use the
+ * scheme file". Two sibling guards (`mastheadColours.test.js`, `MastheadToday.test.jsx`) use the
  * URL form and are green, so whatever the cause it is not uniform across this suite — which is why
  * this note records the observation rather than a diagnosis, and why the cwd form stays.
  *

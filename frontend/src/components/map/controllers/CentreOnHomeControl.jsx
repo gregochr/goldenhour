@@ -133,7 +133,7 @@ export default function CentreOnHomeControl({
       type="button"
       data-testid="centre-on-home"
       // ⚠️ State-truthful, mirroring `title` exactly — the same accname-drift bug class this phase
-      // fixed on `MastheadTickLine`'s own origin control (adversarial review finding, live browser
+      // fixed on `MastheadToday`'s own origin control (adversarial review finding, live browser
       // pass): the name must describe what a click NOW does (reset scope to My area and refit, or
       // open Settings), not what the pre-P11 `flyTo` used to do. A stale "Centre on home" here would
       // have been pinned by a green test forever, exactly like the masthead's own near-miss.

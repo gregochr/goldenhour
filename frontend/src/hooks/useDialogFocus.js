@@ -185,7 +185,7 @@ export default function useDialogFocus(active = true, { restoreFallback = null }
       // choosing — they are orphaned, and the restore is what recovers them.
       //
       // <p>⚠️ **"Choice" is read from where focus IS, never from who put it there**, and one route
-      // relies on that: the masthead's ⌂ is removed by its own press, and `MastheadTickLine`'s
+      // relies on that: the masthead's ⌂ is removed by its own press, and `MastheadToday`'s
       // LAYOUT-effect handoff puts the reader on the origin control before this passive cleanup
       // runs, so the restore stands down (an owner decision, 2026-09-16). Asking here whether focus
       // moved during the close sends that reader back to the opener with this hook's own tests still

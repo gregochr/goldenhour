@@ -5,7 +5,7 @@
  * <p>Two renderings of one sentence, as the tick line draws them: the long form from the small
  * breakpoint up, and the short form on a phone. The long form is also the button's accessible name,
  * and it must stay a superstring of the short one (WCAG 2.5.3, label in name — see
- * {@code MastheadTickLine}). Ask PhotoCast's "Plan this" (F5) reuses them for its own empty state
+ * {@code MastheadToday}). Ask PhotoCast's "Plan this" (F5) reuses them for its own empty state
  * rather than writing a third wording for a reader who has no postcode.
  */
 
@@ -14,3 +14,6 @@ export const SET_POSTCODE_LONG = 'Set a postcode for light and drive times';
 
 /** The short form, for a phone. */
 export const SET_POSTCODE_SHORT = 'Set a postcode';
+
+/** The wide masthead's nudge (Fell F5c): it stands where the sunrise and sunset would be. */
+export const SET_POSTCODE_DESKTOP = 'Set a postcode to see sunrise and sunset';
