@@ -39,11 +39,11 @@ export default defineConfig(({ mode }) => {
     //  - autoUpdate so a deploy can't strand a user on a stale shell.
     VitePWA({
       registerType: 'autoUpdate',
-      // Web-app manifest so the app can be installed / added to a Home Screen. Icons are the film-spine
-      // "P" mark from the header lockup (see public/favicon.svg): the 192 and 512 squares are rounded,
-      // purpose "any", and pwa-maskable-512x512.png is a separate full-bleed variant whose shorter
-      // spine and P are scaled to sit wholly inside the 80% safe-zone circle, so Android's adaptive-icon
-      // mask never crops either.
+      // Web-app manifest so the app can be installed / added to a Home Screen. Icons are the fell-sunrise
+      // mark (amber sun behind an ink ridge on #0E141B; see public/favicon.svg): the 192 and 512 squares
+      // are opaque, purpose "any", and pwa-maskable-512x512.png is a separate full-bleed variant with the
+      // mark scaled to 0.72 so it sits inside the r=205 safe circle and Android's adaptive-icon mask never
+      // crops it.
       // Theme/background match the dark UI (--color-bg) so the splash and status bar don't flash
       // white on launch.
       // No `includeAssets`: favicon/apple-touch-icon are served on demand rather than precached.
