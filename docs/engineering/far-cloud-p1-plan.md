@@ -1,6 +1,6 @@
 # P1: wasted trips, the canvas rule and far decks, measured on the history we already have
 
-**Status:** revised after adversarial review, 2026-10-14. Two observed outcomes for the §18 phantom deck added 2026-12-12 (§22). Tools built (`scripts/far-cloud-p1/`, code-reviewed). Exports done; Part B has run and the Part D set is built (selection run) on the owner's export. The live probe FAIL (4) on 2026-10-14, on Parts A/C assumptions; fixed and passing in #1166. §11 records what the API actually serves and what changed in Parts A and C because of it. D-1/D-2 thresholds decided (§6). The review record is §10, and the owner's decisions are §9. Part D run 2026-10-15 (§13). Part A run for the Angel 2026-10-21 (§14): a forecastable far high lid behind the canvas, unread by the prompt. Meteosat agrees (2026-10-21). Part B re-run on the verified Sonnet 5.5 era 2026-10-21 (§15): keeping Sonnet 5.5 is evidence-backed. Far-lid rule sized on the first week of capture (§16): the single far-point reading is not a detector; the Angel shape is n = 1. The 15 Oct Meteosat frame (2026-10-22) refutes the far lid as the Angel's cause: the fault is a weak local canvas (§16, §9 item 7). Weak-canvas shape sized on stored data (§17, 2026-10-22).
+**Status:** revised after adversarial review, 2026-10-14. Observed outcomes for the §18 phantom deck added 2026-12-12 and 2026-12-16 (§22). Tools built (`scripts/far-cloud-p1/`, code-reviewed). Exports done; Part B has run and the Part D set is built (selection run) on the owner's export. The live probe FAIL (4) on 2026-10-14, on Parts A/C assumptions; fixed and passing in #1166. §11 records what the API actually serves and what changed in Parts A and C because of it. D-1/D-2 thresholds decided (§6). The review record is §10, and the owner's decisions are §9. Part D run 2026-10-15 (§13). Part A run for the Angel 2026-10-21 (§14): a forecastable far high lid behind the canvas, unread by the prompt. Meteosat agrees (2026-10-21). Part B re-run on the verified Sonnet 5.5 era 2026-10-21 (§15): keeping Sonnet 5.5 is evidence-backed. Far-lid rule sized on the first week of capture (§16): the single far-point reading is not a detector; the Angel shape is n = 1. The 15 Oct Meteosat frame (2026-10-22) refutes the far lid as the Angel's cause: the fault is a weak local canvas (§16, §9 item 7). Weak-canvas shape sized on stored data (§17, 2026-10-22).
 
 **Parent:** `far-cloud-lid-plan.md` §6 P1, which pre-registered hypotheses H1–H5. This plan builds P1
 and adds the analyses the reviews showed P1 cannot do without. Where it departs from a P1 rule, it
@@ -841,3 +841,34 @@ to the table above:
 - Copt Hill's T+0 far reading was 92% against a T+1 reading of 2% and ERA5's 2%.
 - Bamburgh's latest T+1 run was a triage stand-down (cone 68%). So on the stored data its T+0 3★ was an upgrade,
   not a dropped star. The 4★ in the table is an earlier T+1 run.
+
+**Third observed outcome: Copt Hill, 2026-12-16 sunset (added 2026-12-16).** This is §19's shape, phantom deck
+under a real canopy. The stored runs for the slot:
+
+| Run (UTC) | Lead | Cone low (113 km) | Far low (226 km) | Observer low / mid / high | Result |
+|---|---|---|---|---|---|
+| 13 Dec 04:56 | T+3 | 61 | 47 | 16 / 5 / 94 | rated 1 |
+| 15 Dec 04:58 | T+1 | 80 | 64 | 60 / 96 / 100 | HIGH_CLOUD, "Solar horizon low cloud 80% — sun blocked" |
+| 15 Dec 13:13 | T+1 | 64 | 39 | 7 / 100 / 100 | HIGH_CLOUD, 64% |
+| 15 Dec 21:04 | T+1 | 92 | 80 | 100 / 100 / 100 | HIGH_CLOUD, 92% |
+| **16 Dec 05:00** | **T+0** | **21** | **39** | **42 / 100 / 100** | **rated 4** |
+| 16 Dec 13:16 | T+0 | 81 | 74 | 71 / 100 / 80 | HIGH_CLOUD, 81%, the run served at the event |
+
+- **Observed.** The owner watched from home, about 8 miles from Copt Hill, under the same canvas. The mid and high
+  sheet was lit from below through a clear south-west horizon, with an orange glow on the horizon at 15:51 (sunset
+  15:34). The owner put it at about 4★ at the afterglow peak and rated it in "How was it?".
+- **The region was right.** That evening's regional call was "Worth it", best 4★ (Allen Banks), and the region's
+  sky text read "Low cloud is absent".
+- **The 05:00 T+0 run was right; the last run overwrote it.** At 13:16, about 2h20 before sunset, the cone read 81%.
+  Weather triage rule 1 stood the slot down before Claude saw the canopy, and that replaced the 4★.
+- **Not the 60% line.** 81% is over the pre-2026-11-16 80% line as well. The 60% line decided only the 15 Dec 13:13
+  run, which later runs replaced.
+- **The cone reading swung within a day:** 80, 64, 92, 21, 81. The model could not place the edge of the deck.
+- **ERA5 is pending.** The archive lags about six days; the ERA5 cone value is to be added here when it arrives.
+- **A gap in the late-downgrade study.** `late-downgrade-plan.md` §11 compares the latest T+0 run with the latest
+  T+1 run. Both are stand-downs here, so it counts this slot as "rating unchanged". A flip *within* T+0, from an
+  early rated run to a later stand-down, is a comparison that study never made.
+
+**Decision.** Nothing changes. This is the first owner-observed outcome for a slot of the class §19 sized ("triaged on
+low cloud under a forecast canopy"), and it lit. One case is not a rate. A same-day follow-up to the late-downgrade
+study, pre-registered before any data, is the cheap next measurement if the owner wants it.
