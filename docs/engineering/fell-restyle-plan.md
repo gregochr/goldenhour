@@ -513,6 +513,10 @@ These override the draft above where they disagree.
 10. **The unrated hollow ring** applies in `MapLabelChips.jsx:112`, `mapLabelLayout.js` and the
     legend's "Not scored yet" key alike, and stays distinct from the Lite gated dot.
 
+11. **`caution` already exists from F2c** (added there at `verdict-marginal`'s value for the error and
+    warning sites F2c touched; error borders moved to `danger`). F3b re-measures its value and
+    splits only the remaining `verdict-marginal` sites.
+
 Checked sound: V147's column is nullable with no default, so inserts work with it unmapped; nothing
 else reads it; an old bundle's PUT fails into the dialog's error line; the 8 stops match D3.
 
