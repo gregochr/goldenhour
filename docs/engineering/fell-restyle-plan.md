@@ -963,6 +963,11 @@ Planner notes for the build briefs:
   high-water window (the strip's HW ticks). `MapTopicStrip`, its model, its storage keys, CSS,
   tests and guide text go with it.
 
+- **Owner, 2026-12-16 (open questions answered):** the "Set a postcode" nudge is calmed to slate
+  (`nudge` aliases `ink-2`, `nudge-2` aliases `ink`; lands in F4b). Defaults accepted: the lockup's
+  film spine is dropped in F5; night-glow `#8E86D6` stays; unrated places are a hollow ring; the dark
+  basemap keeps its sepia, light has none; the two golden ambers merge in F5.
+
 All D1 to D13 are decided; nothing is waiting on the owner.
 
 | | Decision | Blocks |
