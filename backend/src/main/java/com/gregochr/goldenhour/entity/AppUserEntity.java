@@ -169,10 +169,6 @@ public class AppUserEntity implements UserDetails {
     @Column(name = "drive_times_calculated_at", updatable = false)
     private Instant driveTimesCalculatedAt;
 
-    // The `map_colour_scale` column (V147) is deliberately NOT mapped any more (Fell F3a): the verdict colour scale
-    // and its setting are gone. The column stays in the table so the previous image, which still maps it, keeps
-    // working on a rollback, and a later release drops it (docs/engineering/reference/database-migrations.md).
-
     /**
      * Whether the Map tab's phone tide cues show — {@code "auto"}, {@code "always"} or
      * {@code "off"}, or {@code null} when never chosen (the client reads null as {@code "auto"}).
