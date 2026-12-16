@@ -86,7 +86,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
       <button
         type="button"
         id={`runs-day-row-btn-${row.id}`}
-        className={`${ROW_GRID} w-full cursor-pointer px-3 py-2.5 text-left transition-colors hover:bg-white/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[639px]:min-h-11`}
+        className={`${ROW_GRID} w-full cursor-pointer px-3 py-2.5 text-left transition-colors hover:bg-wash/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[639px]:min-h-11`}
         aria-expanded={open}
         aria-controls={`runs-day-detail-${row.id}`}
         aria-current={selected ? 'true' : undefined}

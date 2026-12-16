@@ -1,4 +1,5 @@
 import { isFarSpot } from './reachLens.js';
+import { BADGE_INK_DARK, BADGE_INK_LIGHT } from './palette.js';
 import { rampHex } from './scoreRamp.js';
 
 /**
@@ -58,8 +59,6 @@ const MAX_RATING = 5;
  * peaked in the middle). The alternative — darkening the 2★ stop — would have broken D2's whole
  * point, which is that the badge and the field beneath it mean the same thing by the same colour.
  */
-const BADGE_INK_LIGHT = '#FFFFFF';
-const BADGE_INK_DARK = '#0F172A';
 
 /** sRGB relative luminance, per WCAG 2.2. Expects `#RRGGBB`. */
 function luminance(hex) {

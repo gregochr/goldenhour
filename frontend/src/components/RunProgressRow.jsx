@@ -2,15 +2,15 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 const STATE_BADGES = {
-  PENDING: { label: 'Pending', color: 'bg-gray-600 text-gray-200' },
-  FETCHING_WEATHER: { label: 'Weather', color: 'bg-blue-700 text-blue-100' },
-  FETCHING_CLOUD: { label: 'Cloud', color: 'bg-blue-600 text-blue-100' },
-  FETCHING_TIDES: { label: 'Tides', color: 'bg-blue-500 text-blue-100' },
-  EVALUATING: { label: 'Evaluating', color: 'bg-amber-700 text-amber-100' },
-  COMPLETE: { label: 'Complete', color: 'bg-green-700 text-green-100' },
-  FAILED: { label: 'Failed', color: 'bg-red-700 text-red-100' },
-  SKIPPED: { label: 'Skipped', color: 'bg-slate-600 text-slate-200' },
-  TRIAGED: { label: 'Triaged', color: 'bg-gray-500 text-gray-100' },
+  PENDING: { label: 'Pending', color: 'bg-chip text-ink' },
+  FETCHING_WEATHER: { label: 'Weather', color: 'bg-tide/20 text-tide-pale' },
+  FETCHING_CLOUD: { label: 'Cloud', color: 'bg-tide/30 text-tide-pale' },
+  FETCHING_TIDES: { label: 'Tides', color: 'bg-tide/40 text-tide-pale' },
+  EVALUATING: { label: 'Evaluating', color: 'bg-caution/25 text-badge-maybe' },
+  COMPLETE: { label: 'Complete', color: 'bg-ok/25 text-ok' },
+  FAILED: { label: 'Failed', color: 'bg-danger/20 text-danger-2' },
+  SKIPPED: { label: 'Skipped', color: 'bg-chip text-ink-2' },
+  TRIAGED: { label: 'Triaged', color: 'bg-ink-4 text-ink' },
 };
 
 /**
@@ -44,7 +44,7 @@ const RunProgressRow = ({ task }) => {
         </span>
       </div>
       {task.state === 'FAILED' && task.errorMessage && (
-        <div className="text-red-400 truncate mt-0.5 pl-1 text-kicker">
+        <div className="text-danger truncate mt-0.5 pl-1 text-kicker">
           {task.errorMessage}
         </div>
       )}

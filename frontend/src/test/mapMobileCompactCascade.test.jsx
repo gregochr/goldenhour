@@ -93,7 +93,7 @@ describe('the masthead line (README §1)', () => {
     // 30 + 5 on each side = 40.
     expect(css).toMatch(/\.wf-mast-menu-btn::before \{[^}]*inset: -5px/);
     expect(css).toMatch(/\.wf-mast-menu-row,\s*\.wf-mast-menu-status \{[^}]*min-height: 44px/);
-    expect(css).toMatch(/\.wf-mast-menu-pop \{[^}]*width: 210px[^}]*background: #172029/);
+    expect(css).toMatch(/\.wf-mast-menu-pop \{[^}]*width: 210px[^}]*background: var\(--color-surface\)/);
   });
 
   it('hides the menu\'s status strip when the app\'s node renders nothing, and tones by data-status', () => {
@@ -174,38 +174,29 @@ describe('the unset nudge is red on EVERY width (README §6)', () => {
   it('lives in the base stylesheet, not a media block, so it applies at every width', () => {
     const base = rules(NEEDLES, 'base');
     expect(base).toMatch(/\.wf-tick-group\[data-unset='true'\]/);
-    expect(base).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: #EE8064; \}/);
+    expect(base).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
   });
 
-  function unsetGroup() {
-    document.body.innerHTML = `
-      <span class="wf-tick-group" id="g" data-away="false" data-unset="true">
-        <button class="wf-tick-origin wf-tick-nudge" id="n"><span class="wf-tick-place" id="p">Set</span></button>
-      </span>`;
-    return {
-      group: document.getElementById('g'),
-      nudge: document.getElementById('n'),
-      place: document.getElementById('p'),
-    };
-  }
-
+  // jsdom resolves neither `var()` nor `color-mix()`, so the colours are read as the declarations the rules carry.
   it.each(['base', 'phone'])('paints the group border and fill, and the label and pin ink (%s)', (arm) => {
-    inject(rules(NEEDLES, arm));
-    const { group, nudge, place } = unsetGroup();
-    const g = getComputedStyle(group);
-    expect(g.borderTopColor).toBe('rgba(200, 69, 47, 0.75)');
-    expect(g.backgroundColor).toBe('rgba(200, 69, 47, 0.12)');
-    expect(getComputedStyle(nudge).color).toBe('rgb(238, 128, 100)');
+    const css = rules(NEEDLES, arm);
+    expect(css).toMatch(
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-verdict-standdown\) 75%, transparent\)/,
+    );
+    expect(css).toMatch(
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-verdict-standdown\) 12%, transparent\)/,
+    );
+    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
     // The place text inherits it rather than keeping its own primary ink.
-    expect(getComputedStyle(place).color).toBe(getComputedStyle(nudge).color);
+    expect(css).toMatch(/\.wf-tick-nudge \.wf-tick-place \{ color: inherit; \}/);
   });
 
-  it('brightens on hover: border .95, text #F49A84, fill unchanged', () => {
+  it('brightens on hover: border .95, text nudge-2, fill unchanged', () => {
     const css = rules(NEEDLES, 'base');
     expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\]:hover \{[^}]*border-color: rgba\(200, 69, 47, 0\.95\)[^}]*background: rgba\(200, 69, 47, 0\.12\)/,
+      /\.wf-tick-group\[data-unset='true'\]:hover \{[^}]*border-color: color-mix\(in srgb, var\(--color-verdict-standdown\) 95%, transparent\)[^}]*background: color-mix\(in srgb, var\(--color-verdict-standdown\) 12%, transparent\)/,
     );
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: #F49A84; \}/);
+    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: var\(--color-nudge-2\); \}/);
   });
 
   it('does not touch a group that is not unset', () => {

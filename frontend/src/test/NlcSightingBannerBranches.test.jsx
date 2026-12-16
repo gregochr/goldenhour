@@ -26,7 +26,7 @@ describe('NlcSightingBanner sparse sightings', () => {
     expect(banner).not.toHaveTextContent('Sighting,');
     expect(banner).not.toHaveTextContent(' via ');
     expect(banner).not.toHaveTextContent('Look');
-    expect(banner.style.getPropertyValue('--nlc-accent')).toBe('#8E86D6');
+    expect(banner.style.getPropertyValue('--nlc-accent')).toBe('var(--color-astro)');
     expect(screen.queryByTestId('nlc-sighting-darksky')).not.toBeInTheDocument();
   });
 

@@ -60,7 +60,7 @@ export default function HotTopicSimulation() {
 
   if (error) {
     return (
-      <p className="text-red-400 text-sm">{error}</p>
+      <p className="text-danger text-sm">{error}</p>
     );
   }
 

@@ -76,7 +76,7 @@ describe('the stand-down tokens (big-seas plan F3)', () => {
 describe('the stand-down label (big-seas plan F3)', () => {
   it('is the prototype\'s .sdl: the text shadow, 1.2 line height, 2px gap, an 8.5px cause line', () => {
     const label = ruleFor('.wf-maplab-region.wf-maplab-standdown');
-    expect(label).toContain('text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 9px rgba(0, 0, 0, .85)');
+    expect(label).toContain('text-shadow: 0 1px 3px color-mix(in srgb, var(--color-shade) 95%, transparent), 0 0 9px color-mix(in srgb, var(--color-shade) 85%, transparent)');
     expect(label).toMatch(/line-height:\s*1\.2/);
     expect(label).toMatch(/gap:\s*2px/);
     expect(ruleFor('.wf-maplab-standdown-cause')).toMatch(/font-size:\s*10px/);

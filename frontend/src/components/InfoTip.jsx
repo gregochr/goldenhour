@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 
 /** Card-variant classes for the accent-bordered mechanism tooltip (sentence-case heading + body). */
 const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-line '
-  + 'bg-chip px-[13px] py-[11px] shadow-[0_16px_40px_rgba(0,0,0,0.6)]';
+  + 'bg-chip px-[13px] py-[11px] shadow-[0_16px_40px_color-mix(in_srgb,var(--color-shade)_60%,transparent)]';
 const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold';
 const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-ink-2';
 

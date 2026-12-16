@@ -44,7 +44,7 @@ describe('the big-seas chip stylesheet', () => {
     expect(body).toContain('font-variant-numeric: tabular-nums');
     expect(body).toContain('font-size: 10px');
     expect(body).toContain('padding: 2px 6px 2px 4px');
-    expect(body).toContain('background: rgba(14, 22, 24, 0.92)');
+    expect(body).toContain('background: color-mix(in srgb, var(--color-plate) 92%, transparent)');
     expect(body).toMatch(/inset 0 0 0 1px color-mix\(in srgb, var\(--color-tide\) 70%, transparent\)/);
   });
 

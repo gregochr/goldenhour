@@ -122,7 +122,7 @@ describe('FixturesTab: the grid', () => {
     const c = cell('alpha', 10);
     expect(c).toHaveAttribute('data-kind', 'inband');
     const fill = within(c).getByTestId('sky-eval-cell-fill');
-    expect(fill).toHaveAttribute('fill', '#8AAE72');
+    expect(fill).toHaveAttribute('fill', 'var(--color-verdict-go)');
     expect(fill).toHaveAttribute('fill-opacity', '0.2');
     expect(c).not.toHaveTextContent('↓');
     expect(c).not.toHaveTextContent('↑');
@@ -134,7 +134,7 @@ describe('FixturesTab: the grid', () => {
     expect(c).toHaveAttribute('data-kind', 'below');
     expect(c).toHaveTextContent('↓3');
     const fill = within(c).getByTestId('sky-eval-cell-fill');
-    expect(fill).toHaveAttribute('fill', '#6CC3E0');
+    expect(fill).toHaveAttribute('fill', 'var(--color-tide)');
     expect(Number(fill.getAttribute('fill-opacity'))).toBeCloseTo(0.18 + 0.6 * (3 / 8), 10);
   });
 
@@ -143,7 +143,7 @@ describe('FixturesTab: the grid', () => {
     const above = cell('alpha', 11);
     expect(above).toHaveAttribute('data-kind', 'above');
     expect(above).toHaveTextContent('↑2');
-    expect(within(above).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', '#FF7B72');
+    expect(within(above).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', 'var(--color-danger)');
     expect(Number(within(above).getByTestId('sky-eval-cell-fill').getAttribute('fill-opacity'))).toBeCloseTo(0.18 + 0.6 * (2 / 8), 10);
     const mixed = cell('alpha', 12);
     expect(mixed).toHaveAttribute('data-kind', 'above');
@@ -156,7 +156,7 @@ describe('FixturesTab: the grid', () => {
     const c = cell('charlie', 12);
     expect(c).toHaveAttribute('data-kind', 'failed');
     expect(c).toHaveTextContent('✕3');
-    expect(within(c).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', '#8E9CAD');
+    expect(within(c).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', 'var(--color-sky-cloud-dark)');
     expect(c).toHaveAttribute('aria-label', expect.stringContaining('3 failed'));
   });
 

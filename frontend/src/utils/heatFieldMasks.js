@@ -9,6 +9,7 @@
  */
 
 import { clamp } from './heatGeometry.js';
+import { HEAT_HATCH_INK, HEAT_STAND_FILL, HEAT_STAND_HATCH_INK } from './palette.js';
 import { STOOD_FIELD_SCORE } from './heatSpots.js';
 import {
   applyHardClip, applySoftMask, bucketPoints, forNeighbours,
@@ -27,7 +28,7 @@ import {
  */
 const HATCH_GAP = 7;
 const HATCH_LINE = 0.6;
-const HATCH_INK = 'rgba(237, 242, 247,.18)';
+const HATCH_INK = HEAT_HATCH_INK;
 
 /**
  * Rules a 45° hatch across the land plate, clipped to the coastline.
@@ -191,9 +192,9 @@ export function paintUnknownLayer(target, unrated, rated, opts) {
 }
 
 /** The stand-down fill: a dark veil under the rule, so the hatch reads on any basemap. */
-const STAND_FILL = 'rgba(16,15,19,.66)';
+const STAND_FILL = HEAT_STAND_FILL;
 /** The stand-down rule: an 8px pitch of 1.2px 45 degree lines in a cool grey, off the score ramp. */
-const STAND_RULE = { hatchGap: 8, hatchLine: 1.2, hatchInk: 'rgba(184,197,220,.5)' };
+const STAND_RULE = { hatchGap: 8, hatchLine: 1.2, hatchInk: HEAT_STAND_HATCH_INK };
 
 /**
  * Paints the stand-down hatch around the places a window stood down for the weather, UNDER the

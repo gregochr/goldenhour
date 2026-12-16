@@ -6,13 +6,15 @@ import {
 } from '../../utils/skyEval.js';
 import { CARD_CLASS, Swatch } from './parts.jsx';
 
-const NEUTRAL_STROKE = 'rgba(237, 242, 247,0.3)';
-const POINT_HOLLOW_FILL = '#172029';
+const NEUTRAL_STROKE = 'color-mix(in srgb, var(--color-ink) 30%, transparent)';
+/** The card's own surface, so a hollow point reads as a ring. */
+const POINT_HOLLOW_FILL = 'var(--color-surface)';
 
 const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
-const CHIP_ON = `${CHIP_BASE} border-on bg-on text-on-ink`;
-const CHIP_OFF = `${CHIP_BASE} border-edge bg-chip text-ink-2 hover:border-ink-3 hover:text-ink`;
+  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2';
+// The focus ring is inset and `on-ink` on the pressed (light) fill, where `focus` would be 1.8:1.
+const CHIP_ON = `${CHIP_BASE} border-on bg-on text-on-ink focus-visible:-outline-offset-2 focus-visible:outline-on-ink`;
+const CHIP_OFF = `${CHIP_BASE} border-edge bg-chip text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-focus`;
 
 /**
  * Accuracy over time: one line per model, one point per session, gold dashed version lines. Hand-rolled SVG on a
@@ -91,7 +93,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
       >
         {Y_TICKS.map((v) => (
           <g key={v}>
-            <line x1={CHART.left} y1={chartY(v)} x2={plotRight} y2={chartY(v)} stroke="rgba(237, 242, 247,0.07)" />
+            <line x1={CHART.left} y1={chartY(v)} x2={plotRight} y2={chartY(v)} style={{ stroke: 'color-mix(in srgb, var(--color-ink) 7%, transparent)' }} />
             <text x={CHART.left - 6} y={chartY(v) + 3} textAnchor="end" className="fill-ink-3 tabular-nums text-kicker">{v}%</text>
           </g>
         ))}
@@ -99,7 +101,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
           <g key={mk.sha} data-testid="sky-eval-version-line">
             <line
               x1={mk.x} y1={CHART.top - 14} x2={mk.x} y2={plotBottom}
-              stroke="rgba(200, 214, 234,0.35)" strokeDasharray="2 3"
+              style={{ stroke: 'color-mix(in srgb, var(--color-close-to-home-light) 35%, transparent)' }} strokeDasharray="2 3"
             />
             <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version tabular-nums text-kicker">
               <title>{mk.title}</title>
@@ -111,7 +113,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
           <g key={s.model} data-testid={`sky-eval-series-${s.model}`} data-emphasised={s.emphasised}>
             <polyline
               fill="none"
-              stroke={s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE}
+              style={{ stroke: s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE }}
               strokeWidth={s.emphasised ? 2 : 1}
               opacity={s.emphasised ? 1 : 0.6}
               points={s.polyline}
@@ -122,8 +124,10 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
                 cx={p.x}
                 cy={p.y}
                 r={s.emphasised ? 3.5 : 2.5}
-                fill={p.manual ? POINT_HOLLOW_FILL : (s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE)}
-                stroke={s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE}
+                style={{
+                  fill: p.manual ? POINT_HOLLOW_FILL : (s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE),
+                  stroke: s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE,
+                }}
                 strokeWidth="1.5"
                 data-manual={p.manual}
               >

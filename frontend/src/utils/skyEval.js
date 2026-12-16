@@ -36,41 +36,42 @@ export const DEFAULT_TAB = 'models';
 export const RUNS_OPTIONS = [1, 3, 8];
 
 /**
- * Model colours as raw oklch strings (the README's palette), for SVG attributes. Any other model takes the
- * neutral fallback. Tailwind classes for the same colours live in {@link SWATCH_CLASS}.
+ * Model colours as `var(--color-model-*)` reads (the README's palette lives in `index.css`'s `@theme static`), for SVG
+ * attributes. Any other model takes the neutral fallback. Tailwind classes for the same tokens live in
+ * {@link SWATCH_CLASS}.
  */
 export const MODEL_COLOURS = {
-  SONNET_55: 'oklch(.74 .14 340)',
-  HAIKU: 'oklch(.72 .11 250)',
-  HAIKU_55: 'oklch(.8 .1 200)',
-  SONNET: 'oklch(.72 .12 300)',
-  SONNET_ET: 'oklch(.78 .13 150)',
-  OPUS: 'oklch(.82 .12 85)',
-  OPUS_ET: 'oklch(.8 .12 55)',
+  SONNET_55: 'var(--color-model-sonnet-55)',
+  HAIKU: 'var(--color-model-haiku)',
+  HAIKU_55: 'var(--color-model-haiku-55)',
+  SONNET: 'var(--color-model-sonnet)',
+  SONNET_ET: 'var(--color-model-sonnet-et)',
+  OPUS: 'var(--color-model-opus)',
+  OPUS_ET: 'var(--color-model-opus-et)',
 };
 
 /** The colour of a model with no entry in {@link MODEL_COLOURS}. */
-export const FALLBACK_COLOUR = 'oklch(.7 .02 70)';
+export const FALLBACK_COLOUR = 'var(--color-model-other)';
 
-/** Swatch backgrounds, whole literal class strings so Tailwind can see them. */
+/** Swatch backgrounds, whole literal class strings (token utilities) so Tailwind can see them. */
 export const SWATCH_CLASS = {
-  SONNET_55: 'bg-[oklch(.74_.14_340)]',
-  HAIKU: 'bg-[oklch(.72_.11_250)]',
-  HAIKU_55: 'bg-[oklch(.8_.1_200)]',
-  SONNET: 'bg-[oklch(.72_.12_300)]',
-  SONNET_ET: 'bg-[oklch(.78_.13_150)]',
-  OPUS: 'bg-[oklch(.82_.12_85)]',
-  OPUS_ET: 'bg-[oklch(.8_.12_55)]',
+  SONNET_55: 'bg-model-sonnet-55',
+  HAIKU: 'bg-model-haiku',
+  HAIKU_55: 'bg-model-haiku-55',
+  SONNET: 'bg-model-sonnet',
+  SONNET_ET: 'bg-model-sonnet-et',
+  OPUS: 'bg-model-opus',
+  OPUS_ET: 'bg-model-opus-et',
 };
 
 /** See {@link SWATCH_CLASS}. */
-export const FALLBACK_SWATCH_CLASS = 'bg-[oklch(.7_.02_70)]';
+export const FALLBACK_SWATCH_CLASS = 'bg-model-other';
 
 /**
- * The raw oklch colour for a model.
+ * The token colour for a model.
  *
  * @param {string} model EvaluationModel enum name
- * @returns {string} an oklch() colour
+ * @returns {string} a `var(--color-model-*)` read
  */
 export function modelColour(model) {
   return Object.prototype.hasOwnProperty.call(MODEL_COLOURS, model) ? MODEL_COLOURS[model] : FALLBACK_COLOUR;
@@ -498,14 +499,15 @@ export const CELL = {
 
 /** Cell fills as raw colours for SVG attributes: in-band green, below-the-band tide, above-the-band coral. */
 export const CELL_FILL = {
-  inband: '#8AAE72', below: '#6CC3E0', above: '#FF7B72', failed: '#8E9CAD',
+  inband: 'var(--color-verdict-go)', below: 'var(--color-tide)', above: 'var(--color-danger)',
+  failed: 'var(--color-sky-cloud-dark)',
 };
 
 /** Fill opacity of an all-in-band cell. */
 export const INBAND_OPACITY = 0.2;
 
-/** The version-change border colour as a raw colour for SVG attributes (the same as --color-skyeval-version). */
-export const VERSION_GOLD = '#C8D6EA';
+/** The version-change border colour as a raw colour for SVG attributes (the token itself). */
+export const VERSION_GOLD = 'var(--color-skyeval-version)';
 
 /** The last-4 percentage under which a fixture row's figure turns coral. */
 export const LAST4_CORAL_PCT = 90;

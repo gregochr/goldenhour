@@ -341,7 +341,7 @@ export function cellClasses(state) {
   else if (today) ring = 'inset-ring-[1.5px] inset-ring-ink';
 
   const text = away || selected || draft || today ? 'text-ink' : 'text-ink-2';
-  const hover = away || selected || draft ? '' : 'hover:bg-white/8';
+  const hover = away || selected || draft ? '' : 'hover:bg-wash/8';
   return [
     'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row max-[639px]:min-h-11',
     joinLeft ? '-ml-[3px] rounded-l-none' : 'rounded-l-ctl',

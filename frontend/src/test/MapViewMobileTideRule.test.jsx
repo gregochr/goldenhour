@@ -444,8 +444,8 @@ describe('Cascade — the pulse keyframes and its reduced-motion override, read 
   it('declares the `@keyframes wf-map-peek-tide-pulse` box-shadow sweep', () => {
     const keyframes = css.match(/@keyframes wf-map-peek-tide-pulse\s*\{[^}]*\{[^}]*\}[^}]*\{[^}]*\}[^}]*\}/);
     expect(keyframes).not.toBeNull();
-    expect(keyframes[0]).toMatch(/from\s*\{\s*box-shadow:\s*0 0 0 0 rgba\(111,\s*168,\s*176,\s*\.7\);?\s*\}/);
-    expect(keyframes[0]).toMatch(/to\s*\{\s*box-shadow:\s*0 0 0 10px rgba\(111,\s*168,\s*176,\s*0\);?\s*\}/);
+    expect(keyframes[0]).toMatch(/from\s*\{\s*box-shadow:\s*0 0 0 0 color-mix\(in srgb, var\(--color-tide\) 70%, transparent\);?\s*\}/);
+    expect(keyframes[0]).toMatch(/to\s*\{\s*box-shadow:\s*0 0 0 10px transparent;?\s*\}/);
   });
 
   it('`.wf-map-peek-btn-pulse` plays the keyframes once, 1.2s', () => {

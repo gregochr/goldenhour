@@ -9,20 +9,20 @@
  */
   .nlc-a { position: relative; overflow: hidden; border: 1px solid var(--color-line); }
   .nlc-a .nlc-rail { position: absolute; top: 0; bottom: 0; left: 0; width: 4px;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--nlc-accent) 82%, white 14%), var(--nlc-accent)); }
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nlc-accent) 82%, var(--color-wash) 14%), var(--nlc-accent)); }
   .nlc-a .nlc-glow { position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--nlc-accent) 30%, transparent) 0%, transparent 46%);
     opacity: 0.55; }
   .nlc-a .nlc-inner { position: relative; z-index: 1; display: flex; gap: 14px; align-items: flex-start; }
   .nlc-roundel { width: 42px; height: 42px; border-radius: var(--r-panel); flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; color: #fff;
-    background: linear-gradient(155deg, color-mix(in srgb, var(--nlc-accent) 88%, white 6%), color-mix(in srgb, var(--nlc-accent) 52%, black 36%)); }
+    display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; color: var(--color-wash);
+    background: linear-gradient(155deg, color-mix(in srgb, var(--nlc-accent) 88%, var(--color-wash) 6%), color-mix(in srgb, var(--nlc-accent) 52%, var(--color-shade) 36%)); }
   .nlc-body { flex: 1; min-width: 0; }
   .nlc-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
   .nlc-sev { font-size: 10px; font-weight: 600; 
     padding: 3px 8px; border-radius: var(--r-badge); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
     background: color-mix(in srgb, var(--nlc-accent) 16%, transparent);
-    color: color-mix(in srgb, var(--nlc-accent) 42%, white);
+    color: color-mix(in srgb, var(--nlc-accent) 42%, var(--color-wash));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nlc-accent) 42%, transparent); }
   .nlc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--nlc-accent);
     box-shadow: 0 0 7px var(--nlc-accent); }

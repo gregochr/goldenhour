@@ -5,10 +5,9 @@ import { fileURLToPath } from 'node:url';
 /**
  * The masthead's colour literals, pinned against the stylesheet they duplicate.
  *
- * <p>Three of `RULE_COLOURS`' entries are byte-copies of live design tokens, and the component's own
- * doc explains why they stay literals: both tokens sit in index.css's PRUNABLE `@theme` block, and a
- * `linear-gradient` containing one unresolved colour is invalid in its entirety — so
- * `var(--color-coral)` inside the gradient would trade a cosmetic drift for a vanished rule.
+ * <p>Three of `LIGHT_RULE_COLOURS`' entries (`utils/palette.js`) are byte-copies of live design tokens, and the
+ * module's own doc explains why they stay literals: a `linear-gradient` containing one unresolved colour is invalid
+ * in its entirety, so a `var()` inside the gradient would trade a cosmetic drift for a vanished rule.
  *
  * <p>What that leaves is the drift, which is what this file is for. It reads the stylesheet as text
  * rather than through the cascade because jsdom does not resolve `var()`, and because the failure
@@ -16,9 +15,9 @@ import { fileURLToPath } from 'node:url';
  * comment already frets about — and the kicker moves while the sunrise and sunset stops two lines
  * beneath it do not. One band, two corals, and nothing else in the suite notices.
  *
- * <p>The unset-postcode nudge is no longer coral (map-mobile-compact README §6): it is the red group
- * `#EE8064` / hover `#F49A84`, literals in `index.css` that the tick line must not shadow with a
- * Tailwind colour of its own. They are pinned at the bottom of this file.
+ * <p>The unset-postcode nudge is no longer coral (map-mobile-compact README §6): it is the red group, its text the
+ * `--color-nudge` token (`#EE8064`) and its hover `--color-nudge-2` (`#F49A84`), which the tick line must not shadow
+ * with a Tailwind colour of its own. They are pinned at the bottom of this file.
  */
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -31,13 +30,13 @@ const cssToken = (css, name) => {
 
 const jsLiteral = (src, key) => {
   const match = new RegExp(`${key}:\\s*'(#[0-9A-Fa-f]{3,8})'`).exec(src);
-  if (!match) throw new Error(`${key} is not a hex literal in MastheadLight.jsx`);
+  if (!match) throw new Error(`${key} is not a hex literal in palette.js`);
   return match[1].toUpperCase();
 };
 
 describe('masthead rule colours vs the tokens they copy', () => {
   const css = read('../index.css');
-  const component = read('../components/shared/MastheadLight.jsx');
+  const palette = read('../utils/palette.js');
   // M3 split the band in two. The rule's stop table stayed with the light; the amber's Tailwind
   // hover class went with the nudge it styles, because Tailwind's scanner reads the source file
   // that USES the class. So the pair below is now a CROSS-FILE equality, which is the one the
@@ -49,7 +48,7 @@ describe('masthead rule colours vs the tokens they copy', () => {
     ['SUNSET', 'color-sun'],
     ['SOLAR_NOON', 'color-ink'],
   ])('keeps the %s stop equal to --%s', (stop, token) => {
-    expect(jsLiteral(component, stop)).toBe(cssToken(css, token));
+    expect(jsLiteral(palette, stop)).toBe(cssToken(css, token));
   });
 
   it('has the tick line IMPORT the amber rather than re-declare it', () => {
@@ -62,15 +61,21 @@ describe('masthead rule colours vs the tokens they copy', () => {
   });
 
   it('pins the unset nudge to the red group, in the stylesheet and nowhere else', () => {
-    // Spec §6: text and pin #EE8064 (the SUNSET tag's ink), hover #F49A84, border and fill on the
+    // Spec §6: text and pin `nudge` (#EE8064, the SUNSET tag's ink), hover `nudge-2` (#F49A84), border and fill on the
     // GROUP. The tick line must not carry a Tailwind colour that would beat the group's rule, and the
     // old coral-only `.wf-tick-nudge` colour must stay deleted.
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: #EE8064; \}/);
+    expect(cssToken(css, 'color-nudge')).toBe('#EE8064');
+    expect(cssToken(css, 'color-nudge-2')).toBe('#F49A84');
+    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
     expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: #F49A84; \}/,
+      /\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: var\(--color-nudge-2\); \}/,
     );
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: rgba\(200, 69, 47, 0\.75\)/);
-    expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \{[^}]*background: rgba\(200, 69, 47, 0\.12\)/);
+    expect(css).toMatch(
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-verdict-standdown\) 75%, transparent\)/,
+    );
+    expect(css).toMatch(
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-verdict-standdown\) 12%, transparent\)/,
+    );
     expect(css).not.toMatch(/\.wf-tick-nudge \{ color: var\(--color-coral\)/);
     expect(tickLine).not.toMatch(/wf-tick-nudge[^'"`]*(?:hover:)?text-\[/);
     expect(tickLine).toContain("data-unset={noHome ? 'true' : undefined}");

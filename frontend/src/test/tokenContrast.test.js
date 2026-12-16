@@ -28,7 +28,7 @@ describe('the Fell dark surfaces', () => {
 });
 
 describe('text colours clear 4.5:1 on bg, surface and chip', () => {
-  it.each(['ink', 'ink-2', 'ink-3', 'danger', 'danger-2', 'ok', 'accent', 'focus', 'sun', 'rare', 'yours', 'tide', 'topic-eclipse', 'topic-dust'])(
+  it.each(['ink', 'ink-2', 'ink-3', 'danger', 'danger-2', 'caution', 'badge-maybe', 'ok', 'accent', 'focus', 'sun', 'rare', 'yours', 'tide', 'topic-eclipse', 'topic-dust'])(
     '%s', (name) => {
       for (const surface of SURFACES) {
         expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -147,5 +147,50 @@ describe('theme-color', () => {
   it('is the dark page background', () => {
     expect(html).toMatch(/<meta name="theme-color" content="#0E141B"/i);
     expect(token('bg')).toBe('#0E141B');
+  });
+});
+
+/** `fg` at `alpha` laid over `bg`, as a #RRGGBB (what `bg-danger/20` paints on a surface). */
+const over = (fg, alpha, bg) => {
+  const n = (h) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
+  const [f, b] = [n(fg), n(bg)];
+  return `#${f.map((c, i) => Math.round(c * alpha + b[i] * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+};
+
+describe('caution (F2c) is the warning role, apart from danger', () => {
+  it('equals the verdict-marginal amber today and is not the error red', () => {
+    expect(token('caution')).toBe(token('verdict-marginal'));
+    expect(token('caution')).not.toBe(token('danger'));
+  });
+
+  it('reads on the fills the warnings and badges composite it onto', () => {
+    for (const surface of SURFACES) {
+      for (const alpha of [0.1, 0.15, 0.25]) {
+        const fill = over(token('caution'), alpha, token(surface));
+        // caution as TEXT is used on the 10% and 15% washes only; the 25% pill (Evaluating) takes badge-maybe ink.
+        if (alpha <= 0.15) expect(contrast(token('caution'), fill), `caution on caution/${alpha} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(token('badge-maybe'), fill), `badge-maybe on caution/${alpha} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+describe('error fills carry readable text (F2c)', () => {
+  it('danger-2 on danger/20 (the FAILED pill) clears 4.5:1 on bg, surface and chip', () => {
+    for (const surface of SURFACES) {
+      expect(contrast(token('danger-2'), over(token('danger'), 0.2, token(surface))), surface).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('danger-2 on danger/15 and danger/20 (error banners, the urgent expiry bar) clears 4.5:1', () => {
+    for (const surface of SURFACES) {
+      for (const alpha of [0.1, 0.15, 0.2]) {
+        expect(contrast(token('danger-2'), over(token('danger'), alpha, token(surface)))).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('on-ink reads on the solid danger fill of the destructive button', () => {
+    expect(contrast(token('on-ink'), token('danger'))).toBeGreaterThanOrEqual(4.5);
   });
 });

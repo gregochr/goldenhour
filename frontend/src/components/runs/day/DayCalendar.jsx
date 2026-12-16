@@ -15,7 +15,7 @@ const HEADS = [
 ];
 
 const NAV_BUTTON = 'size-7 rounded-md text-read text-ink-2 transition-colors enabled:cursor-pointer '
-  + 'enabled:hover:bg-white/8 enabled:hover:text-ink disabled:opacity-30 focus-visible:outline-2 '
+  + 'enabled:hover:bg-wash/8 enabled:hover:text-ink disabled:opacity-30 focus-visible:outline-2 '
   + 'focus-visible:outline-focus max-[639px]:size-11';
 
 /** A month as the {@code YYYY-MM} the server asks for. */
@@ -192,7 +192,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       id={id}
       role="region"
       aria-label="Choose a day"
-      className="rounded-xl border border-line bg-surface p-3 shadow-[0_12px_32px_rgba(0,0,0,0.5)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
+      className="rounded-xl border border-line bg-surface p-3 shadow-[0_12px_32px_color-mix(in_srgb,var(--color-shade)_50%,transparent)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
       data-testid="runs-calendar"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -261,7 +261,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
                   data-date={cell.iso}
                   data-cursor={cursor === cell.iso}
                   className={`relative flex h-10 items-center justify-center rounded-md tabular-nums text-row ${tone} ${
-                    enabled ? 'cursor-pointer hover:bg-white/10 hover:text-ink' : 'cursor-not-allowed'
+                    enabled ? 'cursor-pointer hover:bg-wash/10 hover:text-ink' : 'cursor-not-allowed'
                   } ${cell.isToday ? 'inset-ring-[1.5px] inset-ring-ink' : ''} ${
                     cursor === cell.iso ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus' : ''
                   }`}

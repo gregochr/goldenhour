@@ -233,7 +233,7 @@ export default function AreasSection({ locations }) {
       )}
 
       {loading && <p className="text-sm text-ink-3 animate-pulse">Loading areas...</p>}
-      {loadError && <p className="text-xs text-red-400" data-testid="areas-load-error">{loadError}</p>}
+      {loadError && <p className="text-xs text-danger" data-testid="areas-load-error">{loadError}</p>}
 
       {ui.creating && (
         <CreateForm

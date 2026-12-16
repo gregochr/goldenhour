@@ -184,7 +184,7 @@ export default function SkyEvalView() {
             type="button"
             onClick={() => (panelOpen ? setPanelOpen(false) : openPanel(null))}
             disabled={!overview || submitting}
-            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#0E141B] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-on-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
             data-testid="sky-eval-open-check"
           >
             Run a check

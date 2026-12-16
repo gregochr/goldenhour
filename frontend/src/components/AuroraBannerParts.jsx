@@ -13,12 +13,12 @@ const AuroraFieldThumb = lazy(() => import('./AuroraFieldThumb.jsx'));
 export function AuroraGlyph() {
   return (
     <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <g stroke="#fff" strokeWidth="1.5" strokeLinecap="round" opacity="0.92">
+      <g stroke="var(--color-wash)" strokeWidth="1.5" strokeLinecap="round" opacity="0.92">
         <path d="M6 23c0-9 2-15 4-15" />
         <path d="M12 23c0-11 2-17 4-17" />
         <path d="M18 23c0-9 2-14 4-14" />
       </g>
-      <circle cx="22" cy="5" r="1.6" fill="#fff" />
+      <circle cx="22" cy="5" r="1.6" fill="var(--color-wash)" />
     </svg>
   );
 }

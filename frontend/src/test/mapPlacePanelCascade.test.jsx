@@ -142,7 +142,7 @@ describe('the ring (K1, section 6 #6)', () => {
   });
 
   it('leaves the phone ring as it was: gold 1.5px with its halo', () => {
-    expect(declared('.wf-selmk', 'box-shadow')).toContain('1.5px rgba(168, 188, 216, 0.85)');
+    expect(declared('.wf-selmk', 'box-shadow')).toContain('1.5px color-mix(in srgb, var(--color-home) 85%, transparent)');
     expect(declared('.wf-selmk', 'animation')).toBeNull();
   });
 });

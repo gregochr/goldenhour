@@ -98,10 +98,10 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(layer).toContain('inset: 0;');
     expect(layer).toContain('z-index: -1;');
     expect(layer).toContain('border: 1px solid var(--color-line);');
-    expect(layer).toContain('background: #172029;');
+    expect(layer).toContain('background: var(--color-surface);');
     const fade = ruleBody(".wf-lane[data-ends-after='true']::before");
     expect(fade).toContain('border-right-color: transparent;');
-    expect(fade).toContain('mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgba(0, 0, 0, 0.25));');
+    expect(fade).toContain('mask-image: linear-gradient(90deg, var(--color-shade) calc(100% - 36px), color-mix(in srgb, var(--color-shade) 25%, transparent));');
     expect(fade).toContain('border-top-right-radius: 0;');
   });
 
@@ -110,8 +110,8 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(multi).toContain('color-mix(in srgb, var(--c) 14%, transparent)');
     expect(multi).toContain('color-mix(in srgb, var(--c) 5%, transparent)');
     const aurora = ruleBody(".wf-lane[data-topic='AURORA']::before");
-    expect(aurora).toContain('background: #241f33;');
-    expect(aurora).toContain('border-color: #4a3f6e;');
+    expect(aurora).toContain('background: var(--color-aurora-plate);');
+    expect(aurora).toContain('border-color: var(--color-aurora-plate-edge);');
   });
 
   it('marks a lane that began earlier with a 2px dotted secondary-ink left edge and square left corners', () => {

@@ -96,7 +96,7 @@ export default function RewindView() {
         place — so you can screenshot the forecast that sent you out after you have got back.
       </p>
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       {!error && !data && <p className="text-sm text-ink-3">Loading…</p>}
 
       {data && (

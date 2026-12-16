@@ -14,6 +14,7 @@ import { geoMercator } from 'd3-geo';
 import { feature } from 'topojson-client';
 import { rampRgb } from './scoreRamp.js';
 import { BBOX, clamp, mean } from './heatGeometry.js';
+import { HEAT_BLOOM_RGB } from './palette.js';
 
 /** Cached UK land geometry, populated once by {@link load}. */
 let LAND = null;
@@ -177,7 +178,7 @@ function fieldDials(w, opts) {
     R: opts.radius || Math.max(14, w * 0.085),
     gp: opts.grid || 4,
     ramp: opts.ramp || rampRgb,
-    bc: opts.bloomRGB || [255, 138, 66],
+    bc: opts.bloomRGB || HEAT_BLOOM_RGB,
     aMax: (opts.alpha == null ? 206 : opts.alpha) * (1 - 0.34 * unc),
   };
 }

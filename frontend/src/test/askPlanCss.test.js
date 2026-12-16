@@ -49,7 +49,7 @@ describe('"Plan this ›" (the card row’s button)', () => {
   it('has the spec’s gold edge at .5 and the primary ink token', () => {
     const body = ruleBody('.wf-ask-act-plan');
 
-    expect(body).toMatch(/border-color:\s*rgba\(168,\s*188,\s*216,\s*\.5\)/);
+    expect(body).toMatch(/border-color:\s*color-mix\(in srgb, var\(--color-home\) 50%, transparent\)/);
     expect(body).toMatch(/color:\s*var\(--color-ink\)/);
   });
 });
@@ -89,8 +89,8 @@ describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () =
 
     expect(body).toMatch(/min-height:\s*44px/);
     expect(body).toMatch(/border-radius:\s*var\(--r-ctl\)/);
-    expect(body).toMatch(/background:\s*rgba\(168,\s*188,\s*216,\s*\.18\)/);
-    expect(body).toMatch(/border:\s*1px solid rgba\(168,\s*188,\s*216,\s*\.6\)/);
+    expect(body).toMatch(/background:\s*color-mix\(in srgb, var\(--color-home\) 18%, transparent\)/);
+    expect(body).toMatch(/border:\s*1px solid color-mix\(in srgb, var\(--color-home\) 60%, transparent\)/);
     expect(body).toMatch(/color:\s*var\(--color-ink\)/);
     expect(body).toMatch(/font-weight:\s*600/);
   });
@@ -106,12 +106,12 @@ describe('the Plan-card highlight is a DIFFERENT mark from the open card', () =>
   it('carries the spec’s border (.7) and wash (.08)', () => {
     const body = ruleBody(highlight);
 
-    expect(body).toMatch(/border-color:\s*rgba\(168,\s*188,\s*216,\s*\.7\)/);
-    expect(body).toMatch(/linear-gradient\(rgba\(168,\s*188,\s*216,\s*\.08\)/);
+    expect(body).toMatch(/border-color:\s*color-mix\(in srgb, var\(--color-home\) 70%, transparent\)/);
+    expect(body).toMatch(/linear-gradient\(color-mix\(in srgb, var\(--color-home\) 8%, transparent\)/);
   });
 
   it('adds a second, inset pixel of the same gold, which the pick card\'s own green ring does not have', () => {
-    expect(ruleBody(highlight)).toMatch(/box-shadow:\s*inset 0 0 0 1px rgba\(168,\s*188,\s*216,\s*\.7\)/);
+    expect(ruleBody(highlight)).toMatch(/box-shadow:\s*inset 0 0 0 1px color-mix\(in srgb, var\(--color-home\) 70%, transparent\)/);
   });
 
   it('keeps a hover arm at the same strength, so a pointer on the card does not take the mark off', () => {

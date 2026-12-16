@@ -227,8 +227,8 @@ describe('HealthIndicator — status palette', () => {
     const pill = screen.getByTestId('health-indicator');
 
     expect(pill.style.color).toBe('var(--color-badge-go)');
-    expect(pill.style.backgroundColor).toBe('rgba(138, 174, 114, 0.14)');
-    expect(pill.style.borderColor).toBe('rgba(138, 174, 114, 0.5)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-verdict-go) 14%, transparent)');
+    expect(pill.style.borderColor).toBe('color-mix(in srgb, var(--color-verdict-go) 50%, transparent)');
     // The old Tailwind tones must be gone rather than merely overridden — an inline style hides a
     // class without removing it, and the next refactor that drops the inline style would restore it.
     expect(pill).not.toHaveClass('bg-green-900/30');
@@ -239,7 +239,7 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="DEGRADED" degraded={['mail']} />);
     const pill = screen.getByTestId('health-indicator');
     expect(pill.style.color).toBe('var(--color-badge-maybe)');
-    expect(pill.style.backgroundColor).toBe('rgba(224, 165, 66, 0.14)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-verdict-marginal) 14%, transparent)');
     expect(pill).not.toHaveClass('bg-amber-900/30');
   });
 
@@ -247,7 +247,7 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="DOWN" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
     expect(pill.style.color).toBe('var(--color-badge-poor)');
-    expect(pill.style.backgroundColor).toBe('rgba(200, 69, 47, 0.12)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-verdict-standdown) 12%, transparent)');
     expect(pill).not.toHaveClass('bg-red-900/30');
   });
 

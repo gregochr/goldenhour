@@ -2,6 +2,7 @@ import { auroraRampHex } from './auroraRamp.js';
 import { ALERT_WORTHY, isRealAlert } from './auroraBannerScores.js';
 import { formatInstantUk, parseUtcInstant } from './conversions.js';
 import { ukDateStr, ukDateStrOffset } from './mapDates.js';
+import { AURORA_MODERATE, AURORA_STRONG } from './palette.js';
 
 /**
  * The aurora banner's pure presentation logic: every word, colour, count and gate the card and the strip
@@ -23,9 +24,9 @@ import { ukDateStr, ukDateStrOffset } from './mapDates.js';
  * ({@link ALERT_WORTHY}), but the mapping is one lookup if that ever changes
  * (docs/engineering/aurora-banner-plan.md §4 D13).
  */
-const STRONG_ROW = { acc: '#76FFA0', ink: '#A8FFC4', fill: 92, breathes: true };
+const STRONG_ROW = { ...AURORA_STRONG, fill: 92, breathes: true };
 export const SEVERITY = Object.freeze({
-  MODERATE: Object.freeze({ acc: '#3AC884', ink: '#8CE6B6', fill: 62, breathes: false }),
+  MODERATE: Object.freeze({ ...AURORA_MODERATE, fill: 62, breathes: false }),
   STRONG: Object.freeze({ ...STRONG_ROW }),
   SEVERE: Object.freeze({ ...STRONG_ROW }),
   EXTREME: Object.freeze({ ...STRONG_ROW }),

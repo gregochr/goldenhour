@@ -70,6 +70,87 @@ function namedOffScaleRadii(text) {
   return [...text.matchAll(/(?<![\w-])rounded(?:-[trblsexy]{1,2})?-(?:xs|3xl|4xl)(?![\w-])/g)].length;
 }
 
+/**
+ * A hex colour: 6 or 8 digits, or 3 or 4 digits with at least one letter in them, so `#manage`, `#map/x` and a PR
+ * number such as `#2251` read as plain text, not colour (a hash route or a number is never a 3-digit shorthand here).
+ */
+const HEX_COLOUR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|(?=[0-9]*[a-fA-F])[0-9a-fA-F]{3,4})(?![\w-])/g;
+/** A colour function: hex-free, so `color-mix(in oklch, ...)` (a keyword, no paren after it) is not one. */
+const COLOUR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/g;
+
+/** Hex colours and colour functions in one string: Fell F2c, a colour is a token, not a literal. */
+function colourLiterals(text) {
+  return (text.match(HEX_COLOUR) || []).length + (text.match(COLOUR_FUNCTION) || []).length;
+}
+
+/** Tailwind's default palette: the colour families and the keyword colours it ships (this theme defines none of them). */
+const TW_FAMILIES = 'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo'
+  + '|violet|purple|fuchsia|pink|rose';
+/** The utility prefixes that take a colour. */
+const TW_COLOUR_PREFIXES = 'text|bg|border(?:-[trblxyse])?|ring|ring-offset|outline|fill|stroke|from|via|to|divide|'
+  + 'decoration|accent|caret|shadow|placeholder|inset-ring|inset-shadow|drop-shadow|underline|bg-gradient-to-[a-z]+';
+const TW_PALETTE_UTILITY = new RegExp(
+  `(?<![\\w-])(?:[\\w-]+:)*!?-?(?:${TW_COLOUR_PREFIXES})-(?:(?:${TW_FAMILIES})-(?:50|100|200|300|400|500|600|700|800|900|950)|white|black)(?![\\w-])`,
+  'g',
+);
+
+/** Default-palette colour utilities in a string (`text-red-400`, `bg-white`, `hover:border-indigo-500/40`). */
+function paletteUtilities(text) {
+  return (text.match(TW_PALETTE_UTILITY) || []).length;
+}
+
+/**
+ * A 3 or 4 digit hex made only of digits (`#000`, `#333`, `#1234`). `HEX_COLOUR` leaves it out (a `#123` is a PR
+ * number in prose), so it counts only where the position says "colour": a colour attribute or style prop, a Tailwind
+ * arbitrary value, a stylesheet.
+ */
+const DIGIT_HEX = /#[0-9]{3,4}(?![\w-])/g;
+/** SVG/JSX attributes whose value is a colour. */
+const COLOUR_ATTRIBUTE = /^(?:fill|stroke|color|stop-?color|flood-?color|lighting-?color|bg-?color|text-?color)$/i;
+/** Style-object keys (and Leaflet/canvas options) whose value is a colour: `color`, `fillColor`, `background`, `boxShadow`. */
+const COLOUR_PROP_KEY = /(?:[cC]olor|^background|^border|^outline|^fill$|^stroke$|[sS]hadow)/;
+/** Member names a canvas colour is assigned to: `ctx.fillStyle = '#000'`, `layer.color = 'red'`. */
+const COLOUR_MEMBER = /(?:[cC]olor|Style|^fill|^stroke)$/;
+
+/** `value` with strings dropped, `url(...)` dropped and each `var(--x, fallback)` reduced to its fallback text. */
+function keepVarFallbacks(value) {
+  let out = String(value).replace(/"[^"]*"|'[^']*'/g, ' ').replace(/url\([^)]*\)/g, ' ');
+  let previous;
+  do {
+    previous = out;
+    out = out.replace(/var\(\s*--[\w-]+\s*(?:,([^()]*))?\)/g, ' $1 ');
+  } while (out !== previous);
+  return out;
+}
+
+/** CSS named colours as whole words in a colour-position value (a `var(--x)` name is never read). */
+function namedColourWords(value) {
+  const words = keepVarFallbacks(value).toLowerCase().match(/[a-z]+/g) || [];
+  return words.filter((w) => CSS_NAMED_COLOURS.has(w)).length;
+}
+
+/** Colour literals the shape-only `HEX_COLOUR` misses, in a value whose position says it is a colour. */
+function colourPositionLiterals(value) {
+  const text = String(value);
+  return (text.match(DIGIT_HEX) || []).length + namedColourWords(text);
+}
+
+/**
+ * Colours hidden in a Tailwind class string: a digit-only hex or a named colour inside an arbitrary value
+ * (`bg-[#000]`, `text-[red]`, `[color:#333]`), and a named colour in a `var(--x, red)` fallback.
+ */
+function arbitraryColours(text) {
+  let n = 0;
+  for (const m of text.matchAll(/(?<![\w-])[\w:!-]*-\[([^\]\s]+)\]/g)) n += (m[1].match(DIGIT_HEX) || []).length;
+  for (const m of text.matchAll(/(?<![\w-])\[[\w-]+:([^\]\s]+)\]/g)) n += (m[1].match(DIGIT_HEX) || []).length;
+  const named = new RegExp(`(?<![\\w-])(?:[\\w-]+:)*!?-?(?:${TW_COLOUR_PREFIXES})-\\[(?:color:)?([a-zA-Z]+)\\]`, 'g');
+  for (const m of text.matchAll(named)) if (CSS_NAMED_COLOURS.has(m[1].toLowerCase())) n += 1;
+  for (const m of text.matchAll(/var\(\s*--[\w-]+\s*,\s*([a-zA-Z]+)\s*\)/g)) {
+    if (CSS_NAMED_COLOURS.has(m[1].toLowerCase())) n += 1;
+  }
+  return n;
+}
+
 /** The utility classes the type rules forbid anywhere in `src` (Fell F1: Figtree only, no uppercase labels). */
 const FORBIDDEN_CLASSES = [
   ['class-font-mono', 'font-mono'],
@@ -200,6 +281,12 @@ function literalPrefix(node) {
   return null;
 }
 
+/** A JSX attribute's name as text (`stop-color`, `xlink:href`). */
+function attributeName(attr) {
+  const { name } = attr;
+  return name.type === 'JSXNamespacedName' ? `${name.namespace.name}:${name.name.name}` : name.name;
+}
+
 function walk(node, ancestors, counts) {
   if (!node || typeof node.type !== 'string') return;
   const parent = ancestors[ancestors.length - 1];
@@ -217,6 +304,8 @@ function walk(node, ancestors, counts) {
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(node.value));
     bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(node.value));
     forbiddenClasses(node.value, counts);
+    bump(counts, 'colour-literal', colourLiterals(node.value) + arbitraryColours(node.value));
+    bump(counts, 'tw-palette-colour', paletteUtilities(node.value));
   } else if (node.type === 'TemplateElement') {
     const cooked = node.value.cooked ?? '';
     checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
@@ -225,6 +314,8 @@ function walk(node, ancestors, counts) {
     bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(cooked));
     bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(cooked));
     forbiddenClasses(cooked, counts);
+    bump(counts, 'colour-literal', colourLiterals(cooked) + arbitraryColours(cooked));
+    bump(counts, 'tw-palette-colour', paletteUtilities(cooked));
   } else if (node.type === 'Property' && !node.computed) {
     const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
     if (INLINE_TYPE_KEYS[key]) {
@@ -232,11 +323,23 @@ function walk(node, ancestors, counts) {
         if (INLINE_TYPE_KEYS[key].test(String(lit.value))) bump(counts, INLINE_TYPE_RULES[key]);
       }
     }
+    if (COLOUR_PROP_KEY.test(String(key))) {
+      for (const lit of literalsOf(node.value)) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
+    }
     if (key === 'fontSize' || key === 'borderRadius') {
       for (const lit of literalsOf(node.value)) {
         if (inlineSizeIsOffScale(key, lit.value)) bump(counts, 'jsx-inline-size');
       }
     }
+  } else if (node.type === 'JSXAttribute' && COLOUR_ATTRIBUTE.test(attributeName(node))) {
+    const value = node.value && node.value.type === 'JSXExpressionContainer' ? node.value.expression : node.value;
+    for (const lit of literalsOf(value)) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
+  } else if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed
+    && COLOUR_MEMBER.test(node.left.property.name || '')) {
+    for (const lit of literalsOf(node.right)) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
+  } else if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed
+    && node.callee.property.name === 'addColorStop' && node.arguments[1]) {
+    for (const lit of literalsOf(node.arguments[1])) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
   } else if (node.type === 'JSXOpeningElement' && elementName(node) === 'CloseButton') {
     const label = node.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'label');
     const text = label ? literalPrefix(label.value) : null;
@@ -326,6 +429,80 @@ function isOffScalePx(px) {
   return px < DISPLAY_FONT_PX && !FONT_SCALE_PX.includes(px);
 }
 
+/** The CSS named colours (CSS Color 4) plus `grey`; `transparent`, `currentColor` and `inherit` are allowed and absent. */
+const CSS_NAMED_COLOURS = new Set((
+  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood '
+  + 'cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray '
+  + 'darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen '
+  + 'darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue '
+  + 'firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew '
+  + 'hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan '
+  + 'lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray '
+  + 'lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue '
+  + 'mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred '
+  + 'midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid '
+  + 'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple '
+  + 'rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue '
+  + 'slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white '
+  + 'whitesmoke yellow yellowgreen'
+).split(' '));
+
+/** The properties whose value can be a colour (a custom property takes any value, so it counts too). */
+const COLOUR_PROPERTY = /(?:color|background|border|outline|fill|stroke|shadow|decoration|^--|^mask|^filter$|^column-rule|^box-shadow$)/;
+
+/**
+ * Blanks the named theme blocks (`@theme`, `@theme static`) with spaces and returns the stylesheet outside them plus
+ * the number of blocks found. A theme block is where a token's colour is written once; nothing else may hold one.
+ */
+function withoutThemeBlocks(text) {
+  let out = '';
+  let i = 0;
+  const open = /@theme(?:\s+static)?\s*\{/g;
+  for (let m = open.exec(text); m; m = open.exec(text)) {
+    out += text.slice(i, m.index);
+    let depth = 1;
+    let j = m.index + m[0].length;
+    for (; j < text.length && depth > 0; j += 1) {
+      if (text[j] === '{') depth += 1;
+      else if (text[j] === '}') depth -= 1;
+    }
+    out += ' '.repeat(j - m.index);
+    i = j;
+    open.lastIndex = j;
+  }
+  return out + text.slice(i);
+}
+
+/** Strips CSS strings (a `content: "red"` is text) and `var(...)` groups (a token name such as `--color-coral`). */
+function bareColourValue(value) {
+  return keepVarFallbacks(value);
+}
+
+/** A hex colour in a stylesheet: every 3, 4, 6 or 8 digit run after `#` is a colour (an id selector is never one). */
+const CSS_HEX = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g;
+function cssColourLiterals(text) {
+  return (text.match(CSS_HEX) || []).length + (text.match(COLOUR_FUNCTION) || []).length;
+}
+
+/**
+ * Counts colour violations in one stylesheet outside its named theme blocks: hex and colour functions, a named CSS
+ * colour in a colour property, a default-palette utility in `@apply`, and a `--color-*` declaration (a token is
+ * declared only inside `@theme` / `@theme static`).
+ */
+function scanCssColours(text, counts) {
+  const outside = withoutThemeBlocks(text);
+  bump(counts, 'colour-literal', cssColourLiterals(bareColourValue(outside.replace(/@apply\s+[^;}]+/g, ' '))));
+  for (const m of outside.matchAll(/@apply\s+([^;}]+)/g)) {
+    bump(counts, 'colour-literal', colourLiterals(m[1]) + arbitraryColours(m[1]));
+  }
+  for (const m of outside.matchAll(/(?<![-\w])(--color-[\w-]+)\s*:/g)) bump(counts, 'colour-literal', m[1] ? 1 : 0);
+  for (const m of outside.matchAll(/(?<![-\w])([a-z-]+)\s*:\s*([^;{}]+)/g)) {
+    if (!COLOUR_PROPERTY.test(m[1])) continue;
+    bump(counts, 'colour-literal', namedColourWords(m[2]));
+  }
+  for (const m of outside.matchAll(/@apply\s+([^;}]+)/g)) bump(counts, 'tw-palette-colour', paletteUtilities(m[1]));
+}
+
 /**
  * Counts CSS violations in one stylesheet: `font-size` (or `font:` shorthand) under 9px or off the type scale,
  * `border-radius` values off the token set, `@media (pointer: coarse)` blocks, and the Fell type rules
@@ -371,8 +548,25 @@ export function scanCss(css) {
     bump(counts, 'css-apply-type', hits);
   }
   bump(counts, 'css-font-mono-var', (text.match(/--font-(?:mono|serif)(?![\w-])/g) || []).length);
+  scanCssColours(text, counts);
   bump(counts, 'css-pointer-coarse', (text.replace(/not\s*\(\s*(?:any-)?pointer\s*:\s*coarse\s*\)/g, '').match(/@media[^{]*pointer\s*:\s*coarse/g) || []).length);
   return counts;
+}
+
+/**
+ * The order of a phase label ("U3", "F2"): the U series (the controls standard, U1 to U6) comes first, the F series
+ * (the Fell restyle) after it, so an `F3:` entry expires once CURRENT_PHASE is F3 or later and a `U6:` one once it is
+ * F-anything. A lowercase letter after the number (F2c, F3a) is a sub-step and ranks as its number, so an `F3:` entry
+ * fails at F3a. Null for a label that is neither.
+ *
+ * @param {string|number} phase "U6", "F2", "F3a", or a bare number (read as a U phase)
+ * @returns {number|null}
+ */
+export function phaseRank(phase) {
+  if (typeof phase === 'number') return phase;
+  const m = /^([UF])(\d+)[a-z]?$/.exec(String(phase));
+  if (!m) return null;
+  return (m[1] === 'F' ? 1000 : 0) + Number(m[2]);
 }
 
 /**
@@ -380,12 +574,14 @@ export function scanCss(css) {
  *
  * @param {Object<string, Object<string, number>>} found file -> rule -> count
  * @param {Array<{file: string, rule: string, count: number, reason: string}>} allowlist
- * @param {number} currentPhase the number in CURRENT_PHASE ("U1" -> 1)
+ * @param {string|number} currentPhase the phase this change belongs to: "F2" (a bare number reads as a U phase)
  * @returns {string[]}
  */
 export function compareToAllowlist(found, allowlist, currentPhase) {
   const problems = [];
   const seen = new Set();
+  const now = phaseRank(currentPhase);
+  if (now === null) throw new Error(`CURRENT_PHASE "${currentPhase}" is not a phase label (U6, F2, F3a ...).`);
   for (const entry of allowlist) {
     const key = `${entry.file}::${entry.rule}`;
     if (seen.has(key)) problems.push(`${key}: listed twice in the allowlist.`);
@@ -393,9 +589,9 @@ export function compareToAllowlist(found, allowlist, currentPhase) {
     if (typeof entry.reason !== 'string' || entry.reason.trim() === '') {
       problems.push(`${key}: the allowlist entry has no reason.`);
     }
-    const phase = /^U(\d+):/.exec(entry.reason || '');
-    if (phase && Number(phase[1]) <= currentPhase) {
-      problems.push(`${key}: reason "${entry.reason}" belongs to phase U${phase[1]}, which should have fixed it by now.`);
+    const phase = /^([UF]\d+[a-z]?):/.exec(entry.reason || '');
+    if (phase && phaseRank(phase[1]) <= now) {
+      problems.push(`${key}: reason "${entry.reason}" belongs to phase ${phase[1]}, which should have fixed it by now.`);
     }
   }
   const allowed = new Map(allowlist.map((e) => [`${e.file}::${e.rule}`, e.count]));

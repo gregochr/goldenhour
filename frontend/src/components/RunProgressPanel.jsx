@@ -155,39 +155,39 @@ const RunProgressPanel = ({
       </div>
 
       {/* Progress bar */}
-      <div className="w-full h-2 bg-gray-700 rounded-full overflow-hidden flex">
+      <div className="w-full h-2 bg-chip rounded-full overflow-hidden flex">
         {pctComplete > 0 && (
-          <div className="bg-green-500 h-full" style={{ width: `${pctComplete}%` }} />
+          <div className="bg-ok h-full" style={{ width: `${pctComplete}%` }} />
         )}
         {pctInProgress > 0 && (
-          <div className="bg-blue-500 h-full" style={{ width: `${pctInProgress}%` }} />
+          <div className="bg-tide h-full" style={{ width: `${pctInProgress}%` }} />
         )}
         {pctFailed > 0 && (
-          <div className="bg-red-500 h-full" style={{ width: `${pctFailed}%` }} />
+          <div className="bg-danger h-full" style={{ width: `${pctFailed}%` }} />
         )}
         {pctSkipped > 0 && (
-          <div className="bg-slate-500 h-full" style={{ width: `${pctSkipped}%` }} />
+          <div className="bg-edge h-full" style={{ width: `${pctSkipped}%` }} />
         )}
         {pctTriaged > 0 && (
-          <div className="bg-gray-500 h-full" style={{ width: `${pctTriaged}%` }} />
+          <div className="bg-ink-4 h-full" style={{ width: `${pctTriaged}%` }} />
         )}
       </div>
 
       {/* Summary counts */}
       <div className="flex flex-wrap gap-3 text-xs">
-        {completed > 0 && <span className="text-green-400">{completed} complete</span>}
-        {inProgress > 0 && <span className="text-blue-400">{inProgress} in progress</span>}
-        {pending > 0 && <span className="text-gray-400">{pending} pending</span>}
-        {triaged > 0 && <span className="text-gray-300">{triaged} triaged</span>}
-        {failed > 0 && <span className="text-red-400">{failed} failed</span>}
-        {skipped > 0 && <span className="text-slate-400">{skipped} skipped</span>}
+        {completed > 0 && <span className="text-ok">{completed} complete</span>}
+        {inProgress > 0 && <span className="text-tide">{inProgress} in progress</span>}
+        {pending > 0 && <span className="text-ink-3">{pending} pending</span>}
+        {triaged > 0 && <span className="text-ink-2">{triaged} triaged</span>}
+        {failed > 0 && <span className="text-danger">{failed} failed</span>}
+        {skipped > 0 && <span className="text-ink-3">{skipped} skipped</span>}
       </div>
 
       {/* Why the run failed as a whole, when the server says so. `reason` is set only by the completion
           payload, in the same handler that sets `complete`, so it needs no separate guard. role="alert"
           because it answers a run the admin started and is not otherwise announced. */}
       {reason && (
-        <p className="text-xs text-red-400" role="alert" data-testid="run-progress-reason">
+        <p className="text-xs text-danger" role="alert" data-testid="run-progress-reason">
           {reason}
         </p>
       )}

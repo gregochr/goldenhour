@@ -9,6 +9,7 @@ import HeatBoundsController from './camera/HeatBoundsController.jsx';
 import { ChromeControllers, DismissControllers, CameraControllers } from './MapCanvasControllers.jsx';
 import { destinationPoint } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
+import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
 import { rampHex } from '../../utils/scoreRamp.js';
 import { confidenceScalar } from '../../utils/confidenceUtils.js';
 import { isTravelDate } from '../../utils/conversions.js';
@@ -36,8 +37,8 @@ const MapHeatLayer = lazy(() => import('../MapHeatLayer.jsx'));
  */
 const MapLabels = lazy(() => import('./MapLabels.jsx'));
 
-const SUNRISE_LINE_COLOUR = '#f97316';
-const SUNSET_LINE_COLOUR  = '#a855f7';
+const SUNRISE_LINE_COLOUR = MAP_SUNRISE_LINE;
+const SUNSET_LINE_COLOUR = MAP_SUNSET_LINE;
 
 /**
  * Zoom at which the Esri reference (place-name) layer joins the base tile — map-tab-v2-plan.md §3

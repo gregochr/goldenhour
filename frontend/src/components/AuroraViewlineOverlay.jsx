@@ -3,18 +3,19 @@ import PropTypes from 'prop-types';
 import { Polygon, Polyline, Tooltip } from 'react-leaflet';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
+import { VIEWLINE_FORECAST, VIEWLINE_LIVE } from '../utils/palette.js';
 
 /**
  * Pale cream — the live viewline boundary and fill. Not green: the aurora heat field is green, and a
  * green line on a green field disappears.
  */
-const LIVE_CREAM = '#EDF2F7';
+const LIVE_CREAM = VIEWLINE_LIVE;
 
 /** Opacity of the live line. */
 const LIVE_LINE_OPACITY = 0.85;
 
 /** Amber — used for forecast viewline boundary and fill. */
-const FORECAST_AMBER = '#ff9900';
+const FORECAST_AMBER = VIEWLINE_FORECAST;
 
 /**
  * The permanent label: where the line comes from, the Kp it was drawn for (forecast only) and the

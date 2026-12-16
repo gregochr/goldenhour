@@ -175,7 +175,7 @@ describe('cellClasses', () => {
   it('gives a plain day the base look and nothing dimmed', () => {
     expect(has({}, 'bg-chip')).toBe(true);
     expect(has({}, 'opacity-100')).toBe(true);
-    expect(has({}, 'hover:bg-white/8')).toBe(true);
+    expect(has({}, 'hover:bg-wash/8')).toBe(true);
   });
 
   it('dims outside-month days to 35 and past days to 45, past winning when both', () => {

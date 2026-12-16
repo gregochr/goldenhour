@@ -131,7 +131,7 @@ class PlanErrorBoundary extends React.Component {
     // `children`, so there is never a second <main>.
     return (
       <main className="px-4 py-6 flex-1 min-h-0 overflow-y-auto">
-      <div data-testid="plan-error" className="card border-red-900/50 text-center py-8" role="alert">
+      <div data-testid="plan-error" className="card border-danger/50 text-center py-8" role="alert">
         {/* The subtree that died normally supplies the page's only <h1>. Without this the fallback
             is a page with no heading at all. */}
         <div className="flex justify-center mb-4">
@@ -149,7 +149,7 @@ class PlanErrorBoundary extends React.Component {
             that PR's scope, since a correct fix here needs BOTH the missing `focus:` prefix AND a
             real design call on whether a decorative, non-interactive landing heading wants a ring at
             all, not a mechanical substitution. */}
-        <h2 ref={this.headingRef} tabIndex={-1} className="text-red-400 font-medium mb-2 outline-none">
+        <h2 ref={this.headingRef} tabIndex={-1} className="text-danger font-medium mb-2 outline-none">
           This week stopped working
         </h2>
         {/* The message, not the stack. Enough to quote into a bug report; the rest is in the console. */}

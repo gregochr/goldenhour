@@ -68,12 +68,12 @@ export default function UserAddPanel({ onClose, onCreated }) {
             id="add-user-username"
             type="text"
             autoComplete="off"
-            className={`${inputClass} ${username.length > 0 && !usernameValid ? '!border-red-700' : ''}`}
+            className={`${inputClass} ${username.length > 0 && !usernameValid ? '!border-danger' : ''}`}
             placeholder="e.g. janesmith"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
-          <p className={`mt-1 text-xs ${username.length > 0 && !usernameValid ? 'text-red-400' : 'text-ink-3'}`}>
+          <p className={`mt-1 text-xs ${username.length > 0 && !usernameValid ? 'text-danger' : 'text-ink-3'}`}>
             3-30 characters, letters, numbers, hyphens, or underscores
           </p>
         </div>
@@ -83,13 +83,13 @@ export default function UserAddPanel({ onClose, onCreated }) {
             id="add-user-email"
             type="email"
             autoComplete="off"
-            className={`${inputClass} ${email.length > 0 && !emailValid ? '!border-red-700' : ''}`}
+            className={`${inputClass} ${email.length > 0 && !emailValid ? '!border-danger' : ''}`}
             placeholder="jane@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
           {email.length > 0 && !emailValid && (
-            <p className="mt-1 text-xs text-red-400">Please enter a valid email address</p>
+            <p className="mt-1 text-xs text-danger">Please enter a valid email address</p>
           )}
         </div>
         <div>
@@ -123,7 +123,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
           </select>
         </div>
 
-        {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+        {error && <p className="text-xs text-danger" role="alert">{error}</p>}
 
         <div className="flex items-center justify-end gap-3">
           <button

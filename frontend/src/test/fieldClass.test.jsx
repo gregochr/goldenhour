@@ -272,8 +272,9 @@ describe('the Settings dialog uses status tokens, not raw colours', () => {
   // so the one const that holds them is cut out before the scan rather than the scan loosened.
   const withoutBadges = text.replace(/const ROLE_LABELS = \{[\s\S]*?\n\};/, '');
 
-  it('the badge const is still the only place a raw red, green, amber or sky utility appears', () => {
-    expect(text).toMatch(/(?:text|border|bg)-(?:red|amber|sky)-\d{3}/);
+  it('the badge const wears role tokens, and no raw red, green, amber or sky utility appears anywhere', () => {
+    expect(text).toMatch(/ROLE_LABELS = \{[\s\S]*bg-danger\/15[\s\S]*bg-caution\/15[\s\S]*bg-tide\/15/);
+    expect(text).not.toMatch(/\b(?:text|border|bg)-(?:red|green|amber|sky|emerald)-\d{2,3}\b/);
     expect(withoutBadges).not.toMatch(/\b(?:text|border|bg)-(?:red|green|amber|sky|emerald)-\d{2,3}\b/);
   });
 

@@ -144,7 +144,7 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
         </button>
       </div>
       {candidate === null && (
-        <p className="text-xs text-red-400" role="alert">
+        <p className="text-xs text-danger" role="alert">
           Enter a whole number from 1 to {policy.maxLimit}.
         </p>
       )}
@@ -154,18 +154,18 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
         </p>
       )}
       {candidate !== null && preview.state === 'failed' && (
-        <p className="text-xs text-red-400" role="alert" data-testid="sub-region-policy-check-failed">
+        <p className="text-xs text-danger" role="alert" data-testid="sub-region-policy-check-failed">
           Couldn&apos;t check how many readers are affected.
         </p>
       )}
       {candidate !== null && preview.state === 'ready' && overLimit > 0 && (
-        <p className="text-xs text-amber-400" role="status" data-testid="sub-region-policy-warning">
+        <p className="text-xs text-caution" role="status" data-testid="sub-region-policy-warning">
           {overLimit} Lite {overLimit === 1 ? 'reader holds' : 'readers hold'} more than {candidate}{' '}
           {candidate === 1 ? 'pick' : 'picks'}. They keep them until they next change.
         </p>
       )}
       {savedNote && (
-        <p className="text-xs text-green-400" role="status" data-testid="sub-region-policy-saved">
+        <p className="text-xs text-ok" role="status" data-testid="sub-region-policy-saved">
           {savedNote}
         </p>
       )}

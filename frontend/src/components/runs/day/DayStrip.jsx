@@ -143,7 +143,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
                 y={TOP + i * LANE_H}
                 width={PLOT_W}
                 height={LANE_H}
-                className={i % 2 === 0 ? 'fill-white/2' : 'fill-transparent'}
+                className={i % 2 === 0 ? 'fill-wash/2' : 'fill-transparent'}
               />
               <line x1={GUTTER} x2={GUTTER + PLOT_W} y1={TOP + (i + 1) * LANE_H} y2={TOP + (i + 1) * LANE_H} className="stroke-line" strokeWidth="1" />
               <text x="0" y={TOP + i * LANE_H + LANE_H / 2 + 3.5} fontSize="10" className="fill-ink-3 tabular-nums">
@@ -153,14 +153,14 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
           ))}
           {/* Night: before sunrise and after sunset. */}
           {sunrise != null && (
-            <rect x={GUTTER} y={TOP} width={sunrise * PLOT_W} height={LANES.length * LANE_H} className="fill-black/28" data-testid="runs-strip-night-am" />
+            <rect x={GUTTER} y={TOP} width={sunrise * PLOT_W} height={LANES.length * LANE_H} className="fill-shade/28" data-testid="runs-strip-night-am" />
           )}
           {sunset != null && (
-            <rect x={x(sunset)} y={TOP} width={(1 - sunset) * PLOT_W} height={LANES.length * LANE_H} className="fill-black/28" data-testid="runs-strip-night-pm" />
+            <rect x={x(sunset)} y={TOP} width={(1 - sunset) * PLOT_W} height={LANES.length * LANE_H} className="fill-shade/28" data-testid="runs-strip-night-pm" />
           )}
           {/* What is still to come today. */}
           {nowFraction != null && (
-            <rect x={x(nowFraction)} y={TOP} width={(1 - nowFraction) * PLOT_W} height={LANES.length * LANE_H} className="fill-white/3" />
+            <rect x={x(nowFraction)} y={TOP} width={(1 - nowFraction) * PLOT_W} height={LANES.length * LANE_H} className="fill-wash/3" />
           )}
           {/* The x axis. */}
           {stripTicks(scale).filter((tick, i, all) => PLOT_W >= 560 || i % 2 === 0 || i === all.length - 1).map((tick) => (

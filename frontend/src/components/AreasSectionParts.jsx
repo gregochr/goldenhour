@@ -50,7 +50,7 @@ AreasHeader.propTypes = {
 /** The amber line naming the enabled locations that have a region but no sub-region. */
 export function UncoveredLine({ uncovered }) {
   return (
-    <p className="text-xs text-amber-400" data-testid="areas-uncovered">
+    <p className="text-xs text-caution" data-testid="areas-uncovered">
       {uncovered.length} enabled {uncoveredNoun(uncovered.length)} no sub-region:{' '}
       {uncoveredNames(uncovered)}
       {uncoveredMore(uncovered.length)}
@@ -124,7 +124,7 @@ export function CreateForm({
         onNameChange={onNameChange}
         onAliasChange={onAliasChange}
       />
-      {error && <p className="text-xs text-red-400" data-testid="area-error">{error.message}</p>}
+      {error && <p className="text-xs text-danger" data-testid="area-error">{error.message}</p>}
       <div className="flex gap-2 justify-end">
         <button type="button" className="btn-secondary text-xs max-[639px]:min-h-11" onClick={onCancel} disabled={busy}>
           Cancel
@@ -232,7 +232,7 @@ export function DeleteConfirm({
         Delete area
       </button>
       {error && (
-        <span className="text-red-400" data-testid="area-error">{error.message}</span>
+        <span className="text-danger" data-testid="area-error">{error.message}</span>
       )}
     </div>
   );
@@ -393,7 +393,7 @@ export function AreaEditor({
         </>
       )}
       {error && (
-        <p className="text-xs text-red-400" data-testid="area-error">{error.message}</p>
+        <p className="text-xs text-danger" data-testid="area-error">{error.message}</p>
       )}
     </div>
   );

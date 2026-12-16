@@ -13,37 +13,18 @@
  * the client has never heard of is visible rather than dropped.
  */
 
-const TIDE_TEAL = '#6FA8B0';
-const NIGHTGLOW_VIOLET = '#8E86D6';
+import { TOPIC_FALLBACK, TOPIC_SWATCH } from './palette.js';
 
 /** For a topic type this module has never heard of — visible, but not claiming a family. */
-export const DEFAULT_SWATCH_COLOR = '#9CA3AF';
+export const DEFAULT_SWATCH_COLOR = TOPIC_FALLBACK;
 
-/** Accent colours keyed by topic type — moved verbatim from {@code comingUpHandoff.js}. */
-export const SWATCH_COLOR = {
-  KING_TIDE: TIDE_TEAL,
-  SPRING_TIDE: TIDE_TEAL,
-  INVERSION: TIDE_TEAL,
-  MIST: '#8FA3B8',
-  SEA_MIST: '#D5DCD6',
-  // Frost and mist: an icy sky blue, kept at least 10 deltaE76 from every other swatch under normal vision,
-  // deuteranopia and protanopia (the map's rings are colour-only; pinned by topicPalette.test.js).
-  FROST_MIST: '#38bdf8',
-  STORM_SURGE: '#f59e0b',
-  AURORA: NIGHTGLOW_VIOLET,
-  NLC: NIGHTGLOW_VIOLET,
-  METEOR: NIGHTGLOW_VIOLET,
-  DUST: '#f97316',
-  SUPERMOON: '#fbbf24',
-  EQUINOX: '#fcd34d',
-  ECLIPSE: '#CC8088',
-  LUNAR_ECLIPSE: '#CC8088',
-  BLUEBELL: '#8b5cf6',
-  CLEARANCE: '#fb923c',
-  SNOW_FRESH: '#e0f2fe',
-  SNOW_MIST: '#cbd5e1',
-  SNOW_TOPS: '#bfdbfe',
-};
+/**
+ * Accent colours keyed by topic type. The values live in {@code palette.js} (Fell F2c: the one module that holds a
+ * raw colour). Tide and the night-glow violet deliberately do NOT follow the CSS tokens (`--color-tide`,
+ * `--color-topic-night-sky`) yet: moving them breaks the colour-blind separation check in `topicPalette.test.js`
+ * (ΔE under 10 against the frost-mist swatch). That is F3's to resolve.
+ */
+export const SWATCH_COLOR = TOPIC_SWATCH;
 
 /**
  * Glyph and full name for each of the backend's twenty types

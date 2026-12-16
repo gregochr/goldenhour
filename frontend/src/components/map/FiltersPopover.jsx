@@ -157,7 +157,7 @@ export default function FiltersPopover({
               <span
                 aria-hidden="true"
                 className="wf-filters-dot"
-                style={{ width: 8, height: 8, backgroundColor: 'transparent', border: '1px dashed #888780' }}
+                style={{ width: 8, height: 8, backgroundColor: 'transparent', border: '1px dashed var(--color-ink-3)' }}
               />
               ? unknown
             </button>

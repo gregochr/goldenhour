@@ -14,6 +14,7 @@ const FIXED_EXEMPTIONS = [
   { file: 'components/shared/CloseButton.jsx', reason: 'draws the one close mark' },
   { file: 'components/shared/Chevron.jsx', reason: 'draws the one disclosure mark' },
   { file: 'components/shared/Caret.jsx', reason: 'draws the one menu mark' },
+  { file: 'utils/palette.js', reason: 'the one module that holds a raw colour in JS, named by role (Fell F2c)' },
 ];
 
 function listFiles(dir) {
@@ -50,7 +51,7 @@ function scanTree() {
 
 describe('controls standard guard', () => {
   it('matches the allowlist exactly, file by file and rule by rule', () => {
-    const problems = compareToAllowlist(scanTree(), ALLOWLIST, Number(CURRENT_PHASE.slice(1)));
+    const problems = compareToAllowlist(scanTree(), ALLOWLIST, CURRENT_PHASE);
     expect(problems, `\n${problems.join('\n')}\n`).toEqual([]);
   }, 60000);
 
