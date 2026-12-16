@@ -3,7 +3,8 @@ import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
-import { rampGradientCss } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import { AURORA_RAMP } from '../../utils/auroraRamp.js';
 import { RING_TIERS } from '../../utils/reachRings.js';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
@@ -50,10 +51,10 @@ export function handoverPhase(t) {
  * a `▤ Legend ▾` chip (desktop, bottom-left) opening a 262px panel: the ramp bar, whole-star labels,
  * the Field → Handing over → Locations indicator, the reach-rings toggle, and the confidence note.
  *
- * <p>⚠️ <b>The ramp bar paints from {@link rampGradientCss}, never the design bundle's own HTML.</b>
+ * <p>⚠️ <b>The ramp bar paints from `ramp.gradientCss`, never the design bundle's own HTML.</b>
  * The bundle's `.legbar` gradient is the STALE red-amber-green ramp from before the temperature
  * scale shipped — copying it would invert what the field's own colours mean, exactly the trap
- * map-tab-v2-plan.md §4.5 records: "the legend paints from `rampGradientCss()`", not a second,
+ * map-tab-v2-plan.md §4.5 records: "the legend paints from `rampFor(theme).gradientCss`", not a second,
  * hand-authored gradient that can drift from the kernel's own stops.
  *
  * <p>Purely presentational and fully controlled, like `FiltersPopover`/`WindowControl`: every value
@@ -79,7 +80,7 @@ export function handoverPhase(t) {
  *   passed `heat.hasHome` here and could show a toggle with nothing for either sibling to draw).
  * @param {'solar'|'aurora'} [props.variant] which ramp the panel describes (aurora-heat-plan.md §3
  *   A3). `'aurora'` paints the bar from {@link AURORA_RAMP}`.gradientCss()` — never
- *   {@link rampGradientCss}, for the reason above — and words the labels and note for an aurora
+ *   `ramp.gradientCss`, for the reason above — and words the labels and note for an aurora
  *   night; the handover indicator and the reach-rings toggle are the same in both.
  * @param {?{allowed: number, total: number}} [props.picks] present ONLY for a body the server shaped by
  *   the reader's sub-regions (S5a): {@code allowed} the places the picks cover (the served
@@ -98,6 +99,8 @@ export default function MapLegendPanel({
   groundKey = true, stoodKey = false, seasKey = false, picks = null,
 }) {
   const aurora = variant === 'aurora';
+  // The theme's ramp (F4a): a theme change re-renders this and re-paints the bar.
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const panelRef = useRef(null);
 
@@ -162,7 +165,7 @@ export default function MapLegendPanel({
           <div
             data-testid="wf-legend-ramp"
             className={aurora ? 'wf-legend-ramp wf-legend-ramp-aurora' : 'wf-legend-ramp'}
-            style={{ background: aurora ? AURORA_RAMP.gradientCss() : rampGradientCss() }}
+            style={{ background: aurora ? AURORA_RAMP.gradientCss() : ramp.gradientCss }}
           />
           <div className="wf-legend-ramp-row">
             {aurora ? (

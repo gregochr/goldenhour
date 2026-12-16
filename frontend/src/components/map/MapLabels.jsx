@@ -271,7 +271,7 @@ MapLabels.propTypes = {
     driveMinutes: PropTypes.number,
   })),
   /** A `(score) => '#rrggbb'` for the chip swatch; defaults to the shared ramp (aurora passes its own). */
-  rampHex: PropTypes.func,
+  rampHex: PropTypes.func.isRequired,
   /** Aurora only: spots with no rating get no chip (an Ask pick is always kept). Default false. */
   omitUnrated: PropTypes.bool,
   spots: PropTypes.arrayOf(PropTypes.shape({

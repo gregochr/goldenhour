@@ -27,7 +27,9 @@ import {
   LOCATION_TYPE_META, DISPLAY_TYPES, isWildlifeOnly,
 } from '../utils/locationTypes.js';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
-import { rampGradientCss } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { paletteFor } from '../utils/palette.js';
+import { useTheme } from '../hooks/useTheme.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
 import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
 import MapPhonePeek from './map/MapPhonePeek.jsx';
@@ -334,6 +336,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // (`handleTideModePress`, further down) — never a second `useReaderSettings` call.
   const { role } = useAuth();
   const isMobile = useIsMobile();
+  // The theme's colours (F4a): objects with a stable identity per theme, so they are safe in the memo deps below.
+  const theme = useTheme();
+  const palette = paletteFor(theme);
+  const ramp = rampFor(theme);
   /**
    * The ONE choke point for every Map tide-MATCH cue (docs/engineering/tide-pro-gate-plan.md §5.1).
    * The curve and the per-location match are Pro; `tideLocked` is the derived boolean the briefing
@@ -1519,7 +1525,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       label: 'Colour key: the field runs from 1★ to 5★ aurora rating',
     }
     : {
-      gradient: rampGradientCss(),
+      gradient: ramp.gradientCss,
       low: 'Poor',
       high: 'Worth it',
       label: 'Colour key: the field runs from Poor to Worth it',
@@ -3746,12 +3752,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     topicIndex,
     hotTopics,
     scopeNames: topicScopeNames,
+    palette,
     bigSeasDay,
     roster: topicRoster,
     locationsById,
     // The tide at the light is Pro and Admin (tide-light-pro-plan.md): LITE's chips read as before.
     tideLight: !tideLocked,
-  }), [activeMapEvent, topicIndex, hotTopics, topicScopeNames, bigSeasDay, topicRoster, locationsById,
+  }), [activeMapEvent, topicIndex, hotTopics, topicScopeNames, palette, bigSeasDay, topicRoster, locationsById,
     tideLocked]);
   const activeTopicChip = topicChips.find((chip) => chip.type === selectedTopic) ?? null;
   // The four-day strip (M2): desktop and tablet; the phone shows the same grid in the peek sheet (M4). Built from the same index and
@@ -3764,13 +3771,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     topicIndex,
     hotTopics,
     scopeNames: topicScopeNames,
+    palette,
     bigSeas,
     todayStr: mapTodayStr,
     activeRow: activeMapEvent,
     nightDate: auroraNight,
     now: new Date(gridClock * 60000),
     tideMarks: !tideLocked,
-  })), [mapEvents, topicIndex, hotTopics, topicScopeNames, bigSeas, mapTodayStr, activeMapEvent,
+  })), [mapEvents, topicIndex, hotTopics, topicScopeNames, palette, bigSeas, mapTodayStr, activeMapEvent,
     auroraNight, gridClock, tideLocked]);
   const topicStripMounted = !isMobile && topicGrid != null && topicGrid.rows.length > 0;
   // The phone's section of the same grid, inside the peek sheet's Windows body (M4). Never both mounts.

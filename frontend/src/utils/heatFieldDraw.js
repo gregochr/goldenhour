@@ -11,7 +11,6 @@
 
 import { geoPath } from 'd3-geo';
 import { clamp } from './heatGeometry.js';
-import { HEAT_COAST_STROKE, HEAT_PLATE, HEAT_SEA } from './palette.js';
 import {
   fit, land, paint, proj,
 } from './heatFieldKernel.js';
@@ -94,15 +93,15 @@ function paintPlate(g, opts) {
   const {
     ctx, w, h, path, landGeo,
   } = g;
-  // ⚠️ `HEAT_SEA` (palette.js) is mirrored by `--color-heat-sea` in `index.css`, which the Plan thumbnails carry
+  // ⚠️ the palette's `heat.sea` (palette.js) is mirrored by `--color-heat-sea` in `index.css`, which the Plan thumbnails carry
   // as a CSS background so an unpainted canvas is the same ground as a painted one. The two are
   // independent constants — this host takes no CSS — so they must be moved together; a mismatch
   // shows as a flash of the wrong colour on every first paint. The token's own note says the same.
-  ctx.fillStyle = opts.sea || HEAT_SEA;
+  ctx.fillStyle = opts.sea || opts.palette.heat.sea;
   ctx.fillRect(0, 0, w, h);
   ctx.beginPath();
   path(landGeo);
-  ctx.fillStyle = opts.plate || HEAT_PLATE;
+  ctx.fillStyle = opts.plate || opts.palette.heat.plate;
   ctx.fill();
 }
 
@@ -117,7 +116,7 @@ function paintCoast(g, opts) {
   const { ctx, path, landGeo } = g;
   ctx.beginPath();
   path(landGeo);
-  ctx.strokeStyle = opts.stroke || HEAT_COAST_STROKE;
+  ctx.strokeStyle = opts.stroke || opts.palette.heat.coastStroke;
   ctx.lineWidth = opts.line || 0.7;
   ctx.stroke();
 }

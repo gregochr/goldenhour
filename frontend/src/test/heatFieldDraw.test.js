@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import {
-  drawGeoOn, drawTiles, radiusFor, REACH_DESAT, REACH_FADE,
-} from '../utils/heatFieldDraw.js';
+import { radiusFor, REACH_DESAT, REACH_FADE } from '../utils/heatFieldDraw.js';
 import { load } from '../utils/heatFieldKernel.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
+import { drawGeoOn, drawTiles } from './heatHost.js';
 
 /**
  * The drawing hosts, tested directly (code-quality plan, Phase 3). `heatField.test.js`,

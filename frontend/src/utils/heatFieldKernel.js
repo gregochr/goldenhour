@@ -12,9 +12,7 @@
 
 import { geoMercator } from 'd3-geo';
 import { feature } from 'topojson-client';
-import { rampRgb } from './scoreRamp.js';
 import { BBOX, clamp, mean } from './heatGeometry.js';
-import { HEAT_BLOOM_RGB } from './palette.js';
 
 /** Cached UK land geometry, populated once by {@link load}. */
 let LAND = null;
@@ -118,10 +116,11 @@ export function forNeighbours(grid, px, py, visit) {
  * @param {number} h  surface height in CSS px
  * @param {{radius?: number, grid?: number, conf?: number, focus?: *, alpha?: number, desat?: number, bloom?: *,
  *          bloomFrom?: number, bloomA?: number, ramp?: function(number): number[],
- *          bloomRGB?: number[]}} [opts] dials. `ramp` maps a blended score to [r, g, b] (default
- *          `scoreRamp`'s `rampRgb`); `bloomRGB` is the bloom's colour (default the
- *          ember [255,138,66]). Both exist so an aurora night can paint through this same kernel
- *          in its own colours (`auroraRamp.js`) without a second kernel.
+ *          bloomRGB?: number[]}} [opts] dials. `ramp` maps a blended score to [r, g, b] (REQUIRED:
+ *          the host passes `rampFor(theme).rgb`, so a host that forgot fails loudly instead of painting dark);
+ *          `bloomRGB` is the bloom's colour (REQUIRED with `bloom`: `paletteFor(theme).bloom`, null in light, where
+ *          the host does not ask for a bloom). Aurora passes its own ramp and glow (`auroraRamp.js`) through this
+ *          same kernel.
  * @returns {{canvas: HTMLCanvasElement, bloom: HTMLCanvasElement|null, cols: number, rows: number,
  *           gp: number, n: number, unc: number, img: ImageData,
  *           bloomImg: ImageData|null}|null} the field, or null when nothing can contribute
@@ -170,13 +169,17 @@ export function field(pts, w, h, opts) {
 function fieldDials(w, opts) {
   const conf = opts.conf == null ? 1 : clamp(opts.conf, 0, 1);
   const unc = 1 - conf;
+  // No default ramp and no default bloom colour: a host that did not pass the theme's must fail here, loudly, not
+  // paint the dark one on a light surface.
+  if (typeof opts.ramp !== 'function') throw new TypeError('field: opts.ramp is required (rampFor(theme).rgb)');
+  if (opts.bloom && !opts.bloomRGB) throw new TypeError('field: opts.bloomRGB is required with opts.bloom');
   return {
     conf,
     unc,
     R: opts.radius || Math.max(14, w * 0.085),
     gp: opts.grid || 4,
-    ramp: opts.ramp || rampRgb,
-    bc: opts.bloomRGB || HEAT_BLOOM_RGB,
+    ramp: opts.ramp,
+    bc: opts.bloomRGB,
     aMax: (opts.alpha == null ? 206 : opts.alpha) * (1 - 0.34 * unc),
   };
 }

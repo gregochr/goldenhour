@@ -7,6 +7,10 @@ import * as contours from '../utils/heatFieldContours.js';
 import * as draw from '../utils/heatFieldDraw.js';
 import { rgb } from '../utils/scoreRamp.js';
 import { installCanvasStub } from './heatFieldCanvasStub.js';
+import { paletteFor } from '../utils/palette.js';
+import { rampFor } from '../utils/scoreRamp.js';
+
+const palette = paletteFor('dark');
 
 /**
  * `heatField.js` is the public face of the heat field's four modules (code-quality plan, Phase 3):
@@ -82,8 +86,8 @@ describe('heatField.js wrappers', () => {
     const unrated = [{ x: 40, y: 20, rid: 'A' }];
     const rated = [{ x: 90, y: 20, rid: 'A', sc: 3 }];
 
-    expect(barrel.paintUnknown(a, 100, 50, unrated, rated, { radius: 20 })).toBe(true);
-    expect(masks.paintUnknownLayer({ ctx: b, w: 100, h: 50 }, unrated, rated, { radius: 20 })).toBe(true);
+    expect(barrel.paintUnknown(a, 100, 50, unrated, rated, { radius: 20, palette })).toBe(true);
+    expect(masks.paintUnknownLayer({ ctx: b, w: 100, h: 50 }, unrated, rated, { radius: 20, palette })).toBe(true);
 
     const primitives = (ctx) => ctx.calls.map((c) => [c.name, c.args.filter((v) => typeof v !== 'object')]);
     expect(primitives(a)).toEqual(primitives(b));
@@ -95,8 +99,8 @@ describe('heatField.js wrappers', () => {
     const b = surface();
     const stood = [{ x: 40, y: 20, rid: 'A' }];
 
-    expect(barrel.paintStandDown(a, 100, 50, stood, [], { radius: 20 })).toBe(true);
-    expect(masks.paintStandDownLayer({ ctx: b, w: 100, h: 50 }, stood, [], { radius: 20 })).toBe(true);
+    expect(barrel.paintStandDown(a, 100, 50, stood, [], { radius: 20, palette })).toBe(true);
+    expect(masks.paintStandDownLayer({ ctx: b, w: 100, h: 50 }, stood, [], { radius: 20, palette })).toBe(true);
 
     expect(a.calls.map((c) => c.name)).toEqual(b.calls.map((c) => c.name));
   });
@@ -108,7 +112,7 @@ describe('heatField.js wrappers', () => {
       const spots = [{ lat: 54.5, lng: -2.5, r: [4, 1], rid: 'A' }];
       const a = document.createElement('canvas');
       const b = document.createElement('canvas');
-      const opts = { radius: 30 };
+      const opts = { radius: 30, palette, ramp: rampFor('dark').rgb };
 
       const pa = barrel.drawGeo(a, 200, 140, spots, 1, opts);
       const pb = draw.drawGeoOn({

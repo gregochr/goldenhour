@@ -27,6 +27,8 @@ export default defineConfig({
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]
     : [['list']],
+  // Fell F4a: pinned dark (Playwright's own default is light); F4b adds light projects that override it.
+  use: { colorScheme: 'dark' },
   projects: [
     // `reducedMotion: 'reduce'` keeps transitions from being caught mid-flight (determinism). `bypassCSP` is never set:
     // the 3b nginx CSP must stay in force while axe injects (the spec asserts it).

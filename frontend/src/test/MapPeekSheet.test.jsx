@@ -2,9 +2,12 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
-import { rampHex } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { auroraRampHex } from '../utils/auroraRamp.js';
 import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 /**
  * `components/map/MapPeekSheet.jsx` — map-mobile-sheet-plan.md §3 M2.

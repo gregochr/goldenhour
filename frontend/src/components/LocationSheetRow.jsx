@@ -10,6 +10,8 @@ import Chevron from './shared/Chevron.jsx';
 import SkySymbol from './shared/SkySymbol.jsx';
 import { confidenceTreatment } from '../utils/confidenceUtils.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { useTheme } from '../hooks/useTheme.js';
 import { SKY_LABEL } from '../utils/skyCondition.js';
 import Facts from './shared/Facts.jsx';
 import {
@@ -27,7 +29,9 @@ import {
  * @returns {?React.ReactElement}
  */
 function RatingSlot({ row, outsidePicks }) {
-  const badge = spotBadgeStyle(row.rating);
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the badge.
+  const ramp = rampFor(useTheme());
+  const badge = spotBadgeStyle(row.rating, ramp);
   if (badge) {
     return (
       <span

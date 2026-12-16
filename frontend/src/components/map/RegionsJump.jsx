@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
-import { rampHex } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
 import BottomSheet from '../BottomSheet.jsx';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
@@ -76,6 +77,8 @@ export default function RegionsJump({
   activeRegion = null, resetLabel = null, onReset = null,
   chipHidden = false, restoreFallback = null, onSelectFavourite = null, activeFavourite = null,
 }) {
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const favourites = useFavourites();
   const favouriteUpsell = useFavouriteUpsell();
@@ -217,7 +220,7 @@ export default function RegionsJump({
           <span className="wf-lens-pro" data-testid="wf-jump-pro">Pro</span>
         ) : row.bestRating != null ? (
           <>
-            <i aria-hidden="true" style={{ background: rampHex(row.bestRating) }} />
+            <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />
             {row.bestRating}&#9733;
           </>
         ) : (

@@ -54,8 +54,8 @@ describe('masthead rule colours vs the tokens they copy', () => {
   it('has the tick line IMPORT the amber rather than re-declare it', () => {
     // The nudge's amber hover class is gone (the nudge hovers to a lighter red now), so the old
     // cross-file equality has nothing to compare. What remains is the import: the two golden clock
-    // times paint with `GOLDEN`, and a second literal in the tick line could drift from the rule's.
-    expect(tickLine).toContain("import { GOLDEN } from './shared/MastheadLight.jsx';");
+    // times paint with the palette's `lightGolden`, and a second literal in the tick line could drift from the rule's.
+    expect(tickLine).toContain('paletteFor(useTheme()).lightGolden');
     expect(tickLine).not.toMatch(/^const GOLDEN = /m);
     expect(tickLine).not.toContain('GOLDEN_HOVER');
   });

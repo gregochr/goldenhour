@@ -129,9 +129,9 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => <div 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
-import {
-  rampHex,
-} from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
+
+const rampHex = rampFor('dark').hex;
 import { STOPS_DARK } from '../utils/palette.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
 import { getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates } from '../api/auroraApi.js';

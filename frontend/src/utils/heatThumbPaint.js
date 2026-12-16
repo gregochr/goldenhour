@@ -136,16 +136,19 @@ export function outsideLayer(card, shaped, groundSets) {
 }
 
 /**
- * The ember bloom (Fell F3a: dark theme only, D3; F4 turns it off in light mode, D6). Withheld for a window with no
- * rating ({@code fieldBloomAllowed}), where this returns null so {@code drawGeo} sees today's exact options object.
+ * The ember bloom (Fell F3a: dark theme only, D3; the palette carries none in light, D6). Withheld for a window with no
+ * rating ({@code fieldBloomAllowed}) and wherever the theme's palette has no bloom colour, where this returns null so
+ * {@code drawGeo} sees today's exact options object.
  *
  * @param {object} card the window card
+ * @param {{bloom: ?number[]}} palette the theme's palette (`paletteFor(theme)`)
  * @returns {?object} the bloom dials, or null
  */
-export function bloomLayer(card) {
-  if (!fieldBloomAllowed(card.verdict)) return null;
+export function bloomLayer(card, palette) {
+  if (!fieldBloomAllowed(card.verdict) || !palette.bloom) return null;
   return {
     bloom: THUMB_BLOOM,
+    bloomRGB: palette.bloom,
     bloomFrom: THUMB_BLOOM_FROM,
     bloomA: THUMB_BLOOM_A,
     bloomBlur: THUMB_BLOOM_BLUR,
@@ -157,16 +160,19 @@ export function bloomLayer(card) {
  *
  * @param {object} card the window card
  * @param {object} args {@code cardWidth}, the card's {@code splits}, {@code todayStr}, {@code fitTo},
- *   {@code shaped} and {@code groundSets}
+ *   {@code shaped}, {@code groundSets}, and the theme's {@code palette} (`paletteFor(theme)`) and {@code ramp}
+ *   (`rampFor(theme)`)
  * @returns {object} the kernel options
  */
 export function thumbDrawOptions(card, {
-  cardWidth, splits, todayStr, fitTo, shaped, groundSets,
+  cardWidth, splits, todayStr, fitTo, shaped, groundSets, palette, ramp,
 }) {
   const tier = resolveConfidence(
     { confidence: card.confidence }, daysOut(card.date, todayStr),
   );
   return {
+    palette,
+    ramp: ramp.rgb,
     grid: THUMB_GRID,
     // Scaled to THIS card, so each card is drawn with a blur radius matching its own measured
     // width rather than a neighbour's — the same reason widths are measured per card.
@@ -187,7 +193,7 @@ export function thumbDrawOptions(card, {
     ...beyondLayer(splits),
     fit: fitTo,
     ...outsideLayer(card, shaped, groundSets),
-    ...bloomLayer(card),
+    ...bloomLayer(card, palette),
   };
 }
 
@@ -202,10 +208,10 @@ export function thumbDrawOptions(card, {
  * @returns {?Function} the projection, or null
  */
 export function drawThumb(card, canvas, {
-  cardWidth, cardHeight, splits, todayStr, fitTo, shaped, groundSets,
+  cardWidth, cardHeight, splits, todayStr, fitTo, shaped, groundSets, palette, ramp,
 }) {
   return drawGeo(canvas, cardWidth, cardHeight, splits.points, POINT_SCORE_INDEX, thumbDrawOptions(card, {
-    cardWidth, splits, todayStr, fitTo, shaped, groundSets,
+    cardWidth, splits, todayStr, fitTo, shaped, groundSets, palette, ramp,
   }));
 }
 

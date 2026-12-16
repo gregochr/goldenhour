@@ -1,4 +1,5 @@
-import { STOPS_DARK } from './palette.js';
+import { STOPS_DARK, STOPS_LIGHT } from './palette.js';
+import { THEME_LOCK } from './themeLock.js';
 
 /**
  * The v2 score ramp: one colour language for the heat field, the row maps, the strip swatches,
@@ -16,7 +17,8 @@ import { STOPS_DARK } from './palette.js';
  * the dark slate theme's ramp (`docs/design/fell-restyle/DECISIONS.md`, D3): luminance rises
  * steadily from 1 to 5 so the brightest colour is the best night, nothing at or below 3 is warm
  * (a poor night fades into the slate land), and every stop takes black or white text at 4.5:1.
- * F4 adds the light theme's list beside it.
+ * Fell F4a adds the light theme's list ({@link STOPS_LIGHT}) and serves the ramp through `rampFor(theme)`, which
+ * returns the dark ramp until F4b.
  *
  * <p>Stand-down and no-data are not scores and are not on this ramp at all.
  */
@@ -29,82 +31,80 @@ function parseHex(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-// One precomputed [r, g, b] array per stop, so `rampRgb`, called once per grid cell by the heat
-// kernel, stays allocation-light.
-const STOP_RGB = STOPS_DARK.map((s) => parseHex(s.hex));
-
 /** Constrains {@code v} to [{@code a}, {@code b}]. Private: heatField.js owns the exported one. */
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
 }
 
-/** Lowest score the ramp is defined for; anything below clamps to it. */
+/** Lowest score the ramp is defined for; anything below clamps to it. Theme-invariant (both lists span 1 to 5). */
 export const RAMP_MIN = STOPS_DARK[0].score;
-/** Highest score the ramp is defined for; anything above clamps to it. */
+/** Highest score the ramp is defined for; anything above clamps to it. Theme-invariant. */
 export const RAMP_MAX = STOPS_DARK[STOPS_DARK.length - 1].score;
 
 /**
- * The ramp as a CSS horizontal gradient, each stop positioned by its **score** rather than by its
- * index.
+ * Builds one theme's ramp from its stop list.
  *
- * <p>Index positioning is only correct by accident: the stops are deliberately uneven, and there
- * the two disagree by up to 16 percentage points (the `2.2` stop belongs at 30% and index
- * positioning puts it at 14%), which would misplace the legend against the canvas it is a key for.
+ * <p>`rgb` is called once per grid cell by the heat kernel, so the per-stop [r, g, b] arrays are precomputed and the
+ * function stays allocation-light. `gradientCss` positions each stop by its **score**, not its index: the stops are
+ * deliberately uneven and the two disagree by up to 16 percentage points (the `2.2` stop belongs at 30% and index
+ * positioning puts it at 14%), which would misplace the legend against the canvas it is a key for. Both legends read
+ * this one string so the heat strip's footer and the map key can never disagree about what a colour means.
  *
- * <p>Both legends call this rather than each formatting their own gradient: the heat strip's footer
- * and the map key must never disagree about what a colour means.
- *
- * @returns {string} a `linear-gradient(90deg, …)` value
+ * @param {Array<{score: number, hex: string}>} stops lowest score first
+ * @returns {Readonly<{hex: Function, rgb: Function, gradientCss: string, min: number, max: number}>} the ramp
  */
-export function rampGradientCss() {
-  const span = RAMP_MAX - RAMP_MIN;
-  return `linear-gradient(90deg, ${STOPS_DARK
-    .map((stop) => `${stop.hex} ${(((stop.score - RAMP_MIN) / span) * 100).toFixed(1)}%`)
-    .join(', ')})`;
-}
-
-/**
- * The ramp itself: a 1–5 score to an [r, g, b] triple, linearly interpolated between the
- * stops and clamped at both ends. Called once per grid cell by the heat kernel, so it
- * stays allocation-light and does no validation beyond the clamp.
- *
- * @param {number} score 1–5; values outside the range clamp rather than throwing
- * @returns {number[]} [r, g, b], each 0–255 and integral
- */
-export function rampRgb(score) {
-  const stops = STOPS_DARK;
-  const stopRgb = STOP_RGB;
-  // A non-finite score resolves to the BOTTOM of the ramp, never the top. `clamp` alone does not
-  // do this: `Math.max(1, Math.min(5, NaN))` is NaN, and a NaN then fails every `<=` test — so a
-  // segment search would fall out of its loop and return the LAST stop, painting an undefined,
-  // NaN or missing score the same peach as a 5★ forecast. An unknown reading must never render
-  // as the best one; under-reporting is the safe direction. Callers that mean "no score" should
-  // not be calling the ramp at all — the kernel's own null-score seam is P1's join to filter.
-  const s = Number.isFinite(score) ? clamp(score, RAMP_MIN, RAMP_MAX) : RAMP_MIN;
-  // Locate the segment by walking rather than by falling out of a loop, so there is exactly one
-  // return and no unreachable branch that could hand a caller the module's own storage.
-  let i = 0;
-  while (i < stopRgb.length - 2 && s > stops[i + 1].score) i += 1;
-  const ca = stopRgb[i];
-  const cb = stopRgb[i + 1];
-  const f = (s - stops[i].score) / (stops[i + 1].score - stops[i].score);
-  return [0, 1, 2].map((k) => Math.round(ca[k] + (cb[k] - ca[k]) * f));
-}
-
-/**
- * The same ramp as a CSS hex string, for the DOM-side consumers (swatches, badges, markers) that
- * cannot use a numeric triple.
- *
- * @param {number} score 1–5, clamped as {@link rampRgb}
- * @returns {string} '#rrggbb'
- */
-export function rampHex(score) {
-  // Upper case so a returned string is directly comparable with the stop literals. The zero-pad
-  // cannot fire for any stop of this ramp (its darkest channel is 0x2B) and is kept only so the
-  // function stays correct for a ramp whose darkest channel is smaller.
-  return `#${rampRgb(score)
+export function buildRamp(stops) {
+  const stopRgb = stops.map((s) => parseHex(s.hex));
+  const min = stops[0].score;
+  const max = stops[stops.length - 1].score;
+  /**
+   * 1–5 score to [r, g, b], linearly interpolated between the stops and clamped at both ends.
+   *
+   * <p>A non-finite score resolves to the BOTTOM of the ramp, never the top. `clamp` alone does not do this:
+   * `Math.max(1, Math.min(5, NaN))` is NaN, and a NaN then fails every `<=` test, so a segment search would fall out
+   * of its loop and return the LAST stop, painting an undefined, NaN or missing score the same peach as a 5★ forecast.
+   * An unknown reading must never render as the best one; under-reporting is the safe direction. Callers that mean
+   * "no score" should not be calling the ramp at all.
+   */
+  const rgbAt = (score) => {
+    const s = Number.isFinite(score) ? clamp(score, min, max) : min;
+    // Locate the segment by walking rather than by falling out of a loop, so there is exactly one return.
+    let i = 0;
+    while (i < stopRgb.length - 2 && s > stops[i + 1].score) i += 1;
+    const ca = stopRgb[i];
+    const cb = stopRgb[i + 1];
+    const f = (s - stops[i].score) / (stops[i + 1].score - stops[i].score);
+    return [0, 1, 2].map((k) => Math.round(ca[k] + (cb[k] - ca[k]) * f));
+  };
+  // Upper case so a returned string is directly comparable with the stop literals.
+  const hexAt = (score) => `#${rgbAt(score)
     .map((c) => c.toString(16).padStart(2, '0'))
     .join('')}`.toUpperCase();
+  const span = max - min;
+  const gradientCss = `linear-gradient(90deg, ${stops
+    .map((stop) => `${stop.hex} ${(((stop.score - min) / span) * 100).toFixed(1)}%`)
+    .join(', ')})`;
+  return Object.freeze({
+    hex: hexAt, rgb: rgbAt, gradientCss, min, max,
+  });
+}
+
+/**
+ * Both themes' ramps, built once. Exported so tests can see the light one; the app reads {@link rampFor}.
+ */
+export const RAMPS = Object.freeze({ dark: buildRamp(STOPS_DARK), light: buildRamp(STOPS_LIGHT) });
+
+/**
+ * The score ramp under {@code theme}: `{hex(score), rgb(score), gradientCss, min, max}`, the same frozen object every
+ * call so it is safe in an effect or memo dependency list. A painter calls `useTheme()` and passes the result down
+ * (utils take the ramp as a parameter and have no default, so a host that forgot fails loudly instead of painting dark).
+ * F4a serves the dark ramp for every theme ({@link THEME_LOCK}).
+ *
+ * @param {'dark'|'light'} theme the resolved theme from `useTheme()`
+ * @returns {Readonly<{hex: Function, rgb: Function, gradientCss: string, min: number, max: number}>} the ramp
+ */
+export function rampFor(theme) {
+  return RAMPS[THEME_LOCK ?? theme] ?? RAMPS.dark;
 }
 
 /**
@@ -140,8 +140,8 @@ export const ANCHORS = {
 /**
  * Maps a 0–100 metric reading onto the ramp's 1–5 score domain via {@link ANCHORS}'s frozen
  * piecewise table for the given metric, so a caller can compose
- * `rampHex(starFromScore(v, metric))` to colour a percentage-based reading on the same ramp as a
- * star rating. Returns a number, not a colour — {@link rampHex}/{@link rampRgb} already take a
+ * `ramp.hex(starFromScore(v, metric))` to colour a percentage-based reading on the same ramp as a
+ * star rating. Returns a number, not a colour — the ramp's `hex` and `rgb` already take a
  * score, so this stays a pure domain mapping; the reference kernel's equivalent (`rampScore`)
  * composes the colour lookup in, this app keeps the two separate on purpose.
  *
@@ -151,7 +151,7 @@ export const ANCHORS = {
  * plausible wrong answer with nothing failing.
  *
  * <p>⚠️ A non-finite {@code value} resolves to the BOTTOM of the ramp (1), never the top, matching
- * {@link rampRgb}'s own rule. `clamp(v, 0, 100)` alone does not give you this: `Math.max(0,
+ * the ramp's own rule. `clamp(v, 0, 100)` alone does not give you this: `Math.max(0,
  * Math.min(100, NaN))` is `NaN`, which fails every `v <= x1` test in the interpolation loop below
  * and would fall out the bottom to the reference kernel's trailing `return 5` — painting a missing
  * reading as the ramp's hottest, most confident colour. An unknown reading must never render as

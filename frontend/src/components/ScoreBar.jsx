@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { rampHex, starFromScore } from '../utils/scoreRamp.js';
+import { rampFor, starFromScore } from '../utils/scoreRamp.js';
+import { useTheme } from '../hooks/useTheme.js';
 
 
 /**
@@ -16,7 +17,7 @@ import { rampHex, starFromScore } from '../utils/scoreRamp.js';
  * to fetch two strings) evaporates.
  *
  * <p><b>The fill is a continuous solid colour</b>, not a gradient —
- * {@code rampHex(starFromScore(score, metric))}. A bar has one value; a gradient across a ramp that
+ * {@code ramp.hex(starFromScore(score, metric))}. A bar has one value; a gradient across a ramp that
  * starts cold would paint a five-hue rainbow for one number.
  *
  * <p>⚠️ <b>The number is NOT tinted, and that is a decision rather than an omission.</b> Stage 5b
@@ -55,13 +56,14 @@ import { rampHex, starFromScore } from '../utils/scoreRamp.js';
 export default function ScoreBar({
   label, score, metric, testId, tooltip = null, dense = false, labelClassName = '',
 }) {
+  const ramp = rampFor(useTheme());
   const pct = score != null ? Math.min(100, Math.max(0, score)) : null;
   // starFromScore validates `metric` by throwing on an unrecognised one (5a's own guard) — called
   // unconditionally, even for a null score, so a typo'd metric fails immediately at the call site
   // that introduced it rather than staying silent until that same slot happens to receive a score.
   const rawStar = starFromScore(pct ?? 0, metric);
   const rampScore = pct != null ? rawStar : null;
-  const fill = rampScore != null ? rampHex(rampScore) : null;
+  const fill = rampScore != null ? ramp.hex(rampScore) : null;
 
   if (dense) {
     return (

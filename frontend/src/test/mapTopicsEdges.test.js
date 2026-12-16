@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import {
-  barTarget, bigSeasPlaces, currentColumnOf, fourDayGrid, hwTickPercent, labelTarget, placesFor,
-  topicAnnouncement, topicsOnRow,
-} from '../utils/mapTopics.js';
+import { barTarget, bigSeasPlaces, currentColumnOf, hwTickPercent, labelTarget, placesFor, topicAnnouncement } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
+import { fourDayGrid, topicsOnRow } from './topicHost.js';
 
 /**
  * Edge behaviour of the Map's chip and strip model: tolerance of the gaps real payloads have (a null

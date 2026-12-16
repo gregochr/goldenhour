@@ -87,6 +87,9 @@ export default defineConfig({
     baseURL: WEB_ORIGIN,
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
+    // Fell F4a: pinned dark so the light theme (F4b) cannot silently change an existing assertion or baseline; Playwright's
+    // own default is light. A project that wants light says so itself.
+    colorScheme: 'dark',
   },
   projects: [
     {

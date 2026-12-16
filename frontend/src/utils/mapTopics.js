@@ -18,7 +18,6 @@ import { bigSeasWindowAhead } from './bigSeasWindow.js';
 import { formatEventTimeUk, parseUtcInstant } from './conversions.js';
 import { isNightOver, shiftDateStr } from './mapDates.js';
 import { spotsNamed } from './mapDoor.js';
-import { TOPIC_BIG_SEAS } from './palette.js';
 import { appNow } from './rewind.js';
 import { topicStyle } from './topicPalette.js';
 import { isWholeSkyTopic, topicInScope } from './windowFirstTopics.js';
@@ -31,10 +30,13 @@ export const BIG_SEAS_TYPE = 'BIG_SEAS';
  * Big seas' chip style. Tide-teal, the colour the big-seas line, its chips and the week menu's bolt
  * already use ({@code --color-tide-light} in {@code index.css}); the glyph is the {@code BoltIcon}
  * component, which the chip draws itself, so {@code glyph} is null.
+ *
+ * @param {{topicBigSeas: string}} palette the theme's palette (`paletteFor(theme)`)
+ * @returns {{colour: string, glyph: null, name: string}} the style
  */
-export const BIG_SEAS_STYLE = Object.freeze({
-  colour: TOPIC_BIG_SEAS, glyph: null, name: 'Big seas',
-});
+export function bigSeasStyle(palette) {
+  return { colour: palette.topicBigSeas, glyph: null, name: 'Big seas' };
+}
 
 /** The word a whole-sky chip carries in place of a count. */
 export const SKY_WIDE = 'sky-wide';
@@ -217,6 +219,7 @@ function rowTopics(row, topicIndex, hotTopics) {
  * @param {?object} [args.bigSeasDay] the served day when the line is in its full form, else null
  * @param {?Array<object>} [args.roster] the scoped roster rings join to
  * @param {?Map<*, object>} [args.locationsById] the full roster by id, for Big seas' structures
+ * @param {object} args.palette the theme's palette (`paletteFor(theme)`): the chips' colours
  * @param {boolean} [args.tideLight] draw the tide-at-the-light clause on the tide and surge chips of a
  *        solar row (Pro and Admin only: the caller passes {@code !tideLocked}); the clause is the
  *        window's served {@code lightAlignment}, never computed here
@@ -225,7 +228,7 @@ function rowTopics(row, topicIndex, hotTopics) {
  *          places: ?object[]}>} one entry per chip; empty when the window has none
  */
 export function topicsOnRow({
-  row, topicIndex, hotTopics, scopeNames, bigSeasDay = null, roster = null, locationsById = null,
+  row, topicIndex, hotTopics, scopeNames, palette, bigSeasDay = null, roster = null, locationsById = null,
   tideLight = false,
 }) {
   const chips = [];
@@ -234,10 +237,11 @@ export function topicsOnRow({
     const where = places.length > 0 ? `${places.length} ${places.length === 1 ? 'structure' : 'structures'}` : null;
     // On a daylight High-water day the chip carries the time ("Big seas · HW 12:40", plan §1.14).
     const hwTime = bigSeasDay.daylightHighWater === true ? formatEventTimeUk(bigSeasDay.hwTime) : null;
-    const name = hwTime ? `${BIG_SEAS_STYLE.name} · HW ${hwTime}` : BIG_SEAS_STYLE.name;
+    const seasStyle = bigSeasStyle(palette);
+    const name = hwTime ? `${seasStyle.name} · HW ${hwTime}` : seasStyle.name;
     chips.push({
       type: BIG_SEAS_TYPE,
-      ...BIG_SEAS_STYLE,
+      ...seasStyle,
       name,
       where,
       label: where ? `${name}, ${where}` : name,
@@ -256,7 +260,7 @@ export function topicsOnRow({
     else byType.set(type, [topic]);
   }
   for (const [type, topics] of byType) {
-    const style = topicStyle(type, topics[0].label);
+    const style = topicStyle(type, topics[0].label, palette);
     const places = placesFor(type, topics, roster, scopeNames);
     const wholeSky = places === null;
     const count = places?.length ?? 0;
@@ -416,6 +420,7 @@ function runsOf(on) {
  * @param {?object} [args.activeRow] the EV row on screen
  * @param {?string} [args.nightDate] the night in progress, for the pre-dawn night's column
  * @param {Date} [args.now] the app clock
+ * @param {object} args.palette the theme's palette (`paletteFor(theme)`): the rows' colours
  * @param {boolean} [args.tideMarks] draw the tide-at-the-light treatment on the tide and surge rows
  *        (marks and the sub-line) and the grid's {@code tideDetail}: Pro and Admin only, so the
  *        caller passes {@code !tideLocked}. Every figure is served ({@code tide.lightAlignment},
@@ -427,7 +432,7 @@ function runsOf(on) {
  *   bigSeas: boolean, on: boolean[], bars: Array<{start: number, end: number}>}>}}
  */
 export function fourDayGrid({
-  events, topicIndex, hotTopics, scopeNames, bigSeas = null, todayStr, activeRow = null,
+  events, topicIndex, hotTopics, scopeNames, palette, bigSeas = null, todayStr, activeRow = null,
   nightDate = null, now = appNow(), tideMarks = false,
 }) {
   const dates = Array.from({ length: GRID_DAYS }, (_, i) => shiftDateStr(todayStr, i));
@@ -490,12 +495,12 @@ export function fourDayGrid({
   }
   if (seasOn.some(Boolean)) {
     rows.push({
-      type: BIG_SEAS_TYPE, ...BIG_SEAS_STYLE, bigSeas: true, on: seasOn, bars: runsOf(seasOn),
+      type: BIG_SEAS_TYPE, ...bigSeasStyle(palette), bigSeas: true, on: seasOn, bars: runsOf(seasOn),
     });
   }
   for (const type of order) {
     const { on, label, topics } = byType.get(type);
-    const style = topicStyle(type, label);
+    const style = topicStyle(type, label, palette);
     const row = {
       type,
       name: style.name,

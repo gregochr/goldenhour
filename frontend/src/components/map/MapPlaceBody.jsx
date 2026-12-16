@@ -5,7 +5,8 @@ import {
 } from '../../utils/mapCallout.js';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
 import { verdictWord } from '../../utils/verdictWord.js';
-import { rampHex, rampRgb, rgb } from '../../utils/scoreRamp.js';
+import { rampFor, rgb } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import {
   eventInstantOf, lookupForWindow, slotVerdictOf, unratedSlotWord,
 } from '../../utils/locationSheet.js';
@@ -117,6 +118,8 @@ export default function MapPlaceBody({
     ratingSaving, ratingFailed, tagSaving, tagFailed, isAdmin, slotRatings, windowWarnings, blockKey, isHide,
   } = state;
   const isPanel = variant === 'panel';
+  // The theme's ramp (F4a): a theme change re-renders the body and re-colours the badge, the tint and the strip swatches.
+  const ramp = rampFor(useTheme());
 
   // A strip cell can leave the open strip with nobody pressing anything: the EV list is rebuilt against the clock,
   // so last night's cells go at dawn (D-14) and yesterday's filler solar cells at UK midnight. The toggle stays
@@ -131,13 +134,13 @@ export default function MapPlaceBody({
   const ratingRounded = Number.isFinite(rating) ? Math.round(rating) : null;
   // "Any fill that carries a label samples at whole stars" (README, the labelled-fill rule) —
   // `verdictWord`/the ramp swatch both sample the ROUNDED rating, never the raw one.
-  const rampColour = ratingRounded != null ? rampRgb(ratingRounded) : null;
+  const rampColour = ratingRounded != null ? ramp.rgb(ratingRounded) : null;
   // The badge's OWN fill+ink pair — NOT a hardcoded dark ink (map-tab-v2-plan.md §3 P9 review): the
   // ramp's stops run from dark slate to bright peach, so a fixed ink fails AA on one end or the
-  // other (a fixed dark ink on a 1★ "Poor" slate fill). `rampHex`/
+  // other (a fixed dark ink on a 1★ "Poor" slate fill). `ramp.hex`/
   // `readableInkOn` are the SAME pair `windowFirstSpots.spotBadgeStyle` already measures against —
   // one ink implementation, not a second guess at it.
-  const rampFillHex = ratingRounded != null ? rampHex(ratingRounded) : null;
+  const rampFillHex = ratingRounded != null ? ramp.hex(ratingRounded) : null;
   const rampInk = rampFillHex != null ? readableInkOn(rampFillHex) : null;
   // The badge's number and its word must agree, so both read the ROUNDED value — a fractional
   // rating never reaches this catalogue in practice (`utils/verdictWord.js`'s own note), but
@@ -718,7 +721,7 @@ export default function MapPlaceBody({
                   <span className="wf-callout-strip-date">{row.dayLabel ?? row.label}</span>
                   {rowRatingRounded != null ? (
                     <span className="wf-callout-strip-score">
-                      <i style={{ background: rgb(rampRgb(rowRatingRounded)) }} />
+                      <i style={{ background: rgb(ramp.rgb(rowRatingRounded)) }} />
                       {`${rowRatingRounded}★`}
                     </span>
                   ) : (

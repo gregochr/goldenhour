@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  applyHardClip, applySoftMask, bucketPoints, centroid, field, fit, forNeighbours, land, load, paint, proj,
-} from '../utils/heatFieldKernel.js';
+import { applyHardClip, applySoftMask, bucketPoints, centroid, fit, forNeighbours, land, load, proj } from '../utils/heatFieldKernel.js';
 import { installCanvasStub } from './heatFieldCanvasStub.js';
+import { field, paint } from './heatHost.js';
 
 /**
  * The kernel module, tested directly (code-quality plan, Phase 3): the bucket index, the per-cell

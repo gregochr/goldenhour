@@ -15,11 +15,14 @@ vi.mock('leaflet', () => {
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
-import MapLabels from '../components/map/MapLabels.jsx';
-import { rampHex } from '../utils/scoreRamp.js';
+import MapLabels from './mapLabelsHost.jsx';
+import { rampFor } from '../utils/scoreRamp.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 import { withFavourites } from './favouritesKit.jsx';
 import { cssNumber } from './cssTestKit.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 /**
  * The Map tab's HTML label layer (map-tab-v2-plan.md §3 P8) — the WIRING suite. The placement

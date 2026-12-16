@@ -4,7 +4,8 @@ import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { regionStatSegments, PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
 import { glossLead } from '../../utils/regionGloss.js';
-import { rampHex } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import { tideAccessibleClause } from '../../utils/mapTideFit.js';
 import { PICK_TEXT } from './WindowControl.jsx';
 import TideWave from './TideWave.jsx';
@@ -57,6 +58,8 @@ export default function MapRegionPanel({
   onZoomToRegion, onOpenLocationSheet, picks = null, outsideSlot = null, actionsSlot = null,
   footerSlot = null,
 }) {
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const [showAllOutside, setShowAllOutside] = useState(false);
   useOutsideDismiss({ open: true, rootRef, onDismiss: onClose });
@@ -281,7 +284,7 @@ export default function MapRegionPanel({
                 aria-hidden="true"
                 data-testid="wf-reg-panel-swatch"
                 className="wf-win-panel-swatch"
-                style={{ background: rampHex(spot.rating) }}
+                style={{ background: ramp.hex(spot.rating) }}
               />
               {' '}
               {spot.rating}

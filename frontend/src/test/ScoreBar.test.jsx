@@ -2,7 +2,10 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import ScoreBar from '../components/ScoreBar.jsx';
-import { rampHex, starFromScore } from '../utils/scoreRamp.js';
+import { starFromScore, rampFor } from '../utils/scoreRamp.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 /**
  * jsdom normalises an inline `style.background`/`style.color` hex value it reads back to `rgb(r, g,

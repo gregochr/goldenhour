@@ -23,6 +23,11 @@ import {
   thumbDrawOptions,
   withinLayers,
 } from '../utils/heatThumbPaint.js';
+import { PALETTE, paletteFor } from '../utils/palette.js';
+import { rampFor } from '../utils/scoreRamp.js';
+
+const DARK = paletteFor('dark');
+const RAMP = rampFor('dark');
 
 const CARD = { key: '2026-12-05:SUNRISE', date: '2026-12-05', verdict: 'GO', confidence: 'high' };
 const REACH = new Map([
@@ -228,13 +233,17 @@ describe('outsideLayer', () => {
 
 describe('bloomLayer', () => {
   it('carries the thumbnail bloom dials', () => {
-    expect(bloomLayer(CARD)).toEqual({
-      bloom: 1, bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
+    expect(bloomLayer(CARD, DARK)).toEqual({
+      bloom: 1, bloomRGB: [255, 138, 66], bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
     });
   });
 
   it('is null for an UNRATED window', () => {
-    expect(bloomLayer({ ...CARD, verdict: 'UNRATED' })).toBeNull();
+    expect(bloomLayer({ ...CARD, verdict: 'UNRATED' }, DARK)).toBeNull();
+  });
+
+  it('is null where the theme\'s palette carries no bloom (light, D6), whatever the window', () => {
+    expect(bloomLayer(CARD, PALETTE.light)).toBeNull();
   });
 
 });
@@ -249,6 +258,7 @@ describe('thumbDrawOptions', () => {
   };
   const args = {
     cardWidth: 200, splits, todayStr: '2026-12-05', fitTo: { fit: 'x' }, shaped: false, groundSets: null,
+    palette: DARK, ramp: RAMP,
   };
 
   it('scales the radius with the card width above the floor', () => {
@@ -261,8 +271,9 @@ describe('thumbDrawOptions', () => {
 
   it('carries the fixed dials, the hatch flag, the fit and the bloom through', () => {
     expect(thumbDrawOptions(CARD, args)).toEqual({
+      palette: DARK, ramp: RAMP.rgb,
       grid: 4, radius: expect.any(Number), blur: 2.4, line: 0.5, conf: 1, hatch: true, fit: { fit: 'x' },
-      bloom: 1, bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
+      bloom: 1, bloomRGB: [255, 138, 66], bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
     });
   });
 
@@ -288,8 +299,8 @@ describe('thumbDrawOptions', () => {
       ...args, splits: rich, shaped: true, groundSets: new Map([[CARD.key, { outside: [1], allowed: [2] }]]),
     });
     expect(Object.keys(options)).toEqual([
-      'grid', 'radius', 'blur', 'line', 'conf', 'hatch', 'unrated', 'beyond', 'fit',
-      'outside', 'allowed', 'outlineWidth', 'bloom', 'bloomFrom', 'bloomA', 'bloomBlur',
+      'palette', 'ramp', 'grid', 'radius', 'blur', 'line', 'conf', 'hatch', 'unrated', 'beyond', 'fit',
+      'outside', 'allowed', 'outlineWidth', 'bloom', 'bloomRGB', 'bloomFrom', 'bloomA', 'bloomBlur',
     ]);
   });
 });
@@ -310,11 +321,12 @@ describe('drawThumb', () => {
     };
     const result = drawThumb(CARD, canvas, {
       cardWidth: 120, cardHeight: 100, splits, todayStr: '2026-12-05', fitTo: { fit: 'y' }, shaped: false, groundSets: null,
+      palette: DARK, ramp: RAMP,
     });
     expect(result).toBe(projection);
     const call = drawGeo.mock.calls.at(-1);
     expect(call.slice(0, 5)).toEqual([canvas, 120, 100, points, POINT_SCORE_INDEX]);
-    expect(call[5]).toMatchObject({ grid: 4, hatch: false, fit: { fit: 'y' } });
+    expect(call[5]).toMatchObject({ grid: 4, hatch: false, fit: { fit: 'y' }, palette: DARK, ramp: RAMP.rgb });
   });
 
   it('returns null when the kernel declines', () => {
@@ -329,6 +341,7 @@ describe('drawThumb', () => {
     };
     expect(drawThumb(CARD, {}, {
       cardWidth: 10, cardHeight: 10, splits, todayStr: '2026-12-05', fitTo: null, shaped: false, groundSets: null,
+      palette: DARK, ramp: RAMP,
     })).toBeNull();
   });
 });

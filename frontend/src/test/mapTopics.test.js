@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import {
-  BIG_SEAS_TYPE, barTarget, bigSeasPlaces, columnWord, currentColumnOf, fourDayGrid, labelTarget,
-  mapScopeNames, placesFor, skyWideNotice, topicAnnouncement, topicsOnRow,
-} from '../utils/mapTopics.js';
+import { BIG_SEAS_TYPE, barTarget, bigSeasPlaces, columnWord, currentColumnOf, labelTarget, mapScopeNames, placesFor, skyWideNotice, topicAnnouncement } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { spotsNamed } from '../utils/mapDoor.js';
 import { SATURDAY } from './bigSeasFixtures.js';
+import { fourDayGrid, topicsOnRow } from './topicHost.js';
 
 /**
  * The Map's chip model (hot-topics-by-day-plan §3 M1). The subject is the JOIN, not a rule: the

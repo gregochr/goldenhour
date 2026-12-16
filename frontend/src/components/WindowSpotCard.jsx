@@ -3,6 +3,8 @@ import PropTypes from 'prop-types';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import { leaveBy } from '../utils/leaveBy.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { useTheme } from '../hooks/useTheme.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
 import Facts from './shared/Facts.jsx';
 
@@ -63,9 +65,11 @@ export default function WindowSpotCard({
   onMouseEnter, onMouseLeave, onFocus, onBlur,
 }) {
   const bookmarked = useIsStarredPlace(spot.locationId);
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the badge.
+  const ramp = rampFor(useTheme());
   // Outside the reader's sub-regions (S5b-1): no star, no badge, no unrated word — only where the place lies.
   const outside = spot.gated === true;
-  const badge = outside ? null : spotBadgeStyle(spot.rating);
+  const badge = outside ? null : spotBadgeStyle(spot.rating, ramp);
   const reach = reachLine(spot.driveMinutes, spot.distanceMiles);
   const leave = leaveBy(spot.solarEventTime, spot.driveMinutes);
   // The region and the types share one line and one separator, so a spot with no region still

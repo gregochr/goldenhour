@@ -1,8 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  ANCHORS, rampHex, rampRgb, starFromScore,
+  ANCHORS, rampFor, starFromScore,
 } from '../utils/scoreRamp.js';
 import { STOPS_DARK } from '../utils/palette.js';
+
+const rampHex = rampFor('dark').hex;
+const rampRgb = rampFor('dark').rgb;
 
 const DARK_STOPS = [
   { score: 1, hex: '#2B3A4B' },
@@ -80,9 +83,9 @@ describe('scoreRamp module-level tables, read from a freshly evaluated module', 
     const fresh = await import('../utils/scoreRamp.js');
     const palette = await import('../utils/palette.js');
     expect(palette.STOPS_DARK).toEqual(DARK_STOPS);
-    expect(fresh.rampRgb(2.2)).toEqual([0x34, 0x49, 0x5f]);
-    expect(fresh.rampRgb(3.9)).toEqual([0xd9, 0x8a, 0x3a]);
-    expect(fresh.rampHex(5)).toBe('#FFC98E');
+    expect(fresh.rampFor('dark').rgb(2.2)).toEqual([0x34, 0x49, 0x5f]);
+    expect(fresh.rampFor('dark').rgb(3.9)).toEqual([0xd9, 0x8a, 0x3a]);
+    expect(fresh.rampFor('dark').hex(5)).toBe('#FFC98E');
   });
 
   it('evaluates both ANCHORS tables at load', async () => {

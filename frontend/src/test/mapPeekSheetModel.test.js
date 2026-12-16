@@ -5,6 +5,7 @@ import {
   rowDayLabel, sheetClass, showEarlierHeader, splitWindowRows, tideButtonGate, tidePulseClass,
   verdictScopeLines, verdictWord, windowsSectionDefaults,
 } from '../components/map/mapPeekSheetModel.js';
+import { rampFor } from '../utils/scoreRamp.js';
 
 describe('peekSheetDefaults / windowsSectionDefaults', () => {
   it('stands each optional sheet prop in as null, false or the off ask mode', () => {
@@ -316,13 +317,13 @@ describe('laterCellKind', () => {
 
 describe('colours and words', () => {
   it('uses the score ramp for a night row that is not aurora', () => {
-    expect(bestDotHex({ kind: 'astro', bestRating: 4 })).toBe('#DF9141');
-    expect(bestDotHex({ kind: 'astro', bestRating: 1 })).toBe('#2B3A4B');
+    expect(bestDotHex({ kind: 'astro', bestRating: 4 }, rampFor('dark'))).toBe('#DF9141');
+    expect(bestDotHex({ kind: 'astro', bestRating: 1 }, rampFor('dark'))).toBe('#2B3A4B');
   });
 
   it('uses the aurora ramp for an aurora row', () => {
-    expect(bestDotHex({ kind: 'aur', bestRating: 4 })).toBe('#3AC884');
-    expect(bestDotHex({ kind: 'aur', bestRating: 1 })).toBe('#384262');
+    expect(bestDotHex({ kind: 'aur', bestRating: 4 }, rampFor('dark'))).toBe('#3AC884');
+    expect(bestDotHex({ kind: 'aur', bestRating: 1 }, rampFor('dark'))).toBe('#384262');
   });
 
   it('words each verdict tier', () => {

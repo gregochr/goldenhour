@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
-import { rampHex } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import BoltIcon from './BoltIcon.jsx';
@@ -229,12 +230,14 @@ WindowRowMain.propTypes = WindowRowMainPropTypes;
 
 /** A window row's score cell: the stars with their swatch, nothing, or the unscored dash. */
 function WindowRowScore({ row, shaped, verdict = null }) {
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
+  const ramp = rampFor(useTheme());
   const cell = scoreCellKind(row, shaped, verdict);
   return (
     <span className="wf-win-row-score">
       {cell === 'scored' && (
         <>
-          <i aria-hidden="true" style={{ background: rampHex(row.bestRating) }} />
+          <i aria-hidden="true" style={{ background: ramp.hex(row.bestRating) }} />
           {row.bestRating}&#9733; best
         </>
       )}

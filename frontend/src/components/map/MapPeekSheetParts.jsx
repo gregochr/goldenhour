@@ -3,6 +3,8 @@ import { KindChip, RatedCell } from './WindowControl.jsx';
 import BoltIcon from './BoltIcon.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import {
   bestDotHex, isHighWaterRow, laterCellKind, laterRowView, listDoorLabel, pastDayHeading,
   peekButtonClass, rowDayLabel, tidePulseClass, verdictWord,
@@ -304,11 +306,13 @@ PeekPastDay.propTypes = {
  * @param {boolean} props.shaped whether the body was shaped by the reader's picks
  */
 export function PeekLaterCell({ row, night, verdict, shaped }) {
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the badge.
+  const ramp = rampFor(useTheme());
   const kind = laterCellKind(row, night, verdict, shaped);
   if (kind === 'best') {
     return (
       <b className="wf-map-peek-wr-verdict" data-testid="wf-map-peek-wr-best-of-night">
-        <i aria-hidden="true" style={{ background: bestDotHex(row) }} />
+        <i aria-hidden="true" style={{ background: bestDotHex(row, ramp) }} />
         {row.bestRating}&#9733; best
       </b>
     );

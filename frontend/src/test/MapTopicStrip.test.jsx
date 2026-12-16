@@ -6,11 +6,11 @@ import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
 import MapTopicStrip, { TOPIC_STRIP_OPEN_SHEET_KEY } from '../components/map/MapTopicStrip.jsx';
-import { fourDayGrid } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { SATURDAY } from './bigSeasFixtures.js';
 import { mockOpenGuide } from './guideContextMock.js';
 import { labelInNameResult } from './labelInNameCheck.js';
+import { fourDayGrid } from './topicHost.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 

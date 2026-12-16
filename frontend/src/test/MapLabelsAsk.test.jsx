@@ -14,7 +14,7 @@ vi.mock('leaflet', () => {
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
-import MapLabels from '../components/map/MapLabels.jsx';
+import MapLabels from './mapLabelsHost.jsx';
 import { multiRankLabel } from '../utils/askPickChip.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 

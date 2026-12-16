@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import {
-  DEFAULT_SWATCH_COLOR, SWATCH_COLOR, topicStyle,
-} from '../utils/topicPalette.js';
+import { DARK_PALETTE, topicStyle } from './topicHost.js';
+
+const SWATCH_COLOR = DARK_PALETTE.topicSwatch;
+const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
 
 /**
  * The one hot-topic palette (hot-topics-by-day-plan §1.7). This file holds its OWN literal copy of

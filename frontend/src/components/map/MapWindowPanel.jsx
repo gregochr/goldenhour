@@ -5,7 +5,8 @@ import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { VERDICT_LABEL, eventWord } from '../../utils/windowFirstCards.js';
 import { confidenceTreatment } from '../../utils/confidenceUtils.js';
 import { PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.js';
-import { rampHex } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import { PICK_TEXT } from './WindowControl.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { countWord } from '../../utils/pickGeography.js';
@@ -49,6 +50,8 @@ import CloseButton from '../shared/CloseButton.jsx';
 export default function MapWindowPanel({
   row, verdict, note, noteStrong = null, rows, scopeIsArea = true, onClose, onSelectRegion, focusRegion = null,
 }) {
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const returnRef = useRef(null);
   useOutsideDismiss({ open: true, rootRef, onDismiss: onClose });
@@ -267,7 +270,7 @@ export default function MapWindowPanel({
                     aria-hidden="true"
                     data-testid="wf-win-panel-swatch"
                     className="wf-win-panel-swatch"
-                    style={{ background: rampHex(region.bestRating) }}
+                    style={{ background: ramp.hex(region.bestRating) }}
                   />
                   {' '}
                   {region.bestRating}

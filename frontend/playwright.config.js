@@ -18,6 +18,8 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'on-first-retry',
+    // Fell F4a: pinned dark (Playwright defaults to light), so the light theme (F4b) changes no existing run.
+    colorScheme: 'dark',
   },
   projects: [
     {

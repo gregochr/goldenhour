@@ -66,9 +66,12 @@ vi.mock('../components/map/controllers/CentreOnHomeControl.jsx', () => ({
 
 import MapCanvasLayers from '../components/map/MapCanvasLayers.jsx';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
-import { rampHex } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { confidenceScalar } from '../utils/confidenceUtils.js';
 import { ASK_HEAT_DIM } from '../utils/askCamera.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 const LOC = {
   id: 7, name: 'Roker Pier', lat: 54.9, lon: -1.35,

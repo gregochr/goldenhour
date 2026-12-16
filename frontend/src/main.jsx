@@ -5,6 +5,7 @@ import './fonts.js';
 import './index.css';
 import { takeLinkToken } from './utils/oneTimeLinkToken.js';
 import { takeInviteToken } from './utils/inviteLinkToken.js';
+import { initAppearance } from './utils/appearance.js';
 
 // Lift a one-time link token out of the address before any component (or its effects) runs.
 // AuthGate's initialiser would strip too; this is belt and braces so the address is clean before ANY
@@ -12,6 +13,8 @@ import { takeInviteToken } from './utils/inviteLinkToken.js';
 takeLinkToken();
 // A waitlist invitation (`/register#invite=`) is lifted the same way, into memory, before React renders.
 takeInviteToken();
+// The appearance store writes data-theme and the theme-color meta before the first render (F4a: always dark).
+initAppearance();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

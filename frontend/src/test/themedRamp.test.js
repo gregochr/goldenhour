@@ -1,0 +1,174 @@
+import { describe, it, expect } from 'vitest';
+import {
+  RAMPS, RAMP_MAX, RAMP_MIN, buildRamp, rampFor,
+} from '../utils/scoreRamp.js';
+import {
+  PALETTE, STOPS_DARK, STOPS_LIGHT, THEME_COLOR_META, paletteFor,
+} from '../utils/palette.js';
+import { THEME_LOCK } from '../utils/themeLock.js';
+
+/** WCAG relative luminance of '#rrggbb'. */
+function lum(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+/** The better of black and white text on a fill. */
+const bestText = (hex) => Math.max(ratio(hex, '#000000'), ratio(hex, '#FFFFFF'));
+/** HSL saturation (0 to 1) and hue (degrees) of '#rrggbb'. */
+function hsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return { s: 0, h: 0 };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { s, h: (h * 60 + 360) % 360 };
+}
+
+describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () => {
+  it('pins the eight light stops, on the dark stops\' scores', () => {
+    expect(STOPS_LIGHT).toEqual([
+      { score: 1, hex: '#E4E9EF' },
+      { score: 2.2, hex: '#D0D8E1' },
+      { score: 2.8, hex: '#B8C2CC' },
+      { score: 3, hex: '#A7A69E' },
+      { score: 3.2, hex: '#A39A84' },
+      { score: 3.9, hex: '#D9772A' },
+      { score: 4.3, hex: '#BD501B' },
+      { score: 5, hex: '#A33A17' },
+    ]);
+    expect(STOPS_LIGHT.map((s) => s.score)).toEqual(STOPS_DARK.map((s) => s.score));
+  });
+
+  it('falls in luminance from 1 to 5 (the best is the deepest colour) where dark rises', () => {
+    const light = STOPS_LIGHT.map((s) => lum(s.hex));
+    const dark = STOPS_DARK.map((s) => lum(s.hex));
+    light.slice(1).forEach((v, i) => expect(v).toBeLessThan(light[i]));
+    dark.slice(1).forEach((v, i) => expect(v).toBeGreaterThan(dark[i]));
+    expect(light[0]).toBeCloseTo(0.81, 2);
+    expect(light[7]).toBeCloseTo(0.109, 2);
+  });
+
+  it.each(STOPS_LIGHT.map((s) => [s.score, s.hex]))('takes black or white text at 4.5:1 or better at %s (%s)', (score, hex) => {
+    expect(bestText(hex)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps every stop at or below 3 neutral: low saturation, or a hue outside the warm band', () => {
+    STOPS_LIGHT.filter((s) => s.score <= 3).forEach(({ hex }) => {
+      const { s, h } = hsl(hex);
+      expect(s <= 0.15 || h < 15 || h > 60, hex).toBe(true);
+    });
+  });
+});
+
+describe('rampFor', () => {
+  it('serves the dark ramp byte for byte: every stop, the interpolation, and the gradient', () => {
+    const ramp = rampFor('dark');
+    STOPS_DARK.forEach((stop) => expect(ramp.hex(stop.score)).toBe(stop.hex));
+    expect(ramp.rgb(1.6)).toEqual([48, 66, 85]);
+    expect(ramp.gradientCss).toBe(
+      'linear-gradient(90deg, #2B3A4B 0.0%, #34495F 30.0%, #4F6177 45.0%, #6F7276 50.0%, #8A8472 55.0%, '
+      + '#D98A3A 72.5%, #F0A656 82.5%, #FFC98E 100.0%)',
+    );
+    expect([ramp.min, ramp.max]).toEqual([1, 5]);
+  });
+
+  it('hands back one frozen object per theme, the same every call, so it is safe in a dependency list', () => {
+    expect(rampFor('dark')).toBe(rampFor('dark'));
+    expect(Object.isFrozen(rampFor('dark'))).toBe(true);
+    expect(RAMPS.dark).toBe(rampFor('dark'));
+  });
+
+  it('serves the DARK ramp for light while the F4a lock holds (STOPS_LIGHT exists but is not served)', () => {
+    expect(THEME_LOCK).toBe('dark');
+    expect(rampFor('light')).toBe(rampFor('dark'));
+    expect(rampFor('light').hex(5)).toBe('#FFC98E');
+  });
+
+  it('builds the light ramp from STOPS_LIGHT, reachable for F4b and tests', () => {
+    expect(RAMPS.light).not.toBe(RAMPS.dark);
+    expect(RAMPS.light.hex(1)).toBe('#E4E9EF');
+    expect(RAMPS.light.hex(5)).toBe('#A33A17');
+    expect(RAMPS.light.hex(3.9)).toBe('#D9772A');
+    expect(RAMPS.light.gradientCss).toContain('#E4E9EF 0.0%');
+    expect(RAMPS.light.gradientCss).toContain('#A33A17 100.0%');
+  });
+
+  it('keeps RAMP_MIN and RAMP_MAX theme-invariant: both lists span 1 to 5', () => {
+    expect([RAMP_MIN, RAMP_MAX]).toEqual([1, 5]);
+    expect([RAMPS.dark.min, RAMPS.dark.max, RAMPS.light.min, RAMPS.light.max]).toEqual([1, 5, 1, 5]);
+  });
+
+  it('treats a non-finite score as the bottom of either ramp, never the top', () => {
+    expect(RAMPS.light.hex(NaN)).toBe('#E4E9EF');
+    expect(buildRamp(STOPS_DARK).hex(undefined)).toBe('#2B3A4B');
+  });
+
+  it('has the old per-call exports gone, with no shim left behind', async () => {
+    const mod = await import('../utils/scoreRamp.js');
+    ['rampHex', 'rampRgb', 'rampGradientCss'].forEach((name) => expect(mod[name]).toBeUndefined());
+  });
+});
+
+describe('paletteFor', () => {
+  it('hands back one frozen object per theme, deeply, the same every call', () => {
+    const palette = paletteFor('dark');
+    expect(paletteFor('dark')).toBe(palette);
+    expect(Object.isFrozen(palette)).toBe(true);
+    expect(Object.isFrozen(palette.heat)).toBe(true);
+    expect(Object.isFrozen(palette.topicSwatch)).toBe(true);
+    expect(Object.isFrozen(palette.lightRuleColours)).toBe(true);
+    expect(Object.isFrozen(palette.bloom)).toBe(true);
+  });
+
+  it('serves the dark palette for light while the F4a lock holds', () => {
+    expect(paletteFor('light')).toBe(paletteFor('dark'));
+    expect(paletteFor('light').bloom).toEqual([255, 138, 66]);
+  });
+
+  it('carries the dark values the painters used to import by name', () => {
+    const dark = paletteFor('dark');
+    expect(dark.heat).toEqual({
+      sea: '#0B1016',
+      plate: '#1C2631',
+      coastStroke: '#3A4A5C',
+      hatchInk: 'rgba(237, 242, 247,.18)',
+      standFill: 'rgba(16,15,19,.66)',
+      standHatchInk: 'rgba(184,197,220,.5)',
+      veilFill: 'rgba(156,158,160,.18)',
+      outlineInk: 'rgba(237, 242, 247,.85)',
+    });
+    expect(dark.mapCoastStroke(0.5)).toBe('rgba(237,242,247,0.500)');
+    expect(dark.mapRingStroke).toBe('rgba(168, 188, 216,.42)');
+    expect(dark.viewlineLive).toBe('#EDF2F7');
+    expect(dark.viewlineThumb).toBe('#F2A94B');
+    expect(dark.lightGolden).toBe('#E0A542');
+    expect(dark.topicBigSeas).toBe('#92D6EC');
+    expect(dark.topicFallback).toBe('#9CA3AF');
+  });
+
+  it('keeps the bloom a dark-only thing: the light set carries none (D6), and is otherwise the dark placeholder', () => {
+    expect(PALETTE.dark.bloom).toEqual([255, 138, 66]);
+    expect(PALETTE.light.bloom).toBeNull();
+    expect({ ...PALETTE.light, bloom: PALETTE.dark.bloom }).toEqual(PALETTE.dark);
+  });
+
+  it('keeps the aurora banner theme-invariant: the same group in both sets', () => {
+    expect(PALETTE.light.auroraBanner).toBe(PALETTE.dark.auroraBanner);
+    expect(PALETTE.dark.auroraBanner.strong).toEqual({ acc: '#76FFA0', ink: '#A8FFC4' });
+    expect(PALETTE.dark.auroraBanner.moderate).toEqual({ acc: '#3AC884', ink: '#8CE6B6' });
+  });
+
+  it('names the theme-color meta per theme, dark on today\'s background', () => {
+    expect(THEME_COLOR_META).toEqual({ dark: '#0E141B', light: '#F2F5F8' });
+  });
+});

@@ -5,7 +5,6 @@ import {
   ringRadii, storeRef, stoodLabelText, tipPlaceLine, tipRatingLine, tipTideLine, visibleSpots, warnName, warnOf,
 } from '../utils/mapLabelLayout.js';
 import { NO_BIG_SEAS_CHIPS } from '../utils/mapLabels.js';
-import { rampHex } from '../utils/scoreRamp.js';
 
 /**
  * The label layer's pure steps, one case per branch (code-quality-plan.md §4.1). Expected values are written out
@@ -716,7 +715,6 @@ describe('labelProps', () => {
       eventLabel: '',
       bottomInset: 0,
       chromeKey: '',
-      rampHex,
       omitUnrated: false,
       bigSeasChips: NO_BIG_SEAS_CHIPS,
       regionPicks: null,
@@ -724,7 +722,7 @@ describe('labelProps', () => {
       warnCovered: null,
       warnRegions: null,
     });
-    expect(Object.keys(got)).toHaveLength(18);
+    expect(Object.keys(got)).toHaveLength(17);
   });
 
   it('keeps a given value, including null, 0, false and an empty string', () => {

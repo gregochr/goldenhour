@@ -14,7 +14,6 @@ import {
   ringLabelItems, selectedBigSeasFirst, standDownRegionItems, stoodPlaceCandidates, verdictWord,
   withoutBigSeasDuplicates, withStandDownLabels, NO_BIG_SEAS_CHIPS, REGION_TINY_FRAME_WIDTH,
 } from './mapLabels.js';
-import { rampHex as defaultRampHex } from './scoreRamp.js';
 import { heatSpotKey } from './heatSpots.js';
 import { formatDriveDuration } from './briefingDisplay.js';
 import { badgeAccessibleClause } from './outcomeRatingJoin.js';
@@ -69,7 +68,6 @@ export function labelProps(props) {
     eventLabel: '',
     bottomInset: 0,
     chromeKey: '',
-    rampHex: defaultRampHex,
     omitUnrated: false,
     bigSeasChips: NO_BIG_SEAS_CHIPS,
     regionPicks: null,

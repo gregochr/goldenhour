@@ -5,11 +5,10 @@ import {
 import { render, screen, within } from '@testing-library/react';
 import MapTopicStrip from '../components/map/MapTopicStrip.jsx';
 import MapTopicChips from '../components/map/MapTopicChips.jsx';
-import {
-  fourDayGrid, markPhrase, tideLightFact, topicsOnRow,
-} from '../utils/mapTopics.js';
+import { markPhrase, tideLightFact } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { windowKey } from '../utils/windowKeys.js';
+import { fourDayGrid, topicsOnRow } from './topicHost.js';
 
 /**
  * The tide-at-the-light treatment on the four-day strip and the topic chip (Pro and Admin): marks,

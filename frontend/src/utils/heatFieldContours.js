@@ -10,7 +10,6 @@
  */
 
 import { clamp } from './heatGeometry.js';
-import { HEAT_OUTLINE_INK, HEAT_VEIL_FILL } from './palette.js';
 import { applyHardClip, bucketPoints, forNeighbours } from './heatFieldKernel.js';
 import { paintMask } from './heatFieldMasks.js';
 
@@ -42,15 +41,11 @@ const VEIL_GATE = 0.35;
 const VEIL_YIELD = 0.5;
 /** The contour level of allowed coverage the outline traces. */
 const OUTLINE_LEVEL = 0.42;
-/**
- * The veil's ink. Neutral grey (R, G and B within 4) at .18, from the handoff's {@code rgba(150,160,
- * 170,.20)}: the handoff's cool tint sat within a few units of {@code --color-topic-air} (#8FA3B8), and
- * an air-quality topic's rings can be on the map at the same time as the veil. Taking the blue out and
- * a little of the alpha off keeps a wash (about #393737 on the plate) clearly apart from a 2px
- * #8FA3B8 ring.
- */
-const VEIL_FILL = HEAT_VEIL_FILL;
-const OUTLINE_INK = HEAT_OUTLINE_INK;
+// The veil's ink (`opts.palette.heat.veilFill`) is a neutral grey (R, G and B within 4) at .18, from the handoff's
+// rgba(150,160,170,.20): the handoff's cool tint sat within a few units of --color-topic-air (#8FA3B8), and an
+// air-quality topic's rings can be on the map at the same time as the veil. Taking the blue out and a little of the
+// alpha off keeps a wash (about #393737 on the plate) clearly apart from a 2px #8FA3B8 ring. The outline's ink is
+// `opts.palette.heat.outlineInk`. Both come from the host's palette, never from a module default.
 const OUTLINE_DASH = [5, 3];
 const OUTLINE_WIDTH = 1.4;
 /** The coarsest pitch, in CSS px, the outside layers' coverage grids are sampled at. */
@@ -349,7 +344,7 @@ export function paintVeil(ctx, w, h, plan, opts) {
   opts = opts || {};
   if (!plan || !plan.veil) return false;
   return paintMask({ ctx, w, h }, plan.veil, { ...opts, blur: (opts.blur || 3) + 1 }, (tc) => {
-    tc.fillStyle = VEIL_FILL;
+    tc.fillStyle = opts.palette.heat.veilFill;
     tc.fillRect(0, 0, w, h);
   });
 }
@@ -373,7 +368,7 @@ export function paintOutline(ctx, plan, opts) {
   ctx.filter = 'none';
   ctx.setLineDash(OUTLINE_DASH);
   ctx.lineWidth = opts.outlineWidth || OUTLINE_WIDTH;
-  ctx.strokeStyle = OUTLINE_INK;
+  ctx.strokeStyle = opts.palette.heat.outlineInk;
   ctx.beginPath();
   for (const line of plan.lines) {
     ctx.moveTo(line[0][0], line[0][1]);

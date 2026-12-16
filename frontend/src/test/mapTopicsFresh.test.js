@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DARK_PALETTE } from './topicHost.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 
 /**
@@ -39,14 +40,13 @@ const tide = (overrides = {}) => ({
 
 function gridFor(hotTopics, { events = [], scopeNames = [], ...rest } = {}) {
   return mod.fourDayGrid({
-    events, topicIndex: buildTopicIndex(hotTopics), hotTopics, scopeNames, todayStr: FRI, now: NOW, ...rest,
+    palette: DARK_PALETTE, events, topicIndex: buildTopicIndex(hotTopics), hotTopics, scopeNames, todayStr: FRI, now: NOW, ...rest,
   });
 }
 
 describe('mapTopics module tables', () => {
-  it('styles the Big seas chip tide-teal with no glyph, frozen', () => {
-    expect(mod.BIG_SEAS_STYLE).toEqual({ colour: '#92D6EC', glyph: null, name: 'Big seas' });
-    expect(Object.isFrozen(mod.BIG_SEAS_STYLE)).toBe(true);
+  it('styles the Big seas chip tide-teal with no glyph, from the theme\'s palette', () => {
+    expect(mod.bigSeasStyle(DARK_PALETTE)).toEqual({ colour: '#92D6EC', glyph: null, name: 'Big seas' });
   });
 
   it('gives the tide-at-the-light treatment to the spring and king tides and the storm surge only', () => {
@@ -117,7 +117,7 @@ describe('mapTopics module tables', () => {
     const args = { topicIndex: null, hotTopics: [night], scopeNames: [] };
 
     for (const kind of ['astro', 'aur']) {
-      const chips = mod.topicsOnRow({ row: { id: `${kind}:${FRI}`, kind, date: FRI }, ...args });
+      const chips = mod.topicsOnRow({ palette: DARK_PALETTE, row: { id: `${kind}:${FRI}`, kind, date: FRI }, ...args });
       expect(chips.map((c) => c.type)).toEqual(['AURORA']);
     }
   });

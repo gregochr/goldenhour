@@ -8,7 +8,7 @@ vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock()
 
 vi.mock('react-leaflet', async () => (await import('./mapLabelsKit.js')).reactLeafletMock());
 
-import MapLabels from '../components/map/MapLabels.jsx';
+import MapLabels from './mapLabelsHost.jsx';
 import {
   renderLabels, setupLabelHarness, withMeasuredLabels,
 } from './mapLabelsKit.js';

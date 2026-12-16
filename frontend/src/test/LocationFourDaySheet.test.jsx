@@ -11,6 +11,7 @@ import { buildRegionGlossIndex } from '../utils/regionGloss.js';
 import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
 import { withTideFacts } from './tideFactsFixture.js';
 import { withFavourites } from './favouritesKit.jsx';
+import { rampFor } from '../utils/scoreRamp.js';
 
 /**
  * The four-day location sheet, rendered (plan D10, P8).
@@ -424,7 +425,7 @@ describe('LocationFourDaySheet', () => {
     // `backgroundColor`, not the `background` shorthand: jsdom 30.1.3 computes the shorthand as the full
     // "rgb(...) none repeat scroll ..." list, which no longer equals the single colour the ramp painted.
     expect(badge).toHaveStyle({
-      backgroundColor: spotBadgeStyle(2).background, color: spotBadgeStyle(2).color,
+      backgroundColor: spotBadgeStyle(2, rampFor('dark')).background, color: spotBadgeStyle(2, rampFor('dark')).color,
     });
     // A Tailwind class is how a dimming regression would most plausibly arrive, and jsdom applies
     // no Tailwind — so the class list is asserted too.
