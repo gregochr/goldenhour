@@ -802,8 +802,8 @@ drift only on a live strong alert, gated with today's breath and off under `pref
 CSS gradients only (CSP-safe, no image). Measured worst case over the curtain: pill text 5.08:1,
 when-line 5.56:1, title 13.2:1; a test samples rendered pixels behind the pill.
 
-**Scope note:** B and C change shipped dark. That is the owner's call: listed as the first item in the
-F4b PR body, and F4b can ship A and D alone if vetoed.
+**Scope note:** B and C change shipped dark. **Owner approved (2026-12-16): "yes, go with the brighter
+aurora colours in dark too."** B and C ship in both themes; no veto item in the F4b PR.
 
 ## F6 plan: the website in Fell (Claude Design handoff 2026-12-16, planner review)
 
