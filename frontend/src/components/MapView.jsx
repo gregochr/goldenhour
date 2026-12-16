@@ -19,7 +19,7 @@ import { buildBriefingScoreIndex, lookupBriefingScore } from '../utils/briefingS
 import { lightWindows, lookupForWindow } from '../utils/locationSheet.js';
 import { resolveStandDown } from '../utils/standDown.js';
 import {
-  isNightOver, isStillCurrent, resolveAuroraNight, ukDateStr, ukDateStrOffset,
+  isNightOver, isStillCurrent, resolveAuroraNight, ukDateStr,
 } from '../utils/mapDates.js';
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import { appNow, getRewindTo } from '../utils/rewind.js';
@@ -69,7 +69,7 @@ import {
   solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel,
   EVENT_KIND, HIGH_WATER, nextClockBoundary,
 } from '../utils/mapEvents.js';
-import { dayName } from '../utils/dayNames.js';
+import { dayName, titleDateOf } from '../utils/dayNames.js';
 import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
 import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
@@ -1347,10 +1347,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * {@code ukDateStr()} calls could not disagree WITHIN a render — but two of them sat behind memos
    * keyed on other things, so across UK midnight they could and did disagree with the third.
    *
-   * <p>Not every date read on this tab: {@code tomorrowStr} beside the EV build is still its own
-   * {@code ukDateStrOffset(1)} call, and {@code astroConfidenceScalar} and {@code auroraConfidenceScalar} their own {@code ukDateStr()}.
-   * Both feed labels and a haze scalar rather than deciding whether a row or a rating exists, so
-   * neither is on this rule's path — named here so the omission reads as a bound, not an oversight.
+   * <p>Not every date read on this tab: {@code astroConfidenceScalar} and {@code auroraConfidenceScalar} read their own
+   * {@code ukDateStr()}. They feed a haze scalar rather than deciding whether a row or a rating exists, so neither is on
+   * this rule's path — named here so the omission reads as a bound, not an oversight.
    */
   const mapTodayStr = ukDateStr();
 
@@ -2482,7 +2481,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * ({@code mapEvents.nextClockBoundary}: an afterglow expiry, a Big seas window end, UK midnight).
    * Between boundaries the memos hold, however many renders happen.
    */
-  const mapTomorrowStr = ukDateStrOffset(1);
   const heatTideByWindow = heat?.tideByWindow;
   useEffect(() => {
     // Rewind freezes the clock (and a change of it remounts the tree), so no boundary can pass.
@@ -2534,7 +2532,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     forecastDates,
     pastSolarWindows,
     todayStr: mapTodayStr,
-    tomorrowStr: mapTomorrowStr,
     // D-14 (`utils/mapEvents.js`'s module doc): only nights not yet over become rows. The night in
     // progress is `auroraNight`, the SAME value `App` hands `resolveMapDate`, so the two agree on
     // which nights are over; and the night on screen keeps its row once it ends, so the pill never
@@ -2553,7 +2550,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // one thing this directive excuses. It is line-level, on the deps array's opening bracket (where the rule
   // reports the pair); the rule reports a missing dependency there too, so keep this list matched to the body.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [heat?.windows, heat?.tideByWindow, forecastDates, pastSolarWindows, mapTodayStr, mapTomorrowStr,
+  }), [heat?.windows, heat?.tideByWindow, forecastDates, pastSolarWindows, mapTodayStr,
     auroraNight, nightOnScreen, astroAvailableDates, astroConditionsByDate, eventAuroraDates,
     auroraNightRows, role, bigSeas, hwExpiryTick, pastTick]);
   /**
@@ -2568,7 +2565,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const ended = !isStillCurrent(currentNightEndsAt, appNow());
     const soonest = nights.find((night) => !ended || night >= mapTodayStr);
     if (!soonest) return null;
-    return { label: auroraUpsellLabel(nightLabel(soonest, mapTodayStr, mapTomorrowStr)) };
+    return { label: auroraUpsellLabel(nightLabel(soonest, mapTodayStr)) };
   })();
   /**
    * The same rows, each solar row's clock time taken over the places in SCOPE rather than the
@@ -2817,11 +2814,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
     : null;
   const headerTitle = activeMapEvent?.label ?? null;
-  // The date a day WORD ("Tomorrow sunrise") leaves unsaid, drawn after the title in the quieter weight; null for a
-  // title that already carries it ("Thu 17 sunset"), and for no window.
-  const headerTitleDate = activeMapEvent?.date && dayName(activeMapEvent.date, mapTodayStr).word
-    ? dayName(activeMapEvent.date, mapTodayStr).date
-    : null;
+  const headerTitleDate = titleDateOf(activeMapEvent, mapTodayStr);
   const headerVerdict = headerCard?.verdictLabel ?? null;
   const headerConfidence = headerCard?.confidence ?? null;
   /**
@@ -5600,6 +5593,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // Load row fetch the next older stored day; the pill says so while it is out.
     onLoadOlderDay: startOlderLoad,
     ratedCounts,
+    // The map's one clock, so the menu's day headings agree with the rows' labels.
+    todayStr: mapTodayStr,
     thinCounts,
     betterNext,
     // Desktop only: the phone's menu never opens (`pillOverride`), its door is in the peek sheet.

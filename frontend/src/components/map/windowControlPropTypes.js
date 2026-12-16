@@ -162,6 +162,8 @@ export const WindowControlPropTypes = {
    * Turns `‹` on the oldest window into the fetch and draws the Load row.
    */
   canLoadOlder: PropTypes.bool,
+  /** The map's UK civil today, so the menu's day headings share the rows' clock; absent reads the app clock. */
+  todayStr: PropTypes.string,
   /** The day {@code canLoadOlder} would fetch, as the control names it: {@code Thu 13}. */
   olderDayLabel: PropTypes.string,
   /** The day being fetched right now ({@code Thu 13}), or null. Non-null puts the control in its loading state. */

@@ -44,6 +44,11 @@ describe('weekBestOf (screen-spec.md D3)', () => {
       .toBe('Fri 27 sunset');
   });
 
+  it('uses the window\'s own card label, so the lead sunset reads "Tonight sunset"', () => {
+    const lead = card({ ...BEST, targetType: 'SUNSET', label: 'Tonight sunset' });
+    expect(weekBestOf([lead], null, '2026-11-27').name).toBe('Tonight sunset');
+  });
+
   it('names the day by the one formatter: Today, Tomorrow, else the short weekday and date', () => {
     expect(weekBestOf([BEST], null, '2026-11-27').name).toBe('Today sunrise');
     expect(weekBestOf([BEST], null, '2026-11-26').name).toBe('Tomorrow sunrise');

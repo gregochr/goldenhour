@@ -63,10 +63,10 @@ describe('buildHeatStripCards — one thumbnail per rendered window', () => {
 
   it('names the window the way the card names it, kicker included', () => {
     // The accessible name is built from this string, and the card's header is built from the same
-    // two fields — so a lead sunset reads "Tonight Sunset" in both places or the strip is naming a
+    // two fields — so a lead sunset reads "Tonight sunset" in both places or the strip is naming a
     // window the row below it calls something else.
     const events = [{ date: TODAY, targetType: 'SUNSET' }];
-    expect(build(events, [card()])[0].label).toBe('Tonight Sunset');
+    expect(build(events, [card()])[0].label).toBe('Tonight sunset');
   });
 
   it('marks a sunrise as one, which is what the arrow glyph draws', () => {

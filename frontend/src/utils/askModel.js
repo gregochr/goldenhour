@@ -204,7 +204,7 @@ function nightWindowOf(start, end) {
  * reads a verdict (the map chip's tier colour) is given a made-up one.
  */
 function nightCard(pick, nights, homeReachById) {
-  const { canSeeAurora = false, todayStr = '', tomorrowStr = '' } = nights;
+  const { canSeeAurora = false, todayStr = '' } = nights;
   const isAstro = pick.targetType === NIGHT_TYPE.ASTRO;
   const astroRow = nightRowFor(nights.astro, pick.date, pick.locationId);
   const auroraRow = canSeeAurora ? nightRowFor(nights.aurora, pick.date, pick.locationId) : null;
@@ -222,7 +222,7 @@ function nightCard(pick, nights, homeReachById) {
   const bortle = [own, astroRow, auroraRow]
     .map((row) => row?.bortleClass)
     .find((value) => Number.isInteger(value)) ?? null;
-  const nightWord = nightLabel(pick.date, todayStr, tomorrowStr);
+  const nightWord = nightLabel(pick.date, todayStr);
   const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
   return {
     rank: pick.rank,

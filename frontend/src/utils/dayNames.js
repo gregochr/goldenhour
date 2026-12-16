@@ -14,8 +14,9 @@ import { ukDateStr } from './mapDates.js';
  * {@code ukDateStr()} and so follows {@code appNow()} (Rewind). A caller that already holds the screen's {@code today}
  * passes it, so a whole screen names its days against one clock.
  *
- * <p>Not here, by decision: Further ahead (it spans ninety days and keeps the month), Ask, the outcome-rating copy and
- * Operations.
+ * <p>Not here, by decision: Further ahead (it spans ninety days and keeps the month), the outcome-rating copy and
+ * Operations. Ask has its own wording except the night word, which it shares with the map pill ({@code nightLabel},
+ * so "Mon 5 night" there too).
  */
 
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
@@ -23,6 +24,11 @@ const MS_PER_DAY = 86400000;
 
 /** The day-relative words, by whole days from today. */
 const WORD_BY_OFFSET = new Map([[-1, 'Yesterday'], [0, 'Today'], [1, 'Tomorrow']]);
+
+/** What a missing or malformed date is named: nothing. */
+const NO_DAY = {
+  word: null, date: '', weekday: '', dayOfMonth: '', label: '', spoken: '',
+};
 
 /** An ISO date at noon UTC. */
 function noonUtc(dateStr) {
@@ -57,8 +63,11 @@ function offsetFrom(dateStr, today) {
  * @returns {DayName}
  */
 export function dayName(dateStr, today = null) {
-  const anchor = today || ukDateStr();
   const d = noonUtc(dateStr);
+  // A missing or malformed date names nothing (empty strings, no word) rather than throwing a RangeError.
+  if (!dateStr || Number.isNaN(d.getTime())) return { ...NO_DAY };
+  const given = today ? noonUtc(today) : null;
+  const anchor = given && !Number.isNaN(given.getTime()) ? today : ukDateStr();
   const weekday = WEEKDAY.format(d);
   const dayOfMonth = String(d.getUTCDate());
   const date = `${weekday} ${dayOfMonth}`;
@@ -80,8 +89,25 @@ export function dayName(dateStr, today = null) {
  * @param {string} event the event word, lower-cased here, so a target type ({@code 'SUNRISE'}) or a word
  *   ({@code 'night'}, {@code 'high water'}) both work
  * @param {?string} [today] the UK civil today; absent or null is {@code ukDateStr()}
- * @returns {string}
+ * @returns {string} the name, or just the event word for a date that is missing or malformed
  */
 export function eventName(dateStr, event, today = null) {
-  return `${dayName(dateStr, today).label} ${String(event).toLowerCase()}`;
+  return [dayName(dateStr, today).label, String(event).toLowerCase()].filter(Boolean).join(' ');
+}
+
+/**
+ * The date a map title leaves unsaid: the quieter "Wed 16" after "Tomorrow sunrise". Null for a title that already
+ * carries its date ("Thu 17 sunset"), for no window, and for a night still running before dawn, which is dated
+ * yesterday but is not a past window and so is titled by its date ("Tue 15 night"), never "Yesterday".
+ *
+ * @param {?{date: ?string, past?: boolean}} row the active map row
+ * @param {?string} today the UK civil today
+ * @returns {?string}
+ */
+export function titleDateOf(row, today) {
+  if (!row?.date) return null;
+  const name = dayName(row.date, today);
+  if (!name.word) return null;
+  if (name.word === 'Yesterday' && !row.past) return null;
+  return name.date;
 }

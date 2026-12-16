@@ -2,7 +2,7 @@ import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import GuideLink from '../guide/GuideLink.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import { WindowRow } from './WindowControlParts.jsx';
-import { dayHeadingClass } from './windowControlModel.js';
+import { dayHeadingClass, dayHeadingName } from './windowControlModel.js';
 import DayName from '../shared/DayName.jsx';
 import { dayName } from '../../utils/dayNames.js';
 import {
@@ -81,7 +81,7 @@ function EarlierDays({ earlierGroups, rowProps, ratedCounts }) {
   return earlierGroups.map((group) => (
     <div key={`earlier:${group.date}`}>
       <div data-testid="wf-win-sub" className="wf-win-sub">
-        <DayName name={dayName(group.date)} />
+        <DayName name={dayName(group.date, rowProps.todayStr)} />
       </div>
       {group.rows.map((row) => (
         <WindowRow
@@ -112,7 +112,7 @@ function LaterDays({ earlierGroups, laterGroups, rowProps }) {
         // `:first-child` would otherwise take off it.
         className={dayHeadingClass(index, earlierGroups.length)}
       >
-        <DayName name={dayName(group.date)} />
+        <DayName name={dayHeadingName(group, rowProps.todayStr)} />
       </div>
       {group.rows.map((row) => (
         <WindowRow

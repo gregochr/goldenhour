@@ -4,7 +4,7 @@
  * The zone pins are in `dayNamesAbroad.test.js` and `dayNamesNewYork.test.js`.
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { dayName, eventName } from '../utils/dayNames.js';
+import { dayName, eventName, titleDateOf } from '../utils/dayNames.js';
 import { setRewind } from '../utils/rewind.js';
 
 const TODAY = '2026-12-16'; // a Wednesday
@@ -82,5 +82,33 @@ describe('eventName', () => {
   it('follows the app clock when none is given', () => {
     setRewind('2026-12-17T09:00:00Z');
     expect(eventName('2026-12-18', 'sunset')).toBe('Tomorrow sunset');
+  });
+});
+
+describe('a missing or malformed date', () => {
+  it.each([[undefined], [null], [''], ['not-a-date']])('names nothing for %j, and never throws', (bad) => {
+    expect(dayName(bad, TODAY)).toEqual({
+      word: null, date: '', weekday: '', dayOfMonth: '', label: '', spoken: '',
+    });
+    expect(eventName(bad, 'sunrise', TODAY)).toBe('sunrise');
+  });
+
+  it('falls back to the app clock for a malformed today', () => {
+    setRewind('2026-12-16T09:00:00Z');
+    expect(dayName('2026-12-17', 'garbage').word).toBe('Tomorrow');
+  });
+});
+
+describe('titleDateOf', () => {
+  // The pre-dawn night through buildMapEvents is covered in mapEvents.test.js.
+  it('gives the date a day word leaves unsaid', () => {
+    expect(titleDateOf({ date: '2026-12-17' }, TODAY)).toBe('Thu 17');
+    expect(titleDateOf({ date: TODAY }, TODAY)).toBe('Wed 16');
+    expect(titleDateOf({ date: '2026-12-15', past: true }, TODAY)).toBe('Tue 15');
+  });
+
+  it('gives nothing for a title that carries its date, or no window', () => {
+    expect(titleDateOf({ date: '2026-12-18' }, TODAY)).toBeNull();
+    expect(titleDateOf(null, TODAY)).toBeNull();
   });
 });

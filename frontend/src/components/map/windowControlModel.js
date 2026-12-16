@@ -1,3 +1,4 @@
+import { dayName } from '../../utils/dayNames.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL, badgeChannel } from '../../utils/windowFirstCards.js';
@@ -43,6 +44,19 @@ export function kindClass(row) {
   if (row.kind === 'solar') return row.eventType === 'SUNRISE' ? 'am' : 'pm';
   if (row.kind === 'hw') return 'hw';
   return row.eventType === 'AURORA' ? 'aurora' : 'night';
+}
+
+/**
+ * A FUTURE group's heading name. A group dated yesterday that is not past (the night still running before dawn) is
+ * headed by its date ("Tue 15"), never "Yesterday", which is for past windows.
+ *
+ * @param {{date: string}} group
+ * @param {?string} todayStr the map's clock, so the heading and the rows' labels share one
+ * @returns {object} a {@code dayName} result
+ */
+export function dayHeadingName(group, todayStr) {
+  const name = dayName(group.date, todayStr);
+  return name.word === 'Yesterday' ? { ...name, word: null, label: name.date, spoken: name.date } : name;
 }
 
 /** The row at {@code index}, or null when the index is outside the list. */
@@ -335,6 +349,7 @@ export function withPropDefaults(props) {
     emptyOlderDayLabel: null,
     ratedCounts: null,
     thinCounts: null,
+    todayStr: null,
     betterNext: null,
     auroraDoor: null,
     shaped: false,

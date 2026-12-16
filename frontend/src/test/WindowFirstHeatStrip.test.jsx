@@ -1015,7 +1015,8 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
 
   it('heads each column with the one day-name formatter\'s name, once per day (F5a)', async () => {
     await renderStrip({ cards: WEEK });
-    const visible = (d) => `${d.querySelector('.wf-hday-dow').textContent} ${d.querySelector('.wf-hday-dn').textContent}`;
+    const visible = (d) => [d.querySelector('.wf-hday-dn'), d.querySelector('.wf-hday-dow')]
+      .filter(Boolean).map((el) => el.textContent).join(' ');
     expect(screen.getAllByTestId('wf-heat-day').map(visible))
       .toEqual(['Today Tue 4', 'Tomorrow Wed 5', 'Thu 6']);
     expect(screen.getAllByTestId('wf-heat-day').map((d) => d.querySelector('.sr-only').textContent))
@@ -1029,9 +1030,9 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
     // inside the visually-hidden sentence. The word goes in the weekday's own slot.
     await renderStrip({ cards: WEEK });
     const days = screen.getAllByTestId('wf-heat-day');
-    expect(days[0].querySelector('.wf-hday-dow')).toHaveTextContent('Today');
-    expect(days[1].querySelector('.wf-hday-dow')).toHaveTextContent('Tomorrow');
-    expect(days[2].querySelector('.wf-hday-dow')).toHaveTextContent('Thu');
+    expect(days[0].querySelector('.wf-hday-dn')).toHaveTextContent('Today');
+    expect(days[1].querySelector('.wf-hday-dn')).toHaveTextContent('Tomorrow');
+    expect(days[2].querySelector('.wf-hday-dn')).toHaveTextContent('Thu 6');
     expect(days[1]).not.toHaveTextContent('Today');
   });
 

@@ -297,6 +297,26 @@ describe('today in BOTH groups (no dedupe)', () => {
   });
 });
 
+describe('day headings (F5a)', () => {
+  const NIGHT = row({
+    id: 'astro:2026-10-15:ASTRO', kind: 'night', eventType: 'ASTRO', date: '2026-10-15', dayLabel: 'Thu 15 night',
+    label: 'Thu 15 night', time: '23:10', served: false, scored: false, bestRating: null,
+  });
+
+  it('heads the night still running before dawn (dated yesterday, not past) by its date, never "Yesterday"', () => {
+    renderControl({ events: [NIGHT, T_SET], activeIndex: 1, canLoadOlder: false });
+    openMenu();
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Thu 15', 'Today, Fri 16']);
+  });
+
+  it('names the days against the map\'s own todayStr prop, not the app clock', () => {
+    setRewind('2026-01-01T09:00:00Z'); // the app clock is elsewhere
+    renderControl({ events: [T_SET, TM_RISE], activeIndex: 0, canLoadOlder: false, todayStr: '2026-10-16' });
+    openMenu();
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Today, Fri 16', 'Tomorrow, Sat 17']);
+  });
+});
+
 describe('stepping back past the oldest window fetches', () => {
   it('turns ‹ on the oldest window into the fetch, named for the day, instead of disabling it', () => {
     const { onSelect, onLoadOlderDay } = renderControl({ activeIndex: 0 });

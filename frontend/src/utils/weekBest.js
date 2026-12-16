@@ -1,5 +1,5 @@
 /**
- * The week's best, as the This week bar names it (docs/engineering/screen-spec.md D3): `Best Tomorrow sunrise, Crimdon Beach
+ * The week's best, as the This week bar names it (docs/engineering/screen-spec.md D3): `Tomorrow sunrise, Crimdon Beach
  * 4★ →` (the day named by `dayNames.js`), from the served Best bet and nothing else.
  *
  * <p>Nothing here ranks. The window is the card whose served {@code pick.kind} is {@code best} (the server serves
@@ -42,6 +42,7 @@ export function weekBestOf(cards, forecastDates, todayStr = null) {
     locationId: card.pickLocationId ?? null,
     place,
     rating,
-    name: eventName(card.date, eventWord, todayStr),
+    // The window's own card label ("Tonight sunset", "Tomorrow sunrise", "Thu 17 sunset"): one name per window.
+    name: card.label || eventName(card.date, eventWord, todayStr),
   };
 }

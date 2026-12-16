@@ -15,6 +15,8 @@ import {
 import { ukDateStr, ukDateStrOffset, resolveMapDate } from '../utils/mapDates.js';
 import { windowKey } from '../utils/windowKeys.js';
 import { buildHeatSpots } from '../utils/heatSpots.js';
+import { titleDateOf } from '../utils/dayNames.js';
+import { setRewind } from '../utils/rewind.js';
 
 const TODAY = '2026-09-02';
 const TOMORROW = '2026-09-03';
@@ -507,6 +509,26 @@ describe('buildMapEvents — D-14: a night that is over is not a row', () => {
     expect(nightIds(events)).toEqual([
       `astro:${YESTERDAY}:ASTRO`, `aur:${YESTERDAY}:AURORA`, `astro:${TODAY}:ASTRO`, `aur:${TODAY}:AURORA`,
     ]);
+  });
+
+  it('F5a: at 02:00 the night in progress is "<Yesterday\'s date> night", with no Yesterday word and no title date', () => {
+    setRewind('2026-09-02T01:00:00Z'); // 02:00 BST on the 2nd
+    try {
+      const events = buildMapEvents({
+        ...baseArgs(),
+        todayStr: ukDateStr(),
+        currentNightDate: YESTERDAY,
+        astroAvailableDates: [YESTERDAY],
+        auroraAvailableDates: [],
+      });
+      const night = events.find((e) => e.kind !== EVENT_KIND.SOLAR);
+      expect(night.date).toBe(YESTERDAY);
+      expect(night.label).toBe('Tue 1 night');
+      expect(night.label).not.toMatch(/Yesterday/);
+      expect(titleDateOf(night, ukDateStr())).toBeNull();
+    } finally {
+      setRewind(null);
+    }
   });
 
   it('drops anything older than yesterday while the night in progress is yesterday', () => {

@@ -88,11 +88,11 @@ export function buildHeatStripCards(
       // The arrow is a direction, not an event name: the accessible name spells the event out, so
       // this is free to be the glyph the design draws.
       sunrise: targetType === 'SUNRISE',
-      // `[kicker, when]` is exactly how the window card composes its own label, so the strip and
-      // the card name one window with one string. Without a card ("Tomorrow sunrise") is built the
+      // A kicker leads with the event in lower case ("Tonight sunset"), the one-formatter form (Fell F5a);
+      // otherwise `when` already is "Tomorrow sunrise". The strip and the card name one window with one string. Without a card ("Tomorrow sunrise") is built the
       // same way `buildWindowCards` builds its non-lead form — an away day is never the lead.
       label: card
-        ? [card.kicker, card.when].filter(Boolean).join(' ')
+        ? (card.kicker ? `${card.kicker} ${eventWord(targetType)}` : card.when)
         : eventName(date, eventWord(targetType), todayStr),
       time: card ? card.time : (formatTime(es ? getEventTime(es) : null) || ''),
       // Null verdict is the away state, and it is what stops the thumbnail taking a verdict

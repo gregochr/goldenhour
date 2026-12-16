@@ -2540,7 +2540,7 @@ export default function WindowFirstShell({
               {/* No aria-label: the accessible name STARTS with the visible words (WCAG 2.5.3), the stars spoken as
                   words by StarFigure, then a screen-reader-only tail naming what the button is and does. */}
               <span className="wf-sec-best-t">
-                {`Best ${weekBest.name}, ${weekBest.place}`}
+                {`${weekBest.name}, ${weekBest.place}`}
                 {weekBest.rating != null && (
                   <>
                     {' '}

@@ -689,6 +689,7 @@ describe('withPropDefaults', () => {
       emptyOlderDayLabel: null,
       ratedCounts: null,
       thinCounts: null,
+      todayStr: null,
       betterNext: null,
       auroraDoor: null,
       shaped: false,

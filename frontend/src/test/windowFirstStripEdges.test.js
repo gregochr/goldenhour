@@ -79,9 +79,9 @@ describe('buildHeatStripCards — a window that has a card', () => {
     expect(build(events, cards)[0].label).toBe('Tomorrow sunrise');
   });
 
-  it('prints the label without a trailing space when the card has no "when"', () => {
+  it('a kicker leads the label with the lower-case event, whatever the card\'s "when" (Tonight sunset)', () => {
     const [only] = build([{ date: TODAY, targetType: 'SUNSET' }], [card({ when: null })]);
-    expect(only.label).toBe('Tonight');
+    expect(only.label).toBe('Tonight sunset');
   });
 
   it("passes the card's best rating through, and null when the card has none", () => {
