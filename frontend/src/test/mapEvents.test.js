@@ -890,16 +890,16 @@ describe('buildMapEvents — empty briefing', () => {
 
 describe('buildMapEvents — night labels', () => {
   it('names the same day "Tonight"', () => {
-    expect(nightLabel(TODAY, TODAY, TOMORROW)).toBe('Tonight');
+    expect(nightLabel(TODAY, TODAY)).toBe('Tonight');
   });
 
   it('names tomorrow "Tomorrow night"', () => {
-    expect(nightLabel(TOMORROW, TODAY, TOMORROW)).toBe('Tomorrow night');
+    expect(nightLabel(TOMORROW, TODAY)).toBe('Tomorrow night');
   });
 
   it('names a further day "<Day> night" (Sat 5 night)', () => {
     // 2026-09-05 is a Saturday.
-    expect(nightLabel('2026-09-05', TODAY, TOMORROW)).toBe('Sat 5 night');
+    expect(nightLabel('2026-09-05', TODAY)).toBe('Sat 5 night');
   });
 });
 
@@ -988,15 +988,14 @@ describe('buildMapEvents — "Today"/"Tomorrow" follow the UK civil date through
 
   it('nightLabel calls the UK-civil today "Tonight", not the UTC date', () => {
     const today = ukDateStr(); // '2026-08-14' — the UK date, one day ahead of raw UTC
-    const tomorrow = ukDateStrOffset(1);
     expect(today).toBe('2026-08-14');
-    expect(nightLabel(today, today, tomorrow)).toBe('Tonight');
+    expect(nightLabel(today, today)).toBe('Tonight');
   });
 
   it('nightLabel calls the UK-civil tomorrow "Tomorrow night"', () => {
     const today = ukDateStr();
     const tomorrow = ukDateStrOffset(1);
-    expect(nightLabel(tomorrow, today, tomorrow)).toBe('Tomorrow night');
+    expect(nightLabel(tomorrow, today)).toBe('Tomorrow night');
   });
 
   it('a D-13 filler row for the UK-civil today reads "Today sunrise"/"Today sunset", not the UTC date\'s label', () => {
