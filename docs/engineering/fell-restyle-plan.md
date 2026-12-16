@@ -520,7 +520,7 @@ These override the draft above where they disagree.
 Checked sound: V147's column is nullable with no default, so inserts work with it unmapped; nothing
 else reads it; an old bundle's PUT fails into the dialog's error line; the 8 stops match D3.
 
-## F4 plan (drafted 2026-12-16; to be reviewed before build)
+## F4 plan (drafted and reviewed 2026-12-16)
 
 Branches from `main` after F3b. Line numbers are from main at cd1ea421 or F3a's branch; re-grep.
 **Split:** F4a, plumbing with no visible change (theme store, theme-keyed palette and ramp, repaint
@@ -629,6 +629,58 @@ through `useTheme`); then F4b, the visible light theme. F4a has no release const
 **Open for the owner (planner defaults in brackets):** the aurora field, banner and viewline in
 light have no drawing [keep the dark aurora ramp, a night feature, unless Claude Design draws one];
 the dark basemap's sepia "warm" filter contradicts "warmth means go" [keep in dark, light has none].
+
+### F4 review amendments (2026-12-16, one lens over the whole plan)
+
+These override the draft above where they disagree.
+
+1. **F4a really is dark-only.** `STOPS_LIGHT` lands in F4a, but `rampFor('light')` and
+   `paletteFor('light')` return the dark values until F4b, and F4a's resolved theme is hard-wired
+   `'dark'` (one constant F4b deletes). Without this a system-light reader would get the light ramp
+   on dark chrome in F4a.
+2. **One source of truth:** the store resolves the theme and writes `dataset.theme` and the
+   theme-color meta on every change (`setAppearance`, the media listener under system, `storage`).
+   The boot script only paints before React; a blocked boot script (stale CSP hash) still ends right
+   once the bundle runs.
+3. **Every repaint site, by grep** (21 source importers of `scoreRamp`, 16 tests), including the
+   draft's misses: `heatFieldKernel.js:15,178` (the `opts.ramp || rampRgb` default goes, so a missed
+   host fails loudly), `LocationSheetRow.jsx:30` and `WindowSpotCard.jsx:68` (`spotBadgeStyle`),
+   `MapView.jsx:1522`'s `rampGradientCss()` in a model. `RAMP_MIN`/`RAMP_MAX` stay theme-invariant
+   exports (`windowFirstSpread.js`).
+4. **No palette value frozen at module load**: remove every `||` default and module-level alias
+   (`heatFieldContours.js:52-53`, `heatFieldMasks.js:31,195-197`, `heatFieldDraw.js:101,105,120`,
+   `auroraBannerModel.js:27-29`, `topicPalette.js:19,27`); topic colours thread through the model
+   builders (`mapTopics.js:259,498`, `fourDayTiles.js:188`) and their memo deps. Themed list gains
+   `LIGHT_GOLDEN`, `LIGHT_RULE_DIM`, `VIEWLINE_THUMB`, `TOPIC_FALLBACK`. The guard becomes: nothing
+   outside `palette.js` and the painters reads a themed constant by name.
+5. **Aurora in light** (owner question; planner default: keep the dark aurora ramp and plate, a night
+   feature): the injected aurora bloom (`MapHeatLayer.jsx:429-431`, additive) is OFF in light with
+   the heat bloom (D6's reasoning: additive light over a pale map clips); the completeness test's
+   invariant list names the `aurora-*` tokens if they stay dark.
+6. **Basemap without remount:** react-leaflet 5's `TileLayer` calls `setUrl` on a changed `url`;
+   `className` stays constant and the filter is `var(--basemap-filter)`, so no `key={theme}`. Explicit
+   `zIndex` on base and reference layers anyway.
+7. **Playwright:** `colorScheme:'dark'` goes in the smoke config's top-level `use` (the a11y config
+   spreads it; its new light projects override); also pin `playwright.config.js` and the
+   `scripts/measurements/*/measure.mjs` launchers.
+8. **Light values for every token**, including the draft's gaps: `ring-best-glow` (recomputed for
+   `#B86E12`), `scrim-cool`, `away-2`, `nudge-2`, `legend-best/-also` (if F3b kept them),
+   `close-to-home-light`, `aurora-plate(-edge)`, `aurora-ramp-1..3`, `aurora-bright/-strong(-bright)`.
+   The completeness test scans both `@theme` blocks.
+9. **Accepted:** Tailwind 4's literal fallback for `/opacity` utilities before `@supports
+   (color-mix)` keeps dark alpha mixes on browsers without `color-mix` (Safari < 16.2).
+10. **Already done:** the manifest and theme-color are `#0E141B` on main (F3a); drop that bullet.
+11. **Settings:** the Appearance section sits outside the `loading ? … : settings ?` ternary
+    (`UserSettingsModal.jsx:627`); update the initial-focus tests. Lite reaches the dialog; logged-out
+    readers follow the system setting (acceptable); logout keeps `photocast.appearance`.
+12. **Boot hash in CI:** `vite preview` sends no CSP, so the no-flash spec only proves the hash under
+    CI's `E2E_WEB=nginx`; `nginx.spec.js` extracts the boot script by its own marker beside the
+    `nomodule` one.
+
+Checked sound: Vite leaves classic inline scripts untouched and injects the entry after them; only
+nginx sends a CSP; `**/*.html` is precached with its headers; the repaint-by-deps approach has a
+precedent (the aurora ramp) and no colour-dependent module caches exist; `readableInkOn` handles the
+inverted light ramp.
 
 ## Owner decisions
 
