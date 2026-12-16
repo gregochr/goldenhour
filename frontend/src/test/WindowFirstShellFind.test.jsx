@@ -679,7 +679,7 @@ describe('areas in Find (F2)', () => {
       expect(spotRows.map((row) => row.textContent)).toEqual([
         expect.stringContaining('Whitby'), expect.stringContaining('Saltburn'),
       ]);
-      expect(spotRows[0]).toHaveTextContent('4★ tonight sunset');
+      expect(spotRows[0]).toHaveTextContent('4★ Tonight Sunset');
       expect(spotRows[1]).toHaveTextContent('Not rated');
       expectScreen();
 

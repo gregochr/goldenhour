@@ -18,7 +18,7 @@ describe('HeatQuietFold', () => {
     expect(fold).toHaveAttribute('data-date', '2026-08-05');
     expect(fold).toHaveClass('wf-quiet-fold');
     expect(fold).not.toHaveClass('today');
-    expect(fold.querySelector('.wf-quiet-day').textContent).toBe('Wed 5');
+    expect(fold.querySelector('.wf-quiet-day').textContent).toBe('Wed 5,');
     expect(fold.querySelector('.wf-quiet-note').textContent).toBe('nothing above 2★ stars');
   });
 
@@ -26,7 +26,7 @@ describe('HeatQuietFold', () => {
     render(<HeatQuietFold day={{ ...DAY, today: true }} controls="b" open={false} topics={0} />);
     const fold = screen.getByTestId('wf-quiet-fold');
     expect(fold).toHaveClass('wf-quiet-fold', 'today');
-    expect(fold.querySelector('.wf-quiet-day').textContent).toBe('Today 5');
+    expect(fold.querySelector('.wf-quiet-day').textContent).toBe('Today 5,');
   });
 
   it('reports its state and its body through aria', () => {
@@ -41,13 +41,13 @@ describe('HeatQuietFold', () => {
   it('draws no topic count for none', () => {
     render(<HeatQuietFold day={DAY} controls="b" open={false} topics={0} />);
     expect(screen.queryByTestId('wf-quiet-topics')).toBeNull();
-    expect([...screen.getByTestId('wf-quiet-fold').querySelectorAll('.sr-only')].filter((el) => el.textContent === ', ')).toHaveLength(1);
+    expect([...screen.getByTestId('wf-quiet-fold').querySelectorAll('.sr-only')].filter((el) => el.textContent === ',')).toHaveLength(1);
   });
 
   it('counts one topic in the singular', () => {
     render(<HeatQuietFold day={DAY} controls="b" open={false} topics={1} />);
     expect(screen.getByTestId('wf-quiet-topics').textContent).toBe('1 topic');
-    expect([...screen.getByTestId('wf-quiet-fold').querySelectorAll('.sr-only')].filter((el) => el.textContent === ', ')).toHaveLength(2);
+    expect([...screen.getByTestId('wf-quiet-fold').querySelectorAll('.sr-only')].filter((el) => el.textContent === ',')).toHaveLength(2);
   });
 
   it('counts several topics in the plural', () => {

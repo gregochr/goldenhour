@@ -86,16 +86,21 @@ export default function AreaSheet({
                   >
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate text-sm font-semibold text-plex-text">{row.spot.name}</span>
-                      <span className="text-xs text-plex-text-muted">
+                      <span className="block min-w-0 text-xs text-plex-text-muted">
+                        {/* The region gives way with an ellipsis; the drive time never does (`.wf-fact-row-trunc`). */}
                         <Facts
-                          items={[row.spot.regionName || null, row.drive == null ? null : formatDriveDuration(row.drive)]}
+                          className="wf-fact-row-trunc"
+                          items={[
+                            row.spot.regionName ? <span className="block truncate">{row.spot.regionName}</span> : null,
+                            row.drive == null ? null : <span className="whitespace-nowrap">{formatDriveDuration(row.drive)}</span>,
+                          ]}
                         />
                       </span>
                     </span>
                     <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-plex-text">
                       {/* The words a row reads as: its own best window, or the honest reason there is none. */}
                       {row.gated && 'Outside your picks'}
-                      {!row.gated && row.top && `${row.top.rating}★ ${String(row.top.label).toLowerCase()}`}
+                      {!row.gated && row.top && `${row.top.rating}★ ${row.top.label}`}
                       {!row.gated && !row.top && <span className="text-plex-text-muted">Not rated</span>}
                     </span>
                   </button>

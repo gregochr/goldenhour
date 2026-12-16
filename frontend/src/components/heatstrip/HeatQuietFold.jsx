@@ -28,16 +28,20 @@ export default function HeatQuietFold({
       aria-controls={controls}
       onClick={() => onToggle?.(day.date)}
     >
-      <span className="wf-quiet-day">{`${day.today ? 'Today' : day.dow} ${day.dn}`}</span>
-      <span className="sr-only">, </span>
+      <span className="wf-quiet-day">
+        {`${day.today ? 'Today' : day.dow} ${day.dn}`}
+        <span className="sr-only">,</span>
+      </span>
+      {' '}
       <span className="wf-quiet-note ml-1.5">
         nothing above
         {' '}
         <StarFigure n={2} />
+        {topics > 0 && <span className="sr-only">,</span>}
       </span>
       {topics > 0 && (
         <>
-          <span className="sr-only">, </span>
+          {' '}
           <span className="wf-quiet-note ml-1.5" data-testid="wf-quiet-topics">
             {`${topics} ${topics === 1 ? 'topic' : 'topics'}`}
           </span>

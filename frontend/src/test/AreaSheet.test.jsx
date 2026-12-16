@@ -47,13 +47,24 @@ describe('AreaSheet', () => {
     expect(screen.getByTestId('area-sheet-note')).toHaveTextContent('An area has no rating of its own.');
   });
 
+  it('keeps the window label\'s own case, so a weekday stays capitalised', () => {
+    const scores = buildScoreIndex([
+      { locationId: 1, locationName: 'Bamburgh', date: '2026-10-10', targetType: 'SUNRISE', rating: 4 },
+    ]);
+    setup({
+      windows: [{ key: '2026-10-10:SUNRISE', date: '2026-10-10', targetType: 'SUNRISE', label: 'Saturday Sunrise' }],
+      scoreIndex: scores,
+    });
+    expect(screen.getAllByTestId('area-sheet-spot')[0]).toHaveTextContent('4★ Saturday Sunrise');
+  });
+
   it('lists each spot with its own best window, or Not rated, and opens the spot on a press', () => {
     const { onOpenSpot } = setup();
 
     const [first, second] = screen.getAllByTestId('area-sheet-spot');
     expect(first).toHaveTextContent('Bamburgh');
     expect(first).toHaveTextContent('North East, 45 min');
-    expect(first).toHaveTextContent('4★ tonight sunset');
+    expect(first).toHaveTextContent('4★ Tonight Sunset');
     expect(second).toHaveTextContent('Craster');
     expect(second).toHaveTextContent('Not rated');
 

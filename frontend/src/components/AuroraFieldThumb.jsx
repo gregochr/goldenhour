@@ -72,8 +72,8 @@ function placeLine(y0) {
 /** The label's wording for each placement; `kp` is a whole step or null when no Kp is known. */
 function lineLabel(mode, kp) {
   const head = kp != null ? `Kp ${kp}` : 'Viewline';
-  if (mode === 'south') return `${head} all ↓`;
-  if (mode === 'north') return `${head} line ↑`;
+  if (mode === 'south') return `${head}, all ↓`;
+  if (mode === 'north') return `${head}, line ↑`;
   return kp != null ? `${head} line` : head;
 }
 

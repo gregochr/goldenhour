@@ -24,7 +24,7 @@ export default function HeatStripChange({ movers, runAge }) {
         ? `Changed at the last forecast run, ${runAge}`
         : 'Changed at the last forecast run'}
       {movers.map((mover) => (
-        <span key={mover.key} data-testid="wf-heat-change-item" className="ml-2">
+        <span key={mover.key} data-testid="wf-heat-change-item">
           {/* ⚠️ THE SEPARATOR AND THE REGION SIT OUTSIDE THE `nowrap` ATOM, and that is a
               reflow fix rather than a preference. With `white-space: nowrap` on the whole item
               the clause was ONE unbreakable run — JSX strips the whitespace-only lines between
@@ -34,11 +34,12 @@ export default function HeatStripChange({ movers, runAge }) {
               375px. That is a horizontal page scroller, which is exactly what `.wf-hstrip`'s
               own comment says this surface exists not to be. Only `label ▲0.6` may not break.
 
-              The clauses are set apart by a margin, with a real comma for the ear: screen readers
+              The clauses are set apart by a real space (so the paragraph can wrap between them), with a comma for the ear: screen readers
               pause on a comma, so without it the clauses fuse into one run-on — this file's own
               accessible-name rule is that "the comma-separated form is what a screen reader
               pauses on". */}
-          <span className="sr-only">{', '}</span>
+          <span className="sr-only">,</span>
+          {' '}
           <span className="wf-hstrip-chg">
             {mover.label}
             {' '}

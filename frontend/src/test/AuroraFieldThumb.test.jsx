@@ -213,7 +213,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await mount({ viewline: { ...VIEWLINE, kp: 8 } });
     expect(ctx.calls).toContainEqual(['moveTo', 0, 116]);
     expect(ctx.calls).toContainEqual(['lineTo', 96, 116]);
-    expect(label()).toHaveTextContent('Kp 8 all ↓');
+    expect(label()).toHaveTextContent('Kp 8, all ↓');
   });
 
   it('keeps a line near the top (y=2) when the limit is north of the frame, and says line ↑', async () => {
@@ -221,10 +221,10 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await mount({ viewline: VIEWLINE });
     expect(ctx.calls).toContainEqual(['moveTo', 0, 2]);
     expect(ctx.calls).toContainEqual(['lineTo', 96, 2]);
-    expect(label()).toHaveTextContent('Kp 6 line ↑');
+    expect(label()).toHaveTextContent('Kp 6, line ↑');
   });
 
-  it.each([[0, 'in', 'Kp 6 line'], [116, 'in', 'Kp 6 line'], [116.5, 'south', 'Kp 6 all ↓'], [-0.5, 'north', 'Kp 6 line ↑']])(
+  it.each([[0, 'in', 'Kp 6 line'], [116, 'in', 'Kp 6 line'], [116.5, 'south', 'Kp 6, all ↓'], [-0.5, 'north', 'Kp 6, line ↑']])(
     'places a projected y of %s as %s',
     async (y, _mode, text) => {
       drawGeo.mockReturnValue(projectionAt(y));
@@ -247,8 +247,8 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
 
   it.each([
     [60, 'Viewline'],
-    [300, 'Viewline all ↓'],
-    [-40, 'Viewline line ↑'],
+    [300, 'Viewline, all ↓'],
+    [-40, 'Viewline, line ↑'],
   ])('omits the Kp from the label (y=%s) when neither source knows it', async (y, text) => {
     drawGeo.mockReturnValue(projectionAt(y));
     await mount({ viewline: { ...VIEWLINE, kp: null } });
@@ -327,13 +327,13 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
     await act(async () => {
       view.rerender(<AuroraFieldThumb spots={SPOTS} fit={FIT} viewline={{ ...VIEWLINE, southernmostLatitude: 51 }} />);
     });
-    expect(label()).toHaveTextContent('Kp 6 all ↓');
+    expect(label()).toHaveTextContent('Kp 6, all ↓');
 
     drawGeo.mockReturnValue(projectionAt(-40));
     await act(async () => {
       view.rerender(<AuroraFieldThumb spots={SPOTS} fit={FIT} viewline={{ ...VIEWLINE, southernmostLatitude: 58 }} />);
     });
-    expect(label()).toHaveTextContent('Kp 6 line ↑');
+    expect(label()).toHaveTextContent('Kp 6, line ↑');
   });
 
   it('removes the label when a redraw can no longer place the line', async () => {
@@ -374,7 +374,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
 
     drawGeo.mockReturnValue(projectionAt(300));
     await act(async () => { land.resolve({}); });
-    expect(label()).toHaveTextContent('Kp 6 all ↓');
+    expect(label()).toHaveTextContent('Kp 6, all ↓');
   });
 
   it('drops the line and its label when the viewline goes inactive', async () => {

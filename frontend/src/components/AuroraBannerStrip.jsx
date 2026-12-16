@@ -29,16 +29,26 @@ function stripSecondLine(m) {
       {m.kp != null && <b>Kp {m.kp}</b>}
       {showBest ? (
         <>
-          {m.kp != null && <span className="sr-only">, </span>}
-          <span className={m.kp != null ? 'wf-aurora-keep ml-1.5' : 'wf-aurora-keep'}>best </span>
+          {m.kp != null && (
+            <>
+              <span className="sr-only">,</span>
+              {' '}
+            </>
+          )}
+          <span className="wf-aurora-keep">best </span>
           <span className="wf-aurora-strip-name">{m.best.name}</span>
           <span className="wf-aurora-keep"> </span>
           <Stars n={m.best.stars} />
         </>
       ) : (
         <>
-          {m.kp != null && detail && <span className="sr-only">, </span>}
-          {detail && <span className={m.kp != null ? 'ml-1.5' : undefined}>{detail}</span>}
+          {m.kp != null && detail && (
+            <>
+              <span className="sr-only">,</span>
+              {' '}
+            </>
+          )}
+          {detail}
         </>
       )}
     </p>

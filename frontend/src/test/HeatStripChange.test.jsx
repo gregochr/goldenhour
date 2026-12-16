@@ -45,6 +45,18 @@ describe('HeatStripChange', () => {
     ]);
   });
 
+  it('puts a real space between clauses so the paragraph can wrap', () => {
+    render(
+      <HeatStripChange
+        movers={[mover('a', 'Today Sunrise', 'Cumbria', DOWN), mover('b', 'Tomorrow Sunset', 'Yorkshire', UP)]}
+        runAge="6h ago"
+      />,
+    );
+    const text = screen.getByTestId('wf-heat-change').textContent;
+    expect(text).toContain('6h ago, Today Sunrise');
+    expect(text).toContain('in Cumbria, Tomorrow Sunset');
+  });
+
   it('colours the mark by its tone and hides it from the tree', () => {
     render(<HeatStripChange movers={[mover('a', 'Today Sunrise', 'Cumbria', DOWN)]} />);
     const mark = screen.getByTestId('wf-heat-change-mark');
@@ -58,7 +70,7 @@ describe('HeatStripChange', () => {
     render(<HeatStripChange movers={[mover('a', 'Today Sunrise', 'Cumbria', UP)]} />);
     const spans = [...screen.getByTestId('wf-heat-change-item').children];
     expect(spans[0]).toHaveClass('sr-only');
-    expect(spans[0].textContent).toBe(', ');
+    expect(spans[0].textContent).toBe(',');
     expect(spans[1]).toHaveClass('wf-hstrip-chg');
     expect(spans[2]).toHaveClass('sr-only');
     expect(spans[2].textContent).toBe(' up 0.6 stars');

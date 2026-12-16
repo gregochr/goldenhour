@@ -9931,6 +9931,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 0 6px;
   min-width: 0;
 }
+/* A one-line row whose first fact gives way with an ellipsis and whose later facts never shrink. */
+.wf-fact-row-trunc { flex-wrap: nowrap; }
+.wf-fact-row-trunc > span { min-width: 0; }
+.wf-fact-row-trunc > span + span { flex: none; }
 
 .wf-spot {
   border: 1px solid var(--color-plex-border);
@@ -10697,7 +10701,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border: 1px solid var(--color-tide);
   border-radius: var(--r-ctl);
 }
-/* Secondary, not muted: muted measures 3.49:1 at this size (see `.wf-facts`). */
+/* Secondary, not muted: muted measures 3.49:1 at this size (see `.wf-fact-row`). */
 .wf-cu-locked-label {
   min-width: 0;
   color: var(--color-plex-text-secondary);
@@ -10713,7 +10717,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 /* No `opacity` — the design's 0.85 (0.7 combined with the accent's own hue) puts four of the seven
    topic accents under 4.5:1 at this size against the card ground. Full-strength accent instead;
-   the file's own `.wf-facts` precedent. */
+   the file's own secondary-ink precedent. */
 .wf-cu-action {
   display: inline-flex;
   font-variant-numeric: tabular-nums;
