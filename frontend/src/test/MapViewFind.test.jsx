@@ -96,7 +96,7 @@ vi.mock('../api/auroraApi.js', () => ({
 }));
 vi.mock('../api/astroApi.js', () => h.empty('getAstroConditions', 'getAstroAvailableDates'));
 vi.mock('../api/travelDayApi.js', () => h.empty('fetchTravelDayRanges'));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 
 import MapView from '../components/MapView.jsx';
 import PlanSearch from '../components/PlanSearch.jsx';

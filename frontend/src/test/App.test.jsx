@@ -39,7 +39,6 @@ vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.f
 vi.mock('../api/settingsApi.js', () => ({
   getSettings: vi.fn(),
   getReach: vi.fn(),
-  getDriveTimes: vi.fn(),
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
@@ -102,7 +101,7 @@ import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
 import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import {
-  getSettings, getReach, getDriveTimes, lookupPostcode, saveHome,
+  getSettings, getReach, lookupPostcode, saveHome,
   refreshDriveTimes, markComingUpSeen, markPostcodePromptDismissed,
 } from '../api/settingsApi.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
@@ -184,7 +183,6 @@ beforeEach(() => {
   getAllEvaluationScores.mockReset().mockResolvedValue([]);
   getSettings.mockReset().mockResolvedValue({}); // no home postcode saved
   getReach.mockReset().mockResolvedValue([]);
-  getDriveTimes.mockReset().mockResolvedValue({});
   fetchTravelDayRanges.mockReset().mockResolvedValue([]);
   getSubRegions.mockReset().mockResolvedValue(FLAG_OFF);
   saveSubRegions.mockReset();

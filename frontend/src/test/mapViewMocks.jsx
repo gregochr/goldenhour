@@ -99,7 +99,7 @@ const kit = vi.hoisted(() => {
       getAuroraForecastResults: settled([]),
     }),
     astroApi: () => ({ getAstroAvailableDates: settled([]), getAstroConditions: settled([]) }),
-    drivesApi: () => ({ getDriveTimes: settled({}) }),
+    drivesApi: () => ({}),
     travelApi: () => ({ fetchTravelDayRanges: settled([]) }),
   };
 });

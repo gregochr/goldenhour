@@ -125,7 +125,7 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastResults: vi.fn().mockResolvedValue([]),
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 /** Controllable per test (PR #734 review's strip-switch case needs a real ASTRO row to switch
  * to) — defaults to none, matching every OTHER describe block's fixture, which never mounts a
  * night row at all. */
