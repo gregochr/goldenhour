@@ -130,8 +130,9 @@ import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 import {
-  STOPS_VERDICT, STOPS_TEMP, setMode, rampHex,
+  rampHex,
 } from '../utils/scoreRamp.js';
+import { STOPS_DARK } from '../utils/palette.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
 import { getAuroraLocations, getAuroraForecastResults, getAuroraForecastAvailableDates } from '../api/auroraApi.js';
 import { getAstroConditions, getAstroAvailableDates } from '../api/astroApi.js';
@@ -1459,7 +1460,7 @@ describe('MapView heat — the ramp is the map\'s only score colour language (D2
     // handed over, so a `MapView` that started handing the wrong rating would be caught here.
     for (const spot of spots) {
       expect(spot.rating).toBe(4);
-      expect(rampHex(spot.rating)).toBe(STOPS_VERDICT[3].hex);
+      expect(rampHex(spot.rating)).toBe('#DF9141');
     }
   });
 
@@ -1468,47 +1469,9 @@ describe('MapView heat — the ramp is the map\'s only score colour language (D2
     // jsdom normalises hex to `rgb()` in a computed gradient, so the stops are compared as
     // channels — which is the same claim, and the one a browser would render.
     const style = screen.getByTestId('wf-map-heat-legend-ramp').getAttribute('style');
-    for (const stop of STOPS_VERDICT) {
+    for (const stop of STOPS_DARK) {
       const n = parseInt(stop.hex.slice(1), 16);
       expect(style).toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-  });
-});
-
-describe('MapView heat — the legend follows scoreRamp\'s active mode (heat-scale unification Stage 2)', () => {
-  // MODE is scoreRamp module state, not a per-test fixture — a test that switches it and forgets to
-  // undo it leaks into every case that runs after it, in this file or another.
-  afterEach(() => {
-    setMode('verdict');
-  });
-
-  it('stays on the verdict stops while nothing has switched the mode — the zero-visual-change proof', async () => {
-    await renderMap({ heat: heatProp() });
-    const style = screen.getByTestId('wf-map-heat-legend-ramp').getAttribute('style');
-    for (const stop of STOPS_VERDICT) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-    for (const stop of STOPS_TEMP) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).not.toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-  });
-
-  it('repaints from the temperature stops once setMode(\'temp\') is called', async () => {
-    // Called before the render rather than before the import — the import already happened at the
-    // top of this file, so this is what proves the legend reads the ramp's mode at render time
-    // rather than off a value captured once when `MapView` first loaded.
-    setMode('temp');
-    await renderMap({ heat: heatProp() });
-    const style = screen.getByTestId('wf-map-heat-legend-ramp').getAttribute('style');
-    for (const stop of STOPS_TEMP) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
-    }
-    for (const stop of STOPS_VERDICT) {
-      const n = parseInt(stop.hex.slice(1), 16);
-      expect(style).not.toContain(`rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`);
     }
   });
 });

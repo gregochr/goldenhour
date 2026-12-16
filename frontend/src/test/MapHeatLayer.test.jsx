@@ -51,7 +51,6 @@ vi.mock('../utils/landMask.js', () => ({
 }));
 
 import MapHeatLayer, { coastAlphaAt, fadeAt, outlineWidthAt } from '../components/MapHeatLayer.jsx';
-import { setMode } from '../utils/scoreRamp.js';
 
 /**
  * The Leaflet host for the heat field — the pane, the throttle and the handover.
@@ -329,10 +328,6 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
     { lat: 55.1, lng: -2.0, rid: 'North East', reason: 'TIDE_MISALIGNED' },
   ];
 
-  afterEach(() => {
-    setMode('verdict');
-  });
-
   it('hands the kernel the weather-stood places as stoodField, leaving points identical', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount({ stood: STOOD });
@@ -348,8 +343,7 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
     expect('stoodField' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
   });
 
-  it('withholds the temperature bloom when bloomAllowed is false, and keeps the aurora bloom', async () => {
-    setMode('temp');
+  it('withholds the ember bloom when bloomAllowed is false, and keeps the aurora bloom', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount({ bloomAllowed: false });
     expect('bloom' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
@@ -362,35 +356,18 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
 });
 
 describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
-  // MODE is scoreRamp module state, not a per-test fixture — a test that switches it and forgets
-  // to undo it leaks into every case that runs after it, in this file or another.
-  afterEach(() => {
-    setMode('verdict');
-  });
-
-  it('adds the bare bloom flag in temperature mode — the kernel defaults already ARE the README\'s Map tab field row (190/2.4/3.0)', async () => {
-    setMode('temp');
+  it('adds the bare bloom flag — the kernel defaults already ARE the README\'s Map tab field row (190/2.4/3.0)', async () => {
     currentMap = makeMap({ panes: markerPanes() });
     await mount();
     expect(drawTiles.mock.calls.at(-1)[4].bloom).toBe(1);
     // No dial override at this call site — the kernel's own defaults carry the numbers. Key
-    // absence, not a falsy value, matching the verdict-mode test one block below.
+    // absence, not a falsy value.
     expect('bloomFrom' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
     expect('bloomA' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
     expect('bloomBlur' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
   });
 
-  it('carries NO bloom key at all in verdict mode — absence, not a falsy value', async () => {
-    // The verdict ramp has no luminance inversion, so a bloom over it would be a false signal
-    // (plan D-1). `bloom: 0` would still be a key `field()` would read; the options object here
-    // must be identical to today's pre-P2 shape.
-    setMode('verdict');
-    currentMap = makeMap({ panes: markerPanes() });
-    await mount();
-    expect('bloom' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
-  });
-
-  // The injected ramp and bloom (aurora-heat-plan.md §3 A2). Aurora is NOT a colourMode value.
+  // The injected ramp and bloom (aurora-heat-plan.md §3 A2). 
   describe('an injected ramp and bloom', () => {
     const RAMP = () => [1, 2, 3];
     const BLOOM = { rgb: [120, 255, 170], from: 3.4, a: 150 };
@@ -404,7 +381,6 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
     });
 
     it('asks for the bloom with its own colour, gate and strength', async () => {
-      setMode('verdict');
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: RAMP, bloom: BLOOM });
       const opts = drawTiles.mock.calls.at(-1)[4];
@@ -414,10 +390,9 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
       expect(opts.bloomRGB).toEqual([120, 255, 170]);
     });
 
-    it('lets the aurora bloom win over the temperature arm — no half-mixed dials', async () => {
-      // In temperature mode the bare flag would be set with NO dials; the injected bloom must carry
+    it('lets the aurora bloom win over the bare ember flag — no half-mixed dials', async () => {
+      // Without it the bare flag would be set with NO dials; the injected bloom must carry
       // all four keys, so a swapped order of the two arms is caught here.
-      setMode('temp');
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: RAMP, bloom: BLOOM });
       const opts = drawTiles.mock.calls.at(-1)[4];
@@ -426,26 +401,7 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
       expect(opts.bloomA).toBe(150);
     });
 
-    it('with no bloom prop in verdict mode there is still no bloom, whatever ramp is injected', async () => {
-      setMode('verdict');
-      currentMap = makeMap({ panes: markerPanes() });
-      await mount({ ramp: RAMP });
-      const opts = drawTiles.mock.calls.at(-1)[4];
-      expect('bloom' in opts).toBe(false);
-      expect('bloomRGB' in opts).toBe(false);
-    });
-
-    it('a ramp injected without a bloom adds the ramp and no bloom key of any kind (verdict mode)', async () => {
-      setMode('verdict');
-      currentMap = makeMap({ panes: markerPanes() });
-      await mount({ ramp: RAMP, bloom: null });
-      const opts = drawTiles.mock.calls.at(-1)[4];
-      expect(opts.ramp).toBe(RAMP);
-      for (const key of ['bloom', 'bloomFrom', 'bloomA', 'bloomRGB']) expect(key in opts).toBe(false);
-    });
-
-    it('in temperature mode with no injected bloom the bare flag carries none of the aurora dials', async () => {
-      setMode('temp');
+    it('with no injected bloom the bare flag carries none of the aurora dials', async () => {
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: null, bloom: null });
       const opts = drawTiles.mock.calls.at(-1)[4];

@@ -33,7 +33,7 @@ export const BIG_SEAS = {
   type: 'BIG_SEAS',
   name: 'Big seas',
   glyph: null,
-  colour: '#8FC0C7',
+  colour: '#92D6EC',
   bigSeas: true,
   on: onAt(2, 3),
   bars: [{ start: 2, end: 3 }],

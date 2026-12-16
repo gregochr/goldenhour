@@ -7,7 +7,6 @@ import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.UserDriveTimeEntity;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
-import com.gregochr.goldenhour.model.MapColourPreferencesRequest;
 import com.gregochr.goldenhour.model.MapTideModeRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupResult;
 import com.gregochr.goldenhour.model.SaveHomeRequest;
@@ -281,7 +280,7 @@ class UserSettingsServiceTest {
         void responseIsReadBackFromTheRow() {
             AppUserEntity afterSave = home(NEWCASTLE, NEWCASTLE_LAT, NEWCASTLE_LON);
             afterSave.setLocalRadiusMiles(35);
-            afterSave.setMapColourScale("temp");
+            afterSave.setMapTideMode("off");
             stubRows(home(DURHAM, DURHAM_LAT, DURHAM_LON), afterSave);
 
             UserSettingsResponse response = service.saveHome(auth,
@@ -290,7 +289,7 @@ class UserSettingsServiceTest {
             assertThat(response.homePostcode()).isEqualTo(NEWCASTLE);
             assertThat(response.homeLatitude()).isEqualTo(NEWCASTLE_LAT);
             assertThat(response.localRadiusMiles()).isEqualTo(35);
-            assertThat(response.mapColourScale()).isEqualTo("temp");
+            assertThat(response.mapTideMode()).isEqualTo("off");
             assertThat(response.driveTimesCalculatedAt()).isNull();
             assertThat(response.username()).isEqualTo(USERNAME);
             // Read back AFTER every write, or it reports the row as it stood before them.
@@ -962,60 +961,6 @@ class UserSettingsServiceTest {
         }
     }
 
-    // ── saveMapColourPreferences (Stage 6) ───────────────────────────────────────
-
-    @Nested
-    @DisplayName("saveMapColourPreferences")
-    class SaveMapColourPreferences {
-
-        @ParameterizedTest(name = "\"{0}\"")
-        @ValueSource(strings = {"temp", "verdict"})
-        @DisplayName("writes the scale alone, then answers with the row read back")
-        void writesTheScaleAlone(String scale) {
-            stubAuth();
-            AppUserEntity afterSave = home(DURHAM, DURHAM_LAT, DURHAM_LON);
-            afterSave.setMapColourScale(scale);
-            when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(afterSave));
-
-            UserSettingsResponse response = service.saveMapColourPreferences(auth,
-                    new MapColourPreferencesRequest(scale));
-
-            assertThat(response.mapColourScale()).isEqualTo(scale);
-            // The home rides along in the response because it is read back, not because it was
-            // written: a whole-entity save here would write back the home it had loaded.
-            assertThat(response.homePostcode()).isEqualTo(DURHAM);
-            InOrder order = inOrder(userRepository);
-            order.verify(userRepository).updateMapColourScaleByUsername(USERNAME, scale);
-            order.verify(userRepository).findByUsername(USERNAME);
-            verify(userRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("rejects an unrecognised scale before touching the row")
-        void invalidScale_throws400() {
-            // Validated before the user is even looked up, so auth.getName() is never called here.
-            assertThatThrownBy(() -> service.saveMapColourPreferences(auth,
-                    new MapColourPreferencesRequest("rainbow")))
-                    .isInstanceOf(ResponseStatusException.class)
-                    .hasMessageContaining("temp' or 'verdict'");
-
-            verifyNoInteractions(userRepository);
-        }
-
-        @Test
-        @DisplayName("rejects a null scale with 400, not a 500")
-        void nullScale_throws400NotNpe() {
-            // VALID_MAP_COLOUR_SCALES is Set.of(...), whose contains() throws NullPointerException on
-            // a null argument rather than returning false — an omitted field must still 400.
-            assertThatThrownBy(() -> service.saveMapColourPreferences(auth,
-                    new MapColourPreferencesRequest(null)))
-                    .isInstanceOf(ResponseStatusException.class)
-                    .hasMessageContaining("temp' or 'verdict'");
-
-            verifyNoInteractions(userRepository);
-        }
-    }
-
     // ── saveMapTideMode (map-mobile-sheet-plan.md M4) ────────────────────────────
 
     @Nested
@@ -1163,7 +1108,7 @@ class UserSettingsServiceTest {
 
         verify(userRepository).updateComingUpLastSeenAtByUsername(USERNAME, NOW);
         // Never a whole-entity save — the race a column-scoped update exists to avoid (Codex
-        // review finding, PR #695): a concurrent saveHome/saveMapColourPreferences in another tab
+        // review finding, PR #695): a concurrent saveHome/saveMapTideMode in another tab
         // must not be discardable by this write landing last.
         verify(userRepository, never()).save(any());
         // 2026-08-29T10:15:30Z is well inside the London civil day it falls on.
@@ -1220,18 +1165,6 @@ class UserSettingsServiceTest {
         Long userId = service.getUserId(auth);
 
         assertThat(userId).isEqualTo(USER_ID);
-    }
-
-    @Test
-    @DisplayName("getSettings returns null mapColourScale when never chosen — round-trips as such")
-    void getSettings_neverChosenScale_returnsNull() {
-        stubAuth();
-        AppUserEntity user = buildUser();
-        when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
-
-        UserSettingsResponse response = service.getSettings(auth);
-
-        assertThat(response.mapColourScale()).isNull();
     }
 
     @Test
@@ -1345,8 +1278,6 @@ class UserSettingsServiceTest {
             assertThat(service.markComingUpSeen(auth).postcodePromptDue()).isTrue();
             assertThat(service.saveMapTideMode(auth, new MapTideModeRequest("auto"))
                     .postcodePromptDue()).isTrue();
-            assertThat(service.saveMapColourPreferences(auth,
-                    new MapColourPreferencesRequest("temp")).postcodePromptDue()).isTrue();
         }
 
         @Test

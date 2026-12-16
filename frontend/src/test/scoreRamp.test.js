@@ -1,13 +1,42 @@
 import {
-  describe, it, expect, afterEach, vi,
+  describe, it, expect,
 } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
+import * as scoreRampModule from '../utils/scoreRamp.js';
 import {
-  STOPS_VERDICT, RAMP_MIN, RAMP_MAX, rampRgb, rampHex, rgb, setMode, getMode, resolveMode,
-  DEFAULT_MODE, rampGradientCss, ANCHORS, starFromScore,
+  RAMP_MIN, RAMP_MAX, rampRgb, rampHex, rgb, rampGradientCss, ANCHORS, starFromScore,
 } from '../utils/scoreRamp.js';
+import { STOPS_DARK } from '../utils/palette.js';
+
+/** WCAG relative luminance of a '#rrggbb'. */
+const luminanceOf = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrastOf = (a, b) => {
+  const [hi, lo] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+/** HSL saturation and hue (degrees) of a '#rrggbb'. */
+const hslOf = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return { s: 0, h: 0 };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { s, h: ((h * 60) + 360) % 360 };
+};
 
 /**
  * The ramp is the single source of the v2 colour language — the canvas kernel reads the triples,
@@ -73,24 +102,11 @@ describe('scoreFromPercent is fully deleted', () => {
 });
 
 describe('scoreRamp', () => {
-  // MODE is module state, not a per-test fixture — a test that calls setMode('temp') and forgets
-  // to undo it would leak into every test that runs after it, in this file or another. 'verdict'
-  // is chosen as the reset target because most tests below assert against STOPS_VERDICT's
-  // literals, NOT because it is still the module's own default — Stage 7 flipped that to
-  // DEFAULT_MODE ('temp'). See the 'mode' describe block for the module's actual bootstrap value.
-  afterEach(() => {
-    setMode('verdict');
-  });
-
-  describe('the five stops', () => {
-    it('is the design\'s verdict-anchored palette, in ascending score order', () => {
-      expect(STOPS_VERDICT.map((s) => s.score)).toEqual([1, 2, 3, 4, 5]);
-      expect(STOPS_VERDICT.map((s) => s.hex)).toEqual([
-        '#B03A2A',
-        '#C8452F', // --color-verdict-standdown
-        '#E0A542', // --color-verdict-marginal
-        '#B0BE74',
-        '#8AAE72', // --color-verdict-go
+  describe('the eight stops', () => {
+    it('is the dark theme\'s table (DECISIONS.md D3), in ascending score order', () => {
+      expect(STOPS_DARK.map((s) => s.score)).toEqual([1, 2.2, 2.8, 3, 3.2, 3.9, 4.3, 5]);
+      expect(STOPS_DARK.map((s) => s.hex)).toEqual([
+        '#2B3A4B', '#34495F', '#4F6177', '#6F7276', '#8A8472', '#D98A3A', '#F0A656', '#FFC98E',
       ]);
     });
 
@@ -100,33 +116,59 @@ describe('scoreRamp', () => {
     });
 
     it('returns each stop exactly, with no interpolation drift at the join', () => {
-      expect(rampRgb(1)).toEqual([176, 58, 42]);
-      expect(rampRgb(2)).toEqual([200, 69, 47]);
-      expect(rampRgb(3)).toEqual([224, 165, 66]);
-      expect(rampRgb(4)).toEqual([176, 190, 116]);
-      expect(rampRgb(5)).toEqual([138, 174, 114]);
+      expect(rampRgb(1)).toEqual([43, 58, 75]);
+      expect(rampRgb(2.2)).toEqual([52, 73, 95]);
+      expect(rampRgb(3)).toEqual([111, 114, 118]);
+      expect(rampRgb(5)).toEqual([255, 201, 142]);
     });
 
     it('derives the same colours as hex, so the canvas and the DOM cannot disagree', () => {
-      STOPS_VERDICT.forEach((stop) => {
+      STOPS_DARK.forEach((stop) => {
         expect(rampHex(stop.score)).toBe(stop.hex);
       });
+    });
+
+    it('rises in luminance at every stop, so the best night is the brightest colour', () => {
+      const lum = STOPS_DARK.map((s) => luminanceOf(s.hex));
+      for (let i = 1; i < lum.length; i += 1) expect(lum[i]).toBeGreaterThan(lum[i - 1]);
+    });
+
+    it('takes black or white text at 4.5:1 or better on every stop', () => {
+      STOPS_DARK.forEach((stop) => {
+        const best = Math.max(contrastOf(stop.hex, '#000000'), contrastOf(stop.hex, '#FFFFFF'));
+        expect(best, stop.hex).toBeGreaterThanOrEqual(4.5);
+      });
+    });
+
+    it('is not warm at or below 3: saturation at most 0.15, or a hue outside 15 to 60 degrees', () => {
+      STOPS_DARK.filter((s) => s.score <= 3).forEach((stop) => {
+        const { s, h } = hslOf(stop.hex);
+        expect(s <= 0.15 || h < 15 || h > 60, stop.hex).toBe(true);
+      });
+    });
+
+    it('no longer exports the verdict stops or the mode machinery', () => {
+      for (const name of ['STOPS_VERDICT', 'STOPS_TEMP', 'setMode', 'getMode', 'resolveMode', 'DEFAULT_MODE']) {
+        expect(scoreRampModule[name], name).toBeUndefined();
+      }
     });
   });
 
   describe('interpolation', () => {
     it('is linear at the midpoint of every segment', () => {
       // Each channel is the arithmetic mean of the bracketing stops, rounded.
-      expect(rampRgb(1.5)).toEqual([188, 64, 45]); // (176+200)/2, (58+69)/2, (42+47)/2
-      expect(rampRgb(2.5)).toEqual([212, 117, 57]);
-      expect(rampRgb(3.5)).toEqual([200, 178, 91]); // rounds .5 up: (165+190)/2 = 177.5
-      expect(rampRgb(4.5)).toEqual([157, 182, 115]);
+      // Spacing is uneven, so the midpoint of 1 to 2.2 is 1.6, of 3.2 to 3.9 is 3.55 and so on; these
+      // are fractions of each segment, not of the whole ramp.
+      expect(rampRgb(1.6)).toEqual([48, 66, 85]); // (43+52)/2 = 47.5 rounds up, (58+73)/2 = 65.5, (75+95)/2
+      expect(rampRgb(2.5)).toEqual([66, 85, 107]); // 2.8 stop is #4F6177: f = (2.5-2.2)/0.6 = 0.5
+      expect(rampRgb(3.1)).toEqual([125, 123, 116]); // halfway between 3 and 3.2
+      expect(rampRgb(4.1)).toEqual([229, 152, 72]); // halfway between 3.9 and 4.3
     });
 
     it('moves monotonically along a segment rather than jumping at the stop', () => {
-      // A quarter of the way from 4 to 5 is a quarter of the way from #B0BE74 to #8AAE72.
-      expect(rampRgb(4.25)).toEqual([167, 186, 116]);
-      expect(rampRgb(4.75)).toEqual([148, 178, 115]);
+      // 4.3 to 5 is one segment: a quarter of the way along is 4.475, three quarters 4.825.
+      expect(rampRgb(4.475)).toEqual([244, 175, 100]);
+      expect(rampRgb(4.825)).toEqual([251, 192, 128]);
     });
 
     it('returns integers — the kernel writes them straight into ImageData', () => {
@@ -142,15 +184,15 @@ describe('scoreRamp', () => {
 
   describe('clamping', () => {
     it('clamps below the bottom stop rather than extrapolating into a colour with no meaning', () => {
-      expect(rampRgb(0)).toEqual([176, 58, 42]);
-      expect(rampRgb(-4)).toEqual([176, 58, 42]);
-      expect(rampHex(0)).toBe('#B03A2A');
+      expect(rampRgb(0)).toEqual([43, 58, 75]);
+      expect(rampRgb(-4)).toEqual([43, 58, 75]);
+      expect(rampHex(0)).toBe('#2B3A4B');
     });
 
     it('clamps above the top stop', () => {
-      expect(rampRgb(6)).toEqual([138, 174, 114]);
-      expect(rampRgb(99)).toEqual([138, 174, 114]);
-      expect(rampHex(6)).toBe('#8AAE72');
+      expect(rampRgb(6)).toEqual([255, 201, 142]);
+      expect(rampRgb(99)).toEqual([255, 201, 142]);
+      expect(rampHex(6)).toBe('#FFC98E');
     });
   });
 
@@ -161,37 +203,37 @@ describe('scoreRamp', () => {
      * A plain clamp does not give you this, and the failure is silent and inverted. `Math.max(1,
      * Math.min(5, NaN))` is NaN, and NaN then fails every `<=` comparison — so a segment search
      * falls out of its loop and returns the LAST stop. An undefined score, a missing key, or an
-     * out-of-range window index would paint the same 5★ GO green as the best forecast of the week,
+     * out-of-range window index would paint the same 5★ peach as the best forecast of the week,
      * at full coverage alpha and with no mark of doubt. That is the exact false-confidence failure
      * the whole confidence channel exists to prevent, and it needs no bad data to reach — a
      * six-window array read at index 6 is enough.
      */
     it('resolves a non-finite score to the bottom of the ramp, never the top', () => {
       [NaN, undefined, Infinity, -Infinity, 'abc', {}, []].forEach((bad) => {
-        expect(rampRgb(bad)).toEqual([176, 58, 42]);
-        expect(rampHex(bad)).toBe('#B03A2A');
+        expect(rampRgb(bad)).toEqual([43, 58, 75]);
+        expect(rampHex(bad)).toBe('#2B3A4B');
       });
     });
 
     it('treats null and empty string the same way, by the same rule rather than by coercion luck', () => {
       // These two coerce to 0 and would clamp to the bottom anyway — asserted so that a future
       // guard written only for NaN cannot split the two behaviours apart.
-      expect(rampRgb(null)).toEqual([176, 58, 42]);
-      expect(rampRgb('')).toEqual([176, 58, 42]);
+      expect(rampRgb(null)).toEqual([43, 58, 75]);
+      expect(rampRgb('')).toEqual([43, 58, 75]);
     });
 
     it('still reads a numeric string as its number', () => {
       // Number.isFinite('3') is false, so a numeric string takes the bottom rather than reading as
       // 3. Pinned deliberately: the ramp's contract is "a number", and a caller passing a string
-      // has a bug that should show as a suspiciously red field rather than as a plausible amber.
-      expect(rampRgb('3')).toEqual([176, 58, 42]);
+      // has a bug that should show as a suspiciously dark field rather than as a plausible colour.
+      expect(rampRgb('3')).toEqual([43, 58, 75]);
     });
   });
 
   describe('rgb', () => {
     it('renders a triple as an rgba string, opaque when no alpha is given', () => {
-      expect(rgb(rampRgb(5))).toBe('rgba(138,174,114,1)');
-      expect(rgb([138, 174, 114], 0.4)).toBe('rgba(138,174,114,0.4)');
+      expect(rgb(rampRgb(5))).toBe('rgba(255,201,142,1)');
+      expect(rgb([255, 201, 142], 0.4)).toBe('rgba(255,201,142,0.4)');
     });
 
     it('keeps an explicit zero alpha rather than defaulting it away', () => {
@@ -206,15 +248,15 @@ describe('scoreRamp', () => {
       // silently repaint every surface that reads the ramp.
       const first = rampRgb(5);
       first[0] = 0;
-      expect(rampRgb(5)).toEqual([138, 174, 114]);
+      expect(rampRgb(5)).toEqual([255, 201, 142]);
 
       const clamped = rampRgb(99);
       clamped[0] = 0;
-      expect(rampRgb(99)).toEqual([138, 174, 114]);
+      expect(rampRgb(99)).toEqual([255, 201, 142]);
 
       const unknown = rampRgb(NaN);
       unknown[0] = 0;
-      expect(rampRgb(NaN)).toEqual([176, 58, 42]);
+      expect(rampRgb(NaN)).toEqual([43, 58, 75]);
     });
   });
 
@@ -223,100 +265,11 @@ describe('scoreRamp', () => {
       // A channel below 16 must not collapse to five digits — '#8aae72'.length is load-bearing
       // for anything doing string comparison against a token literal.
       // The zero-pad itself is unreachable through the ramp's own domain — its darkest channel is
-      // 42 (0x2A) — so this asserts the format across the range rather than claiming to exercise it.
+      // 43 (0x2B) — so this asserts the format across the range rather than claiming to exercise it.
       [0, 1, 1.5, 2.5, 3.5, 4.5, 5, 99, NaN].forEach((score) => {
         expect(rampHex(score)).toMatch(/^#[0-9A-F]{6}$/);
       });
       expect(rampHex(1)).toHaveLength(7);
-    });
-  });
-
-  describe('mode', () => {
-    it('a freshly imported module still bootstraps to verdict, deliberately not to DEFAULT_MODE', async () => {
-      // A freshly imported module, not this file's shared instance — every other test here runs
-      // after the suite's `afterEach` has already forced MODE to 'verdict' at least once, so
-      // reading `getMode()` mid-suite would pass regardless of what the module actually bootstraps
-      // to. `vi.resetModules()` is what makes this genuinely fresh state rather than the file's
-      // own. Stage 7's flip is delivered by `App.jsx` calling `setMode(resolveMode(stored))` once
-      // settings load — NOT by this module defaulting to `DEFAULT_MODE` itself, which would repaint
-      // every consumer that renders the ramp without going through that wiring (most of this
-      // project's test suite) from the temperature ramp instead of the verdict one it was written
-      // and pinned against.
-      vi.resetModules();
-      const fresh = await import('../utils/scoreRamp.js');
-      expect(fresh.getMode()).toBe('verdict');
-      expect(fresh.DEFAULT_MODE).toBe('temp');
-    });
-
-    it('defaults to verdict', () => {
-      expect(getMode()).toBe('verdict');
-    });
-
-    it('every whole star returns today\'s colour in the default mode — the zero-visual-change proof', () => {
-      expect(rampHex(1)).toBe('#B03A2A');
-      expect(rampHex(2)).toBe('#C8452F');
-      expect(rampHex(3)).toBe('#E0A542');
-      expect(rampHex(4)).toBe('#B0BE74');
-      expect(rampHex(5)).toBe('#8AAE72');
-    });
-
-    it('switches to the temperature ramp, whose 2★ and 4★ are interpolated rather than stops', () => {
-      setMode('temp');
-      expect(getMode()).toBe('temp');
-      // 2★ falls between the 1 and 2.2 stops, and 4★ between the 3.9 and 4.3 stops — neither is a
-      // stop in its own right, which is exactly what pins the uneven spacing: a regularised ramp
-      // would put a stop at 2 and 4 and these values would not move under interpolation error.
-      expect(rampHex(1)).toBe('#3A5C70');
-      expect(rampHex(2)).toBe('#4C6677');
-      expect(rampHex(3)).toBe('#C49440');
-      expect(rampHex(4)).toBe('#DF6229');
-      expect(rampHex(5)).toBe('#C82820');
-    });
-
-    it('falls back to verdict for an unrecognised mode string, rather than selecting temp by accident', () => {
-      setMode('temp');
-      setMode('bogus');
-      expect(getMode()).toBe('verdict');
-      expect(rampHex(1)).toBe('#B03A2A');
-    });
-
-    it('clamps outside 1–5 in temp mode the same way verdict does', () => {
-      setMode('temp');
-      expect(rampHex(0)).toBe('#3A5C70');
-      expect(rampHex(-4)).toBe('#3A5C70');
-      expect(rampHex(6)).toBe('#C82820');
-      expect(rampHex(99)).toBe('#C82820');
-    });
-
-    it('sends a non-finite score to the bottom of the ramp in temp mode too', () => {
-      setMode('temp');
-      [NaN, undefined, Infinity, -Infinity, 'abc', {}, []].forEach((bad) => {
-        expect(rampHex(bad)).toBe('#3A5C70');
-      });
-    });
-  });
-
-  describe('resolveMode', () => {
-    // The Stage 7 trap: "never chosen" (null) and "chose something this build cannot read" (any
-    // other unrecognised value) must NOT collapse onto the same answer, even though `setMode`'s
-    // own single-fallback guard treats them identically.
-    it('resolves null (never chosen) to DEFAULT_MODE, the new default', () => {
-      expect(resolveMode(null)).toBe(DEFAULT_MODE);
-      expect(resolveMode(undefined)).toBe(DEFAULT_MODE);
-    });
-
-    it('resolves an explicit \'verdict\' to itself, unchanged by the flip', () => {
-      expect(resolveMode('verdict')).toBe('verdict');
-    });
-
-    it('resolves an explicit \'temp\' to itself', () => {
-      expect(resolveMode('temp')).toBe('temp');
-    });
-
-    it('resolves an unrecognised non-null value to verdict, NOT to DEFAULT_MODE', () => {
-      expect(resolveMode('bogus')).toBe('verdict');
-      expect(resolveMode('')).toBe('verdict');
-      expect(resolveMode('TEMP')).toBe('verdict');
     });
   });
 
@@ -420,30 +373,17 @@ describe('scoreRamp', () => {
   });
 
   describe('rampGradientCss', () => {
-    afterEach(() => setMode('verdict'));
-
-    it('positions verdict stops at their scores, which happen to equal their indices', () => {
-      // Five evenly spaced stops, so score- and index-positioning coincide. This is exactly why
-      // the index bug was invisible: every verdict-mode assertion passes either way.
-      const css = rampGradientCss();
-      ['0.0%', '25.0%', '50.0%', '75.0%', '100.0%'].forEach((pos) => {
-        expect(css).toContain(pos);
-      });
-    });
-
-    it('positions temperature stops by SCORE, not by index', () => {
-      setMode('temp');
+    it('positions the stops by SCORE, not by index', () => {
       const css = rampGradientCss();
       // (score - 1) / 4 * 100 for each of the eight uneven stops.
-      [['#3A5C70', '0.0%'], ['#506878', '30.0%'], ['#928C80', '45.0%'], ['#C49440', '50.0%'],
-        ['#C99230', '55.0%'], ['#DF6B2A', '72.5%'], ['#DE4826', '82.5%'], ['#C82820', '100.0%']]
+      [['#2B3A4B', '0.0%'], ['#34495F', '30.0%'], ['#4F6177', '45.0%'], ['#6F7276', '50.0%'],
+        ['#8A8472', '55.0%'], ['#D98A3A', '72.5%'], ['#F0A656', '82.5%'], ['#FFC98E', '100.0%']]
         .forEach(([hex, pos]) => expect(css).toContain(`${hex} ${pos}`));
     });
 
     it('never places the 2.2 stop at its index position', () => {
       // The regression this guards: index positioning puts 2.2 at 14%, 16pp from where it belongs.
-      setMode('temp');
-      expect(rampGradientCss()).not.toContain('#506878 14');
+      expect(rampGradientCss()).not.toContain('#34495F 14');
     });
   });
 });

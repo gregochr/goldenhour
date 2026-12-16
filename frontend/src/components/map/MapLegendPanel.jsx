@@ -187,6 +187,7 @@ export default function MapLegendPanel({
             <div data-testid="wf-legend-ground" className="wf-legend-ground">
               <span className="wf-legend-ground-item">
                 <i aria-hidden="true" className="wf-legend-swatch wf-legend-swatch-hatch" />
+                <i aria-hidden="true" className="wf-legend-ring" data-testid="wf-legend-unrated-ring" />
                 not rated yet
               </span>
               <span className="wf-legend-ground-item">

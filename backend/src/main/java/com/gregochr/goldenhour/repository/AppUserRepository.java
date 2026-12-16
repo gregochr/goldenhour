@@ -21,7 +21,7 @@ import java.util.Optional;
  * Spring Data repository for {@link AppUserEntity}.
  *
  * <p><strong>Every settings write is a column-scoped update here, never a {@code save()}.</strong>
- * The entity marks its nine settings columns {@code updatable = false} (its class Javadoc records
+ * The entity marks its eight settings columns {@code updatable = false} (its class Javadoc records
  * why), so a whole-entity save cannot write them at all; these updates are the only way in. Each
  * writes exactly the columns its own request changes, so two settings saves in two tabs, or a
  * settings save and the nightly drive-time job, can no longer discard one another's change.
@@ -102,7 +102,7 @@ public interface AppUserRepository extends JpaRepository<AppUserEntity, Long> {
      * <p>{@code AppUserEntity} carries neither {@code @Version} nor {@code @DynamicUpdate}, so
      * Hibernate's default UPDATE writes every mapped column. This write races two other callers
      * that load and save the same row independently — {@code saveHome} and
-     * {@code saveMapColourPreferences} — and a full-entity save from any of them can silently
+     * {@code saveMapTideMode} — and a full-entity save from any of them can silently
      * restore whichever OTHER column it read stale, discarding a concurrent change (a Codex
      * review finding on PR #695). A column-scoped bulk update touches only this one column, so
      * opening the Coming up tab can never overwrite an unrelated profile/settings write.
@@ -573,22 +573,8 @@ public interface AppUserRepository extends JpaRepository<AppUserEntity, Long> {
     int clearDriveTimesCalculatedAt(@Param("id") Long id);
 
     /**
-     * Writes the map colour scale alone.
-     *
-     * @param username       the caller's username
-     * @param mapColourScale the validated scale, {@code "temp"} or {@code "verdict"}
-     * @return the number of rows updated — 1, or 0 if the username no longer matches a row
-     */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Transactional
-    @Query("UPDATE AppUserEntity u SET u.mapColourScale = :mapColourScale "
-            + "WHERE u.username = :username")
-    int updateMapColourScaleByUsername(@Param("username") String username,
-            @Param("mapColourScale") String mapColourScale);
-
-    /**
-     * Writes the Map tab tide mode alone (map-mobile-sheet-plan.md, M4) — the same shape as
-     * {@link #updateMapColourScaleByUsername}.
+     * Writes the Map tab tide mode alone (map-mobile-sheet-plan.md, M4) — a column-scoped
+     * update, never a whole-entity save.
      *
      * @param username    the caller's username
      * @param mapTideMode the validated mode, {@code "auto"}, {@code "always"} or {@code "off"}

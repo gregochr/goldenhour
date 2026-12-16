@@ -5,7 +5,7 @@ vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn(), post: vi.fn()
 import apiClient from '../api/axiosClient.js';
 import {
   getSettings, lookupPostcode, reverseLookupPostcode, saveHome, refreshDriveTimes,
-  saveMapColourPreferences, saveMapTideMode, markComingUpSeen, getReach, markPostcodePromptDismissed,
+  saveMapTideMode, markComingUpSeen, getReach, markPostcodePromptDismissed,
   getReachVerdicts, markPlacesHintDismissed,
 } from '../api/settingsApi.js';
 
@@ -31,8 +31,6 @@ describe('settingsApi', () => {
     ['lookupPostcode', () => lookupPostcode('NE1 1AA'), 'post', `${BASE}/home/lookup`, { postcode: 'NE1 1AA' }],
     ['reverseLookupPostcode', () => reverseLookupPostcode(54.9, -1.6), 'post', `${BASE}/home/reverse`,
       { latitude: 54.9, longitude: -1.6 }],
-    ['saveMapColourPreferences', () => saveMapColourPreferences('VIVID'), 'put', `${BASE}/map-colours`,
-      { mapColourScale: 'VIVID' }],
     ['saveMapTideMode', () => saveMapTideMode('PREFERENCE'), 'put', `${BASE}/map-tide-mode`,
       { mapTideMode: 'PREFERENCE' }],
   ])('%s sends the wrapped body and returns the data', async (_n, call, verb, url, body) => {

@@ -1,7 +1,6 @@
 package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
-import com.gregochr.goldenhour.model.MapColourPreferencesRequest;
 import com.gregochr.goldenhour.model.MapTideModeRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupResult;
@@ -134,20 +133,6 @@ public class UserSettingsController {
     }
 
     /**
-     * Saves the caller's map colour preferences — which ramp paints the map, and whether markers
-     * follow it.
-     *
-     * @param request the chosen scale and whether markers follow it
-     * @param auth    the current authentication context
-     * @return the updated user settings
-     */
-    @PutMapping("/map-colours")
-    public UserSettingsResponse saveMapColourPreferences(
-            @RequestBody MapColourPreferencesRequest request, Authentication auth) {
-        return settingsService.saveMapColourPreferences(auth, request);
-    }
-
-    /**
      * Saves the caller's Map tab tide mode — Auto, Always or Off (map-mobile-sheet-plan.md M4).
      *
      * @param request the chosen mode
@@ -163,10 +148,9 @@ public class UserSettingsController {
     /**
      * Records that the caller has just looked at the "Coming up" tab — the badge's only write.
      *
-     * <p>Its own endpoint rather than fields on {@code saveHome}, matching {@code map-colours}'
-     * recorded reasoning: the last-seen instant is not home-derived, and a partial {@code /home}
-     * body would deserialise the home fields to null and wipe a saved postcode. No request body:
-     * "now" is taken from the server's clock.
+     * <p>Its own endpoint rather than fields on {@code saveHome}: the last-seen instant is not
+     * home-derived, and a partial {@code /home} body would deserialise the home fields to null and wipe
+     * a saved postcode. No request body: "now" is taken from the server's clock.
      *
      * @param auth the current authentication context
      * @return the updated user settings

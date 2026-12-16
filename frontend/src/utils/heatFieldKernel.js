@@ -107,13 +107,11 @@ export function forNeighbours(grid, px, py, visit) {
  * as authoritative as tonight. `focus` fades every other region almost to nothing.
  *
  * <p>`opts.bloom` builds a second, optional emissive layer keyed to SCORE rather than to the
- * ramp colour's own luminance. The temperature ramp ({@link STOPS_TEMP} in `scoreRamp.js`) peaks
- * in luminance at the gold 3★ and its hot end is its darkest colour, so on a dark basemap
- * luminance contrast ranks the middle highest and the ordering inverts — see the design bundle's
- * README, "The heat bloom (required on a dark ground)". No blend mode fixes that: `screen` and
- * `lighter` are both monotonic in source luminance, so a dark red can never outrank a light gold
- * under them. A separate layer whose alpha rises with the blended score can, and it leaves the
- * frozen ramp stops alone.
+ * ramp colour's own luminance. Fell F3a: the dark ramp ({@link STOPS_DARK} in `palette.js`) rises
+ * in luminance with the score, so the best night is already its brightest colour and the bloom
+ * no longer has an inversion to correct; it stays (D3) as the glow that lifts the warm end off
+ * the slate land, and it is dark-theme only (F4 turns it off in light). A separate layer whose
+ * alpha rises with the blended score leaves the ramp stops alone.
  *
  * @param {Array<{x: number, y: number, sc: number, rid: *}>} pts points in CSS px of the target surface
  * @param {number} w  surface width in CSS px
@@ -121,7 +119,7 @@ export function forNeighbours(grid, px, py, visit) {
  * @param {{radius?: number, grid?: number, conf?: number, focus?: *, alpha?: number, desat?: number, bloom?: *,
  *          bloomFrom?: number, bloomA?: number, ramp?: function(number): number[],
  *          bloomRGB?: number[]}} [opts] dials. `ramp` maps a blended score to [r, g, b] (default
- *          the active `scoreRamp` mode's `rampRgb`); `bloomRGB` is the bloom's colour (default the
+ *          `scoreRamp`'s `rampRgb`); `bloomRGB` is the bloom's colour (default the
  *          ember [255,138,66]). Both exist so an aurora night can paint through this same kernel
  *          in its own colours (`auroraRamp.js`) without a second kernel.
  * @returns {{canvas: HTMLCanvasElement, bloom: HTMLCanvasElement|null, cols: number, rows: number,
@@ -277,24 +275,11 @@ function writeFieldCell(fc, k, s0, sw) {
 function writeBloomCell(fc, k, s0, cov) {
   const { bl, dials, opts } = fc;
   const { bc } = dials;
-  /* On the shared/temperature ramp the gate MUST stay at 3★ — where that ramp's own
-     luminance peaks (see this function's doc comment and the design bundle README, "The
-     heat bloom"). A monotonic ramp injected via `opts.ramp` (aurora, plan §4 #4) may pass
-     its own `bloomFrom`, since it has no dead band. On the temperature ramp any higher
-     gate leaves a DEAD BAND between 3★ and the gate in which the ramp is already darkening
-     and the bloom contributes nothing, which reintroduces the exact inversion the bloom
-     exists to remove. To stop a small surface washing out, cut `bloomBlur` in {@link paint}
-     (which keeps the glow on the hot cores) — never raise the gate or drop the strength.
-     Exponent 1.2 starts the climb gently so a 3.2★ does not glow.
-
-     The bundle disagrees with itself on the size of that dead band: this kernel's own
-     source comment (`docs/design/map-tab-v2/heat-field.js`) says a 3.7 gate put 3★ and 5★
-     "0.2 luminance apart"; the bundle's README ("The heat bloom (required on a dark
-     ground)") measures the same scenario at "0.9". Carrying the README's 0.9 here — the
-     README is the bundle's measured reference table, the kernel comment an inline aside —
-     and recording the kernel comment's variance so a reviewer doesn't flag this as a
-     transcription error. Neither number changes the gate itself, which the rule above fixes
-     at 3 regardless of which measurement is more precise. */
+  /* The gate stays at 3★ on the shared ramp, where the warm stops begin (3.2 and up); the neutral
+     slate at and below 3 never glows. A ramp injected via `opts.ramp` (aurora, plan §4 #4) may
+     pass its own `bloomFrom`. To stop a small surface washing out, cut `bloomBlur` in {@link paint}
+     (which keeps the glow on the hot cores) rather than raise the gate or drop the strength.
+     Exponent 1.2 starts the climb gently so a 3.2★ does not glow. */
   const g = opts.bloomFrom == null ? 3 : opts.bloomFrom;
   const t = Math.pow(clamp((s0 - g) / (5 - g), 0, 1), 1.2);
   bl.data[k] = bc[0];

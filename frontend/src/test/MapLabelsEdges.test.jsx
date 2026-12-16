@@ -16,7 +16,6 @@ vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import L from 'leaflet';
 import MapLabels from '../components/map/MapLabels.jsx';
-import { setMode } from '../utils/scoreRamp.js';
 
 /**
  * The label layer's lifecycle edges (code-quality-plan.md §4.1): what its hooks do on a map that cannot report a
@@ -107,7 +106,6 @@ beforeEach(() => {
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { cancelled.push(id); frames[id - 1] = null; };
   restoreMeasure = withMeasuredLabels(60, 14);
-  setMode('temp');
 });
 
 afterEach(() => {
@@ -116,7 +114,6 @@ afterEach(() => {
   currentMap = null;
   restoreMeasure();
   document.body.innerHTML = '';
-  setMode('verdict');
   vi.clearAllMocks();
 });
 

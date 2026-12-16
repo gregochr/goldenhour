@@ -13,7 +13,6 @@ let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from '../components/map/MapLabels.jsx';
-import { setMode } from '../utils/scoreRamp.js';
 
 /**
  * The stood-down PLACE labels as the label layer draws them (stood-down-place-labels-plan.md): the
@@ -93,7 +92,6 @@ beforeEach(() => {
   originalCancel = global.cancelAnimationFrame;
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-  setMode('temp');
 });
 
 afterEach(() => {
@@ -102,7 +100,6 @@ afterEach(() => {
   currentMap = null;
   if (restoreMeasure) { restoreMeasure(); restoreMeasure = null; }
   document.body.innerHTML = '';
-  setMode('verdict');
   vi.clearAllMocks();
 });
 

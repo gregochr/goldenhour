@@ -2,7 +2,6 @@ import { centroid, drawGeo } from './heatField.js';
 import { POINT_SCORE_INDEX, splitByReach } from './heatSpots.js';
 import { stoodFieldPointsFor } from './mapStandDown.js';
 import { daysOut, fieldBloomAllowed, fieldConfidence, resolveConfidence } from './confidenceUtils.js';
-import { getMode } from './scoreRamp.js';
 import { placeWithNudges } from './labelPlacement.js';
 import { isFoldedQuiet } from './quietDays.js';
 import { TINY_NAME_WIDTH } from './heatAreaLabel.js';
@@ -23,7 +22,7 @@ const THUMB_LINE = 0.5;
 /**
  * The bloom dials for this surface — `docs/design/map-tab-v2/README.md`, "The heat bloom
  * (required on a dark ground)" table's "Plan tab thumbnails" row (155/0.9). `bloomFrom` must stay
- * at 3.0 on every surface (the gate where the temperature ramp's own luminance peaks — see
+ * at 3.0 on every surface (the gate where the warm stops begin — see
  * `field()`'s comment in `heatField.js`); to tame this small surface's glow, `bloomBlur` is cut to
  * 0.9 — never raise the gate.
  */
@@ -137,15 +136,14 @@ export function outsideLayer(card, shaped, groundSets) {
 }
 
 /**
- * Bloom only in TEMPERATURE mode (map-tab-v2-plan.md §3 P2, decision D-1): the bloom's whole rationale is the
- * temp ramp's luminance inversion, and the verdict ramp has none — an ember glow over a green "go" would be a
- * false signal. In verdict mode this returns null, so {@code drawGeo} sees today's exact options object.
+ * The ember bloom (Fell F3a: dark theme only, D3; F4 turns it off in light mode, D6). Withheld for a window with no
+ * rating ({@code fieldBloomAllowed}), where this returns null so {@code drawGeo} sees today's exact options object.
  *
  * @param {object} card the window card
  * @returns {?object} the bloom dials, or null
  */
 export function bloomLayer(card) {
-  if (!(getMode() === 'temp' && fieldBloomAllowed(card.verdict))) return null;
+  if (!fieldBloomAllowed(card.verdict)) return null;
   return {
     bloom: THUMB_BLOOM,
     bloomFrom: THUMB_BLOOM_FROM,

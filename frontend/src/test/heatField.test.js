@@ -408,7 +408,7 @@ describe('heatField — the kernel', () => {
     it('blends both regions when nothing is focused', () => {
       const c = cell(field(SPOTS, 100, 40, OPTS), 60, 20);
       expect(c.slice(0, 3)).not.toEqual(rampRgb(5));
-      expect(c[0]).toBeGreaterThan(c[1]); // warm: red channel above green
+      expect(c[2]).toBeGreaterThan(c[0]); // cool: a blend near 2 sits on the blue-grey stops
     });
 
     it('flips the same cell to the focused region\'s colour', () => {
@@ -444,17 +444,17 @@ describe('heatField — the kernel', () => {
 
     it('desaturates toward grey and thins alpha at conf 0.5', () => {
       const c = cell(field(POINT, 100, 40, { ...OPTS, conf: 0.5 }), 50, 20);
-      // rampRgb(5) is [138, 174, 114], grey = 142; d = 0.6 × 0.5 = 0.3 →
-      // [139.2, 164.4, 122.4], and the typed array rounds.
-      expect(c.slice(0, 3)).toEqual([139, 164, 122]);
+      // rampRgb(5) is [255, 201, 142], grey = 199.33; d = 0.6 × 0.5 = 0.3 →
+      // [238.3, 200.5, 158.9], and the typed array rounds.
+      expect(c.slice(0, 3)).toEqual([238, 200, 159]);
       // α cap = 206 × (1 − 0.34 × 0.5) = 170.98; cov = 0.5808663 → round(99.33).
       expect(c[3]).toBe(99);
     });
 
     it('desaturates fully toward grey at conf 0 — 60% of the way, not all of it', () => {
       const c = cell(field(POINT, 100, 40, { ...OPTS, conf: 0 }), 50, 20);
-      // d = 0.6 → [140.4, 154.8, 130.8]. Still tinted: a conf-0 field is hazy, not monochrome.
-      expect(c.slice(0, 3)).toEqual([140, 155, 131]);
+      // d = 0.6 → [221.7, 200.1, 176.4]. Still tinted: a conf-0 field is hazy, not monochrome.
+      expect(c.slice(0, 3)).toEqual([222, 200, 176]);
       expect(c[3]).toBe(Math.round(0.5808663 * 206 * 0.66));
     });
 
@@ -1227,7 +1227,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
       return [img.data[best], img.data[best + 1], img.data[best + 2]];
     };
     expect(brightest(zero)[1]).toBeGreaterThan(brightest(one)[1]); // greener
-    expect(brightest(one)[0]).toBeGreaterThan(brightest(one)[1]); // window 1 is warm/red
+    expect(brightest(one)[2]).toBeGreaterThan(brightest(one)[0]); // window 1 is cool/blue
   });
 
   it('forwards its dials to the kernel instead of painting a default field', () => {
@@ -1278,9 +1278,9 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
     const { cv, ctx } = canvasWithContext();
     drawGeo(cv, 200, 140, SPOTS, 0, { fit: bbox(SPOTS) });
     expect(ctx.calls.find((c) => c.name === 'fillRect').fillStyle).toBe('#0B1016');
-    expect(ctx.calls.find((c) => c.name === 'fill').fillStyle).toBe('#172029');
+    expect(ctx.calls.find((c) => c.name === 'fill').fillStyle).toBe('#1C2631');
     const stroke = ctx.calls.find((c) => c.name === 'stroke');
-    expect(stroke.strokeStyle).toBe('rgba(237, 242, 247,.30)');
+    expect(stroke.strokeStyle).toBe('#3A4A5C');
     expect(stroke.lineWidth).toBe(0.7);
   });
 
@@ -1303,7 +1303,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
   describe('the unscored hatch', () => {
     /** The stroke calls that are the hatch, i.e. everything but the coastline's own. */
     const hatchStrokes = (ctx) => ctx.calls
-      .filter((c) => c.name === 'stroke' && c.strokeStyle !== 'rgba(237, 242, 247,.30)');
+      .filter((c) => c.name === 'stroke' && c.strokeStyle !== '#3A4A5C');
 
     it('draws nothing extra when the option is absent — every existing host is untouched', () => {
       const { cv, ctx } = canvasWithContext();
@@ -1361,7 +1361,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
       const strokes = hatchStrokes(ctx);
       expect(strokes[0].strokeStyle).toBe('#abcdef');
       expect(strokes[0].lineWidth).toBe(2);
-      expect(ctx.calls.find((c) => c.name === 'stroke' && c.strokeStyle === 'rgba(237, 242, 247,.30)'))
+      expect(ctx.calls.find((c) => c.name === 'stroke' && c.strokeStyle === '#3A4A5C'))
         .toBeTruthy();
     });
 

@@ -27,9 +27,11 @@ const rgbaToHex = (text) => {
 };
 
 describe('palette.js copies of tokens', () => {
-  it('keeps the heat field\'s sea and plate equal to --color-heat-sea and --color-surface', () => {
+  it('keeps the heat field\'s sea equal to --color-heat-sea, and the thumbnail plate and coast to their F3a slates', () => {
     expect(HEAT_SEA.toUpperCase()).toBe(token('heat-sea'));
-    expect(HEAT_PLATE.toUpperCase()).toBe(token('surface'));
+    // Land #1C2631 and coast #3A4A5C (Fell F3a): chosen so the ramp's 1 to 2.2 stops still read on the plate.
+    expect(HEAT_PLATE.toUpperCase()).toBe('#1C2631');
+    expect(HEAT_COAST_STROKE.toUpperCase()).toBe('#3A4A5C');
   });
 
   it('keeps the aurora ramp\'s last two stops equal to the aurora tokens, and its first three equal to the ramp tokens', () => {
@@ -62,8 +64,8 @@ describe('palette.js copies of tokens', () => {
 describe('palette.js strokes and gradients that copy a token', () => {
   const alphaOf = (text) => Number(text.match(/rgba?\(([^)]*)\)/)[1].split(',')[3]);
 
-  it('draws the coastline, hatch and outline in --color-ink at their alphas', () => {
-    for (const [value, alpha] of [[HEAT_COAST_STROKE, 0.3], [HEAT_HATCH_INK, 0.18], [HEAT_OUTLINE_INK, 0.85]]) {
+  it('draws the hatch and outline in --color-ink at their alphas', () => {
+    for (const [value, alpha] of [[HEAT_HATCH_INK, 0.18], [HEAT_OUTLINE_INK, 0.85]]) {
       expect(rgbaToHex(value)).toBe(token('ink'));
       expect(alphaOf(value)).toBeCloseTo(alpha, 5);
     }

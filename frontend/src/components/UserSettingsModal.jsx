@@ -9,15 +9,13 @@ import PasswordInput from './auth/PasswordInput.jsx';
 import { deleteAccount } from '../api/accountApi.js';
 import { updateMarketingEmailOptIn } from '../api/authApi';
 import {
-  getSettings, lookupPostcode, saveHome, refreshDriveTimes, saveMapColourPreferences,
+  getSettings, lookupPostcode, saveHome, refreshDriveTimes,
 } from '../api/settingsApi';
-import { resolveMode } from '../utils/scoreRamp.js';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON, BUSY_BUTTON_DANGER } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
-import { colourAfterRead, createColourSaveQueue, saveColourInTurn } from '../utils/colourSaveQueue.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
@@ -80,7 +78,7 @@ function isFocusOrphaned(dialog) {
 
 export default function UserSettingsModal({
   onClose, onDriveTimesRefreshed, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
-  onColourSaved, colourSaveQueue = null, focusField = null, restoreFocusFallback = null,
+  focusField = null, restoreFocusFallback = null,
   onSignOut = undefined, onSubRegionsSaved = undefined,
 }) {
   const [settings, setSettings] = useState(null);
@@ -109,14 +107,6 @@ export default function UserSettingsModal({
   const [radiusSaving, setRadiusSaving] = useState(false);
   const [radiusError, setRadiusError] = useState(false);
   const [radiusChosen, setRadiusChosen] = useState(false);
-  // `resolveMode(undefined)` — i.e. `DEFAULT_MODE` — until settings load, for the same reason
-  // `useReaderSettings`' `mapColourScale` state seeds from `getMode()`: before the fetch resolves, "not
-  // loaded yet" and "loaded and genuinely never chosen" read the same way, and both now mean
-  // `'temp'`. Calling through `resolveMode` rather than hardcoding the literal is what keeps this
-  // radio and the map it sits beside from ever being seeded to two different defaults again.
-  const [mapColourScale, setMapColourScale] = useState(() => resolveMode(undefined));
-  const [colourSaving, setColourSaving] = useState(false);
-  const [colourError, setColourError] = useState(false);
   // Marketing-email consent (UK GDPR Art 7(3): withdrawing must be as easy as giving). Seeded ONLY
   // from the server's settings payload, never from `AuthContext`, whose copy defaults to true when
   // unknown. A missing field is "not consented".
@@ -222,33 +212,10 @@ export default function UserSettingsModal({
     dialog?.focus();
   }, [focusRequest]);
 
-  // The page's one line of map-colour saves (`App` owns it, so it outlives this opening), or this
-  // dialog's own where no page hands one down. See `handleMapColourChange` and `colourSaveQueue.js`.
-  const [ownColourSaveQueue] = useState(createColourSaveQueue);
-  const colourQueue = colourSaveQueue ?? ownColourSaveQueue;
-  // This dialog's newest colour choice: only its outcome may set the status beside the radios.
-  const colourChoice = useRef(0);
-
-  /**
-   * A choice an earlier opening left in the line, shown by this one (see `fetchSettings`): the
-   * status beside the radios follows it as the opening it was made in would have — "Saving…" until
-   * it lands, the error if it fails — until the reader chooses here, which takes the status over.
-   */
-  const followCarriedColour = useCallback(async () => {
-    const mine = colourChoice.current;
-    setColourSaving(true);
-    const outcome = await colourQueue.newest;
-    if (mine !== colourChoice.current) return;
-    setColourSaving(false);
-    setColourError(outcome === 'failed');
-  }, [colourQueue]);
-
   const fetchSettings = useCallback(async () => {
     // Numbered by the page as it is ASKED, so an answer that lands after a newer one — this
     // dialog closed before it answered, then reopened and saved in — is dropped there.
     const report = startSettingsReadRef.current?.();
-    // The line's landings so far: a colour save landing after this is newer than the answer.
-    const landedWhenAsked = colourQueue.landed;
     try {
       const data = await getSettings();
       setSettings(data);
@@ -260,12 +227,6 @@ export default function UserSettingsModal({
       // converting "never chosen" into "chose 22" and overriding the server-side default for a
       // user who never touched the slider.
       setRadiusChosen(data.localRadiusMiles != null);
-      // A choice from an earlier opening still in the line is what the server is about to hold, and
-      // a save that landed while this read was out may be newer than the answer — the server can
-      // take a read before a save commits, and it geocodes on every GET, so the read is the slow
-      // one. Either outranks the answer, as the page's own order rule has it (`useReaderSettings`).
-      setMapColourScale(colourAfterRead(colourQueue, landedWhenAsked) ?? resolveMode(data.mapColourScale));
-      if (colourQueue.pending != null) followCarriedColour();
       if (data.driveTimesCalculatedAt && data.homePostcode) {
         setDriveTimesPostcode(data.homePostcode);
       }
@@ -278,7 +239,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, [colourQueue, followCarriedColour]);
+  }, []);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -409,59 +370,6 @@ export default function UserSettingsModal({
     } finally {
       setRadiusSaving(false);
     }
-  };
-
-  /**
-   * Persists the map colour preferences. Both fields are sent together — the endpoint has no
-   * partial-update idiom, unlike `saveHome`'s radius, because nothing else shares this request.
-   *
-   * <p>Does not call `scoreRamp.setMode` itself. It reports the saved scale (`onColourSaved`), from
-   * the save's own response, and `App`'s `useReaderSettings` wires `setMode` from it — the one place
-   * a settings answer reaches the ramp, so Plan and Map can never disagree. Nothing is read again
-   * after the save, so there is no second request to fail and leave the ramp on the old scale.
-   *
-   * <h3>⚠️ One save at a time, and the radios stay enabled</h3>
-   *
-   * <p>The radios used to sit in a `<fieldset disabled>` while a save was out. That serialised the
-   * saves, and it dropped the reader: a focused radio whose fieldset becomes disabled loses focus
-   * (measured — at once in Chromium, a frame later in WebKit and Firefox), so a keyboard reader
-   * arrowing between the two scales was on `<body>` after the first press. It is the failure the
-   * radius slider's own comment warns about, and the fix is the slider's: stay enabled, and say
-   * "Saving…" in the live status beside the control.
-   *
-   * <p>But enabled radios let a second choice arrive while the first is still saving, and two
-   * requests in flight can commit in either order — the server could end on the choice the reader
-   * moved AWAY from. So every choice joins one line of saves for the whole page
-   * (`colourSaveQueue.js`): one save at a time, in the order chosen, a choice overtaken by a newer
-   * one skipped when its turn comes. The line belongs to `App`, not to this dialog, because a
-   * closed dialog's saves keep running — a line per opening let a closed dialog's waiting choice go
-   * out after a reopened dialog's newer one. The status and error beside the radios are this
-   * dialog's newest choice's — or, until the reader chooses here, those of a choice an earlier
-   * opening left in the line (`followCarriedColour`).
-   */
-  const handleMapColourChange = async (nextScale) => {
-    setMapColourScale(nextScale);
-    setColourError(false);
-    setColourSaving(true);
-    colourChoice.current += 1;
-    const mine = colourChoice.current;
-    const outcome = await saveColourInTurn(colourQueue, nextScale, {
-      save: saveMapColourPreferences,
-      onSaved: (updated, scale) => {
-        setSettings((prev) => ({ ...prev, ...updated, homePlaceName: updated?.homePlaceName
-          ?? prev?.homePlaceName }));
-        // From the save's own continuation, as a saved home is: a save that lands after the dialog
-        // has closed still reports. Only the scale — the response's home fields are left out, so a
-        // colour save can never stand in for an answer about the home. Every save that lands
-        // reports: it names what the server holds from that moment, and the line sends one at a
-        // time, so the reports arrive in the order the choices were made.
-        onColourSaved?.(updated?.mapColourScale ?? scale);
-      },
-    });
-    // A newer choice made here owns the status now.
-    if (mine !== colourChoice.current) return;
-    setColourSaving(false);
-    setColourError(outcome === 'failed');
   };
 
   /**
@@ -994,54 +902,6 @@ export default function UserSettingsModal({
             </div>
           </section>
 
-          {/* Map Colours — deliberately ungated. Reading the map is not a Pro feature, unlike the
-              drive times and local radius above; every account should be able to try the scale. */}
-          <section>
-            <h3 className="text-xs font-semibold text-ink-3 mb-2">Map colours</h3>
-            <div className="flex flex-col gap-2">
-              {/* NOT disabled while saving — the radius slider's rule, for the same measured reason:
-                  a focused radio in a fieldset that becomes disabled loses focus, and the reader
-                  arrowing between the two scales is dropped on `<body>` after the first press.
-                  `handleMapColourChange` queues a choice made mid-save instead. */}
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-sm text-ink mb-1">Colour scale</legend>
-                <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
-                  <input
-                    type="radio"
-                    name="map-colour-scale"
-                    value="verdict"
-                    checked={mapColourScale === 'verdict'}
-                    onChange={() => handleMapColourChange('verdict')}
-                    data-testid="settings-map-colour-verdict"
-                  />
-                  Verdict — red means don&rsquo;t go, green means go
-                </label>
-                <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
-                  <input
-                    type="radio"
-                    name="map-colour-scale"
-                    value="temp"
-                    checked={mapColourScale === 'temp'}
-                    onChange={() => handleMapColourChange('temp')}
-                    data-testid="settings-map-colour-temp"
-                  />
-                  Temperature — cold blue through gold to hot orange-red
-                </label>
-              </fieldset>
-              <span
-                className="tabular-nums text-xs text-ink-3"
-                aria-live="polite"
-                data-testid="settings-colour-status"
-              >
-                {colourSaving ? 'Saving…' : ''}
-              </span>
-              {colourError && (
-                <p className="text-xs text-danger" data-testid="settings-colour-error">
-                  Could not save the colour preference. Try again.
-                </p>
-              )}
-            </div>
-          </section>
           {/* Emails — every role, no Pro pill: consent is not a feature. The wording is the
               registration checkbox's, so withdrawing reads as giving did. */}
           <section data-testid="settings-marketing-section">
@@ -1238,25 +1098,12 @@ UserSettingsModal.propTypes = {
   /**
    * Called with the settings a successful postcode save leaves — its response, carrying the
    * lookup's place name the save itself does not resolve. Not on a close, a failed save, a radius
-   * save (which nothing on the page reads) or a colour save. `useReaderSettings` compares it with
+   * save (which nothing on the page reads). `useReaderSettings` compares it with
    * its record, so re-saving the same postcode moves nothing.
    */
   onHomeSaved: PropTypes.func,
   /** Called with a successful drive-time recalculation's new stamp, and at no other time. */
   onDriveTimesRecalculated: PropTypes.func,
-  /** Called with the saved scale, from a successful map-colour save's own response, and at no other time. */
-  onColourSaved: PropTypes.func,
-  /**
-   * The page's one line of map-colour saves, from `createColourSaveQueue`. `App` owns it so it
-   * outlives each opening of this dialog, and ends it when the reader signs out. Without one, the
-   * dialog keeps a line of its own, which nothing ends — a caller rendering this dialog on its own
-   * owns the session question too.
-   */
-  colourSaveQueue: PropTypes.shape({
-    tail: PropTypes.object, latest: PropTypes.number, outstanding: PropTypes.number,
-    pending: PropTypes.string, newest: PropTypes.object, landed: PropTypes.number, saved: PropTypes.string,
-    ended: PropTypes.bool,
-  }),
   /**
    * Field to focus once settings load: `'postcode'`, or `'subRegions'` (scrolls to the sub-region section and opens
    * its picker once that has loaded), or null to open normally.

@@ -522,14 +522,14 @@ describe('MapView stand-down filter pill', () => {
 
 // Exact rgb each pill must render. JSDOM normalises hex to "rgb(r, g, b)"
 // in element.style.backgroundColor, so these assertions catch colour swaps.
-// These are the score ramp's five stops (scoreRamp.js STOPS_VERDICT) — the star-filter swatch is
+// These are the score ramp's five stops (scoreRamp.js STOPS_DARK) — the star-filter swatch is
 // one of the map surfaces that paints from the ramp now, not v1's separate RATING_COLOURS table.
 const EXPECTED_DOT_RGB = {
-  1: 'rgb(176, 58, 42)',   // #B03A2A
-  2: 'rgb(200, 69, 47)',   // #C8452F
-  3: 'rgb(224, 165, 66)',  // #E0A542
-  4: 'rgb(176, 190, 116)', // #B0BE74
-  5: 'rgb(138, 174, 114)', // #8AAE72
+  1: 'rgb(43, 58, 75)',    // #2B3A4B
+  2: 'rgb(51, 71, 92)',    // #33475C
+  3: 'rgb(111, 114, 118)', // #6F7276
+  4: 'rgb(223, 145, 65)',  // #DF9141
+  5: 'rgb(255, 201, 142)', // #FFC98E
 };
 
 function getDot(pill) {

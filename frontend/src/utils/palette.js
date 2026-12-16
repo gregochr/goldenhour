@@ -10,7 +10,7 @@
  * sunrise and noon stops, the aurora ramp's last two stops). A canvas takes no CSS, so the copy is real; keep the two
  * together. F4 makes this module read the active theme.
  *
- * <p>Not here: `scoreRamp.js`'s stops (F3 moves them) and `warnings.js`'s Met Office colours (a published scale).
+ * <p>Not here: `warnings.js`'s Met Office colours (a published scale).
  */
 
 // ── The masthead light rule ────────────────────────────────────────────────────────────────────────
@@ -46,12 +46,16 @@ export const LIGHT_RULE_DIM = 'linear-gradient(90deg,rgba(100,118,139,0.72),rgba
 // ── Hot-topic swatches (topicPalette.js) ───────────────────────────────────────────────────────────
 
 /**
- * Tide teal. The CSS tide token is `#6CC3E0` since F2b; this swatch is still the old `#6FA8B0`, deliberately: the
- * swatch palette is held apart by colour-blind separation (`topicPalette.test.js`, 10 delta-E from FROST_MIST), so
- * retuning it is a palette decision for F3, not a literal move.
+ * Tide teal: `--color-tide` (`#6CC3E0`, F2b), moved off the old `#6FA8B0` in F3a now that the swatch palette's
+ * colour-blind separation (`topicPalette.test.js`, 10 delta-E from FROST_MIST) was re-measured and still holds.
  */
-const TOPIC_TIDE = '#6FA8B0';
-/** The night-glow violet. The CSS token is `#B8A4F0` since F2b; this is still `#8E86D6` for the reason above. */
+const TOPIC_TIDE = '#6CC3E0';
+/**
+ * The night-glow violet. The CSS token `--color-topic-night-sky` is `#B8A4F0` since F2b, but this swatch stays
+ * `#8E86D6`: at `#B8A4F0` it falls to 4.8 delta-E from FROST_MIST (`#38bdf8`) under protanopia and 8.3 under
+ * deuteranopia, below the 10 the test demands, and every violet between the two fails somewhere on that line
+ * (`#9088D7` is the furthest that passes). Moving FROST_MIST is a topic-palette decision, not a ramp one.
+ */
 const TOPIC_NIGHT_GLOW = '#8E86D6';
 
 /** For a topic type the topic palette has never heard of: visible, but not claiming a family. */
@@ -81,17 +85,59 @@ export const TOPIC_SWATCH = {
   SNOW_TOPS: '#bfdbfe',
 };
 
-/** The Big seas chip: the old `--color-tide-light`; the token is `#92D6EC` since F2b (see {@link TOPIC_SWATCH}). */
-export const TOPIC_BIG_SEAS = '#8FC0C7';
+/** The Big seas chip: `--color-tide-light` (`#92D6EC`), the lighter member of the tide family (see {@link TOPIC_SWATCH}). */
+export const TOPIC_BIG_SEAS = '#92D6EC';
+
+// ── The score ramp (scoreRamp.js) ──────────────────────────────────────────────────────────────────
+
+/**
+ * The dark theme's score ramp, lowest score first: eight stops from slate to peach (Fell F3a;
+ * `docs/design/fell-restyle/DECISIONS.md`, D3). `scoreRamp.js` imports this and derives every
+ * colour from it; the literals live here so there is one list. F4 adds the light theme's stops.
+ *
+ * <p>The uneven spacing is load-bearing and must not be regularised: regional means occupy roughly
+ * 1.9 to 4.6, so evenly spaced stops would spend the ends on values that never survive the blur.
+ * `3` is its own stop because `rating` is an integer and 3 is likely the commonest value. Luminance
+ * rises steadily (0.040 to 0.650, so 5 is the brightest and the bloom adds light where the light is
+ * best), nothing at or below 3 is warm, and every stop takes black or white text at 4.5:1 or better.
+ */
+export const STOPS_DARK = [
+  { score: 1, hex: '#2B3A4B' },
+  { score: 2.2, hex: '#34495F' },
+  { score: 2.8, hex: '#4F6177' },
+  { score: 3, hex: '#6F7276' },
+  { score: 3.2, hex: '#8A8472' },
+  { score: 3.9, hex: '#D98A3A' },
+  { score: 4.3, hex: '#F0A656' },
+  { score: 5, hex: '#FFC98E' },
+];
+
+/**
+ * An [r, g, b] triple as a CSS colour string. Named for the triple it takes, not the function it
+ * emits — it always emits `rgba()`, with alpha 1 when none is given.
+ *
+ * <p>It lives beside the ramp rather than in `heatField.js` (where the prototype kept it) because
+ * it is a colour concern with no geometry in it, and because the DOM consumers that need it —
+ * P3's region swatches, P5's `spotBadgeStyle` — would otherwise import the kernel and drag its
+ * static `d3-geo` import into a module graph that only wanted a string template. `heatField.js`
+ * re-exports it so the ported surface is unchanged.
+ *
+ * @param {number[]} c   [r, g, b]
+ * @param {number} [a]   alpha 0–1; omitted means opaque
+ * @returns {string} an `rgba(...)` string
+ */
+export function rgb(c, a) {
+  return `rgba(${c[0]},${c[1]},${c[2]},${a == null ? 1 : a})`;
+}
 
 // ── The heat field's canvas (heatFieldDraw / Masks / Contours / Kernel, MapHeatLayer) ──────────────
 
 /** The ground under the land plate: `--color-heat-sea`. */
 export const HEAT_SEA = '#0B1016';
-/** The land plate: `--color-surface`. */
-export const HEAT_PLATE = '#172029';
-/** The coastline stroke: `--color-ink` at .30. */
-export const HEAT_COAST_STROKE = 'rgba(237, 242, 247,.30)';
+/** The thumbnail's land plate (Fell F3a): a slate one step above the sea. The 1 and 2.2 stops measure only about 1.3 to 1.6:1 on it and fade into the land by design (D3): the low end of the ramp is quiet, the warm end is what reads. */
+export const HEAT_PLATE = '#1C2631';
+/** The thumbnail's coastline stroke (Fell F3a): a solid slate between the land and the ramp's lowest stops. */
+export const HEAT_COAST_STROKE = '#3A4A5C';
 /** The hatch ink over the land plate: `--color-ink` at .18, the coastline's own colour at a lower alpha. */
 export const HEAT_HATCH_INK = 'rgba(237, 242, 247,.18)';
 /** The stand-down fill, a dark veil under the rule so the hatch reads on any basemap (`--color-hatch-plate` at .66). */

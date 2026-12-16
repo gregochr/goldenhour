@@ -148,6 +148,13 @@ describe('theme-color', () => {
     expect(html).toMatch(/<meta name="theme-color" content="#0E141B"/i);
     expect(token('bg')).toBe('#0E141B');
   });
+
+  it('is also the PWA manifest\'s theme and background colour, not the old warm brown', () => {
+    const config = readFileSync(resolve(process.cwd(), 'vite.config.js'), 'utf8');
+    expect(config).toMatch(/background_color: '#0E141B'/);
+    expect(config).toMatch(/theme_color: '#0E141B'/);
+    expect(config).not.toMatch(/#181210/i);
+  });
 });
 
 /** `fg` at `alpha` laid over `bg`, as a #RRGGBB (what `bg-danger/20` paints on a surface). */

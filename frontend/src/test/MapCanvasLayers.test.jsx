@@ -91,7 +91,6 @@ function props(over = {}) {
     zoom: 9,
     heatBounds: { bounds: [[1, 2], [3, 4]], nonce: 4, padding: [28, 28], fallbackBounds: [[5, 6], [7, 8]] },
     heatLayer: {
-      colourMode: 'rating',
       points: [{ id: 1 }],
       unrated: [{ id: 2 }],
       stood: [{ id: 3 }],
@@ -578,7 +577,6 @@ describe('MapCanvasLayers heat field', () => {
     await screen.findByTestId('heat-layer');
     const field = seen['heat-layer'];
 
-    expect(field.colourMode).toBe('rating');
     expect(field.points).toBe(p.heatLayer.points);
     expect(field.unrated).toBe(p.heatLayer.unrated);
     expect(field.stood).toBe(p.heatLayer.stood);

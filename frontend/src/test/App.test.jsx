@@ -6,7 +6,6 @@ import {
 } from '@testing-library/react';
 import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
-import * as scoreRamp from '../utils/scoreRamp.js';
 import { ukDateStrOffset } from '../utils/mapDates.js';
 
 /**
@@ -43,7 +42,6 @@ vi.mock('../api/settingsApi.js', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
   saveMapTideMode: vi.fn(),
   markComingUpSeen: vi.fn(),
   reverseLookupPostcode: vi.fn(),
@@ -103,7 +101,7 @@ import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
 import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import {
-  getSettings, getReach, lookupPostcode, saveHome, saveMapColourPreferences,
+  getSettings, getReach, lookupPostcode, saveHome,
   refreshDriveTimes, markComingUpSeen, markPostcodePromptDismissed,
 } from '../api/settingsApi.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
@@ -285,8 +283,8 @@ describe('App — WindowFirstBriefingProvider wiring', () => {
 // ── The reader's settings: one read on mount, then the dialog's answers ──────
 //
 // `useReaderSettings` reads `GET /api/user/settings` once, on mount, and after that takes the
-// settings dialog's own answers — its read on opening, a saved home's response, a recalculation, a
-// saved colour — never a read of its own. It hands one record to the Plan provider (the tick line's
+// settings dialog's own answers — its read on opening, a saved home's response, a recalculation —
+// never a read of its own. It hands one record to the Plan provider (the tick line's
 // home, the Coming up latch) and to the Map pane (the HOME marker, rings and ⌂), and moves the two
 // counters the provider's reach fetch and the masthead's light key on only when an answer changes
 // what they count. These drive the real dialog and the real provider — the provider's props read
@@ -312,16 +310,16 @@ async function land(settle) {
 const SETTINGS_MORPETH = {
   role: 'PRO_USER', homePostcode: 'NE61 1AA', homePlaceName: 'Morpeth',
   homeLatitude: 55.17, homeLongitude: -1.69, driveTimesCalculatedAt: '2026-09-01T10:00:00Z',
-  mapColourScale: 'temp', comingUpLastSeenDate: '2026-09-10',
+  comingUpLastSeenDate: '2026-09-10',
 };
 const SETTINGS_KESWICK = {
   role: 'PRO_USER', homePostcode: 'CA12 5JR', homePlaceName: 'Keswick',
   homeLatitude: 54.6, homeLongitude: -3.13, driveTimesCalculatedAt: null,
-  mapColourScale: 'temp', comingUpLastSeenDate: '2026-09-10',
+  comingUpLastSeenDate: '2026-09-10',
 };
 const SETTINGS_NO_HOME = {
   role: 'PRO_USER', homePostcode: null, homePlaceName: null, homeLatitude: null,
-  homeLongitude: null, driveTimesCalculatedAt: null, mapColourScale: 'temp',
+  homeLongitude: null, driveTimesCalculatedAt: null,
   comingUpLastSeenDate: '2026-09-10',
 };
 const LOOKUP_MORPETH = {
@@ -688,37 +686,6 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     expect(providerProps(providerSpy).homeSettingsVersion).toBe(1);
   });
 
-  it('drops the read of a dialog reopened while a colour save was out, once the save has landed', async () => {
-    // The colour's own route to the same harm: the reader picks a scale, closes the dialog and
-    // opens it again before the save lands, and the server answers the new read first.
-    const reopenedRead = deferred();
-    getSettings
-      .mockResolvedValueOnce(SETTINGS_MORPETH) // App's mount read
-      .mockResolvedValueOnce(SETTINGS_MORPETH) // the first opening's
-      .mockReturnValueOnce(reopenedRead.promise); // the reopened dialog's
-    const colourSave = deferred();
-    saveMapColourPreferences.mockReset().mockReturnValue(colourSave.promise);
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    fireEvent.click(within(dialog).getByTestId('settings-map-colour-verdict'));
-    closeSettings(dialog);
-    await waitFor(() => expect(screen.queryByTestId('settings-modal')).toBeNull());
-    await openSettingsStillLoading();
-
-    await land(() => colourSave.resolve({ ...SETTINGS_MORPETH, mapColourScale: 'verdict' }));
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict'); // control: the save landed
-    // Answered before the save committed, so it still carries the old scale.
-    await land(() => reopenedRead.resolve(SETTINGS_MORPETH));
-
-    // Broken, the older read put the old ramp back on every surface while the server held Verdict.
-    expect(setModeSpy).toHaveBeenLastCalledWith('verdict');
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict');
-  });
-
   it('drops the older of two dialogs\' reads when the newer has already answered', async () => {
     // Between reads, the newest ASKED wins, whichever lands last: a remote change the newer read
     // found must not be put back by one that set out before it.
@@ -741,40 +708,13 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     expect(providerProps(providerSpy).homePlace).toBe('Keswick');
   });
 
-  it('takes a saved colour from the save\'s own response, and reads nothing after it', async () => {
-    getSettings.mockResolvedValue({ ...SETTINGS_MORPETH, mapColourScale: null });
-    const colourSave = deferred();
-    saveMapColourPreferences.mockReset().mockReturnValue(colourSave.promise);
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    const { providerSpy } = renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    const readsBeforeTheSave = getSettings.mock.calls.length;
-    fireEvent.click(within(dialog).getByTestId('settings-map-colour-verdict'));
-    // Nothing reaches the ramp on the click: it follows the saved preference, not the radio.
-    expect(setModeSpy).not.toHaveBeenCalledWith('verdict');
-
-    await land(() => colourSave.resolve({ ...SETTINGS_MORPETH, mapColourScale: 'verdict' }));
-
-    expect(setModeSpy).toHaveBeenLastCalledWith('verdict');
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict');
-    // No read after the save, so nothing that could fail and leave the ramp on the old scale ...
-    expect(getSettings).toHaveBeenCalledTimes(readsBeforeTheSave);
-    // ... and nothing asked of the home.
-    expect(providerProps(providerSpy).homeSettingsVersion).toBe(0);
-    expect(getReach).toHaveBeenCalledTimes(1);
-  });
-
   it('lets the mount read land after the dialog has answered without changing anything', async () => {
     const mountRead = deferred();
     getSettings
       .mockReturnValueOnce(mountRead.promise) // App's mount read, slow
       .mockResolvedValueOnce({ // the dialog's own, made later
-        ...SETTINGS_KESWICK, mapColourScale: 'verdict', comingUpLastSeenDate: '2026-09-12',
+        ...SETTINGS_KESWICK, comingUpLastSeenDate: '2026-09-12',
       });
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
     const { providerSpy } = renderApp();
     await openMapPane();
 
@@ -784,11 +724,10 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
 
     await land(() => mountRead.resolve(SETTINGS_MORPETH)); // older: made before the dialog opened
 
-    // Broken, the older read put Morpeth back on the tick line and the map, the old ramp back on
-    // every surface, and an older last-seen date back on the badge.
+    // Broken, the older read put Morpeth back on the tick line and the map, and an older last-seen
+    // date back on the badge.
     expect(providerProps(providerSpy).homePlace).toBe('Keswick');
     expect(mapPaneProps.last.homeCoords).toEqual({ lat: 54.6, lon: -3.13 });
-    expect(setModeSpy).toHaveBeenLastCalledWith('verdict');
     expect(providerProps(providerSpy).comingUpLastSeenDate).toBe('2026-09-12');
   });
 
@@ -797,7 +736,6 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     getSettings
       .mockReturnValueOnce(mountRead.promise)
       .mockResolvedValueOnce(SETTINGS_MORPETH);
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
     const { providerSpy } = renderApp();
     await openMapPane();
     await mountReadsSettled();
@@ -807,8 +745,6 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     // Not known — and not "no postcode": nothing on the page may tell this reader to set one.
     expect(providerProps(providerSpy).homePlace).toBeUndefined();
     expect(mapPaneProps.last.homeCoords).toBeUndefined();
-    // Nor a colour: the ramp keeps the default it started with.
-    expect(setModeSpy).not.toHaveBeenCalled();
 
     await openSettings();
 
@@ -1219,70 +1155,14 @@ describe('App — the page keeps one layout whether or not the map view is open'
   });
 });
 
-// ── The map colour preference reaches scoreRamp ──────────────────────────────
-//
-// `useReaderSettings` is the one place App wires a settings answer into scoreRamp.setMode, so Plan
-// and Map can never disagree about what a colour means (heat-scale-unification-plan.md, rule 1).
-
-describe('App — wires the loaded map colour preference into scoreRamp', () => {
-  afterEach(() => {
-    // The spy is a passthrough on the real singleton module — restore its module-level MODE to
-    // its own raw bootstrap value ('verdict', deliberately NOT `DEFAULT_MODE` — see scoreRamp.js's
-    // own comment on `MODE`) so this test cannot leak a switched ramp into any other file running
-    // in the same process.
-    scoreRamp.setMode('verdict');
-  });
-
-  it('a loaded \'temp\' preference reaches setMode', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp' });
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(setModeSpy).toHaveBeenCalledWith('temp'));
-    expect(scoreRamp.getMode()).toBe('temp');
-  });
-
-  it('an explicit \'verdict\' preference reaches setMode and is not swept up in the flip', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'verdict' });
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(setModeSpy).toHaveBeenCalledWith('verdict'));
-    expect(scoreRamp.getMode()).toBe('verdict');
-  });
-
-  // Stage 7: flipped from Stage 6's 'a never-chosen preference resolves to verdict' now that the
-  // default has actually flipped — a reader who has never chosen gets the temperature scale.
-  it('a never-chosen preference resolves to temp, the new default', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: null });
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(getSettings).toHaveBeenCalled());
-    expect(scoreRamp.getMode()).toBe('temp');
-  });
-
-  it('an unrecognised stored value resolves to verdict, not silently to the new default', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'garbled' });
-    renderApp();
-
-    await screen.findByTestId('window-first-pane-empty');
-    await waitFor(() => expect(getSettings).toHaveBeenCalled());
-    expect(scoreRamp.getMode()).toBe('verdict');
-  });
-});
-
 // ── The Map tab's tide mode reaches WindowFirstMapPane (map-mobile-sheet-plan.md M4) ────────
 //
-// Wired on the same route as `mapColourScale` above — App.jsx's `useReaderSettings` through to
-// `WindowFirstMapPane` — but with no settings UI in this phase; M5 is its first reader. These pin
+// Wired from App.jsx's `useReaderSettings` through to `WindowFirstMapPane`, but with no settings UI in this phase; M5 is its first reader. These pin
 // only that `App` passes the hook's own value and its save action through, unchanged.
 
 describe('App — wires the loaded map tide mode into the Map pane', () => {
   it('a loaded mode reaches the pane as mapTideMode', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp', mapTideMode: 'always' });
+    getSettings.mockResolvedValue({ mapTideMode: 'always' });
     renderApp();
     await openMapPane();
 
@@ -1290,20 +1170,19 @@ describe('App — wires the loaded map tide mode into the Map pane', () => {
   });
 
   it('a never-chosen (null) mode reaches the pane as auto', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp', mapTideMode: null });
+    getSettings.mockResolvedValue({ mapTideMode: null });
     renderApp();
     await openMapPane();
 
     // `getSettings` is called synchronously at mount, so waiting on it gates nothing — and
     // 'auto' is also the hook's pre-load default, so an assertion made before the read LANDS
-    // would pass with the null → 'auto' mapping deleted. Gate on a value the same read changes
-    // away from its bootstrap ('verdict' → 'temp'), which proves the answer has been applied.
-    await waitFor(() => expect(mapPaneProps.last.mapColourScale).toBe('temp'));
+    // would pass with the null → 'auto' mapping deleted. Wait for the read to settle first.
+    await mountReadsSettled();
     expect(mapPaneProps.last.mapTideMode).toBe('auto');
   });
 
   it('hands the pane the hook\'s own save action', async () => {
-    getSettings.mockResolvedValue({ mapColourScale: 'temp', mapTideMode: 'auto' });
+    getSettings.mockResolvedValue({ mapTideMode: 'auto' });
     renderApp();
     await openMapPane();
 
@@ -1366,161 +1245,6 @@ describe('App — a wildlife hide\'s hourly rows add no window to the Map pane\'
     expect(screen.queryByTestId('map-screen')).toBeNull();
   });
 });
-
-// ── One line of colour saves for the page, across the dialog's openings ────────────────────
-//
-// The colour radios stay live while a save is out — a radio in a fieldset disabled mid-save drops
-// the focus of a reader arrowing between the scales — so choices overlap, and a line sends them
-// one at a time and writes the newest last. The dialog unmounts on close and its saves do not stop,
-// so a line per opening let a closed dialog's waiting choice go out AFTER a newer one made in the
-// reopened dialog, leaving the server and the map on the older scale (found by review). `App` owns
-// one line and hands it to every opening; these drive the real dialog through `App`.
-
-describe('App — one line of colour saves for the page, across the dialog\'s openings', () => {
-  /** Every colour save the page sends, in the order sent, each held until the test lands it. */
-  function holdColourSaves() {
-    const sent = [];
-    saveMapColourPreferences.mockReset().mockImplementation((scale) => {
-      const request = deferred();
-      sent.push({ scale, ...request });
-      return request.promise;
-    });
-    return sent;
-  }
-
-  const scalesSent = (sent) => sent.map(({ scale }) => scale);
-
-  /** The server's settings, on `scale`. */
-  const savedOn = (scale) => ({ ...SETTINGS_MORPETH, mapColourScale: scale });
-
-  /** Chooses a scale in an open dialog, with a click on its radio. */
-  const choose = (dialog, scale) => fireEvent.click(within(dialog).getByTestId(`settings-map-colour-${scale}`));
-
-  async function closeAndWait(dialog) {
-    closeSettings(dialog);
-    await waitFor(() => expect(screen.queryByTestId('settings-modal')).toBeNull());
-  }
-
-  beforeEach(() => {
-    getSettings.mockResolvedValue(savedOn('verdict'));
-  });
-
-  it('⚠️ writes a reopened dialog\'s choice LAST, after the waiting choice of the dialog closed before it', async () => {
-    const sent = holdColourSaves();
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const first = await openSettings();
-    choose(first, 'temp'); // out at once
-    choose(first, 'verdict'); // waits behind it, and outlives the dialog
-    await closeAndWait(first);
-    const reopened = await openSettings();
-    expect(within(reopened).getByTestId('settings-map-colour-verdict'), 'it opens on the choice still in the line')
-      .toBeChecked();
-    expect(within(reopened).getByTestId('settings-colour-status')).toHaveTextContent('Saving…');
-    choose(reopened, 'temp'); // the reader's newest choice
-
-    expect(scalesSent(sent), 'nothing goes out beside the save in flight').toEqual(['temp']);
-
-    await land(() => sent[0].resolve(savedOn('temp')));
-    // verdict's turn came, overtaken by the reopened dialog's temp: skipped.
-    expect(scalesSent(sent)).toEqual(['temp', 'temp']);
-    await land(() => sent[1].resolve(savedOn('temp')));
-
-    expect(scalesSent(sent), 'no older choice written after the newest').toEqual(['temp', 'temp']);
-    expect(setModeSpy).toHaveBeenLastCalledWith('temp');
-    expect(mapPaneProps.last.mapColourScale).toBe('temp');
-    expect(within(reopened).getByTestId('settings-map-colour-temp')).toBeChecked();
-    expect(within(reopened).getByTestId('settings-colour-status')).toHaveTextContent('');
-  });
-
-  it('still writes a closed dialog\'s waiting choice when nothing newer comes after it', async () => {
-    const sent = holdColourSaves();
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    choose(dialog, 'temp');
-    choose(dialog, 'verdict');
-    await closeAndWait(dialog);
-
-    await land(() => sent[0].resolve(savedOn('temp')));
-    expect(scalesSent(sent), 'the waiting choice goes out after the close').toEqual(['temp', 'verdict']);
-    await land(() => sent[1].resolve(savedOn('verdict')));
-
-    expect(mapPaneProps.last.mapColourScale).toBe('verdict');
-  });
-
-  it('⚠️ sends nothing a signed-out reader left waiting — the next account signed in must not get it', async () => {
-    // From review (Codex, on #859): the line outlives the dialog, and a choice waiting in it went out
-    // when its turn came even after the reader had signed out. The axios interceptor reads the token
-    // as each request starts, so with another account signed in by then, the old reader's choice
-    // was written to THAT account.
-    const sent = holdColourSaves();
-    const setModeSpy = vi.spyOn(scoreRamp, 'setMode');
-    renderApp();
-    await mountReadsSettled();
-
-    const dialog = await openSettings();
-    choose(dialog, 'temp'); // out at once
-    choose(dialog, 'verdict'); // waits behind it
-    await closeAndWait(dialog);
-    fireEvent.click(await screen.findByTestId('masthead-menu-button'));
-    await act(async () => { fireEvent.click(await screen.findByTestId('window-first-signout')); });
-    await screen.findByTestId('login-username'); // control: signed out
-    localStorage.setItem('goldenhour_token', 'the-next-account'); // whoever signs in next
-    const rampCallsAtSignOut = setModeSpy.mock.calls.length;
-
-    await land(() => sent[0].resolve(savedOn('temp')));
-
-    expect(scalesSent(sent), 'the waiting choice was never sent').toEqual(['temp']);
-    // And the save already out reports to no one: the page it belonged to has gone, and the ramp is
-    // module state the next page reads.
-    expect(setModeSpy.mock.calls.slice(rampCallsAtSignOut)).toEqual([]);
-  });
-
-  it('⚠️ reopens on a save that landed while the reopened dialog\'s read was out, not on the read\'s older answer', async () => {
-    // The likelier order: the server geocodes on every GET, so the save lands first, and a read
-    // taken before the save committed answers with the scale it replaced.
-    const reopenedRead = deferred();
-    getSettings
-      .mockResolvedValueOnce(savedOn('verdict')) // App's mount read
-      .mockResolvedValueOnce(savedOn('verdict')) // the first opening's
-      .mockReturnValueOnce(reopenedRead.promise); // the reopened dialog's, slow
-    const sent = holdColourSaves();
-    renderApp();
-    await openMapPane();
-    await mountReadsSettled();
-
-    const first = await openSettings();
-    choose(first, 'temp');
-    await closeAndWait(first);
-    const reopened = await openSettingsStillLoading();
-    await land(() => sent[0].resolve(savedOn('temp')));
-
-    await land(() => reopenedRead.resolve(savedOn('verdict')));
-
-    expect(await within(reopened).findByTestId('settings-map-colour-temp')).toBeChecked();
-    expect(within(reopened).getByTestId('settings-map-colour-verdict')).not.toBeChecked();
-    expect(mapPaneProps.last.mapColourScale, 'the map agrees with the dialog').toBe('temp');
-  });
-});
-
-// ── The settings dialog hands focus back to the tick line's origin slot, not to <body> ──────
-//
-// From an accessibility review of #842. On the Map tab the "set a postcode" nudge is REPLACED by
-// the statement ("Home · Keswick — drive times from here") once a home is known: a `<span>` for a
-// `<button>`, so the node the settings dialog recorded as its opener is destroyed. Two orders
-// reach that, each held by its own mechanism, so each gets a test through the real shell, tick
-// line and dialog:
-//   · the swap BEFORE the close — the ordinary save: `onHomeSaved` updates the reader's record while
-//     the dialog is still open. Its recorded opener is detached by the close, and `App`'s
-//     `restoreFocusFallback` asks the tick line what stands in the nudge's place;
-//   · the swap AFTER the close — the dialog's own settings read answering once it has closed: the
-//     dialog hands focus back to the nudge, and the tick line hands it on when the nudge is swapped.
 
 describe('App — the settings dialog hands focus back to the tick line\'s origin slot', () => {
   beforeEach(() => {

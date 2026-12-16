@@ -326,23 +326,8 @@ function getNextEventType(locations, date) {
  *       draws as the corner badge. Per-user joins, not derivations.</li>
  * </ul>
  */
-function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapColourScale = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null }) {
-  // `MapView` is `React.memo`'d, and its one long-lived mount (the Map pane) sits hidden rather
-  // than unmounted when the reader looks away — so a mode switch made
-  // in Settings while this instance is already alive would otherwise never reach it: nothing else
-  // in its normal prop set changes when only the colour preference does. `mapColourScale` exists
-  // for exactly that: a caller that re-resolves the setting (`App.jsx`'s `useReaderSettings`) hands
-  // down a genuinely new value, which is what breaks `React.memo`'s shallow prop compare and lets
-  // this render run at all. Its own VALUE is deliberately never consulted below — every actual
-  // colour read (`rampHex`) goes straight to
-  // `scoreRamp`'s live module state, the one place that can never disagree with what gets painted.
-  // A prop-derived value used for that instead could lag the real mode by a render.
-  // Also forwarded to `MapHeatLayer` as its paint-dependency key — the heat BITMAP is memoised
-  // on data that does not change when only the preference does, so without it the canvas keeps
-  // the old ramp while the rest of the map repaints. Neither use reads the value for colour:
-  // every colour read goes to `scoreRamp`'s live module state.
-  void mapColourScale;
-  // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded on this same route
+function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null }) {
+  // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
   // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
   // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
   // (below) and the Layers section's own segment; `saveTideMode` is that segment's press handler
@@ -1524,7 +1509,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * toolbar, the phone peek sheet's Layers legend, and the legacy toolbar branch). An aurora night
    * is painted in the aurora ramp and is a RATING, not a verdict, so its ends are 1★ and 5★ (the
    * solar "Poor"/"Worth it" are verdict words); the gradient is read at render, never memoised,
-   * because the solar one follows the live colour-scale preference.
+   * because the ramp is the one `scoreRamp` draws from.
    */
   const colourKey = isAuroraMode
     ? {
@@ -5890,7 +5875,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               fallbackBounds: bounds,
             }}
             heatLayer={{
-              colourMode: mapColourScale,
               points: heatPoints,
               unrated: unratedPoints,
               stood: stoodPoints,
@@ -6504,17 +6488,8 @@ MapView.propTypes = {
   /** Opens the settings dialog on the postcode field. */
   onOpenSettings: PropTypes.func,
   /**
-   * A memo-busting signal only — its value is never read. Pass the current `scoreRamp` mode (any
-   * changed value forces this `React.memo`'d component to actually re-render) when this mount can
-   * outlive a live switch, as the Map pane's does; omit it for a mount that always starts fresh.
-   * The colour itself always comes straight from `scoreRamp`'s own
-   * live state (`rampHex`, `getMode()`), never from this prop.
-   */
-  mapColourScale: PropTypes.oneOf(['temp', 'verdict']),
-  /**
    * The caller's persisted Map tab tide mode (map-mobile-sheet-plan.md M4) — threaded here from
-   * `App.jsx`'s `useReaderSettings` through `WindowFirstMapPane`, on the same route as
-   * `mapColourScale`. Not read by this component in this phase; M5 is its first consumer.
+   * `App.jsx`'s `useReaderSettings` through `WindowFirstMapPane`. Not read by this component in this phase; M5 is its first consumer.
    */
   mapTideMode: PropTypes.oneOf(['auto', 'always', 'off']),
   /**

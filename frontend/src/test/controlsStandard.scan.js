@@ -141,8 +141,8 @@ function colourPositionLiterals(value) {
  */
 function arbitraryColours(text) {
   let n = 0;
-  for (const m of text.matchAll(/(?<![\w-])[\w:!-]*-\[([^\]\s]+)\]/g)) n += (m[1].match(DIGIT_HEX) || []).length;
-  for (const m of text.matchAll(/(?<![\w-])\[[\w-]+:([^\]\s]+)\]/g)) n += (m[1].match(DIGIT_HEX) || []).length;
+  for (const m of text.matchAll(/-\[([^\]\s[]+)\]/g)) n += (m[1].match(DIGIT_HEX) || []).length;
+  for (const m of text.matchAll(/(?<![\w-])\[[\w-]+:([^\]\s[]+)\]/g)) n += (m[1].match(DIGIT_HEX) || []).length;
   const named = new RegExp(`(?<![\\w-])(?:[\\w-]+:)*!?-?(?:${TW_COLOUR_PREFIXES})-\\[(?:color:)?([a-zA-Z]+)\\]`, 'g');
   for (const m of text.matchAll(named)) if (CSS_NAMED_COLOURS.has(m[1].toLowerCase())) n += 1;
   for (const m of text.matchAll(/var\(\s*--[\w-]+\s*,\s*([a-zA-Z]+)\s*\)/g)) {

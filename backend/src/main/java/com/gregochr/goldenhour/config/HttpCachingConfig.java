@@ -58,9 +58,8 @@ public class HttpCachingConfig {
      *   <li>{@code /api/travel-days} — carries an optional free-text note plus absence dates.</li>
      *   <li>{@code /api/user/settings} — home postcode /
      *       lat-lon and home-proximity data. Also fetched at most once, so there is nothing to save.</li>
-     *   <li>{@code /api/user/settings/map-colours} — write-only (PUT), so it is excluded from this
-     *       set by construction, but it lives under the same personal-data prefix and is pinned
-     *       alongside its siblings so a later GET added here cannot be missed.</li>
+     *   <li>{@code /api/user/settings/map-colours} — the endpoint was retired in Fell F3a (the verdict colour scale is
+     *       gone), but the path stays listed: a removed path must still never be cached if a handler returns.</li>
      *   <li>{@code /api/user/settings/ask} — the caller's own Ask allowance today; and the typed
      *       {@code POST /api/ask}, which is a write and is skipped by the GET-only rule.</li>
      * </ul>

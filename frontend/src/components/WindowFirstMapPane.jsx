@@ -195,12 +195,9 @@ function subscribeForeignModalDom(onChange) {
  * @param {Array}    [props.seasonalFeatures]
  * @param {object}   [props.homeCoords]    the home; null with no postcode, `undefined` while not
  *                                         known — no default, see its PropTypes note
- * @param {'temp'|'verdict'} [props.mapColourScale] the active scoreRamp mode, forwarded to
- *                                         `MapView` so a live switch reaches this pane's
- *                                         never-unmounted instance
  * @param {'auto'|'always'|'off'} [props.mapTideMode] the caller's persisted Map tab tide mode
- *                                         (map-mobile-sheet-plan.md M4) — forwarded to `MapView`
- *                                         on the same route as `mapColourScale`, above. Unread by
+ *                                         (map-mobile-sheet-plan.md M4) — forwarded to `MapView`.
+ *                                         Unread by
  *                                         any UI until M5; wired and tested here only.
  * @param {Function} [props.saveTideMode] `App.jsx`'s `useReaderSettings().saveTideMode` — the
  *                                         serialised save action, forwarded straight through
@@ -217,7 +214,7 @@ export default function WindowFirstMapPane({
   findPick = null, findOpen = false,
   briefingScores = new Map(),
   seasonalFeatures = [], homeCoords,
-  mapColourScale = null, mapTideMode = 'auto', saveTideMode = null,
+  mapTideMode = 'auto', saveTideMode = null,
   onOpenSettings = null, onOpenLocationSheet = null,
   onLoadOlderDay = null, olderDayLoading = null, loadedPastDays = NO_LOADED_DAYS,
   emptyPastDays = NO_LOADED_DAYS,
@@ -912,7 +909,6 @@ export default function WindowFirstMapPane({
         // from. Gates the tab's home geography (HOME marker, reach rings, ring labels, the legend's
         // rings toggle) onto home-only inside `MapView`.
         origin={origin}
-        mapColourScale={mapColourScale}
         // Unread by any UI until M5 (map-mobile-sheet-plan.md) — wired and tested in this phase so
         // M5 needs no new plumbing of its own.
         mapTideMode={mapTideMode}
@@ -1007,11 +1003,9 @@ WindowFirstMapPane.propTypes = {
    * "unknown" into "no postcode", and the ⌂ control answers that with a prompt to set one.
    */
   homeCoords: PropTypes.object,
-  /** The active `scoreRamp` mode — forwarded to `MapView` so its `React.memo` sees a live switch. */
-  mapColourScale: PropTypes.oneOf(['temp', 'verdict']),
   /**
    * The caller's persisted Map tab tide mode (map-mobile-sheet-plan.md M4) — forwarded to
-   * `MapView` on the same route as `mapColourScale`. Unread by any UI until M5.
+   * `MapView`. Unread by any UI until M5.
    */
   mapTideMode: PropTypes.oneOf(['auto', 'always', 'off']),
   /** The serialised save action for `mapTideMode` — forwarded straight through. Unread until M5. */

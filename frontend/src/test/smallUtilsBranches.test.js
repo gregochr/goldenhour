@@ -176,7 +176,7 @@ describe('locationTypes', () => {
 describe('topicPalette', () => {
   it('styles a known type with its colour and a chip name', () => {
     expect(topicStyle('king_tide', 'ignored')).toMatchObject({
-      colour: '#6FA8B0', glyph: '🌊', name: 'King tide', placeNoun: 'coastal',
+      colour: '#6CC3E0', glyph: '🌊', name: 'King tide', placeNoun: 'coastal',
     });
   });
 

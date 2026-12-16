@@ -31,7 +31,6 @@ function inputs(overrides = {}) {
     fitTo: FITTO,
     todayStr: '2026-12-05',
     frameAspect: 0.8,
-    colourMode: 'verdict',
     framed: [{ rid: 'North', lng: 1, lat: 2 }],
     scopeNames: ['North'],
     origin: null,
@@ -151,16 +150,6 @@ describe('useHeatThumbFrames: paint identity', () => {
     const first = result.current.paint;
     rerender();
     expect(result.current.paint).toBe(first);
-  });
-
-  it('makes a new paint when the colour mode changes, though nothing else does', () => {
-    const fixed = inputs();
-    const { result, rerender } = renderHook(({ colourMode }) => useHeatThumbFrames({ ...fixed, colourMode }), {
-      initialProps: { colourMode: 'verdict' },
-    });
-    const first = result.current.paint;
-    rerender({ colourMode: 'temp' });
-    expect(result.current.paint).not.toBe(first);
   });
 
   it('makes a new paint when the cards change', () => {

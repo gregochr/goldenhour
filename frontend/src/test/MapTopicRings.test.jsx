@@ -57,10 +57,10 @@ const rings = (radius = HEAT_RING_RADIUS) => screen.getAllByTestId('circle')
 
 describe('MapTopicRings', () => {
   it('draws exactly one ring per place, at its coordinates, in the topic colour', () => {
-    render(<MapTopicRings places={PLACES} colour="#6FA8B0" />);
+    render(<MapTopicRings places={PLACES} colour="#6CC3E0" />);
     expect(rings()).toHaveLength(2);
     expect(rings().map((r) => r.dataset.center)).toEqual(['55.6,-1.7', '54.9,-1.35']);
-    rings().forEach((r) => expect(r.dataset.colour).toBe('#6FA8B0'));
+    rings().forEach((r) => expect(r.dataset.colour).toBe('#6CC3E0'));
   });
 
   it('accepts a location\'s `lon` as well as a heat spot\'s `lng`', () => {
@@ -69,12 +69,12 @@ describe('MapTopicRings', () => {
   });
 
   it('is non-interactive throughout', () => {
-    render(<MapTopicRings places={PLACES} colour="#6FA8B0" />);
+    render(<MapTopicRings places={PLACES} colour="#6CC3E0" />);
     screen.getAllByTestId('circle').forEach((c) => expect(c.dataset.interactive).toBe('false'));
   });
 
   it('⚠️ draws the halo and the glow as STROKES with no fill, so the ring\'s inside stays clear', () => {
-    render(<MapTopicRings places={[PLACES[0]]} colour="#6FA8B0" />);
+    render(<MapTopicRings places={[PLACES[0]]} colour="#6CC3E0" />);
     const circles = screen.getAllByTestId('circle');
     expect(circles).toHaveLength(3);
     circles.forEach((c) => expect(c.dataset.fill).toBe('false'));
@@ -87,7 +87,7 @@ describe('MapTopicRings', () => {
   });
 
   it('sits in its own pane, above the marker pane (600) and below the labels (650)', () => {
-    render(<MapTopicRings places={PLACES} colour="#6FA8B0" />);
+    render(<MapTopicRings places={PLACES} colour="#6CC3E0" />);
     const pane = screen.getByTestId('pane');
     expect(pane.dataset.name).toBe(TOPIC_RINGS_PANE);
     expect(Number(pane.dataset.z)).toBeGreaterThan(600);
@@ -104,7 +104,7 @@ describe('MapTopicRings', () => {
 
 describe('MapTopicRings: the pane renderer', () => {
   it('gives every circle ONE renderer, bound to the rings pane', () => {
-    render(<MapTopicRings places={PLACES} colour="#6FA8B0" />);
+    render(<MapTopicRings places={PLACES} colour="#6CC3E0" />);
     expect(created).toHaveLength(1);
     expect(created[0].options).toEqual({ pane: TOPIC_RINGS_PANE });
     const ids = new Set(screen.getAllByTestId('circle').map((c) => c.dataset.renderer));
@@ -114,7 +114,7 @@ describe('MapTopicRings: the pane renderer', () => {
   it('⚠️ removes its renderer from the map on unmount: N select/deselect cycles leak none', () => {
     const CYCLES = 5;
     for (let i = 0; i < CYCLES; i += 1) {
-      const { unmount } = render(<MapTopicRings places={PLACES} colour="#6FA8B0" />);
+      const { unmount } = render(<MapTopicRings places={PLACES} colour="#6CC3E0" />);
       // While mounted: one live renderer (created minus removed).
       expect(created.length - removed.length).toBe(1);
       unmount();

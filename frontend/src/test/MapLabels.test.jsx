@@ -16,7 +16,7 @@ let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from '../components/map/MapLabels.jsx';
-import { rampHex, setMode } from '../utils/scoreRamp.js';
+import { rampHex } from '../utils/scoreRamp.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 import { withFavourites } from './favouritesKit.jsx';
 import { cssNumber } from './cssTestKit.js';
@@ -115,10 +115,6 @@ beforeEach(() => {
   originalCancel = global.cancelAnimationFrame;
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-  // The chip square's fill is the LIVE `scoreRamp` mode (`MapHeatLayer.test.jsx`'s own
-  // precedent) — the module's own bootstrap default is 'verdict', so a test wanting the
-  // temperature scale's hex values must ask for it explicitly.
-  setMode('temp');
 });
 
 afterEach(() => {
@@ -127,7 +123,6 @@ afterEach(() => {
   currentMap = null;
   if (restoreMeasure) { restoreMeasure(); restoreMeasure = null; }
   document.body.innerHTML = '';
-  setMode('verdict');
   vi.clearAllMocks();
 });
 
@@ -485,6 +480,10 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(dot).not.toBeNull();
       // The dot is drawn by the stylesheet's token, not an inline colour.
       expect(dot.getAttribute('style')).toBeNull();
+      // Still the solid dot, never the hollow ring that marks an unrated place.
+      expect(dot).toHaveAttribute('data-gated', 'true');
+      expect(dot).not.toHaveAttribute('data-unrated');
+      expect(chip.querySelector('[data-testid="map-label-chip-unrated"]')).toBeNull();
     });
 
     it('is still the tap target: pressing the chip selects the place, as ever', async () => {
@@ -1991,5 +1990,27 @@ describe('MapLabels — Your places marks (find-and-favourites-plan.md F4)', () 
     await mount({ spots: IDENTIFIED });
     await act(async () => { runFrames(); });
     expect(document.querySelector('[data-testid="favourite-mark"]')).toBeNull();
+  });
+});
+
+describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)', () => {
+  const chipFor = (name) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
+    .find((el) => el.textContent.includes(name));
+  it('a rating-less place draws a hollow ring, not gated, and its accessible name is the name alone', async () => {
+    restoreMeasure = withMeasuredLabels(50, 14);
+    currentMap = makeFullMap({ zoom: 13 });
+    await mount({
+      spots: [{
+        name: 'Unrated Point', lat: 55.47, lng: -1.59, rid: 'North East', rating: null,
+      }],
+    });
+    await act(async () => { runFrames(); });
+    const chip = chipFor('Unrated Point');
+    expect(chip).toBeTruthy();
+    const ring = chip.querySelector('[data-testid="map-label-chip-unrated"]');
+    expect(ring).toHaveAttribute('data-unrated', 'true');
+    expect(ring).not.toHaveAttribute('data-gated');
+    expect(chip).not.toHaveAttribute('data-gated', 'true');
+    expect(chip).toHaveAttribute('aria-label', 'Unrated Point');
   });
 });
