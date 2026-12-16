@@ -36,12 +36,10 @@ export const PICK_TEXT = { best: { glyph: '\u25CE', words: 'Best bet' }, also: {
  * {@code ::first-letter} does not work, because these glyphs are symbols rather than letters and the
  * chip renders as an empty bordered box.
  *
- * <p><b>The colours are this arm's own pick channel, not the bundle's.</b> The design gives
- * ALSO GOOD {@code #EFC377} — which in this app is {@code --color-badge-maybe}, the <em>Maybe
- * verdict</em> colour, and it would sit six pixels from a verdict word drawn in exactly that amber
- * on exactly the windows where the runner-up is a Maybe. The Plan matrix already answered this for
- * its own BEST BET / ALSO GOOD legend — one green channel at two strengths — so this reuses that
- * pair rather than minting a second vocabulary (map-landing-plan.md §4 #12).
+ * <p><b>The colours are this arm's own pick channel, not the bundle's.</b> BEST BET is {@code --color-verdict-5}
+ * and ALSO GOOD {@code --color-verdict-4} (F3b), the same pair as the Plan matrix's notch label. {@code verdict-4} is
+ * also the Maybe word, so the pick is told apart by the medallion's outline, glyph, words and weight (700 vs 600),
+ * never by colour alone (map-landing-plan.md §4 #12).
  */
 export function Medallion({ kind }) {
   const pick = kind ? PICK_TEXT[kind] : null;

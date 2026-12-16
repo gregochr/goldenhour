@@ -69,7 +69,7 @@ describe('StatusDot tone and halo', () => {
 describe('StatusDot tintText', () => {
   it('tints amber and danger words with the dot when asked', () => {
     const { rerender } = render(<StatusDot tone="amber" tintText testId="dot">Partial</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-verdict-marginal');
+    expect(screen.getByTestId('dot').className).toContain('text-caution');
     rerender(<StatusDot tone="danger" tintText testId="dot">Failed</StatusDot>);
     expect(screen.getByTestId('dot').className).toContain('text-danger');
   });
@@ -77,7 +77,7 @@ describe('StatusDot tintText', () => {
   it('leaves the words plain without it, so the Data tabs are unchanged', () => {
     render(<StatusDot tone="amber" testId="dot">Partial</StatusDot>);
     expect(screen.getByTestId('dot').className).toContain('text-ink');
-    expect(screen.getByTestId('dot').className).not.toContain('text-verdict-marginal');
+    expect(screen.getByTestId('dot').className).not.toContain('text-caution');
   });
 
   it('keeps go plain even when tinting is on', () => {

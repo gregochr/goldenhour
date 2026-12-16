@@ -138,7 +138,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
         <span className="hidden text-right @min-[600px]:block" data-testid={`runs-day-duration-${row.id}`}>
           <span className="tabular-nums text-row text-ink-2">{duration}</span>
           {row.slow && (
-            <span className="block tabular-nums text-kicker text-verdict-marginal" data-testid={`runs-day-slow-${row.id}`}>
+            <span className="block tabular-nums text-kicker text-caution" data-testid={`runs-day-slow-${row.id}`}>
               slow {'·'} top 10%
             </span>
           )}

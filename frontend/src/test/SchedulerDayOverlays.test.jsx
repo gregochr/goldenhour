@@ -165,7 +165,7 @@ describe('the Repeating section', () => {
     expect(failed).toHaveClass('fill-danger');
     expect(Number(failed.getAttribute('x'))).toBe(xAt(3) - 1.5);
     const partial = screen.getByTestId('scheduler-problem-aurora_polling-1');
-    expect(partial).toHaveClass('fill-verdict-marginal');
+    expect(partial).toHaveClass('fill-caution');
     expect(Number(partial.getAttribute('x'))).toBe(xAt(4) - 1.5);
 
     fireEvent.mouseEnter(failed);

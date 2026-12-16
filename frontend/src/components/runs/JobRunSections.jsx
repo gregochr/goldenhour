@@ -59,7 +59,7 @@ Cost.propTypes = { microDollars: PropTypes.number, rate: PropTypes.number };
 /** One service's row: its name and figures on the left, its cost and outcome on the right. */
 function ServiceRow({ stats, rate }) {
   const failRate = stats.count > 0 ? stats.errorCount / stats.count : 0;
-  const failTone = failRate < 0.05 ? 'text-verdict-marginal' : 'text-danger';
+  const failTone = failRate < 0.05 ? 'text-caution' : 'text-danger';
   return (
     <div className="flex items-start justify-between gap-3 border-b border-line/60 py-2.5 text-ctl last:border-b-0" data-testid={`job-run-service-${stats.service}`}>
       <div className="min-w-0">

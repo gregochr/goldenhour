@@ -36,7 +36,7 @@ const BUFFER_OPTIONS = PLANNER_BUFFERS.map((minutes) => ({
 /** Which border the result box wears: green at 90% and over, coral under 75%. */
 function resultTone(share) {
   if (share == null) return 'border-line';
-  if (share >= GOOD_SHARE) return 'border-verdict-go';
+  if (share >= GOOD_SHARE) return 'border-ok';
   if (share < BAD_SHARE) return 'border-danger';
   return 'border-line';
 }
@@ -175,7 +175,7 @@ export default function SunsetPlanner({ timing }) {
               cy={TOP + DOT_INSET + ((point.index * JITTER_PRIME) % Math.max(1, plotH - 2 * DOT_INSET))}
               r={DOT_R}
               opacity="0.85"
-              className={point.inTime ? 'fill-verdict-go' : 'fill-transparent stroke-danger'}
+              className={point.inTime ? 'fill-ok' : 'fill-transparent stroke-danger'}
               strokeWidth={point.inTime ? undefined : '1.5'}
               data-in-time={point.inTime ? 'true' : 'false'}
               data-testid="runs-planner-dot"
@@ -215,7 +215,7 @@ export default function SunsetPlanner({ timing }) {
         )}
       </p>
       {outside && (
-        <p className="mt-2 tabular-nums text-meta text-verdict-marginal" data-testid="runs-planner-outside">
+        <p className="mt-2 tabular-nums text-meta text-caution" data-testid="runs-planner-outside">
           The current trigger, {formatMinutes(served)} before sunset, is outside the slider{'’'}s range (20m to 5h); the slider starts at the nearest end.
         </p>
       )}

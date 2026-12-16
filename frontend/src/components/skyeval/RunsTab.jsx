@@ -14,8 +14,8 @@ const RUN_GRID =
 
 /** Status words, dot colours and text colours by session or run status (whole literal strings). */
 const STATUS_VIEW = {
-  DONE: { label: 'Done', dot: 'bg-verdict-go', text: '' },
-  COMPLETED: { label: 'Done', dot: 'bg-verdict-go', text: '' },
+  DONE: { label: 'Done', dot: 'bg-ok', text: '' },
+  COMPLETED: { label: 'Done', dot: 'bg-ok', text: '' },
   FAILED: { label: 'Failed', dot: 'bg-danger', text: 'text-danger' },
   RUNNING: { label: 'Running', dot: 'bg-tide animate-pulse motion-reduce:animate-none', text: 'text-tide' },
 };
@@ -98,7 +98,7 @@ function SessionRuns({ session, onSeeFixtures }) {
                 </button>
               </span>
               {r.errorMessage && (
-                <span className="col-span-full text-row text-verdict-marginal" data-testid={`sky-eval-run-error-${r.id}`}>
+                <span className="col-span-full text-row text-caution" data-testid={`sky-eval-run-error-${r.id}`}>
                   {r.errorMessage}
                 </span>
               )}

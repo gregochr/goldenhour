@@ -37,7 +37,7 @@ describe('runStatus tables', () => {
 
   it('colours a note by its tone: info tide, warning amber, error danger, anything else the quiet ink', () => {
     expect(status.noteToneClass('INFO')).toBe('text-tide');
-    expect(status.noteToneClass('WARN')).toBe('text-verdict-marginal');
+    expect(status.noteToneClass('WARN')).toBe('text-caution');
     expect(status.noteToneClass('ERROR')).toBe('text-danger');
     expect(status.noteToneClass('OTHER')).toBe('text-ink-2');
   });

@@ -91,7 +91,7 @@ function locationCounts(state) {
 function standingLine(state, awaiting) {
   if (state.overLimit) {
     return {
-      tone: 'text-verdict-marginal',
+      tone: 'text-caution',
       line: `Holds ${state.picks.length}, the limit is now ${state.limit}. They keep them until they next change.`,
       note: null,
     };
@@ -99,7 +99,7 @@ function standingLine(state, awaiting) {
   switch (state.status) {
     case 'LOCKED': {
       const day = formatCivilDay(state.nextChangeOn);
-      return { tone: 'text-verdict-marginal', line: `Locked until ${day}`, note: `They can next swap a pick on ${day}.` };
+      return { tone: 'text-caution', line: `Locked until ${day}`, note: `They can next swap a pick on ${day}.` };
     }
     case 'FREE_UNTIL':
       return { tone: 'text-ok', line: `Free changes until ${formatCivilDay(state.freeUntil)}`, note: null };
@@ -355,7 +355,7 @@ export default function UserReaderPanel({
       >
         {awaiting && (
           <div className="border-b border-line px-[18px] py-4 max-[639px]:px-4" data-testid="awaiting-verification">
-            <p className="rounded border border-verdict-marginal/50 bg-verdict-marginal/10 px-3 py-2 text-sm text-ink">
+            <p className="rounded border border-caution/50 bg-caution/10 px-3 py-2 text-sm text-ink">
               Hasn&apos;t confirmed their email.{sentWhen ? ` The link was sent ${sentWhen}.` : ''}
             </p>
             {user.email && (

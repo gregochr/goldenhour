@@ -309,8 +309,8 @@ describe('SkyEvalView: lane cards', () => {
     await mountView();
     const worse = within(screen.getByTestId('sky-eval-compared-BATCH_NEAR_TERM-HAIKU')).getByTestId('sky-eval-compared-pts');
     const better = within(screen.getByTestId('sky-eval-compared-BATCH_FAR_TERM-SONNET_55')).getByTestId('sky-eval-compared-pts');
-    expect(worse.className).toContain('text-verdict-marginal');
-    expect(better.className).toContain('text-verdict-go');
+    expect(worse.className).toContain('text-caution');
+    expect(better.className).toContain('text-ok');
   });
 
   it('adds a "Fell to" line only for a model the server says fell on HEAD', async () => {

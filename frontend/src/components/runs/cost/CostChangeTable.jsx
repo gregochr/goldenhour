@@ -25,7 +25,7 @@ const PRIOR_OPACITY = 0.35;
 /** A change's colour: amber for a rise, green for a fall, quiet for under five pence either way. */
 function deltaClass(delta) {
   const n = Number(delta);
-  if (n > 0.05) return 'text-verdict-marginal';
+  if (n > 0.05) return 'text-caution';
   if (n < -0.05) return 'text-ok';
   return 'text-ink';
 }
@@ -143,7 +143,7 @@ function TestingRows({ data, allTime }) {
         <span role="cell" className={subtotalCell}>App subtotal</span>
         <span role="cell" className="text-right tabular-nums" data-testid="runs-cost-app-subtotal-last">
           {formatGbp(totals.lastGbp)}
-          {appIncomplete && <small className="block text-kicker text-verdict-marginal">so far</small>}
+          {appIncomplete && <small className="block text-kicker text-caution">so far</small>}
         </span>
         {!allTime && (
           <>
@@ -169,7 +169,7 @@ function TestingRows({ data, allTime }) {
             </span>
             <span role="cell" className="text-right tabular-nums" data-testid={`runs-cost-testing-row-${key}-last`}>
               {formatGbp(row.lastGbp)}
-              {row.costComplete === false && <small className="block text-kicker text-verdict-marginal">so far</small>}
+              {row.costComplete === false && <small className="block text-kicker text-caution">so far</small>}
               {allTime && row.unknownRuns > 0 && (
                 <small className="block text-kicker text-ink-3" data-testid={`runs-cost-testing-row-${key}-unknown`}>{row.unknownRuns} usage unknown</small>
               )}
@@ -189,7 +189,7 @@ function TestingRows({ data, allTime }) {
         <span role="cell" className={subtotalCell}>Testing subtotal</span>
         <span role="cell" className="text-right tabular-nums" data-testid="runs-cost-testing-subtotal-last">
           {formatGbp(testing.totals.lastGbp)}
-          {testingIncomplete && <small className="block text-kicker text-verdict-marginal">so far</small>}
+          {testingIncomplete && <small className="block text-kicker text-caution">so far</small>}
         </span>
         {!allTime && (
           <>
@@ -206,7 +206,7 @@ function TestingRows({ data, allTime }) {
         <span role="cell">Total</span>
         <span role="cell" className="text-right tabular-nums" data-testid="runs-cost-total-last">
           {formatGbp(combined.lastGbp)}
-          {(appIncomplete || testingIncomplete) && <small className="block text-kicker font-normal text-verdict-marginal">so far</small>}
+          {(appIncomplete || testingIncomplete) && <small className="block text-kicker font-normal text-caution">so far</small>}
         </span>
         {!allTime && (
           <>
@@ -268,7 +268,7 @@ function AllTimeTable({ data, selected, onSelect }) {
               </span>
               <span role="cell" className="text-right tabular-nums" data-testid={`runs-cost-row-${key}-last`}>
                 {formatGbp(row.lastGbp)}
-                {row.costComplete === false && <small className="block text-kicker text-verdict-marginal">so far</small>}
+                {row.costComplete === false && <small className="block text-kicker text-caution">so far</small>}
               </span>
               <span role="cell" className="@max-[640px]:hidden"><Sparkline values={typeSeries(data, row.type)} type={row.type} allTime /></span>
             </div>
@@ -279,7 +279,7 @@ function AllTimeTable({ data, selected, onSelect }) {
           <span role="cell">Total</span>
           <span role="cell" className="text-right tabular-nums" data-testid="runs-cost-total-last">
             {formatGbp(totals.lastGbp)}
-            {totals.costComplete === false && <small className="block text-kicker font-normal text-verdict-marginal">so far</small>}
+            {totals.costComplete === false && <small className="block text-kicker font-normal text-caution">so far</small>}
           </span>
           <span role="cell" className="tabular-nums text-row font-normal text-ink-2 @max-[640px]:hidden" data-testid="runs-cost-total-usd">
             {formatUsd(totals.lastUsd)}{Number(totals.fxRate) > 0 ? ` \u00b7 £1 = $${(1 / Number(totals.fxRate)).toFixed(2)}` : ''}
@@ -355,7 +355,7 @@ export default function CostChangeTable({ data, selected, onSelect }) {
               </span>
               <span role="cell" className="text-right tabular-nums" data-testid={`runs-cost-row-${key}-last`}>
                 {formatGbp(row.lastGbp)}
-                {row.costComplete === false && <small className="block text-kicker text-verdict-marginal">so far</small>}
+                {row.costComplete === false && <small className="block text-kicker text-caution">so far</small>}
               </span>
               <span role="cell" className="text-right tabular-nums text-ink-2 @max-[640px]:hidden">{formatGbp(row.priorGbp)}</span>
               <span role="cell" className="text-right"><Change delta={row.deltaGbp} percent={row.deltaPercent} testId={`runs-cost-row-${key}-change`} /></span>
@@ -369,7 +369,7 @@ export default function CostChangeTable({ data, selected, onSelect }) {
           <span role="cell">Total</span>
           <span role="cell" className="text-right tabular-nums" data-testid="runs-cost-total-last">
             {formatGbp(totals.lastGbp)}
-            {totals.costComplete === false && <small className="block text-kicker font-normal text-verdict-marginal">so far</small>}
+            {totals.costComplete === false && <small className="block text-kicker font-normal text-caution">so far</small>}
           </span>
           <span role="cell" className="text-right tabular-nums @max-[640px]:hidden">{formatGbp(totals.priorGbp)}</span>
           <span role="cell" className="text-right"><Change delta={totals.deltaGbp} percent={totals.deltaPercent} testId="runs-cost-total-change" /></span>

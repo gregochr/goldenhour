@@ -50,7 +50,7 @@ function StatStrip({ timing }) {
         data-testid="runs-timing-stats"
       >
         <Cell testId="runs-timing-median" label="Median" value={dash(stats.medianSeconds)} sub={stats.count > 0 ? 'half of runs are faster' : ''} />
-        <Cell testId="runs-timing-p90" label="9 in 10 within" value={dash(stats.p90Seconds)} valueClass="text-verdict-marginal" sub={stats.p90Seconds != null ? '90th percentile' : ''} />
+        <Cell testId="runs-timing-p90" label="9 in 10 within" value={dash(stats.p90Seconds)} valueClass="text-caution" sub={stats.p90Seconds != null ? '90th percentile' : ''} />
         <Cell testId="runs-timing-slowest" label="Slowest" value={dash(stats.slowest?.seconds)} sub={stats.slowest ? formatDay(stats.slowest.date) : ''} />
         <Cell testId="runs-timing-fastest" label="Fastest" value={dash(stats.fastest?.seconds)} sub={stats.fastest ? formatDay(stats.fastest.date) : ''} />
         <Cell testId="runs-timing-count" className="@max-[700px]:col-span-2" label="Runs measured" value={String(stats.count)} sub={`last ${rangeDays} days · ${measured}`} />

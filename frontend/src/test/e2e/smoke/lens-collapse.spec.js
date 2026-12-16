@@ -266,12 +266,12 @@ test.describe('The map view header carries the light', () => {
     await expect(page.getByTestId('map-screen-light-blue')).toHaveText(/^blue \d\d:\d\d.\d\d:\d\d/);
     // The place is named once, by the best fact or a visible `at <place>`, never as a spoken clause on each light fact.
     expect(await page.getByTestId('map-screen-light-golden').textContent()).not.toMatch(/ at /);
-    // The golden hour is in the golden colour; the blue hour is not.
+    // The golden hour is in the sun colour (--color-sun); the blue hour is not.
     const colours = await facts.evaluate((el) => ({
       golden: getComputedStyle(el.querySelector('[data-testid="map-screen-light-golden"]')).color,
       blue: getComputedStyle(el.querySelector('[data-testid="map-screen-light-blue"]')).color,
     }));
-    expect(colours.golden).toBe('rgb(224, 165, 66)');
+    expect(colours.golden).toBe('rgb(242, 169, 75)');
     expect(colours.blue).not.toBe(colours.golden);
     await closeMapView(page);
   });

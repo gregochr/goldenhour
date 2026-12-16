@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { shortVerdictLabel } from '../../utils/windowFirstCards.js';
+import { verdictWordTone } from '../../utils/heatCardView.js';
 
 /**
  * The verdict row: the served verdict word, the region mean behind it, and the reason note a window
@@ -34,6 +35,7 @@ export default function HeatVerdictRow({
         data-testid="wf-heat-verdict"
         className="wf-hc-vd"
         data-verdict={verdict || 'AWAY'}
+        data-tone={verdictWordTone(verdict || 'AWAY')}
       >
         {shortVerdictLabel(verdict, verdictLabel)}
       </span>

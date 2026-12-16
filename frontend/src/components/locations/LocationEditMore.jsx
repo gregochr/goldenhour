@@ -7,7 +7,7 @@ import {
 } from '../../utils/locationEdit.js';
 
 const MONO_INPUT = `${inputClass} tabular-nums`;
-const WARNING_BOX = 'mt-2 rounded-md border border-verdict-marginal/35 bg-verdict-marginal/10 px-3 py-2 text-xs text-ink';
+const WARNING_BOX = 'mt-2 rounded-md border border-caution/35 bg-caution/10 px-3 py-2 text-xs text-ink';
 
 /** The error of one field, when the form's current error belongs to it. */
 function errorFor(editor, field) {

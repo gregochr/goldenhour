@@ -245,7 +245,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
             y={cy - 9}
             width="3"
             height="18"
-            className={partial ? 'fill-verdict-marginal' : 'fill-danger'}
+            className={partial ? 'fill-caution' : 'fill-danger'}
             data-testid={`scheduler-problem-${row.jobKey}-${i}`}
             data-status={problem.status}
             data-tone={style.tone}

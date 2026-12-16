@@ -216,7 +216,7 @@ describe('HealthIndicator', () => {
  * component now wears this palette unconditionally and there is nothing left to opt into.
  *
  * <p>Colours are asserted as the literal token or rgba the component sets, not as a computed value:
- * jsdom resolves no custom properties, so {@code var(--color-badge-go)} is exactly what a style
+ * jsdom resolves no custom properties, so {@code var(--color-ok)} is exactly what a style
  * read returns. That is enough to catch the failure this palette exists to prevent — a Tailwind
  * green creeping back onto a Kodachrome masthead — and the contrast ratios behind the choice are
  * recorded where the values are, since jsdom cannot compute one.
@@ -226,9 +226,9 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="UP" degraded={[]} appVersion="v2.18.4" />);
     const pill = screen.getByTestId('health-indicator');
 
-    expect(pill.style.color).toBe('var(--color-badge-go)');
-    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-verdict-go) 14%, transparent)');
-    expect(pill.style.borderColor).toBe('color-mix(in srgb, var(--color-verdict-go) 50%, transparent)');
+    expect(pill.style.color).toBe('var(--color-ok)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-ok) 14%, transparent)');
+    expect(pill.style.borderColor).toBe('color-mix(in srgb, var(--color-ok) 50%, transparent)');
     // The old Tailwind tones must be gone rather than merely overridden — an inline style hides a
     // class without removing it, and the next refactor that drops the inline style would restore it.
     expect(pill).not.toHaveClass('bg-green-900/30');
@@ -238,16 +238,16 @@ describe('HealthIndicator — status palette', () => {
   it('wears the palette amber for DEGRADED', () => {
     render(<HealthIndicator status="DEGRADED" degraded={['mail']} />);
     const pill = screen.getByTestId('health-indicator');
-    expect(pill.style.color).toBe('var(--color-badge-maybe)');
-    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-verdict-marginal) 14%, transparent)');
+    expect(pill.style.color).toBe('var(--color-caution)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-caution) 14%, transparent)');
     expect(pill).not.toHaveClass('bg-amber-900/30');
   });
 
   it('wears the palette red for DOWN', () => {
     render(<HealthIndicator status="DOWN" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
-    expect(pill.style.color).toBe('var(--color-badge-poor)');
-    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-verdict-standdown) 12%, transparent)');
+    expect(pill.style.color).toBe('var(--color-danger)');
+    expect(pill.style.backgroundColor).toBe('color-mix(in srgb, var(--color-danger) 12%, transparent)');
     expect(pill).not.toHaveClass('bg-red-900/30');
   });
 
@@ -257,7 +257,7 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="SOMETHING_NEW" degraded={[]} />);
     const pill = screen.getByTestId('health-indicator');
     expect(pill).toHaveTextContent('DOWN');
-    expect(pill.style.color).toBe('var(--color-badge-poor)');
+    expect(pill.style.color).toBe('var(--color-danger)');
   });
 
   // The controls standard (screen-spec.md §3 Controls, C7): the pill's type and corner come from the scale by
@@ -321,11 +321,11 @@ describe('HealthIndicator — status palette', () => {
 
     const down = screen.getByText('DOWN');
     const up = screen.getByText('UP');
-    expect(down.style.color).toBe('var(--color-badge-poor)');
-    expect(up.style.color).toBe('var(--color-badge-go)');
+    expect(down.style.color).toBe('var(--color-danger)');
+    expect(up.style.color).toBe('var(--color-ok)');
     // The pill above them reads DEGRADED; a badge that inherited the pill's tone would make every
     // row on a degraded backend look amber.
-    expect(down.style.color).not.toBe('var(--color-badge-maybe)');
+    expect(down.style.color).not.toBe('var(--color-caution)');
   });
 
   /**

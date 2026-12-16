@@ -113,7 +113,7 @@ describe('the rating block — tokens', () => {
     expect(declared('.wf-rate-star:hover', 'border-color')).toBe('var(--color-ink-3)');
     expect(declared('.wf-rate-ns', 'border')).toBe('1px solid var(--color-edge)');
     expect(declared('.wf-rate-change', 'border')).toBe('1px solid var(--color-edge)');
-    expect(declared('.wf-rate-status i', 'background')).toBe('var(--color-verdict-marginal)');
+    expect(declared('.wf-rate-status i', 'background')).toBe('var(--color-danger)');
     expect(declared('.wf-rate-on', 'color')).toBe('var(--color-star)');
     expect(declared('.wf-rate-off', 'color')).toBe('var(--color-star-off)');
   });
@@ -159,13 +159,13 @@ describe('the rating block — sizes (spec §3)', () => {
     expect(declared('.wf-rate-q b', 'white-space')).toBe('nowrap');
   });
 
-  it('draws the 8px amber dot and nothing else amber', () => {
+  it('draws the 8px failure dot and nothing warm', () => {
     expect(declared('.wf-rate-status i', 'width')).toBe('8px');
     expect(declared('.wf-rate-status i', 'height')).toBe('8px');
     expect(declared('.wf-rate-status i', 'border-radius')).toBe('50%');
     const stylesheet = css();
-    const amberUses = stylesheet.match(/\.wf-rate[^{]*\{[^}]*--color-verdict-marginal[^}]*\}/g) ?? [];
-    expect(amberUses).toHaveLength(1);
+    const warmUses = stylesheet.match(/\.wf-rate[^{]*\{[^}]*--color-(?:caution|sun|accent)[^}]*\}/g) ?? [];
+    expect(warmUses).toHaveLength(0);
   });
 
   it('closes the grid\'s gap to 4px on the phone, so a 266px card\'s cell reaches 44px (plan §7)', () => {

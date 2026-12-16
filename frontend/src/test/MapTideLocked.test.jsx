@@ -664,7 +664,7 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     const preview = within(pop).getByTestId('wf-tide-upsell-preview');
     expect(preview).toHaveAttribute('aria-hidden', 'true');
     expect(preview).toHaveAttribute('height', '70');
-    expect(preview.innerHTML).toContain('var(--color-verdict-marginal)');
+    expect(preview.innerHTML).toContain('var(--color-sun)');
     expect(within(pop).getByRole('button', { name: 'Not now' })).toBeInTheDocument();
     // Inline in the pane, in the bottom-left chrome and above the teaser: never portalled.
     expect(pane()).toContainElement(pop);

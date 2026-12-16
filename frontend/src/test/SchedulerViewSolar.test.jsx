@@ -522,10 +522,10 @@ describe('Next fires - fed by the preview', () => {
     const today = await screen.findByTestId(`solar-today-${NIGHTLY}`);
     expect(today).toHaveTextContent('clamped to 00:05 UK');
     expect(today).toHaveTextContent('00:05 UK');
-    expect(within(today).getByText('(clamped to 00:05 UK)').className).toContain('text-verdict-marginal');
+    expect(within(today).getByText('(clamped to 00:05 UK)').className).toContain('text-caution');
     const tomorrow = screen.getByTestId(`solar-tomorrow-${NIGHTLY}`);
     expect(tomorrow).toHaveTextContent('Stored cron used: sunrise did not occur');
-    expect(within(tomorrow).getByText(/Stored cron used/).className).toContain('text-verdict-marginal');
+    expect(within(tomorrow).getByText(/Stored cron used/).className).toContain('text-caution');
     // the day with no sunrise has no event time to show
     expect(tomorrow).toHaveTextContent('n/a');
   });

@@ -176,7 +176,7 @@ export default function JobSchedule({
   let body;
   if (!recognised) {
     body = (
-      <p className="text-ctl text-verdict-marginal" data-testid={`unrecognised-${job.jobKey}`}>
+      <p className="text-ctl text-caution" data-testid={`unrecognised-${job.jobKey}`}>
         Unrecognised schedule type: {job.scheduleType || '(none)'}. This job cannot be edited here.
       </p>
     );

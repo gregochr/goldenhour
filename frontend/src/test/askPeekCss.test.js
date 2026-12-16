@@ -141,7 +141,7 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
   it('S4: a refusal puts a small danger dot on the Ask button', () => {
     expect(declared('.wf-map-peek-btn-ask', 'position')).toBe('relative');
     expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'border-radius')).toBe('50%');
-    expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'background')).toBe('var(--color-badge-poor)');
+    expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'background')).toBe('var(--color-danger)');
   });
 
   it('the resting sheet holds its handle, the buttons and the border at 74: 14 + 46 + 10 + 1', () => {

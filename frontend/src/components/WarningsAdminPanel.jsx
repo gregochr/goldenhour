@@ -219,9 +219,9 @@ export default function WarningsAdminPanel() {
               >
                 <p className="font-semibold">
                   <span className="tabular-nums">{w.warningId}</span> v{w.warningVersion} · {w.level}
-                  {w.simulated && <span className="ml-2 text-verdict-marginal">Simulated</span>}
+                  {w.simulated && <span className="ml-2 text-caution">Simulated</span>}
                   {w.upgradedFrom && (
-                    <span className="ml-2 text-verdict-marginal">Upgraded from {w.upgradedFrom}</span>
+                    <span className="ml-2 text-caution">Upgraded from {w.upgradedFrom}</span>
                   )}
                 </p>
                 <p className="text-ink-2">{(w.weatherTypes ?? []).join(', ') || '—'}</p>

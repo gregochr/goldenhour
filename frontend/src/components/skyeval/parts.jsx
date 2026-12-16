@@ -6,7 +6,7 @@ import { swatchClass } from '../../utils/skyEval.js';
 export const TONE_TEXT = {
   none: 'text-ink-3',
   ink: 'text-ink',
-  amber: 'text-verdict-marginal',
+  amber: 'text-caution',
   danger: 'text-danger',
 };
 

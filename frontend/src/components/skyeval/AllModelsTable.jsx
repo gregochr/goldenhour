@@ -9,8 +9,8 @@ const ROW_GRID =
 
 /** Bar fills by threshold: green at 97 and up, amber at 92 and up, coral below. */
 function barFill(pct) {
-  if (pct >= GREEN_PCT) return 'fill-verdict-go';
-  if (pct >= AMBER_PCT) return 'fill-verdict-marginal';
+  if (pct >= GREEN_PCT) return 'fill-ok';
+  if (pct >= AMBER_PCT) return 'fill-caution';
   return 'fill-danger';
 }
 

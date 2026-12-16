@@ -21,7 +21,7 @@ export default function UnroutableLocationsSection() {
       testId="scheduler-panel-unroutable"
       action={(
         <span
-          className="rounded-full bg-verdict-marginal/15 px-2 py-px tabular-nums text-meta text-ink"
+          className="rounded-full bg-caution/15 px-2 py-px tabular-nums text-meta text-ink"
           data-testid="scheduler-panel-unroutable-count"
         >
           {rows.length}

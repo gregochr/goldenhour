@@ -290,7 +290,7 @@ export function fireWidthPx(fire, axis, plotWidth, { nowMs = 0, isToday = false 
  */
 const STATUS_STYLES = {
   SUCCEEDED: { label: 'OK', tone: 'go', fill: 'fill-ok', stroke: 'stroke-ok', hollow: false },
-  PARTIAL: { label: 'Partial', tone: 'amber', fill: 'fill-verdict-marginal', stroke: 'stroke-verdict-marginal', hollow: false },
+  PARTIAL: { label: 'Partial', tone: 'amber', fill: 'fill-caution', stroke: 'stroke-caution', hollow: false },
   FAILED: { label: 'Failed', tone: 'danger', fill: 'fill-danger', stroke: 'stroke-danger', hollow: false },
   SKIPPED: { label: 'Skipped', tone: 'off', fill: 'fill-ink-4', stroke: 'stroke-ink-4', hollow: false },
   RUNNING: { label: 'Running', tone: 'tide', fill: 'fill-tide', stroke: 'stroke-tide', hollow: false },

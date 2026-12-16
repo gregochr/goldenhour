@@ -196,7 +196,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
       ['beginPath'],
       ['moveTo', 0, 60],
       ['lineTo', 96, 60],
-      ['stroke', '#E0A542', 1.2],
+      ['stroke', '#F2A94B', 1.2],
       ['restore'],
     ]);
   });

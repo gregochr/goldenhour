@@ -32,7 +32,7 @@ function blockClasses(row, selected) {
   let stroke = 'stroke-transparent';
   if (selected) stroke = 'stroke-on';
   else if (row.status === 'FAILED') stroke = 'stroke-danger';
-  else if (row.status === 'PARTIAL') stroke = 'stroke-verdict-marginal';
+  else if (row.status === 'PARTIAL') stroke = 'stroke-caution';
   return `${style.fill} ${stroke}`;
 }
 

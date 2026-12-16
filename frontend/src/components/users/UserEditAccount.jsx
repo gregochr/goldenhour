@@ -112,7 +112,7 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
           </select>
           {note && (
             <p
-              className="mt-2 rounded border border-verdict-marginal/50 bg-verdict-marginal/10 px-3 py-2 text-xs text-ink"
+              className="mt-2 rounded border border-caution/50 bg-caution/10 px-3 py-2 text-xs text-ink"
               data-testid="role-change-note"
             >
               {note}

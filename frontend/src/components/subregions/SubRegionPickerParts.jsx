@@ -96,7 +96,7 @@ export function RegionHeader({ region, regionOpen, panelId, k, onToggle }) {
       <span className="min-w-0">{region.regionName}</span>
       <span className="flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums text-xs">
         {k > 0 ? (
-          <span className="text-verdict-marginal">{k} chosen</span>
+          <span className="text-ink">{k} chosen</span>
         ) : (
           <span className="text-ink-3">{region.subRegions.length} sub-regions</span>
         )}
@@ -171,7 +171,7 @@ export function SubRegionRow({ option, view, nudge, setRowRef, onToggle }) {
       {nudge?.areaId === option.areaId && (
         <p
           role="status"
-          className="px-3 pb-2 pl-[42px] text-xs text-verdict-marginal"
+          className="px-3 pb-2 pl-[42px] text-xs text-caution"
           data-testid={`${testIdPrefix}-nudge`}
         >
           {nudge.text}

@@ -51,7 +51,7 @@ export const STATUS_LABELS = {
 /** Text and dot colours per status. */
 export const STATUS_TONES = {
   [STATUS.ACTIVE]: { dot: 'bg-ok', text: 'text-ink' },
-  [STATUS.AWAITING]: { dot: 'bg-verdict-marginal', text: 'text-ink' },
+  [STATUS.AWAITING]: { dot: 'bg-caution', text: 'text-ink' },
   [STATUS.DISABLED]: { dot: 'bg-ink-3', text: 'text-ink-3' },
 };
 

@@ -83,7 +83,7 @@ export default function ExternalCallsTable({ runId, logged }) {
         <tbody className="@max-[440px]:block">
           {calls.data.services.map((service) => {
             const status = CALL_STATUS[service.status] ?? CALL_STATUS.OK;
-            const errorTone = service.status === 'FAILED' ? 'text-danger' : 'text-verdict-marginal';
+            const errorTone = service.status === 'FAILED' ? 'text-danger' : 'text-caution';
             return (
               <tr
                 key={`${service.service}-${service.purpose}-${service.batches != null}`}

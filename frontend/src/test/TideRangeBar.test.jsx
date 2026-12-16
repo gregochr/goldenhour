@@ -42,7 +42,7 @@ describe('TideRangeBar', () => {
     render(<TideRangeBar {...FULL} />);
     expect(screen.getByTestId('tide-range-bar-full').className).toContain('bg-tide/[.22]');
     expect(screen.getByTestId('tide-range-bar-avg').className).toContain('bg-tide/[.62]');
-    expect(screen.getByTestId('tide-range-bar-p95').className).toContain('bg-verdict-marginal');
+    expect(screen.getByTestId('tide-range-bar-p95').className).toContain('bg-topic-marker');
   });
 
   it('clamps a band that runs off the scale to the track edges', () => {

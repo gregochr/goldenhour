@@ -51,7 +51,7 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
           x={geo.band.x} y={geo.band.y} width={geo.band.width} height={geo.band.height}
           fill={CELL_FILL.inband} fillOpacity="0.12" data-testid="sky-eval-history-band"
         />
-        <text x={HISTORY.left + 4} y={geo.band.y + 11} className="fill-verdict-go tabular-nums text-kicker">
+        <text x={HISTORY.left + 4} y={geo.band.y + 11} className="fill-ok tabular-nums text-kicker">
           band {fixture.bandLo}{'–'}{fixture.bandHi}
         </text>
         {HISTORY_TICKS.map((v) => (

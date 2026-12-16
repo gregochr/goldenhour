@@ -546,7 +546,7 @@ describe('Timing', () => {
         '10 of 10 runs (100%) would have had answers ready 30 min before sunset. '
         + 'Today that means starting at 12:39 (sunset 16:49), with answers around 12:58 typically and by 13:16 9 times in 10.',
       );
-      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-verdict-go');
+      expect(screen.getByTestId('runs-planner-result')).toHaveAttribute('data-tone', 'border-ok');
     });
 
     it('words the planner from the cycle measure when it is the cycle alone', async () => {

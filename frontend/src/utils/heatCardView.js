@@ -5,45 +5,38 @@ import { clearLineSpoken, skyPhrase } from './skyCondition.js';
 import { warningName } from './warnings.js';
 
 /**
- * The tint table behind {@link verdictTint}. Exported so a test can assert that EVERY word in
- * {@code VERDICT_LABEL} has an entry here — the explicit-arm rule (unrated-verdict-plan.md U2): a
- * verdict with no entry reads as "no tint" by lookup miss, which is how a new value would silently
- * become AWAITING.
+ * The colour token a verdict word takes, by served tier (Fell F3b): ONE token per tier on every surface. Exported so a
+ * test can assert that EVERY word in {@code VERDICT_LABEL} has an entry — the explicit-arm rule
+ * (unrated-verdict-plan.md U2): a verdict with no entry would read as a lookup miss, which is how a new value would
+ * silently become AWAITING.
  *
- * <p>{@code UNRATED} and {@code AWAITING} are both {@code null} — deliberately two entries, not one
- * shared fall-through: "the weather did not rule it out, but no trustworthy rating has called it"
- * must not wear green (that is the defect U2 removes) or amber (a Maybe is a rating's call), and a
- * future divergence between the two neutral states is then one edit here.
+ * <p>{@code UNRATED}, {@code AWAITING} and {@code AWAY} are three entries, not one fall-through: the weather did not
+ * rule an UNRATED window out, but no trustworthy rating has called it, and it must wear neither a verdict colour nor the
+ * Poor grey (they differ by word, by design).
  *
- * @see verdictTint
+ * @see verdictWordTone
  */
-export const VERDICT_TINT = {
-  WORTH_IT: 'vg',
-  MAYBE: 'vm',
-  STAND_DOWN: 'vp',
-  UNRATED: null,
-  AWAITING: null,
+export const VERDICT_WORD_TONE = {
+  WORTH_IT: 'verdict-5',
+  MAYBE: 'verdict-4',
+  STAND_DOWN: 'ink-3',
+  UNRATED: 'ink-2',
+  AWAITING: 'ink-2',
+  AWAY: 'ink-2',
 };
 
 /**
- * The tint class for a served verdict, or null for the two states that take none.
+ * The colour token for a served verdict word.
  *
- * <p>⚠️ <b>A lookup on the served enum, never a threshold.</b> The design derives its own class
- * from an average ({@code ≥3.7} → {@code vg}, {@code ≥2.8} → {@code vm}); plan §3 rule 1 and A1
- * reject that outright, because the window's verdict is already the top region's band and a client
- * threshold would be a second, quieter answer to a question the backend owns. This function must
- * stay a map — a comparison operator appearing in it is the defect.
+ * <p>⚠️ <b>A lookup on the served tier alone, never a threshold and never the star.</b> A card can truthfully read
+ * "Poor, best spot 4★", the star describes a place that may be out of reach, and Lite never receives it: the star
+ * never lifts or lowers a tier's colour.
  *
- * <p>AWAITING, UNRATED and an away window take no tint. None is a judgement about the sky: AWAITING
- * means the window has neither a rating nor a triage signal, UNRATED that the weather passed it but
- * no trustworthy rating has called it (unrated-verdict-plan.md U2), and away that nothing was
- * forecast at all; a coloured card would read as one of the three grades.
- *
- * @param {?string} verdict the served {@code DisplayVerdict}
- * @returns {?string} `vg`, `vm`, `vp`, or null
+ * @param {?string} verdict the served {@code DisplayVerdict}, or null for an away card
+ * @returns {string} `verdict-5`, `verdict-4`, `ink-3` or `ink-2`
  */
-export function verdictTint(verdict) {
-  return VERDICT_TINT[verdict] ?? null;
+export function verdictWordTone(verdict) {
+  return VERDICT_WORD_TONE[verdict] ?? VERDICT_WORD_TONE.AWAY;
 }
 
 /**
@@ -236,19 +229,17 @@ function pickClauses(card, askRank, bestWeek) {
 }
 
 /**
- * The card's class list: the base class, the best-window ring, the verdict tint, the solo marker and the pick kind.
+ * The card's class list: the base class, the best-window ring, the solo marker and the pick kind.
  *
  * @param {object} card the thumbnail descriptor
- * @param {?string} tint the verdict tint class, or null
  * @param {boolean} solo whether this card's day holds only one window
  * @param {boolean} bestWeek whether this is the week's best window (the ring and its line)
  * @returns {string} the space-separated classes
  */
-function cardClassName(card, tint, solo, bestWeek) {
+function cardClassName(card, solo, bestWeek) {
   return [
     'wf-hc',
     bestWeek ? 'wf-hc-bestweek' : null,
-    tint,
     solo ? 'solo' : null,
     card.pickKind === 'best' ? 'best' : null,
     card.pickKind === 'also' ? 'also' : null,
@@ -286,7 +277,6 @@ export function heatCardView(card, ctx, solo) {
   // Ask's pick lands here — only on a card that is a control: an away cell is a read-out and a
   // highlight on it would promise a window nobody forecast.
   const askRank = card.away ? null : (ctx.highlightKeys?.get(card.key) ?? null);
-  const tint = card.away ? null : verdictTint(card.verdict);
   // The region mean behind the verdict word (plan-card-verdict-honesty-plan.md H1). Null — a
   // triage-fallback verdict, an unrated window, an away cell — is SILENCE in both the face and the
   // sentence: no mean standing behind a word is itself the disclosure that no rating does.
@@ -300,7 +290,6 @@ export function heatCardView(card, ctx, solo) {
     notScored,
     askRank,
     facts: ctx.derived.get(card.key),
-    tint,
     poolTotal: (card.pool || []).length,
     regionMean,
     shaped: ctx.shaped,
@@ -321,6 +310,6 @@ export function heatCardView(card, ctx, solo) {
       ...pickClauses(card, askRank, bestWeek),
     ].join(', '),
     nameId: `wf-heat-name-${card.key.replace(/:/g, '-')}`,
-    className: cardClassName(card, tint, solo, bestWeek),
+    className: cardClassName(card, solo, bestWeek),
   };
 }

@@ -19,12 +19,12 @@ const ruleBody = (selector) => {
 };
 
 describe('the verdict line stylesheet', () => {
-  it('paints the lead amber, only on the verdict modifiers, after the ink rule it overrides', () => {
+  it('paints the lead in plain ink, only on the verdict modifiers, after the ink rule it overrides', () => {
     const ink = css.indexOf('\n.wf-lens-count b {');
     const amber = css.indexOf('\n.wf-lens-count--verdict b,\n.wf-lens-res--verdict b {');
     expect(ink).toBeGreaterThan(-1);
     expect(amber).toBeGreaterThan(ink);
-    expect(ruleBody('.wf-lens-count--verdict b,\n.wf-lens-res--verdict b')).toContain('var(--color-badge-maybe)');
+    expect(ruleBody('.wf-lens-count--verdict b,\n.wf-lens-res--verdict b')).toContain('var(--color-ink)');
     // The ordinary count keeps its ink.
     expect(ruleBody('.wf-lens-count b')).toContain('var(--color-ink)');
   });

@@ -52,7 +52,7 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
         </p>
       )}
       {data.totals.costComplete === false && (
-        <p className="mt-2 tabular-nums text-meta text-verdict-marginal" data-testid="runs-cost-incomplete">
+        <p className="mt-2 tabular-nums text-meta text-caution" data-testid="runs-cost-incomplete">
           Some runs are still accruing cost, so these figures may rise.
         </p>
       )}
