@@ -350,9 +350,9 @@ export default function ModelSelectionView() {
 
   if (error && availableModels.length === 0) {
     return (
-      <div className="card border border-red-800 bg-red-900/20">
-        <p className="text-red-400 font-medium mb-2">Error loading models</p>
-        <p className="text-red-300 text-sm">{error}</p>
+      <div className="card border border-verdict-standdown bg-danger/10">
+        <p className="text-danger font-medium mb-2">Error loading models</p>
+        <p className="text-danger-2 text-sm">{error}</p>
       </div>
     );
   }
@@ -402,7 +402,7 @@ export default function ModelSelectionView() {
       <ErrorBanner message={error} />
 
       {success && (
-        <div className="bg-green-900/30 border border-green-700 text-green-400 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-ok/15 border border-ok/50 text-ok px-4 py-3 rounded-lg text-sm">
           {success}
         </div>
       )}
@@ -429,7 +429,7 @@ export default function ModelSelectionView() {
                   <h3 className="text-lg font-semibold text-ink">{info.name}</h3>
                 </div>
                 {isActive && (
-                  <span className="text-xs bg-green-600/30 text-green-400 px-2 py-1 rounded">
+                  <span className="text-xs bg-ok/30 text-ok px-2 py-1 rounded">
                     Active
                   </span>
                 )}
@@ -470,7 +470,7 @@ export default function ModelSelectionView() {
                 className={`w-full py-2 px-3 rounded-lg text-sm font-medium transition-colors max-[639px]:min-h-11 ${
                   isActive
                     ? 'bg-line text-ink-3 cursor-default'
-                    : 'bg-on hover:bg-on-hover text-gray-900 disabled:opacity-50'
+                    : 'bg-on hover:bg-on-hover text-on-ink disabled:opacity-50'
                 }`}
                 data-testid={`switch-${activeTab}-${model}`}
               >

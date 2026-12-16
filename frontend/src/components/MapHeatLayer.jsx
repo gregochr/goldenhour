@@ -9,6 +9,7 @@ import {
   clamp, drawTiles, fit, land, load, radiusFor,
 } from '../utils/heatField.js';
 import { createLandMask } from '../utils/landMask.js';
+import { MAP_RING_STROKE, mapCoastStroke } from '../utils/palette.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { stoodFieldPointsFor } from '../utils/mapStandDown.js';
 import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
@@ -143,7 +144,6 @@ const COAST_STROKE_MAX_ZOOM = 11;
 const COAST_STROKE_FADE_SPAN = 1.6;
 const COAST_STROKE_MAX_ALPHA = 0.5;
 const COAST_STROKE_WIDTH = 0.8;
-const COAST_STROKE_RGB = '237,242,247';
 
 /**
  * The coastline stroke's alpha at a given zoom — {@code clamp((11 − zoom) / 1.6, 0, 1) × 0.5}.
@@ -175,7 +175,7 @@ export function coastAlphaAt(zoom) {
  */
 const RING_MAX_ZOOM = 10.6;
 const RING_DASH = [3, 4];
-const RING_STROKE = 'rgba(168, 188, 216,.42)';
+const RING_STROKE = MAP_RING_STROKE;
 const RING_LINE_WIDTH = 1;
 
 /**
@@ -467,7 +467,7 @@ export default function MapHeatLayer({
       const ctx = fit(canvas, width, height);
       ctx.save();
       ctx.translate(clipOpts.clipDx, clipOpts.clipDy);
-      ctx.strokeStyle = `rgba(${COAST_STROKE_RGB},${coastAlpha.toFixed(3)})`;
+      ctx.strokeStyle = mapCoastStroke(coastAlpha);
       ctx.lineWidth = COAST_STROKE_WIDTH;
       ctx.stroke(landPath);
       ctx.restore();

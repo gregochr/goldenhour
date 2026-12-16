@@ -9,13 +9,15 @@ import { CARD_CLASS, ModelName, ProdTag, VersionTag } from './parts.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 
 const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
-const CHIP_ON = `${CHIP_BASE} border-on bg-on text-on-ink`;
-const CHIP_OFF = `${CHIP_BASE} border-edge bg-chip text-ink-2 hover:border-ink-3 hover:text-ink`;
+  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2';
+// The focus ring is inset and `on-ink` on the pressed (light) fill, where `focus` would be 1.8:1.
+const CHIP_ON = `${CHIP_BASE} border-on bg-on text-on-ink focus-visible:-outline-offset-2 focus-visible:outline-on-ink`;
+const CHIP_OFF = `${CHIP_BASE} border-edge bg-chip text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-focus`;
 const SEG_BASE =
-  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40';
-const SEG_ON = `${SEG_BASE} bg-on text-on-ink`;
-const SEG_OFF = `${SEG_BASE} text-ink-2`;
+  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 disabled:cursor-default disabled:opacity-40';
+// The focus ring is inset and `on-ink` on the pressed (light) fill, where `focus` would be 1.8:1.
+const SEG_ON = `${SEG_BASE} bg-on text-on-ink focus-visible:-outline-offset-2 focus-visible:outline-on-ink`;
+const SEG_OFF = `${SEG_BASE} text-ink-2 focus-visible:outline-focus`;
 
 /** The label cell of one panel row. */
 function RowLabel({ children }) {
@@ -192,7 +194,7 @@ export default function RunCheckPanel({
           type="button"
           onClick={submit}
           disabled={!canRun}
-          className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#0E141B] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+          className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-on-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
           data-testid="sky-eval-check-run"
         >
           {submitting ? 'Starting…' : 'Run check'}

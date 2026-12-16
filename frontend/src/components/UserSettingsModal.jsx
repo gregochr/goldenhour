@@ -23,9 +23,9 @@ import { GuideWhy } from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 
 const ROLE_LABELS = {
-  ADMIN: { text: 'Admin', cls: 'bg-red-900/40 border-red-500/50 text-red-300' },
-  PRO_USER: { text: 'Pro', cls: 'bg-amber-900/40 border-amber-500/50 text-amber-300' },
-  LITE_USER: { text: 'Lite', cls: 'bg-sky-900/40 border-sky-500/50 text-sky-300' },
+  ADMIN: { text: 'Admin', cls: 'bg-danger/15 border-danger/50 text-danger-2' },
+  PRO_USER: { text: 'Pro', cls: 'bg-verdict-marginal/15 border-verdict-marginal/50 text-badge-maybe' },
+  LITE_USER: { text: 'Lite', cls: 'bg-tide/15 border-tide/50 text-tide-light' },
 };
 
 /**

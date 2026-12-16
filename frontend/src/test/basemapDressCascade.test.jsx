@@ -205,7 +205,7 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
     // win with.
     expect(appRules, 'no .leaflet-control-attribution rules were extracted from index.css').not.toBe('');
     expect(appRules).toContain('!important');
-    expect(appRules).toContain('rgba(14, 20, 27, 0.62)');
+    expect(appRules).toContain('color-mix(in srgb, var(--color-bg) 62%, transparent)');
     expect(leafletRules, 'no .leaflet-control-attribution rules were extracted from leaflet.css').not.toBe('');
     expect(leafletRules).toContain('.leaflet-container .leaflet-control-attribution');
     expect(leafletRules).toContain('rgba(255, 255, 255, 0.8)');
@@ -217,7 +217,8 @@ describe('the attribution restyle out-specifies Leaflet\'s own rule, and needs !
     // genuine regression (the `!important` stripped) would still pass on a source-order tie that
     // does not exist in the real app.
     ours = document.createElement('style');
-    ours.textContent = appRules;
+    // jsdom resolves neither `var()` nor `color-mix()`, so the one token read is written out as the colour it is.
+    ours.textContent = appRules.replace('color-mix(in srgb, var(--color-bg) 62%, transparent)', 'rgba(14, 20, 27, 0.62)');
     document.head.appendChild(ours);
     theirs = document.createElement('style');
     theirs.textContent = leafletRules;

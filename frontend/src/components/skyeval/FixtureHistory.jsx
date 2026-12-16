@@ -56,13 +56,13 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
         </text>
         {HISTORY_TICKS.map((v) => (
           <g key={v}>
-            <line x1={HISTORY.left} y1={historyY(v)} x2={plotRight} y2={historyY(v)} stroke="rgba(237, 242, 247,0.05)" />
+            <line x1={HISTORY.left} y1={historyY(v)} x2={plotRight} y2={historyY(v)} stroke="color-mix(in srgb, var(--color-ink) 5%, transparent)" />
             <text x={HISTORY.left - 6} y={historyY(v) + 3} textAnchor="end" className="fill-ink-3 tabular-nums text-kicker">{v}</text>
           </g>
         ))}
         {geo.markers.map((mk) => (
           <g key={mk.sha} data-testid="sky-eval-history-version-line">
-            <line x1={mk.x} y1={HISTORY.top - 6} x2={mk.x} y2={plotBottom} stroke="rgba(200, 214, 234,0.3)" strokeDasharray="2 3" />
+            <line x1={mk.x} y1={HISTORY.top - 6} x2={mk.x} y2={plotBottom} stroke="color-mix(in srgb, var(--color-close-to-home-light) 30%, transparent)" strokeDasharray="2 3" />
             <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version tabular-nums text-kicker">
               <title>{mk.title}</title>
               {mk.label}

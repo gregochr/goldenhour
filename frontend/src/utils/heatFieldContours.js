@@ -10,6 +10,7 @@
  */
 
 import { clamp } from './heatGeometry.js';
+import { HEAT_OUTLINE_INK, HEAT_VEIL_FILL } from './palette.js';
 import { applyHardClip, bucketPoints, forNeighbours } from './heatFieldKernel.js';
 import { paintMask } from './heatFieldMasks.js';
 
@@ -48,8 +49,8 @@ const OUTLINE_LEVEL = 0.42;
  * a little of the alpha off keeps a wash (about #393737 on the plate) clearly apart from a 2px
  * #8FA3B8 ring.
  */
-const VEIL_FILL = 'rgba(156,158,160,.18)';
-const OUTLINE_INK = 'rgba(237, 242, 247,.85)';
+const VEIL_FILL = HEAT_VEIL_FILL;
+const OUTLINE_INK = HEAT_OUTLINE_INK;
 const OUTLINE_DASH = [5, 3];
 const OUTLINE_WIDTH = 1.4;
 /** The coarsest pitch, in CSS px, the outside layers' coverage grids are sampled at. */

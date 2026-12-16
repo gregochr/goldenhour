@@ -15,7 +15,7 @@ const HEADS = [
 
 /** The header's three buttons: a 28px tile (44px on a phone), muted until hovered. */
 const NAV_BUTTON = 'h-7 rounded-ctl bg-chip text-row text-ink-2 transition-colors '
-  + 'enabled:cursor-pointer enabled:hover:bg-white/8 enabled:hover:text-ink disabled:opacity-40 '
+  + 'enabled:cursor-pointer enabled:hover:bg-wash/8 enabled:hover:text-ink disabled:opacity-40 '
   + 'focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11';
 
 /** One day of the key: a swatch and its words. */

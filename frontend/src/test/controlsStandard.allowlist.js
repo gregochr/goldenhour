@@ -1,10 +1,11 @@
 // The controls guard's allowlist (docs/engineering/ui-controls-plan.md §3). One entry per file and rule with the
 // count the tree has today; the guard fails when a count rises OR falls, so a fix must lower its entry in the same
-// change. A reason starting `Uk:` names the phase that removes the entry; the guard fails once the current phase
-// reaches k. A reason with no such prefix is principled and stays for good.
+// change. A reason starting `Uk:` or `Fk:` names the phase that removes the entry; the guard fails once the current
+// phase reaches it (the U series, the controls standard, then the F series, the Fell restyle). A reason with no such
+// prefix is principled and stays for good.
 
-/** The phase this change belongs to. Bumped by each phase's PR (U1 ... U6). */
-export const CURRENT_PHASE = 'U6';
+/** The phase this change belongs to. Bumped by each phase's PR (U1 ... U6, then F2c, F3 ...: the F number only). */
+export const CURRENT_PHASE = 'F2';
 
 /**
  * Parse the table: one entry per line, four ` | `-separated fields (file, rule, count, reason). Blank lines are
@@ -51,6 +52,10 @@ components/runs/day/DayRunList.jsx                 | jsx-radius-off-token | 1 | 
 components/scheduler/day/DayControls.jsx           | jsx-radius-off-token | 1 | principled, data mark: a 2px-radius colour swatch (8-10px square) in a legend or row, a drawn key whose corner is its shape, not a control or surface
 components/skyeval/parts.jsx                       | jsx-radius-off-token | 2 | principled, data mark: the model swatch's 2px corner and the 6px-tall bar track's 3px corner are the shape of a drawn mark, not a control or surface
 components/traveldays/TravelDaysCalendar.jsx       | jsx-radius-off-token | 1 | principled, data mark: the 3px-radius legend swatch (12px square) for a day type
+utils/warnings.js                                  | colour-literal       | 10 | principled, the Met Office's published warning colours (red, amber, yellow, and the green of a clear day): a fixed national scale, not the app's palette
+utils/warnings.js                                  | tw-palette-colour    | 3 | principled, the Met Office warning chips' text ink (white on red, black on amber and yellow), set against the published fills above
+utils/heatFieldKernel.js                           | colour-literal       | 2 | principled, an alpha mask: the '#fff' fill and stroke of the clip mask's coastline, only its alpha is read, so it is not a colour on screen
+utils/scoreRamp.js                                 | colour-literal       | 14 | F3: the score ramp's stops (the 1-5 star scale, the temperature ramp and their ink); F3 moves the ramp and its colours onto the new scale
 `;
 
 export const ALLOWLIST = parseTable(TABLE);

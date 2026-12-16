@@ -13,9 +13,9 @@ const COMPARED_TONE_TEXT = {
 
 const BAR_BASE = 'flex flex-wrap items-center gap-2.5 rounded-lg border px-[11px] py-2 text-ctl';
 const BAR_CLASS = {
-  held: `${BAR_BASE} border-[rgba(138,174,114,0.35)] bg-[rgba(138,174,114,0.08)]`,
-  dropped: `${BAR_BASE} border-[rgba(255,123,114,0.4)] bg-[rgba(255,123,114,0.08)]`,
-  unchecked: `${BAR_BASE} border-[rgba(224,165,66,0.4)] bg-[rgba(224,165,66,0.08)]`,
+  held: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-verdict-go)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-verdict-go)_8%,transparent)]`,
+  dropped: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-danger)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)]`,
+  unchecked: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-verdict-marginal)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-verdict-marginal)_8%,transparent)]`,
   neutral: `${BAR_BASE} border-line bg-surface`,
 };
 

@@ -41,12 +41,12 @@ export function TideNightShade({ tide, vbHeight }) {
     <>
       <rect
         x="0" y="0" width={riseX} height={vbHeight}
-        fill="rgba(0,0,0,.32)"
+        fill="color-mix(in srgb, var(--color-shade) 32%, transparent)"
       />
       <rect
         x={setX} y="0"
         width={afterSetWidth} height={vbHeight}
-        fill="rgba(0,0,0,.32)"
+        fill="color-mix(in srgb, var(--color-shade) 32%, transparent)"
       />
     </>
   );
@@ -92,7 +92,7 @@ export function TideSvg({
       data-testid="wf-tide-strip-svg"
     >
       {hasNight && <TideNightShade tide={tide} vbHeight={vbHeight} />}
-      {areaPath && <path d={areaPath} fill="rgba(111,168,176,.17)" />}
+      {areaPath && <path d={areaPath} fill="color-mix(in srgb, var(--color-tide) 17%, transparent)" />}
       {path && (
         <path
           d={path} fill="none" stroke="var(--color-tide)" strokeWidth="1.5"
@@ -102,7 +102,7 @@ export function TideSvg({
       {[1, 0.5, 0].map((l) => (
         <line
           key={l} x1="0" x2="1000" y1={yForLevel(l)} y2={yForLevel(l)}
-          stroke="rgba(237, 242, 247,.17)" strokeWidth="1" strokeDasharray="4 3"
+          stroke="color-mix(in srgb, var(--color-ink) 17%, transparent)" strokeWidth="1" strokeDasharray="4 3"
           vectorEffect="non-scaling-stroke"
         />
       ))}

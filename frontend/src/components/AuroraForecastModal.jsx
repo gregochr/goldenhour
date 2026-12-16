@@ -104,7 +104,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
             </p>
           )}
           {error && !loading && (
-            <p className="text-sm text-red-400" data-testid="aurora-modal-error">{error}</p>
+            <p className="text-sm text-danger" data-testid="aurora-modal-error">{error}</p>
           )}
           {!loading && !error && preview && preview.nights.map((night) => {
             const isSelected = selectedNights.has(night.date);
@@ -117,7 +117,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
                 className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                   isSelected
                     ? isRecommended
-                      ? 'bg-indigo-900/30 border-indigo-500/50'
+                      ? 'bg-astro/15 border-astro/50'
                       : 'bg-line/30 border-edge'
                     : 'bg-bg border-edge hover:bg-line/20'
                 }`}
@@ -126,29 +126,29 @@ function AuroraForecastModal({ onClose, onComplete }) {
                   type="checkbox"
                   checked={isSelected}
                   onChange={() => toggleNight(night.date)}
-                  className="mt-0.5 accent-indigo-500"
+                  className="mt-0.5 accent-astro"
                   data-testid={`night-checkbox-${night.date}`}
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-sm font-medium ${isRecommended ? 'text-indigo-200' : 'text-ink'}`}>
+                    <span className={`text-sm font-medium ${isRecommended ? 'text-astro-bright' : 'text-ink'}`}>
                       {night.label}
                     </span>
                     {night.gScale && (
-                      <span className="px-1.5 py-0.5 text-xs font-medium rounded bg-indigo-800/60 text-indigo-300 border border-indigo-600/40">
+                      <span className="px-1.5 py-0.5 text-xs font-medium rounded bg-astro/25 text-astro-bright border border-astro/40">
                         {night.gScale}
                       </span>
                     )}
                     {isSimulated && (
                       <span
-                        className="px-1.5 py-0.5 text-xs font-medium rounded bg-amber-900/40 text-amber-300 border border-amber-600/40"
+                        className="px-1.5 py-0.5 text-xs font-medium rounded bg-verdict-marginal/15 text-badge-maybe border border-verdict-marginal/40"
                         title="Using simulated geomagnetic data"
                       >
                         🧪 SIM
                       </span>
                     )}
                   </div>
-                  <p className={`text-xs mt-0.5 ${isRecommended ? 'text-indigo-400' : 'text-ink-3'}`}>
+                  <p className={`text-xs mt-0.5 ${isRecommended ? 'text-astro' : 'text-ink-3'}`}>
                     {night.summary}
                     {night.eligibleLocations > 0 && (
                       <span className="ml-2 text-ink-3">
@@ -164,7 +164,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
             );
           })}
           {!loading && !error && preview?.simulated && (
-            <p className="text-xs text-amber-400 bg-amber-900/20 border border-amber-600/30 rounded px-3 py-2">
+            <p className="text-xs text-verdict-marginal bg-verdict-marginal/10 border border-verdict-marginal/30 rounded px-3 py-2">
               ⚠️ Using simulated geomagnetic data. Weather and lunar data are real.
             </p>
           )}
@@ -193,7 +193,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
             <button
               onClick={handleRun}
               disabled={selectedCount === 0 || running}
-              className="px-4 py-1.5 text-sm font-medium bg-indigo-700 hover:bg-indigo-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid="aurora-modal-run"
             >
               {running ? '⟳ Running…' : 'Run Forecast'}

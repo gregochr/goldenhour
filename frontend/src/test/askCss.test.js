@@ -224,7 +224,7 @@ describe('the Ask entries, locked (a reader who is not PRO or ADMIN) — a live 
   });
 
   it('keeps the bar the opaque fixed box, with no inner lock span left in the stylesheet', () => {
-    expect(ruleBody('.wf-ask-bar')).toMatch(/background:\s*rgba\(14, 20, 27, \.96\)/);
+    expect(ruleBody('.wf-ask-bar')).toMatch(/background:\s*color-mix\(in srgb, var\(--color-bg\) 96%, transparent\)/);
     expect(ruleBody('.wf-ask-bar-inner')).toBeNull();
   });
 

@@ -11,9 +11,10 @@ import { CARD_CLASS, Swatch } from './parts.jsx';
 const COLUMN_WIDTH = CELL.border + CELL.width + CELL.gap;
 const HEADER_CLASS = 'w-[300px] flex-none max-[639px]:w-[150px]';
 const SEG_BASE =
-  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
-const SEG_ON = `${SEG_BASE} bg-on text-on-ink`;
-const SEG_OFF = `${SEG_BASE} text-ink-2`;
+  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2';
+// The focus ring is inset and `on-ink` on the pressed (light) fill, where `focus` would be 1.8:1.
+const SEG_ON = `${SEG_BASE} bg-on text-on-ink focus-visible:-outline-offset-2 focus-visible:outline-on-ink`;
+const SEG_OFF = `${SEG_BASE} text-ink-2 focus-visible:outline-focus`;
 
 /** One grid cell, drawn in SVG so its fill opacity is continuous. A gold strip marks a version change. */
 function Cell({ fixture, column }) {

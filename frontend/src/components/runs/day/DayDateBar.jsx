@@ -6,7 +6,7 @@ import Chevron from '../../shared/Chevron.jsx';
 
 /** A 34px square step button (44px on a phone). */
 const STEP_BUTTON = 'flex size-[34px] items-center justify-center rounded-lg border border-edge bg-chip '
-  + 'text-read text-ink transition-colors enabled:cursor-pointer enabled:hover:bg-white/8 disabled:opacity-40 '
+  + 'text-read text-ink transition-colors enabled:cursor-pointer enabled:hover:bg-wash/8 disabled:opacity-40 '
   + 'focus-visible:outline-2 focus-visible:outline-focus max-[639px]:size-11';
 
 /**
@@ -64,7 +64,7 @@ export default function DayDateBar({
       <button
         ref={buttonRef}
         type="button"
-        className="flex h-[34px] min-w-[190px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-edge bg-chip px-3 text-left transition-colors hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 max-[639px]:min-w-0 max-[639px]:flex-1"
+        className="flex h-[34px] min-w-[190px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-edge bg-chip px-3 text-left transition-colors hover:bg-wash/8 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 max-[639px]:min-w-0 max-[639px]:flex-1"
         aria-expanded={calendarOpen}
         aria-controls={calendarId}
         onClick={() => onCalendarOpenChange(!calendarOpen)}
@@ -88,7 +88,7 @@ export default function DayDateBar({
       </button>
       <button
         type="button"
-        className="h-[34px] cursor-pointer rounded-lg border border-edge px-3 text-row text-ink transition-colors enabled:hover:bg-white/8 disabled:cursor-default disabled:text-ink-3 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+        className="h-[34px] cursor-pointer rounded-lg border border-edge px-3 text-row text-ink transition-colors enabled:hover:bg-wash/8 disabled:cursor-default disabled:text-ink-3 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
         disabled={atToday}
         onClick={() => step(today, true)}
         data-testid="runs-day-today"

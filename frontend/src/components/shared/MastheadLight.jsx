@@ -1,55 +1,16 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { LIGHT_GOLDEN, LIGHT_RULE_COLOURS, LIGHT_RULE_DIM } from '../../utils/palette.js';
 
 /**
- * The golden-hour amber, as a literal rather than a token, and deliberately.
- *
- * <p>`#E0A542` already has a name in `index.css` — `--color-verdict-marginal` — which is a *verdict*
- * semantic. Golden hour is not a verdict, so borrowing it would give the hex a second meaning.
- * The handoff calls for no new tokens, so the accent stays local to the light — this file names two
- * rule stops with it and {@code MastheadTickLine} paints the two golden clock times, and the tick
- * line IMPORTS it rather than holding a second copy.
+ * The golden-hour amber: a literal, not a token, and deliberately (see {@code palette.js}: `#E0A542` is a *verdict*
+ * semantic and golden hour is not a verdict). {@code MastheadTickLine} paints the two golden clock times with it and
+ * IMPORTS it from here, so the rule and the tick line never hold two copies.
  */
-export const GOLDEN = '#E0A542';
+export const GOLDEN = LIGHT_GOLDEN;
 
-/**
- * Colours for the light rule, by the stop key the backend names.
- *
- * <p><b>Positions are data; these are not.</b> The server computes where each stop falls from the
- * day's real solar times, which is what makes the rule genuinely narrow in winter and widen in
- * summer; the palette never travels over the wire. A key with no entry here is dropped rather than
- * drawn in a default colour, so a future backend stop cannot paint the rule grey by surprise.
- *
- * <p><b>Three of these are byte-copies of live design tokens, and they stay literals deliberately.</b>
- * SUNRISE/SUNSET are `--color-sun` and SOLAR_NOON is `--color-ink` — the design spec
- * names those tokens for those stops, so the duplication is real and a retune of either would
- * otherwise leave one band wearing two ambers. The obvious fix, `var(--color-sun)` inside the
- * gradient, is worse than the problem: both tokens live in the PRUNABLE `@theme` block (only
- * `@theme static` at index.css:80 is exempt), they survive today only because unrelated
- * `text-*` colour classes keep them emitted, and a `linear-gradient` containing one unresolved colour
- * is invalid *in its entirety* — so a future prune would delete the whole rule rather than shift one
- * stop. `mastheadColours.test.js` parses index.css and fails if a token moves away from the literal
- * here, which buys the drift protection without putting the feature on a token that can vanish.
- */
-const RULE_COLOURS = {
-  NIGHT_START: '#26313F',
-  NAUTICAL_DAWN: '#4A3550',
-  CIVIL_DAWN: '#B4553C',
-  SUNRISE: '#F2A94B',
-  GOLDEN_MORNING_END: GOLDEN,
-  SOLAR_NOON: '#EDF2F7',
-  GOLDEN_EVENING_START: GOLDEN,
-  SUNSET: '#F2A94B',
-  CIVIL_DUSK: '#7C4A56',
-  NAUTICAL_DUSK: '#2E3446',
-  NIGHT_END: '#26313F',
-};
-
-/**
- * The rule with no day behind it — a flat, unlit bar. Never a fabricated gradient: an unlit rule is
- * the honest picture of "we do not know where you are", and it is what the nudge beneath explains.
- */
-const DIM_RULE = 'linear-gradient(90deg,rgba(100,118,139,0.72),rgba(100,118,139,0.2))';
+/** The rule with no day behind it: a flat, unlit bar, never a fabricated gradient. */
+const DIM_RULE = LIGHT_RULE_DIM;
 
 /**
  * Builds the rule's CSS gradient from the served stops.
@@ -59,9 +20,9 @@ const DIM_RULE = 'linear-gradient(90deg,rgba(100,118,139,0.72),rgba(100,118,139,
  */
 export function buildRuleGradient(stops) {
   const known = (stops ?? [])
-    .filter((s) => RULE_COLOURS[s?.key] && Number.isFinite(s?.position));
+    .filter((s) => LIGHT_RULE_COLOURS[s?.key] && Number.isFinite(s?.position));
   if (known.length < 2) return DIM_RULE;
-  return `linear-gradient(90deg,${known.map((s) => `${RULE_COLOURS[s.key]} ${s.position}%`).join(',')})`;
+  return `linear-gradient(90deg,${known.map((s) => `${LIGHT_RULE_COLOURS[s.key]} ${s.position}%`).join(',')})`;
 }
 
 /**

@@ -85,11 +85,19 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('the strip\'s ramp edge', () => {
-    it('is the ramp module\'s own gradient, #1F7F78 teal included, and never the bundle\'s #22867E', () => {
+    it('is the ramp module\'s own gradient through the ramp tokens, #1F7F78 teal included, never the bundle\'s #22867E', () => {
       const body = ruleBody('.wf-aurora-strip::after');
       expect(body).not.toBeNull();
-      expect(body).toContain(`background: ${auroraRampGradientCss()};`);
-      expect(body).toContain('#1F7F78');
+      const tokens = ['aurora-ramp-1', 'aurora-ramp-2', 'aurora-ramp-3', 'aurora', 'aurora-strong'];
+      expect(body).toContain(
+        'background: linear-gradient(90deg,var(--color-aurora-ramp-1),var(--color-aurora-ramp-2) 25%,'
+        + 'var(--color-aurora-ramp-3) 50%,var(--color-aurora) 75%,var(--color-aurora-strong));',
+      );
+      // The tokens carry the module's own five colours, in order, so the CSS edge and the canvas ramp cannot drift.
+      const values = tokens.map((t) => new RegExp(`--color-${t}:\\s*(#[0-9A-Fa-f]{6})`).exec(css)[1].toUpperCase());
+      const gradient = auroraRampGradientCss();
+      expect(values).toEqual(gradient.match(/#[0-9A-Fa-f]{6}/g).map((h) => h.toUpperCase()));
+      expect(values[2]).toBe('#1F7F78');
       expect(block.toUpperCase()).not.toContain('#22867E');
     });
 
@@ -123,7 +131,7 @@ describe('the aurora banner stylesheet', () => {
 
     it('paints a lit bar in its own colour and an unlit one in the faint bone', () => {
       expect(ruleBody(".wf-aurora-bar[data-lit='true']")).toContain('background: var(--c)');
-      expect(ruleBody('.wf-aurora-bar')).toContain('background: rgba(237, 242, 247, 0.08)');
+      expect(ruleBody('.wf-aurora-bar')).toContain('background: color-mix(in srgb, var(--color-ink) 8%, transparent)');
     });
 
     it('glows a bar the component marks for it, 5px, in the bar\'s own colour', () => {
@@ -177,9 +185,9 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(body, 'font-variant-numeric', 'tabular-nums')).toBe(true);
       expect(declares(body, 'font-size', '10px')).toBe(true);
       expect(declares(body, 'font-weight', '600')).toBe(true);
-      expect(declares(body, 'color', '#E0A542')).toBe(true);
+      expect(declares(body, 'color', 'var(--color-verdict-marginal)')).toBe(true);
       expect(declares(body, 'white-space', 'nowrap')).toBe(true);
-      expect(declares(body, 'text-shadow', '0 1px 3px #000')).toBe(true);
+      expect(declares(body, 'text-shadow', '0 1px 3px var(--color-shade)')).toBe(true);
     });
 
     it('is invisible to the pointer, so the card underneath keeps every press and hover', () => {
@@ -188,9 +196,9 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('no stray ramp colour', () => {
-    it('types each ramp stop once at most, in the strip\'s edge gradient, so every other colour is a property', () => {
+    it('types no ramp stop at all: the strip\'s edge reads the ramp tokens, so every other colour is a property', () => {
       for (const hex of ['#384262', '#2C5470', '#1F7F78', '#3AC884', '#76FFA0']) {
-        expect(block.toUpperCase().split(hex).length - 1).toBe(1);
+        expect(block.toUpperCase().split(hex).length - 1).toBe(0);
       }
     });
 

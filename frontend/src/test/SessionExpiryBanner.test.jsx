@@ -35,7 +35,7 @@ describe('SessionExpiryBanner', () => {
     renderBanner(7);
     const banner = screen.getByTestId('session-expiry-banner');
     expect(banner).toBeInTheDocument();
-    expect(banner).toHaveClass('bg-amber-950');
+    expect(banner).toHaveClass('bg-verdict-marginal/15');
     expect(screen.getByText(/expires in 7 days/)).toBeInTheDocument();
   });
 
@@ -43,14 +43,14 @@ describe('SessionExpiryBanner', () => {
     renderBanner(1);
     const banner = screen.getByTestId('session-expiry-banner');
     expect(banner).toBeInTheDocument();
-    expect(banner).toHaveClass('bg-red-950');
+    expect(banner).toHaveClass('bg-verdict-standdown/20');
     expect(screen.getByText(/expires in 1 day$/)).toBeInTheDocument();
   });
 
   it('shows "expires today" at 0 days', () => {
     renderBanner(0);
     const banner = screen.getByTestId('session-expiry-banner');
-    expect(banner).toHaveClass('bg-red-950');
+    expect(banner).toHaveClass('bg-verdict-standdown/20');
     expect(screen.getByText('Your session expires today')).toBeInTheDocument();
   });
 

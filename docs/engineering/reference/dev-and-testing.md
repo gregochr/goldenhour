@@ -100,6 +100,10 @@ H2 console: `http://localhost:8082/h2-console` (JDBC: `jdbc:h2:file:./data/golde
 ---
 
 
+## The colour guard (Fell F2c)
+
+`frontend/src/test/controlsStandard.test.js` also fails on a raw colour. `colour-literal` counts a hex, a colour function (`rgb()`, `hsl()`, `oklch()` and kin) or a named colour in non-test `src` JS strings, templates, JSX attributes and stylesheets, and a `--color-*` declaration outside `@theme` / `@theme static`; `tw-palette-colour` counts a Tailwind default-palette utility (`text-gray-900`, `bg-red-500/10`, `bg-white`) in JSX or after `@apply`. Use a token (`text-ink`, `bg-danger/10`), `var(--color-*)` or `color-mix(in srgb, var(--color-x) N%, transparent)` (in a class, `color-mix(in_srgb,var(--color-x)_N%,transparent)`, never a space). `transparent`, `currentColor` and `inherit` are allowed. JS that paints a canvas or Leaflet layer keeps its colours in `utils/palette.js`, named by role (the one whole-file exemption). Counted exceptions sit in `controlsStandard.allowlist.js` with a reason: the Met Office colours (`utils/warnings.js`), the heat-field alpha mask (`heatFieldKernel.js`) and the score-ramp stops (`scoreRamp.js`, `F3:`). `F3:` entries expire when `CURRENT_PHASE` reaches F3. jsdom cannot resolve `var()` or `color-mix()`, so a computed-style test reads declaration text or substitutes resolved colours into the injected CSS. Spec: `screen-spec.md` section 3, C8.
+
 ## Test Standards
 
 Read the standards for the side you are working on before writing or modifying any test class.

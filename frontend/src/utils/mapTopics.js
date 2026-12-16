@@ -18,6 +18,7 @@ import { bigSeasWindowAhead } from './bigSeasWindow.js';
 import { formatEventTimeUk, parseUtcInstant } from './conversions.js';
 import { isNightOver, shiftDateStr } from './mapDates.js';
 import { spotsNamed } from './mapDoor.js';
+import { TOPIC_BIG_SEAS } from './palette.js';
 import { appNow } from './rewind.js';
 import { topicStyle } from './topicPalette.js';
 import { isWholeSkyTopic, topicInScope } from './windowFirstTopics.js';
@@ -32,7 +33,7 @@ export const BIG_SEAS_TYPE = 'BIG_SEAS';
  * component, which the chip draws itself, so {@code glyph} is null.
  */
 export const BIG_SEAS_STYLE = Object.freeze({
-  colour: '#8FC0C7', glyph: null, name: 'Big seas',
+  colour: TOPIC_BIG_SEAS, glyph: null, name: 'Big seas',
 });
 
 /** The word a whole-sky chip carries in place of a count. */

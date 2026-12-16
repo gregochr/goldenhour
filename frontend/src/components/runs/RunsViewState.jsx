@@ -30,8 +30,8 @@ ViewSkeleton.propTypes = { testId: PropTypes.string.isRequired };
  */
 export function ViewError({ message, onRetry, testId }) {
   return (
-    <div className="rounded-xl border border-red-700 bg-red-900/20 p-4" data-testid={testId} role="alert">
-      <p className="text-sm text-red-400">{message}</p>
+    <div className="rounded-xl border border-verdict-standdown bg-danger/10 p-4" data-testid={testId} role="alert">
+      <p className="text-sm text-danger">{message}</p>
       <button type="button" className="btn-secondary mt-2 text-xs max-[639px]:min-h-11" onClick={onRetry} data-testid={`${testId}-retry`}>
         Retry
       </button>

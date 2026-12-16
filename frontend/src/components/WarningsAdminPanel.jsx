@@ -137,7 +137,7 @@ export default function WarningsAdminPanel() {
   if (error) {
     return (
       <div className="flex flex-col gap-3" data-testid="warnings-admin-panel">
-        <p role="alert" className="text-sm text-red-400" data-testid="warnings-admin-error">{error}</p>
+        <p role="alert" className="text-sm text-danger" data-testid="warnings-admin-error">{error}</p>
         <button type="button" className={BUTTON_CLASS} onClick={load} data-testid="warnings-admin-retry">Retry</button>
       </div>
     );
@@ -274,7 +274,7 @@ export default function WarningsAdminPanel() {
               {busy ? 'Simulating…' : 'Simulate warning'}
             </button>
             {formError && (
-              <p role="alert" className="text-sm text-red-400" data-testid="warnings-simulate-error">{formError}</p>
+              <p role="alert" className="text-sm text-danger" data-testid="warnings-simulate-error">{formError}</p>
             )}
             {created && (
               <p role="status" className="text-sm text-ink-2" data-testid="warnings-simulate-done">

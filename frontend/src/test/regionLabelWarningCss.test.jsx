@@ -68,7 +68,7 @@ describe('the chip opts out of the label body', () => {
 
   it('gives only the Yellow chip a dark 1px edge, so it never merges into warm heat', () => {
     const yellow = ruleFor(".wf-maplab-region-chip[data-level='YELLOW']");
-    expect(yellow).toMatch(/box-shadow:\s*0 0 0 1px rgba\(/);
+    expect(yellow).toMatch(/box-shadow:\s*0 0 0 1px color-mix\(in srgb, var\(--color-bg\)/);
     expect(ruleFor(".wf-maplab-region-chip[data-level='AMBER']")).toBeUndefined();
     expect(ruleFor(".wf-maplab-region-chip[data-level='RED']")).toBeUndefined();
   });

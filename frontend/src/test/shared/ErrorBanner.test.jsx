@@ -23,7 +23,7 @@ describe('ErrorBanner', () => {
     render(<ErrorBanner message="Oops" className="mt-4" data-testid="err" />);
     const el = screen.getByTestId('err');
     expect(el.className).toContain('mt-4');
-    expect(el.className).toContain('bg-red-900/20');
+    expect(el.className).toContain('bg-danger/10');
   });
 
   it('forwards data-testid', () => {

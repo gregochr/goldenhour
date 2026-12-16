@@ -108,8 +108,8 @@ export default function DataSplitLayout({
       ? 'relative min-h-[34rem]'
       : 'relative max-[999px]:min-h-[34rem] min-[1000px]:grid min-[1000px]:grid-cols-[minmax(0,1fr)_440px]';
   }
-  const drawerPanel = 'absolute inset-y-0 right-0 z-20 w-[520px] max-w-full border-l border-line bg-surface shadow-[-12px_0_32px_rgba(0,0,0,.45)]';
-  const splitPanel = 'absolute inset-y-0 right-0 z-20 w-[440px] max-w-full border-l border-line bg-surface shadow-[-12px_0_32px_rgba(0,0,0,.45)] min-[1000px]:static min-[1000px]:w-auto min-[1000px]:shadow-none';
+  const drawerPanel = 'absolute inset-y-0 right-0 z-20 w-[520px] max-w-full border-l border-line bg-surface shadow-[-12px_0_32px_color-mix(in_srgb,var(--color-shade)_45%,transparent)]';
+  const splitPanel = 'absolute inset-y-0 right-0 z-20 w-[440px] max-w-full border-l border-line bg-surface shadow-[-12px_0_32px_color-mix(in_srgb,var(--color-shade)_45%,transparent)] min-[1000px]:static min-[1000px]:w-auto min-[1000px]:shadow-none';
   const panelClass = isMobile
     ? 'min-w-0 bg-surface pb-[var(--safe-b)] pl-[var(--safe-l)] pr-[var(--safe-r)]'
     : (drawer ? drawerPanel : splitPanel);
@@ -129,7 +129,7 @@ export default function DataSplitLayout({
       </div>
       {open && !isMobile && (
         <div
-          className={`absolute inset-0 z-10 bg-[rgba(10,7,6,0.66)] ${drawer ? '' : 'min-[1000px]:hidden'}`}
+          className={`absolute inset-0 z-10 bg-[color-mix(in_srgb,var(--color-scrim)_66%,transparent)] ${drawer ? '' : 'min-[1000px]:hidden'}`}
           aria-hidden="true"
           onClick={onClose}
           data-testid={`${testId}-scrim`}

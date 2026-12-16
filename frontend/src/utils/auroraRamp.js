@@ -19,6 +19,8 @@
  * (`windowFirstSpots.readableInkOn(fillHex)` is the repo's helper for that).
  */
 
+import { AURORA_BLOOM_RGB, AURORA_RAMP_GRADIENT, AURORA_RAMP_STOPS } from './palette.js';
+
 /**
  * The five stops, lowest score first, ported from the bundle's `ASTOPS`
  * (`docs/design/aurora-heat/aurora-map.js`) with ONE deliberate deviation: stop 3 is [31, 127, 120]
@@ -27,20 +29,14 @@
  * same teal to the eye (plan §4 #9, §5 Q3, decided 2026-10-11). Luminance stays monotonic. Each
  * entry is `[score, [r, g, b]]`.
  */
-export const AURORA_STOPS = [
-  [1, [56, 66, 98]],
-  [2, [44, 84, 112]],
-  [3, [31, 127, 120]],
-  [4, [58, 200, 132]],
-  [5, [118, 255, 160]],
-];
+export const AURORA_STOPS = AURORA_RAMP_STOPS;
 
 /**
  * The bloom the aurora field asks the kernel for: the glow colour, and the gate and strength.
  * The 3.4 gate is aurora's own — the shared kernel gate stays 3 (plan §4 #4): this ramp rises
  * monotonically, so a higher gate leaves no dead band.
  */
-export const AURORA_BLOOM = { rgb: [120, 255, 170], from: 3.4, a: 150 };
+export const AURORA_BLOOM = { rgb: AURORA_BLOOM_RGB, from: 3.4, a: 150 };
 
 /**
  * A 1–5 aurora rating to an [r, g, b] triple, linearly interpolated between {@link AURORA_STOPS}
@@ -82,7 +78,7 @@ export function auroraRampHex(score) {
  * @returns {string} the spec's exact `linear-gradient(90deg,…)` value
  */
 export function auroraRampGradientCss() {
-  return 'linear-gradient(90deg,#384262,#2C5470 25%,#1F7F78 50%,#3AC884 75%,#76FFA0)';
+  return AURORA_RAMP_GRADIENT;
 }
 
 /**

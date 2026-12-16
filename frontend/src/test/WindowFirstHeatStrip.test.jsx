@@ -3149,8 +3149,8 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     // Its own selector, not a shared list with AWAITING or the base.
     expect(css).not.toMatch(/\.wf-hc-vd\[data-verdict="UNRATED"\],/);
     expect(css).not.toMatch(/,\s*\.wf-hc-vd\[data-verdict="UNRATED"\]/);
-    expect(css).toMatch(/\.wf-win-panel-verdict\[data-tier="UNRATED"\] \{ color: rgba\(237, 242, 247, 0\.52\); \}/);
-    expect(css).toMatch(/\.wf-win-panel-word\[data-tier="UNRATED"\] \{ color: rgba\(237, 242, 247, 0\.52\); \}/);
+    expect(css).toMatch(/\.wf-win-panel-verdict\[data-tier="UNRATED"\] \{ color: color-mix\(in srgb, var\(--color-ink\) 52%, transparent\); \}/);
+    expect(css).toMatch(/\.wf-win-panel-word\[data-tier="UNRATED"\] \{ color: color-mix\(in srgb, var\(--color-ink\) 52%, transparent\); \}/);
     // And it never took go/maybe/poor ink.
     expect(css).not.toMatch(/\[data-(?:verdict|tier)="UNRATED"\][^{]*\{[^}]*(?:badge-go|badge-maybe|badge-poor)/);
   });

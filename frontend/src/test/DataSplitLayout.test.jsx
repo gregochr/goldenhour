@@ -68,7 +68,7 @@ describe('DataSplitLayout', () => {
       expect(panel.className).toContain('absolute');
       expect(panel.className).toContain('w-[440px]');
       expect(panel.className).toContain('min-[1000px]:static');
-      expect(panel.className).toContain('shadow-[-12px_0_32px_rgba(0,0,0,.45)]');
+      expect(panel.className).toContain('shadow-[-12px_0_32px_color-mix(in_srgb,var(--color-shade)_45%,transparent)]');
     });
 
     it('keeps the list on screen beside or behind the panel', () => {
@@ -81,7 +81,7 @@ describe('DataSplitLayout', () => {
       const scrim = screen.getByTestId('data-split-scrim');
       expect(scrim).toHaveAttribute('aria-hidden', 'true');
       expect(scrim.className).toContain('min-[1000px]:hidden');
-      expect(scrim.className).toContain('bg-[rgba(10,7,6,0.66)]');
+      expect(scrim.className).toContain('bg-[color-mix(in_srgb,var(--color-scrim)_66%,transparent)]');
       fireEvent.click(scrim);
       expect(onClose).toHaveBeenCalledTimes(1);
     });

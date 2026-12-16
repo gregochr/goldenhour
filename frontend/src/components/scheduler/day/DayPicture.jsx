@@ -263,7 +263,7 @@ export default function DayPicture({
                   y={TOP_PAD - 6}
                   width={xOf(band.endMs) - xOf(band.startMs)}
                   height={plotBottom - TOP_PAD + 6}
-                  className="fill-black/30"
+                  className="fill-shade/30"
                   data-testid="scheduler-day-night"
                 />
               ))}

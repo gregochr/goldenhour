@@ -621,10 +621,10 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
     expect(decl(body, 'color')).toBe('var(--color-ink-2)');
   });
 
-  it('the Load row\'s chip is teal on a 1px rgba(111,168,176,.35) border, its title teal', () => {
+  it('the Load row\'s chip is teal on a 1px tide-at-35% border, its title teal', () => {
     const chip = bodyOf('.wf-win-load-chip');
     expect(decl(chip, 'color')).toBe('var(--color-tide)');
-    expect(decl(chip, 'border')).toBe('1px solid rgba(111, 168, 176, 0.35)');
+    expect(decl(chip, 'border')).toBe('1px solid color-mix(in srgb, var(--color-tide) 35%, transparent)');
     expect(decl(bodyOf('.wf-win-load-title'), 'color')).toBe('var(--color-tide)');
   });
 
@@ -656,6 +656,6 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
 
   it('a past row\'s time is ink-2 and "Not rated" is quieter than a real score', () => {
     expect(decl(bodyOf('.wf-win-row-pasttime'), 'color')).toBe('var(--color-ink-2)');
-    expect(decl(bodyOf('.wf-win-notrated'), 'color')).toBe('rgba(237, 242, 247, 0.6)');
+    expect(decl(bodyOf('.wf-win-notrated'), 'color')).toBe('color-mix(in srgb, var(--color-ink) 60%, transparent)');
   });
 });

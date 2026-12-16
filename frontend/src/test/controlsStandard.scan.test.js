@@ -1,6 +1,6 @@
 // The controls guard's own scanners (controlsStandard.scan.js): what they see and what they must not.
 import { describe, it, expect } from 'vitest';
-import { scanJs, scanCss, stripCssComments, compareToAllowlist } from './controlsStandard.scan.js';
+import { scanJs, scanCss, stripCssComments, compareToAllowlist, phaseRank } from './controlsStandard.scan.js';
 import { parseTable } from './controlsStandard.allowlist.js';
 
 describe('scanJs', () => {
@@ -72,7 +72,7 @@ describe('scanJs', () => {
 describe('scanCss', () => {
   it('strips block comments', () => {
     expect(stripCssComments('a{/* font-size: 7px; */color:red}')).toBe('a{color:red}');
-    expect(scanCss('/* font-size: 7px; border-radius: 3px; @media (pointer: coarse) { */ a{color:red}')).toEqual({});
+    expect(scanCss('/* font-size: 7px; border-radius: 3px; @media (pointer: coarse) { */ a{color:inherit}')).toEqual({});
   });
 
   it('counts font sizes under 9px in font-size and the font shorthand, px and rem', () => {
@@ -363,6 +363,100 @@ describe('compareToAllowlist', () => {
     expect(compareToAllowlist(found, [entry({ reason: 'U1: close' })], 2)[0]).toContain('belongs to phase U1');
     expect(compareToAllowlist(found, [entry({ reason: 'U3: disclosure' })], 2)).toEqual([]);
     expect(compareToAllowlist(found, [entry({ reason: 'chip remove, C5' })], 4)).toEqual([]);
+  });
+});
+
+describe('the colour rules (Fell F2c)', () => {
+  it('skips a literal in a comment, line, block or JSX', () => {
+    const counts = scanJs(`
+      // #fff rgba(0,0,0,.5) text-red-400
+      /* #EDF2F7 bg-white */
+      const a = () => (<div>{/* #fff */}ok</div>);
+    `);
+    expect(counts).toEqual({});
+  });
+
+  it('counts a hex or colour function in a JSX attribute, a string and a template', () => {
+    expect(scanJs('const a = () => (<path fill="#fff" stroke="rgb(1 2 3)" />);')).toEqual({ 'colour-literal': 2 });
+    expect(scanJs("const a = ['#FFAA00', '#abcd', 'hsl(10, 20%, 30%)', 'oklch(.7 .1 200)'];"))
+      .toEqual({ 'colour-literal': 4 });
+    expect(scanJs('const a = (x) => `rgba(${x},0,0,.5)`;')).toEqual({ 'colour-literal': 1 });
+    expect(scanJs('const a = `box-shadow: 0 0 4px rgba(0,0,0,.4)`;')).toEqual({ 'colour-literal': 1 });
+  });
+
+  it('does not take a hash route, a PR number or a token read for a colour', () => {
+    const counts = scanJs(`
+      const a = ['#manage', '#map/tonight', 'PR #2251', '#12', 'var(--color-ink)',
+        'color-mix(in oklch, var(--color-tide) 20%, transparent)'];
+    `);
+    expect(counts).toEqual({});
+  });
+
+  it('counts a default-palette utility in a string, with variants, opacity and arbitrary text', () => {
+    const counts = scanJs(`
+      const a = 'text-red-400 hover:bg-white/8 sm:!border-indigo-500/50 fill-black/28 bg-gray-900 text-white';
+      const b = \`from-amber-300 \${x} accent-green-500\`;
+    `);
+    expect(counts).toEqual({ 'tw-palette-colour': 8 });
+  });
+
+  it('lets a token utility, an arbitrary token read and a bare keyword through', () => {
+    const counts = scanJs(`
+      const a = 'text-danger bg-ink-2 border-line text-ok/50 bg-wash fill-shade/30 bg-transparent text-current';
+      const b = 'bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)] border-[var(--color-edge)] text-white-ish';
+    `);
+    expect(counts).toEqual({});
+  });
+
+  it('counts a hex, colour function and named colour in CSS, outside the theme blocks only', () => {
+    const css = `
+      @theme { --color-a: #fff; --color-b: rgba(0,0,0,.5); }
+      @theme static { --color-c: oklch(0.7 0.1 200); --color-d: #123456; }
+      .x { color: #EDF2F7; background: rgba(0, 0, 0, 0.4); border-color: hsl(10 20% 30%); }
+      .y { background: linear-gradient(red, color-mix(in oklch, white 10%, var(--color-ink))); fill: Black; }
+    `;
+    expect(scanCss(css)).toEqual({ 'colour-literal': 3, 'tw-palette-colour': 3 });
+  });
+
+  it('skips a literal in a CSS comment and lets transparent, currentColor and inherit through', () => {
+    const css = `
+      /* #fff rgba(0,0,0,.5) white */
+      .x { color: inherit; background: transparent; border-color: currentColor; fill: var(--color-red); }
+      .z::after { content: "red"; }
+    `;
+    expect(scanCss(css)).toEqual({});
+  });
+
+  it('counts a --color-* declaration outside a theme block, and a palette utility in @apply', () => {
+    const css = `
+      @theme { --color-ink: #EDF2F7; }
+      :root { --color-ink-3: var(--color-ink-2); }
+      .btn { @apply px-2 text-gray-900 hover:bg-white/10; }
+    `;
+    expect(scanCss(css)).toEqual({ 'colour-literal': 1, 'tw-palette-colour': 2 });
+  });
+});
+
+describe('phaseRank and the F series', () => {
+  it('orders U before F and reads a bare number as a U phase', () => {
+    expect(phaseRank('U6')).toBeLessThan(phaseRank('F2'));
+    expect(phaseRank('F2')).toBeLessThan(phaseRank('F3'));
+    expect(phaseRank(3)).toBe(3);
+    expect(phaseRank('nonsense')).toBeNull();
+  });
+
+  it('fails an F3 entry once the phase reaches F3, and lets it stand before', () => {
+    const found = { 'a.js': { 'colour-literal': 2 } };
+    const entry = { file: 'a.js', rule: 'colour-literal', count: 2, reason: 'F3: the ramp moves' };
+    expect(compareToAllowlist(found, [entry], 'F2')).toEqual([]);
+    expect(compareToAllowlist(found, [entry], 'F3')[0]).toContain('belongs to phase F3');
+    expect(compareToAllowlist(found, [entry], 'F4')[0]).toContain('belongs to phase F3');
+  });
+
+  it('fails a U entry once any F phase has begun', () => {
+    const found = { 'a.js': { 'colour-literal': 2 } };
+    const entry = { file: 'a.js', rule: 'colour-literal', count: 2, reason: 'U6: old' };
+    expect(compareToAllowlist(found, [entry], 'F2')[0]).toContain('belongs to phase U6');
   });
 });
 

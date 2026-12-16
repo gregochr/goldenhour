@@ -546,7 +546,9 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     // remain independent, so a legibility regression could never hide behind this file's own
     // green geometry assertions above.
     const slice = extractRulesIncludingMedia('.leaflet-control-attribution');
-    const cleanup = inject(slice);
+    // jsdom resolves neither `var()` nor `color-mix()`: the one token read is written out as the colour it is.
+    expect(slice).toContain('color: color-mix(in srgb, var(--color-ink) 30%, transparent)');
+    const cleanup = inject(slice.replace('color-mix(in srgb, var(--color-ink) 30%, transparent)', 'rgba(237, 242, 247, 0.3)'));
     try {
       const style = computedStyleFor('leaflet-control-attribution');
       expect(style.fontSize).toBe('9px');
@@ -813,7 +815,9 @@ describe('the phone attribution is ONE tappable line, below the sheet (C2)', () 
 
   it('expanded (`wf-attr-full`): wraps, grows to 370px, and is OPAQUE', () => {
     const slice = extractRulesIncludingMedia(ATTRIBUTION);
-    const cleanup = inject(slice);
+    // jsdom does not resolve `var()`: the opaque fill is the `bg` token, written out as the colour it is.
+    expect(slice).toContain('var(--color-bg)');
+    const cleanup = inject(slice.replaceAll('var(--color-bg)', '#0E141B'));
     try {
       const style = computedStyleFor('leaflet-control-attribution wf-attr-full', ['wf-map-tab']);
       expect(style.whiteSpace).toBe('normal');

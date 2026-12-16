@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { drawGeo, load } from '../utils/heatField.js';
 import { AURORA_BLOOM, AURORA_RAMP } from '../utils/auroraRamp.js';
+import { VIEWLINE_THUMB } from '../utils/palette.js';
 
 /**
  * The thumbnail slot's size in CSS px. The same numbers are `.wf-aurora-thumb` and `.wf-aurora-field`
@@ -37,7 +38,7 @@ const WIN = 0;
  * amber, 1.2px, dash 4/3. Amber because the aurora field is green and a green line would vanish into
  * it (the Map's live line is bone for the same reason).
  */
-const VIEWLINE_COLOUR = '#E0A542';
+const VIEWLINE_COLOUR = VIEWLINE_THUMB;
 const VIEWLINE_WIDTH = 1.2;
 const VIEWLINE_DASH = [4, 3];
 /**

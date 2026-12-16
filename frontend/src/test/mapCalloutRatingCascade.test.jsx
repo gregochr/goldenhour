@@ -315,9 +315,12 @@ describe('the "what did you see" chips (valley-mist-plan M3)', () => {
     expect(declared('.wf-seen-chip', 'min-height')).toBe('36px');
   });
 
-  it('marks the pressed chip with the star control\'s selected treatment, from aria-pressed alone', () => {
-    expect(declared(".wf-seen-chip[aria-pressed='true']", 'border-color')).toBe('var(--color-star)');
-    expect(declared(".wf-seen-chip[aria-pressed='true']", 'background')).toBe('var(--color-star-selected-bg)');
+  it('marks the pressed chip with the solid `on` fill and `on-ink` text of every pressed control, from aria-pressed alone', () => {
+    expect(declared(".wf-seen-chip[aria-pressed='true']", 'border-color')).toBe('var(--color-on)');
+    expect(declared(".wf-seen-chip[aria-pressed='true']", 'background')).toBe('var(--color-on)');
+    expect(declared(".wf-seen-chip[aria-pressed='true']", 'color')).toBe('var(--color-on-ink)');
+    // The inset focus ring would be 1.8:1 in `focus` on the light fill: it reads in `on-ink` there.
+    expect(declared(".wf-seen-chip[aria-pressed='true']:focus-visible", 'outline-color')).toBe('var(--color-on-ink)');
   });
 
   it('dims a saving row to .55 and a locked one to .45, and never locks with pointer-events: none', () => {

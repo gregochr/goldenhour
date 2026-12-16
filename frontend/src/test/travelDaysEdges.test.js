@@ -101,7 +101,7 @@ describe('cellClasses cascade', () => {
     expect(cellClasses(base)).toBe(
       'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
       + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-chip text-ink-2 '
-      + 'opacity-100 hover:bg-white/8',
+      + 'opacity-100 hover:bg-wash/8',
     );
   });
 
@@ -125,11 +125,11 @@ describe('cellClasses cascade', () => {
   });
 
   it.each(['away', 'selected', 'draft'])('has no hover class when only %s is set', (flag) => {
-    expect(classes({ [flag]: true })).not.toContain('hover:bg-white/8');
+    expect(classes({ [flag]: true })).not.toContain('hover:bg-wash/8');
   });
 
   it('keeps the hover class on a today-only cell', () => {
-    expect(classes({ today: true })).toContain('hover:bg-white/8');
+    expect(classes({ today: true })).toContain('hover:bg-wash/8');
   });
 
   it('joins sides: a left join pulls the cell over and squares its left edge, a right join squares the right', () => {

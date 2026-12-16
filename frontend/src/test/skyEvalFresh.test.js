@@ -27,22 +27,22 @@ describe('skyEval tables', () => {
   });
 
   it('gives each known model its own colour and swatch, and any other the neutral one', () => {
-    expect(mod.modelColour('SONNET_55')).toBe('oklch(.74 .14 340)');
-    expect(mod.modelColour('HAIKU')).toBe('oklch(.72 .11 250)');
-    expect(mod.modelColour('HAIKU_55')).toBe('oklch(.8 .1 200)');
-    expect(mod.modelColour('SONNET')).toBe('oklch(.72 .12 300)');
-    expect(mod.modelColour('SONNET_ET')).toBe('oklch(.78 .13 150)');
-    expect(mod.modelColour('OPUS')).toBe('oklch(.82 .12 85)');
-    expect(mod.modelColour('OPUS_ET')).toBe('oklch(.8 .12 55)');
-    expect(mod.modelColour('OTHER')).toBe('oklch(.7 .02 70)');
-    expect(mod.swatchClass('SONNET_55')).toBe('bg-[oklch(.74_.14_340)]');
-    expect(mod.swatchClass('HAIKU')).toBe('bg-[oklch(.72_.11_250)]');
-    expect(mod.swatchClass('HAIKU_55')).toBe('bg-[oklch(.8_.1_200)]');
-    expect(mod.swatchClass('SONNET')).toBe('bg-[oklch(.72_.12_300)]');
-    expect(mod.swatchClass('SONNET_ET')).toBe('bg-[oklch(.78_.13_150)]');
-    expect(mod.swatchClass('OPUS')).toBe('bg-[oklch(.82_.12_85)]');
-    expect(mod.swatchClass('OPUS_ET')).toBe('bg-[oklch(.8_.12_55)]');
-    expect(mod.swatchClass('OTHER')).toBe('bg-[oklch(.7_.02_70)]');
+    expect(mod.modelColour('SONNET_55')).toBe('var(--color-model-sonnet-55)');
+    expect(mod.modelColour('HAIKU')).toBe('var(--color-model-haiku)');
+    expect(mod.modelColour('HAIKU_55')).toBe('var(--color-model-haiku-55)');
+    expect(mod.modelColour('SONNET')).toBe('var(--color-model-sonnet)');
+    expect(mod.modelColour('SONNET_ET')).toBe('var(--color-model-sonnet-et)');
+    expect(mod.modelColour('OPUS')).toBe('var(--color-model-opus)');
+    expect(mod.modelColour('OPUS_ET')).toBe('var(--color-model-opus-et)');
+    expect(mod.modelColour('OTHER')).toBe('var(--color-model-other)');
+    expect(mod.swatchClass('SONNET_55')).toBe('bg-model-sonnet-55');
+    expect(mod.swatchClass('HAIKU')).toBe('bg-model-haiku');
+    expect(mod.swatchClass('HAIKU_55')).toBe('bg-model-haiku-55');
+    expect(mod.swatchClass('SONNET')).toBe('bg-model-sonnet');
+    expect(mod.swatchClass('SONNET_ET')).toBe('bg-model-sonnet-et');
+    expect(mod.swatchClass('OPUS')).toBe('bg-model-opus');
+    expect(mod.swatchClass('OPUS_ET')).toBe('bg-model-opus-et');
+    expect(mod.swatchClass('OTHER')).toBe('bg-model-other');
   });
 
   it('draws the accuracy chart in a 700 by 250 box, 70 to 100 on the y axis, with a tick every ten points', () => {
@@ -61,12 +61,13 @@ describe('skyEval tables', () => {
       width: 30, height: 26, gap: 2, radius: 4, border: 2,
     });
     expect(mod.CELL_FILL).toEqual({
-      inband: '#8AAE72', below: '#6CC3E0', above: '#FF7B72', failed: '#8E9CAD',
+      inband: 'var(--color-verdict-go)', below: 'var(--color-tide)', above: 'var(--color-danger)',
+      failed: 'var(--color-sky-cloud-dark)',
     });
-    expect(mod.cellState({ n: 4, inBand: 4, below: 0, above: 0 }).fill).toBe('#8AAE72');
-    expect(mod.cellState({ n: 4, inBand: 1, below: 2, above: 1 }).fill).toBe('#6CC3E0');
-    expect(mod.cellState({ n: 4, inBand: 1, below: 1, above: 2 }).fill).toBe('#FF7B72');
-    expect(mod.cellState({ n: 4, inBand: 3, below: 0, above: 0 }).fill).toBe('#8E9CAD');
+    expect(mod.cellState({ n: 4, inBand: 4, below: 0, above: 0 }).fill).toBe('var(--color-verdict-go)');
+    expect(mod.cellState({ n: 4, inBand: 1, below: 2, above: 1 }).fill).toBe('var(--color-tide)');
+    expect(mod.cellState({ n: 4, inBand: 1, below: 1, above: 2 }).fill).toBe('var(--color-danger)');
+    expect(mod.cellState({ n: 4, inBand: 3, below: 0, above: 0 }).fill).toBe('var(--color-sky-cloud-dark)');
   });
 
   it('draws the rating-history chart in a 700 by 190 box with a tick for each of the five ratings', () => {

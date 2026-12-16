@@ -54,7 +54,7 @@ export default function WarningMatrix({ likelihood = null, impact = null, classN
               width={CELL}
               height={CELL}
               fill={MATRIX_COLOURS[colour]}
-              stroke={ticked ? '#000000' : 'none'}
+              stroke={ticked ? 'var(--color-shade)' : 'none'}
               strokeWidth={ticked ? 2 : 0}
             />
             {ticked && (
@@ -62,7 +62,7 @@ export default function WarningMatrix({ likelihood = null, impact = null, classN
                 data-testid="warning-matrix-tick"
                 d={`M${x + 5} ${y + 11.5} L${x + 9.5} ${y + 16} L${x + 17} ${y + 6}`}
                 fill="none"
-                stroke="#000000"
+                stroke="var(--color-shade)"
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"

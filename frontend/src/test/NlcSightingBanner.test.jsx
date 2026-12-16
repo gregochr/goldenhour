@@ -27,7 +27,7 @@ function activeSighting(overrides = {}) {
     source: 'NLCNET',
     lookDirection: 'N–NW',
     darkSkyLocationCount: 64,
-    hexColour: '#8E86D6',
+    hexColour: 'var(--color-astro)',
     description: 'Noctilucent cloud reported over southern Scotland',
     ...overrides,
   };
@@ -142,7 +142,7 @@ describe('NlcSightingBanner', () => {
     const s = activeSighting();
     delete s.hexColour;
     renderBanner(s);
-    expect(screen.getByTestId('nlc-sighting-banner').style.getPropertyValue('--nlc-accent')).toBe('#8E86D6');
+    expect(screen.getByTestId('nlc-sighting-banner').style.getPropertyValue('--nlc-accent')).toBe('var(--color-astro)');
   });
 
   // ---------------------------------------------------------------------------

@@ -84,7 +84,7 @@ export default function NlcSightingBanner({ eligible = false }) {
   const dismissKey = sighting.reportedAt || 'active';
   if (dismissedKey === dismissKey) return null;
 
-  const accent = sighting.hexColour || '#8E86D6';
+  const accent = sighting.hexColour || 'var(--color-astro)';
   const reportedLabel = formatReportedAt(sighting.reportedAt);
   const observer = sighting.observerLocation || null;
   const source = sighting.source || null;

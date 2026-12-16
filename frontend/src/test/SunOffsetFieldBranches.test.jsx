@@ -59,7 +59,7 @@ describe('SunOffsetField preview line', () => {
     renderField();
     const line = screen.getByTestId('f-preview');
     expect(line).toHaveTextContent('Offset too small');
-    expect(line).toHaveClass('text-red-400');
+    expect(line).toHaveClass('text-danger');
   });
 
   it("words today's fire and the yearly range", () => {

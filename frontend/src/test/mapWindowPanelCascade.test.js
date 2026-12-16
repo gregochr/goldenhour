@@ -191,12 +191,13 @@ describe('the window panel\'s own rows and controls', () => {
     // ⚠️ §6 sets `--color-ink-3` == secondary inside `.wf-body--map`, so reading the token
     // made the no-answer marker the same ink as a real score. `.wf-win-row-unscored` and
     // `.wf-jump-unscored` each record the same flattening and cure it the same way.
-    const literal = 'rgba(237, 242, 247, 0.52)';
+    // A literal alpha mix of `ink`, not `ink-3`: the muted token is flattened to `ink-2` inside `.wf-body--map`.
+    const literal = 'color-mix(in srgb, var(--color-ink) 52%, transparent)';
 
     expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).toBe(literal);
     expect(decl(ruleFor('.wf-win-panel-word'), 'color')).toBe(literal);
     expect(decl(ruleFor('.wf-win-panel-verdict[data-tier="AWAITING"]'), 'color')).toBe(literal);
-    expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).not.toMatch(/var\(/);
+    expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).not.toMatch(/var\(--color-ink-3\)/);
   });
 
   it('flips the borrowed row rule, because the drilldown entry is BELOW the list', () => {

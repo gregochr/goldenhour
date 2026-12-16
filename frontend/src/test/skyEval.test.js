@@ -98,10 +98,10 @@ describe('tones', () => {
   });
 
   it('gives a model its palette colour and a neutral fallback for any other', () => {
-    expect(modelColour('SONNET_55')).toBe('oklch(.74 .14 340)');
-    expect(modelColour('SOMETHING_NEW')).toBe('oklch(.7 .02 70)');
-    expect(swatchClass('OPUS')).toBe('bg-[oklch(.82_.12_85)]');
-    expect(swatchClass('SOMETHING_NEW')).toBe('bg-[oklch(.7_.02_70)]');
+    expect(modelColour('SONNET_55')).toBe('var(--color-model-sonnet-55)');
+    expect(modelColour('SOMETHING_NEW')).toBe('var(--color-model-other)');
+    expect(swatchClass('OPUS')).toBe('bg-model-opus');
+    expect(swatchClass('SOMETHING_NEW')).toBe('bg-model-other');
   });
 
   it('maps a lane model status to its bar state', () => {
@@ -320,13 +320,13 @@ describe('Fixtures grid helpers', () => {
 
     it('is tide when mostly below, with .18 + .6 x the miss ratio', () => {
       const c = cellState(rf(1, 'a', { inBand: 4, below: 4 }));
-      expect(c).toMatchObject({ kind: 'below', fill: '#6CC3E0', text: '↓4', misses: 4 });
+      expect(c).toMatchObject({ kind: 'below', fill: 'var(--color-tide)', text: '↓4', misses: 4 });
       expect(c.fillOpacity).toBeCloseTo(0.18 + 0.6 * 0.5, 10);
     });
 
     it('is danger when mostly above, and names both directions when mixed', () => {
       const c = cellState(rf(1, 'a', { inBand: 4, below: 1, above: 3 }));
-      expect(c).toMatchObject({ kind: 'above', fill: '#FF7B72', text: '↓1↑3', misses: 4 });
+      expect(c).toMatchObject({ kind: 'above', fill: 'var(--color-danger)', text: '↓1↑3', misses: 4 });
       expect(c.fillOpacity).toBeCloseTo(0.18 + 0.6 * 0.5, 10);
     });
 
@@ -548,7 +548,7 @@ describe('model colours', () => {
     LABELLED_MODELS.forEach((m) => {
       expect(modelColour(m)).not.toBe(FALLBACK_COLOUR);
       expect(swatchClass(m)).not.toBe(FALLBACK_SWATCH_CLASS);
-      expect(swatchClass(m)).toBe(`bg-[${modelColour(m).replace(/ /g, '_')}]`);
+      expect(swatchClass(m)).toBe(`bg-${modelColour(m).replace('var(--color-', '').replace(')', '')}`);
     });
     expect(new Set(LABELLED_MODELS.map(modelColour)).size).toBe(LABELLED_MODELS.length);
   });

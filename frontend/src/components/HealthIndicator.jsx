@@ -38,20 +38,20 @@ const PANEL_VIEWPORT_MARGIN_PX = 8;
 const MASTHEAD_TONE = {
   UP: {
     dot: 'var(--color-verdict-go)',
-    fill: 'rgba(138,174,114,0.14)',
-    border: 'rgba(138,174,114,0.5)',
+    fill: 'color-mix(in srgb, var(--color-verdict-go) 14%, transparent)',
+    border: 'color-mix(in srgb, var(--color-verdict-go) 50%, transparent)',
     ink: 'var(--color-badge-go)',
   },
   DEGRADED: {
     dot: 'var(--color-verdict-marginal)',
-    fill: 'rgba(224,165,66,0.14)',
-    border: 'rgba(224,165,66,0.5)',
+    fill: 'color-mix(in srgb, var(--color-verdict-marginal) 14%, transparent)',
+    border: 'color-mix(in srgb, var(--color-verdict-marginal) 50%, transparent)',
     ink: 'var(--color-badge-maybe)',
   },
   DOWN: {
     dot: 'var(--color-verdict-standdown)',
-    fill: 'rgba(200,69,47,0.12)',
-    border: 'rgba(200,69,47,0.4)',
+    fill: 'color-mix(in srgb, var(--color-verdict-standdown) 12%, transparent)',
+    border: 'color-mix(in srgb, var(--color-verdict-standdown) 40%, transparent)',
     ink: 'var(--color-badge-poor)',
   },
 };

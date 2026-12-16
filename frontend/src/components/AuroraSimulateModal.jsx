@@ -96,7 +96,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
                 <button
                   key={p.label}
                   onClick={() => applyPreset(p)}
-                  className="px-2.5 py-1 text-xs border border-indigo-500/50 bg-indigo-900/20 text-indigo-300 rounded hover:bg-indigo-800/40 transition-colors max-[639px]:min-h-11"
+                  className="px-2.5 py-1 text-xs border border-astro/50 bg-astro/10 text-astro-bright rounded hover:bg-astro/20 transition-colors max-[639px]:min-h-11"
                   data-testid={`simulate-preset-${p.gScale}`}
                 >
                   {p.label}
@@ -174,7 +174,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
           </p>
 
           {error && (
-            <p className="text-xs text-red-400" data-testid="simulate-error">{error}</p>
+            <p className="text-xs text-danger" data-testid="simulate-error">{error}</p>
           )}
         </div>
 
@@ -185,7 +185,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
               <button
                 onClick={handleClear}
                 disabled={clearing || submitting}
-                className="px-3 py-1.5 text-xs border border-amber-600/50 bg-amber-900/20 text-amber-300 rounded-lg hover:bg-amber-800/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+                className="px-3 py-1.5 text-xs border border-verdict-marginal/50 bg-verdict-marginal/10 text-badge-maybe rounded-lg hover:bg-verdict-marginal/20 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
                 data-testid="simulate-clear-btn"
               >
                 {clearing ? 'Clearing…' : 'Clear Simulation'}
@@ -204,7 +204,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
             <button
               onClick={handleSimulate}
               disabled={submitting || clearing}
-              className="px-4 py-1.5 text-sm font-medium bg-indigo-700 hover:bg-indigo-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed max-[639px]:min-h-11"
+              className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed max-[639px]:min-h-11"
               data-testid="simulate-submit-btn"
             >
               {submitting ? 'Activating…' : 'Simulate'}
