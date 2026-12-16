@@ -690,6 +690,66 @@ nginx sends a CSP; `**/*.html` is precached with its headers; the repaint-by-dep
 precedent (the aurora ramp) and no colour-dependent module caches exist; `readableInkOn` handles the
 inverted light ramp.
 
+### F4b: aurora in light (Claude Design handoff 2026-12-16, reviewed by the planner)
+
+Source: `docs/design/aurora-light/` (README, drawings, screenshots, and the `measure/` scripts behind
+every number). This replaces amendment 5's planner default (dark ramp in light). Re-ran
+`measure/check.py` on the five light stops: all pass (L\* falls under normal, deuteranopia and
+protanopia; ≥19.4 ΔE76 from every warm token; ≥29 from `#8E86D6`; white pin text ≥4.91:1).
+
+**Adopted as drawn**
+1. **The banner is a dark island** (card, strip, Lite, NLC sighting): the plate stays `#241F33` in
+   light (14.6:1 on the page, the loudest object on This week). Inside it every `aurora-*` token and
+   the ink tokens resolve to their dark values, by one CSS block scoped to the banner roots. That
+   block is a second sanctioned place for theme overrides, so amendment 8's `light-block-content`
+   guard and the `[data-theme` allowlist name it explicitly (one entry, its selector list pinned by a
+   test); the completeness test reads it. Light separates the plate with the drawn shadow, not the
+   edge. JS colour consumers inside the banner (`auroraBannerModel`, `AuroraFieldThumb`) take the
+   dark set from `palette.js` whatever the theme: `paletteFor` gains an `auroraBanner` group that is
+   theme-invariant, so nothing reads `AURORA_STRONG`/`AURORA_MODERATE` through the themed path.
+2. **Breath in light** = a 4 px ring in light `aurora` `#004C34` at 55% peak, same 3.2 s timing, off
+   under `prefers-reduced-motion` (`.wf-aurora-breathe`). Moderate vs strong stays told apart by the
+   word, the 62%/92% lit edge, the Kp meter and the breath.
+3. **Light ramp** `#5A7486 #206776 #005A56 #004C34 #003410` (more ink = more aurora), as
+   `aurora-ramp-1..3`, `aurora`, `aurora-strong` light values; `aurora-bright` `#00683F`,
+   `aurora-strong-bright` `#003D17` for text on light surfaces (the window control's aurora chip).
+   `readableInkOn` picks white on every stop. Pins get a 2 px white ring.
+4. **No bloom in light** (already amendment 5).
+5. **Viewlines in light:** dark core on a 6 px white casing; live `#132030` solid 2.5 px, forecast
+   `#4A5A6D` dashed 9/6 2.5 px; the thumbnail (inside the island) cream `#EDF2F7` dashed 4/3. No
+   amber in light.
+6. **Tests** (the light twin of the dark ramp's): L\* strictly decreasing under the three visions;
+   white text ≥4.5:1 on every stop; ≥10 ΔE76 from every warm token and `#8E86D6` under the three
+   visions; viewline core ≥3:1 on the basemap and casing ≥3:1 on every stop; the island resolves
+   dark tokens in light (a computed-style test on the banner root under `data-theme="light"`).
+
+**Not adopted: "paint the light field core opaque".** The handoff's 1★ ≥3:1 against the basemap holds
+only at full opacity. The kernel never paints that: peak alpha is 206/255 × 0.92 layer opacity ≈ 0.74,
+times coverage `1 − e^(−w/1.15)` (≈0.58 for a lone place), and alpha also carries uncertainty
+(`aMax × (1 − 0.34·unc)`). Measured with the estimated basemap: 1★ is 2.55:1 on land and 2.32:1 on
+sea at full coverage, and about 1.6:1 at a lone place. Making the core opaque would remove the
+coverage clamp ("empty ground stays empty") and the confidence signal, and would change the field's
+shape for every aurora night. Instead, as for the score ramp (`mark-rim`), **1★ findability rides the
+pins**: the 1★ pin fill `#5A7486` with its white ring clears 3:1 on both land and sea, and the field
+stays a soft wash. The test list drops "1★ field ≥3:1"; it asserts the pin fill instead.
+
+**Must happen before F4b merges: sample the real basemap.** Land `#E3E3E1` and sea `#CED5DA` are
+Claude Design's estimates; this session's request to fetch Esri tiles was refused. Sample World Light
+Gray Base at zoom 7, 9 and 12 over northern England and Scotland (a real browser, or this
+environment once the owner allows the call), pin the sampled values in the tests, and re-run
+`measure/check.py`; if the darker of the two has luminance below 0.592, darken `aurora-ramp-1`.
+
+**Drawing artefact, not a decision:** the zoom 7 drawing puts a pin and the forecast line over the
+"Home" label. The map's label layout owns that; F4b's screenshots check the label clears both.
+
+**Dark proposals (planner defaults, listed in the F4b PR for the owner's veto)**
+- D2, **adopt**: a 5 px `#0E141B` casing under the dark live viewline. Cream on the 5★ green field is
+  1.12:1, so today the line vanishes where the aurora is strongest. A measured contrast failure.
+- D1, **adopt**: the dark forecast viewline (`#FF9900`) and the thumbnail stroke (`#E0A542`) become
+  cream `#EDF2F7`, dashed for forecast. Fell reserves warmth for "worth going"; the dash already tells
+  forecast from live.
+- D3, **skip**: dark 1★/2★ at 5.4 ΔE under deuteranopia; the two lowest aurora scores matter least.
+
 ## Owner decisions
 
 Decided 2026-12-15 (D1, D2, D5, D8, D13; recommended by the Claude Design session and passed on
