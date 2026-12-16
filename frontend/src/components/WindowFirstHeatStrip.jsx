@@ -88,7 +88,7 @@ const MIN_THUMB_PX = 26;
  * <p>Plan §3 rule 1, restated because the design breaks it and we do not: the bundle derives its
  * verdict word from a client threshold on a client average ({@code >= 3.7} / {@code >= 2.8}). Here
  * the word is {@code card.verdictLabel} and its colour is a LOOKUP on {@code card.verdict}
- * (and the served whole-star {@code bestRating}: {@code verdictWordTone}) — a comparison operator anywhere in this file's verdict path is a defect.
+ * ({@code verdictWordTone}) — a comparison operator anywhere in this file's verdict path is a defect.
  * The picks are the served {@code BriefingWindow.pick}, so an away plan whose pick names a
  * scoped-out region legitimately shows no legend at all (D-5).
  *

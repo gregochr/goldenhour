@@ -44,37 +44,22 @@ const withFacts = (f, over = {}) => ctxOf({ derived: new Map([[KEY, f]]), ...ove
 const nameOf = (c, ctx) => heatCardView(c, ctx, false).accessibleName;
 
 describe('verdictWordTone', () => {
-  // One explicit arm per served tier (Fell F3b): the tier decides whether the word is coloured, the served whole-star
-  // best rating only lifts WORTH_IT, and nothing is computed from either.
-  it('WORTH_IT is verdict-5 on a served best rating of 5 and verdict-4 on anything else', () => {
-    expect(verdictWordTone('WORTH_IT', 5)).toBe('verdict-5');
-    expect(verdictWordTone('WORTH_IT', 4)).toBe('verdict-4');
-    expect(verdictWordTone('WORTH_IT', 1)).toBe('verdict-4');
-    expect(verdictWordTone('WORTH_IT', null)).toBe('verdict-4');
-    expect(verdictWordTone('WORTH_IT', undefined)).toBe('verdict-4');
-  });
+  // One explicit arm per served tier (Fell F3b): ONE token per tier, keyed on the tier alone, never the star.
+  it('WORTH_IT is verdict-5', () => { expect(verdictWordTone('WORTH_IT')).toBe('verdict-5'); });
+  it('MAYBE is verdict-4', () => { expect(verdictWordTone('MAYBE')).toBe('verdict-4'); });
+  it('STAND_DOWN is ink-3', () => { expect(verdictWordTone('STAND_DOWN')).toBe('ink-3'); });
+  it.each(['UNRATED', 'AWAITING', 'AWAY'])('%s is ink-2', (word) => { expect(verdictWordTone(word)).toBe('ink-2'); });
 
-  it('MAYBE is verdict-3, STAND_DOWN is ink-3, whatever the best rating', () => {
-    for (const star of [null, 1, 3, 5]) {
-      expect(verdictWordTone('MAYBE', star)).toBe('verdict-3');
-      expect(verdictWordTone('STAND_DOWN', star)).toBe('ink-3');
-    }
-  });
-
-  it('a Poor card with a 5-star best spot stays ink-3: the tier never follows the star', () => {
+  it('takes no second argument: a best rating never lifts a tier', () => {
+    expect(verdictWordTone.length).toBe(1);
+    expect(verdictWordTone('WORTH_IT', 5)).toBe(verdictWordTone('WORTH_IT', 1));
     expect(verdictWordTone('STAND_DOWN', 5)).toBe('ink-3');
-    expect(verdictWordTone('MAYBE', 5)).toBe('verdict-3');
-  });
-
-  it.each(['UNRATED', 'AWAITING', 'AWAY'])('%s is ink-2, even beside a 5-star best spot', (word) => {
-    expect(verdictWordTone(word, null)).toBe('ink-2');
-    expect(verdictWordTone(word, 5)).toBe('ink-2');
   });
 
   it('is ink-2 for a word it does not know and for no verdict at all', () => {
-    expect(verdictWordTone('SPLENDID', 5)).toBe('ink-2');
-    expect(verdictWordTone(undefined, 5)).toBe('ink-2');
-    expect(verdictWordTone(null, 5)).toBe('ink-2');
+    expect(verdictWordTone('SPLENDID')).toBe('ink-2');
+    expect(verdictWordTone(undefined)).toBe('ink-2');
+    expect(verdictWordTone(null)).toBe('ink-2');
   });
 
   it('holds the table as freshly loaded, with one explicit entry per served word and AWAY', async () => {
@@ -82,7 +67,7 @@ describe('verdictWordTone', () => {
     vi.resetModules();
     const fresh = await import('../utils/heatCardView.js');
     expect(fresh.VERDICT_WORD_TONE).toStrictEqual({
-      WORTH_IT: 'verdict-4', MAYBE: 'verdict-3', STAND_DOWN: 'ink-3', UNRATED: 'ink-2', AWAITING: 'ink-2', AWAY: 'ink-2',
+      WORTH_IT: 'verdict-5', MAYBE: 'verdict-4', STAND_DOWN: 'ink-3', UNRATED: 'ink-2', AWAITING: 'ink-2', AWAY: 'ink-2',
     });
     expect(Object.keys(VERDICT_WORD_TONE)).toHaveLength(6);
   });

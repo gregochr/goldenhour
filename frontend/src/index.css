@@ -57,12 +57,13 @@
   /* "Yours" (screen-spec.md D1): the bookmark mark's lilac. The star is for ratings only. */
   --color-yours: #C9A0E8;
 
-  /* Verdict words (Fell F3b): the three TEXT colours a served tier takes, and nothing else. They sit on the score
-     ramp (`STOPS_DARK` in `utils/palette.js`) but are lifted for 12-13px type: 5 is the 5-star glow, 4 a paler gold,
-     3 the cool grey of a middling score. WORTH_IT takes `verdict-5` when the served whole-star best rating is 5 and
-     `verdict-4` otherwise, MAYBE `verdict-3`; every other word is `ink-2` or `ink-3`. Never a status colour and never
-     a fill: a status is `ok`, `caution` or `danger`. 8.2:1 or better on bg, surface and chip. F4's light values are
-     #A14A0A, #94580E and #4A5A6D. Static, so they survive with no scanned Tailwind reference. */
+  /* Verdict words (Fell F3b): the two TEXT colours a served tier takes, and nothing else. They sit on the score
+     ramp (`STOPS_DARK` in `utils/palette.js`) but are lifted for 11-13px type: `verdict-5` is the glow (WORTH_IT) and
+     `verdict-4` a paler gold (MAYBE). ONE token per tier on every surface, keyed on the served tier alone, never the
+     star. STAND_DOWN is `ink-3` and UNRATED, AWAITING and away `ink-2`. `verdict-4` also marks an improvement in the
+     strip's change line and the "also good" pick label. Never a status colour and never a fill: a status is `ok`,
+     `caution` or `danger`. 8.9:1 or better on bg, surface and chip. F4's light values are #A14A0A and #94580E.
+     Static, so they survive with no scanned Tailwind reference. */
 
   /* Tide facts (objective, independent of the sky verdict). */
   --color-tide: #6CC3E0;
@@ -130,9 +131,9 @@
   --color-away-2: #B5D2EC;
   /* The "Set a postcode" nudge's text and its hover (owner decision pending on the hue). */
   /* Caution: a warning that is not an error (an amber notice, a PRO badge, an evaluating state, an admin attention
-     state). Yellower than `sun` and `ring-best` (#F2A94B, good light) so a warning never reads as a good window,
-     and apart from `danger`. Clears 4.5:1 on bg, surface and chip, and on its own 25% wash. */
-  --color-caution: #E6BA3A;
+     state). A lemon yellow, at least 15 CIEDE2000 from `verdict-5`, `verdict-4`, `sun` and `ring-best` (`tokenContrast.test.js`
+     pins it), so a warning never reads as a good window or a verdict, and apart from `danger`. Clears 4.5:1 on bg, surface and chip, and on its own 25% wash. */
+  --color-caution: #E8E24A;
   --color-nudge: #EE8064;
   --color-nudge-2: #F49A84;
   /* The eclipse chip's lifted text. */
@@ -310,7 +311,6 @@
   --color-heat-5: #FFC98E;
   --color-verdict-5: #FFB35C;
   --color-verdict-4: #F3C27A;
-  --color-verdict-3: #C8D1DC;
 
   /* ── Heat field, the two colours the canvas and the DOM both need ──
      Everything else the field paints comes from `scoreRamp.js`, which is the single source for the
@@ -2210,8 +2210,7 @@ button.wf-wlane:focus-visible {
 }
 /* The best window of the week (Fell, README "best-window ring"): a 2px ring in `ring-best` and its glow, the only card
    that glows; its notch tag reads "Best this week" in the accent (`.wf-hc-lg[data-best-week]`). The ring is the card's own border plus an inset
-   1px, so the card's box does not move. The selectors out-rank `.wf-hc.best` and every hover arm above, so the ring
-   survives a pointer. */
+   1px, so the card's box does not move. The selectors out-rank every hover arm above, so the ring survives a pointer. */
 .wf-hc.wf-hc.wf-hc-bestweek,
 div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-color: var(--color-ring-best);
@@ -2226,10 +2225,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    so this is dead code's colour, kept legible rather than invisible on the day it ever fires.
    ⚠️ The wash mixes against `--color-surface`, NOT `transparent` — a deviation from the bundle's
    literal value (plan D13/§4, forced rather than chosen). A translucent wash over `transparent`
-   lets whatever sits BEHIND the chip show through: the card's own hover tint (`.wf-hc.vg`/`.vm`/
-   `.vp:hover`, up to 17% at the lighter `--color-surface`) lifts the composited backdrop
-   toward the ink's own brightness and measured as low as 4.01:1 (am, `.vg:hover`) / 4.06:1 (pm,
-   `.vm:hover`) — below the floor, on a state the bundle's flat prototype has no equivalent for.
+   lets whatever sits BEHIND the chip show through: the card's own hover wash (since retired in F3b, when the verdict tints went) lifted the composited backdrop
+   toward the ink's own brightness and measured as low as 4.01:1 (am) / 4.06:1 (pm) — below the floor.
    Mixing against the panel token instead pins the backdrop to a constant regardless of what the
    card underneath is doing — `.on`'s gold wash and every verdict tint included, since the mix of
    two opaque colours is itself fully opaque and so cannot be seen through at all — and on the
@@ -2412,11 +2409,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* The verdict word. The SERVED tier decides whether it is coloured at all, and the colour is a lookup, never a
    threshold on the client (Fell F3b). `verdictWordTone` in `heatCardView.js` names the token and the row writes it as
    `data-tone`; a test pins that every tone it can return has a rule here:
-   WORTH_IT takes `verdict-5` when the served whole-star best rating is 5 and `verdict-4`
-   otherwise, MAYBE `verdict-3`, STAND_DOWN `ink-3`, and UNRATED, AWAITING and the away state `ink-2`: none of those
-   is a judgement about the sky. The three greys differ by WORD, not by hue, and a card can truthfully read
-   "Poor, best spot 4★": the tier never follows the star. 11px type: `verdict-5/4/3` measure 8.2:1 or better on
-   bg, surface and chip. */
+   WORTH_IT is `verdict-5`, MAYBE `verdict-4`,
+   STAND_DOWN `ink-3`, and UNRATED, AWAITING and the away state `ink-2`: none of those is a judgement about the sky.
+   The tier never follows the star (a card can truthfully read "Poor, best spot 4★"), and Poor and "Too few" are both
+   greys that differ by WORD, by design. 11px type: `verdict-5/4` measure 8.9:1 or better on bg, surface and chip. */
 .wf-hc-vd {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
@@ -2428,7 +2424,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-hc-vd[data-tone="verdict-5"] { color: var(--color-verdict-5); }
 .wf-hc-vd[data-tone="verdict-4"] { color: var(--color-verdict-4); }
-.wf-hc-vd[data-tone="verdict-3"] { color: var(--color-verdict-3); }
 .wf-hc-vd[data-tone="ink-3"] { color: var(--color-ink-3); }
 .wf-hc-vd[data-tone="ink-2"] { color: var(--color-ink-2); }
 /* UNRATED — "Too few rated" (unrated-verdict-plan.md U2): the weather did not rule the window out and
@@ -2809,6 +2804,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* A rise takes `verdict-4`, the same token that marks MAYBE and "also good": it is a gold of the ramp, not a tier here. */
 .wf-hstrip-change b[data-tone="up"] { color: var(--color-verdict-4); }
 .wf-hstrip-change b[data-tone="down"] { color: var(--color-ink-2); }
 /* Named regions only. ⚠️ NOT the design's 34% bone (`.chgline.beyond`, `Plan Tab with Heat.html`):
@@ -4847,8 +4843,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-variant-numeric: tabular-nums;
   font-size: 10px;
 }
-.wf-map-peek-v-verdict[data-tier="WORTH_IT"] { color: var(--color-verdict-4); }
-.wf-map-peek-v-verdict[data-tier="MAYBE"] { color: var(--color-verdict-3); }
+.wf-map-peek-v-verdict[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
+.wf-map-peek-v-verdict[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-map-peek-v-verdict[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }
 /* UNRATED (unrated-verdict-plan.md U2, review F4/F7): an EXPLICIT secondary-ink arm. The word has no
    ink of its own, so with no arm it fell through to the sheet's PRIMARY ink (14.45:1) — brighter than
@@ -4916,8 +4912,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   gap: 4px;
 }
-.wf-map-peek-wr-verdict[data-tier="WORTH_IT"] { color: var(--color-verdict-4); }
-.wf-map-peek-wr-verdict[data-tier="MAYBE"] { color: var(--color-verdict-3); }
+.wf-map-peek-wr-verdict[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
+.wf-map-peek-wr-verdict[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-map-peek-wr-verdict[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }
 /* UNRATED (unrated-verdict-plan.md U2, review F4/F7): the explicit secondary-ink arm, as for
    `.wf-map-peek-v-verdict` above — the row word otherwise inherited primary ink. */
@@ -5315,13 +5311,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    own full-bleed map. */
 /* ── The verdict cell, the medallion and the stepper ticks (map-landing-plan.md §3 L2) ─────────
    `docs/design/map-landing/README.md` §2 "The window control". The fill is the pill's inset bar and the word
-   its colour (Fell F3b, from the ramp): WORTH_IT is `heat-5`, MAYBE `heat-3` and STAND_DOWN `ink-3` (not `heat-2`, which
-   is 1.5:1 on the chip and would read as no tier). ⚠️ A tinted pill KEEPS its `edge` border: a `heat-3` mix sits below
-   `edge`, so the bar alone carries the tier. The v2 rule holds throughout: the fill carries the colour, never the ink,
+   its colour (Fell F3b, from the ramp): WORTH_IT is `heat-5`, MAYBE `heat-4` and STAND_DOWN `ink-4`, the dimmest, so
+   the order reads Worth it > Maybe > Poor (`heat-2` is 1.5:1 on the chip and would read as no tier). ⚠️ A tinted pill
+   KEEPS its `edge` border: a ramp mix sits below `edge`, so the bar alone carries the tier. The v2 rule holds throughout: the fill carries the colour, never the ink,
    so no verdict colour is drawn as text on a coloured fill. */
 .wf-win-pill[data-tier="WORTH_IT"] { box-shadow: inset 3px 0 0 var(--color-heat-5); }
-.wf-win-pill[data-tier="MAYBE"] { box-shadow: inset 3px 0 0 var(--color-heat-3); }
-.wf-win-pill[data-tier="STAND_DOWN"] { box-shadow: inset 3px 0 0 var(--color-ink-3); }
+.wf-win-pill[data-tier="MAYBE"] { box-shadow: inset 3px 0 0 var(--color-heat-4); }
+.wf-win-pill[data-tier="STAND_DOWN"] { box-shadow: inset 3px 0 0 var(--color-ink-4); }
 /* No `[data-tier]` arm for a night or unscored row on purpose — the attribute is simply absent and
    the pill keeps its plain border, which is the design's "night events get no tint". */
 /* UNRATED (unrated-verdict-plan.md U2) is the same: its pill carries `data-tier="UNRATED"` and no rule matches,
@@ -5434,8 +5430,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-weight: 700;
   white-space: nowrap;
 }
-.wf-win-verdict[data-tier="WORTH_IT"] .wf-win-verdict-word { color: var(--color-verdict-4); }
-.wf-win-verdict[data-tier="MAYBE"] .wf-win-verdict-word { color: var(--color-verdict-3); }
+.wf-win-verdict[data-tier="WORTH_IT"] .wf-win-verdict-word { color: var(--color-verdict-5); }
+.wf-win-verdict[data-tier="MAYBE"] .wf-win-verdict-word { color: var(--color-verdict-4); }
 .wf-win-verdict[data-tier="STAND_DOWN"] .wf-win-verdict-word { color: var(--color-ink-3); }
 /* UNRATED has no hue here (unrated-verdict-plan.md U2) — the word keeps the cell's base ink, which
    is the pill's own secondary ink: no rule recolours it, and a window with NOTHING scored draws no
@@ -5855,8 +5851,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   white-space: nowrap;
 }
 /* One tier, one ink — grouped with the pill's and the card's own words. */
-.wf-win-panel-verdict[data-tier="WORTH_IT"] { color: var(--color-verdict-4); }
-.wf-win-panel-verdict[data-tier="MAYBE"] { color: var(--color-verdict-3); }
+.wf-win-panel-verdict[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
+.wf-win-panel-verdict[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-win-panel-verdict[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }
 /* Not scored is not a verdict. Without this it inherited `--color-ink` and measured 14.45:1 —
    the brightest thing on the panel — against 9.5:1 for a real "Worth it". ⚠️ The BASE literal below
@@ -5950,8 +5946,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      flattening `.wf-win-row-unscored` and `.wf-jump-unscored` each record and cure the same way. */
   color: color-mix(in srgb, var(--color-ink) 52%, transparent);
 }
-.wf-win-panel-word[data-tier="WORTH_IT"] { color: var(--color-verdict-4); }
-.wf-win-panel-word[data-tier="MAYBE"] { color: var(--color-verdict-3); }
+.wf-win-panel-word[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
+.wf-win-panel-word[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-win-panel-word[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }
 /* UNRATED: the base's neutral, stated (unrated-verdict-plan.md U2) — a region row whose sample the
    gate withheld a verdict from takes no verdict hue, only the word and its mean. */
@@ -6266,8 +6262,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 2px;
 }
 .wf-win-tick[data-tier="WORTH_IT"] { background: var(--color-heat-5); }
-.wf-win-tick[data-tier="MAYBE"] { background: var(--color-heat-3); }
-.wf-win-tick[data-tier="STAND_DOWN"] { background: var(--color-ink-3); }
+.wf-win-tick[data-tier="MAYBE"] { background: var(--color-heat-4); }
+.wf-win-tick[data-tier="STAND_DOWN"] { background: var(--color-ink-4); }
 /* UNRATED (unrated-verdict-plan.md U2): deliberately NO arm here — no tick is drawn for a window no rating has called, exactly as for an unscored one. Stated rather than left as an
    accident of the cascade; `test/unratedVerdictWords.test.jsx` pins that no rule matching UNRATED sets a
    verdict hue and that every JS map keyed on verdicts carries an UNRATED entry. */
@@ -7645,8 +7641,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-left: 1px solid var(--color-edge);
   color: var(--color-ink);
 }
-.wf-maplab-pick-r[data-tier='WORTH_IT'] { color: var(--color-verdict-4); }
-.wf-maplab-pick-r[data-tier='MAYBE'] { color: var(--color-verdict-3); }
+.wf-maplab-pick-r[data-tier='WORTH_IT'] { color: var(--color-verdict-5); }
+.wf-maplab-pick-r[data-tier='MAYBE'] { color: var(--color-verdict-4); }
 .wf-maplab-pick-r[data-tier='STAND_DOWN'] { color: var(--color-ink-3); }
 /* UNRATED (unrated-verdict-plan.md U2): deliberately NO arm here — the pick's rank word keeps its base ink. Stated rather than left as an
    accident of the cascade; `test/unratedVerdictWords.test.jsx` pins that no rule matching UNRATED sets a
@@ -8085,8 +8081,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--color-ink-3);
 }
 .wf-jump-word { font-weight: 600; letter-spacing: 0.04em; }
-.wf-jump-word[data-tier="WORTH_IT"] { color: var(--color-verdict-4); }
-.wf-jump-word[data-tier="MAYBE"] { color: var(--color-verdict-3); }
+.wf-jump-word[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
+.wf-jump-word[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-jump-word[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }
 
 /* The way back, at the head of the list it undoes (`RegionsJump`'s `resetRow`). One column, not
@@ -9603,12 +9599,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--color-ink);
   font-weight: 600;
 }
-/* The verdict state (lens-verdict-line-plan.md): the lead "0" takes `--color-caution`, the
-   warning amber (a lens that matches nothing wants attention; AA on this surface), and
+/* The verdict state (lens-verdict-line-plan.md): the lead "0" takes the plain ink (`--color-ink`;
+   it is a count, not a warning, and warm reads as good light), and
    ONLY here; the ordinary count keeps its ink. After `.wf-lens-count b` at the same specificity. */
 .wf-lens-count--verdict b,
 .wf-lens-res--verdict b {
-  color: var(--color-caution);
+  color: var(--color-ink);
 }
 /* The verdict's one action. `flex: none` + `nowrap` so the button is never squeezed out of the box
    (on desktop it is a SIBLING of the ellipsising span, never inside it); inline-flex with a 24px
@@ -12628,7 +12624,7 @@ div.wf-lane { cursor: default; }
      #8FC0C7 (tide text) → --color-badge-tide      #C8D6EA → --color-ink
      #EDF2F7 (summary) → --color-on-hover   #0E141B (rank ink) → --color-bg
      #EE8064 / --dawn (event badges) → --color-coral-2 / --color-dawn
-     --marginal #E0A542 / #E0735E (verdict word) → --color-verdict-3 / --color-ink-3, the
+     --marginal #E0A542 / #E0735E (verdict word) → --color-verdict-4 / --color-ink-3, the
         served-tier word colours every other verdict word in the app uses (Fell F3b)
    Deviations, deliberate: a tide MISS reads in the secondary ink (the colour is the match's, as on
    the map's chip, whose own doc says a miss takes the muted ink); the suggestion row, the chip's ✕
@@ -12958,8 +12954,8 @@ div.wf-lane { cursor: default; }
   white-space: nowrap;
   color: var(--color-ink-2);
 }
-.wf-ask-sc[data-tier="WORTH_IT"] { color: var(--color-verdict-4); }
-.wf-ask-sc[data-tier="MAYBE"] { color: var(--color-verdict-3); }
+.wf-ask-sc[data-tier="WORTH_IT"] { color: var(--color-verdict-5); }
+.wf-ask-sc[data-tier="MAYBE"] { color: var(--color-verdict-4); }
 .wf-ask-sc[data-tier="STAND_DOWN"] { color: var(--color-ink-3); }
 /* UNRATED (unrated-verdict-plan.md U2): deliberately NO arm here — a place nothing has rated gets no verdict hue on its Ask chip (askModel.js sets the attribute). Stated rather than left as an
    accident of the cascade; `test/unratedVerdictWords.test.jsx` pins that no rule matching UNRATED sets a

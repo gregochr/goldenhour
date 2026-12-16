@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contrast } from './colourContrast.js';
+import { deltaE2000 } from './colourDelta.js';
 import { sourceFiles } from './srcFiles.js';
 import { regexEscape } from './regexEscape.js';
 
@@ -28,7 +29,7 @@ describe('the Fell dark surfaces', () => {
 });
 
 describe('text colours clear 4.5:1 on bg, surface and chip', () => {
-  it.each(['ink', 'ink-2', 'ink-3', 'danger', 'danger-2', 'caution', 'verdict-5', 'verdict-4', 'verdict-3', 'ok', 'accent', 'focus', 'sun', 'rare', 'yours', 'tide', 'topic-eclipse', 'topic-dust'])(
+  it.each(['ink', 'ink-2', 'ink-3', 'danger', 'danger-2', 'caution', 'verdict-5', 'verdict-4', 'ok', 'accent', 'focus', 'sun', 'rare', 'yours', 'tide', 'topic-eclipse', 'topic-dust'])(
     '%s', (name) => {
       for (const surface of SURFACES) {
         expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -70,8 +71,10 @@ describe('boundaries', () => {
 const RETIRED = [
   'panel', 'line-2', 'coral', 'coral-2', 'segment-active', 'runbar-1', 'runbar-2', 'runbar-3', 'runbar-4', 'runbar-5',
   'badge-coral', 'nlc', 'badge-also', 'eclipse', 'outside-veil',
-  // Fell F3b: the verdict scale and the badge trio. EXACT names: `verdict-5/4/3` and `badge-rare/-tide/-nlc/-snow/-eclipse` stay.
+  // Fell F3b: the verdict scale and the badge trio. EXACT names: `verdict-5/4` and `badge-rare/-tide/-nlc/-snow/-eclipse` stay.
   'verdict-go', 'verdict-marginal', 'verdict-standdown', 'badge-go', 'badge-go-hover', 'badge-maybe', 'badge-poor',
+  // F3b review: MAYBE moved to verdict-4, so verdict-3 had no consumer.
+  'verdict-3',
 ];
 const UTILITY_PREFIXES = 'bg|text|border|ring|fill|stroke|outline|from|to|via|decoration|divide|shadow|accent|caret|placeholder';
 /** A retired name as a `var(--color-NAME)` or a Tailwind colour utility (variants and /opacity allowed). */
@@ -167,21 +170,20 @@ const over = (fg, alpha, bg) => {
 };
 
 describe('caution is the warning role, apart from danger, sun and the verdict words (F2c, retuned in F3b)', () => {
-  const hue = (hex) => {
-    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
-    const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
-    const d = max - min;
-    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    return (h * 60 + 360) % 360;
-  };
-
-  it('is not the error red, and is not the good-light warm: a warning never reads as a good window', () => {
+  it('is not the error red', () => {
     expect(token('caution')).not.toBe(token('danger'));
-    expect(token('caution')).not.toBe(token('ring-best'));
-    expect(token('caution')).not.toBe(token('sun'));
-    // Yellower than the ring by at least 8 degrees of hue, and no paler than the 4-star word (so it is not that either).
-    expect(hue(token('caution')) - hue(token('ring-best'))).toBeGreaterThanOrEqual(8);
-    expect(token('caution')).not.toBe(token('verdict-4'));
+    expect(deltaE2000(token('caution'), token('danger'))).toBeGreaterThanOrEqual(15);
+  });
+
+  it.each(['verdict-5', 'verdict-4', 'sun', 'ring-best'])(
+    'is at least 15 CIEDE2000 from %s: a warning never reads as a verdict gold or a good window', (name) => {
+      expect(deltaE2000(token('caution'), token(name)), `caution vs ${name}`).toBeGreaterThanOrEqual(15);
+    },
+  );
+
+  it('the ΔE helper itself: identical colours are 0 and black to white is large', () => {
+    expect(deltaE2000('#E8E24A', '#E8E24A')).toBeCloseTo(0, 6);
+    expect(deltaE2000('#000000', '#FFFFFF')).toBeGreaterThan(90);
   });
 
   it('reads on the fills the warnings and badges composite it onto (10, 15 and 25% washes)', () => {
@@ -195,17 +197,17 @@ describe('caution is the warning role, apart from danger, sun and the verdict wo
 });
 
 describe('the verdict word tokens (F3b)', () => {
-  it.each([['verdict-5', '#FFB35C'], ['verdict-4', '#F3C27A'], ['verdict-3', '#C8D1DC']])('--color-%s is %s', (name, hex) => {
+  it.each([['verdict-5', '#FFB35C'], ['verdict-4', '#F3C27A']])('--color-%s is %s', (name, hex) => {
     expect(token(name)).toBe(hex);
   });
 
   it('are declared in the static block, so they survive with no scanned Tailwind reference', () => {
     const staticBlock = css.slice(css.indexOf('@theme static {'));
-    for (const name of ['verdict-5', 'verdict-4', 'verdict-3']) expect(staticBlock).toContain(`--color-${name}:`);
+    for (const name of ['verdict-5', 'verdict-4']) expect(staticBlock).toContain(`--color-${name}:`);
   });
 
   it('read at 8:1 or better on bg, surface and chip (11-13px type)', () => {
-    for (const name of ['verdict-5', 'verdict-4', 'verdict-3']) {
+    for (const name of ['verdict-5', 'verdict-4']) {
       for (const surface of SURFACES) {
         expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(8);
       }

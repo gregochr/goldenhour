@@ -5,20 +5,20 @@ import { clearLineSpoken, skyPhrase } from './skyCondition.js';
 import { warningName } from './warnings.js';
 
 /**
- * The colour token a verdict word takes, by served tier (Fell F3b). Exported so a test can assert that EVERY word in
- * {@code VERDICT_LABEL} has an entry — the explicit-arm rule (unrated-verdict-plan.md U2): a verdict with no entry
- * would read as a lookup miss, which is how a new value would silently become AWAITING.
+ * The colour token a verdict word takes, by served tier (Fell F3b): ONE token per tier on every surface. Exported so a
+ * test can assert that EVERY word in {@code VERDICT_LABEL} has an entry — the explicit-arm rule
+ * (unrated-verdict-plan.md U2): a verdict with no entry would read as a lookup miss, which is how a new value would
+ * silently become AWAITING.
  *
- * <p>The tier decides whether the word is coloured at all. {@code WORTH_IT} is {@code verdict-4} here and
- * {@link verdictWordTone} lifts it to {@code verdict-5} on a served whole-star best rating of 5. {@code UNRATED},
- * {@code AWAITING} and {@code AWAY} are three entries, not one fall-through: the weather did not rule an UNRATED window
- * out, but no trustworthy rating has called it, and it must wear neither a verdict colour nor the Poor grey.
+ * <p>{@code UNRATED}, {@code AWAITING} and {@code AWAY} are three entries, not one fall-through: the weather did not
+ * rule an UNRATED window out, but no trustworthy rating has called it, and it must wear neither a verdict colour nor the
+ * Poor grey (they differ by word, by design).
  *
  * @see verdictWordTone
  */
 export const VERDICT_WORD_TONE = {
-  WORTH_IT: 'verdict-4',
-  MAYBE: 'verdict-3',
+  WORTH_IT: 'verdict-5',
+  MAYBE: 'verdict-4',
   STAND_DOWN: 'ink-3',
   UNRATED: 'ink-2',
   AWAITING: 'ink-2',
@@ -28,16 +28,14 @@ export const VERDICT_WORD_TONE = {
 /**
  * The colour token for a served verdict word.
  *
- * <p>⚠️ <b>A lookup on served fields, never a threshold.</b> The tier is the served {@code DisplayVerdict} and the star
- * is the served whole-star {@code bestRating}; nothing is computed from either. Never key on the star alone: a card can
- * truthfully read "Poor, best spot 4★", and a 5 must not colour a Poor word.
+ * <p>⚠️ <b>A lookup on the served tier alone, never a threshold and never the star.</b> A card can truthfully read
+ * "Poor, best spot 4★", the star describes a place that may be out of reach, and Lite never receives it: the star
+ * never lifts or lowers a tier's colour.
  *
  * @param {?string} verdict the served {@code DisplayVerdict}, or null for an away card
- * @param {?number} bestRating the served whole-star best rating, or null
- * @returns {string} `verdict-5`, `verdict-4`, `verdict-3`, `ink-3` or `ink-2`
+ * @returns {string} `verdict-5`, `verdict-4`, `ink-3` or `ink-2`
  */
-export function verdictWordTone(verdict, bestRating) {
-  if (verdict === 'WORTH_IT' && bestRating === 5) return 'verdict-5';
+export function verdictWordTone(verdict) {
   return VERDICT_WORD_TONE[verdict] ?? VERDICT_WORD_TONE.AWAY;
 }
 

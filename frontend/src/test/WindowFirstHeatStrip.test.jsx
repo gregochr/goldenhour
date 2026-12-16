@@ -556,7 +556,7 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     expect(screen.getByTestId('wf-heat-verdict')).toHaveAttribute('data-tone', 'ink-3');
   });
 
-  it('colours the verdict word by the served tier, one tone per band, and never washes the card', async () => {
+  it('colours the verdict word by the served tier alone, one tone per band, and never washes the card', async () => {
     const toneOf = async (verdict, verdictLabel, bestRating = null) => {
       cleanup();
       await renderStrip({ cards: [stripCard({ verdict, verdictLabel, bestRating })] });
@@ -564,8 +564,8 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       return screen.getByTestId('wf-heat-verdict').getAttribute('data-tone');
     };
     expect(await toneOf('WORTH_IT', 'Worth it', 5)).toBe('verdict-5');
-    expect(await toneOf('WORTH_IT', 'Worth it', 4)).toBe('verdict-4');
-    expect(await toneOf('MAYBE', 'Maybe', 5)).toBe('verdict-3');
+    expect(await toneOf('WORTH_IT', 'Worth it', 4)).toBe('verdict-5');
+    expect(await toneOf('MAYBE', 'Maybe', 5)).toBe('verdict-4');
     expect(await toneOf('STAND_DOWN', 'Poor', 5)).toBe('ink-3');
   });
 
@@ -3128,8 +3128,8 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     expect(css).not.toMatch(/,\s*\.wf-hc-vd\[data-verdict="UNRATED"\]/);
     expect(css).toMatch(/\.wf-win-panel-verdict\[data-tier="UNRATED"\] \{ color: color-mix\(in srgb, var\(--color-ink\) 52%, transparent\); \}/);
     expect(css).toMatch(/\.wf-win-panel-word\[data-tier="UNRATED"\] \{ color: color-mix\(in srgb, var\(--color-ink\) 52%, transparent\); \}/);
-    // And it never took go/maybe/poor ink.
-    expect(css).not.toMatch(/\[data-(?:verdict|tier)="UNRATED"\][^{]*\{[^}]*(?:badge-go|badge-maybe|badge-poor)/);
+    // And it never took a verdict ink.
+    expect(css).not.toMatch(/\[data-(?:verdict|tier)="UNRATED"\][^{]*\{[^}]*--color-verdict-[45]/);
   });
 
   it('tints the sunrise chip — wash, ring and ink, not just the token name', () => {
@@ -3601,13 +3601,12 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     });
 
     it('colours the three judgements and leaves UNRATED, AWAITING and an unknown word in ink-2', () => {
-      expect(verdictWordTone('WORTH_IT', 4)).toBe('verdict-4');
-      expect(verdictWordTone('WORTH_IT', 5)).toBe('verdict-5');
-      expect(verdictWordTone('MAYBE', 5)).toBe('verdict-3');
-      expect(verdictWordTone('STAND_DOWN', 5)).toBe('ink-3');
-      expect(verdictWordTone('UNRATED', 5)).toBe('ink-2');
-      expect(verdictWordTone('AWAITING', 5)).toBe('ink-2');
-      expect(verdictWordTone('SPLENDID', 5)).toBe('ink-2');
+      expect(verdictWordTone('WORTH_IT')).toBe('verdict-5');
+      expect(verdictWordTone('MAYBE')).toBe('verdict-4');
+      expect(verdictWordTone('STAND_DOWN')).toBe('ink-3');
+      expect(verdictWordTone('UNRATED')).toBe('ink-2');
+      expect(verdictWordTone('AWAITING')).toBe('ink-2');
+      expect(verdictWordTone('SPLENDID')).toBe('ink-2');
     });
   });
 });
