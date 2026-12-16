@@ -1057,6 +1057,11 @@ sentence-case Pro pills, upsell sheet), §K (320 px, 768 px). Only what F5a–h 
 item to its drawing; deletes the F5e storage-key cleanup line. Guide screenshots retaken (dark; F6 does
 light). Spec §4 "Gone note" row text.
 
+Also in F5i (owner, 2026-12-16): the Lite aurora popover is hidden under the masthead on a 390 px phone.
+This predates the restyle: it is on main before F4c, and F4c's Lite roots at z 19 did not cure it. Make the
+popover clear the 52 px masthead at 390 and 320, and add a smoke box assertion that its top sits below the
+masthead's bottom.
+
 #### Risks and open questions (planner default in brackets)
 
 1. Desktop origin control once the tick line goes [the "Today"/"Today at Keswick" label is the origin
