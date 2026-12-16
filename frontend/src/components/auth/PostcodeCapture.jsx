@@ -251,7 +251,7 @@ export default function PostcodeCapture({
           <div className="mt-1">
             <button
               type="button"
-              className="text-xs text-on hover:underline disabled:opacity-40 py-1.5 -my-1.5"
+              className="text-xs text-on underline underline-offset-2 hover:decoration-2 disabled:opacity-40 py-1.5 -my-1.5"
               onClick={handleLocate}
               disabled={locating || lookingUp || writing}
               data-testid={tid('use-location')}

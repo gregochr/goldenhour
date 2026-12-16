@@ -160,7 +160,7 @@ export default function SunsetPlanner({ timing }) {
           aria-label={`Each of ${replay.total} runs placed by when its answers would be ready relative to sunset`}
           data-testid="runs-planner-svg"
         >
-          <rect x={x(-buffer)} y={TOP} width={Math.max(0, x(hi) - x(-buffer))} height={plotH} className="fill-sun/8" />
+          <rect x={x(-buffer)} y={TOP} width={Math.max(0, x(hi) - x(-buffer))} height={plotH} className="fill-danger/8" />
           <line x1={x(-offset)} x2={x(-offset)} y1={TOP - 4} y2={TOP + plotH} strokeDasharray="2 3" className="stroke-ink-3" />
           <text x={startLabelX} y={TOP - 7} fontSize="10" textAnchor={startAnchor} className="fill-ink-3 tabular-nums">Start</text>
           <line x1={x(-buffer)} x2={x(-buffer)} y1={TOP - 4} y2={TOP + plotH} className="stroke-on" />

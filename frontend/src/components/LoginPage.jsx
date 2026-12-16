@@ -69,7 +69,7 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
             {onForgotPassword && (
               <button
                 type="button"
-                className="text-xs text-on hover:underline"
+                className="text-xs text-on underline underline-offset-2 hover:decoration-2"
                 onClick={onForgotPassword}
                 data-testid="login-forgot-link"
               >

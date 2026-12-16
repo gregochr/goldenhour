@@ -483,6 +483,15 @@ describe('heatCardView — the week\'s best window', () => {
     expect(view.accessibleName.startsWith('Best this week, ')).toBe(true);
   });
 
+  it('says it once: a week-best card that is also the Best bet does not say "best bet" again', () => {
+    const c = card({ date: '2026-10-05', targetType: 'SUNSET', pickKind: 'best' });
+    const name = heatCardView(c, ctxOf({ bestWindow: best }), false).accessibleName;
+    expect(name.match(/best/gi)).toHaveLength(1);
+    const other = heatCardView(card({ date: '2026-10-06', targetType: 'SUNSET', pickKind: 'best' }), ctxOf({ bestWindow: best }), false);
+    expect(other.accessibleName).toContain('best bet');
+    expect(other.accessibleName).not.toContain('Best this week');
+  });
+
   it('leaves every other card, an away cell and a strip with no best window plain', () => {
     const c = card({ date: '2026-10-05', targetType: 'SUNSET' });
     expect(heatCardView(card({ date: '2026-10-05', targetType: 'SUNRISE' }), ctxOf({ bestWindow: best }), false).bestWeek)

@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { TIDE_HALO_CLASS } from '../../utils/tideHalo.js';
 
-/** The dot and text colours per tone: go, amber, coral, tide (a run in flight) and the quiet ink-4 "off". */
+/** The dot and text colours per tone: go, amber, danger, tide (a run in flight) and the quiet ink-4 "off". */
 const TONES = {
   go: { dot: 'bg-ok', text: 'text-ink' },
   amber: { dot: 'bg-verdict-marginal', text: 'text-ink' },
@@ -12,7 +12,7 @@ const TONES = {
 
 /**
  * The ring a hollow dot draws, per tone: the quiet "off" tone keeps the dashed "not yet" ring (a run still to come);
- * every other tone keeps its own colour as a solid ring (a missed run is a coral ring, not a grey one).
+ * every other tone keeps its own colour as a solid ring (a missed run is a danger ring, not a grey one).
  */
 const HOLLOW_RINGS = {
   go: 'border border-ok',
@@ -22,7 +22,7 @@ const HOLLOW_RINGS = {
   off: 'border border-dashed border-ink-3',
 };
 
-/** The words' colour for a caller that tints them with the dot (the Runs list): amber and coral; the rest as above. */
+/** The words' colour for a caller that tints them with the dot (the Runs list): amber and danger; the rest as above. */
 const TINTED_TEXT = { amber: 'text-verdict-marginal', danger: 'text-danger' };
 
 /**
@@ -32,7 +32,7 @@ const TINTED_TEXT = { amber: 'text-verdict-marginal', danger: 'text-danger' };
  * @param {'go'|'amber'|'danger'|'tide'|'off'} props.tone the dot's colour (and, for off, the text's quiet ink; for
  *   tide, the text takes the tide colour too)
  * @param {boolean} [props.halo] a 3px ring round the dot, the "in flight" cue Running uses
- * @param {boolean} [props.tintText] amber and coral words take the dot's hue (the words still always show)
+ * @param {boolean} [props.tintText] amber and danger words take the dot's hue (the words still always show)
  * @param {boolean} [props.hollow] a dashed hollow ring instead of a filled dot (a run still to come)
  * @param {import('react').ReactNode} props.children the status text
  * @param {string} [props.className] extra classes for the wrapper

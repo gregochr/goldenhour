@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contrast } from './colourContrast.js';
+import { sourceFiles } from './srcFiles.js';
 
 /**
  * The Fell dark palette, measured (docs/engineering/fell-restyle-plan.md, F2b). Reads `index.css` and `index.html`, so a
@@ -65,21 +66,80 @@ describe('boundaries', () => {
   });
 });
 
-describe('the retired tokens stay retired', () => {
-  const declared = (name) => new RegExp(`--color-${name}\\s*:`).test(css);
+const RETIRED = [
+  'panel', 'line-2', 'coral', 'coral-2', 'segment-active', 'runbar-1', 'runbar-2', 'runbar-3', 'runbar-4', 'runbar-5',
+  'badge-coral', 'nlc', 'badge-also', 'eclipse', 'outside-veil',
+];
+const UTILITY_PREFIXES = 'bg|text|border|ring|fill|stroke|outline|from|to|via|decoration|divide|shadow|accent|caret|placeholder';
+const escape = (name) => name.replace(/[-]/g, '\\-');
+/** A retired name as a `var(--color-NAME)` or a Tailwind colour utility (variants and /opacity allowed). */
+const referenceOf = (name) => new RegExp(
+  `var\\(--color-${escape(name)}[,)]|(?:^|[\\s"'\`:!(])(?:${UTILITY_PREFIXES})-${escape(name)}(?![\\w-])`,
+);
 
-  it.each(['panel', 'line-2', 'coral', 'coral-2', 'segment-active', 'runbar-1', 'runbar-5', 'badge-coral'])(
-    '--color-%s is not declared', (name) => {
-      expect(declared(name)).toBe(false);
-    },
-  );
+/** Every `file:line` in the CSS and the JS/JSX sources that names a retired token. */
+const referencesTo = (name) => {
+  const re = referenceOf(name);
+  const hits = [];
+  const sources = [{ file: 'index.css', text: readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8') }]
+    .concat(sourceFiles(['.js', '.jsx', '.css']).filter((f) => f.file !== 'index.css'));
+  for (const { file, text } of sources) {
+    text.split('\n').forEach((line, i) => {
+      if (re.test(line) && !/^\s*(\/\*|\*|\/\/)/.test(line)) hits.push(`${file}:${i + 1}`);
+    });
+  }
+  return hits;
+};
+
+describe('the retired tokens stay retired', () => {
+  const declared = (name) => new RegExp(`--color-${escape(name)}\\s*:`).test(css);
+
+  it.each(RETIRED)('--color-%s is not declared', (name) => {
+    expect(declared(name)).toBe(false);
+  });
+
+  it.each(RETIRED)('nothing in the CSS or JS/JSX names %s as a var() or a colour utility', (name) => {
+    expect(referencesTo(name)).toEqual([]);
+  });
+
+  it('the matcher catches a utility and a var, and leaves the live eclipse and nlc tokens alone', () => {
+    expect(referenceOf('coral').test('<a className="hover:bg-coral/20 x">')).toBe(true);
+    expect(referenceOf('panel').test('x { color: var(--color-panel); }')).toBe(true);
+    expect(referenceOf('eclipse').test('text-eclipse')).toBe(true);
+    for (const live of ['text-topic-eclipse', 'bg-badge-eclipse', 'border-badge-nlc', 'var(--color-topic-eclipse)']) {
+      expect(referenceOf('eclipse').test(live)).toBe(false);
+      expect(referenceOf('nlc').test(live)).toBe(false);
+    }
+  });
 
   it('--color-ink-3 is declared once: both scoped overrides are gone', () => {
     expect(css.match(/--color-ink-3\s*:/g)).toHaveLength(1);
   });
+});
 
-  it('nothing references a retired token', () => {
-    expect(css).not.toMatch(/var\(--color-(?:panel|line-2|coral|coral-2|segment-active|runbar-\d)\)/);
+describe('a focus ring on a pressed (light) control reads on the fill', () => {
+  it('focus on the pressed fill is not enough, on-ink is', () => {
+    expect(contrast(token('focus'), token('on'))).toBeLessThan(3);
+    expect(contrast(token('on-ink'), token('on'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a pressed segment, the segmented control and a pressed chip take the on-ink ring', () => {
+    expect(css).toMatch(/\.wf-seg-btn\.on:focus-visible\s*\{\s*outline-color:\s*var\(--color-on-ink\)/);
+    const seg = readFileSync(resolve(process.cwd(), 'src/components/data/Segmented.jsx'), 'utf8');
+    expect(seg).toMatch(/bg-on text-on-ink focus-visible:outline-on-ink/);
+    const chips = readFileSync(resolve(process.cwd(), 'src/components/data/Chips.jsx'), 'utf8');
+    expect(chips).toMatch(/CHIP_ON = '[^']*focus-visible:outline-on-ink/);
+  });
+});
+
+describe('a pressed chip is a solid `on` fill', () => {
+  const rule = (selector) => new RegExp(`${selector.replace(/[[\]."=]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+  it.each(['.wf-cu-chip[aria-pressed="true"]', '.wf-filters-chip.active', '.wf-filters-chip-btn.on'])('%s', (sel) => {
+    const body = rule(sel);
+    expect(body).toMatch(/background:\s*var\(--color-on\)/);
+    expect(body).toMatch(/color:\s*var\(--color-on-ink\)/);
+    expect(body).toMatch(/border-color:\s*var\(--color-on\)/);
   });
 });
 

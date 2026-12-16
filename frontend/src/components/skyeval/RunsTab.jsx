@@ -124,8 +124,8 @@ function SessionRow({ session, open, onToggle, onSeeFixtures, versionMessages, n
         type="button"
         aria-expanded={open}
         onClick={() => onToggle(session.id)}
-        className={`${SESSION_GRID} w-full cursor-pointer px-1.5 py-2.5 text-left text-ctl hover:bg-[rgba(237, 242, 247,0.03)] focus-visible:outline-2 focus-visible:outline-focus ${
-          open ? 'bg-[rgba(237, 242, 247,0.05)] shadow-[inset_2px_0_0_var(--color-ink)]' : ''
+        className={`${SESSION_GRID} w-full cursor-pointer px-1.5 py-2.5 text-left text-ctl hover:bg-[rgba(237,242,247,0.03)] focus-visible:outline-2 focus-visible:outline-focus ${
+          open ? 'bg-[rgba(237,242,247,0.05)] shadow-[inset_2px_0_0_var(--color-ink)]' : ''
         }`}
         data-testid={`sky-eval-session-toggle-${session.id}`}
       >

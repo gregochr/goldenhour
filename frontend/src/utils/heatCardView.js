@@ -225,11 +225,12 @@ function forecastClauses(card, view) {
  *
  * @param {object} card the thumbnail descriptor
  * @param {?number} askRank Ask PhotoCast's rank for this card, or null
+ * @param {boolean} bestWeek whether the name already says "Best this week" (so "best bet" is not said twice)
  * @returns {Array<string>} the clauses
  */
-function pickClauses(card, askRank) {
+function pickClauses(card, askRank, bestWeek) {
   return []
-    .concat(card.pickKind === 'best' ? ['best bet'] : [])
+    .concat(card.pickKind === 'best' && !bestWeek ? ['best bet'] : [])
     .concat(card.pickKind === 'also' ? ['also good'] : [])
     .concat(askRank !== null ? [`Ask pick ${askRank}`] : []);
 }
@@ -317,7 +318,7 @@ export function heatCardView(card, ctx, solo) {
       ...notScoredClauses(card, view),
       ...bestClauses(view),
       ...forecastClauses(card, view),
-      ...pickClauses(card, askRank),
+      ...pickClauses(card, askRank, bestWeek),
     ].join(', '),
     nameId: `wf-heat-name-${card.key.replace(/:/g, '-')}`,
     className: cardClassName(card, tint, solo, bestWeek),

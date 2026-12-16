@@ -164,9 +164,9 @@ export default function DataGrid({
         const tone = off ? 'text-ink-3' : 'text-ink';
         const rowBase = `${rowGrid} border-b border-line/60 px-3 py-2.5 text-ctl last:border-b-0 @max-[540px]:min-h-[60px] @max-[540px]:gap-y-1 @max-[540px]:px-1 @max-[540px]:py-3`;
         const interaction = openable
-          ? 'cursor-pointer transition-colors hover:bg-[rgba(237, 242, 247,0.03)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus'
+          ? 'cursor-pointer transition-colors hover:bg-[rgba(237,242,247,0.03)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus'
           : '';
-        const selectedTint = selected && openable ? 'bg-[rgba(237, 242, 247,0.06)] shadow-[inset_2px_0_0_var(--color-ink)]' : '';
+        const selectedTint = selected && openable ? 'bg-[rgba(237,242,247,0.06)] shadow-[inset_2px_0_0_var(--color-ink)]' : '';
         return (
           <div
             key={id}

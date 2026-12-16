@@ -32,7 +32,7 @@ const PANEL_VIEWPORT_MARGIN_PX = 8;
  *
  * <p><b>These are the verdict hues, on the one surface where that is safe.</b> Chrome in this system
  * is bone and never colour, so that a green never competes with a forecast verdict — but the
- * masthead carries no forecast, which is the same exemption {@code --color-coral} is granted a
+ * masthead carries no forecast, which is the same exemption {@code --color-danger} is granted a
  * few lines above these tokens. It is also the only status vocabulary a reader already knows.
  */
 const MASTHEAD_TONE = {

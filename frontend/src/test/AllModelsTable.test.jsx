@@ -127,8 +127,8 @@ describe('AllModelsTable', () => {
     expect(row('SONNET')).toHaveAttribute('aria-pressed', 'true');
     expect(row('OPUS')).toHaveAttribute('aria-pressed', 'true');
     expect(row('HAIKU')).toHaveAttribute('aria-pressed', 'false');
-    expect(row('SONNET').className).toContain('bg-[rgba(237, 242, 247,0.05)]');
-    expect(row('HAIKU').className).not.toContain('bg-[rgba(237, 242, 247,0.05)]');
+    expect(row('SONNET').className).toContain('bg-[rgba(237,242,247,0.05)]');
+    expect(row('HAIKU').className).not.toContain('bg-[rgba(237,242,247,0.05)]');
   });
 
   it('presses nothing when no model is selected', () => {

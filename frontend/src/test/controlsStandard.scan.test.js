@@ -91,6 +91,11 @@ describe('scanCss', () => {
     expect(bad['css-radius-off-token']).toBe(4);
   });
 
+  it('rejects the old 9px control radius: the scale is 4, 12, 16, 18 and the pill', () => {
+    expect(scanCss('a{border-radius:9px}')['css-radius-off-token']).toBe(1);
+    expect(scanCss('a{border-radius:9px;border-radius:12px}')['css-radius-off-token']).toBe(1);
+  });
+
   it('does not count the negated form inside a fine-pointer query, but counts a positive any-pointer block', () => {
     const negated = '@media (pointer: fine) and (not (any-pointer: coarse)) { a{} }';
     expect(scanCss(negated)['css-pointer-coarse']).toBeUndefined();

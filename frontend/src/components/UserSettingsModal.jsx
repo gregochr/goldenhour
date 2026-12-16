@@ -824,7 +824,7 @@ export default function UserSettingsModal({
                 <div className="mt-1">
                   <button
                     type="button"
-                    className="text-xs text-on hover:underline rounded-sm py-1.5 -my-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                    className="text-xs text-on underline underline-offset-2 hover:decoration-2 rounded-sm py-1.5 -my-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                     onClick={handleLocate}
                     aria-disabled={locating || lookingUp || saving || undefined}
                     data-testid="settings-use-location"
