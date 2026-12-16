@@ -331,7 +331,12 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   const SENTINEL = 'linear-gradient(90deg, red, blue)';
 
   it('paints the aurora bar from the aurora ramp with its glow class, never from the solar ramp', () => {
-    vi.mocked(rampFor).mockReturnValue({ ...realRampFor('dark'), gradientCss: SENTINEL });
+    // `gradientCss` is observable only if the aurora branch (wrongly) reads it (the old not-called assertion).
+    let gradientReads = 0;
+    vi.mocked(rampFor).mockReturnValue({
+      ...realRampFor('dark'),
+      get gradientCss() { gradientReads += 1; return SENTINEL; },
+    });
     const { rerender } = render(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" />);
     const bar = screen.getByTestId('wf-legend-ramp');
     const probe = document.createElement('div');
@@ -339,9 +344,11 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(bar.style.background).toBe(probe.style.background);
     expect(bar.style.background).not.toContain('blue');
     expect(bar).toHaveClass('wf-legend-ramp', 'wf-legend-ramp-aurora');
+    expect(gradientReads).toBe(0);
 
     rerender(<MapLegendPanel {...baseProps({ open: true })} variant="solar" />);
     const solarBar = screen.getByTestId('wf-legend-ramp');
+    expect(gradientReads).toBeGreaterThan(0);
     expect(solarBar.style.background).toContain('blue');
     expect(solarBar).not.toHaveClass('wf-legend-ramp-aurora');
   });

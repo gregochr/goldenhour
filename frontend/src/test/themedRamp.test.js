@@ -3,7 +3,7 @@ import {
   RAMPS, RAMP_MAX, RAMP_MIN, buildRamp, rampFor,
 } from '../utils/scoreRamp.js';
 import {
-  PALETTE, STOPS_DARK, STOPS_LIGHT, THEME_COLOR_META, paletteFor,
+  AURORA_BANNER, BANNER_PALETTE, PALETTE, STOPS_DARK, STOPS_LIGHT, THEME_COLOR_META, paletteFor,
 } from '../utils/palette.js';
 import { THEME_LOCK } from '../utils/themeLock.js';
 
@@ -162,10 +162,10 @@ describe('paletteFor', () => {
     expect({ ...PALETTE.light, bloom: PALETTE.dark.bloom }).toEqual(PALETTE.dark);
   });
 
-  it('keeps the aurora banner theme-invariant: the same group in both sets', () => {
-    expect(PALETTE.light.auroraBanner).toBe(PALETTE.dark.auroraBanner);
-    expect(PALETTE.dark.auroraBanner.strong).toEqual({ acc: '#76FFA0', ink: '#A8FFC4' });
-    expect(PALETTE.dark.auroraBanner.moderate).toEqual({ acc: '#3AC884', ink: '#8CE6B6' });
+  it('keeps the aurora banner theme-invariant: its own group, and a dark-island palette in both themes', () => {
+    expect(BANNER_PALETTE).toBe(PALETTE.dark);
+    expect(AURORA_BANNER.strong).toEqual({ acc: '#76FFA0', ink: '#A8FFC4' });
+    expect(AURORA_BANNER.moderate).toEqual({ acc: '#3AC884', ink: '#8CE6B6' });
   });
 
   it('names the theme-color meta per theme, dark on today\'s background', () => {

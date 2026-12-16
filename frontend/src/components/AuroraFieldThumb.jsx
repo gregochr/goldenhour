@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { drawGeo, load } from '../utils/heatField.js';
 import { AURORA_BLOOM, AURORA_RAMP } from '../utils/auroraRamp.js';
-import { paletteFor } from '../utils/palette.js';
-import { useTheme } from '../hooks/useTheme.js';
+import { BANNER_PALETTE } from '../utils/palette.js';
 
 /**
  * The thumbnail slot's size in CSS px. The same numbers are `.wf-aurora-thumb` and `.wf-aurora-field`
@@ -88,7 +87,7 @@ function lineLabel(mode, kp) {
  * @param {CanvasRenderingContext2D} ctx the context {@link drawGeo} just painted on
  * @param {function} projection the d3 projection {@link drawGeo} drew with (lon/lat to CSS px)
  * @param {number} lat the limit's latitude
- * @param {string} colour the stroke colour (`paletteFor(theme).viewlineThumb`)
+ * @param {string} colour the stroke colour (`BANNER_PALETTE.viewlineThumb`)
  * @returns {?('in'|'south'|'north')} the placement, or null when the projection cannot place the
  *   latitude and nothing was drawn
  */
@@ -142,8 +141,8 @@ function drawViewline(ctx, projection, lat, colour) {
  */
 export default function AuroraFieldThumb({ spots, fit, viewline = null, kp = null, onViewlineDrawn = null }) {
   const canvasRef = useRef(null);
-  // The theme's colours are paint dependencies: a theme change redraws the thumbnail (F4a).
-  const palette = paletteFor(useTheme());
+  // The banner is a dark island in both themes (owner, 2026-12-16): the thumbnail never follows the theme.
+  const palette = BANNER_PALETTE;
   // What the last draw did with the line: the latitude it was drawn for and where it fell against the
   // frame ('in' | 'south' | 'north'), or null for no line. Set by the draw effect, because only it
   // holds the projection. The label reads it only while `lat` is still the current latitude, so a

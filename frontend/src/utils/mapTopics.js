@@ -31,12 +31,21 @@ export const BIG_SEAS_TYPE = 'BIG_SEAS';
  * already use ({@code --color-tide-light} in {@code index.css}); the glyph is the {@code BoltIcon}
  * component, which the chip draws itself, so {@code glyph} is null.
  *
+ * <p>Memoised per palette (a frozen object per theme), so the style keeps one identity per theme and is safe in a
+ * memo or effect dependency list.
+ *
  * @param {{topicBigSeas: string}} palette the theme's palette (`paletteFor(theme)`)
  * @returns {{colour: string, glyph: null, name: string}} the style
  */
 export function bigSeasStyle(palette) {
-  return { colour: palette.topicBigSeas, glyph: null, name: 'Big seas' };
+  let style = BIG_SEAS_STYLES.get(palette);
+  if (!style) {
+    style = Object.freeze({ colour: palette.topicBigSeas, glyph: null, name: 'Big seas' });
+    BIG_SEAS_STYLES.set(palette, style);
+  }
+  return style;
 }
+const BIG_SEAS_STYLES = new WeakMap();
 
 /** The word a whole-sky chip carries in place of a count. */
 export const SKY_WIDE = 'sky-wide';

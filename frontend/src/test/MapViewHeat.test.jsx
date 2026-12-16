@@ -18,6 +18,10 @@ import {
 } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
+// Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it.
+vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
+vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
+
 vi.mock('leaflet', () => {
   const icon = () => ({});
   const divIcon = (options) => ({ options });
@@ -130,6 +134,7 @@ import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 import { rampFor } from '../utils/scoreRamp.js';
+import { LIGHT_RGB, setFakeTheme } from './themeFakes.js';
 
 const rampHex = rampFor('dark').hex;
 import { STOPS_DARK } from '../utils/palette.js';
@@ -3799,5 +3804,18 @@ describe('MapView heat — a past window\'s hatch comes from the pane\'s window 
     });
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.unrated.map((p) => p.name)).toEqual(['Wastwater']);
+  });
+});
+
+describe('MapView heat — the colour key follows the theme (Fell F4a)', () => {
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  it('paints the toolbar key from the theme ramp and repaints it on a theme flip', async () => {
+    await renderMap({ heat: heatProp() });
+    await screen.findByTestId('map-heat-layer');
+    const bar = () => screen.getByTestId('wf-map-heat-legend-ramp').style.background;
+    expect(bar()).not.toContain(LIGHT_RGB);
+    await act(async () => { setFakeTheme('light'); });
+    expect(bar()).toContain(LIGHT_RGB);
   });
 });

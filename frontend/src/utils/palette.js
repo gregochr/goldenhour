@@ -212,7 +212,7 @@ export const AURORA_MODERATE = { acc: '#3AC884', ink: '#8CE6B6' };
 /**
  * The aurora banner's palette group. Theme-invariant on purpose (owner, 2026-12-16: "getting a notification that the
  * northern lights will be active is important"): the banner keeps its dark plate and these colours in both themes, so
- * `paletteFor` hands the same object back for either.
+ * the banner's model reads this group directly, never through `paletteFor`.
  */
 export const AURORA_BANNER = Object.freeze({
   strong: Object.freeze(AURORA_STRONG), moderate: Object.freeze(AURORA_MODERATE),
@@ -273,7 +273,6 @@ const DARK = deepFreeze({
   topicSwatch: TOPIC_SWATCH,
   topicBigSeas: TOPIC_BIG_SEAS,
   topicFallback: TOPIC_FALLBACK,
-  auroraBanner: AURORA_BANNER,
 });
 
 /**
@@ -281,6 +280,13 @@ const DARK = deepFreeze({
  * switches off in light; it is reachable here for tests only, because {@link paletteFor} serves dark for both.
  */
 export const PALETTE = Object.freeze({ dark: DARK, light: Object.freeze({ ...DARK, bloom: null }) });
+
+/**
+ * The palette of the aurora banner and its field thumbnail: the dark palette, in both themes. The banner is a dark
+ * island by the owner's decision (2026-12-16, plan "F4b: aurora in light"), so it reads this constant and never
+ * `useTheme()`; the viewline stroke on its thumbnail follows it.
+ */
+export const BANNER_PALETTE = PALETTE.dark;
 
 /**
  * The colours a painter draws with under {@code theme}: one frozen object per theme, the same object every call, so

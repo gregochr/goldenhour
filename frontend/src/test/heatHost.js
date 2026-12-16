@@ -5,7 +5,7 @@
  * theme must fail loudly, not paint dark), so every host passes `palette`, `ramp` and, with a bloom, `bloomRGB`. The
  * heat tests exercise geometry, hatches and field maths, not the theme, so they call these wrappers, which add the DARK
  * theme's values to the options and let the caller's own options win. The tests about the theme plumbing itself
- * (`themedHosts.test.js`) call the real functions.
+ * (`heatFieldThemeHosts.test.js`) call the real functions.
  */
 import { paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';

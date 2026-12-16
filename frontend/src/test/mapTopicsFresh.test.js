@@ -49,6 +49,13 @@ describe('mapTopics module tables', () => {
     expect(mod.bigSeasStyle(DARK_PALETTE)).toEqual({ colour: '#92D6EC', glyph: null, name: 'Big seas' });
   });
 
+  it('memoises the Big seas style per palette, so its identity is stable in a dependency list', () => {
+    const other = { ...DARK_PALETTE, topicBigSeas: '#123456' };
+    expect(mod.bigSeasStyle(DARK_PALETTE)).toBe(mod.bigSeasStyle(DARK_PALETTE));
+    expect(mod.bigSeasStyle(other)).not.toBe(mod.bigSeasStyle(DARK_PALETTE));
+    expect(mod.bigSeasStyle(other).colour).toBe('#123456');
+  });
+
   it('gives the tide-at-the-light treatment to the spring and king tides and the storm surge only', () => {
     expect([...mod.TIDE_LIGHT_TYPES].sort()).toEqual(['KING_TIDE', 'SPRING_TIDE', 'STORM_SURGE']);
   });

@@ -70,7 +70,7 @@ describe('F4a appearance store (the theme is locked to dark)', () => {
   it('defaults to system when nothing, or something invalid, is stored', () => {
     expect(getPreference()).toBe('system');
     resetAppearanceForTests();
-    localStorage.setItem(APPEARANCE_KEY, 'sepia');
+    localStorage.setItem(APPEARANCE_KEY, 'mauve-theme');
     expect(getPreference()).toBe('system');
   });
 
@@ -83,7 +83,7 @@ describe('F4a appearance store (the theme is locked to dark)', () => {
     expect(seen).toHaveBeenCalledTimes(1);
     setAppearance('light');
     expect(seen).toHaveBeenCalledTimes(1);
-    setAppearance('sepia');
+    setAppearance('mauve-theme');
     expect(getPreference()).toBe('light');
     off();
     setAppearance('dark');

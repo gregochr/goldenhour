@@ -10,10 +10,10 @@ describe('the themed sets with the lock removed', () => {
   it('serves each theme its own set, and dark for anything it does not know', () => {
     expect(paletteFor('dark')).toBe(PALETTE.dark);
     expect(paletteFor('light')).toBe(PALETTE.light);
-    expect(paletteFor('sepia')).toBe(PALETTE.dark);
+    expect(paletteFor('mauve-theme')).toBe(PALETTE.dark);
     expect(rampFor('dark')).toBe(RAMPS.dark);
     expect(rampFor('light')).toBe(RAMPS.light);
-    expect(rampFor('sepia')).toBe(RAMPS.dark);
+    expect(rampFor('mauve-theme')).toBe(RAMPS.dark);
   });
 
   it('takes no bloom in light and keeps it in dark', () => {

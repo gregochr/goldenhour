@@ -13,11 +13,29 @@
  * </pre>
  */
 
-/** The theme the mocked `useTheme` reports; a test sets it and rerenders. */
+import { useSyncExternalStore } from 'react';
+
+/** The theme the mocked `useTheme` reports. Set it with {@link setFakeTheme}, which re-renders every subscriber. */
 export const themeState = { theme: 'dark' };
+const listeners = new Set();
+
+/**
+ * Switches the fake theme and notifies every component using the mocked `useTheme`, the way the real store does.
+ * Wrap the call in `act(...)`.
+ * @param {'dark'|'light'} theme the new theme
+ */
+export function setFakeTheme(theme) {
+  themeState.theme = theme;
+  listeners.forEach((l) => l());
+}
+
+/** What the fake light ramp paints, as jsdom serialises it in an inline style. */
+export const LIGHT_RGB = 'rgb(17, 34, 51)';
 
 /** Swatch used by every fake light ramp. */
 export const LIGHT_SWATCH = '#112233';
+/** The fake light palette's topic colour (the spring tide swatch and Big seas). */
+export const LIGHT_TOPIC = '#0a0b0c';
 /** The fake light palette's recognisable values. */
 export const LIGHT_VALUES = {
   mapRingStroke: 'rgba(9, 9, 9, 1)',
@@ -29,7 +47,8 @@ export const LIGHT_VALUES = {
 
 /** @returns {object} the module `useTheme.js` is replaced with */
 export function fakeUseThemeModule() {
-  return { useTheme: () => themeState.theme };
+  const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
+  return { useTheme: () => useSyncExternalStore(subscribe, () => themeState.theme) };
 }
 
 /**
@@ -37,7 +56,15 @@ export function fakeUseThemeModule() {
  * @returns {object} the module with `paletteFor('light')` a distinct palette (and no bloom)
  */
 export function fakePaletteModule(actual) {
-  const light = Object.freeze({ ...actual.PALETTE.dark, ...LIGHT_VALUES, bloom: null });
+  const dark = actual.PALETTE.dark;
+  const light = Object.freeze({
+    ...dark,
+    ...LIGHT_VALUES,
+    bloom: null,
+    topicSwatch: { ...dark.topicSwatch, SPRING_TIDE: LIGHT_TOPIC, KING_TIDE: LIGHT_TOPIC },
+    topicBigSeas: LIGHT_TOPIC,
+    mapCoastStroke: (alpha) => `rgba(9,8,7,${alpha})`,
+  });
   return { ...actual, paletteFor: (theme) => (theme === 'light' ? light : actual.PALETTE.dark), FAKE_LIGHT_PALETTE: light };
 }
 

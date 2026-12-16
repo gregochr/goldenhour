@@ -18,7 +18,7 @@ vi.mock('react-leaflet', () => ({
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
 import { LIGHT_SWATCH, LIGHT_VALUES, themeState } from './themeFakes.js';
-import { paletteFor } from '../utils/palette.js';
+import { BANNER_PALETTE, paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { drawGeo, load } from '../utils/heatField.js';
 import ScoreBar from '../components/ScoreBar.jsx';
@@ -123,7 +123,7 @@ describe('the DOM palette users repaint on a theme change', () => {
     );
     const view = render(element);
     const gold = () => view.container.querySelector('[data-testid="masthead-light-golden"]')?.style.color;
-    if (gold() === undefined) return; // the tick line only draws its times for a home that has a light day
+    expect(gold()).toBe('rgb(224, 165, 66)');
     flipToLight(view, element);
     expect(gold()).toBe('rgb(7, 8, 9)');
   });
@@ -162,18 +162,18 @@ describe('the canvas painters repaint on a theme change', () => {
   });
   afterEach(() => { HTMLCanvasElement.prototype.getContext = originalGetContext; });
 
-  it('AuroraFieldThumb redraws with the new palette', async () => {
+  it('AuroraFieldThumb does NOT follow the theme: the banner is a dark island in both', async () => {
     const spots = [{ id: 1, lat: 55, lng: -2, rid: 'A', stars: 4 }];
     const fit = { type: 'MultiPoint', coordinates: [[-3, 54], [-1, 56]] };
     const el = <AuroraFieldThumb spots={spots} fit={fit} />;
     let view;
     await act(async () => { view = render(el); });
     expect(drawGeo).toHaveBeenCalledTimes(1);
-    expect(drawGeo.mock.calls[0][5].palette).toBe(dark);
+    expect(drawGeo.mock.calls[0][5].palette).toBe(BANNER_PALETTE);
     themeState.theme = 'light';
     await act(async () => { view.rerender(React.cloneElement(el)); });
-    expect(drawGeo).toHaveBeenCalledTimes(2);
-    expect(drawGeo.mock.calls[1][5].palette).toBe(paletteFor('light'));
+    expect(drawGeo).toHaveBeenCalledTimes(1);
+    expect(drawGeo.mock.calls[0][5].palette).not.toBe(paletteFor('light'));
   });
 
   it('useHeatThumbFrames makes a new paint, drawing with the new palette and ramp, and no bloom in light', () => {
