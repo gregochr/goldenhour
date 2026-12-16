@@ -805,6 +805,13 @@ when-line 5.56:1, title 13.2:1; a test samples rendered pixels behind the pill.
 **Scope note:** B and C change shipped dark. **Owner approved (2026-12-16): "yes, go with the brighter
 aurora colours in dark too."** B and C ship in both themes; no veto item in the F4b PR.
 
+**Handoff tooling stays off main (2026-12-16):** SonarCloud fails the quality gate on design-time
+scripts under `docs/design/` (S5443, S8707, S9383 on the icon handoff's `sheet.py`/`png.js`). When a
+phase PR carries a handoff folder, it leaves out the `.py`/`.js` generator and `measure/` scripts
+(`aurora-light/measure/`, `website-fell/fellify.py`, `icon-fell/*.py|png.js`); they stay on this docs
+branch. A builder that needs a measurement script reads it from here, and tests reimplement what they
+assert.
+
 ## The icon in Fell (Claude Design handoff 2026-12-16, planner review; its own small PR after F3b)
 
 Source: `docs/design/icon-fell/` (README, contact sheet, hinted SVG sources, the generator scripts, the
