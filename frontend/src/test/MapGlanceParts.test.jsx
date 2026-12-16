@@ -82,6 +82,24 @@ describe('MapBestBetWhy', () => {
   });
 });
 
+describe('the Best bet panel hierarchy', () => {
+  it('with a region, the region is the title and the smaller headline follows it', () => {
+    const pick = { kind: 'best', regionName: 'Northumberland & Tyneside', headline: 'H' };
+    render(<MapBestBetPanel pick={pick} onClose={vi.fn()} />);
+    const region = screen.getByTestId('map-best-bet-region');
+    const headline = screen.getByTestId('map-best-bet-headline');
+    expect(region).toHaveClass('text-title', 'font-bold', 'text-ink');
+    expect(headline).toHaveClass('text-read', 'text-ink');
+    expect(headline).not.toHaveClass('text-title');
+    expect(region.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('without a region, the headline keeps its own size and is not promoted', () => {
+    render(<MapBestBetPanel pick={{ kind: 'also', headline: 'H' }} onClose={vi.fn()} />);
+    expect(screen.getByTestId('map-best-bet-headline')).toHaveClass('text-read', 'leading-snug', 'text-ink');
+  });
+});
+
 describe('the warning body', () => {
   beforeEach(() => {
     getWarnings.mockReset();
