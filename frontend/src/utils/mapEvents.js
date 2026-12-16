@@ -1,4 +1,5 @@
-import { dayLabelFor, eventWord, pastDayLabel } from './windowFirstCards.js';
+import { eventWord } from './windowFirstCards.js';
+import { dayName, eventName } from './dayNames.js';
 import { resolveConfidence, daysOut } from './confidenceUtils.js';
 import { isNightOver, ukDateStr } from './mapDates.js';
 import { windowKey } from './windowKeys.js';
@@ -203,13 +204,16 @@ export function pastWindowBest(spots, windowIndex) {
 
 
 /**
- * A night row's pill/dropdown label — "Tonight", "Tomorrow night", "Thursday night" — mirroring
- * the design bundle's {@code evLabel} night branch, built from the app's own day-label vocabulary
- * (never a fresh spelling of "Today"/"Tomorrow") rather than the bundle's own day-of-month compare.
+ * A night row's pill/dropdown label — "Tonight", "Tomorrow night", "Thu 17 night" — mirroring
+ * the design bundle's {@code evLabel} night branch, built from {@code dayNames.js} (never a fresh
+ * spelling of "Today"/"Tomorrow"; the night still running before dawn is dated yesterday and keeps its date) rather than the bundle's own day-of-month compare.
  */
-export function nightLabel(date, todayStr, tomorrowStr) {
+export function nightLabel(date, todayStr) {
   if (date === todayStr) return 'Tonight';
-  return `${dayLabelFor(date, todayStr, tomorrowStr)} night`;
+  const day = dayName(date, todayStr);
+  // The night in progress before dawn is dated yesterday and is not a PAST window (the word is for those), so it
+  // keeps the date: "Wed 14 night", never "Yesterday night".
+  return `${day.word === 'Yesterday' ? day.date : day.label} night`;
 }
 
 /**
@@ -221,10 +225,8 @@ export function nightLabel(date, todayStr, tomorrowStr) {
  * ({@code windowFirstStrip.js}'s {@code `${day} ${eventWord}`}) — a filler row must not be the
  * only place on the map tab that capitalises it.
  */
-function beyondBriefingLabel(date, targetType, todayStr, tomorrowStr) {
-  const day = dayLabelFor(date, todayStr, tomorrowStr);
-  const word = eventWord(targetType);
-  return `${day} ${word}`;
+function beyondBriefingLabel(date, targetType, todayStr) {
+  return eventName(date, eventWord(targetType), todayStr);
 }
 
 /**
@@ -260,7 +262,7 @@ function dayOnly(label) {
  * independently scope-filtered.
  */
 function solarRow(date, targetType, served, {
-  todayStr, tomorrowStr, inForecastDomain, lent = null,
+  todayStr, inForecastDomain, lent = null,
 }) {
   const eventType = targetType;
   if (served) {
@@ -317,7 +319,7 @@ function solarRow(date, targetType, served, {
       inForecastDomain,
     };
   }
-  const label = beyondBriefingLabel(date, targetType, todayStr, tomorrowStr);
+  const label = beyondBriefingLabel(date, targetType, todayStr);
   return {
     id: `solar:${date}:${eventType}`,
     kind: EVENT_KIND.SOLAR,
@@ -379,13 +381,12 @@ function solarRow(date, targetType, served, {
  *
  * @param {object} day the served {@code BigSeasDay} ({@code daylightHighWater} true)
  * @param {string} todayStr the UK civil today
- * @param {string} tomorrowStr the UK civil tomorrow
  * @param {boolean} inForecastDomain the date's forecast-domain flag
  * @param {(v: ?string) => ?string} formatTimeUk UTC-naive to UK 'HH:MM'
  * @returns {object} the EV row
  */
-function highWaterRow(day, todayStr, tomorrowStr, inForecastDomain, formatTimeUk) {
-  const dayLabel = dayLabelFor(day.date, todayStr, tomorrowStr);
+function highWaterRow(day, todayStr, inForecastDomain, formatTimeUk) {
+  const dayLabel = dayName(day.date, todayStr).label;
   return {
     id: `hw:${day.date}:${HIGH_WATER}`,
     kind: EVENT_KIND.HW,
@@ -452,7 +453,7 @@ export function buildPastSolarWindows(locations, todayStr) {
  * never guessed.
  */
 function pastSolarRow(date, targetType, pastWindow, todayStr, formatTimeUk) {
-  const dayLabel = pastDayLabel(date, todayStr);
+  const dayLabel = dayName(date, todayStr).label;
   return {
     id: `solar:${date}:${targetType}`,
     kind: EVENT_KIND.SOLAR,
@@ -486,15 +487,14 @@ function pastSolarRow(date, targetType, pastWindow, todayStr, formatTimeUk) {
  *        served results — astro conditions or aurora forecast results, whichever this row is for
  * @param {object} env
  * @param {string} env.todayStr
- * @param {string} env.tomorrowStr
  * @param {boolean} env.inForecastDomain whether `date` is one of the forecast endpoint's own dates —
  *        the EV-ownership forwarding rule (plan §3 P6) reads this directly
  */
-function nightRow(kind, date, rows, { todayStr, tomorrowStr, inForecastDomain }) {
+function nightRow(kind, date, rows, { todayStr, inForecastDomain }) {
   const eventType = kind === EVENT_KIND.ASTRO ? 'ASTRO' : 'AURORA';
   const first = (Array.isArray(rows) ? rows : []).find((r) => r?.nightStart);
   const best = bestOfNight(rows);
-  const label = nightLabel(date, todayStr, tomorrowStr);
+  const label = nightLabel(date, todayStr);
   return {
     id: `${kind}:${date}:${eventType}`,
     kind,
@@ -803,7 +803,6 @@ export function isNightOffered(eventType, date, { todayStr, currentNightDate = n
  * @param {string[]} args.forecastDates every date with a sunrise or sunset row (`colourForecastDates`) (`allDates`),
  *   sorted — the map's own full browsable domain (D-13) and the EV-ownership forwarding test
  * @param {string} args.todayStr today's UK calendar date
- * @param {string} args.tomorrowStr tomorrow's UK calendar date
  * @param {?string} [args.currentNightDate] the night in progress (`mapDates.resolveAuroraNight`),
  *   which keeps yesterday's night a row until dawn. Omitted or null, a night is judged by the
  *   calendar alone — D-14's degrade, in the module doc
@@ -845,7 +844,6 @@ export function buildMapEvents({
   solarWindows = [],
   forecastDates = [],
   todayStr,
-  tomorrowStr,
   currentNightDate = null,
   nightOnScreen = null,
   pastSolarWindows = [],
@@ -862,7 +860,7 @@ export function buildMapEvents({
     ...nights.astroDates,
     ...nights.auroraDates,
   ])).sort(byCodeUnit);
-  const env = rowEnv(rest, { todayStr, tomorrowStr, pastSolarWindows, bigSeas, now });
+  const env = rowEnv(rest, { todayStr, pastSolarWindows, bigSeas, now });
 
   const rows = [];
   for (const date of orderedDates) {
@@ -909,7 +907,7 @@ function storedNights({
  * elapsed test.
  *
  * @param {object} args the tide/clock-related arguments of {@link buildMapEvents}
- * @param {object} base {@code todayStr}, {@code tomorrowStr}, {@code pastSolarWindows},
+ * @param {object} base {@code todayStr}, {@code pastSolarWindows},
  *   {@code bigSeas} and {@code now}
  * @returns {object}
  */
@@ -918,11 +916,10 @@ function rowEnv({
   tideByWindow = new Map(),
   isEventTimePast = () => false,
 }, {
-  todayStr, tomorrowStr, pastSolarWindows, bigSeas, now,
+  todayStr, pastSolarWindows, bigSeas, now,
 }) {
   return {
     todayStr,
-    tomorrowStr,
     formatTimeUk,
     isEventTimePast,
     pastByKey: indexPastWindows(pastSolarWindows),
@@ -976,12 +973,12 @@ function offeredNights(kind, availableDates, offered) {
  * @param {string} date
  * @param {Array<object>} nightRows the night's served results
  * @param {boolean} inForecastDomain
- * @param {{todayStr: string, tomorrowStr: string, formatTimeUk: Function}} env
+ * @param {{todayStr: string, formatTimeUk: Function}} env
  * @returns {object} the EV row
  */
 function nightEvRow(kind, date, nightRows, inForecastDomain, env) {
   const row = nightRow(kind, date, nightRows, {
-    todayStr: env.todayStr, tomorrowStr: env.tomorrowStr, inForecastDomain,
+    todayStr: env.todayStr, inForecastDomain,
   });
   row.time = formatNightTime(row.nightStart, env.formatTimeUk);
   return row;
@@ -1007,7 +1004,7 @@ function daylightHighWaterRow(date, dayRows, served, inForecastDomain, env) {
   // A date only a night contributed (outside the forecast domain, no solar window) has no day to
   // hang a High-water row on: `App` would refuse the date, so the row is not offered at all.
   if (!hwDomain) return null;
-  return highWaterRow(env.hwDayByDate.get(date), env.todayStr, env.tomorrowStr, hwDomain, env.formatTimeUk);
+  return highWaterRow(env.hwDayByDate.get(date), env.todayStr, hwDomain, env.formatTimeUk);
 }
 
 /**
@@ -1021,7 +1018,7 @@ function daylightHighWaterRow(date, dayRows, served, inForecastDomain, env) {
  * @returns {?object} the EV row
  */
 function solarEvRow(date, type, servedWindow, inForecastDomain, env) {
-  const { todayStr, tomorrowStr } = env;
+  const { todayStr } = env;
   const pastWindow = env.pastByKey.get(windowKey(date, type)) ?? null;
   if (!hasSolarRow(servedWindow, inForecastDomain, date, todayStr, pastWindow)) return null;
   if (isPastSolarWindow({
@@ -1031,7 +1028,6 @@ function solarEvRow(date, type, servedWindow, inForecastDomain, env) {
   }
   return solarRow(date, type, servedWindow, {
     todayStr,
-    tomorrowStr,
     inForecastDomain: inForecastDomain || Boolean(servedWindow),
     lent: env.lendFor(date, type),
   });

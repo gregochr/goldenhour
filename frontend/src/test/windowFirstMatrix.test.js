@@ -54,11 +54,13 @@ describe('buildWindowMatrix — the grid', () => {
     expect(days[1].pm.key).toBe('2026-08-05:SUNSET');
   });
 
-  it('carries the weekday and the day-of-month for the column head', () => {
+  it('carries the one formatter\'s name for the column head: the word and date, else the weekday and number', () => {
     const { days } = buildWindowMatrix(ORDINARY, TODAY);
-    expect(days[0].dow).toBe('Tue');
-    expect(days[0].dn).toBe(4);
-    expect(days[3].dn).toBe(7);
+    expect(days[0].name).toMatchObject({ word: 'Today', date: 'Tue 4', spoken: 'Today, Tue 4' });
+    expect(days[1].name).toMatchObject({ word: 'Tomorrow', date: 'Wed 5' });
+    expect(days[3].name).toMatchObject({
+      word: null, date: 'Fri 7', weekday: 'Fri', dayOfMonth: '7', spoken: 'Fri 7',
+    });
   });
 
   it('marks the today column by date, never by position', () => {

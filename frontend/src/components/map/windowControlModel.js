@@ -1,7 +1,7 @@
+import { dayName } from '../../utils/dayNames.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL, badgeChannel } from '../../utils/windowFirstCards.js';
-import { calDow } from '../../utils/windowFirstStrip.js';
 import { noStoredForecast } from './outcomeRatingCopy.js';
 
 /**
@@ -46,10 +46,17 @@ export function kindClass(row) {
   return row.eventType === 'AURORA' ? 'aurora' : 'night';
 }
 
-/** "Sat 12" — the dropdown's day heading, from the app's own weekday abbreviation. */
-export function dayHeading(dateStr) {
-  const dayNum = Number(dateStr.split('-')[2]);
-  return `${calDow(dateStr)} ${dayNum}`;
+/**
+ * A FUTURE group's heading name. A group dated yesterday that is not past (the night still running before dawn) is
+ * headed by its date ("Tue 15"), never "Yesterday", which is for past windows.
+ *
+ * @param {{date: string}} group
+ * @param {?string} todayStr the map's clock, so the heading and the rows' labels share one
+ * @returns {object} a {@code dayName} result
+ */
+export function dayHeadingName(group, todayStr) {
+  const name = dayName(group.date, todayStr);
+  return name.word === 'Yesterday' ? { ...name, word: null, label: name.date, spoken: name.date } : name;
 }
 
 /** The row at {@code index}, or null when the index is outside the list. */
@@ -290,12 +297,6 @@ export function dayHeadingClass(index, earlierCount) {
   return `wf-win-day${index === 0 && earlierCount > 0 ? ' wf-win-day-after-earlier' : ''}`;
 }
 
-/** The ` · today` tail, drawn only when the same date also heads an EARLIER sub-header. */
-export function todaySuffix(group, earlierDates) {
-  return earlierDates.has(group.date) && group.rows.some((row) => row.dayLabel === 'Today')
-    ? ' · today' : '';
-}
-
 /** The topic glyphs of a row's badges: one per channel, in badge order, a plain dot for an unknown channel. */
 export function rowTopicIcons(badges) {
   const seen = new Set();
@@ -348,6 +349,7 @@ export function withPropDefaults(props) {
     emptyOlderDayLabel: null,
     ratedCounts: null,
     thinCounts: null,
+    todayStr: null,
     betterNext: null,
     auroraDoor: null,
     shaped: false,

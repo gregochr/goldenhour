@@ -364,12 +364,16 @@ export function areaFigure(outlookWindows, cards) {
 /** Every word a window answers to: its printed label, its weekday, and its event. */
 function windowTerms(card) {
   const terms = [card.label, card.dow, card.time];
-  terms.push(card.targetType === 'SUNRISE' ? 'sunrise' : 'sunset');
+  const event = card.targetType === 'SUNRISE' ? 'sunrise' : 'sunset';
+  terms.push(event);
   // The full weekday as well as the strip's three-letter abbreviation: the design's own example
-  // query is "thursday sunset", and `card.dow` is "Thu".
+  // query is "thursday sunset", and `card.dow` is "Thu". It stays a MATCH term only (Fell F5a): the printed caption
+  // is "Thu 17 sunset" (`dayNames.js`), so the phrase the caption used to spell is indexed whole, or "thursday
+  // sunset" would stop being one contiguous run of the folded string.
   if (card.date) {
-    terms.push(new Date(`${card.date}T12:00:00Z`)
-      .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }));
+    const weekday = new Date(`${card.date}T12:00:00Z`)
+      .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+    terms.push(weekday, `${weekday} ${event}`);
     terms.push(card.date);
   }
   // "tonight" is the card's own kicker word and is already inside `label` when it applies; it is

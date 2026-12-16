@@ -4,10 +4,10 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  dayHeading, dayHeadingClass, drawsBigSeas, fitKeyOf, fitSignature, flashPhaseOf, groupByDate, isInsideOwnKeys,
+  dayHeadingClass, drawsBigSeas, fitKeyOf, fitSignature, flashPhaseOf, groupByDate, isInsideOwnKeys,
   keyAction, kindClass, kindText, menuScrollTarget, nightPillName, noStoredLineOf, overflows, pillPopupProps,
   prevDescribedBy, prevLabel, rowAt, rowTopicIcons, scoreCellKind, showEarlierGroup, splitDayGroups, statusText,
-  stepLabel, stepName, stepTarget, todaySuffix, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
+  stepLabel, stepName, stepTarget, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
 } from '../components/map/windowControlModel.js';
 
 const SUNRISE = { id: 'a', kind: 'solar', eventType: 'SUNRISE', date: '2026-09-02', label: 'Today SUNRISE' };
@@ -75,16 +75,6 @@ describe('kindClass', () => {
     [{ kind: 'night', eventType: 'ASTRO' }, 'night'],
   ])('maps %j to %s', (row, expected) => {
     expect(kindClass(row)).toBe(expected);
-  });
-});
-
-describe('dayHeading', () => {
-  it('sentence-cases the weekday and drops the leading zero of the day', () => {
-    expect(dayHeading('2026-09-05')).toBe('Sat 5');
-  });
-
-  it('keeps a two-digit day', () => {
-    expect(dayHeading('2026-09-12')).toBe('Sat 12');
   });
 });
 
@@ -598,7 +588,7 @@ describe('groupByDate and splitDayGroups', () => {
   });
 });
 
-describe('showEarlierGroup, dayHeadingClass and todaySuffix', () => {
+describe('showEarlierGroup and dayHeadingClass', () => {
   it('draws the EARLIER header for a past group, a day to fetch, or an empty-day line', () => {
     expect(showEarlierGroup([{ date: 'x', rows: [] }], false, null)).toBe(true);
     expect(showEarlierGroup([], true, null)).toBe(true);
@@ -617,17 +607,6 @@ describe('showEarlierGroup, dayHeadingClass and todaySuffix', () => {
   it('gives every other day the plain class', () => {
     expect(dayHeadingClass(0, 0)).toBe('wf-win-day');
     expect(dayHeadingClass(1, 2)).toBe('wf-win-day');
-  });
-
-  it('adds today when the date also heads an EARLIER sub-header and a row says Today', () => {
-    const group = { date: '2026-09-02', rows: [{ dayLabel: 'Tonight' }, { dayLabel: 'Today' }] };
-    expect(todaySuffix(group, new Set(['2026-09-02']))).toBe(' · today');
-  });
-
-  it('adds nothing for a date not in the EARLIER set, or without a Today row', () => {
-    const group = { date: '2026-09-02', rows: [{ dayLabel: 'Today' }] };
-    expect(todaySuffix(group, new Set(['2026-09-01']))).toBe('');
-    expect(todaySuffix({ date: '2026-09-02', rows: [{ dayLabel: 'Tonight' }] }, new Set(['2026-09-02']))).toBe('');
   });
 });
 
@@ -710,6 +689,7 @@ describe('withPropDefaults', () => {
       emptyOlderDayLabel: null,
       ratedCounts: null,
       thinCounts: null,
+      todayStr: null,
       betterNext: null,
       auroraDoor: null,
       shaped: false,

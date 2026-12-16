@@ -11,7 +11,7 @@
  */
 import React from 'react';
 import {
-  describe, it, expect, vi, afterEach,
+  describe, it, expect, vi, afterEach, beforeEach,
 } from 'vitest';
 import {
   render, screen, fireEvent, within, cleanup,
@@ -19,8 +19,14 @@ import {
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import WindowControl from '../components/map/WindowControl.jsx';
+import { setRewind } from '../utils/rewind.js';
 
-afterEach(() => cleanup());
+// The menu names each day against the app clock (`dayNames.js`); pin it to the fixtures' own "today", Fri 16 Oct.
+beforeEach(() => setRewind('2026-10-16T09:00:00Z'));
+afterEach(() => {
+  cleanup();
+  setRewind(null);
+});
 
 function row(overrides = {}) {
   return {
@@ -180,7 +186,7 @@ describe('the past days under EARLIER', () => {
     renderControl();
     openMenu();
     const subs = screen.getAllByTestId('wf-win-sub').map((el) => el.textContent);
-    expect(subs).toEqual(['Yesterday', 'Today']);
+    expect(subs).toEqual(['Yesterday, Thu 15', 'Today, Fri 16']);
     const ids = screen.getAllByTestId('wf-win-row').map((r) => r.getAttribute('data-ev-id'));
     expect(ids).toEqual([Y_RISE.id, Y_SET.id, T_RISE.id, T_SET.id, TM_RISE.id]);
   });
@@ -263,23 +269,23 @@ describe('the past days under EARLIER', () => {
 });
 
 describe('today in BOTH groups (no dedupe)', () => {
-  it('shows today\'s elapsed sunrise under the EARLIER sub-header and its sunset under "Thu 16 · today"', () => {
+  it('shows today\'s elapsed sunrise under the EARLIER sub-header and its sunset under its own Today heading', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     renderControl();
     openMenu();
-    expect(screen.getAllByTestId('wf-win-sub').map((el) => el.textContent)).toContain('Today');
+    expect(screen.getAllByTestId('wf-win-sub').map((el) => el.textContent)).toContain('Today, Fri 16');
     const days = screen.getAllByTestId('wf-win-day').map((el) => el.textContent);
-    expect(days).toEqual(['Fri 16 · today', 'Sat 17']);
+    expect(days).toEqual(['Today, Fri 16', 'Tomorrow, Sat 17']);
     // Two groups with one date must not collide on a React key.
     const keyWarnings = errors.mock.calls.filter((call) => /same key/.test(String(call[0])));
     expect(keyWarnings).toEqual([]);
     errors.mockRestore();
   });
 
-  it('adds "· today" only where the date also heads an EARLIER sub-header', () => {
+  it('draws the same Today heading whether or not the date also heads an EARLIER sub-header (no "· today" tail)', () => {
     renderControl({ events: [T_SET, TM_RISE], activeIndex: 0, canLoadOlder: false });
     openMenu();
-    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Fri 16', 'Sat 17']);
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Today, Fri 16', 'Tomorrow, Sat 17']);
   });
 
   it('puts back the rule that separates the past from the future', () => {
@@ -288,6 +294,26 @@ describe('today in BOTH groups (no dedupe)', () => {
     const [first, second] = screen.getAllByTestId('wf-win-day');
     expect(first).toHaveClass('wf-win-day-after-earlier');
     expect(second).not.toHaveClass('wf-win-day-after-earlier');
+  });
+});
+
+describe('day headings (F5a)', () => {
+  const NIGHT = row({
+    id: 'astro:2026-10-15:ASTRO', kind: 'night', eventType: 'ASTRO', date: '2026-10-15', dayLabel: 'Thu 15 night',
+    label: 'Thu 15 night', time: '23:10', served: false, scored: false, bestRating: null,
+  });
+
+  it('heads the night still running before dawn (dated yesterday, not past) by its date, never "Yesterday"', () => {
+    renderControl({ events: [NIGHT, T_SET], activeIndex: 1, canLoadOlder: false });
+    openMenu();
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Thu 15', 'Today, Fri 16']);
+  });
+
+  it('names the days against the map\'s own todayStr prop, not the app clock', () => {
+    setRewind('2026-01-01T09:00:00Z'); // the app clock is elsewhere
+    renderControl({ events: [T_SET, TM_RISE], activeIndex: 0, canLoadOlder: false, todayStr: '2026-10-16' });
+    openMenu();
+    expect(screen.getAllByTestId('wf-win-day').map((el) => el.textContent)).toEqual(['Today, Fri 16', 'Tomorrow, Sat 17']);
   });
 });
 

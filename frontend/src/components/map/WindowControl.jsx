@@ -68,7 +68,7 @@ export default function WindowControl(props) {
   const {
     onOpenChange, verdicts, scopeIsArea,
     onOpenWindowPanel, pillRef: pillRefProp, pillOverride, registerStep, canLoadOlder,
-    olderDayLabel, olderDayLoadingLabel, onLoadOlderDay, emptyOlderDayLabel, ratedCounts, thinCounts,
+    olderDayLabel, olderDayLoadingLabel, onLoadOlderDay, emptyOlderDayLabel, ratedCounts, thinCounts, todayStr,
     betterNext, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel, flashKey,
   } = withPropDefaults(props);
   const flashPhase = useFlashPhase(flashKey);
@@ -145,7 +145,7 @@ export default function WindowControl(props) {
   return (
     <ControlView
       view={{
-        events, activeIndex, verdicts, scopeIsArea, shaped, thinCounts, ratedCounts, betterNext, auroraDoor,
+        events, activeIndex, verdicts, scopeIsArea, shaped, thinCounts, ratedCounts, betterNext, auroraDoor, todayStr,
         olderDayLabel, olderDayLoadingLabel, onOpenWindowPanel, pillOverride, auroraAlertNight, auroraAlertLevel,
         ...position, activeVerdict, noStoredLine, listScope, listScopeText, earlierGroups, laterGroups,
         open, setOpen, rootRef, menuRef, pillRef, betterRef, betterHadFocus, flashPhase, showBetter, rowFocus, actions,
@@ -246,6 +246,7 @@ function menuProps(view) {
     },
     rowProps: {
       activeId: active?.id,
+      todayStr: view.todayStr,
       selectRow: actions.selectRow,
       shaped: view.shaped,
       verdicts: view.verdicts,

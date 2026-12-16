@@ -96,12 +96,12 @@ describe('buildWindowCards', () => {
       expect(cards[1].when).toBe('Tomorrow sunset');
     });
 
-    it('names the weekday beyond tomorrow', () => {
+    it('names the short weekday and date beyond tomorrow, never the full weekday', () => {
       const later = '2026-08-07';
       const days = [day(later, [summary('SUNRISE')])];
       const [card] = build({ events: events([later, 'SUNRISE']), days });
 
-      expect(card.when).toBe('Friday sunrise');
+      expect(card.when).toBe('Fri 7 sunrise');
     });
   });
 

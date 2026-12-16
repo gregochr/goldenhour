@@ -210,7 +210,7 @@ describe('MapView — the Lite aurora door (desktop)', () => {
     served([YESTERDAY, TODAY], `${TODAY}T22:00:00Z`);
     await renderMap();
     openDesktopMenu();
-    expect(screen.getByRole('button', { name: 'Aurora Wednesday night Pro' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aurora Wed 14 night Pro' })).toBeInTheDocument();
   });
 
   it('once currentNightEndsAt has passed, the current night is dropped and the next one leads', async () => {
@@ -219,14 +219,14 @@ describe('MapView — the Lite aurora door (desktop)', () => {
     await renderMap();
     openDesktopMenu();
     expect(screen.getByRole('button', { name: 'Aurora tonight Pro' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Wednesday/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Wed 14/ })).toBeNull();
   });
 
   it('a null currentNightEndsAt never ends the night: every served night stays, as in D-14', async () => {
     served([YESTERDAY, TODAY], null);
     await renderMap();
     openDesktopMenu();
-    expect(screen.getByRole('button', { name: 'Aurora Wednesday night Pro' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aurora Wed 14 night Pro' })).toBeInTheDocument();
   });
 
   it('if only the ended night was served, no door', async () => {

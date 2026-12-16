@@ -4,6 +4,7 @@ import { gateSpotsByRating } from './ratingLens.js';
 import { buildWindowSpots, placesOf } from './windowFirstSpots.js';
 import { gateSpotsByOrigin } from './planOrigin.js';
 import { resolveRegionDisplay } from './tierUtils.js';
+import { eventName } from './dayNames.js';
 
 /**
  * The window-card descriptors — one per rendered solar window.
@@ -38,60 +39,8 @@ import { resolveRegionDisplay } from './tierUtils.js';
  * touched by the confidence channel applies here for the same reason.
  */
 
-/**
- * Kickers and labels are day-relative.
- *
- * <p>Exported so {@code windowFirstStrip.js} names a window the same way this module does. It was
- * private while the day rail kept its own copy; with the rail retired at P2 there are two callers
- * and one definition, which is the right way round — a strip thumbnail and the card it opens
- * printing different words for one date is precisely the defect a second copy produces.
- */
-export function dayLabelFor(dateStr, todayStr, tomorrowStr) {
-  if (dateStr === todayStr) return 'Today';
-  if (dateStr === tomorrowStr) return 'Tomorrow';
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
-}
-
-/**
- * A PAST window's day label — {@code Today}, {@code Yesterday}, else {@code Fri 16} (short weekday,
- * day of month with no leading zero), the outcome-rating design's vocabulary for the Map tab's past
- * rows (docs/engineering/outcome-rating-plan.md §2 #2). Kept beside {@link dayLabelFor} rather than
- * widening it: its two Plan-tab callers never see a past date, and a long weekday name is the wrong
- * word for a day that has gone ("Friday" is ambiguous with next Friday; "Fri 16" is not).
- *
- * <p>A lookup over a date string — the already-licensed filter/map/select class (CLAUDE.md
- * Backend-heavy), deciding nothing. The weekday and day are read in UTC from a noon-pinned instant,
- * so the answer is the calendar date's own whatever zone the browser is in.
- *
- * @param {string} dateStr the window's ISO date
- * @param {string} todayStr the UK civil today
- * @returns {string}
- */
-export function pastDayLabel(dateStr, todayStr) {
-  if (dateStr === todayStr) return 'Today';
-  const d = new Date(`${dateStr}T12:00:00Z`);
-  const t = new Date(`${todayStr}T12:00:00Z`);
-  if (Math.round((t.getTime() - d.getTime()) / 86400000) === 1) return 'Yesterday';
-  return dowDayLabel(dateStr);
-}
-
-/**
- * {@code Thu 16} for any date, never {@code Today}/{@code Yesterday} — the form a sentence about ONE
- * calendar day wants ("No stored forecast for Fri 16": "yesterday" would be wrong the next morning).
- * The same noon-pinned UTC read {@link pastDayLabel} makes, so the answer is the date's own in any zone.
- *
- * @param {string} dateStr an ISO date
- * @returns {string}
- */
-export function dowDayLabel(dateStr) {
-  const d = new Date(`${dateStr}T12:00:00Z`);
-  const dow = d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
-  return `${dow} ${d.getUTCDate()}`;
-}
-
 /** 'sunrise' | 'sunset' — the window's own event, lower case for use inside a phrase. Exported
- *  beside {@link dayLabelFor} and for the same reason. */
+ *  in the one place the window words live. */
 export function eventWord(targetType) {
   return targetType === 'SUNRISE' ? 'sunrise' : 'sunset';
 }
@@ -1056,7 +1005,7 @@ function headFields(k) {
     // carries both, exactly as every non-lead card in the design does.
     when: kicker
       ? eventTitle(targetType)
-      : `${dayLabelFor(date, k.input.todayStr, k.input.tomorrowStr)} ${eventWord(targetType)}`,
+      : eventName(date, eventWord(targetType), k.input.todayStr),
     // The window's own time is the projection's answer; the slot scan is the fallback for a
     // payload cached before windows existed.
     time: formatTime(win?.eventTime || (es ? getEventTime(es) : null)) || '',

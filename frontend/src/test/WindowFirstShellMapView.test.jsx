@@ -65,6 +65,7 @@ const BEST_NAMED = {
 const LIGHT_WINDOWS = [{ label: 'blue', range: '07:11–07:53' }, { label: 'golden', range: '07:54–08:36' }];
 /** What the stub publishes this test; reset in `beforeEach`. */
 const published = {
+  titleDate: null,
   best: BEST_NAMED,
   light: { place: 'Haweswater', atBest: false, windows: LIGHT_WINDOWS },
 };
@@ -82,6 +83,7 @@ function StubPane() {
   useEffect(() => {
     mapScreen?.publishHeader({
       title: 'Tonight Sunset',
+      titleDate: published.titleDate,
       verdictLabel: 'Worth it',
       best: published.best,
       confidence: 'HIGH',
@@ -166,6 +168,7 @@ beforeEach(() => {
   mounts.count = 0;
   mounts.unmounts = 0;
   seen.search = null;
+  published.titleDate = null;
   published.best = BEST_NAMED;
   published.light = { place: 'Haweswater', atBest: false, windows: LIGHT_WINDOWS };
 });
@@ -284,6 +287,21 @@ describe('opening the view', () => {
     const title = screen.getByTestId('map-screen-title');
     expect(title.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(title);
+  });
+
+  it('draws the date after a day word\'s title in the quieter weight, and nothing for a title that carries it (F5a)', async () => {
+    published.titleDate = 'Wed 16';
+    mount();
+    await openView();
+    expect(screen.getByTestId('map-screen-title')).toHaveTextContent('Tonight Sunset, Wed 16');
+    expect(screen.getByTestId('map-screen-title-date')).toHaveTextContent('Wed 16');
+    expect(screen.getByTestId('map-screen-title-date')).toHaveClass('wf-dn-date');
+  });
+
+  it('draws no date beside a title that already names it', async () => {
+    mount();
+    await openView();
+    expect(screen.queryByTestId('map-screen-title-date')).toBeNull();
   });
 
   it('draws the served header fields and portals the one window control into the header', async () => {

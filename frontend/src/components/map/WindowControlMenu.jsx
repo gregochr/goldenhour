@@ -2,7 +2,9 @@ import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import GuideLink from '../guide/GuideLink.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import { WindowRow } from './WindowControlParts.jsx';
-import { dayHeading, dayHeadingClass, todaySuffix } from './windowControlModel.js';
+import { dayHeadingClass, dayHeadingName } from './windowControlModel.js';
+import DayName from '../shared/DayName.jsx';
+import { dayName } from '../../utils/dayNames.js';
 import {
   EarlierHeadPropTypes, ScopeNotePropTypes, EarlierDaysPropTypes, LaterDaysPropTypes, MoreRowPropTypes,
   AuroraDoorFooterPropTypes, WindowMenuPropTypes
@@ -79,7 +81,7 @@ function EarlierDays({ earlierGroups, rowProps, ratedCounts }) {
   return earlierGroups.map((group) => (
     <div key={`earlier:${group.date}`}>
       <div data-testid="wf-win-sub" className="wf-win-sub">
-        {group.rows[0].dayLabel ?? group.date}
+        <DayName name={dayName(group.date, rowProps.todayStr)} />
       </div>
       {group.rows.map((row) => (
         <WindowRow
@@ -102,7 +104,6 @@ EarlierDays.propTypes = EarlierDaysPropTypes;
 
 /** The future days: a heading per day, then its rows. */
 function LaterDays({ earlierGroups, laterGroups, rowProps }) {
-  const earlierDates = new Set(earlierGroups.map((group) => group.date));
   return laterGroups.map((group, index) => (
     <div key={`day:${group.date}`}>
       <div
@@ -111,11 +112,7 @@ function LaterDays({ earlierGroups, laterGroups, rowProps }) {
         // `:first-child` would otherwise take off it.
         className={dayHeadingClass(index, earlierGroups.length)}
       >
-        {dayHeading(group.date)}
-        {/* The prototype's `· today` — drawn only when the SAME date also heads an EARLIER
-            sub-header (today's elapsed sunrise), the one place two headings would
-            otherwise read as two different days. */}
-        {todaySuffix(group, earlierDates)}
+        <DayName name={dayHeadingName(group, rowProps.todayStr)} />
       </div>
       {group.rows.map((row) => (
         <WindowRow

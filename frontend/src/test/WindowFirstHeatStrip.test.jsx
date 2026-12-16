@@ -1013,10 +1013,14 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
     expect(cards[3]).toHaveStyle({ '--c': '2', '--r': '4' });
   });
 
-  it('heads each column with its weekday and date, once per day', async () => {
+  it('heads each column with the one day-name formatter\'s name, once per day (F5a)', async () => {
     await renderStrip({ cards: WEEK });
-    expect(screen.getAllByTestId('wf-heat-day').map((d) => d.textContent))
-      .toEqual(['Today4', 'Wed5', 'Thu6']);
+    const visible = (d) => [d.querySelector('.wf-hday-dn'), d.querySelector('.wf-hday-dow')]
+      .filter(Boolean).map((el) => el.textContent).join(' ');
+    expect(screen.getAllByTestId('wf-heat-day').map(visible))
+      .toEqual(['Today Tue 4', 'Tomorrow Wed 5', 'Thu 6']);
+    expect(screen.getAllByTestId('wf-heat-day').map((d) => d.querySelector('.sr-only').textContent))
+      .toEqual(['Today, Tue 4', 'Tomorrow, Wed 5', 'Thu 6']);
   });
 
   it('⚠️ names today in WORDS, not by colour alone', async () => {
@@ -1026,9 +1030,9 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
     // inside the visually-hidden sentence. The word goes in the weekday's own slot.
     await renderStrip({ cards: WEEK });
     const days = screen.getAllByTestId('wf-heat-day');
-    expect(days[0]).toHaveTextContent('Today');
-    expect(days[0]).not.toHaveTextContent('Tue');
-    expect(days[1]).toHaveTextContent('Wed');
+    expect(days[0].querySelector('.wf-hday-dn')).toHaveTextContent('Today');
+    expect(days[1].querySelector('.wf-hday-dn')).toHaveTextContent('Tomorrow');
+    expect(days[2].querySelector('.wf-hday-dn')).toHaveTextContent('Thu 6');
     expect(days[1]).not.toHaveTextContent('Today');
   });
 
@@ -4669,16 +4673,16 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip();
       const folds = screen.getAllByTestId('wf-quiet-fold');
       expect(folds.map((f) => f.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
-      expect(folds[0]).toHaveTextContent('Today 4, nothing above 2★ stars');
-      expect(folds[1]).toHaveTextContent('Wed 5, nothing above 2★ stars');
+      expect(folds[0]).toHaveTextContent('Today, Tue 4, nothing above 2★ stars');
+      expect(folds[1]).toHaveTextContent('Tomorrow, Wed 5, nothing above 2★ stars');
       // The mixed day and the day with an unscored window keep their own day header and open cards.
-      expect(screen.getAllByTestId('wf-heat-day').map((d) => d.textContent)).toEqual(['Thu6', 'Fri7']);
+      expect(screen.getAllByTestId('wf-heat-day').map((d) => d.querySelector('.sr-only').textContent)).toEqual(['Thu 6', 'Fri 7']);
     });
 
     it('the fold REPLACES the day header (no second header for the day) and names the day in words', async () => {
       await strip();
       const fold = screen.getAllByTestId('wf-quiet-fold')[1];
-      expect(fold).toHaveAccessibleName(/^Wed 5,\s*nothing above 2 stars$/);
+      expect(fold).toHaveAccessibleName(/^Tomorrow, Wed 5,\s*nothing above 2 stars$/);
       expect(screen.getAllByTestId('wf-heat-day').map((d) => d.textContent)).not.toContain('Wed5');
     });
 
@@ -4703,7 +4707,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(screen.getAllByTestId('wf-quiet-fold')[0]).toBe(fold);
       expect(fold).toHaveFocus();
       expect(fold).toHaveAttribute('aria-expanded', 'true');
-      expect(fold).toHaveTextContent('Today 4, nothing above 2★ stars');
+      expect(fold).toHaveTextContent('Today, Tue 4, nothing above 2★ stars');
       expect(document.getElementById(fold.getAttribute('aria-controls'))).not.toHaveAttribute('hidden');
 
       fireEvent.click(fold);
@@ -4716,8 +4720,8 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       await strip({ hotTopics: [inversion(D4)] });
       const fold = screen.getAllByTestId('wf-quiet-fold')[0];
       expect(within(fold).getByTestId('wf-quiet-topics')).toHaveTextContent('1 topic');
-      expect(fold).toHaveTextContent('Today 4, nothing above 2★ stars, 1 topic');
-      expect(fold).toHaveAccessibleName(/^Today 4,\s*nothing above 2 stars,\s*1 topic$/);
+      expect(fold).toHaveTextContent('Today, Tue 4, nothing above 2★ stars, 1 topic');
+      expect(fold).toHaveAccessibleName(/^Today, Tue 4,\s*nothing above 2 stars,\s*1 topic$/);
       // The lane itself is inside the hidden body, still mounted.
       expect(within(document.getElementById(fold.getAttribute('aria-controls'))).getByTestId('wf-glance-lane')).toBeInTheDocument();
       // The other quiet day has no topic and says no count.
@@ -4745,7 +4749,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
         wrap: (node) => withFavourites(<Opener>{node}</Opener>, { dates: ['spring-tide:2026-08-05'] }),
       });
       expect(screen.getAllByTestId('wf-quiet-fold')).toHaveLength(1);
-      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveTextContent('Today 4');
+      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveTextContent('Today, Tue 4');
       expect(screen.getByTestId('wf-watched-lane')).toBeVisible();
     });
 
@@ -4776,7 +4780,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(cells).toHaveLength(4);
       // The sunrise row's two folded days first, then the sunset row's.
       const [amCell, , pmCell] = cells;
-      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today 4, nothing above 2★ stars');
+      expect(within(amCell).getByTestId('wf-quiet-fold')).toHaveTextContent('Today, Tue 4, nothing above 2★ stars');
       expect(within(pmCell).queryByTestId('wf-quiet-fold')).toBeNull();
       expect(amCell.style.getPropertyValue('--c')).toBe('1');
       expect(pmCell.style.getPropertyValue('--c')).toBe('1');
@@ -4800,7 +4804,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
     it('draws no topic count (the topic lanes stay in the shared lanes grid, nothing hidden)', async () => {
       await strip({ hotTopics: [inversion(D4)] });
       expect(screen.queryByTestId('wf-quiet-topics')).toBeNull();
-      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveAccessibleName(/^Today 4,\s*nothing above 2 stars$/);
+      expect(screen.getAllByTestId('wf-quiet-fold')[0]).toHaveAccessibleName(/^Today, Tue 4,\s*nothing above 2 stars$/);
       expect(screen.getByTestId('wf-glance-lane')).toBeVisible();
     });
 

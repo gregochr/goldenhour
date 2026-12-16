@@ -29,19 +29,29 @@ describe('weekBestOf (screen-spec.md D3)', () => {
       card({ date: '2026-11-28', targetType: 'SUNSET', dow: 'Sat' }),
     ];
 
-    expect(weekBestOf(cards, null)).toEqual({
+    expect(weekBestOf(cards, null, '2026-11-25')).toEqual({
       date: '2026-11-27',
       eventType: 'SUNRISE',
       locationId: 12,
       place: 'Crimdon Beach',
       rating: 4,
-      dow: 'Fri',
-      event: 'sunrise',
+      name: 'Fri 27 sunrise',
     });
   });
 
   it('words a sunset as sunset', () => {
-    expect(weekBestOf([card({ ...BEST, targetType: 'SUNSET', pickRating: 1 })], null).event).toBe('sunset');
+    expect(weekBestOf([card({ ...BEST, targetType: 'SUNSET', pickRating: 1 })], null, '2026-11-25').name)
+      .toBe('Fri 27 sunset');
+  });
+
+  it('uses the window\'s own card label, so the lead sunset reads "Tonight sunset"', () => {
+    const lead = card({ ...BEST, targetType: 'SUNSET', label: 'Tonight sunset' });
+    expect(weekBestOf([lead], null, '2026-11-27').name).toBe('Tonight sunset');
+  });
+
+  it('names the day by the one formatter: Today, Tomorrow, else the short weekday and date', () => {
+    expect(weekBestOf([BEST], null, '2026-11-27').name).toBe('Today sunrise');
+    expect(weekBestOf([BEST], null, '2026-11-26').name).toBe('Tomorrow sunrise');
   });
 
   it('when two cards carry the Best flag (a stale cache), the EARLIEST wins: the cards are chronological and nothing ranks', () => {

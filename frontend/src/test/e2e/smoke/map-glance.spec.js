@@ -64,9 +64,9 @@ test.describe('Glance to Map', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const active = await activeWindowId(page);
     expect(active, 'a solar window is selected').toMatch(SOLAR_ID);
-    // The pill names the selected window with the card's own two words, in its own order ("Tuesday sunrise" on the
-    // card, "Sunrise Tuesday" on the pill).
-    const [, day, event] = /^Open (\S+) (sunrise|sunset) on the map/i.exec(label);
+    // The pill names the selected window with the card's own day name and event, in its own order ("Thu 17 sunrise"
+    // or "Tomorrow sunrise" on the card, "Sunrise Thu 17" or "Sunrise Tomorrow" on the pill; Fell F5a's one formatter).
+    const [, day, event] = /^Open (.+?) (sunrise|sunset) on the map/i.exec(label);
     const pill = page.getByTestId('wf-win-pill');
     await expect(pill).toContainText(new RegExp(day, 'i'));
     await expect(pill).toContainText(new RegExp(event, 'i'));

@@ -241,6 +241,13 @@ export default function MapScreen({
                 className="wf-map-screen-title "
               >
                 {title}
+                {info?.titleDate && (
+                  <>
+                    <span className="sr-only">,</span>
+                    {' '}
+                    <span className="wf-dn-date" data-testid="map-screen-title-date">{info.titleDate}</span>
+                  </>
+                )}
               </h2>
               <p className="wf-map-screen-facts tabular-nums" data-testid="map-screen-facts">
                 {facts.map((fact, index) => (

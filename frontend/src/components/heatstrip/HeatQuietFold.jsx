@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import StarFigure from '../shared/StarFigure.jsx';
 import Chevron from '../shared/Chevron.jsx';
+import DayName from '../shared/DayName.jsx';
 
 /**
  * The ONE persistent button of a quiet day, the same element folded and open (so focus stays on it): its words say
@@ -29,7 +30,7 @@ export default function HeatQuietFold({
       onClick={() => onToggle?.(day.date)}
     >
       <span className="wf-quiet-day">
-        {`${day.today ? 'Today' : day.dow} ${day.dn}`}
+        <DayName name={day.name} />
         <span className="sr-only">,</span>
       </span>
       {' '}
@@ -55,8 +56,10 @@ export default function HeatQuietFold({
 HeatQuietFold.propTypes = {
   day: PropTypes.shape({
     date: PropTypes.string.isRequired,
-    dow: PropTypes.string,
-    dn: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    name: PropTypes.shape({
+      word: PropTypes.string,
+      date: PropTypes.string.isRequired,
+    }).isRequired,
     today: PropTypes.bool,
   }).isRequired,
   controls: PropTypes.string.isRequired,

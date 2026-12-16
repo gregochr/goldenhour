@@ -2,11 +2,12 @@ import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import HeatQuietCell from '../components/heatstrip/HeatQuietCell.jsx';
+import { dayName } from '../utils/dayNames.js';
 
 afterEach(cleanup);
 
 const DAY = {
-  date: '2026-08-05', dow: 'Wed', dn: 5, today: false,
+  date: '2026-08-05', name: dayName('2026-08-05', '2026-08-01'), today: false,
 };
 
 const cell = (over = {}) => (

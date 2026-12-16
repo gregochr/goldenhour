@@ -878,10 +878,10 @@ export function WindowFirstBriefingProvider({
   const heatStripCards = useMemo(
     () => (briefing
       ? buildHeatStripCards(
-        upcomingEvents, windowCards, travelDayDates, briefing.days, todayStr, tomorrowStr,
+        upcomingEvents, windowCards, travelDayDates, briefing.days, todayStr,
       )
       : []),
-    [briefing, upcomingEvents, windowCards, travelDayDates, todayStr, tomorrowStr],
+    [briefing, upcomingEvents, windowCards, travelDayDates, todayStr],
   );
 
   // The pane's ordered contents — the cards with the away days folded back in where they fall. It

@@ -1,4 +1,4 @@
-import { dayLabelFor, eventWord, SLOT_VERDICT_LABEL } from './windowFirstCards.js';
+import { eventWord, SLOT_VERDICT_LABEL } from './windowFirstCards.js';
 import {
   buildSlotIndex, buildTideAlignmentIndex, lookupForWindow, shortDow, slotsOf,
 } from './locationSheet.js';
@@ -112,9 +112,9 @@ export function shortWindow(pick) {
 
 /** The full weekday for an accessible name — {@link shortDow}'s own fixed-noon, named-zone rule. */
 function longDow(dateStr) {
-  // `dayLabelFor` answers "Today"/"Tomorrow" only for the two dates it is told; told neither, it is
-  // the app's one long-weekday formatter, and the label must not turn into "Today" at midnight.
-  return dayLabelFor(dateStr, null, null);
+  // Never "Today"/"Tomorrow": the label must not turn into either at midnight. Ask keeps the long weekday
+  // (out of the F5a day-names scope), the same noon-UTC read as `shortDow`.
+  return new Date(`${dateStr}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 
 /** A rating on Claude's 1–5 scale, or null — the bound {@code buildScoreIndex} applies. */
@@ -204,7 +204,7 @@ function nightWindowOf(start, end) {
  * reads a verdict (the map chip's tier colour) is given a made-up one.
  */
 function nightCard(pick, nights, homeReachById) {
-  const { canSeeAurora = false, todayStr = '', tomorrowStr = '' } = nights;
+  const { canSeeAurora = false, todayStr = '' } = nights;
   const isAstro = pick.targetType === NIGHT_TYPE.ASTRO;
   const astroRow = nightRowFor(nights.astro, pick.date, pick.locationId);
   const auroraRow = canSeeAurora ? nightRowFor(nights.aurora, pick.date, pick.locationId) : null;
@@ -222,7 +222,7 @@ function nightCard(pick, nights, homeReachById) {
   const bortle = [own, astroRow, auroraRow]
     .map((row) => row?.bortleClass)
     .find((value) => Number.isInteger(value)) ?? null;
-  const nightWord = nightLabel(pick.date, todayStr, tomorrowStr);
+  const nightWord = nightLabel(pick.date, todayStr);
   const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
   return {
     rank: pick.rank,
