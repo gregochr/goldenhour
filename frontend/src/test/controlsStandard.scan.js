@@ -306,6 +306,7 @@ function walk(node, ancestors, counts) {
     forbiddenClasses(node.value, counts);
     bump(counts, 'colour-literal', colourLiterals(node.value) + arbitraryColours(node.value));
     bump(counts, 'tw-palette-colour', paletteUtilities(node.value));
+    bump(counts, 'data-theme-selector', (node.value.match(/\[data-theme\b/g) || []).length);
   } else if (node.type === 'TemplateElement') {
     const cooked = node.value.cooked ?? '';
     checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
@@ -316,6 +317,7 @@ function walk(node, ancestors, counts) {
     forbiddenClasses(cooked, counts);
     bump(counts, 'colour-literal', colourLiterals(cooked) + arbitraryColours(cooked));
     bump(counts, 'tw-palette-colour', paletteUtilities(cooked));
+    bump(counts, 'data-theme-selector', (cooked.match(/\[data-theme\b/g) || []).length);
   } else if (node.type === 'Property' && !node.computed) {
     const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
     if (INLINE_TYPE_KEYS[key]) {
@@ -450,27 +452,79 @@ const CSS_NAMED_COLOURS = new Set((
 /** The properties whose value can be a colour (a custom property takes any value, so it counts too). */
 const COLOUR_PROPERTY = /(?:color|background|border|outline|fill|stroke|shadow|decoration|^--|^mask|^filter$|^column-rule|^box-shadow$)/;
 
+/** The light theme's one token block (Fell F4b): `:root[data-theme="light"] { ... }`, after `@theme static`. */
+export const LIGHT_BLOCK_SELECTOR = ':root[data-theme="light"]';
+
 /**
- * Blanks the named theme blocks (`@theme`, `@theme static`) with spaces and returns the stylesheet outside them plus
- * the number of blocks found. A theme block is where a token's colour is written once; nothing else may hold one.
+ * The night islands' ONE block (Fell F4b): the aurora banner and the Coming-up aurora lane stay dark on a light page, and so
+ * does the map's pane while an aurora window is on screen. Its selector list is the whole sanction, so a test pins it
+ * (`lightTokens.test.js`); a third island, or a wider scope, is a plan amendment and not an edit here.
  */
-function withoutThemeBlocks(text) {
-  let out = '';
-  let i = 0;
-  const open = /@theme(?:\s+static)?\s*\{/g;
+export const NIGHT_ISLAND_SELECTORS = [
+  ':root[data-theme="light"] :is(.wf-aurora-card, .wf-aurora-strip, .nlc-a, .wf-lane[data-topic="AURORA"])',
+  ':root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .leaflet-pane',
+];
+
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const BLOCK_OPENERS = new RegExp(
+  `(@theme(?:\\s+static)?)\\s*\\{|(${escapeRe(LIGHT_BLOCK_SELECTOR)})\\s*\\{|(${NIGHT_ISLAND_SELECTORS.map(escapeRe).join(',\\s*')})\\s*\\{`,
+  'g',
+);
+/** What each block may declare: colour tokens, shadows, the basemap filters and `color-scheme`, and nothing else. */
+const THEME_BLOCK_PROPERTY = /^(?:--color-[\w-]+|--shadow-[\w-]+|--basemap-[\w-]+|color-scheme)$/;
+
+/**
+ * Finds the named theme blocks: `@theme` and `@theme static` (where a token's colour is written once), the light block
+ * and the night-island block (Fell F4b). Nothing else may hold a colour, and the last two may hold only
+ * {@link THEME_BLOCK_PROPERTY}.
+ *
+ * @param {string} text the stylesheet
+ * @returns {Array<{kind: 'theme'|'light'|'island', start: number, end: number, body: string}>}
+ */
+function themeBlocks(text) {
+  const found = [];
+  const open = new RegExp(BLOCK_OPENERS.source, 'g');
   for (let m = open.exec(text); m; m = open.exec(text)) {
-    out += text.slice(i, m.index);
     let depth = 1;
     let j = m.index + m[0].length;
     for (; j < text.length && depth > 0; j += 1) {
       if (text[j] === '{') depth += 1;
       else if (text[j] === '}') depth -= 1;
     }
-    out += ' '.repeat(j - m.index);
-    i = j;
+    const kind = m[1] ? 'theme' : (m[2] ? 'light' : 'island');
+    found.push({
+      kind, start: m.index, end: j, body: text.slice(m.index + m[0].length, j - 1),
+    });
     open.lastIndex = j;
   }
+  return found;
+}
+
+/**
+ * Blanks the named theme blocks (`@theme`, `@theme static`, the light block and the night-island block) with spaces and
+ * returns the stylesheet outside them. A theme block is where a token's colour is written once; nothing else may hold one.
+ */
+function withoutThemeBlocks(text) {
+  let out = '';
+  let i = 0;
+  for (const block of themeBlocks(text)) {
+    out += text.slice(i, block.start) + ' '.repeat(block.end - block.start);
+    i = block.end;
+  }
   return out + text.slice(i);
+}
+
+/** The declarations in a light or island block that are not a colour token, a shadow, a basemap filter or `color-scheme`. */
+function lightBlockViolations(text) {
+  let n = 0;
+  for (const block of themeBlocks(text)) {
+    if (block.kind === 'theme') continue;
+    if (/[{}]/.test(block.body)) n += 1;
+    for (const m of block.body.matchAll(/(?<![-\w])([-\w]+)\s*:\s*[^;{}]*;?/g)) {
+      if (!THEME_BLOCK_PROPERTY.test(m[1])) n += 1;
+    }
+  }
+  return n;
 }
 
 /** Strips CSS strings (a `content: "red"` is text) and `var(...)` groups (a token name such as `--color-coral`). */
@@ -491,6 +545,9 @@ function cssColourLiterals(text) {
  */
 function scanCssColours(text, counts) {
   const outside = withoutThemeBlocks(text);
+  // Fell F4b: the light and night-island blocks hold tokens only, and no rule outside them reads the theme.
+  bump(counts, 'light-block-content', lightBlockViolations(text));
+  bump(counts, 'data-theme-selector', (outside.match(/\[data-theme\b/g) || []).length);
   bump(counts, 'colour-literal', cssColourLiterals(bareColourValue(outside.replace(/@apply\s+[^;}]+/g, ' '))));
   for (const m of outside.matchAll(/@apply\s+([^;}]+)/g)) {
     bump(counts, 'colour-literal', colourLiterals(m[1]) + arbitraryColours(m[1]));

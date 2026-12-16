@@ -11,7 +11,7 @@ import { destinationPoint } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
 import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
 import { rampFor } from '../../utils/scoreRamp.js';
-import { useTheme } from '../../hooks/useTheme.js';
+import { useMapSurfaceTheme } from '../../hooks/useMapSurfaceTheme.js';
 import { confidenceScalar } from '../../utils/confidenceUtils.js';
 import { isTravelDate } from '../../utils/conversions.js';
 import { isHighWaterRow } from '../../utils/mapEvents.js';
@@ -136,8 +136,8 @@ HeatFieldLayer.propTypes = {
 function LabelsLayer({
   labels, isAuroraMode, homeGeo, ringsEnabled, isMobile, askActive, placePanelOpen,
 }) {
-  // The chips' colours follow the theme (F4a); `hex` has a stable identity per theme, so the labels re-memo on a change.
-  const themeRamp = rampFor(useTheme());
+  // The chips' colours follow the map surface's theme (F4b); `hex` has a stable identity per theme, so the labels re-memo on a change.
+  const themeRamp = rampFor(useMapSurfaceTheme());
   return (
     <Suspense fallback={null}>
       <MapLabels
@@ -196,21 +196,41 @@ LabelsLayer.propTypes = {
   placePanelOpen: PropTypes.bool,
 };
 
+/** Esri's keyless Canvas basemap pairs, by theme (Fell F4b): the same host, the same attribution, the same two layers. */
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+const BASEMAPS = {
+  dark: {
+    base: `${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+    reference: `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
+  },
+  light: {
+    base: `${ESRI}/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+    reference: `${ESRI}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
+  },
+};
+/** The reference (place-name) layer's opacity per theme: dark labels are pale on dark, light labels dark on pale. */
+const REFERENCE_OPACITY = { dark: 0.6, light: 0.75 };
+/** Explicit stacking inside Leaflet's tile pane, so the labels sit over the base whatever mounted first. */
+const BASE_Z = 1;
+const REFERENCE_Z = 2;
+
 /**
- * The two stacked Esri basemap layers. CARTO's basemaps.cartocdn.com dark_all tiles now require a
- * registered API key (https://carto.com/basemaps/apikey) — anonymous requests render an
- * "API KEY REQUIRED" watermark instead of the tile. Esri's Canvas basemaps stay
- * free and keyless, so the dark theme is now two stacked Esri layers: an unlabelled
- * base plus a reference overlay for place labels, matching what dark_all rendered
- * as a single tile before.
- * maxZoom is capped at 16 — Esri only renders these tiles natively that deep, and
- * nothing in this app ever zooms further (lat/lon is edited via numeric fields, not
- * by placing a pin on the map), so there is no feature to trade against the blur an
- * upscaled zoom 17-19 would otherwise show (map-tab-v2-plan.md §4.4, decision D-6 —
- * the bundle's maxNativeZoom:16/maxZoom:19 upscale is declined for now).
+ * The two stacked Esri basemap layers, under the MAP SURFACE's theme (`useMapSurfaceTheme`): the Light Gray pair on a
+ * light page, the Dark Gray pair on a dark one, and the Dark Gray pair under an aurora window on either (the night
+ * island, `fell-restyle-plan.md` "aurora lit addendum" A). CARTO's basemaps.cartocdn.com dark_all tiles now require a
+ * registered API key (https://carto.com/basemaps/apikey): anonymous requests render an "API KEY REQUIRED" watermark
+ * instead of the tile. Esri's Canvas basemaps stay free and keyless, so each theme is two stacked Esri layers: an
+ * unlabelled base plus a reference overlay for place labels.
+ *
+ * <p>A theme change swaps the URL on the SAME two layers (react-leaflet 5 calls `setUrl` on a changed `url`), never a
+ * remount: `className` stays constant and the per-theme filter is `var(--basemap-filter)` (index.css), so there is no
+ * `key={theme}`. maxZoom is capped at 16 — Esri only renders these tiles natively that deep, and nothing in this app
+ * ever zooms further (lat/lon is edited via numeric fields, not by placing a pin on the map), so there is no feature
+ * to trade against the blur an upscaled zoom 17-19 would otherwise show (map-tab-v2-plan.md §4.4, decision D-6 — the
+ * bundle's maxNativeZoom:16/maxZoom:19 upscale is declined for now).
  *
  * <p>`.wf-basemap-warm`/`.wf-basemap-ref` (index.css) are the two CSS filters from
- * docs/design/map-tab-v2/README.md's "The basemap" section, verbatim — Leaflet's
+ * docs/design/map-tab-v2/README.md's "The basemap" section, verbatim in dark — Leaflet's
  * GridLayer adds `options.className` straight onto each tile <img>, so these are per-
  * tile filters, not app theme tokens (map-tab-v2-plan.md §3 P3).
  *
@@ -221,20 +241,24 @@ LabelsLayer.propTypes = {
  * like every other zoom-gated surface.
  */
 function BasemapLayers({ zoom }) {
+  const theme = useMapSurfaceTheme();
+  const set = BASEMAPS[theme] ?? BASEMAPS.dark;
   return (
     <>
       <TileLayer
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+        url={set.base}
         attribution="Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, GIS User Community"
         maxZoom={16}
+        zIndex={BASE_Z}
         className="wf-basemap-warm"
       />
       {zoom >= REFERENCE_LAYER_MIN_ZOOM && (
         <TileLayer
-          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+          url={set.reference}
           maxZoom={16}
+          zIndex={REFERENCE_Z}
           className="wf-basemap-ref"
-          opacity={0.6}
+          opacity={REFERENCE_OPACITY[theme] ?? REFERENCE_OPACITY.dark}
         />
       )}
     </>

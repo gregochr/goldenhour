@@ -5,66 +5,101 @@ import { contrast } from './colourContrast.js';
 import { deltaE2000 } from './colourDelta.js';
 import { sourceFiles } from './srcFiles.js';
 import { regexEscape } from './regexEscape.js';
+import { css, hexToken, themeBlocksText, tokenValue } from './themeCss.js';
+import { THEME_COLOR_META } from '../utils/palette.js';
 
 /**
- * The Fell dark palette, measured (docs/engineering/fell-restyle-plan.md, F2b). Reads `index.css` and `index.html`, so a
- * retuned token that loses contrast, or a deleted token that comes back, fails here rather than in a screenshot.
+ * The Fell palette, measured per theme (docs/engineering/fell-restyle-plan.md, F2b for dark, F4b for light). Reads
+ * `index.css` and `index.html`, so a retuned token that loses contrast, or a deleted token that comes back, fails here
+ * rather than in a screenshot. Every contrast describe runs for `dark` and `light`; `token(name, theme)` reads the dark
+ * block, or the light block's override (a named invariant falls back to its dark value).
  */
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
 
-/** A token's #rrggbb value, read from its declaration. */
-const token = (name) => {
-  const m = new RegExp(`--color-${name}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(css);
-  if (!m) throw new Error(`--color-${name} is not declared as a hex literal in index.css`);
-  return m[1].toUpperCase();
-};
+/** A token's #rrggbb value under a theme. */
+const token = (name, theme = 'dark') => hexToken(name, theme);
 
 const SURFACES = ['bg', 'surface', 'chip'];
+const THEMES = ['dark', 'light'];
 
-describe('the Fell dark surfaces', () => {
-  it.each([['bg', '#0E141B'], ['surface', '#172029'], ['chip', '#1F2A36']])('--color-%s is %s', (name, hex) => {
+describe('the Fell surfaces', () => {
+  it.each([['bg', '#0E141B'], ['surface', '#172029'], ['chip', '#1F2A36']])('dark --color-%s is %s', (name, hex) => {
     expect(token(name)).toBe(hex);
+  });
+
+  it.each([['bg', '#F2F5F8'], ['surface', '#FFFFFF'], ['chip', '#E5EAF0']])('light --color-%s is %s', (name, hex) => {
+    expect(token(name, 'light')).toBe(hex);
   });
 });
 
-describe('text colours clear 4.5:1 on bg, surface and chip', () => {
-  it.each(['ink', 'ink-2', 'ink-3', 'danger', 'danger-2', 'caution', 'verdict-5', 'verdict-4', 'ok', 'accent', 'focus', 'sun', 'rare', 'yours', 'tide', 'topic-eclipse', 'topic-dust'])(
-    '%s', (name) => {
-      for (const surface of SURFACES) {
-        expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
-      }
-    },
-  );
+describe.each(THEMES)('text colours clear 4.5:1 on bg, surface and chip (%s)', (theme) => {
+  const TEXT = ['ink', 'ink-2', 'ink-3', 'danger', 'danger-2', 'caution', 'verdict-5', 'verdict-4', 'ok', 'accent', 'sun',
+    'rare', 'yours', 'tide', 'topic-eclipse', 'topic-dust'];
+
+  it.each(TEXT)('%s', (name) => {
+    for (const surface of SURFACES) {
+      expect(contrast(token(name, theme), token(surface, theme)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('the focus ring clears 4.4:1 on every surface (dark 7:1, light 4.4:1 on chip)', () => {
+    for (const surface of SURFACES) {
+      expect(contrast(token('focus', theme), token(surface, theme)), `focus on ${surface}`).toBeGreaterThanOrEqual(4.4);
+    }
+  });
 
   it('ink-3 on chip is the tightest quiet-text pair, and clears 4.5:1', () => {
-    expect(contrast(token('ink-3'), token('chip'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('ink-3', theme), token('chip', theme))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('on-ink reads on the pressed segment fill, and go-ink on the go fill', () => {
-    expect(contrast(token('on-ink'), token('on'))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(token('go-ink'), token('go'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('on-ink', theme), token('on', theme))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('go-ink', theme), token('go', theme))).toBeGreaterThanOrEqual(4.5);
   });
 });
 
-describe('boundaries', () => {
+/**
+ * The light theme's other text roles (F4b planner picks), each darkened from its dark twin until it clears 4.5:1 on bg,
+ * surface and chip. Dark's own values for these are pinned by the screens they sit on, not here.
+ */
+describe('the light theme\'s text roles clear 4.5:1 on bg, surface and chip', () => {
+  it.each(['topic-aurora', 'topic-air', 'topic-night-sky', 'nudge', 'nudge-2', 'away', 'away-2', 'dawn', 'home',
+    'close-to-home', 'close-to-home-light', 'standdown-ink', 'standdown-ink-2', 'standdown-count', 'outside-ink',
+    'picks-label', 'skyeval-version', 'snow', 'tide-pale', 'astro-bright', 'badge-rare', 'badge-nlc', 'badge-snow',
+    'badge-eclipse', 'eclipse-ink', 'tone-amber', 'tone-violet', 'tone-violet-deep', 'tone-blue', 'tone-indigo',
+    'aurora-bright', 'aurora-strong-bright', 'test-sky', 'test-ask', 'test-smoke'])('%s', (name) => {
+    for (const surface of SURFACES) {
+      expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(['ring-best', 'tide-light', 'topic-marker', 'mark-rim', 'sky-sun', 'sky-cloud', 'sky-cloud-dark', 'sky-rain',
+    'sky-bolt', 'wx-temperature', 'wx-wind', 'wx-rain', 'star', 'star-off', 'scheduler-repeating', 'aurora', 'aurora-strong',
+  ])('%s clears 3:1 as a graphic on the surface and the chip', (name) => {
+    for (const surface of ['surface', 'chip']) {
+      expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe.each(THEMES)('boundaries and graphics (%s)', (theme) => {
   it('edge clears 3:1 (SC 1.4.11) on bg, surface and chip', () => {
     for (const surface of SURFACES) {
-      expect(contrast(token('edge'), token(surface)), `edge on ${surface}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(token('edge', theme), token(surface, theme)), `edge on ${surface}`).toBeGreaterThanOrEqual(3);
     }
   });
 
   it('ink-4 is decorative only: it is named as such and is below the text floor on chip', () => {
-    expect(contrast(token('ink-4'), token('chip'))).toBeLessThan(3);
+    expect(contrast(token('ink-4', theme), token('chip', theme))).toBeLessThan(3);
   });
 
-  it('line is a hairline, deliberately quiet, and card-line is transparent in dark', () => {
-    expect(contrast(token('line'), token('surface'))).toBeLessThan(3);
-    expect(css).toMatch(/--color-card-line:\s*transparent\s*;/);
+  it('line is a hairline, deliberately quiet, and card-line is transparent (dark: the surface step; light: the shadow)', () => {
+    expect(contrast(token('line', theme), token('surface', theme))).toBeLessThan(3);
+    expect(tokenValue('card-line', theme)).toBe('transparent');
   });
 
   it('an unlit star reads as a graphic on the surface (3:1)', () => {
-    expect(contrast(token('star-off'), token('surface'))).toBeGreaterThanOrEqual(3);
+    expect(contrast(token('star-off', theme), token('surface', theme))).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -117,15 +152,17 @@ describe('the retired tokens stay retired', () => {
     }
   });
 
-  it('--color-ink-3 is declared once: both scoped overrides are gone', () => {
-    expect(css.match(/--color-ink-3\s*:/g)).toHaveLength(1);
+  it('--color-ink-3 is declared once in the theme blocks, once in the light block and once in the night island: no scoped override', () => {
+    expect(themeBlocksText.match(/--color-ink-3\s*:/g)).toHaveLength(1);
+    expect(css.match(/--color-ink-3\s*:/g)).toHaveLength(3);
   });
 });
 
-describe('a focus ring on a pressed (light) control reads on the fill', () => {
+describe.each(THEMES)('a focus ring on a pressed control reads on the fill (%s)', (theme) => {
   it('focus on the pressed fill is not enough, on-ink is', () => {
-    expect(contrast(token('focus'), token('on'))).toBeLessThan(3);
-    expect(contrast(token('on-ink'), token('on'))).toBeGreaterThanOrEqual(3);
+    // Dark: the focus blue is lost on the pressed fill. Light: the dark-ink fill lets it just clear 3:1; on-ink is still the ring used.
+    if (theme === 'dark') expect(contrast(token('focus', theme), token('on', theme))).toBeLessThan(3);
+    expect(contrast(token('on-ink', theme), token('on', theme))).toBeGreaterThanOrEqual(3);
   });
 
   it('a pressed segment, the segmented control and a pressed chip take the on-ink ring', () => {
@@ -149,9 +186,13 @@ describe('a pressed chip is a solid `on` fill', () => {
 });
 
 describe('theme-color', () => {
-  it('is the dark page background', () => {
+  it('is the dark page background until the boot script resolves it', () => {
     expect(html).toMatch(/<meta name="theme-color" content="#0E141B"/i);
     expect(token('bg')).toBe('#0E141B');
+  });
+
+  it('is the light page background for a light reader (the store and the boot script write it)', () => {
+    expect(THEME_COLOR_META).toEqual({ dark: token('bg'), light: token('bg', 'light') });
   });
 
   it('is also the PWA manifest\'s theme and background colour, not the old warm brown', () => {
@@ -169,15 +210,15 @@ const over = (fg, alpha, bg) => {
   return `#${f.map((c, i) => Math.round(c * alpha + b[i] * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 };
 
-describe('caution is the warning role, apart from danger, sun and the verdict words (F2c, retuned in F3b)', () => {
+describe.each(THEMES)('caution is the warning role, apart from danger, sun and the verdict words (%s)', (theme) => {
   it('is not the error red', () => {
-    expect(token('caution')).not.toBe(token('danger'));
-    expect(deltaE2000(token('caution'), token('danger'))).toBeGreaterThanOrEqual(15);
+    expect(token('caution', theme)).not.toBe(token('danger', theme));
+    expect(deltaE2000(token('caution', theme), token('danger', theme))).toBeGreaterThanOrEqual(15);
   });
 
   it.each(['verdict-5', 'verdict-4', 'sun', 'ring-best'])(
     'is at least 15 CIEDE2000 from %s: a warning never reads as a verdict gold or a good window', (name) => {
-      expect(deltaE2000(token('caution'), token(name)), `caution vs ${name}`).toBeGreaterThanOrEqual(15);
+      expect(deltaE2000(token('caution', theme), token(name, theme)), `caution vs ${name}`).toBeGreaterThanOrEqual(15);
     },
   );
 
@@ -189,16 +230,20 @@ describe('caution is the warning role, apart from danger, sun and the verdict wo
   it('reads on the fills the warnings and badges composite it onto (10, 15 and 25% washes)', () => {
     for (const surface of SURFACES) {
       for (const alpha of [0.1, 0.15, 0.25]) {
-        const fill = over(token('caution'), alpha, token(surface));
-        expect(contrast(token('caution'), fill), `caution on caution/${alpha} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        const fill = over(token('caution', theme), alpha, token(surface, theme));
+        expect(contrast(token('caution', theme), fill), `caution on caution/${alpha} on ${surface}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
 });
 
-describe('the verdict word tokens (F3b)', () => {
-  it.each([['verdict-5', '#FFB35C'], ['verdict-4', '#F3C27A']])('--color-%s is %s', (name, hex) => {
+describe('the verdict word tokens (F3b; light F4b)', () => {
+  it.each([['verdict-5', '#FFB35C'], ['verdict-4', '#F3C27A']])('dark --color-%s is %s', (name, hex) => {
     expect(token(name)).toBe(hex);
+  });
+
+  it.each([['verdict-5', '#A14A0A'], ['verdict-4', '#94580E']])('light --color-%s is %s', (name, hex) => {
+    expect(token(name, 'light')).toBe(hex);
   });
 
   it('are declared in the static block, so they survive with no scanned Tailwind reference', () => {
@@ -206,7 +251,7 @@ describe('the verdict word tokens (F3b)', () => {
     for (const name of ['verdict-5', 'verdict-4']) expect(staticBlock).toContain(`--color-${name}:`);
   });
 
-  it('read at 8:1 or better on bg, surface and chip (11-13px type)', () => {
+  it('read at 8:1 or better on the dark bg, surface and chip (11-13px type)', () => {
     for (const name of ['verdict-5', 'verdict-4']) {
       for (const surface of SURFACES) {
         expect(contrast(token(name), token(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(8);
@@ -214,31 +259,39 @@ describe('the verdict word tokens (F3b)', () => {
     }
   });
 
-  it('the status words read on their own 14% washes (the masthead pill)', () => {
+  it.each(THEMES)('the status words read on their own 14%% washes (the masthead pill) (%s)', (theme) => {
     for (const name of ['ok', 'caution', 'danger']) {
       for (const surface of SURFACES) {
-        expect(contrast(token(name), over(token(name), 0.14, token(surface))), `${name} on its wash on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(token(name, theme), over(token(name, theme), 0.14, token(surface, theme))), `${name} on its wash on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('light verdict words read at 4.5:1 or better on bg, surface and chip (the dark 8:1 is the glow, which light has no use for)', () => {
+    for (const name of ['verdict-5', 'verdict-4']) {
+      for (const surface of SURFACES) {
+        expect(contrast(token(name, 'light'), token(surface, 'light')), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
 });
 
-describe('error fills carry readable text (F2c)', () => {
+describe.each(THEMES)('error fills carry readable text (%s)', (theme) => {
   it('danger-2 on danger/20 (the FAILED pill) clears 4.5:1 on bg, surface and chip', () => {
     for (const surface of SURFACES) {
-      expect(contrast(token('danger-2'), over(token('danger'), 0.2, token(surface))), surface).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(token('danger-2', theme), over(token('danger', theme), 0.2, token(surface, theme))), surface).toBeGreaterThanOrEqual(4.5);
     }
   });
 
   it('danger-2 on danger/15 and danger/20 (error banners, the urgent expiry bar) clears 4.5:1', () => {
     for (const surface of SURFACES) {
       for (const alpha of [0.1, 0.15, 0.2]) {
-        expect(contrast(token('danger-2'), over(token('danger'), alpha, token(surface)))).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(token('danger-2', theme), over(token('danger', theme), alpha, token(surface, theme)))).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
 
   it('on-ink reads on the solid danger fill of the destructive button', () => {
-    expect(contrast(token('on-ink'), token('danger'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('on-ink', theme), token('danger', theme))).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -10,16 +10,13 @@
  * sunrise and noon stops, the aurora ramp's last two stops). A canvas takes no CSS, so the copy is real; keep the two
  * together.
  *
- * <p>Fell F4a: the values that differ by theme are served through {@link paletteFor} (and the ramp through
+ * <p>Fell F4: the values that differ by theme are served through {@link paletteFor} (and the ramp through
  * `scoreRamp.js`'s `rampFor`): a painter calls `useTheme()` and puts the object in its effect or memo deps, so a
  * theme change repaints it. The named dark constants below stay exported as the dark values and as what the colour
- * tests pin; nothing outside this module and the ramp reads one by name (`themeConsumerGuard.test.js`). Until F4b the
- * light theme is not served: `paletteFor('light')` returns the dark object (the {@link THEME_LOCK}).
+ * tests pin; nothing outside this module and the ramp reads one by name (`themeConsumerGuard.test.js`).
  *
  * <p>Not here: `warnings.js`'s Met Office colours (a published scale).
  */
-
-import { THEME_LOCK } from './themeLock.js';
 
 // ── The masthead light rule ────────────────────────────────────────────────────────────────────────
 
@@ -121,10 +118,9 @@ export const STOPS_DARK = [
 ];
 
 /**
- * The light theme's score ramp (Fell F4a; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 0.810 to
+ * The light theme's score ramp (Fell F4; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 0.810 to
  * 0.109, so a poor night fades into the pale map and the best is the deepest colour; nothing at or below 3 is warm and
- * every stop takes black or white text at 4.5:1 or better. It is not served until F4b: `rampFor('light')` returns the
- * dark ramp while the {@link THEME_LOCK} holds.
+ * every stop takes black or white text at 4.5:1 or better.
  */
 export const STOPS_LIGHT = [
   { score: 1, hex: '#E4E9EF' },
@@ -276,10 +272,74 @@ const DARK = deepFreeze({
 });
 
 /**
- * The themed colours by theme. F4a: `light` carries the dark placeholders (F4b draws it) except the bloom, which D6
- * switches off in light; it is reachable here for tests only, because {@link paletteFor} serves dark for both.
+ * The light twin of {@link DARK} (Fell F4b). The hexes are the light tokens' own where one exists (`--color-heat-sea`,
+ * `--color-sun` and the rest, in `index.css`'s `:root[data-theme="light"]` block) and are measured in
+ * `lightPalette.test.js`. Everything that paints with additive light is off: `bloom` is null (D6). The aurora entries
+ * (`viewlineLive`, `viewlineThumb`) stay the dark values on purpose: an aurora window always renders on a night island
+ * (the map's `mapSurfaceTheme`, the banner's dark plate), so no light page ever draws them.
  */
-export const PALETTE = Object.freeze({ dark: DARK, light: Object.freeze({ ...DARK, bloom: null }) });
+const LIGHT = deepFreeze({
+  heat: {
+    sea: '#DBE4EE',
+    plate: '#B9C5D2',
+    coastStroke: '#8A9BB0',
+    hatchInk: 'rgba(19, 32, 48,.18)',
+    standFill: 'rgba(233,238,243,.66)',
+    standHatchInk: 'rgba(74,92,120,.5)',
+    veilFill: 'rgba(110,112,114,.16)',
+    outlineInk: 'rgba(19, 32, 48,.85)',
+  },
+  bloom: null,
+  mapCoastStroke: (alpha) => `rgba(19,32,48,${alpha.toFixed(3)})`,
+  mapRingStroke: 'rgba(63,101,146,.5)',
+  viewlineLive: VIEWLINE_LIVE,
+  viewlineThumb: VIEWLINE_THUMB,
+  lightGolden: '#9A5208',
+  lightRuleColours: {
+    NIGHT_START: '#C9D3DF',
+    NAUTICAL_DAWN: '#B3A9C9',
+    CIVIL_DAWN: '#D98A6C',
+    SUNRISE: '#9A5500',
+    GOLDEN_MORNING_END: '#9A5208',
+    SOLAR_NOON: '#132030',
+    GOLDEN_EVENING_START: '#9A5208',
+    SUNSET: '#9A5500',
+    CIVIL_DUSK: '#C99AA6',
+    NAUTICAL_DUSK: '#B4BDD0',
+    NIGHT_END: '#C9D3DF',
+  },
+  lightRuleDim: 'linear-gradient(90deg,rgba(111,128,149,0.72),rgba(111,128,149,0.2))',
+  topicSwatch: {
+    KING_TIDE: '#318CA8',
+    SPRING_TIDE: '#318CA8',
+    INVERSION: '#318CA8',
+    MIST: '#718498',
+    SEA_MIST: '#3F8F77',
+    FROST_MIST: '#175798',
+    STORM_SURGE: '#B67402',
+    AURORA: '#8474E4',
+    NLC: '#8474E4',
+    METEOR: '#8474E4',
+    DUST: '#D65F02',
+    SUPERMOON: '#A67C04',
+    EQUINOX: '#9E7F05',
+    ECLIPSE: '#8B4B68',
+    LUNAR_ECLIPSE: '#8B4B68',
+    BLUEBELL: '#8B5CF6',
+    CLEARANCE: '#C86903',
+    SNOW_FRESH: '#74858F',
+    SNOW_MIST: '#7A838E',
+    SNOW_TOPS: '#6B84A4',
+  },
+  topicBigSeas: '#2F7F9E',
+  topicFallback: '#6B7788',
+});
+
+/**
+ * The themed colours by theme. `light` is the Fell light set ({@link LIGHT}); its bloom is null (D6: additive light over
+ * a pale map clips), so a host blooms only when it is allowed to AND the palette carries one.
+ */
+export const PALETTE = Object.freeze({ dark: DARK, light: LIGHT });
 
 /**
  * The palette of the aurora banner and its field thumbnail: the dark palette, in both themes. The banner is a dark
@@ -290,11 +350,11 @@ export const BANNER_PALETTE = PALETTE.dark;
 
 /**
  * The colours a painter draws with under {@code theme}: one frozen object per theme, the same object every call, so
- * it is safe in an effect or memo dependency list. F4a serves dark for every theme ({@link THEME_LOCK}).
+ * it is safe in an effect or memo dependency list. Anything but 'light' reads as dark.
  *
  * @param {'dark'|'light'} theme the resolved theme from `useTheme()`
  * @returns {object} the frozen palette
  */
 export function paletteFor(theme) {
-  return PALETTE[THEME_LOCK ?? theme] ?? PALETTE.dark;
+  return PALETTE[theme] ?? PALETTE.dark;
 }

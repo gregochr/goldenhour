@@ -27,8 +27,9 @@ export default defineConfig({
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]
     : [['list']],
-  // Fell F4a: the colour scheme (pinned dark) rides on `...smoke`'s top-level `use`; do not redeclare `use` here, it
-  // would REPLACE smoke's (baseURL, serviceWorkers, trace). Pinned by playwrightConfigUse.test.js.
+  // Fell F4a/F4b: the dark colour scheme rides on `...smoke`'s top-level `use`; do not redeclare `use` here, it would
+  // REPLACE smoke's (baseURL, serviceWorkers, trace). The two light projects override only `colorScheme`, so the same
+  // scans run on the light theme (the app follows the system when nothing is stored). Pinned by playwrightConfigUse.test.js.
   projects: [
     // `reducedMotion: 'reduce'` keeps transitions from being caught mid-flight (determinism). `bypassCSP` is never set:
     // the 3b nginx CSP must stay in force while axe injects (the spec asserts it).
@@ -42,6 +43,18 @@ export default defineConfig({
     {
       name: 'a11y-phone',
       use: { ...devices['Pixel 7'], reducedMotion: 'reduce', ...localChromium },
+    },
+    {
+      name: 'a11y-desktop-light',
+      use: {
+        ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, colorScheme: 'light', reducedMotion: 'reduce', ...localChromium,
+      },
+    },
+    {
+      name: 'a11y-phone-light',
+      use: {
+        ...devices['Pixel 7'], colorScheme: 'light', reducedMotion: 'reduce', ...localChromium,
+      },
     },
   ],
 });

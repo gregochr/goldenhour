@@ -19,4 +19,15 @@ describe('the Playwright configs pin the colour scheme without losing their use 
     expect(a11y.use.colorScheme).toBe('dark');
     expect(a11y.use).toEqual(smoke.use);
   });
+
+  it('runs the a11y scans on dark and on light, at desktop and phone width, the light ones overriding only the scheme', () => {
+    const byName = Object.fromEntries(a11y.projects.map((p) => [p.name, p.use]));
+    expect(Object.keys(byName).sort()).toEqual(['a11y-desktop', 'a11y-desktop-light', 'a11y-phone', 'a11y-phone-light']);
+    expect(byName['a11y-desktop'].colorScheme).toBeUndefined();
+    expect(byName['a11y-phone'].colorScheme).toBeUndefined();
+    expect(byName['a11y-desktop-light'].colorScheme).toBe('light');
+    expect(byName['a11y-phone-light'].colorScheme).toBe('light');
+    expect(byName['a11y-desktop-light'].viewport).toEqual(byName['a11y-desktop'].viewport);
+    expect(byName['a11y-phone-light'].isMobile).toBe(byName['a11y-phone'].isMobile);
+  });
 });

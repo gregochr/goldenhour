@@ -69,6 +69,7 @@ vi.mock('../components/map/controllers/CentreOnHomeControl.jsx', () => ({
 }));
 
 import MapCanvasLayers from '../components/map/MapCanvasLayers.jsx';
+import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { LIGHT_SWATCH, setFakeTheme } from './themeFakes.js';
@@ -852,5 +853,54 @@ describe('MapCanvasLayers controllers', () => {
     expect(seen['tide-dismiss'].open).toBe(true);
     expect(seen['tide-dismiss'].onClose).toBe(p.dismiss.closeTideUpsell);
     expect(seen['tide-dismiss'].ownMoveUntil).toBe(p.dismiss.tideUpsellMoveClocks);
+  });
+});
+
+describe('MapCanvasLayers: the basemap follows the theme, and the night island overrides it (F4b)', () => {
+  const urls = () => ({ base: seen['tile-base'].url, ref: seen['tile-ref']?.url });
+
+  /** Mounts under an optional map surface theme, the way `MapView` provides it while an aurora window is on screen. */
+  function mountOn(surface, over = { zoom: 12 }) {
+    const p = props(over);
+    return render(
+      <MapSurfaceThemeContext.Provider value={surface}>
+        <MapContainer center={[54.5, -3.1]} zoom={9}>
+          <MapCanvasLayers {...p} />
+        </MapContainer>
+      </MapSurfaceThemeContext.Provider>,
+    );
+  }
+
+  it('draws Dark Gray in dark and Light Gray in light, with the reference above the base, and no remount key', async () => {
+    mountOn(null);
+    expect(urls().base).toContain('World_Dark_Gray_Base');
+    expect(urls().ref).toContain('World_Dark_Gray_Reference');
+    expect(seen['tile-ref'].opacity).toBe(0.6);
+    await act(async () => { setFakeTheme('light'); });
+    expect(urls().base).toContain('World_Light_Gray_Base');
+    expect(urls().ref).toContain('World_Light_Gray_Reference');
+    expect(seen['tile-ref'].opacity).toBe(0.75);
+    expect(seen['tile-base'].zIndex).toBeLessThan(seen['tile-ref'].zIndex);
+    expect(seen['tile-base'].className).toBe('wf-basemap-warm');
+    expect(seen['tile-ref'].className).toBe('wf-basemap-ref');
+    expect(seen['tile-base']).not.toHaveProperty('key');
+    await act(async () => { setFakeTheme('dark'); });
+  });
+
+  it('keeps Dark Gray on a light page while the map surface is the night island, and the labels on the dark ramp', async () => {
+    await act(async () => { setFakeTheme('light'); });
+    mountOn('dark');
+    expect(urls().base).toContain('World_Dark_Gray_Base');
+    expect(urls().ref).toContain('World_Dark_Gray_Reference');
+    expect(seen['map-labels'].rampHex(3)).not.toBe(LIGHT_SWATCH);
+    await act(async () => { setFakeTheme('dark'); });
+  });
+
+  it('takes the page theme when no surface is provided, and the surface when it differs from the page', async () => {
+    await act(async () => { setFakeTheme('light'); });
+    mountOn(null);
+    expect(urls().base).toContain('World_Light_Gray_Base');
+    expect(seen['map-labels'].rampHex(3)).toBe(LIGHT_SWATCH);
+    await act(async () => { setFakeTheme('dark'); });
   });
 });

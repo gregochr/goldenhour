@@ -11,7 +11,7 @@ import {
 import { createLandMask } from '../utils/landMask.js';
 import { paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
-import { useTheme } from '../hooks/useTheme.js';
+import { useMapSurfaceTheme } from '../hooks/useMapSurfaceTheme.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { stoodFieldPointsFor } from '../utils/mapStandDown.js';
 import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
@@ -289,7 +289,7 @@ function drawReachRings(ctx, map, homeCoords, { width, height, stroke }) {
  *        of the paint callback, which is what the canvas hook repaints on).
  * @param {Function} [props.ramp] a `(score) => [r, g, b]` colour function handed to the kernel as
  *        `opts.ramp` (aurora, `aurora-heat-plan.md` §3 A2); null by default, which paints with the active
- *        theme's ramp (`rampFor(useTheme())`). The theme's palette and ramp are paint dependencies, so a theme
+ *        theme's ramp (`rampFor(useMapSurfaceTheme())`). The theme's palette and ramp are paint dependencies, so a theme
  *        change repaints the canvas.
  * @param {{rgb: number[], from: number, a: number}} [props.bloom] the bloom colour, gate and
  *        strength of an injected ramp (`AURORA_BLOOM`). When set it asks for the bloom whatever the
@@ -300,7 +300,8 @@ export default function MapHeatLayer({
   homeCoords = null, rings = false, dim = 1, ramp = null, bloom = null, bloomAllowed = true,
 }) {
   const map = useMap();
-  const theme = useTheme();
+  // The map surface's theme: dark under an aurora window even on a light page (the night island).
+  const theme = useMapSurfaceTheme();
   const palette = paletteFor(theme);
   const themeRamp = rampFor(theme);
 

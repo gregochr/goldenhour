@@ -2,7 +2,7 @@ import {
   describe, it, expect, beforeEach, afterEach, vi,
 } from 'vitest';
 import {
-  APPEARANCE_KEY, PREFERENCES, THEME_LOCK, getPreference, getTheme, resetAppearanceForTests, resolveTheme,
+  APPEARANCE_KEY, getPreference, getTheme, resetAppearanceForTests, resolveTheme,
   setAppearance, subscribeAppearance,
 } from '../utils/appearance.js';
 
@@ -35,29 +35,30 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('F4a appearance store (the theme is locked to dark)', () => {
-  it('holds the lock constant that F4b deletes', () => {
-    expect(THEME_LOCK).toBe('dark');
-  });
-
-  it.each(PREFERENCES)('resolves to dark under preference %s on a light system', (preference) => {
-    media = fakeMedia(true);
+describe('the appearance store', () => {
+  it.each([
+    ['system', true, 'light'],
+    ['system', false, 'dark'],
+    ['dark', true, 'dark'],
+    ['dark', false, 'dark'],
+    ['light', true, 'light'],
+    ['light', false, 'light'],
+  ])('preference %s on a system that is light=%s resolves to %s', (preference, systemLight, expected) => {
+    media = fakeMedia(systemLight);
     window.matchMedia = vi.fn(() => media);
     localStorage.setItem(APPEARANCE_KEY, preference);
-    expect(getTheme()).toBe('dark');
+    expect(getTheme()).toBe(expected);
     expect(getPreference()).toBe(preference);
   });
 
-  it('resolves to dark under every preference on a dark system', () => {
-    PREFERENCES.forEach((preference) => {
-      resetAppearanceForTests();
-      localStorage.setItem(APPEARANCE_KEY, preference);
-      expect(getTheme()).toBe('dark');
-    });
-  });
-
-  it('writes data-theme and leaves the theme-color meta on the dark background', () => {
+  it('writes data-theme and the theme-color meta for the resolved theme, on start and on every change', () => {
     getTheme();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#0E141B');
+    setAppearance('light');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#F2F5F8');
+    setAppearance('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#0E141B');
   });
@@ -103,8 +104,12 @@ describe('F4a appearance store (the theme is locked to dark)', () => {
     expect(media.count()).toBe(1);
   });
 
-  it('survives a system change under Follow system (still dark: the lock holds)', () => {
+  it('follows a system change under Follow system, and ignores one under an explicit choice', () => {
     getTheme();
+    media.fire(true);
+    expect(getTheme()).toBe('light');
+    setAppearance('dark');
+    media.fire(false);
     media.fire(true);
     expect(getTheme()).toBe('dark');
   });
@@ -148,13 +153,9 @@ describe('resolveTheme', () => {
     ['dark', true, 'dark'],
     ['light', false, 'light'],
     ['light', true, 'light'],
-  ])('unlocked: preference %s, system light %s gives %s', (preference, systemLight, expected) => {
-    expect(resolveTheme(preference, systemLight, null)).toBe(expected);
-  });
-
-  it('is dark for every combination under the F4a lock (the default)', () => {
-    PREFERENCES.forEach((preference) => [false, true].forEach((light) => {
-      expect(resolveTheme(preference, light)).toBe('dark');
-    }));
+    ['mauve-theme', true, 'light'],
+    ['mauve-theme', false, 'dark'],
+  ])('preference %s, system light %s gives %s', (preference, systemLight, expected) => {
+    expect(resolveTheme(preference, systemLight)).toBe(expected);
   });
 });

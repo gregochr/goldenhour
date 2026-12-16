@@ -126,16 +126,20 @@
   --color-scrim-cool: #08080C;
   --color-plate: #0E1618;
   --color-hatch-plate: #100F13;
+  /* The halo behind map label text: the shade in dark, the page white in light, so ink text keeps a ground on any basemap. */
+  --color-halo: #000000;
+  --color-tile-shade: #000000;
   /* A place away from home in the masthead tick line, and its lighter hover. */
   --color-away: #8FB6D9;
   --color-away-2: #B5D2EC;
-  /* The "Set a postcode" nudge's text and its hover (owner decision pending on the hue). */
+  /* The "Set a postcode" nudge's text and its hover: calm slate (owner decision, 2026-12-16), aliases of the ink steps so they
+     follow the theme with no light value of their own. */
   /* Caution: a warning that is not an error (an amber notice, a PRO badge, an evaluating state, an admin attention
      state). A lemon yellow, at least 15 CIEDE2000 from `verdict-5`, `verdict-4`, `sun` and `ring-best` (`tokenContrast.test.js`
      pins it), so a warning never reads as a good window or a verdict, and apart from `danger`. Clears 4.5:1 on bg, surface and chip, and on its own 25% wash. */
   --color-caution: #E8E24A;
-  --color-nudge: #EE8064;
-  --color-nudge-2: #F49A84;
+  --color-nudge: var(--color-ink-2);
+  --color-nudge-2: var(--color-ink);
   /* The eclipse chip's lifted text. */
   --color-eclipse-ink: #E3AEB3;
   /* The location sheet's fact tones (amber, violet, blue, indigo). */
@@ -377,6 +381,283 @@
   --color-star: #E5A00D;
   --color-star-off: #6B7C90;
   --color-star-selected-bg: rgba(229, 160, 13, 0.12);
+  /* The 1px rim on a ramp mark (a map chip, a filter dot, a region swatch). The same slate as `edge` in dark (where it
+     was `edge` itself, byte for byte); its own token so light can tune it on screenshots over Light Gray, where a 1★
+     fill (`#E4E9EF`) would otherwise vanish into the basemap. */
+  --color-mark-rim: #64768B;
+}
+
+/* ══ The light theme (Fell F4b; docs/engineering/fell-restyle-plan.md, "F4b: the light theme") ═══════════════════
+   The one place a token's light value is written. The tokens above are the DARK values; this block is unlayered and
+   one class heavier than `:root`, so it beats Tailwind's `@layer theme` output, and every `var(--color-…)`, every
+   `/opacity` mix and every alias follows it. `data-theme` is always written (the inline boot script in index.html,
+   then the appearance store), so there is no `prefers-color-scheme` twin of this block. A component rule never gets
+   a `[data-theme]` selector: a light value is a token here. The two sanctioned exceptions are the night-island block
+   below (the aurora banner and the map's aurora window stay dark inside a light page) and nothing else
+   (`controlsStandard.scan.js`, rule `light-block-content`, pins what each block may hold).
+   Every colour token is written here, apart from the named invariants (`go`, `go-ink`, `shade`, and the aurora
+   plate and ramp stops, which are dark in both themes) and the aliases, which follow the token they name
+   (`lightTokens.test.js` reads both theme blocks and fails on a token that is none of the three). */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #F2F5F8;
+  --color-surface: #FFFFFF;
+  --color-chip: #E5EAF0;
+  --color-ink: #132030;
+  --color-ink-2: #445366;
+  --color-ink-3: #5A697B;
+  --color-ink-4: #8896A8;
+  --color-on: #132030;
+  --color-on-ink: #FFFFFF;
+  --color-on-hover: #000000;
+  --color-focus: #2A64D6;
+  --color-line: #D6DDE6;
+  --color-edge: #6F8095;
+  --color-card-line: transparent;
+  --color-yours: #7A4FB5;
+  --color-tide: #0B6F93;
+  --color-tide-light: #2F7F9E;
+  --color-tide-pale: #0A5A78;
+  --color-standdown-ink: #4E5A6E;
+  --color-standdown-ink-2: #4A5C78;
+  --color-standdown-count: #556275;
+  --color-close-to-home: #43618A;
+  --color-close-to-home-light: #34507A;
+  --color-accent: #9A5208;
+  --color-sun: #9A5500;
+  --color-ring-best: #B86E12;
+  --color-ring-best-glow: rgba(184, 110, 18, 0.35);
+  --color-wash: #132030;
+  --color-scrim: #14202E;
+  --color-scrim-cool: #101826;
+  --color-plate: #F7FAFC;
+  --color-hatch-plate: #E9EEF3;
+  --color-halo: #FFFFFF;
+  --color-tile-shade: #FFFFFF;
+  --color-away: #3F6A94;
+  --color-away-2: #2F587F;
+  --color-caution: #575102;
+  --color-eclipse-ink: #8F3F4C;
+  --color-tone-amber: #925C01;
+  --color-tone-violet: #9F3BB0;
+  --color-tone-violet-deep: #7B1FA2;
+  --color-tone-blue: #0068C1;
+  --color-tone-indigo: #5655DF;
+  --color-heat-sea-top: #CBD6E1;
+  --color-outside-ink: #5C6670;
+  --color-rare: #685DAE;
+  --color-badge-rare: #5D5499;
+  --color-run-ask: oklch(0.62 0.1 300);
+  --color-run-sky: oklch(0.625 0.12 355);
+  --color-run-overnight: oklch(0.605 0.09 230);
+  --color-run-afternoon: oklch(0.615 0.11 75);
+  --color-run-evening: oklch(0.625 0.13 35);
+  --color-run-briefing: oklch(0.6 0.08 145);
+  --color-run-other: oklch(0.61 0.02 250);
+  --color-test-sky: #3F6F76;
+  --color-test-ask: #4F6A7A;
+  --color-test-smoke: #4E6382;
+  --color-scheduler-sun: oklch(0.615 0.13 75);
+  --color-scheduler-repeating: #6B7C90;
+  --color-wx-temperature: #EF4444;
+  --color-wx-wind: #4085D7;
+  --color-wx-rain: #088DBF;
+  --color-model-sonnet-55: oklch(0.63 0.14 340);
+  --color-model-haiku: oklch(0.61 0.11 250);
+  --color-model-haiku-55: oklch(0.6 0.1 200);
+  --color-model-sonnet: oklch(0.62 0.12 300);
+  --color-model-sonnet-et: oklch(0.595 0.13 150);
+  --color-model-opus: oklch(0.61 0.12 85);
+  --color-model-opus-et: oklch(0.62 0.12 55);
+  --color-model-other: oklch(0.61 0.02 70);
+  --color-skyeval-version: #3F5D8A;
+  --color-sky-sun: #A86F00;
+  --color-sky-cloud: #7D848D;
+  --color-sky-cloud-dark: #6C7A8C;
+  --color-sky-rain: #5687B8;
+  --color-sky-snow: #6F8CA6;
+  --color-sky-bolt: #9C8101;
+  --color-sky-moon: #7B7399;
+  --color-sky-track: rgba(90, 105, 123, 0.18);
+  --color-danger: #A0191A;
+  --color-danger-2: #861517;
+  --color-ok: #02683A;
+  --color-snow: #486B80;
+  --color-topic-aurora: #187749;
+  --color-topic-air: #2F6683;
+  --color-topic-night-sky: #5B47B0;
+  --color-topic-dust: #88621E;
+  --color-topic-eclipse: #9A4553;
+  --color-topic-marker: #B07901;
+  --color-home: #3F6592;
+  --color-badge-nlc: #5B4FA0;
+  --color-badge-snow: #46687F;
+  --color-badge-eclipse: #9A4553;
+  --color-heat-1: #E4E9EF;
+  --color-heat-2: #D3DBE3;
+  --color-heat-3: #A7A69E;
+  --color-heat-4: #D26D26;
+  --color-heat-5: #A33A17;
+  --color-verdict-5: #A14A0A;
+  --color-verdict-4: #94580E;
+  --color-heat-sea: #DBE4EE;
+  --color-outside-dot: rgba(92, 102, 112, 0.55);
+  --color-outside-plate: #D3DAE2;
+  --color-outside-rim: rgba(92, 102, 112, 0.45);
+  --color-picks-outline: rgba(19, 32, 48, 0.85);
+  --color-picks-label: #4F5C6A;
+  --color-outside-wash: rgba(94, 100, 106, 0.1);
+  --color-dawn: #3F6A9A;
+  --color-astro-bright: #4B3A99;
+  --color-aurora: #004C34;
+  --color-aurora-bright: #00683F;
+  --color-aurora-strong: #003410;
+  --color-aurora-strong-bright: #003D17;
+  --color-star: #B07900;
+  --color-star-off: #6B7C90;
+  --color-star-selected-bg: rgba(176, 121, 0, 0.14);
+  --color-mark-rim: #5F7186;
+  /* A card is separated from the page by this shadow (dark: the surface step; `card-line` is transparent). */
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--color-ink) 6%, transparent), 0 6px 18px color-mix(in srgb, var(--color-ink) 8%, transparent);
+  /* The aurora banner is a dark island on a light page: the shadow, not an edge, lifts it (aurora-light README, decision 1). */
+  --shadow-banner: 0 2px 4px color-mix(in srgb, var(--color-shade) 10%, transparent), 0 10px 28px color-mix(in srgb, var(--color-shade) 20%, transparent);
+  /* The live-alert breath in light: the drawn shadow, then a 4px ring in light `aurora` at 55%. */
+  --shadow-breath-rest: var(--shadow-banner);
+  --shadow-breath-peak: var(--shadow-banner), 0 0 0 4px color-mix(in srgb, var(--color-aurora) 55%, transparent);
+  --basemap-filter: saturate(.4);
+  --basemap-ref-filter: saturate(.4);
+}
+
+/* ── The night islands (aurora-light README, decision 1; fell-restyle-plan.md "aurora lit addendum" A) ──
+   Two places stay dark inside a light page: the aurora banner (card, strip, Lite, NLC sighting) and the Coming-up aurora
+   lane, and the map's panes while an aurora window is on screen (`data-map-surface="night"`, set by MapView). Inside
+   them every colour token resolves to its dark value, by this one block, so nothing in a component branches on the theme.
+   The toolbar, legend, panels, header and peek sheet are not inside either selector and stay in the page theme. The
+   values are the dark block's own, byte for byte (`lightTokens.test.js` fails on drift); the selector list is pinned. */
+:root[data-theme="light"] :is(.wf-aurora-card, .wf-aurora-strip, .nlc-a, .wf-lane[data-topic="AURORA"]),
+:root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .leaflet-pane {
+  color-scheme: dark;
+  --color-bg: #0E141B;
+  --color-surface: #172029;
+  --color-chip: #1F2A36;
+  --color-ink: #EDF2F7;
+  --color-ink-2: #A9B6C5;
+  --color-ink-3: #93A1B2;
+  --color-ink-4: #56657A;
+  --color-on: #EDF2F7;
+  --color-on-ink: #0E141B;
+  --color-on-hover: #FFFFFF;
+  --color-focus: #8DB4FF;
+  --color-line: #26323F;
+  --color-edge: #64768B;
+  --color-card-line: transparent;
+  --color-yours: #C9A0E8;
+  --color-tide: #6CC3E0;
+  --color-tide-light: #92D6EC;
+  --color-tide-pale: #B5E4F3;
+  --color-standdown-ink: #D3DAE8;
+  --color-standdown-ink-2: #B8C5DC;
+  --color-standdown-count: #C9D2E4;
+  --color-close-to-home: #A8BCD8;
+  --color-close-to-home-light: #C8D6EA;
+  --color-accent: #F2A94B;
+  --color-sun: #F2A94B;
+  --color-ring-best: #F2A94B;
+  --color-ring-best-glow: rgba(242, 169, 75, 0.38);
+  --color-wash: #FFFFFF;
+  --color-scrim: #080605;
+  --color-scrim-cool: #08080C;
+  --color-plate: #0E1618;
+  --color-hatch-plate: #100F13;
+  --color-halo: #000000;
+  --color-tile-shade: #000000;
+  --color-away: #8FB6D9;
+  --color-away-2: #B5D2EC;
+  --color-caution: #E8E24A;
+  --color-eclipse-ink: #E3AEB3;
+  --color-tone-amber: #F59E0B;
+  --color-tone-violet: #AB47BC;
+  --color-tone-violet-deep: #7B1FA2;
+  --color-tone-blue: #1976D2;
+  --color-tone-indigo: #6366F1;
+  --color-heat-sea-top: #151B1A;
+  --color-outside-ink: #BEC6CE;
+  --color-rare: #A79FE4;
+  --color-badge-rare: #C4BEF2;
+  --color-run-ask: oklch(0.72 0.1 300);
+  --color-run-sky: oklch(0.7 0.12 355);
+  --color-run-overnight: oklch(0.72 0.09 230);
+  --color-run-afternoon: oklch(0.78 0.11 75);
+  --color-run-evening: oklch(0.68 0.13 35);
+  --color-run-briefing: oklch(0.74 0.08 145);
+  --color-run-other: oklch(0.7 0.02 250);
+  --color-test-sky: #9CCBD1;
+  --color-test-ask: #C6D8E3;
+  --color-test-smoke: #A8BCD8;
+  --color-scheduler-sun: oklch(0.8 0.13 75);
+  --color-scheduler-repeating: #6B7C90;
+  --color-wx-temperature: #EF4444;
+  --color-wx-wind: #60A5FA;
+  --color-wx-rain: #38BDF8;
+  --color-model-sonnet-55: oklch(0.74 0.14 340);
+  --color-model-haiku: oklch(0.72 0.11 250);
+  --color-model-haiku-55: oklch(0.8 0.1 200);
+  --color-model-sonnet: oklch(0.72 0.12 300);
+  --color-model-sonnet-et: oklch(0.78 0.13 150);
+  --color-model-opus: oklch(0.82 0.12 85);
+  --color-model-opus-et: oklch(0.8 0.12 55);
+  --color-model-other: oklch(0.7 0.02 70);
+  --color-skyeval-version: #C8D6EA;
+  --color-sky-sun: #F2B84B;
+  --color-sky-cloud: #C5CDD6;
+  --color-sky-cloud-dark: #8E9CAD;
+  --color-sky-rain: #7FB2E5;
+  --color-sky-snow: #E8EEF5;
+  --color-sky-bolt: #F2D04B;
+  --color-sky-moon: #DCD6EC;
+  --color-sky-track: rgba(147, 161, 178, 0.2);
+  --color-danger: #FF7B72;
+  --color-danger-2: #FF9B94;
+  --color-ok: #6FCF97;
+  --color-snow: #B7CBD8;
+  --color-topic-aurora: #8AAE72;
+  --color-topic-air: #8FA3B8;
+  --color-topic-night-sky: #B8A4F0;
+  --color-topic-dust: #C08552;
+  --color-topic-eclipse: #CC8088;
+  --color-topic-marker: #E0A542;
+  --color-home: #A8BCD8;
+  --color-badge-nlc: #BFB6E8;
+  --color-badge-snow: #C6D8E3;
+  --color-badge-eclipse: #D79AA0;
+  --color-heat-1: #2B3A4B;
+  --color-heat-2: #33475C;
+  --color-heat-3: #6F7276;
+  --color-heat-4: #DF9141;
+  --color-heat-5: #FFC98E;
+  --color-verdict-5: #FFB35C;
+  --color-verdict-4: #F3C27A;
+  --color-heat-sea: #0B1016;
+  --color-outside-dot: rgba(190, 198, 206, 0.55);
+  --color-outside-plate: #2F3A46;
+  --color-outside-rim: rgba(190, 198, 206, 0.4);
+  --color-picks-outline: rgba(237, 242, 247, 0.85);
+  --color-picks-label: #C3CAD1;
+  --color-outside-wash: rgba(156, 158, 160, 0.1);
+  --color-dawn: #8FA8C4;
+  --color-astro-bright: #D0C4F7;
+  --color-aurora: #3AC884;
+  --color-aurora-bright: #8CE6B6;
+  --color-aurora-strong: #76FFA0;
+  --color-aurora-strong-bright: #A8FFC4;
+  --color-star: #E5A00D;
+  --color-star-off: #6B7C90;
+  --color-star-selected-bg: rgba(229, 160, 13, 0.12);
+  --color-mark-rim: #64768B;
+  --shadow-card: none;
+  --basemap-filter: saturate(.5) sepia(.32) brightness(.9) contrast(1.08);
+  --basemap-ref-filter: saturate(.35) sepia(.3) brightness(1.02);
 }
 
 /* ── Safe areas ──────────────────────────────────────────────────────────────────────────────────
@@ -450,6 +731,15 @@
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-v: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
   --safe-h: calc(env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));
+}
+
+:root {
+  color-scheme: dark;
+  /* Per-theme non-colour values (a custom property, so no component rule needs a theme selector). */
+  --shadow-card: none;
+  --shadow-banner: none;
+  --basemap-filter: saturate(.5) sepia(.32) brightness(.9) contrast(1.08);
+  --basemap-ref-filter: saturate(.35) sepia(.3) brightness(1.02);
 }
 
 .app-safe {
@@ -664,13 +954,17 @@
    straight onto each tile <img>, so these are literal per-tile filters, not app theme tokens —
    they stay OUT of the `@theme static` block above (a bare declaration here is fine; that block's
    pruning rule only bites a `var()` reference with no consumer). Pure tile dress, not a
-    behavioural change. */
+    behavioural change.
+
+   Fell F4b: the filter values are per theme, custom properties on `:root` (dark: the values below, verbatim) and in
+   the light block (Light Gray needs only a touch of desaturation, no sepia). The map's night island puts the dark
+   values back on its panes, so the dark basemap under an aurora window keeps its dress in a light page. */
 .wf-basemap-warm {
-  filter: saturate(.5) sepia(.32) brightness(.9) contrast(1.08);
+  filter: var(--basemap-filter);
 }
 
 .wf-basemap-ref {
-  filter: saturate(.35) sepia(.3) brightness(1.02);
+  filter: var(--basemap-ref-filter);
 }
 
 /* Leaflet zoom controls — dark Plex theme */
@@ -1608,7 +1902,7 @@
   padding: 3px 6px 4px;
   border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--color-shade) 24%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 24%, transparent);
 }
 /* ⚠️ SECONDARY, not the design's `--ink-3`. This is the eighth time this file has made the
    correction and the reason has not changed: bone at 0.42 measures 3.5:1 on these grounds and
@@ -1961,6 +2255,7 @@
    rather than ellipsing. */
 .wf-hc {
   border: 1px solid var(--color-card-line);
+  box-shadow: var(--shadow-card);
   border-radius: var(--r-card);
   background: var(--color-surface);
   padding: 6px 6px 7px;
@@ -2353,7 +2648,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-size: 10px;
   font-weight: 600;
   color: var(--color-close-to-home-light);
-  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-shade) 95%, transparent);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-halo) 95%, transparent);
 }
 /* Area names at region centroids. `data-hot` is the window's strongest region (plan §2.3) — never
    a second colour scale, a single lift in the same ink family. */
@@ -2364,7 +2659,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   color: color-mix(in srgb, var(--color-ink) 62%, transparent);
   line-height: 1.2;
   white-space: nowrap;
-  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-shade) 95%, transparent), 0 0 8px color-mix(in srgb, var(--color-shade) 80%, transparent);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-halo) 95%, transparent), 0 0 8px color-mix(in srgb, var(--color-halo) 80%, transparent);
 }
 .wf-tlab-rg[data-hot="true"] {
   color: var(--color-ink);
@@ -3507,7 +3802,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   margin-top: 6px;
   padding: 7px 11px;
   border-top: 1px solid var(--color-line);
-  background: color-mix(in srgb, var(--color-shade) 24%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 24%, transparent);
   font-size: 10px;
   color: var(--color-ink-3);
   line-height: 1.45;
@@ -4005,7 +4300,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
   line-height: 1.15;
   border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--color-shade) 20%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 20%, transparent);
 }
 .wf-tl-d i {
   font-style: normal;
@@ -6138,7 +6433,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 7px 12px;
   border-top: 1px solid var(--color-line);
   border-bottom: 1px solid var(--color-line);
-  background: color-mix(in srgb, var(--color-shade) 18%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 18%, transparent);
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   color: var(--color-ink-2);
@@ -6200,7 +6495,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   position: sticky;
   bottom: 0;
   background:
-    linear-gradient(color-mix(in srgb, var(--color-shade) 24%, transparent), color-mix(in srgb, var(--color-shade) 24%, transparent)),
+    linear-gradient(color-mix(in srgb, var(--color-tile-shade) 24%, transparent), color-mix(in srgb, var(--color-tile-shade) 24%, transparent)),
     var(--color-surface);
 }
 /* The region panel's actions are `.wf-btn.wf-btn--secondary` (U4); the row shares the width and an over-long location
@@ -6842,7 +7137,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-weight: 600;
   color: color-mix(in srgb, var(--color-ink) 60%, transparent);
   white-space: nowrap;
-  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-shade) 90%, transparent), 0 0 8px color-mix(in srgb, var(--color-shade) 80%, transparent);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-halo) 90%, transparent), 0 0 8px color-mix(in srgb, var(--color-halo) 80%, transparent);
 }
 .wf-maplab-region[data-hot='true'] {
   color: var(--color-ink);
@@ -6857,7 +7152,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 2px;
   line-height: 1.2;
   color: var(--color-standdown-ink);
-  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-shade) 95%, transparent), 0 0 9px color-mix(in srgb, var(--color-shade) 85%, transparent);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-halo) 95%, transparent), 0 0 9px color-mix(in srgb, var(--color-halo) 85%, transparent);
 }
 .wf-maplab-region[data-picks] {
   display: flex;
@@ -7427,15 +7722,16 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 /* Ramp swatches on a chip or surface carry a 1px rim of `--color-edge` (Fell F3a review): the lowest stops
    (1★ about 1.25:1, 2★ about 1.5:1 on a chip) would otherwise nearly vanish into the surface, as the legend's own
-   swatch never does. The filled chip square takes the rim outside, so its 5px fill is not eaten. */
+   swatch never does. The filled chip square takes the rim outside, so its 5px fill is not eaten. Fell F4b: the rim is
+   `--color-mark-rim` (`edge` in dark), so a light 1★ stays findable on Light Gray. */
 .wf-filters-dot,
 .wf-jump-score i,
 .wf-win-row-score i,
 .wf-win-panel-swatch {
-  box-shadow: inset 0 0 0 1px var(--color-edge);
+  box-shadow: inset 0 0 0 1px var(--color-mark-rim);
 }
 .wf-maplab-chip-m:not([data-unrated='true']):not([data-gated='true']) {
-  box-shadow: 0 0 0 1px var(--color-edge);
+  box-shadow: 0 0 0 1px var(--color-mark-rim);
 }
 .wf-filters-admin-row {
   display: flex;
@@ -9790,9 +10086,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 
 .wf-spot {
   border: 1px solid var(--color-card-line);
+  box-shadow: var(--shadow-card);
   border-radius: var(--r-card);
   padding: 9px 10px;
-  background: color-mix(in srgb, var(--color-shade) 16%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 16%, transparent);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -10042,7 +10339,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-wrap: wrap;
   padding: 9px 16px;
   border-top: 1px solid var(--color-line);
-  background: color-mix(in srgb, var(--color-shade) 20%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 20%, transparent);
   font-size: var(--fs-meta);
   color: var(--color-ink-2);
 }
@@ -10247,6 +10544,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   position: relative;
   margin: 0 0 6px;
   border: 1px solid var(--color-card-line);
+  box-shadow: var(--shadow-card);
   border-left: 2px solid var(--wf-cu-accent);
   border-radius: var(--r-card);
   background: color-mix(in oklch, var(--wf-cu-accent) 6%, transparent);
@@ -10637,7 +10935,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   padding: 4px 0 5px;
   border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--color-shade) 28%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 28%, transparent);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -11711,7 +12009,7 @@ div.wf-lane { cursor: default; }
   width: 52px;
   padding: 3px 0;
   border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--color-shade) 25%, transparent);
+  background: color-mix(in srgb, var(--color-tile-shade) 25%, transparent);
   line-height: 1.1;
 }
 .wf-loc-dow {
@@ -12142,6 +12440,8 @@ div.wf-lane { cursor: default; }
   border-radius: 12px;
   cursor: pointer;
   user-select: none;
+  /* None in dark; in light the drawn shadow lifts the dark plate off the page (:root[data-theme="light"], above). */
+  box-shadow: var(--shadow-banner);
 }
 .wf-aurora-card {
   display: flex;
@@ -12191,10 +12491,12 @@ div.wf-lane { cursor: default; }
 @keyframes breathe {
   0%,
   100% {
-    box-shadow: 0 0 0 0 transparent;
+    /* Light supplies the banner's own shadow so the breath never drops it; dark has none. */
+    box-shadow: var(--shadow-breath-rest, 0 0 0 0 transparent);
   }
   50% {
-    box-shadow: 0 0 22px -4px color-mix(in srgb, var(--acc) 45%, transparent);
+    /* Light: a 4px ring in light `aurora` (a pale glow measures 1.2:1 on a light page). Dark: the severity glow. */
+    box-shadow: var(--shadow-breath-peak, 0 0 22px -4px color-mix(in srgb, var(--acc) 45%, transparent));
   }
 }
 @media (prefers-reduced-motion: reduce) {

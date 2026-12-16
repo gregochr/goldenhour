@@ -63,7 +63,7 @@ describe('the aurora banner stylesheet', () => {
     it('defines the keyframes exactly once, as the spec writes them', () => {
       expect(css.match(/@keyframes breathe\b/g)).toHaveLength(1);
       expect(block).toMatch(
-        /@keyframes breathe\s*\{\s*0%,\s*100%\s*\{\s*box-shadow:\s*0 0 0 0 transparent;\s*\}\s*50%\s*\{\s*box-shadow:\s*0 0 22px -4px color-mix\(in srgb, var\(--acc\) 45%, transparent\);\s*\}\s*\}/,
+        /@keyframes breathe\s*\{\s*0%,\s*100%\s*\{\s*box-shadow:\s*var\(--shadow-breath-rest, 0 0 0 0 transparent\);\s*\}\s*50%\s*\{\s*box-shadow:\s*var\(--shadow-breath-peak, 0 0 22px -4px color-mix\(in srgb, var\(--acc\) 45%, transparent\)\);\s*\}\s*\}/,
       );
     });
 

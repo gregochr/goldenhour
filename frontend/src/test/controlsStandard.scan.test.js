@@ -329,6 +329,47 @@ describe('scanCss: the Fell type rules, second pass', () => {
   });
 });
 
+describe('scanCss: the light theme blocks (F4b)', () => {
+  const ISLAND = `:root[data-theme="light"] :is(.wf-aurora-card, .wf-aurora-strip, .nlc-a, .wf-lane[data-topic="AURORA"]),
+:root[data-theme="light"] .wf-map-tab[data-map-surface="night"] .leaflet-pane`;
+
+  it('lets the light block and the island block hold colour tokens, shadows, basemap filters and color-scheme', () => {
+    const counts = scanCss(`
+      :root[data-theme="light"] { color-scheme: light; --color-bg: #F2F5F8; --shadow-card: 0 1px 2px rgba(0,0,0,.1); --basemap-filter: saturate(.4); }
+      ${ISLAND} { color-scheme: dark; --color-bg: #0E141B; --shadow-card: none; }
+    `);
+    expect(counts['light-block-content'] ?? 0).toBe(0);
+    expect(counts['colour-literal'] ?? 0).toBe(0);
+    expect(counts['data-theme-selector'] ?? 0).toBe(0);
+  });
+
+  it('counts a rule property, or a nested rule, inside the light block or the island block', () => {
+    expect(scanCss(':root[data-theme="light"] { --color-bg: #fff; padding: 4px; }')['light-block-content']).toBe(1);
+    expect(scanCss(`${ISLAND} { --color-bg: #fff; background: red; }`)['light-block-content']).toBe(1);
+    expect(scanCss(':root[data-theme="light"] { --color-bg: #fff; .a { color: red } }')['light-block-content']).toBeGreaterThan(0);
+  });
+
+  it('counts a [data-theme] selector anywhere else, and a colour literal outside the blocks', () => {
+    const counts = scanCss(`
+      :root[data-theme="light"] .wf-card { background: #fff; }
+      [data-theme='light'] .b { color: var(--color-ink); }
+    `);
+    expect(counts['data-theme-selector']).toBe(2);
+    expect(counts['colour-literal']).toBe(1);
+  });
+
+  it('does not sanction a third island or a wider island scope', () => {
+    expect(scanCss(':root[data-theme="light"] .wf-card { --color-bg: #fff; }')['data-theme-selector']).toBe(1);
+    expect(scanCss(':root[data-theme="light"] .wf-map-tab[data-map-surface="night"] { --color-bg: #fff; }')['data-theme-selector']).toBe(1);
+  });
+
+  it('counts a [data-theme in a JS string or template, and not in a comment', () => {
+    expect(scanJs("const a = ':root[data-theme=\"light\"] .x';")['data-theme-selector']).toBe(1);
+    expect(scanJs('const a = `[data-theme="light"] .x`;')['data-theme-selector']).toBe(1);
+    expect(scanJs('// [data-theme="light"]\nconst a = 1;')['data-theme-selector'] ?? 0).toBe(0);
+  });
+});
+
 describe('compareToAllowlist', () => {
   const entry = (over = {}) => ({ file: 'a.jsx', rule: 'close-glyph', count: 2, reason: 'U2: close', ...over });
 

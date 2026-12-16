@@ -93,7 +93,7 @@ describe('palette.js strokes and gradients that copy a token', () => {
 
 describe('the literal-role tokens', () => {
   it.each([
-    ['nudge', '#EE8064'], ['nudge-2', '#F49A84'], ['shade', '#000000'], ['wash', '#FFFFFF'],
+    ['shade', '#000000'], ['wash', '#FFFFFF'],
     ['wx-temperature', '#EF4444'], ['wx-wind', '#60A5FA'], ['wx-rain', '#38BDF8'],
   ])('declares --color-%s as %s', (name, value) => {
     expect(token(name)).toBe(value);

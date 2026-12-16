@@ -142,6 +142,16 @@ test.describe('The production nginx config', () => {
     expect(csp).toContain(`'sha256-${hash}'`);
   });
 
+  test('the theme boot script is allowed by its own CSP hash in nginx.conf (Fell F4b)', async () => {
+    // Extracted by its own marker, beside the nomodule block above. A stale hash makes the browser block the script
+    // under the production CSP only: the page paints dark first and the store corrects it once the bundle runs.
+    const { csp } = readConfig();
+    const body = /<script id="theme-boot">([\s\S]*?)<\/script>/.exec(INDEX_HTML);
+    expect(body, 'a <script id="theme-boot"> block in dist/index.html').not.toBeNull();
+    const hash = crypto.createHash('sha256').update(body[1]).digest('base64');
+    expect(csp).toContain(`'sha256-${hash}'`);
+  });
+
   test('the status stream delivers its first event through the proxy promptly (no buffering)', async ({ page }) => {
     await loginAndWaitForForecast(page);
     const token = await tokenOf(page);

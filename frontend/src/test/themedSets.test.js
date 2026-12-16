@@ -1,12 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { PALETTE, paletteFor } from '../utils/palette.js';
+import { RAMPS, rampFor } from '../utils/scoreRamp.js';
 
-// F4b deletes the lock; this file proves paletteFor and rampFor serve the light set once it is gone.
-vi.mock('../utils/themeLock.js', () => ({ THEME_LOCK: null }));
-
-const { PALETTE, paletteFor } = await import('../utils/palette.js');
-const { RAMPS, rampFor } = await import('../utils/scoreRamp.js');
-
-describe('the themed sets with the lock removed', () => {
+describe('the themed sets (Fell F4b)', () => {
   it('serves each theme its own set, and dark for anything it does not know', () => {
     expect(paletteFor('dark')).toBe(PALETTE.dark);
     expect(paletteFor('light')).toBe(PALETTE.light);
