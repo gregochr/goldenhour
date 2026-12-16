@@ -65,9 +65,11 @@ MapBestBetWhy.propTypes = {
 };
 
 /**
- * The reason behind the pill: the served headline, detail and place, in a capped panel hung under the chrome group at
+ * The reason behind the pill: the served region, headline, detail and place, in a capped panel hung under the chrome group at
  * the frame level (the warning panel's own placement and z-index). No star and no rating: the pick's average is
- * published for audit, not for display.
+ * published for audit, not for display. The region is the TITLE and the headline the line under it, the same
+ * name-over-descriptor order as the place panel's header (`.wf-place-title b` 16px bold over its smaller sub-line), so
+ * the two panels read alike; with no region the headline stands alone at its own size, never promoted to a title.
  *
  * @param {object} props
  * @param {?object} props.pick the selected window card's served pick
@@ -85,7 +87,7 @@ export function MapBestBetPanel({ pick = null, onClose }) {
     >
       <div id={MAP_BEST_BET_PANEL_ID} data-testid="map-best-bet-body" className="flex flex-col gap-1">
         {pick.regionName && (
-          <p data-testid="map-best-bet-region" className="text-kicker text-ink-2 font-semibold">
+          <p data-testid="map-best-bet-region" className="text-title font-bold leading-tight text-ink [overflow-wrap:anywhere]">
             {pick.regionName}
           </p>
         )}
