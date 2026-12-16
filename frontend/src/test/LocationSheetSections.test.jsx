@@ -71,7 +71,7 @@ describe('SheetHead', () => {
 
   it('prints the meta parts joined by a middle dot, and nothing when there are none', () => {
     const { unmount } = draw({ meta: ['Northumberland', '1h 6min from Newcastle'] });
-    expect(screen.getByTestId('location-sheet-meta').textContent).toBe('Northumberland · 1h 6min from Newcastle');
+    expect(screen.getByTestId('location-sheet-meta').textContent).toBe('Northumberland, 1h 6min from Newcastle');
     unmount();
     draw({ meta: [] });
     expect(screen.queryByTestId('location-sheet-meta')).toBeNull();

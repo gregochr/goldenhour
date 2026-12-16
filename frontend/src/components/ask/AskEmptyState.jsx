@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import PropTypes from 'prop-types';
+import Facts from '../shared/Facts.jsx';
 import AskSuggestion from './AskSuggestion.jsx';
 import GuideLink from '../guide/GuideLink.jsx';
 
@@ -26,7 +27,7 @@ export default function AskEmptyState({ questions, runLabel, ask, onOpen }) {
       {questions.length > 0 && (
         <div role="group" aria-labelledby={headingId} data-testid="ask-ready-list">
           <p className="wf-ask-k wf-ask-ready-h" id={headingId}>
-            {runLabel ? `Ready from the ${runLabel} run · free` : 'Ready questions · free'}
+            <Facts items={[runLabel ? `Ready from the ${runLabel} run` : 'Ready questions', 'free']} />
           </p>
           <div className="wf-ask-sugs">
             {questions.map((q) => (

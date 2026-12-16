@@ -29,9 +29,15 @@ import { departureWithDay, lightWindows, lookupForWindow } from './locationSheet
  *           card's served tide fact, or null for an inland spot or a slot with no served tide state
  *           (always null for a night pick)
  * @property {?string} window a NIGHT pick's served dark window, "21:40–05:10" (null for a solar pick)
- * @property {?string} sky a NIGHT pick's served sky facts, "Bortle 4 · Waxing Crescent · 23%" (null for a
+ * @property {?string[]} sky a NIGHT pick's served sky facts, ["Bortle 4", "Waxing Crescent, 23%"] as separate facts (null for a
  *           solar pick, or a night with neither)
  */
+
+/** A night's served sky facts as separate items, or null with neither. */
+function nightSkyFacts(card) {
+  const facts = [card.bortle != null ? `Bortle ${card.bortle}` : null, card.moon].filter(Boolean);
+  return facts.length > 0 ? facts : null;
+}
 
 /**
  * The four figures for a pick card.
@@ -52,7 +58,7 @@ export function planFigures(card, scoreIndex) {
       light: null,
       tide: null,
       window: card.nightWindow ?? null,
-      sky: [card.bortle != null ? `Bortle ${card.bortle}` : null, card.moon].filter(Boolean).join(' · ') || null,
+      sky: nightSkyFacts(card),
     };
   }
   const score = lookupForWindow(scoreIndex, card.locationId, card.name, card.date, card.targetType);

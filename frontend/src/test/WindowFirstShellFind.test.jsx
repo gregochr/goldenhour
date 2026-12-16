@@ -639,10 +639,10 @@ describe('areas in Find (F2)', () => {
     expect(options.map((o) => o.getAttribute('data-kind'))).toEqual(['area', 'area']);
     expect(options[0]).toHaveTextContent("Hadrian's Wall");
     expect(within(options[0]).getByTestId('plan-search-sub').textContent)
-      .toBe('Named area·2 spots·1 rated·1 outside your picks');
+      .toBe('Named area2 spots1 rated1 outside your picks');
     expect(options[0]).toHaveTextContent('4★');
     expect(options[0]).toHaveTextContent('Tonight Sunset');
-    expect(within(options[1]).getByTestId('plan-search-sub').textContent).toBe('Sub-region·1 spot');
+    expect(within(options[1]).getByTestId('plan-search-sub').textContent).toBe('Sub-region1 spot');
     expect(screen.getByRole('group', { name: 'Areas' })).toBeInTheDocument();
   });
 
@@ -672,14 +672,14 @@ describe('areas in Find (F2)', () => {
 
       expect(find()).toBeNull();
       expect(screen.getByTestId('area-sheet-title')).toHaveTextContent("Hadrian's Wall");
-      expect(screen.getByTestId('area-sheet-meta')).toHaveTextContent('Named area · 2 spots · 50 min to 1h 35min drive');
+      expect(screen.getByTestId('area-sheet-meta')).toHaveTextContent('Named area, 2 spots, 50 min to 1h 35min drive');
       // The rated spot first, with its own best window (the sheet stays open after Find has closed, so its ratings
       // must not depend on Find being open); then the unrated one.
       const spotRows = screen.getAllByTestId('area-sheet-spot');
       expect(spotRows.map((row) => row.textContent)).toEqual([
         expect.stringContaining('Whitby'), expect.stringContaining('Saltburn'),
       ]);
-      expect(spotRows[0]).toHaveTextContent('4★ · Tonight Sunset');
+      expect(spotRows[0]).toHaveTextContent('4★ Tonight Sunset');
       expect(spotRows[1]).toHaveTextContent('Not rated');
       expectScreen();
 

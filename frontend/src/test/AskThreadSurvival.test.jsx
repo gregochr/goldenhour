@@ -7,7 +7,7 @@ import { openMapView } from './shellMapDoor.js';
  * <p>Each case is one route a reader (or the browser) can take between question 1 and question 2 on a
  * PHONE (390px), through the real shell, the real {@code AskProvider}, the real sheet and the real
  * conversation; the assertion is the same everywhere — question 2's POST carries a {@code thread} of exactly
- * one exchange, the chip says "follow-up · 1 so far", and question 1 is drawn collapsed above the live
+ * one exchange, the chip says "follow-up, 1 so far", and question 1 is drawn collapsed above the live
  * answer. The one route that MUST end the conversation (the button) is asserted to, so the contract is
  * pinned from both sides.
  *
@@ -98,7 +98,7 @@ function expectThreadKept() {
   expect(sent.question).toBe(SECOND);
   expect(sent.thread).toHaveLength(1);
   expect(sent.thread[0]).toMatchObject({ question: FIRST, summary: 'Saltburn has the tide at sunrise.' });
-  expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up · 1 so far');
+  expect(screen.getByTestId('ask-chip-followup')).toHaveTextContent('follow-up, 1 so far');
   expect(screen.getByTestId('ask-thread-question')).toHaveTextContent(FIRST);
 }
 

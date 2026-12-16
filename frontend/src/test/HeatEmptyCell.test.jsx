@@ -35,21 +35,20 @@ describe('HeatEmptyCell', () => {
     expect(note).toHaveClass('wf-hgone');
     expect(note.style.getPropertyValue('--c')).toBe('2');
     expect(note.style.getPropertyValue('--r')).toBe('1');
-    expect(note.textContent).toBe('Sunrise 05:20 · , gone');
+    expect(note.textContent).toBe('Sunrise 05:20, gone');
     expect(screen.queryByTestId('wf-heat-empty')).toBeNull();
   });
 
   it('says the word alone when there is no sunrise time to print', () => {
     render(<HeatEmptyCell copy={EMPTY_CELL_COPY.morningGone} column={2} row={1} goneSunrise={null} />);
-    expect(screen.getByTestId('wf-heat-gone').textContent).toBe('Sunrise · , gone');
+    expect(screen.getByTestId('wf-heat-gone').textContent).toBe('Sunrise, gone');
   });
 
-  it('hides the separator from the tree and speaks a comma instead', () => {
+  it('draws no dot and speaks a comma between the two facts', () => {
     render(<HeatEmptyCell copy={EMPTY_CELL_COPY.morningGone} column={2} row={1} goneSunrise="05:20" />);
-    const [dot, comma] = screen.getByTestId('wf-heat-gone').querySelectorAll('span');
-    expect(dot).toHaveAttribute('aria-hidden', 'true');
-    expect(dot.textContent).toBe(' · ');
-    expect(comma).toHaveClass('sr-only');
-    expect(comma.textContent).toBe(', ');
+    const note = screen.getByTestId('wf-heat-gone');
+    expect(note.textContent).not.toContain('·');
+    const comma = note.querySelector('.sr-only');
+    expect(comma.textContent).toBe(',');
   });
 });

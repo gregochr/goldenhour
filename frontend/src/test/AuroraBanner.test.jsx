@@ -246,9 +246,9 @@ describe('AuroraBanner', () => {
         expect(screen.getByTestId('aurora-banner-when').textContent).toBe('Forecast · tonight');
       });
 
-      it('reads "Active now · detected HH:MM" for a live alert', () => {
+      it('reads "Active now, detected HH:MM" for a live alert', () => {
         renderBanner({ ...MODERATE, triggerType: 'realtime', detectedAt: '2026-01-15T11:30:00Z' });
-        expect(screen.getByTestId('aurora-banner-when').textContent).toBe('Active now · detected 11:30');
+        expect(screen.getByTestId('aurora-banner-when').textContent).toBe('Active now, detected 11:30');
         expect(screen.getByTestId('aurora-banner-detected').textContent).toBe('detected 11:30');
       });
 
@@ -386,7 +386,7 @@ describe('AuroraBanner', () => {
           ...MODERATE, darkSkyLocationCount: 45, clearLocationCount: 12, bzNanoTesla: -9.2, triggerType: 'realtime',
         });
         const text = screen.getByTestId('aurora-banner-best').textContent;
-        expect(text).toBe('12 dark-sky sites clear · Bz −9.2 nT');
+        expect(text).toBe('12 dark-sky sites clear, Bz −9.2 nT');
         expect(text).toContain('−');
         expect(text).not.toContain('-9.2');
       });
@@ -577,20 +577,20 @@ describe('AuroraBanner', () => {
 
     it('puts Kp and the clear-site count on line two while scores are pending', () => {
       renderBanner({ ...MODERATE, forecastKp: 6, darkSkyLocationCount: 150, clearLocationCount: 147 });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6 · 147 dark sites clear');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6, 147 dark sites clear');
     });
 
     it('uses the singular for one site, and drops "clear" when triage has not run', () => {
       const one = renderBanner({ ...MODERATE, forecastKp: 6, darkSkyLocationCount: 4, clearLocationCount: 1 });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6 · 1 dark site clear');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6, 1 dark site clear');
       one.unmount();
       renderBanner({ ...MODERATE, forecastKp: 6, darkSkyLocationCount: 4, clearLocationCount: null });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6 · 4 dark sites');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 6, 4 dark sites');
     });
 
     it('says "all sites overcast" for a STRONG alert under full overcast, where the card gives the whole sentence', () => {
       renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 0 });
-      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · all sites overcast');
+      expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, all sites overcast');
       expect(screen.queryByTestId('aurora-banner-overcast')).not.toBeInTheDocument();
     });
 
@@ -1315,7 +1315,7 @@ describe('AuroraBanner', () => {
       it('names the best site, its stars and how many sites are clear', () => {
         scored(rated(1, 'Kielder', 4), rated(2, 'Hackfall Wood', 5), rated(3, 'Bamburgh', 3));
         renderBanner(FORECAST);
-        expect(best().textContent).toBe('Best: Hackfall Wood 5★ stars · 147 sites clear');
+        expect(best().textContent).toBe('Best: Hackfall Wood 5★ stars, 147 sites clear');
         expect(best().querySelector('b').textContent).toBe('Hackfall Wood');
         expect(best().querySelector('.wf-aurora-stars').textContent).toBe('5★ stars');
       });
@@ -1323,13 +1323,13 @@ describe('AuroraBanner', () => {
       it('uses the singular for one clear site', () => {
         scored(rated(1, 'Kielder', 4));
         renderBanner({ ...FORECAST, darkSkyLocationCount: 4, clearLocationCount: 1 });
-        expect(best().textContent).toBe('Best: Kielder 4★ stars · 1 site clear');
+        expect(best().textContent).toBe('Best: Kielder 4★ stars, 1 site clear');
       });
 
       it('says "dark-sky sites", not "clear", when triage has not run', () => {
         scored(rated(1, 'Kielder', 4));
         renderBanner({ ...FORECAST, darkSkyLocationCount: 20, clearLocationCount: null });
-        expect(best().textContent).toBe('Best: Kielder 4★ stars · 20 dark-sky sites');
+        expect(best().textContent).toBe('Best: Kielder 4★ stars, 20 dark-sky sites');
       });
 
       it('names the site alone when the status counts no sites', () => {
@@ -1341,7 +1341,7 @@ describe('AuroraBanner', () => {
       it('appends the live Bz reading, with a true minus sign', () => {
         scored(rated(1, 'Kielder', 5));
         renderBanner({ ...FORECAST, triggerType: 'realtime', bzNanoTesla: -9.2 });
-        expect(best().textContent).toBe('Best: Kielder 5★ stars · 147 sites clear · Bz −9.2 nT');
+        expect(best().textContent).toBe('Best: Kielder 5★ stars, 147 sites clear, Bz −9.2 nT');
       });
 
       it('gives way to the overcast sentence when every site is overcast', () => {
@@ -1455,7 +1455,7 @@ describe('AuroraBanner', () => {
         scored(rated(1, 'Hackfall Wood', 5));
         renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 12 });
         const detail = screen.getByTestId('aurora-banner-strip-detail');
-        expect(detail.textContent).toBe('Kp 8 · best Hackfall Wood 5★ stars');
+        expect(detail.textContent).toBe('Kp 8, best Hackfall Wood 5★ stars');
         // The name is its own shrinking, ellipsising span and the rating a separate one that never
         // is: on a 320px phone the tail of the line is the answer (index.css, .wf-aurora-strip-l2-best).
         expect(detail).toHaveClass('wf-aurora-strip-l2-best');
@@ -1465,13 +1465,13 @@ describe('AuroraBanner', () => {
 
       it('leaves line two as it was while no site is rated', () => {
         renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 12 });
-        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · 12 dark sites clear');
+        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, 12 dark sites clear');
       });
 
       it('keeps "all sites overcast" ahead of the best site', () => {
         scored(rated(1, 'Kielder', 5));
         renderBanner({ ...STRONG, forecastKp: 8, darkSkyLocationCount: 20, clearLocationCount: 0 });
-        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · all sites overcast');
+        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, all sites overcast');
       });
 
       it('has no thumbnail to draw into, so it never mounts the field', () => {
@@ -1486,7 +1486,7 @@ describe('AuroraBanner', () => {
         mockBriefing.reachById = driveMap([[1, 60], [3, 400]]);
         scored(rated(3, 'Skye', 5), rated(1, 'Kielder', 4));
         renderBanner({ ...STRONG, forecastKp: 8 });
-        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8 · best Kielder 4★ stars');
+        expect(screen.getByTestId('aurora-banner-strip-detail').textContent).toBe('Kp 8, best Kielder 4★ stars');
       });
     });
   });

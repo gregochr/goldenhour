@@ -64,14 +64,14 @@ describe('AskConversation — the empty state', () => {
 
     await renderAsk();
 
-    expect(await screen.findByText('Ready from the 07:15 run · free')).toBeInTheDocument();
+    expect(await screen.findByText('Ready from the 07:15 run')).toBeInTheDocument();
     expect(screen.queryByText(/06:00/)).toBeNull();
   });
 
   it('names the newest run among the questions offered', async () => {
     await renderAsk({ view: 'map', viewLabel: 'Map · My area' });
 
-    expect(await screen.findByText('Ready from the 18:03 run · free')).toBeInTheDocument();
+    expect(await screen.findByText('Ready from the 18:03 run')).toBeInTheDocument();
   });
 
   it('shows no Ready section, and keeps the allowance, when the server lists no questions', async () => {

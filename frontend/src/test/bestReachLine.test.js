@@ -40,7 +40,7 @@ describe('bestReachLine — a served best place', () => {
       value: 'Buttermere',
       muted: false,
       sky: 'CLEAR',
-      title: 'Lake District · 40 min · leave 04:30',
+      title: 'Lake District, 40 min, leave 04:30',
       tideAligned: false,
       tideState: null,
       spoken: 'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30',
@@ -73,7 +73,7 @@ describe('bestReachLine — a served best place', () => {
     const line = bestReachLine({ bestReach: { ...best, tideAligned: true, tideState: 'LOW' } });
     expect(line.tideAligned).toBe(true);
     expect(line.tideState).toBe('LOW');
-    expect(line.title).toBe('Lake District · 40 min · leave 04:30 · low water — the water it wants');
+    expect(line.title).toBe('Lake District, 40 min, leave 04:30, low water — the water it wants');
     expect(line.spoken).toBe(
       'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30, low water, right here',
     );
@@ -82,7 +82,7 @@ describe('bestReachLine — a served best place', () => {
   it('uses the state-blind clause when the aligned tide has no known state word', () => {
     const line = bestReachLine({ bestReach: { ...best, tideAligned: true, tideState: null } });
     expect(line.tideState).toBeNull();
-    expect(line.title).toBe('Lake District · 40 min · leave 04:30');
+    expect(line.title).toBe('Lake District, 40 min, leave 04:30');
     expect(line.spoken).toBe(
       'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30, the tide is right here',
     );

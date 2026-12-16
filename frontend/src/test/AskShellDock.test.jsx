@@ -345,14 +345,14 @@ describe('opening, closing and the conversation', () => {
   it('sends the view it is open on, with no region and no window, and says what it sends', async () => {
     renderAskShell({ width: 1280, props: { mapPane: MAP_PANE } });
     await openDock();
-    expect(screen.getByTestId('ask-dock-context')).toHaveTextContent('· on This week');
+    expect(screen.getByTestId('ask-dock-context')).toHaveTextContent('on This week');
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('This week · all regions');
     await askOne('Best at dawn?');
     expect(ask).toHaveBeenLastCalledWith({ question: 'Best at dawn?', regionIds: [], view: 'plan' });
 
     // Coming up is a door onto Further ahead, part of the screen: the view is still the plan's (D8).
     fireEvent.click(screen.getByTestId('further-ahead-jump'));
-    expect(screen.getByTestId('ask-dock-context')).toHaveTextContent('· on This week');
+    expect(screen.getByTestId('ask-dock-context')).toHaveTextContent('on This week');
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('This week · all regions');
     fireEvent.click(screen.getByTestId('ask-clear'));
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('This week · all regions');
@@ -362,7 +362,7 @@ describe('opening, closing and the conversation', () => {
     // The Map pane here is a stub that publishes nothing, so the dock says — and sends — "all
     // regions", no window (the real pane's channel is `AskMapContext.test.jsx`'s).
     openMapView();
-    expect(screen.getByTestId('ask-dock-context')).toHaveTextContent('· on Map');
+    expect(screen.getByTestId('ask-dock-context')).toHaveTextContent('on Map');
     fireEvent.click(screen.getByTestId('ask-clear'));
     expect(screen.getByTestId('ask-chip-view')).toHaveTextContent('Map · all regions');
     await askOne('Best on the map?');

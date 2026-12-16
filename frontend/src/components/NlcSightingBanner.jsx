@@ -5,6 +5,7 @@ import { formatInstantUk, parseUtcInstant } from '../utils/conversions.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
 import CloseButton from './shared/CloseButton.jsx';
 import { focusMain } from '../utils/focusReturn.js';
+import Facts from './shared/Facts.jsx';
 import './NlcSightingBanner.css';
 
 /**
@@ -90,7 +91,7 @@ export default function NlcSightingBanner({ eligible = false }) {
   const lookDirection = sighting.lookDirection || null;
   const darkSkyCount = sighting.darkSkyLocationCount ?? 0;
 
-  const sevLabel = reportedLabel ? `Sighting · ${reportedLabel}` : 'Sighting';
+  const sevLabel = <Facts items={['Sighting', reportedLabel]} />;
   const observerText = observer
     ? (source ? `${observer} via ${source}` : observer)
     : null;
@@ -127,7 +128,7 @@ export default function NlcSightingBanner({ eligible = false }) {
                 <span className="nlc-dot" />
                 {sevLabel}
               </span>
-              <span className="nlc-when">Noctilucent · live report</span>
+              <span className="nlc-when"><Facts items={['Noctilucent', 'live report']} /></span>
             </div>
 
             <p className="nlc-title">{sighting.description}</p>

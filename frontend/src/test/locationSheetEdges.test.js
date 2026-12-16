@@ -236,8 +236,8 @@ describe('buildLocationSheet meta row', () => {
   it('names the subjects, then the dark sky, then the coast', () => {
     expect(metaOf({ locationType: ['SEASCAPE'], bortleClass: 3, tideType: ['HIGH'] })).toEqual([
       { key: 'subjects', text: 'Seascape' },
-      { key: 'darksky', text: 'Dark sky 3 · dark' },
-      { key: 'coastal', text: 'Coastal · the tide matters here' },
+      { key: 'darksky', text: 'Dark sky 3, dark' },
+      { key: 'coastal', text: 'Coastal, the tide matters here' },
     ]);
   });
 

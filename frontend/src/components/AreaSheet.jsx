@@ -5,6 +5,7 @@ import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from './shared/F
 import { buildAreaSheet } from '../utils/areaFind.js';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
 import CloseButton from './shared/CloseButton.jsx';
+import Facts from './shared/Facts.jsx';
 
 /**
  * One area's spots (find-and-favourites-plan.md F2): what a reader reaches from an Areas row in Find on Plan and
@@ -56,7 +57,7 @@ export default function AreaSheet({
       <div className="wf-sheet-card">
         <div className="wf-sheet-head">
           <span data-testid="area-sheet-title" className="wf-sheet-t">{sheet.name}</span>
-          <span data-testid="area-sheet-meta" className="wf-sheet-w tabular-nums">{meta.join(' · ')}</span>
+          <span data-testid="area-sheet-meta" className="wf-sheet-w tabular-nums"><Facts items={meta} /></span>
           <FavouriteToggle kind="area" id={area.id ?? null} name={area.name} upsell={favouriteUpsell} testId="area-sheet-favourite" />
           <CloseButton label={`Close ${sheet.name}`} testId="area-sheet-close" onClick={onClose} />
         </div>
@@ -85,15 +86,21 @@ export default function AreaSheet({
                   >
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate text-sm font-semibold text-plex-text">{row.spot.name}</span>
-                      <span className="truncate text-xs text-plex-text-muted">
-                        {[row.spot.regionName || null, row.drive == null ? null : formatDriveDuration(row.drive)]
-                          .filter(Boolean).join(' · ')}
+                      <span className="block min-w-0 text-xs text-plex-text-muted">
+                        {/* The region gives way with an ellipsis; the drive time never does (`.wf-fact-row-trunc`). */}
+                        <Facts
+                          className="wf-fact-row-trunc"
+                          items={[
+                            row.spot.regionName ? <span className="block truncate">{row.spot.regionName}</span> : null,
+                            row.drive == null ? null : <span className="whitespace-nowrap">{formatDriveDuration(row.drive)}</span>,
+                          ]}
+                        />
                       </span>
                     </span>
                     <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-plex-text">
                       {/* The words a row reads as: its own best window, or the honest reason there is none. */}
                       {row.gated && 'Outside your picks'}
-                      {!row.gated && row.top && `${row.top.rating}★ · ${row.top.label}`}
+                      {!row.gated && row.top && `${row.top.rating}★ ${row.top.label}`}
                       {!row.gated && !row.top && <span className="text-plex-text-muted">Not rated</span>}
                     </span>
                   </button>

@@ -167,7 +167,6 @@ export default function AskDock({
         <header className="wf-ask-dock-head">
           <span className="wf-ask-dock-t" aria-hidden="true">Ask</span>
           <span className="wf-ask-dock-ctx" data-testid="ask-dock-context">
-            <span aria-hidden="true">· </span>
             {contextLabel}
           </span>
           <GuideLink page="ask-photocast" label="Guide for Ask PhotoCast" testId="ask-dock-guide" />

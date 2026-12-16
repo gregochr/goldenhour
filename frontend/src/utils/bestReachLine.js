@@ -257,7 +257,7 @@ function servedBestLine(best) {
   const drive = formatDriveDuration(best.driveMinutes);
   const leave = leaveBy(best.solarEventTime, best.driveMinutes);
   // Only the parts that exist: a user with no postcode has no drive and no leave time, and a
-  // title reading "Region · · leave " is worse than a title naming the region alone.
+  // title reading "Region, , leave " is worse than a title naming the region alone.
   const parts = [best.regionName, drive, leave ? `leave ${leave}` : null].filter(Boolean);
   // The preference-axis glyph (tide-plan-card-plan.md §3 C2 task 1) — `bestReach.tideAligned`
   // alone, `=== true` so a miss (`false`) and an inland spot (`null`) both read as no mark. Never
@@ -277,7 +277,7 @@ function servedBestLine(best) {
     // The pick's own served sky (sky-symbols-plan.md, SK2), drawn before its name; the card decides whether to show
     // it (not on a stood-down, withheld or beyond-reach pick) and says its word in the sentence.
     sky: best.sky ?? null,
-    title: titleParts.join(' · ') || null,
+    title: titleParts.join(', ') || null,
     tideAligned,
     // The matched state (tide-window-plan.md §4 #21) — the glyph's own letter reads this, never
     // a level or threshold computed here. Null on a miss or an inland pick, matching `tideAligned`.

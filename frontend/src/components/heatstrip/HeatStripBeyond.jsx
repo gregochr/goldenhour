@@ -28,7 +28,7 @@ export default function HeatStripBeyond({ beyond, onSearchRegion }) {
   if (beyond.length === 0) return null;
   return (
     <p data-testid="wf-heat-beyond" className="wf-hstrip-beyond">
-      {`Beyond ${GLANCE_HOURS}h from home: ${beyond.join(' · ')}`}
+      {`Beyond ${GLANCE_HOURS}h from home: ${beyond.join(', ')}`}
       {onSearchRegion && (
         <>
           {' '}

@@ -92,7 +92,7 @@ describe('watchedKeysOfEntry', () => {
 describe('unlistedOf', () => {
   const DATES = [{ key: 'equinox:2026-11-20' }];
   const EXPECTED = [{
-    key: 'equinox:2026-11-20', title: 'Equinox', name: 'Equinox · 20 Nov', date: '2026-11-20', dateText: 'Fri 20 Nov',
+    key: 'equinox:2026-11-20', title: 'Equinox', name: 'Equinox, 20 Nov', date: '2026-11-20', dateText: 'Fri 20 Nov',
   }];
 
   it('is empty until the favourites are ready', () => {

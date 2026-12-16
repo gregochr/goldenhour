@@ -374,12 +374,11 @@ export default function PlanSearch({
                       <span data-testid="plan-search-sub" className="wf-search-sub">
                         {row.reason
                           ? row.reason
-                          : (row.subParts || []).map((part, i) => (
+                          : (row.subParts || []).map((part) => (
                             <span
                               key={part.text}
                               className={part.tone ? `wf-search-cl on-${part.tone}` : 'wf-search-cl'}
                             >
-                              {i > 0 && <span aria-hidden="true" className="wf-search-dot">·</span>}
                               {part.text}
                             </span>
                           ))}

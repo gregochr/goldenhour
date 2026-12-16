@@ -1358,14 +1358,14 @@ describe('buildLocationSheet — the map’s one added row (increment §2)', () 
   it('states subject tags, dark sky and coastal — the facts that lived only on the callout', () => {
     const meta = build(COASTAL).meta.map((m) => m.text);
     expect(meta).toContain('Landscape · Seascape');
-    expect(meta).toContain('Dark sky 4 · dark');
-    expect(meta).toContain('Coastal · the tide matters here');
+    expect(meta).toContain('Dark sky 4, dark');
+    expect(meta).toContain('Coastal, the tide matters here');
   });
 
   it('drops the "· dark" qualifier above the dark-sky threshold, matching the callout’s wording', () => {
     const meta = build({ ...COASTAL, bortleClass: 7 }).meta.map((m) => m.text);
     expect(meta).toContain('Dark sky 7');
-    expect(meta).not.toContain('Dark sky 7 · dark');
+    expect(meta).not.toContain('Dark sky 7, dark');
   });
 
   it('omits a fact rather than half-stating it — an unenriched sky is not a bright one', () => {
@@ -1375,7 +1375,7 @@ describe('buildLocationSheet — the map’s one added row (increment §2)', () 
 
   it('says nothing about the coast for an inland place', () => {
     const meta = build({ ...COASTAL, tideType: [] }).meta.map((m) => m.text);
-    expect(meta).not.toContain('Coastal · the tide matters here');
+    expect(meta).not.toContain('Coastal, the tide matters here');
   });
 
   it('is ABSENT, not blank, when no roster record was joined', () => {

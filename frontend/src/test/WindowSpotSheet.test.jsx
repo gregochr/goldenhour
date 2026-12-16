@@ -92,7 +92,7 @@ describe('WindowSpotSheet', () => {
 
     it('states the window and its time in the header', () => {
       renderSheet();
-      expect(screen.getByTestId('window-spot-sheet-title')).toHaveTextContent('Sunset · 20:41');
+      expect(screen.getByTestId('window-spot-sheet-title')).toHaveTextContent('Sunset, 20:41');
     });
 
     it('states the window alone when the payload carried no event time', () => {
@@ -338,7 +338,7 @@ describe('WindowSpotSheet', () => {
       const bamburgh = screen.getAllByTestId('window-spot')
         .find((c) => c.textContent.includes('Bamburgh Beach'));
       expect(within(bamburgh).getByTestId('window-spot-region'))
-        .toHaveTextContent('Northumberland & Tyneside · Seascape');
+        .toHaveTextContent('Northumberland & Tyneside, Seascape');
     });
 
     it('names no type on a card when no type control was drawn', () => {

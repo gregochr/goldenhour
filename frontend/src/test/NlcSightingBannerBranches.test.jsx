@@ -23,7 +23,7 @@ describe('NlcSightingBanner sparse sightings', () => {
     renderBanner({ active: true, description: 'NLC over the Forth' });
     const banner = screen.getByTestId('nlc-sighting-banner');
     expect(banner).toHaveTextContent('Sighting');
-    expect(banner).not.toHaveTextContent('Sighting ·');
+    expect(banner).not.toHaveTextContent('Sighting,');
     expect(banner).not.toHaveTextContent(' via ');
     expect(banner).not.toHaveTextContent('Look');
     expect(banner.style.getPropertyValue('--nlc-accent')).toBe('#8E86D6');
@@ -37,7 +37,7 @@ describe('NlcSightingBanner sparse sightings', () => {
     const banner = screen.getByTestId('nlc-sighting-banner');
     expect(banner).toHaveTextContent('Dumfries');
     expect(banner).not.toHaveTextContent('Dumfries via');
-    expect(banner).toHaveTextContent('Sighting · just now');
+    expect(banner).toHaveTextContent('Sighting, just now');
   });
 
   it('dismissing a sighting with no report time hides it', () => {

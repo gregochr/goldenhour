@@ -95,12 +95,12 @@ describe('AskConversation — a Ready answer', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Opening this evening’s answer');
   });
 
-  it('closes with "Ready answer from the run · no question used", the run read off the question', async () => {
+  it('closes with "Ready answer from the run, no question used", the run read off the question', async () => {
     await renderAsk();
     await tapReady('BEST_NEXT');
     await finishOpening();
 
-    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Ready answer from the 06:02 run · no question used$/);
+    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Ready answer from the 06:02 run, no question used$/);
   });
 
   it('opens a Ready answer with events: the eclipse card shows its safety note', async () => {
@@ -387,7 +387,7 @@ describe('AskConversation — a typed question', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(screen.getByTestId('ask-footer'))
-      .toHaveTextContent(/^Answered from the 06:02 run · 2 of 3 left today$/);
+      .toHaveTextContent(/^Answered from the 06:02 run, 2 of 3 left today$/);
   });
 
   it('shows the count the RESPONSE states, even when the allowance cannot be re-read', async () => {
@@ -484,7 +484,7 @@ describe('AskConversation — a typed question', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(screen.getByTestId('ask-footer'))
-      .toHaveTextContent(/^Answered from the 06:02 run · no question used$/);
+      .toHaveTextContent(/^Answered from the 06:02 run, no question used$/);
     expect(ctx.allowance.left).toBe(3);
   });
 
@@ -496,7 +496,7 @@ describe('AskConversation — a typed question', () => {
 
     expect(ctx.kind).toBe('ready');
     expect(screen.getByTestId('ask-footer'))
-      .toHaveTextContent(/^Ready answer from the 06:02 run · no question used$/);
+      .toHaveTextContent(/^Ready answer from the 06:02 run, no question used$/);
   });
 
   it('drops the run from the footer when the server named none', async () => {
@@ -505,7 +505,7 @@ describe('AskConversation — a typed question', () => {
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Answered · 2 of 3 left today$/);
+    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Answered, 2 of 3 left today$/);
   });
 
   it('answers with no picks and no events as just the summary and the footer', async () => {

@@ -128,7 +128,7 @@ describe('LocationFourDaySheet', () => {
     // ⚠️ The origin is NAMED. Under an away origin two bases are in play (the lens bar's and the
     // reader's home), so a bare drive figure is a number they cannot place against it.
     expect(screen.getByTestId('location-sheet-meta'))
-      .toHaveTextContent('Northumberland · 1h 6min from Newcastle');
+      .toHaveTextContent('Northumberland, 1h 6min from Newcastle');
   });
 
   it('⚠️ counts the windows it actually renders in its accessible name', () => {
@@ -243,7 +243,7 @@ describe('LocationFourDaySheet', () => {
     setup();
     // Bamburgh's own 20:41 BST sunset − 1h6 − 20 min = 19:15, same day, so no day word.
     const leave = within(row('2026-08-14:SUNSET')).getByTestId('location-sheet-leave');
-    expect(leave).toHaveTextContent('leave 19:15 · 1h 6min');
+    expect(leave).toHaveTextContent('leave 19:15, 1h 6min');
     expect(screen.queryAllByTestId('location-sheet-leave-day')).toHaveLength(0);
   });
 
@@ -263,12 +263,12 @@ describe('LocationFourDaySheet', () => {
   it('names the drive point the minutes are to, before the origin', () => {
     setup({ reachById: new Map([[7, { driveMinutes: 80, driveTo: 'Glenridding' }]]) });
     expect(screen.getByTestId('location-sheet-meta'))
-      .toHaveTextContent('Northumberland · 1h 20min to Glenridding from Newcastle');
+      .toHaveTextContent('Northumberland, 1h 20min to Glenridding from Newcastle');
   });
 
   it('names the drive point with no origin label too, and never for a place with none', () => {
     setup({ reachById: new Map([[7, { driveMinutes: 80, driveTo: 'Glenridding' }]]), originLabel: null });
-    expect(screen.getByTestId('location-sheet-meta').textContent).toBe('Northumberland · 1h 20min to Glenridding');
+    expect(screen.getByTestId('location-sheet-meta').textContent).toBe('Northumberland, 1h 20min to Glenridding');
   });
 
   it('prints no departure line at all when the drive is unknown', () => {
@@ -705,7 +705,7 @@ describe('LocationFourDaySheet — the light line (location-sheet superset plan,
     const best = within(row('2026-08-15:SUNRISE'));
     const light = best.getByTestId('location-sheet-light');
     // 03:52 UTC → 04:52 BST. A raw print would read 03:52 and the assertion would say so.
-    expect(light).toHaveTextContent('blue 04:52–05:38 · golden 05:38–06:22');
+    expect(light).toHaveTextContent('blue 04:52–05:38, golden 05:38–06:22');
     // Sandwiched: bars above (a measurement), prose below (a read of it).
     const body = best.getByTestId('location-sheet-body');
     const scores = within(body).getByTestId('location-sheet-scores');
@@ -736,7 +736,7 @@ describe('LocationFourDaySheet — the light line (location-sheet superset plan,
     const first = within(row('2026-08-14:SUNSET'));
     fireEvent.click(first.getByRole('button'));
     expect(first.getByTestId('location-sheet-light'))
-      .toHaveTextContent('golden 19:57–20:41 · blue 20:41–21:26');
+      .toHaveTextContent('golden 19:57–20:41, blue 20:41–21:26');
   });
 
   it('renders no light line at all for a window served without one', () => {
@@ -782,7 +782,7 @@ describe('LocationFourDaySheet — the light line (location-sheet superset plan,
     const dimRow = row('dim-light:SUNSET');
     expect(dimRow).toHaveAttribute('data-dim', 'true');
     expect(within(dimRow).getByTestId('location-sheet-light'))
-      .toHaveTextContent('golden 19:55–20:39 · blue 20:39–21:24');
+      .toHaveTextContent('golden 19:55–20:39, blue 20:39–21:24');
   });
 
   it('⚠️ prints one window rather than half of one when an end is missing', () => {
@@ -938,8 +938,8 @@ describe('LocationFourDaySheet — the map’s one added row (increment §2)', (
     setup({ location: COASTAL });
     const meta = screen.getByTestId('location-sheet-meta-row');
     expect(meta).toHaveTextContent('Seascape');
-    expect(meta).toHaveTextContent('Dark sky 3 · dark');
-    expect(meta).toHaveTextContent('Coastal · the tide matters here');
+    expect(meta).toHaveTextContent('Dark sky 3, dark');
+    expect(meta).toHaveTextContent('Coastal, the tide matters here');
   });
 
   it('renders no row at all when no roster record was joined — never a row of blanks', () => {
@@ -1490,10 +1490,10 @@ describe('LocationFourDaySheet — a wildlife hide shows its hourly comfort fore
     // 08:00 and 09:00 UTC are 09:00 and 10:00 BST.
     expect(within(table).getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['09:00', '10:00']);
     const [first, second] = within(table).getAllByTestId('hourly-comfort-row');
-    expect(first).toHaveTextContent('12°C · feels 10°C');
+    expect(first).toHaveTextContent('12°C, feels 10°C');
     expect(first).toHaveTextContent('8.9 mph W');
     expect(first).toHaveTextContent('10%');
-    expect(second).toHaveTextContent('14°C · feels 12°C');
+    expect(second).toHaveTextContent('14°C, feels 12°C');
     expect(second).toHaveTextContent('13.4 mph W');
     expect(second).toHaveTextContent('30%');
   });

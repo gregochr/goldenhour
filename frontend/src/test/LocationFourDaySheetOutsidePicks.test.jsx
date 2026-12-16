@@ -109,7 +109,7 @@ describe('LocationFourDaySheet: a place outside the reader\'s sub-regions', () =
 
   it('names the sub-region beside the region in the header, and leaves it out when none is served', () => {
     const { unmount } = setup(GATED_ROWS, { outsidePicks: true });
-    expect(screen.getByTestId('location-sheet-meta')).toHaveTextContent('The Yorkshire Dales · Malhamdale & Airedale');
+    expect(screen.getByTestId('location-sheet-meta')).toHaveTextContent('The Yorkshire Dales, Malhamdale & Airedale');
     unmount();
 
     setup(GATED_ROWS, { outsidePicks: true, location: { ...LOCATION, subRegionName: null } });

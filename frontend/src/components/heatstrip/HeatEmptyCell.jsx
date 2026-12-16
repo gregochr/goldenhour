@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { EMPTY_CELL_COPY } from '../../utils/windowFirstMatrix.js';
+import Facts from '../shared/Facts.jsx';
 
 /**
  * A hole the matrix explains, or leaves in silence — see {@code windowFirstMatrix.js} for why only two of them get
@@ -26,10 +27,7 @@ export default function HeatEmptyCell({
         className="wf-hgone"
         style={{ '--c': column, '--r': row }}
       >
-        {goneSunrise ? `Sunrise ${goneSunrise}` : 'Sunrise'}
-        <span aria-hidden="true">{' · '}</span>
-        <span className="sr-only">{', '}</span>
-        gone
+        <Facts items={[goneSunrise ? `Sunrise ${goneSunrise}` : 'Sunrise', 'gone']} />
       </div>
     );
   }

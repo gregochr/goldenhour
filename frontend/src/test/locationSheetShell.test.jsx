@@ -282,7 +282,7 @@ describe('WindowFirstShell — the four-day location sheet', () => {
     const sheet = await openSheetFor('Gosforth');
     const day = await within(sheet).findByTestId('location-sheet-hourly-day');
     expect(day).toHaveAttribute('data-date', '2026-08-14');
-    expect(within(day).getByRole('table')).toHaveTextContent('12°C · feels 10°C');
+    expect(within(day).getByRole('table')).toHaveTextContent('12°C, feels 10°C');
     expect(within(sheet).queryAllByTestId('location-sheet-row')).toEqual([]);
     expect(within(sheet).queryByText(/Not scored/)).toBeNull();
   });
@@ -323,7 +323,7 @@ describe('WindowFirstShell — the four-day location sheet', () => {
     renderShell();
     await openSheetFor('Bamburgh');
     expect(screen.getByTestId('location-sheet-meta'))
-      .toHaveTextContent('Northumberland · 40 min from Durham');
+      .toHaveTextContent('Northumberland, 40 min from Durham');
   });
 
   it('⚠️ measures the drive from the BASE once the origin has moved', async () => {
@@ -336,7 +336,7 @@ describe('WindowFirstShell — the four-day location sheet', () => {
     });
     await openSheetFor('Bamburgh');
     expect(screen.getByTestId('location-sheet-meta'))
-      .toHaveTextContent('Northumberland · 3h 15min from Keswick');
+      .toHaveTextContent('Northumberland, 3h 15min from Keswick');
     // The home figure for the same place, which must NOT be what the sheet printed.
     expect(screen.getByTestId('location-sheet-meta')).not.toHaveTextContent('40 min');
   });

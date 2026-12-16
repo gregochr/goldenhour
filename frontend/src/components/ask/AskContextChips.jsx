@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import Facts from '../shared/Facts.jsx';
 
 /**
  * The "Asking about" chips (design README, Components): what the question will be sent with.
@@ -46,7 +47,7 @@ export default function AskContextChips({
       )}
       <span className="wf-ask-cx" data-testid="ask-chip-view">{viewLabel}</span>
       {followUp > 0 && (
-        <span className="wf-ask-cx" data-testid="ask-chip-followup">{`follow-up · ${followUp} so far`}</span>
+        <span className="wf-ask-cx" data-testid="ask-chip-followup"><Facts items={['follow-up', `${followUp} so far`]} /></span>
       )}
     </div>
   );

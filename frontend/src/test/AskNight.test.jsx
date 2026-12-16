@@ -101,7 +101,7 @@ afterEach(() => {
 });
 
 describe('the night pick card', () => {
-  it('draws the night: the place, "4★ sky", the kind, "Tonight · 20:40–05:10", the Bortle class and the HOME drive', async () => {
+  it('draws the night: the place, "4★ sky", the kind, "Tonight, 20:40–05:10", the Bortle class and the HOME drive', async () => {
     ask.mockResolvedValue(nightAnswer());
     await renderAsk();
 
@@ -111,7 +111,7 @@ describe('the night pick card', () => {
     expect(screen.getByTestId('ask-pick-name-1')).toHaveTextContent('Kielder Observatory');
     expect(screen.getByTestId('ask-pick-score-1-sky')).toHaveTextContent('4★ sky');
     expect(within(screen.getByTestId('ask-pick-1')).getByText('Astro')).toHaveAttribute('data-target', 'ASTRO');
-    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Tonight · 20:40–05:10');
+    expect(screen.getByTestId('ask-pick-when-1')).toHaveTextContent('Tonight, 20:40–05:10');
     expect(screen.getByTestId('ask-pick-bortle-1')).toHaveTextContent('Bortle 3');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('1h 35min');
     expect(screen.getByTestId('ask-pick-drive-1')).toHaveTextContent('Drive from home');
@@ -382,13 +382,13 @@ describe('"Plan this" for a night pick', () => {
     await planNight();
 
     expect(screen.getByTestId('ask-plan-name')).toHaveTextContent('Kielder Observatory');
-    expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Tonight · 20:40–05:10');
+    expect(screen.getByTestId('ask-plan-when')).toHaveTextContent('Tonight, 20:40–05:10');
     expect(screen.getByTestId('ask-plan-score-sky')).toHaveTextContent('4★ sky');
     // 20:40 BST dusk, a 95-minute drive and the sheet's own setup allowance (leaveByParts).
     expect(screen.getByTestId('ask-plan-leave-value')).toHaveTextContent(/\d{2}:\d{2}/);
     expect(screen.getByTestId('ask-plan-drive-value')).toHaveTextContent('1h 35min');
     expect(screen.getByTestId('ask-plan-window-value')).toHaveTextContent('20:40–05:10');
-    expect(screen.getByTestId('ask-plan-sky-value')).toHaveTextContent('Bortle 3 · Waxing Crescent · 23%');
+    expect(screen.getByTestId('ask-plan-sky-value')).toHaveTextContent('Bortle 3, Waxing Crescent, 23%');
   });
 
   it('has no golden/blue light cell and no tide cell: those are solar', async () => {
