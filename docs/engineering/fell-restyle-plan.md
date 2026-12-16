@@ -831,6 +831,11 @@ It needs nothing from F4–F6, so it ships as its own PR once F3b has merged, be
 6. Changelog; PR body notes installed PWAs pick up the new icon when the browser refreshes the
    manifest (not instantly), and that `facebook-cover.png`/`logo.png` stay old but unreferenced.
 
+**For F5 (noted 2026-12-16):** the in-app lockup (`components/shared/BrandLockup.jsx`, used by
+`WindowFirstShell`) still draws the film-perforation spine that the website handoff and the new icon
+retire. F5's masthead work decides it (planner default: drop the spine, keep the wordmark), and its
+Javadoc goes with it.
+
 ## F6 plan: the website in Fell (Claude Design handoff 2026-12-16, planner review)
 
 Source: `docs/design/website-fell/` (README, DECISIONS, `tokens.md`, three restyled stylesheets,
