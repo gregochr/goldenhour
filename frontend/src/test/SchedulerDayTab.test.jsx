@@ -151,7 +151,7 @@ describe('the Day picture', () => {
     await screen.findByTestId(`scheduler-fire-${NIGHTLY}-0`);
     const dot = (i) => screen.getByTestId(`scheduler-dot-${NIGHTLY}-${i}`);
     expect(dot(0)).toHaveClass('fill-ok', 'stroke-ok');
-    expect(dot(1)).toHaveClass('fill-verdict-marginal');
+    expect(dot(1)).toHaveClass('fill-caution');
     expect(dot(2)).toHaveClass('fill-danger');
     expect(dot(3)).toHaveClass('fill-tide');
     expect(dot(4)).toHaveClass('fill-ink-4');

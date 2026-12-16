@@ -47,7 +47,7 @@ describe('CallsSection branches', () => {
   it('uses the marginal tone under 5% and says all ok for a clean unknown service', () => {
     const many = Array.from({ length: 40 }, (_, i) => call({ id: i, succeeded: i !== 0 }));
     render(<CallsSection apiCalls={[...many, { id: 900, service: 'MYSTERY', succeeded: true }]} loading={false} />);
-    expect(screen.getByText('1 errors (2.50%)')).toHaveClass('text-verdict-marginal');
+    expect(screen.getByText('1 errors (2.50%)')).toHaveClass('text-caution');
     const row = screen.getByTestId('job-run-service-MYSTERY');
     expect(within(row).getByText('MYSTERY')).toBeInTheDocument();
     expect(within(row).getByText('all ok')).toBeInTheDocument();

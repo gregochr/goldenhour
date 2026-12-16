@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { shortVerdictLabel } from '../../utils/windowFirstCards.js';
+import { verdictWordTone } from '../../utils/heatCardView.js';
 
 /**
  * The verdict row: the served verdict word, the region mean behind it, and the reason note a window
@@ -21,12 +22,13 @@ import { shortVerdictLabel } from '../../utils/windowFirstCards.js';
  * @param {object} props
  * @param {?string} props.verdict the served {@code DisplayVerdict}
  * @param {?string} props.verdictLabel the served verdict word
+ * @param {?number} props.bestRating the served whole-star best rating, which lifts a WORTH_IT word to the brightest tone
  * @param {?string} props.regionMean the formatted region mean, or null
  * @param {?{visible: string, spoken: string}} props.blankedWords the reason note's words, or null
  * @param {?string} props.blankedReason the served reason enum behind the note
  */
 export default function HeatVerdictRow({
-  verdict, verdictLabel, regionMean, blankedWords, blankedReason,
+  verdict, verdictLabel, bestRating, regionMean, blankedWords, blankedReason,
 }) {
   return (
     <span className="wf-hc-pv">
@@ -34,6 +36,7 @@ export default function HeatVerdictRow({
         data-testid="wf-heat-verdict"
         className="wf-hc-vd"
         data-verdict={verdict || 'AWAY'}
+        data-tone={verdictWordTone(verdict || 'AWAY', bestRating)}
       >
         {shortVerdictLabel(verdict, verdictLabel)}
       </span>
@@ -57,6 +60,7 @@ export default function HeatVerdictRow({
 HeatVerdictRow.propTypes = {
   verdict: PropTypes.string,
   verdictLabel: PropTypes.string,
+  bestRating: PropTypes.number,
   regionMean: PropTypes.string,
   blankedWords: PropTypes.shape({ visible: PropTypes.string, spoken: PropTypes.string }),
   blankedReason: PropTypes.string,

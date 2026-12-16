@@ -4,9 +4,10 @@ import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import WindowFirstHeatStrip, {
-  THUMB_ASPECT_MAX, THUMB_ASPECT_MIN, thumbAspect, VERDICT_TINT, verdictTint,
+  THUMB_ASPECT_MAX, THUMB_ASPECT_MIN, thumbAspect,
 } from '../components/WindowFirstHeatStrip.jsx';
 import { VERDICT_LABEL } from '../utils/windowFirstCards.js';
+import { VERDICT_WORD_TONE, verdictWordTone } from '../utils/heatCardView.js';
 import { aspect, BBOX, bbox, drawGeo, land, load } from '../utils/heatField.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
@@ -552,27 +553,30 @@ describe('WindowFirstHeatStrip — what a card says', () => {
       })],
     });
     expect(screen.getByTestId('wf-heat-verdict')).toHaveTextContent('Poor');
-    expect(screen.getByTestId('wf-heat-card')).toHaveClass('vp');
+    expect(screen.getByTestId('wf-heat-verdict')).toHaveAttribute('data-tone', 'ink-3');
   });
 
-  it('tints the whole card by the served verdict, one class per band', async () => {
-    const tint = async (verdict, verdictLabel) => {
+  it('colours the verdict word by the served tier, one tone per band, and never washes the card', async () => {
+    const toneOf = async (verdict, verdictLabel, bestRating = null) => {
       cleanup();
-      await renderStrip({ cards: [stripCard({ verdict, verdictLabel })] });
-      return screen.getByTestId('wf-heat-card').className;
+      await renderStrip({ cards: [stripCard({ verdict, verdictLabel, bestRating })] });
+      expect(screen.getByTestId('wf-heat-card').className).not.toMatch(/\bv[gmp]\b/);
+      return screen.getByTestId('wf-heat-verdict').getAttribute('data-tone');
     };
-    expect(await tint('WORTH_IT', 'Worth it')).toContain('vg');
-    expect(await tint('MAYBE', 'Maybe')).toContain('vm');
-    expect(await tint('STAND_DOWN', 'Poor')).toContain('vp');
+    expect(await toneOf('WORTH_IT', 'Worth it', 5)).toBe('verdict-5');
+    expect(await toneOf('WORTH_IT', 'Worth it', 4)).toBe('verdict-4');
+    expect(await toneOf('MAYBE', 'Maybe', 5)).toBe('verdict-3');
+    expect(await toneOf('STAND_DOWN', 'Poor', 5)).toBe('ink-3');
   });
 
-  it('renders an AWAITING window as Not scored, and takes no tint at all', async () => {
+  it('renders an AWAITING window as Not scored, and takes the secondary ink', async () => {
     // Neither AWAITING nor an away cell is a judgement about the sky, so a coloured card would read
     // as a fourth grade.
     await renderStrip({ cards: [stripCard({ verdict: 'AWAITING', verdictLabel: 'Not scored' })] });
     expect(screen.getByTestId('wf-heat-verdict')).toHaveTextContent('Not scored');
     const card = screen.getByTestId('wf-heat-card');
     expect(card.className).not.toMatch(/\bv[gmp]\b/);
+    expect(screen.getByTestId('wf-heat-verdict')).toHaveAttribute('data-tone', 'ink-2');
   });
 
   it('says SUNSET or SUNRISE as a word, never an arrow', async () => {
@@ -3540,6 +3544,7 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     await renderStrip({ cards: [unratedCard()] });
     const card = screen.getByTestId('wf-heat-card');
     expect(card.className).not.toMatch(/\bv[gmp]\b/);
+    expect(screen.getByTestId('wf-heat-verdict')).toHaveAttribute('data-tone', 'ink-2');
     expect(card.querySelector('[class~="vg"], [class~="vm"], [class~="vp"]')).toBeNull();
   });
 
@@ -3590,18 +3595,19 @@ describe('WindowFirstHeatStrip — "Too few rated" (unrated-verdict-plan.md U2)'
     expect(screen.getByTestId('wf-heat-best').getAttribute('title')).not.toMatch(/The verdict is/);
   });
 
-  describe('verdictTint — every verdict word has an explicit arm', () => {
-    it('has one entry per VERDICT_LABEL word, so a new verdict cannot become "no tint" by lookup miss', () => {
-      expect(Object.keys(VERDICT_TINT).sort()).toEqual(Object.keys(VERDICT_LABEL).sort());
+  describe('verdictWordTone — every verdict word has an explicit arm', () => {
+    it('has one entry per VERDICT_LABEL word (and AWAY), so a new verdict cannot read as AWAITING by lookup miss', () => {
+      expect(Object.keys(VERDICT_WORD_TONE).sort()).toEqual([...Object.keys(VERDICT_LABEL), 'AWAY'].sort());
     });
 
-    it('tints the three judgements and leaves UNRATED, AWAITING and an unknown word untinted', () => {
-      expect(verdictTint('WORTH_IT')).toBe('vg');
-      expect(verdictTint('MAYBE')).toBe('vm');
-      expect(verdictTint('STAND_DOWN')).toBe('vp');
-      expect(verdictTint('UNRATED')).toBeNull();
-      expect(verdictTint('AWAITING')).toBeNull();
-      expect(verdictTint('SPLENDID')).toBeNull();
+    it('colours the three judgements and leaves UNRATED, AWAITING and an unknown word in ink-2', () => {
+      expect(verdictWordTone('WORTH_IT', 4)).toBe('verdict-4');
+      expect(verdictWordTone('WORTH_IT', 5)).toBe('verdict-5');
+      expect(verdictWordTone('MAYBE', 5)).toBe('verdict-3');
+      expect(verdictWordTone('STAND_DOWN', 5)).toBe('ink-3');
+      expect(verdictWordTone('UNRATED', 5)).toBe('ink-2');
+      expect(verdictWordTone('AWAITING', 5)).toBe('ink-2');
+      expect(verdictWordTone('SPLENDID', 5)).toBe('ink-2');
     });
   });
 });

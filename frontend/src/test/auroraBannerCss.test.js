@@ -185,7 +185,7 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(body, 'font-variant-numeric', 'tabular-nums')).toBe(true);
       expect(declares(body, 'font-size', '10px')).toBe(true);
       expect(declares(body, 'font-weight', '600')).toBe(true);
-      expect(declares(body, 'color', 'var(--color-verdict-marginal)')).toBe(true);
+      expect(declares(body, 'color', 'var(--color-sun)')).toBe(true);
       expect(declares(body, 'white-space', 'nowrap')).toBe(true);
       expect(declares(body, 'text-shadow', '0 1px 3px var(--color-shade)')).toBe(true);
     });

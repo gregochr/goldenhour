@@ -24,7 +24,7 @@ describe('the verdict line stylesheet', () => {
     const amber = css.indexOf('\n.wf-lens-count--verdict b,\n.wf-lens-res--verdict b {');
     expect(ink).toBeGreaterThan(-1);
     expect(amber).toBeGreaterThan(ink);
-    expect(ruleBody('.wf-lens-count--verdict b,\n.wf-lens-res--verdict b')).toContain('var(--color-badge-maybe)');
+    expect(ruleBody('.wf-lens-count--verdict b,\n.wf-lens-res--verdict b')).toContain('var(--color-caution)');
     // The ordinary count keeps its ink.
     expect(ruleBody('.wf-lens-count b')).toContain('var(--color-ink)');
   });

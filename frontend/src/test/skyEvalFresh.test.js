@@ -61,10 +61,10 @@ describe('skyEval tables', () => {
       width: 30, height: 26, gap: 2, radius: 4, border: 2,
     });
     expect(mod.CELL_FILL).toEqual({
-      inband: 'var(--color-verdict-go)', below: 'var(--color-tide)', above: 'var(--color-danger)',
+      inband: 'var(--color-ok)', below: 'var(--color-tide)', above: 'var(--color-danger)',
       failed: 'var(--color-sky-cloud-dark)',
     });
-    expect(mod.cellState({ n: 4, inBand: 4, below: 0, above: 0 }).fill).toBe('var(--color-verdict-go)');
+    expect(mod.cellState({ n: 4, inBand: 4, below: 0, above: 0 }).fill).toBe('var(--color-ok)');
     expect(mod.cellState({ n: 4, inBand: 1, below: 2, above: 1 }).fill).toBe('var(--color-tide)');
     expect(mod.cellState({ n: 4, inBand: 1, below: 1, above: 2 }).fill).toBe('var(--color-danger)');
     expect(mod.cellState({ n: 4, inBand: 3, below: 0, above: 0 }).fill).toBe('var(--color-sky-cloud-dark)');

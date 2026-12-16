@@ -50,8 +50,9 @@ describe('palette.js copies of tokens', () => {
 
   it('keeps the viewline and golden-hour colours equal to the tokens they name', () => {
     expect(VIEWLINE_LIVE.toUpperCase()).toBe(token('ink'));
-    expect(VIEWLINE_THUMB.toUpperCase()).toBe(token('verdict-marginal'));
-    expect(LIGHT_GOLDEN.toUpperCase()).toBe(token('verdict-marginal'));
+    expect(VIEWLINE_THUMB.toUpperCase()).toBe(token('sun'));
+    // A literal on purpose (palette.js): no token carries the masthead's golden-hour amber until F5.
+    expect(LIGHT_GOLDEN.toUpperCase()).toBe('#E0A542');
     expect(LIGHT_RULE_COLOURS.SUNRISE.toUpperCase()).toBe(token('sun'));
   });
 

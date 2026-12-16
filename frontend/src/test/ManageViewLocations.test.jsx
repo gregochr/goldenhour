@@ -59,7 +59,7 @@ describe('ManageView — the Locations attention count', () => {
 
     const badge = await screen.findByTestId('locations-attention-badge');
     expect(badge).toHaveTextContent('2');
-    expect(badge).toHaveClass('text-verdict-marginal');
+    expect(badge).toHaveClass('text-caution');
     // Plain amber text after the label, not a filled pill.
     expect(badge.className).not.toMatch(/\bbg-|rounded-full/);
     expect(screen.getByTestId('manage-tab-locations')).toContainElement(badge);

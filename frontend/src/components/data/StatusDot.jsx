@@ -4,7 +4,7 @@ import { TIDE_HALO_CLASS } from '../../utils/tideHalo.js';
 /** The dot and text colours per tone: go, amber, danger, tide (a run in flight) and the quiet ink-4 "off". */
 const TONES = {
   go: { dot: 'bg-ok', text: 'text-ink' },
-  amber: { dot: 'bg-verdict-marginal', text: 'text-ink' },
+  amber: { dot: 'bg-caution', text: 'text-ink' },
   danger: { dot: 'bg-danger', text: 'text-ink' },
   tide: { dot: 'bg-tide', text: 'text-tide' },
   off: { dot: 'bg-ink-4', text: 'text-ink-3' },
@@ -16,14 +16,14 @@ const TONES = {
  */
 const HOLLOW_RINGS = {
   go: 'border border-ok',
-  amber: 'border border-verdict-marginal',
+  amber: 'border border-caution',
   danger: 'border border-danger',
   tide: 'border border-tide',
   off: 'border border-dashed border-ink-3',
 };
 
 /** The words' colour for a caller that tints them with the dot (the Runs list): amber and danger; the rest as above. */
-const TINTED_TEXT = { amber: 'text-verdict-marginal', danger: 'text-danger' };
+const TINTED_TEXT = { amber: 'text-caution', danger: 'text-danger' };
 
 /**
  * A status as a small dot and its words. The words always carry the meaning; the dot is decoration.

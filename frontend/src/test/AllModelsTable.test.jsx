@@ -75,8 +75,8 @@ describe('AllModelsTable', () => {
       model('AMBER', { last4WeeklyPct: 92 }),
       model('CORAL', { last4WeeklyPct: 91.9 }),
     ]);
-    expect(barClass('GREEN')).toContain('fill-verdict-go');
-    expect(barClass('AMBER')).toContain('fill-verdict-marginal');
+    expect(barClass('GREEN')).toContain('fill-ok');
+    expect(barClass('AMBER')).toContain('fill-caution');
     expect(barClass('CORAL')).toContain('fill-danger');
   });
 

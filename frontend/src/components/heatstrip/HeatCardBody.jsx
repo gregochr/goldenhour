@@ -57,6 +57,7 @@ export default function HeatCardBody({
         <HeatVerdictRow
           verdict={card.verdict}
           verdictLabel={card.verdictLabel}
+          bestRating={card.bestRating}
           regionMean={regionMean}
           blankedWords={blankedWords}
           blankedReason={card.blankedReason}

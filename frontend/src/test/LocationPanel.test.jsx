@@ -191,7 +191,7 @@ describe('LocationManagementView — the view panel', () => {
       expect(screen.getByTestId('location-tide-bar-labels')).toHaveTextContent('+2.62 m');
       expect(screen.getByTestId('location-tide-avg-range')).toHaveTextContent('3.11 m');
       expect(screen.getByTestId('location-tide-p95')).toHaveTextContent('2.27 m');
-      expect(screen.getByTestId('location-tide-p95')).toHaveClass('text-verdict-marginal');
+      expect(screen.getByTestId('location-tide-p95')).toHaveClass('text-topic-marker');
       expect(screen.getByTestId('location-tide-spring')).toHaveTextContent('22.3%');
       expect(fetchTideStats).toHaveBeenCalledWith('Alnmouth');
     });

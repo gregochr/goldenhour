@@ -62,8 +62,8 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
       testIdPrefix="tide-panel-shell"
     >
       {isThin(row) && (
-        <div className="border-b border-line bg-verdict-marginal/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4" role="note" data-testid="tide-thin-warning">
-          <p className="mb-0.5 text-kicker text-verdict-marginal font-semibold">Thin data</p>
+        <div className="border-b border-line bg-caution/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4" role="note" data-testid="tide-thin-warning">
+          <p className="mb-0.5 text-kicker text-caution font-semibold">Thin data</p>
           {fmtCount(s.dataPoints)} readings
           {median != null ? `, against about ${fmtCount(median)} for its neighbours` : ''}. Percentiles here are less reliable.
         </div>
@@ -92,7 +92,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
           <Stat
             label="Readings"
             value={fmtCount(s.dataPoints)}
-            tone={isThin(row) ? 'text-verdict-marginal' : ''}
+            tone={isThin(row) ? 'text-caution' : ''}
             testId="tide-panel-readings"
           />
         </div>
@@ -101,7 +101,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
         <div className="grid grid-cols-3 gap-x-3">
           <Stat label="P75" value={metres(s.p75HighMetres)} testId="tide-panel-p75" />
           <Stat label="P90" value={metres(s.p90HighMetres)} testId="tide-panel-p90" />
-          <Stat label="P95 · king" value={metres(s.p95HighMetres)} tone="text-verdict-marginal" testId="tide-panel-p95" />
+          <Stat label="P95 · king" value={metres(s.p95HighMetres)} tone="text-topic-marker" testId="tide-panel-p95" />
         </div>
       </PanelSection>
       <PanelSection label="Spring and king tides">

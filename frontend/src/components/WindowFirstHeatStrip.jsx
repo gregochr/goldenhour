@@ -59,9 +59,6 @@ export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatSt
  */
 const MIN_THUMB_PX = 26;
 
-// Re-exported so existing importers (the test suites) keep their import path; they live with the view model.
-export { VERDICT_TINT, verdictTint } from '../utils/heatCardView.js';
-
 /**
  * The Plan pane's matrix — the week as day columns, sunrise over sunset, and the plan itself.
  *
@@ -90,8 +87,8 @@ export { VERDICT_TINT, verdictTint } from '../utils/heatCardView.js';
  *
  * <p>Plan §3 rule 1, restated because the design breaks it and we do not: the bundle derives its
  * verdict word from a client threshold on a client average ({@code >= 3.7} / {@code >= 2.8}). Here
- * the word is {@code card.verdictLabel} and the tint is a LOOKUP on {@code card.verdict}
- * ({@link verdictTint}) — a comparison operator anywhere in this file's verdict path is a defect.
+ * the word is {@code card.verdictLabel} and its colour is a LOOKUP on {@code card.verdict}
+ * (and the served whole-star {@code bestRating}: {@code verdictWordTone}) — a comparison operator anywhere in this file's verdict path is a defect.
  * The picks are the served {@code BriefingWindow.pick}, so an away plan whose pick names a
  * scoped-out region legitimately shows no legend at all (D-5).
  *
@@ -440,7 +437,7 @@ export default function WindowFirstHeatStrip(props) {
    * <p>A local closure rather than a component: it reads the canvas ref factory, the label placement pass's results
    * and the open handler off this render, and hoisting it would mean threading every one of them through a prop list
    * for an element with exactly one call site. It is a thin orchestrator: {@link heatCardView} derives everything the
-   * card says (tint, Ask rank, not-scored words, the accessible name, the class list), the parts under
+   * card says (Ask rank, not-scored words, the accessible name, the class list), the parts under
    * `heatstrip/` draw the self-contained blocks, and what stays here is the cell's own element, its handlers and its
    * canvas well.
    *

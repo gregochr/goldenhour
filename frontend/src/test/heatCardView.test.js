@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { heatCardView, verdictTint, VERDICT_TINT } from '../utils/heatCardView.js';
+import { heatCardView, verdictWordTone, VERDICT_WORD_TONE } from '../utils/heatCardView.js';
 
 const KEY = '2026-10-05:SUNRISE';
 
@@ -43,29 +43,48 @@ const ctxOf = (over = {}) => ({
 const withFacts = (f, over = {}) => ctxOf({ derived: new Map([[KEY, f]]), ...over });
 const nameOf = (c, ctx) => heatCardView(c, ctx, false).accessibleName;
 
-describe('verdictTint', () => {
-  it('maps each served verdict to its tint class and the two neutral states to null', () => {
-    expect(verdictTint('WORTH_IT')).toBe('vg');
-    expect(verdictTint('MAYBE')).toBe('vm');
-    expect(verdictTint('STAND_DOWN')).toBe('vp');
-    expect(verdictTint('UNRATED')).toBeNull();
-    expect(verdictTint('AWAITING')).toBeNull();
+describe('verdictWordTone', () => {
+  // One explicit arm per served tier (Fell F3b): the tier decides whether the word is coloured, the served whole-star
+  // best rating only lifts WORTH_IT, and nothing is computed from either.
+  it('WORTH_IT is verdict-5 on a served best rating of 5 and verdict-4 on anything else', () => {
+    expect(verdictWordTone('WORTH_IT', 5)).toBe('verdict-5');
+    expect(verdictWordTone('WORTH_IT', 4)).toBe('verdict-4');
+    expect(verdictWordTone('WORTH_IT', 1)).toBe('verdict-4');
+    expect(verdictWordTone('WORTH_IT', null)).toBe('verdict-4');
+    expect(verdictWordTone('WORTH_IT', undefined)).toBe('verdict-4');
   });
 
-  it('is null for a word it does not know and for no verdict at all', () => {
-    expect(verdictTint('SPLENDID')).toBeNull();
-    expect(verdictTint(undefined)).toBeNull();
-    expect(verdictTint(null)).toBeNull();
+  it('MAYBE is verdict-3, STAND_DOWN is ink-3, whatever the best rating', () => {
+    for (const star of [null, 1, 3, 5]) {
+      expect(verdictWordTone('MAYBE', star)).toBe('verdict-3');
+      expect(verdictWordTone('STAND_DOWN', star)).toBe('ink-3');
+    }
   });
 
-  it('holds the table as freshly loaded, with UNRATED and AWAITING as two explicit null entries', async () => {
+  it('a Poor card with a 5-star best spot stays ink-3: the tier never follows the star', () => {
+    expect(verdictWordTone('STAND_DOWN', 5)).toBe('ink-3');
+    expect(verdictWordTone('MAYBE', 5)).toBe('verdict-3');
+  });
+
+  it.each(['UNRATED', 'AWAITING', 'AWAY'])('%s is ink-2, even beside a 5-star best spot', (word) => {
+    expect(verdictWordTone(word, null)).toBe('ink-2');
+    expect(verdictWordTone(word, 5)).toBe('ink-2');
+  });
+
+  it('is ink-2 for a word it does not know and for no verdict at all', () => {
+    expect(verdictWordTone('SPLENDID', 5)).toBe('ink-2');
+    expect(verdictWordTone(undefined, 5)).toBe('ink-2');
+    expect(verdictWordTone(null, 5)).toBe('ink-2');
+  });
+
+  it('holds the table as freshly loaded, with one explicit entry per served word and AWAY', async () => {
     // A module-level table is built once at import; reload the module so this test sees it built.
     vi.resetModules();
     const fresh = await import('../utils/heatCardView.js');
-    expect(fresh.VERDICT_TINT).toStrictEqual({
-      WORTH_IT: 'vg', MAYBE: 'vm', STAND_DOWN: 'vp', UNRATED: null, AWAITING: null,
+    expect(fresh.VERDICT_WORD_TONE).toStrictEqual({
+      WORTH_IT: 'verdict-4', MAYBE: 'verdict-3', STAND_DOWN: 'ink-3', UNRATED: 'ink-2', AWAITING: 'ink-2', AWAY: 'ink-2',
     });
-    expect(Object.keys(VERDICT_TINT)).toHaveLength(5);
+    expect(Object.keys(VERDICT_WORD_TONE)).toHaveLength(6);
   });
 });
 
@@ -76,26 +95,22 @@ describe('heatCardView — the card cell', () => {
   });
 
   describe('class list', () => {
-    it('is the base class and the verdict tint for a plain card', () => {
-      expect(heatCardView(card({ verdict: 'WORTH_IT' }), ctxOf(), false).className).toBe('wf-hc vg');
-    });
-
-    it('is the base class alone when the verdict takes no tint', () => {
+    it('is the base class alone for a plain card: the verdict no longer washes the card', () => {
+      expect(heatCardView(card({ verdict: 'WORTH_IT' }), ctxOf(), false).className).toBe('wf-hc');
       expect(heatCardView(card({ verdict: 'AWAITING' }), ctxOf(), false).className).toBe('wf-hc');
     });
 
     it('adds solo, then best, in the order the stylesheet reads them', () => {
       expect(heatCardView(card({ verdict: 'MAYBE', pickKind: 'best' }), ctxOf(), true).className)
-        .toBe('wf-hc vm solo best');
+        .toBe('wf-hc solo best');
     });
 
     it('adds also for an also-good pick', () => {
-      expect(heatCardView(card({ pickKind: 'also' }), ctxOf(), false).className).toBe('wf-hc vp also');
+      expect(heatCardView(card({ pickKind: 'also' }), ctxOf(), false).className).toBe('wf-hc also');
     });
 
-    it('takes no tint on an away card, whatever its verdict says', () => {
+    it('is the base class on an away card, whatever its verdict says', () => {
       const view = heatCardView(card({ away: true, verdict: 'WORTH_IT' }), ctxOf(), false);
-      expect(view.tint).toBeNull();
       expect(view.className).toBe('wf-hc');
     });
   });

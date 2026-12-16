@@ -270,7 +270,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
                   {cell.day}
                   {entry && entry.attention > 0 && (
                     <span
-                      className="absolute right-1 top-1 size-[5px] rounded-full bg-verdict-marginal"
+                      className="absolute right-1 top-1 size-[5px] rounded-full bg-caution"
                       aria-hidden="true"
                       data-testid={`runs-cal-dot-${cell.iso}`}
                     />
@@ -310,7 +310,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
             <span className="h-[3px] w-3 rounded-full bg-tide" aria-hidden="true" />spend
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-[5px] rounded-full bg-verdict-marginal" aria-hidden="true" />needs attention
+            <span className="size-[5px] rounded-full bg-caution" aria-hidden="true" />needs attention
           </span>
         </span>
         <button

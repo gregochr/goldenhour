@@ -137,7 +137,7 @@ describe('TideManagementView', () => {
       expect(screen.getByTestId('tides-cell-location-11')).toHaveTextContent('Berwickshire coast');
       expect(screen.getByTestId('tide-avg-range-11')).toHaveTextContent(/^2\.60$/);
       expect(screen.getByTestId('tides-cell-p95High-11')).toHaveTextContent(/^1\.78$/);
-      expect(screen.getByTestId('tides-cell-p95High-11').innerHTML).not.toContain('text-verdict-marginal');
+      expect(screen.getByTestId('tides-cell-p95High-11').innerHTML).not.toContain('text-caution');
       expect(screen.getByTestId('tides-cell-spring-11')).toHaveTextContent('5.0%');
       expect(screen.getByTestId('tide-readings-11')).toHaveTextContent('5,000');
     });
@@ -159,8 +159,8 @@ describe('TideManagementView', () => {
 
     it('marks thin readings amber and leaves the rest alone', async () => {
       await renderLoaded();
-      expect(screen.getByTestId('tide-readings-12').className).toContain('text-verdict-marginal');
-      expect(screen.getByTestId('tide-readings-11').className).not.toContain('text-verdict-marginal');
+      expect(screen.getByTestId('tide-readings-12').className).toContain('text-caution');
+      expect(screen.getByTestId('tide-readings-11').className).not.toContain('text-caution');
     });
 
     it('marks the Spring and Readings columns secondary and puts the average range on the card line 1', async () => {
@@ -400,7 +400,7 @@ describe('TideManagementView', () => {
       expect(screen.getByTestId('tide-thin-warning')).toHaveTextContent(
         '1,500 readings, against about 4,500 for its neighbours. Percentiles here are less reliable.',
       );
-      expect(screen.getByTestId('tide-panel-readings').className).toContain('text-verdict-marginal');
+      expect(screen.getByTestId('tide-panel-readings').className).toContain('text-caution');
     });
 
     it('drops the comparison when fewer than three other locations have counts', async () => {

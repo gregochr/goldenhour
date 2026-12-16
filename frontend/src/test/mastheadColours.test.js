@@ -71,10 +71,10 @@ describe('masthead rule colours vs the tokens they copy', () => {
       /\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: var\(--color-nudge-2\); \}/,
     );
     expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-verdict-standdown\) 75%, transparent\)/,
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: color-mix\(in srgb, var\(--color-nudge\) 75%, transparent\)/,
     );
     expect(css).toMatch(
-      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-verdict-standdown\) 12%, transparent\)/,
+      /\.wf-tick-group\[data-unset='true'\] \{[^}]*background: color-mix\(in srgb, var\(--color-nudge\) 12%, transparent\)/,
     );
     expect(css).not.toMatch(/\.wf-tick-nudge \{ color: var\(--color-coral\)/);
     expect(tickLine).not.toMatch(/wf-tick-nudge[^'"`]*(?:hover:)?text-\[/);

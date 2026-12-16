@@ -36,7 +36,7 @@ describe('ExternalCallsTable branches', () => {
     expect(within(paid).getByTestId('runs-calls-error-summary')).toHaveClass('text-danger');
     const partial = screen.getByTestId('runs-calls-row-b');
     expect(within(partial).getByText('free')).toBeInTheDocument();
-    expect(within(partial).getByTestId('runs-calls-error-summary')).toHaveClass('text-verdict-marginal');
+    expect(within(partial).getByTestId('runs-calls-error-summary')).toHaveClass('text-caution');
     expect(within(screen.getByTestId('runs-calls-row-c')).getByText('OK')).toBeInTheDocument();
   });
 

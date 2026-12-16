@@ -44,11 +44,10 @@ describe('auth status tokens', () => {
     expect(plain).not.toMatch(/--color-ok/);
   });
 
-  it('--color-ok is a separate declaration from --color-verdict-go, and no longer shares its value', () => {
-    // Verdict colours mean a forecast verdict; a met password rule is not one. The two must stay
-    // independently retunable, so ok must not be written as var(--color-verdict-go).
+  it('--color-ok is its own literal, not an alias of a verdict token', () => {
+    // Verdict colours mean a forecast verdict; a met password rule is not one. ok must stay independently retunable.
     expect(staticBlock).not.toMatch(/--color-ok:\s*var\(/);
-    expect(css).toMatch(/--color-verdict-go:\s*#8AAE72;/i);
+    expect(css).toMatch(/--color-ok:\s*#6FCF97;/i);
   });
 
   it('clears 4.5:1 for 12px text on the card and the page background (figures from the plan)', () => {

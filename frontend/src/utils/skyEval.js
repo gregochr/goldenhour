@@ -499,7 +499,7 @@ export const CELL = {
 
 /** Cell fills as raw colours for SVG attributes: in-band green, below-the-band tide, above-the-band coral. */
 export const CELL_FILL = {
-  inband: 'var(--color-verdict-go)', below: 'var(--color-tide)', above: 'var(--color-danger)',
+  inband: 'var(--color-ok)', below: 'var(--color-tide)', above: 'var(--color-danger)',
   failed: 'var(--color-sky-cloud-dark)',
 };
 

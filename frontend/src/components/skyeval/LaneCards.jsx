@@ -6,16 +6,16 @@ import {
 import { CARD_CLASS, ModelName, ProdTag, Swatch, VersionTag } from './parts.jsx';
 
 const COMPARED_TONE_TEXT = {
-  better: 'text-verdict-go',
-  worse: 'text-verdict-marginal',
+  better: 'text-ok',
+  worse: 'text-caution',
   neutral: 'text-ink-2',
 };
 
 const BAR_BASE = 'flex flex-wrap items-center gap-2.5 rounded-lg border px-[11px] py-2 text-ctl';
 const BAR_CLASS = {
-  held: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-verdict-go)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-verdict-go)_8%,transparent)]`,
+  held: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-ok)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-ok)_8%,transparent)]`,
   dropped: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-danger)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)]`,
-  unchecked: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-verdict-marginal)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-verdict-marginal)_8%,transparent)]`,
+  unchecked: `${BAR_BASE} border-[color-mix(in_srgb,var(--color-caution)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-caution)_8%,transparent)]`,
   neutral: `${BAR_BASE} border-line bg-surface`,
 };
 
@@ -232,7 +232,7 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
             </span>
             <span className="text-right tabular-nums text-xs max-[479px]:hidden">{formatCostMultiple(c.costMultiple)}</span>
             {c.fellToOnHeadPct != null && (
-              <span className="col-span-full -mt-0.5 pl-[15px] text-row text-verdict-marginal" data-testid="sky-eval-compared-fell">
+              <span className="col-span-full -mt-0.5 pl-[15px] text-row text-caution" data-testid="sky-eval-compared-fell">
                 Fell to {formatPct(c.fellToOnHeadPct)} on {head?.shortSha ?? 'this version'}
               </span>
             )}

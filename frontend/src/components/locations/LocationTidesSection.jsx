@@ -95,7 +95,7 @@ export default function LocationTidesSection({ location }) {
           </div>
           <div className="mt-3 grid grid-cols-3 gap-x-3">
             <Stat label="Avg range" value={metres(stats.avgRangeMetres)} testId="location-tide-avg-range" />
-            <Stat label="P95 high" value={metres(stats.p95HighMetres)} tone="text-verdict-marginal" testId="location-tide-p95" />
+            <Stat label="P95 high" value={metres(stats.p95HighMetres)} tone="text-topic-marker" testId="location-tide-p95" />
             <Stat label="Spring" value={fmtPercent(stats.springTideFrequency)} testId="location-tide-spring" />
           </div>
         </>

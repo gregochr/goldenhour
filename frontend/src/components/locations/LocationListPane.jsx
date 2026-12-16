@@ -94,7 +94,7 @@ const COLUMNS = [
         )}
         {loc.driveFlag && (
           <span
-            className="block truncate text-xs text-verdict-marginal"
+            className="block truncate text-xs text-caution"
             title={driveFlagText(loc.driveFlag)}
             data-testid={`location-drive-flag-${loc.id}`}
           >
@@ -168,10 +168,10 @@ const COLUMNS = [
 function AttentionAlert({ summary, onShow }) {
   return (
     <div
-      className="flex items-start gap-2.5 rounded-lg border border-verdict-marginal/30 bg-verdict-marginal/10 px-3 py-2.5 text-ctl text-ink-2"
+      className="flex items-start gap-2.5 rounded-lg border border-caution/30 bg-caution/10 px-3 py-2.5 text-ctl text-ink-2"
       data-testid="locations-attention-alert"
     >
-      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-verdict-marginal" aria-hidden="true" />
+      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-caution" aria-hidden="true" />
       <p className="min-w-0 flex-1">
         <strong className="font-semibold text-ink" data-testid="locations-attention-count">{summary.headline}</strong>
         {summary.failing && (

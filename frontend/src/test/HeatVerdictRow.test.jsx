@@ -16,6 +16,20 @@ describe('HeatVerdictRow', () => {
     expect(screen.queryByTestId('wf-heat-blanked')).toBeNull();
   });
 
+  it('writes the served tier and star as the word\'s tone: one explicit arm per tier', () => {
+    const cases = [
+      ['WORTH_IT', 5, 'verdict-5'], ['WORTH_IT', 4, 'verdict-4'], ['WORTH_IT', undefined, 'verdict-4'],
+      ['MAYBE', 5, 'verdict-3'], ['STAND_DOWN', 5, 'ink-3'], ['UNRATED', 5, 'ink-2'], ['AWAITING', 5, 'ink-2'], [null, 5, 'ink-2'],
+    ];
+    for (const [verdict, bestRating, tone] of cases) {
+      const { unmount } = render(
+        <HeatVerdictRow verdict={verdict} verdictLabel="x" bestRating={bestRating} regionMean={null} blankedWords={null} />,
+      );
+      expect(screen.getByTestId('wf-heat-verdict'), `${verdict} ${bestRating}`).toHaveAttribute('data-tone', tone);
+      unmount();
+    }
+  });
+
   it('prints the short UNRATED word so the row never wraps', () => {
     render(<HeatVerdictRow verdict="UNRATED" verdictLabel="Too few rated" regionMean="3.6" blankedWords={null} />);
     expect(screen.getByTestId('wf-heat-verdict')).toHaveTextContent(/^Too few$/);

@@ -19,7 +19,7 @@ describe('StatusDot hollow', () => {
     expect(ring('c')).toHaveClass('border', 'border-danger');
     expect(ring('c')).not.toHaveClass('border-dashed');
     expect(ring('g')).toHaveClass('border-ok');
-    expect(ring('a')).toHaveClass('border-verdict-marginal');
+    expect(ring('a')).toHaveClass('border-caution');
     expect(ring('t')).toHaveClass('border-tide');
   });
 
