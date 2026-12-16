@@ -613,6 +613,7 @@
                     <reuseForks>true</reuseForks>
                     <argLine>
                         @{argLine}
+                        -XX:+UseCompactObjectHeaders
                         -Dnet.bytebuddy.experimental=true
                         --add-opens java.base/java.lang=ALL-UNNAMED
                         --add-opens java.base/java.lang.reflect=ALL-UNNAMED
@@ -971,6 +972,7 @@
                         <outputFormat>XML</outputFormat>
                     </outputFormats>
                     <jvmArgs>
+                        <jvmArg>-XX:+UseCompactObjectHeaders</jvmArg>
                         <jvmArg>-Dnet.bytebuddy.experimental=true</jvmArg>
                         <jvmArg>--add-opens</jvmArg>
                         <jvmArg>java.base/java.lang=ALL-UNNAMED</jvmArg>

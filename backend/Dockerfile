@@ -59,4 +59,7 @@ ENV GIT_COMMIT_SHA=${GIT_COMMIT_SHA}
 ENV GIT_COMMIT_TIME=${GIT_COMMIT_TIME}
 ENV GIT_COMMIT_MESSAGE=${GIT_COMMIT_MESSAGE}
 
-ENTRYPOINT ["java", "-jar", "/app/app.jar", "--spring.profiles.active=prod"]
+# Compact object headers (JEP 519): smaller object headers, so a smaller heap. In the ENTRYPOINT, not in compose's
+# JAVA_TOOL_OPTIONS (which replaces any image ENV of the same name), so the image carries it wherever it runs. There is no
+# AppCDS or AOT cache here; one would have to be created with the same flag.
+ENTRYPOINT ["java", "-XX:+UseCompactObjectHeaders", "-jar", "/app/app.jar", "--spring.profiles.active=prod"]
