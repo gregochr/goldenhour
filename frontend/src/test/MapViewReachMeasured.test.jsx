@@ -65,7 +65,7 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 // Overlay-only since D1 — unused by this file's tab-mode renders, but MapView still imports it.
-vi.mock('../api/settingsApi.js', () => ({ getDriveTimes: vi.fn(() => Promise.resolve({})) }));
+vi.mock('../api/settingsApi.js', () => ({}));
 vi.mock('../api/astroApi.js', () => ({
   getAstroConditions: vi.fn().mockResolvedValue([]),
   getAstroAvailableDates: vi.fn().mockResolvedValue([]),

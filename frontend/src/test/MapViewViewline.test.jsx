@@ -101,9 +101,7 @@ vi.mock('../api/astroApi.js', () => ({
   getAstroAvailableDates: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('../api/settingsApi.js', () => ({
-  getDriveTimes: vi.fn().mockResolvedValue({}),
-}));
+vi.mock('../api/settingsApi.js', () => ({}));
 
 // Stub heavy child components
 vi.mock('../components/BottomSheet.jsx', () => ({
