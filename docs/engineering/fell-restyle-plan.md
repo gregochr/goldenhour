@@ -827,6 +827,19 @@ F4b as written is too large for one reviewable PR, so it ships as two:
 - **F4c, the aurora "lit" pass (both themes):** addendum B (brighter ramp, two-pass bloom, the
   `auroraRamp.js` note), C (cream cased viewlines, D1 and D2), D (banner curtain).
 
+### F4b build review (2026-12-16, three lenses: tokens and guards; boot, store and settings; map and aurora)
+
+Sent back to the builder: faded-ink text (52/60%) and `tide-light`, `star`, `topic-marker` failing as
+light text; the away cell's .87 opacity; aliases not following into the islands; the date icon's
+invert filter under `color-scheme`; guard gaps (openers honoured only in `index.css`,
+`prefers-color-scheme` and `dark:` banned); the no-flash spec that proved nothing (now holds the
+bundle); a stale system read in the store; the boot script's storage-throws case; Appearance on `.wf-seg`;
+the selection ring outside the night island; tests for the island's derivation.
+**D6 revised by the planner (listed in the PR for the owner):** the light heat field measured 1.56:1 at a
+5★ core against 2.68 in dark, because dark's additive ember bloom has no light counterpart. Light gets
+the subtractive twin, an "ink bloom" (`multiply`, the 5★ stop, the same coverage, confidence, mask and
+3★ gates) plus full layer alpha; no additive glow in light still holds.
+
 ## The icon in Fell (Claude Design handoff 2026-12-16, planner review; its own small PR after F3b)
 
 Source: `docs/design/icon-fell/` (README, contact sheet, hinted SVG sources, the generator scripts, the
