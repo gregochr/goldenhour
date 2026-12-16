@@ -322,8 +322,8 @@ describe('colours and words', () => {
   });
 
   it('uses the aurora ramp for an aurora row', () => {
-    expect(bestDotHex({ kind: 'aur', bestRating: 4 }, rampFor('dark'))).toBe('#3AC884');
-    expect(bestDotHex({ kind: 'aur', bestRating: 1 }, rampFor('dark'))).toBe('#384262');
+    expect(bestDotHex({ kind: 'aur', bestRating: 4 }, rampFor('dark'))).toBe('#23E3B2');
+    expect(bestDotHex({ kind: 'aur', bestRating: 1 }, rampFor('dark'))).toBe('#3A4670');
   });
 
   it('words each verdict tier', () => {

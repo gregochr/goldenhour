@@ -160,9 +160,9 @@
   --color-aurora-plate: #241F33;
   --color-aurora-plate-edge: #4A3F6E;
   --color-heat-sea-top: #151B1A;
-  --color-aurora-ramp-1: #384262;
-  --color-aurora-ramp-2: #2C5470;
-  --color-aurora-ramp-3: #1F7F78;
+  --color-aurora-ramp-1: #3A4670;
+  --color-aurora-ramp-2: #245E80;
+  --color-aurora-ramp-3: #14968A;
   /* The neutral grey of the outside-the-picks dots, rims and washes. */
   --color-outside-ink: #BEC6CE;
 
@@ -369,11 +369,11 @@
   /* The window control's AURORA kind chip: the aurora banner's Moderate colours (`SEVERITY.MODERATE`
      in components/AuroraBanner.jsx, `acc`/`ink`), so the chip matches the banner (owner request
      2026-10-31). Replaces the astro/aurora shared night violet for aurora; astro stays violet. */
-  --color-aurora: #3AC884;
+  --color-aurora: #23E3B2;
   --color-aurora-bright: #8CE6B6;
   /* The same chip on the night the alert describes, at STRONG/SEVERE/EXTREME: the banner's
      `SEVERITY.STRONG` colours (`acc`/`ink`). The chip follows the banner's alert level. */
-  --color-aurora-strong: #76FFA0;
+  --color-aurora-strong: #C2FFEC;
   --color-aurora-strong-bright: #A8FFC4;
 
   /* The outcome-rating block's three stars (docs/design/outcome-rating/README.md §6; outcome-rating-
@@ -536,7 +536,8 @@
   /* The aurora banner is a dark island on a light page: the shadow, not an edge, lifts it (aurora-light README, decision 1). */
   --shadow-banner: 0 2px 4px color-mix(in srgb, var(--color-shade) 10%, transparent), 0 10px 28px color-mix(in srgb, var(--color-shade) 20%, transparent);
   /* The live-alert breath in light: the drawn shadow, then a 4px ring in light `aurora` at 55%. */
-  --shadow-legend-aurora: 0 0 0 0 transparent;
+  /* The aurora legend bar's pale top end (#C2FFEC) is 1.2:1 on the light panel: an inset ink ring (F4c) gives it an edge. */
+  --shadow-legend-aurora: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 60%, transparent);
   /* The away cell's dim: text inside it is ink-3 on the chip at 4.64:1, which any opacity below 1 would break. */
   --opacity-away: 1;
   --shadow-breath-rest: var(--shadow-banner);
@@ -671,9 +672,9 @@
   --color-outside-wash: rgba(156, 158, 160, 0.1);
   --color-dawn: #8FA8C4;
   --color-astro-bright: #D0C4F7;
-  --color-aurora: #3AC884;
+  --color-aurora: #23E3B2;
   --color-aurora-bright: #8CE6B6;
-  --color-aurora-strong: #76FFA0;
+  --color-aurora-strong: #C2FFEC;
   --color-aurora-strong-bright: #A8FFC4;
   --color-star: #E5A00D;
   --color-star-off: #6B7C90;
@@ -7136,6 +7137,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   height: 6px;
   border-radius: 999px;
 }
+/* The aurora key's pale 5-star end is 1.12:1 on a light page: the legend bar's edge (an ink ring in light, a glow in dark). */
+.wf-map-key-ramp-aurora {
+  box-shadow: var(--shadow-legend-aurora);
+}
 
 /* ── The Map tab's label layer (map-tab-v2-plan.md §3 P8, README §6) ───────────────────────────
    z-index 650 (Leaflet pane, set in JS — see `MapLabels.jsx`'s `LABEL_PANE_Z`), NOT the design
@@ -7759,8 +7764,15 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-filters-dot,
 .wf-jump-score i,
 .wf-win-row-score i,
-.wf-win-panel-swatch {
+.wf-win-panel-swatch,
+.wf-map-peek-wr-verdict > i {
   box-shadow: inset 0 0 0 1px var(--color-mark-rim);
+}
+/* The peek sheet's best-of-night dot (an inline `<i>` with only a background): given a size so it shows at all. */
+.wf-map-peek-wr-verdict > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 .wf-maplab-chip-m:not([data-unrated='true']):not([data-gated='true']) {
   box-shadow: 0 0 0 1px var(--color-mark-rim);
@@ -12455,8 +12467,7 @@ div.wf-lane { cursor: default; }
    `--fill` the strip edge's lit fraction (`--fill-ratio` the same fraction as a bare number, B4) — and the Kp meter's nine bar colours as `--bar-0..8`, all
    set from `AuroraBanner.jsx` (SEVERITY and utils/auroraRamp.js), never typed here. The ONE ramp
    literal in this file is the strip's edge gradient below; `auroraBannerCss.test.js` pins it to
-   `auroraRampGradientCss()`, because the design bundle's own literal has the teal stop #22867E where
-   the app's ramp has #1F7F78 (an owner decision for AA contrast, aurora-heat-plan.md §5 Q3).
+   `auroraRampGradientCss()` (the F4c ramp, #3A4670 to #C2FFEC).
 
    ⚠️ A second deliberate departure from the bundle, for the same AA reason: it sets the when-line, the
    strip's second line and the pending label in `--color-ink-3` (.42 bone, 3.53:1 on this
@@ -12617,7 +12628,7 @@ div.wf-lane { cursor: default; }
   font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
-  color: var(--color-sun);
+  color: var(--color-ink);
   white-space: nowrap;
   pointer-events: none;
   text-shadow: 0 1px 3px var(--color-shade);
@@ -12650,7 +12661,9 @@ div.wf-lane { cursor: default; }
   font-weight: 600;
   white-space: nowrap;
   color: var(--acc-ink);
-  background: color-mix(in srgb, var(--acc) 14%, transparent);
+  /* A solid chip (the accent at 14% over the plate, the same colour as before the curtain), so the curtain behind it
+     never reaches the pill's text: over the curtain's brightest wash a see-through chip measured 3.2:1. */
+  background: color-mix(in srgb, var(--acc) 14%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 40%, transparent);
 }
 .wf-aurora-dot {
@@ -12940,6 +12953,68 @@ div.wf-lane { cursor: default; }
   right: 0;
   width: auto;
   z-index: 19;
+}
+/* The curtain (Fell F4c, aurora-light ADDENDUM-lit D): a faint aurora along the plate's top edge, CSS gradients only
+   (no image, so nothing for the CSP). An empty `<span class="wf-aurora-curtain">` is the root's FIRST child (the Pro card
+   and strip and the Lite ones alike): radial washes in the ramp's top colours, masked out by 96px; its `::before` carries
+   the thin vertical rays. `--curtain` is the strength (1 strong, .5 moderate, from `rootVars`). The root isolates its own
+   stacking context, so the curtain's z-index -1 sits above the plate and its hatch and below every word. The curtain is
+   clipped to its own box (96px, `max-height: 100%`), so a 56px strip, Lite included (whose root is overflow: visible),
+   never paints below the plate. ⚠️ A stacking context traps the Lite door's popover (z 19 inside it), so the two Lite
+   roots take z-index 19 themselves: the popover keeps its level over the page's later positioned content. */
+.wf-aurora-card,
+.wf-aurora-strip {
+  isolation: isolate;
+}
+.wf-aurora-card--lite,
+.wf-aurora-strip--lite {
+  z-index: 19;
+}
+.wf-aurora-curtain {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  max-height: 100%;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--curtain, 0.5);
+  background-image:
+    radial-gradient(55% 130% at 24% -25%, color-mix(in srgb, var(--color-aurora) 85%, transparent), transparent 72%),
+    radial-gradient(45% 120% at 60% -35%, color-mix(in srgb, var(--color-aurora-strong) 65%, transparent), transparent 72%),
+    radial-gradient(40% 130% at 88% -35%, color-mix(in srgb, var(--color-aurora-ramp-2) 90%, transparent), transparent 72%);
+  mask-image: linear-gradient(180deg, var(--color-halo) 0%, color-mix(in srgb, var(--color-halo) 55%, transparent) 45%, transparent 100%);
+}
+.wf-aurora-curtain::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -26px;
+  right: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0 9px, color-mix(in srgb, var(--color-aurora-strong) 10%, transparent) 9px 11px, transparent 11px 23px, color-mix(in srgb, var(--color-aurora) 14%, transparent) 23px 26px);
+  background-size: 26px 100%;
+}
+/* The strip is 56px tall, so the same curtain would sit under both its lines: it takes half the card's strength. */
+.wf-aurora-strip > .wf-aurora-curtain {
+  opacity: calc(var(--curtain, 0.5) * 0.5);
+}
+/* On a live strong alert (the same gate as the breath) the rays drift slowly, one 26px period per 12s, by TRANSFORM so the
+   compositor moves the layer and nothing repaints. */
+.wf-aurora-breathe > .wf-aurora-curtain::before {
+  animation: curtain-drift 12s linear infinite;
+}
+@keyframes curtain-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(26px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-aurora-breathe > .wf-aurora-curtain::before {
+    animation: none;
+  }
 }
 /* ── end Aurora alert banner ── */
 

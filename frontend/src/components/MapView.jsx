@@ -1524,6 +1524,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const colourKey = isAuroraMode
     ? {
+      aurora: true,
       gradient: AURORA_RAMP.gradientCss(),
       low: '1★',
       high: '5★',

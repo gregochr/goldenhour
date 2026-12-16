@@ -306,8 +306,9 @@ function writeBloomCell(fc, k, s0, cov) {
  *
  * @param {CanvasRenderingContext2D} ctx target context
  * @param {object} f the field returned by {@link field}
- * @param {{blur?: number, opacity?: number, bloomBlur?: number}} opts {@link paint}'s own
- *        blur/opacity/bloomBlur dials — not {@link field}'s, which this function never calls
+ * @param {{blur?: number, opacity?: number, bloomBlur?: number, bloomPasses?: Array<{blur: number, alpha: number}>}} opts
+ *        {@link paint}'s own blur/opacity/bloomBlur dials, and `bloomPasses` (aurora only: overrides `bloomBlur` with explicit
+ *        blur-px and alpha-factor passes) — not {@link field}'s, which this function never calls
  */
 function blitField(ctx, f, opts) {
   ctx.imageSmoothingEnabled = true;
@@ -316,6 +317,18 @@ function blitField(ctx, f, opts) {
   ctx.drawImage(f.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
   if (f.bloom) {
     ctx.globalCompositeOperation = opts.bloomComposite || 'lighter';
+    if (Array.isArray(opts.bloomPasses) && opts.bloomPasses.length > 0) {
+      // The aurora's two-pass bloom (Fell F4c): each pass is its own blur radius (CSS px, plus the same uncertainty
+      // widening) and a factor on the layer's alpha, drawn in order, so a wide halo and a tight core stack.
+      const base = ctx.globalAlpha;
+      opts.bloomPasses.forEach((pass) => {
+        ctx.filter = `blur(${pass.blur + f.unc * 3}px)`;
+        ctx.globalAlpha = base * pass.alpha;
+        ctx.drawImage(f.bloom, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
+      });
+      ctx.globalAlpha = base;
+      return;
+    }
     ctx.filter = `blur(${(opts.blur || 3) * (opts.bloomBlur == null ? 2.4 : opts.bloomBlur) + f.unc * 3}px)`;
     ctx.drawImage(f.bloom, 0, 0, f.cols, f.rows, 0, 0, f.cols * f.gp, f.rows * f.gp);
   }

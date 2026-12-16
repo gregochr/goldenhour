@@ -7,6 +7,7 @@ import { focusMain } from '../utils/focusReturn.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
 import CloseButton from './shared/CloseButton.jsx';
+import { AuroraCurtain } from './AuroraBannerParts.jsx';
 
 const LEVEL_WORDS = { MODERATE: 'Moderate', STRONG: 'Strong' };
 const DOOR_LABEL = 'Aurora forecast';
@@ -97,6 +98,7 @@ export default function LiteAuroraBanner({ liteAlert }) {
         style={vars}
         className="wf-aurora-strip wf-aurora-strip--lite"
       >
+        <AuroraCurtain />
         <span className="wf-aurora-glyph" aria-hidden="true"><AuroraGlyph /></span>
         <div role="alert" className="wf-aurora-strip-text" data-testid="aurora-banner-alert">
           <p className="wf-aurora-strip-l1" data-testid="aurora-banner-strip-headline">
@@ -120,6 +122,7 @@ export default function LiteAuroraBanner({ liteAlert }) {
       style={vars}
       className="wf-aurora-card wf-aurora-card--lite"
     >
+      <AuroraCurtain />
       <div className="wf-aurora-body">
         <div role="alert" className="wf-aurora-lite-alert" data-testid="aurora-banner-alert">
           <span className="wf-aurora-pill" data-testid="aurora-banner-pill">

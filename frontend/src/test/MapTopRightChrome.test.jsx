@@ -107,5 +107,11 @@ describe('MapTopRightChrome', () => {
     expect(key.getAttribute('aria-label')).toBe(COLOUR_KEY.label);
     expect(key.textContent).toBe('PoorWorth it');
     expect(screen.getByTestId('wf-map-heat-legend-ramp').style.background).toContain('linear-gradient');
+    expect(screen.getByTestId('wf-map-heat-legend-ramp')).not.toHaveClass('wf-map-key-ramp-aurora');
+  });
+
+  it('gives an AURORA key\'s ramp the legend bar\'s edge class (its pale 5-star end is 1.12:1 on a light page)', () => {
+    renderChrome({ toolbar: { colourKey: { ...COLOUR_KEY, aurora: true } } });
+    expect(screen.getByTestId('wf-map-heat-legend-ramp')).toHaveClass('wf-map-key-ramp', 'wf-map-key-ramp-aurora');
   });
 });

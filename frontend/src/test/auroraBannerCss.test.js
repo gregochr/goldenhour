@@ -85,7 +85,7 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('the strip\'s ramp edge', () => {
-    it('is the ramp module\'s own gradient through the ramp tokens, #1F7F78 teal included, never the bundle\'s #22867E', () => {
+    it('is the ramp module\'s own gradient through the ramp tokens, #14968A teal included, never the bundle\'s #22867E', () => {
       const body = ruleBody('.wf-aurora-strip::after');
       expect(body).not.toBeNull();
       const tokens = ['aurora-ramp-1', 'aurora-ramp-2', 'aurora-ramp-3', 'aurora', 'aurora-strong'];
@@ -97,7 +97,7 @@ describe('the aurora banner stylesheet', () => {
       const values = tokens.map((t) => new RegExp(`--color-${t}:\\s*(#[0-9A-Fa-f]{6})`).exec(css)[1].toUpperCase());
       const gradient = auroraRampGradientCss();
       expect(values).toEqual(gradient.match(/#[0-9A-Fa-f]{6}/g).map((h) => h.toUpperCase()));
-      expect(values[2]).toBe('#1F7F78');
+      expect(values[2]).toBe('#14968A');
       expect(block.toUpperCase()).not.toContain('#22867E');
     });
 
@@ -176,7 +176,7 @@ describe('the aurora banner stylesheet', () => {
   });
 
   describe('the viewline label (B3)', () => {
-    it('sits in the slot\'s top-left corner as 10px tabular 600 amber, nowrap, with the spec\'s shadow', () => {
+    it('sits in the slot\'s top-left corner as 10px tabular 600 cream, nowrap, with the spec\'s shadow', () => {
       const body = ruleBody('.wf-aurora-vk');
       expect(body).not.toBeNull();
       expect(declares(body, 'position', 'absolute')).toBe(true);
@@ -185,7 +185,7 @@ describe('the aurora banner stylesheet', () => {
       expect(declares(body, 'font-variant-numeric', 'tabular-nums')).toBe(true);
       expect(declares(body, 'font-size', '10px')).toBe(true);
       expect(declares(body, 'font-weight', '600')).toBe(true);
-      expect(declares(body, 'color', 'var(--color-sun)')).toBe(true);
+      expect(declares(body, 'color', 'var(--color-ink)')).toBe(true);
       expect(declares(body, 'white-space', 'nowrap')).toBe(true);
       expect(declares(body, 'text-shadow', '0 1px 3px var(--color-shade)')).toBe(true);
     });
@@ -197,7 +197,7 @@ describe('the aurora banner stylesheet', () => {
 
   describe('no stray ramp colour', () => {
     it('types no ramp stop at all: the strip\'s edge reads the ramp tokens, so every other colour is a property', () => {
-      for (const hex of ['#384262', '#2C5470', '#1F7F78', '#3AC884', '#76FFA0']) {
+      for (const hex of ['#3A4670', '#245E80', '#14968A', '#23E3B2', '#C2FFEC']) {
         expect(block.toUpperCase().split(hex).length - 1).toBe(0);
       }
     });
@@ -318,7 +318,7 @@ describe('the aurora banner stylesheet', () => {
       expect(m).not.toBeNull();
       expect(m[0]).toContain('.wf-aurora-dot');
       expect(m[0]).toContain(".wf-aurora-bar[data-lit='true']");
-      // The viewline label is amber text over a dark canvas that forced colours does not repaint: left
+      // The viewline label is cream text over a dark canvas that forced colours does not repaint: left
       // to the system's CanvasText it could be black on near-black.
       expect(m[0]).toContain('.wf-aurora-vk');
     });

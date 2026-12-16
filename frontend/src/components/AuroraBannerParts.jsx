@@ -9,6 +9,14 @@ import Chevron from './shared/Chevron.jsx';
 // `grep -l geoMercator dist/assets/index-*.js` finding nothing.
 const AuroraFieldThumb = lazy(() => import('./AuroraFieldThumb.jsx'));
 
+/**
+ * The curtain along the plate's top edge (Fell F4c): an empty, decorative element, the root's FIRST child, so every later
+ * (positioned) child paints above it. Its washes and its drifting rays are CSS only.
+ */
+export function AuroraCurtain() {
+  return <span className="wf-aurora-curtain" aria-hidden="true" data-testid="aurora-curtain" />;
+}
+
 /** Aurora "curtains" glyph used on the glow strip. */
 export function AuroraGlyph() {
   return (

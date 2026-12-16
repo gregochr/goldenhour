@@ -172,7 +172,7 @@ export default function MapLegendPanel({
               <>
                 <span>1&#9733; dark sky, no show</span>
                 <span>3&#9733;</span>
-                <span>5&#9733; aurora green</span>
+                <span>5&#9733; bright aurora</span>
               </>
             ) : (
               <>
@@ -290,8 +290,8 @@ export default function MapLegendPanel({
           {aurora ? (
             viewlineShown && (
               <div data-testid="wf-legend-note" className="wf-legend-note">
-                The line is where the aurora clears the northern horizon on camera; dashed amber is
-                the forecast, pale is live.
+                The line is where the aurora clears the northern horizon on camera; a dashed line is
+                the forecast, a solid one is live.
               </div>
             )
           ) : (

@@ -136,6 +136,12 @@ describe('MapPhonePeekLayers heat keys', () => {
     const legend = screen.getByRole('img', { name: 'Colour key: low to high' });
     expect(legend.textContent).toBe('Legendlowhigh');
     expect(screen.getByTestId('wf-map-peek-legend-ramp').style.background).toContain('linear-gradient');
+    expect(screen.getByTestId('wf-map-peek-legend-ramp')).not.toHaveClass('wf-map-key-ramp-aurora');
+  });
+
+  it('gives an aurora key\'s ramp the edge class', () => {
+    renderLayers({ layersOver: { heatOffered: true, colourKey: { label: 'Colour key: 1 to 5', low: '1★', high: '5★', gradient: 'linear-gradient(red, blue)', aurora: true } } });
+    expect(screen.getByTestId('wf-map-peek-legend-ramp')).toHaveClass('wf-map-key-ramp', 'wf-map-key-ramp-aurora');
   });
 
   it('draws no colour key on an unscored window', () => {

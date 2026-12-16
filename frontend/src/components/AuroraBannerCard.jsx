@@ -4,7 +4,7 @@ import GuideLink from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import Facts from './shared/Facts.jsx';
 import {
-  AuroraToggle, FIELD_SHAPE, MODEL_SHAPE, Stars, ThumbSlot,
+  AuroraCurtain, AuroraToggle, FIELD_SHAPE, MODEL_SHAPE, Stars, ThumbSlot,
 } from './AuroraBannerParts.jsx';
 import {
   activationProps, buildMeterVars, cardWhenLabel, ctaText, rootClassName, rootVars, siteNoun,
@@ -109,6 +109,7 @@ export default function AuroraCard({
         // no-noninteractive-tabindex were disabled here before); this spread hides the props from those rules.
         {...activationProps(onActivate)}
       >
+        <AuroraCurtain />
         <div className="wf-aurora-thumb" data-testid="aurora-banner-thumb">
           <ThumbSlot
             kp={m.kp}

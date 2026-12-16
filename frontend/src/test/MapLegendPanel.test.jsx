@@ -320,7 +320,7 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(panel).toHaveTextContent('Colour = aurora rating');
     expect(panel).toHaveTextContent('1\u2605 dark sky, no show');
     expect(panel).toHaveTextContent('3\u2605');
-    expect(panel).toHaveTextContent('5\u2605 aurora green');
+    expect(panel).toHaveTextContent('5\u2605 bright aurora');
     expect(panel).not.toHaveTextContent('poor');
     expect(panel).not.toHaveTextContent('worth it');
     // No viewline, so no note at all (the old "Rating, not Kp." sentence is gone).
@@ -358,7 +358,7 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();
     rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" viewlineShown />);
     expect(screen.getByTestId('wf-legend-note').textContent).toBe(
-      'The line is where the aurora clears the northern horizon on camera; dashed amber is the forecast, pale is live.',
+      'The line is where the aurora clears the northern horizon on camera; a dashed line is the forecast, a solid one is live.',
     );
   });
 

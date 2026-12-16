@@ -1,5 +1,5 @@
 /**
- * The aurora ramp — night slate through teal to aurora green, for an aurora night painted through
+ * The aurora ramp — night slate through teal and aqua to a near-white mint, for an aurora night painted through
  * the shared heat kernel (`docs/engineering/aurora-heat-plan.md`, A1; spec
  * `docs/design/aurora-heat/README.md`, "Aurora ramp — port exactly"; stop 3 deviates, see {@link AURORA_STOPS}).
  *
@@ -19,21 +19,27 @@
 import { AURORA_BLOOM_RGB, AURORA_RAMP_GRADIENT, AURORA_RAMP_STOPS } from './palette.js';
 
 /**
- * The five stops, lowest score first, ported from the bundle's `ASTOPS`
- * (`docs/design/aurora-heat/aurora-map.js`) with ONE deliberate deviation: stop 3 is [31, 127, 120]
- * (`#1F7F78`), not the spec's [34, 134, 126] (`#22867E`). White ink on the spec's teal is 4.39:1,
- * just under WCAG AA 4.5:1 for the 11px bold pin numeral; this one clears it (4.81:1) and is the
- * same teal to the eye (plan §4 #9, §5 Q3, decided 2026-10-11). Luminance stays monotonic. Each
- * entry is `[score, [r, g, b]]`.
+ * The five stops, lowest score first (`#3A4670 #245E80 #14968A #23E3B2 #C2FFEC`, Fell F4c, both themes). Luminance rises
+ * strictly with score. Stop 3 (`#14968A`) takes DARK ink, 4.9:1 in the badge's `#0F172A` (5.08:1 in `#0E141B`), which `readableInkOn` picks; the older note about white ink
+ * on a teal just under AA (the F3-era `#1F7F78` deviation from the design bundle) no longer applies. Stops 4 and 5 lean
+ * aqua on purpose: the old greens sat 8.5 delta-E76 from the score ramp's peach under colour-blind vision, below the
+ * repo's floor of 10; these are at least 16. Each entry is `[score, [r, g, b]]`.
  */
 export const AURORA_STOPS = AURORA_RAMP_STOPS;
 
 /**
- * The bloom the aurora field asks the kernel for: the glow colour, and the gate and strength.
- * The 3.4 gate is aurora's own — the shared kernel gate stays 3 (plan §4 #4): this ramp rises
- * monotonically, so a higher gate leaves no dead band.
+ * The bloom the aurora field asks the kernel for: the glow colour, the gate, the strength and the two passes.
+ * The 4 gate is aurora's own (Fell F4c; was 3.4) and the shared kernel gate stays 3 (plan §4 #4): this ramp rises
+ * monotonically, so a higher gate leaves no dead band. `a` 153 is the 60% layer. `passes` is the kernel's
+ * `opts.bloomPasses`: a wide 30px blur at full layer strength, then a 6px core at 35%, tuned so a 5-star core stays
+ * mint and does not clip to white.
  */
-export const AURORA_BLOOM = { rgb: AURORA_BLOOM_RGB, from: 3.4, a: 150 };
+export const AURORA_BLOOM = {
+  rgb: AURORA_BLOOM_RGB,
+  from: 4,
+  a: 153,
+  passes: [{ blur: 30, alpha: 1 }, { blur: 6, alpha: 0.35 }],
+};
 
 /**
  * A 1–5 aurora rating to an [r, g, b] triple, linearly interpolated between {@link AURORA_STOPS}

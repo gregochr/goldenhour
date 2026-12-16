@@ -172,7 +172,7 @@ describe('AuroraBanner', () => {
     it('MODERATE sets the Moderate accent, ink and 62% fill although the API said red', () => {
       renderBanner({ ...MODERATE });
       const banner = screen.getByTestId('aurora-banner');
-      expect(banner.style.getPropertyValue('--acc')).toBe('#3AC884');
+      expect(banner.style.getPropertyValue('--acc')).toBe('#23E3B2');
       expect(banner.style.getPropertyValue('--acc-ink')).toBe('#8CE6B6');
       expect(banner.style.getPropertyValue('--fill')).toBe('62%');
       expect(banner.style.getPropertyValue('--fill-ratio')).toBe('0.62');
@@ -181,7 +181,7 @@ describe('AuroraBanner', () => {
     it('STRONG sets the Strong accent, ink and 92% fill although the API said amber', () => {
       renderBanner({ ...STRONG });
       const banner = screen.getByTestId('aurora-banner');
-      expect(banner.style.getPropertyValue('--acc')).toBe('#76FFA0');
+      expect(banner.style.getPropertyValue('--acc')).toBe('#C2FFEC');
       expect(banner.style.getPropertyValue('--acc-ink')).toBe('#A8FFC4');
       expect(banner.style.getPropertyValue('--fill')).toBe('92%');
       expect(banner.style.getPropertyValue('--fill-ratio')).toBe('0.92');
@@ -191,14 +191,14 @@ describe('AuroraBanner', () => {
       const withoutHex = { ...MODERATE };
       delete withoutHex.hexColour;
       renderBanner(withoutHex);
-      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#3AC884');
+      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#23E3B2');
     });
 
     it('carries the colours on the strip too, and nothing else inline', () => {
       mockIsMobile = true;
       renderBanner({ ...STRONG });
       const strip = screen.getByTestId('aurora-banner');
-      expect(strip.style.getPropertyValue('--acc')).toBe('#76FFA0');
+      expect(strip.style.getPropertyValue('--acc')).toBe('#C2FFEC');
       expect(strip.style.getPropertyValue('--fill')).toBe('92%');
       expect(strip.style.getPropertyValue('--fill-ratio')).toBe('0.92');
       expect(strip.style.backgroundColor).toBe('');
@@ -208,8 +208,8 @@ describe('AuroraBanner', () => {
     it('maps SEVERE and EXTREME onto STRONG\'s row, so the API can grow a level without a new lookup', () => {
       expect(SEVERITY.SEVERE).toEqual(SEVERITY.STRONG);
       expect(SEVERITY.EXTREME).toEqual(SEVERITY.STRONG);
-      expect(SEVERITY.STRONG).toEqual({ acc: '#76FFA0', ink: '#A8FFC4', fill: 92, breathes: true });
-      expect(SEVERITY.MODERATE).toEqual({ acc: '#3AC884', ink: '#8CE6B6', fill: 62, breathes: false });
+      expect(SEVERITY.STRONG).toEqual({ acc: '#C2FFEC', ink: '#A8FFC4', fill: 92, curtain: 1, breathes: true });
+      expect(SEVERITY.MODERATE).toEqual({ acc: '#23E3B2', ink: '#8CE6B6', fill: 62, curtain: 0.5, breathes: false });
     });
   });
 
@@ -339,16 +339,16 @@ describe('AuroraBanner', () => {
         expect(screen.getByText('Scoring / locations')).toHaveAttribute('aria-hidden', 'true');
       });
 
-      it('colours the bars from the aurora ramp module, including its #1F7F78 teal (not the spec\'s #22867E)', () => {
+      it('colours the bars from the aurora ramp module, including its #14968A teal', () => {
         renderBanner({ ...MODERATE, forecastKp: 6 });
         const banner = screen.getByTestId('aurora-banner');
         for (let k = 0; k < 9; k += 1) {
           expect(banner.style.getPropertyValue(`--bar-${k}`)).toBe(auroraRampHex(1 + (4 * k) / 8));
         }
         // Bar 4 is the ramp's third stop: pinned as a literal so a retyped spec hex cannot pass.
-        expect(banner.style.getPropertyValue('--bar-4')).toBe('#1F7F78');
-        expect(banner.style.getPropertyValue('--bar-0')).toBe('#384262');
-        expect(banner.style.getPropertyValue('--bar-8')).toBe('#76FFA0');
+        expect(banner.style.getPropertyValue('--bar-4')).toBe('#14968A');
+        expect(banner.style.getPropertyValue('--bar-0')).toBe('#3A4670');
+        expect(banner.style.getPropertyValue('--bar-8')).toBe('#C2FFEC');
       });
 
       it('puts a test tube, no Kp figure and no meter in the slot for a simulated alert', () => {
@@ -507,6 +507,15 @@ describe('AuroraBanner', () => {
   // ---------------------------------------------------------------------------
 
   describe('layout', () => {
+    it.each([['card', false], ['strip', true]])('puts the decorative curtain first in the %s, at the severity\'s strength', (_n, mobile) => {
+      mockIsMobile = mobile;
+      renderBanner({ ...STRONG });
+      const root = screen.getByTestId('aurora-banner');
+      expect(root.firstElementChild).toBe(screen.getByTestId('aurora-curtain'));
+      expect(root.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+      expect(root.style.getPropertyValue('--curtain')).toBe('1');
+    });
+
     it('renders the card, with the thumbnail slot, when the viewport is not mobile', () => {
       mockIsMobile = false;
       renderBanner({ ...MODERATE, forecastKp: 6 });
@@ -926,7 +935,7 @@ describe('AuroraBanner', () => {
       rerender(<AuroraBanner />);
 
       expect(screen.getByTestId('aurora-banner')).toBeInTheDocument();
-      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#76FFA0');
+      expect(screen.getByTestId('aurora-banner').style.getPropertyValue('--acc')).toBe('#C2FFEC');
     });
 
     it('stays hidden after dismiss when the level remains the same', () => {

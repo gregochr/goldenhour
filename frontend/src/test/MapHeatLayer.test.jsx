@@ -361,6 +361,16 @@ describe('MapHeatLayer — the stood field (stood-down-field plan D2/D3)', () =>
     await mount({ bloomAllowed: false, bloom: { rgb: [1, 2, 3], from: 3.4, a: 99 } });
     expect(drawTiles.mock.calls.at(-1)[4].bloom).toBe(1);
     expect(drawTiles.mock.calls.at(-1)[4].bloomFrom).toBe(3.4);
+    // No passes named: no key at all, so every non-aurora host keeps the single-pass bloom.
+    expect('bloomPasses' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
+  });
+
+  it('forwards an injected bloom\'s two passes to the kernel as opts.bloomPasses (Fell F4c)', async () => {
+    currentMap = makeMap({ panes: markerPanes() });
+    const passes = [{ blur: 30, alpha: 1 }, { blur: 6, alpha: 0.35 }];
+    await mount({ bloom: { rgb: [60, 240, 190], from: 4, a: 153, passes } });
+    expect(drawTiles.mock.calls.at(-1)[4].bloomPasses).toBe(passes);
+    expect(drawTiles.mock.calls.at(-1)[4].bloomFrom).toBe(4);
   });
 });
 

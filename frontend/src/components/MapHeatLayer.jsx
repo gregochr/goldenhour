@@ -436,7 +436,8 @@ export default function MapHeatLayer({
       // colour, gate and strength.
       // The ember arm also needs the theme's palette to carry a bloom colour.
       ...(bloom
-        ? { bloom: FIELD_BLOOM, bloomFrom: bloom.from, bloomA: bloom.a, bloomRGB: bloom.rgb }
+        ? { bloom: FIELD_BLOOM, bloomFrom: bloom.from, bloomA: bloom.a, bloomRGB: bloom.rgb,
+          ...(bloom.passes ? { bloomPasses: bloom.passes } : null) }
         : bloomAllowed && palette.bloom
           ? {
             bloom: FIELD_BLOOM,
@@ -705,5 +706,6 @@ MapHeatLayer.propTypes = {
     rgb: PropTypes.arrayOf(PropTypes.number).isRequired,
     from: PropTypes.number.isRequired,
     a: PropTypes.number.isRequired,
+    passes: PropTypes.arrayOf(PropTypes.shape({ blur: PropTypes.number, alpha: PropTypes.number })),
   }),
 };

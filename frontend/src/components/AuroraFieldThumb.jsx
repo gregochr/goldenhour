@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { drawGeo, load } from '../utils/heatField.js';
 import { AURORA_BLOOM, AURORA_RAMP } from '../utils/auroraRamp.js';
-import { BANNER_PALETTE } from '../utils/palette.js';
+import { BANNER_PALETTE, VIEWLINE_CASING } from '../utils/palette.js';
 
 /**
  * The thumbnail slot's size in CSS px. The same numbers are `.wf-aurora-thumb` and `.wf-aurora-field`
@@ -25,7 +25,7 @@ const DRAW_OPTS = {
   bloom: true,
   bloomFrom: AURORA_BLOOM.from,
   bloomRGB: AURORA_BLOOM.rgb,
-  // The thumbnail's own strength (the spec's 140), deliberately not AURORA_BLOOM.a (150, the Map's).
+  // The thumbnail's own strength (the spec's 140), deliberately not AURORA_BLOOM.a (153, the Map's).
   bloomA: 140,
   bloomBlur: 1.6,
 };
@@ -35,10 +35,12 @@ const WIN = 0;
 
 /**
  * The southern viewline's mark (docs/design/aurora-banner/README.md, "Layout 1 — Banner"): dashed
- * amber, 1.2px, dash 4/3. Amber because the aurora field is green and a green line would vanish into
- * it (the Map's live line is bone for the same reason). The colour is the theme's `viewlineThumb`.
+ * cream, 1.2px, dash 4/3 (Fell F4c; was amber, which Fell keeps for "worth going"). Cream because the aurora field is
+ * aqua and a green line would vanish into it (the Map's lines are cream for the same reason). The colour is `viewlineThumb`.
  */
 const VIEWLINE_WIDTH = 1.2;
+/** The solid casing under the dashes, in CSS px. */
+const VIEWLINE_CASING_WIDTH = 3;
 const VIEWLINE_DASH = [4, 3];
 /**
  * The longitude the line's latitude is read at. The FORECAST response's `southernmostLatitude` is
@@ -98,12 +100,16 @@ function drawViewline(ctx, projection, lat, colour) {
   const placed = placeLine(y0);
   ctx.save();
   try {
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = VIEWLINE_WIDTH;
-    ctx.setLineDash(VIEWLINE_DASH);
+    // A solid dark casing first (cream alone is 1.05:1 on the 4 and 5 star glow), then the dashed cream core.
     ctx.beginPath();
     ctx.moveTo(0, placed.y);
     ctx.lineTo(THUMB_WIDTH, placed.y);
+    ctx.strokeStyle = VIEWLINE_CASING;
+    ctx.lineWidth = VIEWLINE_CASING_WIDTH;
+    ctx.stroke();
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = VIEWLINE_WIDTH;
+    ctx.setLineDash(VIEWLINE_DASH);
     ctx.stroke();
   } finally {
     ctx.restore();
@@ -129,7 +135,7 @@ function drawViewline(ctx, projection, lat, colour) {
  * @param {Array<{lat: number, lng: number, rid: string, stars: number}>} props.spots the rated sites to draw
  * @param {object} props.fit a GeoJSON corner MultiPoint to frame the projection to
  * @param {?object} [props.viewline] the aurora viewline answer ({@code useAuroraViewline}); when
- *        {@code active} with a finite {@code southernmostLatitude}, a dashed amber horizontal line is
+ *        {@code active} with a finite {@code southernmostLatitude}, a dashed cream horizontal line is
  *        drawn at that latitude and labelled (docs/engineering/aurora-banner-plan.md B3, §4 D4, D15)
  * @param {?number} [props.kp] the alert's Kp, whole step, for the label when the viewline carries none
  * @param {function(boolean): void} [props.onViewlineDrawn] told whether a viewline is on the canvas
