@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
       // purpose "any", and pwa-maskable-512x512.png is a separate full-bleed variant whose shorter
       // spine and P are scaled to sit wholly inside the 80% safe-zone circle, so Android's adaptive-icon
       // mask never crops either.
-      // Theme/background match the dark UI (--color-plex-bg) so the splash and status bar don't flash
+      // Theme/background match the dark UI (--color-bg) so the splash and status bar don't flash
       // white on launch.
       // No `includeAssets`: favicon/apple-touch-icon are served on demand rather than precached.
       // The manifest icons ARE precached — the plugin injects manifest assets into the

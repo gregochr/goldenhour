@@ -585,12 +585,12 @@ describe('LocationFourDaySheet — the v3 anatomy (plan-matrix §6 M4.1)', () =>
     // the body's own ground, no plate of its own to lighten as the ink darkens.
     expect(dimmed[0]).toContain('.wf-loc-light');
     // ⚠️ And its COLOUR, because the rejected alternative is a measured AA failure rather than a
-    // matter of taste: `--color-plex-text-muted` is 3.53:1 on this surface and 2.73:1 once this
+    // matter of taste: `--color-ink-3` is 3.53:1 on this surface and 2.73:1 once this
     // very rule dims it — under the 3:1 large-text floor, let alone AA. Membership in the dim list
     // is exactly what makes the token choice load-bearing, so the two are pinned together.
     const lightRule = css.match(/\.wf-loc-light\s*\{[^}]*\}/)[0];
-    expect(lightRule).toContain('var(--color-plex-text-secondary)');
-    expect(lightRule).not.toContain('--color-plex-text-muted');
+    expect(lightRule).toContain('var(--color-ink-2)');
+    expect(lightRule).not.toContain('--color-ink-3');
   });
 
   it('⚠️ keeps the lead line free of a denominator, and free of uppercase TEXT', () => {

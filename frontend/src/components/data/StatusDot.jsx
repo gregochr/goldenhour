@@ -3,11 +3,11 @@ import { TIDE_HALO_CLASS } from '../../utils/tideHalo.js';
 
 /** The dot and text colours per tone: go, amber, coral, tide (a run in flight) and the quiet ink-4 "off". */
 const TONES = {
-  go: { dot: 'bg-plex-ok', text: 'text-plex-text' },
-  amber: { dot: 'bg-verdict-marginal', text: 'text-plex-text' },
-  coral: { dot: 'bg-plex-coral', text: 'text-plex-text' },
+  go: { dot: 'bg-ok', text: 'text-ink' },
+  amber: { dot: 'bg-verdict-marginal', text: 'text-ink' },
+  coral: { dot: 'bg-coral', text: 'text-ink' },
   tide: { dot: 'bg-tide', text: 'text-tide' },
-  off: { dot: 'bg-plex-text-faint', text: 'text-plex-text-muted' },
+  off: { dot: 'bg-ink-4', text: 'text-ink-3' },
 };
 
 /**
@@ -15,15 +15,15 @@ const TONES = {
  * every other tone keeps its own colour as a solid ring (a missed run is a coral ring, not a grey one).
  */
 const HOLLOW_RINGS = {
-  go: 'border border-plex-ok',
+  go: 'border border-ok',
   amber: 'border border-verdict-marginal',
-  coral: 'border border-plex-coral',
+  coral: 'border border-coral',
   tide: 'border border-tide',
-  off: 'border border-dashed border-plex-text-muted',
+  off: 'border border-dashed border-ink-3',
 };
 
 /** The words' colour for a caller that tints them with the dot (the Runs list): amber and coral; the rest as above. */
-const TINTED_TEXT = { amber: 'text-verdict-marginal', coral: 'text-plex-coral' };
+const TINTED_TEXT = { amber: 'text-verdict-marginal', coral: 'text-coral' };
 
 /**
  * A status as a small dot and its words. The words always carry the meaning; the dot is decoration.

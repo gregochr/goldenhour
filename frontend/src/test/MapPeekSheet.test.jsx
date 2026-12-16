@@ -519,7 +519,7 @@ describe('OtherWindowValue', () => {
       const rules = unratedRulesFor(cls);
       expect(rules, cls).toHaveLength(1);
       expect(rules[0].selector).toBe(`${cls}[data-tier="UNRATED"]`);
-      expect(rules[0].body).toBe('color: var(--color-plex-text-secondary);');
+      expect(rules[0].body).toBe('color: var(--color-ink-2);');
       expect(setsVerdictHue(rules[0].body)).toBe(false);
     });
   });

@@ -331,13 +331,13 @@ export default function SchedulerView() {
       <div className="flex min-w-0 flex-col gap-1">
         <h2
           tabIndex={-1}
-          className="text-[26px] font-extrabold leading-tight text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="text-[26px] font-extrabold leading-tight text-ink focus-visible:outline-2 focus-visible:outline-focus"
           data-testid="scheduler-heading"
         >
           Scheduler
         </h2>
         {(loaded || summary != null) && (
-          <p className="tabular-nums text-meta text-plex-text-muted" data-testid="scheduler-meta">
+          <p className="tabular-nums text-meta text-ink-3" data-testid="scheduler-meta">
             {metaText(jobs, summary)}
           </p>
         )}

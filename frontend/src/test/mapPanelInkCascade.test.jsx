@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
  * <h2>What breaks if these fail</h2>
  *
  * <p>The map's panels go back to the recessive ink. Measured on this arm's own grounds: bone at
- * 0.42 (`--color-plex-text-muted`, the design's `--ink-3`) composites to 3.53:1 on the window
+ * 0.42 (`--color-ink-3`, the design's `--ink-3`) composites to 3.53:1 on the window
  * menu's plate and 3.56:1 on the callout's — under AA's 4.5:1 for the 9.5–11px type those panels
  * are set in. Two live map-chrome surfaces were sitting at that value and both are meaningful
  * words, not decoration: the window dropdown's `—` unscored marker and the callout strip cell's.
@@ -55,7 +55,7 @@ function declared(body, prop) {
 
 describe('map panel ink — increment §6', () => {
   it('overrides the recessive token ONCE, on the map view’s own root', () => {
-    const value = declared(ruleBody('.wf-map-screen'), '--color-plex-text-muted');
+    const value = declared(ruleBody('.wf-map-screen'), '--color-ink-3');
     expect(value).not.toBeNull();
   });
 
@@ -64,22 +64,22 @@ describe('map panel ink — increment §6', () => {
     // recessive ink BECOMES the secondary ink, not merely "something lighter".
     // Tailwind v4: the palette is declared in `@theme`, not `:root`.
     const theme = ruleBody('@theme');
-    const panelInk = declared(theme, '--color-panel-ink');
-    const secondary = declared(theme, '--color-plex-text-secondary');
+    const panelInk = declared(theme, '--color-ink-2');
+    const secondary = declared(theme, '--color-ink-2');
     expect(panelInk).not.toBeNull();
     expect(panelInk).toBe(secondary);
-    expect(declared(ruleBody('.wf-map-screen'), '--color-plex-text-muted'))
-      .toBe('var(--color-panel-ink)');
+    expect(declared(ruleBody('.wf-map-screen'), '--color-ink-3'))
+      .toBe('var(--color-ink-2)');
   });
 
   it('pins the VALUE, not merely the equality — mutation testing found the hole', () => {
     // ⚠️ Asserting `mapValue === secondary` alone proves nothing about legibility: dim
-    // `--color-plex-text-secondary` to the failing 0.42 and both stay equal, both stay green, and
+    // `--color-ink-2` to the failing 0.42 and both stay equal, both stay green, and
     // both surfaces §6 exists for go back under AA. The measured figures lived only in comments.
     // 0.66 is the alpha that measures 7.24:1 on the window menu's plate and 7.15:1 on the callout's.
     const theme = ruleBody('@theme');
-    expect(declared(theme, '--color-panel-ink')).toBe('rgba(242, 231, 211, 0.66)');
-    expect(declared(theme, '--color-plex-text-muted')).toBe('rgba(242, 231, 211, 0.53)');
+    expect(declared(theme, '--color-ink-2')).toBe('rgba(242, 231, 211, 0.66)');
+    expect(declared(theme, '--color-ink-3')).toBe('rgba(242, 231, 211, 0.53)');
   });
 
   it('reaches the phone’s bottom sheets, which portal OUT of the map subtree', () => {
@@ -87,17 +87,17 @@ describe('map panel ink — increment §6', () => {
     // §6 names — render through `BottomSheet`, which is a `createPortal(…, document.body)`. A
     // portalled node inherits nothing from `.wf-body--map`, so five selectors kept the failing 0.42
     // on the one screen where the type is smallest. "One rule" has to mean the rendered panel.
-    expect(declared(ruleBody("[data-testid='bottom-sheet-root']"), '--color-plex-text-muted'))
-      .toBe('var(--color-panel-ink)');
+    expect(declared(ruleBody("[data-testid='bottom-sheet-root']"), '--color-ink-3'))
+      .toBe('var(--color-ink-2)');
   });
 
   it('is scoped to the map VIEW, never to MapView itself', () => {
     // `.wf-map-screen` is the map view's own root (it replaced the Map tab's `.wf-body.wf-body--map` wrapper, one-screen-plan.md
     // D1); a `MapView` rendered anywhere else is not under it.
     const source = css();
-    expect(source).toMatch(/\.wf-map-screen\s*\{[^}]*--color-plex-text-muted/);
+    expect(source).toMatch(/\.wf-map-screen\s*\{[^}]*--color-ink-3/);
     // No second, broader home for the same override.
-    const overrides = source.match(/--color-plex-text-muted\s*:/g) || [];
+    const overrides = source.match(/--color-ink-3\s*:/g) || [];
     // Three: the `@theme` definition, the map view's override, and the bottom-sheet host's.
     expect(overrides).toHaveLength(3);
   });
@@ -112,7 +112,7 @@ describe('map panel ink — increment §6', () => {
       const colour = declared(ruleBody(sel), 'color');
       expect(colour).toBe('rgba(242, 231, 211, 0.52)');
       // Explicitly NOT the token: that is what re-flattens them.
-      expect(colour).not.toBe('var(--color-plex-text-muted)');
+      expect(colour).not.toBe('var(--color-ink-3)');
     }
   });
 });

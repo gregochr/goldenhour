@@ -19,7 +19,7 @@ export const pluralLocations = (n) => `${n} location${n === 1 ? '' : 's'}`;
 export function LocationSummary({ groups, total }) {
   if (total === 0) {
     return (
-      <p className="text-xs text-plex-text-muted" data-testid="start-run-scope-empty">
+      <p className="text-xs text-ink-3" data-testid="start-run-scope-empty">
         No matching locations found.
       </p>
     );
@@ -28,11 +28,11 @@ export function LocationSummary({ groups, total }) {
     <div className="max-h-48 space-y-2 overflow-y-auto text-xs" data-testid="start-run-location-summary">
       {groups.map((g) => (
         <div key={g.region}>
-          <p className="font-medium text-plex-text">{g.region} ({g.locations.length})</p>
-          <p className="ml-2 text-plex-text-muted">{g.locations.join(', ')}</p>
+          <p className="font-medium text-ink">{g.region} ({g.locations.length})</p>
+          <p className="ml-2 text-ink-3">{g.locations.join(', ')}</p>
         </div>
       ))}
-      <p className="border-t border-plex-border pt-1 font-medium text-plex-text-secondary">
+      <p className="border-t border-line pt-1 font-medium text-ink-2">
         {pluralLocations(total)} total
       </p>
     </div>
@@ -47,9 +47,9 @@ LocationSummary.propTypes = {
   total: PropTypes.number.isRequired,
 };
 
-const ROW_CLASS = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-ctl text-plex-text max-[639px]:min-h-11';
-const BOX_CLASS = 'size-4 shrink-0 cursor-pointer accent-plex-gold';
-const COUNT_CLASS = 'ml-auto tabular-nums text-row text-plex-text-muted';
+const ROW_CLASS = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-ctl text-ink max-[639px]:min-h-11';
+const BOX_CLASS = 'size-4 shrink-0 cursor-pointer accent-on';
+const COUNT_CLASS = 'ml-auto tabular-nums text-row text-ink-3';
 
 /**
  * A batch option's scope: an "All regions" row with the total, then each region with its location count.

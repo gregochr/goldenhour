@@ -64,7 +64,7 @@ const GROUPS = [
 ];
 
 const WAITLIST_BADGE_CLASSES =
-  'ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-kicker font-semibold rounded-full bg-plex-gold/20 text-plex-gold';
+  'ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-kicker font-semibold rounded-full bg-on/20 text-on';
 
 /** The Locations sub-tab's count of places that need attention: plain amber text after the label, not a pill. */
 const ATTENTION_BADGE_CLASSES =
@@ -274,7 +274,7 @@ export default function ManageView({ onComplete }) {
         >
           <p
             id={`manage-sidebar-heading-${group.value}`}
-            className="text-kicker font-semibold text-plex-text-muted px-2"
+            className="text-kicker font-semibold text-ink-3 px-2"
           >
             {group.label}
           </p>
@@ -285,8 +285,8 @@ export default function ManageView({ onComplete }) {
               aria-current={activeTab === tab.value ? 'page' : undefined}
               className={`flex items-center text-left px-2 py-1 text-sm rounded transition-colors border-l-2 ${
                 activeTab === tab.value
-                  ? 'text-plex-gold border-plex-gold bg-plex-gold/10 font-medium'
-                  : 'text-plex-text-secondary hover:text-plex-text border-transparent'
+                  ? 'text-on border-on bg-on/10 font-medium'
+                  : 'text-ink-2 hover:text-ink border-transparent'
               }`}
               data-testid={`manage-tab-${tab.value}`}
             >
@@ -319,7 +319,7 @@ export default function ManageView({ onComplete }) {
 
       {/* Group tabs */}
       <div
-        className="flex flex-wrap gap-x-6 gap-y-2 border-b border-plex-border"
+        className="flex flex-wrap gap-x-6 gap-y-2 border-b border-line"
         data-testid="manage-group-bar"
       >
         {GROUPS.map((group) => (
@@ -328,8 +328,8 @@ export default function ManageView({ onComplete }) {
             onClick={() => handleGroupChange(group.value)}
             className={`pb-2 text-sm font-semibold transition-colors border-b-2 ${
               activeGroup === group.value
-                ? 'text-plex-gold border-plex-gold'
-                : 'text-plex-text-secondary hover:text-plex-text border-transparent'
+                ? 'text-on border-on'
+                : 'text-ink-2 hover:text-ink border-transparent'
             }`}
             data-testid={`manage-group-${group.value}`}
           >
@@ -351,8 +351,8 @@ export default function ManageView({ onComplete }) {
             onClick={() => setActiveTab(tab.value)}
             className={`pb-1.5 text-xs font-medium transition-colors border-b-2 ${
               activeTab === tab.value
-                ? 'text-plex-text border-plex-text-secondary'
-                : 'text-plex-text-muted hover:text-plex-text-secondary border-transparent'
+                ? 'text-ink border-ink-2'
+                : 'text-ink-3 hover:text-ink-2 border-transparent'
             }`}
             data-testid={`manage-tab-${tab.value}`}
           >
@@ -458,21 +458,21 @@ export default function ManageView({ onComplete }) {
 
         {activeTab === 'hottopics' && (
           <div className="card flex flex-col gap-4">
-            <p className="text-sm font-semibold text-plex-text">Hot topic simulation</p>
+            <p className="text-sm font-semibold text-ink">Hot topic simulation</p>
             <HotTopicSimulation />
           </div>
         )}
 
         {activeTab === 'warnings' && (
           <div className="card flex flex-col gap-4">
-            <p className="text-sm font-semibold text-plex-text">Met Office weather warnings</p>
+            <p className="text-sm font-semibold text-ink">Met Office weather warnings</p>
             <WarningsAdminPanel />
           </div>
         )}
 
         {activeTab === 'rewind' && (
           <div className="card flex flex-col gap-4">
-            <p className="text-sm font-semibold text-plex-text">Rewind</p>
+            <p className="text-sm font-semibold text-ink">Rewind</p>
             <RewindView />
           </div>
         )}

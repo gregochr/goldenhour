@@ -65,7 +65,7 @@ export default function LiteLimitButton({ onSaved }) {
       </button>
       {open && (
         <Modal label="Lite sub-region picks" onClose={() => setOpen(false)} back="close" maxWidth="md" data-testid="lite-limit-dialog">
-          <h2 className="text-sm font-semibold text-plex-text">Lite sub-region picks</h2>
+          <h2 className="text-sm font-semibold text-ink">Lite sub-region picks</h2>
           <SubRegionPolicyCard bare onSaved={handleSaved} />
           <button
             type="button"

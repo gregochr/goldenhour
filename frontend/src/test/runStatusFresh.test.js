@@ -38,8 +38,8 @@ describe('runStatus tables', () => {
   it('colours a note by its tone: info tide, warning amber, error coral, anything else the quiet ink', () => {
     expect(status.noteToneClass('INFO')).toBe('text-tide');
     expect(status.noteToneClass('WARN')).toBe('text-verdict-marginal');
-    expect(status.noteToneClass('ERROR')).toBe('text-plex-coral');
-    expect(status.noteToneClass('OTHER')).toBe('text-plex-text-secondary');
+    expect(status.noteToneClass('ERROR')).toBe('text-coral');
+    expect(status.noteToneClass('OTHER')).toBe('text-ink-2');
   });
 
   it('reads a pipeline run that COMPLETED as Done and the rest as the list says', () => {

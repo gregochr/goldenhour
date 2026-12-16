@@ -69,10 +69,10 @@ export default function ScoreBar({
         <div
           className={`mb-[3px] flex items-center justify-between tabular-nums text-kicker${labelClassName ? ` ${labelClassName}` : ''}`}
         >
-          <span className="text-plex-text-secondary">{label}</span>
-          <span className="font-semibold text-plex-text">{pct}</span>
+          <span className="text-ink-2">{label}</span>
+          <span className="font-semibold text-ink">{pct}</span>
         </div>
-        <div className="wf-peek-bar" style={{ background: fill ?? 'var(--color-plex-surface-light)' }}>
+        <div className="wf-peek-bar" style={{ background: fill ?? 'var(--color-chip)' }}>
           <span className="wf-peek-bar-rest" style={{ width: pct != null ? `${100 - pct}%` : '100%' }} />
         </div>
       </div>
@@ -81,16 +81,16 @@ export default function ScoreBar({
 
   return (
     <div data-testid={testId} className="mb-1">
-      <div className="mb-0.5 flex justify-between text-meta text-plex-text-secondary">
-        <span className="inline-flex items-center gap-1 border-b border-dotted border-plex-text-muted">
+      <div className="mb-0.5 flex justify-between text-meta text-ink-2">
+        <span className="inline-flex items-center gap-1 border-b border-dotted border-ink-3">
           {label}
           {tooltip}
         </span>
-        <span className={`tabular-nums font-semibold ${pct != null ? 'text-plex-text' : 'text-plex-text-muted'}`}>{pct != null ? pct : '\u2014'}</span>
+        <span className={`tabular-nums font-semibold ${pct != null ? 'text-ink' : 'text-ink-3'}`}>{pct != null ? pct : '\u2014'}</span>
       </div>
-      <div className="relative h-1.5 overflow-hidden rounded-full" style={{ background: fill ?? 'var(--color-plex-surface-light)' }}>
+      <div className="relative h-1.5 overflow-hidden rounded-full" style={{ background: fill ?? 'var(--color-chip)' }}>
         <div
-          className="absolute right-0 top-0 h-full bg-plex-surface-light"
+          className="absolute right-0 top-0 h-full bg-chip"
           style={{ width: pct != null ? `${100 - pct}%` : '100%' }}
         />
       </div>

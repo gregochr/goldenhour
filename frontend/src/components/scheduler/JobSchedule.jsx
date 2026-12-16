@@ -49,7 +49,7 @@ function InlineScheduleForm({ job, onSave, onCancel }) {
 
   return (
     <div ref={root} className="flex flex-col gap-2" {...{ [PANEL_EDIT_FORM_ATTR]: '' }} data-testid={`inline-edit-${job.jobKey}`}>
-      <label className="flex flex-col gap-1 text-xs text-plex-text-secondary" htmlFor={`edit-input-${job.jobKey}`}>
+      <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor={`edit-input-${job.jobKey}`}>
         {isCron ? 'Cron expression (UTC unless the job says otherwise)' : 'Delay in milliseconds'}
         <input
           id={`edit-input-${job.jobKey}`}
@@ -62,12 +62,12 @@ function InlineScheduleForm({ job, onSave, onCancel }) {
         />
       </label>
       {isCron && value && (
-        <span className="text-xs text-plex-text-muted" data-testid={`edit-reading-${job.jobKey}`}>
+        <span className="text-xs text-ink-3" data-testid={`edit-reading-${job.jobKey}`}>
           {describeCron(value, job.timeZone)}
         </span>
       )}
       {error && (
-        <p className="text-xs text-plex-coral" role="alert" data-testid={`inline-edit-error-${job.jobKey}`}>
+        <p className="text-xs text-coral" role="alert" data-testid={`inline-edit-error-${job.jobKey}`}>
           {error}
         </p>
       )}
@@ -215,7 +215,7 @@ export default function JobSchedule({
         value: (
           <>
             <span className="tabular-nums text-row">{job.cronExpression}</span> (UTC){' '}
-            <span className="text-plex-text-secondary">{describeCron(job.cronExpression)}</span>
+            <span className="text-ink-2">{describeCron(job.cronExpression)}</span>
           </>
         ),
       });
@@ -225,7 +225,7 @@ export default function JobSchedule({
         value: (
           <>
             <span className="tabular-nums text-row">{job.cronExpression}</span>{' '}
-            <span className="text-plex-text-secondary">{describeCron(job.cronExpression, job.timeZone)}</span>
+            <span className="text-ink-2">{describeCron(job.cronExpression, job.timeZone)}</span>
           </>
         ),
       });
@@ -244,7 +244,7 @@ export default function JobSchedule({
           type="button"
           onClick={onSwitch}
           disabled={switchDisabled}
-          className={`${textButtonClass} mt-3 -ml-1 text-plex-gold disabled:opacity-50`}
+          className={`${textButtonClass} mt-3 -ml-1 disabled:opacity-50`}
           data-testid={`switch-btn-${job.jobKey}`}
         >
           {job.scheduleType === SCHEDULE_CRON ? 'Switch to sun-relative…' : 'Switch back to a fixed time…'}

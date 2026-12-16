@@ -79,8 +79,8 @@ describe('DataGrid', () => {
 
   it('draws an off row in the quiet ink', () => {
     renderGrid({ isOff: (r) => r.status === 'Off' });
-    expect(screen.getByTestId('grid-row-2').className).toContain('text-plex-text-muted');
-    expect(screen.getByTestId('grid-row-1').className).not.toContain('text-plex-text-muted');
+    expect(screen.getByTestId('grid-row-2').className).toContain('text-ink-3');
+    expect(screen.getByTestId('grid-row-1').className).not.toContain('text-ink-3');
   });
 
   describe('container-query layout (jsdom has no container queries; the classes are the contract)', () => {

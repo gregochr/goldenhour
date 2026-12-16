@@ -43,7 +43,7 @@ const SORT_OPTIONS = [
 ];
 
 /** Role text: Lite plain, Pro in gold, Admin in the tide colour. */
-const ROLE_TEXT = { LITE_USER: 'text-plex-text', PRO_USER: 'text-plex-gold', ADMIN: 'text-tide' };
+const ROLE_TEXT = { LITE_USER: 'text-ink', PRO_USER: 'text-on', ADMIN: 'text-tide' };
 
 /** The status as a {@link StatusDot} tone: active is go, awaiting verification amber, disabled the quiet ink. */
 const STATUS_DOT_TONE = { [STATUS.ACTIVE]: 'go', [STATUS.AWAITING]: 'amber', [STATUS.DISABLED]: 'off' };
@@ -55,16 +55,16 @@ const userId = (user) => user.id;
 function SubRegionsCell({ user }) {
   const cell = subRegionsCell(user);
   if (cell.kind !== 'picks') {
-    return <span className="text-xs text-plex-text-muted">{cell.text}</span>;
+    return <span className="text-xs text-ink-3">{cell.text}</span>;
   }
   return (
     <>
-      <span className="block truncate text-xs text-plex-text-secondary">
-        <span className="tabular-nums font-bold text-plex-text">{cell.count}</span>
+      <span className="block truncate text-xs text-ink-2">
+        <span className="tabular-nums font-bold text-ink">{cell.count}</span>
         {' '}
         {cell.detail}
       </span>
-      <span className="block truncate text-xs text-plex-text-secondary @max-[540px]:hidden" title={cell.names}>
+      <span className="block truncate text-xs text-ink-2 @max-[540px]:hidden" title={cell.names}>
         {cell.names}
       </span>
     </>
@@ -78,7 +78,7 @@ function RoleCell({ user }) {
   const status = statusOf(user);
   return (
     <span className="text-xs">
-      <span className={ROLE_TEXT[user.role] ?? 'text-plex-text'}>{roleLabel(user.role)}</span>
+      <span className={ROLE_TEXT[user.role] ?? 'text-ink'}>{roleLabel(user.role)}</span>
       {status !== STATUS.ACTIVE && (
         <span className="mt-0.5 hidden @max-[820px]:flex">
           <StatusDot tone={STATUS_DOT_TONE[status]} className="text-meta">{STATUS_LABELS[status]}</StatusDot>
@@ -110,8 +110,8 @@ const COLUMNS = [
     card: 'title',
     cell: (user) => (
       <>
-        <span className="block truncate font-medium text-plex-text" title={user.username}>{user.username}</span>
-        <span className="block truncate text-xs text-plex-text-secondary" title={user.email || ''}>
+        <span className="block truncate font-medium text-ink" title={user.username}>{user.username}</span>
+        <span className="block truncate text-xs text-ink-2" title={user.email || ''}>
           {user.email || '—'}
         </span>
       </>
@@ -155,7 +155,7 @@ const COLUMNS = [
     sortKey: 'lastActive',
     secondary: true,
     cell: (user) => (
-      <span className="whitespace-nowrap tabular-nums text-row text-plex-text-secondary">{formatLastActive(user.lastActiveAt)}</span>
+      <span className="whitespace-nowrap tabular-nums text-row text-ink-2">{formatLastActive(user.lastActiveAt)}</span>
     ),
   },
   {
@@ -165,7 +165,7 @@ const COLUMNS = [
     sortKey: 'joined',
     secondary: true,
     cell: (user) => (
-      <span className="tabular-nums text-row text-plex-text-secondary">{formatJoined(user.createdAt)}</span>
+      <span className="tabular-nums text-row text-ink-2">{formatJoined(user.createdAt)}</span>
     ),
   },
 ];
@@ -211,9 +211,9 @@ export default function UserListPane({
   return (
     <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="user-list-pane">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
+        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
           Users
-          <span className="tabular-nums text-meta font-normal text-plex-text-muted" data-testid="user-total">
+          <span className="tabular-nums text-meta font-normal text-ink-3" data-testid="user-total">
             {users.length}
           </span>
         </h2>
@@ -290,7 +290,7 @@ export default function UserListPane({
 
       {sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center" data-testid="user-empty">
-          <p className="text-sm text-plex-text-secondary">No users match.</p>
+          <p className="text-sm text-ink-2">No users match.</p>
           {anyFilter && (
             <button type="button" className={`${textButtonClass} underline`} onClick={clear} data-testid="clear-filters">
               Clear filters

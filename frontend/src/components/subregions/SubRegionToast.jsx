@@ -30,7 +30,7 @@ export default function SubRegionToast({ message, onDone, nonce = undefined }) {
   return createPortal(
     <div
       role="status"
-      className={`fixed ${isMobile ? 'bottom-[max(1.5rem,var(--safe-b))]' : 'top-4'} left-1/2 -translate-x-1/2 z-[10001] max-w-[calc(100vw-2rem)] rounded-lg border border-plex-border-light bg-plex-surface-light px-4 py-2 text-sm text-plex-text shadow-lg ${
+      className={`fixed ${isMobile ? 'bottom-[max(1.5rem,var(--safe-b))]' : 'top-4'} left-1/2 -translate-x-1/2 z-[10001] max-w-[calc(100vw-2rem)] rounded-lg border border-line-2 bg-chip px-4 py-2 text-sm text-ink shadow-lg ${
         message ? '' : 'opacity-0 pointer-events-none'
       }`}
       data-testid={message ? 'sub-region-toast' : 'sub-region-toast-region'}

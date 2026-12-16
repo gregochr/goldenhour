@@ -332,7 +332,7 @@ export default function Modal({
         children
       ) : (
         <div
-          className={`relative bg-plex-surface border border-plex-border rounded-xl shadow-2xl p-6 w-full ${MAX_WIDTH[maxWidth]} flex flex-col gap-4 ${className}`.trim()}
+          className={`relative bg-surface border border-line rounded-xl shadow-2xl p-6 w-full ${MAX_WIDTH[maxWidth]} flex flex-col gap-4 ${className}`.trim()}
         >
           {children}
         </div>

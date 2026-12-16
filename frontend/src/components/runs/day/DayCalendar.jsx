@@ -14,9 +14,9 @@ const HEADS = [
   { key: 'fri', text: 'F' }, { key: 'sat', text: 'S' }, { key: 'sun', text: 'S' },
 ];
 
-const NAV_BUTTON = 'size-7 rounded-md text-read text-plex-text-secondary transition-colors enabled:cursor-pointer '
-  + 'enabled:hover:bg-white/8 enabled:hover:text-plex-text disabled:opacity-30 focus-visible:outline-2 '
-  + 'focus-visible:outline-plex-gold max-[639px]:size-11';
+const NAV_BUTTON = 'size-7 rounded-md text-read text-ink-2 transition-colors enabled:cursor-pointer '
+  + 'enabled:hover:bg-white/8 enabled:hover:text-ink disabled:opacity-30 focus-visible:outline-2 '
+  + 'focus-visible:outline-focus max-[639px]:size-11';
 
 /** A month as the {@code YYYY-MM} the server asks for. */
 function monthKey({ year, month0 }) {
@@ -192,7 +192,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       id={id}
       role="region"
       aria-label="Choose a day"
-      className="rounded-xl border border-plex-border bg-plex-panel p-3 shadow-[0_12px_32px_rgba(0,0,0,0.5)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
+      className="rounded-xl border border-line bg-panel p-3 shadow-[0_12px_32px_rgba(0,0,0,0.5)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
       data-testid="runs-calendar"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -206,7 +206,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
         >
           {'‹'}
         </button>
-        <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-cal-month">
+        <h3 className="text-ctl font-semibold text-ink" data-testid="runs-cal-month">
           {label.month} {label.year}
         </h3>
         <button
@@ -222,7 +222,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       </div>
       <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden="true">
         {HEADS.map((head) => (
-          <span key={head.key} className="text-center tabular-nums text-kicker text-plex-text-secondary">{head.text}</span>
+          <span key={head.key} className="text-center tabular-nums text-kicker text-ink-2">{head.text}</span>
         ))}
       </div>
       {/* The grid is the one focusable widget; the cells are not. Its key and click handlers are the widget's own. */}
@@ -245,9 +245,9 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
               const enabled = selectable(cell.iso);
               const selected = cell.iso === date;
               const text = cellText(cell.iso, entry, now);
-              let tone = 'bg-plex-surface-light text-plex-text-secondary';
-              if (selected) tone = 'bg-plex-text text-plex-bg';
-              else if (!enabled) tone = 'bg-plex-surface-light/40 text-plex-text-faint';
+              let tone = 'bg-chip text-ink-2';
+              if (selected) tone = 'bg-ink text-bg';
+              else if (!enabled) tone = 'bg-chip/40 text-ink-4';
               return (
                 <div
                   key={cell.iso}
@@ -261,9 +261,9 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
                   data-date={cell.iso}
                   data-cursor={cursor === cell.iso}
                   className={`relative flex h-10 items-center justify-center rounded-md tabular-nums text-row ${tone} ${
-                    enabled ? 'cursor-pointer hover:bg-white/10 hover:text-plex-text' : 'cursor-not-allowed'
-                  } ${cell.isToday ? 'inset-ring-[1.5px] inset-ring-plex-text' : ''} ${
-                    cursor === cell.iso ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-gold' : ''
+                    enabled ? 'cursor-pointer hover:bg-white/10 hover:text-ink' : 'cursor-not-allowed'
+                  } ${cell.isToday ? 'inset-ring-[1.5px] inset-ring-ink' : ''} ${
+                    cursor === cell.iso ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus' : ''
                   }`}
                   data-testid={`runs-cal-cell-${cell.iso}`}
                 >
@@ -286,16 +286,16 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       </div>
       <div className="mt-2 min-h-5 text-row" aria-live="polite">
         {calendar.loading && (
-          <span className="text-plex-text-secondary animate-pulse motion-reduce:animate-none" data-testid="runs-cal-loading">
+          <span className="text-ink-2 animate-pulse motion-reduce:animate-none" data-testid="runs-cal-loading">
             Loading the month{'…'}
           </span>
         )}
         {calendar.error && (
-          <span className="text-plex-coral" data-testid="runs-cal-error">
+          <span className="text-coral" data-testid="runs-cal-error">
             Couldn&apos;t load this month.{' '}
             <button
               type="button"
-              className="underline focus-visible:outline-2 focus-visible:outline-plex-gold"
+              className="underline focus-visible:outline-2 focus-visible:outline-focus"
               onClick={calendar.retry}
               data-testid="runs-cal-retry"
             >
@@ -304,7 +304,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
           </span>
         )}
       </div>
-      <div className="mt-1 flex items-center justify-between gap-3 text-row text-plex-text-secondary">
+      <div className="mt-1 flex items-center justify-between gap-3 text-row text-ink-2">
         <span className="inline-flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-[3px] w-3 rounded-full bg-tide" aria-hidden="true" />spend
@@ -315,7 +315,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
         </span>
         <button
           type="button"
-          className="rounded-sm px-1 text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="rounded-sm px-1 text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
           onClick={() => onPick(today)}
           data-testid="runs-cal-jump-today"
         >

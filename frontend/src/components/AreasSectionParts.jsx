@@ -5,7 +5,7 @@ import {
   placesLabel, readonlyMemberName, uncoveredMore, uncoveredNames, uncoveredNoun,
 } from './areasSectionModel.js';
 
-const inputClass = 'w-full bg-plex-surface-light border border-plex-border rounded px-2 py-1 text-xs text-plex-text placeholder-plex-text-muted focus:outline-hidden focus:ring-1 focus:ring-plex-gold max-[639px]:min-h-11';
+const inputClass = 'w-full bg-chip border border-line rounded px-2 py-1 text-xs text-ink placeholder-ink-3 focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11';
 
 const areaShape = PropTypes.shape({
   id: PropTypes.number,
@@ -21,8 +21,8 @@ export function AreasHeader({ loadError, busy, onAdd }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <p className="text-sm font-semibold text-plex-text">Areas</p>
-        <p className="text-xs text-plex-text-muted">
+        <p className="text-sm font-semibold text-ink">Areas</p>
+        <p className="text-xs text-ink-3">
           Named groups of places, such as a landmark, that Ask can answer about.
         </p>
       </div>
@@ -72,7 +72,7 @@ export function NameFields({
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <label htmlFor={`${prefix}-name`} className="block text-xs text-plex-text-secondary mb-1">Area name</label>
+        <label htmlFor={`${prefix}-name`} className="block text-xs text-ink-2 mb-1">Area name</label>
         <input
           id={`${prefix}-name`}
           type="text"
@@ -84,7 +84,7 @@ export function NameFields({
         />
       </div>
       <div>
-        <label htmlFor={`${prefix}-aliases`} className="block text-xs text-plex-text-secondary mb-1">
+        <label htmlFor={`${prefix}-aliases`} className="block text-xs text-ink-2 mb-1">
           {aliasesFieldLabel(subRegion)}
         </label>
         <input
@@ -116,7 +116,7 @@ export function CreateForm({
   nameText, aliasText, onNameChange, onAliasChange, error = null, busy, onCancel, onCreate,
 }) {
   return (
-    <div className="border border-plex-border rounded p-3 flex flex-col gap-2" data-testid="area-create-form">
+    <div className="border border-line rounded p-3 flex flex-col gap-2" data-testid="area-create-form">
       <NameFields
         prefix="area-new"
         nameText={nameText}
@@ -162,14 +162,14 @@ export function AreaSummary({
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-sm text-plex-text" data-testid={`area-name-${area.id}`}>{area.name}</p>
-        <p className="text-xs text-plex-text-muted" data-testid={`area-kind-${area.id}`}>
+        <p className="text-sm text-ink" data-testid={`area-name-${area.id}`}>{area.name}</p>
+        <p className="text-xs text-ink-3" data-testid={`area-kind-${area.id}`}>
           {kindLabel(area)}
         </p>
-        <p className="text-xs text-plex-text-secondary" data-testid={`area-aliases-${area.id}`}>
+        <p className="text-xs text-ink-2" data-testid={`area-aliases-${area.id}`}>
           {aliasesLabel(area)}
         </p>
-        <p className="text-xs text-plex-text-muted" data-testid={`area-count-${area.id}`}>
+        <p className="text-xs text-ink-3" data-testid={`area-count-${area.id}`}>
           {placesLabel(area)}
         </p>
       </div>
@@ -211,7 +211,7 @@ export function DeleteConfirm({
 }) {
   return (
     <div className="flex items-center gap-2 text-xs" data-testid={`area-delete-confirm-${area.id}`}>
-      <span className="text-plex-text">
+      <span className="text-ink">
         {deleteQuestion(area)}
       </span>
       <button
@@ -251,20 +251,20 @@ DeleteConfirm.propTypes = {
 export function SubRegionMembers({ area, locationNames }) {
   return (
     <div className="flex flex-col gap-1" data-testid={`area-readonly-members-${area.id}`}>
-      <p className="text-xs text-plex-text-secondary">
+      <p className="text-xs text-ink-2">
         Places in this sub-region ({area.locationIds.length})
       </p>
-      <p className="text-xs text-plex-text-muted">
+      <p className="text-xs text-ink-3">
         Membership is set on the location (its Sub-region field when you edit it), not here.
       </p>
-      <ul className="max-h-48 overflow-y-auto border border-plex-border rounded p-1" data-testid="area-member-readonly-list">
+      <ul className="max-h-48 overflow-y-auto border border-line rounded p-1" data-testid="area-member-readonly-list">
         {area.locationIds.map((id) => (
-          <li key={id} className="text-xs text-plex-text py-0.5">
+          <li key={id} className="text-xs text-ink py-0.5">
             {readonlyMemberName(locationNames, id)}
           </li>
         ))}
         {area.locationIds.length === 0 && (
-          <li className="text-xs text-plex-text-muted p-1">No places yet.</li>
+          <li className="text-xs text-ink-3 p-1">No places yet.</li>
         )}
       </ul>
     </div>
@@ -282,10 +282,10 @@ export function MemberPicker({
 }) {
   return (
     <fieldset className="flex flex-col gap-1">
-      <legend className="text-xs text-plex-text-secondary">
+      <legend className="text-xs text-ink-2">
         Places in this area ({members.size} selected)
       </legend>
-      <label htmlFor={`area-${area.id}-filter`} className="block text-xs text-plex-text-secondary">
+      <label htmlFor={`area-${area.id}-filter`} className="block text-xs text-ink-2">
         Filter places
       </label>
       <input
@@ -297,10 +297,10 @@ export function MemberPicker({
         placeholder="Filter places by name"
         data-testid="area-member-filter"
       />
-      <ul className="max-h-48 overflow-y-auto border border-plex-border rounded p-1" data-testid="area-member-list">
+      <ul className="max-h-48 overflow-y-auto border border-line rounded p-1" data-testid="area-member-list">
         {shownLocations.map((loc) => (
           <li key={loc.id}>
-            <label className="flex items-center gap-2 text-xs text-plex-text cursor-pointer py-0.5 max-[639px]:min-h-11 max-[639px]:py-0">
+            <label className="flex items-center gap-2 text-xs text-ink cursor-pointer py-0.5 max-[639px]:min-h-11 max-[639px]:py-0">
               <input
                 type="checkbox"
                 className="max-[639px]:size-5"
@@ -313,7 +313,7 @@ export function MemberPicker({
           </li>
         ))}
         {shownLocations.length === 0 && (
-          <li className="text-xs text-plex-text-muted p-1">No places match.</li>
+          <li className="text-xs text-ink-3 p-1">No places match.</li>
         )}
       </ul>
     </fieldset>
@@ -361,7 +361,7 @@ export function AreaEditor({
         </button>
       </div>
       {namesSaved && (
-        <p className="text-xs text-plex-text-secondary" data-testid="area-saved">Saved</p>
+        <p className="text-xs text-ink-2" data-testid="area-saved">Saved</p>
       )}
 
       {isSubRegion(area) ? (
@@ -388,7 +388,7 @@ export function AreaEditor({
             </button>
           </div>
           {membersSaved && (
-            <p className="text-xs text-plex-text-secondary" data-testid="area-saved">Saved</p>
+            <p className="text-xs text-ink-2" data-testid="area-saved">Saved</p>
           )}
         </>
       )}
@@ -429,7 +429,7 @@ export function AreaRow({
 }) {
   return (
     <li
-      className="border border-plex-border rounded p-3 flex flex-col gap-2"
+      className="border border-line rounded p-3 flex flex-col gap-2"
       data-testid={`area-row-${area.id}`}
     >
       <AreaSummary

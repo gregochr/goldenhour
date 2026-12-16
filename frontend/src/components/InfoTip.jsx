@@ -2,10 +2,10 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
 
 /** Card-variant classes for the accent-bordered mechanism tooltip (sentence-case heading + body). */
-const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-plex-border-light '
-  + 'bg-plex-surface-light px-[13px] py-[11px] shadow-[0_16px_40px_rgba(0,0,0,0.6)]';
+const CARD_CLASS = 'w-[min(272px,calc(100vw-2rem))] rounded-ctl border border-l-[3px] border-line-2 '
+  + 'bg-chip px-[13px] py-[11px] shadow-[0_16px_40px_rgba(0,0,0,0.6)]';
 const CARD_HEADING_CLASS = 'mb-1.5 block text-kicker font-semibold';
-const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-plex-text-secondary';
+const CARD_BODY_CLASS = 'block whitespace-normal text-row leading-[1.52] text-ink-2';
 
 /**
  * Tap/click-to-reveal info popover. Replaces hover-only title attributes
@@ -100,13 +100,13 @@ export default function InfoTip({
           className={CARD_CLASS}
           style={{
             ...popoverStyle,
-            borderLeftColor: accentColor || 'var(--color-plex-border-light)',
+            borderLeftColor: accentColor || 'var(--color-line-2)',
           }}
           data-testid="infotip-popover"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <span className={CARD_HEADING_CLASS} style={{ color: accentColor || 'var(--color-plex-text)' }}>
+          <span className={CARD_HEADING_CLASS} style={{ color: accentColor || 'var(--color-ink)' }}>
             {heading}
           </span>
           <span className={CARD_BODY_CLASS}>{text}</span>
@@ -117,7 +117,7 @@ export default function InfoTip({
           ref={popoverRef}
           role="presentation"
           style={popoverStyle}
-          className="w-max max-w-[min(24rem,calc(100vw-2rem))] px-2.5 py-1.5 text-xs rounded shadow-lg whitespace-pre-line bg-plex-surface text-plex-text border border-plex-border"
+          className="w-max max-w-[min(24rem,calc(100vw-2rem))] px-2.5 py-1.5 text-xs rounded shadow-lg whitespace-pre-line bg-surface text-ink border border-line"
           data-testid="infotip-popover"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}

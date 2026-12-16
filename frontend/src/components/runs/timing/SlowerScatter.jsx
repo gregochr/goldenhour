@@ -10,7 +10,7 @@ import { formatClockUk, formatSeconds } from '../../../utils/runsView.js';
 import { durationAxis, rollingMedian } from '../../../utils/runsTiming.js';
 import { formatDay, formatDayMonth } from '../../../utils/travelDays.js';
 
-const CARD = 'rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
 const VIEW_W_FALLBACK = 420;
 const HEIGHT = 200;
 const LEFT = 52;
@@ -54,15 +54,15 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
   }
   const heading = (
     <div>
-      <h3 className="text-ctl font-semibold text-plex-text">Is it getting slower?</h3>
-      <p className="tabular-nums text-meta text-plex-text-secondary">each dot is a run {'·'} line is the rolling median</p>
+      <h3 className="text-ctl font-semibold text-ink">Is it getting slower?</h3>
+      <p className="tabular-nums text-meta text-ink-2">each dot is a run {'·'} line is the rolling median</p>
     </div>
   );
   if (runs.length === 0) {
     return (
       <section className={CARD} data-testid="runs-scatter-card">
         {heading}
-        <p className="mt-4 text-ctl text-plex-text-secondary" data-testid="runs-scatter-empty">No runs measured in this range.</p>
+        <p className="mt-4 text-ctl text-ink-2" data-testid="runs-scatter-empty">No runs measured in this range.</p>
       </section>
     );
   }
@@ -88,12 +88,12 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
     const ty = Math.min(Math.max(TOP, y(hovered.durationSeconds) - 24), HEIGHT - BOTTOM - 58);
     tooltip = (
       <g transform={`translate(${tx} ${ty})`} pointerEvents="none" data-testid="runs-scatter-tooltip">
-        <rect width={TOOLTIP_W} height="54" rx="6" className="fill-plex-bg stroke-plex-border-light" />
-        <text x="10" y="16" fontSize="11" className="fill-plex-text font-semibold">{formatDay(hovered.date)} {formatClockUk(hovered.startedAt)}</text>
-        <text x="10" y="31" fontSize="11" className="fill-plex-text tabular-nums">
+        <rect width={TOOLTIP_W} height="54" rx="6" className="fill-bg stroke-line-2" />
+        <text x="10" y="16" fontSize="11" className="fill-ink font-semibold">{formatDay(hovered.date)} {formatClockUk(hovered.startedAt)}</text>
+        <text x="10" y="31" fontSize="11" className="fill-ink tabular-nums">
           {formatSeconds(hovered.durationSeconds)}{slow ? ' · slower than 9 in 10' : ''}
         </text>
-        <text x="10" y="46" fontSize="10" className="fill-plex-text-muted">click to open the day</text>
+        <text x="10" y="46" fontSize="10" className="fill-ink-3">click to open the day</text>
       </g>
     );
   }
@@ -112,8 +112,8 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
         >
           {gridlines.map((seconds) => (
             <g key={seconds}>
-              <line x1={LEFT} x2={LEFT + plotW} y1={y(seconds)} y2={y(seconds)} className="stroke-plex-border" strokeWidth="1" />
-              <text x={LEFT - 6} y={y(seconds) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted tabular-nums">{formatSeconds(seconds)}</text>
+              <line x1={LEFT} x2={LEFT + plotW} y1={y(seconds)} y2={y(seconds)} className="stroke-line" strokeWidth="1" />
+              <text x={LEFT - 6} y={y(seconds) + 3} fontSize="10" textAnchor="end" className="fill-ink-3 tabular-nums">{formatSeconds(seconds)}</text>
             </g>
           ))}
           {runs.map((run, i) => {
@@ -149,7 +149,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
             return isMobile ? (
               <g key={run.id}>
                 <circle cx={cx} cy={cy} r="3" opacity="0.85" className={dotClass} data-slow={slow ? 'true' : 'false'} pointerEvents="none" />
-                <circle cx={cx} cy={cy} r={HIT_R} className="cursor-pointer fill-transparent focus-visible:stroke-plex-gold" {...interactive} />
+                <circle cx={cx} cy={cy} r={HIT_R} className="cursor-pointer fill-transparent focus-visible:stroke-focus" {...interactive} />
               </g>
             ) : (
               <circle
@@ -158,7 +158,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
                 cy={cy}
                 r="3"
                 opacity="0.85"
-                className={`cursor-pointer focus-visible:stroke-plex-gold ${dotClass}`}
+                className={`cursor-pointer focus-visible:stroke-focus ${dotClass}`}
                 {...interactive}
               />
             );
@@ -166,7 +166,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
           <polyline
             fill="none"
             strokeWidth="1.5"
-            className="stroke-plex-text"
+            className="stroke-ink"
             points={runs.map((run, i) => `${x(Date.parse(run.startedAt))},${y(rolling[i])}`).join(' ')}
             pointerEvents="none"
             data-testid="runs-scatter-rolling"
@@ -177,7 +177,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
             if (i === 0) anchor = 'start';
             else if (i === X_TICKS) anchor = 'end';
             return (
-              <text key={ms} x={x(ms)} y={HEIGHT - 5} fontSize="10" textAnchor={anchor} className="fill-plex-text-muted tabular-nums">
+              <text key={ms} x={x(ms)} y={HEIGHT - 5} fontSize="10" textAnchor={anchor} className="fill-ink-3 tabular-nums">
                 {formatDayMonth(ukDateStr(new Date(ms)), now)}
               </text>
             );
@@ -185,7 +185,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
           {tooltip}
         </svg>
       </div>
-      {trend !== '' && <p className="mt-2 text-row text-plex-text-secondary" data-testid="runs-scatter-trend">{trend}</p>}
+      {trend !== '' && <p className="mt-2 text-row text-ink-2" data-testid="runs-scatter-trend">{trend}</p>}
     </section>
   );
 }

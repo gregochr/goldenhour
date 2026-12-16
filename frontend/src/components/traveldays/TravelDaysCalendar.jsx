@@ -14,9 +14,9 @@ const HEADS = [
 ];
 
 /** The header's three buttons: a 28px tile (44px on a phone), muted until hovered. */
-const NAV_BUTTON = 'h-7 rounded-ctl bg-plex-surface-light text-row text-plex-text-secondary transition-colors '
-  + 'enabled:cursor-pointer enabled:hover:bg-white/8 enabled:hover:text-plex-text disabled:opacity-40 '
-  + 'focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11';
+const NAV_BUTTON = 'h-7 rounded-ctl bg-chip text-row text-ink-2 transition-colors '
+  + 'enabled:cursor-pointer enabled:hover:bg-white/8 enabled:hover:text-ink disabled:opacity-40 '
+  + 'focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11';
 
 /** One day of the key: a swatch and its words. */
 function KeyItem({ swatch, children }) {
@@ -232,8 +232,8 @@ export default function TravelDaysCalendar({
   return (
     <div className="max-w-[520px] max-[639px]:max-w-none" data-testid="travel-calendar">
       <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
-        <h3 className="text-ctl font-medium text-plex-text" data-testid="travel-calendar-month">
-          {label.month} <span className="text-plex-text-muted">{label.year}</span>
+        <h3 className="text-ctl font-medium text-ink" data-testid="travel-calendar-month">
+          {label.month} <span className="text-ink-3">{label.year}</span>
         </h3>
         <div className="flex items-center gap-1">
           <button
@@ -267,7 +267,7 @@ export default function TravelDaysCalendar({
       </div>
       <div className="mb-1 grid grid-cols-7 gap-[3px]" aria-hidden="true">
         {HEADS.map((head) => (
-          <span key={head.key} className="text-center tabular-nums text-kicker text-plex-text-muted">{head.text}</span>
+          <span key={head.key} className="text-center tabular-nums text-kicker text-ink-3">{head.text}</span>
         ))}
       </div>
       {/* The pointer and key handlers are the grid's own: it is the one focusable widget, the cells are not. */}
@@ -336,16 +336,16 @@ export default function TravelDaysCalendar({
 
       {barSpan && barText && (
         <div
-          className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md bg-plex-surface-light px-2.5 py-2 text-row text-plex-text-secondary"
+          className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md bg-chip px-2.5 py-2 text-row text-ink-2"
           data-testid="travel-draft-bar"
         >
           <span data-testid="travel-draft-text">
             {barSpan.end == null && 'From '}
-            <span className="font-medium text-plex-text">{barText.dates}</span>
+            <span className="font-medium text-ink">{barText.dates}</span>
             {' · '}{barText.detail}
           </span>
           {overlaps && (
-            <span className="text-plex-text" data-testid="travel-draft-overlap">
+            <span className="text-ink" data-testid="travel-draft-overlap">
               {'·'} overlaps an existing range
             </span>
           )}
@@ -365,14 +365,14 @@ export default function TravelDaysCalendar({
             </button>
           )}
           {draftError && (
-            <p className="basis-full text-xs text-plex-error" role="alert" data-testid="travel-draft-error">{draftError}</p>
+            <p className="basis-full text-xs text-danger" role="alert" data-testid="travel-draft-error">{draftError}</p>
           )}
         </div>
       )}
 
-      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-row text-plex-text-muted" data-testid="travel-calendar-key">
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-row text-ink-3" data-testid="travel-calendar-key">
         <KeyItem swatch="bg-tide/55">Away {'·'} no forecasts</KeyItem>
-        <KeyItem swatch="bg-plex-surface-light inset-ring-[1.5px] inset-ring-plex-text">Today</KeyItem>
+        <KeyItem swatch="bg-chip inset-ring-[1.5px] inset-ring-ink">Today</KeyItem>
         <span id={`${idPrefix}-hint`} className="ml-auto tabular-nums text-meta" data-testid="travel-calendar-hint">
           <span className="hidden pointer-fine:inline">Drag across days to add a range</span>
           <span className="hidden pointer-coarse:inline">Tap two days to add a range</span>

@@ -64,13 +64,13 @@ export default function AreaSheet({
         <FavouriteUpsell upsell={favouriteUpsell} />
 
         <div data-testid="area-sheet-rows" className="wf-loc-rows">
-          <p data-testid="area-sheet-note" className="px-3 pt-2 text-xs text-plex-text-muted">
+          <p data-testid="area-sheet-note" className="px-3 pt-2 text-xs text-ink-3">
             {sheet.gatedCount > 0
               ? `Each spot's own best window. ${sheet.gatedCount} ${sheet.gatedCount === 1 ? 'is' : 'are'} outside your picks, so their ratings are not shown.`
               : "Each spot's own best window. An area has no rating of its own."}
           </p>
           {sheet.rows.length === 0 ? (
-            <p data-testid="area-sheet-empty" className="px-3 py-3 text-sm text-plex-text-muted">
+            <p data-testid="area-sheet-empty" className="px-3 py-3 text-sm text-ink-3">
               {"None of this area's spots are on the plan yet."}
             </p>
           ) : (
@@ -81,12 +81,12 @@ export default function AreaSheet({
                     type="button"
                     data-testid="area-sheet-spot"
                     data-gated={row.gated ? 'true' : undefined}
-                    className="flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3 py-2 text-left hover:bg-plex-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold"
+                    className="flex w-full items-center justify-between gap-3 border-0 bg-transparent px-3 py-2 text-left hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                     onClick={() => onOpenSpot(row.spot)}
                   >
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-semibold text-plex-text">{row.spot.name}</span>
-                      <span className="block min-w-0 text-xs text-plex-text-muted">
+                      <span className="truncate text-sm font-semibold text-ink">{row.spot.name}</span>
+                      <span className="block min-w-0 text-xs text-ink-3">
                         {/* The region gives way with an ellipsis; the drive time never does (`.wf-fact-row-trunc`). */}
                         <Facts
                           className="wf-fact-row-trunc"
@@ -97,11 +97,11 @@ export default function AreaSheet({
                         />
                       </span>
                     </span>
-                    <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-plex-text">
+                    <span data-testid="area-sheet-spot-figure" className="shrink-0 text-right tabular-nums text-xs text-ink">
                       {/* The words a row reads as: its own best window, or the honest reason there is none. */}
                       {row.gated && 'Outside your picks'}
                       {!row.gated && row.top && `${row.top.rating}★ ${row.top.label}`}
-                      {!row.gated && !row.top && <span className="text-plex-text-muted">Not rated</span>}
+                      {!row.gated && !row.top && <span className="text-ink-3">Not rated</span>}
                     </span>
                   </button>
                 </li>

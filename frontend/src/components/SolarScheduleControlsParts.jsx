@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { MAX_OFFSET_MINUTES, MIN_OFFSET_MINUTES } from '../utils/schedulerSolar.js';
 
 export const INPUT_CLASSES =
-  'bg-plex-bg border border-plex-border rounded px-2 py-1 text-xs text-plex-text';
+  'bg-bg border border-line rounded px-2 py-1 text-xs text-ink';
 
 /**
  * Solar rule fields: the event and the offset in minutes, each labelled.
@@ -19,7 +19,7 @@ export const INPUT_CLASSES =
 export function RuleFields({ idPrefix, event, offset, onEvent, onOffset, offsetError }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <label className="flex flex-col gap-1 text-xs text-plex-text-secondary" htmlFor={`${idPrefix}-offset`}>
+      <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor={`${idPrefix}-offset`}>
         Minutes before the event
         <input
           id={`${idPrefix}-offset`}
@@ -33,7 +33,7 @@ export function RuleFields({ idPrefix, event, offset, onEvent, onOffset, offsetE
           data-testid={`${idPrefix}-offset`}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-plex-text-secondary" htmlFor={`${idPrefix}-event`}>
+      <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor={`${idPrefix}-event`}>
         Solar event
         <select
           id={`${idPrefix}-event`}
@@ -46,7 +46,7 @@ export function RuleFields({ idPrefix, event, offset, onEvent, onOffset, offsetE
           <option value="SUNSET">Sunset</option>
         </select>
       </label>
-      <span className="text-xs text-plex-text-secondary basis-full">
+      <span className="text-xs text-ink-2 basis-full">
         Whole minutes, {MIN_OFFSET_MINUTES} to {MAX_OFFSET_MINUTES}.
       </span>
       {offsetError && (
@@ -83,21 +83,21 @@ RuleFields.propTypes = {
 export function SwitchSummary({ before, after, toCron }) {
   return (
     <>
-      <dl className="text-xs text-plex-text-secondary flex flex-col gap-1" data-testid="switch-summary">
+      <dl className="text-xs text-ink-2 flex flex-col gap-1" data-testid="switch-summary">
         <div>
-          <dt className="inline text-plex-text-secondary">Next fire before: </dt>
+          <dt className="inline text-ink-2">Next fire before: </dt>
           <dd className="inline" data-testid="switch-before">
             {before}
           </dd>
         </div>
         <div>
-          <dt className="inline text-plex-text-secondary">Next fire after: </dt>
+          <dt className="inline text-ink-2">Next fire after: </dt>
           <dd className="inline" data-testid="switch-after">
             {after}
           </dd>
         </div>
       </dl>
-      <p className="text-xs text-plex-text-secondary">
+      <p className="text-xs text-ink-2">
         {toCron
           ? 'Switching back to a fixed time drops the sun-relative rule. Switching to sun-relative again starts from the plan\'s proposed rule, which you can edit before confirming.'
           : 'Switching back to a fixed time later drops this rule; the stored cron then runs the job.'}
@@ -144,7 +144,7 @@ AlertLine.propTypes = {
 export function CronField({ jobKey, cron, disabled, onChange }) {
   return (
     <label
-      className="flex flex-col gap-1 text-xs text-plex-text-secondary"
+      className="flex flex-col gap-1 text-xs text-ink-2"
       htmlFor={`solar-edit-${jobKey}-cron`}
     >
       Fallback cron (UTC), used on any day the solar time cannot be computed
@@ -192,7 +192,7 @@ export function EditActions({ jobKey, saveDisabled, onSave, onCancel }) {
       <button
         type="button"
         onClick={onCancel}
-        className="text-xs text-plex-text-secondary hover:text-plex-text max-[639px]:min-h-11"
+        className="text-xs text-ink-2 hover:text-ink max-[639px]:min-h-11"
         data-testid={`cancel-btn-${jobKey}`}
       >
         Cancel

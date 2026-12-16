@@ -332,7 +332,7 @@ describe('MapWarningChips', () => {
       expect(toggles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
       const rows = screen.getAllByTestId('map-warning-where');
       expect(rows[1]).toHaveAttribute('data-pressed', 'true');
-      expect(rows[1]).toHaveClass('bg-plex-surface-light');
+      expect(rows[1]).toHaveClass('bg-chip');
       expect(rows[0]).not.toHaveAttribute('data-pressed');
     });
 

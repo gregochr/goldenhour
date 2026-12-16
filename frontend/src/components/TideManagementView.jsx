@@ -89,7 +89,7 @@ const COLUMNS = [
       <>
         <span className="block truncate font-medium" title={row.name}>{row.name}</span>
         {row.subRegion && (
-          <span className="block truncate text-xs text-plex-text-secondary @max-[540px]:hidden">{row.subRegion}</span>
+          <span className="block truncate text-xs text-ink-2 @max-[540px]:hidden">{row.subRegion}</span>
         )}
       </>
     ),
@@ -128,7 +128,7 @@ const COLUMNS = [
     sortKey: 'spring',
     secondary: true,
     cell: (row) => (
-      <span className="tabular-nums text-row text-plex-text-secondary">{fmtPercent(row.stats.springTideFrequency)}</span>
+      <span className="tabular-nums text-row text-ink-2">{fmtPercent(row.stats.springTideFrequency)}</span>
     ),
   },
   {
@@ -139,7 +139,7 @@ const COLUMNS = [
     secondary: true,
     cell: (row) => (
       <span
-        className={`tabular-nums text-row ${isThin(row) ? 'text-verdict-marginal' : 'text-plex-text-secondary'}`}
+        className={`tabular-nums text-row ${isThin(row) ? 'text-verdict-marginal' : 'text-ink-2'}`}
         data-testid={`tide-readings-${row.id}`}
       >
         {fmtCount(row.stats.dataPoints)}
@@ -226,11 +226,11 @@ export default function TideManagementView() {
   }, [loading, error, locationsFailed, selectedId, selected, clear]);
 
   if (loading) {
-    return <p className="text-sm text-plex-text-muted animate-pulse">Loading tide statistics...</p>;
+    return <p className="text-sm text-ink-3 animate-pulse">Loading tide statistics...</p>;
   }
 
   if (error) {
-    return <p className="p-4 text-xs text-plex-error" role="alert" data-testid="tides-error">{error}</p>;
+    return <p className="p-4 text-xs text-danger" role="alert" data-testid="tides-error">{error}</p>;
   }
 
   const anyFilter = needle !== '' || thinOnly || region !== ALL_REGIONS;
@@ -243,14 +243,14 @@ export default function TideManagementView() {
   let body;
   if (rows.length === 0) {
     body = (
-      <p className="text-sm text-plex-text-muted" data-testid="tides-empty">
+      <p className="text-sm text-ink-3" data-testid="tides-empty">
         No coastal locations with tide data found.
       </p>
     );
   } else if (sorted.length === 0) {
     body = (
       <div className="flex flex-col items-center gap-2 py-8 text-center" data-testid="tides-no-match">
-        <p className="text-sm text-plex-text-secondary">No locations match.</p>
+        <p className="text-sm text-ink-2">No locations match.</p>
         {anyFilter && (
           <button type="button" className={`${textButtonClass} underline`} onClick={clearFilters} data-testid="tides-clear-filters">
             Clear filters
@@ -291,14 +291,14 @@ export default function TideManagementView() {
   const list = (
     <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="tides-list-pane">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-plex-text">Tides</h2>
-        <span className="tabular-nums text-meta text-plex-text-muted" data-testid="tides-total">
+        <h2 className="text-sm font-semibold text-ink">Tides</h2>
+        <span className="tabular-nums text-meta text-ink-3" data-testid="tides-total">
           {rows.length} coastal location{rows.length === 1 ? '' : 's'} · heights in metres
         </span>
       </div>
 
       {locationsFailed && (
-        <p className="text-xs text-plex-text-secondary" role="status" data-testid="tides-locations-failed">
+        <p className="text-xs text-ink-2" role="status" data-testid="tides-locations-failed">
           Couldn&apos;t load locations, so rows can&apos;t open.
         </p>
       )}
@@ -334,7 +334,7 @@ export default function TideManagementView() {
               testId="tides-sort-chip"
             />
           </DataTools>
-          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-row text-plex-text-secondary" data-testid="tides-key">
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-row text-ink-2" data-testid="tides-key">
             <li className="flex items-center gap-1.5">
               <span className="h-2 w-5 rounded-sm bg-tide/[.22]" aria-hidden="true" />
               Lowest low to highest high

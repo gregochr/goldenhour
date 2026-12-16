@@ -112,7 +112,7 @@ export default function NlcSightingBanner({ eligible = false }) {
         data-testid="nlc-sighting-banner"
         style={{
           '--nlc-accent': accent,
-          backgroundColor: 'var(--color-plex-surface)',
+          backgroundColor: 'var(--color-surface)',
         }}
         className="nlc-a px-4 py-3 rounded-xl"
       >

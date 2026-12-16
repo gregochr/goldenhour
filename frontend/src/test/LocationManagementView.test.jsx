@@ -103,12 +103,12 @@ describe('LocationManagementView — the list', () => {
     fetchLocations.mockResolvedValue([{ ...AMBLE, solarEventType: ['SUNSET'] }, DURHAM]);
     await renderLoaded();
 
-    expect(screen.getByTestId('location-tides-3-HIGH')).toHaveClass('text-plex-text');
-    expect(screen.getByTestId('location-tides-3-MID')).toHaveClass('text-plex-text-faint');
-    expect(screen.getByTestId('location-tides-3-LOW')).toHaveClass('text-plex-text-faint');
-    expect(screen.getByTestId('location-light-3-SUNSET')).toHaveClass('text-plex-text');
-    expect(screen.getByTestId('location-light-3-SUNRISE')).toHaveClass('text-plex-text-faint');
-    expect(screen.getByTestId('location-light-3-ALLDAY')).toHaveClass('text-plex-text-faint');
+    expect(screen.getByTestId('location-tides-3-HIGH')).toHaveClass('text-ink');
+    expect(screen.getByTestId('location-tides-3-MID')).toHaveClass('text-ink-4');
+    expect(screen.getByTestId('location-tides-3-LOW')).toHaveClass('text-ink-4');
+    expect(screen.getByTestId('location-light-3-SUNSET')).toHaveClass('text-ink');
+    expect(screen.getByTestId('location-light-3-SUNRISE')).toHaveClass('text-ink-4');
+    expect(screen.getByTestId('location-light-3-ALLDAY')).toHaveClass('text-ink-4');
     expect(screen.getByTestId('location-tides-none-6')).toHaveTextContent('—');
   });
 

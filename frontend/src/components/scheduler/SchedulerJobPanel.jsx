@@ -48,7 +48,7 @@ function Subtitle({ job }) {
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="scheduler-panel-meta">
       <span>{c.alias}</span>
       <span aria-hidden="true">{'·'}</span>
-      <span className="rounded border border-plex-border-light px-1.5 py-px text-kicker leading-4 font-semibold ">
+      <span className="rounded border border-line-2 px-1.5 py-px text-kicker leading-4 font-semibold ">
         {c.purpose}
       </span>
     </span>
@@ -104,11 +104,11 @@ export default function SchedulerJobPanel({
     >
       {c ? (
         <PanelSection label="What it does" testId="scheduler-panel-what">
-          <p className="text-read leading-relaxed text-plex-text" data-testid="scheduler-panel-what-text">{c.what}</p>
+          <p className="text-read leading-relaxed text-ink" data-testid="scheduler-panel-what-text">{c.what}</p>
         </PanelSection>
       ) : (
         job.description && (
-          <p className="border-b border-plex-border px-[18px] py-3 text-ctl text-plex-text-secondary max-[639px]:px-4">
+          <p className="border-b border-line px-[18px] py-3 text-ctl text-ink-2 max-[639px]:px-4">
             {job.description}
           </p>
         )
@@ -133,7 +133,7 @@ export default function SchedulerJobPanel({
               </p>
             )}
             {c?.why && (
-              <p className="mt-3 text-ctl leading-relaxed text-plex-text-secondary" data-testid="scheduler-panel-why">
+              <p className="mt-3 text-ctl leading-relaxed text-ink-2" data-testid="scheduler-panel-why">
                 {c.why}
               </p>
             )}

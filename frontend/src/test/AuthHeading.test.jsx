@@ -9,14 +9,14 @@ describe('AuthHeading', () => {
     const heading = screen.getByRole('heading', { level: 2, name: 'Sign in' });
     expect(heading).toBe(screen.getByTestId('h'));
     expect(heading).toHaveClass(
-      'font-extrabold', 'text-[22px]', 'leading-tight', 'tracking-[-0.015em]', 'text-plex-text',
+      'font-extrabold', 'text-[22px]', 'leading-tight', 'tracking-[-0.015em]', 'text-ink',
     );
   });
 
   it('never takes a verdict, status or coral colour, and renders no kicker', () => {
     const { container } = render(<AuthHeading>Sign in</AuthHeading>);
 
-    expect(container.querySelector('h2').className).not.toMatch(/coral|verdict|plex-error|plex-ok/);
+    expect(container.querySelector('h2').className).not.toMatch(/coral|verdict|danger|-ok(?![a-z0-9-])/);
     // Exactly one element: the heading, with nothing rendered above it.
     expect(container.children).toHaveLength(1);
   });

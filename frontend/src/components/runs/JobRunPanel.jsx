@@ -13,7 +13,7 @@ import { batchStatusView, noteToneClass, runStatusView } from '../../utils/runSt
 import { anthropicBatchId, formatClockUk, groupLabel, midTruncate } from '../../utils/runsView.js';
 
 /** A batch id sets in mono 18px (not the serif title) so it reads as an id. */
-const BATCH_TITLE_CLASS = 'break-all tabular-nums text-[18px] font-semibold leading-tight text-plex-text';
+const BATCH_TITLE_CLASS = 'break-all tabular-nums text-[18px] font-semibold leading-tight text-ink';
 
 /** The meta line: "{group} · job run #{id} · {status} · {HH:MM} → {HH:MM}". */
 function metaLine(detail) {
@@ -55,7 +55,7 @@ export default function JobRunPanel({
   const backRow = onBack && backLabel && !isMobile ? (
     <button
       type="button"
-      className="flex min-h-11 shrink-0 items-center gap-1 border-b border-plex-border px-[18px] text-left text-ctl font-medium text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+      className="flex min-h-11 shrink-0 items-center gap-1 border-b border-line px-[18px] text-left text-ctl font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
       onClick={onBack}
       data-testid="job-run-back"
     >
@@ -78,7 +78,7 @@ export default function JobRunPanel({
       {backRow}
       <PanelShell title="Job run" onClose={onClose} testIdPrefix="job-run-panel">
         <p
-          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-plex-coral' : 'text-plex-text-muted'}`}
+          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-coral' : 'text-ink-3'}`}
           data-testid="job-run-panel-state"
         >
           {message}
@@ -107,7 +107,7 @@ export default function JobRunPanel({
             <span
               key={tag.name}
               className={`rounded-sm border px-1.5 py-px tabular-nums text-meta ${
-                tag.jfdi ? 'border-verdict-marginal/60 text-verdict-marginal' : 'border-plex-border text-plex-text-secondary'
+                tag.jfdi ? 'border-verdict-marginal/60 text-verdict-marginal' : 'border-line text-ink-2'
               }`}
               data-testid={`job-run-strategy-${tag.name}`}
             >
@@ -136,7 +136,7 @@ export default function JobRunPanel({
     >
       {isActiveRun && (
         <PanelSection label="Progress" testId="job-run-progress-note">
-          <p className="text-ctl text-plex-text-secondary">
+          <p className="text-ctl text-ink-2">
             {progress ? 'Following this run live below.' : 'Following this run live in the progress panel on the Runs list.'}
           </p>
           {progress && <div className="mt-3">{progress}</div>}
@@ -144,7 +144,7 @@ export default function JobRunPanel({
       )}
 
       {detail.note && (
-        <div className="border-b border-plex-border px-[18px] py-3 max-[639px]:px-4" data-testid="job-run-note">
+        <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4" data-testid="job-run-note">
           <p className={`flex items-center gap-2 text-ctl ${noteToneClass(detail.noteTone)}`}>
             <StatusDot tone={status.tone} halo={status.halo}>{status.label}</StatusDot>
             <span className="min-w-0 break-words [overflow-wrap:anywhere]">{detail.note}</span>
@@ -177,7 +177,7 @@ export default function JobRunPanel({
       <DiagnosticsSection apiCalls={calls.apiCalls} />
 
       {nothingToShow && (
-        <p className="px-[18px] py-4 text-sm text-plex-text-muted" data-testid="job-run-no-detail">
+        <p className="px-[18px] py-4 text-sm text-ink-3" data-testid="job-run-no-detail">
           No detail available
         </p>
       )}

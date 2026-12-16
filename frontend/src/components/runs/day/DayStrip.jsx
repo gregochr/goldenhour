@@ -28,10 +28,10 @@ const TOOLTIP_W = 236;
  */
 function blockClasses(row, selected) {
   const style = typeStyle(row.type);
-  if (row.status === 'SCHEDULED') return `fill-transparent ${selected ? 'stroke-plex-gold' : style.stroke}`;
+  if (row.status === 'SCHEDULED') return `fill-transparent ${selected ? 'stroke-on' : style.stroke}`;
   let stroke = 'stroke-transparent';
-  if (selected) stroke = 'stroke-plex-gold';
-  else if (row.status === 'FAILED') stroke = 'stroke-plex-coral';
+  if (selected) stroke = 'stroke-on';
+  else if (row.status === 'FAILED') stroke = 'stroke-coral';
   else if (row.status === 'PARTIAL') stroke = 'stroke-verdict-marginal';
   return `${style.fill} ${stroke}`;
 }
@@ -97,14 +97,14 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
     const ty = Math.min(TOP + hovered.lane * LANE_H, VIEW_H - AXIS_H - lines.length * 15 - 12);
     tooltip = (
       <g transform={`translate(${tx} ${ty})`} pointerEvents="none" data-testid="runs-strip-tooltip">
-        <rect width={TOOLTIP_W} height={lines.length * 15 + 12} rx="6" className="fill-plex-bg stroke-plex-border-light" />
+        <rect width={TOOLTIP_W} height={lines.length * 15 + 12} rx="6" className="fill-bg stroke-line-2" />
         {lines.map((line, i) => (
           <text
             key={line}
             x="10"
             y={20 + i * 15}
             fontSize="11"
-            className={i === 0 ? 'fill-plex-text font-semibold' : 'fill-plex-text-secondary tabular-nums'}
+            className={i === 0 ? 'fill-ink font-semibold' : 'fill-ink-2 tabular-nums'}
           >
             {line.length > 34 ? `${line.slice(0, 33)}…` : line}
           </text>
@@ -114,16 +114,16 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
   }
 
   return (
-    <section className="rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3" data-testid="runs-strip">
+    <section className="rounded-xl border border-line bg-surface p-4 max-[639px]:px-3" data-testid="runs-strip">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-strip-title">{title}</h3>
-        <span className="tabular-nums text-meta text-plex-text-secondary" data-testid="runs-strip-meta">
+        <h3 className="text-ctl font-semibold text-ink" data-testid="runs-strip-title">{title}</h3>
+        <span className="tabular-nums text-meta text-ink-2" data-testid="runs-strip-meta">
           sunrise {day.sunrise} {'·'} sunset {day.sunset}
         </span>
       </div>
       <div
         ref={scrollRef}
-        className={isMobile ? 'overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold' : ''}
+        className={isMobile ? 'overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus' : ''}
         {...(isMobile ? { tabIndex: 0, role: 'region', 'aria-label': 'Runs timeline, scrolls sideways' } : {})}
         data-testid="runs-strip-scroll"
       >
@@ -145,8 +145,8 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
                 height={LANE_H}
                 className={i % 2 === 0 ? 'fill-white/2' : 'fill-transparent'}
               />
-              <line x1={GUTTER} x2={GUTTER + PLOT_W} y1={TOP + (i + 1) * LANE_H} y2={TOP + (i + 1) * LANE_H} className="stroke-plex-border" strokeWidth="1" />
-              <text x="0" y={TOP + i * LANE_H + LANE_H / 2 + 3.5} fontSize="10" className="fill-plex-text-muted tabular-nums">
+              <line x1={GUTTER} x2={GUTTER + PLOT_W} y1={TOP + (i + 1) * LANE_H} y2={TOP + (i + 1) * LANE_H} className="stroke-line" strokeWidth="1" />
+              <text x="0" y={TOP + i * LANE_H + LANE_H / 2 + 3.5} fontSize="10" className="fill-ink-3 tabular-nums">
                 {lane.label}
               </text>
             </g>
@@ -165,13 +165,13 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
           {/* The x axis. */}
           {stripTicks(scale).filter((tick, i, all) => PLOT_W >= 560 || i % 2 === 0 || i === all.length - 1).map((tick) => (
             <g key={tick.ms}>
-              <line x1={x(tick.fraction)} x2={x(tick.fraction)} y1={TOP} y2={TOP + LANES.length * LANE_H} className="stroke-plex-border" strokeWidth="1" />
+              <line x1={x(tick.fraction)} x2={x(tick.fraction)} y1={TOP} y2={TOP + LANES.length * LANE_H} className="stroke-line" strokeWidth="1" />
               <text
                 x={x(tick.fraction)}
                 y={VIEW_H - 6}
                 fontSize="10"
                 textAnchor={tick.fraction === 1 ? 'end' : 'middle'}
-                className="fill-plex-text-muted tabular-nums"
+                className="fill-ink-3 tabular-nums"
               >
                 {tick.label}
               </text>
@@ -180,16 +180,16 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
           {/* Sunrise, sunset and now. */}
           {sunrise != null && (
             <g>
-              <line x1={x(sunrise)} x2={x(sunrise)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-plex-gold" />
-              <text x={x(sunrise)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-plex-gold tabular-nums">
+              <line x1={x(sunrise)} x2={x(sunrise)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-on" />
+              <text x={x(sunrise)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-on tabular-nums">
                 Sunrise {day.sunrise}
               </text>
             </g>
           )}
           {sunset != null && (
             <g>
-              <line x1={x(sunset)} x2={x(sunset)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-plex-coral" />
-              <text x={x(sunset)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-plex-coral tabular-nums">
+              <line x1={x(sunset)} x2={x(sunset)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-coral" />
+              <text x={x(sunset)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-coral tabular-nums">
                 Sunset {day.sunset}
               </text>
             </g>
@@ -249,7 +249,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
                     rx="3"
                     strokeWidth="1"
                     pointerEvents="none"
-                    className="fill-none stroke-plex-text"
+                    className="fill-none stroke-ink"
                   />
                 )}
               </g>

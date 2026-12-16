@@ -291,7 +291,7 @@ export default function YourPlacesRow({
                   data-testid="your-places-chip"
                   data-kind={row.kind}
                   data-quiet={line.quiet ? 'true' : undefined}
-                  className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold${line.quiet ? ' wf-yp-quiet' : ''}`}
+                  className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus${line.quiet ? ' wf-yp-quiet' : ''}`}
                   onClick={(event) => press(row, event)}
                 >
                   <BookmarkMark className="wf-yp-mark" />

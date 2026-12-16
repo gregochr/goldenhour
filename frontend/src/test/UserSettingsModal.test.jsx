@@ -1157,7 +1157,7 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
       // The indicator is an OUTLINE, which forced-colours mode keeps and a box-shadow ring loses.
       // jsdom paints nothing (`css: false`), so the classes are what can be pinned here; how they
       // render — in forced colours too — was measured in a browser.
-      expect(home).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-plex-gold');
+      expect(home).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-focus');
       expect(home).not.toHaveClass('focus-visible:ring-2');
     });
 
@@ -1755,7 +1755,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
       expect(classes).toContain('field');
       // `text-sm` would beat `text-base sm:text-sm` and put the iOS focus-zoom back.
       expect(classes).not.toContain('text-sm');
-      expect(classes).not.toContain('bg-plex-surface-light');
+      expect(classes).not.toContain('bg-chip');
       expect(classes).not.toContain('rounded');
       classes.forEach((c) => expect(['field', 'field-error', 'flex-1', 'min-w-0']).toContain(c));
       expect(classes).not.toContain('field-error');
@@ -1780,7 +1780,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
 
       const error = await screen.findByTestId('settings-lookup-error');
       expect(error).toHaveTextContent('Invalid postcode');
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(error).toHaveAttribute('role', 'alert');
       expect(input.className.split(/\s+/)).toContain('field-error');
       expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -1812,14 +1812,14 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
     it('draws the saved-home dot and the lookup result dot in the ok token, not a raw green', async () => {
       await open({ ...PRO_SETTINGS });
       const dot = screen.getByTestId('settings-home-current').querySelector('span');
-      expect(dot).toHaveClass('bg-plex-ok');
+      expect(dot).toHaveClass('bg-ok');
       expect(dot.className).not.toMatch(/green/);
 
       lookupPostcode.mockResolvedValue(NEWCASTLE);
       fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE1 7RU' } });
       fireEvent.click(screen.getByTestId('settings-lookup-btn'));
       const result = await screen.findByTestId('settings-lookup-result');
-      expect(result.querySelector('span')).toHaveClass('bg-plex-ok');
+      expect(result.querySelector('span')).toHaveClass('bg-ok');
     });
 
     it('draws the drive-time refresh error in the error token', async () => {
@@ -1829,14 +1829,14 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
       fireEvent.click(await screen.findByTestId('settings-refresh-drive-btn'));
 
       const error = await screen.findByTestId('settings-refresh-error');
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(error.className).not.toMatch(/red/);
     });
 
     it('draws the load failure in the error token', async () => {
       getSettings.mockRejectedValue(new Error('fail'));
       renderModal();
-      expect(await screen.findByText('Failed to load settings.')).toHaveClass('text-plex-error');
+      expect(await screen.findByText('Failed to load settings.')).toHaveClass('text-danger');
     });
   });
 
@@ -1928,7 +1928,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
 
       const error = await screen.findByTestId('settings-lookup-error');
       expect(error).toHaveTextContent(sentence);
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(input).toHaveAttribute('aria-describedby', error.id);
       // The error is the LOCATION's, not a typed postcode's: the field is not marked invalid.
       expect(input.className.split(/\s+/)).not.toContain('field-error');

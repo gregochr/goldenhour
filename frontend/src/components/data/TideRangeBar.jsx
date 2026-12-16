@@ -68,7 +68,7 @@ export default function TideRangeBar({
       className={`relative w-full ${large ? 'h-[30px]' : 'h-[18px]'}`}
       data-testid={testId}
     >
-      <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-plex-border" aria-hidden="true" />
+      <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-line" aria-hidden="true" />
       {hasFull && (
         <span
           className={`absolute top-1/2 -translate-y-1/2 rounded-sm bg-tide/[.22] ${band}`}
@@ -86,7 +86,7 @@ export default function TideRangeBar({
         />
       )}
       <span
-        className="absolute inset-y-0 w-px bg-plex-text-muted"
+        className="absolute inset-y-0 w-px bg-ink-3"
         style={{ left: `${zero}%` }}
         aria-hidden="true"
         data-testid={`${testId}-zero`}

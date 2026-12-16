@@ -15,8 +15,8 @@ function metres(val) {
 function Stat({ label, value, tone = '', testId }) {
   return (
     <div className="min-w-0">
-      <p className="text-meta text-plex-text-secondary">{label}</p>
-      <p className={`tabular-nums text-read ${tone || 'text-plex-text'}`} data-testid={testId}>{value}</p>
+      <p className="text-meta text-ink-2">{label}</p>
+      <p className={`tabular-nums text-read ${tone || 'text-ink'}`} data-testid={testId}>{value}</p>
     </div>
   );
 }
@@ -55,7 +55,7 @@ export default function LocationTidesSection({ location }) {
   const action = status === 'ready' && location.enabled ? (
     <a
       href={`#manage/tides/${location.id}`}
-      className="text-xs text-tide underline hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:inline-flex max-[639px]:min-h-11 max-[639px]:items-center"
+      className="text-xs text-tide underline hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus max-[639px]:inline-flex max-[639px]:min-h-11 max-[639px]:items-center"
       data-testid="location-full-tide-stats"
     >
       Full tide stats
@@ -65,17 +65,17 @@ export default function LocationTidesSection({ location }) {
   return (
     <PanelSection label="Tides" action={action} testId="location-tides">
       {status === 'loading' && (
-        <p className="animate-pulse text-sm text-plex-text-muted" data-testid="location-tides-loading">
+        <p className="animate-pulse text-sm text-ink-3" data-testid="location-tides-loading">
           Loading tide statistics…
         </p>
       )}
       {status === 'error' && (
-        <p className="text-xs text-plex-error" role="alert" data-testid="location-tides-error">
+        <p className="text-xs text-danger" role="alert" data-testid="location-tides-error">
           Couldn&apos;t load tide statistics.
         </p>
       )}
       {status === 'empty' && (
-        <p className="text-sm text-plex-text-muted" data-testid="location-tides-empty">No tide data yet.</p>
+        <p className="text-sm text-ink-3" data-testid="location-tides-empty">No tide data yet.</p>
       )}
       {status === 'ready' && (
         <>
@@ -88,7 +88,7 @@ export default function LocationTidesSection({ location }) {
             p95High={numOrNull(stats.p95HighMetres)}
             testId="location-tide-bar"
           />
-          <div className="mt-1 flex justify-between tabular-nums text-meta text-plex-text-secondary" data-testid="location-tide-bar-labels">
+          <div className="mt-1 flex justify-between tabular-nums text-meta text-ink-2" data-testid="location-tide-bar-labels">
             <span>{signedMetres(stats.minLowMetres)}</span>
             <span>0</span>
             <span>{signedMetres(stats.maxHighMetres)}</span>

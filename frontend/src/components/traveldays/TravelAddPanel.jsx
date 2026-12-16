@@ -74,17 +74,17 @@ export default function TravelAddPanel({
         <TravelRangeForm idPrefix="travel-day" form={form} errors={errors} onChange={set} onSubmit={submit} disabled={saving} />
         {valid && (
           <div
-            className="rounded-md border border-plex-border bg-plex-surface-light px-3 py-2"
+            className="rounded-md border border-line bg-chip px-3 py-2"
             data-testid="travel-add-summary"
           >
-            <p className="tabular-nums text-row text-plex-text">{lengthText(form.startDate, form.endDate)}</p>
-            <p className="mt-0.5 text-xs text-plex-text-secondary">
+            <p className="tabular-nums text-row text-ink">{lengthText(form.startDate, form.endDate)}</p>
+            <p className="mt-0.5 text-xs text-ink-2">
               {formatDay(form.startDate, now)} to {formatDay(form.endDate, now)}, both included.
             </p>
           </div>
         )}
         {formError && (
-          <p className="text-xs text-plex-error" role="alert" data-testid="travel-add-error">{formError}</p>
+          <p className="text-xs text-danger" role="alert" data-testid="travel-add-error">{formError}</p>
         )}
       </div>
     </PanelShell>

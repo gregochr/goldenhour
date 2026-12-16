@@ -247,7 +247,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
 
   return (
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="location-management">
-      {loading && <p className="p-4 text-sm text-plex-text-muted animate-pulse">Loading locations...</p>}
+      {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading locations...</p>}
       <ErrorBanner message={loadError ? "Couldn't load locations." : ''} className="m-4" data-testid="locations-load-error" />
 
       {!loading && !loadError && (

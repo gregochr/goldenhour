@@ -73,10 +73,10 @@ describe('RunsLiveStrip', () => {
 
   it('draws one segment per phase, coloured by status, with pending phases appended', () => {
     render(<RunsLiveStrip detail={detail()} onOpen={vi.fn()} />);
-    expect(screen.getByTestId('runs-live-seg-STABILITY_RECLASSIFY').className).toContain('bg-plex-ok');
+    expect(screen.getByTestId('runs-live-seg-STABILITY_RECLASSIFY').className).toContain('bg-ok');
     expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_WAIT').className).toContain('from-tide');
-    expect(screen.getByTestId('runs-live-seg-RETRY_FAILED').className).toContain('bg-plex-border');
-    expect(screen.getByTestId('runs-live-seg-BRIEFING').className).toContain('bg-plex-border');
+    expect(screen.getByTestId('runs-live-seg-RETRY_FAILED').className).toContain('bg-line');
+    expect(screen.getByTestId('runs-live-seg-BRIEFING').className).toContain('bg-line');
   });
 
   it('colours a failed phase coral', () => {
@@ -89,7 +89,7 @@ describe('RunsLiveStrip', () => {
         onOpen={vi.fn()}
       />,
     );
-    expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_SUBMIT').className).toContain('bg-plex-coral');
+    expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_SUBMIT').className).toContain('bg-coral');
   });
 
   it('omits the waiting clause outside the wait phase', () => {

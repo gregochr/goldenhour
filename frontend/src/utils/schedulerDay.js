@@ -289,13 +289,13 @@ export function fireWidthPx(fire, axis, plotWidth, { nowMs = 0, isToday = false 
  * {@code hollow} marks a fire that has not (or did not) happen: still to run, or missed.
  */
 const STATUS_STYLES = {
-  SUCCEEDED: { label: 'OK', tone: 'go', fill: 'fill-plex-ok', stroke: 'stroke-plex-ok', hollow: false },
+  SUCCEEDED: { label: 'OK', tone: 'go', fill: 'fill-ok', stroke: 'stroke-ok', hollow: false },
   PARTIAL: { label: 'Partial', tone: 'amber', fill: 'fill-verdict-marginal', stroke: 'stroke-verdict-marginal', hollow: false },
-  FAILED: { label: 'Failed', tone: 'coral', fill: 'fill-plex-coral', stroke: 'stroke-plex-coral', hollow: false },
-  SKIPPED: { label: 'Skipped', tone: 'off', fill: 'fill-plex-text-faint', stroke: 'stroke-plex-text-faint', hollow: false },
+  FAILED: { label: 'Failed', tone: 'coral', fill: 'fill-coral', stroke: 'stroke-coral', hollow: false },
+  SKIPPED: { label: 'Skipped', tone: 'off', fill: 'fill-ink-4', stroke: 'stroke-ink-4', hollow: false },
   RUNNING: { label: 'Running', tone: 'tide', fill: 'fill-tide', stroke: 'stroke-tide', hollow: false },
-  MISSED: { label: 'Missed', tone: 'coral', fill: 'fill-transparent', stroke: 'stroke-plex-coral', hollow: true },
-  SCHEDULED: { label: 'To run', tone: 'off', fill: 'fill-transparent', stroke: 'stroke-plex-text-muted', hollow: true },
+  MISSED: { label: 'Missed', tone: 'coral', fill: 'fill-transparent', stroke: 'stroke-coral', hollow: true },
+  SCHEDULED: { label: 'To run', tone: 'off', fill: 'fill-transparent', stroke: 'stroke-ink-3', hollow: true },
 };
 
 /**
@@ -310,7 +310,7 @@ export function fireStatusStyle(status) {
 }
 
 /** A row's mark colour by schedule type: sun-relative gold, cron tide. Whole literals for Tailwind. */
-const NEUTRAL_KIND = { fill: 'fill-plex-text-muted', stroke: 'stroke-plex-text-muted', swatch: 'bg-plex-text-muted' };
+const NEUTRAL_KIND = { fill: 'fill-ink-3', stroke: 'stroke-ink-3', swatch: 'bg-ink-3' };
 const KIND_STYLES = {
   SOLAR_OFFSET: { fill: 'fill-scheduler-sun', stroke: 'stroke-scheduler-sun', swatch: 'bg-scheduler-sun' },
   CRON: { fill: 'fill-tide', stroke: 'stroke-tide', swatch: 'bg-tide' },

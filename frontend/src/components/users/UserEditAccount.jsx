@@ -112,7 +112,7 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
           </select>
           {note && (
             <p
-              className="mt-2 rounded border border-verdict-marginal/50 bg-verdict-marginal/10 px-3 py-2 text-xs text-plex-text"
+              className="mt-2 rounded border border-verdict-marginal/50 bg-verdict-marginal/10 px-3 py-2 text-xs text-ink"
               data-testid="role-change-note"
             >
               {note}
@@ -120,13 +120,13 @@ export default function UserEditAccount({ user, pickCount, limit, onClose, onCan
           )}
         </div>
 
-        {notice && <p className="text-xs text-plex-text-secondary" data-testid="edit-notice">{notice}</p>}
-        {error && <p className="text-xs text-plex-error" role="alert">{error}</p>}
+        {notice && <p className="text-xs text-ink-2" data-testid="edit-notice">{notice}</p>}
+        {error && <p className="text-xs text-danger" role="alert">{error}</p>}
 
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             onClick={onCancel}
             disabled={saving}
             data-testid="edit-cancel"

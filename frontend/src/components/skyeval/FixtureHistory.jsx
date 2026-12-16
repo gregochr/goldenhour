@@ -28,7 +28,7 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
   if (geo.points.length === 0) {
     return (
       <p
-        className="sticky left-0 py-2 tabular-nums text-row text-plex-text-muted"
+        className="sticky left-0 py-2 tabular-nums text-row text-ink-3"
         data-testid={`sky-eval-fixture-history-${fixture.name}`}
       >
         Not yet scored on {modelLabel(model)}.
@@ -57,7 +57,7 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
         {HISTORY_TICKS.map((v) => (
           <g key={v}>
             <line x1={HISTORY.left} y1={historyY(v)} x2={plotRight} y2={historyY(v)} stroke="rgba(242,231,211,0.05)" />
-            <text x={HISTORY.left - 6} y={historyY(v) + 3} textAnchor="end" className="fill-plex-text-muted tabular-nums text-kicker">{v}</text>
+            <text x={HISTORY.left - 6} y={historyY(v) + 3} textAnchor="end" className="fill-ink-3 tabular-nums text-kicker">{v}</text>
           </g>
         ))}
         {geo.markers.map((mk) => (
@@ -82,12 +82,12 @@ export default function FixtureHistory({ fixture, model, columns, versions }) {
           </g>
         ))}
         {geo.ticks.map((t) => (
-          <text key={t.x} x={t.x} y={HISTORY.height - 6} textAnchor={t.anchor} className="fill-plex-text-muted tabular-nums text-kicker">
+          <text key={t.x} x={t.x} y={HISTORY.height - 6} textAnchor={t.anchor} className="fill-ink-3 tabular-nums text-kicker">
             {t.label}
           </text>
         ))}
       </svg>
-      <p className="tabular-nums text-meta text-plex-text-muted">
+      <p className="tabular-nums text-meta text-ink-3">
         Dot = mean rating across the run{'’'}s repeats, line = lowest to highest. {modelLabel(model)} on {fixture.name}.
       </p>
     </div>

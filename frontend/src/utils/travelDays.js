@@ -327,7 +327,7 @@ export function cellClasses(state) {
   const {
     away, selected, draft, today, past, outside, joinLeft, joinRight, cursor,
   } = state;
-  let bg = 'bg-plex-surface-light';
+  let bg = 'bg-chip';
   if (draft) bg = 'bg-tide/18';
   else if (selected) bg = 'bg-tide/90';
   else if (away) bg = 'bg-tide/55';
@@ -338,16 +338,16 @@ export function cellClasses(state) {
 
   let ring = '';
   if (draft) ring = 'inset-ring-[1.5px] inset-ring-tide/90';
-  else if (today) ring = 'inset-ring-[1.5px] inset-ring-plex-text';
+  else if (today) ring = 'inset-ring-[1.5px] inset-ring-ink';
 
-  const text = away || selected || draft || today ? 'text-plex-text' : 'text-plex-text-secondary';
+  const text = away || selected || draft || today ? 'text-ink' : 'text-ink-2';
   const hover = away || selected || draft ? '' : 'hover:bg-white/8';
   return [
     'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row max-[639px]:min-h-11',
     joinLeft ? '-ml-[3px] rounded-l-none' : 'rounded-l-ctl',
     joinRight ? 'rounded-r-none' : 'rounded-r-ctl',
     bg, text, opacity, ring, hover,
-    cursor ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-text' : '',
+    cursor ? 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-ink' : '',
   ].filter(Boolean).join(' ');
 }
 

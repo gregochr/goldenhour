@@ -137,7 +137,7 @@ describe('ScoreBar — the number is deliberately NOT tinted', () => {
   it('paints the number from a text token, never from the ramp', () => {
     render(<ScoreBar label="Red Sky" score={95} metric="fiery" testId="t" />);
     const number = screen.getByTestId('t').querySelector('span.tabular-nums.font-semibold');
-    expect(number).toHaveClass('text-plex-text');
+    expect(number).toHaveClass('text-ink');
     expect(number.getAttribute('style') ?? '').not.toMatch(/#[0-9a-fA-F]{6}|color/);
   });
 

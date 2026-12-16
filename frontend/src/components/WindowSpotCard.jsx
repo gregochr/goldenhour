@@ -91,7 +91,7 @@ export default function WindowSpotCard({
       className={`wf-spot${spot.far ? ' far' : ''}`}
     >
       <span className="flex items-start justify-between gap-2">
-        <span className="text-row font-semibold leading-tight text-plex-text">
+        <span className="text-row font-semibold leading-tight text-ink">
           <FavouriteMark id={spot.locationId} />
           {spot.locationName}
           {bookmarked && <span className="sr-only">, bookmarked</span>}
@@ -102,7 +102,7 @@ export default function WindowSpotCard({
         {outside && (
           <span
             data-testid="window-spot-outside"
-            className="min-w-0 text-right tabular-nums text-kicker text-plex-text-secondary"
+            className="min-w-0 text-right tabular-nums text-kicker text-ink-2"
           >
             outside your sub-regions
           </span>
@@ -125,7 +125,7 @@ export default function WindowSpotCard({
       {meta.length > 0 && (
         <span
           data-testid="window-spot-region"
-          className="tabular-nums text-kicker text-plex-text-secondary"
+          className="tabular-nums text-kicker text-ink-2"
         >
           <Facts items={meta} />
         </span>
@@ -138,7 +138,7 @@ export default function WindowSpotCard({
       {reach && (
         <span
           data-testid="window-spot-reach"
-          className={`wf-spot-reach tabular-nums text-kicker${spot.far ? ' far' : ' text-plex-text-secondary'}`}
+          className={`wf-spot-reach tabular-nums text-kicker${spot.far ? ' far' : ' text-ink-2'}`}
         >
           <Facts items={reach} />
         </span>
@@ -151,7 +151,7 @@ export default function WindowSpotCard({
           design's own two-tone (`.lv` / `.lv b`), expressed in this app's tokens rather than in its
           #EBD9A8. That hex is `--color-segment-active`, whose meaning on this screen is "this
           control is on", and it would be a third gold on a card already carrying the lead wash and
-          the badge — so the design's gold is REJECTED here and `--color-plex-text` carries the
+          the badge — so the design's gold is REJECTED here and `--color-ink` carries the
           emphasis instead. Measured over the card's own composited backdrop: 14.99:1 for the time
           and 7.03:1 for the words, 13.98 and 6.74 on the lead card's gold wash.
 
@@ -162,7 +162,7 @@ export default function WindowSpotCard({
       {leave && (
         <span
           data-testid="window-spot-leave"
-          className="tabular-nums text-kicker text-plex-text-secondary"
+          className="tabular-nums text-kicker text-ink-2"
         >
           {/* Hidden from the accessible name: the card is a button named from its contents, and
               U+21B0 is announced by some screen readers as "upwards arrow with tip leftwards" —
@@ -170,7 +170,7 @@ export default function WindowSpotCard({
               The visible words are all still in the name, so 2.5.3 holds. */}
           <span aria-hidden="true">↰</span>
           {' leave '}
-          <b className="font-semibold text-plex-text">{leave}</b>
+          <b className="font-semibold text-ink">{leave}</b>
         </span>
       )}
 
@@ -181,7 +181,7 @@ export default function WindowSpotCard({
           (the span is inside the button). Defaulted to the map so every caller written before M4 is
           byte-identical, which is plan §3 rule 10's caller-opt-in shape. */}
       <span
-        className="wf-spot-open mt-auto tabular-nums text-kicker text-plex-text-secondary"
+        className="wf-spot-open mt-auto tabular-nums text-kicker text-ink-2"
       >
         {openLabel}
       </span>

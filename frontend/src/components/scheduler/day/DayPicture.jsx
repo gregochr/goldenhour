@@ -66,7 +66,7 @@ function RowLabel({ row, label, heightClass, onSelect, selected, dimmed, describ
       onClick={(event) => onSelect(row.jobKey, event.currentTarget)}
       onKeyDown={onKeyDown}
       {...tip}
-      className={`flex ${heightClass} cursor-pointer items-center gap-1 truncate pr-2 text-ctl text-plex-text hover:text-plex-gold-light focus-visible:outline-2 focus-visible:outline-plex-gold ${
+      className={`flex ${heightClass} cursor-pointer items-center gap-1 truncate pr-2 text-ctl text-ink hover:text-on-hover focus-visible:outline-2 focus-visible:outline-focus ${
         selected ? 'bg-skyeval-version/10' : ''
       } ${dimmed ? 'opacity-25' : ''}`}
       data-testid={`scheduler-row-${row.jobKey}`}
@@ -205,12 +205,12 @@ export default function DayPicture({
   return (
     <div
       ref={scrollerRef}
-      className={`overflow-x-auto ${isMobile ? 'rounded-lg border border-plex-border' : ''}`}
+      className={`overflow-x-auto ${isMobile ? 'rounded-lg border border-line' : ''}`}
       data-testid="scheduler-day-scroller"
     >
       <div className={`flex ${isMobile ? 'min-w-[720px]' : ''}`} data-testid="scheduler-day-picture" data-zoom={zoom}>
         <div
-          className={`shrink-0 pt-9 ${isMobile ? 'sticky left-0 z-10 w-[148px] bg-plex-panel' : 'w-[200px]'}`}
+          className={`shrink-0 pt-9 ${isMobile ? 'sticky left-0 z-10 w-[148px] bg-panel' : 'w-[200px]'}`}
           data-testid="scheduler-day-labels"
         >
           {drawnRows.map((row) => (
@@ -228,7 +228,7 @@ export default function DayPicture({
           ))}
           {hasRepeating && (
             <div
-              className="flex h-6 items-end pb-1 tabular-nums text-kicker text-plex-text-muted"
+              className="flex h-6 items-end pb-1 tabular-nums text-kicker text-ink-3"
               data-testid="scheduler-day-repeating-divider"
             >
               Repeating through the day
@@ -269,12 +269,12 @@ export default function DayPicture({
               ))}
               {grid.map((line, i) => (
                 <g key={line.label}>
-                  <line x1={xOf(line.ms)} x2={xOf(line.ms)} y1={TOP_PAD - 6} y2={plotBottom} className="stroke-plex-text/10" />
+                  <line x1={xOf(line.ms)} x2={xOf(line.ms)} y1={TOP_PAD - 6} y2={plotBottom} className="stroke-ink/10" />
                   <text
                     x={xOf(line.ms)}
                     y={height - 6}
                     textAnchor={i === 0 ? 'start' : i === grid.length - 1 ? 'end' : 'middle'}
-                    className="fill-plex-text-muted tabular-nums text-kicker"
+                    className="fill-ink-3 tabular-nums text-kicker"
                     data-testid={`scheduler-day-grid-${line.label}`}
                   >
                     {line.label}
@@ -291,8 +291,8 @@ export default function DayPicture({
               )}
               {sunset != null && onAxis(sunset, axis) && (
                 <g data-testid="scheduler-day-sunset">
-                  <line x1={xOf(sunset)} x2={xOf(sunset)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-plex-coral/60" />
-                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-plex-coral tabular-nums text-kicker">
+                  <line x1={xOf(sunset)} x2={xOf(sunset)} y1={TOP_PAD - 14} y2={plotBottom} strokeDasharray="2 3" className="stroke-coral/60" />
+                  <text x={xOf(sunset)} y={TOP_PAD - 18} textAnchor="middle" className="fill-coral tabular-nums text-kicker">
                     {`Sunset ${formatClock(day.sunset)}`}
                   </text>
                 </g>
@@ -303,7 +303,7 @@ export default function DayPicture({
                   x2={width}
                   y1={repeatingTop - 2}
                   y2={repeatingTop - 2}
-                  className="stroke-plex-border"
+                  className="stroke-line"
                   data-testid="scheduler-day-repeating-rule"
                 />
               )}
@@ -342,7 +342,7 @@ export default function DayPicture({
                       />
                     ))}
                     {shown.length === 0 && wouldBe.length === 0 && row.paused && (
-                      <text x={8} y={cy + 4} className="fill-plex-text-muted text-meta" data-testid={`scheduler-paused-${row.jobKey}`}>
+                      <text x={8} y={cy + 4} className="fill-ink-3 text-meta" data-testid={`scheduler-paused-${row.jobKey}`}>
                         Paused
                       </text>
                     )}

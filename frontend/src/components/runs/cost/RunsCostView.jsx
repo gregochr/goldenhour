@@ -7,7 +7,7 @@ import {
   TEST_SWATCH, allTimeBody, allTimeHeadline, testingLine, testingOf, verdictBody, verdictHeadline,
 } from '../../../utils/runsCost.js';
 
-const CARD = 'rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
 
 /**
  * The verdict card ("have my costs snowballed?"): a serif headline from the served direction and percent, and a body
@@ -21,28 +21,28 @@ function VerdictCard({ data, showTesting, onShowTestingChange }) {
   const body = allTime ? allTimeBody(data, appLabel) : verdictBody(data);
   return (
     <section className={CARD} data-testid="runs-cost-verdict">
-      <h3 className="text-[24px] font-extrabold leading-tight text-plex-text max-[639px]:text-[20px]" data-testid="runs-cost-headline">
+      <h3 className="text-[24px] font-extrabold leading-tight text-ink max-[639px]:text-[20px]" data-testid="runs-cost-headline">
         {allTime ? allTimeHeadline(data, appLabel) : verdictHeadline(data.verdict, data.rangeDays, hasSpend, appLabel)}
       </h3>
       {hasSpend && (
-        <p className="mt-2 text-read leading-relaxed text-plex-text-secondary" data-testid="runs-cost-body">
+        <p className="mt-2 text-read leading-relaxed text-ink-2" data-testid="runs-cost-body">
           {body.map((run, i) => (
-            run.bold ? <strong key={i} className="font-semibold text-plex-text">{run.text}</strong> : <span key={i}>{run.text}</span>
+            run.bold ? <strong key={i} className="font-semibold text-ink">{run.text}</strong> : <span key={i}>{run.text}</span>
           ))}
         </p>
       )}
       {testing && (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-ctl text-plex-text-secondary" data-testid="runs-cost-testing-line">
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-ctl text-ink-2" data-testid="runs-cost-testing-line">
           <i className={`size-2.5 shrink-0 rounded-xs ${TEST_SWATCH.SKY}`} aria-hidden="true" />
           <span>
             {testingLine(data).map((run, i) => (
-              run.bold ? <strong key={i} className="font-semibold text-plex-text">{run.text}</strong> : <span key={i}>{run.text}</span>
+              run.bold ? <strong key={i} className="font-semibold text-ink">{run.text}</strong> : <span key={i}>{run.text}</span>
             ))}
           </span>
           <span aria-hidden="true">{'·'}</span>
           <button
             type="button"
-            className="cursor-pointer tabular-nums text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="cursor-pointer tabular-nums text-row text-test-sky underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             aria-pressed={showTesting}
             onClick={() => onShowTestingChange(!showTesting)}
             data-testid="runs-cost-testing-toggle"

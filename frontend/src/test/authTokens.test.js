@@ -41,26 +41,26 @@ const PAGE = '#181210';
 describe('auth status tokens', () => {
   const staticBlock = blockBody('@theme static');
 
-  it('--color-plex-error is declared inside the `@theme static` block, with its exact value', () => {
+  it('--color-danger is declared inside the `@theme static` block, with its exact value', () => {
     // Outside it, Tailwind 4 prunes a theme variable no scanned file names, and the first thing
     // to name it would be a class the scanner cannot see (.field-error is an @apply).
-    expect(staticBlock).toMatch(/--color-plex-error:\s*#F07A62;/i);
+    expect(staticBlock).toMatch(/--color-danger:\s*#F07A62;/i);
   });
 
-  it('--color-plex-ok is declared inside the `@theme static` block, with its exact value', () => {
-    expect(staticBlock).toMatch(/--color-plex-ok:\s*#8AAE72;/i);
+  it('--color-ok is declared inside the `@theme static` block, with its exact value', () => {
+    expect(staticBlock).toMatch(/--color-ok:\s*#8AAE72;/i);
   });
 
   it('neither token is also declared in the plain @theme block (one home, so one place to prune)', () => {
     const plain = blockBody('@theme {');
-    expect(plain).not.toMatch(/--color-plex-error/);
-    expect(plain).not.toMatch(/--color-plex-ok/);
+    expect(plain).not.toMatch(/--color-danger/);
+    expect(plain).not.toMatch(/--color-ok/);
   });
 
-  it('--color-plex-ok is a separate declaration from --color-verdict-go, though they share a value', () => {
+  it('--color-ok is a separate declaration from --color-verdict-go, though they share a value', () => {
     // Verdict colours mean a forecast verdict; a met password rule is not one. The two must stay
     // independently retunable, so ok must not be written as var(--color-verdict-go).
-    expect(staticBlock).not.toMatch(/--color-plex-ok:\s*var\(/);
+    expect(staticBlock).not.toMatch(/--color-ok:\s*var\(/);
     expect(css).toMatch(/--color-verdict-go:\s*#8AAE72;/i);
   });
 
@@ -84,7 +84,7 @@ describe('auth status tokens', () => {
   });
 
   it('the surfaces measured against are the live theme values', () => {
-    expect(css).toMatch(/--color-plex-surface:\s*#221A15;/i);
-    expect(css).toMatch(/--color-plex-bg:\s*#181210;/i);
+    expect(css).toMatch(/--color-surface:\s*#221A15;/i);
+    expect(css).toMatch(/--color-bg:\s*#181210;/i);
   });
 });

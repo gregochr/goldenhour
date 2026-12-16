@@ -85,6 +85,6 @@ describe('the field borders (K6)', () => {
 
   it('the dock input alone is gold at .6, and a locked field keeps its quiet edge', () => {
     expect(declared('.wf-ask-dock[data-band] .wf-ask-in-field:not([aria-disabled="true"])', 'border-color')).toBe(GOLD);
-    expect(declared('.wf-ask-in-field[aria-disabled="true"]', 'border-color')).toBe('var(--color-plex-border-light)');
+    expect(declared('.wf-ask-in-field[aria-disabled="true"]', 'border-color')).toBe('var(--color-line-2)');
   });
 });

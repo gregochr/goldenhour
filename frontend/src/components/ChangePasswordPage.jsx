@@ -54,16 +54,16 @@ export default function ChangePasswordPage() {
       >
         <div>
           <AuthHeading>Change your password</AuthHeading>
-          <p className="text-xs text-plex-text-secondary mt-1">
+          <p className="text-xs text-ink-2 mt-1">
             You must set a new password before accessing the app.
           </p>
-          <p className="text-xs text-plex-text-secondary mt-1" data-testid="cp-current-hint">
+          <p className="text-xs text-ink-2 mt-1" data-testid="cp-current-hint">
             Enter the temporary password you signed in with, then choose a new one.
           </p>
         </div>
 
         <div>
-          <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="cp-current">
+          <label className="block text-xs text-ink-2 mb-1" htmlFor="cp-current">
             Current password
           </label>
           <PasswordInput
@@ -78,7 +78,7 @@ export default function ChangePasswordPage() {
         </div>
 
         <div>
-          <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="cp-new">
+          <label className="block text-xs text-ink-2 mb-1" htmlFor="cp-new">
             New password
           </label>
           <PasswordInput
@@ -93,7 +93,7 @@ export default function ChangePasswordPage() {
         </div>
 
         <div>
-          <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="cp-confirm">
+          <label className="block text-xs text-ink-2 mb-1" htmlFor="cp-confirm">
             Confirm new password
           </label>
           <PasswordInput
@@ -118,13 +118,13 @@ export default function ChangePasswordPage() {
           />
         )}
         {turnstileLoadFailed && (
-          <p className="text-xs text-plex-text-secondary" role="status" data-testid="turnstile-unavailable">
+          <p className="text-xs text-ink-2" role="status" data-testid="turnstile-unavailable">
             Security check unavailable — we&apos;ll verify your sign-in another way.
           </p>
         )}
 
         {error && (
-          <p className="text-xs text-plex-error" role="alert" data-testid="cp-error">
+          <p className="text-xs text-danger" role="alert" data-testid="cp-error">
             {error}
           </p>
         )}
@@ -140,7 +140,7 @@ export default function ChangePasswordPage() {
 
         <button
           type="button"
-          className="text-xs text-plex-text-secondary hover:text-plex-text text-center"
+          className="text-xs text-ink-2 hover:text-ink text-center"
           onClick={logout}
         >
           Sign out

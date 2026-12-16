@@ -16,8 +16,8 @@ const ROW_GRID = 'grid grid-cols-[52px_minmax(0,1fr)_92px] items-start gap-x-3 m
 function Fact({ label, children, testId }) {
   return (
     <div className="inline-flex items-baseline gap-1.5" data-testid={testId}>
-      <dt className="text-plex-text-secondary">{label}</dt>
-      <dd className="tabular-nums font-medium text-plex-text">{children}</dd>
+      <dt className="text-ink-2">{label}</dt>
+      <dd className="tabular-nums font-medium text-ink">{children}</dd>
     </div>
   );
 }
@@ -36,7 +36,7 @@ function RowFacts({ row }) {
         <Fact label="Expected finish" testId="runs-fact-expected-finish">
           {facts.expectedFinish ? `~${formatClockUk(facts.expectedFinish)}` : '—'}
         </Fact>
-        <div className="text-plex-text-secondary" data-testid="runs-fact-estimate-note">Estimate: median of last 30 runs</div>
+        <div className="text-ink-2" data-testid="runs-fact-estimate-note">Estimate: median of last 30 runs</div>
       </dl>
     );
   }
@@ -77,16 +77,16 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
   const target = detailTarget(row);
   const duration = rowDurationText(row);
   const cost = rowCostText(row);
-  const dim = scheduled ? 'text-plex-text-secondary' : 'text-plex-text';
+  const dim = scheduled ? 'text-ink-2' : 'text-ink';
   return (
     <li
-      className={`border-l-2 border-t border-t-plex-border first:border-t-0 ${open ? 'border-l-plex-gold bg-plex-surface-light' : 'border-l-transparent'}`}
+      className={`border-l-2 border-t border-t-line first:border-t-0 ${open ? 'border-l-on bg-chip' : 'border-l-transparent'}`}
       data-testid={`runs-day-item-${row.id}`}
     >
       <button
         type="button"
         id={`runs-day-row-btn-${row.id}`}
-        className={`${ROW_GRID} w-full cursor-pointer px-3 py-2.5 text-left transition-colors hover:bg-white/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold max-[639px]:min-h-11`}
+        className={`${ROW_GRID} w-full cursor-pointer px-3 py-2.5 text-left transition-colors hover:bg-white/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[639px]:min-h-11`}
         aria-expanded={open}
         aria-controls={`runs-day-detail-${row.id}`}
         aria-current={selected ? 'true' : undefined}
@@ -95,7 +95,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
         data-status={row.status}
         data-type={row.type}
       >
-        <span className="pt-0.5 tabular-nums text-row text-plex-text-secondary" data-testid={`runs-day-start-${row.id}`}>
+        <span className="pt-0.5 tabular-nums text-row text-ink-2" data-testid={`runs-day-start-${row.id}`}>
           {rowStartText(row)}
         </span>
         <span className="min-w-0">
@@ -103,7 +103,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
             <span className={`size-2 shrink-0 rounded-[2px] ${typeStyle(row.type).swatch}`} aria-hidden="true" />
             {isCycleType(row.type) && (
               <span
-                className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px tabular-nums text-kicker text-plex-text-secondary"
+                className="shrink-0 rounded-sm border border-line px-1.5 py-px tabular-nums text-kicker text-ink-2"
                 data-testid={`runs-day-cycle-tag-${row.id}`}
               >
                 Cycle
@@ -118,7 +118,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
             </span>
           </span>
           {row.subline && (
-            <span className="block truncate text-xs text-plex-text-secondary" data-testid={`runs-day-subline-${row.id}`}>
+            <span className="block truncate text-xs text-ink-2" data-testid={`runs-day-subline-${row.id}`}>
               {row.subline}
             </span>
           )}
@@ -131,12 +131,12 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
               {row.note}
             </span>
           )}
-          <span className="mt-0.5 block tabular-nums text-meta text-plex-text-secondary @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
+          <span className="mt-0.5 block tabular-nums text-meta text-ink-2 @min-[600px]:hidden" data-testid={`runs-day-compact-${row.id}`}>
             {[duration, cost].filter((part) => part !== '—').join(' · ')}
           </span>
         </span>
         <span className="hidden text-right @min-[600px]:block" data-testid={`runs-day-duration-${row.id}`}>
-          <span className="tabular-nums text-row text-plex-text-secondary">{duration}</span>
+          <span className="tabular-nums text-row text-ink-2">{duration}</span>
           {row.slow && (
             <span className="block tabular-nums text-kicker text-verdict-marginal" data-testid={`runs-day-slow-${row.id}`}>
               slow {'·'} top 10%
@@ -144,8 +144,8 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
           )}
         </span>
         <span className="hidden text-right @min-[900px]:block" data-testid={`runs-day-cost-${row.id}`}>
-          <span className="tabular-nums text-row text-plex-text-secondary">{cost}</span>
-          {rowCostIsOpen(row) && <span className="block tabular-nums text-kicker text-plex-text-secondary">so far</span>}
+          <span className="tabular-nums text-row text-ink-2">{cost}</span>
+          {rowCostIsOpen(row) && <span className="block tabular-nums text-kicker text-ink-2">so far</span>}
         </span>
         <span className="pt-0.5">
           <StatusDot tone={status.tone} halo={status.halo} hollow={status.hollow} tintText testId={`runs-day-status-${row.id}`}>
@@ -166,7 +166,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
           {target && (
             <a
               href={target.href}
-              className="ml-auto text-row text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center"
+              className="ml-auto text-row text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center"
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.button > 0) return;
                 event.preventDefault();
@@ -196,10 +196,10 @@ DayRow.propTypes = {
 /** A group of rows under its own heading, as a list labelled by that heading (not a header row inside one list). */
 function RowGroup({ id, testId, heading, rows, renderRow }) {
   return (
-    <section aria-labelledby={id} className="border-t border-plex-border first:border-t-0">
+    <section aria-labelledby={id} className="border-t border-line first:border-t-0">
       <h4
         id={id}
-        className="bg-plex-bg/30 px-3 py-1.5 text-kicker font-semibold text-plex-text-secondary"
+        className="bg-bg/30 px-3 py-1.5 text-kicker font-semibold text-ink-2"
         data-testid={testId}
       >
         {heading}
@@ -255,17 +255,17 @@ export default function DayRunList({ day, filter, onFilterChange, openId, onTogg
     // A day with only CI runs has no app runs; the prompt test runs are listed in their own section after this card.
     const ciOnly = (day.promptTestRuns?.length ?? 0) > 0;
     body = (
-      <p className="py-6 text-center text-sm text-plex-text-secondary" data-testid="runs-day-empty">
+      <p className="py-6 text-center text-sm text-ink-2" data-testid="runs-day-empty">
         {ciOnly ? 'No app runs on this day.' : 'No runs on this day.'}
       </p>
     );
   } else if (rows.length === 0) {
     body = (
-      <p className="py-6 text-center text-sm text-plex-text-secondary" data-testid="runs-day-filter-empty">
+      <p className="py-6 text-center text-sm text-ink-2" data-testid="runs-day-filter-empty">
         No runs match this filter.{' '}
         <button
           type="button"
-          className="underline hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
           onClick={() => onFilterChange('all')}
           data-testid="runs-day-filter-clear"
         >
@@ -301,7 +301,7 @@ export default function DayRunList({ day, filter, onFilterChange, openId, onTogg
   }
 
   return (
-    <section className="@container rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3" data-testid="runs-day-list">
+    <section className="@container rounded-xl border border-line bg-surface p-4 max-[639px]:px-3" data-testid="runs-day-list">
       <ChipRow testId="runs-chips">
         <ChipGroup label="Type">
           {FILTER_CHIPS.map((chip) => (
@@ -327,7 +327,7 @@ export default function DayRunList({ day, filter, onFilterChange, openId, onTogg
         </ChipGroup>
       </ChipRow>
       <div
-        className={`${ROW_GRID} mt-3 border-b border-plex-border px-3 pb-1.5 text-kicker text-plex-text-muted font-semibold`}
+        className={`${ROW_GRID} mt-3 border-b border-line px-3 pb-1.5 text-kicker text-ink-3 font-semibold`}
         aria-hidden="true"
       >
         <span>Start</span>

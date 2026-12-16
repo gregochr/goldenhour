@@ -35,7 +35,7 @@ export default function LocationFailureBox({ location, pending, error, onReset }
   const lastFailed = lastFailedSentence(location);
   return (
     <div
-      className="border-b border-plex-border bg-verdict-marginal/10 px-[18px] py-3 text-ctl text-plex-text max-[639px]:px-4"
+      className="border-b border-line bg-verdict-marginal/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4"
       data-testid="location-failure-box"
     >
       {autoDisabled ? (
@@ -45,10 +45,10 @@ export default function LocationFailureBox({ location, pending, error, onReset }
               {failures > 0 ? `Turned off after ${failedRunsText(failures)}` : 'Turned off after failed runs'}
             </strong>
           </p>
-          <p className="mt-0.5 text-plex-text-secondary" data-testid="location-failure-reason">
+          <p className="mt-0.5 text-ink-2" data-testid="location-failure-reason">
             {location.disabledReason}
           </p>
-          {lastFailed && <p className="mt-0.5 text-plex-text-secondary" data-testid="location-failure-last">{lastFailed}</p>}
+          {lastFailed && <p className="mt-0.5 text-ink-2" data-testid="location-failure-last">{lastFailed}</p>}
         </>
       ) : (
         <>
@@ -57,7 +57,7 @@ export default function LocationFailureBox({ location, pending, error, onReset }
               {failures} failed {failures === 1 ? 'run' : 'runs'} in a row
             </strong>
           </p>
-          <p className="mt-0.5 text-plex-text-secondary">
+          <p className="mt-0.5 text-ink-2">
             {lastFailed}
             {location.enabled && ` A ${failureThresholdWord()} failure turns the location off.`}
           </p>
@@ -73,7 +73,7 @@ export default function LocationFailureBox({ location, pending, error, onReset }
         {autoDisabled ? 'Turn back on' : 'Reset failure count'}
       </button>
       {error && (
-        <p className="mt-1.5 text-xs text-plex-error" role="alert" data-testid="location-failure-error">{error}</p>
+        <p className="mt-1.5 text-xs text-danger" role="alert" data-testid="location-failure-error">{error}</p>
       )}
     </div>
   );

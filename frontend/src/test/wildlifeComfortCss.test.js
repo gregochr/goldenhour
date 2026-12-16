@@ -77,12 +77,12 @@ describe('the hide\'s callout button', () => {
   });
 
   it('sets its caption and its verdict label in the secondary text token, not the ~3.5:1 muted one', () => {
-    expect(declared(ruleBody('.wf-callout-comfort-k'), 'color')).toBe('var(--color-plex-text-secondary)');
-    expect(declared(ruleBody('.wf-callout-verdict-comfort'), 'color')).toBe('var(--color-plex-text-secondary)');
+    expect(declared(ruleBody('.wf-callout-comfort-k'), 'color')).toBe('var(--color-ink-2)');
+    expect(declared(ruleBody('.wf-callout-verdict-comfort'), 'color')).toBe('var(--color-ink-2)');
   });
 
   it('leaves the muted line sky locations share exactly as it was', () => {
-    expect(declared(ruleBody('.wf-callout-verdict-score.unscored'), 'color')).toBe('var(--color-plex-text-muted)');
+    expect(declared(ruleBody('.wf-callout-verdict-score.unscored'), 'color')).toBe('var(--color-ink-3)');
   });
 });
 
@@ -104,7 +104,7 @@ describe('the hourly table', () => {
   });
 
   it('sets the sheet\'s visible column headers in the secondary token', () => {
-    expect(declared(ruleBody('.wf-hourly-head th'), 'color')).toBe('var(--color-plex-text-secondary)');
+    expect(declared(ruleBody('.wf-hourly-head th'), 'color')).toBe('var(--color-ink-2)');
   });
 
   it('caps the sheet\'s table width so its columns read as one row', () => {

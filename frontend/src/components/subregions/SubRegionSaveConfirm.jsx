@@ -3,7 +3,7 @@ import { BUSY_BUTTON } from '../../utils/busyButton.js';
 
 /** Keep editing, as a full-width secondary button (phone) or a text button beside Save and lock (desktop). */
 const STACKED_KEEP = 'btn-secondary order-2 w-full';
-const INLINE_KEEP = 'text-sm text-plex-text-secondary hover:text-plex-text rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-plex-gold order-1';
+const INLINE_KEEP = 'text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-focus order-1';
 
 /**
  * The save confirmation's content (handoff A5): the title naming the date the lock would end, the
@@ -28,23 +28,23 @@ export default function SubRegionSaveConfirm({
   const title = date ? `Save and lock until ${date}?` : 'Save and lock your sub-regions?';
   return (
     <div className="flex flex-col gap-4" data-testid="sub-region-confirm">
-      <h2 className="font-extrabold text-xl text-plex-text" data-testid="sub-region-confirm-title">
+      <h2 className="font-extrabold text-xl text-ink" data-testid="sub-region-confirm-title">
         {title}
       </h2>
-      <p className="text-sm text-plex-text-secondary">
+      <p className="text-sm text-ink-2">
         You won&apos;t be able to change your sub-regions again until then.
       </p>
       <dl className="flex flex-col gap-1.5 text-sm" data-testid="sub-region-confirm-changes">
         {adding.length > 0 && (
           <div className="flex gap-4">
-            <dt className="w-20 shrink-0 text-meta text-plex-text-muted pt-0.5 font-semibold">Adding</dt>
-            <dd className="text-plex-text">{adding.join(', ')}</dd>
+            <dt className="w-20 shrink-0 text-meta text-ink-3 pt-0.5 font-semibold">Adding</dt>
+            <dd className="text-ink">{adding.join(', ')}</dd>
           </div>
         )}
         {removing.length > 0 && (
           <div className="flex gap-4">
-            <dt className="w-20 shrink-0 text-meta text-plex-text-muted pt-0.5 font-semibold">Removing</dt>
-            <dd className="text-plex-text">{removing.join(', ')}</dd>
+            <dt className="w-20 shrink-0 text-meta text-ink-3 pt-0.5 font-semibold">Removing</dt>
+            <dd className="text-ink">{removing.join(', ')}</dd>
           </div>
         )}
       </dl>

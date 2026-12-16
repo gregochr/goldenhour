@@ -40,7 +40,7 @@ export default function SchedulerTabs({ view, onChange, total = null, dayWord = 
   }
 
   return (
-    <div role="tablist" aria-label="Scheduler views" className="flex gap-5 border-b border-plex-border" data-testid="scheduler-tabs">
+    <div role="tablist" aria-label="Scheduler views" className="flex gap-5 border-b border-line" data-testid="scheduler-tabs">
       {TABS.map((tab) => {
         const on = tab.key === view;
         const word = tab.key === 'day' ? dayWord : (total ?? '');
@@ -56,14 +56,14 @@ export default function SchedulerTabs({ view, onChange, total = null, dayWord = 
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={handleKeyDown}
-            className={`-mb-px cursor-pointer border-b-2 pb-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 ${
-              on ? 'border-plex-text text-plex-text' : 'border-transparent text-plex-text-secondary hover:text-plex-text'
+            className={`-mb-px cursor-pointer border-b-2 pb-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 ${
+              on ? 'border-ink text-ink' : 'border-transparent text-ink-2 hover:text-ink'
             }`}
             data-testid={`scheduler-tab-${tab.key}`}
           >
             {tab.label}
             {word !== '' && (
-              <small className="ml-2 text-meta font-normal text-plex-text-muted" data-testid={`scheduler-tab-${tab.key}-word`}>
+              <small className="ml-2 text-meta font-normal text-ink-3" data-testid={`scheduler-tab-${tab.key}-word`}>
                 {word}
               </small>
             )}

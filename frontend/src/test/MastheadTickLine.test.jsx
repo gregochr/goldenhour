@@ -924,7 +924,7 @@ describe('MastheadTickLine — theme tokens it cites', () => {
    * incident above is usually told as a pruning story. A token declared in the plain `@theme` block
    * is emitted only while some utility class references its name literally; this check passes on
    * such a token. It cannot be tightened to `@theme static` alone without failing on
-   * `--color-plex-coral`, which is genuinely in the plain block and genuinely alive. What it does
+   * `--color-coral`, which is genuinely in the plain block and genuinely alive. What it does
    * buy is the case M2 actually hit — a name that is declared nowhere at all.
    *
    * <p>Read as text rather than through the cascade for the same reason.

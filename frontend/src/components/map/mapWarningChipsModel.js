@@ -102,7 +102,7 @@ export function regionDomId(uid, warningId) {
  * @returns {string} the whole class list
  */
 export function rowClassName(phone) {
-  return `flex ${phone ? 'min-h-11' : 'min-h-[36px]'} w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-plex-surface-light aria-expanded:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold`;
+  return `flex ${phone ? 'min-h-11' : 'min-h-[36px]'} w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-chip aria-expanded:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`;
 }
 
 /**
@@ -113,8 +113,8 @@ export function rowClassName(phone) {
  */
 export function toggleClassName(inRegion) {
   return inRegion
-    ? 'inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-plex-border-light bg-plex-surface px-3 tabular-nums text-meta text-plex-text hover:bg-plex-surface-light aria-pressed:border-plex-text aria-pressed:bg-plex-text aria-pressed:text-plex-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold'
-    : 'pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-plex-border-light px-3 tabular-nums text-meta text-plex-text hover:bg-plex-surface-light aria-pressed:border-plex-text aria-pressed:bg-plex-text aria-pressed:text-plex-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold';
+    ? 'inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-line-2 bg-surface px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+    : 'pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-line-2 px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 }
 
 /**
@@ -124,5 +124,5 @@ export function toggleClassName(inRegion) {
  * @returns {string} the whole class list
  */
 export function whereRowClassName(pressed) {
-  return `flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-plex-border px-2 py-1.5 max-sm:min-h-11 ${pressed ? 'bg-plex-surface-light' : ''}`;
+  return `flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 max-sm:min-h-11 ${pressed ? 'bg-chip' : ''}`;
 }

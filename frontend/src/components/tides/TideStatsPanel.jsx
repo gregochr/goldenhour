@@ -18,8 +18,8 @@ function metres(val) {
 function Stat({ label, value, tone = '', testId }) {
   return (
     <div className="min-w-0">
-      <p className="text-meta text-plex-text-secondary">{label}</p>
-      <p className={`tabular-nums text-read ${tone || 'text-plex-text'}`} data-testid={testId}>{value}</p>
+      <p className="text-meta text-ink-2">{label}</p>
+      <p className={`tabular-nums text-read ${tone || 'text-ink'}`} data-testid={testId}>{value}</p>
     </div>
   );
 }
@@ -62,7 +62,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
       testIdPrefix="tide-panel-shell"
     >
       {isThin(row) && (
-        <div className="border-b border-plex-border bg-verdict-marginal/10 px-[18px] py-3 text-ctl text-plex-text max-[639px]:px-4" role="note" data-testid="tide-thin-warning">
+        <div className="border-b border-line bg-verdict-marginal/10 px-[18px] py-3 text-ctl text-ink max-[639px]:px-4" role="note" data-testid="tide-thin-warning">
           <p className="mb-0.5 text-kicker text-verdict-marginal font-semibold">Thin data</p>
           {fmtCount(s.dataPoints)} readings
           {median != null ? `, against about ${fmtCount(median)} for its neighbours` : ''}. Percentiles here are less reliable.
@@ -78,7 +78,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
           p95High={numOrNull(s.p95HighMetres)}
           testId="tide-panel-bar"
         />
-        <div className="mt-1 flex justify-between tabular-nums text-meta text-plex-text-secondary" data-testid="tide-panel-bar-labels">
+        <div className="mt-1 flex justify-between tabular-nums text-meta text-ink-2" data-testid="tide-panel-bar-labels">
           <span>{signedMetres(s.minLowMetres)}</span>
           <span>0</span>
           <span>{signedMetres(s.maxHighMetres)}</span>
@@ -125,7 +125,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
             },
           ]}
         />
-        <p className="mt-2 text-xs text-plex-text-secondary">
+        <p className="mt-2 text-xs text-ink-2">
           Spring is more than 125% of the average high. King is above P95.
         </p>
       </PanelSection>
@@ -139,7 +139,7 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
         {row.locationId != null && (
           <a
             href={`#manage/locations/${row.locationId}`}
-            className="mt-3 inline-flex min-h-9 items-center text-xs text-plex-gold underline hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="mt-3 inline-flex min-h-9 items-center text-xs text-on underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             data-testid="tide-open-in-locations"
           >
             Open in Locations

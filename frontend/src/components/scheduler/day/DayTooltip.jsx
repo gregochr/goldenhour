@@ -12,11 +12,11 @@ const TIP_LINE_HEIGHT = 16;
 
 /** The tone of a status word in the tooltip. Whole literals so Tailwind keeps them. */
 const TONE_TEXT = {
-  go: 'text-plex-ok',
+  go: 'text-ok',
   amber: 'text-verdict-marginal',
-  coral: 'text-plex-coral',
+  coral: 'text-coral',
   tide: 'text-tide',
-  off: 'text-plex-text-muted',
+  off: 'text-ink-3',
 };
 
 /** The element id the tooltip carries, which a focused row points at with {@code aria-describedby}. */
@@ -115,25 +115,25 @@ export default function DayTooltip({ tip, width, height, compact = false }) {
       ref={ref}
       id={DAY_TOOLTIP_ID}
       role="tooltip"
-      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] max-[639px]:max-w-[200px] rounded-lg border border-plex-border bg-plex-panel px-3 py-2 text-row leading-4 text-plex-text shadow-lg"
+      className="pointer-events-none absolute left-(--tip-x) top-(--tip-y) z-20 w-max max-w-[260px] max-[639px]:max-w-[200px] rounded-lg border border-line bg-panel px-3 py-2 text-row leading-4 text-ink shadow-lg"
       data-testid="scheduler-day-tooltip"
     >
       <div className="font-medium" data-testid="scheduler-tip-name">{content.name}</div>
       {(content.status || meta) && (
-        <div className="tabular-nums text-meta text-plex-text-secondary" data-testid="scheduler-tip-status">
+        <div className="tabular-nums text-meta text-ink-2" data-testid="scheduler-tip-status">
           {content.status && <span className={TONE_TEXT[content.status.tone] ?? TONE_TEXT.off}>{content.status.label}</span>}
           {content.status && meta ? ' · ' : ''}
           {meta}
         </div>
       )}
-      {content.note && <div className="text-plex-text-secondary" data-testid="scheduler-tip-note">{content.note}</div>}
+      {content.note && <div className="text-ink-2" data-testid="scheduler-tip-note">{content.note}</div>}
       {content.watchdog && (
-        <div className="text-plex-coral" data-testid="scheduler-tip-watchdog">
+        <div className="text-coral" data-testid="scheduler-tip-watchdog">
           {content.watchdog}
-          {content.watchdogEvent && <div className="text-plex-text-secondary">{content.watchdogEvent}</div>}
+          {content.watchdogEvent && <div className="text-ink-2">{content.watchdogEvent}</div>}
         </div>
       )}
-      {content.alias && <div className="text-plex-text-muted" data-testid="scheduler-tip-alias">{content.alias}</div>}
+      {content.alias && <div className="text-ink-3" data-testid="scheduler-tip-alias">{content.alias}</div>}
     </div>
   );
 }

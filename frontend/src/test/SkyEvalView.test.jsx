@@ -468,7 +468,7 @@ describe('SkyEvalView: did a change make ratings worse', () => {
     const bad = within(screen.getByTestId('sky-eval-compare-row-HAIKU_55')).getByTestId('sky-eval-compare-change');
     const flat = within(screen.getByTestId('sky-eval-compare-row-SONNET_55')).getByTestId('sky-eval-compare-change');
     expect(bad).toHaveAttribute('data-tone', 'bad');
-    expect(bad.className).toContain('text-plex-coral');
+    expect(bad.className).toContain('text-coral');
     expect(flat).toHaveAttribute('data-tone', 'neutral');
   });
 

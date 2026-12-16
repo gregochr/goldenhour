@@ -63,13 +63,13 @@ StatusCell.propTypes = { job: PropTypes.object.isRequired, testId: PropTypes.str
 function LastRunCell({ job }) {
   const testId = `scheduler-last-${job.jobKey}`;
   const fire = job.lastFire;
-  if (!fire) return <span className="text-plex-text-muted" data-testid={testId}>{'—'}</span>;
+  if (!fire) return <span className="text-ink-3" data-testid={testId}>{'—'}</span>;
   const status = fireStatusView(fire.status);
   const took = fireTook(fire);
   return (
     <span className="flex flex-col gap-0.5" data-testid={testId}>
       <StatusDot tone={status.tone} halo={status.halo} tintText>{status.label}</StatusDot>
-      <span className="tabular-nums text-row text-plex-text-muted" data-testid={`last-fire-${job.jobKey}`}>
+      <span className="tabular-nums text-row text-ink-3" data-testid={`last-fire-${job.jobKey}`}>
         {[relativeTime(fire.firedAt), took].filter(Boolean).join(' · ')}
       </span>
     </span>
@@ -81,12 +81,12 @@ LastRunCell.propTypes = { job: PropTypes.object.isRequired };
 /** The Next cell: the UK time, with how far off it is under it; paused and off jobs have none. */
 function NextCell({ job }) {
   if (job.status !== STATUS_ACTIVE || !job.nextFireTime) {
-    return <span className="text-plex-text-muted" data-testid={`scheduler-next-${job.jobKey}`}>{'—'}</span>;
+    return <span className="text-ink-3" data-testid={`scheduler-next-${job.jobKey}`}>{'—'}</span>;
   }
   return (
     <span className="flex flex-col gap-0.5" data-testid={`scheduler-next-${job.jobKey}`}>
       <span className="tabular-nums text-row">{formatNextFire(job.nextFireTime)}</span>
-      <span className="text-xs text-plex-text-muted" data-testid={`next-fire-${job.jobKey}`}>
+      <span className="text-xs text-ink-3" data-testid={`next-fire-${job.jobKey}`}>
         {relativeTime(job.nextFireTime, { future: true })}
       </span>
     </span>
@@ -97,7 +97,7 @@ NextCell.propTypes = { job: PropTypes.object.isRequired };
 
 /** A small mono tag: the purpose, or "£ Claude". */
 function Tag({ children, gold = false, testId = undefined }) {
-  const tone = gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-plex-border-light text-plex-text-secondary';
+  const tone = gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-line-2 text-ink-2';
   return (
     <span
       className={`inline-block rounded border px-1.5 py-px text-kicker leading-4 ${tone} font-semibold`}
@@ -145,7 +145,7 @@ function columns(preview) {
             {job.catalogue?.usesClaude && <Tag gold testId={`scheduler-claude-${job.jobKey}`}>{'£ Claude'}</Tag>}
           </span>
           {job.catalogue?.what && (
-            <span className="mt-1 block text-xs leading-relaxed text-plex-text-secondary" data-testid={`scheduler-what-${job.jobKey}`}>
+            <span className="mt-1 block text-xs leading-relaxed text-ink-2" data-testid={`scheduler-what-${job.jobKey}`}>
               {job.catalogue.what}
             </span>
           )}
@@ -164,7 +164,7 @@ function columns(preview) {
         return (
           <>
             <span className="block text-ctl" data-testid={`scheduler-schedule-${job.jobKey}`}>{schedule.words}</span>
-            <span className="block tabular-nums text-meta text-plex-text-muted">
+            <span className="block tabular-nums text-meta text-ink-3">
               {schedule.recognised ? schedule.type : `Unrecognised schedule type: ${schedule.type}`}
               {today && ` · today ${today}`}
             </span>
@@ -197,7 +197,7 @@ function columns(preview) {
           ? `next ${formatNextFire(job.nextFireTime)} (${relativeTime(job.nextFireTime, { future: true })})`
           : 'next —';
         return (
-          <span className="block truncate text-xs text-plex-text-secondary" data-testid={`scheduler-card-line-${job.jobKey}`}>
+          <span className="block truncate text-xs text-ink-2" data-testid={`scheduler-card-line-${job.jobKey}`}>
             {`${describeSchedule(job).words} · ${next}`}
           </span>
         );
@@ -239,7 +239,7 @@ export default function AllJobsTab({
   let body;
   if (loading) {
     body = (
-      <p className="animate-pulse text-sm text-plex-text-muted motion-reduce:animate-none" data-testid="scheduler-loading">
+      <p className="animate-pulse text-sm text-ink-3 motion-reduce:animate-none" data-testid="scheduler-loading">
         Loading scheduler jobs…
       </p>
     );
@@ -248,7 +248,7 @@ export default function AllJobsTab({
     body = null;
   } else if (jobs.length === 0) {
     body = (
-      <p className="py-6 text-center text-sm text-plex-text-secondary" data-testid="scheduler-empty">
+      <p className="py-6 text-center text-sm text-ink-2" data-testid="scheduler-empty">
         {allJobs.length === 0 ? 'No scheduled jobs.' : 'No jobs match these filters.'}
       </p>
     );

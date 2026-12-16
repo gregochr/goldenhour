@@ -138,9 +138,9 @@ describe('SchedulerView: the list', () => {
   it('dims a paused row and an off row', async () => {
     mount([TIDE, POLLING, job({ id: 9, jobKey: 'off', displayName: 'Off', status: 'DISABLED_BY_CONFIG' })]);
     await screen.findByTestId('scheduler-row-tide_refresh');
-    expect(screen.getByTestId('scheduler-row-tide_refresh').className).not.toContain('text-plex-text-muted');
-    expect(screen.getByTestId('scheduler-row-aurora_polling').className).toContain('text-plex-text-muted');
-    expect(screen.getByTestId('scheduler-row-off').className).toContain('text-plex-text-muted');
+    expect(screen.getByTestId('scheduler-row-tide_refresh').className).not.toContain('text-ink-3');
+    expect(screen.getByTestId('scheduler-row-aurora_polling').className).toContain('text-ink-3');
+    expect(screen.getByTestId('scheduler-row-off').className).toContain('text-ink-3');
   });
 
   it('says "Loading scheduler jobs…" with the ellipsis character until the jobs arrive', async () => {

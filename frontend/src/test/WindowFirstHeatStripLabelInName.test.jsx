@@ -328,7 +328,7 @@ describe('the hit button\'s stylesheet (jsdom applies none, so it is read as tex
 
   it('draws the focus ring itself, in gold at 2px', () => {
     const rule = body('.wf-hc-hit:focus-visible');
-    expect(rule).toMatch(/outline:\s*2px solid var\(--color-plex-gold\)/);
+    expect(rule).toMatch(/outline:\s*2px solid var\(--color-focus\)/);
   });
 
   it('on a coarse pointer the button takes the touch and every other child of the card passes it through', () => {

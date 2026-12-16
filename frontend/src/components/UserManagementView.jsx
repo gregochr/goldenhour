@@ -168,7 +168,7 @@ export default function UserManagementView() {
 
   return (
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="user-management">
-      {loading && <p className="p-4 text-sm text-plex-text-muted animate-pulse">Loading users...</p>}
+      {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading users...</p>}
       <ErrorBanner message={loadError} className="m-4" data-testid="users-load-error" />
 
       {!loading && !loadError && (
@@ -208,12 +208,12 @@ export default function UserManagementView() {
           closeOnBackdrop={false}
           data-testid="temp-password-modal"
         >
-          <p className="text-sm font-semibold text-plex-text">
-            Temporary password for <span className="text-plex-gold">{tempPassword.username}</span>
+          <p className="text-sm font-semibold text-ink">
+            Temporary password for <span className="text-on">{tempPassword.username}</span>
           </p>
           <div className="flex items-center gap-2">
             <code
-              className="flex-1 tabular-nums text-base bg-plex-surface-light border border-plex-border rounded px-3 py-2 text-green-300 tracking-widest select-all"
+              className="flex-1 tabular-nums text-base bg-chip border border-line rounded px-3 py-2 text-green-300 tracking-widest select-all"
               data-testid="temp-password-value"
             >
               {tempPassword.password}
@@ -226,7 +226,7 @@ export default function UserManagementView() {
               Copy
             </button>
           </div>
-          <p className="text-xs text-plex-text-secondary">
+          <p className="text-xs text-ink-2">
             The user will be required to change this password on next login.
           </p>
           <button

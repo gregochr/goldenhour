@@ -29,12 +29,12 @@ EditableValue.propTypes = {
 
 /** The base town as one line: the name and its coordinates, or "Not set" (a region without a base is ordinary). */
 function BaseValue({ region }) {
-  if (!region.baseName) return <span className="text-plex-text-muted">Not set</span>;
+  if (!region.baseName) return <span className="text-ink-3">Not set</span>;
   return (
     <>
       {region.baseName}
       {region.baseLat != null && region.baseLon != null && (
-        <span className="ml-2 tabular-nums text-row text-plex-text-secondary">
+        <span className="ml-2 tabular-nums text-row text-ink-2">
           {region.baseLat}, {region.baseLon}
         </span>
       )}
@@ -49,8 +49,8 @@ function ActionRow({ title, hint, hintId = undefined, children }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <div className="min-w-0">
-        <p className="text-sm text-plex-text">{title}</p>
-        <p id={hintId} className="text-xs text-plex-text-secondary">{hint}</p>
+        <p className="text-sm text-ink">{title}</p>
+        <p id={hintId} className="text-xs text-ink-2">{hint}</p>
       </div>
       {children}
     </div>
@@ -100,7 +100,7 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
         </ActionRow>
         <a
           href={`#manage/locations?region=${region.id}`}
-          className="inline-flex min-h-9 items-center text-xs text-plex-gold underline hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="inline-flex min-h-9 items-center text-xs text-on underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
           data-testid="region-show-locations"
         >
           Show them
@@ -153,19 +153,19 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
         label="Sub-regions"
         testId="region-sub-regions"
         action={(
-          <span className="tabular-nums text-meta text-plex-text-secondary" data-testid="region-sub-regions-summary">
+          <span className="tabular-nums text-meta text-ink-2" data-testid="region-sub-regions-summary">
             {region.subRegionCount} · {locationsText(region.locationCount)}
           </span>
         )}
       >
         {region.subRegions.length === 0 ? (
-          <p className="text-sm text-plex-text-muted" data-testid="region-no-sub-regions">No sub-regions.</p>
+          <p className="text-sm text-ink-3" data-testid="region-no-sub-regions">No sub-regions.</p>
         ) : (
           <ul className="flex flex-col">
             {region.subRegions.map((sub) => (
-              <li key={sub.id} className="flex items-baseline justify-between gap-3 py-1 text-ctl text-plex-text" data-testid={`region-sub-region-${sub.id}`}>
+              <li key={sub.id} className="flex items-baseline justify-between gap-3 py-1 text-ctl text-ink" data-testid={`region-sub-region-${sub.id}`}>
                 <span className="min-w-0 truncate">{sub.name}</span>
-                <span className="shrink-0 tabular-nums text-row text-plex-text-secondary">{locationsText(sub.locationCount)}</span>
+                <span className="shrink-0 tabular-nums text-row text-ink-2">{locationsText(sub.locationCount)}</span>
               </li>
             ))}
           </ul>
@@ -175,7 +175,7 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
       <PanelSection label="Region actions" testId="region-actions">
         {action}
         {toggleError && (
-          <p role="alert" className="mt-1 text-xs text-plex-error" data-testid="region-toggle-error">{toggleError}</p>
+          <p role="alert" className="mt-1 text-xs text-danger" data-testid="region-toggle-error">{toggleError}</p>
         )}
       </PanelSection>
     </PanelShell>

@@ -110,7 +110,7 @@ describe('ForgotPasswordPage', () => {
     const alert = await screen.findByTestId('forgot-error');
     expect(alert).toHaveTextContent('Invalid email address');
     expect(alert).toHaveAttribute('role', 'alert');
-    expect(alert).toHaveClass('text-plex-error');
+    expect(alert).toHaveClass('text-danger');
     expect(screen.queryByTestId('forgot-done')).not.toBeInTheDocument();
     expect(screen.getByTestId('forgot-email')).toHaveValue('chris@example.com');
     expect(window.turnstile.render.mock.calls.length).toBeGreaterThan(renders);

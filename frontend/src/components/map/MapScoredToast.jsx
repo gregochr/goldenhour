@@ -94,8 +94,8 @@ export default function MapScoredToast({
             // ever lands on the PHONE mount: `toastGone` starts false and the effect that
             // flips it true returns before starting a timer whenever `!isMobile`, so a
             // desktop/tablet render's class list is exactly what it was before this phase.
-            className={`absolute bottom-2 z-[1100] bg-plex-surface/80 backdrop-blur-sm
-              text-plex-text-secondary rounded-full px-3 py-1 border border-plex-border/30 wf-map-scored-legend
+            className={`absolute bottom-2 z-[1100] bg-surface/80 backdrop-blur-sm
+              text-ink-2 rounded-full px-3 py-1 border border-line/30 wf-map-scored-legend
               text-meta ${isMobile && toastGone ? 'wf-map-scored-legend-gone' : ''}`}
             // Once faded, a screen-reader user has no reason to keep hearing a toast the
             // sighted reader can no longer see — `aria-hidden` only once `wf-map-scored-

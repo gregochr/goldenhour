@@ -100,7 +100,7 @@ describe('cellClasses cascade', () => {
   it('builds the exact class string for a plain cell, single-spaced with no empties', () => {
     expect(cellClasses(base)).toBe(
       'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
-      + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-plex-surface-light text-plex-text-secondary '
+      + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-chip text-ink-2 '
       + 'opacity-100 hover:bg-white/8',
     );
   });
@@ -108,20 +108,20 @@ describe('cellClasses cascade', () => {
   it('adds the focus outline only for the cursor cell, and drops empty ring and hover entries', () => {
     expect(cellClasses({ ...base, cursor: true, today: true, away: true })).toBe(
       'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
-      + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-tide/55 text-plex-text opacity-100 '
-      + 'inset-ring-[1.5px] inset-ring-plex-text '
-      + 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-plex-text',
+      + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-tide/55 text-ink opacity-100 '
+      + 'inset-ring-[1.5px] inset-ring-ink '
+      + 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-ink',
     );
   });
 
   it.each(['away', 'selected', 'draft', 'today'])('uses the strong text colour when only %s is set', (flag) => {
     const c = classes({ [flag]: true });
-    expect(c).toContain('text-plex-text');
-    expect(c).not.toContain('text-plex-text-secondary');
+    expect(c).toContain('text-ink');
+    expect(c).not.toContain('text-ink-2');
   });
 
   it('uses the secondary text colour when none is set', () => {
-    expect(classes({})).toContain('text-plex-text-secondary');
+    expect(classes({})).toContain('text-ink-2');
   });
 
   it.each(['away', 'selected', 'draft'])('has no hover class when only %s is set', (flag) => {
@@ -152,7 +152,7 @@ describe('cellClasses cascade', () => {
     expect(classes({ outside: true })).toContain('opacity-35');
     expect(classes({ draft: true, past: true, outside: true })).toContain('opacity-100');
     expect(classes({ draft: true, today: true })).toContain('inset-ring-tide/90');
-    expect(classes({ today: true })).toContain('inset-ring-plex-text');
+    expect(classes({ today: true })).toContain('inset-ring-ink');
   });
 });
 

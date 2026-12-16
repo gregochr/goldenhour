@@ -5,9 +5,9 @@ import { dayButtonParts, daysAgo, nextDay, previousDay } from '../../../utils/ru
 import Chevron from '../../shared/Chevron.jsx';
 
 /** A 34px square step button (44px on a phone). */
-const STEP_BUTTON = 'flex size-[34px] items-center justify-center rounded-lg border border-plex-border bg-plex-surface-light '
-  + 'text-read text-plex-text transition-colors enabled:cursor-pointer enabled:hover:bg-white/8 disabled:opacity-40 '
-  + 'focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:size-11';
+const STEP_BUTTON = 'flex size-[34px] items-center justify-center rounded-lg border border-line bg-chip '
+  + 'text-read text-ink transition-colors enabled:cursor-pointer enabled:hover:bg-white/8 disabled:opacity-40 '
+  + 'focus-visible:outline-2 focus-visible:outline-focus max-[639px]:size-11';
 
 /**
  * The Day view's date bar: {@code [‹] [Today  Mon 2 Nov ▾] [›] [Today]  (n days ago)} and a keyboard hint. The
@@ -64,15 +64,15 @@ export default function DayDateBar({
       <button
         ref={buttonRef}
         type="button"
-        className="flex h-[34px] min-w-[190px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-plex-border bg-plex-surface-light px-3 text-left transition-colors hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 max-[639px]:min-w-0 max-[639px]:flex-1"
+        className="flex h-[34px] min-w-[190px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-chip px-3 text-left transition-colors hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 max-[639px]:min-w-0 max-[639px]:flex-1"
         aria-expanded={calendarOpen}
         aria-controls={calendarId}
         onClick={() => onCalendarOpenChange(!calendarOpen)}
         data-testid="runs-day-date"
       >
         <span className="flex items-baseline gap-2">
-          <span className="text-ctl font-semibold text-plex-text" data-testid="runs-day-word">{word}</span>
-          <span className="tabular-nums text-row text-plex-text-secondary" data-testid="runs-day-date-text">{dateText}</span>
+          <span className="text-ctl font-semibold text-ink" data-testid="runs-day-word">{word}</span>
+          <span className="tabular-nums text-row text-ink-2" data-testid="runs-day-date-text">{dateText}</span>
         </span>
         <Chevron open={calendarOpen} />
       </button>
@@ -88,7 +88,7 @@ export default function DayDateBar({
       </button>
       <button
         type="button"
-        className="h-[34px] cursor-pointer rounded-lg border border-plex-border px-3 text-row text-plex-text transition-colors enabled:hover:bg-white/8 disabled:cursor-default disabled:text-plex-text-muted focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+        className="h-[34px] cursor-pointer rounded-lg border border-line px-3 text-row text-ink transition-colors enabled:hover:bg-white/8 disabled:cursor-default disabled:text-ink-3 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
         disabled={atToday}
         onClick={() => step(today, true)}
         data-testid="runs-day-today"
@@ -96,12 +96,12 @@ export default function DayDateBar({
         Today
       </button>
       {ago > 0 && (
-        <span className="text-row text-plex-text-secondary" data-testid="runs-day-ago">
+        <span className="text-row text-ink-2" data-testid="runs-day-ago">
           {ago} {ago === 1 ? 'day' : 'days'} ago
         </span>
       )}
       <span
-        className="ml-auto tabular-nums text-meta text-plex-text-secondary max-[639px]:hidden"
+        className="ml-auto tabular-nums text-meta text-ink-2 max-[639px]:hidden"
         data-testid="runs-day-hint"
       >
         {'←'} {'→'} to step {'·'} T for today

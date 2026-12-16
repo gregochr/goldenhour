@@ -153,10 +153,10 @@ class PlanErrorBoundary extends React.Component {
           This week stopped working
         </h2>
         {/* The message, not the stack. Enough to quote into a bug report; the rest is in the console. */}
-        <p data-testid="plan-error-detail" className="text-plex-text-secondary text-sm mb-4">
+        <p data-testid="plan-error-detail" className="text-ink-2 text-sm mb-4">
           {error.message || String(error)}
         </p>
-        <p className="text-plex-text-muted text-xs mb-4">You will stay signed in.</p>
+        <p className="text-ink-3 text-xs mb-4">You will stay signed in.</p>
         <div className="flex justify-center gap-3">
           <button
             type="button"

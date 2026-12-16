@@ -28,11 +28,11 @@ function WaitingBox({ detail, fetchedAt }) {
   if (run.status !== 'RUNNING' || !run.waitingOn) return null;
   const heading = waiting.length > 0 ? `Waiting on ${waiting.length} of ${total} batches` : run.waitingOn;
   return (
-    <div className="border-b border-plex-border px-[18px] py-3 max-[639px]:px-4">
+    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4">
       <div className="rounded-lg border border-tide/40 bg-tide/10 px-3 py-2.5" data-testid="pipeline-run-detail-waiting">
-        <p className="break-words text-ctl font-semibold text-plex-text">{heading}</p>
+        <p className="break-words text-ctl font-semibold text-ink">{heading}</p>
         {waiting.length > 0 && (
-          <p className="mt-0.5 break-words text-row text-plex-text-secondary [overflow-wrap:anywhere]">
+          <p className="mt-0.5 break-words text-row text-ink-2 [overflow-wrap:anywhere]">
             {waitingDetail(waiting, submittedAt, fetchedAt)}
           </p>
         )}
@@ -48,15 +48,15 @@ function FailureBox({ run }) {
   if (!run.failureReason || (run.status !== 'DEGRADED' && run.status !== 'FAILED')) return null;
   const failed = run.status === 'FAILED';
   return (
-    <div className="border-b border-plex-border px-[18px] py-3 max-[639px]:px-4">
+    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4">
       <div
-        className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-plex-coral/50 bg-plex-coral/10' : 'border-verdict-marginal/50 bg-verdict-marginal/10'}`}
+        className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-coral/50 bg-coral/10' : 'border-verdict-marginal/50 bg-verdict-marginal/10'}`}
         data-testid={failed ? 'pipeline-run-detail-failure' : 'pipeline-run-detail-degraded'}
       >
-        <p className={`text-meta font-semibold ${failed ? 'text-plex-coral' : 'text-verdict-marginal'}`}>
+        <p className={`text-meta font-semibold ${failed ? 'text-coral' : 'text-verdict-marginal'}`}>
           {failed ? 'Failed' : 'Degraded'}
         </p>
-        <p className="mt-0.5 break-words text-ctl text-plex-text [overflow-wrap:anywhere]">{run.failureReason}</p>
+        <p className="mt-0.5 break-words text-ctl text-ink [overflow-wrap:anywhere]">{run.failureReason}</p>
       </div>
     </div>
   );
@@ -117,7 +117,7 @@ export default function CyclePanel({
         headerAction={error && !loading ? <RefreshAction onRefresh={onRefresh} /> : null}
       >
         <p
-          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-plex-coral' : 'text-plex-text-muted'}`}
+          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-coral' : 'text-ink-3'}`}
           data-testid="cycle-panel-state"
         >
           {message}
@@ -138,7 +138,7 @@ export default function CyclePanel({
       value: (
         <span className="tabular-nums">
           {cost}
-          {cost !== '—' && usd && <span className="ml-2 text-plex-text-muted">{usd}</span>}
+          {cost !== '—' && usd && <span className="ml-2 text-ink-3">{usd}</span>}
         </span>
       ),
     },
@@ -159,7 +159,7 @@ export default function CyclePanel({
       )}
     >
       {error && (
-        <p className="border-b border-plex-border px-[18px] py-2 text-row text-plex-coral max-[639px]:px-4" data-testid="cycle-panel-error">
+        <p className="border-b border-line px-[18px] py-2 text-row text-coral max-[639px]:px-4" data-testid="cycle-panel-error">
           {error}
         </p>
       )}

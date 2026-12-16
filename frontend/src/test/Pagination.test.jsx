@@ -99,8 +99,8 @@ describe('Pagination', () => {
     const chip10 = screen.getByTestId('pagination-size-10');
     const chip25 = screen.getByTestId('pagination-size-25');
 
-    expect(chip10.className).toContain('text-plex-gold');
-    expect(chip25.className).not.toContain('text-plex-gold');
+    expect(chip10.className).toContain('text-on');
+    expect(chip25.className).not.toContain('text-on');
   });
 
   it('calls onSetPageSize when a page size chip is clicked', () => {

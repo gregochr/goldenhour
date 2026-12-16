@@ -51,8 +51,8 @@ describe('InfoTip branches', () => {
     const popover = screen.getByTestId('infotip-popover');
     expect(popover).toHaveTextContent('Mechanism');
     expect(popover).toHaveClass('border-l-[3px]');
-    expect(popover.style.borderLeftColor).toBe('var(--color-plex-border-light)');
-    expect(screen.getByText('Mechanism').style.color).toBe('var(--color-plex-text)');
+    expect(popover.style.borderLeftColor).toBe('var(--color-line-2)');
+    expect(screen.getByText('Mechanism').style.color).toBe('var(--color-ink)');
   });
 
   it('the card variant with an accent colour tints the heading and keeps clicks inside', () => {

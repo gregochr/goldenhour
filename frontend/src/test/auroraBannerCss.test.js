@@ -201,7 +201,7 @@ describe('the aurora banner stylesheet', () => {
     });
 
     it('sets no text in the .42 muted bone, which is 3.5:1 on the surface', () => {
-      expect(block).not.toContain('--color-plex-text-muted');
+      expect(block).not.toContain('--color-ink-3');
     });
   });
 
@@ -267,14 +267,14 @@ describe('the aurora banner stylesheet', () => {
     it('draws the toggle as a Hot topics style pill and restyles it, not a grey square, on hover', () => {
       const pill = ruleBody('.wf-aurora-tog-pill');
       expect(pill).not.toBeNull();
-      expect(declares(pill, 'border', '1px solid var(--color-plex-border)')).toBe(true);
+      expect(declares(pill, 'border', '1px solid var(--color-line)')).toBe(true);
       expect(declares(pill, 'border-radius', 'var(--r-ctl)')).toBe(true);
       expect(declares(pill, 'font-size', '10px')).toBe(true);
       expect(declares(pill, 'padding', '2px 8px')).toBe(true);
       expect(declares(pill, 'min-height', '22px')).toBe(true);
       const hover = ruleBody('.wf-aurora-tog:hover .wf-aurora-tog-pill');
-      expect(declares(hover, 'border-color', 'var(--color-plex-border-light)')).toBe(true);
-      expect(declares(hover, 'color', 'var(--color-plex-text)')).toBe(true);
+      expect(declares(hover, 'border-color', 'var(--color-line-2)')).toBe(true);
+      expect(declares(hover, 'color', 'var(--color-ink)')).toBe(true);
       // The hit area itself no longer gets the grey hover; the dismiss keeps it.
       expect(ruleBody('.wf-aurora-tog:hover')).toBeNull();
       expect(ruleBody('.wf-aurora-x:hover')).toBeNull();

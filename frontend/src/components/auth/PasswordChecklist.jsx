@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 
 /**
  * The password-rule list shown under a new-password field. A met rule reads {@code ✓} in
- * {@code plex-ok}; an unmet one reads {@code ○} in {@code text-plex-text-secondary} — a hollow
+ * {@code ok}; an unmet one reads {@code ○} in {@code text-ink-2} — a hollow
  * circle, not a ✗ in muted ink, because an unmet rule on a form being filled in is "not yet", not
  * "wrong", and the muted ink was borderline against 4.5:1.
  *
@@ -17,7 +17,7 @@ export default function PasswordChecklist({ checks, testId = 'password-checklist
         <li
           key={label}
           data-ok={ok ? 'true' : 'false'}
-          className={`flex items-center gap-1.5 text-xs ${ok ? 'text-plex-ok' : 'text-plex-text-secondary'}`}
+          className={`flex items-center gap-1.5 text-xs ${ok ? 'text-ok' : 'text-ink-2'}`}
         >
           <span className="w-3 text-center">{ok ? '✓' : '○'}</span>
           {label}

@@ -115,10 +115,10 @@ describe('KvList', () => {
 
 describe('StatusDot', () => {
   it.each([
-    ['go', 'bg-plex-ok'],
+    ['go', 'bg-ok'],
     ['amber', 'bg-verdict-marginal'],
-    ['coral', 'bg-plex-coral'],
-    ['off', 'bg-plex-text-faint'],
+    ['coral', 'bg-coral'],
+    ['off', 'bg-ink-4'],
   ])('draws the %s tone as %s, with the words beside it', (tone, dotClass) => {
     render(<StatusDot tone={tone} testId="s">Active</StatusDot>);
     const dot = screen.getByTestId('s').firstChild;
@@ -129,7 +129,7 @@ describe('StatusDot', () => {
 
   it('quietens the text of an off status', () => {
     render(<StatusDot tone="off" testId="s">Disabled</StatusDot>);
-    expect(screen.getByTestId('s').className).toContain('text-plex-text-muted');
+    expect(screen.getByTestId('s').className).toContain('text-ink-3');
   });
 });
 

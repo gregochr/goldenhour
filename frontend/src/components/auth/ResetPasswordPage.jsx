@@ -79,14 +79,14 @@ export default function ResetPasswordPage({ token, onDone, onRequestNewLink }) {
       <form onSubmit={handleSubmit} className="card flex flex-col gap-4" data-testid="reset-form">
         <div>
           <AuthHeading>Set a new password</AuthHeading>
-          <p className="text-xs text-plex-text-secondary mt-1">
+          <p className="text-xs text-ink-2 mt-1">
             Choose a new password for your account.
           </p>
         </div>
 
         {linkDead ? (
           <>
-            <p className="text-xs text-plex-error" role="alert" data-testid="reset-error">
+            <p className="text-xs text-danger" role="alert" data-testid="reset-error">
               {error}
             </p>
             <button
@@ -102,7 +102,7 @@ export default function ResetPasswordPage({ token, onDone, onRequestNewLink }) {
         ) : (
           <>
             <div>
-              <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="reset-new">
+              <label className="block text-xs text-ink-2 mb-1" htmlFor="reset-new">
                 New password
               </label>
               <PasswordInput
@@ -117,7 +117,7 @@ export default function ResetPasswordPage({ token, onDone, onRequestNewLink }) {
             </div>
 
             <div>
-              <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="reset-confirm">
+              <label className="block text-xs text-ink-2 mb-1" htmlFor="reset-confirm">
                 Confirm new password
               </label>
               <PasswordInput
@@ -134,7 +134,7 @@ export default function ResetPasswordPage({ token, onDone, onRequestNewLink }) {
             <PasswordChecklist checks={checks} testId="reset-checklist" />
 
             {error && (
-              <p className="text-xs text-plex-error" role="alert" data-testid="reset-error">
+              <p className="text-xs text-danger" role="alert" data-testid="reset-error">
                 {error}
               </p>
             )}

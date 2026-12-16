@@ -89,13 +89,13 @@ export default class ChunkErrorBoundary extends React.Component {
 
     const body = (
       <div className="flex flex-col items-center gap-3 text-center p-6" data-testid="chunk-error">
-        <p className="text-plex-text">{`Couldn't load — ${label} didn't arrive.`}</p>
+        <p className="text-ink">{`Couldn't load — ${label} didn't arrive.`}</p>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={this.handleReload}
             data-testid="chunk-error-reload"
-            className="border border-plex-border text-plex-text px-3 py-1 rounded"
+            className="border border-line text-ink px-3 py-1 rounded"
           >
             Reload
           </button>
@@ -104,7 +104,7 @@ export default class ChunkErrorBoundary extends React.Component {
               type="button"
               onClick={this.handleClose}
               data-testid="chunk-error-close"
-              className="border border-plex-border text-plex-text-muted px-3 py-1 rounded"
+              className="border border-line text-ink-3 px-3 py-1 rounded"
             >
               Dismiss error
             </button>
@@ -128,7 +128,7 @@ export default class ChunkErrorBoundary extends React.Component {
         >
           {backLayer && <OverlayBackLayer onBack={onClose ? this.handleClose : undefined} />}
           <div className="app-scrim absolute inset-0" />
-          <div className="relative bg-plex-surface border border-plex-border rounded-lg">{body}</div>
+          <div className="relative bg-surface border border-line rounded-lg">{body}</div>
         </div>,
         document.body,
       );

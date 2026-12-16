@@ -195,7 +195,7 @@ export default function BottomSheet({
         // every utility regardless of specificity or source order. What a left-behind `left-0`
         // would be is a declaration that never applies — markup telling a reader the sheet is
         // pinned to the viewport edges when it is not.
-        className="app-safe-sheet fixed bottom-0 rounded-t-2xl bg-plex-surface border-t border-plex-border animate-slide-up focus:outline-none"
+        className="app-safe-sheet fixed bottom-0 rounded-t-2xl bg-surface border-t border-line animate-slide-up focus:outline-none"
         // The tall sheet's flex column is index.css's, off this attribute: the class string above is
         // the one `formFieldFocusRules.test.js` reads for this exempt dialog root, and a template
         // literal here would stop it being a plain literal.
@@ -204,7 +204,7 @@ export default function BottomSheet({
       >
         {/* Drag handle */}
         <div className="flex justify-center pt-2 pb-1">
-          <div className="w-10 h-1 rounded-full bg-plex-border" />
+          <div className="w-10 h-1 rounded-full bg-line" />
         </div>
 
         {/* Close button */}

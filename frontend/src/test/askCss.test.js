@@ -89,14 +89,14 @@ describe('the Ask stylesheet — a night pick’s stars and kind (ask-night-plan
   });
 
   it('tints each star by KIND with the tokens the kind badge uses, never by a verdict tier a night does not have', () => {
-    expect(ruleBody('.wf-ask-sc-night[data-kind="astro"]')).toMatch(/var\(--color-plex-astro-bright\)/);
+    expect(ruleBody('.wf-ask-sc-night[data-kind="astro"]')).toMatch(/var\(--color-astro-bright\)/);
     expect(ruleBody('.wf-ask-sc-night[data-kind="aurora"]')).toMatch(/var\(--color-topic-aurora\)/);
-    expect(ruleBody('.wf-ask-evb[data-target="ASTRO"]')).toMatch(/var\(--color-plex-astro-bright\)/);
+    expect(ruleBody('.wf-ask-evb[data-target="ASTRO"]')).toMatch(/var\(--color-astro-bright\)/);
     expect(ruleBody('.wf-ask-evb[data-target="AURORA"]')).toMatch(/var\(--color-topic-aurora\)/);
   });
 
   it('defines both colour tokens it reads', () => {
-    expect(css).toMatch(/--color-plex-astro-bright:\s*#/);
+    expect(css).toMatch(/--color-astro-bright:\s*#/);
     expect(css).toMatch(/--color-topic-aurora:\s*#/);
   });
 });
@@ -179,7 +179,7 @@ describe('the Ask stylesheet — the thread (T4)', () => {
 
   it('sets an earlier summary in the muted secondary ink, a size under the live answer’s, so the live one reads as current', () => {
     const earlier = ruleBody('.wf-ask-thread-sum');
-    expect(earlier).toMatch(/color:\s*var\(--color-plex-text-secondary\)/);
+    expect(earlier).toMatch(/color:\s*var\(--color-ink-2\)/);
     const px = (body) => {
       const m = /font-size:\s*(?:var\(--fs-(\w+)\)|(\d+(?:\.\d+)?)px)/.exec(body);
       const scale = { kicker: 10, meta: 11, row: 12.5, ctl: 13, read: 14, title: 16 };

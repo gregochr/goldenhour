@@ -1291,8 +1291,8 @@ describe('UserManagementView', () => {
 
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(screen.queryAllByRole('columnheader')).toHaveLength(0);
-      expect(screen.getByTestId('users-row-7').className).toContain('text-plex-text-muted');
-      expect(screen.getByTestId('users-row-1').className).not.toContain('text-plex-text-muted');
+      expect(screen.getByTestId('users-row-7').className).toContain('text-ink-3');
+      expect(screen.getByTestId('users-row-1').className).not.toContain('text-ink-3');
     });
 
     it('reads a card row: title, role and sub-regions cells carry the card placements', async () => {

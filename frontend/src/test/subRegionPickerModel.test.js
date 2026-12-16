@@ -4,7 +4,7 @@ import {
   labelClass, limitLine, nameClass, rowMeta, toggleOutcome,
 } from '../components/subregions/subRegionPickerModel.js';
 
-const BASE = 'flex w-[18px] h-[18px] shrink-0 items-center justify-center rounded-badge border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-plex-gold';
+const BASE = 'flex w-[18px] h-[18px] shrink-0 items-center justify-center rounded-badge border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus';
 
 describe('subRegionPickerModel text', () => {
   it('limitLine names the limit', () => {
@@ -143,7 +143,7 @@ describe('subRegionPickerModel row state', () => {
 });
 
 describe('subRegionPickerModel classes', () => {
-  const chipBase = 'inline-flex items-center gap-1 rounded-full border border-plex-border bg-plex-surface-light py-1 text-xs text-plex-text ';
+  const chipBase = 'inline-flex items-center gap-1 rounded-full border border-line bg-chip py-1 text-xs text-ink ';
 
   it('chipClass pads a plain chip evenly', () => {
     expect(chipClass(true)).toBe(`${chipBase}px-3`);
@@ -155,27 +155,27 @@ describe('subRegionPickerModel classes', () => {
 
   it('boxClass fills a chosen, editable box in the strong colour', () => {
     expect(boxClass({ isChosen: true, read: false, isLocked: false, blocked: false }))
-      .toBe(`${BASE} bg-plex-text border-plex-text text-plex-bg`);
+      .toBe(`${BASE} bg-ink border-ink text-bg`);
   });
 
   it('boxClass fills a chosen box in the secondary colour in read mode', () => {
     expect(boxClass({ isChosen: true, read: true, isLocked: false, blocked: true }))
-      .toBe(`${BASE} bg-plex-text-secondary border-plex-text-secondary text-plex-bg`);
+      .toBe(`${BASE} bg-ink-2 border-ink-2 text-bg`);
   });
 
   it('boxClass fills a chosen locked box in the secondary colour', () => {
     expect(boxClass({ isChosen: true, read: false, isLocked: true, blocked: true }))
-      .toBe(`${BASE} bg-plex-text-secondary border-plex-text-secondary text-plex-bg`);
+      .toBe(`${BASE} bg-ink-2 border-ink-2 text-bg`);
   });
 
   it('boxClass dashes an unchosen blocked box', () => {
     expect(boxClass({ isChosen: false, read: false, isLocked: false, blocked: true }))
-      .toBe(`${BASE} border-plex-border-light border-dashed`);
+      .toBe(`${BASE} border-line-2 border-dashed`);
   });
 
   it('boxClass leaves an unchosen free box solid, with the trailing space', () => {
     expect(boxClass({ isChosen: false, read: false, isLocked: false, blocked: false }))
-      .toBe(`${BASE} border-plex-border-light `);
+      .toBe(`${BASE} border-line-2 `);
   });
 
   it('labelClass shows a default cursor when blocked', () => {
@@ -187,14 +187,14 @@ describe('subRegionPickerModel classes', () => {
   });
 
   it('nameClass mutes an unchosen blocked name', () => {
-    expect(nameClass(false, true)).toBe('text-sm text-plex-text-muted');
+    expect(nameClass(false, true)).toBe('text-sm text-ink-3');
   });
 
   it('nameClass keeps a chosen blocked name strong', () => {
-    expect(nameClass(true, true)).toBe('text-sm text-plex-text');
+    expect(nameClass(true, true)).toBe('text-sm text-ink');
   });
 
   it('nameClass keeps an unchosen free name strong', () => {
-    expect(nameClass(false, false)).toBe('text-sm text-plex-text');
+    expect(nameClass(false, false)).toBe('text-sm text-ink');
   });
 });

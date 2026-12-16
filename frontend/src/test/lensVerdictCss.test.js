@@ -26,7 +26,7 @@ describe('the verdict line stylesheet', () => {
     expect(amber).toBeGreaterThan(ink);
     expect(ruleBody('.wf-lens-count--verdict b,\n.wf-lens-res--verdict b')).toContain('var(--color-badge-maybe)');
     // The ordinary count keeps its ink.
-    expect(ruleBody('.wf-lens-count b')).toContain('var(--color-plex-text)');
+    expect(ruleBody('.wf-lens-count b')).toContain('var(--color-ink)');
   });
 
   it('never lets the button shrink or wrap, and gives it the 24px target floor at every width', () => {

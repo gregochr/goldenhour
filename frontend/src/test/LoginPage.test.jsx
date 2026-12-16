@@ -155,7 +155,7 @@ describe('LoginPage', () => {
       const heading = screen.getByRole('heading', { level: 2, name: 'Sign in' });
       expect(line.closest('form')).toBe(heading.closest('form'));
       expect(line.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(line).toHaveClass('text-plex-text-secondary');
+      expect(line).toHaveClass('text-ink-2');
       expect(line.className).not.toMatch(/amber|text-center/);
     });
 
@@ -178,7 +178,7 @@ describe('LoginPage', () => {
       await user.click(screen.getByTestId('login-submit'));
 
       const alert = await screen.findByTestId('login-error');
-      expect(alert).toHaveClass('text-plex-error');
+      expect(alert).toHaveClass('text-danger');
       expect(alert).toHaveAttribute('role', 'alert');
     });
 
@@ -188,7 +188,7 @@ describe('LoginPage', () => {
       renderWithAuth(<LoginPage onRegister={onRegister} />);
 
       const link = screen.getByTestId('login-register-link');
-      expect(link).toHaveClass('text-plex-text-secondary');
+      expect(link).toHaveClass('text-ink-2');
       await user.click(link);
       expect(onRegister).toHaveBeenCalledOnce();
     });
@@ -200,7 +200,7 @@ describe('LoginPage', () => {
 
       const line = screen.getByTestId('turnstile-unavailable');
       expect(line).toHaveTextContent("Security check unavailable — we'll verify your sign-in another way.");
-      expect(line).toHaveClass('text-xs', 'text-plex-text-secondary');
+      expect(line).toHaveClass('text-xs', 'text-ink-2');
       expect(line.className).not.toMatch(/amber/);
     });
 
@@ -269,7 +269,7 @@ describe('LoginPage', () => {
       const link = screen.getByTestId('login-forgot-link');
       const label = screen.getByText('Password', { selector: 'label' });
       expect(link).toHaveTextContent('Forgot password?');
-      expect(link).toHaveClass('text-xs', 'text-plex-gold');
+      expect(link).toHaveClass('text-xs', 'text-on');
       expect(link).toHaveAttribute('type', 'button');
       // One flex row holds both, label first.
       expect(link.parentElement).toBe(label.parentElement);

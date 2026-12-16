@@ -9,17 +9,17 @@ import { CARD_CLASS, ModelName, ProdTag, VersionTag } from './parts.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 
 const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-plex-gold';
+  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
 const CHIP_ON = `${CHIP_BASE} border-[rgba(201,162,75,0.5)] bg-[rgba(201,162,75,0.12)] text-skyeval-version`;
-const CHIP_OFF = `${CHIP_BASE} border-plex-border bg-plex-panel text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text`;
+const CHIP_OFF = `${CHIP_BASE} border-line bg-panel text-ink-2 hover:border-line-2 hover:text-ink`;
 const SEG_BASE =
-  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40';
-const SEG_ON = `${SEG_BASE} bg-plex-surface-light text-plex-text`;
-const SEG_OFF = `${SEG_BASE} text-plex-text-secondary`;
+  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40';
+const SEG_ON = `${SEG_BASE} bg-chip text-ink`;
+const SEG_OFF = `${SEG_BASE} text-ink-2`;
 
 /** The label cell of one panel row. */
 function RowLabel({ children }) {
-  return <span className="text-xs text-plex-text-muted max-[699px]:-mb-1">{children}</span>;
+  return <span className="text-xs text-ink-3 max-[699px]:-mb-1">{children}</span>;
 }
 
 RowLabel.propTypes = { children: PropTypes.node.isRequired };
@@ -68,10 +68,10 @@ export default function RunCheckPanel({
   });
 
   return (
-    <section className={`${CARD_CLASS} border-plex-border-light`} data-testid="sky-eval-check-panel" aria-label="Run a check">
+    <section className={`${CARD_CLASS} border-line-2`} data-testid="sky-eval-check-panel" aria-label="Run a check">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Run a check</h3>
-        <span className="tabular-nums text-meta text-plex-text-muted">results land in Runs and update every chart</span>
+        <span className="tabular-nums text-meta text-ink-3">results land in Runs and update every chart</span>
         <CloseButton
           label="Close Run a check"
           escape={false}
@@ -101,7 +101,7 @@ export default function RunCheckPanel({
           <button
             type="button"
             onClick={() => setSelected(prodModels)}
-            className="cursor-pointer text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold"
+            className="cursor-pointer text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus"
             data-testid="sky-eval-check-production-pair"
           >
             Production pair
@@ -109,14 +109,14 @@ export default function RunCheckPanel({
         </div>
 
         <RowLabel>Runs per fixture</RowLabel>
-        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-plex-border" role="group" aria-label="Runs per fixture">
+        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-line" role="group" aria-label="Runs per fixture">
           {RUNS_OPTIONS.map((n, i) => (
             <button
               key={n}
               type="button"
               aria-pressed={runs === n}
               onClick={() => setRuns(n)}
-              className={`${runs === n ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-plex-border' : ''}`}
+              className={`${runs === n ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-line' : ''}`}
               data-testid={`sky-eval-check-runs-${n}`}
             >
               {n}{n === 3 ? ' · quick' : ''}{n === 8 ? ' · same as weekly' : ''}
@@ -125,7 +125,7 @@ export default function RunCheckPanel({
         </div>
 
         <RowLabel>Fixtures</RowLabel>
-        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-plex-border" role="group" aria-label="Fixtures">
+        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-line" role="group" aria-label="Fixtures">
           <button
             type="button"
             aria-pressed={fixtureMode === 'all'}
@@ -140,7 +140,7 @@ export default function RunCheckPanel({
             aria-pressed={fixtureMode === 'missed'}
             disabled={missed.length === 0}
             onClick={() => setFixtureMode('missed')}
-            className={`border-l border-plex-border ${fixtureMode === 'missed' ? SEG_ON : SEG_OFF}`}
+            className={`border-l border-line ${fixtureMode === 'missed' ? SEG_ON : SEG_OFF}`}
             data-testid="sky-eval-check-fixtures-missed"
           >
             Missed last time {'·'} {missed.length}
@@ -153,26 +153,26 @@ export default function RunCheckPanel({
             <>
               <VersionTag shortSha={head.shortSha} />
               {head.message && <span>{head.message}</span>}
-              <span className="text-xs text-plex-text-muted">
+              <span className="text-xs text-ink-3">
                 current{head.committedAt ? `, pushed ${formatAgo(head.committedAt, appNow())}` : ''}
               </span>
             </>
           ) : (
-            <span className="text-plex-text-secondary">version unknown</span>
+            <span className="text-ink-2">version unknown</span>
           )}
         </div>
       </div>
 
       <ErrorBanner message={error} data-testid="sky-eval-check-error" />
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-plex-border pt-3">
-        <span className="tabular-nums text-row text-plex-text-secondary" data-testid="sky-eval-check-estimate">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
+        <span className="tabular-nums text-row text-ink-2" data-testid="sky-eval-check-estimate">
           Estimate{' '}
-          <b className="font-medium text-plex-text" data-testid="sky-eval-check-cost">
+          <b className="font-medium text-ink" data-testid="sky-eval-check-cost">
             {estimate.costGbp == null ? 'no estimate' : `~${formatGbp(estimate.costGbp)}`}
           </b>
           {' · '}
-          <b className="font-medium text-plex-text" data-testid="sky-eval-check-time">
+          <b className="font-medium text-ink" data-testid="sky-eval-check-time">
             {estimate.seconds == null ? 'no estimate' : `~${formatSeconds(estimate.seconds)}`}
           </b>
           {' · '}
@@ -183,7 +183,7 @@ export default function RunCheckPanel({
           type="button"
           onClick={onClose}
           disabled={submitting}
-          className="min-h-8 cursor-pointer rounded-lg border border-plex-border bg-plex-surface-light px-3 py-1.5 text-ctl font-medium hover:border-plex-border-light focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
+          className="min-h-8 cursor-pointer rounded-lg border border-line bg-chip px-3 py-1.5 text-ctl font-medium hover:border-line-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
           data-testid="sky-eval-check-cancel"
         >
           Cancel
@@ -192,7 +192,7 @@ export default function RunCheckPanel({
           type="button"
           onClick={submit}
           disabled={!canRun}
-          className="min-h-8 cursor-pointer rounded-lg bg-plex-text px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
+          className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
           data-testid="sky-eval-check-run"
         >
           {submitting ? 'Starting…' : 'Run check'}

@@ -59,10 +59,10 @@ describe('noteToneClass', () => {
   it('colours info as tide, a warning as amber and an error as coral', () => {
     expect(noteToneClass('INFO')).toBe('text-tide');
     expect(noteToneClass('WARN')).toBe('text-verdict-marginal');
-    expect(noteToneClass('ERROR')).toBe('text-plex-coral');
+    expect(noteToneClass('ERROR')).toBe('text-coral');
   });
 
   it('falls back to the secondary ink for no tone', () => {
-    expect(noteToneClass(null)).toBe('text-plex-text-secondary');
+    expect(noteToneClass(null)).toBe('text-ink-2');
   });
 });

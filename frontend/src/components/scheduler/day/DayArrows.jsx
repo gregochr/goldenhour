@@ -101,7 +101,7 @@ export default function DayArrows({ links, rows, repeatingRows, rowCenters, xOf,
     <g aria-hidden="true" pointerEvents="none" data-testid="scheduler-day-arrows">
       <defs>
         <marker id={`${markerId}-ah`} viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0 0L6 3L0 6Z" className="fill-plex-text-secondary" />
+          <path d="M0 0L6 3L0 6Z" className="fill-ink-2" />
         </marker>
         <marker id={`${markerId}-ahh`} viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto">
           <path d="M0 0L6 3L0 6Z" className="fill-skyeval-version" />
@@ -109,7 +109,7 @@ export default function DayArrows({ links, rows, repeatingRows, rowCenters, xOf,
       </defs>
       {arrows.map((arrow) => {
         const collect = arrow.kind === 'collect';
-        let tone = collect ? 'stroke-plex-text-secondary' : 'stroke-plex-text-muted';
+        let tone = collect ? 'stroke-ink-2' : 'stroke-ink-3';
         if (arrow.hi) tone = 'stroke-skyeval-version';
         let opacity = collect ? 0.55 : 0.8;
         if (arrow.hi) opacity = 1;

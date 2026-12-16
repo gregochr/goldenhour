@@ -26,7 +26,7 @@ export default function AreaManagementView() {
 
   return (
     <div data-testid="area-management">
-      {loading && <p className="text-sm text-plex-text-muted animate-pulse">Loading areas...</p>}
+      {loading && <p className="text-sm text-ink-3 animate-pulse">Loading areas...</p>}
       <ErrorBanner message={loadError} data-testid="areas-load-error" />
       {!loading && !loadError && <AreasSection locations={locations} />}
     </div>

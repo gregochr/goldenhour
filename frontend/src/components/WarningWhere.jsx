@@ -5,7 +5,7 @@ import {
   WHERE_VISIBLE_REGIONS, areaNames, includesParts, includesSegments, regionRows,
 } from '../utils/warningWhere.js';
 
-const META = 'tabular-nums text-meta leading-snug text-plex-text-secondary';
+const META = 'tabular-nums text-meta leading-snug text-ink-2';
 
 /**
  * "Where, in PhotoCast": which of PhotoCast's own regions a warning covers (served, shared), what the reader has inside
@@ -50,13 +50,13 @@ export default function WarningWhere({
   const extra = rows ? rows.length - shown.length : 0;
   return (
     <div data-testid="window-warning-where" className="flex flex-col gap-1">
-      <h4 className="text-kicker font-semibold text-plex-text-secondary">
+      <h4 className="text-kicker font-semibold text-ink-2">
         Where, in PhotoCast
       </h4>
       {rows && rows.length > 0 && (
         <ul
           data-testid="window-warning-regions"
-          className="flex flex-col divide-y divide-plex-border rounded-ctl border border-plex-border"
+          className="flex flex-col divide-y divide-line rounded-ctl border border-line"
         >
           {shown.map((row, index) => (
             <li
@@ -69,21 +69,21 @@ export default function WarningWhere({
                 <button
                   type="button"
                   data-testid="window-warning-region-door"
-                  className="flex min-h-[36px] w-full flex-1 items-baseline justify-between gap-3 px-2.5 py-1.5 text-left hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
+                  className="flex min-h-[36px] w-full flex-1 items-baseline justify-between gap-3 px-2.5 py-1.5 text-left hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                   onClick={() => door.onShow(row.id)}
                 >
-                  <span className="min-w-0 text-plex-text">{row.name}</span>
+                  <span className="min-w-0 text-ink">{row.name}</span>
                   {/* A text separator between the flex items, so the accessible name reads "Name 2 places" (label in
                       name); it renders nothing. */}
                   {' '}
-                  {row.count && <span className="flex-none tabular-nums text-meta text-plex-text-secondary">{row.count}</span>}
-                  {door.view && <span aria-hidden="true" className="flex-none text-plex-text">›</span>}
+                  {row.count && <span className="flex-none tabular-nums text-meta text-ink-2">{row.count}</span>}
+                  {door.view && <span aria-hidden="true" className="flex-none text-ink">›</span>}
                   <span className="sr-only">, places on the map</span>
                 </button>
               ) : (
                 <>
-                  <span className="min-w-0 text-plex-text">{row.name}</span>
-                  {row.count && <span className="flex-none tabular-nums text-meta text-plex-text-secondary">{row.count}</span>}
+                  <span className="min-w-0 text-ink">{row.name}</span>
+                  {row.count && <span className="flex-none tabular-nums text-meta text-ink-2">{row.count}</span>}
                 </>
               )}
             </li>
@@ -91,7 +91,7 @@ export default function WarningWhere({
         </ul>
       )}
       {rows && rows.length === 0 && (
-        <p data-testid="window-warning-outside" className="text-row leading-snug text-plex-text">
+        <p data-testid="window-warning-outside" className="text-row leading-snug text-ink">
           Outside PhotoCast&apos;s regions
         </p>
       )}
@@ -99,7 +99,7 @@ export default function WarningWhere({
         <button
           type="button"
           data-testid="window-warning-regions-more"
-          className="self-start tabular-nums text-meta text-plex-text-secondary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="self-start tabular-nums text-meta text-ink-2 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
           onClick={() => {
             revealed.current = true;
             setShowAll(true);
@@ -112,7 +112,7 @@ export default function WarningWhere({
         <p data-testid="window-warning-includes" className={META}>
           {segments.map((segment, index) => (
             // The segments are a fixed ordered sentence, never reordered, so the index is a stable key.
-            <span key={index} className={segment.strong ? 'font-medium text-plex-text' : undefined}>
+            <span key={index} className={segment.strong ? 'font-medium text-ink' : undefined}>
               {segment.text}
             </span>
           ))}
@@ -128,7 +128,7 @@ export default function WarningWhere({
           type="button"
           data-testid="window-warning-places-door"
           className={door.view
-            ? 'self-start text-row text-plex-text underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold'
+            ? 'self-start text-row text-ink underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus'
             : 'wf-btn wf-btn--quiet self-start'}
           onClick={() => door.onShow(null)}
         >

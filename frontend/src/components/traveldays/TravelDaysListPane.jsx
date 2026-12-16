@@ -18,7 +18,7 @@ function columns(now) {
         <>
           <span className="block font-medium" data-testid={`travel-range-${range.id}`}>{rangeText(range, now)}</span>
           {range.note && (
-            <span className="block truncate text-xs text-plex-text-secondary" title={range.note}>{range.note}</span>
+            <span className="block truncate text-xs text-ink-2" title={range.note}>{range.note}</span>
           )}
         </>
       ),
@@ -40,7 +40,7 @@ function columns(now) {
       width: '.8fr',
       secondary: true,
       cell: (range) => (
-        <span className="text-xs text-plex-text-secondary" data-testid={`travel-when-${range.id}`}>
+        <span className="text-xs text-ink-2" data-testid={`travel-when-${range.id}`}>
           {whenText(range, now)}
         </span>
       ),
@@ -50,7 +50,7 @@ function columns(now) {
       card: 'summary',
       cardOnly: true,
       cell: (range) => (
-        <span className="block truncate text-xs text-plex-text-secondary">{whenText(range, now)}</span>
+        <span className="block truncate text-xs text-ink-2">{whenText(range, now)}</span>
       ),
     },
   ];
@@ -112,7 +112,7 @@ export default function TravelDaysListPane({
   let body;
   if (loading) {
     body = (
-      <p className="animate-pulse text-sm text-plex-text-muted motion-reduce:animate-none" data-testid="travel-loading">
+      <p className="animate-pulse text-sm text-ink-3 motion-reduce:animate-none" data-testid="travel-loading">
         Loading travel days{'…'}
       </p>
     );
@@ -121,7 +121,7 @@ export default function TravelDaysListPane({
     body = null;
   } else if (ranges.length === 0) {
     body = (
-      <p className="py-6 text-center text-sm text-plex-text-secondary" data-testid="travel-day-empty">
+      <p className="py-6 text-center text-sm text-ink-2" data-testid="travel-day-empty">
         No travel days set. Every date is forecast.
       </p>
     );
@@ -145,13 +145,13 @@ export default function TravelDaysListPane({
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2
-            className="text-sm font-semibold text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+            className="text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-focus"
             data-testid="travel-heading"
           >
             Travel days
           </h2>
           {showFacts && (
-            <span className="tabular-nums text-meta text-plex-text-muted" data-testid="travel-meta">
+            <span className="tabular-nums text-meta text-ink-3" data-testid="travel-meta">
               {upcoming.length} upcoming
             </span>
           )}
@@ -166,7 +166,7 @@ export default function TravelDaysListPane({
         </button>
       </div>
 
-      <p className="text-xs text-plex-text-secondary" data-testid="travel-intro">
+      <p className="text-xs text-ink-2" data-testid="travel-intro">
         The overnight batch skips forecasts for days you&apos;re away. Start and end dates are both included.
       </p>
 

@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
  * jsdom 31 resolves custom properties, so `getComputedStyle(el).color` is a colour (and `min-height`
  * a length), no longer the declared `var(--token)` text. A token that is not defined anywhere in the
  * test DOM resolves to nothing (black, or the property's initial value), which cannot tell
- * `--color-plex-text` from `--color-plex-text-secondary`. `injectRealTokens()` therefore copies the
+ * `--color-ink` from `--color-ink-2`. `injectRealTokens()` therefore copies the
  * stylesheet's own `@theme` declarations onto `:root`, so each token resolves to its REAL value and
  * `tokenColor()` gives the value a rule must resolve to when it picked the right token.
  */
@@ -63,7 +63,7 @@ export function themeTokens() {
 export function injectRealTokens() {
   const tokens = themeTokens();
   const names = Object.keys(tokens);
-  if (names.length === 0 || !tokens['--color-plex-text'] || !tokens['--color-plex-text-secondary']) {
+  if (names.length === 0 || !tokens['--color-ink'] || !tokens['--color-ink-2']) {
     throw new Error('index.css @theme tokens were not found');
   }
   const el = document.createElement('style');

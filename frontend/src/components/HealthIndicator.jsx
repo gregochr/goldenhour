@@ -32,7 +32,7 @@ const PANEL_VIEWPORT_MARGIN_PX = 8;
  *
  * <p><b>These are the verdict hues, on the one surface where that is safe.</b> Chrome in this system
  * is bone and never colour, so that a green never competes with a forecast verdict — but the
- * masthead carries no forecast, which is the same exemption {@code --color-plex-coral} is granted a
+ * masthead carries no forecast, which is the same exemption {@code --color-coral} is granted a
  * few lines above these tokens. It is also the only status vocabulary a reader already knows.
  */
 const MASTHEAD_TONE = {
@@ -185,11 +185,11 @@ export default function HealthIndicator({
   // Muted fails AA at this size and this project has corrected that five times already — see the
   // masthead note in `WindowFirstShell` (it was the rail footer's until M3 deleted that row).
   // Measured on the running app at 10px on
-  // `--color-plex-bg`: muted 3.55:1, secondary 7.09:1. The masthead panel is 10.5px, so it takes
+  // `--color-bg`: muted 3.55:1, secondary 7.09:1. The masthead panel is 10.5px, so it takes
   // secondary throughout and gets its hierarchy from position and weight instead of from a grey
   // nobody can read.
-  const quietInk = 'text-plex-text-secondary';
-  const panelEdge = 'border-plex-border-light';
+  const quietInk = 'text-ink-2';
+  const panelEdge = 'border-line-2';
 
   // All three timestamps in this popup read the UK clock. `commitTime` and `startedAt` are backend
   // instants and were being rendered in the reader's zone; `checkedAt` is the browser's own probe
@@ -282,7 +282,7 @@ export default function HealthIndicator({
           style={{ top: panelPos.top, right: panelPos.right }}
           // The arm's own floating-panel shell — `.wf-peek`'s surface, edge and shadow. A popover
           // that kept the frame's background would read as part of the page it is covering.
-          className="fixed z-[9999] w-72 rounded-lg border border-plex-border-light bg-plex-surface-light shadow-xl tabular-nums text-meta"
+          className="fixed z-[9999] w-72 rounded-lg border border-line-2 bg-chip shadow-xl tabular-nums text-meta"
           data-testid="health-panel"
           id="health-panel"
         >
@@ -312,7 +312,7 @@ export default function HealthIndicator({
           {database && (
             <div className={`px-3 py-2 border-b ${panelEdge}`} data-testid="health-database-row">
               <div className="flex items-center justify-between">
-                <span className="text-plex-text-secondary">Database</span>
+                <span className="text-ink-2">Database</span>
                 <StatusBadge status={database.status} />
               </div>
             </div>
@@ -323,7 +323,7 @@ export default function HealthIndicator({
             <div className={`px-3 py-2 border-b ${panelEdge} space-y-1.5`} data-testid="health-services">
               {serviceEntries.map(([key, svc]) => (
                 <div key={key} className="flex items-center justify-between" data-testid={`health-service-${key}`}>
-                  <span className="text-plex-text-secondary">{SERVICE_LABELS[key] || key}</span>
+                  <span className="text-ink-2">{SERVICE_LABELS[key] || key}</span>
                   <span className="flex items-center gap-2">
                     {svc.latencyMs != null && (
                       <span className={quietInk}>{svc.latencyMs}ms</span>
@@ -408,7 +408,7 @@ HealthStatusLine.propTypes = {
 function StatusBadge({ status }) {
   // An unknown string is not silently neutral-inked: it falls to secondary, which is the same
   // treatment the arm's AWAITING badge takes for "no verdict yet".
-  const ink = MASTHEAD_BADGE_INK[status] ?? 'var(--color-plex-text-secondary)';
+  const ink = MASTHEAD_BADGE_INK[status] ?? 'var(--color-ink-2)';
   return <span className="font-medium" style={{ color: ink }}>{status}</span>;
 }
 

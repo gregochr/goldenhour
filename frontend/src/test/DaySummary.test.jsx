@@ -41,7 +41,7 @@ describe('DaySummary today', () => {
     expect(text('runs-summary-finished-value')).toHaveTextContent('5');
     expect(text('runs-summary-finished-sub')).toHaveTextContent('nothing else to run today');
     expect(text('runs-summary-attention-sub')).toHaveTextContent('Nothing so far');
-    expect(text('runs-summary-attention-value').className).toContain('text-plex-text');
+    expect(text('runs-summary-attention-value').className).toContain('text-ink');
     expect(text('runs-summary-spend-value')).toHaveTextContent('£1.50');
     expect(text('runs-summary-spend-sub').textContent).toBe('');
     expect(text('runs-summary-next-value')).toHaveTextContent('—');
@@ -164,19 +164,19 @@ describe('DaySummary past day', () => {
     render(<DaySummary summary={past({ vsAvgPercent: -20, avg30Gbp: 2.5 })} isToday={false} now={NOW} />);
     const sub = text('runs-summary-spend-sub');
     expect(sub).toHaveTextContent('-20% vs 30-day avg £2.50');
-    expect(sub.className).toContain('text-plex-ok');
+    expect(sub.className).toContain('text-ok');
   });
 
   it('keeps the neutral colour at plus ten percent and trims a missing average', () => {
     render(<DaySummary summary={past({ vsAvgPercent: 10, avg30Gbp: null })} isToday={false} now={NOW} />);
     const sub = text('runs-summary-spend-sub');
     expect(sub.textContent).toBe('+10% vs 30-day avg');
-    expect(sub.className).toContain('text-plex-text-secondary');
+    expect(sub.className).toContain('text-ink-2');
   });
 
   it('keeps the neutral colour at exactly minus ten percent', () => {
     render(<DaySummary summary={past({ vsAvgPercent: -10, avg30Gbp: 1 })} isToday={false} now={NOW} />);
-    expect(text('runs-summary-spend-sub').className).toContain('text-plex-text-secondary');
+    expect(text('runs-summary-spend-sub').className).toContain('text-ink-2');
   });
 
   it('shows the slowest cycle with its median', () => {

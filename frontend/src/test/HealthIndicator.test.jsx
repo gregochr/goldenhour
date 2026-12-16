@@ -288,9 +288,9 @@ describe('HealthIndicator — status palette', () => {
     render(<HealthIndicator status="UP" degraded={[]} checkedAt={new Date('2026-03-01T12:30:45')} />);
     fireEvent.click(screen.getByTestId('health-indicator'));
     const panel = screen.getByTestId('health-panel');
-    expect(panel).toHaveClass('bg-plex-surface-light');
+    expect(panel).toHaveClass('bg-chip');
     expect(panel).toHaveClass('tabular-nums');
-    expect(panel).not.toHaveClass('bg-plex-surface');
+    expect(panel).not.toHaveClass('bg-surface');
   });
 
   // Muted measures 3.55:1 at this size and fails AA — a correction this project has now made six
@@ -303,8 +303,8 @@ describe('HealthIndicator — status palette', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('health-indicator'));
-    expect(screen.getByTestId('health-started-at')).toHaveClass('text-plex-text-secondary');
-    expect(screen.getByTestId('health-started-at')).not.toHaveClass('text-plex-text-muted');
+    expect(screen.getByTestId('health-started-at')).toHaveClass('text-ink-2');
+    expect(screen.getByTestId('health-started-at')).not.toHaveClass('text-ink-3');
   });
 
   it('inks each service badge from the palette, per service and not per pill', () => {
@@ -402,6 +402,6 @@ describe('HealthIndicator — status palette', () => {
       />,
     );
     fireEvent.click(screen.getByTestId('health-indicator'));
-    expect(screen.getByText('PENDING').style.color).toBe('var(--color-plex-text-secondary)');
+    expect(screen.getByText('PENDING').style.color).toBe('var(--color-ink-2)');
   });
 });

@@ -9,16 +9,16 @@
 --disp:'Newsreader',Georgia,ui-serif,serif;
 --body:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
 --mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',monospace;
-/* --color-plex-bg / -panel / -surface / -surface-light */
+/* --color-bg / -panel / -surface / -chip */
 --ground:#181210;--ground-2:#1E1712;--card:#221A15;--card-2:#2A2019;
-/* --color-plex-text / -text-secondary / -text-muted */
+/* --color-ink / -ink-2 / -ink-3 */
 --ink:#F2E7D3;--ink-soft:rgba(242,231,211,.66);--ink-dim:rgba(242,231,211,.42);
-/* --color-plex-border / -border-light */
+/* --color-line / -line-2 */
 --rule:#3A2C23;--rule-2:#4A3A2E;
 --bone:#F2E7D3;--coral:#E8593F;--spine-rule:#3A2C23;--spine-hole:#4A3A2E;
 /* --color-verdict-go / -marginal / -standdown */
 --go:#8AAE72;--maybe:#E0A542;--poor:#C8452F;
-/* --color-plex-gold / -gold-light: interactive accent is bone */
+/* --color-on / -on-hover: interactive accent is bone */
 --brand:#F2E7D3;--brand-hi:#FBF4E6;
 --go-wash:color-mix(in oklab,var(--go) 13%,transparent);
 --maybe-wash:color-mix(in oklab,var(--maybe) 13%,transparent);
@@ -45,7 +45,7 @@ em{font-style:italic;color:var(--ink)}
    ⚠️ Always flush left. Centred, the perforation reads as a stray rule rather than a film edge.
    The 7px-on-15px gauge is the app's `header` gauge, which is what its masthead uses at ~50px.
    The --bone / --coral / --spine-* tokens are verbatim from the app's @theme
-   (--color-plex-text, --color-plex-coral, --color-plex-border, --color-plex-border-light);
+   (--color-ink, --color-coral, --color-line, --color-line-2);
    do not re-tune them to the landing palette. */
 .mark{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding-left:22px;color:var(--bone);text-decoration:none}
 .mark::before{content:'';position:absolute;left:0;top:0;bottom:0;width:11px;border-right:1px solid var(--spine-rule);background:repeating-linear-gradient(180deg,var(--spine-hole) 0 7px,transparent 7px 15px)}

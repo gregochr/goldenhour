@@ -53,7 +53,7 @@ describe('WarningChip', () => {
     // Its own tag: outside the coloured chip and its link, hidden from speech (the chip's name says ", Updated").
     expect(screen.getByTestId('warning-chip')).not.toContainElement(tag);
     expect(tag).toHaveAttribute('aria-hidden', 'true');
-    expect(tag.className).toContain('border-plex-text');
+    expect(tag.className).toContain('border-ink');
     expect(tag.className).not.toMatch(/ca0a37|ff9900|ffe923/);
     unmount();
     render(<WarningChip warning={warning({ updated: false })} href={METOFFICE_URL} />);
@@ -131,7 +131,7 @@ describe('WarningFooter', () => {
     expect(link.className.split(' ')).not.toContain('underline');
     expect(link.className).toContain('hover:underline');
     expect(link.className).toContain('focus-visible:underline');
-    expect(screen.getByTestId('warning-footer').className).toContain('text-plex-text-muted');
+    expect(screen.getByTestId('warning-footer').className).toContain('text-ink-3');
     expect(screen.getByTestId('warning-guide-link')).toHaveClass('wf-guide-link--compact');
   });
 

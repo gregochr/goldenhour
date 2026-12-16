@@ -8,7 +8,7 @@ import {
   PLANNER_BUFFERS, PLANNER_MAX, PLANNER_MIN, PLANNER_STEP, SCHEDULER_HREF, clampOffset, formatMinutes, replayPlanner,
 } from '../../../utils/runsTiming.js';
 
-const CARD = 'rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
 const VIEW_W_FALLBACK = 420;
 const HEIGHT = 96;
 const LEFT = 6;
@@ -35,10 +35,10 @@ const BUFFER_OPTIONS = PLANNER_BUFFERS.map((minutes) => ({
 
 /** Which border the result box wears: green at 90% and over, coral under 75%. */
 function resultTone(share) {
-  if (share == null) return 'border-plex-border';
+  if (share == null) return 'border-line';
   if (share >= GOOD_SHARE) return 'border-verdict-go';
-  if (share < BAD_SHARE) return 'border-plex-coral';
-  return 'border-plex-border';
+  if (share < BAD_SHARE) return 'border-coral';
+  return 'border-line';
 }
 
 /**
@@ -120,13 +120,13 @@ export default function SunsetPlanner({ timing }) {
 
   return (
     <section className={CARD} data-testid="runs-planner">
-      <h3 className="text-ctl font-semibold text-plex-text">Plan the afternoon refresh around sunset</h3>
-      <p className="tabular-nums text-meta text-plex-text-secondary" data-testid="runs-planner-meta">
+      <h3 className="text-ctl font-semibold text-ink">Plan the afternoon refresh around sunset</h3>
+      <p className="tabular-nums text-meta text-ink-2" data-testid="runs-planner-meta">
         replays the last {replay.total} runs with a different start
       </p>
       <div className="mt-3 grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1">
-        <label htmlFor="runs-planner-offset" className="text-ctl text-plex-text">Start before sunset</label>
-        <output htmlFor="runs-planner-offset" className="tabular-nums text-read text-plex-text" data-testid="runs-planner-offset-readout">
+        <label htmlFor="runs-planner-offset" className="text-ctl text-ink">Start before sunset</label>
+        <output htmlFor="runs-planner-offset" className="tabular-nums text-read text-ink" data-testid="runs-planner-offset-readout">
           {formatMinutes(offset)}
         </output>
         <input
@@ -138,12 +138,12 @@ export default function SunsetPlanner({ timing }) {
           value={offset}
           onChange={(event) => setOffset(Number(event.target.value))}
           aria-valuetext={`${formatMinutes(offset)} before sunset`}
-          className="col-span-2 h-6 w-full cursor-pointer accent-plex-gold max-[639px]:h-11"
+          className="col-span-2 h-6 w-full cursor-pointer accent-on max-[639px]:h-11"
           data-testid="runs-planner-offset"
         />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-ctl text-plex-text">{neededLabel}</span>
+        <span className="text-ctl text-ink">{neededLabel}</span>
         <Segmented
           label={neededLabel}
           options={BUFFER_OPTIONS}
@@ -160,14 +160,14 @@ export default function SunsetPlanner({ timing }) {
           aria-label={`Each of ${replay.total} runs placed by when its answers would be ready relative to sunset`}
           data-testid="runs-planner-svg"
         >
-          <rect x={x(-buffer)} y={TOP} width={Math.max(0, x(hi) - x(-buffer))} height={plotH} className="fill-plex-coral/8" />
-          <line x1={x(-offset)} x2={x(-offset)} y1={TOP - 4} y2={TOP + plotH} strokeDasharray="2 3" className="stroke-plex-text-muted" />
-          <text x={startLabelX} y={TOP - 7} fontSize="10" textAnchor={startAnchor} className="fill-plex-text-muted tabular-nums">Start</text>
-          <line x1={x(-buffer)} x2={x(-buffer)} y1={TOP - 4} y2={TOP + plotH} className="stroke-plex-gold" />
-          <text x={neededLabelX} y={TOP - 7} fontSize="10" textAnchor={neededAnchor} className="fill-plex-gold tabular-nums">
+          <rect x={x(-buffer)} y={TOP} width={Math.max(0, x(hi) - x(-buffer))} height={plotH} className="fill-coral/8" />
+          <line x1={x(-offset)} x2={x(-offset)} y1={TOP - 4} y2={TOP + plotH} strokeDasharray="2 3" className="stroke-ink-3" />
+          <text x={startLabelX} y={TOP - 7} fontSize="10" textAnchor={startAnchor} className="fill-ink-3 tabular-nums">Start</text>
+          <line x1={x(-buffer)} x2={x(-buffer)} y1={TOP - 4} y2={TOP + plotH} className="stroke-on" />
+          <text x={neededLabelX} y={TOP - 7} fontSize="10" textAnchor={neededAnchor} className="fill-on tabular-nums">
             {buffer === 0 ? 'Needed by sunset' : 'Needed by'}
           </text>
-          <line x1={x(0)} x2={x(0)} y1={TOP - 4} y2={TOP + plotH} className="stroke-plex-coral" />
+          <line x1={x(0)} x2={x(0)} y1={TOP - 4} y2={TOP + plotH} className="stroke-coral" />
           {replay.points.map((point) => (
             <circle
               key={point.index}
@@ -175,7 +175,7 @@ export default function SunsetPlanner({ timing }) {
               cy={TOP + DOT_INSET + ((point.index * JITTER_PRIME) % Math.max(1, plotH - 2 * DOT_INSET))}
               r={DOT_R}
               opacity="0.85"
-              className={point.inTime ? 'fill-verdict-go' : 'fill-transparent stroke-plex-coral'}
+              className={point.inTime ? 'fill-verdict-go' : 'fill-transparent stroke-coral'}
               strokeWidth={point.inTime ? undefined : '1.5'}
               data-in-time={point.inTime ? 'true' : 'false'}
               data-testid="runs-planner-dot"
@@ -192,7 +192,7 @@ export default function SunsetPlanner({ timing }) {
               y={HEIGHT - 4}
               fontSize="10"
               textAnchor={m === 0 ? 'end' : 'middle'}
-              className={`${m === 0 ? 'fill-plex-coral' : 'fill-plex-text-muted'} tabular-nums`}
+              className={`${m === 0 ? 'fill-coral' : 'fill-ink-3'} tabular-nums`}
             >
               {m === 0 ? 'Sunset' : `${m < 0 ? '−' : '+'}${formatMinutes(Math.abs(m))}`}
             </text>
@@ -200,7 +200,7 @@ export default function SunsetPlanner({ timing }) {
         </svg>
       </div>
       <p
-        className={`mt-2 rounded-lg border p-3 text-ctl leading-relaxed text-plex-text-secondary ${resultTone(replay.share)}`}
+        className={`mt-2 rounded-lg border p-3 text-ctl leading-relaxed text-ink-2 ${resultTone(replay.share)}`}
         data-testid="runs-planner-result"
         aria-live="polite"
         data-tone={resultTone(replay.share)}
@@ -209,7 +209,7 @@ export default function SunsetPlanner({ timing }) {
           'No runs measured in this range to replay.'
         ) : (
           <>
-            <strong className="font-semibold text-plex-text">{replay.inTime} of {replay.total} runs</strong>{' '}
+            <strong className="font-semibold text-ink">{replay.inTime} of {replay.total} runs</strong>{' '}
             ({pct}%) would have {verb} {bufferText}.{today}
           </>
         )}
@@ -219,8 +219,8 @@ export default function SunsetPlanner({ timing }) {
           The current trigger, {formatMinutes(served)} before sunset, is outside the slider{'’'}s range (20m to 5h); the slider starts at the nearest end.
         </p>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-plex-surface-light p-3" data-testid="runs-planner-suggestion">
-        <span className="min-w-0 flex-1 text-ctl text-plex-text" data-testid="runs-planner-suggestion-text">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-chip p-3" data-testid="runs-planner-suggestion">
+        <span className="min-w-0 flex-1 text-ctl text-ink" data-testid="runs-planner-suggestion-text">
           {suggestion == null ? (
             'Not enough runs yet to suggest a start.'
           ) : (
@@ -240,7 +240,7 @@ export default function SunsetPlanner({ timing }) {
         {offset !== current && (
           <button
             type="button"
-            className="cursor-pointer text-xs text-plex-text-secondary underline hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="cursor-pointer text-xs text-ink-2 underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             onClick={() => setOffset(current)}
             data-testid="runs-planner-reset"
           >

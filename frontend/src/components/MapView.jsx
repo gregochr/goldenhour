@@ -4236,7 +4236,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   if (!date || locations.length === 0) {
     return (
-      <p className="text-plex-text-muted text-sm text-center py-8">
+      <p className="text-ink-3 text-sm text-center py-8">
         No forecast data available.
       </p>
     );

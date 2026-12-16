@@ -7,10 +7,10 @@ import { TIDE_HALO_CLASS } from '../../utils/tideHalo.js';
 
 /** One segment of the bar: done is go, the current one a tide gradient, later ones the border colour. */
 function segmentClass(status) {
-  if (status === 'COMPLETED') return 'bg-plex-ok';
-  if (status === 'RUNNING') return 'bg-linear-to-r from-tide to-plex-border';
-  if (status === 'FAILED') return 'bg-plex-coral';
-  return 'bg-plex-border';
+  if (status === 'COMPLETED') return 'bg-ok';
+  if (status === 'RUNNING') return 'bg-linear-to-r from-tide to-line';
+  if (status === 'FAILED') return 'bg-coral';
+  return 'bg-line';
 }
 
 /**
@@ -48,15 +48,15 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
           aria-hidden="true"
           data-testid="runs-live-pulse"
         />
-        <span className="text-ctl font-semibold text-plex-text" data-testid="runs-live-title">
+        <span className="text-ctl font-semibold text-ink" data-testid="runs-live-title">
           {cycleName(run, item)} is running
         </span>
-        <span className="tabular-nums text-row text-plex-text-secondary" data-testid="runs-live-meta">
+        <span className="tabular-nums text-row text-ink-2" data-testid="runs-live-meta">
           Cycle #{run.id} {'·'} started {formatClockUk(run.triggerTime)}
         </span>
         <button
           type="button"
-          className="ml-auto rounded px-2 text-ctl font-medium text-plex-text hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+          className="ml-auto rounded px-2 text-ctl font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
           onClick={onOpen}
           aria-label={`Open ${cycleName(run, item)}`}
           data-testid="runs-live-open"
@@ -69,7 +69,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
           <div key={`${p.phase}-${p.sequenceOrder}`} className="min-w-0 flex-1">
             <div className={`h-1 rounded-full ${segmentClass(p.status)}`} data-testid={`runs-live-seg-${p.phase}`} />
             <span
-              className={`mt-1 block truncate whitespace-nowrap tabular-nums text-meta tracking-tight max-[639px]:text-kicker ${p.status === 'RUNNING' ? 'text-tide' : 'text-plex-text-muted'}`}
+              className={`mt-1 block truncate whitespace-nowrap tabular-nums text-meta tracking-tight max-[639px]:text-kicker ${p.status === 'RUNNING' ? 'text-tide' : 'text-ink-3'}`}
               title={phaseLabel(p.phase)}
             >
               {phaseShort(p.phase)}
@@ -78,7 +78,7 @@ export default function RunsLiveStrip({ detail, item = null, onOpen }) {
         ))}
       </div>
       {line && (
-        <p className="mt-2 break-words text-row text-plex-text-secondary" data-testid="runs-live-line">{line}</p>
+        <p className="mt-2 break-words text-row text-ink-2" data-testid="runs-live-line">{line}</p>
       )}
     </div>
   );

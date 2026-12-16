@@ -33,7 +33,7 @@ const COLUMNS = [
     width: '2fr',
     sortKey: 'name',
     card: 'title',
-    cell: (row) => <span className="block truncate font-medium text-plex-text" title={row.name}>{row.name}</span>,
+    cell: (row) => <span className="block truncate font-medium text-ink" title={row.name}>{row.name}</span>,
   },
   {
     key: 'subRegions',
@@ -41,7 +41,7 @@ const COLUMNS = [
     width: '.7fr',
     sortKey: 'subRegions',
     cell: (row) => (
-      <span className="tabular-nums text-row text-plex-text-secondary" data-testid={`region-sub-region-count-${row.id}`}>
+      <span className="tabular-nums text-row text-ink-2" data-testid={`region-sub-region-count-${row.id}`}>
         {row.subRegionCount}
       </span>
     ),
@@ -52,7 +52,7 @@ const COLUMNS = [
     width: '.7fr',
     sortKey: 'locations',
     cell: (row) => (
-      <span className="tabular-nums text-row text-plex-text-secondary" data-testid={`region-location-count-${row.id}`}>
+      <span className="tabular-nums text-row text-ink-2" data-testid={`region-location-count-${row.id}`}>
         {row.locationCount}
       </span>
     ),
@@ -63,7 +63,7 @@ const COLUMNS = [
     width: '.9fr',
     sortKey: 'created',
     secondary: true,
-    cell: (row) => <span className="tabular-nums text-row text-plex-text-secondary">{formatDataDate(row.createdAt)}</span>,
+    cell: (row) => <span className="tabular-nums text-row text-ink-2">{formatDataDate(row.createdAt)}</span>,
   },
   {
     key: 'status',
@@ -87,7 +87,7 @@ const COLUMNS = [
     card: 'summary',
     cardOnly: true,
     cell: (row) => (
-      <span className="block truncate text-xs text-plex-text-secondary">
+      <span className="block truncate text-xs text-ink-2">
         {regionSummary(row)}
       </span>
     ),
@@ -149,9 +149,9 @@ export default function RegionListPane({ regions, selectedId, offOpen, onToggleO
   return (
     <div className="@container flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="region-list-pane">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
+        <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
           Regions
-          <span className="tabular-nums text-meta font-normal text-plex-text-muted" data-testid="region-total">
+          <span className="tabular-nums text-meta font-normal text-ink-3" data-testid="region-total">
             {onCount} on · {regions.length - onCount} off
           </span>
         </h2>
@@ -166,11 +166,11 @@ export default function RegionListPane({ regions, selectedId, offOpen, onToggleO
       </div>
 
       {notice && (
-        <p className="text-xs text-plex-text-secondary" role="status" data-testid="region-notice">{notice}</p>
+        <p className="text-xs text-ink-2" role="status" data-testid="region-notice">{notice}</p>
       )}
 
       {regions.length === 0 ? (
-        <p className="text-sm text-plex-text-muted" data-testid="region-empty">
+        <p className="text-sm text-ink-3" data-testid="region-empty">
           No regions configured. Add one to get started.
         </p>
       ) : (

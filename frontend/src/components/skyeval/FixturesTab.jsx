@@ -11,9 +11,9 @@ import { CARD_CLASS, Swatch } from './parts.jsx';
 const COLUMN_WIDTH = CELL.border + CELL.width + CELL.gap;
 const HEADER_CLASS = 'w-[300px] flex-none max-[639px]:w-[150px]';
 const SEG_BASE =
-  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-plex-gold';
-const SEG_ON = `${SEG_BASE} bg-plex-surface-light text-plex-text`;
-const SEG_OFF = `${SEG_BASE} text-plex-text-secondary`;
+  'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
+const SEG_ON = `${SEG_BASE} bg-chip text-ink`;
+const SEG_OFF = `${SEG_BASE} text-ink-2`;
 
 /** One grid cell, drawn in SVG so its fill opacity is continuous. A gold strip marks a version change. */
 function Cell({ fixture, column }) {
@@ -42,12 +42,12 @@ function Cell({ fixture, column }) {
         />
       )}
       {state.kind === 'absent' && (
-        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-plex-text-faint tabular-nums text-meta">
+        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-ink-4 tabular-nums text-meta">
           {state.text}
         </text>
       )}
       {state.kind !== 'absent' && state.text !== '' && (
-        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-plex-text tabular-nums text-meta font-medium">
+        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-ink tabular-nums text-meta font-medium">
           {state.text}
         </text>
       )}
@@ -75,7 +75,7 @@ function ColumnHeader({ column }) {
           {column.versionLabel}
         </em>
       )}
-      <span className="tabular-nums text-kicker text-plex-text-muted [writing-mode:vertical-rl] rotate-180" data-testid="sky-eval-column-date">
+      <span className="tabular-nums text-kicker text-ink-3 [writing-mode:vertical-rl] rotate-180" data-testid="sky-eval-column-date">
         {formatShortDateUk(column.startedAt)}{column.manual ? ' ·m' : ''}
       </span>
     </div>
@@ -87,7 +87,7 @@ ColumnHeader.propTypes = { column: PropTypes.object.isRequired };
 /** The legend above the grid. */
 function Legend() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-meta text-plex-text-muted" data-testid="sky-eval-fixtures-legend">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-meta text-ink-3" data-testid="sky-eval-fixtures-legend">
       <span className="inline-flex items-center gap-1.5">
         <svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="2" fill={CELL_FILL.inband} fillOpacity={INBAND_OPACITY} /></svg>
         all ratings in band
@@ -141,7 +141,7 @@ export default function FixturesTab({ overview, preselected }) {
   if (!model) {
     return (
       <section className={CARD_CLASS} data-testid="sky-eval-fixtures-tab">
-        <p className="text-ctl text-plex-text-muted" data-testid="sky-eval-fixtures-empty">No completed eval runs yet.</p>
+        <p className="text-ctl text-ink-3" data-testid="sky-eval-fixtures-empty">No completed eval runs yet.</p>
       </section>
     );
   }
@@ -155,18 +155,18 @@ export default function FixturesTab({ overview, preselected }) {
     <section className={CARD_CLASS} data-testid="sky-eval-fixtures-tab" data-model={model}>
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Fixture by fixture</h3>
-        <span className="tabular-nums text-meta text-plex-text-muted" data-testid="sky-eval-fixtures-caption">
+        <span className="tabular-nums text-meta text-ink-3" data-testid="sky-eval-fixtures-caption">
           last {columns.length} run{columns.length === 1 ? '' : 's'} of {modelLabel(model)} {'·'} worst fixtures first {'·'} click a fixture for its rating history
         </span>
       </div>
-      <div className="inline-flex w-fit max-w-full overflow-x-auto rounded-lg border border-plex-border" role="group" aria-label="Model">
+      <div className="inline-flex w-fit max-w-full overflow-x-auto rounded-lg border border-line" role="group" aria-label="Model">
         {available.map((m, i) => (
           <button
             key={m}
             type="button"
             aria-pressed={model === m}
             onClick={() => choose(m)}
-            className={`inline-flex items-center gap-1.5 ${model === m ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-plex-border' : ''}`}
+            className={`inline-flex items-center gap-1.5 ${model === m ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-line' : ''}`}
             data-testid={`sky-eval-fixtures-model-${m}`}
           >
             <Swatch model={m} />
@@ -178,9 +178,9 @@ export default function FixturesTab({ overview, preselected }) {
       <div className="overflow-x-auto" data-testid="sky-eval-fixtures-scroll">
         <div className="flex min-w-max flex-col">
           <div className="flex items-end">
-            <div className={`${HEADER_CLASS} sticky left-0 z-10 bg-plex-surface`} />
+            <div className={`${HEADER_CLASS} sticky left-0 z-10 bg-surface`} />
             {columns.map((c) => <ColumnHeader key={c.runId} column={c} />)}
-            <span className="w-[64px] flex-none pb-1 pl-2.5 text-right tabular-nums text-kicker text-plex-text-muted">Last 4</span>
+            <span className="w-[64px] flex-none pb-1 pl-2.5 text-right tabular-nums text-kicker text-ink-3">Last 4</span>
           </div>
           {rows.map(({ fixture, pct }) => {
             const open = openFixture === fixture.name;
@@ -191,18 +191,18 @@ export default function FixturesTab({ overview, preselected }) {
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpenFixture(open ? null : fixture.name)}
-                    className={`${HEADER_CLASS} sticky left-0 z-10 flex min-w-0 cursor-pointer items-center gap-2 py-1 pr-2 text-left hover:bg-plex-surface-light focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:flex-col max-[639px]:items-start max-[639px]:gap-0 ${
-                      open ? 'bg-plex-surface-light' : 'bg-plex-surface'
+                    className={`${HEADER_CLASS} sticky left-0 z-10 flex min-w-0 cursor-pointer items-center gap-2 py-1 pr-2 text-left hover:bg-chip focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex-col max-[639px]:items-start max-[639px]:gap-0 ${
+                      open ? 'bg-chip' : 'bg-surface'
                     }`}
                     data-testid={`sky-eval-fixture-toggle-${fixture.name}`}
                   >
                     <span className="min-w-0 flex-1 truncate tabular-nums text-row max-[639px]:w-full max-[639px]:flex-none" title={fixture.name}>{fixture.name}</span>
-                    <span className="flex-none tabular-nums text-meta text-plex-text-muted">band {fixture.bandLo}{'–'}{fixture.bandHi}</span>
+                    <span className="flex-none tabular-nums text-meta text-ink-3">band {fixture.bandLo}{'–'}{fixture.bandHi}</span>
                   </button>
                   {columns.map((c) => <Cell key={c.runId} fixture={fixture} column={c} />)}
                   <span
                     className={`w-[64px] flex-none pl-2.5 text-right tabular-nums text-row ${
-                      pct != null && pct < LAST4_CORAL_PCT ? 'text-plex-coral' : 'text-plex-text-secondary'
+                      pct != null && pct < LAST4_CORAL_PCT ? 'text-coral' : 'text-ink-2'
                     }`}
                     data-testid={`sky-eval-fixture-last4-${fixture.name}`}
                     data-tone={pct != null && pct < LAST4_CORAL_PCT ? 'coral' : 'plain'}

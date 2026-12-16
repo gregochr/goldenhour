@@ -46,13 +46,13 @@ export default function MapWarningLens({
         data-testid="map-warn-lens"
         role="group"
         aria-label="Places inside the warning"
-        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-plex-border-light bg-plex-surface/90"
+        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line-2 bg-surface/90"
       >
         {/* The ✕ is pinned to the right edge, so the chip and the words wrap around it: one 36px row where they fit, and
             the words drop under the chip (never over the ✕) where the chip is wide, as an Amber "Updated" one is. */}
         <div className="relative flex min-h-[36px] flex-wrap items-center gap-x-2 gap-y-0.5 py-1 pl-2 pr-9">
           <WarningChip warning={warning} />
-          <p data-testid="map-warn-lens-text" className="min-w-[11rem] flex-1 tabular-nums text-meta leading-snug text-plex-text">
+          <p data-testid="map-warn-lens-text" className="min-w-[11rem] flex-1 tabular-nums text-meta leading-snug text-ink">
             {/* Each part stays whole and a long line breaks between them, never inside "5 hidden by filters". */}
             {parts.map((part, index) => (
               <span key={part} className="whitespace-nowrap">{`${index > 0 ? '· ' : ''}${part}`}</span>
@@ -67,7 +67,7 @@ export default function MapWarningLens({
           />
         </div>
         {showFooter && (
-          <ServedWarningFooter showAttribution guideAtEnd className="border-t border-plex-border px-2 py-1.5" />
+          <ServedWarningFooter showAttribution guideAtEnd className="border-t border-line px-2 py-1.5" />
         )}
       </div>
     </div>

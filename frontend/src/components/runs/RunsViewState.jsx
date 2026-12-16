@@ -10,9 +10,9 @@ export function ViewSkeleton({ testId }) {
   return (
     <div className="flex animate-pulse flex-col gap-4 motion-reduce:animate-none" data-testid={testId} aria-busy="true">
       <p className="sr-only">Loading{'…'}</p>
-      <div className="h-[110px] rounded-xl bg-plex-surface-light/60" />
-      <div className="h-[300px] rounded-xl bg-plex-surface-light/60" />
-      <div className="h-[260px] rounded-xl bg-plex-surface-light/60" />
+      <div className="h-[110px] rounded-xl bg-chip/60" />
+      <div className="h-[300px] rounded-xl bg-chip/60" />
+      <div className="h-[260px] rounded-xl bg-chip/60" />
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function ViewStaleNote({ message, onRetry, testId }) {
   return (
     <p className="tabular-nums text-meta text-verdict-marginal" data-testid={testId} role="status">
       Could not refresh ({message}); showing the last answer.{' '}
-      <button type="button" className="cursor-pointer underline focus-visible:outline-2 focus-visible:outline-plex-gold" onClick={onRetry}>
+      <button type="button" className="cursor-pointer underline focus-visible:outline-2 focus-visible:outline-focus" onClick={onRetry}>
         Retry
       </button>
     </p>

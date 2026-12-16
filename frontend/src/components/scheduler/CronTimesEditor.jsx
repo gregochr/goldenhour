@@ -129,7 +129,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
       {...{ [PANEL_EDIT_FORM_ATTR]: '' }}
       data-testid={`cron-edit-${job.jobKey}`}
     >
-      <label className="flex flex-col gap-1 text-xs text-plex-text-secondary" htmlFor={inputId}>
+      <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor={inputId}>
         Times (UK time), comma-separated
         <input
           id={inputId}
@@ -155,8 +155,8 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
                 aria-pressed={on}
                 disabled={saving}
                 onClick={() => toggleDay(code)}
-                className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
-                  on ? 'border-plex-gold bg-plex-gold/10 text-plex-text' : 'border-plex-border text-plex-text-secondary hover:text-plex-text'
+                className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
+                  on ? 'border-on bg-on/10 text-ink' : 'border-line text-ink-2 hover:text-ink'
                 }`}
                 data-testid={`cron-day-${job.jobKey}-${code.toLowerCase()}`}
               >
@@ -166,18 +166,18 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
           })}
         </div>
       )}
-      <div id={messageId} role="status" className="text-xs text-plex-coral" data-testid={`cron-message-${job.jobKey}`}>
+      <div id={messageId} role="status" className="text-xs text-coral" data-testid={`cron-message-${job.jobKey}`}>
         {shownMessage}
       </div>
       {status === 'pending' && body != null && (
-        <p className="text-xs text-plex-text-muted" aria-hidden="true" data-testid={`cron-checking-${job.jobKey}`}>
+        <p className="text-xs text-ink-3" aria-hidden="true" data-testid={`cron-checking-${job.jobKey}`}>
           Checking&hellip;
         </p>
       )}
       <div id={liveId} aria-live="polite" className="flex flex-col gap-2" data-testid={`cron-live-${job.jobKey}`}>
         {serverNotice && (
           <p
-            className={`text-xs ${refused ? 'text-plex-coral' : 'text-verdict-marginal'}`}
+            className={`text-xs ${refused ? 'text-coral' : 'text-verdict-marginal'}`}
             data-testid={`cron-notice-${job.jobKey}`}
           >
             {serverNotice}
@@ -185,16 +185,16 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
         )}
         {ready && (
           <>
-            <p className="text-xs text-plex-text-muted" data-testid={`cron-reading-${job.jobKey}`}>
+            <p className="text-xs text-ink-3" data-testid={`cron-reading-${job.jobKey}`}>
               {describeCron(preview.cronExpression, preview.timeZone)}
             </p>
-            <p className="text-xs text-plex-text-secondary" data-testid={`cron-neighbours-${job.jobKey}`}>
+            <p className="text-xs text-ink-2" data-testid={`cron-neighbours-${job.jobKey}`}>
               {neighboursText(preview.neighbours)}
             </p>
           </>
         )}
       </div>
-      <p className="text-xs text-plex-text-muted" data-testid={`cron-note-${job.jobKey}`}>
+      <p className="text-xs text-ink-3" data-testid={`cron-note-${job.jobKey}`}>
         Saved times are UK time and follow the clocks.
       </p>
       {onUtc && (

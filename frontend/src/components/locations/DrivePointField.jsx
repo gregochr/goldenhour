@@ -79,8 +79,8 @@ export default function DrivePointField({
       <div className="flex flex-wrap items-center gap-2" data-testid={testIdPrefix} data-required={required || undefined}>
         {value ? (
           <>
-            <span className="text-ctl text-plex-text" data-testid={`${testIdPrefix}-name`}>{value.name}</span>
-            <span className="tabular-nums text-xs text-plex-text-secondary">
+            <span className="text-ctl text-ink" data-testid={`${testIdPrefix}-name`}>{value.name}</span>
+            <span className="tabular-nums text-xs text-ink-2">
               {Number(value.lat).toFixed(4)}, {Number(value.lon).toFixed(4)}
             </span>
             <button type="button" className={miniButtonClass} onClick={clear} data-testid={`${testIdPrefix}-clear`}>
@@ -88,7 +88,7 @@ export default function DrivePointField({
             </button>
           </>
         ) : (
-          <span className="text-plex-text-muted" data-testid={`${testIdPrefix}-none`}>None</span>
+          <span className="text-ink-3" data-testid={`${testIdPrefix}-none`}>None</span>
         )}
       </div>
       <div className="mt-2 flex gap-2">
@@ -121,7 +121,7 @@ export default function DrivePointField({
         </button>
       </div>
       {status && (
-        <p className="mt-1.5 text-xs text-plex-text-secondary" data-testid={`${testIdPrefix}-status`}>{status}</p>
+        <p className="mt-1.5 text-xs text-ink-2" data-testid={`${testIdPrefix}-status`}>{status}</p>
       )}
       {results && results.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5" data-testid={`${testIdPrefix}-results`}>
@@ -141,7 +141,7 @@ export default function DrivePointField({
         </ul>
       )}
       <p
-        className={`mt-1.5 text-xs ${required ? 'text-plex-error' : 'text-plex-text-muted'}`}
+        className={`mt-1.5 text-xs ${required ? 'text-danger' : 'text-ink-3'}`}
         data-testid={`${testIdPrefix}-help`}
       >
         {required ? DRIVE_POINT_REQUIRED_HINT : OPTIONAL_HINT}

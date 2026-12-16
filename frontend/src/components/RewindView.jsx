@@ -90,19 +90,19 @@ export default function RewindView() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="rewind-view">
-      <p className="text-sm text-plex-text-secondary">
+      <p className="text-sm text-ink-2">
         Rewind the app to just before a solar event that has passed. This week and the map then render
         the forecast as it stood at that moment — that window live, its verdict, stars and best bet in
         place — so you can screenshot the forecast that sent you out after you have got back.
       </p>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
-      {!error && !data && <p className="text-sm text-plex-text-muted">Loading…</p>}
+      {!error && !data && <p className="text-sm text-ink-3">Loading…</p>}
 
       {data && (
         <ul className="flex flex-col gap-2" data-testid="rewind-events" aria-label="Recent solar events">
           {data.events.length === 0 && (
-            <li className="text-sm text-plex-text-muted">No sky locations to time an event across.</li>
+            <li className="text-sm text-ink-3">No sky locations to time an event across.</li>
           )}
           {data.events.map((event) => {
             const key = `${event.date}-${event.eventType}`;
@@ -110,26 +110,26 @@ export default function RewindView() {
               <li
                 key={key}
                 data-testid={`rewind-event-${key}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded border border-plex-border bg-plex-surface px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-surface px-3 py-2"
               >
                 <div className="flex flex-col">
-                  <span className="text-sm text-plex-text">
+                  <span className="text-sm text-ink">
                     {EVENT_WORD[event.eventType] ?? event.eventType} · {dayLabel(event.date)}
                   </span>
-                  <span className="text-xs text-plex-text-muted">
+                  <span className="text-xs text-ink-3">
                     {formatEventTimeUk(event.earliest)}–{formatEventTimeUk(event.latest)} UK across
                     {' '}{event.locationCount} {event.locationCount === 1 ? 'location' : 'locations'}
                     {event.passed ? '' : ' · still ahead'}
                     {event.passed && !event.inBriefing ? ' · no longer in the forecast' : ''}
                   </span>
                   {event.passed && !event.inBriefing && (
-                    <span className="text-xs text-plex-text-muted" data-testid={`rewind-not-briefed-${key}`}>
+                    <span className="text-xs text-ink-3" data-testid={`rewind-not-briefed-${key}`}>
                       The briefing has been rebuilt since and no longer holds this day, so This week
                       cannot show it.
                     </span>
                   )}
                   {event.passed && builtAfter(event) && (
-                    <span className="text-xs text-plex-text-muted" data-testid={`rewind-built-after-${key}`}>
+                    <span className="text-xs text-ink-3" data-testid={`rewind-built-after-${key}`}>
                       Forecast last built {formatEventTimeUk(data.briefingGeneratedAt)} UK, after this
                       moment — a passed window is not re-scored, so it normally still matches.
                     </span>
@@ -141,7 +141,7 @@ export default function RewindView() {
                   disabled={!offerable(event)}
                   aria-label={`Rewind to ${formatEventTimeUk(event.rewindTo)}, before the ${(EVENT_WORD[event.eventType] ?? event.eventType).toLowerCase()} of ${dayLabel(event.date)}`}
                   onClick={() => rewindToEvent(event)}
-                  className="rounded bg-plex-surface border border-plex-border px-3 py-1 text-xs font-semibold text-plex-text hover:border-plex-gold disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
+                  className="rounded bg-surface border border-line px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
                 >
                   Rewind to {formatEventTimeUk(event.rewindTo)}
                 </button>
@@ -151,8 +151,8 @@ export default function RewindView() {
         </ul>
       )}
 
-      <div className="flex flex-col gap-2 border-t border-plex-border pt-3">
-        <label className="text-xs text-plex-text-muted" htmlFor="rewind-custom">
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <label className="text-xs text-ink-3" htmlFor="rewind-custom">
           Or a moment of your own, in your browser’s time zone — within the last {maxAgeDays} days.
           This week shows only the days the current briefing holds.
         </label>
@@ -164,7 +164,7 @@ export default function RewindView() {
             min={toLocalInputValue(new Date(wallNow.getTime() - maxAgeDays * DAY_MS))}
             max={toLocalInputValue(wallNow)}
             onChange={(e) => setCustom(e.target.value)}
-            className="rounded border border-plex-border bg-plex-surface px-2 py-1 text-sm text-plex-text max-[639px]:min-h-11"
+            className="rounded border border-line bg-surface px-2 py-1 text-sm text-ink max-[639px]:min-h-11"
             data-testid="rewind-custom"
           />
           <button
@@ -172,14 +172,14 @@ export default function RewindView() {
             data-testid="rewind-custom-go"
             disabled={!customInRange(custom, wallNow, maxAgeDays)}
             onClick={rewindToCustom}
-            className="rounded bg-plex-surface border border-plex-border px-3 py-1 text-xs font-semibold text-plex-text hover:border-plex-gold disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
+            className="rounded bg-surface border border-line px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
           >
             Rewind
           </button>
         </div>
       </div>
 
-      <p className="text-xs text-plex-text-muted">
+      <p className="text-xs text-ink-3">
         A rewind turns the clock back, not the data: you see today’s forecast as of that moment, and
         hot topics are recomputed from today’s readings. It is yours alone — nothing is set on the
         server, no other user sees it, and a reload or sign-out ends it.

@@ -29,7 +29,7 @@ export function ReferenceValue({ preview }) {
     <span data-testid="solar-reference">
       Durham, unless configured otherwise {'·'}{' '}
       <span className="tabular-nums text-row">{formatReferencePoint(preview.referencePoint)}</span>
-      <span className="block text-xs text-plex-text-muted">Computed {formatUkDateTime(preview.generatedAt)}</span>
+      <span className="block text-xs text-ink-3">Computed {formatUkDateTime(preview.generatedAt)}</span>
     </span>
   );
 }
@@ -53,10 +53,10 @@ function DayRow({ label, day, testId, now, mayHaveRun }) {
   if (!day) return null;
   const ran = mayHaveRun && !day.fallback && day.fireInstant && new Date(day.fireInstant).getTime() <= now.getTime();
   return (
-    <tr data-testid={testId} className="border-t border-plex-border/60 first:border-t-0">
-      <th scope="row" className="py-1.5 pl-3 pr-3 text-left font-normal text-plex-text">
+    <tr data-testid={testId} className="border-t border-line/60 first:border-t-0">
+      <th scope="row" className="py-1.5 pl-3 pr-3 text-left font-normal text-ink">
         {label}
-        <span className="block text-xs text-plex-text-muted">{formatCivilDate(day.date)}</span>
+        <span className="block text-xs text-ink-3">{formatCivilDate(day.date)}</span>
       </th>
       <td className="py-1.5 pr-3 tabular-nums text-row">{day.eventInstant ? formatUkTime(day.eventInstant) : 'n/a'}</td>
       <td className="py-1.5 pr-3 tabular-nums text-row">
@@ -68,7 +68,7 @@ function DayRow({ label, day, testId, now, mayHaveRun }) {
           <>
             {formatUkTime(day.fireInstant)}
             {day.clamped && <span className={AMBER}> (clamped to 00:05 UK)</span>}
-            {ran && <span className="block text-xs text-plex-text-muted" data-testid={`${testId}-ran`}>ran</span>}
+            {ran && <span className="block text-xs text-ink-3" data-testid={`${testId}-ran`}>ran</span>}
           </>
         )}
       </td>
@@ -127,11 +127,11 @@ function CyclePreview({ preview: job, reference = null, status }) {
     <div className="flex flex-col gap-3" data-testid={`solar-panel-${job.jobKey}`}>
       {isProposed && (
         <div className="flex flex-col gap-1">
-          <p className="text-kicker text-plex-text-muted font-semibold" data-testid={`solar-proposed-label-${job.jobKey}`}>
+          <p className="text-kicker text-ink-3 font-semibold" data-testid={`solar-proposed-label-${job.jobKey}`}>
             Proposed rule
           </p>
-          <p className="text-xs text-plex-text-secondary" data-testid={`solar-panel-rule-${job.jobKey}`}>
-            <span className="text-plex-text">{rule}</span>
+          <p className="text-xs text-ink-2" data-testid={`solar-panel-rule-${job.jobKey}`}>
+            <span className="text-ink">{rule}</span>
             {', never before 00:05 UK. '}
             <span className={AMBER} data-testid={`solar-rule-source-${job.jobKey}`}>
               {`Proposed rule: this job is still on its ${job.scheduleType || 'unknown'} schedule.`}
@@ -140,10 +140,10 @@ function CyclePreview({ preview: job, reference = null, status }) {
         </div>
       )}
 
-      <div className="overflow-hidden rounded border border-plex-border">
-        <table className="w-full text-ctl text-plex-text-secondary">
+      <div className="overflow-hidden rounded border border-line">
+        <table className="w-full text-ctl text-ink-2">
           <thead>
-            <tr className="border-b border-plex-border text-kicker text-plex-text-muted font-semibold">
+            <tr className="border-b border-line text-kicker text-ink-3 font-semibold">
               <th scope="col" className="py-1.5 pl-3 pr-3 text-left font-normal">
                 <span className="sr-only">Day</span>
               </th>
@@ -213,14 +213,14 @@ export default function JobNextFires({ jobKey, status, preview = null, failed = 
         </p>
       )}
       {!preview && (
-        <p className="text-xs text-plex-text-secondary" data-testid="solar-panel-unavailable">
+        <p className="text-xs text-ink-2" data-testid="solar-panel-unavailable">
           {failed
             ? 'Solar preview unavailable: the request failed. The switch control is disabled until it loads.'
             : 'Loading solar preview…'}
         </p>
       )}
       {preview && !entry && (
-        <p className="text-xs text-plex-text-secondary" data-testid="solar-panel-no-entry">
+        <p className="text-xs text-ink-2" data-testid="solar-panel-no-entry">
           The preview has no figures for this job.
         </p>
       )}
@@ -255,21 +255,21 @@ export function SunTimingNotes({ jobKey }) {
   const [open, setOpen] = useState(false);
   const bodyId = `solar-notes-body-${jobKey}`;
   return (
-    <section className="border-b border-plex-border px-[18px] py-1 max-[639px]:px-4" data-testid="scheduler-panel-timing">
+    <section className="border-b border-line px-[18px] py-1 max-[639px]:px-4" data-testid="scheduler-panel-timing">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left text-ctl text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left text-ctl text-ink focus-visible:outline-2 focus-visible:outline-focus"
         data-testid="solar-notes-toggle"
       >
         How sun-relative timing works
-        <Chevron open={open} className="text-plex-text-muted" />
+        <Chevron open={open} className="text-ink-3" />
       </button>
       <div id={bodyId} hidden={!open} data-testid="solar-notes-body">
         <ul
-          className="mb-3 flex list-disc flex-col gap-1 pl-5 text-xs text-plex-text-secondary"
+          className="mb-3 flex list-disc flex-col gap-1 pl-5 text-xs text-ink-2"
           data-testid="solar-notes"
         >
           <li>

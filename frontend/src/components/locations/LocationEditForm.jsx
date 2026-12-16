@@ -11,7 +11,7 @@ import { LIGHT_TOKENS, locationMeta } from '../../utils/locationAdmin.js';
 
 const LIGHT_OPTIONS = LIGHT_TOKENS.map((t) => ({ value: t.value, label: t.word }));
 const TIDE_OPTIONS = TIDE_TYPES.map((t) => ({ value: t.value, label: t.fullLabel }));
-const BLOCK = 'flex flex-col gap-4 border-b border-plex-border px-[18px] py-4 max-[639px]:px-4';
+const BLOCK = 'flex flex-col gap-4 border-b border-line px-[18px] py-4 max-[639px]:px-4';
 const MONO_INPUT = `${inputClass} tabular-nums`;
 
 /** The error of one field, when the form's current error belongs to it. */
@@ -191,7 +191,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
         <LocationEditMore editor={editor} aliasesFailed={aliasesFailed} />
 
         {unplaced && (
-          <p className="px-[18px] pb-4 text-xs text-plex-error max-[639px]:px-4" role="alert" data-testid="location-edit-error">
+          <p className="px-[18px] pb-4 text-xs text-danger max-[639px]:px-4" role="alert" data-testid="location-edit-error">
             {unplaced}
           </p>
         )}

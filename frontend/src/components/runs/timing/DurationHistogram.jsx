@@ -4,7 +4,7 @@ import { typeStyle } from '../../../utils/runsDay.js';
 import { formatSeconds } from '../../../utils/runsView.js';
 import { durationTickStep, histogram, kdeCurve, niceScale } from '../../../utils/runsTiming.js';
 
-const CARD = 'rounded-xl border border-plex-border bg-plex-surface p-4 max-[639px]:px-3';
+const CARD = 'rounded-xl border border-line bg-surface p-4 max-[639px]:px-3';
 const VIEW_W_FALLBACK = 800;
 const HEIGHT = 230;
 const LEFT = 32;
@@ -39,8 +39,8 @@ export default function DurationHistogram({ timing }) {
   const what = measure === 'ready' ? 'start to answers ready' : 'run duration';
   const heading = (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h3 className="text-ctl font-semibold text-plex-text" data-testid="runs-hist-title">How long {typeLabel} takes</h3>
-      <span className="tabular-nums text-meta text-plex-text-secondary">
+      <h3 className="text-ctl font-semibold text-ink" data-testid="runs-hist-title">How long {typeLabel} takes</h3>
+      <span className="tabular-nums text-meta text-ink-2">
         {what} {'·'} each bar counts runs {'·'} curve is the smoothed shape
       </span>
     </div>
@@ -49,7 +49,7 @@ export default function DurationHistogram({ timing }) {
     return (
       <section className={CARD} data-testid="runs-hist-card">
         {heading}
-        <p className="mt-4 text-ctl text-plex-text-secondary" data-testid="runs-hist-empty">
+        <p className="mt-4 text-ctl text-ink-2" data-testid="runs-hist-empty">
           No runs measured in this range.
         </p>
       </section>
@@ -71,9 +71,9 @@ export default function DurationHistogram({ timing }) {
   const gridlines = [];
   for (let count = 0; count <= tallest; count += countStep) gridlines.push(count);
   const markers = [
-    { key: 'median', label: 'Median', seconds: stats.medianSeconds, line: 'stroke-plex-text', text: 'fill-plex-text' },
+    { key: 'median', label: 'Median', seconds: stats.medianSeconds, line: 'stroke-ink', text: 'fill-ink' },
     { key: 'p90', label: '9 in 10', seconds: stats.p90Seconds, line: 'stroke-verdict-marginal', text: 'fill-verdict-marginal' },
-    { key: 'slowest', label: 'Slowest', seconds: stats.slowest?.seconds ?? null, line: 'stroke-plex-coral', text: 'fill-plex-coral' },
+    { key: 'slowest', label: 'Slowest', seconds: stats.slowest?.seconds ?? null, line: 'stroke-coral', text: 'fill-coral' },
   ];
   const tickStep = durationTickStep(to - from);
   const ticks = [];
@@ -92,8 +92,8 @@ export default function DurationHistogram({ timing }) {
         >
           {gridlines.map((count) => (
             <g key={count}>
-              <line x1={LEFT} x2={LEFT + plotW} y1={y(count)} y2={y(count)} className="stroke-plex-border" strokeWidth="1" />
-              <text x={LEFT - 6} y={y(count) + 3} fontSize="10" textAnchor="end" className="fill-plex-text-muted tabular-nums">{count}</text>
+              <line x1={LEFT} x2={LEFT + plotW} y1={y(count)} y2={y(count)} className="stroke-line" strokeWidth="1" />
+              <text x={LEFT - 6} y={y(count) + 3} fontSize="10" textAnchor="end" className="fill-ink-3 tabular-nums">{count}</text>
             </g>
           ))}
           {bins.map((bin) => (
@@ -114,7 +114,7 @@ export default function DurationHistogram({ timing }) {
             <polyline
               fill="none"
               strokeWidth="1.5"
-              className="stroke-plex-text"
+              className="stroke-ink"
               points={curve.map((p) => `${x(p.x)},${y(p.y)}`).join(' ')}
               pointerEvents="none"
               data-testid="runs-hist-kde"
@@ -140,14 +140,14 @@ export default function DurationHistogram({ timing }) {
             );
           })}
           {ticks.map((t) => (
-            <text key={t} x={x(t)} y={HEIGHT - 5} fontSize="10" textAnchor="middle" className="fill-plex-text-muted tabular-nums">
+            <text key={t} x={x(t)} y={HEIGHT - 5} fontSize="10" textAnchor="middle" className="fill-ink-3 tabular-nums">
               {formatSeconds(t)}
             </text>
           ))}
         </svg>
       </div>
       {stats.skewed && (
-        <p className="text-row text-plex-text-secondary" data-testid="runs-hist-skew">
+        <p className="text-row text-ink-2" data-testid="runs-hist-skew">
           The shape leans right: most runs land near the median, a minority take much longer. The 9-in-10 line is the safer number to plan around.
         </p>
       )}

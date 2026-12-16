@@ -75,15 +75,15 @@ describe('the "is better" line — one frame with the pill', () => {
 
   it('is the right-hand half of the frame: its own separator on the left, rounded corners on the right', () => {
     const body = declarations(css, '.wf-win-better');
-    expect(body).toContain('border-left: 1px solid var(--color-plex-border)');
+    expect(body).toContain('border-left: 1px solid var(--color-line)');
     expect(body).toContain('border-radius: 0 var(--r-ctl) var(--r-ctl) 0');
     expect(body).toContain('padding: 0 10px 0 8px');
   });
 
   it('hovers to the lighter ink with an underline and keeps the pill\'s focus ring', () => {
     expect(declarations(css, '.wf-win-better:hover')).toMatch(/color: var\(--color-badge-go-hover\).*text-decoration: underline/);
-    expect(declarations(css, '.wf-win-better:focus-visible')).toContain('outline: 2px solid var(--color-plex-gold)');
-    expect(declarations(css, '.wf-win-pill:focus-visible')).toContain('outline: 2px solid var(--color-plex-gold)');
+    expect(declarations(css, '.wf-win-better:focus-visible')).toContain('outline: 2px solid var(--color-focus)');
+    expect(declarations(css, '.wf-win-pill:focus-visible')).toContain('outline: 2px solid var(--color-focus)');
     expect(css).toContain('--color-badge-go-hover: #CFE3C2');
   });
 
@@ -105,7 +105,7 @@ describe('the "is better" line — one frame with the pill', () => {
     for (const tier of ['WORTH_IT', 'MAYBE', 'STAND_DOWN']) {
       expect(declarations(css, `.wf-win-better[data-tier="${tier}"]`)).not.toMatch(/border/);
     }
-    expect(declarations(css, '.wf-win-better')).toContain('border-left: 1px solid var(--color-plex-border)');
+    expect(declarations(css, '.wf-win-better')).toContain('border-left: 1px solid var(--color-line)');
   });
 
   it('squares the pill\'s right edge while the line shows, and withdraws the medallion words visually', () => {

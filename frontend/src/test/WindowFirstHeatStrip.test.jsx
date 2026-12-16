@@ -713,7 +713,7 @@ describe('WindowFirstHeatStrip — the best you could actually reach', () => {
           pool: [poolSpot({ tideState: 'HIGH', tideAligned: true, tideQuality: 0.9 })],
         })],
       });
-      // No conditional class and no inline colour: `--color-plex-text` stays the only ink rule in
+      // No conditional class and no inline colour: `--color-ink` stays the only ink rule in
       // play, whichever way the water lies.
       expect(screen.getByTestId('wf-heat-best').className).toBe('wf-hc-best');
       expect(screen.getByTestId('wf-heat-best')).not.toHaveAttribute('style');
@@ -3100,13 +3100,13 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
 
   it('declares the two matrix-axis tokens inside @theme static, not the pruned plain block', () => {
     const themeStatic = blockNamed('@theme static');
-    expect(themeStatic).toContain('--color-plex-dawn: #8FA8C4;');
-    expect(themeStatic).toContain('--color-plex-coral-bright: #EE8064;');
+    expect(themeStatic).toContain('--color-dawn: #8FA8C4;');
+    expect(themeStatic).toContain('--color-coral-2: #EE8064;');
     // The failure this guards: passing on a whole-file grep while the declaration actually sits in
     // the plain @theme block above, where Tailwind prunes an unreferenced token to nothing.
     const plainTheme = readCss().slice(readCss().indexOf('@theme {'), readCss().indexOf('@theme static'));
-    expect(plainTheme).not.toContain('--color-plex-dawn');
-    expect(plainTheme).not.toContain('--color-plex-coral-bright');
+    expect(plainTheme).not.toContain('--color-dawn');
+    expect(plainTheme).not.toContain('--color-coral-2');
   });
 
   it('gives the chip its padding and rounded corners', () => {
@@ -3145,7 +3145,7 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
 
   it('gives the verdict word an explicit neutral UNRATED arm, never a verdict hue', () => {
     const css = readCss();
-    expect(css).toMatch(/\.wf-hc-vd\[data-verdict="UNRATED"\] \{ color: var\(--color-plex-text-secondary\); \}/);
+    expect(css).toMatch(/\.wf-hc-vd\[data-verdict="UNRATED"\] \{ color: var\(--color-ink-2\); \}/);
     // Its own selector, not a shared list with AWAITING or the base.
     expect(css).not.toMatch(/\.wf-hc-vd\[data-verdict="UNRATED"\],/);
     expect(css).not.toMatch(/,\s*\.wf-hc-vd\[data-verdict="UNRATED"\]/);
@@ -3157,20 +3157,20 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
 
   it('tints the sunrise chip — wash, ring and ink, not just the token name', () => {
     const am = flatRule('.wf-hc-sun.am');
-    expect(am).toContain('color: var(--color-plex-dawn);');
+    expect(am).toContain('color: var(--color-dawn);');
     // Mixed against the panel TOKEN, never `transparent` — a forced deviation from the plan's
     // literal D13 value (see the CSS's own comment): a translucent wash let a hovered card's
     // verdict tint bleed through and dropped contrast below 4.5:1. The full string is asserted,
     // not just the `15%` prefix, so a regression back to `transparent` — which would silently
     // reintroduce that failure — actually fails this test instead of passing on the shared prefix.
-    expect(am).toContain('background: color-mix(in srgb, var(--color-plex-dawn) 15%, var(--color-plex-panel));');
+    expect(am).toContain('background: color-mix(in srgb, var(--color-dawn) 15%, var(--color-panel));');
     expect(am).toContain('box-shadow: inset 0 0 0 1px');
   });
 
   it('tints the sunset chip — wash, ring and ink, not just the token name', () => {
     const pm = flatRule('.wf-hc-sun.pm');
-    expect(pm).toContain('color: var(--color-plex-coral-bright);');
-    expect(pm).toContain('background: color-mix(in srgb, var(--color-plex-coral) 15%, var(--color-plex-panel));');
+    expect(pm).toContain('color: var(--color-coral-2);');
+    expect(pm).toContain('background: color-mix(in srgb, var(--color-coral) 15%, var(--color-panel));');
     expect(pm).toContain('box-shadow: inset 0 0 0 1px');
   });
 

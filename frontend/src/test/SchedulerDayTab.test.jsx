@@ -150,13 +150,13 @@ describe('the Day picture', () => {
     });
     await screen.findByTestId(`scheduler-fire-${NIGHTLY}-0`);
     const dot = (i) => screen.getByTestId(`scheduler-dot-${NIGHTLY}-${i}`);
-    expect(dot(0)).toHaveClass('fill-plex-ok', 'stroke-plex-ok');
+    expect(dot(0)).toHaveClass('fill-ok', 'stroke-ok');
     expect(dot(1)).toHaveClass('fill-verdict-marginal');
-    expect(dot(2)).toHaveClass('fill-plex-coral');
+    expect(dot(2)).toHaveClass('fill-coral');
     expect(dot(3)).toHaveClass('fill-tide');
-    expect(dot(4)).toHaveClass('fill-plex-text-faint');
-    expect(dot(5)).toHaveClass('fill-transparent', 'stroke-plex-coral');
-    expect(dot(6)).toHaveClass('fill-transparent', 'stroke-plex-text-muted');
+    expect(dot(4)).toHaveClass('fill-ink-4');
+    expect(dot(5)).toHaveClass('fill-transparent', 'stroke-coral');
+    expect(dot(6)).toHaveClass('fill-transparent', 'stroke-ink-3');
     statuses.forEach((status, i) => {
       expect(screen.getByTestId(`scheduler-fire-${NIGHTLY}-${i}`)).toHaveAttribute('data-status', status);
     });
@@ -825,7 +825,7 @@ describe('a failed or late job list on the Day tab', () => {
     expect(await screen.findByTestId('scheduler-error')).toHaveTextContent('Failed to load scheduler jobs');
     await screen.findByTestId(`scheduler-mark-${NIGHTLY}-0`);
     const mark = screen.getByTestId(`scheduler-mark-${NIGHTLY}-0`);
-    expect(mark).toHaveClass('fill-plex-text-muted');
+    expect(mark).toHaveClass('fill-ink-3');
     expect(mark).not.toHaveClass('fill-tide');
     expect(mark).not.toHaveClass('fill-scheduler-sun');
     expect(screen.queryByTestId(`scheduler-pound-${NIGHTLY}`)).not.toBeInTheDocument();
@@ -859,7 +859,7 @@ describe('a failed or late job list on the Day tab', () => {
     fetchSchedulerDay.mockResolvedValue(dayData());
     render(<SchedulerView />);
     const row = await screen.findByTestId(`scheduler-row-${NIGHTLY}`);
-    expect(screen.getByTestId(`scheduler-mark-${NIGHTLY}-0`)).toHaveClass('fill-plex-text-muted');
+    expect(screen.getByTestId(`scheduler-mark-${NIGHTLY}-0`)).toHaveClass('fill-ink-3');
     expect(screen.queryByTestId(`scheduler-pound-${NIGHTLY}`)).not.toBeInTheDocument();
     fireEvent.click(row);
     expect(screen.queryByTestId('scheduler-panel')).not.toBeInTheDocument();
@@ -986,7 +986,7 @@ describe('mark geometry in the picture', () => {
     const mark = await screen.findByTestId(`scheduler-mark-${NIGHTLY}-0`);
     expect(mark).toHaveClass('fill-none');
     expect(mark).toHaveAttribute('stroke-dasharray', '2 2');
-    expect(screen.getByTestId(`scheduler-dot-${NIGHTLY}-0`)).toHaveClass('fill-transparent', 'stroke-plex-coral');
+    expect(screen.getByTestId(`scheduler-dot-${NIGHTLY}-0`)).toHaveClass('fill-transparent', 'stroke-coral');
     expect(screen.getByTestId(`scheduler-row-${NIGHTLY}`)).toHaveAccessibleName(/missed at 04:00/);
     expect(screen.getByTestId(`scheduler-row-${NIGHTLY}`)).not.toHaveAccessibleName(/no fires/);
   });
@@ -1026,10 +1026,10 @@ describe('the "missed" dot', () => {
   it('is the coral ring the legend shows in the summary bar and in Needs a look, not the grey dashed "to run" ring', async () => {
     mount({ day: dayData({ jobs: [dayJob({ fires: [dayFire({ at: '2026-11-03T04:00:00Z', status: 'MISSED', startedAt: null, completedAt: null, summary: 'never fired' })] })] }) });
     const summaryDot = (await screen.findByTestId('scheduler-day-count-missed')).querySelector('span[aria-hidden="true"]');
-    expect(summaryDot).toHaveClass('border-plex-coral');
+    expect(summaryDot).toHaveClass('border-coral');
     expect(summaryDot).not.toHaveClass('border-dashed');
     const lookDot = screen.getByTestId('scheduler-look-0').querySelector('span[aria-hidden="true"]');
-    expect(lookDot).toHaveClass('border-plex-coral');
+    expect(lookDot).toHaveClass('border-coral');
     expect(lookDot).not.toHaveClass('border-dashed');
   });
 });

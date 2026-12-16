@@ -46,7 +46,7 @@ const MAX_RATING = 5;
  * the v1-retirement §8.13 fix, which measured 2.96:1 at 1★ and 3.70:1 at 2★ on the ramp — D3's
  * review finding. Every ink choice now goes through {@link readableInkOn}.
  *
- * <p>⚠️ <b>The light ink is pure white and not {@code --color-plex-text}, and that changed with the
+ * <p>⚠️ <b>The light ink is pure white and not {@code --color-ink}, and that changed with the
  * ramp (D2).</b> Against the old five-bucket marker palette the app's own cream cleared AA on every
  * step it was chosen for; against the score ramp it does not. Measured on the five ramp stops, cream
  * (#F2E7D3) gives 4.92 / <b>3.94</b> / 1.78 / 1.64 / 2.05 and the dark ink gives 2.96 / <b>3.70</b>

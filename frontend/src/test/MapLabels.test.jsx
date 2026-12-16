@@ -383,7 +383,7 @@ describe('MapLabels — region names', () => {
 });
 
 describe('MapLabels — location chips: ink, click, tooltip', () => {
-  it('the star numeral is --ink (the app\'s --color-plex-text), the square is rampHex at the whole star — never ramp ink on the numeral', async () => {
+  it('the star numeral is --ink (the app\'s --color-ink), the square is rampHex at the whole star — never ramp ink on the numeral', async () => {
     restoreMeasure = withMeasuredLabels(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     await mount();
@@ -395,7 +395,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     const star = chip.querySelector('.wf-maplab-chip-r');
     expect(star).toHaveTextContent('5★');
     // The star's colour comes ONLY from the `.wf-maplab-chip-r` CSS rule (index.css:
-    // `color: var(--color-plex-text)`), never an inline style — asserting NO inline colour is
+    // `color: var(--color-ink)`), never an inline style — asserting NO inline colour is
     // the jsdom-provable half of "never ramp ink on the numeral" (the cascade itself is a browser
     // claim, per CLAUDE.md, and index.css's own rule comment records the ink source).
     expect(star.style.color).toBe('');
@@ -696,7 +696,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
       expect(star.style.color).toBe('');
       // The swatch half of §7 check 12 — "the swatch's background equals the ramp's for the same
       // rating" — not only the star's ink. A mutation that fell back to the unrated
-      // `--color-plex-border-light` fill (or any other tide-keyed swatch colour) for a miss would
+      // `--color-line-2` fill (or any other tide-keyed swatch colour) for a miss would
       // pass every OTHER assertion in this describe block while failing only this one.
       const square = chip.querySelector('.wf-maplab-chip-m');
       const probe = document.createElement('div');

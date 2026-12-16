@@ -46,7 +46,7 @@ export function DataSearch({ value, onChange, placeholder, testId }) {
       {value !== '' && (
         <button
           type="button"
-          className="absolute inset-y-0 right-0 flex w-8 items-center justify-center rounded text-base leading-none text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="absolute inset-y-0 right-0 flex w-8 items-center justify-center rounded text-base leading-none text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
           aria-label="Clear search"
           onClick={() => onChange('')}
           data-testid={`${testId}-clear`}

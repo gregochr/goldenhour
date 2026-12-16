@@ -20,9 +20,9 @@ function DaySkeleton() {
   return (
     <div className="flex flex-col gap-4 animate-pulse motion-reduce:animate-none" data-testid="runs-day-loading" aria-busy="true">
       <p className="sr-only">Loading the day{'…'}</p>
-      <div className="h-[84px] rounded-ctl bg-plex-surface-light/60" />
-      <div className="h-[190px] rounded-xl bg-plex-surface-light/60" />
-      <div className="h-[260px] rounded-xl bg-plex-surface-light/60" />
+      <div className="h-[84px] rounded-ctl bg-chip/60" />
+      <div className="h-[190px] rounded-xl bg-chip/60" />
+      <div className="h-[260px] rounded-xl bg-chip/60" />
     </div>
   );
 }
@@ -141,7 +141,7 @@ export default function RunsDayView({
     body = (
       <>
         {day.error && (
-          <p className="text-xs text-plex-coral" role="status" data-testid="runs-day-stale">
+          <p className="text-xs text-coral" role="status" data-testid="runs-day-stale">
             Couldn&apos;t refresh this day: {day.error}. Showing what was last loaded.
           </p>
         )}

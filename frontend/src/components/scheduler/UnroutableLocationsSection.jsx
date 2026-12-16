@@ -3,7 +3,7 @@ import useUnroutableLocations from '../../hooks/useUnroutableLocations.js';
 import { NEEDS_DRIVE_POINT, noRouteText } from '../../utils/unroutableLocations.js';
 
 /** The link look the panel uses for a route elsewhere. */
-const LINK_CLASS = 'text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center';
+const LINK_CLASS = 'text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:flex max-[639px]:min-h-11 max-[639px]:items-center';
 
 /**
  * The drive-time job panel's "Needs a drive point" section (reach-scoped-card-plan R1b): the enabled places that
@@ -21,7 +21,7 @@ export default function UnroutableLocationsSection() {
       testId="scheduler-panel-unroutable"
       action={(
         <span
-          className="rounded-full bg-verdict-marginal/15 px-2 py-px tabular-nums text-meta text-plex-text"
+          className="rounded-full bg-verdict-marginal/15 px-2 py-px tabular-nums text-meta text-ink"
           data-testid="scheduler-panel-unroutable-count"
         >
           {rows.length}
@@ -38,7 +38,7 @@ export default function UnroutableLocationsSection() {
             >
               {row.name}
             </a>
-            <span className="block text-xs text-plex-text-secondary">{noRouteText(row)}</span>
+            <span className="block text-xs text-ink-2">{noRouteText(row)}</span>
           </li>
         ))}
       </ul>

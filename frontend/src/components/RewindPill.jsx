@@ -25,7 +25,7 @@ export default function RewindPill({ rewind }) {
   return (
     <div
       data-testid="rewind-pill"
-      className="flex flex-wrap items-center justify-center gap-3 border-b border-plex-gold/60 bg-plex-gold/10 px-4 py-1.5 text-xs text-plex-text"
+      className="flex flex-wrap items-center justify-center gap-3 border-b border-on/60 bg-on/10 px-4 py-1.5 text-xs text-ink"
     >
       <span role="status" data-testid="rewind-pill-text">
         <span aria-hidden="true">⏪ </span>
@@ -35,7 +35,7 @@ export default function RewindPill({ rewind }) {
         type="button"
         data-testid="rewind-pill-exit"
         onClick={() => setRewind(null)}
-        className="rounded-full bg-plex-gold px-2.5 py-0.5 font-semibold text-plex-bg hover:bg-plex-gold/80"
+        className="rounded-full bg-on px-2.5 py-0.5 font-semibold text-bg hover:bg-on/80"
       >
         Back to live
       </button>

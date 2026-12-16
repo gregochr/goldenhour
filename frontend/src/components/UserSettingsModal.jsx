@@ -65,7 +65,7 @@ const DELETE_FAILED = 'Couldn’t delete your account. Try again.';
  * transparent outline forced colours repaints, both on `focus-visible:` (index.css, the `.btn*`
  * rules). A fix to that belongs in those classes, not here.
  */
-const LANDING_TARGET = '-mx-1 px-1 rounded-sm focus-visible:outline-2 focus-visible:outline-plex-gold';
+const LANDING_TARGET = '-mx-1 px-1 rounded-sm focus-visible:outline-2 focus-visible:outline-focus';
 
 /**
  * Whether focus has been ORPHANED — `<body>`, the document, nothing, or this dialog's own root —
@@ -664,16 +664,16 @@ export default function UserSettingsModal({
         data-testid="settings-modal"
       >
         <div key="refresh-spinner" ref={viewRef} className="flex flex-col items-center gap-3 py-6">
-          <div className="w-8 h-8 border-2 border-plex-gold border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-on border-t-transparent rounded-full animate-spin" />
           <p
             ref={refreshStatusRef}
             tabIndex={-1}
-            className={`text-sm text-plex-text ${LANDING_TARGET}`}
+            className={`text-sm text-ink ${LANDING_TARGET}`}
             data-testid="settings-refresh-status"
           >
             Calculating drive times…
           </p>
-          <p className="text-xs text-plex-text-muted">Please wait — this takes a few seconds</p>
+          <p className="text-xs text-ink-3">Please wait — this takes a few seconds</p>
         </div>
       </Modal>
     );
@@ -691,7 +691,7 @@ export default function UserSettingsModal({
       >
         <div key="refresh-result" ref={viewRef} className="flex flex-col items-center gap-3 py-6">
           <span className="text-3xl">&#x2705;</span>
-          <p id={refreshResultId} className="text-sm text-plex-text">
+          <p id={refreshResultId} className="text-sm text-ink">
             Done — {refreshResult.locationsUpdated} locations updated
           </p>
           {/* Where the reader lands, and it carries the count as its description — so landing on
@@ -717,22 +717,22 @@ export default function UserSettingsModal({
   const body = (
     <>
       {loading ? (
-        <p className="text-sm text-plex-text-muted py-4">Loading…</p>
+        <p className="text-sm text-ink-3 py-4">Loading…</p>
       ) : settings ? (
         <div className="flex flex-col gap-5">
           {/* Profile */}
           <section>
-            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Profile</h3>
+            <h3 className="text-xs font-semibold text-ink-3 mb-2">Profile</h3>
             <div className="flex flex-col gap-1 text-sm">
               <div className="flex items-center gap-2">
-                <span className="text-plex-text">{settings.username}</span>
+                <span className="text-ink">{settings.username}</span>
                 {roleBadge && (
                   <span className={`text-xs px-2 py-0.5 rounded-full border ${roleBadge.cls}`} data-testid="settings-role-badge">
                     {roleBadge.text}
                   </span>
                 )}
               </div>
-              {settings.email && <span className="text-plex-text-secondary">{settings.email}</span>}
+              {settings.email && <span className="text-ink-2">{settings.email}</span>}
             </div>
           </section>
 
@@ -750,17 +750,17 @@ export default function UserSettingsModal({
               carried `@PreAuthorize("isAuthenticated()")`, so `PUT /home` was already open to any
               account. The gate was frontend-only. */}
           <section>
-            <h3 id="settings-home-heading" className="text-xs font-semibold text-plex-text-muted mb-2">Home location</h3>
+            <h3 id="settings-home-heading" className="text-xs font-semibold text-ink-3 mb-2">Home location</h3>
             <div>
               {hasHome && !lookupResult && (
                 // Focusable only by the save that draws it (see `handleSave`), never by Tab.
                 <p
                   ref={homeLineRef}
                   tabIndex={-1}
-                  className={`text-sm text-plex-text mb-2 ${LANDING_TARGET}`}
+                  className={`text-sm text-ink mb-2 ${LANDING_TARGET}`}
                   data-testid="settings-home-current"
                 >
-                  <span className="inline-block w-2 h-2 rounded-full bg-plex-ok mr-1.5" />
+                  <span className="inline-block w-2 h-2 rounded-full bg-ok mr-1.5" />
                   {settings.homePlaceName || settings.homePostcode}
                 </p>
               )}
@@ -813,7 +813,7 @@ export default function UserSettingsModal({
               {shownError && (
                 <p
                   id="settings-lookup-error"
-                  className="text-sm text-plex-error mt-1"
+                  className="text-sm text-danger mt-1"
                   role="alert"
                   data-testid="settings-lookup-error"
                 >
@@ -824,7 +824,7 @@ export default function UserSettingsModal({
                 <div className="mt-1">
                   <button
                     type="button"
-                    className="text-xs text-plex-gold hover:underline rounded-sm py-1.5 -my-1.5 focus-visible:outline-2 focus-visible:outline-plex-gold aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                    className="text-xs text-on hover:underline rounded-sm py-1.5 -my-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                     onClick={handleLocate}
                     aria-disabled={locating || lookingUp || saving || undefined}
                     data-testid="settings-use-location"
@@ -836,11 +836,11 @@ export default function UserSettingsModal({
               {lookupResult && (
                 <div className="mt-2 flex items-center gap-3" data-testid="settings-lookup-result">
                   <div>
-                    <p className="text-sm text-plex-text">
-                      <span className="inline-block w-2 h-2 rounded-full bg-plex-ok mr-1.5" />
+                    <p className="text-sm text-ink">
+                      <span className="inline-block w-2 h-2 rounded-full bg-ok mr-1.5" />
                       {lookupResult.placeName}
                     </p>
-                    <p className="text-xs text-plex-text-muted">
+                    <p className="text-xs text-ink-3">
                       {lookupResult.latitude.toFixed(4)}, {lookupResult.longitude.toFixed(4)}
                     </p>
                   </div>
@@ -879,13 +879,13 @@ export default function UserSettingsModal({
                     the text stays glued in all three. */}
                 <label
                   htmlFor="local-radius"
-                  className="block text-sm text-plex-text mb-1"
+                  className="block text-sm text-ink mb-1"
                 >
                   <span id="local-radius-label">Local radius</span>
                   <span className="inline-block w-2 whitespace-pre" data-testid="settings-radius-label-gap">
                     {' '}
                   </span>
-                  <span id="local-radius-hint" className="text-plex-text-muted text-xs">
+                  <span id="local-radius-hint" className="text-ink-3 text-xs">
                     How far counts as close to home.
                   </span>
                 </label>
@@ -912,7 +912,7 @@ export default function UserSettingsModal({
                     data-testid="settings-radius-slider"
                   />
                   <span
-                    className="tabular-nums text-sm text-plex-text w-16 text-right max-[639px]:w-[5.5rem] max-[639px]:whitespace-nowrap"
+                    className="tabular-nums text-sm text-ink w-16 text-right max-[639px]:w-[5.5rem] max-[639px]:whitespace-nowrap"
                     data-testid="settings-radius-value"
                   >
                     {radius ?? DEFAULT_RADIUS_MILES} miles
@@ -920,7 +920,7 @@ export default function UserSettingsModal({
                   {/* Feedback WITHOUT disabling the slider: toggling `disabled` mid-interaction
                       blurs the control and drops the focus of a user still arrow-keying it. */}
                   <span
-                    className="tabular-nums text-xs text-plex-text-muted w-12"
+                    className="tabular-nums text-xs text-ink-3 w-12"
                     aria-live="polite"
                     data-testid="settings-radius-status"
                   >
@@ -928,12 +928,12 @@ export default function UserSettingsModal({
                   </span>
                 </div>
                 {!settings?.homePostcode && (
-                  <p className="text-xs text-plex-text-muted mt-1">
+                  <p className="text-xs text-ink-3 mt-1">
                     Set a home postcode first — the radius is measured from it.
                   </p>
                 )}
                 {radiusError && (
-                  <p className="text-xs text-plex-error mt-1" data-testid="settings-radius-error">
+                  <p className="text-xs text-danger mt-1" data-testid="settings-radius-error">
                     Could not save the radius. Try again.
                   </p>
                 )}
@@ -954,7 +954,7 @@ export default function UserSettingsModal({
 
           {/* Drive Times */}
           <section>
-            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Drive times</h3>
+            <h3 className="text-xs font-semibold text-ink-3 mb-2">Drive times</h3>
             <div className={!isPro ? 'opacity-45 pointer-events-none' : undefined}>
               <button
                 ref={refreshBtnRef}
@@ -968,13 +968,13 @@ export default function UserSettingsModal({
                 Refresh drive times
               </button>
               {!hasHome && (
-                <p className="text-xs text-plex-text-muted mt-1">Set a home location first.</p>
+                <p className="text-xs text-ink-3 mt-1">Set a home location first.</p>
               )}
               {isPro && settings.driveTimesCalculatedAt && (
                 <p
                   ref={driveCalcRef}
                   tabIndex={-1}
-                  className={`text-xs text-plex-text-muted mt-1 ${LANDING_TARGET}`}
+                  className={`text-xs text-ink-3 mt-1 ${LANDING_TARGET}`}
                   data-testid="settings-drive-calc-time"
                 >
                   Last calculated: {formatCalcTime(settings.driveTimesCalculatedAt)}
@@ -985,7 +985,7 @@ export default function UserSettingsModal({
                   id={refreshErrorId}
                   ref={refreshErrorRef}
                   tabIndex={-1}
-                  className={`text-sm text-plex-error mt-1 ${LANDING_TARGET}`}
+                  className={`text-sm text-danger mt-1 ${LANDING_TARGET}`}
                   data-testid="settings-refresh-error"
                 >
                   {refreshError}
@@ -997,15 +997,15 @@ export default function UserSettingsModal({
           {/* Map Colours — deliberately ungated. Reading the map is not a Pro feature, unlike the
               drive times and local radius above; every account should be able to try the scale. */}
           <section>
-            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Map colours</h3>
+            <h3 className="text-xs font-semibold text-ink-3 mb-2">Map colours</h3>
             <div className="flex flex-col gap-2">
               {/* NOT disabled while saving — the radius slider's rule, for the same measured reason:
                   a focused radio in a fieldset that becomes disabled loses focus, and the reader
                   arrowing between the two scales is dropped on `<body>` after the first press.
                   `handleMapColourChange` queues a choice made mid-save instead. */}
               <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-sm text-plex-text mb-1">Colour scale</legend>
-                <label className="flex items-center gap-2 text-sm text-plex-text cursor-pointer">
+                <legend className="text-sm text-ink mb-1">Colour scale</legend>
+                <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
                   <input
                     type="radio"
                     name="map-colour-scale"
@@ -1016,7 +1016,7 @@ export default function UserSettingsModal({
                   />
                   Verdict — red means don&rsquo;t go, green means go
                 </label>
-                <label className="flex items-center gap-2 text-sm text-plex-text cursor-pointer">
+                <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
                   <input
                     type="radio"
                     name="map-colour-scale"
@@ -1029,14 +1029,14 @@ export default function UserSettingsModal({
                 </label>
               </fieldset>
               <span
-                className="tabular-nums text-xs text-plex-text-muted"
+                className="tabular-nums text-xs text-ink-3"
                 aria-live="polite"
                 data-testid="settings-colour-status"
               >
                 {colourSaving ? 'Saving…' : ''}
               </span>
               {colourError && (
-                <p className="text-xs text-plex-error" data-testid="settings-colour-error">
+                <p className="text-xs text-danger" data-testid="settings-colour-error">
                   Could not save the colour preference. Try again.
                 </p>
               )}
@@ -1045,9 +1045,9 @@ export default function UserSettingsModal({
           {/* Emails — every role, no Pro pill: consent is not a feature. The wording is the
               registration checkbox's, so withdrawing reads as giving did. */}
           <section data-testid="settings-marketing-section">
-            <h3 className="text-xs font-semibold text-plex-text-muted mb-2">Emails</h3>
+            <h3 className="text-xs font-semibold text-ink-3 mb-2">Emails</h3>
             <div className="flex flex-col gap-1">
-              <label className="flex items-start gap-2 text-sm text-plex-text cursor-pointer">
+              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
                 <input
                   ref={marketingBoxRef}
                   type="checkbox"
@@ -1055,14 +1055,14 @@ export default function UserSettingsModal({
                   onChange={handleMarketingChange}
                   disabled={marketingSaving}
                   aria-describedby={marketingError ? marketingErrorId : undefined}
-                  className="mt-0.5 accent-plex-gold"
+                  className="mt-0.5 accent-on"
                   data-testid="settings-marketing-checkbox"
                 />
                 <span>Send me occasional emails about new features and photography tips</span>
               </label>
-              <p className="text-xs text-plex-text-muted">We only send account emails otherwise.</p>
+              <p className="text-xs text-ink-3">We only send account emails otherwise.</p>
               <span
-                className="tabular-nums text-xs text-plex-text-muted"
+                className="tabular-nums text-xs text-ink-3"
                 aria-live="polite"
                 data-testid="settings-marketing-status"
               >
@@ -1072,7 +1072,7 @@ export default function UserSettingsModal({
                 <p
                   id={marketingErrorId}
                   role="alert"
-                  className="text-xs text-plex-error"
+                  className="text-xs text-danger"
                   data-testid="settings-marketing-error"
                 >
                   Could not save the email preference. Try again.
@@ -1083,17 +1083,17 @@ export default function UserSettingsModal({
             {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
           {!isPro && (
-            <p className="text-center text-plex-text-secondary text-ctl">
+            <p className="text-center text-ink-2 text-ctl">
               Your postcode sets your light times. Pro accounts also get drive times from home.
             </p>
           )}
 
           {/* Danger zone — every role, the administrator included: an admin's attempt is a 409 the
               region reports in the server's words, so the refusal is not duplicated here. */}
-          <section className="border-t border-plex-border pt-4">
+          <section className="border-t border-line pt-4">
             <h3
               id={deleteHeadingId}
-              className="text-xs font-semibold text-plex-text-muted mb-2"
+              className="text-xs font-semibold text-ink-3 mb-2"
             >
               Danger zone
             </h3>
@@ -1105,7 +1105,7 @@ export default function UserSettingsModal({
                 className="flex flex-col gap-3"
                 data-testid="settings-delete-region"
               >
-                <p id={deleteSentenceId} className="text-sm text-plex-text-secondary">
+                <p id={deleteSentenceId} className="text-sm text-ink-2">
                   This deletes your account, your home postcode and drive times, your Ask history and your
                   ratings. It cannot be undone.
                 </p>
@@ -1129,7 +1129,7 @@ export default function UserSettingsModal({
                   {deleteError && (
                     <p
                       id={deleteErrorId}
-                      className="text-sm text-plex-error -mt-1"
+                      className="text-sm text-danger -mt-1"
                       role="alert"
                       data-testid="settings-delete-error"
                     >
@@ -1150,7 +1150,7 @@ export default function UserSettingsModal({
                     </button>
                     <button
                       type="button"
-                      className="text-sm text-plex-text-secondary hover:text-plex-text rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-plex-gold aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                      className="text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                       onClick={cancelDelete}
                       aria-disabled={deleting || undefined}
                       data-testid="settings-delete-cancel"
@@ -1174,7 +1174,7 @@ export default function UserSettingsModal({
           </section>
         </div>
       ) : (
-        <p className="text-sm text-plex-error py-4">Failed to load settings.</p>
+        <p className="text-sm text-danger py-4">Failed to load settings.</p>
       )}
     </>
   );
@@ -1200,11 +1200,11 @@ export default function UserSettingsModal({
       data-testid="settings-modal"
     >
       <div key="settings" ref={viewRef} className={`flex items-center justify-between${isMobile ? ' shrink-0' : ''}`}>
-        <h2 className="text-lg font-semibold text-plex-text">Settings</h2>
+        <h2 className="text-lg font-semibold text-ink">Settings</h2>
         <button
           type="button"
           onClick={() => openGuide('settings')}
-          className="ml-auto mr-3 w-6 h-6 rounded-full border border-plex-border text-plex-text-muted hover:text-plex-text text-sm tabular-nums leading-none"
+          className="ml-auto mr-3 w-6 h-6 rounded-full border border-line text-ink-3 hover:text-ink text-sm tabular-nums leading-none"
           aria-label="Guide for Settings"
           data-testid="settings-guide"
         >

@@ -77,7 +77,7 @@ export default function PostcodePromptOverlay({ onSaved, onNotNow }) {
           tabIndex={-1}
           data-postcode-prompt
           data-testid="postcode-prompt"
-          className="fixed inset-0 z-[1400] overflow-y-auto bg-plex-bg focus:outline-hidden"
+          className="fixed inset-0 z-[1400] overflow-y-auto bg-bg focus:outline-hidden"
         >
           <AuthShell>
             <div className="card">

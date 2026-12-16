@@ -160,10 +160,10 @@ function CostTable({ activeTab, costProfiles, gbpPerUsd, models, activeModel }) 
 
   let body;
   if (unavailable) {
-    body = <p className="text-sm text-plex-text-secondary" data-testid="cost-table-unavailable">Cost figures unavailable</p>;
+    body = <p className="text-sm text-ink-2" data-testid="cost-table-unavailable">Cost figures unavailable</p>;
   } else if (empty) {
     body = (
-      <p className="text-sm text-plex-text-secondary" data-testid="cost-table-empty">
+      <p className="text-sm text-ink-2" data-testid="cost-table-empty">
         No calls in the last {profile?.windowDays ?? DEFAULT_WINDOW_DAYS} days
       </p>
     );
@@ -171,7 +171,7 @@ function CostTable({ activeTab, costProfiles, gbpPerUsd, models, activeModel }) 
     const perRun = profile.callsPerRun;
     body = (
       <>
-        <p className="text-xs text-plex-text-secondary mb-3" data-testid="cost-table-summary">
+        <p className="text-xs text-ink-2 mb-3" data-testid="cost-table-summary">
           {compactNumber(profile.runsPerDay)} {runWord}s a day,{' '}
           {compactNumber(perRun)} {compactNumber(perRun) === '1' ? unit : `${unit}s`} per {runWord}, last{' '}
           {profile.windowDays} days
@@ -179,7 +179,7 @@ function CostTable({ activeTab, costProfiles, gbpPerUsd, models, activeModel }) 
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="cost-table">
             <thead>
-              <tr className="text-left text-plex-text-secondary border-b border-plex-border">
+              <tr className="text-left text-ink-2 border-b border-line">
                 <th className="pb-2 pr-4">Model</th>
                 <th className="pb-2 pr-4 text-right">Per {unit}</th>
                 <th className="pb-2 pr-4 text-right">Per day</th>
@@ -191,7 +191,7 @@ function CostTable({ activeTab, costProfiles, gbpPerUsd, models, activeModel }) 
                 const cost = costFor(profile, model);
                 const isActive = model === activeModel;
                 return (
-                  <tr key={model} className={isActive ? 'text-plex-gold' : 'text-plex-text-secondary'}>
+                  <tr key={model} className={isActive ? 'text-on' : 'text-ink-2'}>
                     <td className="py-1.5 pr-4 font-medium">
                       {modelInfoFor(model).name}
                       {isActive && <span className="text-xs ml-1.5 opacity-60">(active)</span>}
@@ -214,13 +214,13 @@ function CostTable({ activeTab, costProfiles, gbpPerUsd, models, activeModel }) 
   }
 
   return (
-    <div className="card border border-plex-border" data-testid="cost-table-card">
-      <h3 className="font-semibold text-plex-text mb-1">
+    <div className="card border border-line" data-testid="cost-table-card">
+      <h3 className="font-semibold text-ink mb-1">
         Cost
         <InfoTip text="Measured figures come from the calls that ran in the window. Estimates price the same token counts at that model's rates, ignoring tokeniser and thinking differences (Haiku 5.5 counts about 30% more tokens)." />
       </h3>
       {body}
-      <p className="text-xs text-plex-text-muted mt-3" data-testid="cost-footnote">
+      <p className="text-xs text-ink-3 mt-3" data-testid="cost-footnote">
         Costs are calculated from logged token counts at the configured prices.
         {batch && (
           <>
@@ -343,7 +343,7 @@ export default function ModelSelectionView() {
   if (loading) {
     return (
       <div className="card">
-        <p className="text-plex-text-secondary">Loading models...</p>
+        <p className="text-ink-2">Loading models...</p>
       </div>
     );
   }
@@ -370,22 +370,22 @@ export default function ModelSelectionView() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-plex-text mb-2">Model Configuration</h2>
-        <p className="text-sm text-plex-text-secondary mb-4">
+        <h2 className="text-xl font-bold text-ink mb-2">Model Configuration</h2>
+        <p className="text-sm text-ink-2 mb-4">
           Choose which Claude model to use for each forecast run type.
         </p>
       </div>
 
       {/* Config type sub-tabs */}
-      <div className="flex gap-6 border-b border-plex-border flex-wrap">
+      <div className="flex gap-6 border-b border-line flex-wrap">
         {visibleTabs.map((tab) => (
           <span key={tab.key} className="inline-flex items-center gap-1">
             <button
               onClick={() => selectHashTab(tab.key, { replace: true })}
               className={`pb-2 text-sm font-medium transition-colors border-b-2 max-[639px]:min-h-11 ${
                 activeTab === tab.key
-                  ? 'text-plex-gold border-plex-gold'
-                  : 'text-plex-text-secondary hover:text-plex-text border-transparent'
+                  ? 'text-on border-on'
+                  : 'text-ink-2 hover:text-ink border-transparent'
               }`}
               data-testid={`config-tab-${tab.key}`}
             >
@@ -420,13 +420,13 @@ export default function ModelSelectionView() {
               key={model}
               className={`card border-2 transition-colors ${
                 isActive
-                  ? 'border-plex-gold bg-plex-gold/5'
-                  : 'border-plex-border hover:border-plex-border-light'
+                  ? 'border-on bg-on/5'
+                  : 'border-line hover:border-line-2'
               }`}
             >
               <div className="flex items-start justify-between mb-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-plex-text">{info.name}</h3>
+                  <h3 className="text-lg font-semibold text-ink">{info.name}</h3>
                 </div>
                 {isActive && (
                   <span className="text-xs bg-green-600/30 text-green-400 px-2 py-1 rounded">
@@ -435,22 +435,22 @@ export default function ModelSelectionView() {
                 )}
               </div>
 
-              <p className="text-sm text-plex-text-secondary mb-3">
+              <p className="text-sm text-ink-2 mb-3">
                 {isBatchTab(activeTab)
                   ? batchDescriptionFor(model)
                   : TAB_DESCRIPTIONS[activeTab]}
               </p>
 
-              <div className="space-y-2 mb-4 text-sm text-plex-text-secondary">
+              <div className="space-y-2 mb-4 text-sm text-ink-2">
                 <div data-testid={`card-cost-${model}`}>
                   <span className="font-medium">Cost:</span>{' '}
                   {cost ? (
-                    <span className="text-plex-text">
+                    <span className="text-ink">
                       ~{formatMoney(cost.usdPerCall, gbpPerUsd)} per {isBatchTab(activeTab) ? 'request' : 'call'}
-                      <span className="text-plex-text-muted font-normal"> ({cost.source})</span>
+                      <span className="text-ink-3 font-normal"> ({cost.source})</span>
                     </span>
                   ) : (
-                    <span className="text-plex-text">{UNKNOWN.toLowerCase()}</span>
+                    <span className="text-ink">{UNKNOWN.toLowerCase()}</span>
                   )}
                 </div>
                 <div>
@@ -469,8 +469,8 @@ export default function ModelSelectionView() {
                 disabled={isActive || switching}
                 className={`w-full py-2 px-3 rounded-lg text-sm font-medium transition-colors max-[639px]:min-h-11 ${
                   isActive
-                    ? 'bg-plex-border text-plex-text-muted cursor-default'
-                    : 'bg-plex-gold hover:bg-plex-gold-light text-gray-900 disabled:opacity-50'
+                    ? 'bg-line text-ink-3 cursor-default'
+                    : 'bg-on hover:bg-on-hover text-gray-900 disabled:opacity-50'
                 }`}
                 data-testid={`switch-${activeTab}-${model}`}
               >
@@ -483,9 +483,9 @@ export default function ModelSelectionView() {
 
       {/* Ask: why the list is short, and that there is no thinking switch */}
       {isAskTab(activeTab) && (
-        <div className="card border border-plex-border" data-testid="ask-model-note">
-          <p className="text-sm font-medium text-plex-text">Models Ask can run on</p>
-          <p className="text-xs text-plex-text-secondary mt-1">
+        <div className="card border border-line" data-testid="ask-model-note">
+          <p className="text-sm font-medium text-ink">Models Ask can run on</p>
+          <p className="text-xs text-ink-2 mt-1">
             Ask offers {modelsForTab.map((m) => modelInfoFor(m).name).join(', ')}. Models not listed are not
             offered: Ask runs with thinking off to keep its token and time budgets, and Sonnet 5.5 cannot
             switch thinking off. Ask has no extended-thinking switch. A switch applies to the next question (typed) or the next
@@ -496,9 +496,9 @@ export default function ModelSelectionView() {
 
       {/* Aurora: how thinking is set (no toggle) */}
       {activeTab === 'AURORA_EVALUATION' && (
-        <div className="card border border-plex-border" data-testid="aurora-thinking-note">
-          <p className="text-sm font-medium text-plex-text">Thinking and reply size</p>
-          <p className="text-xs text-plex-text-secondary mt-1">
+        <div className="card border border-line" data-testid="aurora-thinking-note">
+          <p className="text-sm font-medium text-ink">Thinking and reply size</p>
+          <p className="text-xs text-ink-2 mt-1">
             One call rates every viable location. Sonnet 5.5 thinks adaptively at low effort; Haiku 5.5 runs
             with thinking off; the other models run without thinking. The reply budget is about 220 tokens per
             location, plus 4,096 for Sonnet 5.5&apos;s thinking.
@@ -508,22 +508,22 @@ export default function ModelSelectionView() {
 
       {/* Batch: informational panel */}
       {isBatchTab(activeTab) && (
-        <div className="bg-plex-surface border border-plex-border rounded-lg p-4 text-sm text-plex-text-secondary space-y-3" data-testid="batch-info-panel">
-          <p className="font-medium text-plex-text">How scheduled batch runs work</p>
+        <div className="bg-surface border border-line rounded-lg p-4 text-sm text-ink-2 space-y-3" data-testid="batch-info-panel">
+          <p className="font-medium text-ink">How scheduled batch runs work</p>
           <p>
             Scheduled runs send every location that passes weather triage and has no fresh evaluation to the
             Anthropic Batch API, in the nightly, intraday and evening cycles. Requests are split into two
             tiers with independent model selection:
           </p>
           <div>
-            <p className="font-medium text-plex-text mb-1">Near-term vs far-term</p>
+            <p className="font-medium text-ink mb-1">Near-term vs far-term</p>
             <div className="space-y-2 tabular-nums text-xs mb-2">
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">Near-term</span>
+                <span className="text-on w-24 flex-shrink-0">Near-term</span>
                 <span>T+0 and T+1, at every stability; skipped only by triage or a fresh evaluation.</span>
               </div>
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">Far-term</span>
+                <span className="text-on w-24 flex-shrink-0">Far-term</span>
                 <span>
                   Nightly cycle only: T+2 when settled or transitional, T+3 when settled, plus up to 6 GO
                   headline contenders at T+2/T+3 that the stability gate would skip.
@@ -532,7 +532,7 @@ export default function ModelSelectionView() {
             </div>
           </div>
           <div>
-            <p className="font-medium text-plex-text mb-2">Nightly cycle</p>
+            <p className="font-medium text-ink mb-2">Nightly cycle</p>
             <p className="mb-2">
               The weather stability classifier reads pressure tendency, precipitation probability, WMO weather
               codes and wind-gust variance for each grid cell. Based on this it assigns one of three stability
@@ -540,15 +540,15 @@ export default function ModelSelectionView() {
             </p>
             <div className="space-y-2 tabular-nums text-xs">
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">Settled</span>
+                <span className="text-on w-24 flex-shrink-0">Settled</span>
                 <span>Clear high pressure pattern, low precipitation risk. T+0 to T+3.</span>
               </div>
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">Transitional</span>
+                <span className="text-on w-24 flex-shrink-0">Transitional</span>
                 <span>Mixed signals — possible frontal approach or model uncertainty. T+0 to T+2.</span>
               </div>
               <div className="flex gap-4">
-                <span className="text-plex-gold w-24 flex-shrink-0">Unsettled</span>
+                <span className="text-on w-24 flex-shrink-0">Unsettled</span>
                 <span>Active weather, falling pressure, or high precipitation variance. T+0 and T+1.</span>
               </div>
             </div>
@@ -558,7 +558,7 @@ export default function ModelSelectionView() {
             </p>
           </div>
           <div>
-            <p className="font-medium text-plex-text mb-1">Why a run might produce no results</p>
+            <p className="font-medium text-ink mb-1">Why a run might produce no results</p>
             <p>
               If every sky location is stood down by triage and no woodland or bluebell site is due, the
               batch has zero requests and is not submitted.
@@ -576,8 +576,8 @@ export default function ModelSelectionView() {
         activeModel={activeModelForTab}
       />
 
-      <div className="bg-plex-surface border border-plex-border rounded-lg p-4 text-sm text-plex-text-secondary">
-        <p className="font-medium text-plex-text mb-2">About model configuration</p>
+      <div className="bg-surface border border-line rounded-lg p-4 text-sm text-ink-2">
+        <p className="font-medium text-ink mb-2">About model configuration</p>
         <ul className="space-y-1 text-xs">
           <li>Each run type can use a different Claude model independently</li>
           <li>Wildlife-only locations automatically display weather data without AI evaluation</li>
