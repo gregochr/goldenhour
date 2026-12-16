@@ -6,7 +6,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50];
 /** Phone (639px and under): 9x14 padding and a 44px touch target; the desktop classes are untouched. */
 const PHONE_BTN = 'max-[639px]:min-h-11 max-[639px]:min-w-11 max-[639px]:px-[14px] max-[639px]:py-[9px]';
 
-const navBtnClass = `px-2 py-0.5 rounded bg-plex-surface-light text-plex-text-secondary hover:bg-plex-border hover:text-plex-text disabled:opacity-40 disabled:cursor-not-allowed ${PHONE_BTN}`;
+const navBtnClass = `px-2 py-0.5 rounded bg-chip text-ink-2 hover:bg-line hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed ${PHONE_BTN}`;
 
 /**
  * Dark-themed pagination controls for data tables. The label reads {@code 1–13 of 266} (en dash, mono 11px);
@@ -32,7 +32,7 @@ export default function Pagination({ page, totalPages, pageSize, totalItems, onN
 
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-2 text-xs text-plex-text-muted pt-3"
+      className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3 pt-3"
       data-testid="pagination"
     >
       <span className="tabular-nums text-meta" data-testid="pagination-summary">
@@ -88,8 +88,8 @@ export default function Pagination({ page, totalPages, pageSize, totalItems, onN
             type="button"
             className={`px-1.5 py-0.5 rounded ${PHONE_BTN} ${
               size === pageSize
-                ? 'bg-plex-gold/20 text-plex-gold font-medium'
-                : 'bg-plex-surface-light text-plex-text-secondary hover:bg-plex-border hover:text-plex-text'
+                ? 'bg-on/20 text-on font-medium'
+                : 'bg-chip text-ink-2 hover:bg-line hover:text-ink'
             }`}
             onClick={() => onSetPageSize(size)}
             data-testid={`pagination-size-${size}`}

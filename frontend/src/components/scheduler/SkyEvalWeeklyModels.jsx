@@ -72,7 +72,7 @@ export default function SkyEvalWeeklyModels() {
               checked={ready && schedule[m] === true}
               disabled={!ready || toggling.includes(m)}
               onChange={(e) => toggle(m, e.target.checked)}
-              className="accent-plex-gold"
+              className="accent-on"
               data-testid={`sky-eval-schedule-${m}`}
             />
             <Swatch model={m} />

@@ -60,7 +60,7 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
     return <ErrorBanner message={loadError} data-testid="sub-region-policy-error" />;
   }
   if (!policy) {
-    return <p className="text-sm text-plex-text-muted animate-pulse">Loading sub-region limit...</p>;
+    return <p className="text-sm text-ink-3 animate-pulse">Loading sub-region limit...</p>;
   }
 
   const candidate = parseLimit(draft, policy.maxLimit);
@@ -111,16 +111,16 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
 
   return (
     <div className={`${bare ? '' : 'card '}flex flex-col gap-3`} data-testid="sub-region-policy">
-      {!bare && <p className="text-sm font-semibold text-plex-text">Lite sub-region picks</p>}
-      <p className="text-xs text-plex-text-secondary">
+      {!bare && <p className="text-sm font-semibold text-ink">Lite sub-region picks</p>}
+      <p className="text-xs text-ink-2">
         How many sub-regions a Lite reader may choose. Pro and Admin readers see every sub-region and never choose.
       </p>
-      <p className="text-sm text-plex-text" data-testid="sub-region-policy-current">
+      <p className="text-sm text-ink" data-testid="sub-region-policy-current">
         Current limit: {policy.liteLimit}
       </p>
       <div className="flex items-end gap-3">
         <div className="w-32">
-          <label htmlFor="sub-region-limit" className="block text-xs text-plex-text-secondary mb-1">
+          <label htmlFor="sub-region-limit" className="block text-xs text-ink-2 mb-1">
             Picks per Lite reader
           </label>
           <input
@@ -131,7 +131,7 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
             value={draft}
             onChange={handleChange}
             disabled={saving}
-            className="w-full bg-plex-surface-light border border-plex-border rounded px-3 py-1.5 text-sm text-plex-text focus:outline-hidden focus:ring-1 focus:ring-plex-gold max-[639px]:min-h-11"
+            className="w-full bg-chip border border-line rounded px-3 py-1.5 text-sm text-ink focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11"
           />
         </div>
         <button
@@ -149,7 +149,7 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
         </p>
       )}
       {candidate !== null && preview.state === 'checking' && (
-        <p className="text-xs text-plex-text-muted" role="status" data-testid="sub-region-policy-checking">
+        <p className="text-xs text-ink-3" role="status" data-testid="sub-region-policy-checking">
           Checking…
         </p>
       )}

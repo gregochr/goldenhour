@@ -137,17 +137,17 @@ const RunProgressPanel = ({
       {/* Header */}
       <div className="flex items-center justify-between">
         <p
-          className="text-xs font-semibold text-plex-text-muted "
+          className="text-xs font-semibold text-ink-3 "
         >
           Run Progress{' '}
           {complete ? (
             // The only text that says a kept panel has finished, so it is not the muted colour.
-            <span className="text-plex-text-secondary" data-testid="run-progress-status">
+            <span className="text-ink-2" data-testid="run-progress-status">
               {statusWord(summary)}
             </span>
           ) : phase ? `(${phase.replace(/_/g, ' ')})` : ''}
         </p>
-        <p className="text-xs text-plex-text-muted">
+        <p className="text-xs text-ink-3">
           {complete ? `${durationSec || elapsedSec}s` : `${elapsedSec}s`}
           {/* A run that failed before it had any task has no count to show: "0/0" would read as a result. */}
           {!(complete && total === 0) && ` | ${completed + failed + skipped + triaged}/${total}`}
@@ -193,7 +193,7 @@ const RunProgressPanel = ({
       )}
 
       {/* Task list */}
-      <div className="max-h-64 overflow-y-auto divide-y divide-plex-border/30">
+      <div className="max-h-64 overflow-y-auto divide-y divide-line/30">
         {Object.entries(tasksByLocation).map(([locName, locTasks]) => (
           <div key={locName}>
             {locTasks.map((task) => (
@@ -204,7 +204,7 @@ const RunProgressPanel = ({
       </div>
 
       {expired && (
-        <p className="text-xs text-plex-text-secondary" data-testid="run-progress-expired">
+        <p className="text-xs text-ink-2" data-testid="run-progress-expired">
           {RUN_EXPIRED}
         </p>
       )}

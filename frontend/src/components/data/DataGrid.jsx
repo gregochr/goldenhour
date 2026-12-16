@@ -90,13 +90,13 @@ export default function DataGrid({
   return (
     <div className="@container" data-testid={testIdPrefix}>
       <div
-        className={`${rowGrid} border-b border-plex-border px-3 pb-2 @max-[540px]:hidden`}
+        className={`${rowGrid} border-b border-line px-3 pb-2 @max-[540px]:hidden`}
         style={gridVars}
         data-testid={`${testIdPrefix}-header`}
       >
         {columns.filter((c) => !c.cardOnly).map((column) => {
           const sorted = sort != null && column.sortKey != null && sort.key === column.sortKey;
-          const tone = sorted ? 'text-plex-text-secondary' : 'text-plex-text-muted';
+          const tone = sorted ? 'text-ink-2' : 'text-ink-3';
           return (
             <div
               key={column.key}
@@ -105,7 +105,7 @@ export default function DataGrid({
               {column.sortKey != null && onSort ? (
                 <button
                   type="button"
-                  className={`${HEADER_LABEL} ${tone} cursor-pointer whitespace-nowrap hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold`}
+                  className={`${HEADER_LABEL} ${tone} cursor-pointer whitespace-nowrap hover:text-ink focus-visible:outline-2 focus-visible:outline-focus`}
                   aria-label={sorted ? `${column.header}, sorted ${sort.dir === 'asc' ? 'ascending' : 'descending'}` : undefined}
                   onClick={() => onSort(column.sortKey)}
                   data-testid={`${testIdPrefix}-sort-${column.sortKey}`}
@@ -128,17 +128,17 @@ export default function DataGrid({
               key={`group-${row.id}`}
               role="heading"
               aria-level={3}
-              className="flex min-h-9 w-full items-baseline gap-2 border-b border-plex-border/60 px-3 py-2 text-kicker text-plex-text-muted @max-[540px]:px-1 font-semibold"
+              className="flex min-h-9 w-full items-baseline gap-2 border-b border-line/60 px-3 py-2 text-kicker text-ink-3 @max-[540px]:px-1 font-semibold"
               data-testid={`${testIdPrefix}-group-${row.id}`}
             >
               <span>{row.label}</span>
               {row.count != null && (
                 <>
                   <span aria-hidden="true">{'·'}</span>
-                  <span className="font-semibold text-plex-text-secondary">{row.count}</span>
+                  <span className="font-semibold text-ink-2">{row.count}</span>
                 </>
               )}
-              {row.subtitle && <span className="normal-case tracking-normal text-plex-text-muted">{row.subtitle}</span>}
+              {row.subtitle && <span className="normal-case tracking-normal text-ink-3">{row.subtitle}</span>}
             </div>
           );
         }
@@ -149,7 +149,7 @@ export default function DataGrid({
               type="button"
               aria-expanded={row.expanded}
               onClick={row.onToggle}
-              className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-b border-plex-border/60 px-3 py-2 text-left text-kicker text-plex-text-muted transition-colors hover:text-plex-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold @max-[540px]:min-h-11 @max-[540px]:px-1 font-semibold"
+              className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-b border-line/60 px-3 py-2 text-left text-kicker text-ink-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus @max-[540px]:min-h-11 @max-[540px]:px-1 font-semibold"
               data-testid={`${testIdPrefix}-group-${row.id}`}
             >
               <Chevron open={row.expanded} variant="tree" />
@@ -161,12 +161,12 @@ export default function DataGrid({
         const selected = id === selectedId;
         const off = isOff ? isOff(row) : false;
         const openable = isSelectable ? isSelectable(row) : true;
-        const tone = off ? 'text-plex-text-muted' : 'text-plex-text';
-        const rowBase = `${rowGrid} border-b border-plex-border/60 px-3 py-2.5 text-ctl last:border-b-0 @max-[540px]:min-h-[60px] @max-[540px]:gap-y-1 @max-[540px]:px-1 @max-[540px]:py-3`;
+        const tone = off ? 'text-ink-3' : 'text-ink';
+        const rowBase = `${rowGrid} border-b border-line/60 px-3 py-2.5 text-ctl last:border-b-0 @max-[540px]:min-h-[60px] @max-[540px]:gap-y-1 @max-[540px]:px-1 @max-[540px]:py-3`;
         const interaction = openable
-          ? 'cursor-pointer transition-colors hover:bg-[rgba(242,231,211,0.03)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold'
+          ? 'cursor-pointer transition-colors hover:bg-[rgba(242,231,211,0.03)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus'
           : '';
-        const selectedTint = selected && openable ? 'bg-[rgba(242,231,211,0.06)] shadow-[inset_2px_0_0_var(--color-plex-text)]' : '';
+        const selectedTint = selected && openable ? 'bg-[rgba(242,231,211,0.06)] shadow-[inset_2px_0_0_var(--color-ink)]' : '';
         return (
           <div
             key={id}

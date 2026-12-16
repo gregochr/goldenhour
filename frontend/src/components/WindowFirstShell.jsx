@@ -2355,7 +2355,7 @@ export default function WindowFirstShell({
           space, and a media query is a selector, so no inline style can reach it. */}
       <div
         data-testid="window-first-masthead"
-        className="wf-mast border-b border-plex-border"
+        className="wf-mast border-b border-line"
       >
         {isMobile ? (
           // The phone's one line (screen-spec.md section 4, P4): the compact wordmark, then ⌕ Find, the admin's status dot
@@ -2676,7 +2676,7 @@ export default function WindowFirstShell({
           {loading && paneItems.length === 0 && (
             <p
               data-testid="window-first-pane-pending"
-              className="tabular-nums text-meta text-plex-text-secondary"
+              className="tabular-nums text-meta text-ink-2"
             >
               {pendingSlow
                 ? 'Still loading the forecast — taking longer than usual.'
@@ -2687,7 +2687,7 @@ export default function WindowFirstShell({
           {!loading && paneItems.length === 0 && (
             <p
               data-testid="window-first-pane-empty"
-              className="tabular-nums text-meta text-plex-text-secondary"
+              className="tabular-nums text-meta text-ink-2"
             >
               No forecast to show.
             </p>
@@ -2757,7 +2757,7 @@ export default function WindowFirstShell({
             <button
               type="button"
               data-testid="map-screen-find"
-              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-plex-border-light bg-plex-surface tabular-nums text-xl leading-none text-plex-text hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold"
+              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-line-2 bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               aria-label="Find"
               onClick={openFind}
               aria-keyshortcuts="Meta+K Control+K"
@@ -2792,7 +2792,7 @@ export default function WindowFirstShell({
                 <button
                   type="button"
                   data-testid="map-screen-origin-home"
-                  className={isMobile ? 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-plex-border-light bg-plex-surface tabular-nums text-xl leading-none text-plex-text hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold' : 'wf-map-screen-btn tabular-nums'}
+                  className={isMobile ? 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-line-2 bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : 'wf-map-screen-btn tabular-nums'}
                   aria-label="Plan from home again"
                   onClick={() => {
                     mapTitleRef.current?.focus({ preventScroll: true });
@@ -2810,7 +2810,7 @@ export default function WindowFirstShell({
             <button
               type="button"
               data-testid="map-screen-origin"
-              className="relative inline-flex max-w-[170px] items-center gap-1 border-b border-dotted border-plex-text-muted text-plex-text after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold"
+              className="relative inline-flex max-w-[170px] items-center gap-1 border-b border-dotted border-ink-3 text-ink after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               aria-label={origin?.baseName ? `Plan from: ${origin.baseName}. Change` : `Plan from: Home, ${homePlace}. Change`}
               onClick={openFind}
             >

@@ -227,12 +227,12 @@ export default function AreasSection({ locations }) {
 
       {coverage === 'listed' && <UncoveredLine uncovered={uncovered} />}
       {coverage === 'allCovered' && (
-        <p className="text-xs text-plex-text-muted" data-testid="areas-all-covered">
+        <p className="text-xs text-ink-3" data-testid="areas-all-covered">
           Every enabled location with a region is in a sub-region.
         </p>
       )}
 
-      {loading && <p className="text-sm text-plex-text-muted animate-pulse">Loading areas...</p>}
+      {loading && <p className="text-sm text-ink-3 animate-pulse">Loading areas...</p>}
       {loadError && <p className="text-xs text-red-400" data-testid="areas-load-error">{loadError}</p>}
 
       {ui.creating && (
@@ -248,7 +248,7 @@ export default function AreasSection({ locations }) {
       {showEmptyLine({
         loading, loadError, areas, creating: ui.creating,
       }) && (
-        <p className="text-xs text-plex-text-muted" data-testid="areas-empty">No areas yet.</p>
+        <p className="text-xs text-ink-3" data-testid="areas-empty">No areas yet.</p>
       )}
 
       <ul className="flex flex-col gap-2">

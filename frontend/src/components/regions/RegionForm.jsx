@@ -153,7 +153,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
         {mode === 'base' && (
           <fieldset className="flex flex-col gap-2" data-testid="region-base-fields">
             <legend className={labelClass}>Base town — the origin This week can plan from</legend>
-            <p className="text-xs text-plex-text-muted">
+            <p className="text-xs text-ink-3">
               The town a visitor would stay in, not the region&apos;s centre — a centroid is often offshore, and every
               drive time would then measure a journey nobody can make. Leave all three blank and the region cannot be
               an origin. Changing the coordinates discards this region&apos;s stored drive times; the nightly job
@@ -199,7 +199,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
           </fieldset>
         )}
 
-        {error && <p className="text-xs text-plex-error" role="alert" data-testid="region-form-error">{error}</p>}
+        {error && <p className="text-xs text-danger" role="alert" data-testid="region-form-error">{error}</p>}
       </div>
     </PanelShell>
   );

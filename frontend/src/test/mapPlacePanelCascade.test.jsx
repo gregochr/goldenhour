@@ -132,7 +132,7 @@ describe('the write-up (K2)', () => {
 
 describe('the ring (K1, section 6 #6)', () => {
   it('is 2px in bone ink, two pulses, with no halo and no centre dot', () => {
-    expect(declared('.wf-selmk--panel', 'box-shadow')).toBe('0 0 0 2px var(--color-plex-text)');
+    expect(declared('.wf-selmk--panel', 'box-shadow')).toBe('0 0 0 2px var(--color-ink)');
     expect(declared('.wf-selmk--panel', 'animation')).toBe('wf-selmk-pulse 600ms ease-out 2');
     expect(declared('.wf-selmk--panel::after', 'display')).toBe('none');
   });
@@ -149,8 +149,8 @@ describe('the ring (K1, section 6 #6)', () => {
 
 describe('the bookmark icon (K3, section 6 #4)', () => {
   it('is lilac only when set, and borderless in both states', () => {
-    expect(declared('.wf-fav--icon .wf-bookmark', 'color')).toBe('var(--color-plex-text-secondary)');
-    expect(declared(".wf-fav--icon[data-starred='true'] .wf-bookmark", 'color')).toBe('var(--wf-yours)');
+    expect(declared('.wf-fav--icon .wf-bookmark', 'color')).toBe('var(--color-ink-2)');
+    expect(declared(".wf-fav--icon[data-starred='true'] .wf-bookmark", 'color')).toBe('var(--color-yours)');
     expect(declared('.wf-fav.wf-fav--icon', 'border-color')).toBe('transparent');
     expect(declared(".wf-fav.wf-fav--icon[data-starred='true']", 'border-color')).toBe('transparent');
   });
@@ -270,7 +270,7 @@ describe('sharing Ask\'s column (K5)', () => {
     expect(declared('.wf-ask-dock-slot .wf-place-panel', 'border-left')).toBe('none');
     expect(declared('.wf-ask-dock-slot .wf-place-panel', 'box-shadow')).toBe('none');
     // Over the dock's own surface, not a blurred pane over the map.
-    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'background')).toBe('var(--color-plex-bg)');
+    expect(declared('.wf-ask-dock-slot .wf-place-panel', 'background')).toBe('var(--color-bg)');
   });
 
   it('moves the host without a box of its own, so the panel lays out as if it were its parent\'s child', () => {

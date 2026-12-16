@@ -77,11 +77,11 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
       data-testid="aurora-simulate-modal"
     >
       {/* Modal panel */}
-      <div className="relative w-full max-w-md bg-plex-surface border border-plex-border rounded-xl shadow-2xl z-10">
+      <div className="relative w-full max-w-md bg-surface border border-line rounded-xl shadow-2xl z-10">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-plex-border">
-          <h2 className="text-base font-semibold text-plex-text">🧪 Simulate Aurora Event</h2>
-          <p className="text-xs text-plex-text-muted mt-1">
+        <div className="px-5 py-4 border-b border-line">
+          <h2 className="text-base font-semibold text-ink">🧪 Simulate Aurora Event</h2>
+          <p className="text-xs text-ink-3 mt-1">
             Admin only. Injects fake NOAA data to test the aurora UI end-to-end.
           </p>
         </div>
@@ -90,7 +90,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
         <div className="px-5 py-4 space-y-4">
           {/* Presets */}
           <div>
-            <p className="text-xs text-plex-text-muted mb-2">Quick presets:</p>
+            <p className="text-xs text-ink-3 mb-2">Quick presets:</p>
             <div className="flex gap-2 flex-wrap">
               {PRESETS.map((p) => (
                 <button
@@ -108,7 +108,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
           {/* Form fields */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-plex-text-muted mb-1">
+              <label className="block text-xs text-ink-3 mb-1">
                 Kp index
                 <input
                   type="number"
@@ -117,13 +117,13 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
                   step="0.5"
                   value={form.kp}
                   onChange={(e) => handleChange('kp', e.target.value)}
-                  className="w-full bg-plex-bg border border-plex-border rounded px-2 py-1.5 text-sm text-plex-text focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
                   data-testid="simulate-kp"
                 />
               </label>
             </div>
             <div>
-              <label className="block text-xs text-plex-text-muted mb-1">
+              <label className="block text-xs text-ink-3 mb-1">
                 OVATION 55°N (%)
                 <input
                   type="number"
@@ -132,31 +132,31 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
                   step="1"
                   value={form.ovationProbability}
                   onChange={(e) => handleChange('ovationProbability', e.target.value)}
-                  className="w-full bg-plex-bg border border-plex-border rounded px-2 py-1.5 text-sm text-plex-text focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
                   data-testid="simulate-ovation"
                 />
               </label>
             </div>
             <div>
-              <label className="block text-xs text-plex-text-muted mb-1">
+              <label className="block text-xs text-ink-3 mb-1">
                 Solar wind Bz (nT)
                 <input
                   type="number"
                   step="0.5"
                   value={form.bzNanoTesla}
                   onChange={(e) => handleChange('bzNanoTesla', e.target.value)}
-                  className="w-full bg-plex-bg border border-plex-border rounded px-2 py-1.5 text-sm text-plex-text focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
                   data-testid="simulate-bz"
                 />
               </label>
             </div>
             <div>
-              <label className="block text-xs text-plex-text-muted mb-1">
+              <label className="block text-xs text-ink-3 mb-1">
                 G-Scale
                 <select
                   value={form.gScale}
                   onChange={(e) => handleChange('gScale', e.target.value)}
-                  className="w-full bg-plex-bg border border-plex-border rounded px-2 py-1.5 text-sm text-plex-text focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
                   data-testid="simulate-gscale"
                 >
                   {G_SCALE_OPTIONS.map((g) => (
@@ -168,7 +168,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
           </div>
 
           {/* Disclaimer */}
-          <p className="text-xs text-plex-text-muted bg-plex-bg border border-plex-border rounded px-3 py-2">
+          <p className="text-xs text-ink-3 bg-bg border border-line rounded px-3 py-2">
             This activates the aurora banner and enables the Aurora forecast type. No Claude API
             calls are made until you manually run a Forecast Run.
           </p>
@@ -179,7 +179,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 border-t border-plex-border flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-t border-line flex items-center justify-between gap-3">
           <div>
             {isActive && (
               <button
@@ -196,7 +196,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
             <button
               onClick={onClose}
               disabled={submitting || clearing}
-              className="px-4 py-1.5 text-sm border border-plex-border text-plex-text-secondary rounded-lg hover:bg-plex-border/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+              className="px-4 py-1.5 text-sm border border-line text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
               data-testid="simulate-cancel-btn"
             >
               Cancel

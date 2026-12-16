@@ -5,7 +5,7 @@ import BookmarkMark from '../components/shared/BookmarkMark.jsx';
 
 /**
  * The bookmark mark (screen-spec.md D1): decorative, one ribbon, two forms. `css: false` in vitest, so the lilac
- * `--wf-yours` colour is browser-measured; what a test can pin is the structure the colour and forced-colours modes
+ * `--color-yours` colour is browser-measured; what a test can pin is the structure the colour and forced-colours modes
  * hang off (`currentColor`, never a literal).
  */
 describe('BookmarkMark', () => {

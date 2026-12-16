@@ -447,7 +447,7 @@ describe('an older day that loaded with no rows (§4 #15, amended 2026-10-17)', 
     const rule = css.match(/\.wf-win-none\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/font-variant-numeric:\s*tabular-nums/);
     expect(rule).toMatch(/font-size:\s*10px/);
-    expect(rule).toMatch(/color:\s*var\(--color-plex-text-muted\)/);
+    expect(rule).toMatch(/color:\s*var\(--color-ink-3\)/);
     expect(rule).not.toMatch(/cursor:\s*pointer/);
   });
 });
@@ -618,7 +618,7 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
     const body = bodyOf('.wf-win-sub');
     expect(decl(body, 'font-size')).toBe('10px');
     expect(decl(body, 'font-weight')).toBe('600');
-    expect(decl(body, 'color')).toBe('var(--color-plex-text-secondary)');
+    expect(decl(body, 'color')).toBe('var(--color-ink-2)');
   });
 
   it('the Load row\'s chip is teal on a 1px rgba(111,168,176,.35) border, its title teal', () => {
@@ -655,7 +655,7 @@ describe('the stylesheet (jsdom applies none, so the real rules are read)', () =
   });
 
   it('a past row\'s time is ink-2 and "Not rated" is quieter than a real score', () => {
-    expect(decl(bodyOf('.wf-win-row-pasttime'), 'color')).toBe('var(--color-plex-text-secondary)');
+    expect(decl(bodyOf('.wf-win-row-pasttime'), 'color')).toBe('var(--color-ink-2)');
     expect(decl(bodyOf('.wf-win-notrated'), 'color')).toBe('rgba(242, 231, 211, 0.6)');
   });
 });

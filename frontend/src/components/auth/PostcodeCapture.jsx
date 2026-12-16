@@ -170,13 +170,13 @@ export default function PostcodeCapture({
     <div className="flex flex-col gap-4" data-testid={tid('capture')}>
       <div>
         <AuthHeading id={tid('heading')}>{heading}</AuthHeading>
-        <p className="text-xs text-plex-text-secondary leading-normal mt-1">{sub}</p>
+        <p className="text-xs text-ink-2 leading-normal mt-1">{sub}</p>
       </div>
 
       <div>
         <label
           id={tid('label')}
-          className="block text-xs text-plex-text-secondary mb-1"
+          className="block text-xs text-ink-2 mb-1"
           htmlFor={tid('input')}
         >
           Home postcode
@@ -189,12 +189,12 @@ export default function PostcodeCapture({
             data-testid={tid('found')}
           >
             <div>
-              <div className="flex items-baseline gap-2 text-sm text-plex-text">
-                <span className="text-plex-ok" aria-hidden="true">✓</span>
+              <div className="flex items-baseline gap-2 text-sm text-ink">
+                <span className="text-ok" aria-hidden="true">✓</span>
                 <span data-testid={tid('place')}>{result.placeName}</span>
               </div>
               <div
-                className="tabular-nums text-meta text-plex-text-muted mt-0.5"
+                className="tabular-nums text-meta text-ink-3 mt-0.5"
                 data-testid={tid('found-postcode')}
               >
                 {result.postcode}
@@ -202,7 +202,7 @@ export default function PostcodeCapture({
             </div>
             <button
               type="button"
-              className="text-xs text-plex-text-secondary hover:text-plex-text shrink-0 py-1.5"
+              className="text-xs text-ink-2 hover:text-ink shrink-0 py-1.5"
               onClick={handleChange}
               data-testid={tid('change')}
             >
@@ -243,7 +243,7 @@ export default function PostcodeCapture({
           </div>
         )}
         {!result && error && (
-          <p className="text-xs text-plex-error mt-1" role="alert" id={tid('error')} data-testid={tid('error')}>
+          <p className="text-xs text-danger mt-1" role="alert" id={tid('error')} data-testid={tid('error')}>
             {error}
           </p>
         )}
@@ -251,7 +251,7 @@ export default function PostcodeCapture({
           <div className="mt-1">
             <button
               type="button"
-              className="text-xs text-plex-gold hover:underline disabled:opacity-40 py-1.5 -my-1.5"
+              className="text-xs text-on hover:underline disabled:opacity-40 py-1.5 -my-1.5"
               onClick={handleLocate}
               disabled={locating || lookingUp || writing}
               data-testid={tid('use-location')}
@@ -263,7 +263,7 @@ export default function PostcodeCapture({
       </div>
 
       <div
-        className="flex items-baseline gap-2 text-xs text-plex-text-secondary"
+        className="flex items-baseline gap-2 text-xs text-ink-2"
         data-testid={tid('pro-line')}
       >
         <ProTag />
@@ -283,13 +283,13 @@ export default function PostcodeCapture({
           {primaryLabel}
         </button>
         {saveError && (
-          <p className="text-xs text-plex-error text-center" role="alert" data-testid={tid('save-error')}>
+          <p className="text-xs text-danger text-center" role="alert" data-testid={tid('save-error')}>
             {SAVE_FAILED}
           </p>
         )}
         <button
           type="button"
-          className="text-xs text-plex-text-secondary hover:text-plex-text text-center py-1.5 -my-1.5"
+          className="text-xs text-ink-2 hover:text-ink text-center py-1.5 -my-1.5"
           onClick={handleSkip}
           disabled={writing}
           data-testid={tid('secondary')}

@@ -187,7 +187,7 @@ describe('Coming up day marks — what the rules resolve to', () => {
       chip('2026-10-27', 'Tue', '27', { peak: true, live: false, marks: [{ label: 'peak', family: 'coastal' }] }),
     ]);
     const dn = container.querySelector('[data-peak="true"] .wf-cu-day-dn');
-    expect(cs(dn).color).toBe(tokenColor('--color-plex-text-secondary'));
+    expect(cs(dn).color).toBe(tokenColor('--color-ink-2'));
   });
 
   it('keeps a coincidence name on one line', () => {

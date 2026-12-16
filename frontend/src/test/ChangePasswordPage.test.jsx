@@ -53,7 +53,7 @@ describe('ChangePasswordPage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: 'Change your password' })).toBeInTheDocument();
     expect(screen.getByText('You must set a new password before accessing the app.'))
-      .toHaveClass('text-plex-text-secondary');
+      .toHaveClass('text-ink-2');
   });
 
   it('asks for the current password above the new one, with the temporary-password copy', () => {
@@ -82,7 +82,7 @@ describe('ChangePasswordPage', () => {
     expect(items.map((li) => li.textContent.charAt(0))).toEqual(['○', '○', '○', '○', '○', '○']);
   });
 
-  it('uses the shared checklist: ○ for unmet, ✓ in plex-ok for met, live as the user types', () => {
+  it('uses the shared checklist: ○ for unmet, ✓ in ok for met, live as the user types', () => {
     renderWithAuth(<ChangePasswordPage />);
     const items = () => [...screen.getByTestId('cp-checklist').querySelectorAll('li')];
 
@@ -92,7 +92,7 @@ describe('ChangePasswordPage', () => {
     fireEvent.change(screen.getByTestId('cp-confirm-password'), { target: { value: 'Abcdef1!' } });
 
     expect(items().map((li) => li.textContent.charAt(0))).toEqual(['✓', '✓', '✓', '✓', '✓', '✓']);
-    items().forEach((li) => expect(li).toHaveClass('text-plex-ok'));
+    items().forEach((li) => expect(li).toHaveClass('text-ok'));
   });
 
   it('gives each password field its own, distinctly named show/hide eye and the .field class', () => {
@@ -121,12 +121,12 @@ describe('ChangePasswordPage', () => {
 
     const alert = await screen.findByTestId('cp-error');
     expect(alert).toHaveTextContent('Too weak');
-    expect(alert).toHaveClass('text-plex-error');
+    expect(alert).toHaveClass('text-danger');
   });
 
   it('keeps Sign out a secondary-ink text button', () => {
     renderWithAuth(<ChangePasswordPage />);
-    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('text-plex-text-secondary');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('text-ink-2');
   });
 
   it('disables submit button until all requirements are met', () => {
@@ -273,7 +273,7 @@ describe('ChangePasswordPage Turnstile fallback', () => {
 
     const line = screen.getByTestId('turnstile-unavailable');
     expect(line).toHaveTextContent(FALLBACK);
-    expect(line).toHaveClass('text-xs', 'text-plex-text-secondary');
+    expect(line).toHaveClass('text-xs', 'text-ink-2');
     expect(line).toHaveAttribute('role', 'status');
     expect(line.className).not.toMatch(/amber|red/);
     expect(screen.queryByTestId('turnstile-widget')).not.toBeInTheDocument();
@@ -320,7 +320,7 @@ describe('ChangePasswordPage Turnstile fallback', () => {
 
     const alert = await screen.findByTestId('cp-error');
     expect(alert).toHaveTextContent('Too many attempts. Please wait a few minutes and try again.');
-    expect(alert).toHaveClass('text-plex-error');
+    expect(alert).toHaveClass('text-danger');
     expect(screen.getByTestId('turnstile-unavailable')).toBeInTheDocument();
     expect(screen.getByTestId('cp-submit')).toBeEnabled();
   });

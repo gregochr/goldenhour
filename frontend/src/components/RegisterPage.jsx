@@ -287,7 +287,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             <AuthHeading>Create an account</AuthHeading>
 
             <div>
-              <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="reg-email">Email</label>
+              <label className="block text-xs text-ink-2 mb-1" htmlFor="reg-email">Email</label>
               <input
                 id="reg-email"
                 type="email"
@@ -302,7 +302,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
               />
               <p
                 id="reg-email-hint"
-                className={`text-xs mt-1 ${email.length > 0 && !emailValid ? 'text-plex-error' : 'text-plex-text-secondary'}`}
+                className={`text-xs mt-1 ${email.length > 0 && !emailValid ? 'text-danger' : 'text-ink-2'}`}
               >
                 {email.length > 0 && !emailValid
                   ? 'Please enter a valid email address'
@@ -311,7 +311,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             </div>
 
             <div>
-              <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="reg-username">Username</label>
+              <label className="block text-xs text-ink-2 mb-1" htmlFor="reg-username">Username</label>
               <input
                 id="reg-username"
                 type="text"
@@ -326,20 +326,20 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
               />
               <p
                 id="reg-username-hint"
-                className={`text-xs mt-1 ${username.length > 0 && !usernameValid ? 'text-plex-error' : 'text-plex-text-secondary'}`}
+                className={`text-xs mt-1 ${username.length > 0 && !usernameValid ? 'text-danger' : 'text-ink-2'}`}
               >
                 3–30 letters, numbers, - or _
               </p>
             </div>
 
-            <label className="flex items-start gap-2 cursor-pointer text-xs text-plex-text-secondary">
+            <label className="flex items-start gap-2 cursor-pointer text-xs text-ink-2">
               <input
                 type="checkbox"
                 data-testid="reg-terms-accepted"
                 checked={termsAccepted}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
                 disabled={loading}
-                className="mt-0.5 accent-plex-gold"
+                className="mt-0.5 accent-on"
               />
               {/* All three `{' '}`s in this span are LOAD-BEARING in a browser: the text and both
                   links are plain inline content, so removing any one glues two words in the
@@ -348,24 +348,24 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                   native accessibility tree. */}
               <span>
                 I agree to the{' '}
-                <a href="https://photocast.online/terms.html" target="_blank" rel="noopener noreferrer" className="text-plex-gold hover:underline">
+                <a href="https://photocast.online/terms.html" target="_blank" rel="noopener noreferrer" className="text-on hover:underline">
                   Terms &amp; Conditions
                 </a>{' '}
                 and{' '}
-                <a href="https://photocast.online/privacy.html" target="_blank" rel="noopener noreferrer" className="text-plex-gold hover:underline">
+                <a href="https://photocast.online/privacy.html" target="_blank" rel="noopener noreferrer" className="text-on hover:underline">
                   Privacy Policy
                 </a>
               </span>
             </label>
 
-            <label className="flex items-start gap-2 cursor-pointer text-xs text-plex-text-secondary">
+            <label className="flex items-start gap-2 cursor-pointer text-xs text-ink-2">
               <input
                 type="checkbox"
                 data-testid="reg-marketing-opt-in"
                 checked={marketingOptIn}
                 onChange={(e) => setMarketingOptIn(e.target.checked)}
                 disabled={loading}
-                className="mt-0.5 accent-plex-gold"
+                className="mt-0.5 accent-on"
               />
               <span>Send me occasional emails about new features and photography tips</span>
             </label>
@@ -379,13 +379,13 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
               />
             )}
             {turnstileLoadFailed && (
-              <p className="text-xs text-plex-text-secondary" role="status" data-testid="turnstile-unavailable">
+              <p className="text-xs text-ink-2" role="status" data-testid="turnstile-unavailable">
                 Security check couldn&apos;t load. Try another browser, or turn off your ad-blocker for this page.
               </p>
             )}
 
             {error && (
-              <p className="text-xs text-plex-error" role="alert" data-testid="reg-error">{error}</p>
+              <p className="text-xs text-danger" role="alert" data-testid="reg-error">{error}</p>
             )}
 
             <button
@@ -400,7 +400,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             {!termsAccepted && (
               <p
                 id="reg-terms-hint"
-                className="text-xs text-plex-text-secondary text-center -mt-2"
+                className="text-xs text-ink-2 text-center -mt-2"
                 data-testid="reg-terms-hint"
               >
                 Agree to the terms to continue
@@ -410,7 +410,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             <div className="text-center">
               <button
                 type="button"
-                className="text-xs text-plex-text-secondary hover:text-plex-text"
+                className="text-xs text-ink-2 hover:text-ink"
                 onClick={onBackToLogin}
                 data-testid="reg-back-to-login"
               >
@@ -425,15 +425,15 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
         {step === STEPS.CHECK_EMAIL && (
           <div className="card flex flex-col gap-4" data-testid="check-email">
             <AuthHeading>Check your email</AuthHeading>
-            <p className="text-sm text-plex-text-secondary">
-              We&apos;ve sent a verification link to <strong className="text-plex-text">{email}</strong>
+            <p className="text-sm text-ink-2">
+              We&apos;ve sent a verification link to <strong className="text-ink">{email}</strong>
             </p>
-            <p className="text-xs text-plex-text-secondary">
+            <p className="text-xs text-ink-2">
               Click the link in the email to verify your address and complete registration.
             </p>
 
             {error && (
-              <p className="text-xs text-plex-error" role="alert" data-testid="resend-error">{error}</p>
+              <p className="text-xs text-danger" role="alert" data-testid="resend-error">{error}</p>
             )}
 
             <button
@@ -448,7 +448,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
             <button
               type="button"
-              className="text-xs text-plex-text-secondary hover:text-plex-text"
+              className="text-xs text-ink-2 hover:text-ink"
               onClick={onBackToLogin}
             >
               Back to sign in
@@ -460,15 +460,15 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
         {step === STEPS.VERIFY && (
           <div className="card flex flex-col gap-4" data-testid="verify-step">
             {loading && (
-              <p className="text-sm text-plex-text-secondary animate-pulse">Verifying your email…</p>
+              <p className="text-sm text-ink-2 animate-pulse">Verifying your email…</p>
             )}
             {!loading && error && (
               <>
                 <AuthHeading>Verification failed</AuthHeading>
-                <p className="text-xs text-plex-text-secondary" data-testid="verify-error">{error}</p>
+                <p className="text-xs text-ink-2" data-testid="verify-error">{error}</p>
                 <button
                   type="button"
-                  className="text-xs text-plex-text-secondary hover:text-plex-text underline"
+                  className="text-xs text-ink-2 hover:text-ink underline"
                   onClick={onBackToLogin}
                 >
                   Request a new verification email
@@ -483,13 +483,13 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
           <form onSubmit={handleSetPassword} className="card flex flex-col gap-4" data-testid="set-password-form">
             <div>
               <AuthHeading>Set your password</AuthHeading>
-              <p className="text-xs text-plex-text-secondary mt-1">
+              <p className="text-xs text-ink-2 mt-1">
                 Your email has been verified. Choose a password to complete registration.
               </p>
             </div>
 
             <div>
-              <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="sp-password">Password</label>
+              <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-password">Password</label>
               <PasswordInput
                 id="sp-password"
                 testId="sp-password"
@@ -501,7 +501,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             </div>
 
             <div>
-              <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="sp-confirm">Confirm password</label>
+              <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-confirm">Confirm password</label>
               <PasswordInput
                 id="sp-confirm"
                 testId="sp-confirm"
@@ -515,7 +515,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             <PasswordChecklist checks={checks} testId="sp-checklist" />
 
             {error && (
-              <p className="text-xs text-plex-error" role="alert" data-testid="sp-error">{error}</p>
+              <p className="text-xs text-danger" role="alert" data-testid="sp-error">{error}</p>
             )}
 
             <button
@@ -570,7 +570,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             {!waitlistSubmitted ? (
               <form onSubmit={handleWaitlistSubmit} className="flex flex-col gap-4">
                 <AuthHeading>Early access is full</AuthHeading>
-                <p className="text-xs text-plex-text-secondary">
+                <p className="text-xs text-ink-2">
                   We&apos;re currently at capacity. Leave your email and we&apos;ll email you an invitation when a
                   place opens.
                 </p>
@@ -593,12 +593,12 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                   />
                 )}
                 {waitlistTurnstileLoadFailed && (
-                  <p className="text-xs text-plex-text-secondary" role="status" data-testid="waitlist-turnstile-unavailable">
+                  <p className="text-xs text-ink-2" role="status" data-testid="waitlist-turnstile-unavailable">
                     Security check couldn&apos;t load. Try another browser, or turn off your ad-blocker for this page.
                   </p>
                 )}
                 {error && (
-                  <p className="text-xs text-plex-error" role="alert" data-testid="waitlist-error">{error}</p>
+                  <p className="text-xs text-danger" role="alert" data-testid="waitlist-error">{error}</p>
                 )}
                 <button
                   type="submit"
@@ -612,14 +612,14 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             ) : (
               <>
                 <AuthHeading>You&apos;re on the list</AuthHeading>
-                <p className="text-xs text-plex-text-secondary" data-testid="waitlist-success">
+                <p className="text-xs text-ink-2" data-testid="waitlist-success">
                   We&apos;ll email you an invitation when a place opens.
                 </p>
               </>
             )}
             <button
               type="button"
-              className="text-xs text-plex-text-secondary hover:text-plex-text"
+              className="text-xs text-ink-2 hover:text-ink"
               onClick={onBackToLogin}
             >
               Back to sign in
@@ -631,7 +631,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
         {step === STEPS.SUCCESS && (
           <div className="card flex flex-col gap-4" data-testid="success-step">
             <AuthHeading>Welcome to PhotoCast!</AuthHeading>
-            <p className="text-xs text-plex-text-secondary animate-pulse">Redirecting…</p>
+            <p className="text-xs text-ink-2 animate-pulse">Redirecting…</p>
           </div>
         )}
 

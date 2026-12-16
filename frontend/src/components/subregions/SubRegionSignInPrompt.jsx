@@ -93,7 +93,7 @@ function PromptDialog({ state, onSaved }) {
           tabIndex={-1}
           data-sub-region-prompt
           data-testid="sub-region-prompt"
-          className="fixed inset-0 z-[1400] overflow-y-auto bg-plex-bg focus:outline-hidden"
+          className="fixed inset-0 z-[1400] overflow-y-auto bg-bg focus:outline-hidden"
         >
           <AuthShell wide>
             <SubRegionStepCard

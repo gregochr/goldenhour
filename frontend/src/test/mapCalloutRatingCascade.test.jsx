@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
  * <p>jsdom lays nothing out, so `OutcomeRatingBlock.test.jsx` can only assert the DOM and the
  * classes. The sizes, the tokens, the Lite dimming and the focus ring are CSS, and each is one edit
  * away from silently changing: a token that is not referenced by a scanned file compiles to the empty
- * string (the `--color-plex-panel` incident `index.css` records), a lock written as `pointer-events:
+ * string (the `--color-panel` incident `index.css` records), a lock written as `pointer-events:
  * none` would swallow the tap the spec wants answered. This file pins the declarations themselves.
  * It proves the rules are WRITTEN as intended, not that Chrome honours them — the layout half is the
  * plan's §7 measurement, in headless Chromium over the compiled stylesheet.
@@ -107,12 +107,12 @@ describe('the rating block — tokens', () => {
   });
 
   it('uses the spec\'s ink, border and surface tokens', () => {
-    expect(declared('.wf-rate', 'border-top')).toBe('1px solid var(--color-plex-border)');
-    expect(declared('.wf-rate-star', 'background')).toBe('var(--color-plex-panel)');
-    expect(declared('.wf-rate-star', 'border')).toBe('1px solid var(--color-plex-border-light)');
-    expect(declared('.wf-rate-star:hover', 'border-color')).toBe('var(--color-plex-text-muted)');
-    expect(declared('.wf-rate-ns', 'border')).toBe('1px solid var(--color-plex-border)');
-    expect(declared('.wf-rate-change', 'border')).toBe('1px solid var(--color-plex-border-light)');
+    expect(declared('.wf-rate', 'border-top')).toBe('1px solid var(--color-line)');
+    expect(declared('.wf-rate-star', 'background')).toBe('var(--color-panel)');
+    expect(declared('.wf-rate-star', 'border')).toBe('1px solid var(--color-line-2)');
+    expect(declared('.wf-rate-star:hover', 'border-color')).toBe('var(--color-ink-3)');
+    expect(declared('.wf-rate-ns', 'border')).toBe('1px solid var(--color-line)');
+    expect(declared('.wf-rate-change', 'border')).toBe('1px solid var(--color-line-2)');
     expect(declared('.wf-rate-status i', 'background')).toBe('var(--color-verdict-marginal)');
     expect(declared('.wf-rate-on', 'color')).toBe('var(--color-star)');
     expect(declared('.wf-rate-off', 'color')).toBe('var(--color-star-off)');
@@ -223,23 +223,23 @@ describe('the rating block — high contrast and ink', () => {
   });
 
   it('puts the Lite line — the only explanation for the dimmed controls — on the secondary ink', () => {
-    expect(declared('.wf-rate-note', 'color')).toBe('var(--color-plex-text-secondary)');
-    expect(declared('.wf-rate-meta', 'color')).toBe('var(--color-plex-text-muted)');
+    expect(declared('.wf-rate-note', 'color')).toBe('var(--color-ink-2)');
+    expect(declared('.wf-rate-meta', 'color')).toBe('var(--color-ink-3)');
   });
 });
 
 describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) — the rules, as written', () => {
   it('is a 1px border-token box, radius 9, on the panel surface', () => {
-    expect(declared('.wf-adm', 'border')).toBe('1px solid var(--color-plex-border)');
+    expect(declared('.wf-adm', 'border')).toBe('1px solid var(--color-line)');
     expect(declared('.wf-adm', 'border-radius')).toBe('9px');
-    expect(declared('.wf-adm', 'background')).toBe('var(--color-plex-panel)');
+    expect(declared('.wf-adm', 'background')).toBe('var(--color-panel)');
   });
 
   it('has a 36px full-width header, and rings it INSET like every control in the scrolling body', () => {
     expect(declared('.wf-adm-h', 'min-height')).toBe('36px');
     expect(declared('.wf-adm-h', 'width')).toBe('100%');
     expect(declared('.wf-adm-h', 'justify-content')).toBe('space-between');
-    expect(declared('.wf-adm-h:focus-visible', 'outline')).toBe('2px solid var(--color-plex-gold)');
+    expect(declared('.wf-adm-h:focus-visible', 'outline')).toBe('2px solid var(--color-focus)');
     expect(declared('.wf-adm-h:focus-visible', 'outline-offset')).toBe('-2px');
   });
 
@@ -248,7 +248,7 @@ describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) 
     expect(declared('.wf-adm-r', 'grid-template-columns')).toBe('minmax(0, 1fr) auto auto');
     expect(declared('.wf-adm-r', 'gap')).toBe('10px');
     expect(declared('.wf-adm-r', 'padding')).toBe('6px 10px');
-    expect(declared('.wf-adm-r', 'border-top')).toBe('1px solid var(--color-plex-border)');
+    expect(declared('.wf-adm-r', 'border-top')).toBe('1px solid var(--color-line)');
     expect(declared('.wf-adm-u', 'overflow-wrap')).toBe('anywhere');
   });
 
@@ -259,13 +259,13 @@ describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) 
     expect(declared('.wf-adm-t', 'text-align')).toBe('right');
     expect(declared('.wf-adm-run', 'font-variant-numeric')).toBe('tabular-nums');
     expect(declared('.wf-adm-run', 'font-size')).toBe('10px');
-    expect(declared('.wf-adm-run', 'color')).toBe('var(--color-plex-text-muted)');
-    expect(declared('.wf-adm-run', 'border-top')).toBe('1px solid var(--color-plex-border)');
+    expect(declared('.wf-adm-run', 'color')).toBe('var(--color-ink-3)');
+    expect(declared('.wf-adm-run', 'border-top')).toBe('1px solid var(--color-line)');
   });
 
   it('puts the prose sentences ("Not seen", the empty state, the loading/failed line) on the secondary ink', () => {
-    expect(declared('.wf-adm-nsv', 'color')).toBe('var(--color-plex-text-secondary)');
-    expect(declared('.wf-adm-state', 'color')).toBe('var(--color-plex-text-secondary)');
+    expect(declared('.wf-adm-nsv', 'color')).toBe('var(--color-ink-2)');
+    expect(declared('.wf-adm-state', 'color')).toBe('var(--color-ink-2)');
   });
 
   it('collapses the status line when empty WITHOUT `display: none`, so it stays in the accessibility tree', () => {
@@ -295,7 +295,7 @@ describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) 
 describe('the rating block — focus', () => {
   it('rings every control INSET: `.wf-callout-body` scrolls, so an outset ring would be clipped at the first and last column', () => {
     for (const selector of ['.wf-rate-star:focus-visible', '.wf-rate-ns:focus-visible', '.wf-rate-change:focus-visible']) {
-      expect(declared(selector, 'outline')).toBe('2px solid var(--color-plex-gold)');
+      expect(declared(selector, 'outline')).toBe('2px solid var(--color-focus)');
       expect(declared(selector, 'outline-offset')).toBe('-2px');
     }
   });

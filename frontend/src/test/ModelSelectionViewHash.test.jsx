@@ -23,7 +23,7 @@ const AURORA = 'config-tab-AURORA_EVALUATION';
 const FAR = 'config-tab-BATCH_FAR_TERM';
 
 /** The gold underline marks the active sub-tab. */
-const isActive = (testId) => screen.getByTestId(testId).className.includes('border-plex-gold');
+const isActive = (testId) => screen.getByTestId(testId).className.includes('border-on');
 
 const mount = async () => {
   render(<ModelSelectionView />);

@@ -246,8 +246,8 @@ describe('the counts footer is a quiet caption that no CSS rule lifts (map-count
     const body = css.slice(start, css.indexOf('}', start));
     expect(body).not.toMatch(/border/);
     expect(body).not.toMatch(/background/);
-    expect(body).not.toMatch(/plex-panel/);
-    expect(body).toMatch(/text-shadow:[^;]*var\(--color-plex-bg\)/);
-    expect(body).toMatch(/[^-]color:\s*var\(--color-plex-text\);/);
+    expect(body).not.toMatch(/panel/);
+    expect(body).toMatch(/text-shadow:[^;]*var\(--color-bg\)/);
+    expect(body).toMatch(/[^-]color:\s*var\(--color-ink\);/);
   });
 });

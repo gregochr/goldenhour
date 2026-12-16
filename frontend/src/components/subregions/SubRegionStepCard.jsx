@@ -49,24 +49,24 @@ export default function SubRegionStepCard({
       <div>
         {kicker && (
           <p
-            className="text-kicker text-plex-text-muted mb-1.5 font-semibold"
+            className="text-kicker text-ink-3 mb-1.5 font-semibold"
             data-testid={`${testIdPrefix}-kicker`}
           >
             {kicker}
           </p>
         )}
         <AuthHeading>Choose your sub-regions</AuthHeading>
-        <p className="text-xs text-plex-text-secondary leading-normal mt-1">{sub}</p>
+        <p className="text-xs text-ink-2 leading-normal mt-1">{sub}</p>
       </div>
 
       {/* Shown while the selection still holds a suggestion; once the reader has moved off all of them the
           line would be false. */}
       {state.suggested.some((id) => selected.includes(id)) && (
         <p
-          className="flex items-start gap-2 rounded-lg border border-plex-border bg-plex-surface-light px-3 py-2 text-xs text-plex-text"
+          className="flex items-start gap-2 rounded-lg border border-line bg-chip px-3 py-2 text-xs text-ink"
           data-testid={`${testIdPrefix}-suggested`}
         >
-          <span className="text-plex-ok" aria-hidden="true">&#10003;</span>
+          <span className="text-ok" aria-hidden="true">&#10003;</span>
           <span>{suggestionLine(state.suggested.length, state.limit)}</span>
         </p>
       )}
@@ -80,10 +80,10 @@ export default function SubRegionStepCard({
       />
 
       {rule && (
-        <p className="text-xs text-plex-text-secondary" data-testid={`${testIdPrefix}-rule`}>{rule}</p>
+        <p className="text-xs text-ink-2" data-testid={`${testIdPrefix}-rule`}>{rule}</p>
       )}
 
-      <p className="flex items-baseline gap-2 text-xs text-plex-text-secondary" data-testid={`${testIdPrefix}-pro-line`}>
+      <p className="flex items-baseline gap-2 text-xs text-ink-2" data-testid={`${testIdPrefix}-pro-line`}>
         <ProTag />
         <span>Pro covers every sub-region.</span>
       </p>
@@ -105,14 +105,14 @@ export default function SubRegionStepCard({
           {busy ? 'Saving…' : 'Continue'}
         </button>
         {none && (
-          <p id={hintId} className="text-xs text-plex-text-secondary text-center -mt-1">
+          <p id={hintId} className="text-xs text-ink-2 text-center -mt-1">
             Choose at least one to continue
           </p>
         )}
         {onBack && (
           <button
             type="button"
-            className="text-xs text-plex-text-secondary hover:text-plex-text text-center py-1.5 -my-1.5"
+            className="text-xs text-ink-2 hover:text-ink text-center py-1.5 -my-1.5"
             onClick={onBack}
             data-testid={`${testIdPrefix}-back`}
           >

@@ -73,7 +73,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
-          <p className={`mt-1 text-xs ${username.length > 0 && !usernameValid ? 'text-red-400' : 'text-plex-text-muted'}`}>
+          <p className={`mt-1 text-xs ${username.length > 0 && !usernameValid ? 'text-red-400' : 'text-ink-3'}`}>
             3-30 characters, letters, numbers, hyphens, or underscores
           </p>
         </div>
@@ -108,7 +108,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
               type="button"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-xs text-plex-text-secondary hover:text-plex-text"
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-xs text-ink-2 hover:text-ink"
             >
               {showPassword ? 'Hide' : 'Show'}
             </button>
@@ -128,7 +128,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             onClick={onClose}
             disabled={saving}
           >

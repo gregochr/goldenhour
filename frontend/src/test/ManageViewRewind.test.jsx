@@ -75,6 +75,6 @@ describe('ManageView — Warnings tab', () => {
     window.location.hash = '#manage/warnings';
     render(<ManageView onComplete={vi.fn()} />);
     expect(await screen.findByTestId('warnings-admin-panel')).toBeInTheDocument();
-    expect(screen.getByTestId('manage-group-testing').className).toContain('text-plex-gold');
+    expect(screen.getByTestId('manage-group-testing').className).toContain('text-on');
   });
 });

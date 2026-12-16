@@ -52,7 +52,7 @@ export default function FixedDelayEditor({ job, onSave, onCancel }) {
       {...{ [PANEL_EDIT_FORM_ATTR]: '' }}
       data-testid={`fixed-delay-edit-${job.jobKey}`}
     >
-      <span className="text-xs text-plex-text-secondary">Delay between runs</span>
+      <span className="text-xs text-ink-2">Delay between runs</span>
       <Segmented
         label="Delay between runs"
         options={delayOptions(job.fixedDelayMs)}

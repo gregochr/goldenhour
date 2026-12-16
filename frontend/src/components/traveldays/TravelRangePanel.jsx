@@ -54,7 +54,7 @@ function RangeEditPanel({ range, title, meta, onSaved, onCancel, onClose, onSavi
       <div className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4" {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
         <TravelRangeForm idPrefix="travel-edit" form={form} errors={errors} onChange={set} onSubmit={handleSave} disabled={saving} />
         {formError && (
-          <p className="text-xs text-plex-error" role="alert" data-testid="travel-edit-error">{formError}</p>
+          <p className="text-xs text-danger" role="alert" data-testid="travel-edit-error">{formError}</p>
         )}
       </div>
     </PanelShell>
@@ -164,7 +164,7 @@ export default function TravelRangePanel({
         />
       </PanelSection>
       <PanelSection label="Effect" testId="travel-panel-effect">
-        <p className="text-ctl text-plex-text-secondary">
+        <p className="text-ctl text-ink-2">
           This week shows these as Away. No forecast is generated for them, so nothing is rated.
         </p>
       </PanelSection>
@@ -177,12 +177,12 @@ export default function TravelRangePanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
-            <p id={removeHeadingId} className="text-ctl text-plex-text">Remove range</p>
-            <p className="mt-0.5 text-row text-plex-text-secondary">These days are forecast again from the next run.</p>
+            <p id={removeHeadingId} className="text-ctl text-ink">Remove range</p>
+            <p className="mt-0.5 text-row text-ink-2">These days are forecast again from the next run.</p>
           </div>
           <button
             type="button"
-            className="rounded-lg border border-plex-coral px-3 py-1.5 text-sm font-medium text-plex-coral transition-colors hover:bg-plex-coral/10 focus-visible:outline-2 focus-visible:outline-plex-coral aria-disabled:opacity-40 max-[639px]:min-h-11"
+            className="rounded-lg border border-coral px-3 py-1.5 text-sm font-medium text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-coral aria-disabled:opacity-40 max-[639px]:min-h-11"
             aria-disabled={removing ? 'true' : undefined}
             onClick={handleRemove}
             data-testid={`travel-day-delete-${range.id}`}
@@ -191,7 +191,7 @@ export default function TravelRangePanel({
           </button>
         </div>
         {removeError && (
-          <p className="mt-2 text-xs text-plex-coral" role="alert" data-testid="travel-remove-error">{removeError}</p>
+          <p className="mt-2 text-xs text-coral" role="alert" data-testid="travel-remove-error">{removeError}</p>
         )}
       </section>
     </PanelShell>

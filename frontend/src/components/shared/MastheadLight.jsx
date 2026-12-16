@@ -21,12 +21,12 @@ export const GOLDEN = '#E0A542';
  * drawn in a default colour, so a future backend stop cannot paint the rule grey by surprise.
  *
  * <p><b>Three of these are byte-copies of live design tokens, and they stay literals deliberately.</b>
- * SUNRISE/SUNSET are `--color-plex-coral` and SOLAR_NOON is `--color-plex-text` — the design spec
+ * SUNRISE/SUNSET are `--color-coral` and SOLAR_NOON is `--color-ink` — the design spec
  * names those tokens for those stops, so the duplication is real and a retune of either would
- * otherwise leave one band wearing two corals. The obvious fix, `var(--color-plex-coral)` inside the
+ * otherwise leave one band wearing two corals. The obvious fix, `var(--color-coral)` inside the
  * gradient, is worse than the problem: both tokens live in the PRUNABLE `@theme` block (only
  * `@theme static` at index.css:80 is exempt), they survive today only because unrelated
- * `text-plex-*` classes keep them emitted, and a `linear-gradient` containing one unresolved colour
+ * `text-*` colour classes keep them emitted, and a `linear-gradient` containing one unresolved colour
  * is invalid *in its entirety* — so a future prune would delete the whole rule rather than shift one
  * stop. `mastheadColours.test.js` parses index.css and fails if a token moves away from the literal
  * here, which buys the drift protection without putting the feature on a token that can vanish.

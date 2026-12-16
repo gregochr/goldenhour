@@ -188,7 +188,7 @@ describe('the window panel\'s own rows and controls', () => {
   });
 
   it('marks "no answer" with an explicit literal, never the muted token', () => {
-    // ⚠️ §6 sets `--color-plex-text-muted` == secondary inside `.wf-body--map`, so reading the token
+    // ⚠️ §6 sets `--color-ink-3` == secondary inside `.wf-body--map`, so reading the token
     // made the no-answer marker the same ink as a real score. `.wf-win-row-unscored` and
     // `.wf-jump-unscored` each record the same flattening and cure it the same way.
     const literal = 'rgba(242, 231, 211, 0.52)';
@@ -205,7 +205,7 @@ describe('the window panel\'s own rows and controls', () => {
     // it, and nothing separating it from the listbox above.
     const body = ruleFor('.wf-win-more');
 
-    expect(decl(body, 'border-top')).toBe('1px solid var(--color-plex-border-light)');
+    expect(decl(body, 'border-top')).toBe('1px solid var(--color-line-2)');
     expect(decl(body, 'border-bottom')).toBe('none');
     expect(decl(body, 'margin-top')).toBe('4px');
     expect(decl(body, 'margin-bottom')).toBe('0');
@@ -281,7 +281,7 @@ describe('the region panel differs from the level above only where its tracks do
     expect(decl(body, 'bottom')).toBe('0');
     // A translucent sticky footer would show its own scrolling rows through it, so the plate is
     // composited over the panel's own background rather than left as a bare alpha.
-    expect(decl(body, 'background')).toContain('var(--color-plex-panel)');
+    expect(decl(body, 'background')).toContain('var(--color-panel)');
   });
 
   it('...including the last-row hairline, which cancels a border the rows rule sets', () => {
@@ -311,8 +311,8 @@ describe('the region panel differs from the level above only where its tracks do
     // §4 #31: this bundle shipped a 1.24:1 CTA once, and `.wf-callout-actions button` is twenty
     // pixels away on the same map. The primary is weight and ink, no fill.
     // U4: the region panel's actions ARE the shared secondary button, so the treatment is one rule for both cards.
-    expect(decl(ruleFor('.wf-btn--secondary'), 'background')).toBe('var(--color-plex-surface)');
-    expect(decl(ruleFor('.wf-btn'), 'color')).toBe('var(--color-plex-text)');
+    expect(decl(ruleFor('.wf-btn--secondary'), 'background')).toBe('var(--color-surface)');
+    expect(decl(ruleFor('.wf-btn'), 'color')).toBe('var(--color-ink)');
     expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-primary'), 'background')).toBeNull();
     expect(decl(ruleFor('.wf-reg-actions .wf-reg-action-primary'), 'font-weight')).toBe('600');
   });

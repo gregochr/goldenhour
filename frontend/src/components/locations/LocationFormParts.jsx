@@ -3,14 +3,14 @@ import { labelClass, selectClass } from '../users/userFormClasses.js';
 import { toggleSticky } from '../../utils/locationEdit.js';
 
 /** A toggle button's shared box: 44px tall on a phone (the touch-target rule). */
-const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-ctl transition-colors focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 disabled:cursor-not-allowed disabled:opacity-40';
+const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-ctl transition-colors focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 disabled:cursor-not-allowed disabled:opacity-40';
 
 /** Selected looks per variant: a segment is filled ink on dark text; a tint is the tide colour with a tick. */
 const TOGGLE_ON = {
-  segment: 'border-plex-text bg-plex-text font-medium text-plex-bg',
-  tint: 'border-tide/60 bg-tide/15 font-medium text-plex-text',
+  segment: 'border-ink bg-ink font-medium text-bg',
+  tint: 'border-tide/60 bg-tide/15 font-medium text-ink',
 };
-const TOGGLE_OFF = 'border-plex-border bg-plex-surface-light text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text';
+const TOGGLE_OFF = 'border-line bg-chip text-ink-2 hover:border-line-2 hover:text-ink';
 
 /**
  * A multi-select toggle group (a location's types, its light, its tide preferences): each option is a pressed or
@@ -78,7 +78,7 @@ export function Field({ label, htmlFor = undefined, hint = null, hintTestId = un
         <span className={labelClass}>{label}</span>
       )}
       {children}
-      {hint && <p className="mt-1.5 text-xs text-plex-text-muted" data-testid={hintTestId}>{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-ink-3" data-testid={hintTestId}>{hint}</p>}
     </div>
   );
 }
@@ -95,7 +95,7 @@ Field.propTypes = {
 export function FieldError({ message, children = null, testId = 'location-edit-error' }) {
   if (!message) return null;
   return (
-    <p className="mt-1.5 text-xs text-plex-error" role="alert" data-testid={testId}>
+    <p className="mt-1.5 text-xs text-danger" role="alert" data-testid={testId}>
       {message}
       {children}
     </p>
@@ -186,7 +186,7 @@ export function CheckRow({ label, checked, onChange, testId, hint = null }) {
   const hintId = `${testId}-hint`;
   return (
     <div>
-      <label className="flex cursor-pointer items-start gap-2 text-ctl text-plex-text max-[639px]:min-h-11 max-[639px]:items-center">
+      <label className="flex cursor-pointer items-start gap-2 text-ctl text-ink max-[639px]:min-h-11 max-[639px]:items-center">
         <input
           className="mt-0.5 shrink-0 max-[639px]:mt-0 max-[639px]:size-5"
           type="checkbox"
@@ -197,7 +197,7 @@ export function CheckRow({ label, checked, onChange, testId, hint = null }) {
         />
         {label}
       </label>
-      {hint && <p id={hintId} className="ml-6 text-xs text-plex-text-muted">{hint}</p>}
+      {hint && <p id={hintId} className="ml-6 text-xs text-ink-3">{hint}</p>}
     </div>
   );
 }
@@ -211,4 +211,4 @@ CheckRow.propTypes = {
 };
 
 /** A small secondary button inside a form (Suggest, Clear), 44px on a phone. */
-export const miniButtonClass = 'rounded-md border border-plex-border bg-plex-surface-light px-2.5 py-1 text-xs text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11';
+export const miniButtonClass = 'rounded-md border border-line bg-chip px-2.5 py-1 text-xs text-ink-2 hover:border-line-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11';

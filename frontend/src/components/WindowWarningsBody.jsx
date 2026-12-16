@@ -8,14 +8,14 @@ import WarningWhere from './WarningWhere.jsx';
 /** The Met Office's own advice page, the only target the style guide allows for the optional link. */
 export const WHAT_SHOULD_I_DO_URL = 'https://www.metoffice.gov.uk/weather/warnings-and-advice/seasonal-advice';
 
-const BODY = 'whitespace-pre-line text-row leading-snug text-plex-text';
+const BODY = 'whitespace-pre-line text-row leading-snug text-ink';
 
 /** A labelled block of Met Office text, shown whole and never truncated; nothing when the text is absent. */
 function TextBlock({ title, testId, text = null, children = null }) {
   if (!text && !children) return null;
   return (
     <div data-testid={testId} className="flex flex-col gap-0.5">
-      <h4 className="text-kicker font-semibold text-plex-text-secondary">
+      <h4 className="text-kicker font-semibold text-ink-2">
         {title}
       </h4>
       {children ?? <p className={BODY}>{text}</p>}
@@ -44,7 +44,7 @@ export function WarningDetail({
 }) {
   const expect = Array.isArray(warning.whatToExpect) ? warning.whatToExpect.filter((t) => t && t.trim()) : [];
   const validity = showValidity ? validityText(warning) : null;
-  const frame = bare ? '' : 'rounded border border-plex-border-light p-2.5';
+  const frame = bare ? '' : 'rounded border border-line-2 p-2.5';
   // Phone only (max-sm): the matrix drops to its own line after the text, so the Where list keeps the full width.
   return (
     <article
@@ -56,7 +56,7 @@ export function WarningDetail({
       <div className={`flex ${bare ? 'min-w-[9.5rem]' : 'min-w-[14rem]'} flex-1 flex-col gap-2`}>
         {showChip && <div><WarningChip warning={warning} /></div>}
         {warning.headline && (
-          <p data-testid="window-warning-headline" className="text-ctl font-semibold leading-snug text-plex-text">
+          <p data-testid="window-warning-headline" className="text-ctl font-semibold leading-snug text-ink">
             {warning.headline}
           </p>
         )}
@@ -74,7 +74,7 @@ export function WarningDetail({
         />
         {expect.length > 0 && (
           <TextBlock title="What to expect" testId="window-warning-expect">
-            <ul className="list-disc pl-4 text-row leading-snug text-plex-text">
+            <ul className="list-disc pl-4 text-row leading-snug text-ink">
               {expect.map((line, index) => <li key={`${index}:${line}`}>{line}</li>)}
             </ul>
           </TextBlock>
@@ -82,7 +82,7 @@ export function WarningDetail({
         <TextBlock title="What should I do" testId="window-warning-advice" text={warning.whatShouldIDo} />
         <TextBlock title="Further details" testId="window-warning-further" text={warning.furtherDetails} />
         {validity && (
-          <p data-testid="window-warning-validity" className="tabular-nums text-meta text-plex-text-secondary">
+          <p data-testid="window-warning-validity" className="tabular-nums text-meta text-ink-2">
             {validity}
           </p>
         )}
@@ -105,7 +105,7 @@ WarningDetail.propTypes = {
 /** The style guide's optional "What should I do" link, to the Met Office's own advice page. */
 export function WarningAdviceLink() {
   return (
-    <p className="tabular-nums text-kicker leading-snug text-plex-text-secondary">
+    <p className="tabular-nums text-kicker leading-snug text-ink-2">
       <a
         data-testid="window-warning-advice-link"
         className="underline"

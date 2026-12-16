@@ -128,7 +128,7 @@ describe('regionDomId', () => {
 });
 
 describe('rowClassName', () => {
-  const tail = ' w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-plex-surface-light aria-expanded:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold';
+  const tail = ' w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-chip aria-expanded:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
   it('is at least 44px high on a phone', () => {
     expect(rowClassName(true)).toBe(`flex min-h-11${tail}`);
@@ -141,19 +141,19 @@ describe('rowClassName', () => {
 
 describe('toggleClassName', () => {
   it('is a 34px secondary button inside an opened region', () => {
-    expect(toggleClassName(true)).toBe('inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-plex-border-light bg-plex-surface px-3 tabular-nums text-meta text-plex-text hover:bg-plex-surface-light aria-pressed:border-plex-text aria-pressed:bg-plex-text aria-pressed:text-plex-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold');
+    expect(toggleClassName(true)).toBe('inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-line-2 bg-surface px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
   });
 
   it('is a pill under the row', () => {
-    expect(toggleClassName(false)).toBe('pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-plex-border-light px-3 tabular-nums text-meta text-plex-text hover:bg-plex-surface-light aria-pressed:border-plex-text aria-pressed:bg-plex-text aria-pressed:text-plex-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plex-gold');
+    expect(toggleClassName(false)).toBe('pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-line-2 px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
   });
 });
 
 describe('whereRowClassName', () => {
-  const base = 'flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-plex-border px-2 py-1.5 max-sm:min-h-11 ';
+  const base = 'flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 max-sm:min-h-11 ';
 
   it('is shaded while the lens is on', () => {
-    expect(whereRowClassName(true)).toBe(`${base}bg-plex-surface-light`);
+    expect(whereRowClassName(true)).toBe(`${base}bg-chip`);
   });
 
   it('is unshaded (a trailing space) while the lens is off', () => {

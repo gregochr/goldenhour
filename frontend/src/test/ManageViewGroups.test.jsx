@@ -46,7 +46,7 @@ const ALL_TABS = EXPECTED.flatMap((g) => g.tabs.map(([value, label]) => ({ group
 
 const GROUP_IDS = EXPECTED.map((g) => `manage-group-${g.group}`);
 const subTabIds = () => screen.getAllByTestId(/^manage-tab-(?!bar$)/).map((el) => el.dataset.testid.replace('manage-tab-', ''));
-const isSelectedGroup = (group) => screen.getByTestId(`manage-group-${group}`).className.includes('text-plex-gold');
+const isSelectedGroup = (group) => screen.getByTestId(`manage-group-${group}`).className.includes('text-on');
 
 describe('ManageView — grouping', () => {
   beforeEach(() => {

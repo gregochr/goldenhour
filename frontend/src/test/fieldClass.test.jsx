@@ -54,11 +54,11 @@ function expectOnlyTheSharedFieldStyle(input) {
   const classes = input.className.split(/\s+/).filter(Boolean);
   expect(classes, label).toContain('field');
   expect(classes, label).not.toContain('text-sm');
-  expect(classes, label).not.toContain('bg-plex-surface-light');
+  expect(classes, label).not.toContain('bg-chip');
   expect(classes, label).not.toContain('rounded');
   expect(classes, label).not.toContain('border-red-700');
-  expect(input.className, label).not.toMatch(/placeholder-plex/);
-  // The allowlist is the real rule: any OTHER utility (text-xs, text-lg, bg-plex-surface, px-4 …)
+  expect(input.className, label).not.toMatch(/placeholder-(?:ink|line|bg|chip|surface|panel)/);
+  // The allowlist is the real rule: any OTHER utility (text-xs, text-lg, bg-surface, px-4 …)
   // also outranks the components layer, so only these three may ever sit beside `.field`.
   classes.forEach((c) => expect(['field', 'field-error', 'pr-10'], label).toContain(c));
 }
@@ -123,7 +123,7 @@ describe('every auth input carries the shared .field style and nothing that outr
     const classes = inputs[0].className.split(/\s+/).filter(Boolean);
     expect(classes).toContain('field');
     expect(classes).not.toContain('text-sm');
-    expect(classes).not.toContain('bg-plex-surface-light');
+    expect(classes).not.toContain('bg-chip');
     expect(classes).not.toContain('rounded');
     classes.forEach((c) => expect(['field', 'field-error', 'flex-1', 'min-w-0']).toContain(c));
   });
@@ -138,7 +138,7 @@ describe('every auth input carries the shared .field style and nothing that outr
     const classes = input.className.split(/\s+/).filter(Boolean);
     expect(classes).toContain('field');
     expect(classes).not.toContain('text-sm');
-    expect(classes).not.toContain('bg-plex-surface-light');
+    expect(classes).not.toContain('bg-chip');
     expect(classes).not.toContain('rounded');
     classes.forEach((c) => expect(['field', 'field-error', 'flex-1', 'min-w-0']).toContain(c));
   });
@@ -212,16 +212,16 @@ describe('the .field rules in index.css', () => {
 
   it('.field is the spec utility list, with 16px text below sm and 14px from sm', () => {
     const block = rule('.field');
-    ['w-full', 'bg-plex-bg', 'border', 'border-plex-border', 'rounded-lg', 'px-3', 'py-2', 'text-base',
-      'sm:text-sm', 'text-plex-text', 'placeholder:text-plex-text-muted', 'focus:outline-hidden',
-      'focus:ring-1', 'focus:ring-plex-gold'].forEach((u) => {
+    ['w-full', 'bg-bg', 'border', 'border-line', 'rounded-lg', 'px-3', 'py-2', 'text-base',
+      'sm:text-sm', 'text-ink', 'placeholder:text-ink-3', 'focus:outline-hidden',
+      'focus:ring-1', 'focus:ring-focus'].forEach((u) => {
       expect(block, u).toMatch(new RegExp(`(^|\\s)${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|;)`));
     });
     expect(block).not.toMatch(/(^|\s)text-sm(\s|;)/);
   });
 
   it('.field-error swaps the border to the error token and comes AFTER .field', () => {
-    expect(rule('.field-error')).toMatch(/border-plex-error/);
+    expect(rule('.field-error')).toMatch(/border-danger/);
     expect(css.indexOf('.field-error {')).toBeGreaterThan(css.indexOf('.field {'));
   });
 });
@@ -242,12 +242,12 @@ describe('the auth screens use status tokens, not raw colours', () => {
       // The one deliberate exception (login-registration plan §2 #6): the postcode printed beneath
       // the place name in the confirmation row is mono 11px (text-meta) in muted ink, as the spec draws it. It is
       // a value, not helper text; every hint in the file is secondary ink.
-      expect(text.match(/text-plex-text-muted/g)).toHaveLength(1);
-      expect(text).toMatch(/tabular-nums text-meta text-plex-text-muted/);
+      expect(text.match(/text-ink-3/g)).toHaveLength(1);
+      expect(text).toMatch(/tabular-nums text-meta text-ink-3/);
     } else {
-      expect(text).not.toMatch(/text-plex-text-muted/);
+      expect(text).not.toMatch(/text-ink-3/);
     }
-    expect(text).not.toMatch(/placeholder-plex/);
+    expect(text).not.toMatch(/placeholder-(?:ink|line|bg|chip|surface|panel)/);
   });
 
   it('the set of scanned sources includes the shared components and the forgot and reset pages', () => {
@@ -279,13 +279,13 @@ describe('the Settings dialog uses status tokens, not raw colours', () => {
 
   it('names the error and ok tokens where the raw colours were', () => {
     // At least the five error lines and two dots R4c converted; a later section may add more.
-    expect(withoutBadges.match(/text-plex-error/g).length).toBeGreaterThanOrEqual(5);
-    expect(withoutBadges.match(/bg-plex-ok/g).length).toBeGreaterThanOrEqual(2);
+    expect(withoutBadges.match(/text-danger/g).length).toBeGreaterThanOrEqual(5);
+    expect(withoutBadges.match(/bg-ok/g).length).toBeGreaterThanOrEqual(2);
   });
 
   it('draws the danger zone\'s error line from the error token and its Delete button from .btn-danger', () => {
     // R5b: the 403/409/429 line and the Delete button, beside the five lines R4c converted.
-    expect(withoutBadges).toMatch(/className="text-sm text-plex-error -mt-1"/);
+    expect(withoutBadges).toMatch(/className="text-sm text-danger -mt-1"/);
     expect(withoutBadges).toMatch(/className=\{`btn-danger /);
   });
 

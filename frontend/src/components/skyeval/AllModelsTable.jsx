@@ -11,7 +11,7 @@ const ROW_GRID =
 function barFill(pct) {
   if (pct >= GREEN_PCT) return 'fill-verdict-go';
   if (pct >= AMBER_PCT) return 'fill-verdict-marginal';
-  return 'fill-plex-coral';
+  return 'fill-coral';
 }
 
 /**
@@ -32,11 +32,11 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
     <section className={CARD_CLASS} data-testid="sky-eval-all-models">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">All models</h3>
-        <span className="tabular-nums text-meta text-plex-text-muted">click models to compare them in the chart</span>
+        <span className="tabular-nums text-meta text-ink-3">click models to compare them in the chart</span>
       </div>
       <div className="overflow-x-auto">
         <div className="flex min-w-[420px] flex-col">
-          <div className={`${ROW_GRID} px-1 text-kicker font-semibold text-plex-text-muted`}>
+          <div className={`${ROW_GRID} px-1 text-kicker font-semibold text-ink-3`}>
             <span>Model</span>
             <span className="max-[899px]:hidden">Used for</span>
             <span>Last 4 weekly</span>
@@ -51,9 +51,9 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
               type="button"
               aria-pressed={highlighted.includes(m.model)}
               onClick={() => onToggle(m.model)}
-              className={`${ROW_GRID} w-full cursor-pointer border-t border-plex-border px-1 py-[9px] text-left text-ctl hover:bg-[rgba(242,231,211,0.03)] focus-visible:outline-2 focus-visible:outline-plex-gold ${
+              className={`${ROW_GRID} w-full cursor-pointer border-t border-line px-1 py-[9px] text-left text-ctl hover:bg-[rgba(242,231,211,0.03)] focus-visible:outline-2 focus-visible:outline-focus ${
                 highlighted.includes(m.model) ? 'bg-[rgba(242,231,211,0.05)]' : ''
-              } ${m.fresh ? '' : 'text-plex-text-muted opacity-70'}`}
+              } ${m.fresh ? '' : 'text-ink-3 opacity-70'}`}
               data-testid={`sky-eval-model-row-${m.model}`}
               data-fresh={m.fresh}
             >
@@ -66,11 +66,11 @@ export default function AllModelsTable({ models, lanes, head, highlighted, onTog
                     {m.lanes.map(laneLabel).join(' · ')}
                   </span>
                 ) : (
-                  <span className="text-xs text-plex-text-muted">eval only</span>
+                  <span className="text-xs text-ink-3">eval only</span>
                 )}
               </span>
               {m.last4WeeklyPct == null ? (
-                <span className="tabular-nums text-row text-plex-text-muted">{'—'}</span>
+                <span className="tabular-nums text-row text-ink-3">{'—'}</span>
               ) : (
                 <span className="flex items-center gap-2 tabular-nums text-row">
                   {formatPct(m.last4WeeklyPct)}

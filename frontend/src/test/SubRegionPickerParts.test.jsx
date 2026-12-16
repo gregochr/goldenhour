@@ -139,7 +139,7 @@ describe('SubRegionPicker parts: row box and tick', () => {
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" '
       + 'stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg>',
     );
-    expect(row.nextElementSibling).toHaveClass('bg-plex-text', 'border-plex-text', 'text-plex-bg');
+    expect(row.nextElementSibling).toHaveClass('bg-ink', 'border-ink', 'text-bg');
   });
 
   it('draws no tick and a dashed box for an unchosen row at the limit', () => {
@@ -147,7 +147,7 @@ describe('SubRegionPicker parts: row box and tick', () => {
 
     const row = screen.getByRole('checkbox', { name: /Newcastle & Durham/ });
     expect(row.nextElementSibling).toBeEmptyDOMElement();
-    expect(row.nextElementSibling).toHaveClass('border-plex-border-light', 'border-dashed');
+    expect(row.nextElementSibling).toHaveClass('border-line-2', 'border-dashed');
   });
 
   it('draws a free unchosen box solid', async () => {
@@ -155,7 +155,7 @@ describe('SubRegionPicker parts: row box and tick', () => {
     await userEvent.click(north());
 
     const row = screen.getByRole('checkbox', { name: /Newcastle & Durham/ });
-    expect(row.nextElementSibling).toHaveClass('border-plex-border-light');
+    expect(row.nextElementSibling).toHaveClass('border-line-2');
     expect(row.nextElementSibling).not.toHaveClass('border-dashed');
   });
 });

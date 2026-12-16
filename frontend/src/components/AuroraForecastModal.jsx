@@ -87,11 +87,11 @@ function AuroraForecastModal({ onClose, onComplete }) {
       bare
       data-testid="aurora-forecast-modal"
     >
-      <div className="relative w-full max-w-md bg-plex-surface border border-plex-border rounded-xl shadow-2xl z-10">
+      <div className="relative w-full max-w-md bg-surface border border-line rounded-xl shadow-2xl z-10">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-plex-border">
-          <h2 className="text-base font-semibold text-plex-text">🌌 Aurora Forecast Run</h2>
-          <p className="text-xs text-plex-text-muted mt-1">
+        <div className="px-5 py-4 border-b border-line">
+          <h2 className="text-base font-semibold text-ink">🌌 Aurora Forecast Run</h2>
+          <p className="text-xs text-ink-3 mt-1">
             Select which nights to generate aurora forecasts. Each night uses one Claude API call.
           </p>
         </div>
@@ -99,7 +99,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
         {/* Body */}
         <div className="px-5 py-4 space-y-3 min-h-[160px]">
           {loading && (
-            <p className="text-sm text-plex-text-muted text-center py-6">
+            <p className="text-sm text-ink-3 text-center py-6">
               Loading forecast preview…
             </p>
           )}
@@ -118,8 +118,8 @@ function AuroraForecastModal({ onClose, onComplete }) {
                   isSelected
                     ? isRecommended
                       ? 'bg-indigo-900/30 border-indigo-500/50'
-                      : 'bg-plex-border/30 border-plex-border-light'
-                    : 'bg-plex-bg border-plex-border hover:bg-plex-border/20'
+                      : 'bg-line/30 border-line-2'
+                    : 'bg-bg border-line hover:bg-line/20'
                 }`}
               >
                 <input
@@ -131,7 +131,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-sm font-medium ${isRecommended ? 'text-indigo-200' : 'text-plex-text'}`}>
+                    <span className={`text-sm font-medium ${isRecommended ? 'text-indigo-200' : 'text-ink'}`}>
                       {night.label}
                     </span>
                     {night.gScale && (
@@ -148,16 +148,16 @@ function AuroraForecastModal({ onClose, onComplete }) {
                       </span>
                     )}
                   </div>
-                  <p className={`text-xs mt-0.5 ${isRecommended ? 'text-indigo-400' : 'text-plex-text-muted'}`}>
+                  <p className={`text-xs mt-0.5 ${isRecommended ? 'text-indigo-400' : 'text-ink-3'}`}>
                     {night.summary}
                     {night.eligibleLocations > 0 && (
-                      <span className="ml-2 text-plex-text-muted">
+                      <span className="ml-2 text-ink-3">
                         · {night.eligibleLocations} location{night.eligibleLocations !== 1 ? 's' : ''}
                       </span>
                     )}
                   </p>
                   {!isRecommended && !isSimulated && (
-                    <p className="text-xs text-plex-text-muted/60 mt-0.5">Not recommended — quiet conditions</p>
+                    <p className="text-xs text-ink-3/60 mt-0.5">Not recommended — quiet conditions</p>
                   )}
                 </div>
               </label>
@@ -171,8 +171,8 @@ function AuroraForecastModal({ onClose, onComplete }) {
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 border-t border-plex-border flex items-center justify-between gap-3">
-          <div className="text-xs text-plex-text-muted">
+        <div className="px-5 py-4 border-t border-line flex items-center justify-between gap-3">
+          <div className="text-xs text-ink-3">
             {selectedCount === 0 ? (
               <span>No nights selected</span>
             ) : (
@@ -185,7 +185,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
             <button
               onClick={onClose}
               disabled={running}
-              className="px-4 py-1.5 text-sm border border-plex-border text-plex-text-secondary rounded-lg hover:bg-plex-border/30 transition-colors disabled:opacity-50"
+              className="px-4 py-1.5 text-sm border border-line text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50"
               data-testid="aurora-modal-cancel"
             >
               Cancel

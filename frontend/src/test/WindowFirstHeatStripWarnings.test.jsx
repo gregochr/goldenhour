@@ -233,7 +233,7 @@ describe('the card marker', () => {
     })]));
     const marker = within(cardFor(`${TODAY}:SUNSET`)).getByTestId('wf-heat-warning');
     expect(marker).toHaveTextContent('Purple warning');
-    expect(marker.className).toContain('bg-plex-surface-light');
+    expect(marker.className).toContain('bg-chip');
   });
 
   it('gives an away (travel) cell no marker and no sentence clause', async () => {

@@ -24,7 +24,7 @@ function costText(service) {
 }
 
 /** A line of table-box text (loading, nothing logged, a failure). */
-function Note({ children, testId, tone = 'text-plex-text-secondary' }) {
+function Note({ children, testId, tone = 'text-ink-2' }) {
   return <p className={`px-3 py-2.5 text-row ${tone}`} data-testid={testId}>{children}</p>;
 }
 
@@ -53,11 +53,11 @@ export default function ExternalCallsTable({ runId, logged }) {
     );
   } else if (calls.error) {
     body = (
-      <p className="px-3 py-2.5 text-row text-plex-coral" data-testid="runs-calls-error">
+      <p className="px-3 py-2.5 text-row text-coral" data-testid="runs-calls-error">
         Couldn&apos;t load the external calls: {calls.error}{' '}
         <button
           type="button"
-          className="underline focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="underline focus-visible:outline-2 focus-visible:outline-focus"
           onClick={calls.retry}
           data-testid="runs-calls-retry"
         >
@@ -83,15 +83,15 @@ export default function ExternalCallsTable({ runId, logged }) {
         <tbody className="@max-[440px]:block">
           {calls.data.services.map((service) => {
             const status = CALL_STATUS[service.status] ?? CALL_STATUS.OK;
-            const errorTone = service.status === 'FAILED' ? 'text-plex-coral' : 'text-verdict-marginal';
+            const errorTone = service.status === 'FAILED' ? 'text-coral' : 'text-verdict-marginal';
             return (
               <tr
                 key={`${service.service}-${service.purpose}-${service.batches != null}`}
-                className="border-t border-plex-border align-top first:border-t-0 @max-[440px]:flex @max-[440px]:flex-wrap @max-[440px]:items-baseline @max-[440px]:gap-x-3 @max-[440px]:px-3 @max-[440px]:py-2"
+                className="border-t border-line align-top first:border-t-0 @max-[440px]:flex @max-[440px]:flex-wrap @max-[440px]:items-baseline @max-[440px]:gap-x-3 @max-[440px]:px-3 @max-[440px]:py-2"
                 data-testid={`runs-calls-row-${service.service}`}
               >
-                <td className="w-[22%] px-3 py-2 font-medium text-plex-text @max-[440px]:w-auto @max-[440px]:flex-1 @max-[440px]:p-0">{service.label}</td>
-                <td className="px-3 py-2 text-plex-text-secondary @max-[440px]:order-3 @max-[440px]:mt-0.5 @max-[440px]:w-full @max-[440px]:p-0">
+                <td className="w-[22%] px-3 py-2 font-medium text-ink @max-[440px]:w-auto @max-[440px]:flex-1 @max-[440px]:p-0">{service.label}</td>
+                <td className="px-3 py-2 text-ink-2 @max-[440px]:order-3 @max-[440px]:mt-0.5 @max-[440px]:w-full @max-[440px]:p-0">
                   {service.purpose}
                   {service.errorSummary && (
                     <span className={`mt-0.5 block break-words ${errorTone}`} data-testid="runs-calls-error-summary">
@@ -99,11 +99,11 @@ export default function ExternalCallsTable({ runId, logged }) {
                     </span>
                   )}
                 </td>
-                <td className="w-[18%] px-3 py-2 tabular-nums text-plex-text-secondary @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{callsText(service)}</td>
-                <td className="hidden w-[11%] px-3 py-2 tabular-nums text-plex-text-secondary @min-[640px]:table-cell @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:block @max-[440px]:w-auto @max-[440px]:p-0">
+                <td className="w-[18%] px-3 py-2 tabular-nums text-ink-2 @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{callsText(service)}</td>
+                <td className="hidden w-[11%] px-3 py-2 tabular-nums text-ink-2 @min-[640px]:table-cell @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:block @max-[440px]:w-auto @max-[440px]:p-0">
                   {formatMs(service.durationMs)}
                 </td>
-                <td className="w-[11%] px-3 py-2 tabular-nums text-plex-text-secondary @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{costText(service)}</td>
+                <td className="w-[11%] px-3 py-2 tabular-nums text-ink-2 @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{costText(service)}</td>
                 <td className="w-[11%] px-3 py-2 @max-[440px]:order-2 @max-[440px]:w-auto @max-[440px]:p-0">
                   <StatusDot tone={status.tone} tintText>{status.label}</StatusDot>
                 </td>
@@ -118,8 +118,8 @@ export default function ExternalCallsTable({ runId, logged }) {
   const count = calls.data?.services?.length ?? 0;
   const heading = logged && count > 0 ? `External calls · ${count} ${count === 1 ? 'service' : 'services'}` : 'External calls';
   return (
-    <div className="@container mt-2 overflow-hidden rounded-lg border border-plex-border bg-plex-bg/40" data-testid="runs-calls">
-      <p className="border-b border-plex-border px-3 py-1.5 text-kicker text-plex-text-secondary font-semibold">
+    <div className="@container mt-2 overflow-hidden rounded-lg border border-line bg-bg/40" data-testid="runs-calls">
+      <p className="border-b border-line px-3 py-1.5 text-kicker text-ink-2 font-semibold">
         {heading}
       </p>
       {body}

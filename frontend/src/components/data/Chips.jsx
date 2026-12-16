@@ -2,9 +2,9 @@ import PropTypes from 'prop-types';
 import Caret from '../shared/Caret.jsx';
 
 /** The chip body. 44px tall (the touch-target rule) and never shrinking on a phone, where the row wraps instead. */
-const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 tabular-nums text-meta transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11 max-[639px]:shrink-0';
-const CHIP_ON = 'border-plex-gold bg-plex-gold/10 text-plex-text';
-const CHIP_OFF = 'border-plex-border text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text';
+const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 tabular-nums text-meta transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 max-[639px]:shrink-0';
+const CHIP_ON = 'border-on bg-on/10 text-ink';
+const CHIP_OFF = 'border-line text-ink-2 hover:border-line-2 hover:text-ink';
 
 /**
  * The chip row: chips and their groups on one line, wrapping onto further lines at every width, a phone (639px and
@@ -47,7 +47,7 @@ ChipGroup.propTypes = { label: PropTypes.string.isRequired, wrap: PropTypes.bool
 
 /** The 1px divider between chip groups. Hidden on a phone: wrapped, it would strand at a line edge, and the gap suffices. */
 export function ChipDivider({ testId = undefined }) {
-  return <span className="h-5 w-px shrink-0 bg-plex-border max-[639px]:hidden" aria-hidden="true" data-testid={testId} />;
+  return <span className="h-5 w-px shrink-0 bg-line max-[639px]:hidden" aria-hidden="true" data-testid={testId} />;
 }
 
 ChipDivider.propTypes = { testId: PropTypes.string };
@@ -75,7 +75,7 @@ export function Chip({ label, count = undefined, swatchClass = undefined, nowrap
     >
       {swatchClass && <i className={`size-2 shrink-0 rounded-xs ${swatchClass}`} aria-hidden="true" />}
       {label}
-      {count != null && <span className="text-plex-text-muted" data-testid={`${testId}-count`}>{count}</span>}
+      {count != null && <span className="text-ink-3" data-testid={`${testId}-count`}>{count}</span>}
     </button>
   );
 }

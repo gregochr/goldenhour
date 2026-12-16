@@ -15,7 +15,7 @@
  * <p>For `.btn-primary`. A `.btn-secondary` button would need its own hover
  * background, not gold.
  */
-export const BUSY_BUTTON = 'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-plex-gold';
+export const BUSY_BUTTON = 'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-on';
 
 /** The same busy treatment for `.btn-danger` (index.css), whose hover is a dimming, not a fill. */
 export const BUSY_BUTTON_DANGER = 'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:opacity-40';

@@ -27,8 +27,8 @@ export default function ConfirmDialog({
       back={busy ? 'block' : 'cancel'}
       data-testid="confirm-dialog"
     >
-      <p className="text-sm font-semibold text-plex-text">{title}</p>
-      <p className="text-sm text-plex-text-secondary">{message}</p>
+      <p className="text-sm font-semibold text-ink">{title}</p>
+      <p className="text-sm text-ink-2">{message}</p>
       {children}
       <div className="flex justify-end gap-2">
         <button

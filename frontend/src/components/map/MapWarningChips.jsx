@@ -52,7 +52,7 @@ function RowChevron({ open }) {
     <span
       aria-hidden="true"
       data-testid="map-warning-chevron"
-      className="flex h-5 w-5 flex-none items-center justify-center text-plex-text"
+      className="flex h-5 w-5 flex-none items-center justify-center text-ink"
     >
       <Chevron open={open} />
     </span>
@@ -77,10 +77,10 @@ function WarningRegion({
       role="region"
       aria-label={`${warningLabel(warning)}, in full`}
       data-testid="map-warning-region"
-      className="wf-warning-region flex max-h-[300px] flex-col gap-2 overflow-y-auto border-t border-plex-border bg-plex-surface px-2.5 pb-2.5 pt-2 max-sm:max-h-[44vh]"
+      className="wf-warning-region flex max-h-[300px] flex-col gap-2 overflow-y-auto border-t border-line bg-surface px-2.5 pb-2.5 pt-2 max-sm:max-h-[44vh]"
     >
       {where}
-      {full && <p data-testid="map-warning-full-validity" className="tabular-nums text-meta text-plex-text-secondary">{full}</p>}
+      {full && <p data-testid="map-warning-full-validity" className="tabular-nums text-meta text-ink-2">{full}</p>}
       <WarningDetail
         warning={warning}
         locations={locations}
@@ -191,7 +191,7 @@ function WhereRow({
             <span
               data-testid="map-warning-regions"
               aria-hidden="true"
-              className="tabular-nums text-meta text-plex-text-secondary"
+              className="tabular-nums text-meta text-ink-2"
             >
               {regions}
             </span>
@@ -200,7 +200,7 @@ function WhereRow({
           <span
             data-testid="map-warning-where-count"
             aria-hidden="true"
-            className="whitespace-nowrap tabular-nums text-meta text-plex-text-secondary"
+            className="whitespace-nowrap tabular-nums text-meta text-ink-2"
           >
             {count}
           </span>
@@ -220,7 +220,7 @@ function WhereRow({
         <span
           data-testid="map-warning-regions"
           aria-hidden="true"
-          className="min-w-[8rem] flex-1 tabular-nums text-meta text-plex-text-secondary"
+          className="min-w-[8rem] flex-1 tabular-nums text-meta text-ink-2"
         >
           {regions}
         </span>
@@ -229,7 +229,7 @@ function WhereRow({
       <span
         data-testid="map-warning-where-count"
         aria-hidden="true"
-        className="ml-auto whitespace-nowrap tabular-nums text-meta text-plex-text-secondary"
+        className="ml-auto whitespace-nowrap tabular-nums text-meta text-ink-2"
       >
         {count}
       </span>
@@ -254,7 +254,7 @@ function RowValidity({ validity }) {
       <span
         data-testid="map-warning-validity"
         aria-hidden="true"
-        className="whitespace-nowrap tabular-nums text-meta text-plex-text"
+        className="whitespace-nowrap tabular-nums text-meta text-ink"
       >
         {validity}
       </span>
@@ -345,7 +345,7 @@ function WarningsStrip({
         data-testid="map-warning-chips"
         role="group"
         aria-label="Met Office weather warnings"
-        className="flex flex-col divide-y divide-plex-border"
+        className="flex flex-col divide-y divide-line"
       >
         {shown.map((warning) => (
           <WarningRow
@@ -369,13 +369,13 @@ function WarningsStrip({
         <button
           type="button"
           data-testid="map-warning-more"
-          className="w-full border-t border-plex-border px-2 py-1.5 text-left tabular-nums text-meta text-plex-text-secondary hover:bg-plex-surface-light focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
+          className="w-full border-t border-line px-2 py-1.5 text-left tabular-nums text-meta text-ink-2 hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           onClick={onShowAll}
         >
           {moreLabel(extra)}
         </button>
       )}
-      <ServedWarningFooter showAttribution guideAtEnd className="border-t border-plex-border px-2 py-1.5" />
+      <ServedWarningFooter showAttribution guideAtEnd className="border-t border-line px-2 py-1.5" />
     </div>
   );
 }
@@ -467,7 +467,7 @@ export default function MapWarningChips({
     <div className="pointer-events-none w-[24rem] min-w-full max-w-full" data-testid="wf-map-warnings-row">
       <div
         data-testid="wf-map-warnings"
-        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-plex-border-light bg-plex-surface/90"
+        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line-2 bg-surface/90"
       >
         <WarningsStrip
           warnings={warnings}

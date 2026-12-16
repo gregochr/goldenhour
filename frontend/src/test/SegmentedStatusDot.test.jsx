@@ -55,8 +55,8 @@ describe('StatusDot tone and halo', () => {
 
   it('keeps the other tones as they were', () => {
     render(<StatusDot tone="go" testId="dot">Done</StatusDot>);
-    expect(screen.getByTestId('dot').querySelector('span').className).toContain('bg-plex-ok');
-    expect(screen.getByTestId('dot').className).toContain('text-plex-text');
+    expect(screen.getByTestId('dot').querySelector('span').className).toContain('bg-ok');
+    expect(screen.getByTestId('dot').className).toContain('text-ink');
   });
 
   it('always carries the words, with the dot hidden from assistive tech', () => {
@@ -71,18 +71,18 @@ describe('StatusDot tintText', () => {
     const { rerender } = render(<StatusDot tone="amber" tintText testId="dot">Partial</StatusDot>);
     expect(screen.getByTestId('dot').className).toContain('text-verdict-marginal');
     rerender(<StatusDot tone="coral" tintText testId="dot">Failed</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-plex-coral');
+    expect(screen.getByTestId('dot').className).toContain('text-coral');
   });
 
   it('leaves the words plain without it, so the Data tabs are unchanged', () => {
     render(<StatusDot tone="amber" testId="dot">Partial</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-plex-text');
+    expect(screen.getByTestId('dot').className).toContain('text-ink');
     expect(screen.getByTestId('dot').className).not.toContain('text-verdict-marginal');
   });
 
   it('keeps go plain even when tinting is on', () => {
     render(<StatusDot tone="go" tintText testId="dot">Done</StatusDot>);
-    expect(screen.getByTestId('dot').className).toContain('text-plex-text');
+    expect(screen.getByTestId('dot').className).toContain('text-ink');
   });
 });
 

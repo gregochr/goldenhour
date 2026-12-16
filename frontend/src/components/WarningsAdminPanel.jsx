@@ -20,8 +20,8 @@ const FAILURE_WORDS = {
   UNREACHABLE: 'Feed unreachable',
   MALFORMED_FEED: 'Feed could not be read',
 };
-const BUTTON_CLASS = 'rounded border border-plex-border px-3 py-1.5 text-sm text-plex-text hover:border-plex-gold '
-  + 'focus-visible:outline-2 focus-visible:outline-plex-gold disabled:opacity-50 max-[639px]:min-h-11';
+const BUTTON_CLASS = 'rounded border border-line px-3 py-1.5 text-sm text-ink hover:border-on '
+  + 'focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 max-[639px]:min-h-11';
 
 /**
  * An ISO instant as a UK date and time for the operator, or an em dash when absent. Display only: it reads nothing
@@ -143,7 +143,7 @@ export default function WarningsAdminPanel() {
     );
   }
   if (!status) {
-    return <p className="text-sm text-plex-text-muted" data-testid="warnings-admin-loading">Loading…</p>;
+    return <p className="text-sm text-ink-3" data-testid="warnings-admin-loading">Loading…</p>;
   }
 
   const attempt = status.lastAttempt;
@@ -183,7 +183,7 @@ export default function WarningsAdminPanel() {
             { label: 'Simulated versions', value: status.simulatedVersions, mono: true },
           ]}
         />
-        <p className="text-xs text-plex-text-muted">
+        <p className="text-xs text-ink-3">
           The poll record resets when the app restarts. Stored warnings are never blanked by a failed poll.
         </p>
       </section>
@@ -191,11 +191,11 @@ export default function WarningsAdminPanel() {
       <section aria-labelledby="warnings-admin-unknown" className="flex flex-col gap-2">
         <h3 id="warnings-admin-unknown" className={sectionLabelClass}>Unknown weather types</h3>
         {unknown.length === 0 ? (
-          <p className="text-sm text-plex-text-secondary" data-testid="warnings-admin-unknown-none">
+          <p className="text-sm text-ink-2" data-testid="warnings-admin-unknown-none">
             None seen since the app started.
           </p>
         ) : (
-          <ul className="flex flex-col gap-1 text-sm text-plex-text" data-testid="warnings-admin-unknown-list">
+          <ul className="flex flex-col gap-1 text-sm text-ink" data-testid="warnings-admin-unknown-list">
             {unknown.map(([type, count]) => (
               <li key={type}><span className="tabular-nums">{type}</span> seen {count}</li>
             ))}
@@ -206,7 +206,7 @@ export default function WarningsAdminPanel() {
       <section aria-labelledby="warnings-admin-active" className="flex flex-col gap-2">
         <h3 id="warnings-admin-active" className={sectionLabelClass}>Warnings in force ({active.length})</h3>
         {active.length === 0 ? (
-          <p className="text-sm text-plex-text-secondary" data-testid="warnings-admin-active-none">
+          <p className="text-sm text-ink-2" data-testid="warnings-admin-active-none">
             No warning is in force.
           </p>
         ) : (
@@ -214,7 +214,7 @@ export default function WarningsAdminPanel() {
             {active.map((w) => (
               <li
                 key={`${w.warningId}-${w.warningVersion}`}
-                className="rounded border border-plex-border p-3 text-sm text-plex-text"
+                className="rounded border border-line p-3 text-sm text-ink"
                 data-testid={`warnings-admin-warning-${w.warningId}`}
               >
                 <p className="font-semibold">
@@ -224,9 +224,9 @@ export default function WarningsAdminPanel() {
                     <span className="ml-2 text-verdict-marginal">Upgraded from {w.upgradedFrom}</span>
                   )}
                 </p>
-                <p className="text-plex-text-secondary">{(w.weatherTypes ?? []).join(', ') || '—'}</p>
+                <p className="text-ink-2">{(w.weatherTypes ?? []).join(', ') || '—'}</p>
                 {w.headline && <p>{w.headline}</p>}
-                <p className="text-xs text-plex-text-muted">
+                <p className="text-xs text-ink-3">
                   Until {formatInstant(w.validTo) ?? '—'} · covers {(w.locationIds ?? []).length} enabled
                   {' '}{(w.locationIds ?? []).length === 1 ? 'place' : 'places'}
                 </p>
@@ -238,7 +238,7 @@ export default function WarningsAdminPanel() {
 
       <section aria-labelledby="warnings-admin-simulate" className="flex flex-col gap-3">
         <h3 id="warnings-admin-simulate" className={sectionLabelClass}>Simulate a warning</h3>
-        <p className="text-xs text-plex-text-muted">
+        <p className="text-xs text-ink-3">
           Inserts a half-degree square around a point. It is shown here only: no reader, whatever their role, sees a
           simulated warning anywhere else.
         </p>
@@ -277,7 +277,7 @@ export default function WarningsAdminPanel() {
               <p role="alert" className="text-sm text-red-400" data-testid="warnings-simulate-error">{formError}</p>
             )}
             {created && (
-              <p role="status" className="text-sm text-plex-text-secondary" data-testid="warnings-simulate-done">
+              <p role="status" className="text-sm text-ink-2" data-testid="warnings-simulate-done">
                 Created <span className="tabular-nums">{created}</span>
               </p>
             )}

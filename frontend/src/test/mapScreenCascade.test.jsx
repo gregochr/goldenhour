@@ -78,7 +78,7 @@ describe('the map view\'s rules', () => {
   });
 
   it('carries the map\'s passing ink, as the Map tab\'s panel did', () => {
-    expect(declared(view, '--color-plex-text-muted')).toBe('var(--color-panel-ink)');
+    expect(declared(view, '--color-ink-3')).toBe('var(--color-ink-2)');
   });
 
   it('is the whole dynamic viewport on a phone, with no scrim and no inset', () => {

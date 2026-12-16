@@ -89,7 +89,7 @@ describe('an ordinary chip OUTSIDE the picked-out warning', () => {
   it('quietens its ring and sets its text to the muted ink, in the rule text (jsdom does not resolve the token)', () => {
     const rules = sliceRules('data-warn').filter((r) => r.includes('wf-maplab-chip-n'));
     expect(rules.length).toBeGreaterThan(0);
-    for (const rule of rules) expect(rule).toContain('var(--color-plex-text-secondary)');
+    for (const rule of rules) expect(rule).toContain('var(--color-ink-2)');
     expect(sliceRules('data-warn').some((r) => r.includes('box-shadow'))).toBe(true);
   });
 

@@ -6,13 +6,13 @@ import PropTypes from 'prop-types';
  * {@code BrandLockup} already renders the page's {@code <h1>}. There is deliberately no kicker
  * above it on any auth screen — the spec makes one optional, and one answer for every screen beats
  * five — and no colour prop: coral is confined to the logo lockup and a verdict colour would claim
- * a forecast meaning, so the heading is always `text-plex-text`.
+ * a forecast meaning, so the heading is always `text-ink`.
  */
 export default function AuthHeading({ children, testId = undefined, id = undefined }) {
   return (
     <h2
       id={id}
-      className="font-extrabold text-[22px] leading-tight tracking-[-0.015em] text-plex-text"
+      className="font-extrabold text-[22px] leading-tight tracking-[-0.015em] text-ink"
       data-testid={testId}
     >
       {children}

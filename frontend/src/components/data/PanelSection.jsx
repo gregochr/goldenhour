@@ -17,7 +17,7 @@ export default function PanelSection({ label, action = null, children = null, te
   return (
     <section
       aria-labelledby={headingId}
-      className="border-b border-plex-border px-[18px] py-[14px] last:border-b-0 max-[639px]:px-4"
+      className="border-b border-line px-[18px] py-[14px] last:border-b-0 max-[639px]:px-4"
       data-testid={testId}
     >
       <div className="mb-2.5 flex min-h-5 items-center justify-between gap-3">

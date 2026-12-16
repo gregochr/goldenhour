@@ -85,20 +85,20 @@ export function MapBestBetPanel({ pick = null, onClose }) {
     >
       <div id={MAP_BEST_BET_PANEL_ID} data-testid="map-best-bet-body" className="flex flex-col gap-1">
         {pick.regionName && (
-          <p data-testid="map-best-bet-region" className="text-kicker text-plex-text-secondary font-semibold">
+          <p data-testid="map-best-bet-region" className="text-kicker text-ink-2 font-semibold">
             {pick.regionName}
           </p>
         )}
-        <p data-testid="map-best-bet-headline" className="text-read leading-snug text-plex-text">
+        <p data-testid="map-best-bet-headline" className="text-read leading-snug text-ink">
           {pick.headline}
         </p>
         {pick.detail && (
-          <p data-testid="map-best-bet-detail" className="text-row leading-snug text-plex-text-secondary">
+          <p data-testid="map-best-bet-detail" className="text-row leading-snug text-ink-2">
             {pick.detail}
           </p>
         )}
         {pick.locationName && (
-          <p data-testid="map-best-bet-location" className="tabular-nums text-meta text-plex-text-muted">
+          <p data-testid="map-best-bet-location" className="tabular-nums text-meta text-ink-3">
             {pick.locationName}
           </p>
         )}

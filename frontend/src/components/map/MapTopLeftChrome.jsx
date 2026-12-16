@@ -20,7 +20,7 @@ function FindAreaRow({ area, onClear }) {
       <button
         type="button"
         data-testid="map-find-area-clear"
-        className="tabular-nums px-1 text-plex-text-muted hover:text-plex-text"
+        className="tabular-nums px-1 text-ink-3 hover:text-ink"
         onClick={onClear}
       >
         · clear

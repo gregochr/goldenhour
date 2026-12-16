@@ -148,10 +148,10 @@ describe('BrandLockup', () => {
   });
 
   it('carries the auth kicker on the coral accent, not on ink', () => {
-    // The one coral in the system. If this reverts to text-plex-gold it renders bone, identical
+    // The one coral in the system. If this reverts to text-on it renders bone, identical
     // to the wordmark, and the lines flatten into one tone.
     render(<BrandLockup variant="auth" />);
-    expect(screen.getByText('For landscape photographers').className).toContain('text-plex-coral');
+    expect(screen.getByText('For landscape photographers').className).toContain('text-coral');
   });
 
   it('sets the wordmark in the heading weight with the Fell track', () => {

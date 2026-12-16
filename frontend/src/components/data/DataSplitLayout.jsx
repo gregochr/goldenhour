@@ -108,10 +108,10 @@ export default function DataSplitLayout({
       ? 'relative min-h-[34rem]'
       : 'relative max-[999px]:min-h-[34rem] min-[1000px]:grid min-[1000px]:grid-cols-[minmax(0,1fr)_440px]';
   }
-  const drawerPanel = 'absolute inset-y-0 right-0 z-20 w-[520px] max-w-full border-l border-plex-border bg-plex-panel shadow-[-12px_0_32px_rgba(0,0,0,.45)]';
-  const splitPanel = 'absolute inset-y-0 right-0 z-20 w-[440px] max-w-full border-l border-plex-border bg-plex-panel shadow-[-12px_0_32px_rgba(0,0,0,.45)] min-[1000px]:static min-[1000px]:w-auto min-[1000px]:shadow-none';
+  const drawerPanel = 'absolute inset-y-0 right-0 z-20 w-[520px] max-w-full border-l border-line bg-panel shadow-[-12px_0_32px_rgba(0,0,0,.45)]';
+  const splitPanel = 'absolute inset-y-0 right-0 z-20 w-[440px] max-w-full border-l border-line bg-panel shadow-[-12px_0_32px_rgba(0,0,0,.45)] min-[1000px]:static min-[1000px]:w-auto min-[1000px]:shadow-none';
   const panelClass = isMobile
-    ? 'min-w-0 bg-plex-panel pb-[var(--safe-b)] pl-[var(--safe-l)] pr-[var(--safe-r)]'
+    ? 'min-w-0 bg-panel pb-[var(--safe-b)] pl-[var(--safe-l)] pr-[var(--safe-r)]'
     : (drawer ? drawerPanel : splitPanel);
   // Overlay and split: the content rides in a box that sticks to the top and is no taller than the viewport (or the
   // card, when that is shorter), so the panel stays in view as the list scrolls and its body scrolls inside it.
@@ -139,12 +139,12 @@ export default function DataSplitLayout({
         <aside ref={asideRef} aria-label={panelLabel} className={panelClass} data-testid={`${testId}-panel`}>
           {isMobile && (
             <div
-              className="sticky top-0 z-10 flex h-[52px] items-center justify-between gap-2 border-b border-plex-border bg-plex-panel px-2"
+              className="sticky top-0 z-10 flex h-[52px] items-center justify-between gap-2 border-b border-line bg-panel px-2"
               data-testid={`${testId}-backbar`}
             >
               <button
                 type="button"
-                className="flex min-h-[44px] items-center gap-1 rounded px-2 text-sm font-medium text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+                className="flex min-h-[44px] items-center gap-1 rounded px-2 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-focus"
                 aria-label={`Back to ${backLabel}`}
                 onClick={onBack ?? onClose}
                 data-testid={`${testId}-back`}

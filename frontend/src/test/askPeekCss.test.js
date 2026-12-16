@@ -134,7 +134,7 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
 
   it('the Ask glyph is #EBD9A8 (the segment-active token) and a locked one is muted, a disabled one dimmed', () => {
     expect(declared('.wf-map-peek-btn-ask .wf-map-peek-v', 'color')).toBe('var(--color-segment-active)');
-    expect(declared(".wf-map-peek-btn-ask[data-locked='true'] .wf-map-peek-v", 'color')).toBe('var(--color-plex-text-muted)');
+    expect(declared(".wf-map-peek-btn-ask[data-locked='true'] .wf-map-peek-v", 'color')).toBe('var(--color-ink-3)');
     expect(declared('.wf-map-peek-btn-ask:disabled', 'opacity')).toBe('.5');
   });
 
@@ -177,7 +177,7 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
 
   it('the Ask node is a programmatic focus target with no ring — and the line has one (the ✕ is CloseButton, gold ring)', () => {
     expect(declared('.wf-map-peek-ask:focus', 'outline')).toBe('none');
-    expect(declared('.wf-map-peek-mini:focus-visible', 'outline')).toBe('2px solid var(--color-plex-gold)');
+    expect(declared('.wf-map-peek-mini:focus-visible', 'outline')).toBe('2px solid var(--color-focus)');
   });
 });
 
@@ -210,12 +210,12 @@ describe('the minimised row and the Layers door', () => {
   });
 
   it('the door wears the Layers button\'s border, so it reads as a button and not as part of the line', () => {
-    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe('1px solid var(--color-plex-border-light)');
+    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe('1px solid var(--color-line-2)');
     expect(declared('.wf-map-peek-mini-lay', 'border-radius')).toBe('12px');
   });
 
   it('the door\'s focus ring is drawn INSIDE it and is an outline, which forced-colours keeps', () => {
-    expect(declared('.wf-map-peek-mini-lay:focus-visible', 'outline')).toBe('2px solid var(--color-plex-gold)');
+    expect(declared('.wf-map-peek-mini-lay:focus-visible', 'outline')).toBe('2px solid var(--color-focus)');
     expect(declared('.wf-map-peek-mini-lay:focus-visible', 'outline-offset')).toBe('-2px');
   });
 

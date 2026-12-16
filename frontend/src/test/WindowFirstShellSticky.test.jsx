@@ -553,7 +553,7 @@ describe('the row-rails stylesheet half (matrix-axis plan §6, D6/D8/D9/D10/D12)
     // overlap the anchoring fix removed. Adds nothing wherever the inset is zero.
     expect(dhrow).toContain('top: calc(var(--safe-t) + var(--wf-lens-h, 54px) - 1px)');
     expect(dhrow).toContain('z-index: 15');
-    expect(dhrow).toContain('background: linear-gradient(180deg, var(--color-plex-bg)');
+    expect(dhrow).toContain('background: linear-gradient(180deg, var(--color-bg)');
   });
 
   it('sticks the rail under the day-tile row, at the design\'s z-index', () => {
@@ -566,7 +566,7 @@ describe('the row-rails stylesheet half (matrix-axis plan §6, D6/D8/D9/D10/D12)
     expect(rail).toContain(
       'top: calc(var(--safe-t) + var(--wf-lens-h, 54px) + var(--wf-dh-h, 45px) - 2px)');
     expect(rail).toContain('z-index: 14');
-    expect(rail).toContain('background: linear-gradient(180deg, var(--color-plex-bg)');
+    expect(rail).toContain('background: linear-gradient(180deg, var(--color-bg)');
   });
 
   it('gives the rows-mode grids the same overflow-safe track string as the base grid', () => {

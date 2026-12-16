@@ -72,7 +72,7 @@ export function needsAttentionStatus(status) {
 const NOTE_TONE_CLASS = {
   INFO: 'text-tide',
   WARN: 'text-verdict-marginal',
-  ERROR: 'text-plex-coral',
+  ERROR: 'text-coral',
 };
 
 /**
@@ -82,7 +82,7 @@ const NOTE_TONE_CLASS = {
  * @returns {string}
  */
 export function noteToneClass(tone) {
-  return NOTE_TONE_CLASS[tone] ?? 'text-plex-text-secondary';
+  return NOTE_TONE_CLASS[tone] ?? 'text-ink-2';
 }
 
 /**

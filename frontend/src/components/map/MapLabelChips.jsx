@@ -109,7 +109,7 @@ function ChipMark({
   return (
     <i
       className="wf-maplab-chip-m"
-      style={{ background: hasRating ? rampHex(rating) : 'var(--color-plex-border-light)' }}
+      style={{ background: hasRating ? rampHex(rating) : 'var(--color-line-2)' }}
     />
   );
 }

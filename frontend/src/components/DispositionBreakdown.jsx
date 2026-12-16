@@ -19,19 +19,19 @@ import Chevron from './shared/Chevron.jsx';
  * Force evaluated reads as evaluated (go), and Travel day, a skip by the admin's own choice, as ink-3.
  */
 const CATEGORY_DISPLAY = [
-  { key: 'EVALUATED',                  label: 'Evaluated',          swatch: 'bg-plex-ok' },
-  { key: 'FORCE_EVALUATED',            label: 'Force evaluated',    swatch: 'bg-plex-ok' },
-  { key: 'SUBMISSION_FAILED',          label: 'Submission failed',  swatch: 'bg-plex-coral' },
+  { key: 'EVALUATED',                  label: 'Evaluated',          swatch: 'bg-ok' },
+  { key: 'FORCE_EVALUATED',            label: 'Force evaluated',    swatch: 'bg-ok' },
+  { key: 'SUBMISSION_FAILED',          label: 'Submission failed',  swatch: 'bg-coral' },
   { key: 'SKIPPED_HARD_CONSTRAINT',    label: 'Hard constraint',    swatch: 'bg-verdict-marginal' },
   { key: 'SKIPPED_TRIAGED',            label: 'Triaged',            swatch: 'bg-verdict-marginal' },
   { key: 'SKIPPED_NO_PROMPT',          label: 'No prompt',          swatch: 'bg-verdict-marginal' },
   { key: 'SKIPPED_CACHED',             label: 'Cached',             swatch: 'bg-tide' },
-  { key: 'SKIPPED_PAST_DATE',          label: 'Past date',          swatch: 'bg-plex-text-muted' },
-  { key: 'SKIPPED_TRAVEL_DAY',         label: 'Travel day',         swatch: 'bg-plex-text-muted' },
-  { key: 'SKIPPED_STABILITY',          label: 'Stability gate',     swatch: 'bg-plex-text-muted' },
-  { key: 'SKIPPED_UNKNOWN_LOCATION',   label: 'Unknown location',   swatch: 'bg-plex-coral' },
-  { key: 'SKIPPED_ERROR',              label: 'Error',              swatch: 'bg-plex-coral' },
-  { key: 'SKIPPED_NO_REFRESH_NEEDED',  label: 'No refresh needed',  swatch: 'bg-plex-text-muted' },
+  { key: 'SKIPPED_PAST_DATE',          label: 'Past date',          swatch: 'bg-ink-3' },
+  { key: 'SKIPPED_TRAVEL_DAY',         label: 'Travel day',         swatch: 'bg-ink-3' },
+  { key: 'SKIPPED_STABILITY',          label: 'Stability gate',     swatch: 'bg-ink-3' },
+  { key: 'SKIPPED_UNKNOWN_LOCATION',   label: 'Unknown location',   swatch: 'bg-coral' },
+  { key: 'SKIPPED_ERROR',              label: 'Error',              swatch: 'bg-coral' },
+  { key: 'SKIPPED_NO_REFRESH_NEEDED',  label: 'No refresh needed',  swatch: 'bg-ink-3' },
 ];
 
 const KNOWN_KEYS = new Set(CATEGORY_DISPLAY.map((c) => c.key));
@@ -110,7 +110,7 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
     // Forward-compat: any disposition key the deployment doesn't recognise
     ...Object.keys(data.countsByDisposition)
       .filter((k) => !KNOWN_KEYS.has(k))
-      .map((k) => ({ key: k, label: k, swatch: 'bg-plex-text-muted' })),
+      .map((k) => ({ key: k, label: k, swatch: 'bg-ink-3' })),
   ];
 
   const toggle = (key) => {
@@ -123,8 +123,8 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
       label="Dispositions"
       testId="disposition-breakdown"
       action={(
-        <span className="tabular-nums text-meta text-plex-text-muted" data-testid="disposition-summary">
-          <span className="text-plex-text">{data.totalCount}</span>
+        <span className="tabular-nums text-meta text-ink-3" data-testid="disposition-summary">
+          <span className="text-ink">{data.totalCount}</span>
           {' candidate'}
           {data.totalCount === 1 ? '' : 's'}
         </span>
@@ -151,19 +151,19 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
           return (
             <div
               key={key}
-              className="border-b border-plex-border/60 text-ctl last:border-b-0"
+              className="border-b border-line/60 text-ctl last:border-b-0"
               data-testid={`disposition-row-${key}`}
             >
               <button
                 type="button"
                 onClick={() => toggle(key)}
                 aria-expanded={isExpanded}
-                className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 py-2 text-left transition-colors hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+                className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 py-2 text-left transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
               >
                 <span className={`size-2 shrink-0 rounded-[2px] ${swatch}`} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-plex-text">{label}</span>
-                <span className="tabular-nums text-row text-plex-text">{count}</span>
-                <Chevron open={isExpanded} variant="tree" className="text-plex-text-muted" />
+                <span className="min-w-0 flex-1 truncate text-ink">{label}</span>
+                <span className="tabular-nums text-row text-ink">{count}</span>
+                <Chevron open={isExpanded} variant="tree" className="text-ink-3" />
               </button>
               {isExpanded && (
                 <div className="space-y-2 pb-2.5 pl-[18px]" data-testid={`disposition-entries-${key}`}>
@@ -176,12 +176,12 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
                       className="min-w-0 break-words focus:outline-hidden"
                       data-testid="disposition-entry"
                     >
-                      <span className="text-plex-text">{entry.locationName}</span>
-                      <span className="text-plex-text-secondary">
+                      <span className="text-ink">{entry.locationName}</span>
+                      <span className="text-ink-2">
                         {' · '}{formatIsoDay(entry.evaluationDate)}{' · '}{String(entry.eventType).toLowerCase()}
                       </span>
                       {entry.detail && (
-                        <div className="mt-0.5 text-xs text-plex-text-muted" data-testid="disposition-detail">
+                        <div className="mt-0.5 text-xs text-ink-3" data-testid="disposition-detail">
                           {entry.detail}
                         </div>
                       )}
@@ -191,7 +191,7 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
                     <button
                       type="button"
                       onClick={() => setShowAll(true)}
-                      className="text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+                      className="text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
                       data-testid={`disposition-more-${key}`}
                     >
                       +{hidden} more

@@ -33,7 +33,7 @@ export const WARNING_LEVELS = {
 };
 
 /** Neutral classes for a level this client does not know: its word is still printed, never a guessed colour. */
-export const UNKNOWN_LEVEL_CLASSES = 'bg-plex-surface-light text-plex-text border border-plex-border-light';
+export const UNKNOWN_LEVEL_CLASSES = 'bg-chip text-ink border border-line-2';
 
 /**
  * The Tailwind classes that colour a warning's text surface: the official level colours, or the neutral outline for a

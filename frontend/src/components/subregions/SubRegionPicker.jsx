@@ -22,7 +22,7 @@ function ChosenChips({ chips, byId, read, locked, testIdPrefix, onRemove }) {
   return (
     <ul className="flex flex-wrap gap-2 mt-2" aria-label="Chosen sub-regions" data-testid={`${testIdPrefix}-chips`}>
       {chips.length === 0 && (
-        <li className="text-xs text-plex-text-muted py-1">None chosen yet</li>
+        <li className="text-xs text-ink-3 py-1">None chosen yet</li>
       )}
       {chips.map((id) => {
         const isLocked = locked.has(id);
@@ -32,7 +32,7 @@ function ChosenChips({ chips, byId, read, locked, testIdPrefix, onRemove }) {
             {!read && !isLocked && (
               <button
                 type="button"
-                className="relative inline-flex items-center justify-center w-6 h-6 pointer-coarse:w-8 pointer-coarse:h-8 max-[639px]:before:absolute max-[639px]:before:-inset-1.5 max-[639px]:before:content-[''] rounded-full text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+                className="relative inline-flex items-center justify-center w-6 h-6 pointer-coarse:w-8 pointer-coarse:h-8 max-[639px]:before:absolute max-[639px]:before:-inset-1.5 max-[639px]:before:content-[''] rounded-full text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
                 aria-label={`Remove ${byId.get(id).name}`}
                 onClick={() => onRemove(id)}
               >

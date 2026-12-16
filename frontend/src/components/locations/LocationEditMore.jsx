@@ -7,7 +7,7 @@ import {
 } from '../../utils/locationEdit.js';
 
 const MONO_INPUT = `${inputClass} tabular-nums`;
-const WARNING_BOX = 'mt-2 rounded-md border border-verdict-marginal/35 bg-verdict-marginal/10 px-3 py-2 text-xs text-plex-text';
+const WARNING_BOX = 'mt-2 rounded-md border border-verdict-marginal/35 bg-verdict-marginal/10 px-3 py-2 text-xs text-ink';
 
 /** The error of one field, when the form's current error belongs to it. */
 function errorFor(editor, field) {
@@ -33,12 +33,12 @@ function ValleyFloorField({ editor }) {
               onChange={(e) => editor.changeFloorHeight(e.target.value)}
               data-testid="location-edit-valley-floor-height"
             />
-            <span className="tabular-nums text-xs text-plex-text-secondary">
+            <span className="tabular-nums text-xs text-ink-2">
               m at {v.floorLat.toFixed(4)}, {v.floorLng.toFixed(4)}
             </span>
           </>
         ) : (
-          <span className="text-plex-text-muted" data-testid="location-edit-valley-floor-none">—</span>
+          <span className="text-ink-3" data-testid="location-edit-valley-floor-none">—</span>
         )}
         <button
           type="button"
@@ -60,7 +60,7 @@ function ValleyFloorField({ editor }) {
         </button>
       </div>
       {v.floorStatus && (
-        <p className="mt-1.5 text-xs text-plex-text-secondary" data-testid="location-edit-valley-floor-status">
+        <p className="mt-1.5 text-xs text-ink-2" data-testid="location-edit-valley-floor-status">
           {v.floorStatus}
         </p>
       )}
@@ -81,7 +81,7 @@ function ValleyFloorField({ editor }) {
         </ul>
       )}
       {v.floorCell && (
-        <p className="mt-1.5 text-xs text-plex-text-muted" data-testid="location-edit-valley-floor-cell">
+        <p className="mt-1.5 text-xs text-ink-3" data-testid="location-edit-valley-floor-cell">
           Model cell {v.floorCell.cellLat.toFixed(3)}, {v.floorCell.cellLng.toFixed(3)}{' '}
           ({v.floorCell.cellDistanceKm.toFixed(1)} km from the floor)
         </p>
@@ -211,7 +211,7 @@ export default function LocationEditMore({ editor, aliasesFailed }) {
           />
           <FieldError message={errorFor(editor, 'aliases')}>
             {editor.aliasDetail && (
-              <span className="ml-1 text-plex-text-secondary" data-testid="location-edit-alias-detail">
+              <span className="ml-1 text-ink-2" data-testid="location-edit-alias-detail">
                 ({editor.aliasDetail})
               </span>
             )}

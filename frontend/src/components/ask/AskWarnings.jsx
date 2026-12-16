@@ -114,7 +114,7 @@ export default function AskWarnings({ warnings }) {
           return (
             <p
               key={warning.warningId}
-              className="tabular-nums text-meta leading-snug text-plex-text"
+              className="tabular-nums text-meta leading-snug text-ink"
               data-testid="ask-warning-retired"
               data-state={state}
             >
@@ -127,12 +127,12 @@ export default function AskWarnings({ warnings }) {
           <div key={warning.warningId} className="flex flex-col gap-0.5" data-testid="ask-warning">
             <WarningChip warning={warning} href={warnings.url} />
             {warning.headline && (
-              <span className="text-row leading-snug text-plex-text" data-testid="ask-warning-headline">
+              <span className="text-row leading-snug text-ink" data-testid="ask-warning-headline">
                 {warning.headline}
               </span>
             )}
             {validity && (
-              <span className="tabular-nums text-meta text-plex-text-secondary" data-testid="ask-warning-validity">
+              <span className="tabular-nums text-meta text-ink-2" data-testid="ask-warning-validity">
                 {validity}
               </span>
             )}
@@ -140,7 +140,7 @@ export default function AskWarnings({ warnings }) {
         );
       })}
       {stale && (
-        <p className="tabular-nums text-meta text-plex-text-secondary" data-testid="ask-warnings-stale">
+        <p className="tabular-nums text-meta text-ink-2" data-testid="ask-warnings-stale">
           These warnings may be out of date. Check the Met Office.
         </p>
       )}

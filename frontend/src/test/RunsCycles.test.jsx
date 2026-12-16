@@ -115,12 +115,12 @@ describe('Runs: the live strip', () => {
     renderView();
     const bar = await screen.findByTestId('runs-live-bar');
     expect(bar).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByTestId('runs-live-seg-STABILITY_RECLASSIFY').className).toContain('bg-plex-ok');
+    expect(screen.getByTestId('runs-live-seg-STABILITY_RECLASSIFY').className).toContain('bg-ok');
     expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_WAIT').className).toContain('bg-linear-to-r');
     expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_WAIT').className).toContain('from-tide');
     expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_WAIT').className).toContain('h-1');
-    expect(screen.getByTestId('runs-live-seg-RETRY_FAILED').className).toContain('bg-plex-border');
-    expect(screen.getByTestId('runs-live-seg-BRIEFING').className).toContain('bg-plex-border');
+    expect(screen.getByTestId('runs-live-seg-RETRY_FAILED').className).toContain('bg-line');
+    expect(screen.getByTestId('runs-live-seg-BRIEFING').className).toContain('bg-line');
     expect(bar.children).toHaveLength(5);
   });
 

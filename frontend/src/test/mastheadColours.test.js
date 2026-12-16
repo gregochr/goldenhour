@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url';
  * <p>Three of `RULE_COLOURS`' entries are byte-copies of live design tokens, and the component's own
  * doc explains why they stay literals: both tokens sit in index.css's PRUNABLE `@theme` block, and a
  * `linear-gradient` containing one unresolved colour is invalid in its entirety — so
- * `var(--color-plex-coral)` inside the gradient would trade a cosmetic drift for a vanished rule.
+ * `var(--color-coral)` inside the gradient would trade a cosmetic drift for a vanished rule.
  *
  * <p>What that leaves is the drift, which is what this file is for. It reads the stylesheet as text
  * rather than through the cascade because jsdom does not resolve `var()`, and because the failure
- * being caught is a source edit: someone retunes `--color-plex-coral` — a knob the token's own
+ * being caught is a source edit: someone retunes `--color-coral` — a knob the token's own
  * comment already frets about — and the kicker moves while the sunrise and sunset stops two lines
  * beneath it do not. One band, two corals, and nothing else in the suite notices.
  *
@@ -45,9 +45,9 @@ describe('masthead rule colours vs the tokens they copy', () => {
   const tickLine = read('../components/MastheadTickLine.jsx');
 
   it.each([
-    ['SUNRISE', 'color-plex-coral'],
-    ['SUNSET', 'color-plex-coral'],
-    ['SOLAR_NOON', 'color-plex-text'],
+    ['SUNRISE', 'color-coral'],
+    ['SUNSET', 'color-coral'],
+    ['SOLAR_NOON', 'color-ink'],
   ])('keeps the %s stop equal to --%s', (stop, token) => {
     expect(jsLiteral(component, stop)).toBe(cssToken(css, token));
   });
@@ -71,7 +71,7 @@ describe('masthead rule colours vs the tokens they copy', () => {
     );
     expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \{[^}]*border-color: rgba\(200, 69, 47, 0\.75\)/);
     expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \{[^}]*background: rgba\(200, 69, 47, 0\.12\)/);
-    expect(css).not.toMatch(/\.wf-tick-nudge \{ color: var\(--color-plex-coral\)/);
+    expect(css).not.toMatch(/\.wf-tick-nudge \{ color: var\(--color-coral\)/);
     expect(tickLine).not.toMatch(/wf-tick-nudge[^'"`]*(?:hover:)?text-\[/);
     expect(tickLine).toContain("data-unset={noHome ? 'true' : undefined}");
   });
@@ -80,6 +80,6 @@ describe('masthead rule colours vs the tokens they copy', () => {
     // If the regexes stopped matching, every assertion above would throw rather than pass — but a
     // future index.css that declares the token via another token would parse to something that is
     // not a hex and this would catch it before the comparisons do.
-    expect(cssToken(css, 'color-plex-coral')).toMatch(/^#[0-9A-F]{6}$/);
+    expect(cssToken(css, 'color-coral')).toMatch(/^#[0-9A-F]{6}$/);
   });
 });

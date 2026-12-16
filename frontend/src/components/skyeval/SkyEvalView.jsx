@@ -184,7 +184,7 @@ export default function SkyEvalView() {
             type="button"
             onClick={() => (panelOpen ? setPanelOpen(false) : openPanel(null))}
             disabled={!overview || submitting}
-            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-plex-text px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-plex-gold disabled:cursor-default disabled:opacity-40"
+            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
             data-testid="sky-eval-open-check"
           >
             Run a check
@@ -193,18 +193,18 @@ export default function SkyEvalView() {
       </div>
 
       {overview && (
-        <p className="-mt-2 flex flex-wrap items-baseline gap-1.5 text-row text-plex-text-muted" data-testid="sky-eval-subline">
+        <p className="-mt-2 flex flex-wrap items-baseline gap-1.5 text-row text-ink-3" data-testid="sky-eval-subline">
           <span>Sky-rating calibration</span>
           <span aria-hidden="true">{'·'}</span>
           <span data-testid="sky-eval-fixture-count">{overview.fixtures.length} fixtures</span>
           <span aria-hidden="true">{'·'}</span>
           <span>
             {scheduleLine.prefix}
-            {scheduleLine.models && <b className="font-medium text-plex-text-secondary">{scheduleLine.models}</b>}
+            {scheduleLine.models && <b className="font-medium text-ink-2">{scheduleLine.models}</b>}
           </span>
           <a
             href="#manage/scheduler/sky_rating_eval"
-            className="text-row text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold"
+            className="text-row text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus"
             data-testid="sky-eval-edit-scheduler"
           >
             Edit in Scheduler
@@ -230,12 +230,12 @@ export default function SkyEvalView() {
       )}
 
       {!overview && !loadError && (
-        <p className="text-sm text-plex-text-muted" data-testid="sky-eval-loading">Loading{'…'}</p>
+        <p className="text-sm text-ink-3" data-testid="sky-eval-loading">Loading{'…'}</p>
       )}
 
       {overview && (
         <>
-          <div className="flex gap-6 border-b border-plex-border" role="group" aria-label="Sky Eval views">
+          <div className="flex gap-6 border-b border-line" role="group" aria-label="Sky Eval views">
             {SKY_EVAL_TABS.map((key) => (
               <button
                 key={key}
@@ -245,14 +245,14 @@ export default function SkyEvalView() {
                   if (key === 'fixtures' && tab !== 'fixtures') setFixturesModel(null);
                   setTab(key);
                 }}
-                className={`-mb-px flex cursor-pointer items-baseline gap-2 border-b-2 pb-[9px] text-sm font-semibold focus-visible:outline-2 focus-visible:outline-plex-gold ${
-                  tab === key ? 'border-plex-text text-plex-text' : 'border-transparent text-plex-text-muted hover:text-plex-text'
+                className={`-mb-px flex cursor-pointer items-baseline gap-2 border-b-2 pb-[9px] text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus ${
+                  tab === key ? 'border-ink text-ink' : 'border-transparent text-ink-3 hover:text-ink'
                 }`}
                 data-testid={`sky-eval-tab-${key}`}
               >
                 {TAB_LABELS[key]}
-                {key === 'fixtures' && <small className="tabular-nums text-meta font-normal text-plex-text-faint">{overview.fixtures.length}</small>}
-                {key === 'runs' && <small className="tabular-nums text-meta font-normal text-plex-text-faint">{overview.sessions.length} sessions</small>}
+                {key === 'fixtures' && <small className="tabular-nums text-meta font-normal text-ink-4">{overview.fixtures.length}</small>}
+                {key === 'runs' && <small className="tabular-nums text-meta font-normal text-ink-4">{overview.sessions.length} sessions</small>}
               </button>
             ))}
           </div>

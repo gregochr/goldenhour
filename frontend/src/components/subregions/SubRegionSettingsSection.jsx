@@ -132,10 +132,10 @@ export default function SubRegionSettingsSection({
     return (
       <section data-testid="sub-regions-section">
         <div className="flex items-center justify-between gap-3 mb-2">
-          <h3 className="text-xs font-semibold text-plex-text-muted ">Your sub-regions</h3>
+          <h3 className="text-xs font-semibold text-ink-3 ">Your sub-regions</h3>
           <GuideLink section="subRegions" label="About sub-regions" />
         </div>
-        <p className="flex items-baseline gap-2 text-sm text-plex-text-secondary" data-testid="sub-regions-pro-line">
+        <p className="flex items-baseline gap-2 text-sm text-ink-2" data-testid="sub-regions-pro-line">
           <ProTag />
           <span>Pro covers every sub-region.</span>
         </p>
@@ -269,7 +269,7 @@ export default function SubRegionSettingsSection({
       {!firstChoice && (
         <button
           type="button"
-          className="text-sm text-plex-text-secondary hover:text-plex-text rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-focus"
           onClick={closePicker}
           data-testid="sub-regions-cancel"
         >
@@ -293,7 +293,7 @@ export default function SubRegionSettingsSection({
     <section ref={sectionRef} data-testid="sub-regions-section">
       <div className="flex items-center justify-between gap-3 mb-2">
         <div className="flex items-center gap-2">
-          <h3 id="sub-regions-heading" className="text-xs font-semibold text-plex-text-muted ">
+          <h3 id="sub-regions-heading" className="text-xs font-semibold text-ink-3 ">
             Your sub-regions
           </h3>
           <GuideLink section="subRegions" label="About sub-regions" />
@@ -320,8 +320,8 @@ export default function SubRegionSettingsSection({
         <dl className="flex flex-col gap-1.5 mb-2" data-testid="sub-regions-picks">
           {groupPicksByRegion(picks).map((group) => (
             <div key={group.regionName} className="flex gap-4">
-              <dt className="w-32 shrink-0 text-xs text-plex-text-muted pt-0.5">{group.regionName}</dt>
-              <dd className="text-sm text-plex-text">{group.names.join(', ')}</dd>
+              <dt className="w-32 shrink-0 text-xs text-ink-3 pt-0.5">{group.regionName}</dt>
+              <dd className="text-sm text-ink">{group.names.join(', ')}</dd>
             </div>
           ))}
         </dl>
@@ -329,7 +329,7 @@ export default function SubRegionSettingsSection({
 
       <div aria-live="polite">
         {statusLine && (
-          <p className="text-xs text-plex-text-secondary" data-testid="sub-regions-status-line">{statusLine}</p>
+          <p className="text-xs text-ink-2" data-testid="sub-regions-status-line">{statusLine}</p>
         )}
       </div>
 
@@ -364,13 +364,13 @@ export default function SubRegionSettingsSection({
           back="close"
           header={confirming ? null : (
             <div className="flex flex-col gap-1" data-testid="sub-regions-sheet-header">
-              <h2 className="text-base font-semibold text-plex-text">Your sub-regions</h2>
-              {statusLine && <p className="text-xs text-plex-text-secondary">{statusLine}</p>}
+              <h2 className="text-base font-semibold text-ink">Your sub-regions</h2>
+              {statusLine && <p className="text-xs text-ink-2">{statusLine}</p>}
               <SubRegionCount count={draft.length} limit={limit} read={readOnly} testId="sub-regions-sheet-count" />
             </div>
           )}
           footer={confirming ? null : (
-            <div className="flex gap-2 px-4 py-3 border-t border-plex-border" data-testid="sub-regions-sheet-footer">
+            <div className="flex gap-2 px-4 py-3 border-t border-line" data-testid="sub-regions-sheet-footer">
               {readOnly ? (
                 <button type="button" className="btn-secondary flex-1" onClick={closePicker} data-testid="sub-regions-close">
                   Done

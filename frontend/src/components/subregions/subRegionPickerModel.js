@@ -117,21 +117,21 @@ export function describedByFor({ read, isLocked, isChosen, addsBlocked, lockedRe
 
 /** A chip's classes: plain padding when it has no remove button. */
 export function chipClass(plain) {
-  return `inline-flex items-center gap-1 rounded-full border border-plex-border bg-plex-surface-light py-1 text-xs text-plex-text ${
+  return `inline-flex items-center gap-1 rounded-full border border-line bg-chip py-1 text-xs text-ink ${
     plain ? 'px-3' : 'pl-3 pr-1'
   }`;
 }
 
 /** The checkbox's drawn box. */
 export function boxClass({ isChosen, read, isLocked, blocked }) {
-  const base = 'flex w-[18px] h-[18px] shrink-0 items-center justify-center rounded-badge border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-plex-gold';
+  const base = 'flex w-[18px] h-[18px] shrink-0 items-center justify-center rounded-badge border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus';
   if (isChosen) {
     const fill = read || isLocked
-      ? 'bg-plex-text-secondary border-plex-text-secondary'
-      : 'bg-plex-text border-plex-text';
-    return `${base} ${fill} text-plex-bg`;
+      ? 'bg-ink-2 border-ink-2'
+      : 'bg-ink border-ink';
+    return `${base} ${fill} text-bg`;
   }
-  return `${base} border-plex-border-light ${blocked ? 'border-dashed' : ''}`;
+  return `${base} border-line-2 ${blocked ? 'border-dashed' : ''}`;
 }
 
 /** The row label's cursor. */
@@ -141,5 +141,5 @@ export function labelClass(blocked) {
 
 /** The sub-region name's colour: muted when an unchosen row is blocked. */
 export function nameClass(isChosen, blocked) {
-  return `text-sm ${!isChosen && blocked ? 'text-plex-text-muted' : 'text-plex-text'}`;
+  return `text-sm ${!isChosen && blocked ? 'text-ink-3' : 'text-ink'}`;
 }

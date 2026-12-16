@@ -4,8 +4,8 @@ import { runsDayHref } from '../../../utils/runsQuery.js';
 import { formatClock, formatFireLabel } from '../../../utils/schedulerView.js';
 import { dayWord, fireStatusStyle } from '../../../utils/schedulerDay.js';
 
-const LINK = 'text-tide hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold';
-const NAME_BUTTON = 'cursor-pointer text-left font-medium text-plex-text hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11';
+const LINK = 'text-tide hover:underline focus-visible:outline-2 focus-visible:outline-focus';
+const NAME_BUTTON = 'cursor-pointer text-left font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11';
 
 /**
  * "Needs a look": the day's failed, partial and missed fires (the scheduled rows' fires and the repeating
@@ -22,11 +22,11 @@ export function NeedsALook({ look, jobsByKey, date, onSelect }) {
   if (look.total === 0) return null;
   return (
     <section
-      className="flex flex-col rounded-lg border border-plex-border"
+      className="flex flex-col rounded-lg border border-line"
       aria-labelledby="scheduler-look-heading"
       data-testid="scheduler-look"
     >
-      <h3 id="scheduler-look-heading" className="px-3 pt-3 text-meta text-plex-text-muted font-semibold">
+      <h3 id="scheduler-look-heading" className="px-3 pt-3 text-meta text-ink-3 font-semibold">
         {`Needs a look · ${look.total}`}
       </h3>
       <ul>
@@ -36,17 +36,17 @@ export function NeedsALook({ look, jobsByKey, date, onSelect }) {
           return (
             <li
               key={`${item.jobKey}-${item.at}-${i}`}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-plex-border px-3 py-2.5 text-ctl first:border-t-0"
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line px-3 py-2.5 text-ctl first:border-t-0"
               data-testid={`scheduler-look-${i}`}
               data-job-key={item.jobKey}
               data-status={item.status}
             >
-              <span className="tabular-nums text-plex-text-secondary" data-testid={`scheduler-look-time-${i}`}>{formatClock(item.at)}</span>
+              <span className="tabular-nums text-ink-2" data-testid={`scheduler-look-time-${i}`}>{formatClock(item.at)}</span>
               <button type="button" className={NAME_BUTTON} onClick={(event) => onSelect(item.jobKey, event.currentTarget)} data-testid={`scheduler-look-open-${i}`}>
                 {item.name}
               </button>
               <StatusDot tone={status.tone} tintText hollow={status.hollow}>{status.label}</StatusDot>
-              <span className="min-w-0 flex-1 text-plex-text-secondary" data-testid={`scheduler-look-summary-${i}`}>{item.summary}</span>
+              <span className="min-w-0 flex-1 text-ink-2" data-testid={`scheduler-look-summary-${i}`}>{item.summary}</span>
               {recorded && (
                 <a href={runsDayHref(date)} className={`${LINK} ml-auto flex items-center max-[639px]:min-h-11`} data-testid={`scheduler-look-runs-${i}`}>
                   Run detail ›
@@ -57,7 +57,7 @@ export function NeedsALook({ look, jobsByKey, date, onSelect }) {
         })}
       </ul>
       {look.more > 0 && (
-        <p className="border-t border-plex-border px-3 py-2 text-xs text-plex-text-muted" data-testid="scheduler-look-more">
+        <p className="border-t border-line px-3 py-2 text-xs text-ink-3" data-testid="scheduler-look-more">
           {`and ${look.more} earlier`}
         </p>
       )}
@@ -92,13 +92,13 @@ export function NotOnThisDay({ jobs, date, today, onSelect, now }) {
   const word = dayWord(date, today);
   const name = word === 'Today' || word === 'Tomorrow' || word === 'Yesterday' ? word.toLowerCase() : word;
   return (
-    <p className="text-xs text-plex-text-muted" data-testid="scheduler-not-on-day">
+    <p className="text-xs text-ink-3" data-testid="scheduler-not-on-day">
       {`Not on ${name}: `}
       {jobs.map((job, i) => (
         <span key={job.jobKey} data-testid={`scheduler-not-on-day-${job.jobKey}`}>
           <button
             type="button"
-            className="cursor-pointer text-plex-text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="cursor-pointer text-ink-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             onClick={(event) => onSelect(job.jobKey, event.currentTarget)}
           >
             {job.displayName}

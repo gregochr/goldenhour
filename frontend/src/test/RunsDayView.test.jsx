@@ -193,7 +193,7 @@ describe('Day view: today\'s rows', () => {
     const hollow = screen.getByTestId('runs-day-status-sched-afternoon-1').firstChild;
     expect(hollow.className).toContain('border-dashed');
     const filled = screen.getByTestId('runs-day-status-job-1').firstChild;
-    expect(filled.className).toContain('bg-plex-ok');
+    expect(filled.className).toContain('bg-ok');
   });
 
   it('colours Partial amber, Failed coral and Running tide; the words always show', async () => {
@@ -205,11 +205,11 @@ describe('Day view: today\'s rows', () => {
     renderView();
     expect((await screen.findByTestId('runs-day-status-job-1')).className).toContain('text-verdict-marginal');
     expect(screen.getByTestId('runs-day-status-job-1')).toHaveTextContent('Partial');
-    expect(screen.getByTestId('runs-day-status-job-2').className).toContain('text-plex-coral');
+    expect(screen.getByTestId('runs-day-status-job-2').className).toContain('text-coral');
     expect(screen.getByTestId('runs-day-status-job-2')).toHaveTextContent('Failed');
     expect(screen.getByTestId('runs-day-status-job-3').className).toContain('text-tide');
     expect(screen.getByTestId('runs-day-note-job-1').className).toContain('text-verdict-marginal');
-    expect(screen.getByTestId('runs-day-note-job-2').className).toContain('text-plex-coral');
+    expect(screen.getByTestId('runs-day-note-job-2').className).toContain('text-coral');
     expect(screen.queryByTestId('runs-day-note-job-3')).toBeNull();
   });
 
@@ -278,7 +278,7 @@ describe('Day view: a past day', () => {
     renderView();
     await screen.findByTestId('runs-day-row-job-9001');
     expect(screen.getByTestId('runs-summary-spend-sub')).toHaveTextContent('-22% vs 30-day avg');
-    expect(screen.getByTestId('runs-summary-spend-sub').className).toContain('text-plex-ok');
+    expect(screen.getByTestId('runs-summary-spend-sub').className).toContain('text-ok');
   });
 
   it('reads "No 30-day average yet" and "No cycles ran" when the server has neither', async () => {
@@ -568,7 +568,7 @@ describe('Day view: the calendar disclosure (F2)', () => {
     const today = screen.getByTestId('runs-cal-cell-2026-11-02');
     expect(today).toHaveAttribute('aria-current', 'date');
     expect(today).toHaveAttribute('aria-selected', 'true');
-    expect(today.className).toContain('bg-plex-text');
+    expect(today.className).toContain('bg-ink');
     const future = screen.getByTestId('runs-cal-cell-2026-11-03');
     expect(future).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(future);
@@ -1044,7 +1044,7 @@ describe('Day view: the external calls table', () => {
     expect(within(ok).getByTestId('runs-calls-error-summary').className).toContain('text-verdict-marginal');
     const failed = screen.getByTestId('runs-calls-row-light-pollution');
     expect(failed).toHaveTextContent('Failed');
-    expect(within(failed).getByTestId('runs-calls-error-summary').className).toContain('text-plex-coral');
+    expect(within(failed).getByTestId('runs-calls-error-summary').className).toContain('text-coral');
   });
 
   it('says a failed fetch is a failed fetch, distinct from a run whose calls errored, and retries', async () => {
@@ -1184,7 +1184,7 @@ describe('Day view: the strip', () => {
     expect(scheduled).toHaveAttribute('stroke-dasharray', '3 2');
     expect(scheduled.getAttribute('class')).toContain('fill-transparent');
     expect(screen.getByTestId('runs-strip-block-job-2').querySelector('rect').getAttribute('class')).toContain('stroke-verdict-marginal');
-    expect(screen.getByTestId('runs-strip-block-job-3').querySelector('rect').getAttribute('class')).toContain('stroke-plex-coral');
+    expect(screen.getByTestId('runs-strip-block-job-3').querySelector('rect').getAttribute('class')).toContain('stroke-coral');
   });
 
   it('colours a block by its type, from the --color-run-* tokens', async () => {
@@ -1268,7 +1268,7 @@ describe('Day view: the strip', () => {
     expect(strip).toHaveAttribute('tabindex', '0');
     expect(strip).toHaveAttribute('role', 'region');
     expect(strip).toHaveAttribute('aria-label', 'Runs timeline, scrolls sideways');
-    expect(strip.className).toContain('focus-visible:outline-plex-gold');
+    expect(strip.className).toContain('focus-visible:outline-focus');
   });
 
   it('does not scroll on a wide screen', async () => {

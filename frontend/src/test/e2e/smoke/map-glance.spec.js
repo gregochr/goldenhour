@@ -96,7 +96,7 @@ test.describe('Glance to Map', () => {
     await list.click();
     await expect(sheet).toBeVisible();
     const row = page.getByTestId('window-spot').first();
-    const name = (await row.locator('span.text-plex-text').first().innerText()).trim();
+    const name = (await row.locator('span.text-ink').first().innerText()).trim();
     await row.click();
 
     await expect(sheet).toHaveCount(0);

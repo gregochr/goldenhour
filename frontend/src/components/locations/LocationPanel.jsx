@@ -108,10 +108,10 @@ export default function LocationPanel({
 
       {unroutable && (
         <PanelSection label="Drive point" testId="location-drive-flag">
-          <p className="text-ctl text-plex-text" data-testid="location-drive-flag-text">
+          <p className="text-ctl text-ink" data-testid="location-drive-flag-text">
             {driveFlagText(unroutable)}
           </p>
-          <p className="mt-1 text-xs text-plex-text-secondary">
+          <p className="mt-1 text-xs text-ink-2">
             Drive times from homes and region bases are measured to the coordinates below, and some of them could
             not be routed there.
           </p>
@@ -150,7 +150,7 @@ export default function LocationPanel({
               value: bortle == null ? null : (
                 <>
                   <span className="tabular-nums text-row">{bortle}</span>
-                  <span className="ml-2 text-plex-text-secondary">{bortleBlurb(bortle)}</span>
+                  <span className="ml-2 text-ink-2">{bortleBlurb(bortle)}</span>
                 </>
               ),
             },
@@ -166,9 +166,9 @@ export default function LocationPanel({
       <PanelSection label="Location actions" testId="location-actions">
         <div className="flex items-center justify-between gap-4 py-2">
           <div className="min-w-0">
-            <p className="text-ctl text-plex-text">{location.enabled ? 'Turn off' : 'Turn on'}</p>
+            <p className="text-ctl text-ink">{location.enabled ? 'Turn off' : 'Turn on'}</p>
             {location.enabled && (
-              <p className="text-xs text-plex-text-secondary">Left out of forecast runs until you turn it back on.</p>
+              <p className="text-xs text-ink-2">Left out of forecast runs until you turn it back on.</p>
             )}
           </div>
           <button
@@ -182,7 +182,7 @@ export default function LocationPanel({
           </button>
         </div>
         {toggleError && (
-          <p role="alert" className="mt-1 text-xs text-plex-error" data-testid="location-toggle-error">{toggleError}</p>
+          <p role="alert" className="mt-1 text-xs text-danger" data-testid="location-toggle-error">{toggleError}</p>
         )}
       </PanelSection>
     </PanelShell>

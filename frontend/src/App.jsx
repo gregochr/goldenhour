@@ -96,7 +96,7 @@ AuthSuspense.propTypes = { children: PropTypes.node.isRequired };
 function ViewFallback() {
   return (
     <div className="flex justify-center py-16">
-      <p className="text-plex-text-secondary animate-pulse">Loading…</p>
+      <p className="text-ink-2 animate-pulse">Loading…</p>
     </div>
   );
 }
@@ -876,7 +876,7 @@ function AppInner() {
     // Your places: a boolean, never the role, so a Lite reader's provider never calls the endpoint.
     <FavouritesProvider pro={role === 'PRO_USER' || role === 'ADMIN'}>
     <GuideProvider closeShellDialogs={closeAllShellDialogs} activeScreen={activeScreen}>
-    <div className="app-safe min-h-screen bg-plex-bg">
+    <div className="app-safe min-h-screen bg-bg">
       {/* The boundary and the provider wrap BOTH the banner block and <main>, in that order
           (aurora-banner-plan.md §4 D1). The aurora banner frames its field to the reader's
           planning area and breaks a tie by the HOME drive, and both live only in the briefing
@@ -1076,15 +1076,15 @@ function AppInner() {
         </WindowFirstBriefingProvider>
       </PlanErrorBoundary>
 
-      <footer className="border-t border-plex-border px-4 py-4 mt-8" inert={mapViewOpen} hidden={operations.isOpen}>
-          <div className="max-w-4xl mx-auto text-center text-xs text-plex-text-muted">
+      <footer className="border-t border-line px-4 py-4 mt-8" inert={mapViewOpen} hidden={operations.isOpen}>
+          <div className="max-w-4xl mx-auto text-center text-xs text-ink-3">
             <div className="flex justify-center gap-4">
               <a
                 href="https://www.instagram.com/photocastuk"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="text-plex-text-muted hover:text-plex-gold transition-colors"
+                className="text-ink-3 hover:text-on transition-colors"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
               </a>
@@ -1093,7 +1093,7 @@ function AppInner() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="text-plex-text-muted hover:text-plex-gold transition-colors"
+                className="text-ink-3 hover:text-on transition-colors"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
               </a>

@@ -72,9 +72,9 @@ describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () =
     expect(grid).toMatch(/grid-template-columns:\s*1fr 1fr/);
     expect(grid).toMatch(/gap:\s*1px/);
     expect(grid).toMatch(/border-radius:\s*var\(--r-ctl\)/);
-    expect(grid).toMatch(/background:\s*var\(--color-plex-border\)/);
+    expect(grid).toMatch(/background:\s*var\(--color-line\)/);
     expect(cell).toMatch(/padding:\s*8px 10px/);
-    expect(cell).toMatch(/background:\s*var\(--color-plex-panel\)/);
+    expect(cell).toMatch(/background:\s*var\(--color-panel\)/);
   });
 
   it('prints the label at 10px sentence case and the value at 14px / 600 tabular', () => {
@@ -137,7 +137,7 @@ describe('the Plan-card highlight is a DIFFERENT mark from the open card', () =>
     expect(body).toMatch(/flex:\s*none/);
     expect(body).toMatch(/border-radius:\s*50%/);
     expect(body).toMatch(/background:\s*var\(--color-home\)/);
-    expect(body).toMatch(/color:\s*var\(--color-plex-bg\)/);
+    expect(body).toMatch(/color:\s*var\(--color-bg\)/);
     // Measured in a browser: an overhanging circle met the sun word's top edge. Nothing positions it now.
     expect(body).not.toMatch(/position:\s*absolute|top:\s*-/);
   });

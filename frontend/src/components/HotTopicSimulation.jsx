@@ -54,7 +54,7 @@ export default function HotTopicSimulation() {
 
   if (loading) {
     return (
-      <p className="text-plex-text-muted text-sm">Loading…</p>
+      <p className="text-ink-3 text-sm">Loading…</p>
     );
   }
 
@@ -72,14 +72,14 @@ export default function HotTopicSimulation() {
 
       {/* Master toggle */}
       <div className="flex items-center gap-4">
-        <span className="text-sm text-plex-text-secondary">Simulation mode</span>
+        <span className="text-sm text-ink-2">Simulation mode</span>
         <button
           data-testid="simulation-master-toggle"
           onClick={handleToggleEnabled}
           className={`px-4 py-1.5 rounded text-xs font-semibold transition-colors max-[639px]:min-h-11 ${
             state.enabled
-              ? 'bg-plex-gold text-plex-bg hover:bg-plex-gold/80'
-              : 'bg-plex-surface border border-plex-border text-plex-text-muted hover:text-plex-text'
+              ? 'bg-on text-bg hover:bg-on/80'
+              : 'bg-surface border border-line text-ink-3 hover:text-ink'
           }`}
         >
           {state.enabled ? 'On' : 'Off'}
@@ -102,10 +102,10 @@ export default function HotTopicSimulation() {
               type="checkbox"
               checked={t.active}
               onChange={() => handleToggleType(t.type)}
-              className="accent-plex-gold max-[639px]:size-5"
+              className="accent-on max-[639px]:size-5"
               data-testid={`simulation-checkbox-${t.type}`}
             />
-            <span className="text-sm text-plex-text group-hover:text-plex-text">
+            <span className="text-sm text-ink group-hover:text-ink">
               {t.label}
             </span>
           </label>
@@ -113,14 +113,14 @@ export default function HotTopicSimulation() {
       </div>
 
       {/* Counter and hint */}
-      <div className="flex flex-col gap-1 pt-1 border-t border-plex-border">
-        <p className="text-xs text-plex-text-muted">
+      <div className="flex flex-col gap-1 pt-1 border-t border-line">
+        <p className="text-xs text-ink-3">
           {state.enabled
             ? `Simulating ${activeCount} of ${totalCount} topics`
             : `${activeCount} of ${totalCount} topics selected — toggle ON to activate`}
         </p>
         {state.enabled && (
-          <p className="text-xs text-plex-text-muted">
+          <p className="text-xs text-ink-3">
             Scroll up to This week to see the pills
           </p>
         )}

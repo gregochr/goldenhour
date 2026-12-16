@@ -19,12 +19,12 @@ const MEASURES = [
 ];
 
 /** One cell of the stat strip: a label, a mono value and a sub-line. */
-function Cell({ label, value, sub = '', valueClass = 'text-plex-text', className = '', testId }) {
+function Cell({ label, value, sub = '', valueClass = 'text-ink', className = '', testId }) {
   return (
-    <div className={`min-w-0 bg-plex-surface px-4 py-3 max-[639px]:px-3 ${className}`} data-testid={testId}>
-      <p className="text-row text-plex-text-secondary">{label}</p>
+    <div className={`min-w-0 bg-surface px-4 py-3 max-[639px]:px-3 ${className}`} data-testid={testId}>
+      <p className="text-row text-ink-2">{label}</p>
       <p className={`mt-0.5 tabular-nums text-[20px] leading-tight ${valueClass}`} data-testid={`${testId}-value`}>{value}</p>
-      <p className="mt-0.5 min-h-4 text-row text-plex-text-secondary" data-testid={`${testId}-sub`}>{sub}</p>
+      <p className="mt-0.5 min-h-4 text-row text-ink-2" data-testid={`${testId}-sub`}>{sub}</p>
     </div>
   );
 }
@@ -46,7 +46,7 @@ function StatStrip({ timing }) {
   return (
     <div className="@container">
       <div
-        className="grid grid-cols-5 gap-px overflow-hidden rounded-ctl border border-plex-border bg-plex-border @max-[700px]:grid-cols-2"
+        className="grid grid-cols-5 gap-px overflow-hidden rounded-ctl border border-line bg-line @max-[700px]:grid-cols-2"
         data-testid="runs-timing-stats"
       >
         <Cell testId="runs-timing-median" label="Median" value={dash(stats.medianSeconds)} sub={stats.count > 0 ? 'half of runs are faster' : ''} />
@@ -128,7 +128,7 @@ export default function RunsTimingView({
         {timing.error && <ViewStaleNote message={timing.error} onRetry={timing.refresh} testId="runs-timing-stale" />}
         <StatStrip timing={data} />
         {measure === 'ready' && data.withoutAnswersLink > 0 && (
-          <p className="tabular-nums text-meta text-plex-text-secondary" data-testid="runs-timing-unlinked">
+          <p className="tabular-nums text-meta text-ink-2" data-testid="runs-timing-unlinked">
             {data.withoutAnswersLink} {data.withoutAnswersLink === 1 ? 'cycle has' : 'cycles have'} no linked answers run and {data.withoutAnswersLink === 1 ? 'is' : 'are'} left out of this measure.
           </p>
         )}

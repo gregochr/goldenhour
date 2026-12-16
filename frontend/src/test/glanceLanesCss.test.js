@@ -97,7 +97,7 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(layer).toContain('position: absolute;');
     expect(layer).toContain('inset: 0;');
     expect(layer).toContain('z-index: -1;');
-    expect(layer).toContain('border: 1px solid var(--color-plex-border-light);');
+    expect(layer).toContain('border: 1px solid var(--color-line-2);');
     expect(layer).toContain('background: #1f1a17;');
     const fade = ruleBody(".wf-lane[data-ends-after='true']::before");
     expect(fade).toContain('border-right-color: transparent;');
@@ -116,7 +116,7 @@ describe('the days-ahead lanes stylesheet', () => {
 
   it('marks a lane that began earlier with a 2px dotted secondary-ink left edge and square left corners', () => {
     const body = ruleBody(".wf-lane[data-starts-before='true']::before");
-    expect(body).toContain('border-left: 2px dotted var(--color-plex-text-secondary);');
+    expect(body).toContain('border-left: 2px dotted var(--color-ink-2);');
     expect(body).toContain('border-top-left-radius: 0;');
     expect(body).toContain('border-bottom-left-radius: 0;');
   });
@@ -130,9 +130,9 @@ describe('the days-ahead lanes stylesheet', () => {
 
   it('keeps the hover and focus border on the muted ink and the focus ring gold, on the button itself', () => {
     expect(ruleBody('.wf-lane:where(button):hover::before,\n.wf-lane:focus-visible::before'))
-      .toContain('border-color: var(--color-plex-text-muted);');
+      .toContain('border-color: var(--color-ink-3);');
     const ring = ruleBody('.wf-lane:focus-visible');
-    expect(ring).toContain('outline: 2px solid var(--color-plex-gold);');
+    expect(ring).toContain('outline: 2px solid var(--color-focus);');
     // The hover rule comes BEFORE the edge rules, so it cannot repaint the ends-after lane's transparent right edge.
     expect(css.indexOf('.wf-lane:where(button):hover::before,'))
       .toBeLessThan(css.indexOf(".wf-lane[data-ends-after='true']::before {"));
@@ -147,7 +147,7 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(val).toContain('font-variant-numeric: tabular-nums;');
     expect(val).toContain('font-size: var(--fs-meta);');
     expect(val).toContain('font-weight: 400;');
-    expect(val).toContain('color: var(--color-plex-text-secondary);');
+    expect(val).toContain('color: var(--color-ink-2);');
     expect(val).not.toContain('nowrap');
     expect(val).not.toContain('ellipsis');
     expect(ruleBody('.wf-lane-sw')).toContain('width: 8px;');
@@ -191,8 +191,8 @@ describe('the slim empty slots', () => {
     expect(ruleBody('.wf-hstrip-rows .wf-hcards > .wf-hgap span')).toContain('font-size: var(--fs-meta);');
     // The base rule keeps the dashed border and the secondary ink (muted fails AA).
     const base = ruleBody('.wf-hgap');
-    expect(base).toContain('border: 1px dashed var(--color-plex-border);');
-    expect(ruleBody('.wf-hgap span')).toContain('color: var(--color-plex-text-secondary);');
+    expect(base).toContain('border: 1px dashed var(--color-line);');
+    expect(ruleBody('.wf-hgap span')).toContain('color: var(--color-ink-2);');
   });
 
   it('drops the empty slot\'s 110px minimum on the phone only, so it takes its partner card\'s height', () => {
@@ -241,11 +241,11 @@ describe('the best-location name', () => {
     expect(body).toContain('font-variant-numeric: tabular-nums;');
     expect(body).toContain('font-size: var(--fs-meta);');
     expect(body).toContain('font-weight: 400;');
-    expect(body).toContain('color: var(--color-plex-text-secondary);');
+    expect(body).toContain('color: var(--color-ink-2);');
   });
 
   it('keeps `.none` and `.beyond` on their own rules', () => {
-    expect(ruleBody('.wf-hc-best.none')).toContain('color: var(--color-plex-text-secondary);');
+    expect(ruleBody('.wf-hc-best.none')).toContain('color: var(--color-ink-2);');
     expect(ruleBody('.wf-hc-best.beyond')).toContain('font-size: 10px;');
   });
 

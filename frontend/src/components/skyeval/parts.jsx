@@ -4,15 +4,15 @@ import { swatchClass } from '../../utils/skyEval.js';
 
 /** Ink classes for a pass-rate tone (whole literal strings, never built at runtime). */
 export const TONE_TEXT = {
-  none: 'text-plex-text-muted',
-  ink: 'text-plex-text',
+  none: 'text-ink-3',
+  ink: 'text-ink',
   amber: 'text-verdict-marginal',
-  coral: 'text-plex-coral',
+  coral: 'text-coral',
 };
 
 /** The card frame shared by every Sky Eval section. */
 export const CARD_CLASS =
-  'relative flex min-w-0 flex-col gap-3 rounded-xl border border-plex-border bg-plex-surface p-4';
+  'relative flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-4';
 
 /** A small coloured square for a model. */
 export function Swatch({ model, large = false }) {
@@ -76,7 +76,7 @@ export function Bar({ widthPct, fillClass }) {
       className="block h-1.5 w-full overflow-hidden rounded-[3px]"
       aria-hidden="true"
     >
-      <rect x="0" y="0" width="100" height="6" className="fill-plex-surface-light" />
+      <rect x="0" y="0" width="100" height="6" className="fill-chip" />
       <rect x="0" y="0" width={widthPct} height="6" className={fillClass} />
     </svg>
   );

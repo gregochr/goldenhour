@@ -220,7 +220,7 @@ export default function RegionManagementView() {
 
   return (
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="region-management">
-      {loading && <p className="p-4 text-sm text-plex-text-muted animate-pulse">Loading regions...</p>}
+      {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading regions...</p>}
       <ErrorBanner message={loadError} className="m-4" data-testid="regions-load-error" />
 
       {!loading && !loadError && (

@@ -3,14 +3,14 @@ import PropTypes from 'prop-types';
 import { changeTone, formatAgo, formatDayUk, formatPct, formatPts } from '../../utils/skyEval.js';
 import { CARD_CLASS, ModelName, ProdTag, VersionTag } from './parts.jsx';
 
-const CHANGE_TEXT = { bad: 'text-plex-coral', good: 'text-verdict-go', neutral: '' };
+const CHANGE_TEXT = { bad: 'text-coral', good: 'text-verdict-go', neutral: '' };
 const ROW_GRID =
   'grid grid-cols-[150px_64px_18px_64px_78px_minmax(0,1fr)] items-start gap-2.5 max-[759px]:grid-cols-[minmax(0,1fr)_48px_48px_64px]';
 
 const CHIP_BASE =
-  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-plex-gold';
+  'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
 const CHIP_ON = `${CHIP_BASE} border-[rgba(201,162,75,0.5)] bg-[rgba(201,162,75,0.12)] text-skyeval-version`;
-const CHIP_OFF = `${CHIP_BASE} border-plex-border bg-plex-panel text-plex-text-secondary hover:border-plex-border-light hover:text-plex-text`;
+const CHIP_OFF = `${CHIP_BASE} border-line bg-panel text-ink-2 hover:border-line-2 hover:text-ink`;
 
 /** The "rated too low / high" phrase of a mover that got worse. */
 function sideText(missSide) {
@@ -35,7 +35,7 @@ export default function VersionCompare({ comparisons, now }) {
     <section className={CARD_CLASS} data-testid="sky-eval-compare">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Did a change make ratings worse?</h3>
-        <span className="tabular-nums text-meta text-plex-text-muted">runs on a version vs the last runs before it</span>
+        <span className="tabular-nums text-meta text-ink-3">runs on a version vs the last runs before it</span>
         <span className="ml-auto flex flex-wrap gap-1.5">
           {comparisons.map((c) => (
             <button
@@ -53,20 +53,20 @@ export default function VersionCompare({ comparisons, now }) {
       </div>
 
       {current == null ? (
-        <p className="text-ctl text-plex-text-muted" data-testid="sky-eval-compare-empty">
+        <p className="text-ctl text-ink-3" data-testid="sky-eval-compare-empty">
           No version has runs both on it and before it yet.
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap items-baseline gap-2 text-ctl text-plex-text-secondary" data-testid="sky-eval-compare-version">
+          <div className="flex flex-wrap items-baseline gap-2 text-ctl text-ink-2" data-testid="sky-eval-compare-version">
             <VersionTag shortSha={current.version.shortSha} />
             {current.version.message && <span>{current.version.message}</span>}
             {current.version.committedAt && (
-              <span className="text-plex-text-muted">{'·'} {formatDayUk(current.version.committedAt)}</span>
+              <span className="text-ink-3">{'·'} {formatDayUk(current.version.committedAt)}</span>
             )}
           </div>
           <div className="flex flex-col" data-testid="sky-eval-compare-rows">
-            <div className={`${ROW_GRID} text-kicker font-semibold text-plex-text-muted`}>
+            <div className={`${ROW_GRID} text-kicker font-semibold text-ink-3`}>
               <span>Model</span>
               <span className="text-right">Before</span>
               <span className="max-[759px]:hidden" />
@@ -77,7 +77,7 @@ export default function VersionCompare({ comparisons, now }) {
             {current.rows.map((r) => (
               <div
                 key={r.model}
-                className={`${ROW_GRID} border-t border-plex-border px-1 py-[9px] text-ctl ${r.notRun ? 'text-plex-text-muted' : ''}`}
+                className={`${ROW_GRID} border-t border-line px-1 py-[9px] text-ctl ${r.notRun ? 'text-ink-3' : ''}`}
                 data-testid={`sky-eval-compare-row-${r.model}`}
               >
                 <span className="flex flex-wrap items-center gap-[7px] font-medium">
@@ -95,7 +95,7 @@ export default function VersionCompare({ comparisons, now }) {
                 ) : (
                   <>
                     <span className="text-right tabular-nums text-row">{formatPct(r.beforePct)}</span>
-                    <span className="text-plex-text-muted max-[759px]:hidden">{'→'}</span>
+                    <span className="text-ink-3 max-[759px]:hidden">{'→'}</span>
                     <span className="text-right tabular-nums text-row">{formatPct(r.afterPct)}</span>
                     <span
                       className={`text-right tabular-nums text-row ${CHANGE_TEXT[changeTone(r.deltaPts)]}`}
@@ -104,16 +104,16 @@ export default function VersionCompare({ comparisons, now }) {
                     >
                       {formatPts(r.deltaPts)}
                     </span>
-                    <span className="flex flex-col gap-0.5 tabular-nums text-row text-plex-text-secondary max-[759px]:col-span-full">
+                    <span className="flex flex-col gap-0.5 tabular-nums text-row text-ink-2 max-[759px]:col-span-full">
                       {r.moved.length === 0 ? (
-                        <span className="text-plex-text-muted">No fixture moved by 20 pts or more</span>
+                        <span className="text-ink-3">No fixture moved by 20 pts or more</span>
                       ) : r.moved.map((mv) => (
                         <span key={mv.fixture} className="flex flex-wrap gap-2" data-testid="sky-eval-compare-moved">
-                          <b className={`font-medium ${mv.direction === 'WORSE' ? 'text-plex-coral' : 'text-verdict-go'}`}>
+                          <b className={`font-medium ${mv.direction === 'WORSE' ? 'text-coral' : 'text-verdict-go'}`}>
                             {mv.direction === 'WORSE' ? 'worse' : 'better'}
                           </b>
                           {mv.fixture}
-                          <span className="text-plex-text-muted">
+                          <span className="text-ink-3">
                             {Math.round(mv.beforePct)}% {'→'} {Math.round(mv.afterPct)}% in band
                             {mv.direction === 'WORSE' ? sideText(mv.missSide) : ''}
                           </span>

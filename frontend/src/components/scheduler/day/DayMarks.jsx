@@ -86,7 +86,7 @@ export function FireMark({ row, fire, index, x, cy, widthPx, shape, gapPrevPx, g
           x={flip ? left - DOT_OFFSET : dotX + 7}
           y={cy + 3.5}
           textAnchor={flip ? 'end' : 'start'}
-          className="fill-plex-text-muted tabular-nums text-kicker"
+          className="fill-ink-3 tabular-nums text-kicker"
           data-testid={`scheduler-time-${row.jobKey}-${index}`}
         >
           {formatClock(fire.at)}
@@ -141,7 +141,7 @@ export function WouldBeMark({ row, fire, index, x, cy, plotWidth, gapNextPx, onS
           x={flip ? x - h - DOT_OFFSET : x + h + DOT_OFFSET}
           y={cy + 3.5}
           textAnchor={flip ? 'end' : 'start'}
-          className="fill-plex-text-muted tabular-nums text-kicker"
+          className="fill-ink-3 tabular-nums text-kicker"
           data-testid={`scheduler-wouldbe-time-${row.jobKey}-${index}`}
         >
           {formatClock(fire.at)}
@@ -176,7 +176,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
   let drawn;
   if (row.paused) {
     drawn = (
-      <text x={8} y={cy + 4} className="fill-plex-text-muted text-meta" data-testid={`scheduler-paused-${row.jobKey}`}>
+      <text x={8} y={cy + 4} className="fill-ink-3 text-meta" data-testid={`scheduler-paused-${row.jobKey}`}>
         Paused
       </text>
     );
@@ -198,7 +198,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
           x={width - 4}
           y={cy - 6}
           textAnchor="end"
-          className="fill-plex-text-muted tabular-nums text-kicker"
+          className="fill-ink-3 tabular-nums text-kicker"
           data-testid={`scheduler-band-label-${row.jobKey}`}
         >
           {row.cadence}
@@ -245,7 +245,7 @@ export function RepeatingMarks({ row, layout, xOf, width, cy, nowMs, onSelect, p
             y={cy - 9}
             width="3"
             height="18"
-            className={partial ? 'fill-verdict-marginal' : 'fill-plex-coral'}
+            className={partial ? 'fill-verdict-marginal' : 'fill-coral'}
             data-testid={`scheduler-problem-${row.jobKey}-${i}`}
             data-status={problem.status}
             data-tone={style.tone}
@@ -279,7 +279,7 @@ export function WatchdogBand({ span, xOf, width, cy, tip = undefined }) {
       y={cy - WATCHDOG_HALF_HEIGHT}
       width={x1 - x0}
       height={WATCHDOG_HALF_HEIGHT * 2}
-      className="fill-plex-coral/10"
+      className="fill-coral/10"
       data-testid={`scheduler-watchdog-${span.jobKey}`}
       data-budget-only={span.budgetOnly ? 'true' : 'false'}
       aria-hidden="true"
@@ -307,7 +307,7 @@ export function WatchdogDeadline({ span, xOf, width, cy, tip = undefined }) {
       y={cy - WATCHDOG_HALF_HEIGHT}
       width="2"
       height={WATCHDOG_HALF_HEIGHT * 2}
-      className="fill-plex-coral"
+      className="fill-coral"
       data-testid={`scheduler-watchdog-deadline-${span.jobKey}`}
       aria-hidden="true"
       {...tip}

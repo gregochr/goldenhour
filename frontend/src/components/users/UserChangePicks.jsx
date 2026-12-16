@@ -55,13 +55,13 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
   const overLimit = value.length > state.limit;
   const footer = (
     <div className="flex flex-col gap-3 px-[18px] py-4 max-[639px]:px-4">
-      <p className="text-xs text-plex-text-secondary">
+      <p className="text-xs text-ink-2">
         Saving also clears their lock, so they can change their picks again straight away.
       </p>
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          className="rounded-sm px-1 py-0.5 text-sm text-plex-coral hover:text-plex-coral-bright focus-visible:outline-2 focus-visible:outline-plex-gold disabled:opacity-40 max-[639px]:min-h-11"
+          className="rounded-sm px-1 py-0.5 text-sm text-coral hover:text-coral-2 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 max-[639px]:min-h-11"
           onClick={handleClearAll}
           disabled={saving || state.picks.length === 0}
           data-testid="clear-all-picks"
@@ -71,7 +71,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="rounded-sm px-1 py-0.5 text-sm text-plex-text-secondary hover:text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:min-h-11"
+            className="rounded-sm px-1 py-0.5 text-sm text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
             onClick={onCancel}
             disabled={saving}
             data-testid="change-picks-cancel"

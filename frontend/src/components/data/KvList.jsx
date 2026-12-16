@@ -16,9 +16,9 @@ export default function KvList({ items, testId = undefined }) {
         const empty = item.value == null || item.value === '';
         return (
           <div key={item.label} className="contents">
-            <dt className="text-plex-text-secondary">{item.label}</dt>
+            <dt className="text-ink-2">{item.label}</dt>
             <dd
-              className={`min-w-0 break-words text-plex-text ${item.mono ? 'tabular-nums text-row' : ''}`}
+              className={`min-w-0 break-words text-ink ${item.mono ? 'tabular-nums text-row' : ''}`}
               data-testid={item.testId}
             >
               {empty ? '—' : item.value}

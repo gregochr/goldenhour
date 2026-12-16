@@ -386,12 +386,12 @@ describe('RegisterPage visual foundation', () => {
     const user = userEvent.setup();
     renderPage();
     const hint = screen.getByText('3–30 letters, numbers, - or _');
-    expect(hint).toHaveClass('text-plex-text-secondary');
+    expect(hint).toHaveClass('text-ink-2');
 
     await user.type(screen.getByTestId('reg-username'), 'a');
 
-    expect(hint).toHaveClass('text-plex-error');
-    expect(hint).not.toHaveClass('text-plex-text-secondary');
+    expect(hint).toHaveClass('text-danger');
+    expect(hint).not.toHaveClass('text-ink-2');
     expect(screen.getByTestId('reg-username')).toHaveClass('field-error');
   });
 
@@ -399,15 +399,15 @@ describe('RegisterPage visual foundation', () => {
     const user = userEvent.setup();
     renderPage();
     const hint = screen.getByText("We'll send a link to confirm it.");
-    expect(hint).toHaveClass('text-plex-text-secondary');
+    expect(hint).toHaveClass('text-ink-2');
 
     await user.type(screen.getByTestId('reg-email'), 'nope');
 
     expect(screen.getByTestId('reg-email')).toHaveClass('field', 'field-error');
     const error = screen.getByText('Please enter a valid email address');
     expect(error).toBe(hint);
-    expect(error).toHaveClass('text-plex-error');
-    expect(error).not.toHaveClass('text-plex-text-secondary');
+    expect(error).toHaveClass('text-danger');
+    expect(error).not.toHaveClass('text-ink-2');
     expect(screen.queryByText("We'll send a link to confirm it.")).not.toBeInTheDocument();
   });
 
@@ -419,7 +419,7 @@ describe('RegisterPage visual foundation', () => {
 
     const alert = await screen.findByTestId('reg-error');
     expect(alert).toHaveTextContent('Taken');
-    expect(alert).toHaveClass('text-plex-error');
+    expect(alert).toHaveClass('text-danger');
   });
 
   it('left-aligns the Check your email card and keeps its copy', async () => {
@@ -432,7 +432,7 @@ describe('RegisterPage visual foundation', () => {
     expect(h2('Check your email')).toBeInTheDocument();
     expect(card).not.toHaveClass('text-center');
     expect(screen.getByText('new@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/Click the link in the email to verify your address/)).toHaveClass('text-plex-text-secondary');
+    expect(screen.getByText(/Click the link in the email to verify your address/)).toHaveClass('text-ink-2');
   });
 
   it('left-aligns the waitlist cards, both the form and the confirmation', async () => {
@@ -460,7 +460,7 @@ describe('RegisterPage visual foundation', () => {
     expect(card).not.toHaveClass('text-center');
     expect(await screen.findByTestId('verify-error')).toHaveTextContent('Link expired');
     expect(h2('Verification failed')).toBeInTheDocument();
-    expect(screen.getByTestId('verify-error')).toHaveClass('text-plex-text-secondary');
+    expect(screen.getByTestId('verify-error')).toHaveClass('text-ink-2');
   });
 
   describe('the set-password step', () => {
@@ -470,7 +470,7 @@ describe('RegisterPage visual foundation', () => {
       await screen.findByTestId('set-password-form');
     };
 
-    it('renders the shared checklist, unmet as ○ until each rule is met, then ✓ in plex-ok', async () => {
+    it('renders the shared checklist, unmet as ○ until each rule is met, then ✓ in ok', async () => {
       const user = userEvent.setup();
       await toSetPassword();
       const checklist = screen.getByTestId('sp-checklist');
@@ -479,13 +479,13 @@ describe('RegisterPage visual foundation', () => {
         '○At least 8 characters', '○One uppercase letter', '○One lowercase letter',
         '○One number', '○One special character', '○Passwords match',
       ]);
-      items().forEach((li) => expect(li).toHaveClass('text-plex-text-secondary'));
+      items().forEach((li) => expect(li).toHaveClass('text-ink-2'));
 
       await user.type(screen.getByTestId('sp-password'), 'Abcdef1!');
       await user.type(screen.getByTestId('sp-confirm'), 'Abcdef1!');
 
       expect(items().map((li) => li.textContent.charAt(0))).toEqual(['✓', '✓', '✓', '✓', '✓', '✓']);
-      items().forEach((li) => expect(li).toHaveClass('text-plex-ok'));
+      items().forEach((li) => expect(li).toHaveClass('text-ok'));
     });
 
     it('marks only the rules actually met', async () => {
@@ -516,7 +516,7 @@ describe('RegisterPage visual foundation', () => {
       await toSetPassword();
 
       expect(h2('Set your password')).toBeInTheDocument();
-      expect(screen.getByText(/Your email has been verified/)).toHaveClass('text-plex-text-secondary');
+      expect(screen.getByText(/Your email has been verified/)).toHaveClass('text-ink-2');
       expect(screen.getByTestId('sp-submit')).toBeDisabled();
     });
 
@@ -531,7 +531,7 @@ describe('RegisterPage visual foundation', () => {
 
       const error = await screen.findByTestId('sp-error');
       expect(error).toHaveTextContent('Nope');
-      expect(error).toHaveClass('text-plex-error');
+      expect(error).toHaveClass('text-danger');
       expect(AuthApi.setPasswordForNewUser).toHaveBeenCalledWith('setup-tok', 'Abcdef1!');
     });
 
@@ -611,8 +611,8 @@ describe('RegisterPage registration form (R2b)', () => {
       await user.type(screen.getByTestId('reg-email'), '@example.com');
 
       const hint = screen.getByText("We'll send a link to confirm it.");
-      expect(hint).toHaveClass('text-plex-text-secondary');
-      expect(hint).not.toHaveClass('text-plex-error');
+      expect(hint).toHaveClass('text-ink-2');
+      expect(hint).not.toHaveClass('text-danger');
       expect(screen.getByTestId('reg-email')).not.toHaveClass('field-error');
     });
 
@@ -632,8 +632,8 @@ describe('RegisterPage registration form (R2b)', () => {
 
       const emailHint = screen.getByText("We'll send a link to confirm it.");
       const usernameHint = screen.getByText('3–30 letters, numbers, - or _');
-      expect(emailHint).toHaveClass('text-xs', 'text-plex-text-secondary');
-      expect(usernameHint).toHaveClass('text-xs', 'text-plex-text-secondary');
+      expect(emailHint).toHaveClass('text-xs', 'text-ink-2');
+      expect(usernameHint).toHaveClass('text-xs', 'text-ink-2');
       expect(screen.getByTestId('reg-email')).toHaveAttribute('aria-describedby', emailHint.id);
       expect(screen.getByTestId('reg-username')).toHaveAttribute('aria-describedby', usernameHint.id);
       // The email hint belongs to the email field, the username hint to the username field.
@@ -712,7 +712,7 @@ describe('RegisterPage registration form (R2b)', () => {
 
       const hint = screen.getByTestId('reg-terms-hint');
       expect(hint).toHaveTextContent('Agree to the terms to continue');
-      expect(hint).toHaveClass('text-xs', 'text-plex-text-secondary', 'text-center', '-mt-2');
+      expect(hint).toHaveClass('text-xs', 'text-ink-2', 'text-center', '-mt-2');
       expect(screen.getByTestId('reg-submit')).toBeDisabled();
       expect(screen.getByTestId('reg-submit')).toHaveAttribute('aria-describedby', hint.id);
       // Directly under the button, above the "Already have an account?" link.
@@ -760,7 +760,7 @@ describe('RegisterPage registration form (R2b)', () => {
 
       const line = await screen.findByTestId('turnstile-unavailable');
       expect(line).toHaveTextContent(REGISTER_FALLBACK);
-      expect(line).toHaveClass('text-xs', 'text-plex-text-secondary');
+      expect(line).toHaveClass('text-xs', 'text-ink-2');
       expect(line).toHaveAttribute('role', 'status');
       expect(line.className).not.toMatch(/amber|red/);
       expect(screen.queryByText(LOGIN_FALLBACK)).not.toBeInTheDocument();

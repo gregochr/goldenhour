@@ -66,20 +66,20 @@ function OptionRadio({
       disabled={disabled}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className="flex w-full cursor-pointer items-start gap-3 rounded-[inherit] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11"
+      className="flex w-full cursor-pointer items-start gap-3 rounded-[inherit] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11"
       data-testid={`start-option-${option.key}`}
     >
       <span className="min-w-0 flex-1">
-        <span id={`${idBase}-name`} className="block text-ctl font-medium text-plex-text">{option.name}</span>
-        <span id={`${idBase}-desc`} className="mt-0.5 block text-row text-plex-text-secondary">{description}</span>
+        <span id={`${idBase}-name`} className="block text-ctl font-medium text-ink">{option.name}</span>
+        <span id={`${idBase}-desc`} className="mt-0.5 block text-row text-ink-2">{description}</span>
       </span>
       <span
         aria-hidden="true"
         className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border ${
-          checked ? 'border-plex-gold' : 'border-plex-border-light'
+          checked ? 'border-on' : 'border-line-2'
         }`}
       >
-        {checked && <span className="size-2 rounded-full bg-plex-gold" />}
+        {checked && <span className="size-2 rounded-full bg-on" />}
       </span>
     </button>
   );
@@ -274,10 +274,10 @@ export default function StartRunPanel({
   const scopeFor = (key) => {
     if (isBatchOption(key)) {
       if (regionsFailed) {
-        return <p className="text-xs text-plex-text-muted" data-testid="start-scope-error">Couldn&apos;t load regions; every region will run.</p>;
+        return <p className="text-xs text-ink-3" data-testid="start-scope-error">Couldn&apos;t load regions; every region will run.</p>;
       }
-      if (!batchRegions) return <p className="text-xs text-plex-text-muted">Loading regions…</p>;
-      if (regions.length === 0) return <p className="text-xs text-plex-text-muted">Every region will run.</p>;
+      if (!batchRegions) return <p className="text-xs text-ink-3">Loading regions…</p>;
+      if (regions.length === 0) return <p className="text-xs text-ink-3">Every region will run.</p>;
       return (
         <RegionChecklist
           regions={regions}
@@ -290,9 +290,9 @@ export default function StartRunPanel({
     if (key === 'tide-data' || key === 'tide-history') {
       const summary = key === 'tide-data' ? tideSummary : historySummary;
       if (locationsFailed) {
-        return <p className="text-xs text-plex-text-muted" data-testid="start-scope-error">Couldn&apos;t load locations; the run will still start.</p>;
+        return <p className="text-xs text-ink-3" data-testid="start-scope-error">Couldn&apos;t load locations; the run will still start.</p>;
       }
-      if (!summary) return <p className="text-xs text-plex-text-muted">Loading locations…</p>;
+      if (!summary) return <p className="text-xs text-ink-3">Loading locations…</p>;
       return <LocationSummary groups={summary.groups} total={summary.total} />;
     }
     return null;
@@ -322,7 +322,7 @@ export default function StartRunPanel({
           className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3 max-[639px]:px-4"
           data-testid="start-run-footer"
         >
-          <p className="min-w-0 flex-1 text-xs text-plex-text-muted" data-testid="start-run-scope">
+          <p className="min-w-0 flex-1 text-xs text-ink-3" data-testid="start-run-scope">
             {scope}
           </p>
           <button type="button" className={textButtonClass} onClick={onClose} data-testid="start-run-cancel">
@@ -331,7 +331,7 @@ export default function StartRunPanel({
           {/* aria-disabled, not disabled: pressing Start must not drop the focus to the page while the run is sent. */}
           <button
             type="button"
-            className="btn-primary text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-plex-gold max-[639px]:min-h-11"
+            className="btn-primary text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-on max-[639px]:min-h-11"
             onClick={handleStart}
             aria-disabled={startDisabled}
             data-testid="start-run-submit"
@@ -351,7 +351,7 @@ export default function StartRunPanel({
                   key={group.id}
                   role="group"
                   aria-labelledby={headingId}
-                  className="border-b border-plex-border px-[18px] py-[14px] max-[639px]:px-4"
+                  className="border-b border-line px-[18px] py-[14px] max-[639px]:px-4"
                   data-testid={`start-group-${group.id}`}
                 >
                   <h3 id={headingId} className={`${sectionLabelClass} mb-2.5`}>{group.label}</h3>
@@ -368,7 +368,7 @@ export default function StartRunPanel({
                         <div
                           key={option.key}
                           className={`rounded-lg border ${
-                            checked ? 'border-plex-gold/60 bg-plex-gold/5' : 'border-plex-border'
+                            checked ? 'border-on/60 bg-on/5' : 'border-line'
                           }`}
                         >
                           <OptionRadio
@@ -388,7 +388,7 @@ export default function StartRunPanel({
                               id={scopeId}
                               role="group"
                               aria-label={`${option.name} scope`}
-                              className="border-t border-plex-border px-3.5 py-2.5"
+                              className="border-t border-line px-3.5 py-2.5"
                               data-testid={`start-scope-${option.key}`}
                             >
                               {optionScope}
@@ -406,12 +406,12 @@ export default function StartRunPanel({
             <h3 className={`${sectionLabelClass} mb-2.5`}>Testing</h3>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-ctl font-medium text-plex-text">Aurora simulation</p>
-                <p className="mt-0.5 text-row text-plex-text-secondary">
+                <p className="text-ctl font-medium text-ink">Aurora simulation</p>
+                <p className="mt-0.5 text-row text-ink-2">
                   Injects fake NOAA data so the aurora UI can be tested.
                 </p>
                 <p
-                  className={`mt-0.5 text-row ${auroraStatus?.simulated ? 'text-verdict-marginal' : 'text-plex-text-muted'}`}
+                  className={`mt-0.5 text-row ${auroraStatus?.simulated ? 'text-verdict-marginal' : 'text-ink-3'}`}
                   data-testid="aurora-simulation-state"
                 >
                   {auroraStatus?.simulated ? 'On.' : 'Off.'}
@@ -431,10 +431,10 @@ export default function StartRunPanel({
           {/* Two live regions, always mounted and empty until written to (one that appears already holding its text is
               announced unreliably): errors interrupt, successes wait their turn. */}
           <div className="px-[18px] pb-4 text-xs max-[639px]:px-4" data-testid="start-run-status">
-            <p role="alert" className="text-plex-error" data-testid="start-run-status-error">
+            <p role="alert" className="text-danger" data-testid="start-run-status-error">
               {runStatus?.type === 'error' ? runStatus.message : ''}
             </p>
-            <p role="status" className="text-plex-ok" data-testid="start-run-status-ok">
+            <p role="status" className="text-ok" data-testid="start-run-status-ok">
               {runStatus?.type === 'success' ? runStatus.message : ''}
             </p>
           </div>

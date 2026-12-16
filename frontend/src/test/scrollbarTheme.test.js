@@ -36,7 +36,7 @@ describe('themed scrollbars', () => {
   const base = layers('base').map((l) => l.body).join('\n');
 
   it('themes the thumb on :root and thins every scroller, in the base layer', () => {
-    expect(base).toMatch(/:root\s*\{\s*scrollbar-color:\s*var\(--color-plex-text-faint\)\s+transparent;\s*\}/);
+    expect(base).toMatch(/:root\s*\{\s*scrollbar-color:\s*var\(--color-ink-4\)\s+transparent;\s*\}/);
     expect(base).toMatch(/\*\s*\{\s*scrollbar-width:\s*thin;\s*\}/);
   });
 
@@ -45,7 +45,7 @@ describe('themed scrollbars', () => {
     expect(at).toBeGreaterThan(-1);
     const fallback = blockFrom(base, base.indexOf('{', at));
     expect(fallback).toMatch(/::-webkit-scrollbar\s*\{[^}]*width:\s*8px;/);
-    expect(fallback).toMatch(/::-webkit-scrollbar-thumb\s*\{[^}]*background-color:\s*var\(--color-plex-text-faint\);/);
+    expect(fallback).toMatch(/::-webkit-scrollbar-thumb\s*\{[^}]*background-color:\s*var\(--color-ink-4\);/);
     expect(fallback).toMatch(/border-radius:\s*999px;/);
     // Nothing webkit-scrollbar-related outside the @supports.
     const outside = base.replace(fallback, '');

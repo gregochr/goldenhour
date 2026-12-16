@@ -8,7 +8,7 @@ import PropTypes from 'prop-types';
  * <p>Decorative: it is {@code aria-hidden} and unfocusable, and the accessible name of whatever carries it says
  * "bookmarked" or "watching". The filled form is {@code fill="currentColor"} and the outline form is
  * {@code stroke="currentColor" fill="none"}, so the two stay distinct in forced-colours mode. The colour is the CSS
- * {@code color: var(--wf-yours)} the {@code wf-bookmark} class carries; a host may override it.
+ * {@code color: var(--color-yours)} the {@code wf-bookmark} class carries; a host may override it.
  *
  * @param {object} props
  * @param {boolean} [props.outline] the outline form: a Lite teaser, or "not yet" on a toggle

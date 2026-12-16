@@ -173,13 +173,13 @@ describe('the shared button classes — their focus utilities as written', () =>
   it.each(['.btn-primary', '.btn-secondary'])('%s rings in gold', (selector) => {
     // Moving `.btn-primary`'s colour from `focus:` to `focus-visible:` is the edit most easily done
     // by halves, and the ring would fall back to `currentColor`: gray-900, on a dark page.
-    expect(appliedUtilities(tree, selector)).toContain('focus-visible:ring-plex-gold');
+    expect(appliedUtilities(tree, selector)).toContain('focus-visible:ring-focus');
   });
 
   it('.btn-danger rings in the error colour, from the token and not a raw red', () => {
     const applied = appliedUtilities(tree, '.btn-danger');
-    expect(applied).toContain('focus-visible:ring-plex-error');
-    expect(applied).toEqual(expect.arrayContaining(['bg-plex-error', 'text-plex-bg']));
+    expect(applied).toContain('focus-visible:ring-danger');
+    expect(applied).toEqual(expect.arrayContaining(['bg-danger', 'text-bg']));
     expect(applied.filter((u) => /(?:red|rose)-\d{2,3}/.test(u))).toEqual([]);
   });
 

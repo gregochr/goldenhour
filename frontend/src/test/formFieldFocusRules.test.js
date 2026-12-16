@@ -278,8 +278,8 @@ describe('blankComments — a comment cannot fabricate a call site or crash the 
     '      className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${',
     '        selected === id',
     '          // the picker didn\'t give a sign of what was selected',
-    "          ? 'bg-plex-gold/20 border border-plex-gold text-plex-text'",
-    "          : 'hover:bg-plex-surface-light text-plex-text-secondary'",
+    "          ? 'bg-on/20 border border-on text-ink'",
+    "          : 'hover:bg-chip text-ink-2'",
     '      }`}',
     '    />',
     '  );',
@@ -292,20 +292,20 @@ describe('blankComments — a comment cannot fabricate a call site or crash the 
 
   it('still finds the real ternary strings either side of that comment, and nothing from the comment itself', () => {
     const [value] = classNameAttributeValues(NESTED_COMMENT_TERNARY);
-    expect(value).toContain('bg-plex-gold/20');
-    expect(value).toContain('hover:bg-plex-surface-light');
+    expect(value).toContain('bg-on/20');
+    expect(value).toContain('hover:bg-chip');
     expect(value).not.toContain('picker');
   });
 
   it('does not let a comment merely narrating old className syntax read as a real call site', () => {
     const source = [
       'function Old() {',
-      '  // Before this fix: <input className="w-full focus:outline-none focus:ring-1 focus:ring-plex-gold" />',
-      '  return <input className="w-full focus:outline-hidden focus:ring-1 focus:ring-plex-gold" />;',
+      '  // Before this fix: <input className="w-full focus:outline-none focus:ring-1 focus:ring-focus" />',
+      '  return <input className="w-full focus:outline-hidden focus:ring-1 focus:ring-focus" />;',
       '}',
     ].join('\n');
     const values = classNameAttributeValues(source);
-    expect(values).toEqual(['w-full focus:outline-hidden focus:ring-1 focus:ring-plex-gold']);
+    expect(values).toEqual(['w-full focus:outline-hidden focus:ring-1 focus:ring-focus']);
   });
 
   it('does not let a /* */ comment narrating an old const class definition read as a real one either', () => {

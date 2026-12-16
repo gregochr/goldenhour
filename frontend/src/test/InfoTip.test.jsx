@@ -135,8 +135,8 @@ describe('InfoTip', () => {
       const popover = screen.getByTestId('infotip-popover');
       expect(popover).toHaveClass('border-l-[3px]');
       expect(popover.style.borderLeftColor).not.toBe('');
-      expect(popover).not.toHaveClass('bg-plex-surface');
-      expect(popover).toHaveClass('bg-plex-surface-light', 'rounded-ctl');
+      expect(popover).not.toHaveClass('bg-surface');
+      expect(popover).toHaveClass('bg-chip', 'rounded-ctl');
     });
 
     it('tints the trigger with the accent colour', () => {
@@ -149,7 +149,7 @@ describe('InfoTip', () => {
       fireEvent.click(screen.getByTestId('infotip-trigger'));
 
       const popover = screen.getByTestId('infotip-popover');
-      expect(popover.className).toContain('bg-plex-surface');
+      expect(popover.className).toContain('bg-surface');
       expect(popover.style.borderLeftColor).toBe('');
     });
   });

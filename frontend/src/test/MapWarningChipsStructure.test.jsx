@@ -47,7 +47,7 @@ const NO_REGIONS = warning({
 
 const SPOKEN_REGIONS = 'Yellow warning of rain covers 9 of its 40 places in Northumberland.'
   + ' Yellow warning of rain covers 4 of its 12 places in Tyne & Wear.';
-const FONT = 'tabular-nums text-meta text-plex-text-secondary';
+const FONT = 'tabular-nums text-meta text-ink-2';
 
 async function mount(served, props = {}) {
   getWarnings.mockResolvedValue(served);
@@ -77,7 +77,7 @@ describe('MapWarningChips Where row on a laptop', () => {
     await mount(response([RAIN]), { onToggleLens: vi.fn(), hiddenById: new Map([['rain', 2]]) });
     const where = screen.getByTestId('map-warning-where');
     expect(where.getAttribute('class'))
-      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-plex-border px-2 py-1.5 max-sm:min-h-11 ');
+      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 max-sm:min-h-11 ');
     expect(where.getAttribute('data-pressed')).toBeNull();
     expect(shape(where).map(([tag, id]) => [tag, id])).toEqual([
       ['SPAN', 'map-warning-regions'],
@@ -101,7 +101,7 @@ describe('MapWarningChips Where row on a laptop', () => {
     const where = screen.getByTestId('map-warning-where');
     expect(where.getAttribute('data-pressed')).toBe('true');
     expect(where.getAttribute('class'))
-      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-plex-border px-2 py-1.5 max-sm:min-h-11 bg-plex-surface-light');
+      .toBe('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5 max-sm:min-h-11 bg-chip');
   });
 
   it('leaves out the names and the spoken sentence for a warning with no region, and the toggle when none is handed down', async () => {

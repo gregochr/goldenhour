@@ -64,7 +64,7 @@ describe('PostcodePromptOverlay', () => {
     expect(dialog).toHaveAttribute('data-postcode-prompt');
     expect(dialog.parentElement).toBe(document.body);
     expect(appContainer().contains(dialog)).toBe(false);
-    expect(dialog).toHaveClass('fixed', 'inset-0', 'overflow-y-auto', 'bg-plex-bg', 'z-[1400]');
+    expect(dialog).toHaveClass('fixed', 'inset-0', 'overflow-y-auto', 'bg-bg', 'z-[1400]');
     expect(screen.getByRole('heading', { level: 2, name: 'Set your home postcode' })).toBeInTheDocument();
     expect(screen.getByText(
       "You haven't saved one yet. It sets your light times, and you can change it any time in Settings.",

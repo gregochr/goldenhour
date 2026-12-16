@@ -16,7 +16,7 @@ import {
  */
 export function SubRegionCount({ count, limit, read = false, testId = 'sub-region-picker-count' }) {
   return (
-    <p className="tabular-nums text-xs text-plex-text" aria-live="polite" data-testid={testId}>
+    <p className="tabular-nums text-xs text-ink" aria-live="polite" data-testid={testId}>
       {read ? `${count} chosen` : `${count} of ${limit} chosen`}
     </p>
   );
@@ -54,7 +54,7 @@ export function PickerHeader({
       {limitLine && (
         <p
           id={limitLine.id}
-          className="text-xs text-plex-text-secondary mt-2"
+          className="text-xs text-ink-2 mt-2"
           data-testid={`${testIdPrefix}-limit-line`}
         >
           {limitLine.text}
@@ -88,7 +88,7 @@ export function RegionHeader({ region, regionOpen, panelId, k, onToggle }) {
   return (
     <button
       type="button"
-      className="flex w-full min-h-12 items-center justify-between gap-3 px-3 bg-plex-surface-light text-left text-sm font-medium text-plex-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-plex-gold"
+      className="flex w-full min-h-12 items-center justify-between gap-3 px-3 bg-chip text-left text-sm font-medium text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       aria-expanded={regionOpen}
       aria-controls={panelId}
       onClick={onToggle}
@@ -98,9 +98,9 @@ export function RegionHeader({ region, regionOpen, panelId, k, onToggle }) {
         {k > 0 ? (
           <span className="text-verdict-marginal">{k} chosen</span>
         ) : (
-          <span className="text-plex-text-muted">{region.subRegions.length} sub-regions</span>
+          <span className="text-ink-3">{region.subRegions.length} sub-regions</span>
         )}
-        <Chevron open={regionOpen} className="text-plex-text-secondary" />
+        <Chevron open={regionOpen} className="text-ink-2" />
       </span>
     </button>
   );
@@ -146,7 +146,7 @@ export function SubRegionRow({ option, view, nudge, setRowRef, onToggle }) {
   const blocked = isRowBlocked({ read, isLocked, isChosen, addsBlocked });
   const describedBy = describedByFor({ read, isLocked, isChosen, addsBlocked, lockedReason, limitId, lockedId });
   return (
-    <li className="border-t border-plex-border">
+    <li className="border-t border-line">
       <label className={labelClass(blocked)}>
         <input
           ref={(el) => setRowRef(option.areaId, el)}
@@ -165,7 +165,7 @@ export function SubRegionRow({ option, view, nudge, setRowRef, onToggle }) {
           <span className={nameClass(isChosen, blocked)}>
             {option.name}
           </span>
-          <span className="text-xs text-plex-text-secondary">{rowMeta(option)}</span>
+          <span className="text-xs text-ink-2">{rowMeta(option)}</span>
         </span>
       </label>
       {nudge?.areaId === option.areaId && (
@@ -218,7 +218,7 @@ export function RegionSection({ region, regionOpen, panelId, view, nudge, setRow
   const k = region.subRegions.filter((s) => view.chosen.has(s.areaId)).length;
   return (
     <div
-      className="rounded-lg border border-plex-border overflow-hidden"
+      className="rounded-lg border border-line overflow-hidden"
       data-testid={`${view.testIdPrefix}-region-${region.regionId}`}
     >
       <RegionHeader

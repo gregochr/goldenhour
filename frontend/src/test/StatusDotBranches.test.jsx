@@ -13,9 +13,9 @@ describe('StatusDot with a tone it does not know', () => {
     render(<StatusDot tone="bogus" testId="dot">Unknown</StatusDot>);
 
     const wrapper = screen.getByTestId('dot');
-    expect(wrapper).toHaveClass('text-plex-text-muted');
+    expect(wrapper).toHaveClass('text-ink-3');
     // The dot is a decorative, aria-hidden span with no role or test id: reached as the wrapper's first child.
-    expect(wrapper.firstElementChild).toHaveClass('bg-plex-text-faint');
+    expect(wrapper.firstElementChild).toHaveClass('bg-ink-4');
   });
 
   it('falls back to the dashed "not yet" ring when hollow', () => {

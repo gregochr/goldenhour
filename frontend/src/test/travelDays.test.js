@@ -173,7 +173,7 @@ describe('cellClasses', () => {
   const has = (state, cls) => cellClasses({ ...FREE, ...state }).split(' ').includes(cls);
 
   it('gives a plain day the base look and nothing dimmed', () => {
-    expect(has({}, 'bg-plex-surface-light')).toBe(true);
+    expect(has({}, 'bg-chip')).toBe(true);
     expect(has({}, 'opacity-100')).toBe(true);
     expect(has({}, 'hover:bg-white/8')).toBe(true);
   });
@@ -192,9 +192,9 @@ describe('cellClasses', () => {
   });
 
   it('draws the draft ring, not the today ring, on a day that is both', () => {
-    expect(has({ today: true }, 'inset-ring-plex-text')).toBe(true);
+    expect(has({ today: true }, 'inset-ring-ink')).toBe(true);
     expect(has({ today: true, draft: true }, 'inset-ring-tide/90')).toBe(true);
-    expect(has({ today: true, draft: true }, 'inset-ring-plex-text')).toBe(false);
+    expect(has({ today: true, draft: true }, 'inset-ring-ink')).toBe(false);
   });
 
   it('fills an away day that is also drafted with the draft fill, and a selected one with the strong tide', () => {
@@ -210,7 +210,7 @@ describe('cellClasses', () => {
     for (const away of bools) for (const selected of bools) for (const draft of bools) {
       for (const today of bools) for (const past of bools) for (const outside of bools) {
         const classes = cellClasses({ ...FREE, away, selected, draft, today, past, outside }).split(' ');
-        expect(classes.filter((c) => /^bg-(plex|tide)/.test(c))).toHaveLength(1);
+        expect(classes.filter((c) => /^bg-(chip|tide)/.test(c))).toHaveLength(1);
         expect(classes.filter((c) => /^opacity-/.test(c))).toHaveLength(1);
         expect(classes.filter((c) => /^inset-ring-\[/.test(c))).toHaveLength(today || draft ? 1 : 0);
       }

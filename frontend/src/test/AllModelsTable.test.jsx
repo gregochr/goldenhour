@@ -77,7 +77,7 @@ describe('AllModelsTable', () => {
     ]);
     expect(barClass('GREEN')).toContain('fill-verdict-go');
     expect(barClass('AMBER')).toContain('fill-verdict-marginal');
-    expect(barClass('CORAL')).toContain('fill-plex-coral');
+    expect(barClass('CORAL')).toContain('fill-coral');
   });
 
   it('shows a dash instead of a bar when there is no weekly accuracy', () => {

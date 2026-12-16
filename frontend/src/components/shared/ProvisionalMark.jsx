@@ -25,7 +25,7 @@ export default function ProvisionalMark({ title = 'Provisional — lower-confide
     >
       <span
         aria-hidden="true"
-        className="inline-block size-[5px] rounded-full border border-plex-text-muted bg-transparent"
+        className="inline-block size-[5px] rounded-full border border-ink-3 bg-transparent"
       />
     </span>
   );

@@ -16,21 +16,21 @@ describe('StatusDot hollow', () => {
         <StatusDot tone="tide" hollow testId="t">Running</StatusDot>
       </>,
     );
-    expect(ring('c')).toHaveClass('border', 'border-plex-coral');
+    expect(ring('c')).toHaveClass('border', 'border-coral');
     expect(ring('c')).not.toHaveClass('border-dashed');
-    expect(ring('g')).toHaveClass('border-plex-ok');
+    expect(ring('g')).toHaveClass('border-ok');
     expect(ring('a')).toHaveClass('border-verdict-marginal');
     expect(ring('t')).toHaveClass('border-tide');
   });
 
   it('keeps the dashed grey ring for the quiet off tone (a run still to come)', () => {
     render(<StatusDot tone="off" hollow testId="o">To run</StatusDot>);
-    expect(ring('o')).toHaveClass('border', 'border-dashed', 'border-plex-text-muted');
+    expect(ring('o')).toHaveClass('border', 'border-dashed', 'border-ink-3');
   });
 
   it('is still a filled dot without hollow', () => {
     render(<StatusDot tone="coral" testId="f">Failed</StatusDot>);
-    expect(ring('f')).toHaveClass('bg-plex-coral');
+    expect(ring('f')).toHaveClass('bg-coral');
     expect(ring('f')).not.toHaveClass('border');
   });
 });

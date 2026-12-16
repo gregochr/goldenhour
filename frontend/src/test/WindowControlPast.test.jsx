@@ -172,8 +172,8 @@ describe('.wf-win-past — the design\'s .wpast on existing tokens', () => {
   });
 
   it('is ink-3 with a 1px border-light, radius 4, padding 1px 5px — each a token where one exists', () => {
-    expect(decl('color')).toBe('var(--color-plex-text-muted)');
-    expect(decl('border')).toBe('1px solid var(--color-plex-border-light)');
+    expect(decl('color')).toBe('var(--color-ink-3)');
+    expect(decl('border')).toBe('1px solid var(--color-line-2)');
     expect(decl('border-radius')).toBe('4px');
     expect(decl('padding')).toBe('1px 5px');
   });

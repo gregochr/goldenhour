@@ -23,13 +23,13 @@ export default function RunsHeader({ headingRef, startButtonRef = undefined, upd
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="text-sm font-semibold text-plex-text focus-visible:outline-2 focus-visible:outline-plex-gold"
+          className="text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-focus"
           data-testid="runs-heading"
         >
           Runs
         </h2>
         {updatedAt && (
-          <span className="tabular-nums text-meta text-plex-text-muted" data-testid="runs-updated">
+          <span className="tabular-nums text-meta text-ink-3" data-testid="runs-updated">
             Updated {formatClockUk(updatedAt)}{refreshes ? ' \u00b7 refreshes every minute' : ''}
           </span>
         )}

@@ -262,8 +262,8 @@ describe('ManageView — layout precedence and tablet', () => {
     fireEvent.click(screen.getByTestId('manage-tab-rewind'));
     setLayout('tablet');
     rerender(<ManageView onComplete={vi.fn()} />);
-    expect(screen.getByTestId('manage-group-testing').className).toContain('text-plex-gold');
-    expect(screen.getByTestId('manage-group-runs').className).not.toContain('text-plex-gold');
-    expect(screen.getByTestId('manage-tab-rewind').className).toContain('text-plex-text ');
+    expect(screen.getByTestId('manage-group-testing').className).toContain('text-on');
+    expect(screen.getByTestId('manage-group-runs').className).not.toContain('text-on');
+    expect(screen.getByTestId('manage-tab-rewind').className).toContain('text-ink ');
   });
 });

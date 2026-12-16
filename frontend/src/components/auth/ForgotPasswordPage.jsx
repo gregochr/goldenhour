@@ -60,7 +60,7 @@ export default function ForgotPasswordPage({ onBackToLogin }) {
           <p
             ref={doneRef}
             tabIndex={-1}
-            className="text-sm text-plex-text-secondary focus:outline-hidden"
+            className="text-sm text-ink-2 focus:outline-hidden"
             role="status"
             data-testid="forgot-done-message"
           >
@@ -84,13 +84,13 @@ export default function ForgotPasswordPage({ onBackToLogin }) {
       <form onSubmit={handleSubmit} className="card flex flex-col gap-4" data-testid="forgot-form">
         <div>
           <AuthHeading>Reset your password</AuthHeading>
-          <p className="text-xs text-plex-text-secondary mt-1">
+          <p className="text-xs text-ink-2 mt-1">
             Enter your email and we&apos;ll send you a link.
           </p>
         </div>
 
         <div>
-          <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="forgot-email">
+          <label className="block text-xs text-ink-2 mb-1" htmlFor="forgot-email">
             Email
           </label>
           <input
@@ -115,13 +115,13 @@ export default function ForgotPasswordPage({ onBackToLogin }) {
           />
         )}
         {turnstileLoadFailed && (
-          <p className="text-xs text-plex-text-secondary" role="status" data-testid="turnstile-unavailable">
+          <p className="text-xs text-ink-2" role="status" data-testid="turnstile-unavailable">
             Security check unavailable — we&apos;ll verify your sign-in another way.
           </p>
         )}
 
         {error && (
-          <p className="text-xs text-plex-error" role="alert" data-testid="forgot-error">
+          <p className="text-xs text-danger" role="alert" data-testid="forgot-error">
             {error}
           </p>
         )}
@@ -137,7 +137,7 @@ export default function ForgotPasswordPage({ onBackToLogin }) {
 
         <button
           type="button"
-          className="text-xs text-plex-text-secondary hover:text-plex-text text-center"
+          className="text-xs text-ink-2 hover:text-ink text-center"
           onClick={onBackToLogin}
           data-testid="forgot-back"
         >

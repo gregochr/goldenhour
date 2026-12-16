@@ -38,7 +38,7 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
         className="card flex flex-col gap-4"
       >
         {sessionExpired && (
-          <p className="text-sm text-plex-text-secondary" data-testid="session-expired-message">
+          <p className="text-sm text-ink-2" data-testid="session-expired-message">
             Your session expired. Please sign in again.
           </p>
         )}
@@ -46,7 +46,7 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
         <AuthHeading>Sign in</AuthHeading>
 
         <div>
-          <label className="block text-xs text-plex-text-secondary mb-1" htmlFor="login-username">
+          <label className="block text-xs text-ink-2 mb-1" htmlFor="login-username">
             Username or email
           </label>
           <input
@@ -63,13 +63,13 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
 
         <div>
           <div className="flex justify-between items-baseline mb-1">
-            <label className="block text-xs text-plex-text-secondary" htmlFor="login-password">
+            <label className="block text-xs text-ink-2" htmlFor="login-password">
               Password
             </label>
             {onForgotPassword && (
               <button
                 type="button"
-                className="text-xs text-plex-gold hover:underline"
+                className="text-xs text-on hover:underline"
                 onClick={onForgotPassword}
                 data-testid="login-forgot-link"
               >
@@ -96,13 +96,13 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
           />
         )}
         {turnstileLoadFailed && (
-          <p className="text-xs text-plex-text-secondary" data-testid="turnstile-unavailable">
+          <p className="text-xs text-ink-2" data-testid="turnstile-unavailable">
             Security check unavailable — we&apos;ll verify your sign-in another way.
           </p>
         )}
 
         {error && (
-          <p className="text-xs text-plex-error" role="alert" data-testid="login-error">
+          <p className="text-xs text-danger" role="alert" data-testid="login-error">
             {error}
           </p>
         )}
@@ -120,7 +120,7 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
           <div className="text-center">
             <button
               type="button"
-              className="text-xs text-plex-text-secondary hover:text-plex-text"
+              className="text-xs text-ink-2 hover:text-ink"
               onClick={onRegister}
               data-testid="login-register-link"
             >

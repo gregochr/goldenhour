@@ -8,7 +8,7 @@ import { CARD_CLASS, ModelName, ProdTag, Swatch, VersionTag } from './parts.jsx'
 const COMPARED_TONE_TEXT = {
   better: 'text-verdict-go',
   worse: 'text-verdict-marginal',
-  neutral: 'text-plex-text-secondary',
+  neutral: 'text-ink-2',
 };
 
 const BAR_BASE = 'flex flex-wrap items-center gap-2.5 rounded-lg border px-[11px] py-2 text-ctl';
@@ -16,19 +16,19 @@ const BAR_CLASS = {
   held: `${BAR_BASE} border-[rgba(138,174,114,0.35)] bg-[rgba(138,174,114,0.08)]`,
   dropped: `${BAR_BASE} border-[rgba(232,89,63,0.4)] bg-[rgba(232,89,63,0.08)]`,
   unchecked: `${BAR_BASE} border-[rgba(224,165,66,0.4)] bg-[rgba(224,165,66,0.08)]`,
-  neutral: `${BAR_BASE} border-plex-border bg-plex-panel`,
+  neutral: `${BAR_BASE} border-line bg-panel`,
 };
 
 const LINK_CLASS =
-  'ml-auto cursor-pointer text-row text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold';
+  'ml-auto cursor-pointer text-row text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus';
 
 /** One cell of the four-cell stat strip. */
 function Stat({ label, value, sub, testId }) {
   return (
-    <div className="flex min-w-0 flex-col bg-plex-surface px-2.5 py-[9px]" data-testid={testId}>
-      <span className="text-row leading-snug text-plex-text-muted">{label}</span>
+    <div className="flex min-w-0 flex-col bg-surface px-2.5 py-[9px]" data-testid={testId}>
+      <span className="text-row leading-snug text-ink-3">{label}</span>
       <b className="tabular-nums text-[19px] font-medium">{value}</b>
-      <span className="text-row leading-snug text-plex-text-muted">{sub}</span>
+      <span className="text-row leading-snug text-ink-3">{sub}</span>
     </div>
   );
 }
@@ -60,10 +60,10 @@ export function VerdictCard({ verdict, head, models, now }) {
       <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-pretty" data-testid="sky-eval-verdict-headline">
         {verdict.headline}
       </h2>
-      <p className="max-w-[800px] text-read text-plex-text-secondary text-pretty" data-testid="sky-eval-verdict-body">
+      <p className="max-w-[800px] text-read text-ink-2 text-pretty" data-testid="sky-eval-verdict-body">
         {head?.sha && (
           <>
-            {head.message && <b className="font-medium text-plex-text">{head.message}</b>}
+            {head.message && <b className="font-medium text-ink">{head.message}</b>}
             {' '}({head.shortSha}{head.committedAt ? `, ${formatAgo(head.committedAt, now)}` : ''}).{' '}
           </>
         )}
@@ -72,14 +72,14 @@ export function VerdictCard({ verdict, head, models, now }) {
             {i > 0 && ', '}
             {l.label}
             {l.beforePct != null && ` ${formatPct(l.beforePct)} →`}
-            {' '}<b className="font-medium text-plex-text">{formatPct(l.afterPct)}</b>
+            {' '}<b className="font-medium text-ink">{formatPct(l.afterPct)}</b>
           </span>
         ))}
         {lines.length > 0 && '.'}
         {nonProdDropped.map((m) => (
           <span key={m.model}>
             {' '}{m.label} dropped from {formatPct(m.previousVersionPct)} to{' '}
-            <b className="font-medium text-plex-text">{formatPct(m.onHeadPct)}</b>, but it isn&apos;t used in
+            <b className="font-medium text-ink">{formatPct(m.onHeadPct)}</b>, but it isn&apos;t used in
             production.
           </span>
         ))}
@@ -172,23 +172,23 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
   return (
     <section className={CARD_CLASS} data-testid={`sky-eval-lane-${lane.runType}`}>
       <div className="flex flex-col gap-0.5">
-        <span className="text-kicker font-semibold text-plex-text-muted">{lane.label}</span>
+        <span className="text-kicker font-semibold text-ink-3">{lane.label}</span>
         <span className="flex items-center gap-[9px] text-[22px] font-extrabold leading-tight">
           <Swatch model={lane.model} large />
           {modelLabel(lane.model)}
         </span>
-        <span className="text-row text-plex-text-muted">{lane.purpose}</span>
+        <span className="text-row text-ink-3">{lane.purpose}</span>
         <a
           href={`#manage/models/${lane.runType}`}
           aria-label={`Change the ${lane.label} model in Model Config`}
-          className="self-start text-xs text-tide underline hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold max-[639px]:inline-flex max-[639px]:min-h-11 max-[639px]:items-center"
+          className="self-start text-xs text-tide underline hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus max-[639px]:inline-flex max-[639px]:min-h-11 max-[639px]:items-center"
           data-testid={`sky-eval-lane-change-model-${lane.runType}`}
         >
           Change model
         </a>
       </div>
 
-      <div className="grid grid-cols-4 gap-px overflow-hidden rounded-ctl border border-plex-border bg-plex-border max-[559px]:grid-cols-2" data-testid="sky-eval-lane-stats">
+      <div className="grid grid-cols-4 gap-px overflow-hidden rounded-ctl border border-line bg-line max-[559px]:grid-cols-2" data-testid="sky-eval-lane-stats">
         <Stat
           label="Today's version"
           value={formatPct(stats?.onHeadPct)}
@@ -200,8 +200,8 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
           label="Misses, last 4"
           value={stats && stats.last4Ratings > 0 ? (
             <>
-              {stats.last4Below} <small className="text-meta text-plex-text-muted">below</small>{' '}
-              {stats.last4Above} <small className="text-meta text-plex-text-muted">above</small>
+              {stats.last4Below} <small className="text-meta text-ink-3">below</small>{' '}
+              {stats.last4Above} <small className="text-meta text-ink-3">above</small>
             </>
           ) : '—'}
           sub={stats && stats.last4Ratings > 0 ? `of ${stats.last4Ratings} ratings` : 'no weekly runs yet'}
@@ -213,13 +213,13 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
       <StatusBar stats={stats} head={head} onRunCheck={onRunCheck} onSeeFixtures={onSeeFixtures} />
 
       <div className="flex flex-col" data-testid="sky-eval-lane-compared">
-        <span className="pb-1 text-kicker font-semibold text-plex-text-muted">
+        <span className="pb-1 text-kicker font-semibold text-ink-3">
           Compared with, last 4 weekly
         </span>
         {lane.compared.map((c) => (
           <div
             key={c.model}
-            className="grid grid-cols-[minmax(0,1fr)_64px_76px_76px] items-center gap-2.5 border-t border-plex-border py-1.5 text-row max-[479px]:grid-cols-[minmax(0,1fr)_52px_64px]"
+            className="grid grid-cols-[minmax(0,1fr)_64px_76px_76px] items-center gap-2.5 border-t border-line py-1.5 text-row max-[479px]:grid-cols-[minmax(0,1fr)_52px_64px]"
             data-testid={`sky-eval-compared-${lane.runType}-${c.model}`}
           >
             <span className="flex min-w-0 flex-wrap items-center gap-[7px]">
@@ -241,11 +241,11 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
       </div>
 
       {stale.length > 0 && (
-        <p className="text-xs text-plex-text-muted text-pretty" data-testid="sky-eval-lane-stale">
+        <p className="text-xs text-ink-3 text-pretty" data-testid="sky-eval-lane-stale">
           {stale.map((m) => `${modelLabel(m.model)} last tested ${formatAgo(m.lastTestedAt, now)}`).join(', ')}.{' '}
           <button
             type="button"
-            className="cursor-pointer text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-plex-gold"
+            className="cursor-pointer text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus"
             onClick={() => onRunCheck(stale.map((m) => m.model))}
             data-testid="sky-eval-lane-check-stale"
           >

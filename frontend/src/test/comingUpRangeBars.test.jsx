@@ -568,14 +568,14 @@ describe('Coming up range bars — what the rules resolve to', () => {
     const col = (tier) => container.querySelector(`.wf-cu-day-col[data-tier="${tier}"]`);
     // Each token resolves to its own real value (primary, secondary and coastal all differ), so a
     // rule that picked the wrong one fails.
-    expect(cs(col('peak').querySelector('.wf-cu-day-range-metres')).color).toBe(tokenColor('--color-plex-text'));
+    expect(cs(col('peak').querySelector('.wf-cu-day-range-metres')).color).toBe(tokenColor('--color-ink'));
     expect(cs(col('peak').querySelector('.wf-cu-day-range-pill')).color).toBe('rgb(14, 11, 9)');
     expect(cs(col('big').querySelector('.wf-cu-day-range-label')).color).toBe(tokenColor('--color-topic-coastal'));
     expect(cs(col('rest').querySelector('.wf-cu-day-range-label')).color)
-      .toBe(tokenColor('--color-plex-text-secondary'));
+      .toBe(tokenColor('--color-ink-2'));
     expect(cs(col('rest').querySelector('.wf-cu-day-range-metres')).color)
-      .toBe(tokenColor('--color-plex-text-secondary'));
-    expect(tokenColor('--color-plex-text-secondary')).not.toBe(tokenColor('--color-plex-text'));
+      .toBe(tokenColor('--color-ink-2'));
+    expect(tokenColor('--color-ink-2')).not.toBe(tokenColor('--color-ink'));
     expect(rawCss).toMatch(/\.wf-cu-day-range-bar \{[^}]*color-mix\(in oklch, var\(--color-topic-coastal\) 45%, transparent\)/);
     expect(rawCss).toMatch(/\[data-tier="big"\] \.wf-cu-day-range-bar \{\s*background: color-mix\(in oklch, var\(--color-topic-coastal\) 80%/);
     expect(rawCss).toMatch(/\[data-tier="peak"\] \.wf-cu-day-range-bar \{\s*width: 22px;[^}]*box-shadow: 0 0 10px color-mix\(in oklch, var\(--color-topic-coastal\) 55%/);
@@ -589,15 +589,15 @@ describe('Coming up range bars — what the rules resolve to', () => {
     const peak = container.querySelector('.wf-cu-day-col[data-tier="peak"]');
     const pill = cs(peak.querySelector('.wf-cu-day-range-pill'));
     expect(pill.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(pill.color).toBe(tokenColor('--color-plex-text-secondary'));
+    expect(pill.color).toBe(tokenColor('--color-ink-2'));
     // jsdom 31 serialises the shadow as a computed value: colour first, lengths in px, `inset` last.
     expect(pill.boxShadow).toMatch(/0px 0px 0px 1px inset/);
-    expect(cs(peak.querySelector('.wf-cu-day-range-metres')).color).toBe(tokenColor('--color-plex-text-secondary'));
+    expect(cs(peak.querySelector('.wf-cu-day-range-metres')).color).toBe(tokenColor('--color-ink-2'));
   });
 
   it('mutes a gone big label and stops a gone peak bar glowing', () => {
     expect(css).toMatch(
-      /\.wf-cu-day-col\[data-tier="big"\]\[data-live="false"\] \.wf-cu-day-range-label \{\s*color: var\(--color-plex-text-secondary\);/,
+      /\.wf-cu-day-col\[data-tier="big"\]\[data-live="false"\] \.wf-cu-day-range-label \{\s*color: var\(--color-ink-2\);/,
     );
     expect(css).toMatch(
       /\.wf-cu-day-col\[data-tier="peak"\]\[data-live="false"\] \.wf-cu-day-range-bar \{ box-shadow: none; \}/,
@@ -616,7 +616,7 @@ describe('Coming up range bars — what the rules resolve to', () => {
     );
     const big = container.querySelector('.wf-cu-day-col[data-tier="big"]');
     expect(big).toHaveAttribute('data-live', 'false');
-    expect(cs(big.querySelector('.wf-cu-day-range-label')).color).toBe(tokenColor('--color-plex-text-secondary'));
+    expect(cs(big.querySelector('.wf-cu-day-range-label')).color).toBe(tokenColor('--color-ink-2'));
     // Not the live big label's coastal colour: the dimmed rule won.
     expect(cs(big.querySelector('.wf-cu-day-range-label')).color).not.toBe(tokenColor('--color-topic-coastal'));
     const peak = container.querySelector('.wf-cu-day-col[data-tier="peak"]');

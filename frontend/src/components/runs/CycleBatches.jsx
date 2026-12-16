@@ -26,7 +26,7 @@ function BatchRowBody({ batch, chevron }) {
       <span className="min-w-0">
         <span className="flex min-w-0 items-center gap-2">
           <span
-            className="min-w-0 break-all tabular-nums text-row font-semibold text-plex-text"
+            className="min-w-0 break-all tabular-nums text-row font-semibold text-ink"
             title={batch.anthropicBatchId}
             data-testid={`cycle-batch-id-${batch.id}`}
           >
@@ -34,7 +34,7 @@ function BatchRowBody({ batch, chevron }) {
           </span>
           {batch.retry && (
             <span
-              className="shrink-0 rounded-sm border border-plex-border px-1.5 py-px tabular-nums text-kicker text-plex-text-secondary"
+              className="shrink-0 rounded-sm border border-line px-1.5 py-px tabular-nums text-kicker text-ink-2"
               title="Retry of transient failures from this cycle's precursor batch(es)"
               data-testid={`pipeline-batch-retry-badge-${batch.id}`}
             >
@@ -42,13 +42,13 @@ function BatchRowBody({ batch, chevron }) {
             </span>
           )}
         </span>
-        <span className="mt-0.5 block break-words text-row text-plex-text-secondary" data-testid={`cycle-batch-line-${batch.id}`}>
+        <span className="mt-0.5 block break-words text-row text-ink-2" data-testid={`cycle-batch-line-${batch.id}`}>
           {batchLine(batch)}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-2">
         <StatusDot tone={status.tone} halo={status.halo} testId={`cycle-batch-status-${batch.id}`}>{status.label}</StatusDot>
-        {chevron && <span className="text-plex-text-muted" aria-hidden="true">&rsaquo;</span>}
+        {chevron && <span className="text-ink-3" aria-hidden="true">&rsaquo;</span>}
       </span>
     </>
   );
@@ -70,23 +70,23 @@ export default function CycleBatches({ batches, onOpen }) {
       label="Batches"
       testId="cycle-batches"
       action={batches.length > 0 ? (
-        <span className="tabular-nums text-row text-plex-text-muted" data-testid="cycle-batches-meta">
+        <span className="tabular-nums text-row text-ink-3" data-testid="cycle-batches-meta">
           {batches.length} {'·'} {totalRequests(batches)} requests
         </span>
       ) : null}
     >
       {batches.length === 0 ? (
-        <p className="text-ctl text-plex-text-muted" data-testid="pipeline-no-batches">
+        <p className="text-ctl text-ink-3" data-testid="pipeline-no-batches">
           No batches were submitted. The cycle went straight to the briefing.
         </p>
       ) : (
-        <ul className="divide-y divide-plex-border">
+        <ul className="divide-y divide-line">
           {batches.map((batch) => (
             <li key={batch.id}>
               {batch.jobRunId ? (
                 <button
                   type="button"
-                  className={`${ROW_CLASS} -mx-2 w-[calc(100%+1rem)] rounded px-2 hover:bg-plex-bg-elevated focus-visible:outline-2 focus-visible:outline-plex-gold`}
+                  className={`${ROW_CLASS} -mx-2 w-[calc(100%+1rem)] rounded px-2 focus-visible:outline-2 focus-visible:outline-focus`}
                   onClick={() => onOpen(batch.jobRunId)}
                   data-job-run-id={batch.jobRunId}
                   data-testid={`pipeline-batch-row-${batch.id}`}

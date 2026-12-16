@@ -422,7 +422,7 @@ describe('JobRunPanel: Calls', () => {
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
     expect(badge.className).toContain('text-verdict-marginal');
-    expect(badge.className).not.toContain('text-plex-coral');
+    expect(badge.className).not.toContain('text-coral');
   });
 
   it('marks an error rate of 5% or more coral', async () => {
@@ -432,7 +432,7 @@ describe('JobRunPanel: Calls', () => {
     getApiCalls.mockResolvedValue({ data: calls });
     renderPanel();
     const badge = await screen.findByText(/^1 errors \(/);
-    expect(badge.className).toContain('text-plex-coral');
+    expect(badge.className).toContain('text-coral');
     expect(badge.className).not.toContain('text-verdict-marginal');
   });
 

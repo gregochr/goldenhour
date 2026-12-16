@@ -119,7 +119,7 @@ function WaitlistPanel({ entry, total, onClose, onInvite, onRemove, panelRef }) 
             <>
               <button
                 type="button"
-                className="min-h-9 text-xs text-plex-error hover:underline max-[639px]:min-h-11"
+                className="min-h-9 text-xs text-danger hover:underline max-[639px]:min-h-11"
                 ref={confirmButton}
                 disabled={busy}
                 onClick={remove}
@@ -140,7 +140,7 @@ function WaitlistPanel({ entry, total, onClose, onInvite, onRemove, panelRef }) 
           ) : (
             <button
               type="button"
-              className={`${textButtonClass} text-xs hover:text-plex-error max-[639px]:min-h-11`}
+              className={`${textButtonClass} text-xs hover:text-danger max-[639px]:min-h-11`}
               ref={removeButton}
               disabled={busy}
               onClick={askToRemove}
@@ -151,10 +151,10 @@ function WaitlistPanel({ entry, total, onClose, onInvite, onRemove, panelRef }) 
           )}
         </div>
         {error && (
-          <p className="mt-3 text-xs text-plex-error" role="alert" data-testid="waitlist-action-error">{error}</p>
+          <p className="mt-3 text-xs text-danger" role="alert" data-testid="waitlist-action-error">{error}</p>
         )}
         {notice && (
-          <p className="mt-3 text-xs text-plex-text-secondary" role="status" data-testid="waitlist-notice">{notice}</p>
+          <p className="mt-3 text-xs text-ink-2" role="status" data-testid="waitlist-notice">{notice}</p>
         )}
       </PanelSection>
     </PanelShell>
@@ -265,12 +265,12 @@ export default function WaitlistManagementView({ onCountChange }) {
   }
 
   if (loading) {
-    return <p className="text-sm text-plex-text-muted animate-pulse">Loading waitlist...</p>;
+    return <p className="text-sm text-ink-3 animate-pulse">Loading waitlist...</p>;
   }
 
   if (loadError) {
     return (
-      <p className="text-sm text-plex-error" role="alert" data-testid="waitlist-load-error">
+      <p className="text-sm text-danger" role="alert" data-testid="waitlist-load-error">
         Couldn&apos;t load the waitlist.
       </p>
     );
@@ -282,7 +282,7 @@ export default function WaitlistManagementView({ onCountChange }) {
       header: '#',
       width: '.3fr',
       secondary: true,
-      cell: (e) => <span className="tabular-nums text-xs text-plex-text-secondary">{e.position}</span>,
+      cell: (e) => <span className="tabular-nums text-xs text-ink-2">{e.position}</span>,
     },
     {
       key: 'email',
@@ -296,7 +296,7 @@ export default function WaitlistManagementView({ onCountChange }) {
       header: 'Joined',
       width: '1fr',
       cell: (e) => (
-        <span className="tabular-nums text-row text-plex-text-secondary">{formatDataDateTime(e.submittedAt)}</span>
+        <span className="tabular-nums text-row text-ink-2">{formatDataDateTime(e.submittedAt)}</span>
       ),
     },
     {
@@ -304,20 +304,20 @@ export default function WaitlistManagementView({ onCountChange }) {
       header: 'Waiting',
       width: '.8fr',
       secondary: true,
-      cell: (e) => <span className="tabular-nums text-row text-plex-text-secondary">{formatWaiting(e.submittedAt)}</span>,
+      cell: (e) => <span className="tabular-nums text-row text-ink-2">{formatWaiting(e.submittedAt)}</span>,
     },
     {
       key: 'card-status',
       card: 'status',
       cardOnly: true,
-      cell: (e) => <span className="tabular-nums text-row text-plex-text-secondary">{formatWaiting(e.submittedAt)}</span>,
+      cell: (e) => <span className="tabular-nums text-row text-ink-2">{formatWaiting(e.submittedAt)}</span>,
     },
     {
       key: 'card-summary',
       card: 'summary',
       cardOnly: true,
       cell: (e) => (
-        <span className="tabular-nums text-row text-plex-text-secondary">
+        <span className="tabular-nums text-row text-ink-2">
           {e.position} &middot; joined {formatDataDateTime(e.submittedAt)}
         </span>
       ),
@@ -326,9 +326,9 @@ export default function WaitlistManagementView({ onCountChange }) {
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="flex items-baseline gap-2 text-sm font-semibold text-plex-text">
+      <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
         Waitlist
-        <span className="tabular-nums text-meta font-normal text-plex-text-muted" data-testid="waitlist-total">
+        <span className="tabular-nums text-meta font-normal text-ink-3" data-testid="waitlist-total">
           {entries.length === 0 ? '0' : `${entries.length} · oldest first`}
         </span>
       </h2>
@@ -359,8 +359,8 @@ export default function WaitlistManagementView({ onCountChange }) {
   if (entries.length === 0) {
     body = (
       <div className="flex flex-col items-center gap-2 p-14 text-center" data-testid="waitlist-empty">
-        <p className="text-xl font-extrabold text-plex-text">No one&apos;s on the waitlist yet</p>
-        <p className="text-ctl text-plex-text-secondary">
+        <p className="text-xl font-extrabold text-ink">No one&apos;s on the waitlist yet</p>
+        <p className="text-ctl text-ink-2">
           Sign-ups appear here, oldest first, with the time they joined.
         </p>
       </div>
@@ -368,7 +368,7 @@ export default function WaitlistManagementView({ onCountChange }) {
   } else if (shown.length === 0) {
     body = (
       <div className="flex flex-col items-center gap-2 py-8 text-center" data-testid="waitlist-no-match">
-        <p className="text-sm text-plex-text-secondary">No one matches.</p>
+        <p className="text-sm text-ink-2">No one matches.</p>
         <button
           type="button"
           className={`${textButtonClass} underline`}
@@ -398,7 +398,7 @@ export default function WaitlistManagementView({ onCountChange }) {
     <div className="flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="waitlist-list-pane">
       {header}
       {copyError && (
-        <p className="text-xs text-plex-error" role="alert" data-testid="waitlist-copy-error">{copyError}</p>
+        <p className="text-xs text-danger" role="alert" data-testid="waitlist-copy-error">{copyError}</p>
       )}
       {entries.length > 0 && (
         <DataTools>

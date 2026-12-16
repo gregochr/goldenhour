@@ -50,7 +50,7 @@ export default function WarningChip({ warning, href = null, compact = false }) {
       data-testid="warning-chip"
       data-level={warning.level}
       className={`${classes} hover:underline focus-visible:outline focus-visible:outline-2 `
-        + 'focus-visible:outline-offset-2 focus-visible:outline-plex-gold'}
+        + 'focus-visible:outline-offset-2 focus-visible:outline-focus'}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
@@ -66,7 +66,7 @@ export default function WarningChip({ warning, href = null, compact = false }) {
       <span
         data-testid="warning-chip-updated"
         aria-hidden="true"
-        className="rounded-badge border border-plex-text px-1 text-kicker font-semibold leading-tight"
+        className="rounded-badge border border-ink px-1 text-kicker font-semibold leading-tight"
       >
         Updated
       </span>
@@ -165,7 +165,7 @@ export function WarningFooter({
   return (
     <div
       data-testid="warning-footer"
-      className={`tabular-nums text-kicker leading-snug text-plex-text-muted ${className}`}
+      className={`tabular-nums text-kicker leading-snug text-ink-3 ${className}`}
     >
       {stale && (
         <p data-testid="warning-stale">

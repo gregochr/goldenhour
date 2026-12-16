@@ -32,9 +32,9 @@ const RunProgressRow = ({ task }) => {
     <div className="py-1 px-2 text-xs" data-testid="run-progress-row">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-plex-text truncate font-medium">{task.locationName}</span>
-          <span className="text-plex-text-muted">{task.targetDate}</span>
-          <span className="text-plex-text-muted">{task.targetType}</span>
+          <span className="text-ink truncate font-medium">{task.locationName}</span>
+          <span className="text-ink-3">{task.targetDate}</span>
+          <span className="text-ink-3">{task.targetType}</span>
         </div>
         <span
           className={`inline-block px-2 py-0.5 rounded text-xs font-medium shrink-0 ${badge.color}`}

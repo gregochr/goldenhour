@@ -114,7 +114,7 @@ describe('warning lanes on the desktop grid', () => {
     const lanes = screen.getAllByTestId('wf-warning-lane');
     expect(lanes).toHaveLength(1);
     expect(lanes[0]).toHaveTextContent('Purple warning');
-    expect(lanes[0].className).toContain('bg-plex-surface-light');
+    expect(lanes[0].className).toContain('bg-chip');
   });
 
   it('carries the attribution and the Met Office link under the lanes', () => {

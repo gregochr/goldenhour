@@ -44,7 +44,7 @@ describe('BottomSheet — the defaults every existing caller has', () => {
   it('keeps the exact class strings it has always had, focus:outline-none included', () => {
     render(<BottomSheet open onClose={vi.fn()}><p>Body</p></BottomSheet>);
     expect(sheetOf().className).toBe(
-      'app-safe-sheet fixed bottom-0 rounded-t-2xl bg-plex-surface border-t border-plex-border animate-slide-up focus:outline-none',
+      'app-safe-sheet fixed bottom-0 rounded-t-2xl bg-surface border-t border-line animate-slide-up focus:outline-none',
     );
     expect(scrollerOf().className).toBe('overflow-y-auto px-4 pb-6');
   });

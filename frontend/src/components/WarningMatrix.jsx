@@ -35,7 +35,7 @@ export default function WarningMatrix({ likelihood = null, impact = null, classN
       role="img"
       aria-label={text}
       viewBox="0 0 122 118"
-      className={`h-[118px] w-[122px] shrink-0 text-plex-text-secondary ${className}`}
+      className={`h-[118px] w-[122px] shrink-0 text-ink-2 ${className}`}
     >
       {MATRIX_GRID.map((row, r) => row.map((colour, c) => {
         const ticked = 4 - r === l && c + 1 === i;

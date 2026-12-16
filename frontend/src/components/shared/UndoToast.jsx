@@ -57,7 +57,7 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
   return createPortal(
     // The wrapper only listens, so the pause is the same for a mouse and a keyboard reader.
     <div
-      className={`fixed left-1/2 z-[10001] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-plex-border-light bg-plex-surface-light px-4 py-2 text-sm text-plex-text shadow-lg ${
+      className={`fixed left-1/2 z-[10001] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line-2 bg-chip px-4 py-2 text-sm text-ink shadow-lg ${
         isMobile ? 'bottom-[max(1.5rem,var(--safe-b))]' : 'bottom-6'
       } ${toast ? '' : 'pointer-events-none opacity-0'}`}
       data-testid={toast ? 'undo-toast' : 'undo-toast-idle'}
@@ -70,7 +70,7 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
       {toast?.onUndo && (
         <button
           type="button"
-          className="rounded-md border border-plex-border-light bg-transparent px-3 py-1 text-xs text-plex-text hover:bg-plex-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-plex-gold font-semibold"
+          className="rounded-md border border-line-2 bg-transparent px-3 py-1 text-xs text-ink hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus font-semibold"
           data-testid="undo-toast-undo"
           onClick={() => closeAndReturn(toast.onUndo)}
         >

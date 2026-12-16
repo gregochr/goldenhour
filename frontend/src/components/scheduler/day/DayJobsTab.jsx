@@ -119,19 +119,19 @@ export default function DayJobsTab({
           onToday={day.goToday}
         />
         <Segmented label="Zoom" options={ZOOM_OPTIONS} value={zoom} onChange={chooseZoom} testId="scheduler-day-zoom" />
-        <p className="tabular-nums text-meta text-plex-text-muted" data-testid="scheduler-day-zone">
+        <p className="tabular-nums text-meta text-ink-3" data-testid="scheduler-day-zone">
           {data ? `UK time (${data.zoneLabelAtStart === data.zoneLabelAtEnd ? data.zoneLabelAtStart : `${data.zoneLabelAtStart} to ${data.zoneLabelAtEnd}`})` : 'UK time'}
         </p>
       </div>
 
       {day.notice && (
-        <p className="text-xs text-plex-text-secondary" role="status" data-testid="scheduler-day-notice">{day.notice}</p>
+        <p className="text-xs text-ink-2" role="status" data-testid="scheduler-day-notice">{day.notice}</p>
       )}
       <ErrorBanner message={jobsError} data-testid="scheduler-error" />
       <ErrorBanner message={day.error} data-testid="scheduler-day-error" />
 
       {day.loading && (
-        <p className="py-6 text-sm text-plex-text-secondary" role="status" data-testid="scheduler-day-loading">
+        <p className="py-6 text-sm text-ink-2" role="status" data-testid="scheduler-day-loading">
           Loading the day…
         </p>
       )}
@@ -141,7 +141,7 @@ export default function DayJobsTab({
           <DaySummaryBar counts={counts} tally={data.repeatingTally ?? null} date={date} today={today} />
           <DayLegend arrows={arrows} onToggleArrows={() => setArrows((on) => !on)} />
           {empty ? (
-            <p className="py-6 text-sm text-plex-text-secondary" data-testid="scheduler-day-empty">
+            <p className="py-6 text-sm text-ink-2" data-testid="scheduler-day-empty">
               No jobs are scheduled on this day.
             </p>
           ) : (

@@ -22,8 +22,8 @@ import PropTypes from 'prop-types';
  * perforation, which antialiases to mush on a non-retina display.
  */
 const SPINE_GAUGE = {
-  header: 'repeating-linear-gradient(180deg, var(--color-plex-border-light) 0 7px, transparent 7px 15px)',
-  compact: 'repeating-linear-gradient(180deg, var(--color-plex-border-light) 0 3px, transparent 3px 5px)',
+  header: 'repeating-linear-gradient(180deg, var(--color-line-2) 0 7px, transparent 7px 15px)',
+  compact: 'repeating-linear-gradient(180deg, var(--color-line-2) 0 3px, transparent 3px 5px)',
 };
 
 /**
@@ -101,17 +101,17 @@ export default function BrandLockup({ variant = 'masthead' }) {
       <span
         aria-hidden="true"
         data-testid="brand-lockup-spine"
-        className="absolute left-0 top-0 bottom-0 w-[11px] border-r border-plex-border"
+        className="absolute left-0 top-0 bottom-0 w-[11px] border-r border-line"
         style={{ background: isCompact ? SPINE_GAUGE.compact : SPINE_GAUGE.header }}
       />
       {/* Above the wordmark, auth only: the signed-in bands carry the wordmark alone. */}
       {!isCompact && !isMasthead && (
-        <p className="text-kicker text-plex-coral font-semibold">
+        <p className="text-kicker text-coral font-semibold">
           {KICKER.auth}
         </p>
       )}
       <h1
-        className={`font-extrabold text-plex-text leading-none ${
+        className={`font-extrabold text-ink leading-none ${
           isMasthead
             ? 'tracking-[-0.015em] text-[21px] sm:text-[25px] lg:text-[28px]'
             : 'tracking-[-0.015em]'
@@ -122,7 +122,7 @@ export default function BrandLockup({ variant = 'masthead' }) {
         PhotoCast
       </h1>
       {!isCompact && !isMasthead && (
-        <p className="text-base text-plex-text-secondary mt-[7px]">
+        <p className="text-base text-ink-2 mt-[7px]">
           Golden hour, forecast and ranked by AI
         </p>
       )}

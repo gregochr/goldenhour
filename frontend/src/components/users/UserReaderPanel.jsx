@@ -22,8 +22,8 @@ import { textButtonClass } from './userFormClasses.js';
 function Fact({ term, children, testId }) {
   return (
     <div className="flex gap-4 py-0.5 text-sm">
-      <dt className="w-28 shrink-0 text-plex-text-muted">{term}</dt>
-      <dd className="min-w-0 break-words text-plex-text" data-testid={testId}>{children}</dd>
+      <dt className="w-28 shrink-0 text-ink-3">{term}</dt>
+      <dd className="min-w-0 break-words text-ink" data-testid={testId}>{children}</dd>
     </div>
   );
 }
@@ -35,8 +35,8 @@ function ActionRow({ title, hint, children }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <div className="min-w-0">
-        <p className="text-sm text-plex-text">{title}</p>
-        <p className="text-xs text-plex-text-secondary">{hint}</p>
+        <p className="text-sm text-ink">{title}</p>
+        <p className="text-xs text-ink-2">{hint}</p>
       </div>
       {children}
     </div>
@@ -51,13 +51,13 @@ function GroupedPicks({ picks, counts, testId }) {
     <div className="flex flex-col gap-2" data-testid={testId}>
       {groupPicksByRegion(picks).map((group) => (
         <div key={group.regionName}>
-          <p className="text-xs text-plex-text-muted">{group.regionName}</p>
+          <p className="text-xs text-ink-3">{group.regionName}</p>
           <ul>
             {picks.filter((p) => (p.regionName ?? '') === group.regionName).map((pick) => (
-              <li key={pick.areaId} className="text-sm text-plex-text">
+              <li key={pick.areaId} className="text-sm text-ink">
                 {pick.name}
                 {counts.has(pick.areaId) && (
-                  <span className="ml-2 tabular-nums text-meta text-plex-text-muted">{counts.get(pick.areaId)}</span>
+                  <span className="ml-2 tabular-nums text-meta text-ink-3">{counts.get(pick.areaId)}</span>
                 )}
               </li>
             ))}
@@ -102,12 +102,12 @@ function standingLine(state, awaiting) {
       return { tone: 'text-verdict-marginal', line: `Locked until ${day}`, note: `They can next swap a pick on ${day}.` };
     }
     case 'FREE_UNTIL':
-      return { tone: 'text-plex-ok', line: `Free changes until ${formatCivilDay(state.freeUntil)}`, note: null };
+      return { tone: 'text-ok', line: `Free changes until ${formatCivilDay(state.freeUntil)}`, note: null };
     case 'OPEN':
-      return { tone: 'text-plex-text', line: 'Can change now', note: null };
+      return { tone: 'text-ink', line: 'Can change now', note: null };
     default:
       return {
-        tone: 'text-plex-text',
+        tone: 'text-ink',
         line: 'None chosen yet',
         note: awaiting
           ? 'They choose during sign-up, after verifying.'
@@ -354,8 +354,8 @@ export default function UserReaderPanel({
         testId="user-reader-panel"
       >
         {awaiting && (
-          <div className="border-b border-plex-border px-[18px] py-4 max-[639px]:px-4" data-testid="awaiting-verification">
-            <p className="rounded border border-verdict-marginal/50 bg-verdict-marginal/10 px-3 py-2 text-sm text-plex-text">
+          <div className="border-b border-line px-[18px] py-4 max-[639px]:px-4" data-testid="awaiting-verification">
+            <p className="rounded border border-verdict-marginal/50 bg-verdict-marginal/10 px-3 py-2 text-sm text-ink">
               Hasn&apos;t confirmed their email.{sentWhen ? ` The link was sent ${sentWhen}.` : ''}
             </p>
             {user.email && (
@@ -391,21 +391,21 @@ export default function UserReaderPanel({
           label="Sub-regions"
           testId="panel-sub-regions"
           action={isLite && state ? (
-            <span className="tabular-nums text-xs text-plex-text-secondary" data-testid="panel-pick-count">
+            <span className="tabular-nums text-xs text-ink-2" data-testid="panel-pick-count">
               {state.picks.length} of {state.limit}
             </span>
           ) : null}
         >
-          {sub.loading && <p className="text-xs text-plex-text-muted">Loading…</p>}
-          {sub.error && <p className="text-xs text-plex-error">Couldn&apos;t load this reader&apos;s sub-regions.</p>}
+          {sub.loading && <p className="text-xs text-ink-3">Loading…</p>}
+          {sub.error && <p className="text-xs text-danger">Couldn&apos;t load this reader&apos;s sub-regions.</p>}
           {state && !isLite && (
             <div className="flex flex-col gap-3">
-              <p className="text-sm text-plex-text" data-testid="panel-covers-all">
+              <p className="text-sm text-ink" data-testid="panel-covers-all">
                 {user.role === 'ADMIN' ? 'Admin' : 'Pro'} covers every sub-region.
               </p>
               {state.picks.length > 0 && (
                 <div data-testid="panel-kept-picks">
-                  <p className="mb-1 text-xs text-plex-text-secondary">
+                  <p className="mb-1 text-xs text-ink-2">
                     Kept from Lite, used again if they return to Lite
                   </p>
                   <GroupedPicks picks={state.picks} counts={counts} />
@@ -418,7 +418,7 @@ export default function UserReaderPanel({
               {state.picks.length > 0 && <GroupedPicks picks={state.picks} counts={counts} testId="panel-picks" />}
               <div data-testid="panel-standing">
                 <p className={`text-sm font-medium ${standing.tone}`}>{standing.line}</p>
-                {standing.note && <p className="text-xs text-plex-text-secondary">{standing.note}</p>}
+                {standing.note && <p className="text-xs text-ink-2">{standing.note}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {!awaiting && (
@@ -434,7 +434,7 @@ export default function UserReaderPanel({
               </div>
               {!state.enforced && !awaiting && (
                 <p
-                  className="rounded border border-dashed border-plex-border-light px-3 py-2 text-xs text-plex-text-secondary"
+                  className="rounded border border-dashed border-line-2 px-3 py-2 text-xs text-ink-2"
                   data-testid="filtering-off-note"
                 >
                   Filtering is off. Picks are saved but don&apos;t limit this reader&apos;s ratings yet.
@@ -447,7 +447,7 @@ export default function UserReaderPanel({
         <PanelSection label="Preferences and legal">
           <dl>
             <Fact term="Home postcode" testId={`home-postcode-${user.id}`}>
-              {user.homePostcode || <span className="text-plex-text-muted">Not set</span>}
+              {user.homePostcode || <span className="text-ink-3">Not set</span>}
             </Fact>
             <Fact term="Marketing">
               <span data-testid={`marketing-emails-${user.id}`}>{user.marketingEmailOptIn ? 'Yes' : 'No'}</span>
@@ -465,7 +465,7 @@ export default function UserReaderPanel({
             <Fact term="Terms" testId={`terms-accepted-${user.id}`}>
               {termsDate
                 ? `Accepted ${termsDate}${user.termsVersion ? ` · ${user.termsVersion}` : ''}`
-                : <span className="text-plex-text-muted">Not accepted</span>}
+                : <span className="text-ink-3">Not accepted</span>}
             </Fact>
           </dl>
         </PanelSection>
@@ -501,7 +501,7 @@ export default function UserReaderPanel({
           <ActionRow title="Delete account" hint="Permanent. They get an email saying so.">
             <button
               type="button"
-              className="shrink-0 rounded-lg border border-plex-coral px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-plex-coral transition-colors hover:bg-plex-coral/10 focus-visible:outline-2 focus-visible:outline-plex-gold"
+              className="shrink-0 rounded-lg border border-coral px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-focus"
               onClick={handleDelete}
               data-testid={`delete-user-${user.id}`}
             >
