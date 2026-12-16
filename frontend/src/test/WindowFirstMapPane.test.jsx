@@ -405,7 +405,7 @@ describe('WindowFirstMapPane', () => {
     });
 
     it('hands MapView a saved mode on the next render — the live-update `App.jsx`\'s '
-        + '`useReaderSettings` relies on, the same route `mapColourScale` already takes', () => {
+        + '`useReaderSettings` relies on', () => {
       const { rerender } = renderPane({ mapTideMode: 'auto' });
       expect(MapStub.lastProps.mapTideMode).toBe('auto');
 

@@ -409,7 +409,7 @@ describe('MapView: the rings', () => {
     await press('KING_TIDE');
     const rings = ringCircles().filter((c) => c.dataset.radius === '11');
     expect(rings).toHaveLength(1);
-    expect(rings[0].dataset.colour).toBe('#6FA8B0');
+    expect(rings[0].dataset.colour).toBe('#6CC3E0');
     expect(screen.getByTestId('ring-pane').dataset.name).toBe('wf-topic-rings');
     await press('KING_TIDE');
     expect(ringCircles()).toHaveLength(0);

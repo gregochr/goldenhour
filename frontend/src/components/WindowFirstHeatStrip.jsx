@@ -222,7 +222,7 @@ export default function WindowFirstHeatStrip(props) {
   // The props with their defaults applied (utils/heatStripProps.js): only an `undefined` prop takes its default.
   const {
     cards, pointSets, unratedSets, stoodSets, spots, reachById, fieldReachById, hotTopics, todayStr, runAge, onOpenWindow,
-    origin, onSearchRegion, colourMode, homeCoords, highlightKeys, bestWindow,
+    origin, onSearchRegion, homeCoords, highlightKeys, bestWindow,
     picksLocked, groundSets, picks,
     comingUpEntries, renderedEntryIds, openableKeys, forecastDates,
     onLaneEntryIds, onShowOnMap, onOpenLaneOnMap, onOpenWatched,
@@ -274,7 +274,7 @@ export default function WindowFirstHeatStrip(props) {
   const {
     frames, labelPlacements, registerLabelNode, paint, measureKey,
   } = useHeatThumbFrames({
-    cards, pointSets, stoodSets, fieldReachById, plateHatched, unratedFor, fitTo, todayStr, frameAspect, colourMode,
+    cards, pointSets, stoodSets, fieldReachById, plateHatched, unratedFor, fitTo, todayStr, frameAspect,
     framed, scopeNames, origin, homeCoords, shaped, groundSets, matrix, quietDates, quietOpen,
   });
 
@@ -743,8 +743,6 @@ WindowFirstHeatStrip.propTypes = {
   light: PropTypes.shape({ sunrise: PropTypes.string }),
   /** True for a reader without best bets: draws the key row's one Pro door. */
   picksLocked: PropTypes.bool,
-  /** The active scoreRamp mode — a repaint key only; see the paint callback's note. */
-  colourMode: PropTypes.oneOf(['temp', 'verdict']),
   cards: PropTypes.arrayOf(PropTypes.shape({
     key: PropTypes.string.isRequired,
     date: PropTypes.string.isRequired,

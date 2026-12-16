@@ -21,7 +21,6 @@ vi.mock('../api/settingsApi.js', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
   reverseLookupPostcode: vi.fn(),
 }));
 

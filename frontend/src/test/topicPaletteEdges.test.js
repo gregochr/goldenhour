@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-const TIDE = '#6FA8B0';
+const TIDE = '#6CC3E0';
 const VIOLET = '#8E86D6';
 
 const EXPECTED = {

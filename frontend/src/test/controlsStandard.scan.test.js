@@ -541,3 +541,16 @@ describe('parseTable', () => {
     expect(() => parseTable('a.jsx | close-glyph | two | reason')).toThrow('Malformed allowlist count');
   });
 });
+
+describe('scanJs on pathological input', () => {
+  it('scans a long run of unclosed arbitrary-value openers in linear time', () => {
+    const source = `const a = "${'-[a:'.repeat(20000)}";\nconst b = "${'x-'.repeat(20000)}";`;
+    const start = Date.now();
+    scanJs(source);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('still finds a digit-only hex in an arbitrary value', () => {
+    expect(scanJs('const a = <div className="bg-[#000] [color:#333]" />;')).toMatchObject({ 'colour-literal': 2 });
+  });
+});

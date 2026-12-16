@@ -45,7 +45,7 @@ function gridFor(hotTopics, { events = [], scopeNames = [], ...rest } = {}) {
 
 describe('mapTopics module tables', () => {
   it('styles the Big seas chip tide-teal with no glyph, frozen', () => {
-    expect(mod.BIG_SEAS_STYLE).toEqual({ colour: '#8FC0C7', glyph: null, name: 'Big seas' });
+    expect(mod.BIG_SEAS_STYLE).toEqual({ colour: '#92D6EC', glyph: null, name: 'Big seas' });
     expect(Object.isFrozen(mod.BIG_SEAS_STYLE)).toBe(true);
   });
 

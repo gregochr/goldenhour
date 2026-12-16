@@ -5,7 +5,6 @@ import com.gregochr.goldenhour.client.PostcodesIoClient;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.UserDriveTimeEntity;
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
-import com.gregochr.goldenhour.model.MapColourPreferencesRequest;
 import com.gregochr.goldenhour.model.MapTideModeRequest;
 import com.gregochr.goldenhour.model.PostcodeLookupResult;
 import com.gregochr.goldenhour.model.SaveHomeRequest;
@@ -73,12 +72,8 @@ public class UserSettingsService {
     /** Widest before "close to home" stops meaning it — a 50-mile radius is a 60-minute drive. */
     public static final int MAX_LOCAL_RADIUS_MILES = 50;
 
-    /** The only two values {@code mapColourScale} may take. */
-    private static final Set<String> VALID_MAP_COLOUR_SCALES = Set.of("temp", "verdict");
-
     /** The only three values {@code mapTideMode} may take (map-mobile-sheet-plan.md, M4). */
     private static final Set<String> VALID_MAP_TIDE_MODES = Set.of("auto", "always", "off");
-
 
     private static final Logger LOG = LoggerFactory.getLogger(UserSettingsService.class);
 
@@ -517,46 +512,9 @@ public class UserSettingsService {
     }
 
     /**
-     * Persists the caller's map colour preferences.
-     *
-     * <p>Its own endpoint rather than fields on {@code saveHome}: a colour preference is not
-     * home-derived, so folding it into that request would deserialise the home fields to null and
-     * wipe a saved postcode.
-     *
-     * <p>Writes the scale alone ({@link AppUserRepository#updateMapColourScaleByUsername}), then
-     * reads the row back for the response — the shape {@link #markComingUpSeen} records the reason
-     * for. A whole-entity save here would write back the home it had loaded, undoing a postcode
-     * saved in another tab a moment before.
-     *
-     * @param auth    the authenticated user
-     * @param request the chosen scale and whether markers follow it
-     * @return the updated user settings response
-     * @throws ResponseStatusException 400 if {@code mapColourScale} is not "temp" or "verdict"
-     */
-    @Transactional
-    public UserSettingsResponse saveMapColourPreferences(Authentication auth,
-            MapColourPreferencesRequest request) {
-        // Null-checked before the Set lookup: VALID_MAP_COLOUR_SCALES is Set.of(...), whose
-        // contains() throws NullPointerException on a null argument rather than returning false —
-        // an omitted field would otherwise 500 instead of the 400 a bad request deserves.
-        if (request.mapColourScale() == null
-                || !VALID_MAP_COLOUR_SCALES.contains(request.mapColourScale())) {
-            throw new ResponseStatusException(BAD_REQUEST,
-                    "mapColourScale must be 'temp' or 'verdict'");
-        }
-        userRepository.updateMapColourScaleByUsername(auth.getName(), request.mapColourScale());
-        AppUserEntity user = getUser(auth);
-        LOG.info("User '{}' saved map colour preference: scale={}",
-                user.getUsername(), request.mapColourScale());
-        // null place name, matching saveHome: this save does not geocode, and the modal already
-        // merges the previous placeName forward rather than losing it to a blanked field.
-        return mapToResponse(user, null);
-    }
-
-    /**
      * Persists the caller's Map tab tide mode — Auto, Always or Off (map-mobile-sheet-plan.md M4).
      *
-     * <p>Copies {@link #saveMapColourPreferences}'s shape exactly: its own endpoint because a tide
+     * <p>Its own endpoint because a tide
      * mode is not home-derived, so folding it into {@code saveHome} would deserialise the home
      * fields to null and wipe a saved postcode; a column-scoped write
      * ({@link AppUserRepository#updateMapTideModeByUsername}) so a whole-entity save elsewhere can
@@ -569,7 +527,7 @@ public class UserSettingsService {
      */
     @Transactional
     public UserSettingsResponse saveMapTideMode(Authentication auth, MapTideModeRequest request) {
-        // Null-checked before the Set lookup, matching saveMapColourPreferences:
+        // Null-checked before the Set lookup:
         // VALID_MAP_TIDE_MODES is Set.of(...), whose contains() throws NullPointerException on a
         // null argument rather than returning false — an omitted field would otherwise 500 instead
         // of the 400 a bad request deserves.
@@ -580,15 +538,15 @@ public class UserSettingsService {
         userRepository.updateMapTideModeByUsername(auth.getName(), request.mapTideMode());
         AppUserEntity user = getUser(auth);
         LOG.info("User '{}' saved map tide mode: mode={}", user.getUsername(), request.mapTideMode());
-        // null place name, matching saveMapColourPreferences: this save does not geocode.
+        // null place name, matching saveHome: this save does not geocode.
         return mapToResponse(user, null);
     }
 
     /**
      * Records that the caller has just looked at the "Coming up" tab (plan D3).
      *
-     * <p>Its own endpoint's backing write, never folded into {@code saveHome} — the same reasoning
-     * {@link #saveMapColourPreferences} records: a request body carrying only this concern would
+     * <p>Its own endpoint's backing write, never folded into {@code saveHome} — for the same reason
+     * {@link #saveMapTideMode} exists: a request body carrying only this concern would
      * deserialise the home fields to null and wipe a saved postcode. No request body at all here:
      * "now" is the server's clock, so a client with a wrong clock cannot mark the future seen.
      *
@@ -599,7 +557,7 @@ public class UserSettingsService {
      *
      * <p>Writes through {@link AppUserRepository#updateComingUpLastSeenAtByUsername}, a
      * column-scoped bulk update, never a load-mutate-{@code save()} on the whole entity — a
-     * whole-entity save here would race {@link #saveHome}/{@link #saveMapColourPreferences} in
+     * whole-entity save here would race {@link #saveHome}/{@link #saveMapTideMode} in
      * another tab and could silently discard whichever one flushed last, since {@code
      * AppUserEntity} has neither {@code @Version} nor {@code @DynamicUpdate} (a Codex review
      * finding on PR #695). The subsequent {@link #getUser} re-reads the row fresh — the update's
@@ -613,7 +571,7 @@ public class UserSettingsService {
     public UserSettingsResponse markComingUpSeen(Authentication auth) {
         userRepository.updateComingUpLastSeenAtByUsername(auth.getName(), clock.instant());
         AppUserEntity user = getUser(auth);
-        // null place name, matching saveMapColourPreferences: this save does not geocode.
+        // null place name, matching saveHome: this save does not geocode.
         return mapToResponse(user, null);
     }
 
@@ -729,7 +687,6 @@ public class UserSettingsService {
                 placeName,
                 user.getLocalRadiusMiles(),
                 user.getDriveTimesCalculatedAt(),
-                user.getMapColourScale(),
                 // The London civil date, derived here so the client compares two ISO date strings
                 // and no timezone rule reaches the browser (plan D3). The instant stays stored.
                 ForecastHorizon.civilDate(user.getComingUpLastSeenAt()),

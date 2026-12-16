@@ -50,7 +50,7 @@ describe('topicStyle', () => {
 
   it('keeps the live swatch colours — the app\'s, not either mock\'s', () => {
     expect(topicStyle('AURORA').colour).toBe('#8E86D6');
-    expect(topicStyle('KING_TIDE').colour).toBe('#6FA8B0');
+    expect(topicStyle('KING_TIDE').colour).toBe('#6CC3E0');
     expect(topicStyle('DUST').colour).toBe('#f97316');
   });
 
@@ -146,7 +146,11 @@ const contrast = (a, b) => {
 };
 
 describe('SEA_MIST swatch', () => {
-  const NEIGHBOURS = { BIG_SEAS: '#8FC0C7', MIST: '#8FA3B8', TIDE_TEAL: '#6FA8B0', PLEX_DAWN: '#8FA8C4' };
+  const NEIGHBOURS = {
+    BIG_SEAS: '#92D6EC', MIST: '#8FA3B8', TIDE_TEAL: '#6CC3E0', PLEX_DAWN: '#8FA8C4',
+    // The pre-F3a tide swatches, kept so the separation holds against the colours a reader may remember.
+    OLD_BIG_SEAS: '#8FC0C7', OLD_TIDE_TEAL: '#6FA8B0',
+  };
 
   it.each(Object.entries(NEIGHBOURS))('stays at least 10 delta-E from %s under deuteranopia and protanopia', (name, hex) => {
     for (const [vision, matrix] of Object.entries(CVD)) {

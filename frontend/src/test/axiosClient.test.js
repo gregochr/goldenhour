@@ -74,7 +74,7 @@ describe('axiosClient interceptors', () => {
       setRewind('2026-10-04T05:58:00Z');
       const adapter = vi.fn().mockResolvedValue({ status: 200, data: {} });
       await apiClient.post('/api/briefing/run', {}, { adapter });
-      await apiClient.put('/api/user/settings/map-colours', {}, { adapter });
+      await apiClient.put('/api/user/settings/map-tide-mode', {}, { adapter });
       expect(adapter.mock.calls.map((c) => c[0].headers[REWIND_HEADER])).toEqual([undefined, undefined]);
     });
 

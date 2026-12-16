@@ -107,8 +107,8 @@ class HttpCachingConfigTest {
         // Today's light for the masthead. Names the caller's home postcode, so it belongs to this
         // family and not beside the almanac it superficially resembles.
         "/api/user/settings/light",
-        // Map colour preferences (Stage 6). Write-only (PUT) today, so already excluded by the
-        // GET-only filter — pinned anyway so a future GET added under this path cannot be missed.
+        // Map colour preferences (Stage 6). The endpoint was removed in Fell F3a, but a removed personal
+        // path must still never be cached if a handler for it ever returns, so it stays pinned.
         "/api/user/settings/map-colours",
         // The Map tab's phone tide mode (map-mobile-sheet-plan.md M4). Same shape and same reason
         // as map-colours, immediately above: write-only (PUT) today, pinned so a future GET cannot

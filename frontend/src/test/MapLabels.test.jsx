@@ -16,7 +16,7 @@ let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from '../components/map/MapLabels.jsx';
-import { rampHex, setMode } from '../utils/scoreRamp.js';
+import { rampHex } from '../utils/scoreRamp.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 import { withFavourites } from './favouritesKit.jsx';
 import { cssNumber } from './cssTestKit.js';
@@ -115,10 +115,6 @@ beforeEach(() => {
   originalCancel = global.cancelAnimationFrame;
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
-  // The chip square's fill is the LIVE `scoreRamp` mode (`MapHeatLayer.test.jsx`'s own
-  // precedent) — the module's own bootstrap default is 'verdict', so a test wanting the
-  // temperature scale's hex values must ask for it explicitly.
-  setMode('temp');
 });
 
 afterEach(() => {
@@ -127,7 +123,6 @@ afterEach(() => {
   currentMap = null;
   if (restoreMeasure) { restoreMeasure(); restoreMeasure = null; }
   document.body.innerHTML = '';
-  setMode('verdict');
   vi.clearAllMocks();
 });
 

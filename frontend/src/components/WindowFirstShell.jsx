@@ -337,7 +337,7 @@ export default function WindowFirstShell({
   onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
   onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen = false, onOpenOperations = null,
   onCloseOperations = null, healthPill,
-  healthDot = null, healthStatusLine = null, light, onSetPostcode, mapColourScale = null, homeCoords = null, onScreenChange = null,
+  healthDot = null, healthStatusLine = null, light, onSetPostcode, homeCoords = null, onScreenChange = null,
   locationSheetHandoff = null, onOpenMapTab = null, settingsOpen = false,
   forecastDates = null, registerCloseDialogs = null, onFindOnMap = null, onFindOpenChange = null,
   registerOpenMap = null, loadMapRoute = null, onLoadMapRouteHandled = null,
@@ -2617,7 +2617,6 @@ export default function WindowFirstShell({
         <Suspense fallback={null}>
           <WindowFirstHeatStrip
             bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
-            colourMode={mapColourScale}
             cards={heatStripCards}
             pointSets={heatPointSets}
             unratedSets={heatUnratedSets}
@@ -3154,8 +3153,6 @@ WindowFirstShell.propTypes = {
    * forecast is not known yet and nothing is withheld; an empty array is known-empty.
    */
   forecastDates: PropTypes.arrayOf(PropTypes.string),
-  /** The active scoreRamp mode, forwarded to the heat strip as its paint-repaint key. */
-  mapColourScale: PropTypes.oneOf(['temp', 'verdict']),
   /**
    * The shell→App channel for the screen in force: {@code 'plan'} (the screen), {@code 'map'} (the map view is open) or
    * {@code 'operations'}, fired on mount and on every change, and {@code null} on unmount. `App` cannot otherwise learn

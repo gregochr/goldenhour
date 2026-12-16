@@ -316,8 +316,8 @@ describe('laterCellKind', () => {
 
 describe('colours and words', () => {
   it('uses the score ramp for a night row that is not aurora', () => {
-    expect(bestDotHex({ kind: 'astro', bestRating: 4 })).toBe('#B0BE74');
-    expect(bestDotHex({ kind: 'astro', bestRating: 1 })).toBe('#B03A2A');
+    expect(bestDotHex({ kind: 'astro', bestRating: 4 })).toBe('#DF9141');
+    expect(bestDotHex({ kind: 'astro', bestRating: 1 })).toBe('#2B3A4B');
   });
 
   it('uses the aurora ramp for an aurora row', () => {

@@ -84,7 +84,6 @@ function HeatFieldLayer({ heatLayer, isAuroraMode, homeGeo, ringsEnabled, askAct
   return (
     <Suspense fallback={null}>
       <MapHeatLayer
-        colourMode={heatLayer.colourMode}
         points={heatLayer.points}
         unrated={heatLayer.unrated}
         // The stand-down hatch (big-seas plan F3); its mask's rated places are `points` itself.
@@ -111,7 +110,6 @@ function HeatFieldLayer({ heatLayer, isAuroraMode, homeGeo, ringsEnabled, askAct
 
 HeatFieldLayer.propTypes = {
   heatLayer: PropTypes.shape({
-    colourMode: PropTypes.string,
     points: PropTypes.any,
     unrated: PropTypes.any,
     stood: PropTypes.any,

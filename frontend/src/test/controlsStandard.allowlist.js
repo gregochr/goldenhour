@@ -5,7 +5,7 @@
 // prefix is principled and stays for good.
 
 /** The phase this change belongs to. Bumped by each phase's PR (U1 ... U6, then F2c, F3 ...: the F number only). */
-export const CURRENT_PHASE = 'F2';
+export const CURRENT_PHASE = 'F3';
 
 /**
  * Parse the table: one entry per line, four ` | `-separated fields (file, rule, count, reason). Blank lines are
@@ -55,7 +55,6 @@ components/traveldays/TravelDaysCalendar.jsx       | jsx-radius-off-token | 1 | 
 utils/warnings.js                                  | colour-literal       | 10 | principled, the Met Office's published warning colours (red, amber, yellow, and the green of a clear day): a fixed national scale, not the app's palette
 utils/warnings.js                                  | tw-palette-colour    | 3 | principled, the Met Office warning chips' text ink (white on red, black on amber and yellow), set against the published fills above
 utils/heatFieldKernel.js                           | colour-literal       | 2 | principled, an alpha mask: the '#fff' fill and stroke of the clip mask's coastline, only its alpha is read, so it is not a colour on screen
-utils/scoreRamp.js                                 | colour-literal       | 14 | F3: the score ramp's stops (the 1-5 star scale, the temperature ramp and their ink); F3 moves the ramp and its colours onto the new scale
 `;
 
 export const ALLOWLIST = parseTable(TABLE);

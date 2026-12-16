@@ -34,7 +34,6 @@ vi.mock('../api/settingsApi.js', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
   markComingUpSeen: vi.fn(),
 }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
@@ -110,7 +109,7 @@ const FORECASTS = ['SUNRISE', 'SUNSET'].map((targetType) => ({
 }));
 const SETTINGS = {
   role: 'ADMIN', homePostcode: null, homePlaceName: null, homeLatitude: null,
-  homeLongitude: null, driveTimesCalculatedAt: null, mapColourScale: 'temp',
+  homeLongitude: null, driveTimesCalculatedAt: null,
   comingUpLastSeenDate: null,
 };
 const LENS = {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../utils/heatField.js', async (importOriginal) => {
   const real = await importOriginal();
@@ -8,7 +8,6 @@ vi.mock('../utils/heatField.js', async (importOriginal) => {
 import { drawGeo } from '../utils/heatField.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { TIDE_STAND_DOWN_REASON } from '../utils/standDown.js';
-import { getMode, setMode } from '../utils/scoreRamp.js';
 import {
   beyondLayer,
   bloomLayer,
@@ -228,33 +227,19 @@ describe('outsideLayer', () => {
 });
 
 describe('bloomLayer', () => {
-  let before;
-  beforeEach(() => { before = getMode(); });
-  afterEach(() => { setMode(before); });
-
-  it('carries the thumbnail bloom dials in temperature mode', () => {
-    setMode('temp');
+  it('carries the thumbnail bloom dials', () => {
     expect(bloomLayer(CARD)).toEqual({
       bloom: 1, bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
     });
   });
 
-  it('is null for an UNRATED window even in temperature mode', () => {
-    setMode('temp');
+  it('is null for an UNRATED window', () => {
     expect(bloomLayer({ ...CARD, verdict: 'UNRATED' })).toBeNull();
   });
 
-  it('is null in verdict mode', () => {
-    setMode('verdict');
-    expect(bloomLayer(CARD)).toBeNull();
-  });
 });
 
 describe('thumbDrawOptions', () => {
-  let before;
-  beforeEach(() => { before = getMode(); setMode('verdict'); });
-  afterEach(() => { setMode(before); });
-
   const splits = {
     hatched: true,
     pointSplit: { within: [], beyond: [] },
@@ -274,9 +259,10 @@ describe('thumbDrawOptions', () => {
     expect(thumbDrawOptions(CARD, { ...args, cardWidth: 50 }).radius).toBe(10);
   });
 
-  it('carries the fixed dials, the hatch flag and the fit through', () => {
+  it('carries the fixed dials, the hatch flag, the fit and the bloom through', () => {
     expect(thumbDrawOptions(CARD, args)).toEqual({
       grid: 4, radius: expect.any(Number), blur: 2.4, line: 0.5, conf: 1, hatch: true, fit: { fit: 'x' },
+      bloom: 1, bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
     });
   });
 
@@ -290,7 +276,6 @@ describe('thumbDrawOptions', () => {
   });
 
   it('spreads the within, beyond, outside and bloom layers in that order after the hatch', () => {
-    setMode('temp');
     const rich = {
       ...splits,
       hatched: false,

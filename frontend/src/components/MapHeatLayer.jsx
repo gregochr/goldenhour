@@ -13,7 +13,6 @@ import { MAP_RING_STROKE, mapCoastStroke } from '../utils/palette.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { stoodFieldPointsFor } from '../utils/mapStandDown.js';
 import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
-import { getMode } from '../utils/scoreRamp.js';
 import { pxPerKmAtHome, RING_MIN_PX, RING_TIERS } from '../utils/reachRings.js';
 import { fadeAt, LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import { gestureTransform } from '../utils/heatGesture.js';
@@ -71,10 +70,9 @@ const BLUR = 4;
  * on a dark ground)" table's "Map tab field" row (3.0/190/2.4). No `bloomFrom`/`bloomA`/`bloomBlur`
  * dial is set here: the kernel's own defaults in `heatField.js` (`field()`'s `bloomFrom`/`bloomA`,
  * `blitField`'s `bloomBlur`) already ARE that row, so this host asks only for the layer to exist.
- * `bloomFrom` must stay at 3.0 on every surface painted with the shared/temperature ramp,
- * whose luminance peaks at 3★ — to tame a small surface, cut `bloomBlur`, never raise the gate.
- * A monotonic ramp injected via `opts.ramp` (aurora, plan §4 #4) may pass its own `bloomFrom`
- * (3.4), because it has no dead band to leave.
+ * `bloomFrom` stays at 3.0 on every surface painted with the shared ramp, so only the warm
+ * stops (3.2 and up) glow; to tame a small surface, cut `bloomBlur`, never raise the gate.
+ * A ramp injected via `opts.ramp` (aurora, plan §4 #4) may pass its own `bloomFrom` (3.4).
  */
 const FIELD_BLOOM = 1;
 
@@ -296,7 +294,7 @@ function drawReachRings(ctx, map, homeCoords, width, height) {
  *        colour-scale preference is (plan D3); null leaves the temperature-only rule.
  */
 export default function MapHeatLayer({
-  points, unrated = null, stood = null, outside = null, allowed = null, conf = null, colourMode = null,
+  points, unrated = null, stood = null, outside = null, allowed = null, conf = null,
   homeCoords = null, rings = false, dim = 1, ramp = null, bloom = null, bloomAllowed = true,
 }) {
   const map = useMap();
@@ -423,15 +421,14 @@ export default function MapHeatLayer({
       // is a factor here, inside the draw, and nowhere else: the coastline stroke and the reach
       // rings below are drawn on this same canvas, and an opacity on the pane would dim them too.
       opacity: HEAT_OPACITY * fade.heat * dim,
-      // Bloom only in TEMPERATURE mode (map-tab-v2-plan.md §3 P2, decision D-1): the bloom's whole
-      // rationale is the temp ramp's luminance inversion, and the verdict ramp has none — an ember
-      // glow over a green "go" would be a false signal. In verdict mode this spreads NO keys at
-      // all, not a falsy one, so `drawTiles` sees today's exact options object.
+      // The ember bloom (Fell F3a: dark theme only, D3 and D6; F4 turns it off in light). It is
+      // withheld for a window with no rating (`bloomAllowed`), which spreads NO keys at all, not a
+      // falsy one, so `drawTiles` sees today's exact options object.
       // The aurora arm comes FIRST (plan D3): an injected `bloom` asks for the glow with its own
-      // colour, gate and strength whatever the persisted colour scale is.
+      // colour, gate and strength.
       ...(bloom
         ? { bloom: FIELD_BLOOM, bloomFrom: bloom.from, bloomA: bloom.a, bloomRGB: bloom.rgb }
-        : getMode() === 'temp' && bloomAllowed ? { bloom: FIELD_BLOOM } : null),
+        : bloomAllowed ? { bloom: FIELD_BLOOM } : null),
       ...(ramp ? { ramp } : null),
       // Absence, not an empty array: `drawTiles` then sees today's exact options object.
       // `opacity` above is the hatch's too: `paintUnknown` reads it from these same options, so the
@@ -481,21 +478,9 @@ export default function MapHeatLayer({
       const ctx = fit(canvas, width, height);
       drawReachRings(ctx, map, homeCoords, width, height);
     }
-  // `colourMode` is a REPAINT KEY, not a colour source. The heat kernel paints from
-  // `scoreRamp`'s live module state (`heatField.js` -> `rampRgb`), which this callback's other
-  // dependencies cannot see: when the settings fetch resolves after the first paint, `MODE`
-  // changes with no prop or datum changing, so a memoised paint callback keeps the OLD ramp on
-  // the canvas while the markers and legend — which do read live — repaint. That is the Plan
-  // thumbnails and the map bitmap disagreeing with everything around them, and it is a RACE:
-  // whether it happens depends on which fetch resolves first. Threading the resolved mode into
-  // the dependency array is what makes the repaint happen; its value is never read for colour.
-  // `ramp`/`bloom` are the opposite — REAL inputs, read above — and sit in the same array so that
+  // `ramp`/`bloom` are REAL inputs, read above, and sit in the dependency array so that
   // Aurora -> Sunset -> Aurora repaints with the right ramp each way (aurora-heat-plan.md §6).
-    // Referenced so it is a REAL dependency, not a suppressed one: `exhaustive-deps` cannot see
-    // that this callback's colours come from `scoreRamp`'s module state, so it reads the entry as
-    // unnecessary. `void` makes the dependency honest and keeps the rule on.
-    void colourMode;
-  }, [map, points, unrated, stood, outside, allowed, conf, colourMode, landMask, rings, homeCoords,
+  }, [map, points, unrated, stood, outside, allowed, conf, landMask, rings, homeCoords,
     dim, ramp, bloom, bloomAllowed]);
 
   const {
@@ -663,12 +648,6 @@ export default function MapHeatLayer({
 }
 
 MapHeatLayer.propTypes = {
-  /**
-   * The active scoreRamp mode — a repaint key only; see the paint callback's note. Aurora is NOT
-   * a colourMode value: in A2 it arrives as separate `ramp`/`bloom` props, and the aurora bloom
-   * arm must precede the `getMode() === 'temp'` check in `paint`.
-   */
-  colourMode: PropTypes.oneOf(['temp', 'verdict']),
   points: PropTypes.arrayOf(PropTypes.shape({
     lat: PropTypes.number,
     lng: PropTypes.number,

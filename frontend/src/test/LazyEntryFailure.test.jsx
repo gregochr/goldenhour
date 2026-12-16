@@ -39,7 +39,6 @@ vi.mock('../api/settingsApi.js', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
   markComingUpSeen: vi.fn(),
 }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
@@ -126,7 +125,7 @@ const FORECASTS = ['SUNRISE', 'SUNSET'].map((targetType) => ({
 /** No postcode saved — the one state in which the nudge and the ⌂'s settings branch exist. */
 const SETTINGS_NO_HOME = {
   role: 'PRO_USER', homePostcode: null, homePlaceName: null, homeLatitude: null,
-  homeLongitude: null, driveTimesCalculatedAt: null, mapColourScale: 'temp',
+  homeLongitude: null, driveTimesCalculatedAt: null,
   comingUpLastSeenDate: null,
 };
 

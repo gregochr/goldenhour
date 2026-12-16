@@ -10,7 +10,6 @@ describe('withStripDefaults', () => {
     expect(resolved).toEqual({
       ...REQUIRED,
       origin: null,
-      colourMode: null,
       homeCoords: null,
       highlightKeys: null,
       picksLocked: false,
@@ -36,12 +35,11 @@ describe('withStripDefaults', () => {
     const origin = { name: 'Leeds', baseName: 'Leeds' };
     const quietOpen = new Set(['2026-08-05']);
     const resolved = withStripDefaults({
-      ...REQUIRED, origin, quietOpen, picksLocked: true, colourMode: 'verdict', light: { sunrise: '05:20' },
+      ...REQUIRED, origin, quietOpen, picksLocked: true, light: { sunrise: '05:20' },
     });
     expect(resolved.origin).toBe(origin);
     expect(resolved.quietOpen).toBe(quietOpen);
     expect(resolved.picksLocked).toBe(true);
-    expect(resolved.colourMode).toBe('verdict');
     expect(resolved.light).toEqual({ sunrise: '05:20' });
   });
 
@@ -53,9 +51,9 @@ describe('withStripDefaults', () => {
   });
 
   it('keeps a falsy value a falsy value', () => {
-    const resolved = withStripDefaults({ ...REQUIRED, picksLocked: false, colourMode: '' });
+    const resolved = withStripDefaults({ ...REQUIRED, picksLocked: false, origin: '' });
     expect(resolved.picksLocked).toBe(false);
-    expect(resolved.colourMode).toBe('');
+    expect(resolved.origin).toBe('');
   });
 
   it('defaults a prop passed as undefined', () => {

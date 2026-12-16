@@ -5,7 +5,7 @@ import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.UserDriveTimeEntity;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.DriveTimeRefreshResponse;
-import com.gregochr.goldenhour.model.MapColourPreferencesRequest;
+import com.gregochr.goldenhour.model.MapTideModeRequest;
 import com.gregochr.goldenhour.model.SaveHomeRequest;
 import com.gregochr.goldenhour.repository.AppUserRepository;
 import com.gregochr.goldenhour.repository.UserDriveTimeRepository;
@@ -140,7 +140,7 @@ class UserSettingsRaceSequenceTest {
                 .homeLongitude(DURHAM_LON)
                 .localRadiusMiles(40)
                 .driveTimesCalculatedAt(calculatedAt)
-                .mapColourScale("verdict")
+                .mapTideMode("always")
                 .build());
         userDriveTimeRepository.saveAll(List.of(
                 new UserDriveTimeEntity(user.getId(), 1L, 900),
@@ -159,7 +159,7 @@ class UserSettingsRaceSequenceTest {
 
     private Map<String, Object> row(Long userId) {
         return jdbcTemplate.queryForMap("SELECT home_postcode, home_latitude, home_longitude, "
-                + "local_radius_miles, map_colour_scale FROM app_user WHERE id = ?", userId);
+                + "local_radius_miles, map_tide_mode FROM app_user WHERE id = ?", userId);
     }
 
     private Instant stamp(Long userId) {
@@ -213,21 +213,21 @@ class UserSettingsRaceSequenceTest {
     }
 
     @Test
-    @DisplayName("a colour saved while a refresh routes is kept, and the refresh still stores — a "
+    @DisplayName("a tide mode saved while a refresh routes is kept, and the refresh still stores — a "
             + "write that does not move the home is no conflict")
-    void colourSavedWhileRefreshRoutes() {
+    void tideModeSavedWhileRefreshRoutes() {
         Long id = durhamReader("painter", NOW.minusSeconds(7200));
         Authentication auth = signedInAs("painter");
         when(driveDurationService.measureForUser(id, DURHAM_LAT, DURHAM_LON)).thenAnswer(routing -> {
-            settingsService.saveMapColourPreferences(auth, new MapColourPreferencesRequest("temp"));
+            settingsService.saveMapTideMode(auth, new MapTideModeRequest("off"));
             return Optional.of(measuredFrom(id, 950, 1850));
         });
 
         DriveTimeRefreshResponse response = settingsService.refreshDriveTimes(auth);
 
         assertThat(response.locationsUpdated()).isEqualTo(2);
-        // Before the fix, the refresh's whole-row save wrote "verdict" back.
-        assertThat(row(id).get("map_colour_scale")).isEqualTo("temp");
+        // Before the fix, the refresh's whole-row save wrote "always" back.
+        assertThat(row(id).get("map_tide_mode")).isEqualTo("off");
         assertThat(driveTimes(id)).containsExactly("1=950", "2=1850");
         assertThat(stamp(id)).isEqualTo(NOW);
     }
@@ -296,21 +296,21 @@ class UserSettingsRaceSequenceTest {
             saveHomeTransaction.executeWithoutResult(status -> {
                 userRepository.findByUsernameForUpdate("locker").orElseThrow();
 
-                assertThatThrownBy(() -> writeColour(otherSession, id))
+                assertThatThrownBy(() -> writeTideMode(otherSession, id))
                         .isInstanceOfSatisfying(SQLException.class,
                                 e -> assertThat(e.getErrorCode()).as(e.getMessage()).isEqualTo(H2_LOCK_TIMEOUT));
             });
 
             // Control: with the transaction over, the same write goes straight through — so the
             // refusal above was the lock, and not a statement that could never have worked.
-            assertThat(writeColour(otherSession, id)).isEqualTo(1);
+            assertThat(writeTideMode(otherSession, id)).isEqualTo(1);
         }
-        assertThat(row(id).get("map_colour_scale")).isEqualTo("temp");
+        assertThat(row(id).get("map_tide_mode")).isEqualTo("off");
     }
 
-    private static int writeColour(Connection session, Long userId) throws SQLException {
+    private static int writeTideMode(Connection session, Long userId) throws SQLException {
         try (PreparedStatement update = session.prepareStatement(
-                "UPDATE app_user SET map_colour_scale = 'temp' WHERE id = ?")) {
+                "UPDATE app_user SET map_tide_mode = 'off' WHERE id = ?")) {
             update.setLong(1, userId);
             return update.executeUpdate();
         }

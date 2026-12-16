@@ -90,8 +90,9 @@ function pickButton({
 }
 
 /**
- * The mark ahead of a chip's name: a grey dot for a place outside the reader's sub-regions, else the rating's
- * swatch (the no-data grey without a rating).
+ * The mark ahead of a chip's name: a small solid grey dot for a place outside the reader's sub-regions, a hollow
+ * ring for a place with no rating yet (Fell F3a: a filled dot would sit at about 1.1:1 on the 3-star slate, and a
+ * ring is also a different shape from the gated dot), else the rating's swatch.
  *
  * @param {object} props
  * @param {boolean} props.outside whether the place is outside the reader's sub-regions
@@ -106,12 +107,10 @@ function ChipMark({
   if (outside) {
     return <i className="wf-maplab-chip-m" data-gated="true" data-testid="map-label-chip-outside" />;
   }
-  return (
-    <i
-      className="wf-maplab-chip-m"
-      style={{ background: hasRating ? rampHex(rating) : 'var(--color-edge)' }}
-    />
-  );
+  if (!hasRating) {
+    return <i className="wf-maplab-chip-m" data-unrated="true" data-testid="map-label-chip-unrated" />;
+  }
+  return <i className="wf-maplab-chip-m" style={{ background: rampHex(rating) }} />;
 }
 
 ChipMark.propTypes = {

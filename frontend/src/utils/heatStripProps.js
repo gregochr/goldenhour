@@ -8,7 +8,6 @@ import { NO_QUIET_OPEN } from './quietDays.js';
 function stripDefaults() {
   return {
     origin: null,
-    colourMode: null,
     homeCoords: null,
     highlightKeys: null,
     picksLocked: false,

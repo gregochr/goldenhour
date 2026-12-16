@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildWindowSpots, compareSpots, readableInkOn, spotBadgeStyle, spotOrderStatement,
 } from '../utils/windowFirstSpots.js';
-import { STOPS_VERDICT, rampHex } from '../utils/scoreRamp.js';
+import { rampHex } from '../utils/scoreRamp.js';
 import { factsOf } from './tideFactsFixture.js';
 
 /** A briefing slot as the payload carries one. */
@@ -398,9 +398,9 @@ describe('spotOrderStatement', () => {
 
 describe('the rating badge', () => {
   it.each([1, 2, 3, 4, 5])('prints %s★ readably — at least 4.5:1, the AA floor for 10px type', (rating) => {
-    // The whole reason `readableInkOn` is computed rather than tabulated: the score ramp peaks in
-    // luminance at 4★ and falls away on both sides, so NO single ink clears AA on all five steps.
-    // Dark ink fails 1★ and 2★; the light one fails 3★, 4★ and 5★.
+    // The whole reason `readableInkOn` is computed rather than tabulated: the dark ramp's luminance
+    // climbs from 1★ to 5★, so NO single ink clears AA on all five steps. Dark ink fails 1★, 2★ and
+    // 3★; the light one fails 4★ and 5★.
     const { background, color } = spotBadgeStyle(rating);
     expect(background).toBe(rampHex(rating));
     expect(contrast(background, color)).toBeGreaterThanOrEqual(4.5);
@@ -410,27 +410,25 @@ describe('the rating badge', () => {
     // D2, the P5 half: a badge and the heat field beneath it mean the same thing by the same
     // colour. Literal stops, not a restatement of rampHex(rating) — v1's separate marker palette
     // is gone entirely, so there is no second table left to disagree with.
-    expect(spotBadgeStyle(5).background).toBe(STOPS_VERDICT[4].hex); // '#8AAE72'
-    expect(spotBadgeStyle(1).background).toBe(STOPS_VERDICT[0].hex); // '#B03A2A'
+    expect(spotBadgeStyle(5).background).toBe('#FFC98E');
+    expect(spotBadgeStyle(1).background).toBe('#2B3A4B');
   });
 
   it('picks the light ink exactly where the dark one would fail', () => {
-    // The flip lands between 2★ and 3★ on this ramp. Pinned per step rather than as a rule,
-    // because it is the ends that are dimmest and the ends that a palette edit moves first.
+    // The flip lands between 3★ and 4★ on this ramp (3★ #6F7276 takes white at 4.83). Pinned per
+    // step rather than as a rule, because a palette edit moves the flip first.
     expect(spotBadgeStyle(1).color).toBe('#FFFFFF');
     expect(spotBadgeStyle(2).color).toBe('#FFFFFF');
-    expect(spotBadgeStyle(3).color).toBe('#0F172A');
+    expect(spotBadgeStyle(3).color).toBe('#FFFFFF');
+    expect(spotBadgeStyle(4).color).toBe('#0F172A');
     expect(spotBadgeStyle(5).color).toBe('#0F172A');
   });
 
-  it('would fail AA at 2★ on the app\'s own cream, which is why the light ink is white', () => {
-    // The defect the ramp swap would have shipped: against #C8452F, cream (#EDF2F7) measures 3.94
-    // and the dark ink 3.70 — neither reaches 4.5, so a two-ink badge keeping the old pair had no
-    // readable answer at that step. Stated as arithmetic so re-introducing the cream fails here
-    // with its own reason rather than somewhere downstream.
-    expect(contrast(rampHex(2), '#EDF2F7')).toBeLessThan(4.5);
-    expect(contrast(rampHex(2), '#0F172A')).toBeLessThan(4.5);
-    expect(contrast(rampHex(2), '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+  it('would fail AA at 3★ in the dark ink, which is why the light ink is white there', () => {
+    // The step the flip turns on: 3★ is a mid grey, so the dark ink measures under 4.5 and white
+    // (4.83) is the only answer. Stated as arithmetic so a retuned stop fails here with its own reason.
+    expect(contrast(rampHex(3), '#0F172A')).toBeLessThan(4.5);
+    expect(contrast(rampHex(3), '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('renders no badge at all for an unrated spot', () => {

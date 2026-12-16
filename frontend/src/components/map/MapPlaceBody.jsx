@@ -133,8 +133,8 @@ export default function MapPlaceBody({
   // `verdictWord`/the ramp swatch both sample the ROUNDED rating, never the raw one.
   const rampColour = ratingRounded != null ? rampRgb(ratingRounded) : null;
   // The badge's OWN fill+ink pair — NOT a hardcoded dark ink (map-tab-v2-plan.md §3 P9 review): the
-  // temperature ramp's hot end (5★) is nearly as dark as its cold end is light, so a fixed
-  // `#0F172A` printed a 1★/2★ "Poor" badge as dark text on a dark-red fill, failing AA. `rampHex`/
+  // ramp's stops run from dark slate to bright peach, so a fixed ink fails AA on one end or the
+  // other (a fixed dark ink on a 1★ "Poor" slate fill). `rampHex`/
   // `readableInkOn` are the SAME pair `windowFirstSpots.spotBadgeStyle` already measures against —
   // one ink implementation, not a second guess at it.
   const rampFillHex = ratingRounded != null ? rampHex(ratingRounded) : null;

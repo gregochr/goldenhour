@@ -23,7 +23,6 @@ import useAfterFirstPaint from './hooks/useAfterFirstPaint.js';
 import useTodaysLight from './hooks/useTodaysLight.js';
 import useReaderSettings from './hooks/useReaderSettings.js';
 import useModalPresent from './hooks/useModalPresent.js';
-import { createColourSaveQueue, keepColourSaveLineOpen } from './utils/colourSaveQueue.js';
 import useOperationsRoute from './hooks/useOperationsRoute.js';
 import { appNow } from './utils/rewind.js';
 import { lastPlanDateStr } from './utils/comingUpHandoff.js';
@@ -413,10 +412,10 @@ function AppInner() {
   const {
     homePlace, homeCoords, comingUpLastSeenDate, setComingUpLastSeenDate, postcodePromptDue,
     placesHintDue, dismissPlacesHint, settlePlacesHint,
-    homeSettingsVersion, driveTimesVersion, mapColourScale,
-    startSettingsRead, homeSaved, driveTimesRecalculated, colourSaved,
-    // Threaded to the Map pane on the same route as `mapColourScale` (map-mobile-sheet-plan.md
-    // M4) — unread by any UI until M5, which is why nothing here calls `saveTideMode` yet.
+    homeSettingsVersion, driveTimesVersion,
+    startSettingsRead, homeSaved, driveTimesRecalculated,
+    // Threaded to the Map pane (map-mobile-sheet-plan.md M4) — unread by any UI until M5, which is
+    // why nothing here calls `saveTideMode` yet.
     mapTideMode, saveTideMode,
   } = useReaderSettings();
   /**
@@ -489,17 +488,6 @@ function AppInner() {
     setSettingsReturnFocus(() => (typeof returnFocus === 'function' ? returnFocus : null));
     setSettingsFocus('subRegions');
   }, []);
-  /**
-   * The page's one line of map-colour saves, handed to every opening of the settings dialog. Here
-   * rather than in the dialog because the dialog unmounts on close and its saves do not stop: with a
-   * line per opening, a closed dialog's waiting choice went out after a reopened dialog's newer one.
-   * See `colourSaveQueue.js`.
-   *
-   * <p>⚠️ Held open only while this page is mounted, which is the signed-in session: signing out
-   * unmounts it, and a choice still waiting would otherwise go out under the NEXT account's token.
-   */
-  const [colourSaveQueue] = useState(createColourSaveQueue);
-  useEffect(() => keepColourSaveLineOpen(colourSaveQueue), [colourSaveQueue]);
   /**
    * Today's light at the reader's home, for the window-first masthead's light rule.
    *
@@ -966,7 +954,6 @@ function AppInner() {
               placesHintDue={placesHintDue}
               onDismissPlacesHint={dismissPlacesHint}
               onSettlePlacesHint={settlePlacesHint}
-              mapColourScale={mapColourScale}
               onScreenChange={setActiveScreen}
               registerOpenMap={registerOpenMap}
               loadMapRoute={loadMapRoute}
@@ -1050,7 +1037,6 @@ function AppInner() {
                     emptyPastDays={emptyPastDays}
                     seasonalFeatures={seasonalFeatures}
                     homeCoords={homeCoords}
-                    mapColourScale={mapColourScale}
                     mapTideMode={mapTideMode}
                     saveTideMode={saveTideMode}
                     onOpenSettings={() => setSettingsFocus('postcode')}
@@ -1120,8 +1106,6 @@ function AppInner() {
           startSettingsRead={startSettingsRead}
           onHomeSaved={homeSaved}
           onDriveTimesRecalculated={driveTimesRecalculated}
-          onColourSaved={colourSaved}
-          colourSaveQueue={colourSaveQueue}
           onDriveTimesRefreshed={refresh}
           // Account deletion (the dialog's danger zone) ends the session through the same sign-out.
           onSignOut={logout}

@@ -11,7 +11,7 @@
  * drop, a correct answer.
  *
  * <p>These rules live in a pure reducer, so they are tested as one, directly. How the hook applies
- * them — the mount read, its supersession by the dialog, the colour, the last-seen date — is tested
+ * them — the mount read, its supersession by the dialog, the last-seen date — is tested
  * through its one consumer, `App`, with the real settings dialog and the real provider
  * (`App.test.jsx`), as the frontend test standards prefer to a harness.
  *
@@ -217,7 +217,7 @@ describe('useReaderSettings — a dialog answer moves a counter only where it di
 
   it('keeps the answer\'s own fields only, whatever else a response carries', () => {
     const after = recordReducer(readOf(MORPETH), answer({
-      ...KESWICK, role: 'PRO_USER', mapColourScale: 'verdict', comingUpLastSeenDate: '2026-09-10',
+      ...KESWICK, role: 'PRO_USER', comingUpLastSeenDate: '2026-09-10',
     }));
 
     expect(after.settings).toEqual(KESWICK);
@@ -457,7 +457,7 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
 
   /**
    * Flushes the mount read's effect and any queued save's continuations — the line is a few
-   * `then`s deep per turn, so twenty microtask ticks (`colourSaveQueue.test.js`'s own margin) is
+   * `then`s deep per turn, so twenty microtask ticks (`settingSaveQueue.test.js`'s own margin) is
    * ample. Wrapped in one `act()` so every state update the flush produces is captured.
    */
   async function drain() {
@@ -476,7 +476,7 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
     return view;
   }
 
-  /** A tide-mode save the test settles by hand — the same shape `colourSaveQueue.test.js` uses. */
+  /** A tide-mode save the test settles by hand — the same shape `settingSaveQueue.test.js` uses. */
   function heldSave() {
     const calls = [];
     saveMapTideMode.mockImplementation((mode) => new Promise((resolve, reject) => {
@@ -507,7 +507,7 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
   it('a press BEFORE the mount read lands does not drop that read, and the press stays on screen', async () => {
     // Found by M4's review (and again by Codex on #925): a tide save that took part in the shared
     // answers' order — at press time or at landing — dropped a slow getSettings() WHOLE, home,
-    // colour and last-seen date with it. The tide now has an order of its own.
+    // last-seen date with it. The tide now has an order of its own.
     let landRead;
     getSettings.mockReturnValue(new Promise((resolve) => { landRead = resolve; }));
     const { result } = renderHook(() => useReaderSettings());
@@ -517,12 +517,11 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
     expect(result.current.mapTideMode, 'optimistic while the save is out').toBe('off');
 
     await act(async () => {
-      landRead({ mapColourScale: 'temp', mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
+      landRead({ mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
       await drain();
     });
     expect(result.current.comingUpLastSeenDate, 'the read landed — it was not dropped')
         .toBe('2026-09-10');
-    expect(result.current.mapColourScale).toBe('temp');
     expect(result.current.mapTideMode, 'the press is newer than the read, so it stays').toBe('off');
 
     calls[0].resolve({ mapTideMode: 'off' });
@@ -549,11 +548,10 @@ describe('useReaderSettings — mapTideMode / saveTideMode (map-mobile-sheet-pla
     expect(result.current.mapTideMode).toBe('off');
 
     await act(async () => {
-      landRead({ mapColourScale: 'temp', mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
+      landRead({ mapTideMode: 'always', comingUpLastSeenDate: '2026-09-10' });
       await drain();
     });
-    expect(result.current.comingUpLastSeenDate, 'home/colour/date applied from the read').toBe('2026-09-10');
-    expect(result.current.mapColourScale).toBe('temp');
+    expect(result.current.comingUpLastSeenDate, 'home/date applied from the read').toBe('2026-09-10');
     expect(result.current.mapTideMode, "the read's older tide mode does not overwrite the landed save")
         .toBe('off');
 

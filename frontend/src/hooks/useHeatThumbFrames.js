@@ -24,7 +24,6 @@ import {
  * @param {object} inputs.fitTo the framing the thumbnails fit to
  * @param {string} inputs.todayStr the UK civil date
  * @param {number} inputs.frameAspect the thumbnail frame's clamped aspect
- * @param {?string} inputs.colourMode a repaint key only
  * @param {Array} inputs.framed the framing spots the region anchors read
  * @param {Array<string>} inputs.scopeNames the scope region names
  * @param {?object} inputs.origin the away origin, or null at home
@@ -38,7 +37,7 @@ import {
  *   measureKey: ?string}} what the strip's markup and canvas hook read
  */
 export function useHeatThumbFrames({
-  cards, pointSets, stoodSets, fieldReachById, plateHatched, unratedFor, fitTo, todayStr, frameAspect, colourMode,
+  cards, pointSets, stoodSets, fieldReachById, plateHatched, unratedFor, fitTo, todayStr, frameAspect,
   framed, scopeNames, origin, homeCoords, shaped, groundSets, matrix, quietDates, quietOpen,
 }) {
   /**
@@ -139,17 +138,7 @@ export function useHeatThumbFrames({
     // Replaced wholesale, never merged with the previous map — a card missing from this pass (its
     // canvas not yet attached, or `drawGeo` declining) must not keep last paint's anchors.
     setFrames(nextFrames);
-  // `colourMode` is a REPAINT KEY, not a colour source — the same rule `MapHeatLayer` states.
-  // These thumbnails paint through `heatField.js` -> `rampRgb`, which reads `scoreRamp`'s live
-  // module state; when the settings fetch resolves after the first paint, `MODE` changes with no
-  // card, point or frame changing, so a memoised callback keeps the OLD ramp on every thumbnail
-  // while the verdict words and badges beside them repaint. Whether that happens at all depends
-  // on which fetch wins, which makes it a race rather than a consistent bug.
-    // Referenced so it is a REAL dependency, not a suppressed one: `exhaustive-deps` cannot see
-    // that this callback's colours come from `scoreRamp`'s module state, so it reads the entry as
-    // unnecessary. `void` makes the dependency honest and keeps the rule on.
-    void colourMode;
-  }, [cards, pointSets, stoodSets, fieldReachById, plateHatched, fitTo, todayStr, frameAspect, colourMode, framed, scopeNames,
+  }, [cards, pointSets, stoodSets, fieldReachById, plateHatched, fitTo, todayStr, frameAspect, framed, scopeNames,
     origin, homeCoords, shaped, groundSets, unratedFor]);
 
   /**

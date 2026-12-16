@@ -69,7 +69,7 @@ describe('WindowGlanceLanes — the grid (desktop and tablet)', () => {
 
   it('leaves --c to the colour: the lane carries it, the item does not', () => {
     renderLanes([run(SUN, 1, 2), run(MON, 2, 2)]);
-    expect(lane('SPRING_TIDE').style.getPropertyValue('--c')).toBe('#6FA8B0');
+    expect(lane('SPRING_TIDE').style.getPropertyValue('--c')).toBe('#6CC3E0');
     expect(lane('SPRING_TIDE').closest('li').style.getPropertyValue('--c')).toBe('');
   });
 

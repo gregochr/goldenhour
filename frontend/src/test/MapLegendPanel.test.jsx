@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import MapLegendPanel, { handoverPhase } from '../components/map/MapLegendPanel.jsx';
-import { rampGradientCss, setMode } from '../utils/scoreRamp.js';
+import { rampGradientCss } from '../utils/scoreRamp.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
 import { mockOpenGuide } from './guideContextMock.js';
 
@@ -193,17 +193,6 @@ describe('MapLegendPanel — the ramp bar (map-tab-v2-plan.md §4.5: never the b
     expect(ramp.style.background).toBe(probeBackground(rampGradientCss()));
   });
 
-  it('tracks scoreRamp\'s live mode, exactly like the map\'s own heat-field key (the heatTokens cross-file idiom)', () => {
-    setMode('temp');
-    try {
-      const { unmount } = render(<MapLegendPanel {...baseProps({ open: true })} />);
-      expect(screen.getByTestId('wf-legend-ramp').style.background).toBe(probeBackground(rampGradientCss()));
-      unmount();
-    } finally {
-      setMode('verdict');
-    }
-  });
-
   it('states the whole-star labels: 1★ poor / 3★ / 5★ worth it', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} />);
     const panel = screen.getByTestId('wf-legend-panel');
@@ -303,7 +292,7 @@ describe('MapLegendPanel — the confidence note', () => {
  * plain-ground swatches) on purpose; nothing else moved. The ramp's inline gradient is written the way
  * jsdom 31 serialises it (`0%`, not `0.0%`): the markup is the same, only the serialiser trims the zero.
  */
-const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-chip" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel"><span aria-hidden="true">▤ </span>Legend<svg class="wf-caret" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(58, 92, 112) 0%, rgb(80, 104, 120) 30%, rgb(146, 140, 128) 45%, rgb(196, 148, 64) 50%, rgb(201, 146, 48) 55%, rgb(223, 107, 42) 72.5%, rgb(222, 72, 38) 82.5%, rgb(200, 40, 32) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
+const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-chip" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel"><span aria-hidden="true">▤ </span>Legend<svg class="wf-caret" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(111, 114, 118) 50%, rgb(138, 132, 114) 55%, rgb(217, 138, 58) 72.5%, rgb(240, 166, 86) 82.5%, rgb(255, 201, 142) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
 
 describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   afterEach(() => {
@@ -311,7 +300,6 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   });
 
   it('renders the default variant byte-identically to the pre-A3 markup, with and without the explicit prop', () => {
-    setMode('temp');
     const props = baseProps({ open: true, handoverFraction: 0.5 });
     // G3 appended one footer (`.wf-legend-guide`, the guide door); everything before it must be the baseline.
     const withoutGuide = (container) => {

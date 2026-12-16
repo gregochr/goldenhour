@@ -5,7 +5,7 @@ import MapTopicChips from '../components/map/MapTopicChips.jsx';
 import { labelInNameResult } from './labelInNameCheck.js';
 
 const TIDE = {
-  type: 'KING_TIDE', name: 'King tide', glyph: '🌊', colour: '#6FA8B0',
+  type: 'KING_TIDE', name: 'King tide', glyph: '🌊', colour: '#6CC3E0',
   where: '66 coastal', label: 'King tide, 66 coastal places', wholeSky: false, bigSeas: false,
 };
 const AURORA = {
@@ -13,7 +13,7 @@ const AURORA = {
   where: 'sky-wide', label: 'Aurora, sky-wide', wholeSky: true, bigSeas: false,
 };
 const SEAS = {
-  type: 'BIG_SEAS', name: 'Big seas', glyph: null, colour: '#8FC0C7',
+  type: 'BIG_SEAS', name: 'Big seas', glyph: null, colour: '#92D6EC',
   where: '4 structures', label: 'Big seas, 4 structures', wholeSky: false, bigSeas: true,
 };
 
@@ -59,7 +59,7 @@ describe('MapTopicChips: the toggle', () => {
 
   it('carries the topic colour as a custom property from the palette, not a hex of its own', () => {
     renderChips();
-    expect(screen.getByTestId('wf-topic-chip-KING_TIDE').style.getPropertyValue('--wf-tc')).toBe('#6FA8B0');
+    expect(screen.getByTestId('wf-topic-chip-KING_TIDE').style.getPropertyValue('--wf-tc')).toBe('#6CC3E0');
   });
 
   it('omits the where element when a chip has none', () => {
@@ -188,7 +188,7 @@ describe('MapTopicChips: the empty state', () => {
 
 describe('MapTopicChips: the visible text satisfies WCAG 2.5.3 (label in name)', () => {
   const SPRING = {
-    type: 'SPRING_TIDE', name: 'Spring tide', glyph: '🌊', colour: '#6FA8B0',
+    type: 'SPRING_TIDE', name: 'Spring tide', glyph: '🌊', colour: '#6CC3E0',
     where: '3 coastal', label: 'Spring tide, mid tide, 3 coastal places', wholeSky: false, bigSeas: false,
     light: { text: 'mid tide', align: 'match' },
   };

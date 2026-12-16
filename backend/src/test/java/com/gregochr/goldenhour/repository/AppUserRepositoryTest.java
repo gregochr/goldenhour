@@ -79,7 +79,7 @@ class AppUserRepositoryTest {
                 .homeLongitude(OLD_LON)
                 .localRadiusMiles(40)
                 .driveTimesCalculatedAt(STAMP)
-                .mapColourScale("verdict")
+                .mapTideMode("always")
                 .comingUpLastSeenAt(LAST_SEEN)
                 .build();
         userId = entityManager.persistAndGetId(user, Long.class);
@@ -91,7 +91,7 @@ class AppUserRepositoryTest {
     private Map<String, Object> row() {
         entityManager.flush();
         return jdbcTemplate.queryForMap("SELECT home_postcode, home_latitude, home_longitude, "
-                + "local_radius_miles, drive_times_calculated_at, map_colour_scale, "
+                + "local_radius_miles, drive_times_calculated_at, map_tide_mode, "
                 + "coming_up_last_seen_at, last_active_at, email FROM app_user WHERE id = ?", userId);
     }
 
@@ -137,7 +137,7 @@ class AppUserRepositoryTest {
         assertThat(row.get("home_latitude")).isEqualTo(OLD_LAT);
         assertThat(row.get("home_longitude")).isEqualTo(OLD_LON);
         assertThat(row.get("local_radius_miles")).isEqualTo(40);
-        assertThat(row.get("map_colour_scale")).isEqualTo("verdict");
+        assertThat(row.get("map_tide_mode")).isEqualTo("always");
         assertThat(stamp()).isEqualTo(STAMP);
         assertThat(lastSeen()).isEqualTo(LAST_SEEN);
     }
@@ -160,7 +160,7 @@ class AppUserRepositoryTest {
             // The stamp belongs to the drive-time writes: a save that moves the home clears it
             // separately, and one that does not must leave it alone.
             assertThat(stamp()).isEqualTo(STAMP);
-            assertThat(row.get("map_colour_scale")).isEqualTo("verdict");
+            assertThat(row.get("map_tide_mode")).isEqualTo("always");
             assertThat(lastSeen()).isEqualTo(LAST_SEEN);
             assertThat(lastActive()).isEqualTo(LAST_ACTIVE);
             assertThat(row.get("email")).isEqualTo("reader@example.com");
@@ -193,16 +193,16 @@ class AppUserRepositoryTest {
         Map<String, Object> row = row();
         assertThat(row.get("home_postcode")).isEqualTo(OLD_POSTCODE);
         assertThat(row.get("local_radius_miles")).isEqualTo(40);
-        assertThat(row.get("map_colour_scale")).isEqualTo("verdict");
+        assertThat(row.get("map_tide_mode")).isEqualTo("always");
     }
 
     @Test
-    @DisplayName("updateMapColourScaleByUsername writes the scale and nothing else")
-    void updateMapColourScale_writesOnlyTheScale() {
-        assertThat(repository.updateMapColourScaleByUsername(USERNAME, "temp")).isEqualTo(1);
+    @DisplayName("updateMapTideModeByUsername writes the mode and nothing else")
+    void updateMapTideMode_writesOnlyTheMode() {
+        assertThat(repository.updateMapTideModeByUsername(USERNAME, "off")).isEqualTo(1);
 
         Map<String, Object> row = row();
-        assertThat(row.get("map_colour_scale")).isEqualTo("temp");
+        assertThat(row.get("map_tide_mode")).isEqualTo("off");
         assertThat(row.get("home_postcode")).isEqualTo(OLD_POSTCODE);
         assertThat(row.get("home_latitude")).isEqualTo(OLD_LAT);
         assertThat(row.get("local_radius_miles")).isEqualTo(40);
@@ -272,7 +272,7 @@ class AppUserRepositoryTest {
     void staleWholeEntitySave_cannotRevertTheSettings() {
         // The lost update itself. The JWT filter's hourly last-active write, login, a password
         // change and the admin paths all load the user and save the whole entity back. A copy
-        // loaded before a settings save commits carries the OLD home, colour and stamps; merged
+        // loaded before a settings save commits carries the OLD home, tide mode and stamps; merged
         // back, Hibernate counts every stale value as a change and — without updatable = false —
         // writes it, silently undoing the save in between.
         AppUserEntity staleCopy = repository.findByUsername(USERNAME).orElseThrow();
@@ -280,7 +280,7 @@ class AppUserRepositoryTest {
 
         repository.updateHome(userId, NEW_POSTCODE, NEW_LAT, NEW_LON, 25);
         repository.stampDriveTimesIfHomeIs(userId, NEW_LAT, NEW_LON, RECALCULATED);
-        repository.updateMapColourScaleByUsername(USERNAME, "temp");
+        repository.updateMapTideModeByUsername(USERNAME, "off");
         repository.updateComingUpLastSeenAtByUsername(USERNAME, RECALCULATED);
 
         LocalDateTime nowActive = LocalDateTime.of(2026, 9, 2, 9, 0);
@@ -295,7 +295,7 @@ class AppUserRepositoryTest {
         assertThat(row.get("home_latitude")).isEqualTo(NEW_LAT);
         assertThat(row.get("home_longitude")).isEqualTo(NEW_LON);
         assertThat(row.get("local_radius_miles")).isEqualTo(25);
-        assertThat(row.get("map_colour_scale")).isEqualTo("temp");
+        assertThat(row.get("map_tide_mode")).isEqualTo("off");
         assertThat(stamp()).isEqualTo(RECALCULATED);
         assertThat(lastSeen()).isEqualTo(RECALCULATED);
     }

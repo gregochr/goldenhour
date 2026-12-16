@@ -13,7 +13,6 @@ vi.mock('../api/settingsApi', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
   reverseLookupPostcode: vi.fn(),
 }));
 vi.mock('../api/accountApi', () => ({ deleteAccount: vi.fn() }));

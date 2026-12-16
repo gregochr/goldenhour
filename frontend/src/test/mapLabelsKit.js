@@ -1,6 +1,5 @@
 import { beforeEach, afterEach, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
-import { setMode } from '../utils/scoreRamp.js';
 
 /**
  * Shared harness for the `MapLabels` suites that run the label layer against a stubbed Leaflet map (the warning lens's
@@ -97,7 +96,7 @@ export function reactLeafletMock() {
 }
 
 /**
- * Registers the beforeEach/afterEach both label suites share: a rAF queue, 60 x 14 label sizes, the temperature ramp and
+ * Registers the beforeEach/afterEach both label suites share: a rAF queue, 60 x 14 label sizes and
  * a map at {@code zoom}; undone after each test. The returned object is live: {@code frames} drains the queue and
  * {@code restoreMeasure} undoes (and may be replaced with) a size stub.
  */
@@ -105,7 +104,6 @@ export function setupLabelHarness({ zoom = 12 } = {}) {
   const h = { frames: null, restoreMeasure: null };
   beforeEach(() => {
     h.frames = installFrameQueue();
-    setMode('temp');
     h.restoreMeasure = withMeasuredLabels(60, 14);
     mapHolder.current = makeMap({ zoom });
   });
@@ -114,7 +112,6 @@ export function setupLabelHarness({ zoom = 12 } = {}) {
     mapHolder.current = null;
     h.restoreMeasure();
     document.body.innerHTML = '';
-    setMode('verdict');
     vi.clearAllMocks();
   });
   return h;

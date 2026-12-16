@@ -218,7 +218,7 @@ describe('buildFourDayTiles — one chip per type per day', () => {
 
   it('names the chip from the palette, with no phone short forms', () => {
     const [chip] = chipsOf(tiles({ hotTopics: [tide(SUN)] }), SUN);
-    expect(chip).toMatchObject({ name: 'Spring tide', colour: '#6FA8B0' });
+    expect(chip).toMatchObject({ name: 'Spring tide', colour: '#6CC3E0' });
     expect(chip).not.toHaveProperty('chipName');
     expect(chip).not.toHaveProperty('shortValue');
   });
@@ -679,7 +679,7 @@ describe('buildGlanceLanes — the four days as lanes (days-ahead-lanes-plan.md 
 
   it('copies the topic\'s palette colour and name onto the lane', () => {
     const [lane] = lanesOf([tideRun(SUN, 1)]);
-    expect(lane).toMatchObject({ name: 'Spring tide', colour: '#6FA8B0' });
+    expect(lane).toMatchObject({ name: 'Spring tide', colour: '#6CC3E0' });
   });
 
   describe('the served run extent (tide-run-extent-plan.md)', () => {

@@ -3,18 +3,15 @@
  * the shared heat kernel (`docs/engineering/aurora-heat-plan.md`, A1; spec
  * `docs/design/aurora-heat/README.md`, "Aurora ramp — port exactly"; stop 3 deviates, see {@link AURORA_STOPS}).
  *
- * <p>Why this is its own module and NOT a third {@link setMode} mode in `scoreRamp.js` (plan §4
- * #1): `scoreRamp.js`'s mode is module state backing a persisted user preference
- * (`map_colour_scale`), and every score colour on the app reads it. An aurora window is an
- * <em>event-type</em> override of that preference, not a choice the reader makes, so it must never
- * persist, and it must not leak into the Plan-tab overlay (which shares the module state and has
- * no aurora field). The consumer — `MapView` — picks {@link AURORA_RAMP} when the window is an
+ * <p>Why this is its own module and NOT a second list in `scoreRamp.js` (plan §4
+ * #1): every score colour on the app reads `scoreRamp.js`, and an aurora window is an
+ * <em>event-type</em> override of it, not a choice the reader makes, so it must not leak into the
+ * Plan-tab overlay (which has no aurora field). The consumer — `MapView` — picks {@link AURORA_RAMP} when the window is an
  * aurora night and hands it down as props whose defaults are today's `scoreRamp` imports, so
  * nothing outside aurora mode can change.
  *
  * <p>Luminance rises monotonically with score, so on a dark basemap brightness alone ranks the
- * field — the opposite of the temperature ramp, whose hot end is its darkest colour and needs the
- * bloom pass to read. 1★ stays a visible slate so "poor" is distinguishable from "no data".
+ * field, as the score ramp's now does (Fell F3a). 1★ stays a visible slate so "poor" is distinguishable from "no data".
  * ⚠️ Never use a ramp colour as TEXT; pick ink per fill for contrast
  * (`windowFirstSpots.readableInkOn(fillHex)` is the repo's helper for that).
  */

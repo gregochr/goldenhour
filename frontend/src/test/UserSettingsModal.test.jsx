@@ -7,7 +7,6 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import UserSettingsModal from '../components/UserSettingsModal.jsx';
-import { createColourSaveQueue, saveColourInTurn } from '../utils/colourSaveQueue.js';
 import { mockOpenGuide } from './guideContextMock.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
@@ -17,7 +16,6 @@ vi.mock('../api/settingsApi', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   refreshDriveTimes: vi.fn(),
-  saveMapColourPreferences: vi.fn(),
   reverseLookupPostcode: vi.fn(),
 }));
 
@@ -26,7 +24,7 @@ vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn().mockResolvedVa
 
 import { deleteAccount } from '../api/accountApi';
 import {
-  getSettings, lookupPostcode, saveHome, refreshDriveTimes, saveMapColourPreferences,
+  getSettings, lookupPostcode, saveHome, refreshDriveTimes,
   reverseLookupPostcode,
 } from '../api/settingsApi';
 
@@ -604,101 +602,17 @@ describe('UserSettingsModal', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Map Colours (Stage 6) — ungated, new toggle/checkbox pattern
+  // Map colours (Fell F3a): the verdict scale and its setting are gone
   // ---------------------------------------------------------------------------
 
-  it('renders the Map colours section for a LITE user — reading the map is not a Pro feature', async () => {
+  it('has no Map colours section: there is one score ramp, so nothing to choose', async () => {
     getSettings.mockResolvedValue(LITE_SETTINGS);
     renderModal();
-    await waitFor(() => expect(screen.getByText('Map colours')).toBeInTheDocument());
-    expect(screen.getByTestId('settings-map-colour-verdict')).not.toBeDisabled();
-    expect(screen.getByTestId('settings-map-colour-temp')).not.toBeDisabled();
-    // Not inside any greyed-out wrapper — this section has no Pro gate at all.
-    expect(screen.getByText('Map colours').closest('.opacity-45')).toBeNull();
-  });
-
-  // Stage 7 flipped the default: was 'defaults to the verdict scale when never chosen'.
-  it('defaults to the temp scale when never chosen', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: null });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-verdict')).not.toBeChecked();
-  });
-
-  it('an explicitly saved verdict scale is not swept up in the flip', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-verdict')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-temp')).not.toBeChecked();
-  });
-
-  it('an unrecognised stored value resolves to verdict, not silently to the new default', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'garbled' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-verdict')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-temp')).not.toBeChecked();
-  });
-
-  // Trap 2, as far as this component's own loading gate lets it be observed in the DOM: the
-  // section holding the radios is gated on `loading`/`settings` and simply does not render before
-  // `fetchSettings` resolves (`getSettings` unresolved shows only "Loading…"), so the initial
-  // `useState` value it seeds from is never independently visible — only its post-fetch value is.
-  // What IS observable, and is the actual risk Trap 2 names, is that the seed and the fetch-driven
-  // value come from the SAME call (`resolveMode`) rather than two literals that could drift apart:
-  // the never-chosen and unrecognised-value cases above already exercise `resolveMode` end to end,
-  // and a `grep` for a bare `'verdict'` default elsewhere in this file is the rest of the guard.
-  it('loading gates the colour scale section — no radio renders before settings resolve', async () => {
-    getSettings.mockReturnValue(new Promise(() => {})); // never resolves
-    renderModal();
-    expect(await screen.findByText('Loading…')).toBeInTheDocument();
-    expect(screen.queryByTestId('settings-map-colour-temp')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('settings-refresh-drive-btn')).toBeInTheDocument());
+    expect(screen.queryByText('Map colours')).toBeNull();
     expect(screen.queryByTestId('settings-map-colour-verdict')).toBeNull();
-  });
-
-  it('reflects an explicitly saved temp scale', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'temp' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeChecked());
-    expect(screen.getByTestId('settings-map-colour-verdict')).not.toBeChecked();
-  });
-
-  it('the colour scale control is native, labelled radio inputs — keyboard-operable by construction', async () => {
-    getSettings.mockResolvedValue(PRO_SETTINGS);
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-verdict')).toBeInTheDocument());
-    const verdictRadio = screen.getByTestId('settings-map-colour-verdict');
-    const tempRadio = screen.getByTestId('settings-map-colour-temp');
-    expect(verdictRadio.tagName).toBe('INPUT');
-    expect(verdictRadio.type).toBe('radio');
-    expect(tempRadio.type).toBe('radio');
-    // Each control has an accessible label reachable via getByLabelText — proof it is labelled,
-    // not just present. A bare `<div onClick>` would fail this.
-    expect(screen.getByLabelText(/Verdict — red means/)).toBe(verdictRadio);
-    expect(screen.getByLabelText(/Temperature — cold blue/)).toBe(tempRadio);
-  });
-
-  it('round-trips the colour scale choice through settingsApi', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-    saveMapColourPreferences.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'temp' });
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId('settings-map-colour-temp'));
-
-    await waitFor(() => expect(saveMapColourPreferences).toHaveBeenCalledWith('temp'));
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeChecked());
-  });
-
-
-  it('shows an error and keeps the section usable when the save fails', async () => {
-    getSettings.mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-    saveMapColourPreferences.mockRejectedValue(new Error('fail'));
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('settings-map-colour-temp')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId('settings-map-colour-temp'));
-
-    await waitFor(() => expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument());
+    expect(screen.queryByTestId('settings-map-colour-temp')).toBeNull();
+    expect(screen.queryByTestId('settings-colour-status')).toBeNull();
   });
 
   // ---------------------------------------------------------------------------
@@ -707,7 +621,7 @@ describe('UserSettingsModal', () => {
   // `App`'s `useReaderSettings` reads the settings once, on mount, and after that takes what this
   // dialog reports: its own read on opening (`startSettingsRead`, which numbers the read as it is
   // asked and returns what its answer is reported through), a saved postcode (`onHomeSaved`), a
-  // recalculation's new stamp (`onDriveTimesRecalculated`) and a saved colour (`onColourSaved`). It
+  // recalculation's new stamp (`onDriveTimesRecalculated`) It
   // compares each with its record and moves a counter only on a real change. So each report must
   // carry the server's answer, arrive when that answer lands rather than when a button is pressed,
   // and not arrive at all for a close or a failed save.
@@ -727,16 +641,14 @@ describe('UserSettingsModal', () => {
     const startSettingsRead = vi.fn(() => reportRead);
     const onHomeSaved = vi.fn();
     const onDriveTimesRecalculated = vi.fn();
-    const onColourSaved = vi.fn();
     return {
       ...renderModal({
-        startSettingsRead, onHomeSaved, onDriveTimesRecalculated, onColourSaved,
+        startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
       }),
       startSettingsRead,
       reportRead,
       onHomeSaved,
       onDriveTimesRecalculated,
-      onColourSaved,
     };
   }
 
@@ -809,7 +721,6 @@ describe('UserSettingsModal', () => {
       lookupPostcode.mockReset().mockResolvedValue(LOOKUP_MORPETH);
       saveHome.mockReset();
       refreshDriveTimes.mockReset();
-      saveMapColourPreferences.mockReset();
     });
 
     it('reports a saved postcode once — when the save lands, not when Save is pressed', async () => {
@@ -886,18 +797,6 @@ describe('UserSettingsModal', () => {
 
       // Control: the save landed — its "Saving…" is gone.
       expect(screen.getByTestId('settings-radius-status').textContent).toBe('');
-      expect(onHomeSaved).not.toHaveBeenCalled();
-    });
-
-    it('does not report a colour save — that reaches the page as a colour alone', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onHomeSaved, onColourSaved } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      await land(() => save.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(onColourSaved).toHaveBeenCalledTimes(1); // control: it landed and reported
       expect(onHomeSaved).not.toHaveBeenCalled();
     });
 
@@ -985,88 +884,13 @@ describe('UserSettingsModal', () => {
     });
   });
 
-  describe('onColourSaved — the saved scale, from the save\'s own response', () => {
-    beforeEach(() => {
-      getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, mapColourScale: 'temp' });
-      saveMapColourPreferences.mockReset();
-      saveHome.mockReset();
-      lookupPostcode.mockReset().mockResolvedValue(LOOKUP_MORPETH);
-    });
-
-    it('reports the saved scale once — when the save lands, not on the click', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onColourSaved } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      expect(onColourSaved).not.toHaveBeenCalled();
-
-      await land(() => save.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(onColourSaved).toHaveBeenCalledTimes(1);
-      expect(onColourSaved).toHaveBeenCalledWith('verdict');
-    });
-
-    it('does not report a colour save that failed — nothing changed', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onColourSaved } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      await land(() => save.reject(new Error('502')));
-
-      // The failure landed: the dialog says so.
-      expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument();
-      expect(onColourSaved).not.toHaveBeenCalled();
-    });
-
-    it('does not report a close', async () => {
-      const { onClose, onColourSaved } = renderReporting();
-      await screen.findByTestId('settings-map-colour-verdict');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Close Settings' }));
-
-      expect(onClose).toHaveBeenCalledTimes(1);
-      expect(onColourSaved).not.toHaveBeenCalled();
-    });
-
-    it('does not report a postcode save — a home is not a colour answer', async () => {
-      const save = deferred();
-      saveHome.mockReturnValue(save.promise);
-      const { onColourSaved, onHomeSaved } = renderReporting();
-
-      await saveNewPostcode();
-      await land(() => save.resolve({
-        ...PRO_SETTINGS, homePostcode: 'NE61 1AA', homeLatitude: 55.17, homeLongitude: -1.69,
-        mapColourScale: 'verdict',
-      }));
-
-      expect(onHomeSaved).toHaveBeenCalledTimes(1); // control: the save landed and reported
-      expect(onColourSaved).not.toHaveBeenCalled();
-    });
-
-    it('still reports a colour save that lands after the dialog has closed', async () => {
-      const save = deferred();
-      saveMapColourPreferences.mockReturnValue(save.promise);
-      const { onColourSaved, unmount } = renderReporting();
-
-      fireEvent.click(await screen.findByTestId('settings-map-colour-verdict'));
-      unmount();
-      expect(onColourSaved).not.toHaveBeenCalled();
-
-      await land(() => save.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(onColourSaved).toHaveBeenCalledTimes(1);
-    });
-  });
 });
 
 /**
  * Where focus goes when a step of the dialog takes away the control the reader pressed.
  *
  * <p>From an accessibility review of #842: a save removed its own Save button, the drive-time
- * refresh swapped the whole body for a spinner and back, and the colour radios sat in a fieldset
- * disabled while saving — each dropped the reader on `<body>` inside an open dialog, so the next
+ * refresh swapped the whole body for a spinner and back, and a radio fieldset disabled while saving — each dropped the reader on `<body>` inside an open dialog, so the next
  * Tab walked the page behind the backdrop.
  *
  * <p>⚠️ <b>Two assertions per busy control, and the second is the one that bites.</b> Measured:
@@ -1107,7 +931,7 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
   beforeEach(() => {
     // Reset, not cleared: `mockClear` keeps implementations — `…Once` queues included — so a
     // queue one test left unconsumed would answer the next test's first request.
-    [getSettings, lookupPostcode, saveHome, refreshDriveTimes, saveMapColourPreferences]
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes]
       .forEach((fn) => fn.mockReset());
     open = [];
   });
@@ -1404,301 +1228,6 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
       expect(elsewhere).toHaveFocus();
     });
   });
-
-  describe('choosing a map colour', () => {
-    /** The two radios, on an account whose saved scale is verdict. */
-    const openOnVerdict = async () => {
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' });
-      return {
-        verdict: await screen.findByRole('radio', { name: /Verdict/ }),
-        temp: screen.getByRole('radio', { name: /Temperature/ }),
-      };
-    };
-
-    it('⚠️ keeps both radios live while a save is out, so the one being arrowed keeps focus', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      saveMapColourPreferences.mockReturnValue(hold().promise);
-
-      press(temp);
-
-      expect(screen.getByTestId('settings-colour-status')).toHaveTextContent('Saving…');
-      expect(temp).toBeEnabled();
-      expect(verdict).toBeEnabled();
-      expect(temp).toHaveFocus();
-    });
-
-    it('⚠️ sends a choice made mid-save AFTER the save in flight, never beside it', async () => {
-      // Two requests out at once can commit in either order, and the server could end on the scale
-      // the reader moved AWAY from.
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-
-      press(temp);
-      press(verdict);
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(1);
-      expect(verdict, 'the newest choice shows at once, whatever is still saving').toBeChecked();
-
-      await land(() => first.resolve({ mapColourScale: 'temp' }));
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(2);
-      expect(saveMapColourPreferences).toHaveBeenLastCalledWith('verdict');
-    });
-
-    it('reports every save that lands to the page, one at a time, in the order the choices were made', async () => {
-      // `onColourSaved` is how the map's ramp learns the scale. Each landed save names what the
-      // server holds from that moment, and the queue is what keeps two reports from crossing.
-      const onColourSaved = vi.fn();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { onColourSaved });
-      const verdict = await screen.findByRole('radio', { name: /Verdict/ });
-      const temp = screen.getByRole('radio', { name: /Temperature/ });
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({ mapColourScale: 'temp' }));
-      expect(onColourSaved.mock.calls).toEqual([['temp']]);
-
-      await land(() => second.resolve({ mapColourScale: 'verdict' }));
-      expect(onColourSaved.mock.calls).toEqual([['temp'], ['verdict']]);
-    });
-
-    it('collapses every choice made during one save into the newest', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      saveMapColourPreferences.mockReturnValueOnce(first.promise).mockResolvedValue({});
-
-      press(temp);
-      press(verdict);
-      press(temp);
-      press(verdict);
-      await land(() => first.resolve({}));
-
-      expect(saveMapColourPreferences.mock.calls.map(([scale]) => scale)).toEqual(['temp', 'verdict']);
-    });
-
-    it('⚠️ writes the NEWEST of several mid-save choices last, not the first one queued', async () => {
-      // temp is out; verdict, then temp again, arrive behind it. The first queued (verdict) is not
-      // what the reader wants any more — with it written last, the server ends on the wrong scale.
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      saveMapColourPreferences.mockReturnValueOnce(first.promise).mockResolvedValue({});
-
-      press(temp);
-      press(verdict);
-      press(temp);
-      await land(() => first.resolve({}));
-
-      expect(saveMapColourPreferences.mock.calls.map(([scale]) => scale)).toEqual(['temp', 'temp']);
-      expect(temp).toBeChecked();
-    });
-
-    it('⚠️ sends a new choice once the save before it has landed — the line is free again', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      await land(() => first.resolve({}));
-      expect(screen.getByTestId('settings-colour-status'), 'control: the first save landed')
-        .toHaveTextContent('');
-
-      press(verdict);
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(2);
-      expect(saveMapColourPreferences).toHaveBeenLastCalledWith('verdict');
-      expect(screen.getByTestId('settings-colour-status')).toHaveTextContent('Saving…');
-    });
-
-    it('sends a retry after a failed save', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      saveMapColourPreferences.mockReturnValueOnce(first.promise).mockResolvedValue({});
-      press(temp);
-      await land(() => first.reject(new Error('502')));
-      expect(screen.getByTestId('settings-colour-error'), 'control: the failure landed').toBeInTheDocument();
-
-      press(verdict);
-      await land(() => {});
-
-      expect(saveMapColourPreferences).toHaveBeenCalledTimes(2);
-      expect(screen.queryByTestId('settings-colour-error')).toBeNull();
-    });
-
-    it('reports a waiting save\'s OWN scale when its response names none', async () => {
-      const onColourSaved = vi.fn();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { onColourSaved });
-      const verdict = await screen.findByRole('radio', { name: /Verdict/ });
-      const temp = screen.getByRole('radio', { name: /Temperature/ });
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({}));
-      await land(() => second.resolve({}));
-
-      expect(onColourSaved.mock.calls).toEqual([['temp'], ['verdict']]);
-    });
-
-    it('opens on a choice still in the page\'s line, not on the server\'s older answer', async () => {
-      // A dialog closed with a choice still waiting, then reopened: the server has not been told yet
-      // and answers with the old scale, which the line is about to overwrite.
-      const colourSaveQueue = createColourSaveQueue();
-      const earlier = hold();
-      saveColourInTurn(colourSaveQueue, 'temp', { save: () => earlier.promise });
-
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-
-      expect(await screen.findByRole('radio', { name: /Temperature/ })).toBeChecked();
-      expect(screen.getByRole('radio', { name: /Verdict/ })).not.toBeChecked();
-    });
-
-    /** A line holding a choice an earlier opening made — temp, still saving. */
-    const lineWithCarriedTemp = () => {
-      const colourSaveQueue = createColourSaveQueue();
-      const earlier = hold();
-      saveColourInTurn(colourSaveQueue, 'temp', { save: () => earlier.promise });
-      return { colourSaveQueue, earlier };
-    };
-
-    it('⚠️ says "Saving…" for a choice an earlier opening left in the line, until it lands', async () => {
-      // This opening shows that choice, so it says how the choice is going, as the opening it was
-      // made in would have.
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-      const status = await screen.findByTestId('settings-colour-status');
-      expect(status).toHaveTextContent('Saving…');
-
-      await land(() => earlier.resolve({}));
-
-      expect(status).toHaveTextContent('');
-      expect(screen.queryByTestId('settings-colour-error')).toBeNull();
-    });
-
-    it('shows the error when a choice an earlier opening left in the line fails', async () => {
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-      const status = await screen.findByTestId('settings-colour-status');
-      expect(status, 'control: the carried choice is followed').toHaveTextContent('Saving…');
-
-      await land(() => earlier.reject(new Error('502')));
-
-      expect(status).toHaveTextContent('');
-      expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument();
-    });
-
-    it('⚠️ hands the status to a choice made here, whatever the carried one does after', async () => {
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-      const verdict = await screen.findByRole('radio', { name: /Verdict/ });
-      const mine = hold();
-      saveMapColourPreferences.mockReturnValueOnce(mine.promise);
-      press(verdict);
-
-      await land(() => earlier.reject(new Error('502')));
-
-      expect(saveMapColourPreferences, 'control: the choice made here went out behind it')
-        .toHaveBeenCalledWith('verdict');
-      expect(screen.getByTestId('settings-colour-status'), 'this opening\'s own save is still out')
-        .toHaveTextContent('Saving…');
-      expect(screen.queryByTestId('settings-colour-error'), 'the carried failure is not this opening\'s to show')
-        .toBeNull();
-
-      await land(() => mine.resolve({}));
-
-      expect(screen.getByTestId('settings-colour-status')).toHaveTextContent('');
-    });
-
-    it('⚠️ shows a save that landed while its read was out, not the read\'s older answer', async () => {
-      // The likelier order on a reopen: the server geocodes on every GET, so the save lands first,
-      // and a read taken before the save committed answers with the scale it replaced.
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      const read = hold();
-      getSettings.mockReturnValue(read.promise);
-      renderModal({ colourSaveQueue });
-      await land(() => earlier.resolve({}));
-      expect(colourSaveQueue.pending, 'precondition: nothing is left in the line').toBeNull();
-
-      await land(() => read.resolve({ ...PRO_SETTINGS, mapColourScale: 'verdict' }));
-
-      expect(await screen.findByRole('radio', { name: /Temperature/ })).toBeChecked();
-      expect(screen.getByRole('radio', { name: /Verdict/ })).not.toBeChecked();
-      expect(screen.getByTestId('settings-colour-status'), 'nothing left to follow').toHaveTextContent('');
-    });
-
-    it('but lets a read asked after the save landed answer for itself — it is the newer word', async () => {
-      const { colourSaveQueue, earlier } = lineWithCarriedTemp();
-      await land(() => earlier.resolve({}));
-
-      await openDialog({ ...PRO_SETTINGS, mapColourScale: 'verdict' }, { colourSaveQueue });
-
-      expect(await screen.findByRole('radio', { name: /Verdict/ })).toBeChecked();
-    });
-
-    it('says "Saving…" until the queued save has landed, not just the first', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      const status = screen.getByTestId('settings-colour-status');
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({}));
-      expect(status).toHaveTextContent('Saving…');
-
-      await land(() => second.resolve({}));
-      expect(status).toHaveTextContent('');
-    });
-
-    it('shows no error when a failed save is superseded by one that lands', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.reject(new Error('fail')));
-      await land(() => second.resolve({}));
-
-      expect(screen.queryByTestId('settings-colour-error')).toBeNull();
-    });
-
-    it('shows the error when the newest save is the one that fails', async () => {
-      const { verdict, temp } = await openOnVerdict();
-      const first = hold();
-      const second = hold();
-      saveMapColourPreferences
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      press(temp);
-      press(verdict);
-
-      await land(() => first.resolve({}));
-      await land(() => second.reject(new Error('fail')));
-
-      expect(screen.getByTestId('settings-colour-error')).toBeInTheDocument();
-    });
-  });
 });
 
 describe('UserSettingsModal — the postcode field: the shared style, the mobile attributes, "Use my location"', () => {
@@ -1739,7 +1268,7 @@ describe('UserSettingsModal — the postcode field: the shared style, the mobile
   };
 
   beforeEach(() => {
-    [getSettings, lookupPostcode, saveHome, refreshDriveTimes, saveMapColourPreferences,
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes,
       reverseLookupPostcode].forEach((fn) => fn.mockReset());
   });
 
