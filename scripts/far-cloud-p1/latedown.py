@@ -177,6 +177,7 @@ def latest_by_lead(rows: Sequence[Dict[str, object]], mode: Mode = DEFAULT_MODE
         if mode.same_day:
             grp = by[0]
             if not grp:
+                del out[key]        # no eligible T+0 run (a T+1-only slot): not a slot for this mode
                 continue
             late = max(grp, key=run_order)
             out[key][0] = late
@@ -285,14 +286,18 @@ def build_pairs(rows: Sequence[Dict[str, object]], mode: Mode = DEFAULT_MODE) ->
     by_key = latest_by_lead(rows, mode)
     pairs, t1_only, t0_only = [], [], 0
     for key, by in by_key.items():
+        if not by:
+            continue
         if 0 in by and 1 in by:
             pairs.append(make_pair(key, by[0], by[1]))
         elif mode.same_day:
-            t1_only.append((key, by[0]))
+            if 0 in by:
+                t1_only.append((key, by[0]))
         elif 1 in by:
             t1_only.append((key, by[1]))
         else:
             t0_only += 1
+    no_t0 = 0
     if mode.same_day:
         slot_runs: Dict[tuple, list] = defaultdict(list)
         for r in rows:
@@ -300,8 +305,9 @@ def build_pairs(rows: Sequence[Dict[str, object]], mode: Mode = DEFAULT_MODE) ->
                 slot_runs[(r['location_id'], r['target_date'], r['target_type'])].append(r)
         for p in pairs:
             p['swing'] = cone_swing(slot_runs[p['key']])
+        no_t0 = sum(1 for k, rs in slot_runs.items() if k not in by_key and premise.is_sky_location(rs[0]['loc_types']))
     pairs.sort(key=lambda p: (p['date'], p['event'], str(p['location_id'])))
-    return {'by_key': by_key, 'pairs': pairs, 't1_only': t1_only, 't0_only': t0_only}
+    return {'by_key': by_key, 'pairs': pairs, 't1_only': t1_only, 't0_only': t0_only, 'no_t0': no_t0}
 
 
 def items_of(pairs: Sequence[Dict[str, object]], rise_min: float = RISE_MIN
@@ -833,6 +839,8 @@ def selection_lines(built: Dict[str, object], d_items: Sequence[dict], u_items: 
             cnt[fn(key, r)][1] += 1
         rows = [[k, v[0], v[1], pct(v[0] / (v[0] + v[1]))] for k, v in sorted(cnt.items())]
         L += ['### By %s' % title, ''] + premise.md_table([title, 'paired', 'single T+0 run', 'share paired'], rows)
+    L.append('- Sky slots with only a T+1 run and no eligible T+0 run: **%d**. They are excluded from this mode (no '
+             'T+0 run to serve), paired or single.' % built.get('no_t0', 0))
     return L + [sunrise_scope_line(d_items, u_items), '']
 
 

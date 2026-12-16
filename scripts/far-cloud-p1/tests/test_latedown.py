@@ -1084,5 +1084,49 @@ class SameDayCliTest(unittest.TestCase):
         self.assertEqual(ld.csv_header(ld.DEFAULT_MODE), ld.CSV_HEADER)
 
 
+
+class T1OnlySlotTest(unittest.TestCase):
+    """A slot with an eligible T+1 run and no eligible T+0 run must never abort either mode."""
+
+    def cli(self, rows, *flags):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, 'f.csv')
+            write_export(rows, src)
+            with in_dir(td), contextlib.redirect_stdout(io.StringIO()):
+                rc = ld.main([src, '--out', 'out', '--draws', '100', '--seed', '3'] + list(flags))
+            files = sorted(os.listdir(os.path.join(td, 'out')))
+            md = [f for f in files if f.endswith('.md')][0]
+            with open(os.path.join(td, 'out', md), encoding='utf-8') as f:
+                text = f.read()
+        return rc, files, text
+
+    @staticmethod
+    def verdict(text):
+        return text.split('\n')[2]
+
+    def test_same_day_t1_only_slot(self):
+        base = sd_many(sd_d, 40, 30) + sd_many(sd_u, 30, 10)
+        lone = [sd_run(9500, day(3), (0, 0), 4, 30, 30, days_ahead=1)]
+        rc0, _, t0 = self.cli(base, '--same-day')
+        rc1, files, t1 = self.cli(base + lone, '--same-day')
+        self.assertEqual((rc0, rc1), (0, 0))
+        self.assertEqual(files, ['sameday.md', 'sameday_slots.csv'])
+        self.assertEqual(self.verdict(t0), self.verdict(t1))
+        self.assertIn('Sky slots with only a T+1 run and no eligible T+0 run: **1**', t1)
+        built = sd_run_pair(base + lone)
+        self.assertEqual(len(built['pairs']), 70)
+        self.assertEqual(built['no_t0'], 1)
+        self.assertNotIn((9500, day(3), 'SUNSET'), built['by_key'])
+
+    def test_default_mode_t1_only_slot(self):
+        base = many(d_slot, 40, 30) + many(u_slot, 30, 10)
+        lone = [run_pair(9500, day(3), 4, 3, 30, 60, 30)[0]]
+        rc0, _, t0 = self.cli(base)
+        rc1, files, t1 = self.cli(base + lone)
+        self.assertEqual((rc0, rc1), (0, 0))
+        self.assertEqual(files, ['latedown.md', 'latedown_slots.csv'])
+        self.assertEqual(self.verdict(t0), self.verdict(t1))
+
+
 if __name__ == '__main__':
     unittest.main()
