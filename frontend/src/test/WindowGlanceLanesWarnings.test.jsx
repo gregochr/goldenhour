@@ -70,15 +70,44 @@ describe('warning lanes on the desktop grid', () => {
       warningLanes={[wLane({ warning: warning({ warningId: 'w1', level: 'RED', weatherTypes: ['RAIN'], updated: true }) })]}
     />);
     const lane = screen.getByTestId('wf-warning-lane');
-    expect(lane).toHaveTextContent('Red warning of rain');
+    expect(lane).toHaveTextContent('Red Warning of rain');
     expect(within(lane).getByTestId('wf-warning-lane-updated')).toHaveTextContent('Updated');
     expect(lane.querySelector('svg, img')).toBeNull();
-    expect(lane.className).toContain('bg-[#ca0a37]');
+    // The level colour is the chip's, not the lane's: the lane carries no fill.
+    expect(within(lane).getByTestId('wf-warning-lane-chip').className).toContain('bg-[#ca0a37]');
+    expect(lane.className).not.toContain('bg-');
+  });
+
+  it.each([
+    ['YELLOW', 'Yellow', 'bg-[#ffe923]', 'text-black'],
+    ['AMBER', 'Amber', 'bg-[#ff9900]', 'text-black'],
+    ['RED', 'Red', 'bg-[#ca0a37]', 'text-white'],
+  ])('draws a %s warning as a filled level chip, then the hazard in plain ink', (level, word, fill, ink) => {
+    render(<WindowGlanceLanes
+      lanes={[]}
+      onTap={() => {}}
+      warningLanes={[wLane({ warning: warning({ warningId: 'w1', level, weatherTypes: ['RAIN', 'WIND'] }) })]}
+    />);
+    const lane = screen.getByTestId('wf-warning-lane');
+    const chip = within(lane).getByTestId('wf-warning-lane-chip');
+    expect(chip).toHaveTextContent(new RegExp(`^${word}$`));
+    expect(chip.className).toContain(fill);
+    expect(chip.className).toContain(ink);
+    // The hazard is outside the chip and carries no fill of its own.
+    const hazard = lane.querySelector('.wf-wlane-text');
+    expect(hazard).toHaveTextContent('Warning of rain and wind');
+    expect(chip).not.toContainElement(hazard);
+    expect(hazard.className).not.toMatch(/bg-|text-(black|white)/);
+  });
+
+  it('prints just "Warning" after the chip for a warning with no hazard type', () => {
+    render(<WindowGlanceLanes lanes={[]} onTap={() => {}} warningLanes={[wLane({ warning: warning({ warningId: 'w1', level: 'AMBER', weatherTypes: [] }) })]} />);
+    expect(screen.getByTestId('wf-warning-lane').querySelector('.wf-wlane-text')).toHaveTextContent(/^Warning$/);
   });
 
   it('names the lane from its content, with the span and the destination, so the visible words are in the name', () => {
     render(<WindowGlanceLanes lanes={[]} onTap={() => {}} warningLanes={[wLane()]} onWarningTap={() => {}} />);
-    const button = screen.getByRole('button', { name: /^Amber warning of snow, .*Saturday to Sunday, opens that window on the map$/ });
+    const button = screen.getByRole('button', { name: /^Amber Warning of snow, .*Saturday to Sunday, opens that window on the map$/ });
     expect(button).toBeInTheDocument();
   });
 
@@ -113,8 +142,8 @@ describe('warning lanes on the desktop grid', () => {
     />);
     const lanes = screen.getAllByTestId('wf-warning-lane');
     expect(lanes).toHaveLength(1);
-    expect(lanes[0]).toHaveTextContent('Purple warning');
-    expect(lanes[0].className).toContain('bg-chip');
+    expect(lanes[0]).toHaveTextContent('Purple Warning');
+    expect(within(lanes[0]).getByTestId('wf-warning-lane-chip').className).toContain('bg-chip');
   });
 
   it('carries the attribution and the Met Office link under the lanes', () => {
@@ -182,7 +211,7 @@ describe('warning lanes on the phone', () => {
     expect(items[0]).toHaveAttribute('data-testid', 'wf-warning-lane-item');
     expect(within(cell).getAllByTestId('wf-warning-lane')).toHaveLength(1);
     expect(items[0].getAttribute('style')).toBeNull();
-    expect(within(cell).getByTestId('wf-warning-lane')).toHaveTextContent('Amber warning of snow');
+    expect(within(cell).getByTestId('wf-warning-lane')).toHaveTextContent('Amber Warning of snow');
   });
 
   it('lists a day\'s lanes most severe first whatever row they hold on the grid', () => {
@@ -202,7 +231,7 @@ describe('warning lanes on the phone', () => {
 
   it('speaks the day it is on', () => {
     render(<WindowGlanceLanes lanes={[]} date="2026-10-25" onTap={() => {}} warningLanes={[wLane()]} onWarningTap={() => {}} />);
-    expect(screen.getByRole('button', { name: /Amber warning of snow, Sunday, opens that window on the map/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Amber Warning of snow, Sunday, opens that window on the map/ })).toBeInTheDocument();
   });
 
   it('renders nothing for a day with no warning lane and no footer', () => {

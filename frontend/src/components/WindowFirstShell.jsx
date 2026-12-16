@@ -407,6 +407,9 @@ export default function WindowFirstShell({
   // The phone's light popover (Fell F5c): a non-modal disclosure like the ☰ menu, so SHELL state, cleared in
   // `closeShellLayers`. No history entry, no `useBackLayer`.
   const [lightPopOpen, setLightPopOpen] = useState(false);
+  // The phone lens's two popovers (Fell F5d): `'drive'`, `'rating'` or null, one open at a time. The same shape: shell
+  // state, cleared in `closeShellLayers`, no history entry, no `useBackLayer`.
+  const [lensPopover, setLensPopover] = useState(null);
   // The AWAY light (Fell F5c, review H1). `light` is HOME's and also feeds the heat strip's "Sunrise · gone" note, which
   // stays home-only; the header shows this one while away. Nothing is requested while at home.
   const awayLight = useTodaysLight(0, origin?.id ?? null, { enabled: Boolean(origin) });
@@ -672,6 +675,8 @@ export default function WindowFirstShell({
     setMastMenuOpen(false);
     // ...and the phone's light popover, on the same terms.
     setLightPopOpen(false);
+    // ...and the phone lens's Drive and Rating popovers.
+    setLensPopover(null);
   };
   /**
    * A Further ahead entry's "plan" action: back up to This week. It is the same screen, so there is nothing to select;
@@ -2479,6 +2484,8 @@ export default function WindowFirstShell({
           // The plan-level conflict, as the readout's verdict line (it was a card above the matrix).
           verdict={conflict?.line ?? null}
           onVerdictAction={applyConflictAction}
+          popover={lensPopover}
+          onPopoverChange={setLensPopover}
         />
       )}
 

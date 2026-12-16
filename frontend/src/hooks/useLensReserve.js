@@ -5,11 +5,14 @@ import { useEffect, useRef } from 'react';
  *
  * <p>It is added ONCE to the whole reservation, not per sticky element: it is the outline and
  * offset on the focused card, which has one ring however many things are stacked above it. ⚠️ This
- * doc has said two different things and is now back to the first: the stylesheet's 60px fallback is
- * "this constant plus the bar's measured 53.5px". M3 made it a sum by adding the masthead's height,
+ * doc has said two different things and is now back to the first: the stylesheet's literal is
+ * "this constant plus the tallest the bar and the This week bar measure". M3 made it a sum by adding the masthead's height,
  * and the masthead's `position: sticky` never actually took effect (`index.css`'s `.wf-mast` carries
  * the measurement), so the sum reserved against chrome that was never on screen. The literals in
- * `index.css` came back with it — 60px desktop, 136px phone.
+ * `index.css` came back with it, and Fell F5d re-measured them: the phone literal is now 131px (320px with the
+ * override's marks wrapped; the phone lens is one row of two disclosure buttons, 41px at rest). The desktop and tablet
+ * literal (98px) was measured too and is short of the real value (105px at rest, 148px at 640px) but is deliberately
+ * unchanged here (index.css has the figures). The measured value overwrites both within a frame.
  */
 const RING_ALLOWANCE = 6;
 
@@ -30,7 +33,8 @@ const RING_ALLOWANCE = 6;
  * <ul>
  *   <li>the bar is <b>53.5px</b> as one row and <b>92px</b> once it wraps, and where it wraps
  *       depends on what the reader has clicked — a non-default tier adds a pill and a reset;</li>
- *   <li>on a phone it stacks to two full-width rows plus a count line, which is taller again;</li>
+ *   <li>on a phone (Fell F5d) it is one row of two disclosure buttons, 41px, and grows by a row for the override's marks (and
+ *       by another at 320px, where the two buttons no longer share one);</li>
  *   <li>and every one of those is a browser measurement no test in this suite can make, because
  *       jsdom evaluates no CSS at all.</li>
  * </ul>

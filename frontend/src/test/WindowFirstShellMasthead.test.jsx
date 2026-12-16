@@ -379,6 +379,20 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
     });
 
+    it('closeShellLayers closes the lens popovers too (Fell F5d), and no history entry is written to open one', () => {
+      const before = window.history.length;
+      renderShell({}, {});
+      fireEvent.click(screen.getByTestId('window-first-lens-floors-trigger'));
+      expect(screen.getByTestId('window-first-lens-floors')).toBeInTheDocument();
+      expect(window.history.length).toBe(before);
+      fireEvent.click(screen.getByTestId('further-ahead-jump'));
+      expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
+      fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
+      expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('further-ahead-jump'));
+      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    });
+
     it('"Times for another place ›" opens Find', () => {
       renderShell({ light: LIGHT });
       fireEvent.click(screen.getByTestId('masthead-light-button'));

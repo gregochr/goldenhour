@@ -113,7 +113,7 @@ describe('the warning lane', () => {
   it('draws one lane over the columns the warning covers, with the level word and the Updated label', async () => {
     await mount(response([SNOW]));
     const lane = screen.getByTestId('wf-warning-lane');
-    expect(lane).toHaveTextContent('Amber warning of snow');
+    expect(lane).toHaveTextContent('Amber Warning of snow');
     expect(within(lane).getByTestId('wf-warning-lane-updated')).toBeInTheDocument();
     const item = lane.closest('li');
     expect(item.style.getPropertyValue('--ls')).toBe('1');
@@ -262,7 +262,7 @@ describe('the phone', () => {
     expect(cells).toHaveLength(2);
     expect(within(cells[0]).getByTestId('warning-stale')).toBeInTheDocument();
     expect(within(cells[0]).queryByTestId('wf-warning-lane')).toBeNull();
-    expect(within(cells[1]).getByTestId('wf-warning-lane')).toHaveTextContent('Yellow warning of wind');
+    expect(within(cells[1]).getByTestId('wf-warning-lane')).toHaveTextContent('Yellow Warning of wind');
     expect(within(cells[1]).queryByTestId('warning-stale')).toBeNull();
     expect(screen.getAllByTestId('warning-stale')).toHaveLength(1);
   });

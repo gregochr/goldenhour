@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  act, cleanup, fireEvent, render, screen, within,
+  act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 
 vi.mock('../api/areasApi.js', () => ({ fetchAreaDirectory: vi.fn(), fetchAreaOutlook: vi.fn() }));
@@ -393,6 +393,30 @@ describe('Your places, the row at the top of This week', () => {
     rerender(list({ places: [2, 1] }));
     await screen.findAllByTestId('your-places-chip');
     expect(screen.getByTestId('your-places-row').scrollLeft).toBe(0);
+  });
+
+  it('on a phone the row fades at its right edge while it overflows and is not at its end, and never on a desktop (Fell F5d)', async () => {
+    // jsdom has no layout: give every element a 900px scroll width in a 360px box, then look at the row.
+    const widths = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+    const boxes = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(360);
+    try {
+      mockIsMobile = true;
+      const phone = render(list({ places: [2, 1] }));
+      const row = await screen.findByTestId('your-places-row');
+      await waitFor(() => expect(row).toHaveAttribute('data-fade', 'end'));
+      row.scrollLeft = 540;
+      fireEvent.scroll(row);
+      await waitFor(() => expect(row).not.toHaveAttribute('data-fade'));
+      phone.unmount();
+
+      mockIsMobile = false;
+      render(list({ places: [2, 1] }));
+      await screen.findAllByTestId('your-places-chip');
+      expect(screen.getByTestId('your-places-row')).not.toHaveAttribute('data-fade');
+    } finally {
+      widths.mockRestore();
+      boxes.mockRestore();
+    }
   });
 
   it('a row the reader has already reached for is never moved by the sort', async () => {

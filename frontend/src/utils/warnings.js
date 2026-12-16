@@ -101,6 +101,20 @@ export function warningLabel(warning) {
 }
 
 /**
+ * The words that follow the level chip in the This week lane (Fell F5d): "Warning of rain", "Warning of wind and
+ * rain"; with no type, just "Warning". The level word is the chip's, so it is not repeated here. Null when the warning
+ * has no level (nothing to print).
+ *
+ * @param {?object} warning a served {@code WarningDto}
+ * @returns {?string}
+ */
+export function warningHazardPhrase(warning) {
+  if (levelWord(warning?.level) == null) return null;
+  const types = typeWords(warning.weatherTypes);
+  return types.length > 0 ? `Warning of ${joinWords(types)}` : 'Warning';
+}
+
+/**
  * The region label's chip text (weather-warnings-plan.md section 17.4 item 3): the level word plus EVERY weather type,
  * "Yellow rain, wind". One chip per warning. Never {@link cardMarker}, which prints the first type only and folds the
  * rest into "+N".

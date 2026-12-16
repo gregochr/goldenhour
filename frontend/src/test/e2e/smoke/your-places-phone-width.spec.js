@@ -38,6 +38,12 @@ for (const W of [360, 375, 390]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(W);
         const bar = await page.getByTestId('ask-bar').boundingBox();
         expect(bar.x + bar.width, 'the fixed Ask bar stays inside the viewport').toBeLessThanOrEqual(W + 0.5);
+
+        // Fell F5d: the row fades at its right edge while more chips wait there, and lets go once scrolled to the end.
+        const row = page.getByTestId('your-places-row');
+        await expect(row).toHaveAttribute('data-fade', 'end');
+        await row.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+        await expect(row).not.toHaveAttribute('data-fade', 'end');
       } finally {
         for (const id of ids) await page.request.delete(`/api/user/settings/favourites/places/${id}`, { headers });
       }
