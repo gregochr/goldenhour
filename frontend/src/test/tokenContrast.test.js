@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contrast } from './colourContrast.js';
 import { sourceFiles } from './srcFiles.js';
+import { regexEscape } from './regexEscape.js';
 
 /**
  * The Fell dark palette, measured (docs/engineering/fell-restyle-plan.md, F2b). Reads `index.css` and `index.html`, so a
@@ -71,10 +72,9 @@ const RETIRED = [
   'badge-coral', 'nlc', 'badge-also', 'eclipse', 'outside-veil',
 ];
 const UTILITY_PREFIXES = 'bg|text|border|ring|fill|stroke|outline|from|to|via|decoration|divide|shadow|accent|caret|placeholder';
-const escape = (name) => name.replace(/[-]/g, '\\-');
 /** A retired name as a `var(--color-NAME)` or a Tailwind colour utility (variants and /opacity allowed). */
 const referenceOf = (name) => new RegExp(
-  `var\\(--color-${escape(name)}[,)]|(?:^|[\\s"'\`:!(])(?:${UTILITY_PREFIXES})-${escape(name)}(?![\\w-])`,
+  `var\\(--color-${regexEscape(name)}[,)]|(?:^|[\\s"'\`:!(])(?:${UTILITY_PREFIXES})-${regexEscape(name)}(?![\\w-])`,
 );
 
 /** Every `file:line` in the CSS and the JS/JSX sources that names a retired token. */
@@ -92,7 +92,7 @@ const referencesTo = (name) => {
 };
 
 describe('the retired tokens stay retired', () => {
-  const declared = (name) => new RegExp(`--color-${escape(name)}\\s*:`).test(css);
+  const declared = (name) => new RegExp(`--color-${regexEscape(name)}\\s*:`).test(css);
 
   it.each(RETIRED)('--color-%s is not declared', (name) => {
     expect(declared(name)).toBe(false);
@@ -133,7 +133,7 @@ describe('a focus ring on a pressed (light) control reads on the fill', () => {
 });
 
 describe('a pressed chip is a solid `on` fill', () => {
-  const rule = (selector) => new RegExp(`${selector.replace(/[[\]."=]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  const rule = (selector) => new RegExp(`${regexEscape(selector)}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
   it.each(['.wf-cu-chip[aria-pressed="true"]', '.wf-filters-chip.active', '.wf-filters-chip-btn.on'])('%s', (sel) => {
     const body = rule(sel);
