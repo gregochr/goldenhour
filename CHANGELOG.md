@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.6] - 2026-12-16
+
+### Changed — the app and website icon in Fell
+
+- The icon is redrawn as the fell-sunrise mark: an amber sun behind an ink Lakeland ridge on the Fell night ground `#0E141B`. It replaces the old serif P with film-strip perforations. The favicon has a thin rim so it stays visible on dark browser tab bars, and the 16 and 32 px sizes are hand-hinted. The home-screen and installed-app icons have no rim, and the maskable icon sits inside the Android safe circle.
+- The website's `theme-color` is now a dark and light pair (`#0E141B` and `#F2F5F8`) on every page, so the browser bar follows the reader's colour scheme.
+- An installed PWA picks up the new icon when the browser next re-reads the manifest, not instantly. The unreferenced `logo.png` and `facebook-cover.png` keep the old look.
+
+### Changed — Fell F4a, theme-keyed palette and ramp (no visible change)
+
+Plumbing for the light theme, with the dark look unchanged pixel for pixel. A new appearance store (`photocast.appearance`: system, dark or light; kept across logout) and a `useTheme()` hook drive `dataset.theme` and the theme-colour meta, but the resolved theme is locked to dark until F4b, so nothing on screen changes and there is still no control. The colours the map, thumbnails, legend, score bars and masthead paint in JavaScript now come from `paletteFor(theme)` and `rampFor(theme)` (the old `rampHex`, `rampRgb` and `rampGradientCss` exports are gone), every painter repaints when the theme changes, and the light ramp stops are in place beside the dark ones. The Playwright and screenshot scripts are pinned to a dark colour scheme.
+
+### Chore — drop the retired Map colours column
+
+`app_user.map_colour_scale` is dropped (V235). Fell F3a removed the Map colours setting and unmapped the
+column but kept it for one release so 2.44.5 could be rolled back from; that release has shipped, so the
+column goes.
+
+### Changed — compact object headers
+
+The backend JVM now starts with `-XX:+UseCompactObjectHeaders` (JEP 519, a product option in JDK 25), which shrinks every
+object's header and so the heap. The flag is in the backend image's `ENTRYPOINT`, and the unit tests and PIT run with it too.
+
+### Fixed — Best bet panel puts the region first, as the title
+
+The "Best bet · why" panel now shows the region as its title with the headline beneath, matching the place panel.
+
 ## [v2.44.5] - 2026-12-16
 
 ### Changed — Fell F3b, verdict colours from the ramp
