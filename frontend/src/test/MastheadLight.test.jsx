@@ -2,6 +2,9 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import MastheadLight, { buildRuleGradient } from '../components/shared/MastheadLight.jsx';
+import { paletteFor } from '../utils/palette.js';
+
+const DARK = paletteFor('dark');
 
 /**
  * The masthead's light rule — the band that turns the top of the screen into the first piece of
@@ -46,7 +49,7 @@ describe('buildRuleGradient', () => {
   it('places each stop at the position the server computed, not at a fixed one', () => {
     // The whole point of the split: colours are a design decision, positions are the day. A
     // gradient built from constants would render identically on 21 June and 21 December.
-    const gradient = buildRuleGradient(LIGHT.stops);
+    const gradient = buildRuleGradient(LIGHT.stops, DARK);
 
     expect(gradient).toContain('#F2A94B 25.28%'); // sunrise
     expect(gradient).toContain('#F2A94B 74.86%'); // sunset
@@ -63,10 +66,10 @@ describe('buildRuleGradient', () => {
       { key: 'SUNRISE', position: 34.7 },
       { key: 'SUNSET', position: 65.1 },
       { key: 'NIGHT_END', position: 100 },
-    ]);
+    ], DARK);
 
     expect(winter).toContain('#F2A94B 34.7%');
-    expect(winter).not.toBe(buildRuleGradient(LIGHT.stops));
+    expect(winter).not.toBe(buildRuleGradient(LIGHT.stops, DARK));
   });
 
   it('drops a stop it has no colour for rather than painting it a default', () => {
@@ -76,7 +79,7 @@ describe('buildRuleGradient', () => {
       { key: 'SUNRISE', position: 25 },
       { key: 'SOMETHING_NEW', position: 40 },
       { key: 'SUNSET', position: 75 },
-    ]);
+    ], DARK);
 
     expect(gradient).toContain('25%');
     expect(gradient).toContain('75%');
@@ -93,7 +96,7 @@ describe('buildRuleGradient', () => {
   ])('falls back to the dim rule given %s', (_label, stops) => {
     // One stop is not a gradient, and a malformed payload must degrade to the honest empty picture
     // rather than to a CSS string the browser silently discards.
-    expect(buildRuleGradient(stops)).toBe(
+    expect(buildRuleGradient(stops, DARK)).toBe(
       'linear-gradient(90deg,rgba(100,118,139,0.72),rgba(100,118,139,0.2))',
     );
   });

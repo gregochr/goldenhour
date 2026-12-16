@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import {
-  hatchPlate, maskPoints, paintMask, paintStandDownLayer, paintUnknownLayer, ratedMaskPoints, unknownMask,
-  withStoodField,
-} from '../utils/heatFieldMasks.js';
+import { maskPoints, paintMask, ratedMaskPoints, unknownMask, withStoodField } from '../utils/heatFieldMasks.js';
 import { STOOD_FIELD_SCORE } from '../utils/heatSpots.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
+import { hatchPlate, paintStandDownLayer, paintUnknownLayer } from './heatHost.js';
 
 /**
  * The masks module, tested directly (code-quality plan, Phase 3). The hatch texture, the unknown

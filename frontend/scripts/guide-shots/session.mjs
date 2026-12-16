@@ -40,6 +40,8 @@ export async function openSession(browser, { width, height, scale = 2, now, patc
     serviceWorkers: 'block',
     baseURL: ORIGIN,
     reducedMotion: 'reduce',
+    // Pinned dark until the guide gets its light shots (Fell F6; F4a pins every launcher).
+    colorScheme: 'dark',
   });
   const page = await context.newPage();
   await page.route('https://server.arcgisonline.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 }));

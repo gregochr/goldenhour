@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   buildWindowSpots, compareSpots, readableInkOn, spotBadgeStyle, spotOrderStatement,
 } from '../utils/windowFirstSpots.js';
-import { rampHex } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { factsOf } from './tideFactsFixture.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 /** A briefing slot as the payload carries one. */
 function slot(overrides = {}) {
@@ -401,7 +404,7 @@ describe('the rating badge', () => {
     // The whole reason `readableInkOn` is computed rather than tabulated: the dark ramp's luminance
     // climbs from 1★ to 5★, so NO single ink clears AA on all five steps. Dark ink fails 1★, 2★ and
     // 3★; the light one fails 4★ and 5★.
-    const { background, color } = spotBadgeStyle(rating);
+    const { background, color } = spotBadgeStyle(rating, rampFor('dark'));
     expect(background).toBe(rampHex(rating));
     expect(contrast(background, color)).toBeGreaterThanOrEqual(4.5);
   });
@@ -410,18 +413,18 @@ describe('the rating badge', () => {
     // D2, the P5 half: a badge and the heat field beneath it mean the same thing by the same
     // colour. Literal stops, not a restatement of rampHex(rating) — v1's separate marker palette
     // is gone entirely, so there is no second table left to disagree with.
-    expect(spotBadgeStyle(5).background).toBe('#FFC98E');
-    expect(spotBadgeStyle(1).background).toBe('#2B3A4B');
+    expect(spotBadgeStyle(5, rampFor('dark')).background).toBe('#FFC98E');
+    expect(spotBadgeStyle(1, rampFor('dark')).background).toBe('#2B3A4B');
   });
 
   it('picks the light ink exactly where the dark one would fail', () => {
     // The flip lands between 3★ and 4★ on this ramp (3★ #6F7276 takes white at 4.83). Pinned per
     // step rather than as a rule, because a palette edit moves the flip first.
-    expect(spotBadgeStyle(1).color).toBe('#FFFFFF');
-    expect(spotBadgeStyle(2).color).toBe('#FFFFFF');
-    expect(spotBadgeStyle(3).color).toBe('#FFFFFF');
-    expect(spotBadgeStyle(4).color).toBe('#0F172A');
-    expect(spotBadgeStyle(5).color).toBe('#0F172A');
+    expect(spotBadgeStyle(1, rampFor('dark')).color).toBe('#FFFFFF');
+    expect(spotBadgeStyle(2, rampFor('dark')).color).toBe('#FFFFFF');
+    expect(spotBadgeStyle(3, rampFor('dark')).color).toBe('#FFFFFF');
+    expect(spotBadgeStyle(4, rampFor('dark')).color).toBe('#0F172A');
+    expect(spotBadgeStyle(5, rampFor('dark')).color).toBe('#0F172A');
   });
 
   it('would fail AA at 3★ in the dark ink, which is why the light ink is white there', () => {
@@ -434,23 +437,23 @@ describe('the rating badge', () => {
   it('renders no badge at all for an unrated spot', () => {
     // Not a grey placeholder: an unrated spot is one nothing has looked at, which is a different
     // statement from a poor one — the same rule that omits the header's star.
-    expect(spotBadgeStyle(null)).toBeNull();
-    expect(spotBadgeStyle(undefined)).toBeNull();
-    expect(spotBadgeStyle(0)).toBeNull();
+    expect(spotBadgeStyle(null, rampFor('dark'))).toBeNull();
+    expect(spotBadgeStyle(undefined, rampFor('dark'))).toBeNull();
+    expect(spotBadgeStyle(0, rampFor('dark'))).toBeNull();
   });
 
   it('renders no badge outside 1–5, where the ramp itself would clamp', () => {
     // The gate that had to be written out when the fill moved to the ramp. `RATING_COLOURS` was a
     // five-key table and answered `undefined` here; `rampHex` clamps, so without this a 6 would
     // paint the 5★ green and a 0 the 1★ red — both a claim nothing measured.
-    expect(spotBadgeStyle(6)).toBeNull();
-    expect(spotBadgeStyle(-1)).toBeNull();
+    expect(spotBadgeStyle(6, rampFor('dark'))).toBeNull();
+    expect(spotBadgeStyle(-1, rampFor('dark'))).toBeNull();
   });
 
   it('renders no badge for a fractional rating the star glyph cannot print', () => {
     // The card prints `${rating}★`, so a 2.5 would read "2.5★" beside four whole stars. The table
     // gave the same answer by accident; the ramp interpolates, so it now has to be said.
-    expect(spotBadgeStyle(2.5)).toBeNull();
+    expect(spotBadgeStyle(2.5, rampFor('dark'))).toBeNull();
   });
 
   it('derives the ink rather than tabulating five pairs', () => {

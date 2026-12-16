@@ -3,13 +3,13 @@ import PropTypes from 'prop-types';
 import { Polygon, Polyline, Tooltip } from 'react-leaflet';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
-import { VIEWLINE_FORECAST, VIEWLINE_LIVE } from '../utils/palette.js';
+import { VIEWLINE_FORECAST, paletteFor } from '../utils/palette.js';
+import { useTheme } from '../hooks/useTheme.js';
 
 /**
  * Pale cream — the live viewline boundary and fill. Not green: the aurora heat field is green, and a
- * green line on a green field disappears.
+ * green line on a green field disappears. The colour is the theme's `viewlineLive`.
  */
-const LIVE_CREAM = VIEWLINE_LIVE;
 
 /** Opacity of the live line. */
 const LIVE_LINE_OPACITY = 0.85;
@@ -49,6 +49,8 @@ function viewlineLabel(viewline, isForecast) {
  * @param {object}  props.viewline    - AuroraViewlineResponse from the API
  */
 export default function AuroraViewlineOverlay({ viewline = null }) {
+  // Read at render, so a theme change re-colours the line (F4a).
+  const palette = paletteFor(useTheme());
   // Memoised on the viewline object (identical for an unchanged reply, see utils/jsonMemo), so an
   // unrelated map re-render hands Leaflet the same arrays and the layers are not rebuilt. Above the
   // early return so the hook order never changes.
@@ -73,7 +75,7 @@ export default function AuroraViewlineOverlay({ viewline = null }) {
   }
 
   const isForecast = viewline.isForecast === true;
-  const colour = isForecast ? FORECAST_AMBER : LIVE_CREAM;
+  const colour = isForecast ? FORECAST_AMBER : palette.viewlineLive;
   const fillOpacity = isForecast ? 0.04 : 0.08;
   const lineOpacity = isForecast ? 1 : LIVE_LINE_OPACITY;
   const dashArray = isForecast ? '10, 6' : undefined;

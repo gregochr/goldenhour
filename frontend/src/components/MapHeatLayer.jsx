@@ -9,7 +9,9 @@ import {
   clamp, drawTiles, fit, land, load, radiusFor,
 } from '../utils/heatField.js';
 import { createLandMask } from '../utils/landMask.js';
-import { MAP_RING_STROKE, mapCoastStroke } from '../utils/palette.js';
+import { paletteFor } from '../utils/palette.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { useTheme } from '../hooks/useTheme.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { stoodFieldPointsFor } from '../utils/mapStandDown.js';
 import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
@@ -173,7 +175,6 @@ export function coastAlphaAt(zoom) {
  */
 const RING_MAX_ZOOM = 10.6;
 const RING_DASH = [3, 4];
-const RING_STROKE = MAP_RING_STROKE;
 const RING_LINE_WIDTH = 1;
 
 /**
@@ -201,10 +202,10 @@ function viewKey(map) {
  * @param {CanvasRenderingContext2D} ctx the field's own context, already sized via {@code fit}
  * @param {object} map the Leaflet map
  * @param {{lat: number, lon: number}} homeCoords
- * @param {number} width the frame's width, in px — for the off-frame skip
- * @param {number} height the frame's height, in px — for the off-frame skip
+ * @param {{width: number, height: number, stroke: string}} frame the frame's width and height in px (for the
+ *        off-frame skip) and the ring colour (`paletteFor(theme).mapRingStroke`)
  */
-function drawReachRings(ctx, map, homeCoords, width, height) {
+function drawReachRings(ctx, map, homeCoords, { width, height, stroke }) {
   const homePt = map.latLngToContainerPoint([homeCoords.lat, homeCoords.lon]);
   // Measured at HOME's own latitude, never the viewport centre's (map-tab-v2-plan.md §3 P8
   // review) — `utils/reachRings.pxPerKmAtHome`'s own doc comment has the full reasoning: Web
@@ -214,7 +215,7 @@ function drawReachRings(ctx, map, homeCoords, width, height) {
   ctx.save();
   ctx.setLineDash(RING_DASH);
   ctx.lineWidth = RING_LINE_WIDTH;
-  ctx.strokeStyle = RING_STROKE;
+  ctx.strokeStyle = stroke;
   for (const ring of RING_TIERS) {
     const r = ring.km * pxPerKm;
     // The SAME two skip rules the since-deleted `WindowRowFieldMap`'s own rings apply: illegibly small (the shared
@@ -287,8 +288,9 @@ function drawReachRings(ctx, map, homeCoords, width, height) {
  *        rings that share the canvas keep their own strength. A change repaints (it is a dependency
  *        of the paint callback, which is what the canvas hook repaints on).
  * @param {Function} [props.ramp] a `(score) => [r, g, b]` colour function handed to the kernel as
- *        `opts.ramp` (aurora, `aurora-heat-plan.md` §3 A2); null by default, which leaves the
- *        kernel on `scoreRamp`'s module state exactly as before.
+ *        `opts.ramp` (aurora, `aurora-heat-plan.md` §3 A2); null by default, which paints with the active
+ *        theme's ramp (`rampFor(useTheme())`). The theme's palette and ramp are paint dependencies, so a theme
+ *        change repaints the canvas.
  * @param {{rgb: number[], from: number, a: number}} [props.bloom] the bloom colour, gate and
  *        strength of an injected ramp (`AURORA_BLOOM`). When set it asks for the bloom whatever the
  *        ramp is in use (plan D3); null leaves the default bloom rule.
@@ -298,6 +300,9 @@ export default function MapHeatLayer({
   homeCoords = null, rings = false, dim = 1, ramp = null, bloom = null, bloomAllowed = true,
 }) {
   const map = useMap();
+  const theme = useTheme();
+  const palette = paletteFor(theme);
+  const themeRamp = rampFor(theme);
 
   /**
    * The land clip's own {@code Path2D} cache (map-tab-v2-plan.md §3 P4) — one per map mount, in a
@@ -426,10 +431,12 @@ export default function MapHeatLayer({
       // falsy one, so `drawTiles` sees today's exact options object.
       // The aurora arm comes FIRST (plan D3): an injected `bloom` asks for the glow with its own
       // colour, gate and strength.
+      // The ember arm also needs the theme's palette to carry a bloom colour (null in light, D6).
       ...(bloom
         ? { bloom: FIELD_BLOOM, bloomFrom: bloom.from, bloomA: bloom.a, bloomRGB: bloom.rgb }
-        : bloomAllowed ? { bloom: FIELD_BLOOM } : null),
-      ...(ramp ? { ramp } : null),
+        : bloomAllowed && palette.bloom ? { bloom: FIELD_BLOOM, bloomRGB: palette.bloom } : null),
+      palette,
+      ramp: ramp || themeRamp.rgb,
       // Absence, not an empty array: `drawTiles` then sees today's exact options object.
       // `opacity` above is the hatch's too: `paintUnknown` reads it from these same options, so the
       // hatch fades with the field at the handover and under Ask's dim.
@@ -464,7 +471,7 @@ export default function MapHeatLayer({
       const ctx = fit(canvas, width, height);
       ctx.save();
       ctx.translate(clipOpts.clipDx, clipOpts.clipDy);
-      ctx.strokeStyle = mapCoastStroke(coastAlpha);
+      ctx.strokeStyle = palette.mapCoastStroke(coastAlpha);
       ctx.lineWidth = COAST_STROKE_WIDTH;
       ctx.stroke(landPath);
       ctx.restore();
@@ -476,12 +483,12 @@ export default function MapHeatLayer({
     if (rings && zoom < RING_MAX_ZOOM
       && homeCoords?.lat != null && homeCoords?.lon != null) {
       const ctx = fit(canvas, width, height);
-      drawReachRings(ctx, map, homeCoords, width, height);
+      drawReachRings(ctx, map, homeCoords, { width, height, stroke: palette.mapRingStroke });
     }
   // `ramp`/`bloom` are REAL inputs, read above, and sit in the dependency array so that
   // Aurora -> Sunset -> Aurora repaints with the right ramp each way (aurora-heat-plan.md §6).
   }, [map, points, unrated, stood, outside, allowed, conf, landMask, rings, homeCoords,
-    dim, ramp, bloom, bloomAllowed]);
+    dim, ramp, bloom, bloomAllowed, palette, themeRamp]);
 
   const {
     attachFrame, canvasRef, geoFailed, repaint, repaintNow,

@@ -27,6 +27,7 @@ async function setup(browser, vp) {
   const ctx = await browser.newContext({
     viewport: { width: vp.w, height: vp.h }, isMobile: vp.mobile, hasTouch: vp.mobile,
     deviceScaleFactor: vp.mobile ? 3 : 2,
+    colorScheme: 'dark', // Fell F4a: Playwright defaults to light
   });
   await ctx.addInitScript((d) => {
     localStorage.setItem('goldenhour_token', d.accessToken);

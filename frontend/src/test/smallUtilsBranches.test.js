@@ -7,7 +7,8 @@ import { formatCostGbp, formatCostUsd, formatTokens } from '../utils/formatCost.
 import {
   buildLocationTypeMap, locationTypeLabel, isSkyPromptCandidate, subjectWordsOf, isWildlifeOnly,
 } from '../utils/locationTypes.js';
-import { topicStyle, DEFAULT_SWATCH_COLOR } from '../utils/topicPalette.js';
+import { DARK_PALETTE, topicStyle } from './topicHost.js';
+const DEFAULT_SWATCH_COLOR = DARK_PALETTE.topicFallback;
 
 afterEach(() => {
   vi.unstubAllGlobals();

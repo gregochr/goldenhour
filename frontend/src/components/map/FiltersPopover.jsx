@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
-import { rampHex } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
 import InfoTip from '../InfoTip.jsx';
 import BottomSheet from '../BottomSheet.jsx';
@@ -60,6 +61,8 @@ export default function FiltersPopover({
   activeCount, filteredCount, scopeCount, onClearAll,
   chipHidden = false, restoreFallback = null, picksScope = null,
 }) {
+  // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
+  const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const panelRef = useRef(null);
   const isMobile = useIsMobile();
@@ -123,7 +126,7 @@ export default function FiltersPopover({
               className={`wf-seg-btn${star >= minStars ? ' on' : ''}`}
               onClick={() => onSelectMinStars(star)}
             >
-              <span aria-hidden="true" className="wf-filters-dot" style={{ width: 8, height: 8, backgroundColor: rampHex(star) }} />
+              <span aria-hidden="true" className="wf-filters-dot" style={{ width: 8, height: 8, backgroundColor: ramp.hex(star) }} />
               {star}&#9733;{star < 5 ? '+' : ''}
             </button>
           ))}

@@ -10,7 +10,10 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import MapRegionPanel from '../components/map/MapRegionPanel.jsx';
-import { rampHex } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 const ROW = {
   id: 'solar:2026-01-15:SUNSET',

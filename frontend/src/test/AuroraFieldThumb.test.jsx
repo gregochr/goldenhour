@@ -11,6 +11,7 @@ import AuroraFieldThumb from '../components/AuroraFieldThumb.jsx';
 import { drawGeo, load } from '../utils/heatField.js';
 import { AURORA_BLOOM, AURORA_RAMP } from '../utils/auroraRamp.js';
 import { deferred } from './askFixtures.js';
+import { paletteFor } from '../utils/palette.js';
 
 /**
  * The aurora banner's field thumbnail (docs/engineering/aurora-banner-plan.md B2). jsdom has no
@@ -86,6 +87,7 @@ describe('AuroraFieldThumb — the draw', () => {
     expect(win).toBe(0);
     expect(opts).toEqual({
       fit: FIT,
+      palette: paletteFor('dark'),
       ramp: AURORA_RAMP.rgb,
       radius: 7,
       grid: 3,

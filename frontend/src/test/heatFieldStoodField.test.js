@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { drawGeo, drawTiles, bbox, load } from '../utils/heatField.js';
+import { bbox, load } from '../utils/heatField.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
-import { rampRgb } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { STOOD_FIELD_SCORE } from '../utils/heatSpots.js';
+import { drawGeo, drawTiles } from './heatHost.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampRgb = rampFor('dark').rgb;
 
 /**
  * The stood-down field (stood-down-field-plan.md D2): {@code opts.stoodField} blends weather-stood

@@ -1,11 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import {
+  afterEach, describe, expect, it, vi,
+} from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+
+// Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it.
+vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
+vi.mock('../utils/palette.js', async (importOriginal) => (await import('./themeFakes.js')).fakePaletteModule(await importOriginal()));
 import { useHeatStripModel } from '../hooks/useHeatStripModel.js';
 import { favouritesValue } from './favouritesKit.jsx';
 import { NO_WARNINGS } from '../context/WarningsContext.jsx';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { bbox } from '../utils/heatField.js';
 import { thumbAspect } from '../utils/heatStripModel.js';
+import { LIGHT_TOPIC, setFakeTheme } from './themeFakes.js';
 import { response, warning } from './warningsFixture.js';
 
 const D4 = '2026-08-04';
@@ -145,6 +152,19 @@ describe('useHeatStripModel: the grid', () => {
     expect(model().lanesDrawn).toBe(true);
     expect(model({ cards: [] }).lanesDrawn).toBe(false);
     expect(model({ spots: [] }).lanesDrawn).toBe(false);
+  });
+});
+
+describe('useHeatStripModel: the lanes follow the theme', () => {
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  it('re-colours a topic lane (and renews the lanes) when the theme flips', () => {
+    const { result } = renderHook(() => useHeatStripModel(inputs()));
+    const dark = result.current.glanceLanes;
+    expect(dark[0].colour).not.toBe(LIGHT_TOPIC);
+    act(() => { setFakeTheme('light'); });
+    expect(result.current.glanceLanes[0].colour).toBe(LIGHT_TOPIC);
+    expect(result.current.glanceLanes).not.toBe(dark);
   });
 });
 

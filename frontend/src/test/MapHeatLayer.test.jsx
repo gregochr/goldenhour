@@ -4,6 +4,11 @@ import {
 } from 'vitest';
 import { act, render } from '@testing-library/react';
 
+// Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it, so every dark expectation here is unchanged.
+vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
+vi.mock('../utils/palette.js', async (importOriginal) => (await import('./themeFakes.js')).fakePaletteModule(await importOriginal()));
+vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
+
 const setPosition = vi.fn();
 const setTransform = vi.fn();
 vi.mock('leaflet', () => {
@@ -50,6 +55,9 @@ vi.mock('../utils/landMask.js', () => ({
   createLandMask: vi.fn(() => ({ get: landMaskGet, invalidate: landMaskInvalidate })),
 }));
 
+import { paletteFor } from '../utils/palette.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { LIGHT_VALUES, setFakeTheme } from './themeFakes.js';
 import MapHeatLayer, { coastAlphaAt, fadeAt, outlineWidthAt } from '../components/MapHeatLayer.jsx';
 
 /**
@@ -372,12 +380,12 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
     const RAMP = () => [1, 2, 3];
     const BLOOM = { rgb: [120, 255, 170], from: 3.4, a: 150 };
 
-    it('hands the ramp to the kernel, and carries no ramp key at all without one', async () => {
+    it('hands the ramp to the kernel, and the THEME\'s ramp without one', async () => {
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: RAMP, bloom: BLOOM });
       expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(RAMP);
       await mount();
-      expect('ramp' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
+      expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(rampFor('dark').rgb);
     });
 
     it('asks for the bloom with its own colour, gate and strength', async () => {
@@ -401,12 +409,15 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
       expect(opts.bloomA).toBe(150);
     });
 
-    it('with no injected bloom the bare flag carries none of the aurora dials', async () => {
+    it('with no injected bloom the bare flag carries none of the aurora dials, only the theme\'s ember', async () => {
       currentMap = makeMap({ panes: markerPanes() });
       await mount({ ramp: null, bloom: null });
       const opts = drawTiles.mock.calls.at(-1)[4];
       expect(opts.bloom).toBe(1);
-      for (const key of ['bloomFrom', 'bloomA', 'bloomRGB', 'ramp']) expect(key in opts).toBe(false);
+      for (const key of ['bloomFrom', 'bloomA']) expect(key in opts).toBe(false);
+      expect(opts.bloomRGB).toBe(paletteFor('dark').bloom);
+      expect(opts.ramp).toBe(rampFor('dark').rgb);
+      expect(opts.palette).toBe(paletteFor('dark'));
     });
 
     it('repaints when ONLY the ramp changes', async () => {
@@ -439,8 +450,8 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
         rerender(<MapHeatLayer points={POINTS} conf={1} {...props} />);
       });
       await after({ ramp: null, bloom: null });
-      expect('ramp' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
-      expect('bloomRGB' in drawTiles.mock.calls.at(-1)[4]).toBe(false);
+      expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(rampFor('dark').rgb);
+      expect(drawTiles.mock.calls.at(-1)[4].bloomRGB).toBe(paletteFor('dark').bloom);
       await after({ ramp: RAMP, bloom: BLOOM });
       expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(RAMP);
       expect(drawTiles.mock.calls.at(-1)[4].bloomFrom).toBe(3.4);
@@ -1486,5 +1497,55 @@ describe('MapHeatLayer — outside your sub-regions (sub-regions-plan S5a-1)', (
 
     expect(drawTiles).toHaveBeenCalled();
     expect(drawTiles.mock.calls.at(-1)[4].outside).toEqual([]);
+  });
+});
+
+/**
+ * Fell F4a: the host reads `useTheme()`, so a theme flip repaints with the theme's palette and ramp: the coast and the
+ * reach rings take the palette's strokes, the kernel gets the palette and the ramp's `rgb`, and a light theme (whose
+ * palette carries no bloom, D6) asks for no ember bloom at all.
+ */
+describe('MapHeatLayer — it follows the theme (Fell F4a)', () => {
+  const HOME = { lat: 54.9, lon: -1.4 };
+  let strokes;
+
+  beforeEach(() => {
+    strokes = [];
+    const ctx = {
+      ...makeCanvasCtxStub(), beginPath: vi.fn(), arc: vi.fn(), setLineDash: vi.fn(),
+    };
+    Object.defineProperty(ctx, 'strokeStyle', { set: (v) => { strokes.push(v); }, get: () => strokes.at(-1) });
+    HTMLCanvasElement.prototype.getContext = () => ctx;
+    landMaskGet.mockReset();
+    landMaskGet.mockReturnValue({ __stub: 'land' });
+  });
+
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  it('repaints with the light palette, ramp, coast and ring colours, and no bloom', async () => {
+    currentMap = makeMap({ zoom: 9, panes: markerPanes() });
+    currentMap.latLngToContainerPoint = ([lat, lng]) => ({ x: (lng + 3) * 10, y: (56 - lat) * 111.2 });
+    radiusFor.mockImplementation((_map, metres) => metres / 100);
+    await mount({ homeCoords: HOME, rings: true });
+
+    const darkOpts = drawTiles.mock.calls.at(-1)[4];
+    expect(darkOpts.palette).toBe(paletteFor('dark'));
+    expect(darkOpts.ramp).toBe(rampFor('dark').rgb);
+    expect(darkOpts.bloom).toBe(1);
+    expect(strokes).toContain(paletteFor('dark').mapRingStroke);
+    expect(strokes).not.toContain(LIGHT_VALUES.mapRingStroke);
+    expect(strokes.some((c) => c.startsWith('rgba(9,8,7,'))).toBe(false);
+
+    await act(async () => { setFakeTheme('light'); });
+
+    const lightOpts = drawTiles.mock.calls.at(-1)[4];
+    expect(lightOpts.palette).toBe(paletteFor('light'));
+    expect(lightOpts.palette).not.toBe(darkOpts.palette);
+    expect(lightOpts.ramp).toBe(rampFor('light').rgb);
+    expect(lightOpts.ramp).not.toBe(darkOpts.ramp);
+    expect('bloom' in lightOpts).toBe(false);
+    expect('bloomRGB' in lightOpts).toBe(false);
+    expect(strokes).toContain(LIGHT_VALUES.mapRingStroke);
+    expect(strokes.some((c) => c.startsWith('rgba(9,8,7,'))).toBe(true);
   });
 });

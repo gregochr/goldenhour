@@ -17,7 +17,7 @@ vi.mock('leaflet', () => {
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
-import MapLabels from '../components/map/MapLabels.jsx';
+import MapLabels from './mapLabelsHost.jsx';
 import { bigSeasChipItems } from '../utils/mapLabels.js';
 import { SATURDAY } from './bigSeasFixtures.js';
 

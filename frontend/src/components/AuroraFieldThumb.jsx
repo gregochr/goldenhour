@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { drawGeo, load } from '../utils/heatField.js';
 import { AURORA_BLOOM, AURORA_RAMP } from '../utils/auroraRamp.js';
-import { VIEWLINE_THUMB } from '../utils/palette.js';
+import { BANNER_PALETTE } from '../utils/palette.js';
 
 /**
  * The thumbnail slot's size in CSS px. The same numbers are `.wf-aurora-thumb` and `.wf-aurora-field`
@@ -36,9 +36,8 @@ const WIN = 0;
 /**
  * The southern viewline's mark (docs/design/aurora-banner/README.md, "Layout 1 — Banner"): dashed
  * amber, 1.2px, dash 4/3. Amber because the aurora field is green and a green line would vanish into
- * it (the Map's live line is bone for the same reason).
+ * it (the Map's live line is bone for the same reason). The colour is the theme's `viewlineThumb`.
  */
-const VIEWLINE_COLOUR = VIEWLINE_THUMB;
 const VIEWLINE_WIDTH = 1.2;
 const VIEWLINE_DASH = [4, 3];
 /**
@@ -88,17 +87,18 @@ function lineLabel(mode, kp) {
  * @param {CanvasRenderingContext2D} ctx the context {@link drawGeo} just painted on
  * @param {function} projection the d3 projection {@link drawGeo} drew with (lon/lat to CSS px)
  * @param {number} lat the limit's latitude
+ * @param {string} colour the stroke colour (`BANNER_PALETTE.viewlineThumb`)
  * @returns {?('in'|'south'|'north')} the placement, or null when the projection cannot place the
  *   latitude and nothing was drawn
  */
-function drawViewline(ctx, projection, lat) {
+function drawViewline(ctx, projection, lat, colour) {
   const at = projection([REFERENCE_LONGITUDE, lat]);
   const y0 = at ? at[1] : NaN;
   if (!Number.isFinite(y0)) return null;
   const placed = placeLine(y0);
   ctx.save();
   try {
-    ctx.strokeStyle = VIEWLINE_COLOUR;
+    ctx.strokeStyle = colour;
     ctx.lineWidth = VIEWLINE_WIDTH;
     ctx.setLineDash(VIEWLINE_DASH);
     ctx.beginPath();
@@ -141,6 +141,8 @@ function drawViewline(ctx, projection, lat) {
  */
 export default function AuroraFieldThumb({ spots, fit, viewline = null, kp = null, onViewlineDrawn = null }) {
   const canvasRef = useRef(null);
+  // The banner is a dark island in both themes (owner, 2026-12-16): the thumbnail never follows the theme.
+  const palette = BANNER_PALETTE;
   // What the last draw did with the line: the latitude it was drawn for and where it fell against the
   // frame ('in' | 'south' | 'north'), or null for no line. Set by the draw effect, because only it
   // holds the projection. The label reads it only while `lat` is still the current latitude, so a
@@ -168,8 +170,8 @@ export default function AuroraFieldThumb({ spots, fit, viewline = null, kp = nul
         if (cancelled || !ctx) return;
         let mode = null;
         try {
-          const projection = drawGeo(cv, THUMB_WIDTH, THUMB_HEIGHT, points, WIN, { ...DRAW_OPTS, fit });
-          if (projection && lineLat != null) mode = drawViewline(ctx, projection, lineLat);
+          const projection = drawGeo(cv, THUMB_WIDTH, THUMB_HEIGHT, points, WIN, { ...DRAW_OPTS, fit, palette });
+          if (projection && lineLat != null) mode = drawViewline(ctx, projection, lineLat, palette.viewlineThumb);
         } catch {
           // A decorative thumbnail never takes the banner down: leave what was painted. `mode` is
           // assigned only from a completed line draw, so a throw leaves it null and the label off.
@@ -182,7 +184,7 @@ export default function AuroraFieldThumb({ spots, fit, viewline = null, kp = nul
         if (!cancelled) setDrawn(null);
       });
     return () => { cancelled = true; };
-  }, [points, fit, lineLat]);
+  }, [points, fit, lineLat, palette]);
 
   // Report the line the canvas actually carries, so the card can speak it and nothing else. The same
   // test as the label's: the draw recorded a placement for the CURRENT latitude. The cleanup reports

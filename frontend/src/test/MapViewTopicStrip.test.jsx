@@ -10,12 +10,17 @@
  * <p>Thursday 22 Oct 2026. Fixed dates, the wall clock frozen.
  */
 import React from 'react';
+import { LIGHT_TOPIC, setFakeTheme } from './themeFakes.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
+
+// Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it.
+vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
+vi.mock('../utils/palette.js', async (importOriginal) => (await import('./themeFakes.js')).fakePaletteModule(await importOriginal()));
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -1022,5 +1027,16 @@ describe('MapView: desktop chrome-bl carries no sheet markup (M4)', () => {
     expect(chromeBl.querySelector('.wf-topic-strip-sheet')).toBeNull();
     expect(chromeBl.querySelector('.wf-topic-strip').className).toBe('wf-topic-strip');
     expect(chromeBl.innerHTML).not.toContain('sheet');
+  });
+});
+
+describe('MapView topic strip: the topic colours follow the theme (Fell F4a)', () => {
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  it('re-colours a tide topic row when the theme flips', async () => {
+    await renderMap();
+    expect(document.body.innerHTML).not.toContain(LIGHT_TOPIC);
+    await act(async () => { setFakeTheme('light'); });
+    expect(document.body.innerHTML).toContain(LIGHT_TOPIC);
   });
 });

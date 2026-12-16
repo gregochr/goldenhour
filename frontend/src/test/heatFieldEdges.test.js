@@ -1,10 +1,10 @@
 import {
   describe, it, expect, beforeAll, beforeEach, afterEach, vi,
 } from 'vitest';
+import { contourLines, coverageGrid, fit, load, planOutsidePicks, unknownMask } from '../utils/heatField.js';
 import {
-  contourLines, coverageGrid, drawGeo, drawTiles, field, fit, load, paint, paintOutline,
-  paintStandDown, paintUnknown, paintVeil, planOutsidePicks, unknownMask,
-} from '../utils/heatField.js';
+  DARK_PALETTE, drawGeo, drawTiles, field, paint, paintOutline, paintStandDown, paintUnknown, paintVeil,
+} from './heatHost.js';
 
 /**
  * Edge behaviour of the heat kernel that the larger heatField suites leave unpinned: the exact
@@ -267,12 +267,12 @@ describe('load', () => {
     vi.resetModules();
     const fresh = await import('../utils/heatField.js');
     const { ctx } = host(100, 100);
-    fresh.paintStandDown(ctx, 100, 100, [{ x: 50, y: 50, rid: 'A' }], [], {});
+    fresh.paintStandDown(ctx, 100, 100, [{ x: 50, y: 50, rid: 'A' }], [], { palette: DARK_PALETTE });
     const tc = internals(ctx)[1];
     expect(only(tc, 'moveTo')).toHaveLength(Math.ceil(200 / 8));
     expect(only(tc, 'stroke')[0]).toMatchObject({ lineWidth: 1.2, strokeStyle: 'rgba(184,197,220,.5)' });
     const { ctx: line } = host(100, 100);
-    fresh.paintOutline(line, { lines: [[[1, 2], [3, 4]]] });
+    fresh.paintOutline(line, { lines: [[[1, 2], [3, 4]]] }, { palette: DARK_PALETTE });
     expect(only(line, 'stroke')[0].dash).toEqual([5, 3]);
   });
 

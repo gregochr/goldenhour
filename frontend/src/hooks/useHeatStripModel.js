@@ -1,4 +1,6 @@
 import { useCallback, useMemo } from 'react';
+import { paletteFor } from '../utils/palette.js';
+import { useTheme } from './useTheme.js';
 import { bbox } from '../utils/heatField.js';
 import { beyondRegions } from '../utils/planningArea.js';
 import { scopeRegions, scopeSpots } from '../utils/planOrigin.js';
@@ -119,12 +121,14 @@ export function useHeatStripModel({
   // Indexed once for the whole matrix rather than scanned per card — `buildTopicIndex` records why.
   const topicIndex = useMemo(() => buildTopicIndex(hotTopics), [hotTopics]);
   const hasMapDoor = typeof onShowOnMap === 'function';
+  // The lanes' topic colours follow the theme (F4a), so the palette is a dependency of the model that carries them.
+  const palette = paletteFor(useTheme());
   const glanceLanes = useMemo(() => glanceLanesFor({
     todayStr, hotTopics, comingUpEntries, renderedEntryIds, openableKeys, forecastDates, hasMapDoor, onOpenLaneOnMap,
-    matrix,
+    matrix, palette,
   }), [
     todayStr, hotTopics, comingUpEntries, renderedEntryIds, openableKeys, forecastDates, hasMapDoor,
-    onOpenLaneOnMap, matrix,
+    onOpenLaneOnMap, matrix, palette,
   ]);
   // Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no spots (the early return
   // in the component), and then nothing shows the entry, so Further ahead must keep listing it, and no toast may promise

@@ -6,7 +6,6 @@
  * Friday 23 Oct 2026 is today. Fixture: see HOT below.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { fourDayGrid } from '../utils/mapTopics.js';
 import {
   TOPIC_DOT_MAX, barLightState, currentDayIndex, topicDays,
 } from '../utils/mapTopicDays.js';
@@ -15,6 +14,7 @@ import {
   COMING_UP_OPEN_KEY, defaultEntryOpen, isEntryOpen, readOpenOverrides, writeOpenOverrides,
 } from '../utils/comingUpOpen.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
+import { fourDayGrid } from './topicHost.js';
 
 const FRI = '2026-10-23';
 const SAT = '2026-10-24';

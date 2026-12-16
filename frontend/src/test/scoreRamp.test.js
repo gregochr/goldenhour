@@ -5,10 +5,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import * as scoreRampModule from '../utils/scoreRamp.js';
-import {
-  RAMP_MIN, RAMP_MAX, rampRgb, rampHex, rgb, rampGradientCss, ANCHORS, starFromScore,
-} from '../utils/scoreRamp.js';
+import { RAMP_MIN, RAMP_MAX, rgb, ANCHORS, starFromScore, rampFor } from '../utils/scoreRamp.js';
 import { STOPS_DARK } from '../utils/palette.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
+const rampRgb = rampFor('dark').rgb;
+const rampGradientCss = () => rampFor('dark').gradientCss;
 
 /** WCAG relative luminance of a '#rrggbb'. */
 const luminanceOf = (hex) => {

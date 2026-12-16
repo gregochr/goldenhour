@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildFourDayTiles, buildGlanceLanes, ALMANAC_TYPES_BY_TOPIC } from '../utils/fourDayTiles.js';
+import { buildGlanceLanes, ALMANAC_TYPES_BY_TOPIC } from '../utils/fourDayTiles.js';
+import { buildFourDayTiles } from './topicHost.js';
 
 /**
  * The "Next four days" tiles model (coming-up-glance-plan §3 T1), now feeding This week's days-ahead lanes

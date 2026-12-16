@@ -13,18 +13,10 @@
  * the client has never heard of is visible rather than dropped.
  */
 
-import { TOPIC_FALLBACK, TOPIC_SWATCH } from './palette.js';
-
-/** For a topic type this module has never heard of — visible, but not claiming a family. */
-export const DEFAULT_SWATCH_COLOR = TOPIC_FALLBACK;
-
-/**
- * Accent colours keyed by topic type. The values live in {@code palette.js} (Fell F2c: the one module that holds a
- * raw colour). Tide and the night-glow violet deliberately do NOT follow the CSS tokens (`--color-tide`,
- * `--color-topic-night-sky`) yet: moving them breaks the colour-blind separation check in `topicPalette.test.js`
- * (ΔE under 10 against the frost-mist swatch). That is F3's to resolve.
- */
-export const SWATCH_COLOR = TOPIC_SWATCH;
+// The swatch colours and the fallback live in {@code palette.js} (Fell F2c: the one module that holds a raw colour),
+// per theme (F4a): `paletteFor(theme).topicSwatch` and `.topicFallback`. Tide and the night-glow violet deliberately do
+// NOT follow the CSS tokens (`--color-tide`, `--color-topic-night-sky`) yet: moving them breaks the colour-blind
+// separation check in `topicPalette.test.js` (ΔE under 10 against the frost-mist swatch). That is F3's to resolve.
 
 /**
  * Glyph and full name for each of the backend's twenty types
@@ -61,18 +53,20 @@ const TOPIC_META = {
  *
  * @param {?string} type  the served {@code HotTopic.type}
  * @param {?string} label the served {@code label}, used as the name of an unknown type
+ * @param {{topicSwatch: object, topicFallback: string}} palette the theme's palette (`paletteFor(theme)`); the colours
+ *        are not a module default, so a caller that did not thread the theme fails loudly
  * @returns {{colour: string, glyph: string, name: string, placeNoun?: string}}
  *          the topic's style; never null
  */
-export function topicStyle(type, label) {
+export function topicStyle(type, label, palette) {
   const key = String(type || '').toUpperCase();
   const meta = TOPIC_META[key];
   if (!meta) {
     const name = label || type || 'Topic';
-    return { colour: DEFAULT_SWATCH_COLOR, glyph: '•', name };
+    return { colour: palette.topicFallback, glyph: '•', name };
   }
   return {
-    colour: SWATCH_COLOR[key] ?? DEFAULT_SWATCH_COLOR,
+    colour: palette.topicSwatch[key] ?? palette.topicFallback,
     ...meta,
   };
 }

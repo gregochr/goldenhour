@@ -1,6 +1,5 @@
 import { isFarSpot } from './reachLens.js';
 import { BADGE_INK_DARK, BADGE_INK_LIGHT } from './palette.js';
-import { rampHex } from './scoreRamp.js';
 
 /**
  * The spots in a shooting window — the film strip's descriptors, its ordering, and its badge.
@@ -48,7 +47,7 @@ const MAX_RATING = 5;
  *
  * <p>⚠️ <b>The light ink is pure white and not {@code --color-ink}.</b> On the dark ramp (Fell F3a)
  * luminance rises with the score, so the low and middle steps want light ink and the top steps dark.
- * Measured on {@code rampHex(1..5)}, white gives 11.61 / 9.56 / <b>4.83</b> / 2.54 / 1.50 and the dark
+ * Measured on the dark ramp's `hex(1..5)`, white gives 11.61 / 9.56 / <b>4.83</b> / 2.54 / 1.50 and the dark
  * ink gives 1.54 / 1.87 / 3.69 / 7.03 / 11.90, so every step clears 4.5:1 with the same two-ink
  * derivation and the ink flips between 3★ (white, 4.83) and 4★ (dark). 3★ is the narrow one: dark ink
  * would fail it at 3.69. Darkening a stop to rescue an ink would break D2's point, which is that the
@@ -105,7 +104,7 @@ export function readableInkOn(fillHex) {
  * <p><b>The fill comes from {@code scoreRamp} (D2, P5), and the gate had to be written out to keep
  * that from changing what the badge shows.</b> The old five-key marker table answered
  * {@code undefined} for anything outside its keys, so the old {@code fill ?} test was the domain
- * check as well as the null check. {@code rampHex} is defined on the continuum and <em>clamps</em>,
+ * check as well as the null check. the ramp's `hex` is defined on the continuum and <em>clamps</em>,
  * so it answers a colour for 0, for 6 and for 2.5 — which would have put a badge on an unrated spot
  * and printed "2.5★" where the table drew nothing. The bounds are {@link MIN_RATING}/{@link
  * MAX_RATING}, the <em>rating's</em> own, and deliberately not the ramp's {@code RAMP_MIN}/
@@ -118,11 +117,12 @@ export function readableInkOn(fillHex) {
  * reaches it.
  *
  * @param {?number} rating 1–5, or null
+ * @param {{hex: Function}} ramp the theme's ramp (`rampFor(theme)`), so a theme change repaints the badge
  * @returns {?{background: string, color: string}} inline style, or null
  */
-export function spotBadgeStyle(rating) {
+export function spotBadgeStyle(rating, ramp) {
   if (!Number.isInteger(rating) || rating < MIN_RATING || rating > MAX_RATING) return null;
-  const fill = rampHex(rating);
+  const fill = ramp.hex(rating);
   return { background: fill, color: readableInkOn(fill) };
 }
 

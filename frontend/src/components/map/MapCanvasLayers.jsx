@@ -10,7 +10,8 @@ import { ChromeControllers, DismissControllers, CameraControllers } from './MapC
 import { destinationPoint } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
 import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
-import { rampHex } from '../../utils/scoreRamp.js';
+import { rampFor } from '../../utils/scoreRamp.js';
+import { useTheme } from '../../hooks/useTheme.js';
 import { confidenceScalar } from '../../utils/confidenceUtils.js';
 import { isTravelDate } from '../../utils/conversions.js';
 import { isHighWaterRow } from '../../utils/mapEvents.js';
@@ -135,6 +136,8 @@ HeatFieldLayer.propTypes = {
 function LabelsLayer({
   labels, isAuroraMode, homeGeo, ringsEnabled, isMobile, askActive, placePanelOpen,
 }) {
+  // The chips' colours follow the theme (F4a); `hex` has a stable identity per theme, so the labels re-memo on a change.
+  const themeRamp = rampFor(useTheme());
   return (
     <Suspense fallback={null}>
       <MapLabels
@@ -148,7 +151,7 @@ function LabelsLayer({
         onSelect={labels.onSelect}
         onSelectAskPick={labels.onSelectAskPick}
         eventLabel={labels.eventLabel}
-        rampHex={isAuroraMode ? AURORA_RAMP.hex : rampHex}
+        rampHex={isAuroraMode ? AURORA_RAMP.hex : themeRamp.hex}
         omitUnrated={isAuroraMode}
         bigSeasChips={labels.bigSeasChips}
         chromeKey={`${labels.chromeTlNonce}.${labels.chromeBlNonce}.${placePanelOpen ? 'p' : 'n'}${labels.placeShiftNonce}`}

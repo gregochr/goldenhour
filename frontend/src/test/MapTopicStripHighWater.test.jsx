@@ -13,10 +13,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import MapTopicStrip from '../components/map/MapTopicStrip.jsx';
-import { fourDayGrid } from '../utils/mapTopics.js';
 import { buildMapEvents } from '../utils/mapEvents.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
 import { FRIDAY_HW } from './bigSeasFixtures.js';
+import { fourDayGrid } from './topicHost.js';
 
 const THU = '2026-10-22';
 const FRI = '2026-10-23';

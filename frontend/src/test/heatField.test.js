@@ -1,24 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-  BBOX,
-  aspect,
-  bbox,
-  centroid,
-  clamp,
-  drawGeo,
-  drawTiles,
-  field,
-  fit,
-  land,
-  latLngBounds,
-  load,
-  paint,
-  proj,
-  radiusFor,
-  rgb,
-} from '../utils/heatField.js';
-import { rampRgb, rgb as scoreRampRgb } from '../utils/scoreRamp.js';
+import { BBOX, aspect, bbox, centroid, clamp, fit, land, latLngBounds, load, proj, radiusFor, rgb } from '../utils/heatField.js';
+import { rgb as scoreRampRgb, rampFor } from '../utils/scoreRamp.js';
 import { auroraRampRgb } from '../utils/auroraRamp.js';
+import { drawGeo, drawTiles, field, paint } from './heatHost.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampRgb = rampFor('dark').rgb;
 
 /**
  * The heat kernel, tested through a stubbed 2d context.

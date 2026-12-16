@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  contourLines, coverageOf, paintOutline, paintVeil, planOutsidePicks,
-} from '../utils/heatFieldContours.js';
+import { contourLines, coverageOf, planOutsidePicks } from '../utils/heatFieldContours.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
+import { paintOutline, paintVeil } from './heatHost.js';
 
 /**
  * The contours module, tested directly (code-quality plan, Phase 3): the coverage grid, the

@@ -1,28 +1,25 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { LIGHT_GOLDEN, LIGHT_RULE_COLOURS, LIGHT_RULE_DIM } from '../../utils/palette.js';
-
-/**
- * The golden-hour amber: a literal, not a token, and deliberately (see {@code palette.js}: `#E0A542` is a *verdict*
- * semantic and golden hour is not a verdict). {@code MastheadTickLine} paints the two golden clock times with it and
- * IMPORTS it from here, so the rule and the tick line never hold two copies.
- */
-export const GOLDEN = LIGHT_GOLDEN;
-
-/** The rule with no day behind it: a flat, unlit bar, never a fabricated gradient. */
-const DIM_RULE = LIGHT_RULE_DIM;
+import { paletteFor } from '../../utils/palette.js';
+import { useTheme } from '../../hooks/useTheme.js';
 
 /**
  * Builds the rule's CSS gradient from the served stops.
  *
+ * <p>The colours are the theme's (`palette.lightRuleColours`), and the golden-hour amber that the tick line's two golden
+ * clock times share is `palette.lightGolden` (a literal, not a token, deliberately: see {@code palette.js}).
+ *
  * @param {Array<{key: string, position: number}>} stops the day's stops, ascending
- * @returns {string} a `linear-gradient(...)`, or the dim rule when there is not enough to draw
+ * @param {{lightRuleColours: object, lightRuleDim: string}} palette the theme's palette (`paletteFor(theme)`)
+ * @returns {string} a `linear-gradient(...)`, or the dim rule (a flat, unlit bar, never a fabricated gradient) when
+ *          there is not enough to draw
  */
-export function buildRuleGradient(stops) {
+export function buildRuleGradient(stops, palette) {
+  const colours = palette.lightRuleColours;
   const known = (stops ?? [])
-    .filter((s) => LIGHT_RULE_COLOURS[s?.key] && Number.isFinite(s?.position));
-  if (known.length < 2) return DIM_RULE;
-  return `linear-gradient(90deg,${known.map((s) => `${LIGHT_RULE_COLOURS[s.key]} ${s.position}%`).join(',')})`;
+    .filter((s) => colours[s?.key] && Number.isFinite(s?.position));
+  if (known.length < 2) return palette.lightRuleDim;
+  return `linear-gradient(90deg,${known.map((s) => `${colours[s.key]} ${s.position}%`).join(',')})`;
 }
 
 /**
@@ -52,6 +49,7 @@ export function buildRuleGradient(stops) {
  * @param {boolean} [props.compact] the phone's 2px rule at a 6px offset
  */
 export default function MastheadLight({ light, compact = false }) {
+  const palette = paletteFor(useTheme());
   return (
     <div
       data-testid="masthead-light-rule"
@@ -61,7 +59,7 @@ export default function MastheadLight({ light, compact = false }) {
       className={compact
         ? 'mt-1.5 h-0.5 rounded-[2px]'
         : 'mt-[11px] sm:mt-[14px] h-1 rounded-[2px]'}
-      style={{ background: light ? buildRuleGradient(light.stops) : DIM_RULE }}
+      style={{ background: light ? buildRuleGradient(light.stops, palette) : palette.lightRuleDim }}
     />
   );
 }

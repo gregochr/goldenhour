@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  bbox, drawGeo, drawTiles, load, paintStandDown, paintUnknown,
-} from '../utils/heatField.js';
+import { bbox, load } from '../utils/heatField.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
+import { drawGeo, drawTiles, paintStandDown, paintUnknown } from './heatHost.js';
 
 /**
  * The stand-down layer (big-seas-plan.md F3; docs/design/big-seas/README.md "Stand-down hatch"):

@@ -12,7 +12,7 @@ vi.mock('leaflet', () => {
 let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
-import MapLabels from '../components/map/MapLabels.jsx';
+import MapLabels from './mapLabelsHost.jsx';
 
 /**
  * The stood-down PLACE labels as the label layer draws them (stood-down-place-labels-plan.md): the

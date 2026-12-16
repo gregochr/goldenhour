@@ -7,8 +7,12 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MapContainer } from 'react-leaflet';
+
+// Fell F4a: a two-theme world (themeFakes.js), dark unless a test flips it, so the dark expectations below are unchanged.
+vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fakeUseThemeModule());
+vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
 
 const seen = {};
 function stub(name) {
@@ -66,9 +70,13 @@ vi.mock('../components/map/controllers/CentreOnHomeControl.jsx', () => ({
 
 import MapCanvasLayers from '../components/map/MapCanvasLayers.jsx';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
-import { rampHex } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { LIGHT_SWATCH, setFakeTheme } from './themeFakes.js';
 import { confidenceScalar } from '../utils/confidenceUtils.js';
 import { ASK_HEAT_DIM } from '../utils/askCamera.js';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 const LOC = {
   id: 7, name: 'Roker Pier', lat: 54.9, lon: -1.35,
@@ -668,6 +676,12 @@ describe('MapCanvasLayers labels', () => {
     expect(labels.onSelectAskPick).toBeNull();
     expect(labels.eventLabel).toBe('Sunset 16:00');
     expect(labels.rampHex).toBe(rampHex);
+    // The label chips follow the theme: a flip re-renders the layer with the light ramp's `hex`.
+    expect(labels.rampHex(3)).not.toBe(LIGHT_SWATCH);
+    await act(async () => { setFakeTheme('light'); });
+    expect(seen['map-labels'].rampHex(3)).toBe(LIGHT_SWATCH);
+    expect(seen['map-labels'].rampHex).not.toBe(rampHex);
+    await act(async () => { setFakeTheme('dark'); });
     expect(labels.omitUnrated).toBe(false);
     expect(labels.bigSeasChips).toBe(p.labels.bigSeasChips);
     expect(labels.chromeKey).toBe('1.2.p3');

@@ -1,6 +1,7 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
-import { GOLDEN } from './shared/MastheadLight.jsx';
+import { paletteFor } from '../utils/palette.js';
+import { useTheme } from '../hooks/useTheme.js';
 import { watchDeparture } from '../utils/watchDeparture.js';
 import { SET_POSTCODE_LONG, SET_POSTCODE_SHORT } from '../utils/postcodeNudge.js';
 import { findKeyHint } from '../utils/findKey.js';
@@ -18,11 +19,12 @@ import { findKeyHint } from '../utils/findKey.js';
  */
 function LightTime({ time, kind, event, className = '' }) {
   const isGolden = kind === 'golden';
+  const golden = paletteFor(useTheme()).lightGolden;
   return (
     <span
       data-testid={`masthead-light-${kind}`}
       className={`whitespace-nowrap ${className} ${isGolden ? 'font-medium' : ''}`}
-      style={isGolden ? { color: GOLDEN } : undefined}
+      style={isGolden ? { color: golden } : undefined}
     >
       {time}
       <span className="sr-only">{` ${event}`}</span>

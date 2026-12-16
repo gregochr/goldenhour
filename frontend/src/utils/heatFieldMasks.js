@@ -9,7 +9,6 @@
  */
 
 import { clamp } from './heatGeometry.js';
-import { HEAT_HATCH_INK, HEAT_STAND_FILL, HEAT_STAND_HATCH_INK } from './palette.js';
 import { STOOD_FIELD_SCORE } from './heatSpots.js';
 import {
   applyHardClip, applySoftMask, bucketPoints, forNeighbours,
@@ -28,7 +27,6 @@ import {
  */
 const HATCH_GAP = 7;
 const HATCH_LINE = 0.6;
-const HATCH_INK = HEAT_HATCH_INK;
 
 /**
  * Rules a 45° hatch across the land plate, clipped to the coastline.
@@ -88,7 +86,7 @@ function ruleHatch(ctx, w, h, opts) {
     ctx.moveTo(x, h);
     ctx.lineTo(x + h, 0);
   }
-  ctx.strokeStyle = opts.hatchInk || HATCH_INK;
+  ctx.strokeStyle = opts.hatchInk || opts.palette.heat.hatchInk;
   ctx.lineWidth = opts.hatchLine || HATCH_LINE;
   ctx.stroke();
 }
@@ -191,10 +189,15 @@ export function paintUnknownLayer(target, unrated, rated, opts) {
   return paintMasked(target, unrated, rated, opts, (tc) => ruleHatch(tc, w, h, opts));
 }
 
-/** The stand-down fill: a dark veil under the rule, so the hatch reads on any basemap. */
-const STAND_FILL = HEAT_STAND_FILL;
-/** The stand-down rule: an 8px pitch of 1.2px 45 degree lines in a cool grey, off the score ramp. */
-const STAND_RULE = { hatchGap: 8, hatchLine: 1.2, hatchInk: HEAT_STAND_HATCH_INK };
+/**
+ * The stand-down rule: an 8px pitch of 1.2px 45 degree lines in a cool grey, off the score ramp.
+ *
+ * @param {object} palette the host's palette (`paletteFor(theme)`)
+ * @returns {{hatchGap: number, hatchLine: number, hatchInk: string}} the rule's dials
+ */
+function standRule(palette) {
+  return { hatchGap: 8, hatchLine: 1.2, hatchInk: palette.heat.standHatchInk };
+}
 
 /**
  * Paints the stand-down hatch around the places a window stood down for the weather, UNDER the
@@ -202,7 +205,7 @@ const STAND_RULE = { hatchGap: 8, hatchLine: 1.2, hatchInk: HEAT_STAND_HATCH_INK
  *
  * <p>The same projection-independent signature as {@code paintUnknown} (points already in CSS px,
  * no Leaflet {@code map}), so the Map and the Plan tab's d3 hosts share it. It differs in the
- * texture (a {@link STAND_FILL} veil, then the {@link STAND_RULE} lines), in taking the disc radius
+ * texture (a dark veil, `palette.heat.standFill`, then the {@link standRule} lines), in taking the disc radius
  * from {@code opts.standRadius} (the stood places' reach, not the field's), and in nothing else:
  * the mask is {@link unknownMask} with the stood places in place of the unrated ones, so a rated
  * place's colour wins where the two overlap, and the clip is the same soft land path.
@@ -222,9 +225,10 @@ export function paintStandDownLayer(target, stood, rated, opts) {
   const { w, h } = target;
   const merged = opts.standRadius ? { ...opts, radius: opts.standRadius } : opts;
   return paintMasked(target, stood, rated, merged, (tc) => {
-    tc.fillStyle = STAND_FILL;
+    // The stand-down fill: a dark veil under the rule, so the hatch reads on any basemap.
+    tc.fillStyle = opts.palette.heat.standFill;
     tc.fillRect(0, 0, w, h);
-    ruleHatch(tc, w, h, STAND_RULE);
+    ruleHatch(tc, w, h, standRule(opts.palette));
   });
 }
 

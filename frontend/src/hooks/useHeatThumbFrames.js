@@ -4,6 +4,9 @@ import {
 import {
   buildFrame, drawThumb, firstPlacedKey, placeAllLabels, splitCardPlaces,
 } from '../utils/heatThumbPaint.js';
+import { paletteFor } from '../utils/palette.js';
+import { rampFor } from '../utils/scoreRamp.js';
+import { useTheme } from './useTheme.js';
 
 /**
  * The heat strip's thumbnail painting and label placement: one paint per card canvas, the per-card frames
@@ -40,6 +43,10 @@ export function useHeatThumbFrames({
   cards, pointSets, stoodSets, fieldReachById, plateHatched, unratedFor, fitTo, todayStr, frameAspect,
   framed, scopeNames, origin, homeCoords, shaped, groundSets, matrix, quietDates, quietOpen,
 }) {
+  // The theme's colours (F4a): the paint callback depends on them, so a theme change repaints every card.
+  const theme = useTheme();
+  const palette = paletteFor(theme);
+  const ramp = rampFor(theme);
   /**
    * Per-card geography for the thumbnail overlay's home marker and area names (field-geography
    * plan §2.5) — one state object keyed by card key, replaced WHOLESALE on every paint, never
@@ -125,7 +132,7 @@ export function useHeatThumbFrames({
         pointSets, stoodSets, fieldReachById, hatched: plateHatched(card), unrated: unratedFor(card),
       });
       const projection = drawThumb(card, canvas, {
-        cardWidth, cardHeight, splits, todayStr, fitTo, shaped, groundSets,
+        cardWidth, cardHeight, splits, todayStr, fitTo, shaped, groundSets, palette, ramp,
       });
       // No projection, no anchors — three different reasons (P0's note on `drawGeo`), none of
       // which leaves geometry worth keeping. Simply absent from `nextFrames`, which is what clears
@@ -139,7 +146,7 @@ export function useHeatThumbFrames({
     // canvas not yet attached, or `drawGeo` declining) must not keep last paint's anchors.
     setFrames(nextFrames);
   }, [cards, pointSets, stoodSets, fieldReachById, plateHatched, fitTo, todayStr, frameAspect, framed, scopeNames,
-    origin, homeCoords, shaped, groundSets, unratedFor]);
+    origin, homeCoords, shaped, groundSets, unratedFor, palette, ramp]);
 
   /**
    * The greedy placement pass for the thumbnail overlay — home first, then regions in scope order

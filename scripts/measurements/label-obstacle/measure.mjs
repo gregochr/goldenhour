@@ -168,7 +168,7 @@ for (const vp of FRAMES) {
     name: vp.name, shell: vp.shell, width: vp.width, height: vp.height, surfaces: {},
   };
   for (const surface of SURFACES) {
-    const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
+    const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, colorScheme: 'dark' });
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e)));
     await page.addInitScript(([r, sp, s, rc]) => {

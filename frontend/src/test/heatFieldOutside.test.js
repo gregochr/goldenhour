@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  contourLines, coverageGrid, drawTiles, paintOutline, paintVeil, planOutsidePicks,
-} from '../utils/heatField.js';
+import { contourLines, coverageGrid, planOutsidePicks } from '../utils/heatField.js';
 import { installCanvasStub } from './heatFieldCanvasStub.js';
+import { drawTiles, paintOutline, paintVeil } from './heatHost.js';
 
 /**
  * The outside-your-sub-regions layers (sub-regions-plan S5a-1): the veil under the field, the dashed

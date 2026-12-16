@@ -11,10 +11,13 @@ import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
-import { rampHex } from '../utils/scoreRamp.js';
+import { rampFor } from '../utils/scoreRamp.js';
 import { unratedRulesFor, setsVerdictHue } from './unratedStylesheet.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+// F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
+const rampHex = rampFor('dark').hex;
 
 /**
  * jsdom normalises a hex `background` inline style to `rgb(r, g, b)` when read back — the same

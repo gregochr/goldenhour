@@ -43,7 +43,7 @@ import MapLegendPanel from '../../../../frontend/src/components/map/MapLegendPan
 // `MAP_FILTER_CHIPS` is derived inside `MapView.jsx` and not exported; rebuilt here from the same
 // two constants it uses, so the Filters chip's own width is the app's rather than a stand-in.
 import { LOCATION_TYPE_META, DISPLAY_TYPES } from '../../../../frontend/src/utils/locationTypes.js';
-import { rampGradientCss } from '../../../../frontend/src/utils/scoreRamp.js';
+import { rampFor } from '../../../../frontend/src/utils/scoreRamp.js';
 
 const MAP_FILTER_CHIPS = DISPLAY_TYPES.map((type) => [type, LOCATION_TYPE_META[type]]);
 
@@ -83,7 +83,6 @@ function BottomRightCorner() {
   }, [map]);
   return null;
 }
-import { rampHex } from '../../../../frontend/src/utils/scoreRamp.js';
 
 // Before any render: the line reads `appNow()`, and the fixture's day is in the past by the wall clock.
 setRewind('2026-09-06T04:00:00Z');
@@ -355,7 +354,7 @@ function Chips() {
           >
             <i
               className="wf-maplab-chip-m"
-              style={{ background: hasRating ? rampHex(s.rating) : 'var(--color-plex-border-light)' }}
+              style={{ background: hasRating ? rampFor('dark').hex(s.rating) : 'var(--color-plex-border-light)' }}
             />
             <b className="wf-maplab-chip-n">{s.name}</b>
             {s.onTheLight && <TideWave className="wf-maplab-chip-tw" />}
@@ -415,7 +414,7 @@ function AlwaysOnChrome({ which, paneRef }) {
           </div>
           <div className="wf-map-key" role="img" aria-label="Colour key: the field runs from Poor to Worth it">
             <span aria-hidden="true">Poor</span>
-            <span aria-hidden="true" className="wf-map-key-ramp" style={{ background: rampGradientCss() }} />
+            <span aria-hidden="true" className="wf-map-key-ramp" style={{ background: rampFor('dark').gradientCss }} />
             <span aria-hidden="true">Worth it</span>
           </div>
         </div>

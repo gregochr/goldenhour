@@ -15,7 +15,7 @@ let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import L from 'leaflet';
-import MapLabels from '../components/map/MapLabels.jsx';
+import MapLabels from './mapLabelsHost.jsx';
 
 /**
  * The label layer's lifecycle edges (code-quality-plan.md §4.1): what its hooks do on a map that cannot report a

@@ -29,14 +29,16 @@ const EXPECTED = {
 describe('topicPalette tables', () => {
   it('holds the swatch colour of every type', async () => {
     vi.resetModules();
-    const { SWATCH_COLOR, DEFAULT_SWATCH_COLOR } = await import('../utils/topicPalette.js');
-    expect(DEFAULT_SWATCH_COLOR).toBe('#9CA3AF');
-    expect(SWATCH_COLOR).toEqual(Object.fromEntries(Object.entries(EXPECTED).map(([k, v]) => [k, v.colour])));
+    const { paletteFor } = await import('../utils/palette.js');
+    expect(paletteFor('dark').topicFallback).toBe('#9CA3AF');
+    expect(paletteFor('dark').topicSwatch).toEqual(Object.fromEntries(Object.entries(EXPECTED).map(([k, v]) => [k, v.colour])));
   });
 
   it('styles each of the twenty types in full', async () => {
     vi.resetModules();
-    const { topicStyle } = await import('../utils/topicPalette.js');
+    const { topicStyle: styleOf } = await import('../utils/topicPalette.js');
+    const { paletteFor } = await import('../utils/palette.js');
+    const topicStyle = (type, label) => styleOf(type, label, paletteFor('dark'));
     expect(Object.keys(EXPECTED)).toHaveLength(20);
     for (const [type, style] of Object.entries(EXPECTED)) {
       expect(topicStyle(type, 'ignored label')).toEqual(style);
@@ -45,13 +47,17 @@ describe('topicPalette tables', () => {
 
   it('matches a type case-insensitively', async () => {
     vi.resetModules();
-    const { topicStyle } = await import('../utils/topicPalette.js');
+    const { topicStyle: styleOf } = await import('../utils/topicPalette.js');
+    const { paletteFor } = await import('../utils/palette.js');
+    const topicStyle = (type, label) => styleOf(type, label, paletteFor('dark'));
     expect(topicStyle('king_tide')).toEqual(EXPECTED.KING_TIDE);
   });
 
   it('styles an unknown type from the served label, a bullet and the default colour', async () => {
     vi.resetModules();
-    const { topicStyle } = await import('../utils/topicPalette.js');
+    const { topicStyle: styleOf } = await import('../utils/topicPalette.js');
+    const { paletteFor } = await import('../utils/palette.js');
+    const topicStyle = (type, label) => styleOf(type, label, paletteFor('dark'));
     const unknown = (name) => ({
       colour: '#9CA3AF', glyph: '•', name,
     });

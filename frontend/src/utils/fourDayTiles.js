@@ -185,7 +185,7 @@ function buildChip(type, date, allRecords, ctx) {
   const began = coversDay ? [] : allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(shiftDateStr(date, -1)));
   const records = coversDay ? covering : (began.length > 0 ? began : allRecords);
   const first = records[0].topic;
-  const style = topicStyle(type, first.label);
+  const style = topicStyle(type, first.label, ctx.palette);
   const glanceRecord = records.find((r) => r.topic?.glance) ?? null;
   const glance = glanceRecord ? glanceRecord.topic.glance : null;
   const weather = glance?.weather === true;
@@ -239,13 +239,14 @@ function buildChip(type, date, allRecords, ctx) {
  * @param {Set<string>|Array<string>} [args.openableKeys] the `date:TYPE` keys of Plan's window cards
  * @param {?Array<string>} [args.forecastDates] the dates the reader holds a colour forecast for; null
  *        is "not known" and withholds no Map door, an array (even empty) is known
+ * @param {object} args.palette the theme's palette (`paletteFor(theme)`): the chips' colours
  * @param {boolean} [args.hasMapDoor] whether the caller can open the Map; false makes every
  *        {@code mapDoor} null so the spoken destination and the tap route cannot disagree
  * @returns {{days: Array<object>, topicCount: ?number}} the four tiles, each with its chips, and the
  *          number of distinct topic types across them — null while {@code hotTopics} has not arrived
  */
 export function buildFourDayTiles({
-  todayStr, hotTopics, entries = null, renderedEntryIds = null, openableKeys = null,
+  todayStr, hotTopics, palette, entries = null, renderedEntryIds = null, openableKeys = null,
   forecastDates = null, hasMapDoor = true,
 }) {
   if (!todayStr) return { days: [], topicCount: null };
@@ -253,6 +254,7 @@ export function buildFourDayTiles({
   const dayDates = Array.from({ length: PLAN_OWNED_DAYS }, (_, i) => shiftDateStr(todayStr, i));
   const lastPlan = lastPlanDateStr(todayStr);
   const ctx = {
+    palette,
     entries,
     hasMapDoor,
     forecastDates: Array.isArray(forecastDates) ? forecastDates : null,

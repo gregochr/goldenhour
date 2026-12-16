@@ -71,16 +71,18 @@ export function anySkyIn(cards) {
  * @param {?Array<string>} inputs.forecastDates the dates the reader holds a colour forecast for
  * @param {boolean} inputs.hasMapDoor whether the strip can open the map
  * @param {?Function} inputs.onOpenLaneOnMap the window-route handler, when the strip has one
+ * @param {object} inputs.palette the theme's palette (`paletteFor(theme)`): the lanes' topic colours
  * @param {{days: Array<object>}} inputs.matrix the window matrix
  * @returns {Array<object>} the lanes, one per run of a topic on the matrix's columns
  */
 export function glanceLanesFor({
   todayStr, hotTopics, comingUpEntries, renderedEntryIds, openableKeys, forecastDates, hasMapDoor, onOpenLaneOnMap,
-  matrix,
+  matrix, palette,
 }) {
   const { days } = buildFourDayTiles({
     todayStr,
     hotTopics,
+    palette,
     entries: comingUpEntries,
     renderedEntryIds,
     openableKeys: onOpenLaneOnMap ? openableKeys : null,

@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import WindowGlanceLanes from '../components/WindowGlanceLanes.jsx';
-import { buildFourDayTiles, buildGlanceLanes } from '../utils/fourDayTiles.js';
+import { buildGlanceLanes } from '../utils/fourDayTiles.js';
+import { buildFourDayTiles } from './topicHost.js';
 
 /**
  * The day lanes (days-ahead-lanes-plan.md). The model has its own suite ({@code fourDayTiles.test.js}), the

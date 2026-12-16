@@ -6,14 +6,13 @@
 import { describe, it, expect } from 'vitest';
 import { bigSeasFor, bigSeasCopy } from '../utils/bigSeas.js';
 import { bigSeasChipItems, bigSeasChipAriaLabel, bigSeasChipTipLines } from '../utils/bigSeasChips.js';
-import {
-  fourDayGrid, barTarget, hwTickPercent, topicsOnRow, BIG_SEAS_TYPE,
-} from '../utils/mapTopics.js';
+import { barTarget, hwTickPercent, BIG_SEAS_TYPE } from '../utils/mapTopics.js';
 import { isNightRow, otherWindow } from '../utils/mapPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { buildMapEvents } from '../utils/mapEvents.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
 import { FRIDAY_HW, SATURDAY, solarRow } from './bigSeasFixtures.js';
+import { fourDayGrid, topicsOnRow } from './topicHost.js';
 
 const TODAY = '2026-10-22';
 const FRI = '2026-10-23';
