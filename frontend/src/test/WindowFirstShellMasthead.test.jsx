@@ -393,6 +393,36 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
     });
 
+    it('opening the ☰ menu, the light popover or Find closes an open lens popover (the masthead is above its catcher)', () => {
+      renderShell({ light: LIGHT }, {});
+      const open = () => fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
+      open();
+      expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
+      openMenu();
+      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+      expect(screen.getByTestId('masthead-menu')).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByTestId('masthead-menu'), { key: 'Escape' });
+      open();
+      fireEvent.click(screen.getByTestId('masthead-light-button'));
+      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+      expect(screen.getByTestId('masthead-light-popover')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('masthead-light-catcher'));
+      open();
+      fireEvent.click(screen.getByTestId('window-first-search'));
+      expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    });
+
+    it('does not reopen a lens popover after a width round-trip', () => {
+      const { rerender } = renderShell({}, {});
+      fireEvent.click(screen.getByTestId('window-first-lens-floors-trigger'));
+      expect(screen.getByTestId('window-first-lens-floors')).toBeInTheDocument();
+      mockIsMobile = false;
+      rerender(<WindowFirstShell {...{ onOpenSettings: vi.fn(), onSignOut: vi.fn(), onShowOnMap: vi.fn(), locations: [], registerOpenMap: registerMapDoor }} />);
+      mockIsMobile = true;
+      rerender(<WindowFirstShell {...{ onOpenSettings: vi.fn(), onSignOut: vi.fn(), onShowOnMap: vi.fn(), locations: [], registerOpenMap: registerMapDoor }} />);
+      expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
+    });
+
     it('"Times for another place ›" opens Find', () => {
       renderShell({ light: LIGHT });
       fireEvent.click(screen.getByTestId('masthead-light-button'));

@@ -105,8 +105,12 @@ describe('the fade rule in the stylesheet', () => {
   it('exists once, inside the phone query only, as a mask on the scroller', () => {
     const at = css.indexOf(".wf-yp-row[data-fade='end'] {");
     expect(at).toBeGreaterThan(-1);
-    expect(css.indexOf(".wf-yp-row[data-fade='end']", at + 1)).toBe(-1);
+    expect(css.indexOf(".wf-yp-row[data-fade='end'] {", at + 1)).toBe(-1);
     expect(css.slice(css.lastIndexOf('@media', at), at)).toContain('(max-width: 639px)');
     expect(css.slice(at, css.indexOf('}', at))).toContain('mask-image: linear-gradient(to right');
+    // A keyboard-focused chip is never faded.
+    const focus = css.indexOf(".wf-yp-row[data-fade='end']:focus-within {");
+    expect(focus).toBeGreaterThan(at);
+    expect(css.slice(focus, css.indexOf('}', focus))).toContain('mask-image: none');
   });
 });

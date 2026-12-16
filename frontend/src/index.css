@@ -11436,6 +11436,11 @@ div.wf-lane { cursor: default; }
     -webkit-mask-image: linear-gradient(to right, var(--color-ink) calc(100% - 32px), transparent);
     mask-image: linear-gradient(to right, var(--color-ink) calc(100% - 32px), transparent);
   }
+  /* A keyboard-focused chip is never faded: the mask goes while focus is inside the scroller. */
+  .wf-yp-row[data-fade='end']:focus-within {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
   /* The heading stays a real heading for assistive tech, but the mark on every chip carries the meaning on a phone
      (spec section 4: Your places is one 34px line). The same box as Tailwind's `sr-only`. */
   .wf-yp > .wf-fav-section-h {

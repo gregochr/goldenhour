@@ -1952,6 +1952,7 @@ export default function WindowFirstShell({
   ) ?? null;
   const openFind = () => {
     if (!findOffered || stackedOverLayer || guideModal) return;
+    setLensPopover(null);
     setSearchSeed('');
   };
   useEffect(() => {
@@ -2298,7 +2299,11 @@ export default function WindowFirstShell({
   const mastMenu = (
     <MastheadMenu
       open={mastMenuOpen}
-      onOpenChange={setMastMenuOpen}
+      onOpenChange={(next) => {
+        // The lens popover sits under the masthead in the stacking order, so a press on the masthead cannot reach its catcher.
+        if (next) setLensPopover(null);
+        setMastMenuOpen(next);
+      }}
       buttonRef={menuBtnRef}
       // The phone has no inline pill: the admin's status reading lives in the menu there. Wider screens draw the pill.
       statusLine={isMobile ? healthStatusLine : null}
@@ -2326,6 +2331,8 @@ export default function WindowFirstShell({
   // move to a place with no light) or the window grows past the phone width.
   const lightShown = Boolean(origin ? awayLight : light);
   if (lightPopOpen && (!isMobile || !lightShown)) setLightPopOpen(false);
+  // The lens popovers belong to a phone lens that is drawn: never reopened unasked by a resize or by scrolling back.
+  if (lensPopover && (!isMobile || lensPast.hidden)) setLensPopover(null);
 
   /**
    * Today's light, drawn in the brand row (Fell F5c). The nudge's route into settings goes through
@@ -2339,7 +2346,10 @@ export default function WindowFirstShell({
       homePlace={homePlace}
       phone={phone}
       popoverOpen={lightPopOpen && isMobile && lightShown}
-      onPopoverOpenChange={setLightPopOpen}
+      onPopoverOpenChange={(next) => {
+        if (next) setLensPopover(null);
+        setLightPopOpen(next);
+      }}
       onOpenSearch={findOffered ? openFind : undefined}
       // The cog's rule: with a sheet open this row keeps its tab stops, so the nudge takes the dialogs down first or
       // settings would open OVER the sheet. The arguments are FORWARDED, whatever they are.

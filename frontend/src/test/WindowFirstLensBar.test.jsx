@@ -462,6 +462,16 @@ describe('WindowFirstLensBar — the phone branch', () => {
 
     fireEvent.click(screen.getByTestId('window-first-lens-tiers-catcher'));
     expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    // An outside press returns focus to the button too (the MastheadToday precedent).
+    expect(drive).toHaveFocus();
+  });
+
+  it('names each group once: the segmented group carries the name, its popover wrapper none', () => {
+    asPhone();
+    render(<Lens originBase="Keswick" />);
+    fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
+    expect(screen.getAllByRole('group', { name: 'From Keswick' })).toHaveLength(1);
+    expect(screen.getByTestId('window-first-lens-tiers-pop')).not.toHaveAttribute('role');
   });
 
   it('closes when focus leaves it (Tab out), without stealing focus back', () => {
@@ -490,6 +500,9 @@ describe('WindowFirstLensBar — the phone branch', () => {
     expect(screen.getByTestId('window-first-lens-tiers-pop').querySelector('a')).toBeNull();
     fireEvent.click(screen.getByTestId('guide-why'));
     expect(mockOpenGuide).toHaveBeenCalledWith('planning', 'lens', expect.any(Object));
+    // The popover closes on focus-out, so the guide hands focus back to the button, which outlives it.
+    const { returnFocus } = mockOpenGuide.mock.calls.at(-1)[2];
+    expect(returnFocus()).toBe(drive);
     // The Rating control is never gated.
     expect(screen.getByTestId('window-first-lens-floors-trigger')).toBeEnabled();
   });

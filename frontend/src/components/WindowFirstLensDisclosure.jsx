@@ -8,7 +8,7 @@ export const DRIVE_UPSELL_BODY = 'Pro filters every window by how long you would
 
 /** The popover and its catcher: the stacked segmented group, or a Lite reader's worded upsell. */
 function DisclosurePop({
-  id, popId, labelledBy = undefined, name, options, value, segClassName, locked, onPick, onDismiss,
+  id, popId, labelledBy = undefined, name, options, value, segClassName, locked, onPick, onDismiss, returnFocus,
 }) {
   return (
     <>
@@ -20,22 +20,24 @@ function DisclosurePop({
       />
       <div
         id={popId}
-        role="group"
-        aria-labelledby={labelledBy}
-        aria-label={labelledBy ? undefined : name}
+        // One name per group: the segmented group carries it; only the upsell (which has no group inside) is named here.
+        role={locked ? 'group' : undefined}
+        aria-labelledby={locked ? labelledBy : undefined}
+        aria-label={locked && !labelledBy ? name : undefined}
         className="wf-lens-disc-pop"
         data-testid={`${id}-pop`}
       >
         {locked ? (
           <>
             <p className="wf-lens-disc-upsell" data-testid="window-first-lens-upsell-body">{DRIVE_UPSELL_BODY}</p>
-            <GuideWhy section="lens" />
+            <GuideWhy section="lens" returnFocus={returnFocus} />
           </>
         ) : (
           <div
             className={`wf-seg wf-lens-disc-seg${segClassName ? ` ${segClassName}` : ''}`}
             role="group"
-            aria-label={name}
+            aria-labelledby={labelledBy}
+            aria-label={labelledBy ? undefined : name}
             data-testid={id}
           >
             {options.map((option) => (
@@ -69,6 +71,7 @@ DisclosurePop.propTypes = {
   locked: PropTypes.bool.isRequired,
   onPick: PropTypes.func.isRequired,
   onDismiss: PropTypes.func.isRequired,
+  returnFocus: PropTypes.func.isRequired,
 };
 
 /**
@@ -163,7 +166,8 @@ export default function LensDisclosure({
             segClassName={segClassName}
             locked={locked}
             onPick={(optionId) => { onSelect(optionId); close(); }}
-            onDismiss={() => onOpenChange(false)}
+            onDismiss={close}
+            returnFocus={() => buttonRef.current}
           />
         )}
       </div>
