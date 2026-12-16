@@ -120,7 +120,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
         mockMvc.perform(put("/api/user/settings/map-colours")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mapColourScale\": \"temp\"}"))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isNotFound());
         verifyNoInteractions(settingsService);
     }
 

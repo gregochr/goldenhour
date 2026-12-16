@@ -11,7 +11,7 @@ describe('saveSettingInTurn', () => {
     await expect(saveSettingInTurn(queue, 'viridis', { save, onSaved })).resolves.toBe('saved');
     expect(save).toHaveBeenCalledWith('viridis');
     expect(onSaved).toHaveBeenCalledWith({ ok: 1 }, 'viridis');
-    expect(queue).toMatchObject({ landed: 1, saved: 'viridis', pending: null, outstanding: 0 });
+    expect(queue).toMatchObject({ landed: 1, outstanding: 0 });
   });
 
   it('sends only the newest of several queued choices and supersedes the rest', async () => {
@@ -23,14 +23,12 @@ describe('saveSettingInTurn', () => {
     const first = saveSettingInTurn(queue, 'a', { save });
     const second = saveSettingInTurn(queue, 'b', { save });
     const third = saveSettingInTurn(queue, 'c', { save });
-    expect(queue.pending).toBe('c');
     release();
     await expect(first).resolves.toBe('saved');
     await expect(second).resolves.toBe('superseded');
     await expect(third).resolves.toBe('saved');
     expect(save.mock.calls.map((c) => c[0])).toEqual(['a', 'c']);
-    expect(queue.saved).toBe('c');
-    expect(queue.pending).toBeNull();
+    expect(queue.landed).toBe(2);
   });
 
   it('says failed when the save rejects, and does not report or count it', async () => {

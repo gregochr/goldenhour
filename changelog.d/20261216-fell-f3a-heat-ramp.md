@@ -6,3 +6,4 @@
 - The tide and big-seas topic colours on the canvas follow the new blues. The night-glow violet is unchanged: a lighter violet fails the colour-blind check against the frost-mist blue.
 - Fixed: the installed-app (PWA) manifest `theme_color` and `background_color` were still the old warm `#181210`; both are now the dark page colour `#0E141B`, and a test pins them.
 - Fixed: the controls-guard scan's arbitrary-colour regexes could backtrack super-linearly (SonarCloud S8786); they are linear now, with a long-input regression test.
+- Low-star swatches (the filter dots, the region and window rows, the label chip square) gained a 1px rim of the edge colour, so 1 and 2 stars no longer vanish into the surface. The guide's colour key follows the app: its ramp bar and its tide swatch use the new colours.

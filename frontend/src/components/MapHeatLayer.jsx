@@ -291,7 +291,7 @@ function drawReachRings(ctx, map, homeCoords, width, height) {
  *        kernel on `scoreRamp`'s module state exactly as before.
  * @param {{rgb: number[], from: number, a: number}} [props.bloom] the bloom colour, gate and
  *        strength of an injected ramp (`AURORA_BLOOM`). When set it asks for the bloom whatever the
- *        colour-scale preference is (plan D3); null leaves the temperature-only rule.
+ *        ramp is in use (plan D3); null leaves the default bloom rule.
  */
 export default function MapHeatLayer({
   points, unrated = null, stood = null, outside = null, allowed = null, conf = null,
@@ -681,9 +681,9 @@ MapHeatLayer.propTypes = {
   dim: PropTypes.number,
   /** An injected `(score) => [r, g, b]` ramp (aurora); null keeps the scoreRamp module state. */
   ramp: PropTypes.func,
-  /** False withholds the temperature-mode bloom (an UNRATED window); the aurora bloom is untouched. */
+  /** False withholds the ember bloom (an UNRATED window); the aurora bloom is untouched. */
   bloomAllowed: PropTypes.bool,
-  /** An injected bloom `{rgb, from, a}` (aurora's `AURORA_BLOOM`); null keeps the temp-only rule. */
+  /** An injected bloom `{rgb, from, a}` (aurora's `AURORA_BLOOM`); null keeps the default bloom rule. */
   bloom: PropTypes.shape({
     rgb: PropTypes.arrayOf(PropTypes.number).isRequired,
     from: PropTypes.number.isRequired,

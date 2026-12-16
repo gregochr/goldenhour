@@ -280,6 +280,7 @@ class UserSettingsServiceTest {
         void responseIsReadBackFromTheRow() {
             AppUserEntity afterSave = home(NEWCASTLE, NEWCASTLE_LAT, NEWCASTLE_LON);
             afterSave.setLocalRadiusMiles(35);
+            afterSave.setMapTideMode("off");
             stubRows(home(DURHAM, DURHAM_LAT, DURHAM_LON), afterSave);
 
             UserSettingsResponse response = service.saveHome(auth,
@@ -288,6 +289,7 @@ class UserSettingsServiceTest {
             assertThat(response.homePostcode()).isEqualTo(NEWCASTLE);
             assertThat(response.homeLatitude()).isEqualTo(NEWCASTLE_LAT);
             assertThat(response.localRadiusMiles()).isEqualTo(35);
+            assertThat(response.mapTideMode()).isEqualTo("off");
             assertThat(response.driveTimesCalculatedAt()).isNull();
             assertThat(response.username()).isEqualTo(USERNAME);
             // Read back AFTER every write, or it reports the row as it stood before them.

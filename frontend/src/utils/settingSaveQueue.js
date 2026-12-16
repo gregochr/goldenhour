@@ -17,18 +17,15 @@
  * choice is sent, and a save already out reports nothing when it lands. The request itself cannot
  * be recalled; it went out under the session that made it.
  *
- * <p>The line keeps {@code pending} (the newest choice that has not finished, or null), {@code
- * newest} (that choice's turn, the promise {@link saveSettingInTurn} returned for it), and {@code
- * landed} and {@code saved} (how many saves have landed, and the newest one's choice), so an
- * opening that did not make a choice can still see how it goes.
+ * <p>The line keeps {@code landed}, how many saves have landed, so an opening that did not make a
+ * choice can still see whether one has.
  *
- * @returns {{tail: Promise<void>, latest: number, outstanding: number, pending: ?string,
- *           newest: ?Promise<string>, landed: number, saved: ?string, ended: boolean}}
+ * @returns {{tail: Promise<void>, latest: number, outstanding: number, landed: number,
+ *           ended: boolean}}
  */
 export function createSettingSaveQueue() {
   return {
-    tail: Promise.resolve(), latest: 0, outstanding: 0, pending: null, newest: null, landed: 0, saved: null,
-    ended: false,
+    tail: Promise.resolve(), latest: 0, outstanding: 0, landed: 0, ended: false,
   };
 }
 
@@ -62,7 +59,6 @@ export function keepSettingSaveLineOpen(queue) {
 export function saveSettingInTurn(queue, choice, { save, onSaved }) {
   queue.latest += 1;
   const turn = queue.latest;
-  queue.pending = choice;
 
   const attempt = async () => {
     try {
@@ -80,19 +76,16 @@ export function saveSettingInTurn(queue, choice, { save, onSaved }) {
       if (queue.ended) return 'ended';
       // Before the reporter, so one that throws cannot leave the line believing nothing landed.
       queue.landed += 1;
-      queue.saved = choice;
       onSaved?.(updated, choice);
       return 'saved';
     } finally {
       queue.outstanding -= 1;
-      if (turn === queue.latest) queue.pending = null;
     }
   };
 
   const idle = queue.outstanding === 0;
   queue.outstanding += 1;
   const run = idle ? attempt() : queue.tail.then(attempt);
-  queue.newest = run;
   // The line keeps moving whatever a turn does — even a reporter that throws.
   queue.tail = run.then(() => {}, () => {});
   return run;

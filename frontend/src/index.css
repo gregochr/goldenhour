@@ -7585,6 +7585,18 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: inline-block;
   border-radius: 999px;
 }
+/* Ramp swatches on a chip or surface carry a 1px rim of `--color-edge` (Fell F3a review): the lowest stops
+   (1★ about 1.25:1, 2★ about 1.5:1 on a chip) would otherwise nearly vanish into the surface, as the legend's own
+   swatch never does. The filled chip square takes the rim outside, so its 5px fill is not eaten. */
+.wf-filters-dot,
+.wf-jump-score i,
+.wf-win-row-score i,
+.wf-win-panel-swatch {
+  box-shadow: inset 0 0 0 1px var(--color-edge);
+}
+.wf-maplab-chip-m:not([data-unrated='true']):not([data-gated='true']) {
+  box-shadow: 0 0 0 1px var(--color-edge);
+}
 .wf-filters-admin-row {
   display: flex;
   align-items: center;

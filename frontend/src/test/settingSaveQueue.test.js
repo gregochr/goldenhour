@@ -137,35 +137,6 @@ describe('settingSaveQueue', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('names the newest unfinished choice as pending, until that choice has landed', async () => {
-    // A dialog reopened while a choice from an earlier opening is still in the line shows it.
-    const queue = createSettingSaveQueue();
-    const { save, calls } = heldSave();
-    expect(queue.pending).toBeNull();
-    saveSettingInTurn(queue, 'temp', { save });
-    saveSettingInTurn(queue, 'verdict', { save });
-    expect(queue.pending).toBe('verdict');
-
-    calls[0].resolve({});
-    await drain();
-    expect(queue.pending, 'the older save landing does not finish the newest').toBe('verdict');
-
-    calls[1].resolve({});
-    await drain();
-    expect(queue.pending).toBeNull();
-  });
-
-  it('clears pending when the newest choice fails, so a reopened dialog shows the server again', async () => {
-    const queue = createSettingSaveQueue();
-    const { save, calls } = heldSave();
-    saveSettingInTurn(queue, 'verdict', { save });
-
-    calls[0].reject(new Error('502'));
-    await drain();
-
-    expect(queue.pending).toBeNull();
-  });
-
   it('is idle again once everything has landed — the next choice goes out at once', async () => {
     // "Idle" is what lets a save start in the same task. A line that never became idle again would
     // hold every later choice a microtask back — and one that never reset would never send at all.
@@ -181,37 +152,25 @@ describe('settingSaveQueue', () => {
     expect(save).toHaveBeenLastCalledWith('verdict');
   });
 
-  it('names the newest choice\'s turn, so an opening that did not make the choice can follow it', () => {
-    const queue = createSettingSaveQueue();
-    const { save } = heldSave();
-    expect(queue.newest).toBeNull();
-
-    const first = saveSettingInTurn(queue, 'temp', { save });
-    expect(queue.newest).toBe(first);
-    const second = saveSettingInTurn(queue, 'verdict', { save });
-    expect(queue.newest).toBe(second);
-  });
-
-  it('counts the saves that land and keeps the newest one\'s scale — a failed or skipped turn changes neither', async () => {
+  it('counts the saves that land — a failed or skipped turn counts for nothing', async () => {
     const queue = createSettingSaveQueue();
     const { save, calls } = heldSave();
-    expect([queue.landed, queue.saved]).toEqual([0, null]);
+    expect(queue.landed).toBe(0);
     saveSettingInTurn(queue, 'temp', { save });
     calls[0].resolve({});
     await drain();
-    expect([queue.landed, queue.saved]).toEqual([1, 'temp']);
+    expect(queue.landed).toBe(1);
 
     saveSettingInTurn(queue, 'verdict', { save });
     saveSettingInTurn(queue, 'temp', { save }); // overtaken by the next before its turn: skipped
     saveSettingInTurn(queue, 'temp', { save });
     calls[1].resolve({});
     await drain();
-    expect([queue.landed, queue.saved]).toEqual([2, 'verdict']);
+    expect(queue.landed).toBe(2);
 
     calls[2].reject(new Error('502'));
     await drain();
-    expect([queue.landed, queue.saved], 'the failed temp, like the skipped one, counts for nothing')
-      .toEqual([2, 'verdict']);
+    expect(queue.landed, 'the failed temp, like the skipped one, counts for nothing').toBe(2);
   });
 
   it('counts a landed save even when its reporter throws — the server holds it all the same', async () => {
@@ -222,7 +181,7 @@ describe('settingSaveQueue', () => {
     calls[0].resolve({});
     await expect(run).rejects.toThrow('reporter bug');
 
-    expect([queue.landed, queue.saved]).toEqual([1, 'temp']);
+    expect(queue.landed).toBe(1);
   });
 });
 
@@ -257,7 +216,7 @@ describe('settingSaveQueue — the line ends with its owner', () => {
     await drain();
 
     expect(onSaved).not.toHaveBeenCalled();
-    expect([queue.landed, queue.saved], 'nor is it counted for a later read').toEqual([0, null]);
+    expect(queue.landed, 'nor is it counted for a later read').toBe(0);
   });
 
   it('sends nothing chosen on an ended line, even when it is idle', async () => {
@@ -284,18 +243,14 @@ describe('settingSaveQueue — the line ends with its owner', () => {
   });
 });
 
-describe('the line\'s own record of what is pending and what landed', () => {
-  it('holds the newest unfinished choice as pending, and the newest landed one as saved', async () => {
+describe('the line\'s own record of what landed', () => {
+  it('counts the first choice that went out at once, while the second still waits', async () => {
     const queue = createSettingSaveQueue();
     const { save, calls } = heldSave();
     saveSettingInTurn(queue, 'auto', { save });
     saveSettingInTurn(queue, 'king', { save });
-    expect(queue.pending).toBe('king');
     calls[0].resolve({});
     await drain();
-    expect(queue.pending).toBe('king');
-    // The first choice found the line idle and went out at once, so it has landed; the second waits.
     expect(queue.landed).toBe(1);
-    expect(queue.saved).toBe('auto');
   });
 });

@@ -43,21 +43,16 @@ const MAX_RATING = 5;
  *
  * <p>Literals rather than tokens because {@link readableInkOn} does contrast arithmetic on them,
  * and a {@code var()} would leave the maths describing a colour the badge no longer uses. The dark
- * one is the ink the (since deleted) v2 map marker printed its own rating in; it hard-coded it until
- * the v1-retirement §8.13 fix, which measured 2.96:1 at 1★ and 3.70:1 at 2★ on the ramp — D3's
- * review finding. Every ink choice now goes through {@link readableInkOn}.
+ * one is the ink the (since deleted) v2 map marker printed its own rating in. Every ink choice now goes
+ * through {@link readableInkOn}.
  *
- * <p>⚠️ <b>The light ink is pure white and not {@code --color-ink}, and that changed with the
- * ramp (D2).</b> Against the old five-bucket marker palette the app's own cream cleared AA on every
- * step it was chosen for; against the score ramp it does not. Measured on the five ramp stops, cream
- * (#EDF2F7) gives 4.92 / <b>3.94</b> / 1.78 / 1.64 / 2.05 and the dark ink gives 2.96 / <b>3.70</b>
- * / 8.19 / 8.90 / 7.12 — so at 2★ (#C8452F) <em>neither</em> reaches the 4.5:1 this 10px badge
- * needs, and the swap would have shipped one step below AA. White gives 6.03 / <b>4.83</b> / 2.18 /
- * 2.01 / 2.51, so every step clears with the same two-ink derivation, and white flips to the dark
- * ink at exactly the step the cream would have (between 2★ and 3★ — <em>not</em> where the old
- * palette flipped, which was between 1★ and 2★ and again between 4★ and 5★, since that palette
- * peaked in the middle). The alternative — darkening the 2★ stop — would have broken D2's whole
- * point, which is that the badge and the field beneath it mean the same thing by the same colour.
+ * <p>⚠️ <b>The light ink is pure white and not {@code --color-ink}.</b> On the dark ramp (Fell F3a)
+ * luminance rises with the score, so the low and middle steps want light ink and the top steps dark.
+ * Measured on {@code rampHex(1..5)}, white gives 11.61 / 9.56 / <b>4.83</b> / 2.54 / 1.50 and the dark
+ * ink gives 1.54 / 1.87 / 3.69 / 7.03 / 11.90, so every step clears 4.5:1 with the same two-ink
+ * derivation and the ink flips between 3★ (white, 4.83) and 4★ (dark). 3★ is the narrow one: dark ink
+ * would fail it at 3.69. Darkening a stop to rescue an ink would break D2's point, which is that the
+ * badge and the field beneath it mean the same thing by the same colour.
  */
 
 /** sRGB relative luminance, per WCAG 2.2. Expects `#RRGGBB`. */
@@ -87,12 +82,10 @@ function contrast(a, b) {
  * Whichever of the two badge inks is more readable on the given fill.
  *
  * <p><b>Derived rather than tabulated, because the palette it reads is not this file's to change.</b>
- * The badge's palette is now {@code scoreRamp} (D2), whose luminance peaks at 4★ and falls away on
- * both sides — so no single ink clears AA on all five steps. Dark ink fails on 1★ and 2★ (2.96:1,
- * 3.70:1); the light ink fails on 3★, 4★ and 5★. Picking per step is therefore forced, and computing
- * it means a palette change cannot silently drop a step below AA the way five hard-coded pairs
- * would — which is exactly what the swap onto the ramp would have done at 2★ had the ink pair not
- * been re-measured with it (see {@link BADGE_INK_LIGHT}).
+ * The badge's palette is {@code scoreRamp} (D2), whose luminance rises with the score, so one ink
+ * cannot clear AA on all five steps: the dark ink fails on 1★ to 3★ and the light ink on 4★ and 5★.
+ * Picking per step is therefore forced, and computing it means a palette change cannot silently drop
+ * a step below AA the way five hard-coded pairs would (see {@link BADGE_INK_LIGHT}).
  *
  * @param {string} fillHex the badge fill, `#RRGGBB`
  * @returns {string} the ink to print the rating in

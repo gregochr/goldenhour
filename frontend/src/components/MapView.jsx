@@ -1509,7 +1509,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * toolbar, the phone peek sheet's Layers legend, and the legacy toolbar branch). An aurora night
    * is painted in the aurora ramp and is a RATING, not a verdict, so its ends are 1★ and 5★ (the
    * solar "Poor"/"Worth it" are verdict words); the gradient is read at render, never memoised,
-   * because the solar one follows the live colour-scale preference.
+   * because the ramp is the one `scoreRamp` draws from.
    */
   const colourKey = isAuroraMode
     ? {

@@ -134,7 +134,7 @@ export function rgb(c, a) {
 
 /** The ground under the land plate: `--color-heat-sea`. */
 export const HEAT_SEA = '#0B1016';
-/** The thumbnail's land plate (Fell F3a): a slate one step above the sea, so the 1 to 2.2 stops still read on it. */
+/** The thumbnail's land plate (Fell F3a): a slate one step above the sea. The 1 and 2.2 stops measure only about 1.3 to 1.6:1 on it and fade into the land by design (D3): the low end of the ramp is quiet, the warm end is what reads. */
 export const HEAT_PLATE = '#1C2631';
 /** The thumbnail's coastline stroke (Fell F3a): a solid slate between the land and the ramp's lowest stops. */
 export const HEAT_COAST_STROKE = '#3A4A5C';

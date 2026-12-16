@@ -402,7 +402,7 @@ function AppInner() {
   /**
    * The one record of the reader's own settings: the home — for the tick line (through the Plan
    * provider), the map's HOME marker, reach rings and ⌂ control, and the Plan tab's home dot — the
-   * Coming up last-seen date, and the map-colour preference, which the hook hands to `scoreRamp`.
+   * Coming up last-seen date and the phone tide mode.
    * Read once on mount and kept current by the settings dialog's own answers, never by a read of
    * its own. With it, the two counters the reads derived from the home key on: each moves only
    * when an answer changes what it counts — the home, or its drive times — so the reads keyed on
