@@ -442,8 +442,8 @@ describe('PlanSearch', () => {
 
   describe('where the panel is drawn', () => {
     /**
-     * A14: the panel is positioned exactly over the masthead's tick line and covers it, which is
-     * the "search replaces the tick line" the design draws — achieved by a position rather than by
+     * A14: the panel is positioned exactly over the masthead's row (the tick line is gone, Fell F5c) and covers it, which is
+     * the "search replaces the masthead row" the design draws — achieved by a position rather than by
      * a second piece of state, because `Modal` is `z-50` and the masthead is 45.
      *
      * <p>⚠️ jsdom measures every box as ZERO, so the un-anchored branch is what every other test in
@@ -459,12 +459,12 @@ describe('PlanSearch', () => {
       expect(panel.style.top).toBe('');
     });
 
-    it('anchors to the tick line\'s box when there is one to measure', () => {
+    it('anchors to the masthead row\'s box when there is one to measure', () => {
       const tick = document.createElement('div');
       // ⚠️ The CLASS is the production coupling, not the testid — a testid rename in a later sweep
       // would otherwise leave the box silently centred with nothing failing, because `null` is a
       // legitimate measurement here.
-      tick.className = 'wf-tick';
+      tick.className = 'wf-mast-wide';
       tick.getBoundingClientRect = () => ({ top: 96, left: 40, width: 1000, height: 30 });
       document.body.appendChild(tick);
       try {
@@ -489,7 +489,7 @@ describe('PlanSearch', () => {
       }
     });
 
-    it('on a phone anchors to the masthead\'s brand row, whether or not a tick line is drawn', () => {
+    it('on a phone anchors to the masthead\'s brand row, whether or not a wide row is drawn', () => {
       const realMatchMedia = window.matchMedia;
       window.matchMedia = (query) => ({
         matches: query === '(max-width: 639px)', media: query, addEventListener() {}, removeEventListener() {},
@@ -498,7 +498,7 @@ describe('PlanSearch', () => {
       row.className = 'wf-mast-row';
       row.getBoundingClientRect = () => ({ top: 8, bottom: 42, left: 14, width: 362, height: 34 });
       const tick = document.createElement('div');
-      tick.className = 'wf-tick';
+      tick.className = 'wf-mast-wide';
       tick.getBoundingClientRect = () => ({ top: 80, bottom: 110, left: 14, width: 362, height: 30 });
       document.body.append(row, tick);
       try {
@@ -519,9 +519,9 @@ describe('PlanSearch', () => {
       ['scrolled out of view above the viewport', { top: -1400, bottom: -1370 }, '8px'],
       ['only just off the top', { top: -40, bottom: 4 }, '8px'],
       ['still on screen', { top: 96, bottom: 126 }, '96px'],
-    ])('with the tick line %s the panel sits at %s', (_name, box, top) => {
+    ])('with the masthead row %s the panel sits at %s', (_name, box, top) => {
       const tick = document.createElement('div');
-      tick.className = 'wf-tick';
+      tick.className = 'wf-mast-wide';
       tick.getBoundingClientRect = () => ({ ...box, left: 40, width: 1000, height: 30 });
       document.body.appendChild(tick);
       try {
@@ -529,7 +529,7 @@ describe('PlanSearch', () => {
         const panel = screen.getByTestId('plan-search-panel');
         expect(panel.className).toContain('wf-search-anchored');
         expect(panel.style.top).toBe(top);
-        // Sideways it still follows the tick line, and the height cap follows the placed top.
+        // Sideways it still follows the masthead row, and the height cap follows the placed top.
         expect(panel.style.left).toBe('40px');
         expect(panel.style.maxHeight).toBe(`calc(100dvh - ${Number.parseInt(top, 10) + 16}px - var(--safe-b))`);
       } finally {

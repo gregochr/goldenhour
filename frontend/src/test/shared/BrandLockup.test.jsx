@@ -20,61 +20,16 @@ describe('BrandLockup', () => {
     expect(screen.getAllByText('PhotoCast')).toHaveLength(1);
   });
 
-  it('compact keeps the wordmark a heading and the spine, and drops only the prose', () => {
+  it('compact keeps the wordmark a heading and drops only the prose', () => {
     // The window-first masthead is ~50px against the header variant's ~90px, and that budget is
     // the point of the redesign — but the spine is the whole visual device, so what goes is the
     // prose. The heading must survive at every size or the e2e locator above breaks.
     render(<BrandLockup variant="compact" />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'PhotoCast' })).toBeInTheDocument();
-    expect(screen.getByTestId('brand-lockup-spine')).toBeInTheDocument();
+    expect(screen.queryByTestId('brand-lockup-spine')).not.toBeInTheDocument();
     expect(screen.queryByText('For landscape photographers')).not.toBeInTheDocument();
     expect(screen.queryByText(/Golden hour, forecast/)).not.toBeInTheDocument();
-  });
-
-  /**
-   * The compact spine's gauge, and why it is asserted as arithmetic rather than as a literal.
-   *
-   * The defect these pin: `compact` shipped at P4a carrying the header's 15px pitch beside a 20px
-   * wordmark, which fits one perforation and 5px of a severed second — visibly a stray dash, and
-   * the exact thing the component's "always flush left" rule exists to prevent. The fix changes the
-   * gauge, not the height, so what has to hold is the *relationship* between the two numbers. A
-   * literal assertion would pass a later bump of the wordmark to 22px, which is the realistic way
-   * this breaks again.
-   */
-  const pitchOf = (spine) => Number(/transparent [\d.]+px ([\d.]+)px\)/.exec(spine.style.background)[1]);
-
-  it('fits at least three whole perforations in the compact lockup, ending on a gap', () => {
-    render(<BrandLockup variant="compact" />);
-    const pitch = pitchOf(screen.getByTestId('brand-lockup-spine'));
-    // The Tailwind arbitrary value is the only place the compact lockup's height is stated — the
-    // wordmark is `leading-none`, so its font size IS the lockup height. Read it from there rather
-    // than restating it, so the two cannot drift apart silently.
-    const heightPx = Number(/text-\[(\d+)px\]/.exec(screen.getByRole('heading', { level: 1 }).className)[1]);
-
-    expect(heightPx % pitch).toBe(0); // ends on a gap, never on a clipped perforation
-    expect(heightPx / pitch).toBeGreaterThanOrEqual(3); // enough repeats to read as a pattern
-  });
-
-  it('gives compact a tighter gauge than the default (masthead) gauge, rather than the same one at a smaller size', () => {
-    // Both variants sharing a pitch is precisely the shipped bug. Asserted as an inequality because
-    // the wider gauge's own value is not this test's business — only that compact no longer inherits it.
-    const { rerender } = render(<BrandLockup variant="compact" />);
-    const compactPitch = pitchOf(screen.getByTestId('brand-lockup-spine'));
-    rerender(<BrandLockup />);
-    const defaultPitch = pitchOf(screen.getByTestId('brand-lockup-spine'));
-
-    expect(compactPitch).toBeLessThan(defaultPitch);
-  });
-
-  it('keeps the same non-compact gauge on the auth variant as everywhere else, which has the prose to carry it', () => {
-    // `auth` drops nothing — it is the wide-gauge lockup at 34px — so it must not pick up the
-    // compact gauge by being lumped in with "not masthead".
-    const { rerender } = render(<BrandLockup variant="auth" />);
-    const authPitch = pitchOf(screen.getByTestId('brand-lockup-spine'));
-    rerender(<BrandLockup />);
-
-    expect(authPitch).toBe(pitchOf(screen.getByTestId('brand-lockup-spine')));
   });
 
   it('auth keeps both the kicker and the tagline — drops nothing', () => {
@@ -110,16 +65,6 @@ describe('BrandLockup', () => {
       expect(screen.queryByText(/Golden hour, forecast/)).not.toBeInTheDocument();
     });
 
-    it('takes the same non-compact gauge as auth, not the compact one', () => {
-      // The lockup is ~50px tall again — two lines, not one — so the tight gauge that exists for a
-      // 20px lockup would show four perforations in a space built for six.
-      const { rerender } = render(<BrandLockup variant="masthead" />);
-      const mastheadPitch = pitchOf(screen.getByTestId('brand-lockup-spine'));
-      rerender(<BrandLockup variant="auth" />);
-
-      expect(mastheadPitch).toBe(pitchOf(screen.getByTestId('brand-lockup-spine')));
-    });
-
     it('scales the wordmark across the three widths and never below the 21px floor', () => {
       // jsdom resolves no media query, so the class list is the only place these three sizes are
       // observable. Asserted as a set because dropping any one of them silently pins the wordmark
@@ -142,9 +87,9 @@ describe('BrandLockup', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('hides the perforation spine from assistive technology', () => {
+  it('draws no perforation spine (retired with the tick line, Fell F5c)', () => {
     render(<BrandLockup />);
-    expect(screen.getByTestId('brand-lockup-spine')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByTestId('brand-lockup-spine')).not.toBeInTheDocument();
   });
 
   it('carries the auth kicker in secondary ink, not in the wordmark\'s ink and not in a colour', () => {

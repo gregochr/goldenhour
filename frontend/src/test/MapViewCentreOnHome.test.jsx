@@ -244,7 +244,7 @@ describe('centre on home', () => {
 
     const button = screen.getByTestId('centre-on-home');
     // ⚠️ State-truthful, not "Centre on home" — the accname-drift bug class this phase already
-    // fixed once on `MastheadTickLine`'s origin control (adversarial review + live browser finding):
+    // fixed once on the masthead's former origin control (adversarial review + live browser finding):
     // the name must describe what a click NOW does (reset scope to My area and refit).
     expect(button).toHaveAccessibleName('Reset to My area');
     // Its own container, in the corner Leaflet stacks controls into, below the zoom bar.

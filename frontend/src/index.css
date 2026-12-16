@@ -274,7 +274,7 @@
      `caution` (the warning amber) cannot recolour a tide fact.
      `TideRunRow.jsx`, which shared this reasoning, was deleted with the Hot topics door in the
      Coming up redesign's P6 — its markers went with it. */
-  --color-topic-marker: #E0A542;
+  --color-topic-marker: #F2A94B;
 
   /* The home marker on the Plan heat field (thumbnail dot + border, and at G3 the reach ring
      stroke at 40% alpha) — field-geography plan §2.2. `static`, not the plain block above: its only
@@ -651,7 +651,7 @@
   --color-topic-night-sky: #B8A4F0;
   --color-topic-dust: #C08552;
   --color-topic-eclipse: #CC8088;
-  --color-topic-marker: #E0A542;
+  --color-topic-marker: #F2A94B;
   --color-home: #A8BCD8;
   --color-badge-nlc: #BFB6E8;
   --color-badge-snow: #C6D8E3;
@@ -1087,7 +1087,7 @@
 
 /* ── Window-first shell chrome: masthead, tick line, tab bar, pane ──
    (The rail footer was the third of these until M3 deleted it; its `.railfoot` geometry went with
-   it and `.wf-tick` below is where its origin control now lives.)
+   it and the masthead's one row (`.wf-mast-wide`) is where its origin statement now lives.)
    Geometry from the spec's desktop rules (`.mast` :25, `.rail` :33, `.tabs` :52,
    `.tab` :53, `.body` :77) and its phone block (`:238`, `:241`, `:244`, `:246`, `:248`, `:255`).
    These values were previously inline in `WindowFirstShell`, which is a legitimate house pattern
@@ -1158,11 +1158,9 @@
    values are the handoff's, and both sit above `--color-bg` (#0E141B) — the band lifts off
    the page rather than cutting into it.
 
-   The bottom padding is ZERO on purpose: the time row inside supplies it (and the nudge, in the
-   empty state, supplies more). Putting it back here double-spaces the band under whichever row is
-   showing, which is the failure mode the design's own `16px 28px 0` is written to avoid. */
+   One row now (Fell F5c): the brand, today's light and the controls, so the band carries its own bottom padding. */
 .wf-mast {
-  padding: 14px var(--wf-gutter) 0;
+  padding: 14px var(--wf-gutter);
   background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-bg) 100%);
   /* ⚠️ NOT STICKY, AND IT NEVER ACTUALLY WAS. M3 added `position: sticky; top: 0; z-index: 45` here
      and every comment downstream was written against that intent — the bar resting on the
@@ -1237,255 +1235,113 @@
      tablet presentation IS). The docked guide column is in normal flow beside the shell and
      takes no rung.
 
-     The bottom padding is still ZERO. The tick line inside supplies it, and it always renders —
-     the blank height-holding placeholder the time row used before M3 is gone with it, because a row
-     that is present in all three light states holds its own height. */
+     The band is one row (Fell F5c), so it carries its own bottom padding. */
   position: relative;
   z-index: 45;
 }
-/* ── The tick line (M3) ──
-   The masthead's third row, and the design's "ONLY statement of where the plan is computed from;
-   there is no separate origin chip or breadcrumb anywhere in the tab". It replaces `.wf-railfoot`,
-   which held the same origin chip plus three things that moved elsewhere — see the deletion note in
-   `WindowFirstShell`.
-
-   ⚠️ `flex-wrap` survives the move, and P7's measurement is why: at 390px the column is 330px and
-   this row now holds MORE than the footer did (an origin button whose away label names two places,
-   a home button, a search affordance and two clock times). Without a wrap the row resolves by
-   shrinking the origin button to nothing. With it, the times drop to their own line. `row-gap` is
-   smaller than the column gap so a wrapped row does not read as two blocks.
-
-   Horizontal padding is ZERO, unlike the footer's: this row is INSIDE `.wf-mast`, which already
-   carries `--wf-gutter`. The vertical values are the design's own `5px 0 8px`. */
-.wf-tick {
+/* ── Today's light in the masthead (Fell F5c) ──
+   The drawing's `.tdyd` (desktop and tablet: a NON-interactive statement after the wordmark) and `.tdy` (the phone's
+   stacked button and its popover). The gradient rule and the tick line (origin chip, ⌂, the Find button and the time
+   row) are gone: the away origin is named by this caption and undone from the ☰ menu, and Find is a field in the row. */
+.wf-mast-glyph { font-size: var(--fs-row); }
+/* The wide masthead row is a size container, so the strip can shed its blue-hour words and its labels by the room the row
+   has (a docked Ask column narrows it without narrowing the viewport), never by wrapping. */
+.wf-mast-wide {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  padding: 5px 0 8px;
+  gap: 12px;
+  min-height: 44px;
+  container: wf-mastrow / inline-size;
 }
-/* The origin button and the search affordance in one bordered group with a hairline between, as
-   the design draws them. They stay two BUTTONS — same action in most states, different in the
-   empty one, and two names is what lets a screen reader tell them apart. */
-/* The origin control and the ⌂ beside it, as ONE flex item — see `MastheadTickLine`'s note. `.wf-tick`
-   wraps, and a flex line breaks on hypothetical main sizes, so as siblings the ⌂ was pushed onto the
-   next line alone and landed beside the clock times, detached from the origin it undoes. */
-.wf-tick-origin-set {
-  display: inline-flex;
+.wf-today {
+  display: flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
+  gap: 20px;
+  margin-left: 16px;
+  font-size: var(--fs-read);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.wf-tick-group {
-  display: inline-flex;
-  align-items: stretch;
-  min-width: 0;
-  max-width: 100%;
-  /* ⚠️ NOT `--color-edge`, and the correction is measured. That token is `#64768B`,
-     which on the masthead gradient's lower stop (`#0E141B`) is **1.68:1** — the note this rule
-     inherited from the deleted origin chip claimed 2.9:1, which was taken against a different
-     ground and was wrong here by 1.7×. At 1.68 the frame, the separator inside it and the `/` chip's
-     edge are all effectively undrawn, and the frame is the only thing saying these two 9.5px mono
-     words are controls. `rgba(237, 242, 247,.4)` measures **3.33:1**, clearing 1.4.11's 3:1 for a
-     control's visual boundary with a little room. */
-  border: 1px solid color-mix(in srgb, var(--color-ink) 40%, transparent);
-  border-radius: var(--r-ctl);
-  background: transparent;
-  transition: border-color 120ms ease, background-color 120ms ease;
+.wf-today-label { color: var(--color-ink-2); font-weight: 700; }
+.wf-today-ev { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink-2); }
+.wf-today-ev strong { color: var(--color-ink); font-weight: 700; }
+.wf-today-glyph { width: 18px; height: 18px; flex: none; color: var(--color-sun); }
+/* An away place's name is capped and ellipsised (the full name is the title and the group's accessible name). */
+.wf-today-place { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+/* Under 760px the words go (read, not drawn), leaving glyph and time; HOME's "Today" goes too, an away name never does. */
+@container wf-mastrow (max-width: 759px) {
+  .wf-today-place { max-width: 64px; }
+  .wf-today-label:not(.wf-today-place),
+  .wf-today-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .wf-today { gap: 14px; }
 }
-/* ⚠️ The hover must change something. This rule set `border-color` to the resting value — a literal
-   no-op, with a `transition` animating nothing — and the away rule below is equal specificity and
-   later in source, so away it lost BOTH declarations and hovering the group did nothing at all. The
-   ⌂ eight pixels to its right did brighten, which is what made the dead hover look deliberate. */
-.wf-tick-group:hover {
-  border-color: color-mix(in srgb, var(--color-ink) 62%, transparent);
-  background: color-mix(in srgb, var(--color-wash) 5%, transparent);
-}
-/* ⚠️ The away treatment is a BORDER and a text colour, never a fill, and the blue is deliberately
-   not a verdict token nor the tide one — it names a PLACE, not a quality, and `--color-tide` is
-   already this app's channel for an objective tide fact. (The bundle specifies its `--tide` here;
-   that reasoning is the one this arm has carried since P7 and it survives the move.) Re-measured on
-   the ground it now sits over — the masthead gradient's lower stop `#0E141B` rather than the page's
-   `#0E141B`: #8FB6D9 is **8.54:1**, and the border at 0.7 alpha composites to **4.77:1**, over
-   1.4.11's 3:1 for a control's visual boundary. (An earlier draft said 8.5 and ~3.5; the first was
-   right, the second was carried down from the deleted chip's own comment, which had it wrong too.
-   Every ratio in this block has been recomputed against the ground it actually sits on.) */
-.wf-tick-group[data-away='true'] {
-  border-color: color-mix(in srgb, var(--color-away) 70%, transparent);
-  background: color-mix(in srgb, var(--color-away) 7%, transparent);
-}
-/* Its own hover arm, because the rule above out-specifies the plain `:hover` — the same trap M1
-   recorded for `div.wf-hc:where([data-control]):hover` (once `button.wf-hc:hover`), one component along. */
-.wf-tick-group[data-away='true']:hover {
-  border-color: color-mix(in srgb, var(--color-away) 95%, transparent);
-  background: color-mix(in srgb, var(--color-away) 12%, transparent);
-}
-.wf-tick-origin,
-.wf-tick-search {
+/* No postcode: the calmed `nudge` token on the group's own border and fill, a button into settings. */
+.wf-today-nudge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  /* The design's 30px, and 34px on a phone — both at or above WCAG 2.5.8 AA's 24px, the phone one
-     at the 38px-ish size a thumb needs. */
-  min-height: 30px;
-  padding: 2px 9px;
-  border: 0;
-  background: transparent;
-  font-size: var(--fs-kicker);
-  /* Secondary, not muted, and this is the ninth time this file has made the correction. Measured
-     on the masthead's lower stop: muted is 3.57:1 and fails AA at this size, secondary is 6.98:1. */
-  color: var(--color-ink-2);
-  font-weight: 600;
-}
-.wf-tick-origin { max-width: 100%; }
-/* The place is the part a reader is actually looking for, so it takes the primary ink and the
-   weight; the button's own label ("HOME ·") stays secondary around it. */
-.wf-tick-place {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.wf-tick-group[data-away='true'] .wf-tick-place { color: var(--color-away); }
-/* The unset-postcode state is RED on every width (map-mobile-compact README §6): the call to action on
-   this row is now the whole GROUP — border, fill, label and pin — not the label alone, so a reader with
-   no postcode sees a red box rather than a coral word. `#EE8064` is the SUNSET tag's ink and passes AA
-   on the masthead; hover brightens the border and the text. Hung off `data-unset` on the group
-   (`MastheadTickLine`), at a specificity that beats `.wf-tick-group:hover`'s white wash.
-   ⚠️ The colour is on the BUTTON, not on `.wf-tick-place`, whose own declaration would beat an
-   inherited value: with it one level down the hover moved the pin (`currentColor`) and left the words
-   unchanged. `.wf-tick-place` inherits below, and `mastheadColours.test.js` pins both literals. */
-.wf-tick-group[data-unset='true'] {
-  border-color: color-mix(in srgb, var(--color-nudge) 75%, transparent);
-  background: color-mix(in srgb, var(--color-nudge) 12%, transparent);
-}
-.wf-tick-group[data-unset='true']:hover {
-  border-color: color-mix(in srgb, var(--color-nudge) 95%, transparent);
-  background: color-mix(in srgb, var(--color-nudge) 12%, transparent);
-}
-.wf-tick-group[data-unset='true'] .wf-tick-nudge { color: var(--color-nudge); }
-.wf-tick-group[data-unset='true']:hover .wf-tick-nudge { color: var(--color-nudge-2); }
-.wf-tick-nudge .wf-tick-place { color: inherit; }
-.wf-tick-pin {
-  flex: 0 0 auto;
-  opacity: 0.9;
-}
-.wf-tick-group[data-away='true'] .wf-tick-pin { color: var(--color-away); }
-.wf-tick-sep {
-  flex: 0 0 1px;
-  align-self: stretch;
-  background: var(--color-line);
-}
-.wf-tick-group[data-away='true'] .wf-tick-sep { background: color-mix(in srgb, var(--color-away) 45%, transparent); }
-.wf-tick-glyph { font-size: var(--fs-row); }
-/* Find keeps its words on one line and its width: a long away-origin name (two places in one label) is what gives
-   way, through `.wf-tick-place`'s ellipsis, never Find wrapping to a second line or being squeezed to nothing
-   between 640px and 1023px, where the label is the whole phrase. */
-.wf-tick-search { flex: 0 0 auto; white-space: nowrap; }
-.wf-tick-home {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  min-width: 30px;
-  min-height: 30px;
-  border: 1px solid color-mix(in srgb, var(--color-away) 70%, transparent);
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--color-nudge) 75%, transparent);
   border-radius: var(--r-ctl);
-  color: var(--color-away);
-  background: transparent;
-  transition: color 120ms ease, border-color 120ms ease;
+  background: color-mix(in srgb, var(--color-nudge) 12%, transparent);
+  color: var(--color-nudge);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  white-space: nowrap;
 }
-.wf-tick-home:hover {
-  color: var(--color-away-2);
-  border-color: color-mix(in srgb, var(--color-away) 75%, transparent);
+.wf-today-nudge:hover {
+  border-color: color-mix(in srgb, var(--color-nudge) 95%, transparent);
+  color: var(--color-nudge-2);
 }
-/* The arm's own focus ring rather than the UA's, which is the convention roughly thirty-five rules
-   in this file already follow (`.wf-seg-btn`, `.wf-spot`, `.wf-search-row`,
-   `.wf-hc-hit`, `.wf-lens-reset`). `inset`, so the ring sits inside each control's own edge: the
-   origin button and ⌕ fill the bordered group edge to edge, and ⌂ has a border of its own, so a
-   ring drawn outside either would run over a border. (This used to say the group CLIPS its
-   children; it has no `overflow` to clip with.)
-   ⚠️ A TRANSPARENT outline beside the ring, not `outline: none`, and it is not decoration:
-   forced-colours mode (Windows High Contrast) removes every `box-shadow`, so with `none` these
-   controls showed no focus there — measured for the Map-tab statement that focus is handed to after
-   a saved postcode (Chromium's forced-colours emulation); the other selectors share the rule. The
-   mode repaints a transparent outline in a system colour; everywhere else it paints nothing. Inset
-   by its own width, to sit where the ring sits. */
-.wf-tick-origin:focus-visible,
-.wf-tick-search:focus-visible,
-.wf-tick-home:focus-visible {
+.wf-today-nudge .wf-today-glyph { width: 16px; height: 16px; color: inherit; }
+.wf-today-nudge:focus-visible,
+.wf-findfield:focus-visible {
   outline: 2px solid transparent;
   outline-offset: -2px;
   box-shadow: inset 0 0 0 2px var(--color-focus);
-  border-radius: var(--r-ctl);
 }
-/* ⌂ alone carries a 1px border, so its outline goes one pixel further in: at -2px, forced colours
-   painted the outline's first pixel over that border and so added only one. */
-.wf-tick-home:focus-visible {
-  outline-offset: -3px;
-}
-
-/* ── The map tab's origin STATEMENT (map-tab-v2-plan.md §3 P11, README "Masthead change") ──────
-   `.wf-tick-origin`'s own typography (Figtree, sentence case, no tracking) carries over unchanged — this
-   is a `<span>`, not a `<button>`, so it needs none of that rule's interactive affordances, only its
-   look. `data-statement='true'` on the SHARED `.wf-tick-group` wrapper neutralises that wrapper's own
-   hover brightening (`:hover`/`[data-away='true']:hover`): a bordered pill that visibly reacts to the
-   pointer reads as a control, and this one does nothing on click. */
-.wf-tick-group[data-statement='true']:hover {
-  border-color: color-mix(in srgb, var(--color-ink) 40%, transparent);
-  background: transparent;
-}
-.wf-tick-group[data-statement='true'][data-away='true']:hover {
-  border-color: color-mix(in srgb, var(--color-away) 70%, transparent);
-  background: color-mix(in srgb, var(--color-away) 7%, transparent);
-}
-/* The caption — `--ink-3`, never the place's own `--ink` weight, so "drive times from here" reads
-   as an aside rather than competing with the place name six pixels to its left. */
-.wf-tick-caption {
-  margin-left: 2px;
-  color: var(--color-ink-3);
-}
-.wf-tick-group[data-away='true'] .wf-tick-caption { color: color-mix(in srgb, var(--color-away) 66%, transparent); }
-
-/* Right-aligned by `margin-left: auto` rather than by a spacer, so a wrapped row drops the whole
-   group to the next line instead of leaving a stranded gap.
-
-   ⚠️ 16px is the DESKTOP gap, and this rule is the one every width inherits unless overridden. The
-   PLAN-MATRIX prototype runs three: 16px desktop, 12px iPad, 9px phone. This had drifted to 12px —
-   the iPad value — so desktop was drawing iPad spacing.
-
-   ⚠️ "The prototype" needs its name, because the bundles disagree. Every bundle carries a copy of the
-   Plan-tab prototype (16/12/9), but the tabs' OWN pages — `Map Tab v2.html`, `Map Landing.html`,
-   `Coming Up.html` — specify 15px, and the map pages an 8px phone gap. This masthead is ONE component
-   on all four tabs: `map-tab-v2-plan.md` records it as "a per-tab state of `MastheadTickLine`, not a
-   fork", and the gap is not among the states it varies. So one value serves every tab. 16px is the
-   Plan tab's, and it sits 1px from the other tabs' 15px where 12px sat 3px away. Moving it to 16px alone would have silently taken the
-   iPad band up with it, because the iPad band had no rule of its own and was only correct by
-   inheriting this one; so the iPad block now states its 12px explicitly, and the phone block below
-   keeps its 9px. */
-.wf-tick-times {
+/* Find as a field beside the Ask field (the drawing's `.dfind`): a button drawn like `.wf-askf`. */
+.wf-findfield {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
-  gap: 16px;
+  gap: 9px;
+  min-width: 96px;
+  max-width: 360px;
+  height: 34px;
   margin-left: auto;
-  font-size: 9px;
+  padding: 0 8px 0 11px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-surface);
   color: var(--color-ink-2);
-  font-weight: 600;
-}
-/* The visible "today" that labels the times (screen-spec.md section 6.4). Drawn from 810px, screen-reader-only below
-   (`MastheadTickLine`: the row wrapped without room for it); the phone draws no times at all. */
-.wf-tick-today {
+  font-size: var(--fs-ctl);
+  text-align: left;
   white-space: nowrap;
-  color: var(--color-ink-2);
 }
-/* Drawn only when the origin is away — see `MastheadTickLine`'s note on whose light this is. */
-.wf-tick-lbl {
-  white-space: nowrap;
-  color: var(--color-ink-2);
+.wf-findfield:hover { border-color: var(--color-ink-3); }
+.wf-findfield-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Ask keeps its labelled field wherever a desktop row has room (1024px up): Find, which has a minimum of its own, gives
+   way first. Below 1024 Ask may still fold to its 34px button. */
+.wf-mast-wide .wf-mast-askwrap { flex: 0 1 260px; max-width: 340px; }
+@media (min-width: 1024px) {
+  .wf-mast-wide .wf-mast-askwrap { min-width: 260px; }
+}
+@media (max-width: 1023px) {
+  .wf-findfield { min-width: 64px; }
 }
 /* The NEW badge on the "Further ahead ↓" jump and its heading (design §6; one-screen-plan.md D6) — two shapes on one
    surface, not two controls. `count` (announce band) and `rare` (interrupt band) share every rule except
@@ -1565,18 +1421,21 @@
      the 2px rule. Every phone tab, since a header that changes shape with the tab is worse than either
      shape. The line is `WindowFirstShell`'s `.wf-mast-row`: the compact wordmark, then the right-hand
      group (golden times, the admin's status dot, the ⋯ menu). */
-  .wf-mast { padding: 8px var(--wf-gutter) 0; }
+  .wf-mast { padding: 0 var(--wf-gutter); }
+  /* ≤ 52px in all (Fell F5c; screen-spec.md section 4): 51px of row and the band's 1px bottom border. The light is
+     stacked two lines inside it, so the band gains no height. */
   .wf-mast-row {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 34px;
+    gap: 6px;
+    height: 51px;
   }
   .wf-mast-right {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 6px;
     min-width: 0;
   }
   /* ⌕ Find in the brand row (screen-spec.md section 4, P4): a 30px box like the ☰ button beside it, in a 34px line. */
@@ -1600,9 +1459,97 @@
     outline-offset: -2px;
     box-shadow: inset 0 0 0 2px var(--color-focus);
   }
-  /* The unset-postcode nudge, the phone's one slim line under the brand row (and only until a postcode is saved). */
-  .wf-tick-phone { padding: 2px 0 6px; }
-  .wf-tick-phone .wf-tick-origin { min-height: 28px; }
+  /* Today's light (Fell F5c): sunrise over sunset, 13px 700, a 44px-tall button between the wordmark and ⌕ Find. */
+  .wf-today-wrap { position: relative; min-width: 0; }
+  .wf-today-btn {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 2px;
+    border-radius: var(--r-ctl);
+    color: var(--color-ink-2);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+  }
+  .wf-today-btn small {
+    display: block;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    color: var(--color-ink-3);
+  }
+  .wf-today-btn span { display: flex; align-items: center; gap: 4px; }
+  /* Home: sunrise over sunset. Away: the place's name over one line of the two times (glyphs dropped, the order
+     is the legend and the popover names them), so the button stays inside the 52px row. */
+  .wf-today-btn .wf-today-two { flex-direction: column; align-items: flex-start; gap: 0; }
+  .wf-today-btn .wf-today-one { gap: 8px; }
+  .wf-today-btn .wf-today-one .wf-today-glyph { display: none; }
+  .wf-today-btn .wf-today-glyph { width: 14px; height: 14px; }
+  .wf-today-btn[data-open='true'] { color: var(--color-ink); }
+  .wf-today-phone-name { color: var(--color-ink-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .wf-today-nudge-wrap { min-width: 0; }
+  /* One line where it fits (360 and up); at 320 it wraps to two short lines rather than push the row off the viewport. */
+  .wf-today-nudge {
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: var(--fs-meta);
+    line-height: 1.2;
+    white-space: nowrap;
+    text-align: left;
+  }
+  @media (max-width: 339px) {
+    .wf-today-nudge { max-width: 84px; padding: 0 4px; white-space: normal; }
+  }
+  .wf-today-nudge .wf-today-glyph { display: none; }
+  /* The popover is non-modal and sits under the row; the catcher swallows the press that dismisses it. */
+  .wf-today-catcher { position: fixed; inset: 0; z-index: 1; background: transparent; }
+  .wf-today-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: -6px;
+    z-index: 2;
+    width: 250px;
+    padding: 12px 14px 4px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-panel);
+    box-shadow: 0 18px 40px color-mix(in srgb, var(--color-shade) 60%, transparent);
+  }
+  .wf-today-pop-h { margin: 0 0 6px; font-size: var(--fs-read); font-weight: 700; color: var(--color-ink); }
+  .wf-today-pop-row {
+    display: grid;
+    grid-template-columns: 22px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    font-size: var(--fs-read);
+    color: var(--color-ink-2);
+  }
+  .wf-today-pop-row b { color: var(--color-ink); font-variant-numeric: tabular-nums; }
+  .wf-today-pop-row .wf-today-glyph { width: 18px; height: 18px; }
+  .wf-today-btn:focus-visible,
+  .wf-today-pop-link:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 2px var(--color-focus);
+  }
+  .wf-today-pop-link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    font-size: var(--fs-read);
+    font-weight: 700;
+    color: var(--color-ink);
+    text-align: left;
+  }
   /* The status dot: 8px with glow inside a 24px hit area (WCAG 2.5.8). */
   .wf-mast-dot {
     display: inline-flex;
@@ -1631,38 +1578,6 @@
   .wf-mast-status-word[data-status='UP'] { color: var(--color-ok); }
   .wf-mast-status-word[data-status='DEGRADED'] { color: var(--color-caution); }
   .wf-mast-status-word[data-status='DOWN'] { color: var(--color-danger); }
-  /* The compact origin row (README §2) — the Map tab at Away or Unset, the only states it draws:
-     one 36px line, ⌂ (32×28) first, then the group at 28px, the place name ellipsised. */
-  .wf-tick[data-compact='true'] {
-    flex-wrap: nowrap;
-    height: 36px;
-    padding: 0;
-    gap: 0;
-  }
-  .wf-tick[data-compact='true'] .wf-tick-origin-set { flex: 1 1 auto; width: 100%; gap: 6px; }
-  .wf-tick[data-compact='true'] .wf-tick-group { flex: 1 1 auto; height: 28px; }
-  .wf-tick[data-compact='true'] .wf-tick-origin { min-height: 0; }
-  .wf-tick[data-compact='true'] .wf-tick-home { min-width: 32px; min-height: 28px; height: 28px; }
-  /* The design's phone sizes: 34px controls, and the `/` chip goes — a phone has no keyboard to
-     press it with and the row needs every pixel the chip was taking.
-
-     ⚠️ The TYPE comes down too, which the first cut omitted and `flex-wrap` was silently absorbing.
-     The bundle's own phone block is `font-size: 10px; letter-spacing: .08em` on the origin control
-     and `8.5px/.08em` on the times (this file's own phone block was 9px on the origin control until the type scale
-     put the base at --fs-kicker, 10px, which the phone now simply inherits); keeping the desktop 9.5px/.13em costs roughly 35–40px across a
-     row whose content box is 330px at 390px — about the width of the home button, at exactly the
-     width where the row is over budget. Wrapping is the fallback, not the plan. */
-  .wf-tick-origin,
-  .wf-tick-search {
-    min-height: 34px;
-    padding: 2px 8px;
-  }
-  .wf-tick-home { min-width: 34px; min-height: 34px; }
-  .wf-tick-times {
-    gap: 9px;
-    font-size: 10px;
-  }
-  .wf-tick-origin-set { gap: 6px; }
   /* 8px on a phone (screen-spec.md section 4); `<main>` gives no top padding there either (App.jsx). */
   .wf-body { padding: 8px var(--wf-gutter) 18px; }
   /* The banner block above the masthead (App.jsx) is `mt-4` plus an empty `mt-2` row, which is 16px of nothing at the top
@@ -12439,13 +12354,7 @@ div.wf-lane { cursor: default; }
    NOT HERE, AND WHY:
    · The wordmark already has this tier (25px). Its sizes sit 2px above the spec at EVERY tier —
      21/25/28 against 19/23/26 — which is a brand decision across all three, not an iPad gap.
-   · The tick-times gap: the plan-matrix prototype runs 16px desktop, 12px iPad, 9px phone (the Map
-     and Coming-up tab pages say 15px; see the base `.wf-tick-times` note for why one value serves
-     every tab). When this block
-     landed the base `.wf-tick-times` was 12px — the desktop had drifted onto the iPad value — so
-     iPad was right only by inheriting it. The desktop was fixed to 16px on 2026-09-14, and this
-     block now holds iPad at 12px explicitly (the `.wf-tick-times` rule below) instead of by
-     accident.
+   · The old tick-times gap: the tick line is gone (Fell F5c); today's light is the `.wf-today` strip in the masthead.
    · The body gutter, the lens bar's padding and the deleted popup's two-column body are the same on iPad
      and desktop in the spec, and already correct.
    · The deleted popup's width: the spec's `calc(100% - 28px)` is 14px a side, and the deleted popup's inset comes
@@ -12461,8 +12370,7 @@ div.wf-lane { cursor: default; }
    to 780 at the desktop edge instead of 211. The spec's value is kept where it was designed, and
    the rule is not extrapolated to widths it was never drawn at. */
 @media (min-width: 640px) and (max-width: 1023px) {
-  .wf-mast { padding: 13px var(--wf-gutter) 0; }
-  .wf-tick-times { gap: 12px; }
+  .wf-mast { padding: 13px var(--wf-gutter); }
 }
 
 /* ── Aurora alert banner (docs/engineering/aurora-banner-plan.md B1) ──
@@ -13038,7 +12946,7 @@ div.wf-lane { cursor: default; }
      #8FC0C7 (tide text) → --color-badge-tide      #C8D6EA → --color-ink
      #EDF2F7 (summary) → --color-on-hover   #0E141B (rank ink) → --color-bg
      #EE8064 / --dawn (event badges) → --color-coral-2 / --color-dawn
-     --marginal #E0A542 / #E0735E (verdict word) → --color-verdict-4 / --color-ink-3, the
+     --marginal (amber) / #E0735E (verdict word) → --color-verdict-4 / --color-ink-3, the
         served-tier word colours every other verdict word in the app uses (Fell F3b)
    Deviations, deliberate: a tide MISS reads in the secondary ink (the colour is the match's, as on
    the map's chip, whose own doc says a miss takes the muted ink); the suggestion row, the chip's ✕
@@ -14647,7 +14555,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
      no longer carries, and `:where` keeps the specificity at the old (0,4,1) minus that pseudo-class, which
      it still wins by coming after the rule above), and the hit button's own ring is switched off, or the
      two would draw as a double ring. `none`, not `transparent`: forced colours repaint a transparent outline
-     in a system colour (the note above `.wf-tick-origin:focus-visible`), which is the very ring to avoid. */
+     in a system colour (the note above `.wf-today-nudge:focus-visible`), which is the very ring to avoid. */
   div.wf-hc.wf-hc:where([data-control]):where(:has(> .wf-hc-hit:focus-visible))[data-ask-highlight='true'] {
     outline-offset: 2px;
   }

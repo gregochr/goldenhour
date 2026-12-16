@@ -125,7 +125,6 @@ describe('paletteFor', () => {
     expect(Object.isFrozen(palette)).toBe(true);
     expect(Object.isFrozen(palette.heat)).toBe(true);
     expect(Object.isFrozen(palette.topicSwatch)).toBe(true);
-    expect(Object.isFrozen(palette.lightRuleColours)).toBe(true);
     expect(Object.isFrozen(palette.bloom)).toBe(true);
   });
 
@@ -154,7 +153,6 @@ describe('paletteFor', () => {
     expect(dark.mapRingStroke).toBe('rgba(168, 188, 216,.42)');
     expect(dark.viewlineLive).toBe('#EDF2F7');
     expect(dark.viewlineThumb).toBe('#EDF2F7');
-    expect(dark.lightGolden).toBe('#E0A542');
     expect(dark.topicBigSeas).toBe('#92D6EC');
     expect(dark.topicFallback).toBe('#9CA3AF');
   });

@@ -979,7 +979,7 @@ public record BriefingSlot(
     /**
      * One point on the dawn/dusk race's light gradient.
      *
-     * @param key  a key from the frontend's {@code MastheadLight.RULE_COLOURS} map (e.g.
+     * @param key  a key from the frontend's dawn/dusk race colour map (e.g.
      *             {@code "NAUTICAL_DAWN"}, {@code "SUNSET"}) — never invented here, so the popup's
      *             race can feed this list straight into the same gradient builder the masthead's
      *             own light rule already uses, with no client-side re-mapping

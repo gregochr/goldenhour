@@ -18,36 +18,6 @@
  * <p>Not here: `warnings.js`'s Met Office colours (a published scale).
  */
 
-// ── The masthead light rule ────────────────────────────────────────────────────────────────────────
-
-/**
- * The golden-hour amber, as a literal rather than a token, and deliberately: `#E0A542` was the retired verdict-marginal
- * amber and no token carries it now; F5 retunes the masthead's gold, so it stays a literal until then.
- */
-export const LIGHT_GOLDEN = '#E0A542';
-
-/**
- * Colours for the light rule, by the stop key the backend names. SUNRISE and SUNSET are `--color-sun` and SOLAR_NOON
- * is `--color-ink`; the rule is one `linear-gradient`, which is invalid in its entirety if any one colour in it fails
- * to resolve, so it stays literal (`mastheadColours.test.js` fails if a token moves away from the value here).
- */
-export const LIGHT_RULE_COLOURS = {
-  NIGHT_START: '#26313F',
-  NAUTICAL_DAWN: '#4A3550',
-  CIVIL_DAWN: '#B4553C',
-  SUNRISE: '#F2A94B',
-  GOLDEN_MORNING_END: LIGHT_GOLDEN,
-  SOLAR_NOON: '#EDF2F7',
-  GOLDEN_EVENING_START: LIGHT_GOLDEN,
-  SUNSET: '#F2A94B',
-  CIVIL_DUSK: '#7C4A56',
-  NAUTICAL_DUSK: '#2E3446',
-  NIGHT_END: '#26313F',
-};
-
-/** The rule with no day behind it: a flat, unlit bar (the `edge` slate fading out). */
-export const LIGHT_RULE_DIM = 'linear-gradient(90deg,rgba(100,118,139,0.72),rgba(100,118,139,0.2))';
-
 // ── Hot-topic swatches (topicPalette.js) ───────────────────────────────────────────────────────────
 
 /**
@@ -273,9 +243,6 @@ const DARK = deepFreeze({
   mapRingStroke: MAP_RING_STROKE,
   viewlineLive: VIEWLINE_LIVE,
   viewlineThumb: VIEWLINE_THUMB,
-  lightGolden: LIGHT_GOLDEN,
-  lightRuleColours: LIGHT_RULE_COLOURS,
-  lightRuleDim: LIGHT_RULE_DIM,
   topicSwatch: TOPIC_SWATCH,
   topicBigSeas: TOPIC_BIG_SEAS,
   topicFallback: TOPIC_FALLBACK,
@@ -312,21 +279,6 @@ const LIGHT = deepFreeze({
   mapRingStroke: 'rgba(63,101,146,.5)',
   viewlineLive: VIEWLINE_LIVE,
   viewlineThumb: VIEWLINE_THUMB,
-  lightGolden: '#9A5208',
-  lightRuleColours: {
-    NIGHT_START: '#C9D3DF',
-    NAUTICAL_DAWN: '#B3A9C9',
-    CIVIL_DAWN: '#D98A6C',
-    SUNRISE: '#9A5500',
-    GOLDEN_MORNING_END: '#9A5208',
-    SOLAR_NOON: '#132030',
-    GOLDEN_EVENING_START: '#9A5208',
-    SUNSET: '#9A5500',
-    CIVIL_DUSK: '#C99AA6',
-    NAUTICAL_DUSK: '#B4BDD0',
-    NIGHT_END: '#C9D3DF',
-  },
-  lightRuleDim: 'linear-gradient(90deg,rgba(111,128,149,0.72),rgba(111,128,149,0.2))',
   topicSwatch: {
     KING_TIDE: '#318CA8',
     SPRING_TIDE: '#318CA8',

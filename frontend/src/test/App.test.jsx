@@ -1246,7 +1246,7 @@ describe('App — a wildlife hide\'s hourly rows add no window to the Map pane\'
   });
 });
 
-describe('App — the settings dialog hands focus back to the tick line\'s origin slot', () => {
+describe('App — the settings dialog hands focus back from the masthead\'s nudge', () => {
   beforeEach(() => {
     lookupPostcode.mockReset();
     saveHome.mockReset();
@@ -1255,7 +1255,7 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
   /** The Map tab's tick line, showing the "set a postcode" nudge. */
   async function mapTabNudge() {
     await openMapPane();
-    return screen.findByRole('button', { name: 'Set a postcode for light and drive times' });
+    return screen.findByRole('button', { name: 'Set a postcode to see sunrise and sunset' });
   }
 
   /** Presses the nudge as a keyboard reader does — focused first, which `fireEvent.click` never does. */
@@ -1264,12 +1264,9 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
     fireEvent.click(nudge);
   }
 
-  // ⚠️ Since Find (F1) the Map is handed a search handler like Plan, so a saved home turns the nudge into the
-  // origin BUTTON — the same node, which React reuses — rather than into the statement `<span>` that replaced it
-  // before. The two tests below keep their orders and now pin that focus rides the reused node. (The statement
-  // swap that destroyed the node survives only where there is no handler, Operations, and is pinned in
-  // `MastheadTickLine.test.jsx`'s slot-handoff block.)
-  it('⚠️ keeps the reader on the origin button after a save turned the nudge into it under the open dialog', async () => {
+  // ⚠️ Fell F5c: the nudge is the masthead's own button, and a saved home REPLACES it with the sunrise and sunset
+  // statement (not a control), so the node leaves the row. Focus goes to the ☰ button (the shell's fallback), never <body>.
+  it('⚠️ lands the reader on the ☰ button after a save took the nudge away under the open dialog', async () => {
     getSettings.mockResolvedValue(SETTINGS_NO_HOME);
     lookupPostcode.mockResolvedValue(LOOKUP_KESWICK);
     const save = deferred();
@@ -1284,17 +1281,15 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
 
     await land(() => save.resolve(SAVED_KESWICK));
 
-    const origin = screen.getByTestId('window-first-origin-chip');
-    expect(origin, 'precondition: the save turned the nudge into the origin button, the same node').toBe(nudge);
-    expect(origin).toHaveTextContent('Home · Keswick');
-    expect(origin, 'precondition: the dialog still holds the reader').not.toHaveFocus();
+    expect(nudge.isConnected, 'precondition: the save took the nudge away').toBe(false);
+    expect(dialog.contains(document.activeElement), 'precondition: the dialog still holds the reader').toBe(true);
 
     closeSettings(dialog);
 
-    await waitFor(() => expect(origin).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('masthead-menu-button')).toHaveFocus());
   });
 
-  it('⚠️ keeps focus on the nudge\'s node when the dialog\'s own read turns it into the origin button after the close', async () => {
+  it('⚠️ hands focus on from the nudge when the dialog\'s own read takes it away after the close', async () => {
     const dialogRead = deferred();
     getSettings
       .mockResolvedValueOnce(SETTINGS_NO_HOME) // App's mount read: no home, so the nudge shows
@@ -1313,10 +1308,8 @@ describe('App — the settings dialog hands focus back to the tick line\'s origi
     // A home saved elsewhere — another device — is what the late read brings back.
     await land(() => dialogRead.resolve(SETTINGS_KESWICK));
 
-    const origin = screen.getByTestId('window-first-origin-chip');
-    expect(origin, 'precondition: the read turned the nudge into the origin button after the close').toBe(nudge);
-    expect(origin).toHaveTextContent('Home · Keswick');
-    expect(origin).toHaveFocus();
+    expect(nudge.isConnected, 'precondition: the read took the nudge away after the close').toBe(false);
+    expect(screen.getByTestId('masthead-menu-button')).toHaveFocus();
   });
 
   it('⚠️ forgets the nudge\'s return address on close, so a later opening from the cog cannot use it', async () => {

@@ -1,7 +1,12 @@
 import apiClient from './axiosClient.js';
 
+/** True for a body that carries all four times the masthead and its popover draw. */
+function hasTimes(data) {
+  return Boolean(data?.civilDawn && data?.sunrise && data?.sunset && data?.civilDusk);
+}
+
 /**
- * Today's light at the caller's home — the masthead's light rule and its labelled time row.
+ * Today's light at the caller's home — the masthead's sunrise and sunset.
  *
  * <p>Deliberately its own endpoint under `/api/user/settings`, not a field on the shared briefing
  * payload: the response names the caller's home postcode, and `/api/briefing` is ETag-revalidated,
@@ -20,14 +25,14 @@ import apiClient from './axiosClient.js';
  *
  * @param {number|null} [originRegionId] the away origin's region id, or null/undefined for home
  * @returns {Promise<{label: string, shortLabel: string, civilDawn: string, sunrise: string,
- *   sunset: string, civilDusk: string, stops: Array<{key: string, position: number}>}|null>}
+ *   sunset: string, civilDusk: string}|null>}
  */
 export async function getTodaysLight(originRegionId) {
   const hasOrigin = originRegionId !== null && originRegionId !== undefined;
   const response = hasOrigin
     ? await apiClient.get('/api/user/settings/light', { params: { origin: originRegionId } })
     : await apiClient.get('/api/user/settings/light');
-  // 204 leaves axios with an empty-string body. Checking for the stops rather than for the status
+  // 204 leaves axios with an empty-string body. Checking for all four times rather than for the status
   // also rejects a malformed 200, which is the shape the renderer actually depends on.
-  return response.data?.stops ? response.data : null;
+  return hasTimes(response.data) ? response.data : null;
 }

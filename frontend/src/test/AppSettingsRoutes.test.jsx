@@ -266,7 +266,7 @@ const ctx = () => ({
   setComingUpLastSeenAt: vi.fn(),
 });
 
-const NUDGE = 'Set a postcode for light and drive times';
+const NUDGE = 'Set a postcode to see sunrise and sunset';
 const HOME_CONTROL = 'Set your home postcode in Settings';
 /** The postcode field's accessible name — the settings dialog's "Home location" heading. */
 const POSTCODE_FIELD = 'Home location';

@@ -267,7 +267,7 @@ public class EclipseSightAssembler {
 
     /**
      * The four SUNRISE light stops — {@code NAUTICAL_DAWN}, {@code CIVIL_DAWN}, {@code SUNRISE},
-     * {@code GOLDEN_MORNING_END} — keyed with {@code MastheadLight.RULE_COLOURS}' own strings, in
+     * {@code GOLDEN_MORNING_END} — keyed with the frontend race colour map's own strings, in
      * that order (index 0 is always {@code NAUTICAL_DAWN}, relied on by {@link #buildReal}/
      * {@link #buildSimulated}'s race test).
      */

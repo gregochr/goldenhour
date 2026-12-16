@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
-  render, screen, fireEvent, within, act,
+  render, screen, fireEvent, act,
 } from '@testing-library/react';
 import React from 'react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
@@ -181,44 +181,42 @@ describe('WindowFirstShell — the origin', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('the origin control', () => {
-    it('sits in the masthead tick line, which M3 made its only home', () => {
-      // It was in the rail footer until M3 deleted that row. The design's own words for why it
-      // moved: the tick line is "the ONLY statement of where the plan is computed from; there is no
-      // separate origin chip or breadcrumb anywhere in the tab".
+    // Fell F5c: the tick line is gone. The away origin is named by the masthead's light ("Today at Keswick") and undone from
+    // the ☰ menu's "Plan from home again" row, at every width; Find sets it. The desktop "Today" is never a control.
+    it('names nothing at home (the lens caption says the place) and draws no origin control', () => {
       renderShell();
-      const tick = screen.getByTestId('window-first-tickline');
-      expect(within(tick).getByTestId('window-first-origin-chip')).toHaveTextContent('Home · Durham');
+      expect(screen.queryByTestId('window-first-tickline')).toBeNull();
+      expect(screen.queryByTestId('window-first-origin-chip')).toBeNull();
+      expect(screen.queryByTestId('window-first-origin-home')).toBeNull();
     });
 
-    it('names the base town once the origin has moved', () => {
+    it('names the base town once the origin has moved, as a statement and not a control', () => {
       renderShell({ origin: ORIGIN });
-      expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent('Keswick');
+      const label = screen.getByTestId('masthead-today-label');
+      expect(label).toHaveTextContent('Today at Keswick');
+      expect(screen.getByTestId('masthead-today').querySelector('button')).toBeNull();
     });
 
-    it('opens search', async () => {
-      renderShell();
-      fireEvent.click(screen.getByTestId('window-first-origin-chip'));
-      expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
-    });
-
-    it('⌂ hands the origin back to home', () => {
+    it('the ☰ menu\'s "Plan from home again" hands the origin back to home', () => {
       const value = renderShell({ origin: ORIGIN });
-      fireEvent.click(screen.getByTestId('window-first-origin-home'));
+      fireEvent.click(screen.getByTestId('masthead-menu-button'));
+      fireEvent.click(screen.getByTestId('masthead-menu-home'));
       expect(value.setOrigin).toHaveBeenCalledWith(null);
     });
 
+    it('Find opens search', async () => {
+      renderShell();
+      fireEvent.click(screen.getByTestId('window-first-search'));
+      expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
+    });
+
     /**
-     * ⌂ goes on its own press, and the reader goes with it to the origin button (see
-     * {@code MastheadTickLine}'s class comment) — asserted here through the shell's REAL
-     * {@code onGoHome}, which closes the window popup in the same commit.
-     *
-     * <p>{@code renderShell}'s {@code setOrigin} is a bare mock, so its press changes nothing on
-     * screen and ⌂ — which leaves only when the origin does — never leaves. These hold the origin in
-     * state behind the stubbed context, the provider's own shape, so the removal lands in the press's
-     * commit. And every one ends by forcing a frame: the shell defers focus moves of its own by one,
-     * and the claim is where focus RESTS.
+     * The undo press keeps the reader's place: the menu's row focuses the ☰ button BEFORE its handler runs, and that
+     * button outlives the origin it removes, so the reader never lands on {@code <body>}. Asserted through the shell's REAL
+     * handler, which closes any open sheet layer in the same commit. {@code renderShell}'s {@code setOrigin} is a bare
+     * mock, so these hold the origin in state behind the stubbed context, the provider's own shape.
      */
-    describe('⌂ keeps the reader\'s place as its press removes it', () => {
+    describe('the undo keeps the reader\'s place as its press removes the origin', () => {
       const Held = React.createContext(null);
       function useHeldBriefing() { return React.useContext(Held); }
       function HeldOrigin() {
@@ -238,37 +236,31 @@ describe('WindowFirstShell — the origin', () => {
       const nextFrames = () => act(async () => {
         await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
       });
-      const HOME_NAME = 'Planning from home · Durham. Search to change it.';
 
-      it('⚠️ puts the reader on the origin button it leaves behind, not on <body>', async () => {
+      it('⚠️ puts the reader on the ☰ button, which outlives the origin, not on <body>', async () => {
         renderHeld();
         // The strip is lazy: waiting for it keeps its mount out of the commit under test.
         await screen.findByTestId('wf-heat-card');
-        const home = screen.getByRole('button', { name: 'Plan from home again' });
-        home.focus();
+        fireEvent.click(screen.getByTestId('masthead-menu-button'));
+        fireEvent.click(screen.getByTestId('masthead-menu-home'));
 
-        fireEvent.click(home);
-
-        const origin = screen.getByRole('button', { name: HOME_NAME });
-        expect(document.activeElement).toBe(origin);
+        expect(screen.queryByText('Today at Keswick')).toBeNull();
+        const menu = screen.getByTestId('masthead-menu-button');
+        expect(document.activeElement).toBe(menu);
         await nextFrames();
-        expect(document.activeElement).toBe(origin);
+        expect(document.activeElement).toBe(menu);
       });
     });
 
     it('withholds the home prompt while away — it is about a home nobody is planning from', () => {
-      // Unchanged behaviour, new carrier: the rail footer's "Home not set" line became the origin
-      // button's empty state (M3.5), and it is withheld in the same state for the same reason.
       renderShell({ origin: ORIGIN, homePlace: null });
       expect(screen.queryByTestId('masthead-set-postcode')).toBeNull();
-      expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent('Keswick');
+      expect(screen.getByTestId('masthead-today-label')).toHaveTextContent('Today at Keswick');
     });
 
-    it('still prompts at home, and the prompt is the origin button itself', () => {
+    it('still prompts at home, and the prompt is a button into settings', () => {
       renderShell({ homePlace: null });
-      expect(screen.getByTestId('masthead-set-postcode')).toHaveTextContent('Set a postcode');
-      // A SWAP, not an addition — the band gains no control in this state.
-      expect(screen.queryByTestId('window-first-origin-chip')).toBeNull();
+      expect(screen.getByTestId('masthead-set-postcode')).toHaveAccessibleName('Set a postcode to see sunrise and sunset');
     });
   });
 

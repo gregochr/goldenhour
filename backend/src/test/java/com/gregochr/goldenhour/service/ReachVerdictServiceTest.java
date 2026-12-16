@@ -576,6 +576,18 @@ class ReachVerdictServiceTest {
         verifyNoMoreInteractions(briefingService, reachService);
     }
 
+    @Test
+    @DisplayName("a disabled region is not found, as it is for today's light, so one origin never resolves half")
+    void awayRegionDisabledIsNotFound() {
+        RegionEntity disabled = awayOrigin(NORTH);
+        disabled.setEnabled(false);
+        when(regionService.findById(LAKES_BASE_REGION_ID)).thenReturn(disabled);
+
+        assertThatThrownBy(() -> service.compute(auth, LAKES_BASE_REGION_ID))
+                .isInstanceOf(NoSuchElementException.class);
+        verifyNoMoreInteractions(briefingService, reachService);
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Window body facts
     // ---------------------------------------------------------------------------------------------

@@ -526,7 +526,7 @@ describe('WindowFirstShell — the four-day location sheet', () => {
       expect(screen.queryByTestId('location-sheet')).toBeNull();
       // The same commit is already framed from Keswick — so there was no render in which an open
       // dialog described the new origin, which is what the invariant actually asks.
-      expect(screen.getByTestId('window-first-origin-chip')).toHaveTextContent('Keswick');
+      expect(screen.getByTestId('masthead-today-label')).toHaveTextContent('Today at Keswick');
     });
 
     it('⚠️ puts focus on the plan, rather than dropping the reader at <body>', async () => {

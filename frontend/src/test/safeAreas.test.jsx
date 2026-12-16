@@ -35,7 +35,7 @@ const rule = (selector) => {
  * ⚠️ These are TEXT assertions against the stylesheet, not computed-style ones, and that is not
  * laziness. jsdom resolves neither `var()` nor `env()`, so `getComputedStyle` on any rule here
  * returns the empty string whether the declaration is right, wrong or absent — the same trap that
- * shipped a badge against an undeclared token (see `MastheadTickLine.test.jsx`). The geometric
+ * shipped a badge against an undeclared token (see `MastheadToday.test.jsx`). The geometric
  * claims quoted in the comments below were measured separately, in headless Chromium against the
  * BUILT stylesheet with the insets substituted for real device values.
  */

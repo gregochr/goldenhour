@@ -313,22 +313,18 @@ class UserSettingsControllerTest extends AbstractControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("GET /api/user/settings/light returns the labelled row and the gradient stops")
+    @DisplayName("GET /api/user/settings/light returns the labelled times and an always-empty deprecated stops list")
     void getTodaysLight_returnsTheDaysLight() throws Exception {
         when(todaysLightService.getTodaysLight(any(), isNull())).thenReturn(new TodaysLightResponse(
-                "Home · NE66 1NG", "NE66 1NG", "05:32", "06:04", "19:58", "20:31",
-                List.of(new TodaysLightResponse.Stop("NIGHT_START", 0),
-                        new TodaysLightResponse.Stop("SUNRISE", 25.28),
-                        new TodaysLightResponse.Stop("NIGHT_END", 100))));
+                "Home · NE66 1NG", "NE66 1NG", "05:32", "06:04", "19:58", "20:31"));
 
         mockMvc.perform(get("/api/user/settings/light"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.label").value("Home · NE66 1NG"))
                 .andExpect(jsonPath("$.sunrise").value("06:04"))
                 .andExpect(jsonPath("$.civilDusk").value("20:31"))
-                .andExpect(jsonPath("$.stops.length()").value(3))
-                .andExpect(jsonPath("$.stops[1].key").value("SUNRISE"))
-                .andExpect(jsonPath("$.stops[1].position").value(25.28));
+                .andExpect(jsonPath("$.stops").isArray())
+                .andExpect(jsonPath("$.stops").isEmpty());
 
         verify(todaysLightService).getTodaysLight(any(), isNull());
     }
@@ -338,9 +334,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     @DisplayName("GET /api/user/settings/light?origin= serves the region's light, and is 200 with no postcode")
     void getTodaysLight_away_returns200() throws Exception {
         when(todaysLightService.getTodaysLight(any(), eq(3L))).thenReturn(new TodaysLightResponse(
-                "Keswick", "Keswick", "04:10", "05:12", "21:30", "22:31",
-                List.of(new TodaysLightResponse.Stop("NIGHT_START", 0),
-                        new TodaysLightResponse.Stop("NIGHT_END", 100))));
+                "Keswick", "Keswick", "04:10", "05:12", "21:30", "22:31"));
 
         mockMvc.perform(get("/api/user/settings/light").param("origin", "3"))
                 .andExpect(status().isOk())

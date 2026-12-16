@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   HEAT_SEA, HEAT_PLATE, AURORA_RAMP_STOPS, AURORA_STRONG, AURORA_MODERATE, VIEWLINE_LIVE, VIEWLINE_THUMB,
-  LIGHT_RULE_COLOURS, LIGHT_GOLDEN, HEAT_STAND_FILL, HEAT_STAND_HATCH_INK,
-  HEAT_COAST_STROKE, HEAT_HATCH_INK, HEAT_OUTLINE_INK, mapCoastStroke, MAP_RING_STROKE, LIGHT_RULE_DIM,
+  HEAT_STAND_FILL, HEAT_STAND_HATCH_INK,
+  HEAT_COAST_STROKE, HEAT_HATCH_INK, HEAT_OUTLINE_INK, mapCoastStroke, MAP_RING_STROKE,
   AURORA_RAMP_GRADIENT,
 } from '../utils/palette.js';
 
@@ -48,13 +48,10 @@ describe('palette.js copies of tokens', () => {
     expect(AURORA_MODERATE.ink.toUpperCase()).toBe(token('aurora-bright'));
   });
 
-  it('keeps the viewline and golden-hour colours equal to the tokens they name', () => {
+  it('keeps the viewline colours equal to the tokens they name', () => {
     expect(VIEWLINE_LIVE.toUpperCase()).toBe(token('ink'));
     // Fell F4c: the thumbnail's dashed line is cream too (amber is reserved for "worth going").
     expect(VIEWLINE_THUMB.toUpperCase()).toBe(token('ink'));
-    // A literal on purpose (palette.js): no token carries the masthead's golden-hour amber until F5.
-    expect(LIGHT_GOLDEN.toUpperCase()).toBe('#E0A542');
-    expect(LIGHT_RULE_COLOURS.SUNRISE.toUpperCase()).toBe(token('sun'));
   });
 
   it('keeps the stand-down veil and hatch equal to the hatch-plate and standdown-ink-2 tokens', () => {
@@ -78,11 +75,6 @@ describe('palette.js strokes and gradients that copy a token', () => {
   it('draws the home rings in --color-home at .42', () => {
     expect(rgbaToHex(MAP_RING_STROKE)).toBe(token('home'));
     expect(alphaOf(MAP_RING_STROKE)).toBeCloseTo(0.42, 5);
-  });
-
-  it('draws the dim light rule in --color-edge', () => {
-    const channels = [...LIGHT_RULE_DIM.matchAll(/rgba\((\d+),(\d+),(\d+),/g)].map((m) => hex([+m[1], +m[2], +m[3]]));
-    expect(channels).toEqual([token('edge'), token('edge')]);
   });
 
   it('writes the aurora ramp gradient from AURORA_RAMP_STOPS', () => {
