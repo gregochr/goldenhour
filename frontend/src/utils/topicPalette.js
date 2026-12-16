@@ -20,7 +20,9 @@ export const DEFAULT_SWATCH_COLOR = TOPIC_FALLBACK;
 
 /**
  * Accent colours keyed by topic type. The values live in {@code palette.js} (Fell F2c: the one module that holds a
- * raw colour); tide and the night-glow violet follow `--color-tide` and `--color-topic-night-sky`.
+ * raw colour). Tide and the night-glow violet deliberately do NOT follow the CSS tokens (`--color-tide`,
+ * `--color-topic-night-sky`) yet: moving them breaks the colour-blind separation check in `topicPalette.test.js`
+ * (ΔE under 10 against the frost-mist swatch). That is F3's to resolve.
  */
 export const SWATCH_COLOR = TOPIC_SWATCH;
 

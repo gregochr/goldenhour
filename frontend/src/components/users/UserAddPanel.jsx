@@ -68,7 +68,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
             id="add-user-username"
             type="text"
             autoComplete="off"
-            className={`${inputClass} ${username.length > 0 && !usernameValid ? '!border-verdict-standdown' : ''}`}
+            className={`${inputClass} ${username.length > 0 && !usernameValid ? '!border-danger' : ''}`}
             placeholder="e.g. janesmith"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -83,7 +83,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
             id="add-user-email"
             type="email"
             autoComplete="off"
-            className={`${inputClass} ${email.length > 0 && !emailValid ? '!border-verdict-standdown' : ''}`}
+            className={`${inputClass} ${email.length > 0 && !emailValid ? '!border-danger' : ''}`}
             placeholder="jane@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

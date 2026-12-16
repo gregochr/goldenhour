@@ -93,7 +93,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
       >
         {Y_TICKS.map((v) => (
           <g key={v}>
-            <line x1={CHART.left} y1={chartY(v)} x2={plotRight} y2={chartY(v)} stroke="color-mix(in srgb, var(--color-ink) 7%, transparent)" />
+            <line x1={CHART.left} y1={chartY(v)} x2={plotRight} y2={chartY(v)} style={{ stroke: 'color-mix(in srgb, var(--color-ink) 7%, transparent)' }} />
             <text x={CHART.left - 6} y={chartY(v) + 3} textAnchor="end" className="fill-ink-3 tabular-nums text-kicker">{v}%</text>
           </g>
         ))}
@@ -101,7 +101,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
           <g key={mk.sha} data-testid="sky-eval-version-line">
             <line
               x1={mk.x} y1={CHART.top - 14} x2={mk.x} y2={plotBottom}
-              stroke="color-mix(in srgb, var(--color-close-to-home-light) 35%, transparent)" strokeDasharray="2 3"
+              style={{ stroke: 'color-mix(in srgb, var(--color-close-to-home-light) 35%, transparent)' }} strokeDasharray="2 3"
             />
             <text x={mk.x} y={mk.labelY} textAnchor="middle" className="fill-skyeval-version tabular-nums text-kicker">
               <title>{mk.title}</title>
@@ -113,7 +113,7 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
           <g key={s.model} data-testid={`sky-eval-series-${s.model}`} data-emphasised={s.emphasised}>
             <polyline
               fill="none"
-              stroke={s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE}
+              style={{ stroke: s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE }}
               strokeWidth={s.emphasised ? 2 : 1}
               opacity={s.emphasised ? 1 : 0.6}
               points={s.polyline}
@@ -124,8 +124,10 @@ export default function AccuracyChart({ sessions, models, versions, highlighted,
                 cx={p.x}
                 cy={p.y}
                 r={s.emphasised ? 3.5 : 2.5}
-                fill={p.manual ? POINT_HOLLOW_FILL : (s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE)}
-                stroke={s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE}
+                style={{
+                  fill: p.manual ? POINT_HOLLOW_FILL : (s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE),
+                  stroke: s.emphasised ? modelColour(s.model) : NEUTRAL_STROKE,
+                }}
                 strokeWidth="1.5"
                 data-manual={p.manual}
               >

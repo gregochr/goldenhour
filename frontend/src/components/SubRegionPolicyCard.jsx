@@ -159,7 +159,7 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
         </p>
       )}
       {candidate !== null && preview.state === 'ready' && overLimit > 0 && (
-        <p className="text-xs text-verdict-marginal" role="status" data-testid="sub-region-policy-warning">
+        <p className="text-xs text-caution" role="status" data-testid="sub-region-policy-warning">
           {overLimit} Lite {overLimit === 1 ? 'reader holds' : 'readers hold'} more than {candidate}{' '}
           {candidate === 1 ? 'pick' : 'picks'}. They keep them until they next change.
         </p>

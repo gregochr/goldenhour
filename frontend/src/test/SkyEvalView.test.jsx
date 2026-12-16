@@ -343,7 +343,7 @@ describe('SkyEvalView: accuracy chart', () => {
     expect(screen.getByTestId('sky-eval-series-HAIKU')).toHaveAttribute('data-emphasised', 'true');
     expect(screen.getByTestId('sky-eval-series-HAIKU_55')).toHaveAttribute('data-emphasised', 'false');
     const line = screen.getByTestId('sky-eval-series-SONNET_55').querySelector('polyline');
-    expect(line).toHaveAttribute('stroke', 'var(--color-model-sonnet-55)');
+    expect(line.style.stroke).toBe('var(--color-model-sonnet-55)');
     expect(line).toHaveAttribute('stroke-width', '2');
     const grey = screen.getByTestId('sky-eval-series-HAIKU_55').querySelector('polyline');
     expect(grey).toHaveAttribute('stroke-width', '1');
@@ -354,8 +354,8 @@ describe('SkyEvalView: accuracy chart', () => {
     await mountView();
     const points = [...screen.getByTestId('sky-eval-series-SONNET_55').querySelectorAll('circle')];
     expect(points.map((p) => p.getAttribute('data-manual'))).toEqual(['false', 'true']);
-    expect(points[1].getAttribute('fill')).toBe('var(--color-surface)');
-    expect(points[0].getAttribute('fill')).toBe('var(--color-model-sonnet-55)');
+    expect(points[1].style.fill).toBe('var(--color-surface)');
+    expect(points[0].style.fill).toBe('var(--color-model-sonnet-55)');
     expect(points[1].querySelector('title').textContent).toBe(
       'Sonnet 5.5 · 99.4%\nMon 2 Nov · manual · 2 runs\nversion a91b0e2',
     );

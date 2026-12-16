@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import {
   HEAT_SEA, HEAT_PLATE, AURORA_RAMP_STOPS, AURORA_STRONG, AURORA_MODERATE, VIEWLINE_LIVE, VIEWLINE_THUMB,
   LIGHT_RULE_COLOURS, LIGHT_GOLDEN, HEAT_STAND_FILL, HEAT_STAND_HATCH_INK,
+  HEAT_COAST_STROKE, HEAT_HATCH_INK, HEAT_OUTLINE_INK, mapCoastStroke, MAP_RING_STROKE, LIGHT_RULE_DIM,
+  AURORA_RAMP_GRADIENT,
 } from '../utils/palette.js';
 
 /**
@@ -54,6 +56,35 @@ describe('palette.js copies of tokens', () => {
   it('keeps the stand-down veil and hatch equal to the hatch-plate and standdown-ink-2 tokens', () => {
     expect(rgbaToHex(HEAT_STAND_FILL)).toBe(token('hatch-plate'));
     expect(rgbaToHex(HEAT_STAND_HATCH_INK)).toBe(token('standdown-ink-2'));
+  });
+});
+
+describe('palette.js strokes and gradients that copy a token', () => {
+  const alphaOf = (text) => Number(text.match(/rgba?\(([^)]*)\)/)[1].split(',')[3]);
+
+  it('draws the coastline, hatch and outline in --color-ink at their alphas', () => {
+    for (const [value, alpha] of [[HEAT_COAST_STROKE, 0.3], [HEAT_HATCH_INK, 0.18], [HEAT_OUTLINE_INK, 0.85]]) {
+      expect(rgbaToHex(value)).toBe(token('ink'));
+      expect(alphaOf(value)).toBeCloseTo(alpha, 5);
+    }
+    expect(rgbaToHex(mapCoastStroke(0.5))).toBe(token('ink'));
+    expect(alphaOf(mapCoastStroke(0.5))).toBeCloseTo(0.5, 5);
+  });
+
+  it('draws the home rings in --color-home at .42', () => {
+    expect(rgbaToHex(MAP_RING_STROKE)).toBe(token('home'));
+    expect(alphaOf(MAP_RING_STROKE)).toBeCloseTo(0.42, 5);
+  });
+
+  it('draws the dim light rule in --color-edge', () => {
+    const channels = [...LIGHT_RULE_DIM.matchAll(/rgba\((\d+),(\d+),(\d+),/g)].map((m) => hex([+m[1], +m[2], +m[3]]));
+    expect(channels).toEqual([token('edge'), token('edge')]);
+  });
+
+  it('writes the aurora ramp gradient from AURORA_RAMP_STOPS', () => {
+    const stops = AURORA_RAMP_STOPS.map(([, rgb]) => hex(rgb));
+    const written = [...AURORA_RAMP_GRADIENT.matchAll(/#([0-9A-Fa-f]{6})/g)].map((m) => `#${m[1].toUpperCase()}`);
+    expect(written).toEqual(stops);
   });
 });
 

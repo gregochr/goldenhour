@@ -41,7 +41,7 @@ export default function ConfirmDialog({
         <button
           className={`text-sm px-4 py-1.5 rounded font-medium max-[639px]:min-h-11 ${
             destructive
-              ? 'bg-verdict-standdown hover:bg-verdict-standdown/85 text-wash'
+              ? 'bg-danger hover:bg-danger/85 text-on-ink'
               : 'btn-primary'
           }`}
           onClick={onConfirm}

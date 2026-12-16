@@ -350,7 +350,7 @@ export default function ModelSelectionView() {
 
   if (error && availableModels.length === 0) {
     return (
-      <div className="card border border-verdict-standdown bg-danger/10">
+      <div className="card border border-danger bg-danger/10">
         <p className="text-danger font-medium mb-2">Error loading models</p>
         <p className="text-danger-2 text-sm">{error}</p>
       </div>

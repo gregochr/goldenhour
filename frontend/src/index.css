@@ -133,6 +133,10 @@
   --color-away: #8FB6D9;
   --color-away-2: #B5D2EC;
   /* The "Set a postcode" nudge's text and its hover (owner decision pending on the hue). */
+  /* Caution: a warning that is not an error (an amber notice, a PRO badge, an evaluating state). The value is
+     --color-verdict-marginal's today, but a role of its own so a verdict retune does not recolour a warning
+     box, and an error (--color-danger) is never confusable with it. Clears 4.5:1 on bg, surface and chip. */
+  --color-caution: #E0A542;
   --color-nudge: #EE8064;
   --color-nudge-2: #F49A84;
   /* The eclipse chip's lifted text, and the best / also-ran legend greens on the heat strip. */

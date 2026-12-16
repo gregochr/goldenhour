@@ -131,7 +131,7 @@ class PlanErrorBoundary extends React.Component {
     // `children`, so there is never a second <main>.
     return (
       <main className="px-4 py-6 flex-1 min-h-0 overflow-y-auto">
-      <div data-testid="plan-error" className="card border-verdict-standdown/50 text-center py-8" role="alert">
+      <div data-testid="plan-error" className="card border-danger/50 text-center py-8" role="alert">
         {/* The subtree that died normally supplies the page's only <h1>. Without this the fallback
             is a page with no heading at all. */}
         <div className="flex justify-center mb-4">

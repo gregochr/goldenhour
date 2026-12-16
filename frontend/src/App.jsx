@@ -936,7 +936,7 @@ function AppInner() {
 
         {isDown && (
           <div
-            className="bg-danger/15 border-b border-verdict-standdown py-3"
+            className="bg-danger/15 border-b border-danger py-3"
             data-testid="backend-down-banner"
             style={{ width: '100%', boxSizing: 'border-box', overflow: 'hidden' }}
           >

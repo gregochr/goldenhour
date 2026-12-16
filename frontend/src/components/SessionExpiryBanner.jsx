@@ -29,12 +29,12 @@ export default function SessionExpiryBanner() {
 
   return (
     <div
-      className={`border-b px-4 py-2 ${urgent ? 'bg-verdict-standdown/20 border-verdict-standdown/50' : 'bg-verdict-marginal/15 border-verdict-marginal/40'}`}
+      className={`border-b px-4 py-2 ${urgent ? 'bg-danger/20 border-danger/50' : 'bg-caution/15 border-caution/40'}`}
       role="alert"
       data-testid="session-expiry-banner"
     >
       <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-        <p className={`text-xs ${urgent ? 'text-danger-2' : 'text-badge-maybe'}`}>
+        <p className={`text-xs ${urgent ? 'text-danger-2' : 'text-caution'}`}>
           {label}
         </p>
         <button

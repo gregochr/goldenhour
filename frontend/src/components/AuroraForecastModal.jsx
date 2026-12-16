@@ -141,7 +141,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
                     )}
                     {isSimulated && (
                       <span
-                        className="px-1.5 py-0.5 text-xs font-medium rounded bg-verdict-marginal/15 text-badge-maybe border border-verdict-marginal/40"
+                        className="px-1.5 py-0.5 text-xs font-medium rounded bg-caution/15 text-badge-maybe border border-caution/40"
                         title="Using simulated geomagnetic data"
                       >
                         🧪 SIM
@@ -164,7 +164,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
             );
           })}
           {!loading && !error && preview?.simulated && (
-            <p className="text-xs text-verdict-marginal bg-verdict-marginal/10 border border-verdict-marginal/30 rounded px-3 py-2">
+            <p className="text-xs text-caution bg-caution/10 border border-caution/30 rounded px-3 py-2">
               ⚠️ Using simulated geomagnetic data. Weather and lunar data are real.
             </p>
           )}

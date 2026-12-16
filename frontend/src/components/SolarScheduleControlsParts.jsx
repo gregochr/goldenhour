@@ -184,7 +184,7 @@ export function EditActions({ jobKey, saveDisabled, onSave, onCancel }) {
         type="button"
         onClick={onSave}
         disabled={saveDisabled}
-        className="text-xs text-ok hover:text-ok disabled:opacity-50 max-[639px]:min-h-11"
+        className="text-xs text-ok hover:underline disabled:opacity-50 max-[639px]:min-h-11"
         data-testid={`save-btn-${jobKey}`}
       >
         Save

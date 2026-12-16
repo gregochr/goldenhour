@@ -24,7 +24,7 @@ import CloseButton from './shared/CloseButton.jsx';
 
 const ROLE_LABELS = {
   ADMIN: { text: 'Admin', cls: 'bg-danger/15 border-danger/50 text-danger-2' },
-  PRO_USER: { text: 'Pro', cls: 'bg-verdict-marginal/15 border-verdict-marginal/50 text-badge-maybe' },
+  PRO_USER: { text: 'Pro', cls: 'bg-caution/15 border-caution/50 text-badge-maybe' },
   LITE_USER: { text: 'Lite', cls: 'bg-tide/15 border-tide/50 text-tide-light' },
 };
 

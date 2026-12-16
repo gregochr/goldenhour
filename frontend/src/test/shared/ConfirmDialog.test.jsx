@@ -56,7 +56,7 @@ describe('ConfirmDialog', () => {
   it('uses red styling when destructive', () => {
     render(<ConfirmDialog {...defaults} destructive />);
     const btn = screen.getByTestId('confirm-dialog-confirm');
-    expect(btn.className).toContain('bg-verdict-standdown');
+    expect(btn.className).toContain('bg-danger');
     expect(btn.className).not.toContain('btn-primary');
   });
 

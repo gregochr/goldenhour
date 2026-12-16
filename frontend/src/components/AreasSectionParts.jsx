@@ -50,7 +50,7 @@ AreasHeader.propTypes = {
 /** The amber line naming the enabled locations that have a region but no sub-region. */
 export function UncoveredLine({ uncovered }) {
   return (
-    <p className="text-xs text-verdict-marginal" data-testid="areas-uncovered">
+    <p className="text-xs text-caution" data-testid="areas-uncovered">
       {uncovered.length} enabled {uncoveredNoun(uncovered.length)} no sub-region:{' '}
       {uncoveredNames(uncovered)}
       {uncoveredMore(uncovered.length)}

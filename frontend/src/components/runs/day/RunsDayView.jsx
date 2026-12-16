@@ -128,7 +128,7 @@ export default function RunsDayView({
   let body;
   if (day.error && !data) {
     body = (
-      <div className="rounded-xl border border-verdict-standdown bg-danger/10 p-4" data-testid="runs-day-error">
+      <div className="rounded-xl border border-danger bg-danger/10 p-4" data-testid="runs-day-error">
         <p className="text-sm text-danger">{day.error}</p>
         <button type="button" className="btn-secondary mt-2 text-xs max-[639px]:min-h-11" onClick={day.refresh} data-testid="runs-day-retry">
           Retry

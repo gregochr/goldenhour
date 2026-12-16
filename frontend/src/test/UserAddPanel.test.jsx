@@ -72,17 +72,17 @@ describe('UserAddPanel validation', () => {
 
   it('flags an invalid username and email inline only once something is typed', () => {
     setup();
-    expect(screen.getByLabelText('Username').className).not.toContain('!border-verdict-standdown');
+    expect(screen.getByLabelText('Username').className).not.toContain('!border-danger');
     expect(screen.queryByText('Please enter a valid email address')).toBeNull();
     type('Username', 'a');
     type('Email', 'nope');
-    expect(screen.getByLabelText('Username').className).toContain('!border-verdict-standdown');
-    expect(screen.getByLabelText('Email').className).toContain('!border-verdict-standdown');
+    expect(screen.getByLabelText('Username').className).toContain('!border-danger');
+    expect(screen.getByLabelText('Email').className).toContain('!border-danger');
     expect(screen.getByText('Please enter a valid email address')).toBeInTheDocument();
     type('Username', 'janesmith');
     type('Email', 'jane@example.com');
-    expect(screen.getByLabelText('Username').className).not.toContain('!border-verdict-standdown');
-    expect(screen.getByLabelText('Email').className).not.toContain('!border-verdict-standdown');
+    expect(screen.getByLabelText('Username').className).not.toContain('!border-danger');
+    expect(screen.getByLabelText('Email').className).not.toContain('!border-danger');
     expect(screen.queryByText('Please enter a valid email address')).toBeNull();
   });
 });

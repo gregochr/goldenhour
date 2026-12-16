@@ -83,7 +83,7 @@ export default function SkyEvalWeeklyModels() {
       {loadError && <p className="mt-2 text-xs text-danger" data-testid="sky-eval-schedule-error">{loadError}</p>}
       <ErrorBanner message={toggleError} className="mt-2" data-testid="sky-eval-error" />
       {noneScheduled && (
-        <p className="mt-2 text-xs text-badge-maybe" data-testid="sky-eval-schedule-none">
+        <p className="mt-2 text-xs text-caution" data-testid="sky-eval-schedule-none">
           No model is ticked, so the weekly run will be skipped.
         </p>
       )}

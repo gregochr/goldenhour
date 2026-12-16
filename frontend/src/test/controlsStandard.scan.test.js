@@ -415,7 +415,7 @@ describe('the colour rules (Fell F2c)', () => {
       .x { color: #EDF2F7; background: rgba(0, 0, 0, 0.4); border-color: hsl(10 20% 30%); }
       .y { background: linear-gradient(red, color-mix(in oklch, white 10%, var(--color-ink))); fill: Black; }
     `;
-    expect(scanCss(css)).toEqual({ 'colour-literal': 3, 'tw-palette-colour': 3 });
+    expect(scanCss(css)).toEqual({ 'colour-literal': 6 });
   });
 
   it('skips a literal in a CSS comment and lets transparent, currentColor and inherit through', () => {
@@ -437,7 +437,73 @@ describe('the colour rules (Fell F2c)', () => {
   });
 });
 
+describe('the colour rules close the digit-only and named-colour bypasses (F2c review)', () => {
+  it('counts a digit-only hex in a colour attribute, a style prop, a Tailwind arbitrary value and a canvas call', () => {
+    expect(scanJs('const a = () => (<path fill="#000" stroke="#333" stopColor="#1234" color={"#111"} />);'))
+      .toEqual({ 'colour-literal': 4 });
+    expect(scanJs("const s = { color: '#000', fillColor: '#333', boxShadow: '0 0 4px #1234', background: '#555' };"))
+      .toEqual({ 'colour-literal': 4 });
+    expect(scanJs("const c = 'bg-[#000] hover:text-[#333] shadow-[0_0_4px_#1234] [color:#444]';"))
+      .toEqual({ 'colour-literal': 4 });
+    expect(scanJs("ctx.fillStyle = '#000'; ctx.strokeStyle = '#333'; g.addColorStop(0, '#123');"))
+      .toEqual({ 'colour-literal': 3 });
+  });
+
+  it('does not count a #123 reference in prose or outside a colour position', () => {
+    expect(scanJs("const a = 'Fixed in #123 and #2251'; const b = { title: '#123', id: '#1234' }; const c = '[#123]';"))
+      .toEqual({});
+    expect(scanJs('const a = () => (<a href="#123" id="#1234" data-x="#000">#123</a>);')).toEqual({});
+  });
+
+  it('counts a named colour in a colour attribute, a style prop and a Tailwind arbitrary value', () => {
+    expect(scanJs('const a = () => (<path fill="white" stroke="red" stopColor="black" />);')).toEqual({ 'colour-literal': 3 });
+    expect(scanJs("const s = { color: 'white', border: '1px solid red', background: 'linear-gradient(blue, var(--x))' };"))
+      .toEqual({ 'colour-literal': 3 });
+    expect(scanJs("const c = 'text-[red] bg-[color:white] hover:border-[Black]';")).toEqual({ 'colour-literal': 3 });
+  });
+
+  it('lets none, transparent, currentColor, inherit and a token through in those positions', () => {
+    expect(scanJs(`
+      const a = () => (<path fill="none" stroke="currentColor" stopColor="var(--color-ink)" color="inherit" />);
+      const s = { color: 'inherit', background: 'transparent', fill: 'var(--color-ink)', borderColor: 'currentColor' };
+      const c = 'text-[var(--color-ink)] bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)]';
+    `)).toEqual({});
+  });
+
+  it('counts a fallback literal inside var(), in a string and in CSS', () => {
+    expect(scanJs("const a = 'var(--color-home, #ff0000) var(--x, red)';")).toEqual({ 'colour-literal': 2 });
+    expect(scanCss('.a { color: var(--color-ink, #ff0000); border-color: var(--x, red); fill: var(--y, #000); }'))
+      .toEqual({ 'colour-literal': 3 });
+    expect(scanCss('.a { color: var(--color-ink, var(--color-ink-2)); }')).toEqual({});
+  });
+
+  it('counts #000 anywhere in a stylesheet outside a theme block, and a hex inside @apply arbitrary values', () => {
+    expect(scanCss('.a { background: #000; box-shadow: 0 0 4px #1234; border: 1px solid #333; }'))
+      .toEqual({ 'colour-literal': 3 });
+    expect(scanCss('@theme { --color-a: #000; } .a { @apply bg-[#000] text-[red]; }')).toEqual({ 'colour-literal': 2 });
+    expect(scanCss('.a { background: url(#grad); }')).toEqual({});
+  });
+});
+
 describe('phaseRank and the F series', () => {
+  it('reads a letter suffix as the same phase, so an F3 entry fails at F3a', () => {
+    expect(phaseRank('F3a')).toBe(phaseRank('F3'));
+    expect(phaseRank('F2c')).toBe(phaseRank('F2'));
+    expect(phaseRank('F3A')).toBeNull();
+    const found = { 'a.js': { 'colour-literal': 2 } };
+    const entry = { file: 'a.js', rule: 'colour-literal', count: 2, reason: 'F3: the ramp moves' };
+    expect(compareToAllowlist(found, [entry], 'F2c')).toEqual([]);
+    expect(compareToAllowlist(found, [entry], 'F3a')[0]).toContain('belongs to phase F3');
+    const sub = { ...entry, reason: 'F3b: later' };
+    expect(compareToAllowlist(found, [sub], 'F3a')[0]).toContain('belongs to phase F3b');
+  });
+
+  it('throws when CURRENT_PHASE is not a phase label', () => {
+    expect(() => compareToAllowlist({}, [], 'F')).toThrow('not a phase label');
+    expect(() => compareToAllowlist({}, [], 'phase 2')).toThrow('not a phase label');
+    expect(() => compareToAllowlist({}, [], undefined)).toThrow('not a phase label');
+  });
+
   it('orders U before F and reads a bare number as a U phase', () => {
     expect(phaseRank('U6')).toBeLessThan(phaseRank('F2'));
     expect(phaseRank('F2')).toBeLessThan(phaseRank('F3'));
