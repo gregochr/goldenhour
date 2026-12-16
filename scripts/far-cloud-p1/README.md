@@ -431,6 +431,25 @@ python3 latedown.py p1_forecasts.csv --out out/ [--draws 2000] [--seed 20261014]
 Writes `out/latedown.md` and `out/latedown_slots.csv` (every D and U slot, for case-by-case reading). Tests:
 `python3 -m unittest tests.test_latedown` from this directory.
 
+### Same-day mode (`--same-day`)
+
+Plan: [docs/engineering/same-day-downgrade-plan.md](../../docs/engineering/same-day-downgrade-plan.md). Same definitions and
+statistics, a different pair: L is the latest eligible `days_ahead = 0` run (the one served at the event) and E the latest
+eligible `days_ahead = 0` run at least `--min-gap-hours` (default 2) before L's `forecast_run_at`. Output says "earlier T+0" and
+"served T+0". Run it only once 16 Dec is verified (`GET /api/admin/cloud-verification`), after a fresh `export_forecasts.sql`.
+
+```
+python3 latedown.py p1_forecasts.csv --out out/ --same-day [--min-gap-hours 2] [--draws 2000] [--seed 20261014]
+```
+
+Writes `out/sameday.md` and `out/sameday_slots.csv` (every D and U slot, with a `subset` column: `O`, `O'` or empty). The report adds
+the overwrite subset O (D slots where E was rated 3 or more and L was stood down on low cloud), its mirror O' and `S_O`
+(level-matched, bootstrapped jointly; gates O 30 slots on 10 dates, O' 20 on 8; no verdict of its own), the same-day
+sensitivities (gap of 4 hours or more, first eligible T+0 run as E, no stand-down, without 2026-12-16), splits (E and L run time,
+L's lead to the event, a cone swing of 40 points or more), a selection report (paired against single-T+0 slots, and whether the
+verdict covers sunsets only) and the Copt Hill 2026-12-16 sunset printout. Measurement only. `--min-gap-hours` needs `--same-day`;
+the default mode's output is unchanged.
+
 ## 8b. Phantom deck under a forecast canopy (offline sizing, no network)
 
 Sizes the candidate rule "do not stand down on low cloud alone when the forecast also shows a mid/high canopy >= 60"

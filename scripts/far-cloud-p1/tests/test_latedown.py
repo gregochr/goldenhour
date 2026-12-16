@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from datetime import date, datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -651,6 +652,555 @@ def write_export(rows, path):
                 else:
                     out.append(v)
             w.writerow(out)
+
+
+
+# ---------------------------------------------------------------- same-day mode (same-day-downgrade-plan.md)
+
+STAND_DOWN = dict(triage_reason='HIGH_CLOUD', triage_message='Solar horizon low cloud 81% - sun blocked', rating=None)
+SD_RUNS = ((5, 0), (13, 16))      # the two T+0 runs of the 16 Dec slot
+
+
+def sd_run(loc, date_iso, hm, rating, cone, e, far=None, ef=None, down=False, event='SUNSET', ev_hm=(16, 0),
+           days_ahead=0, name=None, **kw):
+    """One run of a same-day slot at hour:minute of the event day (days_ahead 1: the evening before at 21:04)."""
+    d = datetime.fromisoformat(date_iso)
+    when = d.replace(hour=hm[0], minute=hm[1]) if days_ahead == 0 else (d - timedelta(days=1)).replace(hour=21,
+                                                                                                         minute=4)
+    row = dict(location_id=loc, target_date=date_iso, target_type=event, solar_event_time=d.replace(
+        hour=ev_hm[0], minute=ev_hm[1]), loc_name=name or 'Loc %d' % loc, loc_types='LANDSCAPE',
+        forecast_run_at=when, days_ahead=days_ahead, rating=rating, solar_low_cloud=cone, far_solar_low_cloud=far,
+        cv_horizon_low_cloud=e, cv_far_low_cloud=ef)
+    if down:
+        row.update(STAND_DOWN)
+    row.update(kw)
+    return mk(**row)
+
+
+def sd_slot(i, e_run, l_run, e, loc=None, **kw):
+    """A same-day slot on day i. A run is (rating or None for a stand-down, cone); ERA5 cone is ``e`` on both."""
+    if loc is None:
+        _loc[0] += 1
+        loc = _loc[0]
+    rows = []
+    for hm, (rating, cone) in zip(kw.pop('hms', SD_RUNS), (e_run, l_run)):
+        rows.append(sd_run(loc, day(i), hm, rating, cone, e, down=rating is None, **kw))
+    return rows
+
+
+def sd_d(i, band, hit, r_e=4, r_l=3, **kw):
+    lo, hi = LEVELS[band]
+    return sd_slot(i, (r_e, lo), (r_l, hi), lo if hit else hi, **kw)
+
+
+def sd_u(i, band, hit, **kw):
+    lo, hi = LEVELS[band]
+    return sd_slot(i, (3, hi), (4, lo), lo if hit else hi, **kw)
+
+
+def sd_o(i, band, hit, r_e=4, **kw):
+    """O: E rated r_e, L stood down on low cloud (cone high)."""
+    lo, hi = LEVELS[band]
+    return sd_slot(i, (r_e, lo), (None, hi), lo if hit else hi, **kw)
+
+
+def sd_o2(i, band, hit, r_l=4, **kw):
+    """O': E stood down (cone high), L rated r_l (cone low); a hit is ERA5 siding with L."""
+    lo, hi = LEVELS[band]
+    return sd_slot(i, (None, hi), (r_l, lo), lo if hit else hi, **kw)
+
+
+def sd_many(fn, n, hits, band=1, dates=None, **kw):
+    dates = dates or n
+    return [r for k in range(n) for r in fn(k % dates, band, k < hits, **kw)]
+
+
+def sd_run_pair(rows):
+    return ld.build_pairs(rows, ld.same_day_mode())
+
+
+def sd_text(rows, draws=DRAWS):
+    text, items, details = ld.render(rows, draws, SEED, ld.same_day_mode())
+    return text, items, details
+
+
+def sd_trigger_rows():
+    """The 16 Dec shape: T+0 05:00 rated 4 (cone 21), 13:16 HIGH_CLOUD stand-down (cone 81); T+1 runs all stand-downs."""
+    c = dict(loc=7001, name='Copt Hill (Durham)', ev_hm=(15, 36))
+    rows = [sd_run(c['loc'], '2026-12-16', (5, 0), 4, 21, 30, far=5, ef=5, name=c['name'], ev_hm=c['ev_hm']),
+            sd_run(c['loc'], '2026-12-16', (13, 16), None, 81, 30, far=10, ef=5, down=True, name=c['name'],
+                   ev_hm=c['ev_hm'], headline='stood down')]
+    rows += [sd_run(c['loc'], '2026-12-16', (0, 0), None, 70 + k, 30, down=True, days_ahead=1, name=c['name'],
+                    ev_hm=c['ev_hm'], forecast_run_at=datetime(2026, 12, 15, 9 + 12 * k, 4 * k))
+             for k in range(2)]
+    return rows
+
+
+class SameDayPairingTest(unittest.TestCase):
+    def one(self, runs, mode=None):
+        rows = [sd_run(1, '2026-12-01', hm, 3, 30, 30) for hm in runs]
+        return ld.latest_by_lead(rows, mode or ld.same_day_mode())[(1, '2026-12-01', 'SUNSET')]
+
+    def test_two_runs_pair_e_earlier_l_latest(self):
+        by = self.one([(5, 0), (13, 16)])
+        self.assertEqual((by[1]['forecast_run_at'].hour, by[0]['forecast_run_at'].hour), (5, 13))
+
+    def test_two_hour_edge_is_inclusive(self):
+        self.assertIn(1, self.one([(11, 16), (13, 16)]))
+        self.assertNotIn(1, self.one([(11, 17), (13, 16)]))
+
+    def test_e_is_the_latest_run_at_least_the_gap_before_l(self):
+        by = self.one([(5, 0), (11, 0), (12, 30), (13, 16)])
+        self.assertEqual(by[1]['forecast_run_at'].hour, 11)
+        self.assertEqual(by[0]['forecast_run_at'].hour, 13)
+
+    def test_single_run_slot_has_no_e_and_is_reported_not_paired(self):
+        built = sd_run_pair([sd_run(1, '2026-12-01', (13, 16), 3, 30, 30)])
+        self.assertEqual(built['pairs'], [])
+        self.assertEqual(len(built['t1_only']), 1)
+        self.assertEqual(built['t0_only'], 0)
+
+    def test_first_run_sensitivity_takes_the_first_eligible_run(self):
+        mode = ld.same_day_mode(first_run=True)
+        by = self.one([(5, 0), (11, 0), (13, 16)], mode)
+        self.assertEqual(by[1]['forecast_run_at'].hour, 5)
+        by = self.one([(11, 0), (12, 30), (13, 16)], mode)          # 12:30 is under the gap: 11:00 is the first
+        self.assertEqual(by[1]['forecast_run_at'].hour, 11)
+
+    def test_wider_gap(self):
+        mode = ld.same_day_mode(4.0)
+        self.assertNotIn(1, self.one([(10, 0), (13, 16)], mode))
+        self.assertIn(1, self.one([(9, 0), (13, 16)], mode))
+
+    def test_t1_runs_never_pair_and_ineligible_runs_are_ignored(self):
+        rows = [sd_run(1, '2026-12-01', (13, 16), 3, 30, 30),
+                sd_run(1, '2026-12-01', (0, 0), 4, 30, 30, days_ahead=1),
+                sd_run(1, '2026-12-01', (5, 0), 4, 30, 30, batch_state='PENDING'),
+                sd_run(1, '2026-12-01', (16, 30), 4, 30, 30)]          # after the 16:00 event
+        by = ld.latest_by_lead(rows, ld.same_day_mode())[(1, '2026-12-01', 'SUNSET')]
+        self.assertEqual(list(by), [0])
+        self.assertEqual(by[0]['forecast_run_at'].hour, 13)
+
+    def test_pair_roles_l_is_t0_role_e_is_t1_role(self):
+        p = sd_run_pair(sd_d(0, 1, True))['pairs'][0]
+        self.assertEqual((p['r1'], p['r0']), (4, 3))
+        self.assertAlmostEqual(p['lead0'], 2 + 44 / 60.0)
+        self.assertAlmostEqual(p['lead1'], 11.0)
+        self.assertEqual(ld.classify(p)['kind'], 'D')
+
+    def test_default_mode_pairing_unchanged(self):
+        rows = run_pair(1, day(0), 4, 3, 30, 60, 30)
+        by = ld.latest_by_lead(rows)[(1, day(0), 'SUNRISE')]
+        self.assertEqual((by[0]['days_ahead'], by[1]['days_ahead']), (0, 1))
+
+    def test_swing_covers_all_t0_and_t1_runs(self):
+        rows = sd_d(0, 1, True) + [sd_run(_loc[0], day(0), (0, 0), 3, 95, 30, days_ahead=1)]
+        self.assertEqual(sd_run_pair(rows)['pairs'][0]['swing'], 95 - 30)
+
+
+class OverwriteSubsetTest(unittest.TestCase):
+    def kinds(self, rows):
+        d, u, _ = ld.items_of(sd_run_pair(rows)['pairs'])
+        o, o2 = ld.subset_items(d, u)
+        return len(d), len(u), len(o), len(o2)
+
+    def test_o_needs_e_rated_3_or_more_and_l_stood_down(self):
+        self.assertEqual(self.kinds(sd_o(0, 1, True, r_e=3)), (1, 0, 1, 0))
+        self.assertEqual(self.kinds(sd_o(0, 1, True, r_e=2)), (1, 0, 0, 0))     # E rated 2: a D, not an O
+        self.assertEqual(self.kinds(sd_d(0, 1, True)), (1, 0, 0, 0))           # L prompted: a D, not an O
+
+    def test_o_prime_needs_e_stood_down_and_l_rated_3_or_more(self):
+        self.assertEqual(self.kinds(sd_o2(0, 1, True, r_l=3)), (0, 1, 0, 1))
+        self.assertEqual(self.kinds(sd_o2(0, 1, True, r_l=2)), (0, 1, 0, 0))   # L rated 2: a U, not an O'
+        self.assertEqual(self.kinds(sd_u(0, 1, True)), (0, 1, 0, 0))           # E prompted: a U, not an O'
+
+    def test_a_non_d_stand_down_is_not_in_o(self):
+        # the cone moved under 20 points: not a D, so not an O whatever the ratings
+        rows = sd_slot(0, (4, 50), (None, 60), 50)
+        self.assertEqual(self.kinds(rows), (0, 0, 0, 0))
+
+    def test_items_carry_their_subset(self):
+        rows = sd_many(sd_o, 3, 3) + sd_many(sd_o2, 2, 2) + sd_many(sd_d, 2, 2)
+        _, items, _ = sd_text(rows)
+        self.assertEqual(Counter(i['subset'] for i in items), Counter({'O': 3, "O'": 2, '': 2}))
+
+
+class SameDaySubsetStatsTest(unittest.TestCase):
+    def rows(self, n_o=40, o_hits=30, n_o2=30, o2_hits=10, o_dates=None, o2_dates=None):
+        return (sd_many(sd_o, n_o, o_hits, dates=o_dates) + sd_many(sd_o2, n_o2, o2_hits, dates=o2_dates))
+
+    def test_s_o_is_a_o_minus_level_matched_u_prime(self):
+        text, _, _ = sd_text(self.rows())
+        self.assertIn('| a_O (printed, never gating) | 30/40 = 75.0%', text)
+        self.assertIn("| S_O = a_O - u'_w, level-matched (points) | +41.7 (u'_w 33.3%)", text)
+        self.assertIn('O 40 slots on 40 dates (needs 30 on 10): met', text)
+        self.assertIn("O' 30 slots on 30 dates (needs 20 on 8): met", text)
+
+    def test_s_o_is_level_matched(self):
+        # O is all band 2; O' has band 2 at 10/20 and band 0 at 20/20: only band 2 counts for u'_w
+        rows = (sd_many(sd_o, 30, 24, band=2) + sd_many(sd_o2, 20, 10, band=2) + sd_many(sd_o2, 20, 20, band=0))
+        text, _, _ = sd_text(rows)
+        self.assertIn("(u'_w 50.0%)", text)
+
+    def test_s_o_unavailable_when_a_band_holding_o_has_no_o_prime(self):
+        rows = sd_many(sd_o, 30, 24, band=2) + sd_many(sd_o2, 30, 10, band=0)
+        text, _, _ = sd_text(rows)
+        self.assertIn("| S_O = a_O - u'_w, level-matched (points) | - (u'_w -)", text)
+
+    def test_o_gate_slots_and_dates(self):
+        self.assertIn('O 29 slots on 29 dates (needs 30 on 10): NOT met', sd_text(self.rows(n_o=29, o_hits=20))[0])
+        self.assertIn('O 40 slots on 9 dates (needs 30 on 10): NOT met', sd_text(self.rows(o_dates=9))[0])
+        self.assertIn('O 40 slots on 10 dates (needs 30 on 10): met', sd_text(self.rows(o_dates=10))[0])
+
+    def test_o_prime_gate_slots_and_dates(self):
+        self.assertIn("O' 19 slots on 19 dates (needs 20 on 8): NOT met", sd_text(self.rows(n_o2=19, o2_hits=5))[0])
+        self.assertIn("O' 30 slots on 7 dates (needs 20 on 8): NOT met", sd_text(self.rows(o2_dates=7))[0])
+        self.assertIn("O' 30 slots on 8 dates (needs 20 on 8): met", sd_text(self.rows(o2_dates=8))[0])
+
+    def test_a_o_alone_never_gates_and_no_verdict_of_its_own(self):
+        text, _, details = sd_text(self.rows(n_o2=5, o2_hits=0))     # a_O 75% but O' fails its gate
+        self.assertIn("O' 5 slots", text)
+        self.assertIn('NOT met', text)
+        self.assertIn('not read as a positive S_O', text)
+        self.assertNotIn('S_O verdict', text)
+        # the primary verdict is the D/U one, untouched by the subset
+        self.assertEqual(details['summary']['verdict'][0], ld.verdict_row(
+            details['summary']['n_d'], details['summary']['dates_d'], details['summary']['n_u'],
+            details['summary']['dates_u'], details['summary']['a_ci'][5], details['summary']['a_drop'][5],
+            details['summary']['s_ci'][5], details['summary']['s_drop'][5], details['summary']['s'] is not None)[0])
+
+    def test_s_o_read_positive_only_through_gates_with_lower_bound_above_zero(self):
+        rows = sd_many(sd_o, 60, 58) + sd_many(sd_o2, 40, 2)
+        text, _, _ = sd_text(rows)
+        self.assertIn('through its gates with a block lower bound above 0', text)
+
+    def test_s_o_not_read_positive_when_its_draws_are_mostly_dropped(self):
+        # Codex's fixture: O in band 2 only; O' 20 slots in band 1 plus one in band 2, so most resamples hold no O'
+        # slot in band 2 and S_O has no draw. The primary verdict is LATE-RISE FLAW all the same.
+        rows = (sd_many(sd_o, 40, 38, band=2) + sd_many(sd_o2, 20, 2, band=1) + sd_many(sd_o2, 1, 0, band=2)
+                + sd_many(sd_u, 40, 5, band=2))
+        text, _, details = sd_text(rows)
+        self.assertEqual(details['summary']['verdict'][1], ld.V_FLAW)
+        self.assertNotIn('through its gates with a block lower bound above 0', text)
+        self.assertRegex(text, r'S_O is not read as a positive S_O \(\d+\.\d% of its 5-day draws were dropped, over 5%')
+
+    def test_s_o_not_read_positive_when_unavailable_names_that_reason(self):
+        rows = sd_many(sd_o, 30, 24, band=2) + sd_many(sd_o2, 30, 10, band=0)
+        text, _, _ = sd_text(rows)
+        self.assertIn('not read as a positive S_O (S_O is unavailable', text)
+
+    def test_s_o_not_read_positive_when_a_gate_is_not_met_names_that_reason(self):
+        text, _, _ = sd_text(self.rows(n_o2=5, o2_hits=0))
+        self.assertIn('not read as a positive S_O (a gate is not met)', text)
+
+    def test_s_o_not_read_positive_when_lower_bound_is_at_or_below_zero(self):
+        text, _, _ = sd_text(self.rows(n_o=40, o_hits=20, n_o2=30, o2_hits=15))
+        self.assertIn('not read as a positive S_O (its lower bound is at or below 0', text)
+
+
+class SameDaySensitivityTest(unittest.TestCase):
+    def sens(self, rows):
+        built = sd_run_pair(rows)
+        span = sorted({p['date'] for p in built['pairs']})
+        out = ld.sensitivity_rows(built['pairs'], DRAWS, SEED, [span[0], span[-1]], ld.same_day_mode(), rows)
+        return {r[0]: r for r in out}
+
+    def test_all_plan_cases_are_present_in_order(self):
+        rows = sd_many(sd_d, 40, 30) + sd_many(sd_u, 30, 10)
+        labels = list(self.sens(rows))
+        self.assertEqual(labels[0], 'rise threshold 30 instead of 20')
+        for frag in ('decisive siding only', 'gap between earlier T+0 and served T+0 of 4 hours or more',
+                     'earlier T+0 as the first eligible T+0 run', 'no stand-down at earlier T+0 or served T+0',
+                     'without 2026-10-15', 'without 2026-12-16', 'cone driver only', 'far driver only'):
+            self.assertTrue(any(frag in lab for lab in labels), frag)
+        self.assertFalse(any('2026-11-30' in lab for lab in labels))
+
+    def test_gap_of_four_hours_drops_the_closer_pairs(self):
+        rows = sd_many(sd_d, 30, 20)
+        rows += [r for k in range(5) for r in sd_d(k, 1, True, hms=((10, 0), (13, 16)))]    # gap 3 h 16
+        s = self.sens(rows)
+        gap = [v for k, v in s.items() if k.startswith('gap between')][0]
+        self.assertEqual(gap[1], 30)
+        self.assertEqual(ld.items_of(sd_run_pair(rows)['pairs'])[0].__len__(), 35)
+
+    def test_first_run_as_e(self):
+        # three T+0 runs: 05:00 rated 4 cone low, 11:00 rated 3 cone high, 13:16 rated 3 cone high.
+        # Latest-E pair (11:00 -> 13:16) is "rating unchanged"; first-run pair (05:00 -> 13:16) is a D.
+        rows = []
+        for k in range(30):
+            _loc[0] += 1
+            rows += [sd_run(_loc[0], day(k), (5, 0), 4, 30, 30), sd_run(_loc[0], day(k), (11, 0), 3, 60, 30),
+                     sd_run(_loc[0], day(k), (13, 16), 3, 60, 30)]
+        self.assertEqual(len(ld.items_of(sd_run_pair(rows)['pairs'])[0]), 0)
+        s = self.sens(rows)
+        first = [v for k, v in s.items() if 'first eligible T+0 run' in k][0]
+        self.assertEqual(first[1], 30)
+
+    def test_no_stand_down_sensitivity_drops_stand_down_pairs(self):
+        rows = sd_many(sd_d, 30, 20) + sd_many(sd_o, 10, 8)
+        s = self.sens(rows)
+        self.assertEqual(s['rise threshold 30 instead of 20'][1], 40)
+        self.assertEqual([v for k, v in s.items() if k.startswith('no stand-down')][0][1], 30)
+
+    def test_without_the_trigger_date(self):
+        rows = sd_many(sd_d, 30, 20) + sd_d(45, 1, True) + sd_d(45, 1, True)       # day 45 is 2026-12-16
+        self.assertEqual(day(45), '2026-12-16')
+        s = self.sens(rows)
+        self.assertEqual(s['without 2026-12-16'][1], 30)
+        self.assertEqual(s['without 2026-10-15'][1], 32)
+
+    def test_default_sensitivities_have_no_same_day_cases(self):
+        rows = many(d_slot, 40, 30) + many(u_slot, 30, 10)
+        text = run(rows)[0]
+        self.assertNotIn('no stand-down at', text)
+        self.assertNotIn('gap between', text)
+
+
+class SelectionReportTest(unittest.TestCase):
+    def test_paired_against_single_by_event_month_and_l_run_time(self):
+        rows = sd_many(sd_d, 6, 4)                                                    # 6 sunset pairs, Nov
+        rows += [sd_run(_loc[0] + 100 + k, day(40 + k), (13, 16), 3, 30, 30) for k in range(4)]     # 4 single, Dec
+        text = sd_text(rows)[0]
+        self.assertIn('Sky slots with a T+0 run: **10**, of which **6** paired and **4** with a single T+0 run', text)
+        self.assertIn('| SUNSET | 6 | 4 | 60.0% |', text)
+        self.assertIn('| 2026-11 | 6 | 0 | 100.0% |', text)
+        self.assertIn('| 2026-12 | 0 | 4 | 0.0% |', text)
+        self.assertIn('| daytime (06:00-17:59 UTC) | 6 | 4 | 60.0% |', text)
+
+    def test_verdict_covers_sunsets_only_unless_sunrise_passes_the_gates(self):
+        rows = sd_many(sd_d, 40, 30) + sd_many(sd_u, 30, 10)
+        text = sd_text(rows)[0]
+        self.assertIn('**Scope of the verdict: sunsets only.**', text)
+        sunrise = dict(event='SUNRISE', ev_hm=(9, 0), hms=((0, 30), (5, 0)))
+        rows += sd_many(sd_d, 40, 30, **sunrise) + sd_many(sd_u, 30, 10, **sunrise)
+        text = sd_text(rows)[0]
+        self.assertIn('**Scope of the verdict: sunrises and sunsets.**', text)
+        self.assertIn('so they pass the count gates', text)
+
+    def test_sunrise_failing_one_gate_stays_sunsets_only(self):
+        sunrise = dict(event='SUNRISE', ev_hm=(9, 0), hms=((0, 30), (5, 0)))
+        rows = sd_many(sd_d, 40, 30, **sunrise) + sd_many(sd_u, 19, 10, **sunrise)
+        self.assertIn('sunsets only', sd_text(rows)[0])
+
+
+class SunsetOnlyPopulationTest(unittest.TestCase):
+    """When sunrise fails its own gates the verdict is computed from sunset pairs only (Codex, PR #2267)."""
+    SUNRISE = dict(event='SUNRISE', ev_hm=(9, 0), hms=((0, 30), (5, 0)))
+
+    def failing_rows(self):
+        # Sunset D 29 and U 20 (D gate not met alone); sunrise D 29 (fails alone); combined D 58 would pass.
+        return (sd_many(sd_d, 29, 20) + sd_many(sd_u, 20, 8) + sd_many(sd_d, 29, 20, **self.SUNRISE))
+
+    def test_verdict_uses_the_sunset_population_only(self):
+        text, items, details = sd_text(self.failing_rows())
+        self.assertIn('**Scope of the verdict: sunsets only.**', text)
+        self.assertIn('Sunrise slots are left out of the verdict', text)
+        self.assertEqual(details['summary']['n_d'], 29)
+        self.assertEqual(details['summary']['n_u'], 20)
+        self.assertNotIn('## Verdict: LATE-RISE FLAW', text)
+        self.assertIn('D 29 slots on 29 dates (needs 30 on 10): NOT met', text)
+        self.assertEqual({i['pair']['event'] for i in items}, {'SUNSET'})
+
+    def test_subsets_and_sensitivities_hold_no_sunrise_items(self):
+        rows = self.failing_rows() + sd_many(sd_o, 10, 8, **self.SUNRISE) + sd_many(sd_o, 10, 8)
+        text, items, details = sd_text(rows)
+        o_items, o2_items = details['subsets']
+        self.assertTrue(o_items)
+        self.assertEqual({i['pair']['event'] for i in o_items + o2_items + items}, {'SUNSET'})
+        built = sd_run_pair(rows)
+        span = sorted({p['date'] for p in built['pairs']})
+        sens = ld.sensitivity_rows(built['pairs'], DRAWS, SEED, [span[0], span[-1]], ld.same_day_mode(), rows,
+                                   'SUNSET')
+        unfiltered = ld.sensitivity_rows(built['pairs'], DRAWS, SEED, [span[0], span[-1]], ld.same_day_mode(), rows)
+        by = {r[0]: r for r in sens}
+        self.assertEqual(by['rise threshold 30 instead of 20'][1], 39)
+        wide = [v for k, v in by.items() if k.startswith('gap between')][0]
+        first = [v for k, v in by.items() if 'first eligible T+0 run' in k][0]
+        self.assertEqual((wide[1], first[1]), (39, 39))
+        for r in unfiltered:
+            if r[0].startswith(('rise threshold', 'gap between', 'earlier T+0 as the first')):
+                self.assertGreater(r[1], 39, r[0])
+
+    def test_descriptive_sections_still_cover_all_events(self):
+        text = sd_text(self.failing_rows())[0]
+        self.assertIn('| SUNRISE | 29 | 0 | 100.0% |', text)
+        self.assertIn('Sunrise pairs on their own: D 29 slots on 29 dates', text)
+
+    def test_both_events_are_kept_when_sunrise_passes(self):
+        rows = (sd_many(sd_d, 40, 30) + sd_many(sd_u, 30, 10)
+                + sd_many(sd_d, 40, 30, **self.SUNRISE) + sd_many(sd_u, 30, 10, **self.SUNRISE))
+        text, items, details = sd_text(rows)
+        self.assertIn('**Scope of the verdict: sunrises and sunsets.**', text)
+        self.assertEqual({i['pair']['event'] for i in items}, {'SUNRISE', 'SUNSET'})
+        self.assertEqual(details['summary']['n_d'], 80)
+
+
+class SixteenDecemberTest(unittest.TestCase):
+    """The Copt Hill 16 Dec shape lands in D and O: E 05:00 rated 4 (cone 21), L 13:16 stood down (cone 81)."""
+
+    def rows(self):
+        return sd_many(sd_d, 30, 20) + sd_trigger_rows()
+
+    def test_pair_is_the_05_00_and_13_16_runs_not_the_t1_runs(self):
+        built = sd_run_pair(sd_trigger_rows())
+        p = built['pairs'][0]
+        self.assertEqual((p['t1']['forecast_run_at'].strftime('%H:%M'), p['t0']['forecast_run_at'].strftime('%H:%M')),
+                         ('05:00', '13:16'))
+        self.assertEqual((p['r1'], p['how1'], p['r0'], p['how0']), (4, 'prompted', 1, 'stand-down'))
+        self.assertEqual(p['swing'], 81 - 21)
+
+    def test_lands_in_d_and_o(self):
+        text, items, _ = sd_text(self.rows())
+        mine = [i for i in items if i['pair']['name'] == 'Copt Hill (Durham)']
+        self.assertEqual(len(mine), 1)
+        self.assertEqual((mine[0]['kind'], mine[0]['subset'], mine[0]['side']), ('D', 'O', 'T1'))
+        self.assertEqual(mine[0]['driver'], 'cone')
+
+    def test_trigger_printout_lists_every_t0_run_then_e_l_d_o(self):
+        text = sd_text(self.rows())[0]
+        self.assertIn('**Copt Hill, 2026-12-16 sunset**', text)
+        self.assertIn('Copt Hill (Durham): every T+0 run for the slot:', text)
+        self.assertIn('- 2026-12-16 05:00 UTC', text)
+        self.assertIn('rating 4 (prompted); cone 21', text)
+        self.assertIn('- 2026-12-16 13:16 UTC', text)
+        self.assertIn('rating 1 (stand-down): Solar horizon low cloud 81% - sun blocked; cone 81', text)
+        self.assertLess(text.index('05:00 UTC'), text.index('13:16 UTC'))
+        self.assertIn('rating earlier T+0 4 (prompted), served T+0 1 (stand-down)', text)
+        self.assertIn('**Qualifies as D: yes** (driver cone, ERA5 sides with E)', text)
+        self.assertIn('E 05:00 UTC, L 13:16 UTC (gap 8.3 h, L 2.3 h before the event). In D: **yes**. In O: **yes**. '
+                      "In O': **no**.", text)
+        self.assertNotIn('16 Dec', text)
+
+    def test_swing_split_and_run_time_splits(self):
+        text = sd_text(self.rows())[0]
+        self.assertIn("### By cone swing across the slot's T+0 and T+1 runs", text)
+        self.assertIn('### By earlier T+0 run time', text)
+        self.assertIn('### By served T+0 run time', text)
+        self.assertIn('### By served T+0 lead to the event', text)
+        self.assertIn('| under 3 h | 31 |', text)
+        self.assertIn('| swung 40 points or more | 1 |', text)
+
+    def test_missing_slot_and_missing_pair_are_stated(self):
+        text = sd_text(sd_many(sd_d, 30, 20))[0]
+        self.assertIn('No row in the export for a location whose name contains "copt hill"', text)
+        one = [r for r in sd_trigger_rows() if r['days_ahead'] == 0][1:]
+        text = sd_text(sd_many(sd_d, 30, 20) + one)[0]
+        self.assertIn('no pair, missing E (no eligible T+0 run at least 2 h before L)', text)
+
+    def test_csv_columns_and_cli_outputs(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, 'f.csv')
+            write_export(self.rows(), src)
+            out = os.path.join(td, 'out')
+            with in_dir(td), contextlib.redirect_stdout(io.StringIO()):
+                rc = ld.main([src, '--out', out, '--draws', '100', '--seed', '3', '--same-day'])
+            self.assertEqual(rc, 0)
+            self.assertEqual(sorted(os.listdir(out)), ['sameday.md', 'sameday_slots.csv'])
+            with open(os.path.join(out, 'sameday.md'), encoding='utf-8') as f:
+                md = f.read()
+            self.assertTrue(md.startswith('# Same-day low-cloud downgrades (same-day-downgrade-plan.md)'))
+            with open(os.path.join(out, 'sameday_slots.csv'), newline='', encoding='utf-8') as g:
+                recs = list(csv.DictReader(g))
+            self.assertIn('rating_earlier', recs[0])
+            self.assertIn('far_served', recs[0])
+            self.assertNotIn('rating_t1', recs[0])
+            self.assertEqual({'subset', 'gap_hours', 'cone_swing'} - set(recs[0]), set())
+            copt = [r for r in recs if r['location'] == 'Copt Hill (Durham)'][0]
+            self.assertEqual((copt['kind'], copt['subset'], copt['era5_sides_with'], copt['how_served']),
+                             ('D', 'O', 'E', 'stand-down'))
+            self.assertEqual(copt['gap_hours'], '8.3')
+            self.assertEqual(copt['cone_swing'], '60')
+
+
+class SameDayCliTest(unittest.TestCase):
+    def test_min_gap_hours_needs_same_day_and_must_be_positive(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, 'f.csv')
+            write_export(sd_many(sd_d, 3, 1), src)
+            err = io.StringIO()
+            with in_dir(td), contextlib.redirect_stderr(err):
+                self.assertEqual(ld.main([src, '--out', 'out', '--min-gap-hours', '4']), 2)
+                self.assertEqual(ld.main([src, '--out', 'out', '--same-day', '--min-gap-hours', '0']), 2)
+            self.assertIn('needs --same-day', err.getvalue())
+            self.assertFalse(os.path.exists(os.path.join(td, 'out')))
+
+    def test_min_gap_hours_is_used(self):
+        rows = sd_many(sd_d, 3, 1, hms=((10, 0), (13, 16)))
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, 'f.csv')
+            write_export(rows, src)
+            with in_dir(td), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ld.main([src, '--out', 'o2', '--same-day', '--draws', '50']), 0)
+                self.assertEqual(ld.main([src, '--out', 'o4', '--same-day', '--min-gap-hours', '4',
+                                          '--draws', '50']), 0)
+            with open(os.path.join(td, 'o2', 'sameday_slots.csv'), newline='', encoding='utf-8') as f:
+                self.assertEqual(len(list(csv.DictReader(f))), 3)
+            with open(os.path.join(td, 'o4', 'sameday_slots.csv'), newline='', encoding='utf-8') as f:
+                self.assertEqual(len(list(csv.DictReader(f))), 0)
+
+    def test_out_outside_the_working_directory_is_refused(self):
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as elsewhere:
+            src = os.path.join(cwd, 'f.csv')
+            write_export(sd_many(sd_d, 3, 1), src)
+            with in_dir(cwd), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(ld.main([src, '--out', os.path.join(elsewhere, 'out'), '--same-day']), 2)
+            self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_era5_mismatch_stop_applies_with_same_day_labels(self):
+        rows = sd_many(sd_d, 30, 20)
+        rows[0]['cv_horizon_low_cloud'] = 99      # E's ERA5 row disagrees with L's by more than 5 points
+        text, items, details = sd_text(rows)
+        self.assertTrue(details['stopped'])
+        self.assertEqual(items, [])
+        self.assertIn('The served T+0 and earlier T+0 runs', text)
+
+    def test_default_csv_header_is_unchanged(self):
+        self.assertEqual(ld.csv_header(), ld.CSV_HEADER)
+        self.assertEqual(ld.csv_header(ld.DEFAULT_MODE), ld.CSV_HEADER)
+
+
+
+class T1OnlySlotTest(unittest.TestCase):
+    """A slot with an eligible T+1 run and no eligible T+0 run must never abort either mode."""
+
+    def cli(self, rows, *flags):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, 'f.csv')
+            write_export(rows, src)
+            with in_dir(td), contextlib.redirect_stdout(io.StringIO()):
+                rc = ld.main([src, '--out', 'out', '--draws', '100', '--seed', '3'] + list(flags))
+            files = sorted(os.listdir(os.path.join(td, 'out')))
+            md = [f for f in files if f.endswith('.md')][0]
+            with open(os.path.join(td, 'out', md), encoding='utf-8') as f:
+                text = f.read()
+        return rc, files, text
+
+    @staticmethod
+    def verdict(text):
+        return text.split('\n')[2]
+
+    def test_same_day_t1_only_slot(self):
+        base = sd_many(sd_d, 40, 30) + sd_many(sd_u, 30, 10)
+        lone = [sd_run(9500, day(3), (0, 0), 4, 30, 30, days_ahead=1)]
+        rc0, _, t0 = self.cli(base, '--same-day')
+        rc1, files, t1 = self.cli(base + lone, '--same-day')
+        self.assertEqual((rc0, rc1), (0, 0))
+        self.assertEqual(files, ['sameday.md', 'sameday_slots.csv'])
+        self.assertEqual(self.verdict(t0), self.verdict(t1))
+        self.assertIn('Sky slots with only a T+1 run and no eligible T+0 run: **1**', t1)
+        built = sd_run_pair(base + lone)
+        self.assertEqual(len(built['pairs']), 70)
+        self.assertEqual(built['no_t0'], 1)
+        self.assertNotIn((9500, day(3), 'SUNSET'), built['by_key'])
+
+    def test_default_mode_t1_only_slot(self):
+        base = many(d_slot, 40, 30) + many(u_slot, 30, 10)
+        lone = [run_pair(9500, day(3), 4, 3, 30, 60, 30)[0]]
+        rc0, _, t0 = self.cli(base)
+        rc1, files, t1 = self.cli(base + lone)
+        self.assertEqual((rc0, rc1), (0, 0))
+        self.assertEqual(files, ['latedown.md', 'latedown_slots.csv'])
+        self.assertEqual(self.verdict(t0), self.verdict(t1))
 
 
 if __name__ == '__main__':
