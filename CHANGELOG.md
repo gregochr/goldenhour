@@ -5,6 +5,46 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.8] - 2026-12-16
+
+### Docs — Pre-registered plan: same-day low-cloud downgrades against ERA5
+
+- A new plan, `docs/engineering/same-day-downgrade-plan.md`, fixes in advance how to measure whether a later run on the day that cuts an earlier rating for horizon low cloud (the Copt Hill 16 December shape) is more often wrong than right against ERA5. Measurement only; nothing changes.
+
+### Tooling — Same-day mode for the late-downgrade script
+
+- The late-downgrade measurement script can now compare an earlier same-day run with the run served at the event, as the same-day plan sets out; it is measurement only and nothing changes in production.
+- When sunrise pairs fail the count gates on their own, same-day mode now computes the verdict, the subsets, the sensitivities, the splits and the CSV from sunset pairs only, so the population matches the "sunsets only" label.
+- The overwrite-subset reading of S_O now applies the 5% dropped-draw rule and a missing point estimate, as the primary verdict does, and names which of them stopped it reading as positive.
+
+### Changed — today's light lives in the header (Fell F5c)
+
+The masthead now carries today's sunrise and sunset at every width: on a phone, stacked between the wordmark and
+Find, opening a small popover with all four times and a way to look at another place; on desktop and tablet, as
+`Today  Sunrise 08:22  Sunset 15:39` with the Find and Ask fields in the same row.
+Planning from another place names it in the caption, and "Plan from home again" in the menu now works at every width.
+The old tick line, its origin chip and home button, the colour rule, the wordmark's perforated spine and the
+`stops` field of the light endpoint are gone, and the amber used for topic markers is now the one sun colour.
+`/api/user/settings/reach-verdicts?origin=` answers 404 for a disabled region, as the light already did.
+
+### Feature — Today's light at an away origin (Fell F5b)
+
+- `GET /api/user/settings/light` takes an optional `origin` region id, the same one the reach-verdicts call takes. With it the times are for the region base's coordinates and the labels name the base; an unknown or disabled region is 404. `getTodaysLight(originRegionId)` and `useTodaysLight(settingsVersion, originRegionId)` follow it, dropping a stale answer for a previous origin. Nothing in the shell passes an origin yet.
+
+### Changed — one day-name formatter: "Tomorrow sunrise", "Thu 17 sunset"
+
+- Every day name on the screen now comes from one formatter, `utils/dayNames.js`. `Yesterday` (past windows only), `Today` and `Tomorrow` are followed by the date in a quieter weight ("Tomorrow  Wed 16"); any other day is the short weekday and date ("Thu 17"); events read "Tomorrow sunrise" and "Thu 17 sunset"; a screen reader hears "Tomorrow, Wed 16". The full weekday ("Wednesday") is gone from display text.
+- It applies to the This week day headers and quiet folds, the best line, the Your places chips, the map title (the date follows the title in the quieter weight) and stepper, the window menu's day headings and Find's result captions. Find still matches "wednesday" as a search word. Further ahead, Ask, the outcome-rating copy and Operations are unchanged.
+- The old helpers (`dayLabelFor`, `pastDayLabel`, `dowDayLabel`, the window menu's `dayHeading` and the map door's own `dayLabel`) are deleted. The window menu's "· today" tail goes too: its heading now says "Today" itself.
+
+### Changed — A brighter aurora, with cream viewlines and a curtain on the alert
+
+The aurora now lights up the screen the way it lights the sky, in both themes. The map's aurora colours run from a deep blue-slate through teal and aqua to a near-white mint at five stars, with a wider mint glow from four stars up; the top colours lean aqua so they can never be mistaken for the warm "worth going" colours, even with colour-blind vision. The viewlines are cream on a dark edge, solid for live and dashed for the forecast, so they read on the brightest part of the glow, and there is no amber on the aurora any more. The aurora alert banner gets a faint aurora curtain along its top edge, half strength for a moderate alert, and on a live strong alert the curtain's rays drift slowly (still under reduced motion). The little aurora picture on the banner glows from four stars up (it was three and a bit), and its dashed viewline now sits on a dark edge so it stays visible.
+
+### Docs — A third observed outcome: Copt Hill, 16 December sunset
+
+- The far-cloud P1 plan records a sunset that weather triage stood down on horizon low cloud under a full canopy, overwriting a morning 4★, while the owner watched it light at about 4★. Measurement only; nothing changes.
+
 ## [v2.44.7] - 2026-12-16
 
 ### Added — Light theme (Appearance: Follow system, Dark, Light)
