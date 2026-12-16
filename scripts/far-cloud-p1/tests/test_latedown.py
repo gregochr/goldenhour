@@ -874,6 +874,29 @@ class SameDaySubsetStatsTest(unittest.TestCase):
         text, _, _ = sd_text(rows)
         self.assertIn('through its gates with a block lower bound above 0', text)
 
+    def test_s_o_not_read_positive_when_its_draws_are_mostly_dropped(self):
+        # Codex's fixture: O in band 2 only; O' 20 slots in band 1 plus one in band 2, so most resamples hold no O'
+        # slot in band 2 and S_O has no draw. The primary verdict is LATE-RISE FLAW all the same.
+        rows = (sd_many(sd_o, 40, 38, band=2) + sd_many(sd_o2, 20, 2, band=1) + sd_many(sd_o2, 1, 0, band=2)
+                + sd_many(sd_u, 40, 5, band=2))
+        text, _, details = sd_text(rows)
+        self.assertEqual(details['summary']['verdict'][1], ld.V_FLAW)
+        self.assertNotIn('through its gates with a block lower bound above 0', text)
+        self.assertRegex(text, r'S_O is not read as a positive S_O \(\d+\.\d% of its 5-day draws were dropped, over 5%')
+
+    def test_s_o_not_read_positive_when_unavailable_names_that_reason(self):
+        rows = sd_many(sd_o, 30, 24, band=2) + sd_many(sd_o2, 30, 10, band=0)
+        text, _, _ = sd_text(rows)
+        self.assertIn('not read as a positive S_O (S_O is unavailable', text)
+
+    def test_s_o_not_read_positive_when_a_gate_is_not_met_names_that_reason(self):
+        text, _, _ = sd_text(self.rows(n_o2=5, o2_hits=0))
+        self.assertIn('not read as a positive S_O (a gate is not met)', text)
+
+    def test_s_o_not_read_positive_when_lower_bound_is_at_or_below_zero(self):
+        text, _, _ = sd_text(self.rows(n_o=40, o_hits=20, n_o2=30, o2_hits=15))
+        self.assertIn('not read as a positive S_O (its lower bound is at or below 0', text)
+
 
 class SameDaySensitivityTest(unittest.TestCase):
     def sens(self, rows):

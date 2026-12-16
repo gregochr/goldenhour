@@ -874,8 +874,18 @@ def subset_lines(o_items: Sequence[dict], o2_items: Sequence[dict], draws: int, 
     o_met = s['n_d'] >= O_MIN_SLOTS and s['dates_d'] >= O_MIN_DATES
     o2_met = s['n_u'] >= O_PRIME_MIN_SLOTS and s['dates_u'] >= O_PRIME_MIN_DATES
     lo = s['s_ci'][BLOCK_DAYS[0]]
-    read = ('through its gates with a block lower bound above 0' if o_met and o2_met and lo is not None and lo[0] > 0
-            else 'not read as a positive S_O (a gate is not met, S_O is unavailable, or its lower bound is at or below 0)')
+    drop = s['s_drop'][BLOCK_DAYS[0]]
+    if not (o_met and o2_met):
+        read = 'not read as a positive S_O (a gate is not met)'
+    elif s['s'] is None:
+        read = 'not read as a positive S_O (S_O is unavailable: a band holding O slots holds no O\' slot)'
+    elif drop > MAX_DROPPED_FRACTION:
+        read = 'not read as a positive S_O (%.1f%% of its 5-day draws were dropped, over %d%%, so its control is ' \
+               'unreadable)' % (100 * drop, int(100 * MAX_DROPPED_FRACTION))
+    elif lo is None or lo[0] <= 0:
+        read = 'not read as a positive S_O (its lower bound is at or below 0 or has no defined draw)'
+    else:
+        read = 'through its gates with a block lower bound above 0'
     L = ['## The overwrite subset O and its mirror O\' (subordinate; no verdict of its own)', '',
          '- **O:** D slots where E was rated %d or more and L was stood down on low cloud (a worthwhile rating erased '
          'before Claude saw the sky). **O\':** U slots where E was stood down on low cloud and L was rated %d or more '
