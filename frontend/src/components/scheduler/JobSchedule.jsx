@@ -67,7 +67,7 @@ function InlineScheduleForm({ job, onSave, onCancel }) {
         </span>
       )}
       {error && (
-        <p className="text-xs text-coral" role="alert" data-testid={`inline-edit-error-${job.jobKey}`}>
+        <p className="text-xs text-danger" role="alert" data-testid={`inline-edit-error-${job.jobKey}`}>
           {error}
         </p>
       )}

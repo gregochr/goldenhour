@@ -49,7 +49,7 @@ const OUTLINE_LEVEL = 0.42;
  * #8FA3B8 ring.
  */
 const VEIL_FILL = 'rgba(156,158,160,.18)';
-const OUTLINE_INK = 'rgba(242,231,211,.85)';
+const OUTLINE_INK = 'rgba(237, 242, 247,.85)';
 const OUTLINE_DASH = [5, 3];
 const OUTLINE_WIDTH = 1.4;
 /** The coarsest pitch, in CSS px, the outside layers' coverage grids are sampled at. */

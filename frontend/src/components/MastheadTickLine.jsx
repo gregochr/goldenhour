@@ -456,7 +456,7 @@ export default function MastheadTickLine({
                 </span>
                 <kbd
                   data-testid="window-first-search-key"
-                  className="hidden lg:inline tabular-nums text-kicker tracking-normal normal-case border border-line-2 rounded px-1"
+                  className="hidden lg:inline tabular-nums text-kicker tracking-normal normal-case border border-edge rounded px-1"
                 >
                   {findKeyHint()}
                 </kbd>

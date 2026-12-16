@@ -78,7 +78,7 @@ describe('topicStyle', () => {
 
 describe('the live swatch colours survive the move from comingUpHandoff', () => {
   it('gives LUNAR_ECLIPSE the same colour as ECLIPSE — one channel, two types', () => {
-    expect(topicStyle('LUNAR_ECLIPSE').colour).toBe('#C4787F');
+    expect(topicStyle('LUNAR_ECLIPSE').colour).toBe('#CC8088');
     expect(topicStyle('LUNAR_ECLIPSE').colour).toBe(topicStyle('ECLIPSE').colour);
   });
 
@@ -155,7 +155,7 @@ describe('SEA_MIST swatch', () => {
   });
 
   it('reads on the dark background at 4.5:1 or better', () => {
-    expect(contrast(SWATCH_COLOR.SEA_MIST, '#181210')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(SWATCH_COLOR.SEA_MIST, '#0E141B')).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -174,7 +174,7 @@ describe('FROST_MIST swatch', () => {
   });
 
   it('reads on the dark background at 4.5:1 or better', () => {
-    expect(contrast(SWATCH_COLOR.FROST_MIST, '#181210')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(SWATCH_COLOR.FROST_MIST, '#0E141B')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('has its own glyph, never the valley mist glyph, and the planned name', () => {

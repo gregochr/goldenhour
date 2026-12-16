@@ -12,10 +12,14 @@ import { WarningCardMarker } from '../WarningChip.jsx';
  * @param {boolean} props.sunrise whether the window is a sunrise (else a sunset)
  * @param {Array} props.warnings the Met Office warnings matched to this card
  * @param {?number} props.askRank Ask PhotoCast's rank for this card, or null
+ * @param {boolean} [props.bestWeek] true on the week's best window, which carries an accent "Best this week" line
  */
-export default function HeatCardTop({ sunrise = false, warnings, askRank = null }) {
+export default function HeatCardTop({
+  sunrise = false, warnings, askRank = null, bestWeek = false,
+}) {
   return (
     <span className="wf-hc-top" aria-hidden="true">
+      {bestWeek && <span data-testid="wf-heat-best-week" className="wf-hc-bestweek-l">Best this week</span>}
       <span data-testid="wf-heat-sun" className={`wf-hc-sun ${sunrise ? 'am' : 'pm'}`}>
         {sunrise ? 'Sunrise' : 'Sunset'}
       </span>
@@ -36,4 +40,5 @@ HeatCardTop.propTypes = {
   sunrise: PropTypes.bool,
   warnings: PropTypes.arrayOf(PropTypes.object).isRequired,
   askRank: PropTypes.number,
+  bestWeek: PropTypes.bool,
 };

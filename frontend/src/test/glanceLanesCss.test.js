@@ -97,8 +97,8 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(layer).toContain('position: absolute;');
     expect(layer).toContain('inset: 0;');
     expect(layer).toContain('z-index: -1;');
-    expect(layer).toContain('border: 1px solid var(--color-line-2);');
-    expect(layer).toContain('background: #1f1a17;');
+    expect(layer).toContain('border: 1px solid var(--color-line);');
+    expect(layer).toContain('background: #172029;');
     const fade = ruleBody(".wf-lane[data-ends-after='true']::before");
     expect(fade).toContain('border-right-color: transparent;');
     expect(fade).toContain('mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgba(0, 0, 0, 0.25));');

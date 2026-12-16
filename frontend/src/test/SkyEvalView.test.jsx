@@ -213,7 +213,7 @@ describe('SkyEvalView: lane cards', () => {
     expect(bar).toHaveTextContent('Held after a91b0e2: 97.5% → 99.4% over 2 runs.');
   });
 
-  it('shows a dropped lane in coral with the drop and a See which fixtures link', async () => {
+  it('shows a dropped lane in danger with the drop and a See which fixtures link', async () => {
     await mountView(overview({
       models: [
         modelStats({
@@ -354,7 +354,7 @@ describe('SkyEvalView: accuracy chart', () => {
     await mountView();
     const points = [...screen.getByTestId('sky-eval-series-SONNET_55').querySelectorAll('circle')];
     expect(points.map((p) => p.getAttribute('data-manual'))).toEqual(['false', 'true']);
-    expect(points[1].getAttribute('fill')).toBe('#221A15');
+    expect(points[1].getAttribute('fill')).toBe('#172029');
     expect(points[0].getAttribute('fill')).toBe('oklch(.74 .14 340)');
     expect(points[1].querySelector('title').textContent).toBe(
       'Sonnet 5.5 · 99.4%\nMon 2 Nov · manual · 2 runs\nversion a91b0e2',
@@ -463,12 +463,12 @@ describe('SkyEvalView: did a change make ratings worse', () => {
     expect(within(sonnet).getByTestId('sky-eval-prod-tag')).toBeInTheDocument();
   });
 
-  it('colours a change of -3 or worse coral and a change inside 3 points neutral', async () => {
+  it('colours a change of -3 or worse danger and a change inside 3 points neutral', async () => {
     await mountView();
     const bad = within(screen.getByTestId('sky-eval-compare-row-HAIKU_55')).getByTestId('sky-eval-compare-change');
     const flat = within(screen.getByTestId('sky-eval-compare-row-SONNET_55')).getByTestId('sky-eval-compare-change');
     expect(bad).toHaveAttribute('data-tone', 'bad');
-    expect(bad.className).toContain('text-coral');
+    expect(bad.className).toContain('text-danger');
     expect(flat).toHaveAttribute('data-tone', 'neutral');
   });
 
@@ -766,7 +766,7 @@ describe('SkyEvalView: Runs tab', () => {
     const chips = within(screen.getByTestId('sky-eval-session-models'));
     expect(screen.getByTestId('sky-eval-session-models')).toHaveTextContent('Sonnet 5.5×297%');
     const tones = [...screen.getByTestId('sky-eval-session-models').querySelectorAll('b')].map((b) => b.dataset.tone);
-    expect(tones).toEqual(['ink', 'amber', 'coral', 'none']);
+    expect(tones).toEqual(['ink', 'amber', 'danger', 'none']);
     expect(chips.getByText('—')).toBeInTheDocument();
   });
 

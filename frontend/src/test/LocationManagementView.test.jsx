@@ -104,11 +104,11 @@ describe('LocationManagementView — the list', () => {
     await renderLoaded();
 
     expect(screen.getByTestId('location-tides-3-HIGH')).toHaveClass('text-ink');
-    expect(screen.getByTestId('location-tides-3-MID')).toHaveClass('text-ink-4');
-    expect(screen.getByTestId('location-tides-3-LOW')).toHaveClass('text-ink-4');
+    expect(screen.getByTestId('location-tides-3-MID')).toHaveClass('text-ink-3');
+    expect(screen.getByTestId('location-tides-3-LOW')).toHaveClass('text-ink-3');
     expect(screen.getByTestId('location-light-3-SUNSET')).toHaveClass('text-ink');
-    expect(screen.getByTestId('location-light-3-SUNRISE')).toHaveClass('text-ink-4');
-    expect(screen.getByTestId('location-light-3-ALLDAY')).toHaveClass('text-ink-4');
+    expect(screen.getByTestId('location-light-3-SUNRISE')).toHaveClass('text-ink-3');
+    expect(screen.getByTestId('location-light-3-ALLDAY')).toHaveClass('text-ink-3');
     expect(screen.getByTestId('location-tides-none-6')).toHaveTextContent('—');
   });
 

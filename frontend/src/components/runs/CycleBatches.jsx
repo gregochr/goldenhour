@@ -34,7 +34,7 @@ function BatchRowBody({ batch, chevron }) {
           </span>
           {batch.retry && (
             <span
-              className="shrink-0 rounded-sm border border-line px-1.5 py-px tabular-nums text-kicker text-ink-2"
+              className="shrink-0 rounded-sm border border-edge px-1.5 py-px tabular-nums text-kicker text-ink-2"
               title="Retry of transient failures from this cycle's precursor batch(es)"
               data-testid={`pipeline-batch-retry-badge-${batch.id}`}
             >

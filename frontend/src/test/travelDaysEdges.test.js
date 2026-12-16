@@ -110,7 +110,7 @@ describe('cellClasses cascade', () => {
       'flex min-h-9 cursor-pointer select-none items-center justify-center tabular-nums text-row '
       + 'max-[639px]:min-h-11 rounded-l-ctl rounded-r-ctl bg-tide/55 text-ink opacity-100 '
       + 'inset-ring-[1.5px] inset-ring-ink '
-      + 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-ink',
+      + 'group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus',
     );
   });
 

@@ -569,7 +569,7 @@ describe('Coming up range bars — what the rules resolve to', () => {
     // Each token resolves to its own real value (primary, secondary and coastal all differ), so a
     // rule that picked the wrong one fails.
     expect(cs(col('peak').querySelector('.wf-cu-day-range-metres')).color).toBe(tokenColor('--color-ink'));
-    expect(cs(col('peak').querySelector('.wf-cu-day-range-pill')).color).toBe('rgb(14, 11, 9)');
+    expect(cs(col('peak').querySelector('.wf-cu-day-range-pill')).color).toBe('rgb(14, 20, 27)');
     expect(cs(col('big').querySelector('.wf-cu-day-range-label')).color).toBe(tokenColor('--color-topic-coastal'));
     expect(cs(col('rest').querySelector('.wf-cu-day-range-label')).color)
       .toBe(tokenColor('--color-ink-2'));

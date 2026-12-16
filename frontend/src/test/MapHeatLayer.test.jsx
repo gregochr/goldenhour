@@ -1110,7 +1110,7 @@ describe('MapHeatLayer — the coastline stroke (map-tab-v2-plan.md §3 P4)', ()
     await mount();
     expect(ctxStub.stroke).toHaveBeenCalledWith(stubPath);
     expect(ctxStub.lineWidth).toBe(0.8);
-    expect(ctxStub.strokeStyle).toMatch(/^rgba\(242,231,211,/);
+    expect(ctxStub.strokeStyle).toMatch(/^rgba\(237,242,247,/);
   });
 
   it('fades the stroke to nothing by zoom 11, even though the clip is still active', async () => {
@@ -1239,7 +1239,7 @@ describe('MapHeatLayer — reach rings (map-tab-v2-plan.md §3 P8)', () => {
     await mount({ homeCoords: HOME, rings: true });
     expect(ctxStub.setLineDash).toHaveBeenCalledWith([3, 4]);
     expect(ctxStub.lineWidth).toBe(1);
-    expect(ctxStub.strokeStyle).toBe('rgba(201,162,75,.42)');
+    expect(ctxStub.strokeStyle).toBe('rgba(168, 188, 216,.42)');
   });
 
   it('never touches `arc` when `homeCoords` is only half-present', async () => {
@@ -1379,7 +1379,7 @@ describe('MapHeatLayer — dim (Ask PhotoCast’s picks)', () => {
     currentMap = makeMap({ zoom: 9, panes: markerPanes() });
     await mount();
     const undimmed = ctxStub.strokeStyle;
-    expect(undimmed).toMatch(/^rgba\(242,231,211,/);
+    expect(undimmed).toMatch(/^rgba\(237,242,247,/);
 
     ctxStub.stroke.mockClear();
     document.body.innerHTML = '';

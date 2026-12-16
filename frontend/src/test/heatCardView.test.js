@@ -471,3 +471,28 @@ describe('heatCardView — the card cell', () => {
     expect(view.poolTotal).toBe(2);
   });
 });
+
+describe('heatCardView — the week\'s best window', () => {
+  const best = { date: '2026-10-05', eventType: 'SUNSET' };
+
+  it('rings the card whose date and event are the served best window, and says so first in its name', () => {
+    const c = card({ date: '2026-10-05', targetType: 'SUNSET' });
+    const view = heatCardView(c, ctxOf({ bestWindow: best }), false);
+    expect(view.bestWeek).toBe(true);
+    expect(view.className.split(' ')).toContain('wf-hc-bestweek');
+    expect(view.accessibleName.startsWith('Best this week, ')).toBe(true);
+  });
+
+  it('leaves every other card, an away cell and a strip with no best window plain', () => {
+    const c = card({ date: '2026-10-05', targetType: 'SUNSET' });
+    expect(heatCardView(card({ date: '2026-10-05', targetType: 'SUNRISE' }), ctxOf({ bestWindow: best }), false).bestWeek)
+      .toBe(false);
+    expect(heatCardView(card({ date: '2026-10-06', targetType: 'SUNSET' }), ctxOf({ bestWindow: best }), false).bestWeek)
+      .toBe(false);
+    expect(heatCardView({ ...c, away: true }, ctxOf({ bestWindow: best }), false).bestWeek).toBe(false);
+    const none = heatCardView(c, ctxOf({ bestWindow: null }), false);
+    expect(none.bestWeek).toBe(false);
+    expect(none.className).not.toContain('wf-hc-bestweek');
+    expect(none.accessibleName).not.toContain('Best this week');
+  });
+});

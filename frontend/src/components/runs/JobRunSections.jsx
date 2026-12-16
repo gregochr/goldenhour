@@ -59,7 +59,7 @@ Cost.propTypes = { microDollars: PropTypes.number, rate: PropTypes.number };
 /** One service's row: its name and figures on the left, its cost and outcome on the right. */
 function ServiceRow({ stats, rate }) {
   const failRate = stats.count > 0 ? stats.errorCount / stats.count : 0;
-  const failTone = failRate < 0.05 ? 'text-verdict-marginal' : 'text-coral';
+  const failTone = failRate < 0.05 ? 'text-verdict-marginal' : 'text-danger';
   return (
     <div className="flex items-start justify-between gap-3 border-b border-line/60 py-2.5 text-ctl last:border-b-0" data-testid={`job-run-service-${stats.service}`}>
       <div className="min-w-0">
@@ -144,7 +144,7 @@ export function CallsSection({ apiCalls, batchSummary, rate = null, loading, err
   if (error) {
     return (
       <PanelSection label="Calls" testId="job-run-calls">
-        <p className="text-sm text-coral" data-testid="job-run-calls-error">Error: {error}</p>
+        <p className="text-sm text-danger" data-testid="job-run-calls-error">Error: {error}</p>
       </PanelSection>
     );
   }
@@ -260,7 +260,7 @@ function FailedCalls({ calls }) {
   return (
     <div className="space-y-1">
       {calls.map((call) => (
-        <div key={call.id} className="min-w-0 rounded-sm bg-coral/10 p-2 text-xs text-coral">
+        <div key={call.id} className="min-w-0 rounded-sm bg-danger/10 p-2 text-xs text-danger">
           <div className="font-medium" data-testid="failed-call-heading">{failedCallHeading(call)}</div>
           <div className="[overflow-wrap:anywhere]">{call.errorMessage}</div>
           {call.requestId && (
@@ -291,7 +291,7 @@ function CacheDiagnostics({ calls }) {
         {tallyCacheDiagnostics(calls).map(({ label, count }) => (
           <span
             key={label}
-            className="rounded-sm border border-line bg-surface px-2 py-0.5 text-xs text-ink"
+            className="rounded-sm border border-edge bg-surface px-2 py-0.5 text-xs text-ink"
           >
             {label} &times;{count}
           </span>

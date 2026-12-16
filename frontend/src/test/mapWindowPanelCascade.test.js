@@ -191,7 +191,7 @@ describe('the window panel\'s own rows and controls', () => {
     // ⚠️ §6 sets `--color-ink-3` == secondary inside `.wf-body--map`, so reading the token
     // made the no-answer marker the same ink as a real score. `.wf-win-row-unscored` and
     // `.wf-jump-unscored` each record the same flattening and cure it the same way.
-    const literal = 'rgba(242, 231, 211, 0.52)';
+    const literal = 'rgba(237, 242, 247, 0.52)';
 
     expect(decl(ruleFor('.wf-win-panel-unscored'), 'color')).toBe(literal);
     expect(decl(ruleFor('.wf-win-panel-word'), 'color')).toBe(literal);
@@ -205,7 +205,7 @@ describe('the window panel\'s own rows and controls', () => {
     // it, and nothing separating it from the listbox above.
     const body = ruleFor('.wf-win-more');
 
-    expect(decl(body, 'border-top')).toBe('1px solid var(--color-line-2)');
+    expect(decl(body, 'border-top')).toBe('1px solid var(--color-line)');
     expect(decl(body, 'border-bottom')).toBe('none');
     expect(decl(body, 'margin-top')).toBe('4px');
     expect(decl(body, 'margin-bottom')).toBe('0');
@@ -281,7 +281,7 @@ describe('the region panel differs from the level above only where its tracks do
     expect(decl(body, 'bottom')).toBe('0');
     // A translucent sticky footer would show its own scrolling rows through it, so the plate is
     // composited over the panel's own background rather than left as a bare alpha.
-    expect(decl(body, 'background')).toContain('var(--color-panel)');
+    expect(decl(body, 'background')).toContain('var(--color-surface)');
   });
 
   it('...including the last-row hairline, which cancels a border the rows rule sets', () => {

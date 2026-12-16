@@ -22,8 +22,8 @@ import PropTypes from 'prop-types';
  * perforation, which antialiases to mush on a non-retina display.
  */
 const SPINE_GAUGE = {
-  header: 'repeating-linear-gradient(180deg, var(--color-line-2) 0 7px, transparent 7px 15px)',
-  compact: 'repeating-linear-gradient(180deg, var(--color-line-2) 0 3px, transparent 3px 5px)',
+  header: 'repeating-linear-gradient(180deg, var(--color-ink-4) 0 7px, transparent 7px 15px)',
+  compact: 'repeating-linear-gradient(180deg, var(--color-ink-4) 0 3px, transparent 3px 5px)',
 };
 
 /**
@@ -106,7 +106,7 @@ export default function BrandLockup({ variant = 'masthead' }) {
       />
       {/* Above the wordmark, auth only: the signed-in bands carry the wordmark alone. */}
       {!isCompact && !isMasthead && (
-        <p className="text-kicker text-coral font-semibold">
+        <p className="text-kicker text-ink-2 font-semibold">
           {KICKER.auth}
         </p>
       )}

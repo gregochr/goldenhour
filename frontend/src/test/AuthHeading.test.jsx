@@ -13,10 +13,10 @@ describe('AuthHeading', () => {
     );
   });
 
-  it('never takes a verdict, status or coral colour, and renders no kicker', () => {
+  it('never takes a verdict, status or danger colour, and renders no kicker', () => {
     const { container } = render(<AuthHeading>Sign in</AuthHeading>);
 
-    expect(container.querySelector('h2').className).not.toMatch(/coral|verdict|danger|-ok(?![a-z0-9-])/);
+    expect(container.querySelector('h2').className).not.toMatch(/danger|verdict|danger|-ok(?![a-z0-9-])/);
     // Exactly one element: the heading, with nothing rendered above it.
     expect(container.children).toHaveLength(1);
   });

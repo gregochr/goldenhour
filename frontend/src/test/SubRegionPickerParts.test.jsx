@@ -147,7 +147,7 @@ describe('SubRegionPicker parts: row box and tick', () => {
 
     const row = screen.getByRole('checkbox', { name: /Newcastle & Durham/ });
     expect(row.nextElementSibling).toBeEmptyDOMElement();
-    expect(row.nextElementSibling).toHaveClass('border-line-2', 'border-dashed');
+    expect(row.nextElementSibling).toHaveClass('border-edge', 'border-dashed');
   });
 
   it('draws a free unchosen box solid', async () => {
@@ -155,7 +155,7 @@ describe('SubRegionPicker parts: row box and tick', () => {
     await userEvent.click(north());
 
     const row = screen.getByRole('checkbox', { name: /Newcastle & Durham/ });
-    expect(row.nextElementSibling).toHaveClass('border-line-2');
+    expect(row.nextElementSibling).toHaveClass('border-edge');
     expect(row.nextElementSibling).not.toHaveClass('border-dashed');
   });
 });

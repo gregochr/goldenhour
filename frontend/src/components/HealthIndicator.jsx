@@ -189,7 +189,7 @@ export default function HealthIndicator({
   // secondary throughout and gets its hierarchy from position and weight instead of from a grey
   // nobody can read.
   const quietInk = 'text-ink-2';
-  const panelEdge = 'border-line-2';
+  const panelEdge = 'border-line';
 
   // All three timestamps in this popup read the UK clock. `commitTime` and `startedAt` are backend
   // instants and were being rendered in the reader's zone; `checkedAt` is the browser's own probe
@@ -282,7 +282,7 @@ export default function HealthIndicator({
           style={{ top: panelPos.top, right: panelPos.right }}
           // The arm's own floating-panel shell — `.wf-peek`'s surface, edge and shadow. A popover
           // that kept the frame's background would read as part of the page it is covering.
-          className="fixed z-[9999] w-72 rounded-lg border border-line-2 bg-chip shadow-xl tabular-nums text-meta"
+          className="fixed z-[9999] w-72 rounded-lg border border-line bg-chip shadow-xl tabular-nums text-meta"
           data-testid="health-panel"
           id="health-panel"
         >

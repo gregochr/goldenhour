@@ -159,10 +159,10 @@ describe('the Repeating section', () => {
     expect(screen.queryByTestId('scheduler-tick-dense-0')).not.toBeInTheDocument();
   });
 
-  it('overlays failed runs in coral and partial in amber at their times, with the reason in the tooltip', async () => {
+  it('overlays failed runs in danger and partial in amber at their times, with the reason in the tooltip', async () => {
     mount();
     const failed = await screen.findByTestId('scheduler-problem-aurora_polling-0');
-    expect(failed).toHaveClass('fill-coral');
+    expect(failed).toHaveClass('fill-danger');
     expect(Number(failed.getAttribute('x'))).toBe(xAt(3) - 1.5);
     const partial = screen.getByTestId('scheduler-problem-aurora_polling-1');
     expect(partial).toHaveClass('fill-verdict-marginal');
@@ -269,7 +269,7 @@ describe('watchdog windows', () => {
     expect(band).toHaveAttribute('data-budget-only', 'false');
     const deadline = screen.getByTestId(`scheduler-watchdog-deadline-${NIGHTLY}`);
     expect(Number(deadline.getAttribute('x'))).toBeCloseTo(xAt(8 + 3 / 60) - 1, 5);
-    expect(deadline).toHaveClass('fill-coral');
+    expect(deadline).toHaveClass('fill-danger');
     expect(screen.getByTestId(`scheduler-day-row-${NIGHTLY}`)).toContainElement(band);
   });
 

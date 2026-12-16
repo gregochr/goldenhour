@@ -79,7 +79,7 @@ export default function HotTopicSimulation() {
           className={`px-4 py-1.5 rounded text-xs font-semibold transition-colors max-[639px]:min-h-11 ${
             state.enabled
               ? 'bg-on text-bg hover:bg-on/80'
-              : 'bg-surface border border-line text-ink-3 hover:text-ink'
+              : 'bg-surface border border-edge text-ink-3 hover:text-ink'
           }`}
         >
           {state.enabled ? 'On' : 'Off'}

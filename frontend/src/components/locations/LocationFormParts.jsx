@@ -10,7 +10,7 @@ const TOGGLE_ON = {
   segment: 'border-ink bg-ink font-medium text-bg',
   tint: 'border-tide/60 bg-tide/15 font-medium text-ink',
 };
-const TOGGLE_OFF = 'border-line bg-chip text-ink-2 hover:border-line-2 hover:text-ink';
+const TOGGLE_OFF = 'border-edge bg-chip text-ink-2 hover:border-ink-3 hover:text-ink';
 
 /**
  * A multi-select toggle group (a location's types, its light, its tide preferences): each option is a pressed or
@@ -211,4 +211,4 @@ CheckRow.propTypes = {
 };
 
 /** A small secondary button inside a form (Suggest, Clear), 44px on a phone. */
-export const miniButtonClass = 'rounded-md border border-line bg-chip px-2.5 py-1 text-xs text-ink-2 hover:border-line-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11';
+export const miniButtonClass = 'rounded-md border border-edge bg-chip px-2.5 py-1 text-xs text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11';

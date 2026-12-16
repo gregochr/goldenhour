@@ -117,7 +117,7 @@ export function describedByFor({ read, isLocked, isChosen, addsBlocked, lockedRe
 
 /** A chip's classes: plain padding when it has no remove button. */
 export function chipClass(plain) {
-  return `inline-flex items-center gap-1 rounded-full border border-line bg-chip py-1 text-xs text-ink ${
+  return `inline-flex items-center gap-1 rounded-full border border-edge bg-chip py-1 text-xs text-ink ${
     plain ? 'px-3' : 'pl-3 pr-1'
   }`;
 }
@@ -131,7 +131,7 @@ export function boxClass({ isChosen, read, isLocked, blocked }) {
       : 'bg-ink border-ink';
     return `${base} ${fill} text-bg`;
   }
-  return `${base} border-line-2 ${blocked ? 'border-dashed' : ''}`;
+  return `${base} border-edge ${blocked ? 'border-dashed' : ''}`;
 }
 
 /** The row label's cursor. */

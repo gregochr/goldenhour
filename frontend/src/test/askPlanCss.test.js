@@ -46,12 +46,11 @@ describe('the F5 block exists and is the last of the stylesheet’s Ask blocks',
 });
 
 describe('"Plan this ›" (the card row’s button)', () => {
-  it('has the spec’s gold edge at .5 and the primary ink token (#EBD9A8 is --color-segment-active)', () => {
+  it('has the spec’s gold edge at .5 and the primary ink token', () => {
     const body = ruleBody('.wf-ask-act-plan');
 
-    expect(body).toMatch(/border-color:\s*rgba\(201,\s*162,\s*75,\s*\.5\)/);
-    expect(body).toMatch(/color:\s*var\(--color-segment-active\)/);
-    expect(css).toMatch(/--color-segment-active:\s*#EBD9A8/i);
+    expect(body).toMatch(/border-color:\s*rgba\(168,\s*188,\s*216,\s*\.5\)/);
+    expect(body).toMatch(/color:\s*var\(--color-ink\)/);
   });
 });
 
@@ -74,7 +73,7 @@ describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () =
     expect(grid).toMatch(/border-radius:\s*var\(--r-ctl\)/);
     expect(grid).toMatch(/background:\s*var\(--color-line\)/);
     expect(cell).toMatch(/padding:\s*8px 10px/);
-    expect(cell).toMatch(/background:\s*var\(--color-panel\)/);
+    expect(cell).toMatch(/background:\s*var\(--color-surface\)/);
   });
 
   it('prints the label at 10px sentence case and the value at 14px / 600 tabular', () => {
@@ -90,9 +89,9 @@ describe('the plan view, against the mock’s `.plh`, `.figs` and `.acts`', () =
 
     expect(body).toMatch(/min-height:\s*44px/);
     expect(body).toMatch(/border-radius:\s*var\(--r-ctl\)/);
-    expect(body).toMatch(/background:\s*rgba\(201,\s*162,\s*75,\s*\.18\)/);
-    expect(body).toMatch(/border:\s*1px solid rgba\(201,\s*162,\s*75,\s*\.6\)/);
-    expect(body).toMatch(/color:\s*var\(--color-segment-active\)/);
+    expect(body).toMatch(/background:\s*rgba\(168,\s*188,\s*216,\s*\.18\)/);
+    expect(body).toMatch(/border:\s*1px solid rgba\(168,\s*188,\s*216,\s*\.6\)/);
+    expect(body).toMatch(/color:\s*var\(--color-ink\)/);
     expect(body).toMatch(/font-weight:\s*600/);
   });
 });
@@ -107,12 +106,12 @@ describe('the Plan-card highlight is a DIFFERENT mark from the open card', () =>
   it('carries the spec’s border (.7) and wash (.08)', () => {
     const body = ruleBody(highlight);
 
-    expect(body).toMatch(/border-color:\s*rgba\(201,\s*162,\s*75,\s*\.7\)/);
-    expect(body).toMatch(/linear-gradient\(rgba\(201,\s*162,\s*75,\s*\.08\)/);
+    expect(body).toMatch(/border-color:\s*rgba\(168,\s*188,\s*216,\s*\.7\)/);
+    expect(body).toMatch(/linear-gradient\(rgba\(168,\s*188,\s*216,\s*\.08\)/);
   });
 
   it('adds a second, inset pixel of the same gold, which the pick card\'s own green ring does not have', () => {
-    expect(ruleBody(highlight)).toMatch(/box-shadow:\s*inset 0 0 0 1px rgba\(201,\s*162,\s*75,\s*\.7\)/);
+    expect(ruleBody(highlight)).toMatch(/box-shadow:\s*inset 0 0 0 1px rgba\(168,\s*188,\s*216,\s*\.7\)/);
   });
 
   it('keeps a hover arm at the same strength, so a pointer on the card does not take the mark off', () => {

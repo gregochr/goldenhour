@@ -361,7 +361,7 @@ describe('the hatch texture', () => {
     expect(only(tc, 'moveTo')).toHaveLength(Math.ceil(200 / 7));
     const stroke = only(tc, 'stroke')[0];
     expect(stroke.lineWidth).toBe(0.6);
-    expect(stroke.strokeStyle).toBe('rgba(242,231,211,.18)');
+    expect(stroke.strokeStyle).toBe('rgba(237, 242, 247,.18)');
   });
 });
 
@@ -809,7 +809,7 @@ describe('paintOutline', () => {
     expect(ctx.calls.filter((c) => c.name === 'lineTo').map((c) => c.args)).toEqual([[3, 4], [5, 6], [9, 10]]);
     const stroke = only(ctx, 'stroke')[0];
     expect(stroke).toMatchObject({
-      alpha: 0.4, lineWidth: 2, strokeStyle: 'rgba(242,231,211,.85)', dash: [5, 3],
+      alpha: 0.4, lineWidth: 2, strokeStyle: 'rgba(237, 242, 247,.85)', dash: [5, 3],
     });
   });
 

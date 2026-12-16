@@ -117,7 +117,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
                   step="0.5"
                   value={form.kp}
                   onChange={(e) => handleChange('kp', e.target.value)}
-                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
                   data-testid="simulate-kp"
                 />
               </label>
@@ -132,7 +132,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
                   step="1"
                   value={form.ovationProbability}
                   onChange={(e) => handleChange('ovationProbability', e.target.value)}
-                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
                   data-testid="simulate-ovation"
                 />
               </label>
@@ -145,7 +145,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
                   step="0.5"
                   value={form.bzNanoTesla}
                   onChange={(e) => handleChange('bzNanoTesla', e.target.value)}
-                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
                   data-testid="simulate-bz"
                 />
               </label>
@@ -156,7 +156,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
                 <select
                   value={form.gScale}
                   onChange={(e) => handleChange('gScale', e.target.value)}
-                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-indigo-500 max-[639px]:min-h-11"
+                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
                   data-testid="simulate-gscale"
                 >
                   {G_SCALE_OPTIONS.map((g) => (
@@ -196,7 +196,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
             <button
               onClick={onClose}
               disabled={submitting || clearing}
-              className="px-4 py-1.5 text-sm border border-line text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+              className="px-4 py-1.5 text-sm border border-edge text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
               data-testid="simulate-cancel-btn"
             >
               Cancel

@@ -117,7 +117,7 @@ describe('StatusDot', () => {
   it.each([
     ['go', 'bg-ok'],
     ['amber', 'bg-verdict-marginal'],
-    ['coral', 'bg-coral'],
+    ['danger', 'bg-danger'],
     ['off', 'bg-ink-4'],
   ])('draws the %s tone as %s, with the words beside it', (tone, dotClass) => {
     render(<StatusDot tone={tone} testId="s">Active</StatusDot>);

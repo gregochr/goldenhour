@@ -109,10 +109,10 @@ describe('FixturesTab: the grid', () => {
     expect(header).toHaveTextContent('band 3–5');
   });
 
-  it('shows the last-4 percentage, coral below 90', () => {
+  it('shows the last-4 percentage, danger below 90', () => {
     renderTab(gridOverview(), 'HAIKU_55');
-    expect(screen.getByTestId('sky-eval-fixture-last4-bravo')).toHaveAttribute('data-tone', 'coral');
-    expect(screen.getByTestId('sky-eval-fixture-last4-alpha')).toHaveAttribute('data-tone', 'coral');
+    expect(screen.getByTestId('sky-eval-fixture-last4-bravo')).toHaveAttribute('data-tone', 'danger');
+    expect(screen.getByTestId('sky-eval-fixture-last4-alpha')).toHaveAttribute('data-tone', 'danger');
     expect(screen.getByTestId('sky-eval-fixture-last4-charlie')).toHaveAttribute('data-tone', 'plain');
     expect(screen.getByTestId('sky-eval-fixture-last4-charlie')).toHaveTextContent('100%');
   });
@@ -134,16 +134,16 @@ describe('FixturesTab: the grid', () => {
     expect(c).toHaveAttribute('data-kind', 'below');
     expect(c).toHaveTextContent('↓3');
     const fill = within(c).getByTestId('sky-eval-cell-fill');
-    expect(fill).toHaveAttribute('fill', '#6FA8B0');
+    expect(fill).toHaveAttribute('fill', '#6CC3E0');
     expect(Number(fill.getAttribute('fill-opacity'))).toBeCloseTo(0.18 + 0.6 * (3 / 8), 10);
   });
 
-  it('draws a mostly-above cell coral with ↑n, and both arrows when mixed', () => {
+  it('draws a mostly-above cell danger with ↑n, and both arrows when mixed', () => {
     renderTab(gridOverview(), 'HAIKU_55');
     const above = cell('alpha', 11);
     expect(above).toHaveAttribute('data-kind', 'above');
     expect(above).toHaveTextContent('↑2');
-    expect(within(above).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', '#E8593F');
+    expect(within(above).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', '#FF7B72');
     expect(Number(within(above).getByTestId('sky-eval-cell-fill').getAttribute('fill-opacity'))).toBeCloseTo(0.18 + 0.6 * (2 / 8), 10);
     const mixed = cell('alpha', 12);
     expect(mixed).toHaveAttribute('data-kind', 'above');
@@ -156,7 +156,7 @@ describe('FixturesTab: the grid', () => {
     const c = cell('charlie', 12);
     expect(c).toHaveAttribute('data-kind', 'failed');
     expect(c).toHaveTextContent('✕3');
-    expect(within(c).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', '#9A9086');
+    expect(within(c).getByTestId('sky-eval-cell-fill')).toHaveAttribute('fill', '#8E9CAD');
     expect(c).toHaveAttribute('aria-label', expect.stringContaining('3 failed'));
   });
 

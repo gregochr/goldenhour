@@ -1277,10 +1277,10 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
     // call-ORDER assertion cannot see, because the order is unchanged.
     const { cv, ctx } = canvasWithContext();
     drawGeo(cv, 200, 140, SPOTS, 0, { fit: bbox(SPOTS) });
-    expect(ctx.calls.find((c) => c.name === 'fillRect').fillStyle).toBe('#13100e');
-    expect(ctx.calls.find((c) => c.name === 'fill').fillStyle).toBe('#241d18');
+    expect(ctx.calls.find((c) => c.name === 'fillRect').fillStyle).toBe('#0B1016');
+    expect(ctx.calls.find((c) => c.name === 'fill').fillStyle).toBe('#172029');
     const stroke = ctx.calls.find((c) => c.name === 'stroke');
-    expect(stroke.strokeStyle).toBe('rgba(242,231,211,.30)');
+    expect(stroke.strokeStyle).toBe('rgba(237, 242, 247,.30)');
     expect(stroke.lineWidth).toBe(0.7);
   });
 
@@ -1303,7 +1303,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
   describe('the unscored hatch', () => {
     /** The stroke calls that are the hatch, i.e. everything but the coastline's own. */
     const hatchStrokes = (ctx) => ctx.calls
-      .filter((c) => c.name === 'stroke' && c.strokeStyle !== 'rgba(242,231,211,.30)');
+      .filter((c) => c.name === 'stroke' && c.strokeStyle !== 'rgba(237, 242, 247,.30)');
 
     it('draws nothing extra when the option is absent — every existing host is untouched', () => {
       const { cv, ctx } = canvasWithContext();
@@ -1316,7 +1316,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
       drawGeo(cv, 200, 140, [], 0, { fit: bbox(SPOTS), hatch: true });
       const strokes = hatchStrokes(ctx);
       expect(strokes).toHaveLength(1);
-      expect(strokes[0].strokeStyle).toBe('rgba(242,231,211,.18)');
+      expect(strokes[0].strokeStyle).toBe('rgba(237, 242, 247,.18)');
       expect(strokes[0].lineWidth).toBe(0.6);
     });
 
@@ -1361,7 +1361,7 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
       const strokes = hatchStrokes(ctx);
       expect(strokes[0].strokeStyle).toBe('#abcdef');
       expect(strokes[0].lineWidth).toBe(2);
-      expect(ctx.calls.find((c) => c.name === 'stroke' && c.strokeStyle === 'rgba(242,231,211,.30)'))
+      expect(ctx.calls.find((c) => c.name === 'stroke' && c.strokeStyle === 'rgba(237, 242, 247,.30)'))
         .toBeTruthy();
     });
 

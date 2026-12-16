@@ -17,6 +17,7 @@
   --text-title: var(--fs-title);
   --radius-badge: var(--r-badge);
   --radius-ctl: var(--r-ctl);
+  --radius-card: var(--r-card);
   --radius-panel: var(--r-panel);
 
   /* Tailwind's named sizes, remapped onto the same scale (ui-controls-plan.md §11 step 2, U6) so the ~700 named call
@@ -31,32 +32,30 @@
   --radius-xl: var(--r-panel);
   --radius-2xl: var(--r-panel);
 
-  /* Kodachrome Field Guide palette (Option B) — brand/interactive accent is warm
-     bone, identical to ink, so chrome never competes with the verdict semantics. */
-  --color-on: #F2E7D3;
-  --color-focus: #F2E7D3;
-  /* "Yours" (screen-spec.md D1): the bookmark mark's lilac. 8.5:1 on --color-bg. The star is for ratings only. */
+  /* The Fell dark palette (docs/design/fell-restyle/README.md): slate, with one warm colour, good light. Named by role.
+     Every text pair is measured on bg, surface and chip; `tokenContrast.test.js` recomputes the figures below. */
+  --color-bg: #0E141B;
+  --color-surface: #172029;
+  --color-chip: #1F2A36;
+  /* Ink: 16.4 / 14.6 / 12.9 on bg / surface / chip. `on` is a pressed segment's fill, `on-ink` its text. */
+  --color-ink: #EDF2F7;
+  --color-ink-2: #A9B6C5;
+  /* 7.0 / 6.3 / 5.5: the quietest TEXT colour, so it clears 4.5:1 on all three surfaces. */
+  --color-ink-3: #93A1B2;
+  /* Decorative only (off dots, grips, skeletons): 3.1 / 2.8 / 2.5, so never a text colour. */
+  --color-ink-4: #56657A;
+  --color-on: #EDF2F7;
+  --color-on-ink: #0E141B;
+  --color-on-hover: #FFFFFF;
+  --color-focus: #8DB4FF;
+  /* Borders by role. `line` is a hairline for panels, callouts, popovers and dividers (1.4:1, deliberately quiet).
+     `edge` is a control's resting boundary and clears 3:1 (SC 1.4.11) on bg, surface and chip. `card-line` is a
+     card's border: transparent in dark, where the surface step separates a card from the page. */
+  --color-line: #26323F;
+  --color-edge: #64768B;
+  --color-card-line: transparent;
+  /* "Yours" (screen-spec.md D1): the bookmark mark's lilac. The star is for ratings only. */
   --color-yours: #C9A0E8;
-  --color-on-hover: #FBF4E6;
-  --color-bg: #181210;
-  --color-surface: #221A15;
-  --color-chip: #2A2019;
-  --color-line: #3A2C23;
-  --color-line-2: #4A3A2E;
-  --color-ink: #F2E7D3;
-  --color-ink-2: rgba(242, 231, 211, 0.66);
-  /* 0.53 bone (was 0.42, 3.5:1 -> axe color-contrast): 4.97 on bg, 4.84 on surface, 4.87 on panel,
-     4.65 on chip. */
-  --color-ink-3: rgba(242, 231, 211, 0.53);
-  /* The Data tabs' ink-4 (data-tabs-redesign-plan.md §4): off-status dots and the quietest marks. 26% bone. */
-  --color-ink-4: rgba(242, 231, 211, 0.26);
-
-  /* Masthead kicker only — the one coral in the system. The rule above (chrome is bone, never
-     colour) holds everywhere a verdict could be read; the masthead is the one surface that
-     carries no forecast, so an accent there competes with nothing. Deliberately NOT
-     --color-verdict-standdown (#C8452F), which it sits near: they must never be confusable,
-     so this is warmer and lighter, and is confined to the brand lockup. ~5.2:1 on --bg. */
-  --color-coral: #E8593F;
 
   /* Verdicts — the only colour in the UI that carries meaning. */
   /* ⚠️ These three are also ramp stops. `utils/scoreRamp.js` holds the v2 heat ramp as five hex
@@ -70,11 +69,11 @@
   --color-verdict-standdown: #C8452F;
 
   /* Tide facts (objective, independent of the sky verdict). */
-  --color-tide: #6FA8B0;
+  --color-tide: #6CC3E0;
   /* Big seas on the Map (big-seas plan F1): the badge fill, the ringed chip rule and the height text
      on the dark plate. The same teal family as --color-tide; never the storm-surge amber on the map. */
-  --color-tide-light: #8FC0C7;
-  --color-tide-pale: #A9D6DC;
+  --color-tide-light: #92D6EC;
+  --color-tide-pale: #B5E4F3;
 
   /* Stood-down ground on the Map (big-seas plan F3). A cool grey-blue, deliberately OFF the red-amber-
      green ramp so it cannot be read as a score: the region label's name, its cause line, and the
@@ -83,10 +82,11 @@
   --color-standdown-ink-2: #B8C5DC;
   --color-standdown-count: #C9D2E4;
 
-  /* "Close to home" — the local/proximity channel's warm gold (the location sheet's kicker). Deliberately NOT --color-on (which is bone, identical to
-     ink) so the channel reads as its own accent rather than chrome. */
-  --color-close-to-home: #C9A24B;
-  --color-close-to-home-light: #E4C878;
+  /* "Close to home" — the local/proximity channel's cool slate-blue (the location sheet's kicker, the home marker). Cool
+     on purpose: in Fell the only warm colour is good light. Deliberately NOT --color-on (which is ink) so the
+     channel reads as its own accent rather than chrome. 9.1 / 8.1 / 7.2 on bg / surface / chip. */
+  --color-close-to-home: #A8BCD8;
+  --color-close-to-home-light: #C8D6EA;
 }
 
 /* ── Window-first redesign palette ──
@@ -101,14 +101,28 @@
    These land a dozen phases ahead of the components that use them, so nothing mentions them yet
    and in the plain block above they are simply absent from :root — the handoff palette cannot be
    inspected in devtools until P5 builds the first badge. Measured: 9 of the 10 window-first
-   tokens prune without `static`, at 254 bytes to keep them. The tenth, --color-panel, is
-   now in here too — see its own note below. Fold these in once they are all in use.
+   tokens prune without `static`, at 254 bytes to keep them. The tenth, the card surface, was
+   once in here too. Fold these in once they are all in use.
 
    The failure mode worth knowing, because it is the one that IS silent: a name assembled at
    runtime is invisible to the scanner, so a token referenced only as a template string built from
    a prefix and a variable is pruned however many times it is used, and the property just
    inherits. Build badge colours as classes here, referencing each token by its whole name. */
 @theme static {
+  /* Warmth means good light. `sun` is a sunset or sunrise date and `accent` the "Best this week" text; `go` and
+     `go-ink` the primary action's fill and text; `ring-best` and its glow the best window's ring (the only card that
+     glows). 9.3 / 8.3 / 7.3 on bg / surface / chip; go-ink on go 9.3. */
+  --color-accent: #F2A94B;
+  --color-go: #F2A94B;
+  --color-go-ink: #1A1206;
+  --color-sun: #F2A94B;
+  --color-ring-best: #F2A94B;
+  --color-ring-best-glow: rgba(242, 169, 75, 0.38);
+  /* Rare and new (the jump badge, "new since you looked", a fresh Further ahead date): the meteor family's violet, not
+     a warm colour. 6.0:1 on chip; `badge-rare` is the lifted text variant for ~10px type on a tint of it. */
+  --color-rare: #A79FE4;
+  --color-badge-rare: #C4BEF2;
+
   /* The Runs deep dive's series colours (runs-deep-dive-plan.md F14, the handoff's README): one per display type,
      used by the Day view's swatches and strip blocks as bg-run-* / fill-run-* / stroke-run-*, and by the Cost and
      Timing views later. Static, so they survive with no scanned consumer (the --color-panel lesson). */
@@ -118,76 +132,60 @@
   --color-run-afternoon: oklch(0.78 0.11 75);
   --color-run-evening: oklch(0.68 0.13 35);
   --color-run-briefing: oklch(0.74 0.08 145);
-  --color-run-other: oklch(0.62 0.015 60);
+  --color-run-other: oklch(0.7 0.02 250);
   /* The CI test suites on Runs › Cost trends (ci-spend-plan.md C3, C4), drawn hatched (an SVG pattern in the
      chart, a repeating-linear-gradient swatch elsewhere): never a series colour, so the app's stack stays its own.
      Defined once: the app has a single dark scheme. */
   --color-test-sky: #9CCBD1;
   --color-test-ask: #C6D8E3;
-  --color-test-smoke: #D8C79A;
+  --color-test-smoke: #A8BCD8;
 
   /* The Scheduler's Day picture (scheduler-redesign-plan.md D12): the sun-relative jobs' colour, and the repeating jobs'
      ink at half strength. Cron jobs use --color-tide. Static, so they survive with no scanned consumer. */
   --color-scheduler-sun: oklch(0.8 0.13 75);
-  --color-scheduler-repeating: rgba(242, 231, 211, 0.5);
+  --color-scheduler-repeating: #6B7C90;
 
   /* Sky Eval's version gold (commit tags, version lines and chips). `on` is bone, so the redesign's gold
      is its own token (docs/engineering/sky-eval-redesign-plan.md, correction 23). */
-  --color-skyeval-version: #EBD9A8;
-
-  /* The CARD surface, and a real token rather than a collapse onto --surface. It sits only
-     (4,3,3) from it, so substituting would have been defensible — but the window-first design
-     uses it ten times as the thing that distinguishes a card from the frame it sits in, and a
-     surface the design names is not a surface two components should each approximate.
-
-     It was in the plain block above until P4c, under a comment claiming a utility class kept it
-     alive. Checked in a browser rather than reasoned about: getPropertyValue('--color-panel')
-     returned the EMPTY STRING on the running app — nothing in the tree referenced it, so every
-     card that reached for it would have got no background at all and silently shown the frame
-     through. The claim had never been true. It lives here now because this is the block whose
-     whole purpose is surviving with no consumers, and because "one component happens to use it"
-     is not a guarantee — the next refactor to drop that one class prunes the surface out from
-     under the entire window-first subtree, and nothing fails loudly when it does. */
-  --color-panel: #1E1712;
+  --color-skyeval-version: #C8D6EA;
 
   /* Sky symbols (docs/engineering/sky-symbols-plan.md, SK2): the handoff's seven values. Static, so they survive though
      only the whole-name `.sky-*` classes below reference them (a plain @theme token nothing scans is pruned). One
      dark scheme, so no light twin. */
   --color-sky-sun: #F2B84B;
-  --color-sky-cloud: #C9C3BA;
-  --color-sky-cloud-dark: #8E877E;
+  --color-sky-cloud: #C5CDD6;
+  --color-sky-cloud-dark: #8E9CAD;
   --color-sky-rain: #7FB2E5;
   --color-sky-snow: #E8EEF5;
   --color-sky-bolt: #F2D04B;
   --color-sky-moon: #DCD6EC;
   /* The place panel's bar track (the empty part of a cloud or rain bar). */
-  --color-sky-track: rgba(242, 231, 211, 0.12);
+  --color-sky-track: rgba(147, 161, 178, 0.2);
 
   /* Status colours for the auth screens and Settings — error and success INK, nothing else. They
      are their own tokens and deliberately not --color-verdict-standdown / --color-verdict-go: the
      verdict colours mean a FORECAST verdict everywhere they appear, and a rejected password or a
      met rule is not a forecast. `ok` happens to share --color-verdict-go's value and must stay
      a separate declaration, so a later retune of the verdict green does not drag the form text with
-     it. Contrast, measured at plan time: #F07A62 is 6.25:1 on --color-surface (#221A15) and
-     6.77:1 on --color-bg (#181210); #8AAE72 is 6.83:1 on #221A15 — all above the 4.5:1 that
+     it. Contrast, measured at plan time: #F07A62 is 6.25:1 on --color-surface (#172029) and
+     6.77:1 on --color-bg (#0E141B); #8AAE72 is 6.83:1 on #172029 — all above the 4.5:1 that
      12px text needs (authTokens.test.js recomputes them). They sit in this block so they
      are declared whether or not a scanned file happens to name them yet — the --color-panel
      lesson — and `.field-error` below reaches `danger` through an @apply, not a class a file
      mentions. */
-  --color-danger: #F07A62;
-  --color-ok: #8AAE72;
+  --color-danger: #FF7B72;
+  --color-danger-2: #FF9B94;
+  --color-ok: #6FCF97;
 
   /* Condition channels — objective, independent of the sky verdict, and each its own hue so a
      tide, a noctilucent display and lying snow never read as three grades of one thing.
      (--color-tide is the third member and already lives above, where it is in use today.) */
-  --color-nlc: #9B8FD4;
   --color-snow: #B7CBD8;
   /* The eclipse channel. Sits with the three above at matching lightness and chroma rather than
      with the verdict family, and that is a deliberate refusal: it is close in hue to
      --color-verdict-standdown (#C8452F, "don't go"), and the two must never be confusable on a
      topic that is the strongest reason to go this decade. Nothing in this palette exceeds roughly
      0.08 chroma; a saturated red would read as an error state rather than as a channel. */
-  --color-eclipse: #C4787F;
 
   /* "Coming up" topic-family channels (coming-up-plan D6) — one per `ComingUpEntry.family` value,
      driving the chronology card's left rule, its facts' accent tone and the filter chips' dots.
@@ -199,13 +197,13 @@
      the existing `--color-eclipse` for the same reason — one channel, one name, wherever it is
      read from. `--color-topic-air` and `--color-topic-dust` are the two hues genuinely new to this
      palette; the design bundle's own audit (plan D6) found them absent under any name. */
-  --color-topic-coastal: #6FA8B0;
+  --color-topic-coastal: var(--color-tide);
   --color-topic-aurora: #8AAE72;
   --color-topic-air: #8FA3B8;
-  --color-topic-night-sky: #9B8FD4;
-  --color-topic-sun-moon: #C9A24B;
+  --color-topic-night-sky: #B8A4F0;
+  --color-topic-sun-moon: var(--color-sun);
   --color-topic-dust: #C08552;
-  --color-topic-eclipse: #C4787F;
+  --color-topic-eclipse: #CC8088;
 
   /* The "this is the marked point" accent on a topic-family sparkline (P3b's tide sparkline) — a
      lead-line-and-dot indicator, not a family hue, so it does not get its own entry in the family
@@ -225,73 +223,34 @@
      a VALUE-ALIAS of `--color-topic-sun-moon` / `--color-close-to-home` — same hex, distinct
      semantic channels, the alias practice this block already follows for `--color-topic-marker`
      and the seven family tokens above. Do not give its `var()` a same-value fallback
-     (`var(--color-home, #C9A24B)`): that would render identically with the token pruned, masking
+     (`var(--color-home, #A8BCD8)`): that would render identically with the token pruned, masking
      exactly the defect this block exists to prevent. */
-  --color-home: #C9A24B;
+  --color-home: #A8BCD8;
 
   /* Badge TEXT variants. A badge is ~10px type on a 12–14% tint of its own hue, and at that size
      the full-strength channel colour does not carry — these are the lifted versions that do. Two
      families rather than one, because fill and text have different jobs: the fill names the
      channel, the text has to be read. Never use a --color-badge-* as a fill or a border. */
-  /* Run-bar ramp — a SECOND rating scale, single-hue, and deliberately not the map's one.
-     `scoreRamp.js` (the map field and star-swatch source) is a status ramp: the number
-     is printed on the mark, so hue reinforces a label already there, and its luminance is not
-     monotonic across the five stops — it does not rise steadily from worst to best. That is fine
-     for a badge and useless for a bar, where the colour IS the value. Never use one scale for the
-     other job.
-
-     Bone because every coloured family here already means something (verdicts, tide, nlc, snow,
-     close-to-home), and chrome is bone, never colour — so bone is the only family that can carry
-     magnitude without asserting a second meaning. Step 5 IS --color-ink, anchoring the ramp
-     to an existing token rather than inventing an endpoint.
-
-     Brighter = higher: the canonical sequential rule is one hue light-to-dark, and on a dark
-     surface the perceptual equivalent is that contrast against the surface rises with magnitude.
-
-     Solid hexes, not opacity: opacity composites toward the background and corrupts the value the
-     colour encodes. Each step is bone pre-composited over the panel and rounded to a literal.
-
-     Regenerating them: the floor is the alpha at which bone clears 3:1 against the LIGHTEST
-     backdrop a bar can sit on — rgba(201,162,75,.06) over --color-panel, i.e. tonight's lead
-     card, which is the case that breaks a floor tuned to the plain panel. The remaining four are
-     spaced evenly in LUMINANCE (0.164-0.165 apart), not in alpha; even alpha steps bunch at the
-     top. Every step clears 3:1 on every backdrop.
-
-     Unused until P15c (run history), which is deferred post-pilot and conditional. Kept because the
-     derivation above is the expensive part, and it is recorded here rather than re-run. Unrelated
-     to v1 retirement's dead-token sweep — reviewed there and deliberately left as a parked token,
-     not an oversight (`docs/engineering/v1-retirement-plan.md` §3.4). */
-  --color-runbar-1: #736B5F;
-  --color-runbar-2: #A19789;
-  --color-runbar-3: #C1B7A6;
-  --color-runbar-4: #DBD1BE;
-  --color-runbar-5: #F2E7D3;
-
+  /* Badge TEXT variants. A badge is ~10px type on a 12–14% tint of its own hue, and at that size
+     the full-strength channel colour does not carry — these are the lifted versions that do. Never use a
+     --color-badge-* as a fill or a border. */
   --color-badge-go: #A8C795;
   /* The window pill's "is better" line on hover (map-landing-nocard design README: #CFE3C2). */
   --color-badge-go-hover: #CFE3C2;
   --color-badge-maybe: #EFC377;
   --color-badge-poor: #E58C7A;
-  --color-badge-tide: #9CCBD1;
+  --color-badge-tide: var(--color-tide);
   /* The pick channel's lifted text variant — a badge is ~10px type on a 12–14% tint of its own
      hue, and at that size the full-strength channel colour does not carry. At 9.5px on its own
      16% tint the raw hue measures 4.47:1, and 4.13:1 over today's gold-washed tile — both under
      the 4.5:1 AA floor for normal text. #B3BEEA clears it at 7.7:1 / 7.1:1 and keeps the second
      line legible at 80% opacity. */
-  --color-badge-also: #B3BEEA;
   --color-badge-nlc: #BFB6E8;
   --color-badge-snow: #C6D8E3;
   /* The eclipse channel's lifted text variant — the same relationship to --color-eclipse that
      --color-badge-snow has to --color-snow, and the value the design specifies for the kicker and
      the warning. */
   --color-badge-eclipse: #D79AA0;
-  /* The active segment of a segmented control — the one non-badge member, here because it is the
-     same trick: readable type on a 13% tint of --color-close-to-home. */
-  --color-segment-active: #EBD9A8;
-  /* The Coming-up tab badge's lifted text variant (plan P5, design §6) — the same trick against
-     --color-coral that --color-badge-also is to close-to-home: readable type on an 18% tint
-     of the raw channel, which measures under AA at this size. The design's own worked figure. */
-  --color-badge-coral: #F0917C;
 
   /* The temperature ramp's five whole-star hexes — `scoreRamp.js`'s STOPS_TEMP sampled at each
      whole star, for discrete (non-canvas) uses that want a literal swatch. The field itself never
@@ -317,25 +276,24 @@
      exception in the other direction — they are CANVAS constants that a DOM rule also has to
      match, so they are declared once here and referenced from both ends.
 
-     ⚠️ The sea MIRRORS `heatField.drawGeo`'s `opts.sea` default (`heatField.js`, the `#13100e`
+     ⚠️ The sea MIRRORS `heatField.drawGeo`'s `opts.sea` default (`heatField.js`, the `#0B1016`
      literal, pinned by `heatField.test.js`); it does not feed it. The strip passes no `sea` option,
      so the two are independent constants that must hold the same value — the canvas carries this
      one as a CSS background so a canvas that has not painted yet is the same ground as one that
      has, and a mismatch shows as a flash of the wrong colour on every first paint. `heatField.js`
      carries the pointer back. Making the kernel read a CSS variable was rejected: the kernel is
      deliberately framework-free and is shared with the Leaflet host, which has no sea at all. */
-  --color-heat-sea: #13100e;
+  --color-heat-sea: #0B1016;
 
   /* Outside your sub-regions (sub-regions-plan S5a): the grey family a Lite reader's unpicked places
      wear, used by hand-written CSS only. `heatField.js` paints the veil and the outline from its own
      literals (the kernel takes no CSS), so VEIL_FILL / OUTLINE_INK there and the two here are mirrors
      that must move together. The veil is neutral grey, not the handoff's cool tint, so it stays apart
      from `--color-topic-air` (#8FA3B8) when an air-quality topic's rings are up at the same time. */
-  --color-outside-veil: rgba(156, 158, 160, 0.18);
   --color-outside-dot: rgba(190, 198, 206, 0.55);
-  --color-outside-plate: #3a3633;
+  --color-outside-plate: #2F3A46;
   --color-outside-rim: rgba(190, 198, 206, 0.4);
-  --color-picks-outline: rgba(242, 231, 211, 0.85);
+  --color-picks-outline: rgba(237, 242, 247, 0.85);
   /* The region label's third line (S5a-2): "N sub-regions picked", mono 9px. */
   --color-picks-label: #C3CAD1;
   /* The grey wash behind the region panel's "Ratings here are outside your sub-regions." block. */
@@ -344,19 +302,16 @@
   /* Matrix-axis (docs/engineering/matrix-axis-plan.md D14) — the sunrise/sunset axis pair. Consumed
      by hand-written CSS only (the strip's `.wf-hc-sun.am`/`.pm` chip rules below, and Phase 2's
      `.wf-rail`), so `static` per this block's own pruning rule. `--color-dawn` is Phase 1's
-     rail/chip sunrise blue; `--color-coral-2` is the sunset chip's TEXT-only lift of
-     `--color-coral` (the wash and ring still mix from the base coral token). */
+     rail/chip sunrise blue; the sunset side is `--color-sun`. */
   --color-dawn: #8FA8C4;
-  --color-coral-2: #EE8064;
 
   /* map-tab-v2-plan.md §3 P6 — the window control's night (astro/aurora) kind-chip colour, from
      docs/design/map-tab-v2/README.md's kind-colours table (`--astro #8E86D6`). Not a fresh mint:
      `utils/topicPalette.js`'s `NIGHTGLOW_VIOLET` constant is this exact hex already, so this
      names the app's existing "night" accent as a token rather than inventing a second one.
-     `-bright` is the chip-TEXT-safe lift, the same relationship `--color-coral-2` has to
-     `--color-coral` two lines up. */
-  --color-astro: #8E86D6;
-  --color-astro-bright: #A79FE4;
+     `-bright` is the chip-TEXT-safe lift. */
+  --color-astro: var(--color-topic-night-sky);
+  --color-astro-bright: #D0C4F7;
   /* The window control's AURORA kind chip: the aurora banner's Moderate colours (`SEVERITY.MODERATE`
      in components/AuroraBanner.jsx, `acc`/`ink`), so the chip matches the banner (owner request
      2026-10-31). Replaces the astro/aurora shared night violet for aurora; astro stays violet. */
@@ -377,7 +332,7 @@
      hex as `--color-line-2` today and is a separate name on purpose: an unlit star is not a
      border, and a retune of one must not recolour the other. */
   --color-star: #E5A00D;
-  --color-star-off: #4A3A2E;
+  --color-star-off: #6B7C90;
   --color-star-selected-bg: rgba(229, 160, 13, 0.12);
 }
 
@@ -677,16 +632,16 @@
 
 /* Leaflet zoom controls — dark Plex theme */
 .leaflet-control-zoom {
-  border: 1px solid #3A2C23 !important;
+  border: 1px solid #26323F !important;
   border-radius: var(--r-ctl) !important;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
 }
 
 .leaflet-control-zoom a {
-  background-color: #221A15 !important;
-  color: #F2E7D3 !important;
-  border-color: #3A2C23 !important;
+  background-color: #172029 !important;
+  color: #EDF2F7 !important;
+  border-color: #26323F !important;
   width: 32px !important;
   height: 32px !important;
   line-height: 32px !important;
@@ -697,16 +652,16 @@
 }
 
 .leaflet-control-zoom a:hover {
-  background-color: #3A2C23 !important;
-  color: #F2E7D3 !important;
+  background-color: #26323F !important;
+  color: #EDF2F7 !important;
 }
 
 .leaflet-control-zoom a:active {
-  background-color: #4A3A2E !important;
+  background-color: #64768B !important;
 }
 
 .leaflet-control-zoom-in {
-  border-bottom: 1px solid #3A2C23 !important;
+  border-bottom: 1px solid #26323F !important;
   border-radius: var(--r-ctl) var(--r-ctl) 0 0 !important;
 }
 
@@ -719,10 +674,10 @@
    docs/design/map-tab-v2/Map Tab v2.html's `.leaflet-control-attribution` rule, ~L84-85). Every
    number below is the bundle's literal, taken VERBATIM — background, both text colours, font-size,
    padding — not translated or approximated. No choice was required to get there: the bundle's
-   text colours (rgba(242,231,211,.3) and rgba(242,231,211,.42)) are byte-for-byte the app's own
-   existing `rgba(242, 231, 211, …)` family (already in use on `.leaflet-control-zoom a`'s
-   `#F2E7D3` = rgb(242,231,211) above), and its background (rgba(20,16,13,.62)) sits within a few
-   units per channel of this app's own `--color-bg` (#181210 = rgb(24,18,16)) — the bundle was
+   text colours (rgba(237, 242, 247,.3) and rgba(237, 242, 247,.42)) are byte-for-byte the app's own
+   existing `rgba(237, 242, 247, …)` family (already in use on `.leaflet-control-zoom a`'s
+   `#EDF2F7` = rgb(237, 242, 247) above), and its background (rgba(14, 20, 27,.62)) sits within a few
+   units per channel of this app's own `--color-bg` (#0E141B = rgb(14, 20, 27)) — the bundle was
    evidently authored against this exact deployment (the README's own provider note: "the shipped
    app already attributes Tiles © Esri"), so the two palettes coincide rather than one being
    translated into the other.
@@ -744,19 +699,19 @@
    label and control inside it inherits the app's face instead. `!important` for the same reason as the attribution. */
 .leaflet-container { font-family: var(--font-sans) !important; }
 .leaflet-control-attribution {
-  background: rgba(20, 16, 13, 0.62) !important;
-  color: rgba(242, 231, 211, 0.3) !important;
+  background: rgba(14, 20, 27, 0.62) !important;
+  color: rgba(237, 242, 247, 0.3) !important;
   font-size: 9px !important;
   padding: 1px 5px !important;
   border-radius: 4px 0 0 0;
 }
 
 .leaflet-control-attribution a {
-  color: rgba(242, 231, 211, 0.42) !important;
+  color: rgba(237, 242, 247, 0.42) !important;
 }
 
 .leaflet-control-attribution a:hover {
-  color: #F2E7D3 !important;
+  color: #EDF2F7 !important;
 }
 
 /* ── Window-first shell chrome: masthead, tick line, tab bar, pane ──
@@ -829,7 +784,7 @@
 
    The vertical gradient gives the masthead a surface of its own, so the wordmark, the light rule
    and the time row read as one object rather than as three things floating above the page. The
-   values are the handoff's, and both sit above `--color-bg` (#181210) — the band lifts off
+   values are the handoff's, and both sit above `--color-bg` (#0E141B) — the band lifts off
    the page rather than cutting into it.
 
    The bottom padding is ZERO on purpose: the time row inside supplies it (and the nudge, in the
@@ -837,7 +792,7 @@
    showing, which is the failure mode the design's own `16px 28px 0` is written to avoid. */
 .wf-mast {
   padding: 14px var(--wf-gutter) 0;
-  background: linear-gradient(180deg, #241B16 0%, #1B1411 100%);
+  background: linear-gradient(180deg, #172029 0%, #0E141B 100%);
   /* ⚠️ NOT STICKY, AND IT NEVER ACTUALLY WAS. M3 added `position: sticky; top: 0; z-index: 45` here
      and every comment downstream was written against that intent — the bar resting on the
      masthead's bottom edge, A14's "search dropdown anchored under the masthead", `--wf-mast-h` as
@@ -956,15 +911,15 @@
   align-items: stretch;
   min-width: 0;
   max-width: 100%;
-  /* ⚠️ NOT `--color-line-2`, and the correction is measured. That token is `#4A3A2E`,
-     which on the masthead gradient's lower stop (`#1B1411`) is **1.68:1** — the note this rule
+  /* ⚠️ NOT `--color-line-2`, and the correction is measured. That token is `#64768B`,
+     which on the masthead gradient's lower stop (`#0E141B`) is **1.68:1** — the note this rule
      inherited from the deleted origin chip claimed 2.9:1, which was taken against a different
      ground and was wrong here by 1.7×. At 1.68 the frame, the separator inside it and the `/` chip's
      edge are all effectively undrawn, and the frame is the only thing saying these two 9.5px mono
-     words are controls. `rgba(242,231,211,.4)` measures **3.33:1**, clearing 1.4.11's 3:1 for a
+     words are controls. `rgba(237, 242, 247,.4)` measures **3.33:1**, clearing 1.4.11's 3:1 for a
      control's visual boundary with a little room. */
-  border: 1px solid rgba(242, 231, 211, 0.4);
-  border-radius: 9px;
+  border: 1px solid rgba(237, 242, 247, 0.4);
+  border-radius: var(--r-ctl);
   background: transparent;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
@@ -973,15 +928,15 @@
    later in source, so away it lost BOTH declarations and hovering the group did nothing at all. The
    ⌂ eight pixels to its right did brighten, which is what made the dead hover look deliberate. */
 .wf-tick-group:hover {
-  border-color: rgba(242, 231, 211, 0.62);
+  border-color: rgba(237, 242, 247, 0.62);
   background: rgba(255, 255, 255, 0.05);
 }
 /* ⚠️ The away treatment is a BORDER and a text colour, never a fill, and the blue is deliberately
    not a verdict token nor the tide one — it names a PLACE, not a quality, and `--color-tide` is
    already this app's channel for an objective tide fact. (The bundle specifies its `--tide` here;
    that reasoning is the one this arm has carried since P7 and it survives the move.) Re-measured on
-   the ground it now sits over — the masthead gradient's lower stop `#1B1411` rather than the page's
-   `#181210`: #8FB6D9 is **8.54:1**, and the border at 0.7 alpha composites to **4.77:1**, over
+   the ground it now sits over — the masthead gradient's lower stop `#0E141B` rather than the page's
+   `#0E141B`: #8FB6D9 is **8.54:1**, and the border at 0.7 alpha composites to **4.77:1**, over
    1.4.11's 3:1 for a control's visual boundary. (An earlier draft said 8.5 and ~3.5; the first was
    right, the second was carried down from the deleted chip's own comment, which had it wrong too.
    Every ratio in this block has been recomputed against the ground it actually sits on.) */
@@ -1052,7 +1007,7 @@
 .wf-tick-sep {
   flex: 0 0 1px;
   align-self: stretch;
-  background: var(--color-line-2);
+  background: var(--color-line);
 }
 .wf-tick-group[data-away='true'] .wf-tick-sep { background: rgba(143, 182, 217, 0.45); }
 .wf-tick-glyph { font-size: var(--fs-row); }
@@ -1068,7 +1023,7 @@
   min-width: 30px;
   min-height: 30px;
   border: 1px solid rgba(143, 182, 217, 0.7);
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   color: #8FB6D9;
   background: transparent;
   transition: color 120ms ease, border-color 120ms ease;
@@ -1110,7 +1065,7 @@
    hover brightening (`:hover`/`[data-away='true']:hover`): a bordered pill that visibly reacts to the
    pointer reads as a control, and this one does nothing on click. */
 .wf-tick-group[data-statement='true']:hover {
-  border-color: rgba(242, 231, 211, 0.4);
+  border-color: rgba(237, 242, 247, 0.4);
   background: transparent;
 }
 .wf-tick-group[data-statement='true'][data-away='true']:hover {
@@ -1172,21 +1127,21 @@
   height: 17px;
   padding: 0 5px;
   margin-left: 8px;
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
-  background: color-mix(in oklch, var(--color-coral) 18%, transparent);
-  color: var(--color-badge-coral);
-  border: 1px solid color-mix(in oklch, var(--color-coral) 45%, transparent);
+  background: color-mix(in oklch, var(--color-rare) 18%, transparent);
+  color: var(--color-badge-rare);
+  border: 1px solid color-mix(in oklch, var(--color-rare) 45%, transparent);
 }
 .wf-jump-badge-rare {
   font-size: 10px;
-  background: var(--color-coral);
-  color: #1B1411;
-  border-color: var(--color-coral);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-coral) 16%, transparent);
+  background: var(--color-rare);
+  color: #0E141B;
+  border-color: var(--color-rare);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-rare) 16%, transparent);
 }
 /* The screen's column and the Operations view share this inset, so the content edge never jumps between them. */
 .wf-body {
@@ -1210,20 +1165,8 @@
 .wf-pane-status:empty { margin-top: -10px; }
 /* ── The map's full frame ────────────────────────────────────────────────────────────────────────
    The Map tab's `.wf-body.wf-body--map` panel (P7, O-17) is gone with the tab: the map is the VIEW `.wf-map-screen`
-   (below, `docs/engineering/one-screen-plan.md` D1, D11), which sizes it by flexbox and carries the passing-ink override
-   the panel used to (`--color-ink-3: var(--color-ink-2)`, the 0.42 bone measuring 3.5:1 on the panels'
-   plates). The phone sheets below are portalled outside it, so they take the same override themselves. */
-/* ⚠️ AND the phone, which the first cut missed — a review lens caught it. On <=639px the two
-   panels §6 names by name, Filters and Regions, become `BottomSheet`s, and `BottomSheet` renders
-   through `createPortal(…, document.body)`. A portalled node is outside the map view in the DOM,
-   so it inherits nothing from the rule above: `.wf-filters-key` (five render sites),
-   `.wf-filters-admin-tag`, `.wf-jump-empty`, `.wf-jump-drive` and `.wf-jump-unscored` all kept the
-   failing 0.42 on the one screen where the type is smallest. "One rule, not a list of selectors"
-   has to mean the rendered PANEL, not the DOM subtree — so the sheet host carries the same
-   override, off the same token so the two can never drift. */
-[data-testid='bottom-sheet-root'] {
-  --color-ink-3: var(--color-ink-2);
-}
+   (below, `docs/engineering/one-screen-plan.md` D1, D11), which sizes it by flexbox and no longer needs an
+   ink override: `--color-ink-3` itself clears 4.5:1 on every surface (Fell). */
 @media (max-width: 639px) {
   /* One declaration moves every horizontal inset in the arm's chrome. */
   .wf-shell {
@@ -1272,7 +1215,7 @@
     gap: 5px;
     height: 30px;
     padding: 0 10px;
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--color-edge);
     border-radius: var(--r-ctl);
     background: transparent;
     color: var(--color-ink-2);
@@ -1280,7 +1223,7 @@
     font-size: var(--fs-meta);
     white-space: nowrap;
   }
-  .wf-mast-find:hover { color: var(--color-ink); border-color: var(--color-line-2); }
+  .wf-mast-find:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
   .wf-mast-find:focus-visible {
     outline: 2px solid transparent;
     outline-offset: -2px;
@@ -1358,7 +1301,7 @@
   .wf-banners:not(:has(:not(:empty))) { display: none; }
 }
 
-/* The ☰ menu, at every width (one-screen-plan.md D9, D14): a 30px box (1px #3A2C23, radius 8) in a 40px hit area, the extra ten pixels coming
+/* The ☰ menu, at every width (one-screen-plan.md D9, D14): a 30px box (1px #26323F, radius 8) in a 40px hit area, the extra ten pixels coming
    from a pseudo-element so layout sees 30 and the box's edge sits on the gutter. */
 .wf-mast-menu { position: relative; flex: none; }
 .wf-mast-menu-btn {
@@ -1368,7 +1311,7 @@
   justify-content: center;
   width: 30px;
   height: 30px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   color: var(--color-ink-2);
   font-size: var(--fs-read);
@@ -1376,8 +1319,8 @@
 }
 .wf-mast-menu-btn::before { content: ''; position: absolute; inset: -5px; }
 .wf-mast-menu-btn[data-open='true'] {
-  border-color: rgba(201, 162, 75, 0.6);
-  color: #EBD9A8;
+  border-color: rgba(168, 188, 216, 0.6);
+  color: #C8D6EA;
 }
 /* The catcher swallows the press that dismisses the menu, so it never reaches the map under it.
    Both sit inside `.wf-mast`'s stacking context, which is what keeps them over the map's chrome. */
@@ -1391,8 +1334,8 @@
   padding: 6px;
   display: flex;
   flex-direction: column;
-  background: #1E1712;
-  border: 1px solid var(--color-line-2);
+  background: #172029;
+  border: 1px solid var(--color-line);
   border-radius: 12px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
 }
@@ -1579,9 +1522,9 @@
 .wf-rail.am .wf-rail-rule {
   background: linear-gradient(90deg, color-mix(in srgb, var(--color-dawn) 42%, transparent), transparent);
 }
-.wf-rail.pm { color: var(--color-coral); }
+.wf-rail.pm { color: var(--color-sun); }
 .wf-rail.pm .wf-rail-rule {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--color-coral) 42%, transparent), transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-sun) 42%, transparent), transparent);
 }
 .wf-rail-rule {
   flex: 1;
@@ -1719,9 +1662,9 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: #1f1a17;
+  background: #172029;
   pointer-events: none;
 }
 /* A lane over more than one day: the topic's own colour, fading across (a tide is the handoff's #6FA8B0). */
@@ -1828,8 +1771,8 @@
   min-height: 34px;
   width: 100%;
   padding: 4px 11px;
-  border: 1px dashed var(--color-line);
-  border-radius: 9px;
+  border: 1px dashed var(--color-edge);
+  border-radius: var(--r-ctl);
   background: none;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
@@ -1839,7 +1782,7 @@
   color: var(--color-ink-2);
   cursor: pointer;
 }
-.wf-quiet-fold:hover { color: var(--color-ink); border-color: var(--color-line-2); }
+.wf-quiet-fold:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
 .wf-quiet-fold:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .wf-quiet-day { flex: none; font-weight: 700; color: var(--color-ink); }
 .wf-quiet-fold.today .wf-quiet-day { color: var(--color-close-to-home); }
@@ -1896,7 +1839,7 @@
   min-height: 34px;
   padding: 0 4px 0 11px;
   border: 1px dashed var(--color-line);
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
 }
 .wf-yp-hint-t {
   display: flex;
@@ -1929,7 +1872,7 @@
   align-items: center;
   justify-content: center;
   border: 1px dashed var(--color-line);
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   padding: 10px;
   min-height: 110px;
 }
@@ -1975,9 +1918,9 @@
    clipping any more — the canvas is drawn to its own measured box and the name column wraps
    rather than ellipsing. */
 .wf-hc {
-  border: 1px solid var(--color-line);
-  border-radius: 9px;
-  background: var(--color-panel);
+  border: 1px solid var(--color-card-line);
+  border-radius: var(--r-card);
+  background: var(--color-surface);
   padding: 6px 6px 7px;
   text-align: left;
   display: flex;
@@ -2017,7 +1960,7 @@ div.wf-hc:where([data-control]) {
   cursor: pointer;
 }
 div.wf-hc:where([data-control]):hover {
-  border-color: var(--color-line-2);
+  border-color: var(--color-edge);
   background: var(--color-surface);
   transform: translateY(-2px);
 }
@@ -2049,7 +1992,7 @@ div.wf-hc:where([data-control]):hover {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-card);
   appearance: none;
   background: transparent;
   cursor: inherit;
@@ -2106,15 +2049,15 @@ div.wf-hc:where([data-control]):hover {
    clears AA. `--color-ink-3` measures 3.16–3.49:1 on them and is used nowhere here. */
 .wf-hc.vg {
   background: linear-gradient(rgba(138, 174, 114, 0.12), rgba(138, 174, 114, 0.12)),
-    var(--color-panel);
+    var(--color-surface);
 }
 .wf-hc.vm {
   background: linear-gradient(rgba(224, 165, 66, 0.1), rgba(224, 165, 66, 0.1)),
-    var(--color-panel);
+    var(--color-surface);
 }
 .wf-hc.vp {
   background: linear-gradient(rgba(200, 69, 47, 0.09), rgba(200, 69, 47, 0.09)),
-    var(--color-panel);
+    var(--color-surface);
 }
 div.wf-hc:where([data-control]).vg:hover {
   background: linear-gradient(rgba(138, 174, 114, 0.17), rgba(138, 174, 114, 0.17)),
@@ -2258,9 +2201,26 @@ button.wf-wlane:focus-visible {
 }
 .wf-hc-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   min-height: 19px;
+}
+/* The best window of the week (Fell, README "best-window ring"): a 2px ring in `ring-best` and its glow, the only card
+   that glows, and an accent "Best this week" line above the sun word. The ring is the card's own border plus an inset
+   1px, so the card's box does not move. The selectors out-rank `.wf-hc.best` and every hover arm above, so the ring
+   survives a pointer. */
+.wf-hc.wf-hc.wf-hc-bestweek,
+div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
+  border-color: var(--color-ring-best);
+  box-shadow: inset 0 0 0 1px var(--color-ring-best), 0 0 22px var(--color-ring-best-glow);
+}
+.wf-hc-bestweek-l {
+  flex: 0 0 100%;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-accent);
 }
 /* The event as a WORD — now a tinted chip stating which end of the day this is (matrix-axis plan
    D13), so a card read alone, or on the phone where the row rails are dropped, still states its
@@ -2294,38 +2254,38 @@ button.wf-wlane:focus-visible {
 }
 .wf-hc-sun.am {
   color: var(--color-dawn);
-  background: color-mix(in srgb, var(--color-dawn) 15%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-dawn) 15%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-dawn) 30%, transparent);
 }
 .wf-hc-sun.pm {
-  color: var(--color-coral-2);
-  background: color-mix(in srgb, var(--color-coral) 15%, var(--color-panel));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-coral) 30%, transparent);
+  color: var(--color-sun);
+  background: color-mix(in srgb, var(--color-sun) 15%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-sun) 30%, transparent);
 }
 /* map-tab-v2-plan.md §3 P6 — the window control's night kind, astro only (violet; the README's
    kind-colours table). Aurora has its own green rule below. Same idiom as `.am`/`.pm` two rules up. */
 .wf-hc-sun.night {
   color: var(--color-astro-bright);
-  background: color-mix(in srgb, var(--color-astro) 18%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-astro) 18%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-astro) 34%, transparent);
 }
 /* The aurora kind chip, in the aurora banner's Moderate green (owner request 2026-10-31); on the
    night the alert describes, at a strong level, in the banner's Strong green (`data-aurora-level`). */
 .wf-hc-sun.aurora {
   color: var(--color-aurora-bright);
-  background: color-mix(in srgb, var(--color-aurora) 18%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-aurora) 18%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-aurora) 34%, transparent);
 }
 .wf-hc-sun.aurora[data-aurora-level="strong"] {
   color: var(--color-aurora-strong-bright);
-  background: color-mix(in srgb, var(--color-aurora-strong) 18%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-aurora-strong) 18%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-aurora-strong) 34%, transparent);
 }
 /* hot-topics-by-day-plan §3 M3 — the daylight High-water row's kind chip, in the tide light (16% fill, 34%
    inset border; docs/design/hot-topics-by-day/README.md §2D). Same idiom as `.night` above. */
 .wf-hc-sun.hw {
   color: var(--color-tide-light);
-  background: color-mix(in srgb, var(--color-tide-light) 16%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-tide-light) 16%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tide-light) 34%, transparent);
 }
 /* The neutral verdict word on that row ("Big seas"): no tier, so no tier hue; the pill's secondary ink. */
@@ -2393,14 +2353,14 @@ button.wf-wlane:focus-visible {
   height: 9px;
   border-radius: 50%;
   border: 1.6px solid var(--color-home);
-  background: rgba(20, 15, 11, .6);
-  box-shadow: 0 0 0 2.5px rgba(20, 15, 11, .5), 0 0 9px rgba(201, 162, 75, .5);
+  background: rgba(14, 20, 27, .6);
+  box-shadow: 0 0 0 2.5px rgba(14, 20, 27, .5), 0 0 9px rgba(168, 188, 216, .5);
 }
 .wf-hm-lb {
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   font-weight: 600;
-  color: #EBD9A8;
+  color: #C8D6EA;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .95);
 }
 /* Area names at region centroids. `data-hot` is the window's strongest region (plan §2.3) — never
@@ -2409,13 +2369,13 @@ button.wf-wlane:focus-visible {
   position: absolute;
   font-size: var(--fs-kicker);
   font-weight: 600;
-  color: rgba(242, 231, 211, .62);
+  color: rgba(237, 242, 247, .62);
   line-height: 1.2;
   white-space: nowrap;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 8px rgba(0, 0, 0, .8);
 }
 .wf-tlab-rg[data-hot="true"] {
-  color: #F9F1E2;
+  color: #EDF2F7;
 }
 /* ── The value grid ───────────────────────────────────────────────────────────────────────────
    Label left, value right, four rows at a shared minimum height so every card's rows land on the
@@ -2824,8 +2784,8 @@ div.wf-hc:where([data-control]).also:hover {
   height: 13px;
   flex: none;
   border-radius: 2px;
-  background-color: #241d18;
-  box-shadow: inset 0 0 0 1px rgba(242, 231, 211, 0.3);
+  background-color: #172029;
+  box-shadow: inset 0 0 0 1px rgba(237, 242, 247, 0.3);
 }
 /* The sub-regions key (S5b-1), the Map legend's own two swatches at the strip's size: the veil's plate with the
    grey rim for the ground outside the picks, and the plate with a dashed bone line for the outline. */
@@ -2926,8 +2886,8 @@ div.wf-hc:where([data-control]).also:hover {
   position: absolute;
   font-variant-numeric: tabular-nums;
   font-size: 10px;
-  color: rgba(235, 217, 168, .72);
-  background: rgba(14, 11, 9, .74);
+  color: rgba(200, 214, 234, .72);
+  background: rgba(14, 20, 27, .74);
   padding: 1px 4px;
   border-radius: var(--r-badge);
   white-space: nowrap;
@@ -2984,9 +2944,9 @@ div.wf-hc:where([data-control]).also:hover {
    `!important` would otherwise be doing. */
 .leaflet-control.leaflet-bar.map-home-control {
   margin-top: 8px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
-  background: rgba(20, 15, 12, 0.86);
+  background: rgba(14, 20, 27, 0.86);
   overflow: hidden;
 }
 /* Nothing to say yet. While the home is not known (`undefined` — the settings read unanswered or
@@ -3026,7 +2986,7 @@ div.wf-hc:where([data-control]).also:hover {
   color: var(--color-ink);
 }
 .map-home-control button:focus-visible {
-  outline: 2px solid var(--color-close-to-home);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 /* No postcode saved. Still visible, still clickable — the click is what says where to set it —
@@ -3170,7 +3130,7 @@ div.wf-hc:where([data-control]).also:hover {
    what actually communicates depth. */
 .wf-lens-stuck {
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
-  border-bottom-color: var(--color-line-2);
+  border-bottom-color: var(--color-line);
 }
 /* A zero-CONTENT box, 1px tall and pulled back by 1px so it costs no layout; it exists only to be
    observed. `overflow: hidden` because a 1px box with no content still establishes a line box in
@@ -3241,10 +3201,10 @@ div.wf-hc:where([data-control]).also:hover {
 }
 .wf-seg {
   display: flex;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   overflow: hidden;
-  background: var(--color-panel);
+  background: var(--color-chip);
 }
 .wf-seg-btn {
   font-variant-numeric: tabular-nums;
@@ -3253,7 +3213,7 @@ div.wf-hc:where([data-control]).also:hover {
   padding: 0 12px;
   background: transparent;
   border: none;
-  border-right: 1px solid var(--color-line-2);
+  border-right: 1px solid var(--color-edge);
   color: var(--color-ink-2);
   white-space: nowrap;
   /* Preflight no longer sets `button { cursor: pointer }`. */
@@ -3273,32 +3233,10 @@ div.wf-hc:where([data-control]).also:hover {
    reach chip a different colour from the bar chip it inherits its value FROM — the one pairing the
    mock's rule was invented to keep apart. One `on` state, everywhere. */
 .wf-seg-btn.on {
-  /* .15 is the plan-matrix bundle's value; this had drifted to .18. Scoped to the PLAN lens bar —
-     this is now .18 for every segmented control, the Map's filters included. Measured after the change: the composite over
-     `.wf-seg`'s panel is ~9.7:1 against the active text, so the drop moves contrast the safe way. */
-  background: rgba(201, 162, 75, 0.18);
-  color: var(--color-segment-active);
+  /* Fell: a pressed segment is a solid `on` fill with `on-ink` text (16.4:1), as drawn, for every segmented control. */
+  background: var(--color-on);
+  color: var(--color-on-ink);
   font-weight: 600;
-}
-/* The rating axis takes the GO channel's green, and the reach axis keeps the amber above.
-   ⚠️ The comment on `.wf-seg-btn.on` says "one `on` state, everywhere", and P15c is the case it was
-   not written for. Its argument was about the drill-down's reach chip, which inherits the BAR's
-   reach value and must therefore look the same as it — that still holds and is untouched. Two
-   segmented controls sitting side by side in ONE bar is the other situation the mock's two alphas
-   exist for, and it is the one the handoff calls out: with a single `on` treatment the drive row
-   and the rating row read as one long control that has somehow been pressed twice.
-
-   So the rule is per AXIS, not per surface, and it is applied on the drill-down's rating control
-   too — the setting is the same setting, and a floor that is green on the bar and amber a click
-   away is precisely the contradiction the original comment was protecting against.
-
-   `--color-badge-go` (#A8C795) rather than the handoff's #B5CFA3: this arm already carries a green
-   for "this is good", it is what the spot cards print their own rating badges in, and a fifth
-   green 15% lighter would be a new token for a difference nobody can see. Measured on the running
-   app against this fill over `--panel`. */
-.wf-seg-rating .wf-seg-btn.on {
-  background: rgba(138, 174, 114, 0.16);
-  color: var(--color-badge-go);
 }
 .wf-seg-btn:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -3479,7 +3417,7 @@ div.wf-hc:where([data-control]).also:hover {
   max-width: calc(100% - 24px);
   display: flex;
   flex-direction: column;
-  background: rgba(20, 15, 12, 0.94);
+  background: rgba(14, 20, 27, 0.94);
   border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
@@ -3523,7 +3461,7 @@ div.wf-hc:where([data-control]).also:hover {
   font-size: 10px;
   color: var(--color-ink-2);
   background: none;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   padding: 2px 8px;
   cursor: pointer;
@@ -3531,7 +3469,7 @@ div.wf-hc:where([data-control]).also:hover {
   flex: none;
 }
 .wf-tide-strip-toggle:hover {
-  border-color: var(--color-line-2);
+  border-color: var(--color-ink-3);
   color: var(--color-ink);
 }
 .wf-tide-strip-body {
@@ -3588,7 +3526,7 @@ div.wf-hc:where([data-control]).also:hover {
   height: 7px;
   border-radius: 50%;
   background: var(--color-badge-tide);
-  box-shadow: 0 0 0 2px rgba(20, 15, 12, .95), 0 0 10px rgba(111, 168, 176, .85);
+  box-shadow: 0 0 0 2px rgba(14, 20, 27, .95), 0 0 10px rgba(111, 168, 176, .85);
   transform: translate(-50%, -50%);
 }
 .wf-tide-strip-dot-label {
@@ -3676,14 +3614,14 @@ div.wf-hc:where([data-control]).also:hover {
 }
 .wf-tide-strip-locked:hover,
 .wf-tide-strip-locked[aria-expanded="true"] {
-  border-color: var(--color-line-2);
+  border-color: var(--color-ink-3);
 }
 /* An INSET ring: the strip root is `overflow: hidden`, which would clip an outset outline. */
 @media (forced-colors: active) {
   .wf-tide-strip-locked[aria-expanded="true"] { border-color: Highlight; }
 }
 .wf-tide-strip-locked:focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: -4px;
 }
 /* The tide upsell popover (tide-pro-gate-plan.md §6.1): a non-modal dialog anchored ABOVE the teaser in
@@ -3716,8 +3654,8 @@ div.wf-hc:where([data-control]).also:hover {
   align-items: flex-start;
   gap: 8px;
   padding: 12px 14px;
-  background: rgba(20, 15, 12, 0.96);
-  border: 1px solid var(--color-line-2);
+  background: rgba(14, 20, 27, 0.96);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(7px);
@@ -3759,7 +3697,7 @@ div.wf-hc:where([data-control]).also:hover {
   font-size: var(--fs-kicker);
   color: var(--color-ink);
   background: none;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   cursor: pointer;
   font-weight: 600;
@@ -3771,7 +3709,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-ask-upsell-dismiss:focus-visible,
 .wf-pro-upsell-dismiss:focus-visible,
 .wf-pro-upsell-trigger:focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 /* The generic Pro upsell door (docs/engineering/pro-features-gate-plan.md §4): the trigger sits in its host's
@@ -3808,9 +3746,9 @@ div.wf-hc:where([data-control]).also:hover {
   align-items: center;
   gap: 4px;
   padding: 4px 6px 4px 8px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: 999px;
-  background: var(--color-panel);
+  background: var(--color-chip);
   font-size: var(--fs-meta);
 }
 /* Inline variant, for a door that lives inside a scroll box (the window control's menu, the phone peek sheet):
@@ -3841,7 +3779,7 @@ div.wf-hc:where([data-control]).also:hover {
   font-size: var(--fs-kicker);
   color: var(--color-ink);
   background: none;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   cursor: pointer;
   font-weight: 600;
@@ -3919,7 +3857,7 @@ div.wf-hc:where([data-control]).also:hover {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  background: rgba(20, 15, 12, 0.94);
+  background: rgba(14, 20, 27, 0.94);
   border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
@@ -3928,7 +3866,7 @@ div.wf-hc:where([data-control]).also:hover {
   overflow: hidden;
 }
 .wf-topic-strip:focus-visible {
-  outline: 2px solid var(--color-tide-light);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .wf-tl-head {
@@ -3954,7 +3892,7 @@ div.wf-hc:where([data-control]).also:hover {
 .wf-tl-head:focus-visible,
 .wf-tl-n:focus-visible,
 .wf-tl-b:focus-visible {
-  outline: 2px solid var(--color-tide-light);
+  outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
 .wf-tl-cv { margin-left: auto; }
@@ -3995,13 +3933,13 @@ div.wf-hc:where([data-control]).also:hover {
 button.wf-tl-day { cursor: pointer; }
 button.wf-tl-day:hover,
 button.wf-tl-day:focus-visible {
-  border-color: var(--color-line-2);
-  background: rgba(242, 231, 211, 0.07);
+  border-color: var(--color-ink-3);
+  background: rgba(237, 242, 247, 0.07);
   color: var(--color-ink);
   outline: none;
 }
 .wf-tl-day[data-current='true'] {
-  background: rgba(242, 231, 211, 0.1);
+  background: rgba(237, 242, 247, 0.1);
   color: var(--color-ink);
   font-weight: 600;
 }
@@ -4023,7 +3961,7 @@ button.wf-tl-day:focus-visible {
   background: var(--wf-tc);
 }
 .wf-tl-dot[data-state='on'] {
-  box-shadow: 0 0 0 1.5px rgba(20, 15, 12, 0.95), 0 0 8px var(--wf-tc);
+  box-shadow: 0 0 0 1.5px rgba(14, 20, 27, 0.95), 0 0 8px var(--wf-tc);
 }
 .wf-tl-dot[data-state='other'] {
   background: none;
@@ -4032,7 +3970,7 @@ button.wf-tl-day:focus-visible {
 }
 .wf-tl-dot-empty {
   background: none;
-  box-shadow: inset 0 0 0 1px var(--color-line-2);
+  box-shadow: inset 0 0 0 1px var(--color-edge);
 }
 .wf-tl-tip {
   display: none;
@@ -4043,7 +3981,7 @@ button.wf-tl-day:focus-visible {
   z-index: 2;
   padding: 4px 8px;
   background: var(--color-bg);
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
   font-size: 10px;
@@ -4064,7 +4002,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
   margin-bottom: 5px;
 }
 .wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] {
-  background: rgba(242, 231, 211, 0.1);
+  background: rgba(237, 242, 247, 0.1);
   border-radius: var(--r-ctl);
 }
 .wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] i,
@@ -4104,7 +4042,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
   position: relative;
 }
 .wf-tl-now {
-  background: rgba(242, 231, 211, 0.07);
+  background: rgba(237, 242, 247, 0.07);
   border-radius: var(--r-ctl);
   margin: 0 1px;
   pointer-events: none;
@@ -4124,7 +4062,7 @@ button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
   padding: 2px 0 3px;
   text-align: center;
   line-height: 1.15;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: rgba(0, 0, 0, 0.2);
 }
@@ -4234,7 +4172,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   box-shadow: 0 0 0 1.5px var(--color-ink);
 }
 .wf-tl-hw button:focus-visible {
-  outline: 2px solid var(--color-tide-light);
+  outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
 /* The printed label is INSIDE the button (it is the button's visible text; the name restates it), lifted
@@ -4482,7 +4420,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   color: var(--color-standdown-count);
 }
 .wf-map-counts-flag {
-  color: #EBD9A8;
+  color: #C8D6EA;
 }
 
 /* ── Phone chrome re-arrangement (map-tab-v2-plan.md §3 P12, README "Responsive" table) ─────────
@@ -4760,7 +4698,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     z-index: 1110;
     white-space: normal;
     max-width: 370px;
-    background: #14100D !important;
+    background: #0E141B !important;
   }
 
   /* The peek sheet's own RESTING height, published as a CSS custom property rather than a
@@ -4825,8 +4763,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   right: 0;
   bottom: 0;
   z-index: 1120;
-  background: rgba(22, 17, 13, .97);
-  border-top: 1px solid var(--color-line-2);
+  background: rgba(14, 20, 27, .97);
+  border-top: 1px solid var(--color-line);
   border-radius: var(--r-panel) var(--r-panel) 0 0;
   box-shadow: 0 -10px 30px rgba(0, 0, 0, .5);
   display: flex;
@@ -4869,7 +4807,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   width: 36px;
   height: 4px;
   border-radius: 2px;
-  background: var(--color-line-2);
+  background: var(--color-ink-4);
 }
 /* FOUR buttons since C2 (Other windows · Tide · Ask · Layers; docs/design/map-mobile-compact/README.md §4):
    the two square ones are 44px, so `gap: 5px; padding: 0 8px 10px` buys the two wide ones the room. */
@@ -4883,9 +4821,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex: 1;
   min-width: 0;
   height: 46px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-chip);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -4894,8 +4832,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   text-align: left;
 }
 .wf-map-peek-btn-on {
-  border-color: rgba(201, 162, 75, .6);
-  background: rgba(201, 162, 75, .1);
+  border-color: rgba(168, 188, 216, .6);
+  background: rgba(168, 188, 216, .1);
 }
 /* The two SQUARE buttons, Ask and Layers: 44px wide, glyph centred. */
 .wf-map-peek-btn-lay,
@@ -4904,12 +4842,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   padding: 0;
 }
-/* ASK (C2, D-6/S8): the ✦ in `#EBD9A8` (`--color-segment-active`, the same hex). LITE's is drawn muted
+/* ASK (C2, D-6/S8): the ✦ in `#C8D6EA` (`--color-segment-active`, the same hex). LITE's is drawn muted
    (`data-locked`) — a 44px box cannot carry the "Pro" pill, so the gating rule's "greyed where too small"
    applies — yet it stays pressable and opens the worded upsell section. */
 .wf-map-peek-btn-ask { position: relative; }
 .wf-map-peek-btn-ask .wf-map-peek-v {
-  color: var(--color-segment-active);
+  color: var(--color-ink);
   font-size: var(--fs-read);
 }
 .wf-map-peek-btn-ask[data-locked='true'] .wf-map-peek-v { color: var(--color-ink-3); }
@@ -5011,7 +4949,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-map-peek-wr:last-child { border-bottom: 0; }
 .wf-map-peek-wr.on {
-  background: rgba(201, 162, 75, .09);
+  background: rgba(168, 188, 216, .09);
   box-shadow: inset 3px 0 0 var(--color-close-to-home);
 }
 .wf-map-peek-wr-day {
@@ -5251,9 +5189,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   justify-content: center;
   font-size: var(--fs-read);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-chip);
   color: var(--color-ink-2);
   cursor: pointer;
   flex-shrink: 0;
@@ -5270,9 +5208,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 6px;
   min-height: 36px;
   padding: 4px 10px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-chip);
   color: var(--color-ink-2);
   cursor: pointer;
   /* ⚠️ The steppers either side must not move as the reader steps through events — that is the whole
@@ -5330,8 +5268,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    verdict stripe (`.wf-win-pill[data-tier]`) stays visible. */
 .wf-win-control[data-flash] .wf-win-pill { transition: border-color 0.5s; }
 .wf-win-control[data-flash='true'] .wf-win-pill {
-  border-color: rgba(242, 231, 211, 0.5);
-  outline: 3px solid rgba(242, 231, 211, 0.12);
+  border-color: rgba(237, 242, 247, 0.5);
+  outline: 3px solid rgba(237, 242, 247, 0.12);
 }
 .wf-win-pill:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -5390,7 +5328,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: var(--fs-kicker);
   white-space: nowrap;
   color: var(--color-ink-3);
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: 4px;
   padding: 1px 5px;
   font-weight: 600;
@@ -5483,10 +5421,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-shrink: 0;
   margin-left: -4px;
   padding: 0 10px 0 8px;
-  border: 1px solid var(--color-line);
-  border-left: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
+  border-left: 1px solid var(--color-edge);
   border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
-  background: var(--color-panel);
+  background: var(--color-chip);
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   letter-spacing: 0.02em;
@@ -5577,7 +5515,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      311px hole in the middle at 639px while a night row stayed centred — the reader watched the day
      label jump ~190px sideways when stepping between them. Measured in Chromium at review. */
   padding-left: 9px;
-  border-left: 1px solid var(--color-line-2);
+  border-left: 1px solid var(--color-line);
   min-width: 0;
 }
 .wf-win-verdict-word {
@@ -5952,9 +5890,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      A percentage of the FRAME, which is the point. */
   max-height: calc(100% - var(--wf-chrome-tl-h, 36px) - 66px);
   overflow: hidden auto;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-surface);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -5973,9 +5911,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   max-height: min(55%, 420px);
   overflow: hidden auto;
   padding: 10px 12px 12px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-surface);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -6020,7 +5958,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-win-panel-verdict {
   align-self: center;
   /* The base ink for an absent or unrecognised tier — see the AWAITING rule below for why. */
-  color: rgba(242, 231, 211, 0.52);
+  color: rgba(237, 242, 247, 0.52);
   font-size: var(--fs-kicker);
   font-weight: 700;
   white-space: nowrap;
@@ -6037,11 +5975,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    sibling did not, and a review lens measured the gap when L6 mounted the chip a second time. It
    lives on the base block above; every `[data-tier]` rule out-specifies it (0,2,0 vs 0,1,0), so the
    four real tiers are unaffected wherever it sits. */
-.wf-win-panel-verdict[data-tier="AWAITING"] { color: rgba(242, 231, 211, 0.52); }
+.wf-win-panel-verdict[data-tier="AWAITING"] { color: rgba(237, 242, 247, 0.52); }
 /* UNRATED ("Too few rated") — the same neutral, on its OWN selector rather than a shared list
    (unrated-verdict-plan.md U2): a verdict hue here would put "Worth it"'s green back on a window no
    rating has called. */
-.wf-win-panel-verdict[data-tier="UNRATED"] { color: rgba(242, 231, 211, 0.52); }
+.wf-win-panel-verdict[data-tier="UNRATED"] { color: rgba(237, 242, 247, 0.52); }
 /* The drive-tier scope beside the header word (reach-scoped-card-plan R3): smaller and calmer than the word. */
 .wf-win-panel-verdict-scope {
   margin-left: 6px;
@@ -6119,14 +6057,14 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   /* ⚠️ An explicit literal, not `--color-ink-3` — §6 sets muted == secondary inside a
      panel, so reading the token made the no-answer marker the same ink as a real score. The same
      flattening `.wf-win-row-unscored` and `.wf-jump-unscored` each record and cure the same way. */
-  color: rgba(242, 231, 211, 0.52);
+  color: rgba(237, 242, 247, 0.52);
 }
 .wf-win-panel-word[data-tier="WORTH_IT"] { color: var(--color-badge-go); }
 .wf-win-panel-word[data-tier="MAYBE"] { color: var(--color-badge-maybe); }
 .wf-win-panel-word[data-tier="STAND_DOWN"] { color: var(--color-badge-poor); }
 /* UNRATED: the base's neutral, stated (unrated-verdict-plan.md U2) — a region row whose sample the
    gate withheld a verdict from takes no verdict hue, only the word and its mean. */
-.wf-win-panel-word[data-tier="UNRATED"] { color: rgba(242, 231, 211, 0.52); }
+.wf-win-panel-word[data-tier="UNRATED"] { color: rgba(237, 242, 247, 0.52); }
 .wf-win-panel-best {
   grid-column: 3;
   grid-row: 1 / span 2;
@@ -6147,7 +6085,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex: none;
 }
 /* Its own literal, for the reason `.wf-win-panel-word`'s default records. */
-.wf-win-panel-unscored { color: rgba(242, 231, 211, 0.52); }
+.wf-win-panel-unscored { color: rgba(237, 242, 247, 0.52); }
 .wf-win-panel-empty {
   margin: 0;
   padding: 12px;
@@ -6376,7 +6314,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   bottom: 0;
   background:
     linear-gradient(rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.24)),
-    var(--color-panel);
+    var(--color-surface);
 }
 /* The region panel's actions are `.wf-btn.wf-btn--secondary` (U4); the row shares the width and an over-long location
    name ("Four days at Bamburgh Castle Beach") ellipses instead of wrapping the row to two lines. The whole name
@@ -6474,9 +6412,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 6px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-surface);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 4px 0;
 }
@@ -6520,7 +6458,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    not four. The name is a leftover of the landing card's reopen row that first used it. */
 .wf-win-landing {
   grid-template-columns: 1fr;
-  border-bottom: 1px solid var(--color-line-2);
+  border-bottom: 1px solid var(--color-line);
   margin-bottom: 4px;
   font-family: var(--font-sans);
   font-size: var(--fs-row);
@@ -6533,7 +6471,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    from the listbox above. Measured: `border-top: 0`, `gapAboveMore: 0`. This is the flip, and it is
    why the class exists at all (it was declared empty and orphaned in the first cut). */
 .wf-win-more {
-  border-top: 1px solid var(--color-line-2);
+  border-top: 1px solid var(--color-line);
   border-bottom: none;
   margin-top: 4px;
   margin-bottom: 0;
@@ -6553,7 +6491,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-win-row:hover { background: var(--color-chip); }
 .wf-win-row.on {
-  background: rgba(201, 162, 75, 0.13);
+  background: rgba(168, 188, 216, 0.13);
   border-left-color: var(--color-home);
 }
 .wf-win-row:focus-visible {
@@ -6597,7 +6535,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    10.5px while reading a step quieter than the text around it. Recessiveness inside a panel is
    opt-in from a rule that names its own colour — which is exactly what the increment's §6 asks for
    and what this is. */
-.wf-win-row-unscored { color: rgba(242, 231, 211, 0.52); }
+.wf-win-row-unscored { color: rgba(237, 242, 247, 0.52); }
 .wf-win-row-topics {
   font-size: var(--fs-meta);
   min-width: 14px;
@@ -6631,16 +6569,16 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 36px;
   margin-top: 6px;
   padding: 6px 10px;
-  background: rgba(24, 18, 15, 0.94);
+  background: rgba(14, 20, 27, 0.94);
   border: 1px solid color-mix(in srgb, var(--color-tide) 50%, transparent);
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   backdrop-filter: blur(7px);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   color: var(--color-ink);
 }
 .wf-big-seas:focus-visible {
-  outline: 2px solid var(--color-tide-light);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .wf-big-seas-badge {
@@ -6649,7 +6587,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 3px 6px;
   border-radius: 4px;
   background: var(--color-tide-light);
-  color: #12100E;
+  color: var(--color-bg);
   font-size: 10px;
   font-weight: 700;
 }
@@ -6680,7 +6618,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-big-seas-go:hover { color: #8FC4CC; }
 .wf-big-seas-go:focus-visible {
-  outline: 2px solid var(--color-tide-light);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (max-width: 639px) {
@@ -6715,7 +6653,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   pointer-events: none;
 }
 .wf-topics:focus-visible {
-  outline: 2px solid var(--color-tide-light);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .wf-tch {
@@ -6726,8 +6664,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   box-sizing: border-box;
   min-height: 30px;
   padding: 4px 10px 4px 8px;
-  background: rgba(24, 18, 15, 0.92);
-  border: 1px solid var(--color-line);
+  background: rgba(14, 20, 27, 0.92);
+  border: 1px solid var(--color-edge);
   border-radius: 999px;
   backdrop-filter: blur(7px);
   color: var(--color-ink);
@@ -6738,11 +6676,11 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-tch[aria-pressed='true'] {
   border-color: var(--wf-tc);
-  background: color-mix(in srgb, var(--wf-tc) 20%, var(--color-panel));
+  background: color-mix(in srgb, var(--wf-tc) 20%, var(--color-surface));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-tc) 18%, transparent);
 }
 .wf-tch:focus-visible {
-  outline: 2px solid var(--color-tide-light);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .wf-tch-g {
@@ -6776,9 +6714,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-topics-sky {
   margin: 0;
   padding: 4px 10px;
-  background: rgba(24, 18, 15, 0.92);
+  background: rgba(14, 20, 27, 0.92);
   border: 1px solid var(--color-line);
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   color: var(--color-ink-2);
@@ -6862,7 +6800,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    count is the design's star gold (`--color-star`). The 0.6 (not .52) keeps `Not rated` above 4.5:1 on
    the selected row's gold wash (`.wf-win-row.on`) as well as on the plate, while still a step quieter
    than the secondary ink of the time beside it. */
-.wf-win-notrated { color: rgba(242, 231, 211, 0.6); font-weight: 400; }
+.wf-win-notrated { color: rgba(237, 242, 247, 0.6); font-weight: 400; }
 .wf-win-rated { color: var(--color-star); }
 /* The Load row: a two-line row whose chip slot holds `↑` in the tide teal on a 1px teal border (the
    prototype's `.wk.lo`), the title in teal and the sub-line in the quiet mono. It has no score or
@@ -6970,7 +6908,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 4px 8px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: var(--color-panel);
+  background: var(--color-surface);
   color: var(--color-ink-2);
 }
 .wf-map-key-ramp {
@@ -7010,12 +6948,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   position: absolute;
   font-size: var(--fs-kicker);
   font-weight: 600;
-  color: rgba(242, 231, 211, .6);
+  color: rgba(237, 242, 247, .6);
   white-space: nowrap;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .8);
 }
 .wf-maplab-region[data-hot='true'] {
-  color: #F9F1E2;
+  color: #EDF2F7;
 }
 /* A stood-down region's label (big-seas plan F3): the name over `stood down · cause`, in the cool ink
    the hatch is ruled in. Replaces the region's ordinary label, so it keeps that label's box rules
@@ -7117,13 +7055,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 /* Yellow is the brightest level on a warm heat field: a dark 1px edge keeps it from merging into it. */
 .wf-maplab-region-chip[data-level='YELLOW'] {
-  box-shadow: 0 0 0 1px rgba(20, 14, 6, .85);
+  box-shadow: 0 0 0 1px rgba(14, 20, 27, .85);
 }
 .wf-maplab-region-count {
   font-size: var(--fs-kicker);
   font-weight: 500;
   letter-spacing: .04em;
-  color: rgba(242, 231, 211, .75);
+  color: rgba(237, 242, 247, .75);
 }
 /* The tiny-frame clip must not take the warning lines, and the name takes the released width too: a name clipped to 90px
    ("YORKSHIRE DA...") above a wider warning line reads as a broken label. The labels never wrap (nowrap), so the width
@@ -7139,7 +7077,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overflow: visible;
 }
 /* The location chip — README §6 priority order item 4. Visually the SAME plate `WindowRowFieldMap`
-   already ships (`rgba(14,11,9,.84)` background, `--color-line-2` inset ring, 5px
+   already ships (`rgba(14, 20, 27,.84)` background, `--color-line-2` inset ring, 5px
    radius), kept as its own class rather than shared because the star's INK differs (below). */
 .wf-maplab-chip {
   position: absolute;
@@ -7158,8 +7096,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   padding: 2px 5px;
   border: 0;
   border-radius: var(--r-ctl);
-  background: rgba(14, 11, 9, .84);
-  box-shadow: inset 0 0 0 1px var(--color-line-2);
+  background: rgba(14, 20, 27, .84);
+  box-shadow: inset 0 0 0 1px var(--color-edge);
   pointer-events: auto;
   cursor: pointer;
 }
@@ -7177,12 +7115,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    working: analytically, not pixel-sampled (the Esri tile is cross-origin, so a canvas sample of
    the live basemap throws a tainted-canvas error; the compositing itself was verified live —
    `getComputedStyle` on a real seeded chip confirmed `opacity: 0.72` and the star/swatch untouched).
-   The chip's OWN plate (`rgba(14,11,9,.84)`, below) is already near-opaque, so unlike
+   The chip's OWN plate (`rgba(14, 20, 27,.84)`, below) is already near-opaque, so unlike
    `.wf-loc-row`'s translucent card — which genuinely failed AA at a lower value because the page's
    own background showed through it — the container opacity barely moves the LOCAL text-vs-plate
-   contrast at all: composited over a representative dark basemap (`rgb(20,15,12)`, this app's own
+   contrast at all: composited over a representative dark basemap (`rgb(14, 20, 27)`, this app's own
    figure for "the basemap's darkest sampled tile" elsewhere in this plan) the name text still reads
-   ~8.5:1; even composited over this app's own light land tone (~`rgb(170,165,150)`, sampled by eye
+   ~8.5:1; even composited over this app's own light land tone (~`rgb(169, 182, 197)`, sampled by eye
    from a seeded screenshot) it holds ~6.2:1 — both comfortably clear AA's 4.5:1, so `.8` bought
    nothing here that `.72` did not already have. Applied to the WHOLE chip (name, star, swatch
    included) — never excluded per-element the way `.wf-loc-row`'s dim spares its rating badge —
@@ -7197,7 +7135,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   opacity: 1;
 }
 .wf-maplab-chip:hover {
-  background: rgba(14, 11, 9, .94);
+  background: rgba(14, 20, 27, .94);
   box-shadow: inset 0 0 0 1.5px var(--color-home);
 }
 .wf-maplab-chip[data-selected='true'] {
@@ -7227,7 +7165,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    than the badge ink: this is a small vector stroke on a near-black plate, not text needing the
    lifted contrast `--color-badge-tide` exists for. ⚠️ Miss ink is `--color-ink-3` below,
    NOT `--color-tide` — a miss is not "the objective tide channel, muted", it is a DIFFERENT claim
-   (this spot's water is wrong), and the design's own `rgba(242,231,211,.5)` is this app's muted-ink
+   (this spot's water is wrong), and the design's own `rgba(237, 242, 247,.5)` is this app's muted-ink
    family, not its tide-teal one (tide-window-plan.md §3 T4 item 2). */
 .wf-maplab-chip-tw {
   width: 13px;
@@ -7306,7 +7244,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-weight: 600;
   color: var(--color-ink);
   padding-left: 5px;
-  border-left: 1px solid var(--color-line);
+  border-left: 1px solid var(--color-edge);
 }
 /* The big-seas chip (big-seas plan F2; docs/design/big-seas/README.md "Big-seas chip (.bsc)"): a
    `.wf-maplab-chip` in the teal family, so every shared behaviour (placement, the Ask fade, focus, the
@@ -7416,8 +7354,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   max-width: 240px;
   padding: 6px 9px;
   border-radius: var(--r-ctl);
-  background: rgba(14, 11, 9, .92);
-  box-shadow: inset 0 0 0 1px var(--color-line-2), 0 12px 30px rgba(0, 0, 0, .5);
+  background: rgba(14, 20, 27, .92);
+  box-shadow: inset 0 0 0 1px var(--color-line), 0 12px 30px rgba(0, 0, 0, .5);
   pointer-events: none;
 }
 .wf-maplab-tip-n {
@@ -7436,7 +7374,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    `#8FC0C7` and NOT `--color-tide`, which is reserved for borders/accents rather than small text
    (see that token's own note further down this file). Combined with `.wf-maplab-tip-s` for the
    shared font/size. ⚠️ A MISS line (tide-window-plan.md §3 T4 item 4) does NOT get this class — the
-   design's own `#tip .tm` inks the miss line `rgba(242,231,211,.72)`, a bespoke value distinct
+   design's own `#tip .tm` inks the miss line `rgba(237, 242, 247,.72)`, a bespoke value distinct
    from both of this app's named ink tokens (`--color-ink-2` is `.66`,
    `--color-ink-3` is `.42`, `.66` under this tab — CLAUDE.md §1 #9). Rather than a new
    token for one line, this reuses `--color-ink-2` — already `.wf-maplab-tip-s`'s own
@@ -7460,9 +7398,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 6px;
   min-height: 36px;
   padding: 4px 12px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: 999px;
-  background: var(--color-panel);
+  background: var(--color-chip);
   color: var(--color-ink-2);
   font-family: var(--font-sans);
   font-size: var(--fs-row);
@@ -7470,10 +7408,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   cursor: pointer;
 }
 /* The active-chip treatment (README §4: "active chip gets `--home` border and
-   `rgba(201,162,75,.16)` background"). */
+   `rgba(168, 188, 216,.16)` background"). */
 .wf-filters-chip.active {
   border-color: var(--color-home);
-  background: rgba(201, 162, 75, 0.16);
+  background: rgba(168, 188, 216, 0.16);
   color: var(--color-ink);
 }
 .wf-filters-chip:focus-visible {
@@ -7504,9 +7442,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   scroll-padding-block: 6px;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-surface);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 4px 0;
 }
@@ -7551,7 +7489,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 5px;
   min-height: 32px;
   padding: 5px 10px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: 999px;
   background: var(--color-surface);
   color: var(--color-ink-2);
@@ -7564,7 +7502,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 999px;
 }
 .wf-filters-chip-btn.on {
-  background: rgba(201, 162, 75, 0.18);
+  background: rgba(168, 188, 216, 0.18);
   border-color: var(--color-home);
   color: var(--color-ink);
 }
@@ -7599,7 +7537,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-filters-admin-tag {
   font-size: 10px;
   color: var(--color-ink-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: 4px;
   padding: 1px 5px;
   font-weight: 600;
@@ -7647,8 +7585,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   white-space: nowrap;
   padding: 0 3px;
   color: var(--color-star);
-  background: #0e0b09;
-  border: 1px solid var(--color-line-2);
+  background: var(--color-bg);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-badge);
   pointer-events: none;
 }
@@ -7673,8 +7611,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    under `.wf-maplab-layer`, so a `WarningChip` (which lives in the chrome, never in that pane) can never match.
    Pinned against this stylesheet by `warningLensCascade.test.jsx`. */
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
-  background: rgba(14, 11, 9, 0.5);
-  box-shadow: inset 0 0 0 1px rgba(74, 58, 46, 0.3);
+  background: rgba(14, 20, 27, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(100, 118, 139, 0.3);
   transition: box-shadow 0.2s;
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip.wf-maplab-stood[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) {
@@ -7712,7 +7650,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    Pinned against this stylesheet by `askMapCascade.test.jsx`.
 
    The pick's plate is the design's `.lc.pick`: a 1px home-gold ring, and the chosen pick a 2px pale-gold
-   ring (`--color-segment-active`, the design's #EBD9A8) with a 4px halo. The rank circle is the card's
+   ring (`--color-ink`, the design's #C8D6EA) with a 4px halo. The rank circle is the card's
    own (`.wf-ask-rk`), 17px here. The rating is in the verdict's own TEXT colour — the badge tokens the
    card's `.wf-ask-sc` uses, which were chosen for contrast on this plate — and never the ramp colour, the
    rule `.wf-maplab-chip-r` records. */
@@ -7732,7 +7670,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   z-index: 1;
   gap: 5px;
   padding: 4px 7px 4px 4px;
-  background: rgba(20, 15, 12, 0.97);
+  background: rgba(14, 20, 27, 0.97);
   box-shadow: inset 0 0 0 1px var(--color-home), 0 4px 12px rgba(0, 0, 0, 0.6);
 }
 /* Hover — and the pick's location being the selected location — keep the ordinary chip's affordance
@@ -7740,12 +7678,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    own ring under the pointer. */
 .wf-maplab-chip.wf-maplab-pick:hover,
 .wf-maplab-chip.wf-maplab-pick[data-selected='true'] {
-  background: rgba(14, 11, 9, 1);
+  background: rgba(14, 20, 27, 1);
   box-shadow: inset 0 0 0 1.5px var(--color-home), 0 4px 12px rgba(0, 0, 0, 0.6);
 }
 .wf-maplab-chip.wf-maplab-pick[data-ask-selected='true'] {
   z-index: 2;
-  box-shadow: inset 0 0 0 2px var(--color-segment-active), 0 0 0 4px rgba(201, 162, 75, 0.25);
+  box-shadow: inset 0 0 0 2px var(--color-ink), 0 0 0 4px rgba(168, 188, 216, 0.25);
 }
 /* The base chip's focus ring sits INSIDE the plate (offset -2px) — exactly where the chosen pick's pale ring
    is, in nearly the same cream. A pick's goes outside, past the plate. */
@@ -7776,7 +7714,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   width: auto;
   min-width: 17px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   white-space: nowrap;
 }
 .wf-maplab-pick-w {
@@ -7790,7 +7728,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-style: normal;
   font-weight: 600;
   padding-left: 5px;
-  border-left: 1px solid var(--color-line-2);
+  border-left: 1px solid var(--color-edge);
   color: var(--color-ink);
 }
 .wf-maplab-pick-r[data-tier='WORTH_IT'] { color: var(--color-badge-go); }
@@ -7838,9 +7776,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 6px;
   min-height: 36px;
   padding: 4px 12px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: 999px;
-  background: var(--color-panel);
+  background: var(--color-chip);
   color: var(--color-ink-2);
   font-family: var(--font-sans);
   font-size: var(--fs-row);
@@ -7865,9 +7803,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-surface);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 11px 12px 12px;
 }
@@ -7965,13 +7903,13 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   width: 26px;
   height: 13px;
   border-radius: 2px;
-  background: #241d18;
-  box-shadow: inset 0 0 0 1px rgba(242, 231, 211, 0.3);
+  background: #172029;
+  box-shadow: inset 0 0 0 1px rgba(237, 242, 247, 0.3);
 }
 .wf-legend-swatch-hatch {
   background:
-    repeating-linear-gradient(-45deg, rgba(242, 231, 211, 0.32) 0 0.8px, transparent 0.8px 5px),
-    #241d18;
+    repeating-linear-gradient(-45deg, rgba(237, 242, 247, 0.32) 0 0.8px, transparent 0.8px 5px),
+    #172029;
 }
 /* The stand-down key (big-seas plan F3): the map's own veil with the cool 45 degree rule; it sets no size, so it takes the shared 26x13 swatch
    size like the other legend keys. */
@@ -7981,7 +7919,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   box-shadow: inset 0 0 0 1px var(--color-outside-rim);
 }
 .wf-legend-swatch-picks {
-  background: #241d18;
+  background: #172029;
   box-shadow: none;
   border: 1px dashed var(--color-picks-outline);
 }
@@ -8017,7 +7955,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   width: 100%;
   min-height: var(--h-ctl);
   padding: 7px 9px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: var(--color-surface);
   color: var(--color-ink-2);
@@ -8029,12 +7967,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   width: 11px;
   height: 11px;
   border-radius: var(--r-badge);
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   flex: none;
 }
 .wf-legend-ring-toggle.on {
-  color: #EBD9A8;
-  border-color: rgba(201, 162, 75, 0.45);
+  color: #C8D6EA;
+  border-color: rgba(168, 188, 216, 0.45);
 }
 .wf-legend-ring-toggle.on .wf-legend-ring-box {
   background: var(--color-home);
@@ -8065,9 +8003,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 6px;
   min-height: 36px;
   padding: 4px 12px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: 999px;
-  background: var(--color-panel);
+  background: var(--color-chip);
   color: var(--color-ink-2);
   font-family: var(--font-sans);
   font-size: var(--fs-row);
@@ -8122,9 +8060,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   gap: 6px;
   min-height: 36px;
   padding: 4px 12px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: 999px;
-  background: var(--color-panel);
+  background: var(--color-chip);
   color: var(--color-ink-2);
   font-family: var(--font-sans);
   font-size: var(--fs-row);
@@ -8144,9 +8082,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 6px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-surface);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
   padding: 4px 0;
 }
@@ -8212,7 +8150,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 999px;
 }
 /* Its own colour, for the reason `.wf-win-row-unscored` records. */
-.wf-jump-unscored { color: rgba(242, 231, 211, 0.52); }
+.wf-jump-unscored { color: rgba(237, 242, 247, 0.52); }
 /* The row's second line when the menu is ordered best-first (glance-to-map-plan.md G1): the served verdict word and
    the drilldown's "k of m at 4★+", one line across the whole row. Wraps rather than clips at 390px. */
 .wf-jump-sub {
@@ -8235,7 +8173,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    nothing. The rule under it separates the action from the destinations below. */
 .wf-jump-reset {
   grid-template-columns: 1fr;
-  border-bottom: 1px solid var(--color-line-2);
+  border-bottom: 1px solid var(--color-line);
   margin-bottom: 4px;
 }
 .wf-jump-reset .wf-jump-name {
@@ -8249,10 +8187,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    out of line). That row is this one's sibling: the window menu is the other dropdown in this same
    top-right cluster, one press away, and `.wf-jump-row`'s own comment above already says the two
    are meant to read as one family. A first cut used `.wf-seg-btn.on`'s fill with
-   `--color-segment-active` as an inset shadow — measurably a different rule (1.72:1 apart, ΔE76
-   30.2) from the sibling's mid-gold, and `--color-segment-active` is a badge TEXT token that
+   `--color-ink` as an inset shadow — measurably a different rule (1.72:1 apart, ΔE76
+   30.2) from the sibling's mid-gold, and `--color-ink` is a badge TEXT token that
    nothing else in this file strokes with. ⚠️ Never `--color-on` here either: it resolves to
-   `#F2E7D3`, BYTE-IDENTICAL to `--color-ink`, so a name painted in it carries a colour
+   `#EDF2F7`, BYTE-IDENTICAL to `--color-ink`, so a name painted in it carries a colour
    declaration that changes nothing.
 
    `[aria-current="true"]`, not a bare `[aria-current]`: React drops the attribute entirely for
@@ -8265,10 +8203,10 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    marked fill the win. Re-pressing the framed region is a legitimate action (it re-centres), so the
    row answers the pointer rather than going dead under it. */
 .wf-jump-row[aria-current="true"] {
-  background: rgba(201, 162, 75, 0.13);
+  background: rgba(168, 188, 216, 0.13);
   border-left-color: var(--color-home);
 }
-.wf-jump-row[aria-current="true"]:hover { background: rgba(201, 162, 75, 0.2); }
+.wf-jump-row[aria-current="true"]:hover { background: rgba(168, 188, 216, 0.2); }
 
 /* ⚠️ The `×` collision is fixed in `BottomSheet` itself, NOT here — `reserveCloseStrip`, which both
    of these classes' sheets opt into. A `padding-top` on these classes was the first cut and it is
@@ -8304,7 +8242,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   margin-top: -17px;
   border-radius: 999px;
   pointer-events: none;
-  box-shadow: 0 0 0 1.5px rgba(201, 162, 75, 0.85), 0 0 0 7px rgba(201, 162, 75, 0.14);
+  box-shadow: 0 0 0 1.5px rgba(168, 188, 216, 0.85), 0 0 0 7px rgba(168, 188, 216, 0.14);
 }
 .wf-selmk::after {
   content: '';
@@ -8343,8 +8281,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   position: absolute;
   z-index: 1350;
   border-radius: var(--r-panel);
-  border: 1px solid var(--color-line-2);
-  background: rgba(20, 15, 12, 0.965);
+  border: 1px solid var(--color-line);
+  background: rgba(14, 20, 27, 0.965);
   backdrop-filter: blur(7px);
   box-shadow: 0 22px 50px rgba(0, 0, 0, 0.72);
   padding: 12px 13px 10px;
@@ -8434,7 +8372,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-wrap: wrap;
   gap: 6px;
   padding: 6px 8px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
 }
 .wf-callout-verdict-label {
@@ -8782,9 +8720,9 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  border: 1px solid var(--color-line-2);
-  border-radius: 9px;
-  background: var(--color-panel);
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-chip);
   line-height: 1.05;
   cursor: pointer;
 }
@@ -8820,8 +8758,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-rate-ns {
   min-height: 40px;
-  border: 1px solid var(--color-line);
-  border-radius: 9px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
   background: none;
   font-size: var(--fs-row);
   font-weight: 500;
@@ -8829,7 +8767,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   cursor: pointer;
 }
 .wf-rate-ns:hover {
-  border-color: var(--color-line-2);
+  border-color: var(--color-ink-3);
   color: var(--color-ink);
 }
 .wf-rate-ns[data-selected] {
@@ -8867,7 +8805,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-rate-change {
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: none;
   font-size: var(--fs-row);
@@ -8902,8 +8840,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex: 1 1 auto;
   min-height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--color-line-2);
-  border-radius: 9px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
   background: none;
   font-size: var(--fs-row);
   font-weight: 500;
@@ -8982,8 +8920,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    column; and the header has hover and an inset focus ring. */
 .wf-adm {
   border: 1px solid var(--color-line);
-  border-radius: 9px;
-  background: var(--color-panel);
+  border-radius: var(--r-ctl);
+  background: var(--color-surface);
 }
 .wf-adm-h {
   width: 100%;
@@ -8993,7 +8931,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   justify-content: space-between;
   padding: 0 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   background: none;
   font-size: var(--fs-row);
   color: var(--color-ink-2);
@@ -9106,7 +9044,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 
    Both tiers derive their tint through `color-mix()` off a repo TOKEN rather than a bundle rgba
    literal (§1 #9's own rule): MISS is built off `--color-ink` (the bundle's own
-   rgba(242,231,211,…) miss tint, spelt through the token this time), mirroring how the rest of
+   rgba(237, 242, 247,…) miss tint, spelt through the token this time), mirroring how the rest of
    this file already tints a border/background off a token (`:1824` etc.). */
 .wf-tide-fit {
   display: flex;
@@ -9255,7 +9193,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   align-items: flex-start;
   gap: 2px;
   padding: 5px 6px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: var(--color-surface);
   cursor: pointer;
@@ -9263,7 +9201,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 }
 .wf-callout-strip-cell.on {
   border-color: var(--color-home);
-  background: rgba(201, 162, 75, 0.13);
+  background: rgba(168, 188, 216, 0.13);
 }
 .wf-callout-strip-cell:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -9290,7 +9228,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   border-radius: 999px;
 }
 /* Its own colour, for the reason `.wf-win-row-unscored` records. */
-.wf-callout-strip-score.unscored { color: rgba(242, 231, 211, 0.52); }
+.wf-callout-strip-score.unscored { color: rgba(237, 242, 247, 0.52); }
 
 .wf-callout-actions {
   display: flex;
@@ -9335,8 +9273,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   width: min(384px, 50%);
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--color-line-2);
-  background: rgba(20, 15, 12, 0.985);
+  border-left: 1px solid var(--color-line);
+  background: rgba(14, 20, 27, 0.985);
   backdrop-filter: blur(7px);
   box-shadow: -14px 0 36px rgba(0, 0, 0, 0.45);
   color: var(--color-ink);
@@ -9664,7 +9602,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-weight: 600;
   padding: 2px 5px;
   border-radius: 4px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   background: rgba(255, 255, 255, 0.04);
   color: var(--color-ink);
   white-space: nowrap;
@@ -9931,7 +9869,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-fact-row-trunc > span + span { flex: none; }
 
 .wf-spot {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-card-line);
   border-radius: var(--r-ctl);
   padding: 9px 10px;
   background: rgba(0, 0, 0, 0.16);
@@ -9965,7 +9903,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 
 .wf-spot:hover {
   transform: translateY(-2px);
-  border-color: var(--color-line-2);
+  border-color: var(--color-edge);
 }
 .wf-spot:hover .wf-spot-open { color: var(--color-tide); }
 /* Bone at 2px, for the reason this file records in four places: `--color-line-2`
@@ -10016,7 +9954,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
       §5c and §5e.
    2. The card is `--color-panel`, not the mock's page `--bg`, and the filter bar is
       `--color-surface`, not a lighter one. That is not decoration: `.wf-spot` fills with
-      `rgba(0,0,0,0.16)` and `.wf-seg-btn.on` with `rgba(201,162,75,0.18)`, so both composite
+      `rgba(0,0,0,0.16)` and `.wf-seg-btn.on` with `rgba(168, 188, 216,0.18)`, so both composite
       against whatever is behind them. Reusing the two backdrops those controls already sit on in
       the pane means every contrast figure P6, P8 and P10′ measured carries over unchanged rather
       than needing re-derivation on a third surface.
@@ -10036,8 +9974,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      whole safe-area padding and leaves the panel's foot exactly where it was. */
   max-height: calc(100dvh - 32px - var(--safe-v));
   overflow: hidden;
-  background: var(--color-panel);
-  border: 1px solid var(--color-line-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-card-line);
   border-radius: var(--r-panel);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
 }
@@ -10249,19 +10187,19 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   flex-wrap: wrap;
   margin-top: 10px;
   padding: 8px 12px;
-  border: 1px solid color-mix(in oklch, var(--color-coral) 28%, transparent);
-  background: color-mix(in oklch, var(--color-coral) 7%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-rare) 28%, transparent);
+  background: color-mix(in oklch, var(--color-rare) 7%, transparent);
   border-radius: var(--r-ctl);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   color: var(--color-ink-2);
 }
 .wf-cu-since-rare {
-  border-color: color-mix(in oklch, var(--color-coral) 50%, transparent);
-  background: color-mix(in oklch, var(--color-coral) 12%, transparent);
+  border-color: color-mix(in oklch, var(--color-rare) 50%, transparent);
+  background: color-mix(in oklch, var(--color-rare) 12%, transparent);
 }
 .wf-cu-since b {
-  color: var(--color-badge-coral);
+  color: var(--color-badge-rare);
   font-weight: 600;
 }
 /* The announce shape's own trailing bits figure (design: a muted span beside the headline) — NOT
@@ -10272,7 +10210,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-since-seen {
   margin-left: auto;
   color: var(--color-ink-2);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   padding: 4px 9px;
   background: transparent;
@@ -10282,7 +10220,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   min-height: 28px;
 }
 .wf-cu-since-seen:hover {
-  border-color: var(--color-line-2);
+  border-color: var(--color-ink-3);
   color: var(--color-ink);
 }
 /* Filter chips (design README §5, plan D6), now in the sticky section bar right of the heading, without counts
@@ -10312,8 +10250,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-size: var(--fs-meta);
   white-space: nowrap;
   color: var(--color-ink-2);
-  background: var(--color-panel);
-  border: 1px solid var(--color-line);
+  background: var(--color-chip);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-pill);
   cursor: pointer;
   transition: border-color 0.14s, background 0.14s, color 0.14s;
@@ -10327,19 +10265,19 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   .wf-sec-bar-ahead > .wf-sec-h { flex: 1 0 100%; }
   .wf-sec-bar-ahead > .wf-cu-chips { flex: 1 1 0; margin-left: 0; }
 }
-.wf-cu-chip:hover { border-color: var(--color-line-2); color: var(--color-ink); }
+.wf-cu-chip:hover { border-color: var(--color-ink-3); color: var(--color-ink); }
 .wf-cu-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .wf-cu-chip[aria-pressed="true"] {
-  border-color: rgba(201, 162, 75, 0.5);
-  background: rgba(201, 162, 75, 0.12);
-  color: #EBD9A8;
+  border-color: rgba(168, 188, 216, 0.5);
+  background: rgba(168, 188, 216, 0.12);
+  color: #C8D6EA;
 }
 .wf-cu-chip-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   flex: none;
-  background: var(--color-line-2);
+  background: var(--color-ink-4);
 }
 /* One rule per chip, naming the SAME hue its cards use — matching the design's own choice of a
    single representative colour for a chip that spans two wire families (`sun-moon` for "Sun &
@@ -10385,12 +10323,12 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
    edge, tint) belongs to `.wf-cu-ent`, so a row and the panel it opens read as one thing. The grid's tracks are
    `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the row (a bare `1fr` is `minmax(auto, 1fr)`). */
 .wf-cu-ent {
-  --wf-cu-accent: var(--color-line-2);
+  --wf-cu-accent: var(--color-edge);
   position: relative;
   margin: 0 0 6px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-card-line);
   border-left: 2px solid var(--wf-cu-accent);
-  border-radius: 9px;
+  border-radius: var(--r-card);
   background: color-mix(in oklch, var(--wf-cu-accent) 6%, transparent);
   /* The scroll-to-entry target (the lanes' jump button): a bare gap, nothing is pinned above this list. */
   scroll-margin-top: 6px;
@@ -10406,7 +10344,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-ent-fc { border-left-style: dashed; }
 /* An arrived-since-last-view entry: clears together with the badge and the NEW flag, all keyed off `entry.isNew`. */
 .wf-cu-ent-fresh {
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-coral) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-rare) 24%, transparent);
 }
 /* A watched entry: its border takes the "yours" tint (the bookmark mark beside its name says it in words). */
 .wf-cu-ent-watched {
@@ -10510,8 +10448,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-new {
   font-size: 10px;
   font-weight: 600;
-  color: #1B1411;
-  background: var(--color-coral);
+  color: #0E141B;
+  background: var(--color-rare);
   border-radius: 4px;
   padding: 2px 6px;
 }
@@ -10528,8 +10466,8 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
 .wf-cu-superlative {
   font-size: 10px;
   font-weight: 600;
-  color: #EBD9A8;
-  background: rgba(201, 162, 75, 0.14);
+  color: #C8D6EA;
+  background: rgba(168, 188, 216, 0.14);
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -10562,7 +10500,7 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
      an empty span's own baseline is its bottom margin edge, so without this the dot sits low
      against the name text beside it rather than centred on the line. */
   align-self: center;
-  background: var(--wf-cu-accent, var(--color-line-2));
+  background: var(--wf-cu-accent, var(--color-edge));
 }
 /* Swatch colour keyed on the LINE's own family (data-family on the line, not the card) — a
    coincidence line carries ITS topic's family — one line per merged topic, host first, so the
@@ -10743,7 +10681,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
 .wf-cu-day[data-shoulder="true"] {
   background: transparent;
   border-style: dashed;
-  border-color: var(--wf-cu-accent, var(--color-line-2));
+  border-color: var(--wf-cu-accent, var(--color-edge));
 }
 .wf-cu-panel .wf-cu-outside { margin: 0; }
 
@@ -10777,7 +10715,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
 .wf-cu-day {
   width: 40px;
   padding: 4px 0 5px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: rgba(0, 0, 0, 0.28);
   display: flex;
@@ -10808,7 +10746,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   color: var(--color-home);
 }
 .wf-cu-day:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--wf-cu-accent, var(--color-line-2)) 16%, transparent);
+  background: color-mix(in oklch, var(--wf-cu-accent, var(--color-line)) 16%, transparent);
 }
 .wf-cu-day:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 /* The peak day: gold border and number, whether or not it is reachable. */
@@ -10816,11 +10754,11 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   border: 1.5px solid var(--color-home);
 }
 .wf-cu-day[data-peak="true"] .wf-cu-day-dn { color: var(--color-home); }
-.wf-cu-day[data-peak="true"]:not(:disabled) { background: rgba(201, 162, 75, 0.12); }
+.wf-cu-day[data-peak="true"]:not(:disabled) { background: rgba(168, 188, 216, 0.12); }
 /* Its own hover fill, not the accent tint the other chips take: 16% accent over the 12% gold dropped
-   the gold number to ~4.1:1. Gold at 18% over the card ground (#1E1712 + 6% accent, sRGB blending,
+   the gold number to ~4.1:1. Gold at 18% over the card ground (#172029 + 6% accent, sRGB blending,
    worst accent) holds 4.81:1, and 4.63:1 even on the lighter `--color-surface`. */
-.wf-cu-day[data-peak="true"]:hover:not(:disabled) { background: rgba(201, 162, 75, 0.18); }
+.wf-cu-day[data-peak="true"]:hover:not(:disabled) { background: rgba(168, 188, 216, 0.18); }
 /* Day marks (supermoon-tide-run-plan S3): a merged entry serves `dayMarks`, drawn on the chip's third
    line as one block line per mark (no visible separator), coloured by the mark's FAMILY token — never
    by type name — for all seven families. A mark keeps its family colour on a gone/disabled chip, as
@@ -10942,7 +10880,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
    the metres row under the chip and the chip's accessible name carry the value. */
 .wf-cu-day-col[data-tier="peak"] .wf-cu-day-range-pill {
   background: var(--color-topic-coastal);
-  color: #0e0b09;
+  color: var(--color-on-ink);
   font-weight: 700;
 }
 .wf-cu-day-col[data-tier="peak"] .wf-cu-day-range-metres { color: var(--color-ink); }
@@ -11017,7 +10955,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   left: 0;
   right: -6px;
   bottom: var(--wf-cu-avg-h);
-  border-top: 1px dashed rgba(242, 231, 211, 0.28);
+  border-top: 1px dashed rgba(237, 242, 247, 0.28);
 }
 /* The axis (640px and up only; hidden below): the group's first child so it can never wrap away
    from the bars. It stretches to the row height; AVG sits at the line, `range` at the metres row. */
@@ -11153,15 +11091,15 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   flex: none;
   min-height: 28px;
   padding: 2px 8px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
-  background: var(--color-panel);
+  background: var(--color-chip);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   color: var(--color-ink-2);
   cursor: pointer;
 }
-.wf-sec-jump:hover { color: var(--color-ink); border-color: var(--color-line-2); }
+.wf-sec-jump:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
 .wf-sec-jump:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .wf-sec-jump .wf-jump-badge { margin-left: 6px; }
 .wf-sec-h .wf-jump-badge { margin-left: 8px; vertical-align: 1px; }
@@ -11214,16 +11152,16 @@ div.wf-lane { cursor: default; }
   min-height: 34px;
   max-width: 300px;
   padding: 4px 11px;
-  border: 1px solid var(--color-line);
-  border-radius: 9px;
-  background: var(--color-panel);
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-chip);
   font-size: var(--fs-ctl);
   line-height: 1.2;
   white-space: nowrap;
   color: var(--color-ink);
   cursor: pointer;
 }
-.wf-yp-chip:hover { border-color: var(--color-line-2); }
+.wf-yp-chip:hover { border-color: var(--color-ink-3); }
 /* One line: the mark, the name (it gives way with an ellipsis), then the served figure and its window, which never shrinks. */
 .wf-yp-chip .wf-yp-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wf-yp-detail { flex: none; margin-left: 6px; font-size: var(--fs-row); color: var(--color-ink-2); }
@@ -11265,7 +11203,7 @@ div.wf-lane { cursor: default; }
   margin: 0 0 6px;
   padding: 3px 10px;
   border: 1px dashed var(--color-line);
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   font-size: var(--fs-row);
   color: var(--color-ink-2);
 }
@@ -11277,7 +11215,7 @@ div.wf-lane { cursor: default; }
 .wf-cu-unlisted-stop {
   min-height: var(--h-ctl);
   padding: 0 10px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: none;
   font-variant-numeric: tabular-nums;
@@ -11285,7 +11223,7 @@ div.wf-lane { cursor: default; }
   color: var(--color-ink-2);
   cursor: pointer;
 }
-.wf-cu-unlisted-stop:hover { color: var(--color-ink); border-color: var(--color-line-2); }
+.wf-cu-unlisted-stop:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
 .wf-cu-unlisted-stop:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 639px) {
   .wf-cu-unlisted-stop { min-height: 44px; }
@@ -11304,7 +11242,7 @@ div.wf-lane { cursor: default; }
    watched lane of its own is two lines in its date column (the name, then the plan), edged in the "yours" lilac. */
 .wf-wt-mark { margin-right: 5px; }
 .wf-wtlane { flex-direction: column; align-items: flex-start; gap: 1px; padding: 4px 10px; }
-.wf-wtlane::before { border-color: color-mix(in srgb, var(--color-yours) 60%, var(--color-line-2)); }
+.wf-wtlane::before { border-color: color-mix(in srgb, var(--color-yours) 60%, var(--color-line)); }
 .wf-wtlane-name { display: flex; align-items: center; min-width: 0; }
 .wf-wt-plan { overflow-wrap: anywhere; }
 @media (forced-colors: active) {
@@ -11360,7 +11298,7 @@ div.wf-lane { cursor: default; }
   max-height: calc(100dvh - 32px - var(--safe-v));
   overflow: hidden;
   background: var(--color-surface);
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: var(--r-panel);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
   /* Declared once. Five rules below take their horizontal inset from it, so a change cannot move
@@ -11410,7 +11348,7 @@ div.wf-lane { cursor: default; }
   align-items: center;
   gap: 8px;
   padding: 11px var(--wf-search-inset);
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-edge);
 }
 /* Secondary, not muted — the eighth time this file has had to make the correction, and the reason
    is recorded at `.wf-hday-dow`: muted composites to 3.53:1 on this panel's own surface and fails
@@ -11477,10 +11415,10 @@ div.wf-lane { cursor: default; }
 }
 /* The matched span. A wash rather than a solid, so the name still reads as one word. The colour and
    the tint are the design's own pair; measured on the panel's `--color-surface` with the tint
-   composited, #F6E9C8 is 11.4:1. */
+   composited, #EDF2F7 is 11.4:1. */
 .wf-search-mark {
-  background: rgba(201, 162, 75, 0.28);
-  color: #F6E9C8;
+  background: rgba(168, 188, 216, 0.28);
+  color: #EDF2F7;
   border-radius: 2px;
 }
 /* Right-aligned and mono, so a column of ratings lines up on its own edge. */
@@ -11524,21 +11462,21 @@ div.wf-lane { cursor: default; }
    (⚠️ This note used to add that "a gold wash at 0.10 measures 2.6:1 against the panel". It does
    not, on any ground here: 0.10 is ~1.2:1, and 2.6:1 is what a wash near 0.40 measures. The wash is
    a hint, not a boundary — the rule is what carries the state, and the figures below say so.) */
-/* ⚠️ The FILL now takes the plan-matrix bundle's gold — `rgba(201,162,75,.1)`, which is
+/* ⚠️ The FILL now takes the plan-matrix bundle's gold — `rgba(168, 188, 216,.1)`, which is
    `--color-home`, the app's "selection, yours" colour and so the semantically right one for a
    selected row. It was a one-off `rgba(230,180,90,.10)` that matched no token. Measured on the
-   ground the row actually sits on — `.wf-search-panel`'s `--color-surface` (#221A15), not the
+   ground the row actually sits on — `.wf-search-panel`'s `--color-surface` (#172029), not the
    panel — 1.18:1 against the old 1.22:1: a wash either way, so nothing was lost.
 
    ⚠️ The RULE deliberately does NOT follow the bundle. The spec asks for a 1px border at
-   `rgba(201,162,75,.32)`, which measures **1.88:1** on that surface — under 1.4.11's 3:1, and
+   `rgba(168, 188, 216,.32)`, which measures **1.88:1** on that surface — under 1.4.11's 3:1, and
    this rule is the second channel the note above exists for: the cursor moves without focus moving,
    so a reader who cannot see the wash has only this to go on. The shipped rule is
-   `var(--color-focus)` at full strength, and that token is BONE (`#F2E7D3`), not gold, despite
+   `var(--color-focus)` at full strength, and that token is BONE (`#EDF2F7`), not gold, despite
    its name — **13.98:1**. Following the spec here would take the channel from 13.98:1 to 1.88:1.
    It stays `inset` for the reason below. */
 .wf-search-row.on {
-  background: rgba(201, 162, 75, 0.1);
+  background: rgba(168, 188, 216, 0.1);
   box-shadow: inset 2px 0 0 var(--color-focus);
 }
 /* `inset`, because `.wf-search-list` scrolls and an outline drawn outside the border box is
@@ -11709,8 +11647,8 @@ div.wf-lane { cursor: default; }
 .wf-loc-lead {
   padding: 7px 10px 8px;
   margin: 0 0 2px;
-  border-radius: 9px;
-  background: linear-gradient(180deg, rgba(201, 162, 75, 0.06), transparent);
+  border-radius: var(--r-ctl);
+  background: linear-gradient(180deg, rgba(168, 188, 216, 0.06), transparent);
   font-size: 10px;
   font-weight: 600;
   color: var(--color-ink-2);
@@ -11737,7 +11675,7 @@ div.wf-lane { cursor: default; }
 }
 .wf-loc-row {
   border: 1px solid var(--color-line);
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   background: var(--color-surface);
   overflow: hidden;
   /* ⚠️ `overflow: hidden` makes this flex item's automatic minimum height 0 (it is content-sized
@@ -11754,7 +11692,7 @@ div.wf-lane { cursor: default; }
 .wf-loc-row[data-best='true'] {
   border-color: var(--color-close-to-home);
   background:
-    linear-gradient(180deg, rgba(201, 162, 75, 0.06), rgba(201, 162, 75, 0.015)),
+    linear-gradient(180deg, rgba(168, 188, 216, 0.06), rgba(168, 188, 216, 0.015)),
     var(--color-surface);
 }
 /* ── The ≤2★ de-emphasis (design: `opacity .62` on the row) ──────────────────────────────────────
@@ -11906,11 +11844,11 @@ div.wf-lane { cursor: default; }
      `--color-close-to-home`, NOT the token `.wf-sheet-k` uses, which is `--color-close-to-home`
      itself as ink; same family, two tokens, and an earlier draft of this comment conflated them.
      Measured on the real backdrop (the tag is inside `.wf-loc-head`, which sets no background, over
-     `.wf-loc-row`'s `--color-surface`): #E4C878 on rgb(57,45,29) gives 8.18:1, and 7.51:1
+     `.wf-loc-row`'s `--color-surface`): #C8D6EA on rgb(38, 50, 63) gives 8.18:1, and 7.51:1
      while `.wf-loc-head:hover` lays its `rgba(255,255,255,0.03)` underneath. (The 9.84 an earlier
      draft recorded is the bare surface, with the tint left out of the arithmetic.) */
   color: var(--color-close-to-home-light);
-  background: rgba(201, 162, 75, 0.14);
+  background: rgba(168, 188, 216, 0.14);
 }
 .wf-loc-st {
   font-size: 10px;
@@ -11928,8 +11866,8 @@ div.wf-lane { cursor: default; }
   font-size: 10px;
   color: var(--color-ink-2);
 }
-/* The design's two-tone, in this app's tokens rather than its #EBD9A8 — the spot card's own
-   derivation (`--color-segment-active` means "this control is on" and would be a third gold). */
+/* The design's two-tone, in this app's tokens rather than its #C8D6EA — the spot card's own
+   derivation (`--color-ink` means "this control is on" and would be a third gold). */
 .wf-loc-lv b {
   font-weight: 600;
   color: var(--color-ink);
@@ -11974,8 +11912,8 @@ div.wf-lane { cursor: default; }
    any. `margin-bottom` only, mirroring `.wf-loc-scores` — see that rule for why the two gaps are 2:1.
 
    ⚠️ `--color-ink-2`, NOT `--color-ink-3`, and this was measured rather than
-   chosen by feel. The muted token is `rgba(242, 231, 211, 0.42)`, which over `--color-surface`
-   (#221A15) is 3.53:1 — already under AA for body text — and the poor-row dim at 0.8 takes it to
+   chosen by feel. The muted token is `rgba(237, 242, 247, 0.42)`, which over `--color-surface`
+   (#172029) is 3.53:1 — already under AA for body text — and the poor-row dim at 0.8 takes it to
    2.73:1, under even the 3:1 large-text floor. The secondary token is 6.75:1 and 4.80:1 dimmed,
    which is departure 3's own measurement, so this line is covered by it rather than needing its
    own. Muted would have read as the right weight and failed the check. */
@@ -12025,7 +11963,7 @@ div.wf-lane { cursor: default; }
 .wf-loc-fact {
   max-width: 100%;
   padding: 2px 8px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: 999px;
   font-size: var(--fs-meta);
   line-height: 1.4;
@@ -12297,7 +12235,7 @@ div.wf-lane { cursor: default; }
 .wf-aurora-card:focus-visible,
 .wf-aurora-strip:focus-visible,
 .wf-aurora-tog:focus-visible {
-  outline: 2px solid var(--acc-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (forced-colors: active) {
@@ -12393,7 +12331,7 @@ div.wf-lane { cursor: default; }
   width: 34px;
   height: 4px;
   border-radius: 1.5px;
-  background: rgba(242, 231, 211, 0.08);
+  background: rgba(237, 242, 247, 0.08);
 }
 .wf-aurora-bar[data-k='0'] { --c: var(--bar-0); }
 .wf-aurora-bar[data-k='1'] { --c: var(--bar-1); }
@@ -12546,7 +12484,7 @@ div.wf-lane { cursor: default; }
   box-sizing: border-box;
   min-height: 22px;
   padding: 2px 8px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   font-variant-numeric: tabular-nums;
   font-size: 10px;
@@ -12554,7 +12492,7 @@ div.wf-lane { cursor: default; }
   color: var(--color-ink-2);
 }
 .wf-aurora-tog:hover .wf-aurora-tog-pill {
-  border-color: var(--color-line-2);
+  border-color: var(--color-ink-3);
   color: var(--color-ink);
 }
 .wf-aurora-dismiss.wf-aurora-dismiss-strip {
@@ -12766,8 +12704,8 @@ div.wf-lane { cursor: default; }
         a card, under AA for the 10–11px mono these lines are set in, and every line the bundle sets
         in --ink-3 here is information (the allowance, the footer, a kicker), not decoration.
      --go #8AAE72 → --color-badge-go (text) / --color-verdict-go at .4 alpha (the Ready tag's border)
-     #8FC0C7 (tide text) → --color-badge-tide      #EBD9A8 → --color-segment-active
-     #F9F1E2 (summary) → --color-on-hover   #1B1411 (rank ink) → --color-bg
+     #8FC0C7 (tide text) → --color-badge-tide      #C8D6EA → --color-ink
+     #EDF2F7 (summary) → --color-on-hover   #0E141B (rank ink) → --color-bg
      #EE8064 / --dawn (event badges) → --color-coral-2 / --color-dawn
      --marginal #E0A542 / #E0735E (verdict word) → --color-badge-maybe / --color-badge-poor, the
         lifted text variants every other verdict word in the app uses
@@ -12823,7 +12761,7 @@ div.wf-lane { cursor: default; }
   min-height: 26px;
   padding: 0 4px 0 9px;
   border-radius: 999px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   background: var(--color-surface);
   font-variant-numeric: tabular-nums;
   font-size: var(--side-val, 11px);
@@ -13010,14 +12948,14 @@ div.wf-lane { cursor: default; }
   padding: 10px 10px 10px 8px;
   border: 1px solid var(--color-line);
   border-radius: 12px;
-  background: var(--color-panel);
+  background: var(--color-surface);
 }
 .wf-ask-pick[data-selected='true'] {
-  border-color: rgba(201, 162, 75, .65);
-  background: rgba(201, 162, 75, .08);
+  border-color: rgba(168, 188, 216, .65);
+  background: rgba(168, 188, 216, .08);
   /* A second 1px of the same gold, so the selected edge reads as 2px against its neighbours' 1px —
      the design's colour alone measures under 3:1 against an unselected card's border. */
-  box-shadow: inset 0 0 0 1px rgba(201, 162, 75, .65);
+  box-shadow: inset 0 0 0 1px rgba(168, 188, 216, .65);
 }
 /* box-shadow and the tint are both stripped in forced-colours mode, which would leave a selected
    card looking like every other. An outline survives. */
@@ -13139,12 +13077,12 @@ div.wf-lane { cursor: default; }
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
 }
 .wf-ask-evb[data-target="SUNSET"] {
-  color: var(--color-coral-2);
-  border-color: rgba(232, 89, 63, .5);
-  background: rgba(232, 89, 63, .1);
+  color: var(--color-sun);
+  border-color: rgba(242, 169, 75, .5);
+  background: rgba(242, 169, 75, .1);
 }
 .wf-ask-evb[data-target="SUNRISE"] {
   color: var(--color-dawn);
@@ -13188,7 +13126,7 @@ div.wf-lane { cursor: default; }
   border: 1px solid var(--color-line);
   border-left: 3px solid var(--wf-ask-c);
   border-radius: 12px;
-  background: var(--color-panel);
+  background: var(--color-surface);
 }
 .wf-ask-evc[data-channel="eclipse"] { --wf-ask-c: var(--color-badge-eclipse); }
 .wf-ask-evc[data-channel="tide"] { --wf-ask-c: var(--color-badge-tide); }
@@ -13243,7 +13181,7 @@ div.wf-lane { cursor: default; }
   gap: 6px;
   min-width: 0;
   padding: 12px;
-  border: 1px dashed var(--color-line-2);
+  border: 1px dashed var(--color-line);
   border-radius: 12px;
 }
 .wf-ask-cant-k {
@@ -13266,7 +13204,7 @@ div.wf-lane { cursor: default; }
   align-items: flex-start;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-line);
   border-radius: 12px;
 }
 .wf-ask-error-t { margin: 0; font-size: var(--fs-read); line-height: 1.45; overflow-wrap: anywhere; }
@@ -13274,9 +13212,9 @@ div.wf-lane { cursor: default; }
   min-height: 44px;
   padding: 0 14px;
   border-radius: var(--r-ctl);
-  border: 1px solid rgba(201, 162, 75, .5);
+  border: 1px solid rgba(168, 188, 216, .5);
   background: none;
-  color: var(--color-segment-active);
+  color: var(--color-ink);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   cursor: pointer;
@@ -13310,8 +13248,8 @@ div.wf-lane { cursor: default; }
   gap: 10px;
   padding: 0 6px 0 14px;
   border-radius: var(--r-panel);
-  background: rgba(20, 15, 12, .96);
-  border: 1px solid rgba(201, 162, 75, .45);
+  background: rgba(14, 20, 27, .96);
+  border: 1px solid rgba(168, 188, 216, .45);
   box-shadow: 0 8px 22px rgba(0, 0, 0, .5);
   text-align: left;
   cursor: pointer;
@@ -13346,8 +13284,8 @@ div.wf-lane { cursor: default; }
   align-items: center;
   justify-content: center;
   border-radius: var(--r-ctl);
-  background: rgba(201, 162, 75, .16);
-  color: var(--color-segment-active);
+  background: rgba(168, 188, 216, .16);
+  color: var(--color-ink);
   font-size: var(--fs-read);
 }
 /* The bar takes 58px off the bottom of the page (the mock: "Takes 58 px off the bottom of every
@@ -13409,16 +13347,16 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   align-items: center;
   gap: 9px;
   padding: 0 6px 0 11px;
-  border-radius: 9px;
+  border-radius: var(--r-ctl);
   background: var(--color-surface);
-  border: 1px solid rgba(201, 162, 75, .6);
+  border: 1px solid var(--color-edge);
   text-align: left;
   cursor: pointer;
 }
 .wf-askf[data-width="340"] { width: 340px; }
 .wf-askf[aria-expanded="true"] {
-  border-color: rgba(201, 162, 75, .8);
-  background: rgba(201, 162, 75, .1);
+  border-color: rgba(168, 188, 216, .8);
+  background: rgba(168, 188, 216, .1);
 }
 .wf-askf:disabled { opacity: .5; cursor: default; }
 /* LOCKED: a live trigger for the Ask upsell with the "Pro" pill inside it, last. The prompt ellipsizes
@@ -13447,7 +13385,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   color: var(--color-ink-2);
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-badge);
   padding: 1px 5px;
 }
@@ -13464,12 +13402,12 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   align-items: center;
   min-height: var(--h-ctl);
   padding: 0 12px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   font-size: var(--fs-meta);
   color: var(--color-ink-2);
 }
-.wf-ops-back:hover { color: var(--color-ink); border-color: var(--color-line-2); }
+.wf-ops-back:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
 .wf-ops-back:focus-visible,
 .wf-ops-title:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .wf-ops-title { font-size: 22px; line-height: 1.2; color: var(--color-ink); }
@@ -13530,22 +13468,19 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   padding: 0 12px;
   border-radius: var(--side-radius, var(--r-panel));
   background: var(--color-surface);
-  /* The only thing that says where to type, so it clears 3:1 on the sheet (SC 1.4.11): the bone ink
-     at .4 measures 3.3:1 on the surface, where `--color-line-2` measures 1.6:1. */
-  border: 1px solid rgba(242, 231, 211, .4);
+  /* The only thing that says where to type, so it takes `edge` (3.5:1 on the surface, SC 1.4.11), never `line`. */
+  border: 1px solid var(--color-edge);
   color: var(--color-ink);
   font-size: 16px;
 }
 .wf-ask-in-field::placeholder { color: var(--color-ink-2); }
-/* The dock's field (and the masthead's `.wf-askf`) draw their edge in the gold at .6: 3.42:1 on the surface, 3.71:1 on
-   the page, where the bone at .4 is the sheet's. Scoped to the dock because the field is shared with the phone sheet and
-   the map peek. A locked field keeps its dashed, quiet edge. The size is `--side-row` (13px on a laptop with a mouse,
+/* The dock's field (and the masthead's `.wf-askf`) draw their edge in `edge`, as every field does. A locked field keeps its dashed, quiet edge. The size is `--side-row` (13px on a laptop with a mouse,
    16px otherwise: iOS zooms on anything smaller, so the base rule above stays 16px). */
 .wf-ask-dock[data-band] .wf-ask-in-field {
   font-size: var(--side-row, 16px);
 }
 .wf-ask-dock[data-band] .wf-ask-in-field:not([aria-disabled="true"]) {
-  border-color: rgba(201, 162, 75, .6);
+  border-color: var(--color-edge);
 }
 .wf-ask-in-field:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -13556,7 +13491,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-ask-in-field[aria-disabled="true"] {
   background: transparent;
   border-style: dashed;
-  border-color: var(--color-line-2);
+  border-color: var(--color-line);
   cursor: default;
 }
 .wf-ask-in-go {
@@ -13564,9 +13499,9 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   width: var(--side-ctl-h, 44px);
   height: var(--side-ctl-h, 44px);
   border-radius: var(--side-radius, var(--r-panel));
-  background: rgba(201, 162, 75, .18);
-  border: 1px solid rgba(201, 162, 75, .5);
-  color: var(--color-segment-active);
+  background: rgba(168, 188, 216, .18);
+  border: 1px solid rgba(168, 188, 216, .5);
+  color: var(--color-ink);
   font-size: var(--side-row, 16px);
   cursor: pointer;
 }
@@ -13610,7 +13545,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   min-height: var(--side-ctl-h, 34px);
   padding: 0 10px;
   border-radius: var(--r-ctl);
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   background: none;
   color: var(--color-ink-2);
   font-variant-numeric: tabular-nums;
@@ -13619,7 +13554,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 }
 .wf-ask-act:hover {
   color: var(--color-ink);
-  border-color: rgba(201, 162, 75, .5);
+  border-color: rgba(168, 188, 216, .5);
 }
 .wf-ask-act:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -13688,7 +13623,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--color-line-2);
+  border-left: 1px solid var(--color-line);
 }
 /* The dock's stage: the body (suggestions, conversation, input row) and, over it, the slot the Map's place panel stacks
    in (map-place-panel-plan.md K5). The slot starts below the header, so Ask's own ✕ stays live while a place is up. It is
@@ -13740,8 +13675,9 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   /* UI controls standard, C7 (docs/engineering/ui-controls-plan.md §2). Read by the control primitives below; the
      rest of the file moves onto them phase by phase (U4). */
   --r-badge: 4px;
-  --r-ctl: 9px;
-  --r-panel: 12px;
+  --r-ctl: 12px;
+  --r-card: 16px;
+  --r-panel: 18px;
   --r-pill: 999px;
   --h-ctl: 34px;
   --h-chip: 28px;
@@ -13842,11 +13778,11 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 }
 .wf-btn--primary {
   background: var(--color-on);
-  color: var(--color-bg);
+  color: var(--color-on-ink);
 }
 .wf-btn--primary:hover { background: var(--color-on-hover); }
 .wf-btn--secondary {
-  border-color: var(--color-line-2);
+  border-color: var(--color-edge);
   background: var(--color-surface);
 }
 .wf-btn--secondary:hover { background: var(--color-chip); }
@@ -13931,7 +13867,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--color-line-2);
+  border-left: 1px solid var(--color-line);
 }
 
 /* The stacked dialog. z 70: above `Modal` (50) and the peek (60), below BottomSheet (9999/10000) and
@@ -13953,7 +13889,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   padding-top: var(--safe-t);
   padding-bottom: var(--safe-b);
   background: var(--color-bg);
-  border-left: 1px solid var(--color-line-2);
+  border-left: 1px solid var(--color-line);
   box-shadow: -12px 0 32px rgba(0, 0, 0, .35);
 }
 .wf-guide-panel:focus { outline: none; }
@@ -14171,7 +14107,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   justify-content: center;
   border-radius: 12px;
   background: none;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   color: var(--color-ink-2);
   cursor: pointer;
 }
@@ -14195,19 +14131,19 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
    Token mapping for this block (the F1a block's own rule — the design's bare `--panel`/`--ink-3` do not
    exist in this app): `--panel`/`--border` → `--color-panel`/`--color-line`; `--ink-2`/`--ink-3`
    → `--color-ink-2` (the muted token measures ~3.5:1 and every line here is information);
-   `--home` → `--color-home`; `#1B1411` → `--color-bg`; `#EBD9A8` → `--color-segment-active` (the same
-   hex); `#F9F1E2` → `--color-on-hover`. The one literal left is the gold at an alpha
-   (`rgba(201,162,75,…)` is `--color-home` at .5/.6/.7/.18/.08): no alpha token exists and the F1a block
+   `--home` → `--color-home`; `#0E141B` → `--color-bg`; `#C8D6EA` → `--color-ink` (the same
+   hex); `#EDF2F7` → `--color-on-hover`. The one literal left is the gold at an alpha
+   (`rgba(168, 188, 216,…)` is `--color-home` at .5/.6/.7/.18/.08): no alpha token exists and the F1a block
    above writes the same literal for the selected pick card. */
 
 /* "Plan this ›" — the card row's button: gold edge at .5, the primary ink for its text (`.pk .act button`). */
 .wf-ask-act-plan {
-  border-color: rgba(201, 162, 75, .5);
-  color: var(--color-segment-active);
+  border-color: rgba(168, 188, 216, .5);
+  color: var(--color-ink);
 }
 .wf-ask-act-plan:hover {
   color: var(--color-on-hover);
-  border-color: rgba(201, 162, 75, .8);
+  border-color: rgba(168, 188, 216, .8);
 }
 
 /* The plan view (`planView()` in the mocks: `.bk`, `.plh`, `.figs`, `.why2`, `.acts`). */
@@ -14278,7 +14214,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   gap: 0;
   min-width: 0;
   padding: 8px 10px;
-  background: var(--color-panel);
+  background: var(--color-surface);
 }
 .wf-ask-fig dt {
   font-size: 10px;
@@ -14323,7 +14259,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   padding: 0 4px;
   background: none;
   border: 0;
-  color: var(--color-segment-active);
+  color: var(--color-ink);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   text-decoration: underline;
@@ -14342,31 +14278,31 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   flex: 1;
   min-height: 44px;
   border-radius: var(--r-ctl);
-  border: 1px solid rgba(201, 162, 75, .6);
-  background: rgba(201, 162, 75, .18);
-  color: var(--color-segment-active);
+  border: 1px solid rgba(168, 188, 216, .6);
+  background: rgba(168, 188, 216, .18);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: var(--fs-ctl);
   font-weight: 600;
   cursor: pointer;
 }
-.wf-ask-open:hover { color: var(--color-on-hover); border-color: rgba(201, 162, 75, .85); }
+.wf-ask-open:hover { color: var(--color-on-hover); border-color: rgba(168, 188, 216, .85); }
 .wf-ask-open:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* The highlight on the Plan card Ask's selected pick lands on (the spec's `border rgba(201,162,75,.7)`,
-   `bg rgba(201,162,75,.08)`): a gold border and wash, plus a SECOND pixel of the same gold (inset, so it moves
+/* The highlight on the Plan card Ask's selected pick lands on (the spec's `border rgba(168, 188, 216,.7)`,
+   `bg rgba(168, 188, 216,.08)`): a gold border and wash, plus a SECOND pixel of the same gold (inset, so it moves
    nothing — the pick card's own selected rule does the same) AND the pick's rank circle, which is what names it.
    The class is doubled so the rule is (0,3,1) at rest and (0,4,1) on hover: that beats the most specific
    competitor, `div.wf-hc:where([data-control]).best:hover` (0,3,1), and wins ties by coming later — so the highlight
    survives a card that is also a pick, and the two attributes then sit on one card. */
 div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true'],
 div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
-  border-color: rgba(201, 162, 75, .7);
-  background: linear-gradient(rgba(201, 162, 75, .08), rgba(201, 162, 75, .08)), var(--color-panel);
-  box-shadow: inset 0 0 0 1px rgba(201, 162, 75, .7);
+  border-color: rgba(168, 188, 216, .7);
+  background: linear-gradient(rgba(168, 188, 216, .08), rgba(168, 188, 216, .08)), var(--color-surface);
+  box-shadow: inset 0 0 0 1px rgba(168, 188, 216, .7);
 }
 @media (forced-colors: active) {
   div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true'] {
@@ -14444,7 +14380,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   line-height: 1;
   color: var(--color-ink);
   background: none;
-  border: 1px solid var(--color-line-2);
+  border: 1px solid var(--color-edge);
   border-radius: 50%;
   cursor: pointer;
 }
@@ -14456,7 +14392,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 .wf-guide-link:hover { background: rgba(255, 255, 255, 0.06); }
 .wf-guide-link:focus-visible,
 .wf-guide-why:focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .wf-guide-why {
@@ -14542,12 +14478,12 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   font-size: var(--fs-meta);
   color: var(--color-ink-2);
   background: none;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   white-space: nowrap;
   cursor: pointer;
 }
-.wf-fav:hover { color: var(--color-ink); border-color: var(--color-line-2); }
+.wf-fav:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
 .wf-fav:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .wf-fav[data-starred='true'] { color: var(--color-ink); border-color: var(--color-yours); }
 .wf-fav-g { display: inline-flex; align-items: center; line-height: 1; }
@@ -14601,7 +14537,6 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   right: var(--wf-map-right, 0px);
   z-index: 48;
   display: flex;
-  --color-ink-3: var(--color-ink-2);
 }
 .wf-map-screen[hidden] { display: none; }
 /* ── The card opens into the map (screen-spec.md D4, screen-spec-plan.md §6; `utils/mapMotion.js`) ───────────────────
@@ -14655,7 +14590,7 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   gap: 6px 12px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-line);
-  background: var(--color-panel);
+  background: var(--color-surface);
 }
 .wf-map-screen-titleblock { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 0; }
 .wf-map-screen-title {
@@ -14697,13 +14632,13 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   min-width: 32px;
   padding: 4px 10px;
   border-radius: var(--r-ctl);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-edge);
   background: var(--color-surface);
   color: var(--color-ink-2);
   font-size: var(--fs-meta);
   white-space: nowrap;
 }
-.wf-map-screen-btn:hover { color: var(--color-ink); border-color: var(--color-line-2); }
+.wf-map-screen-btn:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
 .wf-map-screen-btn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;

@@ -9,7 +9,7 @@ describe('runStatusView: every served run status', () => {
     ['DONE', 'Done', 'go', false],
     ['DEGRADED', 'Degraded', 'amber', false],
     ['PARTIAL', 'Partial', 'amber', false],
-    ['FAILED', 'Failed', 'coral', false],
+    ['FAILED', 'Failed', 'danger', false],
   ])('%s reads %s, tone %s, halo %s', (status, label, tone, halo) => {
     expect(runStatusView(status)).toEqual({ label, tone, halo });
   });
@@ -32,8 +32,8 @@ describe('batchStatusView: the batch vocabulary', () => {
   it.each([
     ['SUBMITTED', 'Submitted', 'tide', true],
     ['COMPLETED', 'Completed', 'go', false],
-    ['FAILED', 'Failed', 'coral', false],
-    ['EXPIRED', 'Expired', 'coral', false],
+    ['FAILED', 'Failed', 'danger', false],
+    ['EXPIRED', 'Expired', 'danger', false],
     ['CANCELLED', 'Cancelled', 'off', false],
   ])('%s reads %s, tone %s, halo %s', (status, label, tone, halo) => {
     expect(batchStatusView(status)).toEqual({ label, tone, halo });
@@ -56,10 +56,10 @@ describe('needsAttentionStatus', () => {
 });
 
 describe('noteToneClass', () => {
-  it('colours info as tide, a warning as amber and an error as coral', () => {
+  it('colours info as tide, a warning as amber and an error as danger', () => {
     expect(noteToneClass('INFO')).toBe('text-tide');
     expect(noteToneClass('WARN')).toBe('text-verdict-marginal');
-    expect(noteToneClass('ERROR')).toBe('text-coral');
+    expect(noteToneClass('ERROR')).toBe('text-danger');
   });
 
   it('falls back to the secondary ink for no tone', () => {

@@ -97,7 +97,7 @@ function meanFinite(values) {
 
 /**
  * The region with the highest mean rating over {@code spots} — README §6: "the highest-average
- * region gets `#F9F1E2`". Ties resolve to whichever region {@code Set} iteration meets first
+ * region gets `#EDF2F7`". Ties resolve to whichever region {@code Set} iteration meets first
  * (insertion order), matching the bundle's own {@code reduce} — not specified further because two
  * regions averaging EXACTLY the same score is not a case the design distinguishes.
  *

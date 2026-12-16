@@ -16,7 +16,7 @@ export default function EditorFooter({ jobKey, error = null, saveDisabled = fals
   return (
     <>
       {error && (
-        <p className="text-xs text-coral" role="alert" data-testid={`inline-edit-error-${jobKey}`}>
+        <p className="text-xs text-danger" role="alert" data-testid={`inline-edit-error-${jobKey}`}>
           {error}
         </p>
       )}

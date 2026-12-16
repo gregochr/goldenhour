@@ -7,7 +7,7 @@ import { formatFireLabel } from '../../utils/schedulerView.js';
 import { runsTimingHref } from '../../utils/runsQuery.js';
 
 const INPUT_CLASSES =
-  'bg-bg border border-line rounded px-2 py-1 text-xs text-ink max-[639px]:min-h-11';
+  'bg-bg border border-edge rounded px-2 py-1 text-xs text-ink max-[639px]:min-h-11';
 
 /** The sentence under the slider, from the served preview. */
 function previewLine(status, preview) {

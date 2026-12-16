@@ -118,8 +118,8 @@ function AuroraForecastModal({ onClose, onComplete }) {
                   isSelected
                     ? isRecommended
                       ? 'bg-indigo-900/30 border-indigo-500/50'
-                      : 'bg-line/30 border-line-2'
-                    : 'bg-bg border-line hover:bg-line/20'
+                      : 'bg-line/30 border-edge'
+                    : 'bg-bg border-edge hover:bg-line/20'
                 }`}
               >
                 <input
@@ -185,7 +185,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
             <button
               onClick={onClose}
               disabled={running}
-              className="px-4 py-1.5 text-sm border border-line text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50"
+              className="px-4 py-1.5 text-sm border border-edge text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50"
               data-testid="aurora-modal-cancel"
             >
               Cancel

@@ -180,7 +180,9 @@ part of any CI job or test run. It runs full Chromium in new headless (`channel:
 Its tokens are the app's own `@theme` (`frontend/src/index.css`), re-synced from there rather than
 re-tuned here: Newsreader for headings and the wordmark, IBM Plex Sans for body text, IBM Plex
 Mono for labels (all from Google Fonts; Bricolage Grotesque and DM Mono are gone). The
-interactive accent is bone (`--brand` = `--color-on` = `#F2E7D3`, hover `#FBF4E6`);
+interactive accent is bone (`--brand` = `--color-on` = `#F2E7D3`, hover `#FBF4E6`; the app's own
+`--color-on` is now the cool `#EDF2F7`, hover `#FFFFFF`, since Fell F2b, and this site keeps its bone
+values until F6 restyles it);
 coral appears only in the brand lockup's kicker. The only other colour is the verdict
 vocabulary, which carries meaning: `--go` `#8AAE72` for *Worth it*, `--maybe` `#E0A542` for
 *Maybe*, `--poor` `#C8452F` for *Stand down*. `--ink-dim` is decoration only (bullets, dots),

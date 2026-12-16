@@ -27,7 +27,7 @@ import {
  */
 const HATCH_GAP = 7;
 const HATCH_LINE = 0.6;
-const HATCH_INK = 'rgba(242,231,211,.18)';
+const HATCH_INK = 'rgba(237, 242, 247,.18)';
 
 /**
  * Rules a 45° hatch across the land plate, clipped to the coastline.

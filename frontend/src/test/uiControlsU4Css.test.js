@@ -26,7 +26,7 @@ describe('.wf-btn, the one action button', () => {
 
   it('has a gold primary, a bordered secondary and a text-only quiet variant', () => {
     expect(body('.wf-btn--primary')).toContain('background: var(--color-on)');
-    expect(body('.wf-btn--secondary')).toContain('border-color: var(--color-line-2)');
+    expect(body('.wf-btn--secondary')).toContain('border-color: var(--color-edge)');
     expect(body('.wf-btn--quiet')).not.toMatch(/border-color|background:/);
   });
 

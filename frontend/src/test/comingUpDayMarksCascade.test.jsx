@@ -141,7 +141,7 @@ describe('Coming up day marks — what the rules resolve to', () => {
     const peak = container.querySelector('[data-peak="true"]');
     expect(peak).toHaveAttribute('data-peak-family', 'coastal');
     // The custom property now reads back resolved: the coastal token's own declared value.
-    expect(cs(peak).getPropertyValue('--wf-cu-peak')).toBe(themeTokens()['--color-topic-coastal']);
+    expect(cs(peak).getPropertyValue('--wf-cu-peak')).toBe(themeTokens()['--color-tide']);
     // The peak number follows the MARK's family (coastal), not the host accent or the gold home colour.
     expect(cs(peak.querySelector('.wf-cu-day-dn')).color).toBe(tokenColor('--color-topic-coastal'));
     expect(tokenColor('--color-topic-coastal')).not.toBe(tokenColor('--color-home'));

@@ -89,11 +89,11 @@ describe('the masthead line (README §1)', () => {
 
   it('draws the ⋯ box at 30px with a 40px hit area, rows at 44px, a 210px popover', () => {
     const css = rules(['.wf-mast-menu'], 'phone');
-    expect(css).toMatch(/\.wf-mast-menu-btn \{[^}]*width: 30px;[^}]*height: 30px;[^}]*border: 1px solid var\(--color-line\);[^}]*border-radius: var\(--r-ctl\)/);
+    expect(css).toMatch(/\.wf-mast-menu-btn \{[^}]*width: 30px;[^}]*height: 30px;[^}]*border: 1px solid var\(--color-edge\);[^}]*border-radius: var\(--r-ctl\)/);
     // 30 + 5 on each side = 40.
     expect(css).toMatch(/\.wf-mast-menu-btn::before \{[^}]*inset: -5px/);
     expect(css).toMatch(/\.wf-mast-menu-row,\s*\.wf-mast-menu-status \{[^}]*min-height: 44px/);
-    expect(css).toMatch(/\.wf-mast-menu-pop \{[^}]*width: 210px[^}]*background: #1E1712/);
+    expect(css).toMatch(/\.wf-mast-menu-pop \{[^}]*width: 210px[^}]*background: #172029/);
   });
 
   it('hides the menu\'s status strip when the app\'s node renders nothing, and tones by data-status', () => {
@@ -119,7 +119,7 @@ describe('the masthead line (README §1)', () => {
 
   it('draws ⌕ Find as a 30px box in the brand row and the nudge as a slim line', () => {
     const css = rules(['.wf-mast-find', '.wf-tick-phone'], 'phone');
-    expect(css).toMatch(/\.wf-mast-find \{[^}]*height: 30px[^}]*border: 1px solid var\(--color-line\)/);
+    expect(css).toMatch(/\.wf-mast-find \{[^}]*height: 30px[^}]*border: 1px solid var\(--color-edge\)/);
     expect(css).toMatch(/\.wf-mast-find:focus-visible \{[^}]*box-shadow: inset/);
     expect(css).toMatch(/\.wf-tick-phone \{[^}]*padding: 2px 0 6px/);
   });

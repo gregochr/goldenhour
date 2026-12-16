@@ -61,7 +61,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          className="rounded-sm px-1 py-0.5 text-sm text-coral hover:text-coral-2 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 max-[639px]:min-h-11"
+          className="rounded-sm px-1 py-0.5 text-sm text-danger hover:text-danger-2 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 max-[639px]:min-h-11"
           onClick={handleClearAll}
           disabled={saving || state.picks.length === 0}
           data-testid="clear-all-picks"

@@ -45,8 +45,8 @@ describe('masthead rule colours vs the tokens they copy', () => {
   const tickLine = read('../components/MastheadTickLine.jsx');
 
   it.each([
-    ['SUNRISE', 'color-coral'],
-    ['SUNSET', 'color-coral'],
+    ['SUNRISE', 'color-sun'],
+    ['SUNSET', 'color-sun'],
     ['SOLAR_NOON', 'color-ink'],
   ])('keeps the %s stop equal to --%s', (stop, token) => {
     expect(jsLiteral(component, stop)).toBe(cssToken(css, token));
@@ -80,6 +80,6 @@ describe('masthead rule colours vs the tokens they copy', () => {
     // If the regexes stopped matching, every assertion above would throw rather than pass — but a
     // future index.css that declares the token via another token would parse to something that is
     // not a hex and this would catch it before the comparisons do.
-    expect(cssToken(css, 'color-coral')).toMatch(/^#[0-9A-F]{6}$/);
+    expect(cssToken(css, 'color-sun')).toMatch(/^#[0-9A-F]{6}$/);
   });
 });

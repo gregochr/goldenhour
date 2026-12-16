@@ -3,8 +3,8 @@ import Caret from '../shared/Caret.jsx';
 
 /** The chip body. 44px tall (the touch-target rule) and never shrinking on a phone, where the row wraps instead. */
 const CHIP_BASE = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 tabular-nums text-meta transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 max-[639px]:shrink-0';
-const CHIP_ON = 'border-on bg-on/10 text-ink';
-const CHIP_OFF = 'border-line text-ink-2 hover:border-line-2 hover:text-ink';
+const CHIP_ON = 'border-on bg-on text-on-ink';
+const CHIP_OFF = 'border-edge text-ink-2 hover:border-ink-3 hover:text-ink';
 
 /**
  * The chip row: chips and their groups on one line, wrapping onto further lines at every width, a phone (639px and

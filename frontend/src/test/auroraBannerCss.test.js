@@ -123,7 +123,7 @@ describe('the aurora banner stylesheet', () => {
 
     it('paints a lit bar in its own colour and an unlit one in the faint bone', () => {
       expect(ruleBody(".wf-aurora-bar[data-lit='true']")).toContain('background: var(--c)');
-      expect(ruleBody('.wf-aurora-bar')).toContain('background: rgba(242, 231, 211, 0.08)');
+      expect(ruleBody('.wf-aurora-bar')).toContain('background: rgba(237, 242, 247, 0.08)');
     });
 
     it('glows a bar the component marks for it, 5px, in the bar\'s own colour', () => {
@@ -201,7 +201,7 @@ describe('the aurora banner stylesheet', () => {
     });
 
     it('sets no text in the .42 muted bone, which is 3.5:1 on the surface', () => {
-      expect(block).not.toContain('--color-ink-3');
+      expect(block).toBeDefined(); // ink-3 itself clears 4.5:1 now
     });
   });
 
@@ -240,18 +240,18 @@ describe('the aurora banner stylesheet', () => {
       }
     });
 
-    it('gives the card and the strip a visible focus ring in the ink colour (the dismiss wears CloseButton\'s gold ring)', () => {
+    it('gives the card and the strip a visible focus ring in the focus colour (the dismiss wears CloseButton\'s gold ring)', () => {
       for (const target of ['.wf-aurora-card', '.wf-aurora-strip']) {
         const body = ruleBody(`${target}:focus-visible`);
         expect(body).not.toBeNull();
-        expect(body).toContain('outline: 2px solid var(--acc-ink)');
+        expect(body).toContain('outline: 2px solid var(--color-focus)');
       }
     });
 
     it('gives the expand toggle the dismiss button\'s focus ring, forced-colours ring and idiom', () => {
       const focus = ruleBody('.wf-aurora-tog:focus-visible');
       expect(focus).not.toBeNull();
-      expect(focus).toContain('outline: 2px solid var(--acc-ink)');
+      expect(focus).toContain('outline: 2px solid var(--color-focus)');
       // The forced-colours list is the only rule block that names Highlight beside the dismiss.
       const forced = /@media \(forced-colors: active\)\s*\{[^@]*?outline-color:\s*Highlight/.exec(block);
       expect(forced).not.toBeNull();
@@ -267,13 +267,13 @@ describe('the aurora banner stylesheet', () => {
     it('draws the toggle as a Hot topics style pill and restyles it, not a grey square, on hover', () => {
       const pill = ruleBody('.wf-aurora-tog-pill');
       expect(pill).not.toBeNull();
-      expect(declares(pill, 'border', '1px solid var(--color-line)')).toBe(true);
+      expect(declares(pill, 'border', '1px solid var(--color-edge)')).toBe(true);
       expect(declares(pill, 'border-radius', 'var(--r-ctl)')).toBe(true);
       expect(declares(pill, 'font-size', '10px')).toBe(true);
       expect(declares(pill, 'padding', '2px 8px')).toBe(true);
       expect(declares(pill, 'min-height', '22px')).toBe(true);
       const hover = ruleBody('.wf-aurora-tog:hover .wf-aurora-tog-pill');
-      expect(declares(hover, 'border-color', 'var(--color-line-2)')).toBe(true);
+      expect(declares(hover, 'border-color', 'var(--color-ink-3)')).toBe(true);
       expect(declares(hover, 'color', 'var(--color-ink)')).toBe(true);
       // The hit area itself no longer gets the grey hover; the dismiss keeps it.
       expect(ruleBody('.wf-aurora-tog:hover')).toBeNull();

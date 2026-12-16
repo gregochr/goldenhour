@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { MAX_OFFSET_MINUTES, MIN_OFFSET_MINUTES } from '../utils/schedulerSolar.js';
 
 export const INPUT_CLASSES =
-  'bg-bg border border-line rounded px-2 py-1 text-xs text-ink';
+  'bg-bg border border-edge rounded px-2 py-1 text-xs text-ink';
 
 /**
  * Solar rule fields: the event and the offset in minutes, each labelled.

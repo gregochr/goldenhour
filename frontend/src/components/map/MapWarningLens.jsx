@@ -46,7 +46,7 @@ export default function MapWarningLens({
         data-testid="map-warn-lens"
         role="group"
         aria-label="Places inside the warning"
-        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line-2 bg-surface/90"
+        className="pointer-events-auto mt-1 w-full overflow-hidden rounded-ctl border border-line bg-surface/90"
       >
         {/* The ✕ is pinned to the right edge, so the chip and the words wrap around it: one 36px row where they fit, and
             the words drop under the chip (never over the ✕) where the chip is wide, as an Amber "Updated" one is. */}

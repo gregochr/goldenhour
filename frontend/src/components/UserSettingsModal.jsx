@@ -1204,7 +1204,7 @@ export default function UserSettingsModal({
         <button
           type="button"
           onClick={() => openGuide('settings')}
-          className="ml-auto mr-3 w-6 h-6 rounded-full border border-line text-ink-3 hover:text-ink text-sm tabular-nums leading-none"
+          className="ml-auto mr-3 w-6 h-6 rounded-full border border-edge text-ink-3 hover:text-ink text-sm tabular-nums leading-none"
           aria-label="Guide for Settings"
           data-testid="settings-guide"
         >

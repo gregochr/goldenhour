@@ -50,7 +50,7 @@ export default function HeatCardBody({
           else: a second copy here would be read twice and put two elements on one id. An AWAY card has
           no button, so it keeps the span here, as it always has. */}
       {card.away && <span id={nameId} className="sr-only">{accessibleName}</span>}
-      <HeatCardTop sunrise={card.sunrise} warnings={warningsHere} askRank={askRank} />
+      <HeatCardTop sunrise={card.sunrise} warnings={warningsHere} askRank={askRank} bestWeek={view.bestWeek} />
       {well}
       <span data-testid="wf-heat-value-grid" className="wf-hc-pls" aria-hidden="true">
         <span data-testid="wf-heat-time" className="wf-hc-t">{card.time}</span>

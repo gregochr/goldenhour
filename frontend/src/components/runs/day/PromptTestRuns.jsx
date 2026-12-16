@@ -4,7 +4,7 @@ import {
 } from '../../../utils/runsCost.js';
 
 /** The outcome's colour: green for a pass, coral for a failure, quiet for anything else. */
-const OUTCOME_TONE = { ok: 'text-ok', bad: 'text-coral', quiet: 'text-ink-2' };
+const OUTCOME_TONE = { ok: 'text-ok', bad: 'text-danger', quiet: 'text-ink-2' };
 
 /** The suite's short word for a row ({@code sky}, {@code ask} or {@code smoke}). */
 const suiteWord = (suite) => String(suite).toLowerCase();
@@ -73,7 +73,7 @@ export default function PromptTestRuns({ runs }) {
   if (!runs || runs.length === 0) return null;
   return (
     <section
-      className="rounded-xl border border-test-sky/45 bg-panel p-4 max-[639px]:px-3"
+      className="rounded-xl border border-test-sky/45 bg-surface p-4 max-[639px]:px-3"
       aria-labelledby="runs-day-prompt-tests-heading"
       data-testid="runs-day-prompt-tests"
     >

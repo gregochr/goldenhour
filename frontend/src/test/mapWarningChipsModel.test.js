@@ -141,11 +141,11 @@ describe('rowClassName', () => {
 
 describe('toggleClassName', () => {
   it('is a 34px secondary button inside an opened region', () => {
-    expect(toggleClassName(true)).toBe('inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-line-2 bg-surface px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
+    expect(toggleClassName(true)).toBe('inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-ctl border border-edge bg-surface px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
   });
 
   it('is a pill under the row', () => {
-    expect(toggleClassName(false)).toBe('pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-line-2 px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
+    expect(toggleClassName(false)).toBe('pointer-events-auto inline-flex min-h-(--h-chip) flex-none items-center whitespace-nowrap rounded-full border border-edge px-3 tabular-nums text-meta text-ink hover:bg-chip aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg max-sm:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
   });
 });
 

@@ -20,7 +20,7 @@ const FAILURE_WORDS = {
   UNREACHABLE: 'Feed unreachable',
   MALFORMED_FEED: 'Feed could not be read',
 };
-const BUTTON_CLASS = 'rounded border border-line px-3 py-1.5 text-sm text-ink hover:border-on '
+const BUTTON_CLASS = 'rounded border border-edge px-3 py-1.5 text-sm text-ink hover:border-on '
   + 'focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 max-[639px]:min-h-11';
 
 /**

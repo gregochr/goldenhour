@@ -31,7 +31,7 @@ function blockClasses(row, selected) {
   if (row.status === 'SCHEDULED') return `fill-transparent ${selected ? 'stroke-on' : style.stroke}`;
   let stroke = 'stroke-transparent';
   if (selected) stroke = 'stroke-on';
-  else if (row.status === 'FAILED') stroke = 'stroke-coral';
+  else if (row.status === 'FAILED') stroke = 'stroke-danger';
   else if (row.status === 'PARTIAL') stroke = 'stroke-verdict-marginal';
   return `${style.fill} ${stroke}`;
 }
@@ -97,7 +97,7 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
     const ty = Math.min(TOP + hovered.lane * LANE_H, VIEW_H - AXIS_H - lines.length * 15 - 12);
     tooltip = (
       <g transform={`translate(${tx} ${ty})`} pointerEvents="none" data-testid="runs-strip-tooltip">
-        <rect width={TOOLTIP_W} height={lines.length * 15 + 12} rx="6" className="fill-bg stroke-line-2" />
+        <rect width={TOOLTIP_W} height={lines.length * 15 + 12} rx="6" className="fill-bg stroke-line" />
         {lines.map((line, i) => (
           <text
             key={line}
@@ -188,8 +188,8 @@ export default function DayStrip({ day, selectedId = null, onSelect }) {
           )}
           {sunset != null && (
             <g>
-              <line x1={x(sunset)} x2={x(sunset)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-coral" />
-              <text x={x(sunset)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-coral tabular-nums">
+              <line x1={x(sunset)} x2={x(sunset)} y1={TOP} y2={TOP + LANES.length * LANE_H} strokeDasharray="3 3" className="stroke-sun" />
+              <text x={x(sunset)} y={TOP - 8} fontSize="10" textAnchor="middle" className="fill-sun tabular-nums">
                 Sunset {day.sunset}
               </text>
             </g>

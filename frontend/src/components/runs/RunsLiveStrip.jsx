@@ -9,7 +9,7 @@ import { TIDE_HALO_CLASS } from '../../utils/tideHalo.js';
 function segmentClass(status) {
   if (status === 'COMPLETED') return 'bg-ok';
   if (status === 'RUNNING') return 'bg-linear-to-r from-tide to-line';
-  if (status === 'FAILED') return 'bg-coral';
+  if (status === 'FAILED') return 'bg-danger';
   return 'bg-line';
 }
 

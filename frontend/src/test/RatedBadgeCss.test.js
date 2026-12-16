@@ -30,14 +30,14 @@ describe('.wf-rated-badge', () => {
     expect(body).not.toBeNull();
   });
 
-  it('is the prototype\'s .pin .mine, on the type scale: tabular 10px / 700, gold on #0e0b09, 1px border, radius 6, padding 0 3px, line-height 14px', () => {
+  it('is the prototype\'s .pin .mine, on the type scale: tabular 10px / 700, gold on the page bg, 1px border, radius 6, padding 0 3px, line-height 14px', () => {
     expect(decl(body, 'position')).toBe('absolute');
     expect(decl(body, 'font-variant-numeric')).toBe('tabular-nums');
     expect(decl(body, 'font-size')).toBe('10px');
     expect(decl(body, 'font-weight')).toBe('700');
     expect(decl(body, 'color')).toBe('var(--color-star)');
-    expect(decl(body, 'background')).toBe('#0e0b09');
-    expect(decl(body, 'border')).toBe('1px solid var(--color-line-2)');
+    expect(decl(body, 'background')).toBe('var(--color-bg)');
+    expect(decl(body, 'border')).toBe('1px solid var(--color-edge)');
     expect(decl(body, 'border-radius')).toBe('var(--r-badge)');
     expect(decl(body, 'padding')).toBe('0 3px');
     expect(decl(body, 'line-height')).toBe('14px');

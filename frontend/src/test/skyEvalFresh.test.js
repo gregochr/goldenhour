@@ -61,12 +61,12 @@ describe('skyEval tables', () => {
       width: 30, height: 26, gap: 2, radius: 4, border: 2,
     });
     expect(mod.CELL_FILL).toEqual({
-      inband: '#8AAE72', below: '#6FA8B0', above: '#E8593F', failed: '#9A9086',
+      inband: '#8AAE72', below: '#6CC3E0', above: '#FF7B72', failed: '#8E9CAD',
     });
     expect(mod.cellState({ n: 4, inBand: 4, below: 0, above: 0 }).fill).toBe('#8AAE72');
-    expect(mod.cellState({ n: 4, inBand: 1, below: 2, above: 1 }).fill).toBe('#6FA8B0');
-    expect(mod.cellState({ n: 4, inBand: 1, below: 1, above: 2 }).fill).toBe('#E8593F');
-    expect(mod.cellState({ n: 4, inBand: 3, below: 0, above: 0 }).fill).toBe('#9A9086');
+    expect(mod.cellState({ n: 4, inBand: 1, below: 2, above: 1 }).fill).toBe('#6CC3E0');
+    expect(mod.cellState({ n: 4, inBand: 1, below: 1, above: 2 }).fill).toBe('#FF7B72');
+    expect(mod.cellState({ n: 4, inBand: 3, below: 0, above: 0 }).fill).toBe('#8E9CAD');
   });
 
   it('draws the rating-history chart in a 700 by 190 box with a tick for each of the five ratings', () => {

@@ -12,7 +12,7 @@ import { installCanvasStub } from './heatFieldCanvasStub.js';
  */
 
 const VEIL_INK = 'rgba(156,158,160,.18)';
-const OUTLINE_INK = 'rgba(242,231,211,.85)';
+const OUTLINE_INK = 'rgba(237, 242, 247,.85)';
 
 const stub = installCanvasStub((c) => ({
   strokeStyle: c.strokeStyle, lineWidth: c.lineWidth, dash: c.dash, alpha: c.globalAlpha,

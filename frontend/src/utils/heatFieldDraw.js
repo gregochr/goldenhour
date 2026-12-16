@@ -93,15 +93,15 @@ function paintPlate(g, opts) {
   const {
     ctx, w, h, path, landGeo,
   } = g;
-  // ⚠️ `#13100e` is mirrored by `--color-heat-sea` in `index.css`, which the Plan thumbnails carry
+  // ⚠️ `#0B1016` is mirrored by `--color-heat-sea` in `index.css`, which the Plan thumbnails carry
   // as a CSS background so an unpainted canvas is the same ground as a painted one. The two are
   // independent constants — this host takes no CSS — so they must be moved together; a mismatch
   // shows as a flash of the wrong colour on every first paint. The token's own note says the same.
-  ctx.fillStyle = opts.sea || '#13100e';
+  ctx.fillStyle = opts.sea || '#0B1016';
   ctx.fillRect(0, 0, w, h);
   ctx.beginPath();
   path(landGeo);
-  ctx.fillStyle = opts.plate || '#241d18';
+  ctx.fillStyle = opts.plate || '#172029';
   ctx.fill();
 }
 
@@ -116,7 +116,7 @@ function paintCoast(g, opts) {
   const { ctx, path, landGeo } = g;
   ctx.beginPath();
   path(landGeo);
-  ctx.strokeStyle = opts.stroke || 'rgba(242,231,211,.30)';
+  ctx.strokeStyle = opts.stroke || 'rgba(237, 242, 247,.30)';
   ctx.lineWidth = opts.line || 0.7;
   ctx.stroke();
 }

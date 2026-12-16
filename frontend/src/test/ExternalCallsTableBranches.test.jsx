@@ -33,7 +33,7 @@ describe('ExternalCallsTable branches', () => {
     const paid = await screen.findByTestId('runs-calls-row-a');
     expect(within(paid).getByText('£0.80')).toBeInTheDocument();
     expect(within(paid).getByText('Failed')).toBeInTheDocument();
-    expect(within(paid).getByTestId('runs-calls-error-summary')).toHaveClass('text-coral');
+    expect(within(paid).getByTestId('runs-calls-error-summary')).toHaveClass('text-danger');
     const partial = screen.getByTestId('runs-calls-row-b');
     expect(within(partial).getByText('free')).toBeInTheDocument();
     expect(within(partial).getByTestId('runs-calls-error-summary')).toHaveClass('text-verdict-marginal');

@@ -43,4 +43,11 @@ describe('HeatCardTop', () => {
     rerender(<HeatCardTop sunrise warnings={[{ level: 'YELLOW', weatherTypes: ['RAIN'] }]} />);
     expect(screen.getByTestId('wf-heat-warning')).toHaveAttribute('data-level', 'YELLOW');
   });
+
+  it('draws the accent "Best this week" line only on the best window', () => {
+    const { rerender } = render(<HeatCardTop sunrise warnings={[]} />);
+    expect(screen.queryByTestId('wf-heat-best-week')).toBeNull();
+    rerender(<HeatCardTop sunrise warnings={[]} bestWeek />);
+    expect(screen.getByTestId('wf-heat-best-week')).toHaveTextContent('Best this week');
+  });
 });

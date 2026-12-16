@@ -41,7 +41,7 @@ describe('CallsSection branches', () => {
   it('uses the severe tone for a failure rate of 5% or more', () => {
     const calls = [call({ id: 1, succeeded: false }), call({ id: 2 })];
     render(<CallsSection apiCalls={calls} loading={false} rate={1} />);
-    expect(screen.getByText('1 errors (50.00%)')).toHaveClass('text-coral');
+    expect(screen.getByText('1 errors (50.00%)')).toHaveClass('text-danger');
   });
 
   it('uses the marginal tone under 5% and says all ok for a clean unknown service', () => {

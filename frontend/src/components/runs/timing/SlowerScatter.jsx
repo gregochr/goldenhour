@@ -88,7 +88,7 @@ export default function SlowerScatter({ timing, onOpenDay, now = new Date() }) {
     const ty = Math.min(Math.max(TOP, y(hovered.durationSeconds) - 24), HEIGHT - BOTTOM - 58);
     tooltip = (
       <g transform={`translate(${tx} ${ty})`} pointerEvents="none" data-testid="runs-scatter-tooltip">
-        <rect width={TOOLTIP_W} height="54" rx="6" className="fill-bg stroke-line-2" />
+        <rect width={TOOLTIP_W} height="54" rx="6" className="fill-bg stroke-line" />
         <text x="10" y="16" fontSize="11" className="fill-ink font-semibold">{formatDay(hovered.date)} {formatClockUk(hovered.startedAt)}</text>
         <text x="10" y="31" fontSize="11" className="fill-ink tabular-nums">
           {formatSeconds(hovered.durationSeconds)}{slow ? ' · slower than 9 in 10' : ''}

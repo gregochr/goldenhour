@@ -15,7 +15,7 @@ const RUN_STATUS = {
   DONE: { label: 'Done', tone: 'go', halo: false },
   DEGRADED: { label: 'Degraded', tone: 'amber', halo: false },
   PARTIAL: { label: 'Partial', tone: 'amber', halo: false },
-  FAILED: { label: 'Failed', tone: 'coral', halo: false },
+  FAILED: { label: 'Failed', tone: 'danger', halo: false },
   // The Day view's fifth status: a scheduler fire still to come today, drawn as a dashed hollow dot.
   SCHEDULED: { label: 'Scheduled', tone: 'off', halo: false, hollow: true },
 };
@@ -27,8 +27,8 @@ const RUN_STATUS = {
 const BATCH_STATUS = {
   SUBMITTED: { label: 'Submitted', tone: 'tide', halo: true },
   COMPLETED: { label: 'Completed', tone: 'go', halo: false },
-  FAILED: { label: 'Failed', tone: 'coral', halo: false },
-  EXPIRED: { label: 'Expired', tone: 'coral', halo: false },
+  FAILED: { label: 'Failed', tone: 'danger', halo: false },
+  EXPIRED: { label: 'Expired', tone: 'danger', halo: false },
   CANCELLED: { label: 'Cancelled', tone: 'off', halo: false },
 };
 
@@ -37,7 +37,7 @@ const BATCH_STATUS = {
  *
  * @param {string|null|undefined} status {@code RUNNING}, {@code DONE}, {@code DEGRADED}, {@code PARTIAL} or
  *   {@code FAILED}
- * @returns {{label: string, tone: 'go'|'amber'|'coral'|'tide'|'off', halo: boolean}}
+ * @returns {{label: string, tone: 'go'|'amber'|'danger'|'tide'|'off', halo: boolean}}
  */
 export function runStatusView(status) {
   return RUN_STATUS[status] ?? unknownStatus(status);
@@ -48,7 +48,7 @@ export function runStatusView(status) {
  *
  * @param {string|null|undefined} status {@code SUBMITTED}, {@code COMPLETED}, {@code FAILED}, {@code EXPIRED} or
  *   {@code CANCELLED}
- * @returns {{label: string, tone: 'go'|'amber'|'coral'|'tide'|'off', halo: boolean}}
+ * @returns {{label: string, tone: 'go'|'amber'|'danger'|'tide'|'off', halo: boolean}}
  */
 export function batchStatusView(status) {
   return BATCH_STATUS[status] ?? unknownStatus(status);
@@ -72,7 +72,7 @@ export function needsAttentionStatus(status) {
 const NOTE_TONE_CLASS = {
   INFO: 'text-tide',
   WARN: 'text-verdict-marginal',
-  ERROR: 'text-coral',
+  ERROR: 'text-danger',
 };
 
 /**

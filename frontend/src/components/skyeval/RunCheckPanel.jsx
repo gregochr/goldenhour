@@ -10,11 +10,11 @@ import CloseButton from '../shared/CloseButton.jsx';
 
 const CHIP_BASE =
   'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
-const CHIP_ON = `${CHIP_BASE} border-[rgba(201,162,75,0.5)] bg-[rgba(201,162,75,0.12)] text-skyeval-version`;
-const CHIP_OFF = `${CHIP_BASE} border-line bg-panel text-ink-2 hover:border-line-2 hover:text-ink`;
+const CHIP_ON = `${CHIP_BASE} border-[rgba(168, 188, 216,0.5)] bg-[rgba(168, 188, 216,0.12)] text-skyeval-version`;
+const CHIP_OFF = `${CHIP_BASE} border-edge bg-chip text-ink-2 hover:border-ink-3 hover:text-ink`;
 const SEG_BASE =
   'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40';
-const SEG_ON = `${SEG_BASE} bg-chip text-ink`;
+const SEG_ON = `${SEG_BASE} bg-on text-on-ink`;
 const SEG_OFF = `${SEG_BASE} text-ink-2`;
 
 /** The label cell of one panel row. */
@@ -68,7 +68,7 @@ export default function RunCheckPanel({
   });
 
   return (
-    <section className={`${CARD_CLASS} border-line-2`} data-testid="sky-eval-check-panel" aria-label="Run a check">
+    <section className={`${CARD_CLASS}`} data-testid="sky-eval-check-panel" aria-label="Run a check">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <h3 className="text-sm font-semibold">Run a check</h3>
         <span className="tabular-nums text-meta text-ink-3">results land in Runs and update every chart</span>
@@ -109,14 +109,14 @@ export default function RunCheckPanel({
         </div>
 
         <RowLabel>Runs per fixture</RowLabel>
-        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-line" role="group" aria-label="Runs per fixture">
+        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-edge" role="group" aria-label="Runs per fixture">
           {RUNS_OPTIONS.map((n, i) => (
             <button
               key={n}
               type="button"
               aria-pressed={runs === n}
               onClick={() => setRuns(n)}
-              className={`${runs === n ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-line' : ''}`}
+              className={`${runs === n ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-edge' : ''}`}
               data-testid={`sky-eval-check-runs-${n}`}
             >
               {n}{n === 3 ? ' · quick' : ''}{n === 8 ? ' · same as weekly' : ''}
@@ -125,7 +125,7 @@ export default function RunCheckPanel({
         </div>
 
         <RowLabel>Fixtures</RowLabel>
-        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-line" role="group" aria-label="Fixtures">
+        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-edge" role="group" aria-label="Fixtures">
           <button
             type="button"
             aria-pressed={fixtureMode === 'all'}
@@ -140,7 +140,7 @@ export default function RunCheckPanel({
             aria-pressed={fixtureMode === 'missed'}
             disabled={missed.length === 0}
             onClick={() => setFixtureMode('missed')}
-            className={`border-l border-line ${fixtureMode === 'missed' ? SEG_ON : SEG_OFF}`}
+            className={`border-l border-edge ${fixtureMode === 'missed' ? SEG_ON : SEG_OFF}`}
             data-testid="sky-eval-check-fixtures-missed"
           >
             Missed last time {'·'} {missed.length}
@@ -183,7 +183,7 @@ export default function RunCheckPanel({
           type="button"
           onClick={onClose}
           disabled={submitting}
-          className="min-h-8 cursor-pointer rounded-lg border border-line bg-chip px-3 py-1.5 text-ctl font-medium hover:border-line-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+          className="min-h-8 cursor-pointer rounded-lg border border-edge bg-chip px-3 py-1.5 text-ctl font-medium hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
           data-testid="sky-eval-check-cancel"
         >
           Cancel
@@ -192,7 +192,7 @@ export default function RunCheckPanel({
           type="button"
           onClick={submit}
           disabled={!canRun}
-          className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#1B1411] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+          className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-[#0E141B] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
           data-testid="sky-eval-check-run"
         >
           {submitting ? 'Starting…' : 'Run check'}

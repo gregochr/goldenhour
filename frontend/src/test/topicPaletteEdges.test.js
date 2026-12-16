@@ -22,8 +22,8 @@ const EXPECTED = {
   METEOR: { colour: VIOLET, glyph: '☄️', name: 'Meteors' },
   SUPERMOON: { colour: '#fbbf24', glyph: '🌙', name: 'Supermoon' },
   EQUINOX: { colour: '#fcd34d', glyph: '☀️', name: 'Equinox' },
-  ECLIPSE: { colour: '#C4787F', glyph: '◐', name: 'Eclipse' },
-  LUNAR_ECLIPSE: { colour: '#C4787F', glyph: '🌘', name: 'Lunar eclipse' },
+  ECLIPSE: { colour: '#CC8088', glyph: '◐', name: 'Eclipse' },
+  LUNAR_ECLIPSE: { colour: '#CC8088', glyph: '🌘', name: 'Lunar eclipse' },
 };
 
 describe('topicPalette tables', () => {

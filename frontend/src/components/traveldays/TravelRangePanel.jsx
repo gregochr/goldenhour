@@ -169,7 +169,7 @@ export default function TravelRangePanel({
         </p>
       </PanelSection>
       {/* One row, as the design draws it (no mono section label over the same words): the words on the left, the
-          coral Remove on the right, stacking when the panel is narrow. */}
+          danger Remove on the right, stacking when the panel is narrow. */}
       <section
         aria-labelledby={removeHeadingId}
         className="px-[18px] py-[14px] max-[639px]:px-4"
@@ -182,7 +182,7 @@ export default function TravelRangePanel({
           </div>
           <button
             type="button"
-            className="rounded-lg border border-coral px-3 py-1.5 text-sm font-medium text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-coral aria-disabled:opacity-40 max-[639px]:min-h-11"
+            className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 max-[639px]:min-h-11"
             aria-disabled={removing ? 'true' : undefined}
             onClick={handleRemove}
             data-testid={`travel-day-delete-${range.id}`}
@@ -191,7 +191,7 @@ export default function TravelRangePanel({
           </button>
         </div>
         {removeError && (
-          <p className="mt-2 text-xs text-coral" role="alert" data-testid="travel-remove-error">{removeError}</p>
+          <p className="mt-2 text-xs text-danger" role="alert" data-testid="travel-remove-error">{removeError}</p>
         )}
       </section>
     </PanelShell>

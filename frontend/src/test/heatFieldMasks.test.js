@@ -63,7 +63,7 @@ describe('hatchPlate', () => {
     hatchPlate(b.ctx, 10, 10, () => {}, { hatchInk: 'red', hatchLine: 3 });
 
     const strokeOf = (ctx) => ctx.calls.find((c) => c.name === 'stroke');
-    expect(strokeOf(a.ctx)).toMatchObject({ stroke: 'rgba(242,231,211,.18)', line: 0.6 });
+    expect(strokeOf(a.ctx)).toMatchObject({ stroke: 'rgba(237, 242, 247,.18)', line: 0.6 });
     expect(strokeOf(b.ctx)).toMatchObject({ stroke: 'red', line: 3 });
   });
 });

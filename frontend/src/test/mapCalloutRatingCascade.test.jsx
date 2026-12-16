@@ -85,7 +85,7 @@ describe('the rating block — tokens', () => {
     }
     const block = source.slice(start, end);
     expect(block).toMatch(/--color-star:\s*#E5A00D/i);
-    expect(block).toMatch(/--color-star-off:\s*#4A3A2E/i);
+    expect(block).toMatch(/--color-star-off:\s*#6B7C90/i);
     expect(block).toMatch(/--color-star-selected-bg:\s*rgba\(229,\s*160,\s*13,\s*0\.12\)/);
   });
 
@@ -108,11 +108,11 @@ describe('the rating block — tokens', () => {
 
   it('uses the spec\'s ink, border and surface tokens', () => {
     expect(declared('.wf-rate', 'border-top')).toBe('1px solid var(--color-line)');
-    expect(declared('.wf-rate-star', 'background')).toBe('var(--color-panel)');
-    expect(declared('.wf-rate-star', 'border')).toBe('1px solid var(--color-line-2)');
+    expect(declared('.wf-rate-star', 'background')).toBe('var(--color-chip)');
+    expect(declared('.wf-rate-star', 'border')).toBe('1px solid var(--color-edge)');
     expect(declared('.wf-rate-star:hover', 'border-color')).toBe('var(--color-ink-3)');
-    expect(declared('.wf-rate-ns', 'border')).toBe('1px solid var(--color-line)');
-    expect(declared('.wf-rate-change', 'border')).toBe('1px solid var(--color-line-2)');
+    expect(declared('.wf-rate-ns', 'border')).toBe('1px solid var(--color-edge)');
+    expect(declared('.wf-rate-change', 'border')).toBe('1px solid var(--color-edge)');
     expect(declared('.wf-rate-status i', 'background')).toBe('var(--color-verdict-marginal)');
     expect(declared('.wf-rate-on', 'color')).toBe('var(--color-star)');
     expect(declared('.wf-rate-off', 'color')).toBe('var(--color-star-off)');
@@ -128,7 +128,7 @@ describe('the rating block — sizes (spec §3)', () => {
 
   it('gives a star a 44px target, a 9px radius and a numeral over a glyph', () => {
     expect(declared('.wf-rate-star', 'min-height')).toBe('44px');
-    expect(declared('.wf-rate-star', 'border-radius')).toBe('9px');
+    expect(declared('.wf-rate-star', 'border-radius')).toBe('var(--r-ctl)');
     expect(declared('.wf-rate-star', 'flex-direction')).toBe('column');
     expect(declared('.wf-rate-glyph', 'font-size')).toBe('16px');
     expect(declared('.wf-rate-n', 'font-size')).toBe('var(--fs-meta)');
@@ -138,7 +138,7 @@ describe('the rating block — sizes (spec §3)', () => {
   it('gives "Didn\'t see it" and Change 40px targets', () => {
     expect(declared('.wf-rate-ns', 'min-height')).toBe('40px');
     expect(declared('.wf-rate-ns', 'font-size')).toBe('var(--fs-row)');
-    expect(declared('.wf-rate-ns', 'border-radius')).toBe('9px');
+    expect(declared('.wf-rate-ns', 'border-radius')).toBe('var(--r-ctl)');
     expect(declared('.wf-rate-change', 'min-height')).toBe('40px');
     expect(declared('.wf-rate-change', 'padding')).toBe('0 12px');
     expect(declared('.wf-rate-change', 'border-radius')).toBe('var(--r-ctl)');
@@ -229,10 +229,10 @@ describe('the rating block — high contrast and ink', () => {
 });
 
 describe('the Admin list (outcome-rating-plan.md §2 #7; the prototype\'s .adm) — the rules, as written', () => {
-  it('is a 1px border-token box, radius 9, on the panel surface', () => {
+  it('is a 1px border-token box, radius ctl, on the surface', () => {
     expect(declared('.wf-adm', 'border')).toBe('1px solid var(--color-line)');
-    expect(declared('.wf-adm', 'border-radius')).toBe('9px');
-    expect(declared('.wf-adm', 'background')).toBe('var(--color-panel)');
+    expect(declared('.wf-adm', 'border-radius')).toBe('var(--r-ctl)');
+    expect(declared('.wf-adm', 'background')).toBe('var(--color-surface)');
   });
 
   it('has a 36px full-width header, and rings it INSET like every control in the scrolling body', () => {

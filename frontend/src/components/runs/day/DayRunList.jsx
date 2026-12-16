@@ -103,7 +103,7 @@ function DayRow({ row, open, selected, onToggle, onOpenDetail }) {
             <span className={`size-2 shrink-0 rounded-[2px] ${typeStyle(row.type).swatch}`} aria-hidden="true" />
             {isCycleType(row.type) && (
               <span
-                className="shrink-0 rounded-sm border border-line px-1.5 py-px tabular-nums text-kicker text-ink-2"
+                className="shrink-0 rounded-sm border border-edge px-1.5 py-px tabular-nums text-kicker text-ink-2"
                 data-testid={`runs-day-cycle-tag-${row.id}`}
               >
                 Cycle

@@ -97,7 +97,7 @@ NextCell.propTypes = { job: PropTypes.object.isRequired };
 
 /** A small mono tag: the purpose, or "£ Claude". */
 function Tag({ children, gold = false, testId = undefined }) {
-  const tone = gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-line-2 text-ink-2';
+  const tone = gold ? 'border-skyeval-version/60 text-skyeval-version' : 'border-edge text-ink-2';
   return (
     <span
       className={`inline-block rounded border px-1.5 py-px text-kicker leading-4 ${tone} font-semibold`}

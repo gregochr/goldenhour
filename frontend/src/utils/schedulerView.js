@@ -367,7 +367,7 @@ export function formatFireLabel(instant, now = new Date()) {
 const FIRE_STATUS_VIEW = {
   SUCCEEDED: { label: 'OK', tone: 'go' },
   PARTIAL: { label: 'Partial', tone: 'amber' },
-  FAILED: { label: 'Failed', tone: 'coral' },
+  FAILED: { label: 'Failed', tone: 'danger' },
   SKIPPED: { label: 'Skipped', tone: 'off' },
   RUNNING: { label: 'Running', tone: 'tide', halo: true },
 };

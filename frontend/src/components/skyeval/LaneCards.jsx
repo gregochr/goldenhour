@@ -14,9 +14,9 @@ const COMPARED_TONE_TEXT = {
 const BAR_BASE = 'flex flex-wrap items-center gap-2.5 rounded-lg border px-[11px] py-2 text-ctl';
 const BAR_CLASS = {
   held: `${BAR_BASE} border-[rgba(138,174,114,0.35)] bg-[rgba(138,174,114,0.08)]`,
-  dropped: `${BAR_BASE} border-[rgba(232,89,63,0.4)] bg-[rgba(232,89,63,0.08)]`,
+  dropped: `${BAR_BASE} border-[rgba(255, 123, 114, 0.4)] bg-[rgba(255, 123, 114, 0.08)]`,
   unchecked: `${BAR_BASE} border-[rgba(224,165,66,0.4)] bg-[rgba(224,165,66,0.08)]`,
-  neutral: `${BAR_BASE} border-line bg-panel`,
+  neutral: `${BAR_BASE} border-line bg-surface`,
 };
 
 const LINK_CLASS =

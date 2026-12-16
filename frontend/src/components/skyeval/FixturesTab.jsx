@@ -12,7 +12,7 @@ const COLUMN_WIDTH = CELL.border + CELL.width + CELL.gap;
 const HEADER_CLASS = 'w-[300px] flex-none max-[639px]:w-[150px]';
 const SEG_BASE =
   'min-h-7 cursor-pointer whitespace-nowrap px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus';
-const SEG_ON = `${SEG_BASE} bg-chip text-ink`;
+const SEG_ON = `${SEG_BASE} bg-on text-on-ink`;
 const SEG_OFF = `${SEG_BASE} text-ink-2`;
 
 /** One grid cell, drawn in SVG so its fill opacity is continuous. A gold strip marks a version change. */
@@ -42,7 +42,7 @@ function Cell({ fixture, column }) {
         />
       )}
       {state.kind === 'absent' && (
-        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-ink-4 tabular-nums text-meta">
+        <text x={CELL.border + CELL.width / 2} y={CELL.height / 2 + 4} textAnchor="middle" className="fill-ink-3 tabular-nums text-meta">
           {state.text}
         </text>
       )}
@@ -159,14 +159,14 @@ export default function FixturesTab({ overview, preselected }) {
           last {columns.length} run{columns.length === 1 ? '' : 's'} of {modelLabel(model)} {'·'} worst fixtures first {'·'} click a fixture for its rating history
         </span>
       </div>
-      <div className="inline-flex w-fit max-w-full overflow-x-auto rounded-lg border border-line" role="group" aria-label="Model">
+      <div className="inline-flex w-fit max-w-full overflow-x-auto rounded-lg border border-edge" role="group" aria-label="Model">
         {available.map((m, i) => (
           <button
             key={m}
             type="button"
             aria-pressed={model === m}
             onClick={() => choose(m)}
-            className={`inline-flex items-center gap-1.5 ${model === m ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-line' : ''}`}
+            className={`inline-flex items-center gap-1.5 ${model === m ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-edge' : ''}`}
             data-testid={`sky-eval-fixtures-model-${m}`}
           >
             <Swatch model={m} />
@@ -202,10 +202,10 @@ export default function FixturesTab({ overview, preselected }) {
                   {columns.map((c) => <Cell key={c.runId} fixture={fixture} column={c} />)}
                   <span
                     className={`w-[64px] flex-none pl-2.5 text-right tabular-nums text-row ${
-                      pct != null && pct < LAST4_CORAL_PCT ? 'text-coral' : 'text-ink-2'
+                      pct != null && pct < LAST4_CORAL_PCT ? 'text-danger' : 'text-ink-2'
                     }`}
                     data-testid={`sky-eval-fixture-last4-${fixture.name}`}
-                    data-tone={pct != null && pct < LAST4_CORAL_PCT ? 'coral' : 'plain'}
+                    data-tone={pct != null && pct < LAST4_CORAL_PCT ? 'danger' : 'plain'}
                   >
                     {formatPct(pct)}
                   </span>

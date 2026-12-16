@@ -7,7 +7,7 @@ import { formatGbp, formatMs } from '../../../utils/runsDay.js';
 const CALL_STATUS = {
   OK: { label: 'OK', tone: 'go' },
   ERRORS: { label: 'Errors', tone: 'amber' },
-  FAILED: { label: 'Failed', tone: 'coral' },
+  FAILED: { label: 'Failed', tone: 'danger' },
 };
 
 /** The Calls cell: the count, or for an Anthropic batch row "5 batches · 216 req". */
@@ -53,7 +53,7 @@ export default function ExternalCallsTable({ runId, logged }) {
     );
   } else if (calls.error) {
     body = (
-      <p className="px-3 py-2.5 text-row text-coral" data-testid="runs-calls-error">
+      <p className="px-3 py-2.5 text-row text-danger" data-testid="runs-calls-error">
         Couldn&apos;t load the external calls: {calls.error}{' '}
         <button
           type="button"
@@ -83,7 +83,7 @@ export default function ExternalCallsTable({ runId, logged }) {
         <tbody className="@max-[440px]:block">
           {calls.data.services.map((service) => {
             const status = CALL_STATUS[service.status] ?? CALL_STATUS.OK;
-            const errorTone = service.status === 'FAILED' ? 'text-coral' : 'text-verdict-marginal';
+            const errorTone = service.status === 'FAILED' ? 'text-danger' : 'text-verdict-marginal';
             return (
               <tr
                 key={`${service.service}-${service.purpose}-${service.batches != null}`}

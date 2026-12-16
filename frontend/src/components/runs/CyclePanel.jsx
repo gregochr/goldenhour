@@ -50,10 +50,10 @@ function FailureBox({ run }) {
   return (
     <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4">
       <div
-        className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-coral/50 bg-coral/10' : 'border-verdict-marginal/50 bg-verdict-marginal/10'}`}
+        className={`rounded-lg border px-3 py-2.5 ${failed ? 'border-danger/50 bg-danger/10' : 'border-verdict-marginal/50 bg-verdict-marginal/10'}`}
         data-testid={failed ? 'pipeline-run-detail-failure' : 'pipeline-run-detail-degraded'}
       >
-        <p className={`text-meta font-semibold ${failed ? 'text-coral' : 'text-verdict-marginal'}`}>
+        <p className={`text-meta font-semibold ${failed ? 'text-danger' : 'text-verdict-marginal'}`}>
           {failed ? 'Failed' : 'Degraded'}
         </p>
         <p className="mt-0.5 break-words text-ctl text-ink [overflow-wrap:anywhere]">{run.failureReason}</p>
@@ -117,7 +117,7 @@ export default function CyclePanel({
         headerAction={error && !loading ? <RefreshAction onRefresh={onRefresh} /> : null}
       >
         <p
-          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-coral' : 'text-ink-3'}`}
+          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-danger' : 'text-ink-3'}`}
           data-testid="cycle-panel-state"
         >
           {message}
@@ -159,7 +159,7 @@ export default function CyclePanel({
       )}
     >
       {error && (
-        <p className="border-b border-line px-[18px] py-2 text-row text-coral max-[639px]:px-4" data-testid="cycle-panel-error">
+        <p className="border-b border-line px-[18px] py-2 text-row text-danger max-[639px]:px-4" data-testid="cycle-panel-error">
           {error}
         </p>
       )}

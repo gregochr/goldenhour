@@ -102,7 +102,7 @@ export function TideSvg({
       {[1, 0.5, 0].map((l) => (
         <line
           key={l} x1="0" x2="1000" y1={yForLevel(l)} y2={yForLevel(l)}
-          stroke="rgba(242,231,211,.17)" strokeWidth="1" strokeDasharray="4 3"
+          stroke="rgba(237, 242, 247,.17)" strokeWidth="1" strokeDasharray="4 3"
           vectorEffect="non-scaling-stroke"
         />
       ))}

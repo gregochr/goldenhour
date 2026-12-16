@@ -49,7 +49,7 @@ const MAX_RATING = 5;
  * <p>⚠️ <b>The light ink is pure white and not {@code --color-ink}, and that changed with the
  * ramp (D2).</b> Against the old five-bucket marker palette the app's own cream cleared AA on every
  * step it was chosen for; against the score ramp it does not. Measured on the five ramp stops, cream
- * (#F2E7D3) gives 4.92 / <b>3.94</b> / 1.78 / 1.64 / 2.05 and the dark ink gives 2.96 / <b>3.70</b>
+ * (#EDF2F7) gives 4.92 / <b>3.94</b> / 1.78 / 1.64 / 2.05 and the dark ink gives 2.96 / <b>3.70</b>
  * / 8.19 / 8.90 / 7.12 — so at 2★ (#C8452F) <em>neither</em> reaches the 4.5:1 this 10px badge
  * needs, and the swap would have shipped one step below AA. White gives 6.03 / <b>4.83</b> / 2.18 /
  * 2.01 / 2.51, so every step clears with the same two-ink derivation, and white flips to the dark

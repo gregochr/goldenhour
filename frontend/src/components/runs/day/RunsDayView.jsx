@@ -141,7 +141,7 @@ export default function RunsDayView({
     body = (
       <>
         {day.error && (
-          <p className="text-xs text-coral" role="status" data-testid="runs-day-stale">
+          <p className="text-xs text-danger" role="status" data-testid="runs-day-stale">
             Couldn&apos;t refresh this day: {day.error}. Showing what was last loaded.
           </p>
         )}

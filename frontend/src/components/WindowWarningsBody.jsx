@@ -44,7 +44,7 @@ export function WarningDetail({
 }) {
   const expect = Array.isArray(warning.whatToExpect) ? warning.whatToExpect.filter((t) => t && t.trim()) : [];
   const validity = showValidity ? validityText(warning) : null;
-  const frame = bare ? '' : 'rounded border border-line-2 p-2.5';
+  const frame = bare ? '' : 'rounded border border-line p-2.5';
   // Phone only (max-sm): the matrix drops to its own line after the text, so the Where list keeps the full width.
   return (
     <article

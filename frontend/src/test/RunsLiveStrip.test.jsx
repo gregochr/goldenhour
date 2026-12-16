@@ -79,7 +79,7 @@ describe('RunsLiveStrip', () => {
     expect(screen.getByTestId('runs-live-seg-BRIEFING').className).toContain('bg-line');
   });
 
-  it('colours a failed phase coral', () => {
+  it('colours a failed phase danger', () => {
     render(
       <RunsLiveStrip
         detail={detail({
@@ -89,7 +89,7 @@ describe('RunsLiveStrip', () => {
         onOpen={vi.fn()}
       />,
     );
-    expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_SUBMIT').className).toContain('bg-coral');
+    expect(screen.getByTestId('runs-live-seg-FORECAST_BATCH_SUBMIT').className).toContain('bg-danger');
   });
 
   it('omits the waiting clause outside the wait phase', () => {

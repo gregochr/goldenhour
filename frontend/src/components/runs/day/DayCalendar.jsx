@@ -192,7 +192,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
       id={id}
       role="region"
       aria-label="Choose a day"
-      className="rounded-xl border border-line bg-panel p-3 shadow-[0_12px_32px_rgba(0,0,0,0.5)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
+      className="rounded-xl border border-line bg-surface p-3 shadow-[0_12px_32px_rgba(0,0,0,0.5)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
       data-testid="runs-calendar"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -291,7 +291,7 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
           </span>
         )}
         {calendar.error && (
-          <span className="text-coral" data-testid="runs-cal-error">
+          <span className="text-danger" data-testid="runs-cal-error">
             Couldn&apos;t load this month.{' '}
             <button
               type="button"

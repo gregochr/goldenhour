@@ -149,7 +149,7 @@ export default function DailySpendChart({
     const ty = Math.max(TOP, Math.min(TOP + 20, HEIGHT - BOTTOM - height));
     tooltip = (
       <g transform={`translate(${tx} ${ty})`} pointerEvents="none" data-testid="runs-cost-tooltip">
-        <rect width={TOOLTIP_W} height={height} rx="6" className="fill-bg stroke-line-2" />
+        <rect width={TOOLTIP_W} height={height} rx="6" className="fill-bg stroke-line" />
         <text x="10" y="18" fontSize="11" className="fill-ink font-semibold">{formatDay(hovered.date)}</text>
         {lines.map((type, i) => (
           <g key={type} transform={`translate(10 ${18 + (i + 1) * LINE_H})`}>

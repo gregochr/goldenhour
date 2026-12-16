@@ -7,7 +7,7 @@ export const TONE_TEXT = {
   none: 'text-ink-3',
   ink: 'text-ink',
   amber: 'text-verdict-marginal',
-  coral: 'text-coral',
+  danger: 'text-danger',
 };
 
 /** The card frame shared by every Sky Eval section. */
@@ -38,7 +38,7 @@ ModelName.propTypes = { model: PropTypes.string.isRequired };
 export function ProdTag() {
   return (
     <span
-      className="whitespace-nowrap rounded border border-[rgba(201,162,75,0.5)] px-1 text-kicker font-semibold text-skyeval-version"
+      className="whitespace-nowrap rounded border border-[rgba(168, 188, 216,0.5)] px-1 text-kicker font-semibold text-skyeval-version"
       data-testid="sky-eval-prod-tag"
     >
       prod
@@ -50,7 +50,7 @@ export function ProdTag() {
 export function VersionTag({ shortSha, title = undefined }) {
   return (
     <span
-      className="w-fit whitespace-nowrap rounded bg-[rgba(201,162,75,0.1)] px-[5px] tabular-nums text-row text-skyeval-version"
+      className="w-fit whitespace-nowrap rounded bg-[rgba(168, 188, 216,0.1)] px-[5px] tabular-nums text-row text-skyeval-version"
       title={title}
       data-testid="sky-eval-version-tag"
     >

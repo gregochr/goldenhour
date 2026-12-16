@@ -132,13 +132,13 @@ describe('the four-button row (map-mobile-compact-plan.md C2, README §4)', () =
     expect(declared('.wf-map-peek-v-day', 'min-width')).toBe('0');
   });
 
-  it('the Ask glyph is #EBD9A8 (the segment-active token) and a locked one is muted, a disabled one dimmed', () => {
-    expect(declared('.wf-map-peek-btn-ask .wf-map-peek-v', 'color')).toBe('var(--color-segment-active)');
+  it('the Ask glyph is ink and a locked one is muted, a disabled one dimmed', () => {
+    expect(declared('.wf-map-peek-btn-ask .wf-map-peek-v', 'color')).toBe('var(--color-ink)');
     expect(declared(".wf-map-peek-btn-ask[data-locked='true'] .wf-map-peek-v", 'color')).toBe('var(--color-ink-3)');
     expect(declared('.wf-map-peek-btn-ask:disabled', 'opacity')).toBe('.5');
   });
 
-  it('S4: a refusal puts a small coral dot on the Ask button', () => {
+  it('S4: a refusal puts a small danger dot on the Ask button', () => {
     expect(declared('.wf-map-peek-btn-ask', 'position')).toBe('relative');
     expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'border-radius')).toBe('50%');
     expect(declared(".wf-map-peek-btn-ask[data-error='true']::after", 'background')).toBe('var(--color-badge-poor)');
@@ -210,7 +210,7 @@ describe('the minimised row and the Layers door', () => {
   });
 
   it('the door wears the Layers button\'s border, so it reads as a button and not as part of the line', () => {
-    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe('1px solid var(--color-line-2)');
+    expect(declared('.wf-map-peek-mini-lay', 'border')).toBe('1px solid var(--color-edge)');
     expect(declared('.wf-map-peek-mini-lay', 'border-radius')).toBe('12px');
   });
 

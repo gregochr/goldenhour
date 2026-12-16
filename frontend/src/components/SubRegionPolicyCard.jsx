@@ -131,7 +131,7 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
             value={draft}
             onChange={handleChange}
             disabled={saving}
-            className="w-full bg-chip border border-line rounded px-3 py-1.5 text-sm text-ink focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11"
+            className="w-full bg-chip border border-edge rounded px-3 py-1.5 text-sm text-ink focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11"
           />
         </div>
         <button

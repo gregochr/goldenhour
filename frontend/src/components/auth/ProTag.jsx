@@ -9,7 +9,7 @@ import React from 'react';
 export default function ProTag() {
   return (
     <span
-      className="text-kicker text-ink border border-line-2 rounded-badge px-[5px] py-px font-semibold"
+      className="text-kicker text-ink border border-edge rounded-badge px-[5px] py-px font-semibold"
       data-testid="pro-tag"
     >
       Pro

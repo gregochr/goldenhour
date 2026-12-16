@@ -5,7 +5,7 @@ import {
   placesLabel, readonlyMemberName, uncoveredMore, uncoveredNames, uncoveredNoun,
 } from './areasSectionModel.js';
 
-const inputClass = 'w-full bg-chip border border-line rounded px-2 py-1 text-xs text-ink placeholder-ink-3 focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11';
+const inputClass = 'w-full bg-chip border border-edge rounded px-2 py-1 text-xs text-ink placeholder-ink-3 focus:outline-hidden focus:ring-1 focus:ring-focus max-[639px]:min-h-11';
 
 const areaShape = PropTypes.shape({
   id: PropTypes.number,
