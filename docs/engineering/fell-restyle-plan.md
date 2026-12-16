@@ -762,6 +762,56 @@ environment once the owner allows the call), pin the sampled values in the tests
   forecast from live.
 - D3, **skip**: dark 1★/2★ at 5.4 ΔE under deuteranopia; the two lowest aurora scores matter least.
 
+## F6 plan: the website in Fell (Claude Design handoff 2026-12-16, planner review)
+
+Source: `docs/design/website-fell/` (README, DECISIONS, `tokens.md`, three restyled stylesheets,
+`fellify.py`, screenshots old/dark/light at 1440 and 390). Visual only; the editorial guide governs.
+Builds after F5 (and after F4b, whose light values it reuses).
+
+**Adopted as drawn** (planner accepts DECISIONS 1–4, 6–8; listed in the PR for veto): Figtree only, no
+display face; the lockup loses the spine and coral, "Field guide to light" stays in ink-2; the site
+follows `prefers-color-scheme` with no toggle, dark when no preference; primary buttons are the app's
+`on` control, not amber; screenshots on a surface plate with a hairline and `#0E141B` backing, no device
+frame; contents chips 36 px filled (passes 2.5.8); the hero's "go" stays ink italic; mono eyebrows and
+table heads become Figtree 600 sentence case (CSS only: the source text is already sentence case);
+`ink-dim` (3.55:1, failing) becomes opaque `ink-3`; legal `callout.warn` uses `danger`.
+
+**Review amendments (override the handoff where they disagree)**
+1. **Example verdict chips follow F3b as built, not the handoff's neutral Maybe.** The app now gives
+   MAYBE `verdict-4` (dark `#F3C27A`, light `#94580E`) on a `heat-4` wash; WORTH_IT `verdict-5` on a
+   `heat-5` wash; Poor `ink-3` (the app's STAND_DOWN word) on the stand-down hatch. The guide's chips
+   must look like the app's, so DECISIONS 5 is replaced. Words stay "Worth it / Maybe / Poor", which is
+   what the app says.
+2. **The guide's colour keys switch with the theme.** `.ramp` (the score key) is the dark ramp today;
+   under `prefers-color-scheme: light` it draws the light ramp from `palette.js`'s light stops (F4b), and
+   `.ramp-night` the light aurora ramp (`docs/design/aurora-light/`). `.sw-tide` light `#0B6F93`.
+   A test pins each key's stops to `palette.js` in both themes so the guide cannot drift from the app.
+3. **`theme-color`:** every page's `<meta name="theme-color" content="#181210">` becomes a media pair
+   (`#0E141B` dark, `#F2F5F8` light). Markup, not copy; a test scans every `landing/**/*.html`.
+4. **Fonts:** every page's Google Fonts link swaps to Figtree (`ital,wght@0,400..800;1,400..600`); the
+   CSP is unchanged (`fonts.googleapis.com` / `fonts.gstatic.com`). `acknowledgements.html` credits
+   Figtree and drops Plex and Newsreader (the handoff's "HTML byte-identical" misses this: it is a
+   factual correction, which the editorial guide's rule 5 requires).
+5. **Purge:** no `Newsreader`, `Plex`, `Kodachrome`, `bone`, `coral`, `spine` or old warm hex left in
+   `landing/` CSS or comments; `landing/README.md` and `photocast.css`'s header comment re-synced to Fell.
+   `landingTypography.test.js` asserts Figtree only, no mono family, no `text-transform: uppercase`.
+6. **Build from today's main, not the handoff's copies.** Apply `fellify.py`'s transform to the
+   current stylesheets (or diff the handoff CSS against main first): the handoff copies are a reference
+   implementation, and main may have moved since it was cut.
+7. **Contrast tests for the site:** a site-token contrast test (both themes; text ≥4.5, focus ≥3) reads
+   the tokens from `photocast.css` itself, like `tokenContrast.test.js` does for the app.
+8. **Proof:** screenshots of every template at 1440 and 390, dark and light, against the handoff's;
+   `diff -rq` shows no HTML change beyond the font link, theme-color metas and acknowledgements; the
+   a11y run covers home, FAQ and one guide page in both schemes.
+
+**Rejected copy suggestion:** "Fell avoids middots in the app" is wrong: F1c put middots between facts
+through the shared `Facts` component. The site's "01 · Plan a shoot" labels stay.
+
+**Out of scope, raised for the owner:** the favicon, the app icons and the PWA icons
+(`landing/favicon.svg` and `frontend/public/*`) still draw the old warm mark (`#181210`, coral
+`#E8593F`, bone). Neither handoff covers the brand mark; it needs a Claude Design pass of its own.
+Retaking the site's app screenshots (in dark) stays with the owner (`landing-screenshots-to-replace.md`).
+
 ## Owner decisions
 
 Decided 2026-12-15 (D1, D2, D5, D8, D13; recommended by the Claude Design session and passed on

@@ -1,0 +1,275 @@
+/* TYPOGRAPHY RULE (Fell): Figtree for everything, as in the app. Headings 800, labels 600 in sentence case,
+   no monospace, no uppercase, no letter-spaced caps. The hero's one italic tagline is Figtree italic.
+   Guarded by frontend/src/test/landingTypography.test.js (update it with this change). */
+/* PhotoCast landing — shared shell.
+   Tokens are the app's Fell tokens (frontend/src/index.css), named by role. Dark is the default; light follows
+   the visitor's system setting. Warm colour means "worth going" and nothing else. Re-sync from the app. */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+--body:'Figtree',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+/* Fell, dark (the default; matches the app's --color-* tokens) */
+--bg:#0E141B;--panel:#121A22;--surface:#172029;--chip:#1F2A36;
+--ink:#EDF2F7;--ink-2:#A9B6C5;--ink-3:#93A1B2;
+--line:#26323F;--line-2:#33414F;--edge:#64768B;
+--on:#EDF2F7;--on-ink:#0E141B;--on-hover:#FFFFFF;--focus:#8DB4FF;
+/* "worth going" is the only warm colour; the three example verdicts */
+--worth:#FFB35C;--worth-wash:rgba(242,169,75,.14);--maybe:#C8D1DC;--standdown:#A9B6C5;
+--hatch:rgba(169,182,197,.22);--danger:#FF7B72;
+--shadow:none;--scrim:rgba(8,12,17,.94);--yours:#C9A0E8;
+--r:12px;--r-lg:18px
+}
+@media (prefers-color-scheme:light){:root{
+--bg:#F2F5F8;--panel:#E9EEF3;--surface:#FFFFFF;--chip:#E5EAF0;
+--ink:#132030;--ink-2:#4A5A6D;--ink-3:#5A697B;
+--line:#D6DDE5;--line-2:#C3CCD6;--edge:#6F8095;
+--on:#132030;--on-ink:#FFFFFF;--on-hover:#26364A;--focus:#2A64D6;
+--worth:#A14A0A;--worth-wash:rgba(154,82,8,.12);--maybe:#4A5A6D;--standdown:#4A5A6D;
+--hatch:rgba(74,90,109,.18);--danger:#B3261E;
+--shadow:0 1px 2px rgba(19,32,48,.06),0 8px 24px rgba(19,32,48,.08);--scrim:rgba(19,32,48,.92);--yours:#7A4FB5;
+}}
+/* Guarded: an unconditional smooth scroll animates 5,631px on index.html's #pricing anchor,
+   which is the canonical vestibular trigger (WCAG 2.3.3). */
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16.5px;line-height:1.6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink-3);text-decoration-thickness:1px;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+a:hover{color:var(--on-hover);text-decoration-color:var(--ink)}
+h1,h2,h3,h4{font-family:var(--body);font-weight:800;letter-spacing:-.02em;line-height:1.1;color:var(--ink)}
+p{text-wrap:pretty}
+em{font-style:italic;color:var(--ink)}
+.wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 28px}
+.prose{max-width:660px}
+/* ── masthead ── */
+.mast{border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;background:color-mix(in oklab,var(--bg) 94%,transparent);backdrop-filter:blur(10px)}
+.mast .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:66px}
+/* Brand lockup: the app's Fell wordmark (Figtree 800, ink) with the kicker in ink-2 beneath it. The film-perforation
+   spine and the coral kicker belonged to the retired Kodachrome lockup and are gone with it. */
+.mark{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding-left:0;color:var(--ink);text-decoration:none}
+.mark::before{content:none}
+.mark:hover .wm{color:var(--on-hover)}
+.mark .wm{font-family:var(--body);font-size:21px;font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--ink)}
+.mark .kicker{font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--ink-2);margin-top:4px;line-height:1.1}
+@media(min-width:640px){.mark .wm{font-size:24px}.mark .kicker{font-size:13px;margin-top:5px}}
+@media(min-width:1024px){.mark .wm{font-size:26px}}
+.mast nav{display:flex;align-items:center;gap:26px}
+.mast nav a:not(.btn){font-size:14px;color:var(--ink-2);text-decoration:none}
+.mast nav a:not(.btn):hover{color:var(--ink)}
+.btn{font-family:var(--body);font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 20px;border-radius:var(--r);background:var(--on);color:var(--on-ink);border:1px solid transparent;text-decoration:none;transition:background .15s}
+.btn:hover{background:var(--on-hover);color:var(--on-ink)}
+.btn.sm{padding:8px 16px;font-size:14.5px}
+.btn.ghost{background:var(--chip);color:var(--ink);border-color:transparent}
+.btn.ghost:hover{background:var(--line-2);color:var(--ink)}
+/* ── labels ── */
+.lab{font-family:var(--body);font-size:13.5px;letter-spacing:0;color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.lab.b{color:var(--on)}
+.eyebrow{font-family:var(--body);font-size:14px;letter-spacing:0;color:var(--ink-2);display:flex;align-items:center;gap:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.eyebrow::after{content:'';height:1px;flex:1;max-width:120px;background:var(--line-2)}
+.pro{display:inline-block;font-family:var(--body);font-size:12.5px;font-weight:600;line-height:1.4;padding:2px 8px;border-radius:6px;background:var(--chip);color:var(--ink-2);vertical-align:2px;margin-left:4px;letter-spacing:0}
+/* ── page headings for content pages ── */
+.phead{padding:76px 0 44px;border-bottom:1px solid var(--line)}
+.phead h1{font-size:clamp(36px,5.4vw,56px);letter-spacing:-.025em;margin-top:14px}
+/* `:not(.lab)` for the same reason as `.mast nav a:not(.btn)` above: this descendant selector
+   (0,1,1) out-specifies the .lab component (0,1,0), so a label mounted here kept .lab's mono
+   family and .16em tracking but took THIS rule's 17px and --ink-2 — rendering the quiet
+   'Last updated' metadata as a 17px line tracked out to 2.72px. */
+.phead p:not(.lab){margin-top:18px;font-size:17px;color:var(--ink-2);max-width:620px}
+/* ── content pages ── */
+.doc{padding:52px 0 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.doc h2{font-size:26px;margin:40px 0 12px}
+.doc h2:first-child{margin-top:0}
+.doc h3{font-family:var(--body);font-size:16px;font-weight:600;margin:22px 0 4px;letter-spacing:0}
+.doc p{font-size:16px;color:var(--ink-2);margin-bottom:12px;max-width:660px}
+.doc ul{list-style:none;max-width:660px;margin-bottom:12px}
+.doc ul li{font-size:15.5px;color:var(--ink-2);padding:3px 0 3px 20px;position:relative}
+.doc ul li::before{content:'';position:absolute;left:2px;top:13px;width:5px;height:5px;border-radius:50%;background:var(--ink-3)}
+.doc .sub{font-family:var(--body);font-size:14px;letter-spacing:0;color:var(--ink);margin:26px 0 8px;font-weight:600;font-variant-numeric:tabular-nums}
+.qa{border-top:1px solid var(--line);padding:26px 0}
+.qa:last-of-type{border-bottom:1px solid var(--line)}
+.qa:has(+h2){border-bottom:1px solid var(--line)}
+.qa h2,.qa h3{font-family:var(--body);font-weight:700;letter-spacing:-.012em;font-size:21px;line-height:1.25;margin:0 0 8px}
+/* Colour stated here, not inherited from `.doc p`: .qa is mounted inside .doc on faq.html but
+   outside it on index.html's teaser, so without this the same component renders --ink-2 on
+   one page and --ink on the other. */
+.qa p{margin-bottom:0;color:var(--ink-2)}
+.qa p+p{margin-top:12px}
+/* ── tables ── */
+/* `tabindex=0` + `role=region` + a name in the markup: at 375px the 600px table leaves ~45%
+   off-screen, and neither Chrome nor Safari makes an overflow:auto div focusable, so a
+   keyboard-only reader could not reach the third column (WCAG 2.1.1, axe
+   scrollable-region-focusable). Focusable means it needs a visible focus style. */
+.tw{overflow-x:auto;margin:18px 0 6px;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.tw:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+table{width:100%;border-collapse:collapse;min-width:600px}
+th{background:var(--panel);font-family:var(--body);font-size:13.5px;letter-spacing:0;color:var(--ink-2);text-align:left;font-weight:700;padding:13px 16px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td{background:var(--surface);font-size:14px;color:var(--ink-2);padding:13px 16px;border-bottom:1px solid var(--line);line-height:1.5;vertical-align:top}
+td:first-child{color:var(--ink);font-weight:500}
+tr:last-child td{border-bottom:none}
+/* ── footer ── */
+.foot{border-top:1px solid var(--line);margin-top:72px;padding:40px 0 56px}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
+.foot-links{display:flex;flex-wrap:wrap;gap:22px}
+.foot-links a{font-size:13.5px;color:var(--ink-2);text-decoration:none}
+.foot-links a:hover{color:var(--ink)}
+.foot-right{display:flex;align-items:center;gap:18px}
+.social{display:flex;gap:14px}
+.social a{color:var(--ink-2);display:flex}
+.social a:hover{color:var(--ink)}
+.foot .tag{flex:none;white-space:nowrap;font-family:var(--body);font-style:italic;font-weight:500;font-size:16px;color:var(--ink)}
+.foot .tag b{font-style:normal;font-weight:600}
+.foot-copy{font-family:var(--body);font-size:13.5px;letter-spacing:0;color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+.wrap{padding:0 20px}
+.mast nav a:not(.btn){display:none}
+.phead{padding:48px 0 32px}
+}
+.doc ol{list-style:decimal;max-width:660px;margin:0 0 12px 22px}
+.doc ol li{font-size:15.5px;color:var(--ink-2);padding:3px 0 3px 4px}
+
+/* Spacing and callout rules that used to be style="" attributes: the site's Content-Security-Policy
+   allows no inline styles. Single-class margins; each beats only the element reset at the top. */
+.mt-14{margin-top:14px}
+.mt-18{margin-top:18px}
+.mt-20{margin-top:20px}
+.mt-26{margin-top:26px}
+.mt-30{margin-top:30px}
+.mb-8{margin-bottom:8px}
+.mb-18{margin-bottom:18px}
+.pro.flush{margin-left:0}
+/* The boxed note on the legal pages. `.doc .callout p` (0,2,1) out-specifies `.doc p` (0,1,1). */
+.callout{border:1px solid var(--line-2);background:var(--panel);border-radius:var(--r);padding:20px 22px;margin-bottom:12px;max-width:660px}
+.callout.warn{border-color:color-mix(in oklab,var(--danger) 34%,transparent);background:color-mix(in oklab,var(--danger) 9%,transparent)}
+.doc .callout p:last-child{margin:0}
+.doc .callout.warn p:last-child{color:var(--ink)}
+.callout.warn .lab{color:var(--danger)}
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   engineering.html only. Everything below is scoped under `.eng` (set on that page's `.doc`), so
+   faq, privacy and terms, which share `.doc`, are unchanged. No serif, no gradients, no icons.
+   Mobile first: the contents list is a row of chips above the article; from 1024px it becomes a
+   sticky right-hand column. The pipeline figure stacks on phones and fans out from 720px.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+.eng-wrap{max-width:1200px}
+.eng-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.eng-toc{margin-bottom:36px}
+.eng-toc .lab{display:block;margin-bottom:12px}
+.eng .eng-toc ol{list-style:none;max-width:none;margin:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.eng .eng-toc li{padding:0}
+.eng-toc a{display:block;font-size:13.5px;line-height:1.4;color:var(--ink-2);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.eng-toc a:hover{color:var(--ink)}
+.eng-toc a[aria-current="true"]{color:var(--ink);border-color:var(--on)}
+.eng-toc a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* reading measure: prose stays at 68ch; the table and the figure take the whole column */
+.eng-body p,.eng-body ul,.eng-body h3{max-width:68ch}
+.eng-sec + .eng-sec{border-top:1px solid var(--line);margin-top:48px;padding-top:40px}
+.eng-sec h2{margin-top:0}
+.eng-sec h2[id]{scroll-margin-top:90px}
+@media(min-width:1024px){
+.eng-grid{grid-template-columns:minmax(0,1fr) 220px;gap:64px}
+.eng-body{grid-column:1;grid-row:1}
+.eng-toc{grid-column:2;grid-row:1;position:sticky;top:96px;align-self:start;margin-bottom:0;max-height:calc(100vh - 120px);overflow-y:auto}
+.eng-toc .lab{font-size:11.5px}
+.eng .eng-toc ol{flex-direction:column;flex-wrap:nowrap;gap:2px;border-left:1px solid var(--line)}
+.eng-toc a{position:relative;font-size:14px;border:0;border-radius:0;padding:5px 0 5px 16px}
+.eng-toc a[aria-current="true"]::before{content:'';position:absolute;left:-1px;top:0;bottom:0;width:2px;background:var(--on)}
+}
+/* gates table */
+.eng-body table{min-width:760px}
+.eng-body th,.eng-body td{padding:12px 14px;vertical-align:top;border-bottom:1px solid var(--line)}
+.eng-body th{font-size:11px;letter-spacing:0}
+.eng-body td:first-child{min-width:150px}
+.eng-body td:nth-child(4){min-width:260px}
+@media(min-width:1024px){.eng-body td:nth-child(2){white-space:nowrap}}
+/* pipeline figure: steps in a column, joined by a hairline and a small arrowhead */
+.eng .flow{margin:26px 0 30px}
+.eng ol.flow-steps{list-style:none;max-width:none;margin:0 auto;display:block}
+.eng .flow-step{position:relative;max-width:520px;margin:0 auto;padding:14px 16px;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r);text-align:center}
+.eng .flow-step + .flow-step{margin-top:28px}
+.eng .flow-step + .flow-step::before{content:'';position:absolute;left:50%;top:-28px;height:21px;width:1px;margin-left:-.5px;background:var(--line-2)}
+.eng .flow-step + .flow-step::after{content:'';position:absolute;left:50%;top:-7px;margin-left:-5px;width:0;height:0;border:5px solid transparent;border-top:6px solid var(--line-2);border-bottom:0}
+.eng .flow-t{display:block;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}
+.eng .flow-d{display:block;margin-top:4px;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.eng .flow-gate{background:var(--chip);border-color:var(--ink-3)}
+.eng .flow-par{max-width:none;background:transparent;border-style:dashed}
+.eng .flow-par > .flow-t{position:relative}
+.eng .flow-lanes{list-style:none;max-width:none;margin:14px 0 0;padding:0 0 0 12px;border-left:2px solid var(--line-2);display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:left}
+.eng .flow-lane{position:relative;padding:12px 14px;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r)}
+.eng .flow-lane::before{content:none}
+.eng .flow-note{display:block;margin-top:14px;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.eng .flow-loop{max-width:520px;margin:24px auto 0;padding-top:14px;border-top:1px dashed var(--line-2);text-align:center;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.eng .flow figcaption{max-width:520px;margin:12px auto 0;text-align:center;font-size:13px;line-height:1.5;color:var(--ink-2)}
+@media(min-width:720px){
+/* three lanes side by side: one line down, a bar across the lane centres, a drop into each lane; then the reverse */
+.eng .flow-lanes{position:relative;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:28px 0 0;padding:0;border-left:0}
+.eng .flow-par > .flow-t::after{content:'';position:absolute;left:50%;top:100%;height:14px;width:1px;margin-left:-.5px;background:var(--line-2)}
+.eng .flow-lanes::before,.eng .flow-lanes::after{content:'';position:absolute;left:calc(16.667% - 4px);right:calc(16.667% - 4px);height:1px;background:var(--line-2)}
+.eng .flow-lanes::before{top:-14px}
+.eng .flow-lanes::after{bottom:-14px}
+.eng .flow-lane::before,.eng .flow-lane::after{content:'';position:absolute;left:50%;height:14px;width:1px;margin-left:-.5px;background:var(--line-2)}
+.eng .flow-lane::before{top:-14px}
+.eng .flow-lane::after{bottom:-14px}
+.eng .flow-note{position:relative;margin-top:28px;text-align:center}
+.eng .flow-note::before{content:'';position:absolute;left:50%;top:-14px;height:14px;width:1px;margin-left:-.5px;background:var(--line-2)}
+}
+
+/* ── image viewer (viewer.js), shared by index.html and how-its-built.html ── */
+.viewer{padding:0;border:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;background:transparent}
+.viewer[open]{display:flex;align-items:center;justify-content:center}
+.viewer::backdrop{background:var(--scrim)}
+.viewer img{display:block;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);width:auto;height:auto;object-fit:contain;border:1px solid var(--line);border-radius:11px;cursor:zoom-out}
+.viewer-close{position:fixed;top:12px;right:12px;width:44px;height:44px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font:500 24px/1 var(--body);cursor:pointer}
+.viewer-close:hover{background:var(--chip)}
+.viewer-close:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+html:has(.viewer[open]){overflow:hidden}
+
+/* ── evidence block (how-its-built.html #field-to-forecast) ── */
+.ev{margin-top:22px;display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
+.ev-photo{display:block;cursor:zoom-in;text-decoration:none}
+.ev-photo:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:var(--r)}
+.ev-photo img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r);cursor:zoom-in}
+.ev-body{min-width:0}
+.qa .ev-place{font-family:var(--body);font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.005em;color:var(--ink);margin:0}
+.ev-place span{display:block;margin-top:5px;font-family:var(--body);font-size:13.5px;font-weight:400;letter-spacing:0;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.ev-facts{margin:16px 0 0;border-top:1px solid var(--line)}
+.ev-facts>div{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ev-facts dt{font-family:var(--body);font-size:13.5px;letter-spacing:0;color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.ev-facts dd{margin:0;font-size:15px;line-height:1.5;color:var(--ink)}
+.qa .ev-note{font-size:13.5px;line-height:1.55;color:var(--ink-2);margin-top:16px;padding-left:14px;border-left:1px solid var(--line-2)}
+@media(min-width:760px){
+.ev{grid-template-columns:minmax(0,11fr) minmax(0,9fr);gap:32px}
+.ev-facts>div{grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:baseline}
+}
+.eng-shot{margin:16px 0 8px}
+/* chart: the flat line is the point; no legend, no trend line */
+.ev-chart{margin:20px 0 0}
+.ev-chart svg{display:block;width:100%;height:auto}
+.ev-chart text{font-family:var(--body);font-size:14px;fill:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.ev-grid line{stroke:var(--line);stroke-width:1}
+.ev-band{fill:var(--ink);fill-opacity:.09}
+.ev-ylab text{text-anchor:end}
+.ev-xlab text{text-anchor:middle}
+.ev-chart .ev-bandlab{text-anchor:end;fill:var(--ink)}
+.ev-dots circle{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+.ev-chart figcaption,.eng-shot figcaption{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+/* visually hidden, still read by assistive technology */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* cases table: a normal table on desktop, stacked rows on phones (no horizontal scroll) */
+.cases table{min-width:0}
+.cases tbody th{background:var(--surface);font-family:var(--body);font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:500;line-height:1.5;padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.cases tr:last-child th{border-bottom:none}
+.cases tbody th span{display:block;margin-top:3px;font-family:var(--body);font-size:13.5px;font-weight:400;letter-spacing:0;color:var(--ink-2);font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+.cases{overflow-x:visible;border:0;border-radius:0}
+.cases table,.cases tbody,.cases tr,.cases td,.cases tbody th{display:block;width:100%}
+.cases thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cases tr{border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden;background:var(--surface)}
+.cases td{border-bottom:0;padding:7px 14px;display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:10px;align-items:baseline;font-size:13.5px;line-height:1.45}
+.cases tr:last-child td{border-bottom:0}
+.cases tr td:last-child{padding-bottom:11px}
+.cases tbody th{font-size:15px;background:var(--panel);padding:10px 14px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.cases tr:last-child th{border-bottom:1px solid var(--line)}
+.cases td::before{content:attr(data-label);content:attr(data-label) / "";font-family:var(--body);font-size:13px;letter-spacing:0;color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+}
+@media(min-width:721px){
+.cases tbody th{min-width:170px}
+.cases tbody th span{white-space:nowrap}
+}
