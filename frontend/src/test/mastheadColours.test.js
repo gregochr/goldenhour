@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
  * comment already frets about — and the kicker moves while the sunrise and sunset stops two lines
  * beneath it do not. One band, two corals, and nothing else in the suite notices.
  *
- * <p>The unset-postcode nudge is no longer coral (map-mobile-compact README §6): it is the red group, its text the
- * `--color-nudge` token (`#EE8064`) and its hover `--color-nudge-2` (`#F49A84`), which the tick line must not shadow
+ * <p>The unset-postcode nudge is no longer coral (map-mobile-compact README §6): it is calm slate, its text the
+ * `--color-nudge` token (an alias of `ink-2`) and its hover `--color-nudge-2` (an alias of `ink`), which the tick line must not shadow
  * with a Tailwind colour of its own. They are pinned at the bottom of this file.
  */
 
@@ -64,8 +64,9 @@ describe('masthead rule colours vs the tokens they copy', () => {
     // Spec §6: text and pin `nudge` (#EE8064, the SUNSET tag's ink), hover `nudge-2` (#F49A84), border and fill on the
     // GROUP. The tick line must not carry a Tailwind colour that would beat the group's rule, and the
     // old coral-only `.wf-tick-nudge` colour must stay deleted.
-    expect(cssToken(css, 'color-nudge')).toBe('#EE8064');
-    expect(cssToken(css, 'color-nudge-2')).toBe('#F49A84');
+    // Calm slate (owner, 2026-12-16): the two tokens are aliases of the ink steps, so they follow the theme.
+    expect(css).toMatch(/--color-nudge:\s*var\(--color-ink-2\);/);
+    expect(css).toMatch(/--color-nudge-2:\s*var\(--color-ink\);/);
     expect(css).toMatch(/\.wf-tick-group\[data-unset='true'\] \.wf-tick-nudge \{ color: var\(--color-nudge\); \}/);
     expect(css).toMatch(
       /\.wf-tick-group\[data-unset='true'\]:hover \.wf-tick-nudge \{ color: var\(--color-nudge-2\); \}/,

@@ -3,24 +3,17 @@
  * place that writes `<html data-theme>` and the `theme-color` meta. The choice is per device (owner decision D5): it
  * lives in `localStorage`, never in the API or the database, and logout keeps it.
  *
- * <p>The store is the single source of truth. F4b's inline boot script only paints before React; if it is blocked the
+ * <p>The store is the single source of truth. The inline boot script in `index.html` only paints before React; if it is blocked the
  * store still ends right once the bundle runs, because it writes both on start and on every change (a preference
  * change, the system setting changing under Follow system, another tab's `storage` event).
- *
- * <p>⚠️ F4a is plumbing with no visible change: {@link THEME_LOCK} pins the RESOLVED theme to dark for every
- * preference, so a reader whose system is light still sees dark. F4b deletes the constant (and the matching
- * placeholder in `palette.js` and `scoreRamp.js`); until then {@link resolveTheme} is only exercised unlocked by tests.
  */
 
 import { readMapFilter, writeMapFilter } from './mapFilterStorage.js';
 import { THEME_COLOR_META } from './palette.js';
-import { THEME_LOCK } from './themeLock.js';
-
-export { THEME_LOCK };
 
 /** The localStorage key (the device's, so logout leaves it). */
 export const APPEARANCE_KEY = 'photocast.appearance';
-/** The three preferences, in the order the F4b setting lists them. */
+/** The three preferences, in the order the Appearance setting lists them. */
 export const PREFERENCES = Object.freeze(['system', 'dark', 'light']);
 /** The media query that says the system is light. */
 export const LIGHT_QUERY = '(prefers-color-scheme: light)';
@@ -31,11 +24,9 @@ export const LIGHT_QUERY = '(prefers-color-scheme: light)';
  *
  * @param {string} preference 'system' | 'dark' | 'light' (anything else reads as 'system')
  * @param {boolean} systemLight whether the system asks for a light scheme
- * @param {?string} [lock] the theme to force; defaults to {@link THEME_LOCK}, tests pass null to see the real matrix
  * @returns {'dark'|'light'} the resolved theme
  */
-export function resolveTheme(preference, systemLight, lock = THEME_LOCK) {
-  if (lock) return lock;
+export function resolveTheme(preference, systemLight) {
   if (preference === 'light') return 'light';
   if (preference === 'dark') return 'dark';
   return systemLight ? 'light' : 'dark';
@@ -58,6 +49,12 @@ function mediaList() {
   media = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia(LIGHT_QUERY) : null;
   return media;
+}
+
+/** Whether the system asks for light RIGHT NOW (a live read: a stored copy goes stale while an explicit choice holds no listener). */
+function systemIsLight() {
+  const list = mediaList();
+  return list ? list.matches : false;
 }
 
 /** Writes `data-theme` and the theme-color meta for {@code theme}. */
@@ -99,7 +96,7 @@ function syncMediaListener() {
 /** Another tab changed the stored preference. */
 function onStorage(event) {
   if (event.key !== null && event.key !== APPEARANCE_KEY) return;
-  commit({ preference: readPreference(), systemLight: state.systemLight });
+  commit({ preference: readPreference(), systemLight: systemIsLight() });
   syncMediaListener();
 }
 
@@ -109,8 +106,7 @@ function onStorage(event) {
  */
 export function initAppearance() {
   if (state) return;
-  const list = mediaList();
-  commit({ preference: readPreference(), systemLight: list ? list.matches : false });
+  commit({ preference: readPreference(), systemLight: systemIsLight() });
   syncMediaListener();
   if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
 }
@@ -149,7 +145,7 @@ export function setAppearance(preference) {
   if (!PREFERENCES.includes(preference)) return;
   initAppearance();
   writeMapFilter(APPEARANCE_KEY, preference);
-  commit({ preference, systemLight: state.systemLight });
+  commit({ preference, systemLight: systemIsLight() });
   syncMediaListener();
 }
 

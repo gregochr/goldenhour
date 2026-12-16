@@ -136,7 +136,7 @@ export function outsideLayer(card, shaped, groundSets) {
 }
 
 /**
- * The ember bloom (Fell F3a: dark theme only, D3; the palette carries none in light, D6). Withheld for a window with no
+ * The ember bloom (Fell F3a, D3; light's palette carries a subtractive ink bloom instead, F4b review P1). Withheld for a window with no
  * rating ({@code fieldBloomAllowed}) and wherever the theme's palette has no bloom colour, where this returns null so
  * {@code drawGeo} sees today's exact options object.
  *
@@ -149,8 +149,10 @@ export function bloomLayer(card, palette) {
   return {
     bloom: THUMB_BLOOM,
     bloomRGB: palette.bloom,
+    // Spread only where it differs from the kernel's own default (additive), so dark's options object is exactly today's.
+    ...(palette.bloomComposite && palette.bloomComposite !== 'lighter' ? { bloomComposite: palette.bloomComposite } : null),
     bloomFrom: THUMB_BLOOM_FROM,
-    bloomA: THUMB_BLOOM_A,
+    bloomA: palette.bloomA ?? THUMB_BLOOM_A,
     bloomBlur: THUMB_BLOOM_BLUR,
   };
 }

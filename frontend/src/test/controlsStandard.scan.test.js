@@ -1,6 +1,8 @@
 // The controls guard's own scanners (controlsStandard.scan.js): what they see and what they must not.
 import { describe, it, expect } from 'vitest';
-import { scanJs, scanCss, stripCssComments, compareToAllowlist, phaseRank } from './controlsStandard.scan.js';
+import {
+  scanJs, scanCss, stripCssComments, compareToAllowlist, phaseRank, NIGHT_ISLAND_SELECTORS,
+} from './controlsStandard.scan.js';
 import { parseTable } from './controlsStandard.allowlist.js';
 
 describe('scanJs', () => {
@@ -326,6 +328,71 @@ describe('scanCss: the Fell type rules, second pass', () => {
     expect(counts['css-small-caps']).toBe(2);
     expect(counts['css-apply-type']).toBe(3);
     expect(counts['css-font-family-forbidden']).toBe(2);
+  });
+});
+
+describe('scanCss: the light theme blocks (F4b)', () => {
+  const ISLAND = NIGHT_ISLAND_SELECTORS.join(',\n');
+
+  it('lets the light block and the island block hold colour tokens, shadows, basemap filters and color-scheme', () => {
+    const counts = scanCss(`
+      :root[data-theme="light"] { color-scheme: light; --color-bg: #F2F5F8; --shadow-card: 0 1px 2px rgba(0,0,0,.1); --basemap-filter: saturate(.4); }
+      ${ISLAND} { color-scheme: dark; --color-bg: #0E141B; --shadow-card: none; }
+    `);
+    expect(counts['light-block-content'] ?? 0).toBe(0);
+    expect(counts['colour-literal'] ?? 0).toBe(0);
+    expect(counts['data-theme-selector'] ?? 0).toBe(0);
+  });
+
+  it('counts a rule property, or a nested rule, inside the light block or the island block', () => {
+    expect(scanCss(':root[data-theme="light"] { --color-bg: #fff; padding: 4px; }')['light-block-content']).toBe(1);
+    expect(scanCss(`${ISLAND} { --color-bg: #fff; background: red; }`)['light-block-content']).toBe(1);
+    expect(scanCss(':root[data-theme="light"] { --color-bg: #fff; .a { color: red } }')['light-block-content']).toBeGreaterThan(0);
+  });
+
+  it('counts a [data-theme] selector anywhere else, and a colour literal outside the blocks', () => {
+    const counts = scanCss(`
+      :root[data-theme="light"] .wf-card { background: #fff; }
+      [data-theme='light'] .b { color: var(--color-ink); }
+    `);
+    expect(counts['data-theme-selector']).toBe(2);
+    expect(counts['colour-literal']).toBe(1);
+  });
+
+  it('does not sanction a third island or a wider island scope', () => {
+    expect(scanCss(':root[data-theme="light"] .wf-card { --color-bg: #fff; }')['data-theme-selector']).toBe(1);
+    expect(scanCss(':root[data-theme="light"] .wf-map-tab[data-map-surface="night"] { --color-bg: #fff; }')['data-theme-selector']).toBe(1);
+  });
+
+  it('honours the light and island blocks in index.css only: the same text in another stylesheet is all violations', () => {
+    const block = ':root[data-theme="light"] { color-scheme: light; --color-bg: #F2F5F8; }';
+    expect(scanCss(block, 'index.css')['light-block-content'] ?? 0).toBe(0);
+    expect(scanCss(block, 'src/components/Other.css')['data-theme-selector']).toBe(1);
+    expect(scanCss(block, 'src/components/Other.css')['colour-literal']).toBeGreaterThan(0);
+    expect(scanCss(`${ISLAND} { --color-bg: #0E141B; }`, 'Other.css')['data-theme-selector']).toBeGreaterThan(0);
+    // `@theme` stays honoured anywhere.
+    expect(scanCss('@theme static { --color-bg: #0E141B; }', 'Other.css')['colour-literal'] ?? 0).toBe(0);
+  });
+
+  it('allows --opacity-* in a light block, and nothing else that is not a token', () => {
+    expect(scanCss(':root[data-theme="light"] { --opacity-away: 1; }')['light-block-content'] ?? 0).toBe(0);
+    expect(scanCss(':root[data-theme="light"] { opacity: 1; }')['light-block-content']).toBe(1);
+  });
+
+  it('counts prefers-color-scheme in a stylesheet or a JS string, and a Tailwind dark: variant, never in a comment', () => {
+    expect(scanCss('@media (prefers-color-scheme: light) { .a { color: var(--color-ink); } }')['prefers-color-scheme']).toBe(1);
+    expect(scanCss('/* prefers-color-scheme */ .a { color: var(--color-ink); }')['prefers-color-scheme'] ?? 0).toBe(0);
+    expect(scanJs("const q = window.matchMedia('(prefers-color-scheme: light)');")['prefers-color-scheme']).toBe(1);
+    expect(scanJs('const c = "bg-white dark:bg-black";')['prefers-color-scheme']).toBe(1);
+    expect(scanJs('const c = `p-2 hover:dark:text-ink`;')['prefers-color-scheme']).toBe(1);
+    expect(scanJs('// prefers-color-scheme\nconst a = 1;')['prefers-color-scheme'] ?? 0).toBe(0);
+    expect(scanJs("const c = 'dark mode';")['prefers-color-scheme'] ?? 0).toBe(0);
+  });
+
+  it('counts a [data-theme in a JS string or template, and not in a comment', () => {
+    expect(scanJs("const a = ':root[data-theme=\"light\"] .x';")['data-theme-selector']).toBe(1);
+    expect(scanJs('const a = `[data-theme="light"] .x`;')['data-theme-selector']).toBe(1);
+    expect(scanJs('// [data-theme="light"]\nconst a = 1;')['data-theme-selector'] ?? 0).toBe(0);
   });
 });
 

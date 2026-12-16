@@ -1,5 +1,4 @@
 import { STOPS_DARK, STOPS_LIGHT } from './palette.js';
-import { THEME_LOCK } from './themeLock.js';
 
 /**
  * The v2 score ramp: one colour language for the heat field, the row maps, the strip swatches,
@@ -17,8 +16,7 @@ import { THEME_LOCK } from './themeLock.js';
  * the dark slate theme's ramp (`docs/design/fell-restyle/DECISIONS.md`, D3): luminance rises
  * steadily from 1 to 5 so the brightest colour is the best night, nothing at or below 3 is warm
  * (a poor night fades into the slate land), and every stop takes black or white text at 4.5:1.
- * Fell F4a adds the light theme's list ({@link STOPS_LIGHT}) and serves the ramp through `rampFor(theme)`, which
- * returns the dark ramp until F4b.
+ * The light theme's list ({@link STOPS_LIGHT}) is served through `rampFor(theme)` (Fell F4).
  *
  * <p>Stand-down and no-data are not scores and are not on this ramp at all.
  */
@@ -98,13 +96,13 @@ export const RAMPS = Object.freeze({ dark: buildRamp(STOPS_DARK), light: buildRa
  * The score ramp under {@code theme}: `{hex(score), rgb(score), gradientCss, min, max}`, the same frozen object every
  * call so it is safe in an effect or memo dependency list. A painter calls `useTheme()` and passes the result down
  * (utils take the ramp as a parameter and have no default, so a host that forgot fails loudly instead of painting dark).
- * F4a serves the dark ramp for every theme ({@link THEME_LOCK}).
+ * Anything but 'light' reads as dark.
  *
  * @param {'dark'|'light'} theme the resolved theme from `useTheme()`
  * @returns {Readonly<{hex: Function, rgb: Function, gradientCss: string, min: number, max: number}>} the ramp
  */
 export function rampFor(theme) {
-  return RAMPS[THEME_LOCK ?? theme] ?? RAMPS.dark;
+  return RAMPS[theme] ?? RAMPS.dark;
 }
 
 /**

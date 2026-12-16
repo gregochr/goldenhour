@@ -19,6 +19,7 @@ import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
+import AppearanceSetting from './AppearanceSetting.jsx';
 
 const ROLE_LABELS = {
   ADMIN: { text: 'Admin', cls: 'bg-danger/15 border-danger/50 text-danger-2' },
@@ -624,6 +625,9 @@ export default function UserSettingsModal({
   // elsewhere `contents` removes its box, so the layout is the one it always was.
   const body = (
     <>
+      {/* Appearance is the device's own choice: no request, so it sits OUTSIDE the settings fetch's loading and
+          failed branches and works when the fetch fails (Fell F4b). */}
+      <AppearanceSetting />
       {loading ? (
         <p className="text-sm text-ink-3 py-4">Loading…</p>
       ) : settings ? (

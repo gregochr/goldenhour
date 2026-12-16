@@ -16,3 +16,18 @@ export const contrast = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
+
+/**
+ * The #rrggbb a colour shows as when drawn at {@code alpha} over an opaque {@code backdrop} (straight alpha compositing).
+ *
+ * @param {string} fg the #rrggbb ink
+ * @param {string} backdrop the opaque #rrggbb under it
+ * @param {number} alpha 0 to 1
+ * @returns {string} the composite as #rrggbb
+ */
+export const composite = (fg, backdrop, alpha) => {
+  const f = Number.parseInt(fg.slice(1), 16);
+  const b = Number.parseInt(backdrop.slice(1), 16);
+  const mix = (shift) => Math.round((((f >> shift) & 255) * alpha) + (((b >> shift) & 255) * (1 - alpha)));
+  return `#${[16, 8, 0].map((shift) => mix(shift).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+};

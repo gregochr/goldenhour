@@ -3,11 +3,8 @@ import {
 } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
-// F4b deletes the lock; this file proves the store and the hook are right once it is gone, by mocking the one constant.
-vi.mock('../utils/themeLock.js', () => ({ THEME_LOCK: null }));
-
-const { APPEARANCE_KEY, resetAppearanceForTests, setAppearance } = await import('../utils/appearance.js');
-const { useTheme } = await import('../hooks/useTheme.js');
+import { APPEARANCE_KEY, resetAppearanceForTests, setAppearance } from '../utils/appearance.js';
+import { useTheme } from '../hooks/useTheme.js';
 
 function fakeMedia(matches) {
   const listeners = new Set();
@@ -42,7 +39,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useTheme with the lock removed (F4b\'s behaviour)', () => {
+describe('useTheme', () => {
   it.each([
     ['system', false, 'dark'],
     ['system', true, 'light'],

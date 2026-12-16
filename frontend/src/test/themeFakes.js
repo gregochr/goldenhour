@@ -36,6 +36,9 @@ export const LIGHT_RGB = 'rgb(17, 34, 51)';
 export const LIGHT_SWATCH = '#112233';
 /** The fake light palette's topic colour (the spring tide swatch and Big seas). */
 export const LIGHT_TOPIC = '#0a0b0c';
+/** The fake light palette's ink bloom colour. */
+export const LIGHT_INK_BLOOM = [4, 5, 6];
+
 /** The fake light palette's recognisable values. */
 export const LIGHT_VALUES = {
   mapRingStroke: 'rgba(9, 9, 9, 1)',
@@ -53,14 +56,19 @@ export function fakeUseThemeModule() {
 
 /**
  * @param {object} actual the real `palette.js` module
- * @returns {object} the module with `paletteFor('light')` a distinct palette (and no bloom)
+ * @returns {object} the module with `paletteFor('light')` a distinct palette (and an ink bloom)
  */
 export function fakePaletteModule(actual) {
   const dark = actual.PALETTE.dark;
   const light = Object.freeze({
     ...dark,
     ...LIGHT_VALUES,
-    bloom: null,
+    // The light theme's subtractive ink bloom, in recognisable values (F4b review P1).
+    bloom: LIGHT_INK_BLOOM,
+    bloomComposite: 'multiply',
+    bloomA: 77,
+    fieldAlpha: 201,
+    fieldOpacity: 0.5,
     topicSwatch: { ...dark.topicSwatch, SPRING_TIDE: LIGHT_TOPIC, KING_TIDE: LIGHT_TOPIC },
     topicBigSeas: LIGHT_TOPIC,
     mapCoastStroke: (alpha) => `rgba(9,8,7,${alpha})`,

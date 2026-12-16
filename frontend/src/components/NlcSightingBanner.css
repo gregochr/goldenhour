@@ -7,7 +7,7 @@
  * Deliberately has NO pulse animation: an NLC sighting is a reactive community
  * report, not an escalating geophysical storm, so it should feel calm.
  */
-  .nlc-a { position: relative; overflow: hidden; border: 1px solid var(--color-line); }
+  .nlc-a { position: relative; overflow: hidden; border: 1px solid var(--color-line); box-shadow: var(--shadow-banner); }
   .nlc-a .nlc-rail { position: absolute; top: 0; bottom: 0; left: 0; width: 4px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--nlc-accent) 82%, var(--color-wash) 14%), var(--nlc-accent)); }
   .nlc-a .nlc-glow { position: absolute; inset: 0; pointer-events: none;

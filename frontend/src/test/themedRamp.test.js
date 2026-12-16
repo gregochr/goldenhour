@@ -5,7 +5,6 @@ import {
 import {
   AURORA_BANNER, BANNER_PALETTE, PALETTE, STOPS_DARK, STOPS_LIGHT, THEME_COLOR_META, paletteFor,
 } from '../utils/palette.js';
-import { THEME_LOCK } from '../utils/themeLock.js';
 
 /** WCAG relative luminance of '#rrggbb'. */
 function lum(hex) {
@@ -88,13 +87,13 @@ describe('rampFor', () => {
     expect(RAMPS.dark).toBe(rampFor('dark'));
   });
 
-  it('serves the DARK ramp for light while the F4a lock holds (STOPS_LIGHT exists but is not served)', () => {
-    expect(THEME_LOCK).toBe('dark');
-    expect(rampFor('light')).toBe(rampFor('dark'));
-    expect(rampFor('light').hex(5)).toBe('#FFC98E');
+  it('serves the light ramp for light, and dark for a theme it does not know', () => {
+    expect(rampFor('light')).toBe(RAMPS.light);
+    expect(rampFor('light').hex(5)).toBe('#A33A17');
+    expect(rampFor('mauve-theme')).toBe(RAMPS.dark);
   });
 
-  it('builds the light ramp from STOPS_LIGHT, reachable for F4b and tests', () => {
+  it('builds the light ramp from STOPS_LIGHT', () => {
     expect(RAMPS.light).not.toBe(RAMPS.dark);
     expect(RAMPS.light.hex(1)).toBe('#E4E9EF');
     expect(RAMPS.light.hex(5)).toBe('#A33A17');
@@ -130,9 +129,13 @@ describe('paletteFor', () => {
     expect(Object.isFrozen(palette.bloom)).toBe(true);
   });
 
-  it('serves the dark palette for light while the F4a lock holds', () => {
-    expect(paletteFor('light')).toBe(paletteFor('dark'));
-    expect(paletteFor('light').bloom).toEqual([255, 138, 66]);
+  it('serves the light palette for light: frozen, a different object, the same keys', () => {
+    expect(paletteFor('light')).toBe(PALETTE.light);
+    expect(paletteFor('light')).not.toBe(paletteFor('dark'));
+    expect(Object.isFrozen(paletteFor('light').heat)).toBe(true);
+    expect(Object.keys(paletteFor('light')).sort()).toEqual(Object.keys(paletteFor('dark')).sort());
+    expect(Object.keys(paletteFor('light').topicSwatch).sort()).toEqual(Object.keys(paletteFor('dark').topicSwatch).sort());
+    expect(paletteFor('mauve-theme')).toBe(PALETTE.dark);
   });
 
   it('carries the dark values the painters used to import by name', () => {
@@ -156,10 +159,11 @@ describe('paletteFor', () => {
     expect(dark.topicFallback).toBe('#9CA3AF');
   });
 
-  it('keeps the bloom a dark-only thing: the light set carries none (D6), and is otherwise the dark placeholder', () => {
+  it('blooms in both themes (D6 revised): an additive ember in dark, a subtractive ink bloom in light', () => {
     expect(PALETTE.dark.bloom).toEqual([255, 138, 66]);
-    expect(PALETTE.light.bloom).toBeNull();
-    expect({ ...PALETTE.light, bloom: PALETTE.dark.bloom }).toEqual(PALETTE.dark);
+    expect(PALETTE.dark.bloomComposite).toBe('lighter');
+    expect(PALETTE.light.bloom).toEqual([163, 58, 23]);
+    expect(PALETTE.light.bloomComposite).toBe('multiply');
   });
 
   it('keeps the aurora banner theme-invariant: its own group, and a dark-island palette in both themes', () => {

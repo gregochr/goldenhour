@@ -30,6 +30,7 @@ import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { paletteFor } from '../utils/palette.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
 import { AURORA_RAMP } from '../utils/auroraRamp.js';
 import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
 import MapPhonePeek from './map/MapPhonePeek.jsx';
@@ -41,7 +42,7 @@ import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
 import {
-  BIG_SEAS_TYPE, fourDayGrid, mapScopeNames, topicAnnouncement, topicsOnRow,
+  BIG_SEAS_TYPE, fourDayGrid, mapScopeNames, topicAnnouncement, topicRingColourFor, topicsOnRow,
 } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { scopeRegions } from '../utils/planOrigin.js';
@@ -1492,6 +1493,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const briefingScoreIndex = useMemo(() => buildBriefingScoreIndex(briefingScores), [briefingScores]);
 
   const isAuroraMode = eventType === 'AURORA';
+  // The map SURFACE's theme (Fell F4b, aurora "lit" addendum A, the night island): an aurora window paints the basemap and
+  // every painter inside the map dark even on a light page. The toolbar, legend, panels, peek sheet and header keep
+  // `theme`. `MapSurfaceThemeContext` carries it to the painters; `data-map-surface` scopes the CSS-drawn chrome's block.
+  const mapSurfaceTheme = isAuroraMode ? 'dark' : theme;
   const isAstroMode = eventType === 'ASTRO';
 
   /**
@@ -3761,6 +3766,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }), [activeMapEvent, topicIndex, hotTopics, topicScopeNames, palette, bigSeasDay, topicRoster, locationsById,
     tideLocked]);
   const activeTopicChip = topicChips.find((chip) => chip.type === selectedTopic) ?? null;
+  // The ring paints on the map surface, so under a night island on a light page it takes the dark swatch, not the chip's.
+  const topicRingColour = topicRingColourFor(activeTopicChip, mapSurfaceTheme, theme, paletteFor);
   // The four-day strip (M2): desktop and tablet; the phone shows the same grid in the peek sheet (M4). Built from the same index and
   // scope as the chips, never from `row.badges`; no rows means no strip.
   // The clock the Big seas test reads is the one `bigSeasFor` reads (`appNow()`), re-evaluated each minute
@@ -5773,6 +5780,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // A Met Office warning's places are picked out: every chip outside it fades (index.css, the warning lens).
       data-warn-lens={warnCovered ? 'true' : undefined}
       // The docked place panel is open: index.css moves the right-hand controls by `--wf-place-w` while it is.
+      // An aurora window is a night island on a light page: index.css gives the map's panes the dark tokens while this is set.
+      data-map-surface={isAuroraMode ? 'night' : undefined}
       data-place-panel={placePanelOpen ? 'open' : undefined}
       // Too little room beside the panel for the top-left group: the top-right controls drop below it (index.css).
       data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth) ? 'true' : undefined}
@@ -5835,6 +5844,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           zIndex: 0,
         }}
       >
+        <MapSurfaceThemeContext.Provider value={mapSurfaceTheme}>
         <MapContainer
           /* The heat arm opens on the PLANNING AREA, not on every location the roster holds (§4.5).
              Framing the whole catalogue would open on a box wide enough to make the field a smudge
@@ -5914,7 +5924,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             topicRings={{
               drawn: topicRingsDrawn,
               places: topicRingPlaces,
-              colour: activeTopicChip?.colour,
+              colour: topicRingColour,
             }}
             camera={{
               flyTarget,
@@ -6004,6 +6014,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             }}
           />
         </MapContainer>
+        </MapSurfaceThemeContext.Provider>
 
         {/* The status region and the Ask doors: `components/map/MapStatusAndDoors.jsx`. */}
         <MapStatusAndDoors

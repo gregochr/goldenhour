@@ -2,13 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="theme-color" content="#0E141B" />
+    <!-- The theme, before first paint (Fell F4b): resolves the stored Appearance choice (Follow system, Dark, Light) and
+         writes data-theme on <html>, so the stylesheet's first paint is already the right one. It must agree with
+         `utils/appearance.js` (`bootScript.test.js` runs this body against the store) and it is allow-listed by hash in
+         nginx.conf: if this body is edited, regenerate that hash (the recipe is in nginx.conf). The store takes over
+         once the bundle runs, so a blocked script still ends right. Inline, not a file, so no request blocks render. -->
+    <script id="theme-boot">
+      (function () {
+        var stored = null;
+        var systemLight = false;
+        try { stored = window.localStorage.getItem('photocast.appearance'); } catch (e) { stored = null; }
+        try { systemLight = window.matchMedia('(prefers-color-scheme: light)').matches; } catch (e) { systemLight = false; }
+        var theme = stored === 'light' || (stored !== 'dark' && systemLight) ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#F2F5F8' : '#0E141B');
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
     <!-- iOS uses this rather than the web-app manifest's icons for Add to Home Screen. -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- A precached index.html replays old response headers; this keeps the policy in the page. -->
     <meta name="referrer" content="strict-origin" />
-    <meta name="theme-color" content="#0E141B" />
     <!-- `viewport-fit=cover` is what makes `env(safe-area-inset-*)` report anything but zero;
          without it every safe-area rule in index.css is inert. See that file's "Safe areas"
          block for the audit of what answers for the insets, and for why the TOP inset stays

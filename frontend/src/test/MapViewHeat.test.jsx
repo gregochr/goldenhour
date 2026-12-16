@@ -79,14 +79,18 @@ vi.mock('react-leaflet', () => ({
 
 
 /** The lazy heat layer, replaced by a probe that records exactly what it was handed. */
-const heatLayerProps = { last: null, mounts: 0 };
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: (props) => {
+const heatLayerProps = { last: null, mounts: 0, surface: null };
+vi.mock('../components/MapHeatLayer.jsx', async () => {
+  const { useMapSurfaceTheme } = await import('../hooks/useMapSurfaceTheme.js');
+  /** The probe, a named component so it may read the map surface theme the way the real layer does. */
+  function HeatLayerProbe(props) {
+    heatLayerProps.surface = useMapSurfaceTheme();
     heatLayerProps.last = props;
     heatLayerProps.mounts += 1;
     return <div data-testid="map-heat-layer" />;
-  },
-}));
+  }
+  return { default: HeatLayerProbe };
+});
 
 /**
  * The lazy label layer, replaced by the same probe pattern as `MapHeatLayer` above. This file's
@@ -3817,5 +3821,35 @@ describe('MapView heat — the colour key follows the theme (Fell F4a)', () => {
     expect(bar()).not.toContain(LIGHT_RGB);
     await act(async () => { setFakeTheme('light'); });
     expect(bar()).toContain(LIGHT_RGB);
+  });
+});
+
+describe('MapView heat — the map night island follows the window kind, not the page (Fell F4b, addendum A)', () => {
+  afterEach(() => { act(() => { setFakeTheme('dark'); }); });
+
+  const surfaceOf = () => document.querySelector('.wf-map-tab').getAttribute('data-map-surface');
+
+  it('marks the pane night and gives the painters the dark theme for an AURORA window on a light page', async () => {
+    await act(async () => { setFakeTheme('light'); });
+    auroraStatus = { active: true, level: 'QUIET' };
+    await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
+    await screen.findByTestId('map-heat-layer');
+    expect(surfaceOf()).toBe('night');
+    expect(heatLayerProps.surface).toBe('dark');
+  });
+
+  it('keeps a sunrise window on the page theme, with no night mark', async () => {
+    await act(async () => { setFakeTheme('light'); });
+    await renderMap({ heat: heatProp(), autoEventType: 'SUNRISE' });
+    await screen.findByTestId('map-heat-layer');
+    expect(surfaceOf()).toBeNull();
+    expect(heatLayerProps.surface).toBe('light');
+  });
+
+  it('leaves a dark page dark for both kinds', async () => {
+    await renderMap({ heat: heatProp(), autoEventType: 'SUNRISE' });
+    await screen.findByTestId('map-heat-layer');
+    expect(surfaceOf()).toBeNull();
+    expect(heatLayerProps.surface).toBe('dark');
   });
 });

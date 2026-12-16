@@ -101,7 +101,7 @@ function assertSliceIsIntact(slice) {
   expect(slice, 'no basemap-dress rules were extracted from index.css').not.toBe('');
   expect(slice).toContain('.wf-basemap-warm {');
   expect(slice).toContain('.wf-basemap-ref {');
-  expect(slice).toContain('saturate');
+  expect(slice).toContain('var(--basemap-filter)');
 }
 
 let styleEl;
@@ -123,26 +123,37 @@ function probe(className) {
   return el;
 }
 
-describe('the basemap-dress classes resolve their filter, not merely carry the name', () => {
-  it('.wf-basemap-warm resolves the base tile filter verbatim from the design README', () => {
+/** The value a `--basemap-*` token holds in the block opened by `selector` (comments already stripped). */
+function tokenIn(selector, name) {
+  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const from = css.indexOf(selector === ':root' ? ':root {\n  color-scheme: dark;' : `${selector} {`);
+  expect(from, `${selector} block`).toBeGreaterThan(-1);
+  const m = new RegExp(`${name}:\\s*([^;]+);`).exec(css.slice(from));
+  return m && m[1].trim();
+}
+
+describe('the basemap-dress classes read their filter from the theme token, and the dark value is the design README\'s', () => {
+  it('.wf-basemap-warm reads --basemap-filter, whose dark value is the base tile filter verbatim', () => {
     const el = probe('wf-basemap-warm');
-    // The CSS declares `saturate(.5) ...`; jsdom 31 serialises the computed value with the leading zero.
-    expect(normalise(getComputedStyle(el).filter)).toBe(normalise('saturate(0.5) sepia(0.32) brightness(0.9) contrast(1.08)'));
+    expect(extractBasemapRules()).toMatch(/\.wf-basemap-warm \{\s*filter: var\(--basemap-filter\);/);
+    expect(normalise(tokenIn(':root', '--basemap-filter'))).toBe(normalise('saturate(.5) sepia(.32) brightness(.9) contrast(1.08)'));
     el.remove();
   });
 
-  it('.wf-basemap-ref resolves the reference (place-name) tile filter verbatim', () => {
+  it('.wf-basemap-ref reads --basemap-ref-filter, whose dark value is the reference tile filter verbatim', () => {
     const el = probe('wf-basemap-ref');
-    expect(normalise(getComputedStyle(el).filter)).toBe(normalise('saturate(0.35) sepia(0.3) brightness(1.02)'));
+    expect(extractBasemapRules()).toMatch(/\.wf-basemap-ref \{\s*filter: var\(--basemap-ref-filter\);/);
+    expect(normalise(tokenIn(':root', '--basemap-ref-filter'))).toBe(normalise('saturate(.35) sepia(.3) brightness(1.02)'));
     el.remove();
   });
 
-  it('the two filters are not accidentally identical — a copy-paste that painted both tiles the same', () => {
-    const warm = probe('wf-basemap-warm');
-    const ref = probe('wf-basemap-ref');
-    expect(getComputedStyle(warm).filter).not.toBe(getComputedStyle(ref).filter);
-    warm.remove();
-    ref.remove();
+  it('the light theme\'s filters are a plain desaturate (Light Gray is already pale), and the night island restores the dark ones', () => {
+    expect(tokenIn(':root[data-theme="light"]', '--basemap-filter')).toBe('saturate(.4)');
+    expect(tokenIn(':root[data-theme="light"]', '--basemap-ref-filter')).toBe('saturate(.4)');
+  });
+
+  it('the two dark filters are not accidentally identical - a copy-paste that painted both tiles the same', () => {
+    expect(tokenIn(':root', '--basemap-filter')).not.toBe(tokenIn(':root', '--basemap-ref-filter'));
   });
 
   it('an element with neither class carries no filter at all', () => {

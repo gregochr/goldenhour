@@ -168,7 +168,7 @@ describe('the ☰ menu is drawn at EVERY width (one-screen-plan.md D14)', () => 
   });
 });
 
-describe('the unset nudge is red on EVERY width (README §6)', () => {
+describe('the unset nudge is calm slate on EVERY width (README §6)', () => {
   const NEEDLES = ['.wf-tick-group', '.wf-tick-nudge'];
 
   it('lives in the base stylesheet, not a media block, so it applies at every width', () => {

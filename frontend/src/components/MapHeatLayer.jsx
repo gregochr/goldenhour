@@ -11,7 +11,7 @@ import {
 import { createLandMask } from '../utils/landMask.js';
 import { paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
-import { useTheme } from '../hooks/useTheme.js';
+import { useMapSurfaceTheme } from '../hooks/useMapSurfaceTheme.js';
 import { POINT_SCORE_INDEX } from '../utils/heatSpots.js';
 import { stoodFieldPointsFor } from '../utils/mapStandDown.js';
 import { useHeatCanvas } from '../hooks/useHeatCanvas.js';
@@ -289,7 +289,7 @@ function drawReachRings(ctx, map, homeCoords, { width, height, stroke }) {
  *        of the paint callback, which is what the canvas hook repaints on).
  * @param {Function} [props.ramp] a `(score) => [r, g, b]` colour function handed to the kernel as
  *        `opts.ramp` (aurora, `aurora-heat-plan.md` §3 A2); null by default, which paints with the active
- *        theme's ramp (`rampFor(useTheme())`). The theme's palette and ramp are paint dependencies, so a theme
+ *        theme's ramp (`rampFor(useMapSurfaceTheme())`). The theme's palette and ramp are paint dependencies, so a theme
  *        change repaints the canvas.
  * @param {{rgb: number[], from: number, a: number}} [props.bloom] the bloom colour, gate and
  *        strength of an injected ramp (`AURORA_BLOOM`). When set it asks for the bloom whatever the
@@ -300,7 +300,8 @@ export default function MapHeatLayer({
   homeCoords = null, rings = false, dim = 1, ramp = null, bloom = null, bloomAllowed = true,
 }) {
   const map = useMap();
-  const theme = useTheme();
+  // The map surface's theme: dark under an aurora window even on a light page (the night island).
+  const theme = useMapSurfaceTheme();
   const palette = paletteFor(theme);
   const themeRamp = rampFor(theme);
 
@@ -425,16 +426,25 @@ export default function MapHeatLayer({
       // `dim` steps the FILL back while Ask's picks are on the map (`MapView`'s `ASK_HEAT_DIM`). It
       // is a factor here, inside the draw, and nowhere else: the coastline stroke and the reach
       // rings below are drawn on this same canvas, and an opacity on the pane would dim them too.
-      opacity: HEAT_OPACITY * fade.heat * dim,
-      // The ember bloom (Fell F3a: dark theme only, D3 and D6; F4 turns it off in light). It is
+      opacity: (palette.fieldOpacity ?? HEAT_OPACITY) * fade.heat * dim,
+      // Light's field alpha (255): the kernel's own 206 default stays dark's.
+      ...(palette.fieldAlpha != null ? { alpha: palette.fieldAlpha } : null),
+      // The ember bloom (Fell F3a, D3; light carries a subtractive ink bloom of its own, F4b review P1). It is
       // withheld for a window with no rating (`bloomAllowed`), which spreads NO keys at all, not a
       // falsy one, so `drawTiles` sees today's exact options object.
       // The aurora arm comes FIRST (plan D3): an injected `bloom` asks for the glow with its own
       // colour, gate and strength.
-      // The ember arm also needs the theme's palette to carry a bloom colour (null in light, D6).
+      // The ember arm also needs the theme's palette to carry a bloom colour.
       ...(bloom
         ? { bloom: FIELD_BLOOM, bloomFrom: bloom.from, bloomA: bloom.a, bloomRGB: bloom.rgb }
-        : bloomAllowed && palette.bloom ? { bloom: FIELD_BLOOM, bloomRGB: palette.bloom } : null),
+        : bloomAllowed && palette.bloom
+          ? {
+            bloom: FIELD_BLOOM,
+            bloomRGB: palette.bloom,
+            ...(palette.bloomComposite && palette.bloomComposite !== 'lighter' ? { bloomComposite: palette.bloomComposite } : null),
+            ...(palette.bloomA != null ? { bloomA: palette.bloomA } : null),
+          }
+          : null),
       palette,
       ramp: ramp || themeRamp.rgb,
       // Absence, not an empty array: `drawTiles` then sees today's exact options object.

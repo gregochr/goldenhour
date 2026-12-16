@@ -547,8 +547,8 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     // green geometry assertions above.
     const slice = extractRulesIncludingMedia('.leaflet-control-attribution');
     // jsdom resolves neither `var()` nor `color-mix()`: the one token read is written out as the colour it is.
-    expect(slice).toContain('color: color-mix(in srgb, var(--color-ink) 30%, transparent)');
-    const cleanup = inject(slice.replace('color-mix(in srgb, var(--color-ink) 30%, transparent)', 'rgba(237, 242, 247, 0.3)'));
+    expect(slice).toContain('color: var(--color-ink-a30)');
+    const cleanup = inject(slice.replace('var(--color-ink-a30)', 'rgba(237, 242, 247, 0.3)'));
     try {
       const style = computedStyleFor('leaflet-control-attribution');
       expect(style.fontSize).toBe('9px');

@@ -3126,8 +3126,8 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     // Its own selector, not a shared list with AWAITING or the base.
     expect(css).not.toMatch(/\.wf-hc-vd\[data-verdict="UNRATED"\],/);
     expect(css).not.toMatch(/,\s*\.wf-hc-vd\[data-verdict="UNRATED"\]/);
-    expect(css).toMatch(/\.wf-win-panel-verdict\[data-tier="UNRATED"\] \{ color: color-mix\(in srgb, var\(--color-ink\) 52%, transparent\); \}/);
-    expect(css).toMatch(/\.wf-win-panel-word\[data-tier="UNRATED"\] \{ color: color-mix\(in srgb, var\(--color-ink\) 52%, transparent\); \}/);
+    expect(css).toMatch(/\.wf-win-panel-verdict\[data-tier="UNRATED"\] \{ color: var\(--color-ink-a52\); \}/);
+    expect(css).toMatch(/\.wf-win-panel-word\[data-tier="UNRATED"\] \{ color: var\(--color-ink-a52\); \}/);
     // And it never took a verdict ink.
     expect(css).not.toMatch(/\[data-(?:verdict|tier)="UNRATED"\][^{]*\{[^}]*--color-verdict-[45]/);
   });
@@ -3158,7 +3158,9 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
     // above it (4.68:1) — a full-cell `opacity` dims every string inside equally, so the weakest
     // one sets the floor for all of them. At 0.87: chip am 4.64:1, chip pm 4.57:1, secondary
     // text 5.50:1 — all clear.
-    expect(flatRule('.wf-hc-away')).toContain('opacity: 0.87;');
+    // The dim is a custom property now (F4b review M1): dark keeps 0.87, light has none (1), asserted in tokenContrast.test.js.
+    expect(flatRule('.wf-hc-away')).toContain('opacity: var(--opacity-away);');
+    expect(readCss()).toMatch(/--opacity-away: 0\.87;/);
   });
 
   it('compacts the chip inside the phone media block, and only there', () => {

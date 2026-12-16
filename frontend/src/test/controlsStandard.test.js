@@ -43,7 +43,7 @@ function scanTree() {
     if (exempt.has(name) || /\.(test|spec)\.[jt]sx?$/.test(name)) continue;
     let counts = null;
     if (/\.jsx?$/.test(name)) counts = scanJs(fs.readFileSync(file, 'utf8'));
-    else if (name.endsWith('.css')) counts = scanCss(fs.readFileSync(file, 'utf8'));
+    else if (name.endsWith('.css')) counts = scanCss(fs.readFileSync(file, 'utf8'), name);
     if (counts && Object.keys(counts).length > 0) found[name] = counts;
   }
   return found;

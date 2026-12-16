@@ -242,8 +242,11 @@ describe('bloomLayer', () => {
     expect(bloomLayer({ ...CARD, verdict: 'UNRATED' }, DARK)).toBeNull();
   });
 
-  it('is null where the theme\'s palette carries no bloom (light, D6), whatever the window', () => {
-    expect(bloomLayer(CARD, PALETTE.light)).toBeNull();
+  it('is null where the theme\'s palette carries no bloom, and subtractive ink in light', () => {
+    expect(bloomLayer(CARD, { ...DARK, bloom: null })).toBeNull();
+    expect(bloomLayer(CARD, PALETTE.light)).toEqual({
+      bloom: 1, bloomRGB: [163, 58, 23], bloomComposite: 'multiply', bloomFrom: 3, bloomA: 255, bloomBlur: 0.9,
+    });
   });
 
 });

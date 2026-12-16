@@ -4,7 +4,7 @@ import { Polygon, Polyline, Tooltip } from 'react-leaflet';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
 import { VIEWLINE_FORECAST, paletteFor } from '../utils/palette.js';
-import { useTheme } from '../hooks/useTheme.js';
+import { useMapSurfaceTheme } from '../hooks/useMapSurfaceTheme.js';
 
 /**
  * Pale cream — the live viewline boundary and fill. Not green: the aurora heat field is green, and a
@@ -49,8 +49,9 @@ function viewlineLabel(viewline, isForecast) {
  * @param {object}  props.viewline    - AuroraViewlineResponse from the API
  */
 export default function AuroraViewlineOverlay({ viewline = null }) {
-  // Read at render, so a theme change re-colours the line (F4a).
-  const palette = paletteFor(useTheme());
+  // Read at render, so a theme change re-colours the line (F4). The viewline only draws on an aurora window, which is a
+  // night island, so this is the dark palette whatever the page theme.
+  const palette = paletteFor(useMapSurfaceTheme());
   // Memoised on the viewline object (identical for an unchanged reply, see utils/jsonMemo), so an
   // unrelated map re-render hands Leaflet the same arrays and the layers are not rebuilt. Above the
   // early return so the hook order never changes.

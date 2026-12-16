@@ -27,6 +27,23 @@ import { windowKey } from './windowKeys.js';
 export const BIG_SEAS_TYPE = 'BIG_SEAS';
 
 /**
+ * The colour a selected topic's rings take on the map surface (Fell F4b, night island). The chip is coloured for the
+ * page theme; the rings paint on the map, which is dark under an aurora window even on a light page, so when the two
+ * themes differ the ring takes the surface theme's swatch instead of the chip's.
+ *
+ * @param {?{type: string, name: string, colour: string}} chip the selected topic chip, or null
+ * @param {string} surfaceTheme the theme the map surface paints in
+ * @param {string} pageTheme the page theme the chip was coloured for
+ * @param {function(string): object} paletteOf `paletteFor`
+ * @returns {?string} the ring colour, undefined with no chip
+ */
+export function topicRingColourFor(chip, surfaceTheme, pageTheme, paletteOf) {
+  if (surfaceTheme === pageTheme || !chip) return chip?.colour;
+  const surface = paletteOf(surfaceTheme);
+  return chip.type === BIG_SEAS_TYPE ? surface.topicBigSeas : topicStyle(chip.type, chip.name, surface).colour;
+}
+
+/**
  * Big seas' chip style. Tide-teal, the colour the big-seas line, its chips and the week menu's bolt
  * already use ({@code --color-tide-light} in {@code index.css}); the glyph is the {@code BoltIcon}
  * component, which the chip draws itself, so {@code glyph} is null.
