@@ -840,6 +840,526 @@ the selection ring outside the night island; tests for the island's derivation.
 the subtractive twin, an "ink bloom" (`multiply`, the 5★ stop, the same coverage, confidence, mask and
 3★ gates) plus full layer alpha; no additive glow in light still holds.
 
+## F5 plan (drafted and reviewed 2026-12-16; the review amends the draft)
+
+### F5 plan (drafted 2026-12-16, not yet reviewed)
+
+Branches from `main` after F4b and F4c have merged (main is at #2262, v2.44.6, with F4a only; re-grep
+every line number after F4b). Sources: `CLAUDE_CODE_PROMPT.md` F5, `DECISIONS.md` D7 to D13 and "Day
+names", `Fell States.html` §A to §L, the owner decisions above. Where the prompt disagrees with
+DECISIONS or this plan, this plan wins. Owner rule as before: no flags, no fallbacks; what is replaced
+(code, CSS, tests, guide text, spec text) is deleted in the same PR. Each PR uses the `F5:` allowlist
+label and sets `CURRENT_PHASE` (`controlsStandard.allowlist.js:8`, `'F3'` today) to `F5`.
+
+**Split: nine PRs**, ordered so each is reviewable alone and the riskiest (map chrome) comes after the
+foundations it reads. Interim releases are marked ▲ (each leaves a coherent screen; nothing half-moved).
+
+| PR | Scope | Backend | Phone-only parts |
+|---|---|---|---|
+| F5a | Day names: one formatter | no | none |
+| F5b | Away light: `/light?origin=` | yes, small | none |
+| F5c | Header light, lockup spine, the two ambers merge ▲ | no | phone stacked times + popover |
+| F5d | This week: warning chip, phone lens menu buttons, Your places fade ▲ | no | lens, fade |
+| F5e | Map stepper pull-down, topic strip cut, phone map header | no | phone pull-down |
+| F5f | Map toolbar and legend popover (D7 rest) ▲ | no | none (desktop/tablet chrome) |
+| F5g | Place panel: best bet selected, Leave by, actions (D8, D11) ▲ | no | phone sheet's equivalent |
+| F5h | Further ahead: month bar, family tiles, list + detail (D12) ▲ | no | month bar pin |
+| F5i | Edge states §C, §D, §K sweep and the guide screenshots | no | 320 px |
+
+Releases: after F5c (header complete), F5d (This week complete), F5g (map complete; F5e and F5f alone
+leave the best bet and Leave by in the old places, which is acceptable but not worth a release), F5h.
+F5b ships with F5c; it changes nothing a reader sees on its own.
+
+#### F5a: day names, one formatter
+
+- New `utils/dayNames.js`: `dayName(dateStr, today)` → `{word, date, spoken}` per DECISIONS "Day names":
+  `Yesterday` (past windows only), `Today`, `Tomorrow` + quieter date; else `Thu 17`; spoken
+  "Tomorrow, Wed 16"; never a full weekday. `eventName(dateStr, event, today)` → "Tomorrow sunrise".
+  UK civil date only through `ukDateStr`/`appNow()` (Rewind).
+- Sites (user surfaces only): `windowFirstCards.js:49` `dayLabelFor`, `components/map/windowControlModel.js:50`
+  `dayHeading`, `heatstrip/HeatDayHeader.jsx`, `HeatQuietFold.jsx`, `mapDoor.js`, `mapDates.js`,
+  `mapLanding.js`, the map title (`MapScreen.jsx` header), Your places chips (`YourPlacesRow.jsx`), Find
+  results (`PlanSearch.jsx`/`planSearch.js`), `MapPlaceBody.jsx`, `outcomeRatingCopy.js`,
+  `windowComingUpEntryModel.js`, `askModel.js`. Each old helper is deleted, not wrapped.
+- **Out (kept):** Operations (`schedulerDay.js` `dayWord`, `travelDays.js`, `runsDay.js`, `skyEval.js`,
+  `conversions.js` `formatDayClockUk`); admin, dense, not in the drawing.
+- Tests: `dayNames.test.js` table (yesterday/today/tomorrow/+2/+6, a past window, the year boundary, the
+  BST change night, Rewind via `appNow`); every site test that pins "Wednesday" or "Wed 16 Dec" changes
+  with it. E2E smoke: `map-view.spec.js`, `further-ahead.spec.js` text pins re-checked.
+- Spec: §3 gains a **Day names** row. Guide: grep `landing/guide` for full weekdays in captions.
+
+#### F5b: away light (backend)
+
+D9's away state ("Today at Keswick") needs times at the away origin; `/api/user/settings/light` serves
+home only (`TodaysLightService.getTodaysLight`, `UserSettingsController.java:267`).
+- `GET /api/user/settings/light?origin=<regionId>`: optional, the same `origin` the reach-verdicts call
+  takes (`ReachVerdictService`, region base coordinates). With `origin`, `buildFor(base lat/lon, …)` and
+  `label`/`shortLabel` name the base ("Keswick"); unknown or disabled region → 404, never home's times
+  under another name. No role gate (light is free; drive is Pro). The path stays under
+  `/api/user/settings` (never cached; already in `HttpCachingConfigTest.personalDataPathsAreNeverFiltered`'s
+  prefix: verify, and add the query form if the test is exact-match).
+- `lightApi.js` `getTodaysLight(originRegionId)`; `useTodaysLight(settingsVersion, originRegionId)` refetches
+  on origin change; a stale answer for a previous origin is dropped (key the answer by origin).
+- Tests: controller (home, away, unknown region, no postcode 204, away with no postcode = 200 for the
+  region), service at a fixed `Clock`, hook re-fetch on origin change and out-of-order answers.
+- Docs: `api-endpoints.md`, `platform.md` (today's light). Jacoco per class 95/90.
+
+#### F5c: today's light in the header ▲
+
+- **Desktop/tablet** (§B strips): after the wordmark, "Today" (or "Today at Keswick"), then
+  `Sunrise 08:22 blue from 07:38` and `Sunset 15:39 blue until 16:24` with sun-up/sun-down glyphs, all
+  served (`sunrise`, `civilDawn`, `sunset`, `civilDusk`); no postcode: "Set a postcode to see sunrise and
+  sunset" (the calmed `nudge`, F4b), still a button into settings through `closeShellLayers`. Find field
+  and Ask field share the row (§B).
+- **Phone** (§B): sunrise over sunset, stacked, 13 px 700, between the wordmark and ⌕ Find, inside the
+  52 px masthead (measured, no added height). Tap → popover "Today at Home" with all four times and
+  "Times for another place ›". Away: "At Keswick" above the times. No postcode: "Set a postcode" (the
+  existing nudge, now in the row instead of its own slim line).
+- **The popover** is a non-modal disclosure popover like `MastheadMenu` (button `aria-expanded`, Escape
+  and outside press close, focus returns to the button), **not** a dialog: no `useBackLayer`, no history
+  entry, so `MAX_LAYER_DEPTH` is untouched. It is listed in `closeShellLayers`' callers' close set
+  only if the ☰ menu is (follow the menu exactly).
+- **Origin control (desktop):** the drawing drops today's tick line, which also carries the origin chip,
+  ⌂ and the desktop Find button (`MastheadTickLine.jsx`). Planner default: "Today" / "Today at Keswick"
+  becomes the origin button ("From Home ⌄" semantics, opening the existing origin chooser), ⌂ follows it
+  while away, and Find moves into the row as a field (it is already one in the map header). The focus
+  handoff rules in `MastheadTickLine`'s doc (slot swap, ⌂ departure, nudge successor, `fallbackFocus`)
+  move with the code and keep their tests (`planOriginShell.test.jsx` sheet case).
+- **Deletes:** `shared/MastheadLight.jsx` and its test (the gradient rule is not drawn), the tick line's
+  time row and `LightTime`, `.wf-tick-*` CSS that only it used, `LIGHT_GOLDEN`, `LIGHT_RULE_COLOURS`,
+  `LIGHT_RULE_DIM` and their `PALETTE` keys (`palette.js:30-55,270-272`), `mastheadColours.test.js`'s rule
+  pins, the `css-font-9` count for `.wf-tick-times` (allowlist line 44: 2 → 1, reason rewritten).
+  `TodaysLightResponse.stops` then has no reader: keep it this PR (wire contract), and list its removal
+  as a follow-up backend PR (or drop it here with `JsonDateFormatContractTest` updated; planner default:
+  follow-up, so F5c stays frontend-only).
+- **Ambers merge (owner 2026-12-16):** the sun glyphs and any golden time take `sun`; `#E0A542` is gone.
+- **Lockup:** `BrandLockup.jsx` loses `SPINE_GAUGE` and the spine markup and the Javadoc that defends it
+  (all three variants: masthead, compact, auth; `PlanErrorBoundary`, `AuthShell` follow). The `<h1>`
+  "PhotoCast" stays (`forecast.spec.js` locates by it).
+- **Spec:** §4 Masthead row ("brand, today's sunrise and sunset stacked, ⌕ Find, ☰; ≤ 52 px"), §5 item 1,
+  §6.4 "Masthead light times" bullet, §7 D4, §10 acceptance line, C7 (9 px list loses the light strip),
+  C8. `map-tab.md`/`plan-tab.md`/`platform.md` masthead text. Guide: `planning.html`/`this-week.html`
+  light-times sentences, screenshots.
+- **Tests:** home/away/none/undefined (failed fetch: no claim, nothing drawn) × phone/desktop; phone row
+  height ≤ 52 at 390 and 320 (smoke box assertion); popover open/Escape/outside/focus return; the nudge
+  button still routes through `closeShellLayers`; desktop masthead computed widths at 1024 and 1440 (no
+  wrap with Find and Ask fields).
+
+#### F5d: This week ▲
+
+- **Warning chip** (prompt item 1): the full-width lane (`WindowGlanceLanes.jsx`, `WindowGlanceLanesParts.jsx`,
+  `WarningStrip.jsx`) becomes a filled level chip (official colour from `utils/warnings.js`, black text,
+  level word) then plain ink text "Warning of rain"; attribution (`WarningFooter`) under it as today.
+  Lane stays a button that opens the window on the map. Height ≤ today's; first day still ≤ 220 px (§4
+  target; smoke box assertion). Contrast: black on each official colour measured (Red included) in
+  `tokenContrast.test.js`. No icon, triangle or logo (`weather-warnings.md`). Map, Ask and Further
+  ahead chips (`WarningChip.jsx` users) unchanged unless the brief finds them drawn otherwise.
+- **Phone lens** (D13): `WindowFirstLensBar.jsx` under `isMobile` only: Drive and Rating become two
+  disclosure buttons ("Drive 1h30 ⌄", "Rating Any ⌄", `shared/Caret`) each opening a small popover that
+  holds today's `.wf-seg` `aria-pressed` group (stacked). Picking closes it and returns focus to its
+  button. Same values, same `useRatingLens`/drive state, same guide `?`. Desktop and tablet keep the
+  segmented controls: `!isMobile` branch byte-identical, proved by a 1024/1440 computed-style diff on a
+  paused clock (the F2a method) and by unchanged desktop tests.
+- **Your places fade** (D13): a right-edge mask on the scroller in `YourPlacesRow.jsx`, only while it
+  overflows and is not scrolled to the end; phone only; decorative (no a11y change).
+- **Spec:** §3 Warnings row (replace "level triangle" with the chip rule), C5 ("On a phone, a one-of-N
+  that does not fit may be a disclosure button whose popover holds the segmented group"), §4 lens row
+  (height re-measured), `controlsStandard` rule/allowlist for the new caret buttons if the scan flags them.
+- Lite: the lens is unchanged for Lite (Drive is the Pro door today: keep its pill and upsell inside the
+  menu button, or the button itself carries the `Pro` pill; follow `roles-and-gating.md`).
+
+#### F5e: stepper pull-down, topic strip cut, phone map header
+
+- **Pull-down content** (§E phone, §F desktop): "Blue hour 07:43–08:27", "Golden hour 08:27–09:38" (the
+  window's served score-row light, today in `MapScreen.jsx:159-191`), "Also this window" (the hot-topic
+  chips, `MapTopicChips.jsx`, and the big-seas line as one chip, `BigSeasLine.jsx`), and on the phone
+  "From Home ⌄" (the origin, today `originFact`).
+- **Desktop:** the block sits at the top of the existing menu (`WindowControlMenu.jsx`), **outside** the
+  `role="listbox"` (the `EarlierHead` precedent, :11-16); the window list stays below. **Phone:** a new
+  pull-down on the stepper (`WindowControl.jsx:400` says there is none today), a non-modal popover
+  (`aria-expanded`), answered by the map's Escape ladder (`utils/mapEscape.js`, `mapForeignModal.js`
+  unchanged: it is not a foreign modal). No Back entry. The dock (Other windows, Tide, Ask, Layers)
+  unchanged.
+- **Topic strip cut, both owner conditions in this PR:** (1) each "Also this window" chip toggles its
+  topic's highlight (`aria-pressed`, the `MapTopicChips` behaviour, so the phone keeps a route to every
+  topic when the big-seas chip replaces the row); (2) the big-seas chip's detail lists high-water times,
+  each a button that jumps to its high-water window (the strip's HW ticks; reuse the strip's jump
+  handler from `useTopicStripEffects.js`, moved). Then delete `MapTopicStrip.jsx`, `MapTopicStripGrid.jsx`,
+  `MapTopicStripHeader.jsx`, `mapTopicStripModel.js` (and its localStorage keys: a one-line cleanup that
+  removes the stale keys on load, deleted in F5i), `hooks/useTopicStrip.js`, `useTopicStripEffects.js`,
+  the strip CSS (`index.css` `.wf-topic-strip*`, `.wf-tl-*`), the tests (`MapTopicStrip*.test.jsx`,
+  `MapViewTopicStrip.test.jsx`, `mapTopicStripCss.test.js`, `mapTopicStripModel.test.js`,
+  `useTopicStrip.test.jsx`, `mapTopicStripFixtures.js`), its uses in `MapBottomLeftChrome.jsx`,
+  `MapPeekSheet.jsx`, `MapPhonePeek.jsx`, `useMapMeasurements.js`, and the guide text
+  (`map.html`, `reading-the-forecast.html`, `index.html`, `guide.js` ids via `guide/moved.js`).
+- **Phone map header:** keeps title ("Tomorrow sunrise Wed 16", F5a), verdict line, Find, ✕, ‹ event ›,
+  the warning row and the Met Office credit under it (D10). Light facts and the origin button leave it;
+  the map gains ~50 px (measure). Desktop keeps "From Home ⌄" on the title line (§F).
+- **Spec:** §6.4 header bullet (the light moves to the pull-down on phones; desktop title line), §10,
+  `map-tab.md` (pull-down, chips, strip gone). Tests: pull-down content per role (Lite sees no Pro-only
+  topics, as today), chip toggle, HW jump, Escape ladder order, phone header height.
+
+#### F5f: toolbar and legend (rest of D7) ▲
+
+- Toolbar top-left (desktop/tablet): Regions (`RegionsJump.jsx`), List, Tide, Filters with a count badge
+  (`FiltersPopover.jsx`); moved from `MapTopRightChrome.jsx`. **Tide** is an `aria-expanded` button that
+  shows the existing `MapTideStrip` (no new chart). **Filters badge** replaces `MapLensNote.jsx` (deleted).
+- Legend bar bottom-left (ramp, Poor … Worth it, ⌃) opens one legend popover holding today's
+  `MapLegendPanel.jsx` rows, the "not scored yet" row (from the toolbar cluster), the rings toggle (kept
+  as the C5 `aria-pressed` chip, `MapLegendPanel.jsx:271`, not the drawing's switch), the confidence note,
+  and the counts footer (`MapCountsFooter.jsx` content moved, component deleted). Zoom bottom-right.
+- Scored toast unchanged. Desktop Ask field: already in the map header (`MapScreen` `ask`); verify only.
+- Phone: unchanged (Layers in the peek sheet carries the legend); `isMobile` gate at the call site.
+- Tests: label-placement obstacles (`--wf-chrome-tl-h`, `useMapMeasurements.js`) re-measured; a
+  `map-glance.spec.js` box assertion that no chrome overlaps the place panel at 1024 and 1440.
+
+#### F5g: the place panel ▲
+
+- **Best bet** (D7 row 1): the window's best place opens selected on arrival (desktop/tablet); the served
+  reason (`card.pick.headline`/`detail`) sits under "Why it's the best bet" in `MapPlaceBody.jsx`. The
+  pill and panel go: `MapBestBetWhy.jsx` (`MapBestBetWhy`, `MapBestBetPanel`, `MAP_BEST_BET_PANEL_ID`),
+  `.wf-bestbet-panel`, its tests. (The heading order fixed in #2261 dies with it; the place panel's
+  name-over-descriptor order is the one rule.) Lite: pick is null, so no section; never re-derived.
+- **Actions** (`MapPlacePanel.jsx:335-356`, `MapCallout.jsx:615` for the phone): one primary `go` button
+  "Leave by 06:13" + sub-line "1 h 48 drive, arrive 08:01, 20 min before sunrise" from `leaveByParts`
+  (`utils/leaveBy.js:207`, D8: no new derivation); no drive known → "Directions". It is a link (↗, new
+  tab, `rel="noopener noreferrer"`) to a maps URL carrying **only the place's coordinates** (never the
+  home postcode or origin). "Show in This week" quiet secondary. Past window: "Zoom to it" alone (D11);
+  `Zoom to it` leaves every live window.
+- Lite viewline upsell moves from `MapBottomLeftChrome.jsx` (`viewline-upsell-chip`) into the panel
+  above the actions, Lite only.
+- **Phone:** the place sheet (`MapPeekSheet`/`MapPhonePeek`/`MapCallout`) gets the same go button.
+  Best-bet-on-arrival is desktop/tablet only (planner default; on a phone a sheet on arrival hides the
+  map): the phone sheet shows "Why it's the best bet" when the best place is opened.
+- Spec C4 already reserves `go` for this; `map-tab.md`, guide `map.html:76` sentence. Tests: Pro with
+  drive, Pro without, Lite, past window, away origin (Leave by from the origin's drive), link href has
+  no postcode.
+
+#### F5h: Further ahead ▲
+
+- Phone: month bar ("Dec 3"…) under the intro, 46 px, pinned under the 69 px bar (`useLensReserve`
+  measures both); tap scrolls to the month rule. Desktop ≥ 1024: list (~560 px, one-line rows: icon,
+  title, date, figure) + detail panel right; first watched row selected on arrival, else the first (D12);
+  640–1023 keeps the phone layout (planner default, no drawing).
+- Seven family tiles, 32 px tinted, one icon each (`ComingUpEntry.family`: coastal, aurora, air,
+  night-sky, sun-moon, dust, eclipse; served); delete the left-edge rule (`index.css:10250`
+  `.wf-cu-ent` `border-left`, `--wf-cu-accent` if orphaned).
+- Facts one per line (served rows, no labels: D12 needs **no backend field**); the F1c middot rule applies.
+- Files: `FurtherAhead.jsx`, `FurtherAheadParts.jsx`, `furtherAheadModel.js`, `useFurtherAheadView.js`,
+  `useFurtherAheadFocus.js`, `WindowComingUpEntry*.jsx`, `windowComingUpEntryModel.js`.
+- Focus/a11y: the detail panel is a region labelled by the row title, not a dialog; selecting a row moves
+  no focus; unwatch keeps today's focus rules (spec §6.2). Spec §5 item 6 and §4 (month bar row).
+
+#### F5i: edge states sweep
+
+§C (passed sunrise "Sunrise 08:22, Gone", quiet fold with topic count, empty hint), §D (filled
+sentence-case Pro pills, upsell sheet), §K (320 px, 768 px). Only what F5a–h did not already reach; each
+item to its drawing; deletes the F5e storage-key cleanup line. Guide screenshots retaken (dark; F6 does
+light). Spec §4 "Gone note" row text.
+
+#### Risks and open questions (planner default in brackets)
+
+1. Desktop origin control once the tick line goes [the "Today"/"Today at Keswick" label is the origin
+   button; ⌂ beside it while away].
+2. "Times for another place ›" in the §B popover [opens the existing origin chooser; no new feature].
+3. Best bet selected on arrival on phones [desktop and tablet only].
+4. Map warning chips and warning lens (`MapWarningChips.jsx`, `MapWarningLens.jsx`) have no row in D7
+   [stay in the header's warning row, as the prompt's phone list keeps it].
+5. Directions provider [a universal maps URL with coordinates only; Apple/Google by platform is a
+   follow-up].
+6. 640–1023 px Further ahead [phone layout].
+7. `TodaysLightResponse.stops` unread after F5c [follow-up backend PR deletes it].
+8. Away light for an unknown or disabled region (404) [the header shows the label alone,
+   "At Keswick", with no times; never home's times under another name].
+9. Size: F5e and F5f touch `MapView.jsx` (6,735 lines); keep each to moving props, no refactor.
+
+#### Conflicts with CLAUDE.md or the spec, called out
+
+- Spec §3 **Warnings** says "level triangle"; `weather-warnings.md` forbids a triangle. F5d amends the
+  spec to the chip; no triangle is drawn.
+- The legend drawing's rings **switch** breaks C5; the existing `aria-pressed` chip stays.
+- Phone lens **menu buttons** break C5 as written; F5d amends C5 for phones only.
+- Phone **light times** reverse spec D4 (§4, §5, §6.4, §7, §10); F5c amends them (owner's call, README).
+- The desktop **stepper pull-down** is a `role="listbox"`; the drawn light and chips cannot be options, so
+  they sit outside it.
+- **Back**: new popovers (header light, phone pull-down, lens menus, legend) are non-modal popovers on the
+  `MastheadMenu` precedent, never `useBackLayer` layers; CLAUDE.md's "a layer Escape closes takes
+  back=close" is read as dialogs only. The reviewer should confirm; if the owner wants Back to close
+  them, that is a `dialogHistory` change and its own PR.
+- **Phone-only** (`useIsMobile`, max-width 639): F5d's lens and fade, F5c's stacked times, F5e's
+  pull-down are phone-only; each PR proves desktop and tablet unchanged by computed-style diff where it
+  claims so. F5c, F5f, F5h change desktop deliberately and say so.
+- **Personal data**: away light rides `/api/user/settings/light` (never cached); the directions link
+  carries no postcode.
+
+### F5 plan review (2026-12-16; overrides the draft where they disagree)
+
+## F5 plan draft: adversarial review (2026-12-16, read-only)
+
+All code was checked against `origin/main` (884ac1b13, v2.44.6), extracted to the scratchpad. The local checkout is
+on `claude/practical-gauss-2urlou`, 28 commits ahead of and 21 behind main, so its `frontend/src` is stale. Do not
+re-grep line numbers there.
+
+### Verdict
+
+The split is sound and most of it is faithful to D7–D13. Six findings need fixing before the build briefs go out:
+
+1. F5b changes the shared `light` prop.
+2. The topic-strip delete list is incomplete.
+3. The best bet's region-only and "also" cases are not handled.
+4. Leave by and Directions ignore the existing facts row and the drive point.
+5. F5f runs into the top-left chrome.
+6. Day names would strip the month from Further ahead.
+
+The Back reading is correct.
+
+### HIGH
+
+**H1. F5b silently changes the `light` prop that the heat strip's gone note also reads.**
+- `App.jsx:498` calls `useTodaysLight(homeSettingsVersion)`. `WindowFirstShell` hands `light` both to the masthead
+  (`:2388`, `:2394`) and to the heat strip (`:2651`).
+- The spec's gone-note row (§4) says: "The time is the shell's `light.sunrise`, verbatim, and only at home; away, or
+  with no light, `Sunrise · gone`."
+- Keying the hook by origin either breaks that rule or makes the gone note name the origin's sunrise. Nobody has
+  decided which.
+- The away origin also lives in `WindowFirstBriefingContext` (`:411`), below `App`, so `App` cannot pass it to the
+  hook.
+- **Fix:** keep home light and away light as two values. The masthead reads `away ?? home`. The gone note keeps
+  home-only, or the plan decides otherwise and amends §4 in the same PR. Fetch the away light inside the shell, where
+  `origin` is in scope, and say so in F5b.
+
+**H2. F5e's topic-strip delete list misses live code and tests.**
+- Draft list: `MapBottomLeftChrome`, `MapPeekSheet`, `MapPhonePeek`, `useMapMeasurements`.
+- Also on main:
+  - `MapView.jsx` (7 references).
+  - `topicStripHeight` plumbing in `MapCanvasLayers.jsx:378,445`, `MapCallout.jsx:199,275,487` and
+    `MapPlaceBody.jsx:817`.
+- Tests not listed: `MapTopicStripHighWater.test.jsx`, `MapTopicStripParts.test.jsx`,
+  `MapTopicStripPropTypes.test.js`, `MapTopicStripTideLight.test.jsx`. Tests that touch the strip:
+  `mapChromeZLadderCascade.test.jsx`, `MapCallout.test.jsx`, `MapCanvasLayers.test.jsx`, `MapPhonePeek.test.jsx`,
+  `MapBottomLeftChrome.test.jsx`, `MapStatusAndDoors.test.jsx` (its `MapViewTopicStrip` entry),
+  `useMapMeasurements.test.jsx`, `mapDoor.test.js`.
+- The HW jump handler is not in `useTopicStripEffects.js`, which only reports the strip's height. It is `tick()` in
+  `hooks/useTopicStrip.js:110`, which calls `onSelectHw` in `MapView` and reads `grid.hwTicks`, built in
+  `utils/mapTopics.js`. `mapTopics.js` must stay.
+- **Fix:** the brief carries the full `git grep -l "TopicStrip\|topicStrip"` list above. It moves `tick`'s behaviour
+  (park focus, then `onSelectHw(row, "Window moved to … high water …")`), not `useTopicStripEffects`.
+
+**H3. Best bet into the place panel (F5g).**
+- The deletion is what D7 asks for. `DECISIONS.md` D7 row 1: "Best bet · why | Place panel: the best bet opens
+  selected; its reason sits under 'Why it's the best bet'". The §F placement table (`Fell States.html`) says the
+  same: "Place panel: the best bet opens selected on arrival".
+- The draft is right to delete `MapBestBetWhy`/`MapBestBetPanel`. The PR body should tell the owner that the #2261
+  panel goes with them.
+- What the draft misses (`map-tab.md:316`, `MapBestBetWhy.jsx`):
+  - (a) The pick is a REGION pick: "The words are the **region gloss** (`PlanWindowProjector.candidate`)".
+    `locationName`/`locationId` are null when the neighbour guard names the region only (`plan-tab.md`, neighbour
+    guard). So there is sometimes no place to open. Say what happens: open the region panel with the reason, or
+    nothing.
+  - (b) An "also" pick reads "Also good · why". D7 gives it no home, so deleting the pill drops it. Either show it
+    in the also-pick's place panel or list it as an owner question.
+  - (c) The drawing's heading sits over the place's own `why` paragraph (Fell States line 792 wraps the existing
+    `<p class="why">`). The draft uses the region gloss instead. Decide which text, and do not show both as "why".
+  - (d) Best-on-arrival must not override a door that names a place (a Find place pick or an Ask pick). It applies
+    only when the door names none.
+  - (e) Selecting on arrival moves focus. Say where focus goes, and that the view's Back layer and `#map/...` url
+    are unchanged.
+
+### MEDIUM
+
+**M1. Leave by (F5g) must reuse the existing fact, not rebuild it from `leaveByParts`.**
+- `utils/mapCallout.js:158` `calloutLeaveBy` and `:197` `calloutFacts` already produce "Leave by" with the
+  midnight-crossing day word (`(Mon)`), the `arrive …, 20 min before sunrise` detail, the `past` suppression and
+  `compactArrive`.
+- The facts row already prints Drive and Leave by in the panel and the phone card. The owner's delete rule therefore
+  requires removing the facts-row `leave` (and probably `drive`) entry when the button takes them.
+- When the minutes are measured to a drive point (`driveTo`, "1h 20min to Glenridding"), the directions URL must go
+  to the drive point (`drivePointLat/Lon`, served on `LocationDto`), not the summit pin. Otherwise the Leave by time
+  and the route disagree.
+- Night windows (aurora, astro) have no sunrise or sunset word. Say that they get "Directions".
+- Lite has no drive, so Lite always gets "Directions". State it.
+
+**M2. F5f collides with the top-left chrome.**
+- `MapTopLeftChrome.jsx` holds the best-bet pill, the big-seas line, topic chips, the Find note (`map-find-note`) and
+  `MapWarningChips`/`MapWarningLens`.
+- F5f puts the toolbar top-left while, in the draft's order, the best-bet pill is still there (it leaves only in
+  F5g) and the warning chips stay.
+- **Fix:** do F5g before F5f, or have F5f say how the toolbar stacks with what remains, re-measuring
+  `--wf-chrome-tl-h`.
+
+**M3. Missing D7 rows.**
+- "Find rows → the Find field's own results list in the header" is not mapped. Today that is the `map-find-note` row
+  in `MapTopLeftChrome`.
+- Also unmapped: the Lite aurora door in the window menu (`map-tab.md` "Lite aurora door") and the
+  `TideUpsellPopover` (Lite's Tide button target).
+- `MapToolbarCluster`/`MapHeatLegend` in `MapTopRightChrome.jsx` (the colour key and unscored line) should be named
+  in F5f's delete list.
+
+**M4. New popovers must join `openMapMenu`.**
+- `MapView`'s single exclusive menu state already holds `'jump' | 'filters' | 'legend' | 'window' | 'window-panel' |
+  'peek:*'`, and `openWarningId` is "exclusive with every `openMapMenu` menu" (`map-tab.md`).
+- The phone pull-down, the Tide toggle and the merged legend popover need to be values of `openMapMenu`, not new
+  booleans. Otherwise two can be open at once and the Escape ladder disagrees.
+
+**M5. Big-seas as an "Also this window" chip needs a control pattern.**
+- Condition 1 makes every chip an `aria-pressed` toggle. Condition 2 gives the big-seas chip a detail with HW
+  buttons. One element cannot be both (C5).
+- `BigSeasLine` also has its own jump ("On the sunset ›" / "See Saturday ›"), and a compact form about ANOTHER day,
+  which is not "this window".
+- **Fix:** specify toggle chip plus a disclosure row for the detail. Keep or drop the existing jump. Decide whether
+  the other-day form survives.
+- Lite's locked chips open a `ProUpsellDoor`. Nested inside a popover, that needs its Escape ordering tested.
+
+**M6. Day names (F5a) overreach.**
+- `DECISIONS.md` scopes the rule to "day headers, the best line, Your places chips, the map title and stepper, and
+  Find results".
+- The draft adds `windowComingUpEntryModel.js` (Further ahead), `askModel.js` and `outcomeRatingCopy.js`.
+- Further ahead spans 90 days. The drawings print "Tue 22 Dec" and "25–26 Dec" with the month, and the entry model's
+  chips already add the month. "Thu 17" there would be ambiguous.
+- `planSearch.js:364-368` deliberately indexes the FULL weekday as a search word. Keep it as a match term; change
+  only the displayed caption.
+- `mapLanding.js:36` documents `dayLabelFor` returning a full weekday, and both callers need checking.
+- **Fix:** list the out-of-scope surfaces explicitly. Add a test that a "Wednesday" query still finds Wednesday's
+  window.
+
+**M7. Desktop origin (F5c Q1): the planner default is an invention.**
+- The drawing's desktop header has `<div class="tdyd" aria-label="Today at Home">`, a div with no origin control
+  (`Fell States.html` `desk()`).
+- The phone already has a precedent (`MastheadTickLine.jsx:235-243`): "the away origin is named by the lens caption
+  and undone from the ☰ menu". Find sets it.
+- Extending the phone's pattern to desktop invents nothing. Making "Today" a button invents a control. Offer the
+  precedent as the default.
+- F5e's "Desktop keeps 'From Home ⌄' on the title line" is also wrong as a description. Today the desktop map
+  header's origin is an inert chip in the tools row (`MapScreen.jsx:40-46`; `originFact` is phone-only,
+  `WindowFirstShell.jsx:2807`). It is a move and a new button.
+
+**M8. Phone lens (F5d) side effects.**
+- The phone's two chip rows become one row, so the reservations change. `useLensReserve` and `index.css`'s
+  136px-phone and 60px-desktop literals carry `scroll-margin-top` (SC 2.4.11).
+- The phone label today is "Rated" (`WindowFirstLensBar.jsx:355`), and away it shows "From Keswick" (`:331`). The
+  drawing says "Rating Any ⌄". Either rename on both widths or keep "Rated" (desktop stays segmented). Say which, and
+  what the away label is.
+- Desktop's masthead loses the tick-line row in F5c. Re-measure the desktop reservation there too.
+
+**M9. F5h misses the desktop month bar.**
+- The prompt: "Browser (≥ 1024 px): a list on the left (≈ 560 px) with the same month bar". The drawing
+  `furtherDesk()` puts `mjump()` inside `.flist`.
+- The draft has the month bar on the phone only.
+- "Facts one per line … the F1c middot rule applies" contradicts D12 ("not a dotted run"). Drop the middot clause.
+- The drawing shows Further ahead as its own screen with "‹ This week". Spec §5 keeps it a section of the one screen.
+  Say it stays a section with no route.
+- Add `landing/guide/further-ahead.html` (spec §8).
+
+**M10. Docs and spec missing per PR.**
+- F5f lists no `map-tab.md` or guide (`map.html` legend and toolbar) updates.
+- F5d lists no guide text ("the Drive and Rated filters", `landing/guide/index.html:38`, `this-week.html`).
+- F5g lists only one guide sentence. It also needs the "Best bet" item at `map.html:58`.
+
+### LOW
+
+- **Popover close set.** The ☰ menu IS in `closeShellLayers` (`setMastMenuOpen(false)`, `WindowFirstShell.jsx:668`).
+  So the light popover must be shell-controlled state cleared there. Drop the "only if" hedge. The same applies to
+  the phone lens menus if they live in the shell.
+- **F5b status codes.** `reach-verdicts` answers 400 for "a region with no base". Use 400 for no base and 404 for an
+  unknown id, matching the existing `origin` convention.
+- **F5b caching test.** `HttpCachingConfig` matches the request path exactly (`REVALIDATABLE_READ_PATHS.contains`).
+  The query string is never part of it, and `/api/user/settings/light` is already pinned
+  (`HttpCachingConfigTest.java:109`). Nothing to add. State that, not "verify".
+- **F5c delete list.** Also covers `paletteTokens.test.js:55-56,83` (the `LIGHT_GOLDEN`/`LIGHT_RULE_*` pins),
+  `MastheadLight.test.jsx`, and `AuthHeading.jsx` (a fourth `BrandLockup` user). `LightTime` lives at
+  `MastheadTickLine.jsx:20`.
+- **Ambers.** `#E0A542` is also `--color-topic-marker` (`index.css:266`, tide HW lines and the king marker). "#E0A542
+  is gone" would recolour tide markers. Scope the merge to `LIGHT_GOLDEN` → `sun` and leave `topic-marker` alone
+  (or ask).
+- **Stale storage-key cleanup line (F5e → F5i).** Invented and not asked for. Stale keys are harmless. Drop it rather
+  than add code that a later PR deletes.
+- **F5i screenshots.** F5i retakes the guide screenshots and F6 retakes "every shot" again (prompt F6 §2). Pick one.
+- **Unbuilt drawings.** The prompt's item 8 says "§C–L". F5i covers C, D and K only. Say that §H (Ask dock 440 px),
+  §I, §J and §L were reached by F2–F4 or are out, so nothing is silently dropped.
+- **Phone ⌂ button.** The phone map header's away-home ⌂ (`MapScreen.jsx:43`) is not in the prompt's keep-list.
+  Say whether it moves with "From Home" into the pull-down.
+- **"F5: allowlist label".** No `Fk:`-prefixed entries exist today. Clarify that the label marks temporary entries
+  F5 adds. Bumping `CURRENT_PHASE` from `F3` to `F5` is harmless.
+- **`MapView.jsx` size.** 6,735 lines on main, which the draft has right.
+
+### Lens 1: invariants
+
+- **Back.** Correct. `plan-tab.md` "Back": "**never registered:** menus and popovers, the docked Ask panel and
+  guide, the Map callout / peek sheet / drilldown panels". `MastheadMenu.jsx:13` ("A popover, not a dialog"),
+  `FiltersPopover` and `RegionsJump` (`useOutsideDismiss` plus their own Escape) register nothing, and their phone
+  `BottomSheet`s pass no `back`. `MAX_LAYER_DEPTH` is untouched. "Times for another place ›" opens Find, which is
+  already a registered layer.
+- **Personal data.** Fine (see the F5b caching test above). The directions link with coordinates only is right.
+- **Backend-heavy.**
+  - Leave by reuses `leaveBy.js`.
+  - The best bet uses `card.pick` (served, nulled for Lite).
+  - Further ahead's families are served.
+  - The pull-down light is the served score-row light.
+  - No re-derivation found. H3(a) must not be "fixed" by re-picking a place on the client.
+- **Phone-only.**
+  - F5c, F5f and F5h change desktop deliberately, and the draft says so.
+  - F5d's `!isMobile` byte-identical claim is plausible.
+  - F5e's desktop menu block is a desktop change. Label it as one.
+- **Roles.** Covered except Lite's Tide button target (`TideUpsellPopover`) and Lite's "Directions"-only button.
+- **UK date.** F5a goes through `ukDateStr`/`appNow`, which is good. Add the "Yesterday" past-window case at the
+  BST boundary, already listed.
+
+### Lens 4: paths checked on origin/main
+
+About 80 cited files exist, all of them except a standalone `WarningFooter.jsx` (it is an export of
+`WarningChip.jsx:149`; `WindowGlanceLanesParts.jsx` also uses it).
+
+Line references verified:
+
+| Reference | Status |
+|---|---|
+| `windowFirstCards.js:49` `dayLabelFor` | OK |
+| `windowControlModel.js:50` `dayHeading` | OK |
+| `UserSettingsController.java:267` | `:268` |
+| `MapScreen.jsx:159-191` | OK |
+| `palette.js:30-55,270-272` | OK |
+| `controlsStandard.allowlist.js:8` and `:44` | OK |
+| `WindowControlMenu.jsx:11-16` (`EarlierHead`, `:14-18`) | OK |
+| `WindowControl.jsx:400` | OK |
+| `MapLegendPanel.jsx:271` | OK |
+| `MapPlacePanel.jsx:335-356` | OK |
+| `MapCallout.jsx:615` (phone-only, confirmed) | OK |
+| `leaveBy.js:207` | OK |
+| `index.css:10250` | OK |
+| e2e specs (`src/test/e2e/{forecast,smoke/map-view,smoke/map-glance,smoke/further-ahead}.spec.js`) | OK |
+
+Wrong file: `useTopicStripEffects.js` as the jump handler (H2).
+
+### Lens 3: splitting
+
+- F5b is needed. Today the times are always home's (`MastheadTickLine.jsx:157-171`: "an away origin does not move
+  it"), and D9/§B want "times for another place". Neither the briefing nor the settings API serves today's
+  civil dawn, sunrise, sunset and civil dusk for a region base. `TodaysLightService.buildFor` takes lat/lon, so the
+  endpoint is small.
+- `TodaysLightResponse.stops` can be deleted in F5c, which is then a backend+frontend PR (owner delete rule). That is
+  better than a follow-up.
+- Order: put F5g before F5f (M2).
+- F5e's release note is right: F5e ships with F5f or F5g.
+
+### The 8 owner questions
+
+| # | Whose? | Basis |
+|---|---|---|
+| 1 Desktop origin | Partly answerable | The phone precedent (lens caption plus ☰ go-home, Find to set) and the drawing (no desktop control). Ask the owner only if they want more. |
+| 2 "Times for another place ›" | Answerable | It is the origin chooser (Find). D9: away = "times for another place". |
+| 3 Best bet on arrival on phones | Owner's | D7 has no width limit and the prompt says "and the phone sheet's equivalent", so the sources lean towards everywhere. A real UX trade-off. |
+| 4 Map warning chips | Mostly answerable | The prompt keeps the warning row in the phone header. D10 says the credit stays under it. The desktop header drawing shows none; ask only for desktop placement. |
+| 5 Directions provider | Owner's (minor) | The default is fine. Note the drive-point destination (M1). |
+| 6 Further ahead at 640–1023 px | Answerable | The prompt says "Browser (≥ 1024 px)". |
+| 7 `stops` unread | Not the owner's | The engineering delete rule: drop it in F5c. |
+| 8 Away light 404 | Not the owner's | D9 "always labelled with the place". Use 400/404 per LOW. |
+
+New owner questions the draft should add:
+- The "Also good · why" home (H3b).
+- Whether the best-bet reason is the region gloss or the place's own why (H3c).
+- Whether the gone note follows the away origin (H1).
+- Whether "Rated" becomes "Rating" (M8).
+
 ## The icon in Fell (Claude Design handoff 2026-12-16, planner review; its own small PR after F3b)
 
 Source: `docs/design/icon-fell/` (README, contact sheet, hinted SVG sources, the generator scripts, the
