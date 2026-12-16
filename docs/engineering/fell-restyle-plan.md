@@ -1360,6 +1360,21 @@ New owner questions the draft should add:
 - Whether the gone note follows the away origin (H1).
 - Whether "Rated" becomes "Rating" (M8).
 
+### F5 owner answers (2026-12-16: "defaults are fine")
+
+1. The best bet opens selected on arrival on desktop and tablet only; never on a phone, and never over a
+   door that already names a place (Find, Ask).
+2. The reason under "Why it's the best bet" is the place's own why paragraph, with the region gloss
+   as the line above it.
+3. An "also" pick gets the same treatment under "Why it's also good".
+4. The "Sunrise gone" note stays on home's sunrise (spec §4 unchanged); only the header follows the away origin.
+5. The phone lens label stays "Rated" beside the "Any rating ⌄" button.
+6. Directions: one maps link carrying only the place's coordinates (the drive point where the drive is
+   measured to one), never the postcode.
+Engineering items the review settled: "Times for another place ›" opens Find; Further ahead switches to
+list + detail at ≥1024 px; the light popover is closed by `closeShellLayers`; `TodaysLightResponse.stops`
+is deleted in F5c; an unknown away region shows its label alone, never home's times.
+
 ## The icon in Fell (Claude Design handoff 2026-12-16, planner review; its own small PR after F3b)
 
 Source: `docs/design/icon-fell/` (README, contact sheet, hinted SVG sources, the generator scripts, the
