@@ -5,6 +5,64 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.5] - 2026-12-16
+
+### Changed — Fell F3b, verdict colours from the ramp
+
+The verdict colours now come from the heat ramp. The forecast card has no green, amber or red wash and no coloured pick border: the verdict word carries the tier (Worth it in the bright ramp orange, Maybe in pale gold, Poor in quiet grey; one colour per tier on every surface, whatever the best star) and the notch label carries Best bet and Also good; the best-week ring stays the only ringed card. The map's window pill, panel, jump list, peek and the Ask score words read the same tones. Status colours moved off the verdict scale: the masthead health pill and the Operations, scheduler and sky-eval views use `ok`, `caution` (now a lemon yellow, well clear of the good-light and verdict golds) and `danger`; tide markers, sunlight labels and aurora channels take their own tokens. The retired `verdict-go`, `verdict-marginal`, `verdict-standdown` and `badge-go`, `badge-go-hover`, `badge-maybe`, `badge-poor` tokens are deleted and guarded.
+
+Two things to know until F5: the masthead's golden-hour rule is still its own amber (`#E0A542`) beside the `sun` token (`#F2A94B`), so there are two golden-hour ambers; and "Poor" and "Too few" are both greys that differ by word, by design.
+
+### Changed — Fell F3a, the dark heat ramp and the end of the map colour setting
+
+- The map heat field, label chips, legend and the This week thumbnails now share one dark ramp: blue-grey up to 3 stars, warm amber above it, brightest at 5 stars. The land plate is `#1C2631` with a `#3A4A5C` coast, and the ember bloom is always on where a verdict allows it.
+- The Map colours setting is gone, in the Settings dialog and end to end: `PUT /api/user/settings/map-colours`, its request type and `mapColourScale` in `GET /api/user/settings` are removed. The `map_colour_scale` column is kept (unmapped), to be dropped later. The guide pages that mentioned the setting are corrected.
+- A place nobody has rated yet now draws a hollow ring on the map labels, and the legend's "not rated yet" key shows the same ring beside the hatch. It stays distinct from the Lite "outside your sub-regions" dot.
+- The tide and big-seas topic colours on the canvas follow the new blues. The night-glow violet is unchanged: a lighter violet fails the colour-blind check against the frost-mist blue.
+- Fixed: the installed-app (PWA) manifest `theme_color` and `background_color` were still the old warm `#181210`; both are now the dark page colour `#0E141B`, and a test pins them.
+- Fixed: the controls-guard scan's arbitrary-colour regexes could backtrack super-linearly (SonarCloud S8786); they are linear now, with a long-input regression test.
+- Low-star swatches (the filter dots, the region and window rows, the label chip square) gained a 1px rim of the edge colour, so 1 and 2 stars no longer vanish into the surface. The guide's colour key follows the app: its ramp bar and its tide swatch use the new colours.
+
+### Changed — Colour literals become tokens, and a guard keeps them there
+Every raw colour in the app's code (hex values, `rgb()` tints, shadows, and Tailwind's default-palette classes such as `text-gray-900`) now reads from a named token, a mix of tokens, or one palette module (`utils/palette.js`) for the map and canvas layers. Looks are unchanged apart from a few small hue shifts where a default-palette class moved onto the nearest role colour. Pressed filter and topic chips on the map and the Sky Eval segments and chips now use the solid pressed fill, as the other segmented controls do. Two new rules in the controls guard, `colour-literal` and `tw-palette-colour`, fail the build on a new raw colour; the Met Office warning colours, the heat-field alpha mask and the score-ramp stops are the counted exceptions.
+
+What changes on screen, beyond that:
+
+- The map's tide strip fill and its dashed line now take the Fell tide blue and ink, not the old warm teal; the Tide button's border on the map and the "In next 4 days" pill in Further ahead take the same blue.
+- The sighting banner's fallback accent is the Fell violet, not the old warm one.
+- On the run progress rows, Pending and Skipped are both the plain chip fill now (they were two greys), and Failed is a red wash with red text rather than a solid red pill, so its label reads.
+- Errors and destructive actions (error boxes, the Delete button, the urgent session-expiry bar, the Failed state) use the error red, and warnings (the uncovered-areas note, the aurora notices, the sub-region policy warning, the session-expiry warning, the Pro badge, the Evaluating state) use a new caution amber, so the two are never the same colour.
+- Pressed chips on the map (the seen chip, the topic chips, the dark filter chip) and the Sky Eval chips and segments now take the solid pressed fill with dark text and a dark focus ring, as the other segmented controls do.
+- The Save button on the scheduler's edit row underlines on hover (its hover colour was the same as its resting colour).
+
+### Changed — The Fell dark theme
+The app's dark theme is now cool slate rather than warm brown, with amber kept for good light: the best window of the week carries an amber ring and a "Best this week" tag on its card, and sunsets, sunrises and the go colour are amber. Cards sit on a lighter surface instead of an outline, buttons and fields have a clearer edge, pressed segments are solid, and failures on the Operations pages are red. Corners are rounder (controls 12, cards 16, panels 18).
+
+### Fixed — A hung location save no longer leaves the Add form stuck
+
+Adding a location now gives up waiting after 90 seconds instead of showing "Adding…" for ever when the request is lost.
+Because the server may still have saved the place, the list is re-read and the form says the location may have been
+added and to check the list before adding it again; nothing typed is lost. Other failures behave as before.
+
+Test-only: the location management tests share one set of API mocks and one prop-contract helper (removing the
+duplication SonarCloud flagged), and the add flow has a deterministic test suite driven by test-controlled promises.
+`AskSnapshotBuilder.laterTides` lost a dead `fact == null` check: `BriefingWindow` copies its facts with
+`List.copyOf`, which refuses a null, so a null fact can never arrive.
+
+### Changed — Colour tokens named by role
+
+The colour tokens now carry role names (`ink`, `line`, `panel` and so on) in place of the old `plex-` names, and a focus ring has its own token. This is an internal rename with no visual change: every colour value is exactly what it was.
+
+### Changed — Facts read as separate items, not dot-joined
+
+Lines of facts such as "Seascape · 45 min" or "Sunrise 05:20 · best Crimdon Beach" now show each fact on its own with a small gap, instead of joining them with a middle dot. Screen readers still hear a pause between facts. Dots stay where they sit inside a real phrase, in Operations, and in text the server writes.
+
+### Test — the frontend tests stop mocking the removed getDriveTimes
+
+`settingsApi.js` no longer exports `getDriveTimes`, but about 65 test files still mocked, imported and awaited it.
+Those mocks, imports, setup lines and the waits that existed only for its fetch are gone; four files whose import graph
+never loads `settingsApi` also lose the now-empty `vi.mock`. Test counts and coverage are unchanged.
+
 ## [v2.44.4] - 2026-12-15
 
 ### Changed — Further ahead: the tide threshold line returns
