@@ -520,6 +520,116 @@ These override the draft above where they disagree.
 Checked sound: V147's column is nullable with no default, so inserts work with it unmapped; nothing
 else reads it; an old bundle's PUT fails into the dialog's error line; the 8 stops match D3.
 
+## F4 plan (drafted 2026-12-16; to be reviewed before build)
+
+Branches from `main` after F3b. Line numbers are from main at cd1ea421 or F3a's branch; re-grep.
+**Split:** F4a, plumbing with no visible change (theme store, theme-keyed palette and ramp, repaint
+through `useTheme`); then F4b, the visible light theme. F4a has no release constraint.
+
+### F4a: theme-keyed palette and ramp (dark identical)
+
+- **Store:** `utils/appearance.js` + `hooks/useTheme.js` (`useSyncExternalStore`). Preference
+  `'system'|'dark'|'light'` in localStorage `photocast.appearance` (fail-soft like
+  `mapFilterStorage.js`; logout keeps it: it is the device's). Resolved `light` only for light, or
+  system + `(prefers-color-scheme: light)`; everything else dark, so jsdom (`matches:false`) stays
+  dark. Listeners: `matchMedia` change (under system only), `storage` (other tabs), `setAppearance`.
+  First value from `document.documentElement.dataset.theme` (nothing sets it until F4b).
+- **palette.js:** themed values under `PALETTE = {dark, light}` via frozen `paletteFor(theme)` (one
+  stable object per theme): the `HEAT_*` set, `mapCoastStroke`, `MAP_RING_STROKE`, `VIEWLINE_LIVE`,
+  `LIGHT_RULE_COLOURS`, `TOPIC_SWATCH`/`TOPIC_BIG_SEAS`, the aurora set; light = dark placeholders
+  until F4b. `bloom`: `HEAT_BLOOM_RGB` in dark, `null` in light (D6); hosts bloom only when
+  `bloomAllowed && palette.bloom`. Theme-invariant: `BADGE_INK_*`, sunrise/sunset lines,
+  `VIEWLINE_FORECAST`.
+- **scoreRamp.js:** `STOPS_LIGHT` (D3's 8 light stops, `#E4E9EF` … `#A33A17`) beside `STOPS_DARK` in
+  palette.js. `rampHex`/`rampRgb`/`rampGradientCss` are replaced by memoised `rampFor(theme)` →
+  `{hex, rgb, gradientCss, min, max}`; the old exports are deleted (no shims), so a missed site fails
+  at import, never silently dark.
+- **Repaint:** no prop chain; each paint site calls `useTheme()` and puts `paletteFor`/`rampFor`
+  objects in its effect deps: `MapHeatLayer` (`opts.ramp`, coast and ring), `useHeatThumbFrames` /
+  `heatThumbPaint` (`drawGeoOn` opts; masks and contours take the palette as an argument), the DOM
+  ramp users (`ScoreBar`, `FiltersPopover`, `MapLegendPanel`, `MapView`, `MapPlaceBody`,
+  `MapRegionPanel`, `MapWindowPanel`, `RegionsJump`, `WindowControlParts`), `MapCanvasLayers` →
+  labels, utils take the ramp as a parameter (`spotBadgeStyle`, `mapPeekSheetModel`,
+  `mapLabelLayout` loses its default), `AuroraViewlineOverlay`, `AuroraFieldThumb`,
+  `MapTopicRings`/`topicPalette`, `MastheadLight`.
+- **Tests:** D3 light table (8 stops pinned, luminance strictly falling, black or white ≥4.5 on each,
+  ≤3★ not warm); `rampFor('dark')` byte-equal to F3a (existing pins unchanged); `useTheme` 3×2
+  matrix, media listener only under system, `storage` event; per painter, a light rerender repaints
+  and light takes no bloom; a guard that only the painters import `HEAT_*`/`STOPS_*`.
+
+### F4b: the light theme
+
+- **Selector:** one unlayered block `:root[data-theme="light"] { color-scheme: light; --color-…; }`
+  after `@theme static`; `:root` gains `color-scheme: dark` (native scrollbars and controls; listed).
+  No `prefers-color-scheme` twin (a second copy of ~130 tokens): the boot script resolves Follow
+  system and always writes `data-theme`. Tailwind emits tokens as `var()`, so `/opacity` mixes and
+  aliases follow. Non-colour per-theme values are custom properties in the same block
+  (`--shadow-card`: none in dark, README's slate shadow in light; the light glow;
+  `--basemap-filter`, `--basemap-ref-filter`). No component rule ever gets a `[data-theme]` selector.
+- **No flash:** an inline classic `<script>` first in `index.html`'s `<head>`: read, resolve, set
+  `dataset.theme` and `meta[name=theme-color]` (`#0E141B` / `#F2F5F8`), try/catch → dark. CSP hash in
+  `nginx.conf:105` (the `nomodule` precedent) and `nginx.spec.js`. Inline rather than an external
+  `theme-boot.js` (the review log's idea): no render-blocking request, and it is precached with
+  `index.html`, where a `public/` file is not (offline cold start would go dark). The store updates
+  the meta on change. Manifest `theme_color`/`background_color` (`vite.config.js:59-60`, still
+  `#181210`) become `#0E141B` (fixed earlier if F3a takes it).
+- **Light values** (each measured on bg, surface, chip; text ≥4.5, graphic ≥3): bg `#F2F5F8`, surface
+  `#FFFFFF`, chip `#E5EAF0`; ink `#132030`, ink-2 `#4A5A6D`, ink-3 `#5A697B`; on `#132030`, on-ink
+  `#FFFFFF`; focus `#2A64D6`; accent `#9A5208`; verdict-5/4/3 `#A14A0A` `#94580E` `#4A5A6D`; yours
+  `#7A4FB5`; tide `#0B6F93`; topic-night-sky `#5B47B0`; edge `#6F8095`; **ring-best `#B86E12` and sun
+  `#9A5500` (D2's contrast replacements, which the owner accepted; README's `#F2A94B`/`#A85D00` fail)**;
+  heat-sea `#DBE4EE`, land `#B9C5D2`, coast `#8A9BB0`; heat-1..5 = light `rampHex(1..5)`;
+  topic-aurora `#1D7A4C`, topic-air `#2F6683`, topic-dust `#8A6420` (nudged where used as text);
+  masthead blue/gold `#2A5BB8` / `#9A5208`.
+- **Planner picks** (measured, listed in the PR for veto): ink-4, on-hover, line (`#D6DDE6`),
+  card-line transparent (the shadow separates cards), danger, danger-2, ok, caution, rare, badge-rare,
+  nudge, away, home and close-to-home, dawn, astro-bright, tide-light/-pale, standdown-ink ×3, star,
+  star-off, star-selected-bg, snow, topic-marker, topic-eclipse, badge-nlc/-snow/-eclipse,
+  eclipse-ink, tone-*, outside-*, picks-*, heat-sea-top, sky-*, wx-*. Operations series (run-*,
+  test-*, scheduler-*, model-*, skyeval-version): same hue and chroma, oklch L lowered until ≥3:1 on
+  surface. `wash` becomes dark ink in light (hover darkens); `shade`, `scrim`, `plate`, `hatch-plate`
+  tuned on screenshots. Map topic swatches re-picked for light under the colour-blind separation test.
+- **Contrast tests:** `tokenContrast.test.js`'s `token()` takes a theme; every describe runs
+  `describe.each(['dark','light'])`; a completeness test requires each colour token to be an alias,
+  declared in the light block, or on a short named invariant list (`go`, `go-ink`, `shade`).
+  `heatTokens.test.js` per theme; the theme-color test checks the boot script against `bg`.
+- **Guard:** `withoutThemeBlocks` also opens on exactly `:root[data-theme="light"] {`; a new rule
+  `light-block-content` allows only `--color-*`, `--shadow-*`, `--basemap-*` and `color-scheme`
+  there; `[data-theme` selectors outside `index.css` count (allowlist 0). Fixtures for both;
+  `screen-spec.md` §3 C7/C8.
+- **Basemap** (`MapCanvasLayers.jsx:199-238`): light uses `World_Light_Gray_Base` and
+  `World_Light_Gray_Reference` (same host; CSP and the smoke `TILE_PREFIX` already cover it; same
+  attribution). `key={theme}` on each `TileLayer` (react-leaflet never updates `className`).
+  `.wf-basemap-warm`/`-ref` read `var(--basemap-filter)`: dark keeps today's filter, light starts at
+  `saturate(.4)` with no sepia. Both themes pinned in `basemapDressCascade.test.jsx` and
+  `MapViewBasemapDress.test.jsx`. 1★ findability: light 1★ is ~1.0:1 on light grey, so ramp marks
+  (map chips, filter dots, region swatches) get `--color-mark-rim` (transparent dark, ~`#8A9BB0`
+  light); decided on real screenshots over Light Gray at zoom 7, 9 and 12.
+- **Appearance setting:** first section of `UserSettingsModal`, above Profile and outside the
+  settings-fetch gate (works when the fetch fails); `data/Segmented.jsx` with Follow system, Dark,
+  Light (§3 C5); `data-testid="settings-appearance"`; applies instantly; no API, no DB (D5), so no
+  ETag or personal-data path.
+- **Out:** landing and the guide's Light and dark text (F6), emails (F7), the masthead light-strip
+  rebuild (F5; F4 gives its colours a light twin only).
+- **Tests and gates:** the five frontend commands and the smoke; a boot-script test (extract the
+  inline body, run it in jsdom over the 3×2 cases, agree with `appearance.js`, set the meta); a
+  no-flash smoke spec (delay `/assets/*.js` 1.5 s, `colorScheme:'light'`, body background is
+  `rgb(242, 245, 248)` before the bundle; stored `'dark'` wins). Playwright defaults to light, so
+  `playwright.smoke.config.js` pins `colorScheme:'dark'` (keeps `lens-collapse.spec.js:274`'s colour
+  assertion valid); the a11y config gains light desktop and phone projects; `guide-shots` pins dark
+  until F6. Screenshots on a paused clock at 1440 and 390, dark and light (dark unchanged vs F3b):
+  This week, the map with a 5★ region and 1★ markers over Light Gray, legend and filter dots,
+  settings, Operations Runs and Sky Eval charts, the auth page, a live theme switch with the map open.
+  Docs: `map-tab.md` (basemap per theme, bloom dark-only), `platform.md` (Appearance per device),
+  `screen-spec.md` §3 C7; a changelog entry per PR.
+- **Risks:** dark-tuned `shade` alphas may look heavy in light (fix on screenshots, never a second
+  rule set); `transition-colors` animates the switch (accept, or suppress for one frame); a pruned
+  `@theme` token's light override is harmless, but the completeness test reads `@theme static` too.
+
+**Open for the owner (planner defaults in brackets):** the aurora field, banner and viewline in
+light have no drawing [keep the dark aurora ramp, a night feature, unless Claude Design draws one];
+the dark basemap's sepia "warm" filter contradicts "warmth means go" [keep in dark, light has none].
+
 ## Owner decisions
 
 Decided 2026-12-15 (D1, D2, D5, D8, D13; recommended by the Claude Design session and passed on
