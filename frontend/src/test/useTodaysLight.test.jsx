@@ -24,8 +24,8 @@ import { ukDateStr } from '../utils/mapDates.js';
  */
 
 /** Renders the hook's value as text, so a state change is observable without an extra library. */
-function Probe({ settingsVersion = 0 }) {
-  const light = useTodaysLight(settingsVersion);
+function Probe({ settingsVersion = 0, origin = null }) {
+  const light = useTodaysLight(settingsVersion, origin);
   return (
     <span data-testid="state">
       {light === undefined ? 'unresolved' : (light?.label ?? 'no-home')}
@@ -199,4 +199,43 @@ describe('useTodaysLight', () => {
     expect(state()).toBe('Home · NE66 1NG');
   });
 
+
+  describe('away origin', () => {
+    it('refetches for the new origin when the origin changes', async () => {
+      getTodaysLight.mockImplementation((origin) => Promise.resolve(
+        { label: origin ? `Base ${origin}` : 'Home', stops: [] }));
+      const { rerender } = render(<Probe />);
+      await waitFor(() => expect(state()).toBe('Home'));
+
+      rerender(<Probe origin={3} />);
+
+      await waitFor(() => expect(state()).toBe('Base 3'));
+      expect(getTodaysLight).toHaveBeenLastCalledWith(3);
+    });
+
+    it('drops an out-of-order answer for a previous origin', async () => {
+      let resolveOld;
+      getTodaysLight.mockImplementation((origin) => (origin === 3
+        ? new Promise((resolve) => { resolveOld = resolve; })
+        : Promise.resolve({ label: 'Base 4', stops: [] })));
+      const { rerender } = render(<Probe origin={3} />);
+      rerender(<Probe origin={4} />);
+      await waitFor(() => expect(state()).toBe('Base 4'));
+
+      await act(async () => { resolveOld({ label: 'Base 3', stops: [] }); });
+
+      expect(state()).toBe('Base 4');
+    });
+
+    it('reads unresolved, not the old origin\'s answer, while the new origin is outstanding', async () => {
+      getTodaysLight.mockResolvedValueOnce({ label: 'Home', stops: [] })
+        .mockReturnValueOnce(new Promise(() => {}));
+      const { rerender } = render(<Probe />);
+      await waitFor(() => expect(state()).toBe('Home'));
+
+      rerender(<Probe origin={3} />);
+
+      expect(state()).toBe('unresolved');
+    });
+  });
 });

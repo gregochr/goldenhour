@@ -261,12 +261,18 @@ public class UserSettingsController {
      * <p>{@code 204 No Content} when no postcode is saved. That is the masthead's empty state, not
      * an error: it renders a dim rule and the nudge.
      *
-     * @param auth the current authentication context
-     * @return today's light, or 204 when the caller has saved no home postcode
+     * <p>The optional {@code origin} is the same region id the reach-verdicts call takes: the times are
+     * then the region base's, labelled with the base's name, and an unknown or disabled region is 404
+     * (never home's times under another name). An origin with no saved postcode is still 200.
+     *
+     * @param origin the away origin's region id, or null for home
+     * @param auth   the current authentication context
+     * @return today's light, or 204 when home is wanted and the caller has saved no postcode
      */
     @GetMapping("/light")
-    public ResponseEntity<TodaysLightResponse> getTodaysLight(Authentication auth) {
-        TodaysLightResponse light = todaysLightService.getTodaysLight(auth);
+    public ResponseEntity<TodaysLightResponse> getTodaysLight(
+            @RequestParam(name = "origin", required = false) Long origin, Authentication auth) {
+        TodaysLightResponse light = todaysLightService.getTodaysLight(auth, origin);
         return light == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(light);
     }
 }

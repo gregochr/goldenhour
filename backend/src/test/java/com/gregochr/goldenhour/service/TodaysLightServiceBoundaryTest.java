@@ -37,7 +37,7 @@ class TodaysLightServiceBoundaryTest {
     void setUp() {
         solar = mock(SolarService.class);
         settings = mock(UserSettingsService.class);
-        service = new TodaysLightService(solar, settings,
+        service = new TodaysLightService(solar, settings, mock(RegionService.class),
                 Clock.fixed(Instant.parse("2026-01-10T09:00:00Z"), ZoneOffset.UTC));
     }
 

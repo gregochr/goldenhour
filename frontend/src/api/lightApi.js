@@ -14,11 +14,19 @@ import apiClient from './axiosClient.js';
  * the reader's account, and a dropped connection is no evidence for it. `useTodaysLight` turns a
  * rejection into the no-answer state instead.
  *
+ * <p>With an `originRegionId` the answer is the region base's light, labelled with the base's name
+ * (the same `origin` the reach-verdicts call takes). An unknown or disabled region rejects (404);
+ * the server never serves home's times under another name. Omitted, the call is exactly as before.
+ *
+ * @param {number|null} [originRegionId] the away origin's region id, or null/undefined for home
  * @returns {Promise<{label: string, shortLabel: string, civilDawn: string, sunrise: string,
  *   sunset: string, civilDusk: string, stops: Array<{key: string, position: number}>}|null>}
  */
-export async function getTodaysLight() {
-  const response = await apiClient.get('/api/user/settings/light');
+export async function getTodaysLight(originRegionId) {
+  const hasOrigin = originRegionId !== null && originRegionId !== undefined;
+  const response = hasOrigin
+    ? await apiClient.get('/api/user/settings/light', { params: { origin: originRegionId } })
+    : await apiClient.get('/api/user/settings/light');
   // 204 leaves axios with an empty-string body. Checking for the stops rather than for the status
   // also rejects a malformed 200, which is the shape the renderer actually depends on.
   return response.data?.stops ? response.data : null;

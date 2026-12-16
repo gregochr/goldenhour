@@ -17,6 +17,12 @@ describe('getTodaysLight', () => {
     expect(apiClient.get).toHaveBeenCalledWith('/api/user/settings/light');
   });
 
+  it('sends the origin region as a query parameter when one is given', async () => {
+    apiClient.get.mockResolvedValue({ data: { label: 'Keswick', stops: [{ key: 'SUNRISE', position: 20 }] } });
+    await getTodaysLight(3);
+    expect(apiClient.get).toHaveBeenCalledWith('/api/user/settings/light', { params: { origin: 3 } });
+  });
+
   it.each([
     ['a 204 empty-string body', ''],
     ['a malformed 200 with no stops', { label: 'Home' }],
