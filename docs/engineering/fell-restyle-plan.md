@@ -657,6 +657,14 @@ These override the draft above where they disagree.
    feature): the injected aurora bloom (`MapHeatLayer.jsx:429-431`, additive) is OFF in light with
    the heat bloom (D6's reasoning: additive light over a pale map clips); the completeness test's
    invariant list names the `aurora-*` tokens if they stay dark.
+   **Owner (2026-12-16): "getting a notification that the northern lights will be active is
+   important."** So the light theme must not weaken the alert: F4b keeps the aurora banner
+   (`AuroraBannerCard`/`Strip`, `LiteAuroraBanner`, `NlcSightingBanner`) on its dark plate, which
+   stands out more on a light page, not less; F4b's proof adds light-theme screenshots at 1440 and
+   390 of a live aurora alert (simulation, local only) on This week and the map, the banner text
+   measured ≥4.5:1 on the plate, and the a11y light projects cover it. The banner's position,
+   order and wording do not change in either theme. Aurora emails (F7) and alert delivery do not
+   depend on the theme at all. A drawn light aurora stays open for Claude Design; not blocking.
 6. **Basemap without remount:** react-leaflet 5's `TileLayer` calls `setUrl` on a changed `url`;
    `className` stays constant and the filter is `var(--basemap-filter)`, so no `key={theme}`. Explicit
    `zIndex` on base and reference layers anyway.
