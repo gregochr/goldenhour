@@ -172,7 +172,7 @@ export default function MapLegendPanel({
               <>
                 <span>1&#9733; dark sky, no show</span>
                 <span>3&#9733;</span>
-                <span>5&#9733; aurora green</span>
+                <span>5&#9733; bright aurora</span>
               </>
             ) : (
               <>

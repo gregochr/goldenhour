@@ -320,7 +320,7 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(panel).toHaveTextContent('Colour = aurora rating');
     expect(panel).toHaveTextContent('1\u2605 dark sky, no show');
     expect(panel).toHaveTextContent('3\u2605');
-    expect(panel).toHaveTextContent('5\u2605 aurora green');
+    expect(panel).toHaveTextContent('5\u2605 bright aurora');
     expect(panel).not.toHaveTextContent('poor');
     expect(panel).not.toHaveTextContent('worth it');
     // No viewline, so no note at all (the old "Rating, not Kp." sentence is gone).

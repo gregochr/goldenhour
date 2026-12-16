@@ -1,5 +1,5 @@
 /**
- * The aurora ramp — night slate through teal to aurora green, for an aurora night painted through
+ * The aurora ramp — night slate through teal and aqua to a near-white mint, for an aurora night painted through
  * the shared heat kernel (`docs/engineering/aurora-heat-plan.md`, A1; spec
  * `docs/design/aurora-heat/README.md`, "Aurora ramp — port exactly"; stop 3 deviates, see {@link AURORA_STOPS}).
  *

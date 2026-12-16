@@ -1261,7 +1261,7 @@ describe('MapView heat — the modes it stands down for', () => {
     openLegend();
     const panel = screen.getByTestId('wf-legend-panel');
     expect(panel).toHaveTextContent('Colour = aurora rating');
-    expect(panel).toHaveTextContent('5\u2605 aurora green');
+    expect(panel).toHaveTextContent('5\u2605 bright aurora');
     // viewlineShown tracks the overlay's own mount: both true on the live night.
     expect(screen.getByTestId('aurora-viewline-overlay')).toBeInTheDocument();
     expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('The line is where the aurora clears the northern horizon on camera');
