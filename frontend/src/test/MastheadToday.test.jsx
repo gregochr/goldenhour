@@ -5,6 +5,7 @@ import {
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import MastheadToday from '../components/MastheadToday.jsx';
 import { MastheadFind, MastheadFindField } from '../components/MastheadFind.jsx';
+import { readFileSync } from 'node:fs';
 import { SET_POSTCODE_DESKTOP, SET_POSTCODE_SHORT } from '../utils/postcodeNudge.js';
 
 /**
@@ -47,8 +48,8 @@ describe('MastheadToday — the wide arm', () => {
     render(<Host light={HOME} />);
     expect(screen.getByTestId('masthead-today')).toHaveAttribute('aria-label', 'Today at Home');
     expect(screen.getByTestId('masthead-today-label')).toHaveTextContent(/^Today$/);
-    expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('Sunrise08:22blue from 07:38');
-    expect(screen.getByTestId('masthead-sunset')).toHaveTextContent('Sunset15:39blue until 16:24');
+    expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('Sunrise08:22');
+    expect(screen.getByTestId('masthead-sunset')).toHaveTextContent('Sunset15:39');
     expect(screen.getByTestId('masthead-today').querySelector('button')).toBeNull();
   });
 
@@ -100,18 +101,19 @@ describe('MastheadToday — the wide arm', () => {
 describe('MastheadToday — the phone', () => {
   it('home: sunrise over sunset in one disclosure button named for the day', () => {
     render(<Host phone light={HOME} />);
-    const button = screen.getByRole('button', {
-      name: 'Today at Home: sunrise 08:22, sunset 15:39. Show blue hour times',
-    });
+    const button = screen.getByRole('button', { name: /^08:22 15:39/ });
+    // WCAG 2.5.3: the name starts with the visible words; the context follows them.
+    expect(button).toHaveAccessibleName('08:22 15:39, sunrise then sunset, today at Home. Show blue hour times');
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button).toHaveTextContent('08:2215:39');
+    expect(button).not.toHaveAttribute('aria-controls');
+    expect(button).toHaveTextContent('08:22 15:39');
     expect(screen.queryByTestId('masthead-today-away')).toBeNull();
   });
 
   it('away: "At Keswick" above the AWAY times', () => {
     render(<Host phone light={HOME} awayLight={AWAY} origin={LAKES} />);
     expect(screen.getByTestId('masthead-today-away')).toHaveTextContent('At Keswick');
-    expect(screen.getByTestId('masthead-light-button')).toHaveTextContent('08:2715:41');
+    expect(screen.getByTestId('masthead-light-button')).toHaveTextContent('08:27 15:41');
     expect(screen.queryByText('08:22')).toBeNull();
   });
 
@@ -261,5 +263,30 @@ describe('MastheadFind — the phone button and the wide field', () => {
     expect(screen.getByTestId('window-first-search')).not.toHaveAttribute('tabindex');
     rerender(<Find onOpen={() => {}} searchOpen />);
     expect(screen.getByTestId('window-first-search')).toHaveAttribute('tabindex', '-1');
+  });
+});
+
+describe('MastheadToday — an away place is always named, and capped', () => {
+  const LONG = { id: 9, name: 'Northumberland', baseName: "St Mary's Lighthouse, Whitley Bay" };
+  const css = readFileSync('src/index.css', 'utf8');
+
+  it('carries the full name as the title and the group name, on a capped, ellipsised label', () => {
+    render(<Host light={HOME} awayLight={AWAY} origin={LONG} />);
+    const label = screen.getByTestId('masthead-today-label');
+    expect(label).toHaveClass('wf-today-place');
+    expect(label).toHaveAttribute('title', "Today at St Mary's Lighthouse, Whitley Bay");
+    expect(screen.getByTestId('masthead-today')).toHaveAttribute('aria-label', "Today at St Mary's Lighthouse, Whitley Bay");
+    expect(css).toMatch(/\.wf-today-place \{[^}]*max-width: 240px;[^}]*text-overflow: ellipsis/);
+  });
+
+  it('hides only HOME\'s "Today" under 760px, never an away name', () => {
+    expect(css).toMatch(/\.wf-today-label:not\(\.wf-today-place\),/);
+    render(<Host light={HOME} />);
+    expect(screen.getByTestId('masthead-today-label')).not.toHaveClass('wf-today-place');
+  });
+
+  it('gives Ask first claim on a desktop row (260px floor from 1024) and lets Find shrink', () => {
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.wf-mast-wide \.wf-mast-askwrap \{ min-width: 260px; \}/);
+    expect(css).not.toMatch(/wf-today-blue/);
   });
 });

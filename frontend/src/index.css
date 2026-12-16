@@ -1243,7 +1243,7 @@
    The drawing's `.tdyd` (desktop and tablet: a NON-interactive statement after the wordmark) and `.tdy` (the phone's
    stacked button and its popover). The gradient rule and the tick line (origin chip, ⌂, the Find button and the time
    row) are gone: the away origin is named by this caption and undone from the ☰ menu, and Find is a field in the row. */
-.wf-tick-glyph { font-size: var(--fs-row); }
+.wf-mast-glyph { font-size: var(--fs-row); }
 /* The wide masthead row is a size container, so the strip can shed its blue-hour words and its labels by the room the row
    has (a docked Ask column narrows it without narrowing the viewport), never by wrapping. */
 .wf-mast-wide {
@@ -1267,15 +1267,13 @@
 .wf-today-label { color: var(--color-ink-2); font-weight: 700; }
 .wf-today-ev { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink-2); }
 .wf-today-ev strong { color: var(--color-ink); font-weight: 700; }
-.wf-today-ev em { font-style: normal; font-weight: 500; font-size: var(--fs-read); margin-left: 4px; }
 .wf-today-glyph { width: 18px; height: 18px; flex: none; color: var(--color-sun); }
-/* Blue-hour words from a 1180px row; under 760px the labels go too (read, not drawn), leaving glyph and time. */
-.wf-today-blue { display: none; }
-@container wf-mastrow (min-width: 1180px) {
-  .wf-today-blue { display: inline; }
-}
+/* An away place's name is capped and ellipsised (the full name is the title and the group's accessible name). */
+.wf-today-place { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+/* Under 760px the words go (read, not drawn), leaving glyph and time; HOME's "Today" goes too, an away name never does. */
 @container wf-mastrow (max-width: 759px) {
-  .wf-today-label,
+  .wf-today-place { max-width: 64px; }
+  .wf-today-label:not(.wf-today-place),
   .wf-today-word {
     position: absolute;
     width: 1px;
@@ -1336,7 +1334,15 @@
 }
 .wf-findfield:hover { border-color: var(--color-ink-3); }
 .wf-findfield-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wf-mast-wide .wf-mast-askwrap { flex: 1 1 0; max-width: 340px; }
+/* Ask keeps its labelled field wherever a desktop row has room (1024px up): Find, which has a minimum of its own, gives
+   way first. Below 1024 Ask may still fold to its 34px button. */
+.wf-mast-wide .wf-mast-askwrap { flex: 0 1 260px; max-width: 340px; }
+@media (min-width: 1024px) {
+  .wf-mast-wide .wf-mast-askwrap { min-width: 260px; }
+}
+@media (max-width: 1023px) {
+  .wf-findfield { min-width: 64px; }
+}
 /* The NEW badge on the "Further ahead ↓" jump and its heading (design §6; one-screen-plan.md D6) — two shapes on one
    surface, not two controls. `count` (announce band) and `rare` (interrupt band) share every rule except
    background/colour/border/size. `aria-hidden` in the markup; the jump's own `aria-label` carries the equivalent words. */
@@ -1489,15 +1495,17 @@
   .wf-today-btn[data-open='true'] { color: var(--color-ink); }
   .wf-today-phone-name { color: var(--color-ink-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
   .wf-today-nudge-wrap { min-width: 0; }
-  /* Narrow phones: the nudge wraps to two short lines rather than push the row past the viewport. */
+  /* One line where it fits (360 and up); at 320 it wraps to two short lines rather than push the row off the viewport. */
   .wf-today-nudge {
     min-height: 44px;
-    max-width: 84px;
-    padding: 0 4px;
+    padding: 0 6px;
     font-size: var(--fs-meta);
     line-height: 1.2;
-    white-space: normal;
+    white-space: nowrap;
     text-align: left;
+  }
+  @media (max-width: 339px) {
+    .wf-today-nudge { max-width: 84px; padding: 0 4px; white-space: normal; }
   }
   .wf-today-nudge .wf-today-glyph { display: none; }
   /* The popover is non-modal and sits under the row; the catcher swallows the press that dismisses it. */

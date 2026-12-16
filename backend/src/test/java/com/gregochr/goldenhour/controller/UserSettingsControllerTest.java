@@ -313,7 +313,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("GET /api/user/settings/light returns the labelled times and no gradient stops")
+    @DisplayName("GET /api/user/settings/light returns the labelled times and an always-empty deprecated stops list")
     void getTodaysLight_returnsTheDaysLight() throws Exception {
         when(todaysLightService.getTodaysLight(any(), isNull())).thenReturn(new TodaysLightResponse(
                 "Home · NE66 1NG", "NE66 1NG", "05:32", "06:04", "19:58", "20:31"));
@@ -323,7 +323,8 @@ class UserSettingsControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.label").value("Home · NE66 1NG"))
                 .andExpect(jsonPath("$.sunrise").value("06:04"))
                 .andExpect(jsonPath("$.civilDusk").value("20:31"))
-                .andExpect(jsonPath("$.stops").doesNotExist());
+                .andExpect(jsonPath("$.stops").isArray())
+                .andExpect(jsonPath("$.stops").isEmpty());
 
         verify(todaysLightService).getTodaysLight(any(), isNull());
     }

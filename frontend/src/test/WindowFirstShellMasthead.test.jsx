@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
@@ -180,9 +180,8 @@ describe('WindowFirstShell — the lit band', () => {
   it('hands the day straight through, rather than deriving one of its own', () => {
     renderShell({ light: LIGHT });
     expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('06:04');
-    expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('blue from 05:32');
+    expect(screen.getByTestId('masthead-sunrise')).not.toHaveTextContent('blue');
     expect(screen.getByTestId('masthead-sunset')).toHaveTextContent('19:58');
-    expect(screen.getByTestId('masthead-sunset')).toHaveTextContent('blue until 20:31');
   });
 
   it('sends the nudge to the postcode field when one handler is given', () => {
@@ -297,7 +296,7 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       renderShell({ light: LIGHT });
       const row = screen.getByTestId('window-first-mast-row');
       const button = within(row).getByTestId('masthead-light-button');
-      expect(button).toHaveTextContent('06:0419:58');
+      expect(button).toHaveTextContent('06:04 19:58');
       expect(screen.getByTestId('brand-lockup').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING)
         .toBeTruthy();
       expect(button.compareDocumentPosition(within(row).getByTestId('window-first-search'))
@@ -360,13 +359,13 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       getTodaysLight.mockResolvedValue({ ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' });
       renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
       expect(await screen.findByTestId('masthead-today-away')).toHaveTextContent('At Keswick');
-      expect(screen.getByTestId('masthead-light-button')).toHaveTextContent('06:0919:50');
+      expect(screen.getByTestId('masthead-light-button')).toHaveTextContent('06:09 19:50');
       expect(screen.queryByText('06:04')).toBeNull();
       expect(getTodaysLight).toHaveBeenCalledWith(3);
     });
 
     it('away with no light for the origin (404): the label alone, never home\'s times', async () => {
-      getTodaysLight.mockRejectedValue(new Error('404'));
+      getTodaysLight.mockRejectedValue(Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } }));
       renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
       expect(await screen.findByTestId('masthead-today-phone-name')).toHaveTextContent('At Keswick');
       expect(screen.queryByText('06:04')).toBeNull();
@@ -385,10 +384,38 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       fireEvent.click(screen.getByTestId('masthead-light-button'));
       fireEvent.click(screen.getByTestId('masthead-light-another'));
       expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
+      // Find really opened: its panel is up, and the masthead's own Find steps out of the tab order beneath it.
+      expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
       expect(screen.getByTestId('window-first-search')).toHaveAttribute('tabindex', '-1');
     });
 
-    it('the nudge still routes through closeShellLayers: it closes an open light popover and menu first', () => {
+    it('closes the popover when the light goes away (an origin with no light), rather than reopening it unasked', async () => {
+      const setOrigin = vi.fn();
+      const { rerender, ...rest } = renderShell({ light: LIGHT }, { setOrigin });
+      fireEvent.click(screen.getByTestId('masthead-light-button'));
+      expect(screen.getByTestId('masthead-light-popover')).toBeInTheDocument();
+      getTodaysLight.mockResolvedValue(null);
+      vi.spyOn(briefingContext, 'useWindowFirstBriefing')
+        .mockReturnValue({ ...ctx(), setOrigin, origin: { id: 3, ...LAKES } });
+      rerender(<WindowFirstShell {...rest} />);
+      await waitFor(() => expect(screen.queryByTestId('masthead-light-popover')).toBeNull());
+      vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue({ ...ctx(), setOrigin });
+      rerender(<WindowFirstShell {...rest} />);
+      expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
+    });
+
+    it('does not carry an open popover over to the desktop width', () => {
+      const { rerender, ...rest } = renderShell({ light: LIGHT });
+      fireEvent.click(screen.getByTestId('masthead-light-button'));
+      mockIsMobile = false;
+      rerender(<WindowFirstShell {...rest} />);
+      expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
+      mockIsMobile = true;
+      rerender(<WindowFirstShell {...rest} />);
+      expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
+    });
+
+    it('the nudge still routes through closeShellLayers: it closes an open ☰ menu first, then opens settings once', () => {
       const onSetPostcode = vi.fn();
       renderShell({ light: null, onSetPostcode }, { homePlace: null });
       openMenu();

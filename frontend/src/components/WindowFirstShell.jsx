@@ -261,7 +261,7 @@ const NO_ENTRY_IDS = new Set();
  * a DOWN backend is exactly what that treatment exists to mark — it is inside the pane, which
  * already carries it. The tab bar does not: it is navigation, and so is the masthead.
  *
- * <h2>The rail footer is gone, and the tick line is where three of its four jobs went</h2>
+ * <h2>The rail footer is gone, and the masthead's light is where three of its four jobs went</h2>
  *
  * <p>It outlived the rail it was named for and did not outlive M3. The masthead's light
  * ({@link MastheadToday}) is now the statement of where the plan is computed from at an away origin ("Today at
@@ -2317,6 +2317,11 @@ export default function WindowFirstShell({
     />
   );
 
+  // The popover belongs to a phone light that exists: it never reopens unasked when the light goes away (an origin
+  // move to a place with no light) or the window grows past the phone width.
+  const lightShown = Boolean(origin ? awayLight : light);
+  if (lightPopOpen && (!isMobile || !lightShown)) setLightPopOpen(false);
+
   /**
    * Today's light, drawn in the brand row (Fell F5c). The nudge's route into settings goes through
    * {@link closeShellLayers}, exactly as the ☰ menu's rows do, and "Times for another place" opens Find.
@@ -2328,7 +2333,7 @@ export default function WindowFirstShell({
       origin={origin ?? null}
       homePlace={homePlace}
       phone={phone}
-      popoverOpen={lightPopOpen}
+      popoverOpen={lightPopOpen && isMobile && lightShown}
       onPopoverOpenChange={setLightPopOpen}
       onOpenSearch={findOffered ? openFind : undefined}
       // The cog's rule: with a sheet open this row keeps its tab stops, so the nudge takes the dialogs down first or

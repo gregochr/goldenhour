@@ -44,8 +44,8 @@ SunDown.propTypes = { className: PropTypes.string };
 
 /**
  * The desktop and tablet "Today" strip (Fell F5c; the drawing's `.tdyd`): a NON-interactive statement after the wordmark.
- * `Today` (or `Today at Keswick`), then `Sunrise 08:22 blue from 07:38` and `Sunset 15:39 blue until 16:24`, every
- * time served. The away origin is named here and undone from the ☰ menu, as on the phone; Find sets it.
+ * `Today` (or `Today at Keswick`), then `Sunrise 08:22` and `Sunset 15:39`. The blue-hour times are the phone popover's
+ * and the map header's: at the real desktop row they cannot sit beside Find and a full Ask field. The away origin is named here and undone from the ☰ menu, as on the phone; Find sets it.
  */
 function TodayStrip({ light, label }) {
   return (
@@ -55,20 +55,24 @@ function TodayStrip({ light, label }) {
       role="group"
       aria-label={label === 'Today' ? 'Today at Home' : label}
     >
-      <b className="wf-today-label" data-testid="masthead-today-label">{label}</b>
+      <b
+        className={`wf-today-label${label === 'Today' ? '' : ' wf-today-place'}`}
+        data-testid="masthead-today-label"
+        title={label === 'Today' ? undefined : label}
+      >
+        {label}
+      </b>
       {light && (
         <>
           <span className="wf-today-ev" data-testid="masthead-sunrise">
             <SunUp />
             <span className="wf-today-word">Sunrise</span>
             <strong>{light.sunrise}</strong>
-            <em className="wf-today-blue">{`blue from ${light.civilDawn}`}</em>
           </span>
           <span className="wf-today-ev" data-testid="masthead-sunset">
             <SunDown />
             <span className="wf-today-word">Sunset</span>
             <strong>{light.sunset}</strong>
-            <em className="wf-today-blue">{`blue until ${light.civilDusk}`}</em>
           </span>
         </>
       )}
@@ -178,15 +182,19 @@ function TodayPhone({
         data-testid="masthead-light-button"
         data-open={open ? 'true' : undefined}
         aria-expanded={open}
-        aria-controls="wf-today-pop"
+        aria-controls={open ? 'wf-today-pop' : undefined}
         tabIndex={searchOpen ? -1 : undefined}
-        aria-label={`${heading}: sunrise ${light.sunrise}, sunset ${light.sunset}. Show blue hour times`}
         onClick={() => onOpenChange(!open)}
       >
         {away && <small data-testid="masthead-today-away">{heading}</small>}
         <span className={away ? 'wf-today-one' : 'wf-today-two'}>
           <span><SunUp />{light.sunrise}</span>
+          {' '}
           <span><SunDown />{light.sunset}</span>
+        </span>
+        {/* WCAG 2.5.3: the name STARTS with the visible words (the place, then the two times); the context follows. */}
+        <span className="sr-only">
+          {`, sunrise then sunset, ${away ? heading : 'today at Home'}. Show blue hour times`}
         </span>
       </button>
       {open && (

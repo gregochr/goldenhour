@@ -20,6 +20,37 @@ async function withHome(page) {
   }));
 }
 
+
+/**
+ * Plans from a region for this page only: the seed's regions have no base town, so the regions list is given one, and the
+ * away light and reach answers are stubbed (nothing else is changed). Then Find picks the region, exactly as a reader would.
+ */
+async function goAway(page, baseName, regionName = 'Lake District') {
+  await page.route(/\/api\/regions$/, async (route) => {
+    const response = await route.fetch();
+    const regions = await response.json();
+    await route.fulfill({
+      response,
+      json: regions.map((r) => (r.name === regionName ? { ...r, baseName, baseLat: 54.6, baseLon: -3.13 } : r)),
+    });
+  });
+  await page.route(/\/api\/user\/settings\/light\?origin=/, (route) => route.fulfill({
+    json: { label: baseName, shortLabel: baseName, civilDawn: '07:30', sunrise: '08:09', sunset: '15:58', civilDusk: '16:37' },
+  }));
+  await page.route(/\/api\/user\/settings\/reach-verdicts\?origin=/, async (route) => {
+    const response = await route.fetch().catch(() => null);
+    if (response && response.ok()) return route.fulfill({ response });
+    return route.fulfill({ json: { origin: null, measured: false, tiers: {}, briefingVersion: null } });
+  });
+}
+
+/** Chooses {@code regionName} in Find, which moves the origin. */
+async function chooseRegion(page, regionName) {
+  await page.getByTestId('window-first-search').click();
+  await page.getByTestId('plan-search-input').fill(regionName);
+  await page.getByRole('option', { name: new RegExp(regionName) }).first().click();
+}
+
 /** Two frames, so an effect the last scroll or focus change triggered (an observer's callback, a commit) has run. */
 async function settle(page) {
   await page.evaluate(() => new Promise((resolve) => {
@@ -262,6 +293,11 @@ test.describe('The desktop masthead: Today, then the sunrise and sunset, on one 
       await expect(page.getByTestId('masthead-sunset')).toBeVisible();
       expect(await today.locator('button').count(), 'the desktop "Today" is never a control').toBe(0);
       await expect(page.getByTestId('window-first-search')).toHaveClass(/wf-findfield/);
+      // Ask keeps its LABELLED field (not the 34px button) whenever a desktop row has room; Find gives way first.
+      const askBox = await page.getByTestId('masthead-ask-room').boundingBox();
+      expect(askBox.width, 'Ask keeps at least 260px').toBeGreaterThanOrEqual(259);
+      const askLabel = await page.getByTestId('masthead-ask-room').locator('.wf-askf-q').boundingBox();
+      expect(askLabel.width, 'the Ask label is drawn, not clipped').toBeGreaterThan(40);
       const row = await page.getByTestId('window-first-mast-row-wide').boundingBox();
       expect(row.height, 'one line, not two').toBeLessThanOrEqual(60);
       const strip = await today.boundingBox();
@@ -270,6 +306,43 @@ test.describe('The desktop masthead: Today, then the sunrise and sunset, on one 
       const find = await page.getByTestId('window-first-search').boundingBox();
       expect(find.x, 'Find is after the strip').toBeGreaterThanOrEqual(strip.x + strip.width - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no horizontal scroll').toBeLessThanOrEqual(width);
+    });
+  }
+});
+
+test.describe('An away origin is named in the header and never overflows it', () => {
+  const LONG = "St Mary's Lighthouse, Whitley Bay";
+  for (const width of [640, 768, 1024, 1440]) {
+    test(`${width}px: "Today at <long place>" is visible, capped, and the row holds`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await withHome(page);
+      await goAway(page, LONG);
+      await loginAndWaitForForecast(page, 'pro');
+      await chooseRegion(page, 'Lake District');
+      const label = page.getByTestId('masthead-today-label');
+      await expect(label).toBeVisible();
+      await expect(label).toHaveText(`Today at ${LONG}`);
+      expect((await label.boundingBox()).width, 'capped').toBeLessThanOrEqual(241);
+      expect((await page.getByTestId('window-first-mast-row-wide').boundingBox()).height, 'one line').toBeLessThanOrEqual(60);
+      expect(await wideRowOverflow(page), 'nothing overflows the row').toBeLessThanOrEqual(1);
+    });
+  }
+
+  for (const width of [390, 320]) {
+    test(`${width}px phone: the place is named in the button and the row stays within 52px`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+      const page = await context.newPage();
+      await withHome(page);
+      await goAway(page, LONG);
+      await loginAndWaitForForecast(page, 'pro');
+      await chooseRegion(page, 'Lake District');
+      await expect(page.getByTestId('masthead-today-away')).toHaveText(`At ${LONG}`);
+      expect((await page.getByTestId('window-first-masthead').boundingBox()).height).toBeLessThanOrEqual(52);
+      // The masthead's own row holds (the stubbed away lens below it is not this test's subject).
+      const rowFits = await page.getByTestId('window-first-mast-row')
+        .evaluate((el) => [...el.children].every((c) => c.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1));
+      expect(rowFits, 'the masthead row holds').toBe(true);
+      await context.close();
     });
   }
 });

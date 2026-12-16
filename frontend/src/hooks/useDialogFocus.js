@@ -185,12 +185,12 @@ export default function useDialogFocus(active = true, { restoreFallback = null }
       // choosing — they are orphaned, and the restore is what recovers them.
       //
       // <p>⚠️ **"Choice" is read from where focus IS, never from who put it there**, and one route
-      // relies on that: the masthead's ⌂ is removed by its own press, and `MastheadToday`'s
-      // LAYOUT-effect handoff puts the reader on the origin control before this passive cleanup
+      // relies on that: the masthead's postcode nudge is removed by its own press, and `MastheadToday`'s
+      // LAYOUT-effect handoff puts the reader on the phone light button (or the ☰ button) before this passive cleanup
       // runs, so the restore stands down (an owner decision, 2026-09-16). Asking here whether focus
       // moved during the close sends that reader back to the opener with this hook's own tests still
-      // green (measured 2026-09-17); `planOriginShell.test.jsx`'s "puts the reader on the origin
-      // button it leaves behind" test is what fails.
+      // green (measured 2026-09-17); `planOriginShell.test.jsx`'s "puts the reader on the control it
+      // leaves behind" test is what fails.
       //
       // <p>Arm C is unaffected, and that is why the narrowing is safe rather than a revert: the map
       // drilldown's two panels are `role="dialog"` WITHOUT `aria-modal` deliberately, so when the

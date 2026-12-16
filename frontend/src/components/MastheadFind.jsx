@@ -22,7 +22,7 @@ export function MastheadFind({ onOpen, searchOpen = false }) {
       tabIndex={searchOpen ? -1 : undefined}
       aria-keyshortcuts="Meta+K Control+K"
     >
-      <span aria-hidden="true" className="wf-tick-glyph">⌕</span>
+      <span aria-hidden="true" className="wf-mast-glyph">⌕</span>
       <span>Find</span>
     </button>
   );
@@ -53,7 +53,7 @@ export function MastheadFindField({ onOpen, searchOpen = false }) {
       tabIndex={searchOpen ? -1 : undefined}
       aria-keyshortcuts="Meta+K Control+K"
     >
-      <span aria-hidden="true" className="wf-tick-glyph">⌕</span>
+      <span aria-hidden="true" className="wf-mast-glyph">⌕</span>
       <span className="wf-findfield-q">Find a place, region or day</span>
       <kbd
         data-testid="window-first-search-key"
