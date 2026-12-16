@@ -14,10 +14,10 @@ describe('severity tables (fresh load)', () => {
     vi.resetModules();
     const fresh = await import('../utils/auroraBannerModel.js');
     expect(fresh.SEVERITY).toEqual({
-      MODERATE: { acc: '#3AC884', ink: '#8CE6B6', fill: 62, breathes: false },
-      STRONG: { acc: '#76FFA0', ink: '#A8FFC4', fill: 92, breathes: true },
-      SEVERE: { acc: '#76FFA0', ink: '#A8FFC4', fill: 92, breathes: true },
-      EXTREME: { acc: '#76FFA0', ink: '#A8FFC4', fill: 92, breathes: true },
+      MODERATE: { acc: '#23E3B2', ink: '#8CE6B6', fill: 62, curtain: 0.5, breathes: false },
+      STRONG: { acc: '#C2FFEC', ink: '#A8FFC4', fill: 92, curtain: 1, breathes: true },
+      SEVERE: { acc: '#C2FFEC', ink: '#A8FFC4', fill: 92, curtain: 1, breathes: true },
+      EXTREME: { acc: '#C2FFEC', ink: '#A8FFC4', fill: 92, curtain: 1, breathes: true },
     });
     expect(Object.isFrozen(fresh.SEVERITY)).toBe(true);
     expect(Object.isFrozen(fresh.SEVERITY.STRONG)).toBe(true);
@@ -35,15 +35,15 @@ describe('buildMeterVars', () => {
       '--bar-0', '--bar-1', '--bar-2', '--bar-3', '--bar-4', '--bar-5', '--bar-6', '--bar-7', '--bar-8',
     ]);
     expect(vars).toEqual({
-      '--bar-0': '#384262',
-      '--bar-1': '#324B69',
-      '--bar-2': '#2C5470',
-      '--bar-3': '#266A74',
-      '--bar-4': '#1F7F78',
-      '--bar-5': '#2DA47E',
-      '--bar-6': '#3AC884',
-      '--bar-7': '#58E492',
-      '--bar-8': '#76FFA0',
+      '--bar-0': '#3A4670',
+      '--bar-1': '#2F5278',
+      '--bar-2': '#245E80',
+      '--bar-3': '#1C7A85',
+      '--bar-4': '#14968A',
+      '--bar-5': '#1CBD9E',
+      '--bar-6': '#23E3B2',
+      '--bar-7': '#73F1CF',
+      '--bar-8': '#C2FFEC',
     });
   });
 });
@@ -284,19 +284,21 @@ describe('deriveModel', () => {
 describe('rootVars', () => {
   it('emits the severity colours and the fill twice', () => {
     expect(rootVars({ sev: SEVERITY.MODERATE })).toEqual({
-      '--acc': '#3AC884',
+      '--acc': '#23E3B2',
       '--acc-ink': '#8CE6B6',
       '--fill': '62%',
       '--fill-ratio': '0.62',
+      '--curtain': '0.5',
     });
   });
 
   it('merges extra properties last', () => {
     expect(rootVars({ sev: SEVERITY.STRONG }, { '--bar-0': '#000000' })).toEqual({
-      '--acc': '#76FFA0',
+      '--acc': '#C2FFEC',
       '--acc-ink': '#A8FFC4',
       '--fill': '92%',
       '--fill-ratio': '0.92',
+      '--curtain': '1',
       '--bar-0': '#000000',
     });
   });

@@ -153,7 +153,7 @@ describe('paletteFor', () => {
     expect(dark.mapCoastStroke(0.5)).toBe('rgba(237,242,247,0.500)');
     expect(dark.mapRingStroke).toBe('rgba(168, 188, 216,.42)');
     expect(dark.viewlineLive).toBe('#EDF2F7');
-    expect(dark.viewlineThumb).toBe('#F2A94B');
+    expect(dark.viewlineThumb).toBe('#EDF2F7');
     expect(dark.lightGolden).toBe('#E0A542');
     expect(dark.topicBigSeas).toBe('#92D6EC');
     expect(dark.topicFallback).toBe('#9CA3AF');
@@ -168,8 +168,8 @@ describe('paletteFor', () => {
 
   it('keeps the aurora banner theme-invariant: its own group, and a dark-island palette in both themes', () => {
     expect(BANNER_PALETTE).toBe(PALETTE.dark);
-    expect(AURORA_BANNER.strong).toEqual({ acc: '#76FFA0', ink: '#A8FFC4' });
-    expect(AURORA_BANNER.moderate).toEqual({ acc: '#3AC884', ink: '#8CE6B6' });
+    expect(AURORA_BANNER.strong).toEqual({ acc: '#C2FFEC', ink: '#A8FFC4' });
+    expect(AURORA_BANNER.moderate).toEqual({ acc: '#23E3B2', ink: '#8CE6B6' });
   });
 
   it('names the theme-color meta per theme, dark on today\'s background', () => {

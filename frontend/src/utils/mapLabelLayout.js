@@ -106,7 +106,7 @@ export function chromeRootOf(map) {
 
 /**
  * Aurora only (aurora-heat-plan.md §4 #8): an unrated spot is not drawn. The aurora 1-star fill
- * (#384262) is 1.10:1 against the no-data grey, so a poor night and no data would be the same
+ * (#3A4670, was #384262) is about 1.1:1 against the no-data grey, so a poor night and no data would be the same
  * pixels. A pick is always kept, and so is a place a selected hot topic rings.
  *
  * @param {Array<object>} allSpots the pool

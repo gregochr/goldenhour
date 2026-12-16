@@ -186,25 +186,26 @@ export const MAP_RING_STROKE = 'rgba(168, 188, 216,.42)';
 // ── The aurora heat field and banner ───────────────────────────────────────────────────────────────
 
 /**
- * The aurora ramp's five stops, lowest score first, each `[score, [r, g, b]]`: `#384262`, `#2C5470`, `#1F7F78`,
- * `#3AC884` (`--color-aurora`) and `#76FFA0` (`--color-aurora-strong`). Stop 3 is `#1F7F78`, not the spec's `#22867E`
- * (white ink on that teal is 4.39:1; this one clears AA).
+ * The aurora ramp's five stops, lowest score first, each `[score, [r, g, b]]`: `#3A4670`, `#245E80`, `#14968A`,
+ * `#23E3B2` (`--color-aurora`) and `#C2FFEC` (`--color-aurora-strong`). Fell F4c brightened the top end in both themes
+ * (the aurora map is a night island, so the ramp has one set): luminance rises strictly, and 4 and 5 lean aqua so
+ * they stay at least 16 delta-E from the score ramp's peach under colour-blind vision. Stop 3 takes dark ink.
  */
 export const AURORA_RAMP_STOPS = [
-  [1, [56, 66, 98]],
-  [2, [44, 84, 112]],
-  [3, [31, 127, 120]],
-  [4, [58, 200, 132]],
-  [5, [118, 255, 160]],
+  [1, [58, 70, 112]],
+  [2, [36, 94, 128]],
+  [3, [20, 150, 138]],
+  [4, [35, 227, 178]],
+  [5, [194, 255, 236]],
 ];
 /** The bloom the aurora field asks the kernel for: the glow colour, and the gate and strength. */
-export const AURORA_BLOOM_RGB = [120, 255, 170];
+export const AURORA_BLOOM_RGB = [60, 240, 190];
 /** The ramp as the spec's exact CSS gradient (the same five colours, evenly spaced). */
-export const AURORA_RAMP_GRADIENT = 'linear-gradient(90deg,#384262,#2C5470 25%,#1F7F78 50%,#3AC884 75%,#76FFA0)';
+export const AURORA_RAMP_GRADIENT = 'linear-gradient(90deg,#3A4670,#245E80 25%,#14968A 50%,#23E3B2 75%,#C2FFEC)';
 /** The aurora banner's fill and ink for a strong alert (`--color-aurora-strong`, `--color-aurora-strong-bright`). */
-export const AURORA_STRONG = { acc: '#76FFA0', ink: '#A8FFC4' };
+export const AURORA_STRONG = { acc: '#C2FFEC', ink: '#A8FFC4' };
 /** The aurora banner's fill and ink for a moderate alert (`--color-aurora`, `--color-aurora-bright`). */
-export const AURORA_MODERATE = { acc: '#3AC884', ink: '#8CE6B6' };
+export const AURORA_MODERATE = { acc: '#23E3B2', ink: '#8CE6B6' };
 /**
  * The aurora banner's palette group. Theme-invariant on purpose (owner, 2026-12-16: "getting a notification that the
  * northern lights will be active is important"): the banner keeps its dark plate and these colours in both themes, so
@@ -213,12 +214,14 @@ export const AURORA_MODERATE = { acc: '#3AC884', ink: '#8CE6B6' };
 export const AURORA_BANNER = Object.freeze({
   strong: Object.freeze(AURORA_STRONG), moderate: Object.freeze(AURORA_MODERATE),
 });
-/** The live viewline: pale cream (not green, which is the field's own colour); `--color-ink`. */
+/** The live viewline's core: pale cream (not green, which is the field's own colour); `--color-ink` in dark. */
 export const VIEWLINE_LIVE = '#EDF2F7';
-/** The forecast viewline: amber. */
-export const VIEWLINE_FORECAST = '#ff9900';
-/** The viewline stroke on the aurora field thumbnail (`--color-sun`, the same warm as its `.wf-aurora-vk` label). */
-export const VIEWLINE_THUMB = '#F2A94B';
+/** The forecast viewline's core (Fell F4c): the same cream, told from live by its 9/6 dash. Amber is reserved for "worth going". */
+export const VIEWLINE_FORECAST = '#EDF2F7';
+/** The viewline stroke on the aurora field thumbnail (Fell F4c): cream, dashed 4/3, like the map's forecast line. */
+export const VIEWLINE_THUMB = '#EDF2F7';
+/** The viewline's casing, drawn 6px wide under the 2.5px core so it reads on the brightest 5-star glow (`--color-bg` dark). */
+export const VIEWLINE_CASING = '#0E141B';
 
 // ── Leaflet lines and badge ink ────────────────────────────────────────────────────────────────────
 

@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Polygon, Polyline, Tooltip } from 'react-leaflet';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
-import { VIEWLINE_FORECAST, paletteFor } from '../utils/palette.js';
+import { VIEWLINE_CASING, VIEWLINE_FORECAST, paletteFor } from '../utils/palette.js';
 import { useMapSurfaceTheme } from '../hooks/useMapSurfaceTheme.js';
 
 /**
@@ -14,8 +14,11 @@ import { useMapSurfaceTheme } from '../hooks/useMapSurfaceTheme.js';
 /** Opacity of the live line. */
 const LIVE_LINE_OPACITY = 0.85;
 
-/** Amber — used for forecast viewline boundary and fill. */
-const FORECAST_AMBER = VIEWLINE_FORECAST;
+/** The forecast core: the same cream as live (Fell F4c: no amber), told apart by its 9/6 dash. */
+const FORECAST_CORE = VIEWLINE_FORECAST;
+/** The 6px casing under the 2.5px core, so the line reads on the brightest 5-star glow (cream alone is 1.1:1 there). */
+const CASING_WEIGHT = 6;
+const CORE_WEIGHT = 2.5;
 
 /**
  * The permanent label: where the line comes from, the Kp it was drawn for (forecast only) and the
@@ -41,8 +44,8 @@ function viewlineLabel(viewline, isForecast) {
  * viewline polyline, plus a southern boundary line. Non-interactive so
  * map markers remain clickable.
  *
- * When {@code isForecast} is true (from the viewline response), the line is dashed amber. When
- * false it is the live OVATION contour: solid pale cream at .85. The label names the source, the
+ * When {@code isForecast} is true (from the viewline response), the line is dashed cream (9/6). When
+ * false it is the live OVATION contour: solid pale cream at .85. Both ride a 6px dark casing. The label names the source, the
  * forecast's Kp and the time ({@code kp} and {@code asOf} from the response).
  *
  * @param {object}  props
@@ -76,10 +79,10 @@ export default function AuroraViewlineOverlay({ viewline = null }) {
   }
 
   const isForecast = viewline.isForecast === true;
-  const colour = isForecast ? FORECAST_AMBER : palette.viewlineLive;
+  const colour = isForecast ? FORECAST_CORE : palette.viewlineLive;
   const fillOpacity = isForecast ? 0.04 : 0.08;
   const lineOpacity = isForecast ? 1 : LIVE_LINE_OPACITY;
-  const dashArray = isForecast ? '10, 6' : undefined;
+  const dashArray = isForecast ? '9, 6' : undefined;
 
   const tooltipLabel = viewlineLabel(viewline, isForecast);
 
@@ -99,9 +102,21 @@ export default function AuroraViewlineOverlay({ viewline = null }) {
       <Polyline
         positions={viewlineLatLngs}
         pathOptions={{
+          color: VIEWLINE_CASING,
+          opacity: 1,
+          weight: CASING_WEIGHT,
+          lineCap: 'round',
+          interactive: false,
+        }}
+        data-testid="aurora-viewline-casing"
+      />
+      <Polyline
+        positions={viewlineLatLngs}
+        pathOptions={{
           color: colour,
           opacity: lineOpacity,
-          weight: 2,
+          weight: CORE_WEIGHT,
+          lineCap: 'round',
           dashArray,
           interactive: false,
         }}

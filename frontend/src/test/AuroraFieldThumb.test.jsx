@@ -186,7 +186,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
   const label = () => screen.queryByTestId('aurora-banner-viewline-label');
   const dashed = () => ctx.calls.filter(([n]) => n === 'setLineDash');
 
-  it('draws a dashed amber 1.2px line across the 96px at the projected latitude, fenced by save/restore', async () => {
+  it('draws a dashed cream 1.2px line across the 96px at the projected latitude, fenced by save/restore', async () => {
     const projection = projectionAt(60);
     drawGeo.mockReturnValue(projection);
     await mount({ viewline: VIEWLINE });
@@ -198,7 +198,7 @@ describe('AuroraFieldThumb — the southern viewline (aurora banner, B3)', () =>
       ['beginPath'],
       ['moveTo', 0, 60],
       ['lineTo', 96, 60],
-      ['stroke', '#F2A94B', 1.2],
+      ['stroke', '#EDF2F7', 1.2],
       ['restore'],
     ]);
   });

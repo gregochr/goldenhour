@@ -5,7 +5,10 @@ import { render } from '@testing-library/react';
 const seen = { polygon: [], polyline: [] };
 vi.mock('react-leaflet', () => ({
   Polygon: ({ positions }) => { seen.polygon.push(positions); return null; },
-  Polyline: ({ positions, children }) => { seen.polyline.push(positions); return <>{children}</>; },
+  Polyline: ({ positions, children, 'data-testid': tid }) => {
+    if (tid !== 'aurora-viewline-casing') seen.polyline.push(positions);
+    return <>{children}</>;
+  },
   Tooltip: ({ children }) => <>{children}</>,
 }));
 

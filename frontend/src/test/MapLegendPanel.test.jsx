@@ -358,7 +358,7 @@ describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
     expect(screen.queryByTestId('wf-legend-note')).toBeNull();
     rerender(<MapLegendPanel {...baseProps({ open: true })} variant="aurora" viewlineShown />);
     expect(screen.getByTestId('wf-legend-note').textContent).toBe(
-      'The line is where the aurora clears the northern horizon on camera; dashed amber is the forecast, pale is live.',
+      'The line is where the aurora clears the northern horizon on camera; a dashed line is the forecast, a solid one is live.',
     );
   });
 

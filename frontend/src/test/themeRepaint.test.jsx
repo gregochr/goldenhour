@@ -12,7 +12,9 @@ vi.mock('../utils/heatField.js', async (importOriginal) => ({
 }));
 vi.mock('react-leaflet', () => ({
   Polygon: () => null,
-  Polyline: ({ pathOptions }) => <div data-testid="viewline-polyline" data-color={pathOptions?.color} />,
+  Polyline: ({ pathOptions, 'data-testid': tid }) => (
+    <div data-testid={tid === 'aurora-viewline-casing' ? 'viewline-casing' : 'viewline-polyline'} data-color={pathOptions?.color} />
+  ),
   Tooltip: () => null,
 }));
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);

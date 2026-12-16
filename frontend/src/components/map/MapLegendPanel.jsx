@@ -290,8 +290,8 @@ export default function MapLegendPanel({
           {aurora ? (
             viewlineShown && (
               <div data-testid="wf-legend-note" className="wf-legend-note">
-                The line is where the aurora clears the northern horizon on camera; dashed amber is
-                the forecast, pale is live.
+                The line is where the aurora clears the northern horizon on camera; a dashed line is
+                the forecast, a solid one is live.
               </div>
             )
           ) : (

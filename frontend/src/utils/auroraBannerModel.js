@@ -15,8 +15,7 @@ import { AURORA_BANNER } from './palette.js';
  * Severity presentation, keyed by the API's alert level — NEVER by `status.hexColour`, which is the
  * API's amber/red and means "marginal / stand down" everywhere else in PhotoCast. An aurora storm is
  * good news, so severity rides the aurora ramp (docs/design/aurora-banner/README.md, "Severity
- * scale"). `acc` is the fill/glow colour, `ink` the TEXT colour (a ramp colour below `#3AC884` is
- * never text), `fill` the percentage of the glow strip's bottom edge that is lit, `breathes` whether
+ * scale"). `acc` is the fill/glow colour, `ink` the TEXT colour (a ramp colour is never text), `fill` the percentage of the glow strip's bottom edge that is lit, `breathes` whether
  * the row ever moves (the spec's Motion column: MODERATE none, STRONG `breathe` while live and Bz is
  * southward — plan §1 #10 equated the old pulse with `breathe` and missed that the old pulse had no
  * level term, the spec's table does).
@@ -24,9 +23,9 @@ import { AURORA_BANNER } from './palette.js';
  * ({@link ALERT_WORTHY}), but the mapping is one lookup if that ever changes
  * (docs/engineering/aurora-banner-plan.md §4 D13).
  */
-const STRONG_ROW = { ...AURORA_BANNER.strong, fill: 92, breathes: true };
+const STRONG_ROW = { ...AURORA_BANNER.strong, fill: 92, curtain: 1, breathes: true };
 export const SEVERITY = Object.freeze({
-  MODERATE: Object.freeze({ ...AURORA_BANNER.moderate, fill: 62, breathes: false }),
+  MODERATE: Object.freeze({ ...AURORA_BANNER.moderate, fill: 62, curtain: 0.5, breathes: false }),
   STRONG: Object.freeze({ ...STRONG_ROW }),
   SEVERE: Object.freeze({ ...STRONG_ROW }),
   EXTREME: Object.freeze({ ...STRONG_ROW }),
@@ -212,7 +211,7 @@ export function deriveModel(status, field) {
  * stylesheet here and nowhere else. The fraction travels twice: `--fill` as a percentage for the
  * lit edge's WIDTH, `--fill-ratio` as a bare number so the edge's background can be stretched back
  * to the whole strip (`background-size: calc(100% / var(--fill-ratio))` — a division by a number is
- * the one thing calc() allows, and a percentage cannot be one).
+ * the one thing calc() allows, and a percentage cannot be one). `--curtain` is the curtain's strength.
  */
 export function rootVars(m, extra) {
   return {
@@ -220,6 +219,8 @@ export function rootVars(m, extra) {
     '--acc-ink': m.sev.ink,
     '--fill': `${m.sev.fill}%`,
     '--fill-ratio': String(m.sev.fill / 100),
+    // The curtain along the plate's top edge (Fell F4c): full strength for a strong alert, half for a moderate one.
+    '--curtain': String(m.sev.curtain),
     ...extra,
   };
 }

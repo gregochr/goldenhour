@@ -7,8 +7,8 @@ vi.mock('react-leaflet', () => ({
   Polygon: ({ pathOptions }) => (
     <div data-testid="viewline-polygon" data-fill-color={pathOptions?.fillColor} data-fill-opacity={pathOptions?.fillOpacity} data-interactive={String(pathOptions?.interactive)} />
   ),
-  Polyline: ({ pathOptions, children }) => (
-    <div data-testid="viewline-polyline" data-color={pathOptions?.color} data-opacity={pathOptions?.opacity} data-dash-array={pathOptions?.dashArray} data-interactive={String(pathOptions?.interactive)}>
+  Polyline: ({ pathOptions, children, 'data-testid': tid }) => (
+    <div data-testid={tid === 'aurora-viewline-casing' ? 'viewline-casing' : 'viewline-polyline'} data-weight={pathOptions?.weight} data-color={pathOptions?.color} data-opacity={pathOptions?.opacity} data-dash-array={pathOptions?.dashArray} data-interactive={String(pathOptions?.interactive)}>
       {children}
     </div>
   ),
@@ -115,16 +115,30 @@ describe('AuroraViewlineOverlay', () => {
   // Forecast viewline (isForecast: true)
   // ---------------------------------------------------------------------------
 
-  it('forecast line uses amber colour', () => {
+  it('forecast line is cream too, never amber', () => {
     render(<AuroraViewlineOverlay viewline={forecastViewline} />);
-    expect(screen.getByTestId('viewline-polygon')).toHaveAttribute('data-fill-color', '#ff9900');
-    expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', '#ff9900');
+    expect(screen.getByTestId('viewline-polygon')).toHaveAttribute('data-fill-color', '#EDF2F7');
+    expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-color', '#EDF2F7');
   });
 
-  it('forecast line is dashed (10, 6)', () => {
+  it('forecast line is dashed (9, 6)', () => {
     render(<AuroraViewlineOverlay viewline={forecastViewline} />);
     const polyline = screen.getByTestId('viewline-polyline');
-    expect(polyline).toHaveAttribute('data-dash-array', '10, 6');
+    expect(polyline).toHaveAttribute('data-dash-array', '9, 6');
+  });
+
+  it('draws a 6px solid #0E141B casing under a 2.5px core, for live and forecast alike (Fell F4c)', () => {
+    [activeViewline, forecastViewline].forEach((v) => {
+      const { unmount } = render(<AuroraViewlineOverlay viewline={v} />);
+      const casing = screen.getByTestId('viewline-casing');
+      expect(casing).toHaveAttribute('data-color', '#0E141B');
+      expect(casing).toHaveAttribute('data-weight', '6');
+      expect(casing).toHaveAttribute('data-opacity', '1');
+      expect(casing.getAttribute('data-dash-array')).toBeNull();
+      expect(casing).toHaveAttribute('data-interactive', 'false');
+      expect(screen.getByTestId('viewline-polyline')).toHaveAttribute('data-weight', '2.5');
+      unmount();
+    });
   });
 
   it('forecast fill opacity is 0.04', () => {
