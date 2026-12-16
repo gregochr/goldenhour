@@ -363,6 +363,115 @@ F2b also:
   skipped, `fill="#fff"` counts, a template `rgba(` counts, `#manage` does not.
 - `screen-spec.md` §3 C8 gains both rules.
 
+## F3 plan (drafted 2026-12-16; to be reviewed before build)
+
+Branches from `main` after F2b (#2252) and F2c. index.css line numbers are F2b's; re-grep after F2c.
+**Split:** F3a (ramp, D4, bloom, guard) then F3b (verdict colours onto the ramp; `verdict-*` and
+`badge-*` retired, a new `warn` token). One PR each; both use the `F3:` allowlist label.
+
+### F3a: the ramp and the end of the verdict scale
+
+**The ramp.**
+- `scoreRamp.js:38-74`: `STOPS_VERDICT` deleted; `STOPS_TEMP` becomes `STOPS_DARK`, the 8 D3 stops,
+  spacing unchanged: 1 `#2B3A4B`, 2.2 `#34495F`, 2.8 `#4F6177`, 3 `#6F7276`, 3.2 `#8A8472`, 3.9
+  `#D98A3A`, 4.3 `#F0A656`, 5 `#FFC98E`. The literals live in `utils/palette.js` (F2c's fixed
+  exemption; F4 adds `STOPS_LIGHT` there); `scoreRamp.js` imports them. Module and stop docs
+  rewritten (":57-63, do not brighten 5 past 4.3" is now false); `RAMP_MIN/MAX` read `STOPS_DARK`.
+- Delete `MODE`, `DEFAULT_MODE`, `setMode`, `getMode`, `resolveMode`, `activeStops`,
+  `activeStopRgb` (:129-197, :222-225); `rampRgb` and `rampGradientCss` read the one list.
+- Consumers follow with no code change: heat field (`heatFieldKernel.js:15,179`), thumbnails
+  (`heatThumbPaint.js`), legend bars (`MapView.jsx:1536-1541`, `MapLegendPanel.jsx:165-179`),
+  markers (`MapLabelChips.jsx:112`, `mapLabelLayout.js:17,72`), swatches (`FiltersPopover.jsx:126`,
+  `RegionsJump.jsx:220`, `WindowControlParts.jsx:239`, `MapWindowPanel.jsx:270`,
+  `MapRegionPanel.jsx:284`, `mapPeekSheetModel.js:255`), badges (`windowFirstSpots.js:131-135`,
+  `MapPlaceBody.jsx`), `ScoreBar.jsx:64`.
+- Bloom (D3 keeps it, dark only): `MapHeatLayer.jsx:434` and `heatThumbPaint.js:148` drop
+  `getMode()==='temp' &&`; `fieldBloomAllowed` stays; kernel note `heatFieldKernel.js:108-116`
+  rewritten. The ember bloom `[255,138,66]` is additive over the new peach 5★: if screenshots show
+  clipping to white or 4.3★ and 5★ flattening, lower `bloomA` first, then move the bloom toward
+  `#FFC98E` (planner decides on screenshots; both shown in the PR).
+- Thumbnail ground: `heatFieldDraw.js` plate → land `#1C2631`, coast stroke → `#3A4A5C` (through
+  `palette.js`); `--color-heat-sea` unchanged. The live map's coast stroke (`MapHeatLayer.jsx:146`)
+  stays for F4, with the basemap.
+- `--color-heat-1..5` retuned to `rampHex(1..5)`: `#2B3A4B`, `#33475C`, `#6F7276`, `#DF9141`,
+  `#FFC98E`.
+- Unrated marker: its `edge` dot is about 1.1:1 against 3★ `#6F7276`, so it becomes a hollow ring
+  (planner's pick; listed for the owner's veto in the PR).
+
+**D4: delete the verdict scale, end to end. The setting is server-side** (`app_user.map_colour_scale`, V147).
+- Frontend: the "Map colours" section and its wiring in `UserSettingsModal.jsx`;
+  `utils/colourSaveQueue.js`; `settingsApi.js:72-76`; `useReaderSettings.js`; `App.jsx`; the
+  `mapColourScale`/`colourMode` repaint key through `WindowFirstShell`, `WindowFirstMapPane`,
+  `MapView`, `MapHeatLayer`, `MapCanvasLayers`, `WindowFirstHeatStrip`, `useHeatThumbFrames`,
+  `heatStripProps` (F4 threads its theme key on the same paths).
+- Backend: `PUT /api/user/settings/map-colours` (`UserSettingsController.java:137-147`),
+  `MapColourPreferencesRequest`, the service method and javadocs citing it,
+  `UserSettingsResponse.mapColourScale`, the `AppUserEntity` field, `AppUserRepository`'s scoped
+  update, `HttpCachingConfig.java:61`. Tests: controller, service, repository;
+  `HttpCachingConfigTest` keeps the path listed (a removed path must still never be cached);
+  `UserSettingsRaceSequenceTest` re-points its racing writer to tide mode rather than losing the race.
+- **Column kept and unmapped in F3**: prod's `ddl-auto: validate` ignores an unmapped column and the
+  previous image still maps it, so dropping now would break rollback (V227/V228 precedent). A
+  follow-up PR one release later drops it (`ALTER TABLE app_user DROP COLUMN IF EXISTS
+  map_colour_scale`, a Testcontainers test, a `database-migrations.md` row). VARCHAR, so no
+  `LocalH2EnumWidener` line. `platform.md:8` "nine settings columns" becomes eight.
+- Guide (minimal, editorial guide first): `landing/guide/settings.html:33,56-57`,
+  `reading-the-forecast.html:73`, `guide/index.html:46`.
+
+**Guard.** F2c's `F3:` entries for `scoreRamp.js` are removed (the stops are in `palette.js`).
+
+**Tests.** `scoreRamp.test.js`: the D3 table test (all 8 stops pinned; luminance strictly rising;
+black or white at 4.5 or better on every stop; stops at or below 3 not warm: saturation ≤ 0.15 or
+hue outside 15-60°); `setMode`, `getMode`, `resolveMode`, `STOPS_VERDICT`, `DEFAULT_MODE` not
+exported. `heatTokens.test.js`: `heat-1..5` equal `rampHex(1..5)`. Delete
+`MapViewColourScaleLive.test.jsx` and `colourSaveQueue.test.js`; rewrite the fixtures that pass
+`mapColourScale`/`colourMode`. Bloom on regardless of the old mode; withheld for UNRATED windows.
+
+### F3b: verdict colours onto the ramp
+
+Every forecast-verdict site keys on the **served tier** (`data-verdict` / `data-tier`) and stays a
+lookup. Never key on `bestRating`: a card can truthfully read "Poor, best spot 4★".
+
+| Site | Today | F3b |
+|---|---|---|
+| Card word `.wf-hc-vd[data-verdict]` | badge go/maybe/poor | WORTH_IT `verdict-5`, MAYBE `verdict-3`, STAND_DOWN `ink-3` |
+| Card washes `.wf-hc.vg/.vm/.vp` (+hover) | green/amber/red rgba | deleted; `verdictTint` and its test go |
+| Pick card `.wf-hc.best`, `.also` | verdict-go border | `verdict-5` / `verdict-4` at 55% / 45% |
+| Pick legend `.wf-hc-lg[data-pick]` | green literals | `verdict-5` / `verdict-4` |
+| Window pill, panel, jump, peek, map pick rank, Ask `.wf-ask-sc` words | badge trio | as the card word |
+| Fills: `.wf-win-pill` inset, `.wf-win-better`, `.wf-win-tick` | verdict trio | `heat-5`, `heat-3`, `heat-2` |
+| `.wf-win-pick[data-pick]`, `.wf-win-better` text | badge-go / verdict-go | `verdict-5` / `verdict-4` |
+| `.wf-hstrip-change b[data-tone]` | go / poor | up `verdict-4`, down `ink-2` |
+
+Not verdicts, moved off the verdict tokens so those can be deleted: Operations and settings amber
+(`verdict-marginal`, about 95 lines in 48 files) → new `warn` (measured ≥4.5 on bg, surface, chip);
+health and masthead UP/DEGRADED/DOWN → `ok`/`warn`/`danger`; SunsetPlanner, AllModelsTable,
+LaneCards greens → `ok`; Ask notice and the peek error dot → `danger`; Ask "Ready" → `ok`; aurora
+channel `badge-go` → `aurora`; `.wf-map-screen-golden` → `sun`. Then delete `verdict-go/-marginal/
+-standdown`, `badge-go(-hover)/-maybe/-poor` and their pointer comments.
+
+**Contrast.** Text sits on a stop only in whole-star badges; `readableInkOn` picks white for 1-3★
+(3★ 4.83) and `on-ink` for 4★ (about 7.1) and 5★ (about 13). Ramp colours are never text.
+`verdict-5/4/3` are 8.2 or better on bg, surface and chip. Region labels over a 5★ field are
+measured in the screenshot pass; the halo is raised if below 4.5.
+
+**Tests.** `heatCardView.test.js`: each served tier gives its token; UNRATED and AWAY stay `ink-2`.
+`tokenContrast.test.js` gains `verdict-5/4/3` and `warn`, and the retired-token list gains the
+verdict and badge names.
+
+### Both
+- **Docs:** `map-tab.md` (bloom no longer "temperature-mode"; ramp words), `plan-tab.md`,
+  `api-endpoints.md` (map-colours gone), `platform.md`, `database-migrations.md` (V147 unmapped),
+  `architecture-decisions.md` (the served-tier rule for verdict colour), `screen-spec.md` §3 C7 and
+  the settings dialog. Changelog entry per PR.
+- **Out:** the light ramp, theme key, bloom-off-in-light (F4); `auroraRamp.js`; `MastheadLight`'s
+  gold (F2c/F5); `verdictWord.js` thresholds; dropping the column (follow-up).
+- **Proof:** screenshots on a paused clock at 1440 and 390, before and after: This week (a WORTH_IT,
+  a MAYBE and a Poor card; the best-week ring), the map with a 5★ region (bloom, label, callout
+  badge), the legend bar and popover, the filter dots.
+- **Risks:** 1★ to 2.2★ nearly match slate land (intended; the number carries the value, SC 1.4.1;
+  noted in the PR). No served value is changed or re-derived.
+
 ## Owner decisions
 
 Decided 2026-12-15 (D1, D2, D5, D8, D13; recommended by the Claude Design session and passed on
