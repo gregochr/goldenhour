@@ -17,7 +17,7 @@ Contact sheet: `Icon in Fell.html`; screenshots are in `screens/`.
 
 Ignore `extra-favicon-16.png` and `extra-favicon-32.png`; they're reference renders for the contact sheet. Don't ship them.
 
-Sources: `svg/` holds `favicon-16.svg` and `favicon-32.svg` (the hand-hinted drawings), `icon-any.svg`, `icon-square.svg` and `icon-maskable.svg`. `final.py` generates them and `png.js` renders the PNGs with Playwright. All are flat paths, with no `<text>`, fonts or gradients.
+Sources: `svg/` holds `favicon-16.svg` and `favicon-32.svg` (the hand-hinted drawings), `icon-any.svg`, `icon-square.svg` and `icon-maskable.svg`. The generator scripts (`final.py`, `png.js`, `sheet.py`) are not committed: they are design-time tooling that static analysis flags, and they live in the original handoff zip and on the docs branch (`claude/practical-gauss-2urlou`). All are flat paths, with no `<text>`, fonts or gradients.
 
 ## Decisions
 
