@@ -40,5 +40,35 @@
         <p style="margin:0;color:#A9B6C5;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;">PhotoCast &mdash; Golden hour, forecast and ranked by AI</p>
     </td>
 </tr>
+
+<!--/* Username and temporary password box, shared by the welcome and admin-reset emails. */-->
+<table th:fragment="credentialsBox(username, temporaryPassword)" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0E141B;border:1px solid #26323F;border-radius:8px;margin-bottom:24px;">
+    <tr>
+        <td style="padding:20px 24px;">
+            <p style="margin:0 0 8px;color:#A9B6C5;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;">Username</p>
+            <p th:text="${username}" style="margin:0 0 16px;color:#EDF2F7;font-size:16px;font-weight:600;">user</p>
+            <p style="margin:0 0 8px;color:#A9B6C5;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;">Temporary password</p>
+            <p th:text="${temporaryPassword}" style="margin:0;color:#EDF2F7;font-size:18px;font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;letter-spacing:1px;">password</p>
+        </td>
+    </tr>
+</table>
+
+<!--/* Call-to-action button (table-based for email compatibility): on background, on-ink text. */-->
+<table th:fragment="ctaButton(url, label)" role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+    <tr>
+        <td align="center" style="background-color:#EDF2F7;border-radius:8px;">
+            <a th:href="${url}" href="#"
+               style="display:inline-block;padding:14px 28px;color:#0E141B;font-size:16px;font-weight:600;text-decoration:none;" th:text="${label}">Open</a>
+        </td>
+    </tr>
+</table>
+
+<!--/* "Button doesn't work" line plus the copy-and-paste URL, shared by the link emails. */-->
+<th:block th:fragment="urlFallback(url)">
+    <p style="margin:0 0 8px;color:#A9B6C5;font-size:13px;line-height:1.5;">
+        If the button doesn't work, copy and paste this URL into your browser:
+    </p>
+    <p th:text="${url}" style="margin:0;color:#A9B6C5;font-size:12px;word-break:break-all;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">https://app.photocast.online/example</p>
+</th:block>
 </body>
 </html>
