@@ -154,13 +154,13 @@ describe('WindowComingUpEntry — structure', () => {
     ].forEach((id) => expect(screen.queryByTestId(id)).toBeNull());
   });
 
-  it('keeps the entry\'s forecast, fresh and watched classes for the stylesheet', () => {
+  it('keeps the entry\'s fresh and watched classes for the stylesheet', () => {
     renderEntry({ isForecast: true, isNew: true }, { watched: true });
     const item = screen.getByTestId('coming-up-entry');
-    expect(item).toHaveClass('wf-cu-ent', 'wf-cu-ent-fc', 'wf-cu-ent-fresh', 'wf-cu-ent-watched');
+    expect(item).toHaveClass('wf-cu-ent', 'wf-cu-ent-fresh', 'wf-cu-ent-watched');
     cleanup();
     renderEntry();
-    expect(screen.getByTestId('coming-up-entry')).not.toHaveClass('wf-cu-ent-fc', 'wf-cu-ent-fresh', 'wf-cu-ent-watched');
+    expect(screen.getByTestId('coming-up-entry')).not.toHaveClass('wf-cu-ent-fresh', 'wf-cu-ent-watched');
   });
 });
 

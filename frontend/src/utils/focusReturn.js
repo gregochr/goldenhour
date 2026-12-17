@@ -17,14 +17,15 @@ const FALLBACK_ATTRIBUTE = 'data-focus-fallback';
 const ROW_ATTRIBUTES = ['data-entry-id', 'data-watch-key'];
 
 /**
- * The element with a given row attribute, found by comparison (an id may carry characters a selector would need escaped).
+ * Every element with a given row attribute, found by comparison (an id may carry characters a selector would need escaped).
+ * More than one can match: on a desktop Further ahead the entry's list row and its detail panel both carry the entry id.
  *
  * @param {string} attribute one of {@link ROW_ATTRIBUTES}
  * @param {string} value the row's id
- * @returns {?Element}
+ * @returns {Array<Element>}
  */
-function findRow(attribute, value) {
-  return [...document.querySelectorAll(`[${attribute}]`)].find((node) => node.getAttribute(attribute) === value) ?? null;
+function findRows(attribute, value) {
+  return [...document.querySelectorAll(`[${attribute}]`)].filter((node) => node.getAttribute(attribute) === value);
 }
 
 /**
@@ -45,8 +46,10 @@ export function lazyReturnTo(element) {
     if (element.isConnected) return element;
     if (anchors.length === 0 || testId === null) return null;
     for (const { attribute, value } of anchors) {
-      const hit = findRow(attribute, value)?.querySelector(`[data-testid="${testId}"]`);
-      if (hit) return hit;
+      for (const row of findRows(attribute, value)) {
+        const hit = row.querySelector(`[data-testid="${testId}"]`);
+        if (hit) return hit;
+      }
     }
     // The row is gone (a watched date that became a lane): the section's heading is the named successor.
     return document.querySelector(`[${FALLBACK_ATTRIBUTE}]`);

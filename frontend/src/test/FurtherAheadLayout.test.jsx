@@ -100,12 +100,13 @@ beforeEach(() => {
 });
 
 /** jsdom never scrolls: a test of the scroll handler sets where the page is. */
-function scrolledTo(y) {
+function scrolledTo(y, height = 5000) {
   Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+  Object.defineProperty(document.documentElement, 'scrollHeight', { value: height, configurable: true });
 }
 
 afterEach(() => {
-  scrolledTo(0);
+  scrolledTo(0, 0);
   cleanup();
   globalThis.matchMedia = originalMatchMedia;
 });
@@ -189,6 +190,65 @@ describe('the month bar', () => {
     expect(chips[0]).toHaveAttribute('aria-current', 'true');
     frame.mockRestore();
     now.mockRestore();
+  });
+
+  it('at the very bottom of a short page the last month rule on screen is current', () => {
+    scrolledTo(4300, 5000);
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true });
+    render(withFavourites(pane()));
+    const rules = screen.getAllByTestId('coming-up-month');
+    rules[0].getBoundingClientRect = () => ({ top: -900 });
+    rules[1].getBoundingClientRect = () => ({ top: 300 });
+    rules[2].getBoundingClientRect = () => ({ top: 650 });
+    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
+    fireEvent.scroll(window);
+    frame.mockRestore();
+    expect(screen.getAllByTestId('coming-up-month-chip')[2]).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('measures the line from the month bar\'s own bottom edge', () => {
+    scrolledTo(600);
+    render(withFavourites(pane()));
+    screen.getByTestId('coming-up-month-bar').parentElement.getBoundingClientRect = () => ({ bottom: 140 });
+    const rules = screen.getAllByTestId('coming-up-month');
+    rules[0].getBoundingClientRect = () => ({ top: -300 });
+    rules[1].getBoundingClientRect = () => ({ top: 135 });
+    rules[2].getBoundingClientRect = () => ({ top: 142 });
+    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
+    fireEvent.scroll(window);
+    frame.mockRestore();
+    expect(screen.getAllByTestId('coming-up-month-chip')[1]).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('moves focus to the tapped month rule, so the next Tab enters that month', () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    render(withFavourites(pane()));
+    const chip = screen.getAllByTestId('coming-up-month-chip')[1];
+    chip.focus();
+    fireEvent.click(chip);
+    const rule = screen.getAllByTestId('coming-up-month')[1];
+    expect(rule).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(rule);
+  });
+
+  it('reads the first month when no rule is on screen at the bottom of the page, and works without a pin or an observer', () => {
+    scrolledTo(4300, 5000);
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true });
+    vi.stubGlobal('ResizeObserver', undefined);
+    render(withFavourites(pane()));
+    screen.getAllByTestId('coming-up-month').forEach((rule) => { rule.getBoundingClientRect = () => ({ top: 900 }); });
+    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
+    fireEvent.scroll(window);
+    expect(screen.getAllByTestId('coming-up-month-chip')[0]).toHaveAttribute('aria-current', 'true');
+    // Mid-page with the pin gone, the line is the top of the page.
+    scrolledTo(300, 5000);
+    const firstChip = screen.getAllByTestId('coming-up-month-chip')[0];
+    document.querySelector('.wf-cu-mbar-pin').remove();
+    screen.getAllByTestId('coming-up-month').forEach((rule, i) => { rule.getBoundingClientRect = () => ({ top: i === 0 ? -50 : 400 }); });
+    fireEvent.scroll(window);
+    frame.mockRestore();
+    vi.unstubAllGlobals();
+    expect(firstChip).toHaveAttribute('aria-current', 'true');
   });
 
   it('coalesces scroll events inside one frame into one measurement', () => {
@@ -314,7 +374,7 @@ describe('the desktop layout (1024 px and wider)', () => {
   it('draws the month bar at the top of the list column', () => {
     render(withFavourites(pane()));
     const column = screen.getByTestId('further-ahead-body').firstElementChild;
-    expect(column.firstElementChild).toBe(screen.getByTestId('coming-up-month-bar'));
+    expect(column.firstElementChild.firstElementChild).toBe(screen.getByTestId('coming-up-month-bar'));
   });
 
   it('draws the facts one per line in the detail, with no middot between them', () => {
@@ -349,8 +409,87 @@ describe('the desktop layout (1024 px and wider)', () => {
     expect(within(detail).getByTestId('coming-up-tide-delta')).toHaveTextContent('+0.6 m vs avg');
   });
 
+  it('puts a "Go to details" control after the selected row only, which focuses the detail heading', () => {
+    render(withFavourites(pane()));
+    const skips = screen.getAllByTestId('further-ahead-skip');
+    expect(skips).toHaveLength(1);
+    expect(entryEl(PERSEIDS).contains(skips[0])).toBe(true);
+    expect(skips[0]).toHaveAccessibleName('Go to details for Perseids');
+    expect(rowOf(PERSEIDS).nextElementSibling).toBe(skips[0]);
+    fireEvent.click(skips[0]);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 3, name: 'Perseids' }));
+    // Selecting another row moves the control and moves no focus.
+    fireEvent.click(rowOf(SPRING));
+    expect(screen.getAllByTestId('further-ahead-skip')).toHaveLength(1);
+    expect(entryEl(SPRING).contains(screen.getByTestId('further-ahead-skip'))).toBe(true);
+  });
+
+  it('keeps the Pro mark on a Lite row whose tide light rows are withheld', () => {
+    const lite = ENTRIES.map((entry) => (entry.id === SPRING ? { ...entry, lightRowsWithheld: true } : entry));
+    render(withFavourites(pane({ events: { entries: lite, counts: COUNTS } })));
+    expect(within(rowOf(SPRING)).getByTestId('coming-up-pro-mark')).toHaveTextContent('Pro');
+    expect(within(rowOf(PERSEIDS)).queryByTestId('coming-up-pro-mark')).toBeNull();
+  });
+
+  it('hands focus to the new detail heading when the selected entry is removed under focus', () => {
+    const { rerender } = render(withFavourites(pane()));
+    fireEvent.click(rowOf(SPRING));
+    const toggleOrTitle = screen.getByRole('region', { name: 'Spring tide run' }).querySelector('button, h3');
+    toggleOrTitle.focus();
+    expect(document.activeElement).toBe(toggleOrTitle);
+    rerender(withFavourites(pane({ events: { entries: ENTRIES.filter((entry) => entry.id !== SPRING), counts: COUNTS } })));
+    expect(document.activeElement).toBe(screen.getByTestId('further-ahead-detail-title'));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('does not steal focus the reader moved off the list', () => {
+    const { rerender } = render(withFavourites(pane()));
+    rowOf(SPRING).focus();
+    rowOf(SPRING).blur();
+    rerender(withFavourites(pane({ events: { entries: ENTRIES.filter((entry) => entry.id !== SPRING), counts: COUNTS } })));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('draws no detail panel when there is nothing to select', () => {
     render(withFavourites(pane({ events: { entries: [], counts: COUNTS } })));
     expect(screen.queryByTestId('further-ahead-detail')).toBeNull();
+  });
+});
+
+describe('focus kept when the node under it goes (Fell F5h)', () => {
+  let listeners;
+  const setDesktop = (matches) => {
+    globalThis.matchMedia = (query) => ({
+      matches: matches && query === '(min-width: 1024px)',
+      media: query,
+      addEventListener: (type, handler) => listeners.push(handler),
+      removeEventListener: (type, handler) => { listeners = listeners.filter((h) => h !== handler); },
+    });
+  };
+  beforeEach(() => { listeners = []; });
+
+  it('puts focus on that entry\'s row in the other layout when the breakpoint flips under an opened phone row', () => {
+    setDesktop(false);
+    render(withFavourites(pane()));
+    const phoneRow = within(entryEl(SPRING)).getByTestId('coming-up-row');
+    fireEvent.click(phoneRow);
+    phoneRow.focus();
+    expect(document.activeElement).toBe(phoneRow);
+    setDesktop(true);
+    act(() => listeners.forEach((handler) => handler({ matches: true })));
+    const deskRow = within(entryEl(SPRING)).getByTestId('coming-up-row');
+    expect(deskRow).toHaveClass('wf-cu-drow');
+    expect(document.activeElement).toBe(deskRow);
+  });
+
+  it('falls back to the new detail heading when the focused list row\'s entry is gone, and to nothing when nothing is left', () => {
+    setDesktop(true);
+    const { rerender } = render(withFavourites(pane()));
+    within(entryEl(SPRING)).getByTestId('coming-up-row').focus();
+    rerender(withFavourites(pane({ events: { entries: ENTRIES.filter((entry) => entry.id !== SPRING), counts: COUNTS } })));
+    expect(document.activeElement).toBe(screen.getByTestId('further-ahead-detail-title'));
+    within(entryEl(PERSEIDS)).getByTestId('coming-up-row').focus();
+    rerender(withFavourites(pane({ events: { entries: [], counts: COUNTS } })));
+    expect(document.activeElement).toBe(document.body);
   });
 });

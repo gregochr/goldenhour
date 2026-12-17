@@ -3,7 +3,7 @@
  * attribution stay drawn closed in the list, the full text opens in the detail), the Lite sub-regions door, and the
  * Watch control in the detail (which pins the selection so the default cannot jump away).
  */
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -29,9 +29,24 @@ import { SubRegionStatusProvider } from '../context/SubRegionStatusContext.jsx';
 import FurtherAhead from '../components/FurtherAhead.jsx';
 import { response, warning } from './warningsFixture.js';
 import { OPEN } from './subRegionFixtures.js';
-import { withFavourites } from './favouritesKit.jsx';
+import { favouritesValue, withFavourites } from './favouritesKit.jsx';
+import { FavouritesContext } from '../context/FavouritesContext.jsx';
 
 const TODAY = '2026-08-14';
+
+/** A favourites context that really watches and un-watches dates, so a Watch press changes what the feed reads. */
+function StatefulFavourites({ initial, children }) {
+  const [keys, setKeys] = useState(initial);
+  const value = useMemo(() => ({
+    ...favouritesValue({ dates: keys }),
+    setStar: (kind, key, name, on) => {
+      setKeys((current) => (on ? [...current, key] : current.filter((k) => k !== key)));
+      return Promise.resolve(true);
+    },
+  }), [keys]);
+  return <FavouritesContext.Provider value={value}>{children}</FavouritesContext.Provider>;
+}
+
 const originalMatchMedia = globalThis.matchMedia;
 
 const wireWarning = () => ({
@@ -160,5 +175,37 @@ describe('Watch this date in the detail', () => {
     await act(async () => { fireEvent.click(toggle); });
     expect(screen.getByRole('region', { name: 'Tide c2' })).toBeInTheDocument();
     expect(document.querySelector('[data-entry-id="c2"]')).toHaveAttribute('data-selected', 'true');
+  });
+
+  it('stays on the watched entry the default had chosen, once Stop watching removes the reason it was chosen', async () => {
+    const entries = [coastal('c1', '2026-08-15'), coastal('c2', '2026-08-18')];
+    render(
+      <StatefulFavourites initial={['spring-tide:2026-08-18']}>
+        <WarningsProvider>
+          <SubRegionStatusProvider enabled={false} onOpen={vi.fn()}>
+            <FurtherAhead
+              id="p"
+              headingId="further-ahead-h"
+              status="ready"
+              events={{ entries, counts: { fixed: 2, forecast: 0, byFamily: {} } }}
+              todayStr={TODAY}
+              onRetry={vi.fn()}
+              onGoToPlan={vi.fn()}
+              onShowOnMap={vi.fn()}
+              onMarkSeen={vi.fn()}
+            />
+          </SubRegionStatusProvider>
+        </WarningsProvider>
+      </StatefulFavourites>,
+    );
+    await act(async () => {});
+    // No pick: the first watched row (c2) is the default selection, not the first row.
+    expect(document.querySelector('[data-entry-id="c2"]')).toHaveAttribute('data-selected', 'true');
+    const detail = screen.getByRole('region', { name: 'Tide c2' });
+    await act(async () => { fireEvent.click(within(detail).getByTestId('coming-up-watch-toggle')); });
+    expect(document.querySelector('[data-entry-id="c2"]')).not.toHaveAttribute('data-watched');
+    expect(screen.getByRole('region', { name: 'Tide c2' })).toBeInTheDocument();
+    expect(document.querySelector('[data-entry-id="c2"]')).toHaveAttribute('data-selected', 'true');
+    expect(document.querySelector('[data-entry-id="c1"]')).not.toHaveAttribute('data-selected');
   });
 });

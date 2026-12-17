@@ -142,3 +142,48 @@ test.describe('Pro reader watches a date', () => {
     }
   });
 });
+
+/**
+ * The same watch at 390 px (the phone layout, Fell F5h): the row OPENS in place, the toggle lives inside the opened entry,
+ * and watching keeps the row open (`aria-expanded`) with focus still on the toggle. Takes the watch straight back.
+ */
+test.describe('Pro reader watches a date on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the row stays open and focus stays on the toggle', async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAndWaitForForecast(page, 'pro');
+    await openFurtherAhead(page);
+
+    const entries = page.getByTestId('coming-up-entry');
+    await expect(entries.last()).toBeVisible();
+    const entryId = await entries.last().getAttribute('data-entry-id');
+    const entry = page.locator(`[data-testid="coming-up-entry"][data-entry-id="${entryId}"]`);
+    const row = entry.getByTestId('coming-up-row');
+    await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('further-ahead-detail')).toHaveCount(0);
+
+    const toggle = entry.getByTestId('coming-up-watch-toggle');
+    await expect(toggle).toHaveAccessibleName('Watch this date');
+    try {
+      const saved = page.waitForResponse((r) => r.url().includes('/api/user/settings/favourites/dates/')
+        && r.request().method() === 'POST');
+      await toggle.click();
+      expect((await saved).status()).toBe(200);
+      await expect(entry).toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveAccessibleName('Watching');
+      await expect(toggle).toBeFocused();
+      await toggle.click();
+      await expect(entry).not.toHaveAttribute('data-watched', 'true');
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toBeFocused();
+    } finally {
+      if ((await toggle.getAttribute('data-starred')) === 'true') {
+        await toggle.click();
+        await expect(toggle).toHaveAccessibleName('Watch this date');
+      }
+    }
+  });
+});

@@ -20,9 +20,9 @@ function plusDays(date, days) {
 }
 
 /** Fourteen rows, two a fortnight, so 90 days cover four months and every family appears. */
-function almanac(today) {
+function almanac(today, { step = 6, tall = false } = {}) {
   const entries = Array.from({ length: 14 }, (_, i) => {
-    const start = plusDays(today, 6 + i * 6);
+    const start = plusDays(today, 6 + i * step);
     const family = FAMILIES[i % FAMILIES.length];
     return {
       id: `${family}:${start}:${start}`,
@@ -34,8 +34,10 @@ function almanac(today) {
       title: `Fixture ${family} ${i + 1}`,
       superlative: null,
       metric: i % 2 === 0 ? `${i + 1}.5 m` : null,
-      prose: `Prose for ${family} ${i + 1}.`,
-      facts: [{ segments: [{ text: 'fact', tone: 'base' }, { text: `one ${i + 1}`, tone: 'strong' }] }],
+      prose: tall && i === 0 ? 'A long run of tides. '.repeat(40) : `Prose for ${family} ${i + 1}.`,
+      facts: tall && i === 0
+        ? Array.from({ length: 30 }, (_, f) => ({ segments: [{ text: 'fact', tone: 'base' }, { text: `line ${f + 1}`, tone: 'strong' }] }))
+        : [{ segments: [{ text: 'fact', tone: 'base' }, { text: `one ${i + 1}`, tone: 'strong' }] }],
       threshold: null,
       action: { label: 'Show spots →', kind: 'plan', date: start },
     };
@@ -49,19 +51,41 @@ function almanac(today) {
   };
 }
 
-async function mockAlmanac(page) {
-  const body = JSON.stringify(almanac(pinnedUkToday()));
+async function mockAlmanac(page, options) {
+  const body = JSON.stringify(almanac(pinnedUkToday(), options));
   await page.route('**/api/almanac*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body }));
 }
 
-async function openFurtherAhead(page) {
-  await mockAlmanac(page);
+async function openFurtherAhead(page, options) {
+  await mockAlmanac(page, options);
   await loginAndWaitForForecast(page);
   await expect(page.getByTestId('further-ahead-jump')).toBeVisible();
   await page.getByTestId('further-ahead-jump').click();
   await expect(page.getByTestId('further-ahead-heading')).toBeFocused();
   await expect(page.getByTestId('coming-up-month-bar')).toBeVisible();
 }
+
+test.describe('Further ahead month bar at 320 px with five months', () => {
+  test.use({ viewport: { width: 320, height: 700 } });
+
+  test('keeps every chip reachable inside the viewport and the page does not scroll sideways', async ({ page }) => {
+    await openFurtherAhead(page, { step: 11 });
+    const chips = page.getByTestId('coming-up-month-chip');
+    expect(await chips.count()).toBeGreaterThanOrEqual(5);
+    const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+    const box = await page.getByTestId('coming-up-month-bar').boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(innerWidth);
+    // The last chip scrolls into the bar and works.
+    const last = chips.last();
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    await expect(last).toHaveAttribute('aria-current', 'true');
+  });
+});
 
 for (const width of [390, 768]) {
   test.describe(`Further ahead month bar at ${width} px (phone layout)`, () => {
@@ -76,7 +100,9 @@ for (const width of [390, 768]) {
       await page.evaluate(() => window.scrollBy(0, 700));
       const barBox = await bar.boundingBox();
       const monthBox = await months.boundingBox();
-      expect(Math.abs(monthBox.y - (barBox.y + barBox.height))).toBeLessThanOrEqual(1.5);
+      // A 6px backing strip (the pin's own padding) sits between the section bar and the 46px bar, so rows never show
+      // through the gap above it.
+      expect(Math.abs(monthBox.y - (barBox.y + barBox.height + 6))).toBeLessThanOrEqual(1.5);
       expect(barBox.y).toBeLessThanOrEqual(24);
       const { scrollWidth, innerWidth } = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
@@ -95,6 +121,8 @@ for (const width of [390, 768]) {
       await expect(rule).toBeInViewport();
       const monthBox = await page.getByTestId('coming-up-month-bar').boundingBox();
       await expect.poll(async () => (await rule.boundingBox()).y).toBeGreaterThanOrEqual(monthBox.y + monthBox.height - 1);
+      // Focus follows the tap onto that month's rule, so the next Tab enters the month.
+      await expect(rule).toBeFocused();
     });
 
     test('has a real button per month, reachable by keyboard, and draws no detail panel', async ({ page }) => {
@@ -146,6 +174,9 @@ test.describe('Further ahead list and detail at 1440 px', () => {
     await expect(third).toHaveAttribute('aria-current', 'true');
     await expect(third).toBeFocused();
     // Keyboard: Tab to the next row and press Enter: the detail follows, focus stays on that row.
+    // The first Tab stop after the selected row is "Go to details" (visually hidden until focused), then the next row.
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('further-ahead-skip')).toBeFocused();
     await page.keyboard.press('Tab');
     const fourth = rows.nth(3);
     await expect(fourth).toBeFocused();
@@ -159,5 +190,35 @@ test.describe('Further ahead list and detail at 1440 px', () => {
     await page.getByTestId('coming-up-month-chip').nth(2).click();
     await expect(page.getByTestId('further-ahead-detail')).toBeInViewport();
     await expect(page.getByTestId('coming-up-month-chip').nth(2)).toHaveAttribute('aria-current', 'true');
+  });
+});
+
+test.describe('Further ahead detail at 1280 x 720 with a tall entry', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('caps the sticky detail to the viewport so its Watch toggle stays reachable mid-list', async ({ page }) => {
+    await openFurtherAhead(page, { tall: true });
+    const detail = page.getByTestId('further-ahead-detail');
+    await expect(detail).toBeVisible();
+    // Scroll the page so the list is at its middle.
+    await page.getByTestId('coming-up-row').nth(7).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = await detail.boundingBox();
+    expect(box.y + box.height, 'the detail ends inside the viewport').toBeLessThanOrEqual(720 + 1);
+    const overflow = await detail.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    expect(overflow.scroll).toBeGreaterThan(overflow.client);
+    const toggle = detail.getByTestId('coming-up-watch-toggle');
+    await toggle.focus();
+    const bottom = await toggle.evaluate((el) => el.getBoundingClientRect().bottom);
+    const innerHeight = await page.evaluate(() => window.innerHeight);
+    expect(bottom).toBeLessThanOrEqual(innerHeight);
+  });
+});
+
+test.describe('Further ahead tiles on the seeded almanac', () => {
+  test('every served family has its own tile, never the calendar fallback', async ({ page }) => {
+    await loginAndWaitForForecast(page);
+    await page.getByTestId('further-ahead-jump').click();
+    await expect(page.getByTestId('coming-up-tile').first()).toBeVisible();
+    await expect(page.locator('[data-testid="coming-up-tile"][data-family="other"]')).toHaveCount(0);
   });
 });

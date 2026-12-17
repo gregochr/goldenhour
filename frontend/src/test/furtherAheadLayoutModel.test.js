@@ -22,11 +22,11 @@ const GROUPS = [
 ];
 
 describe('monthBarOf', () => {
-  it('draws one chip per month with rows: three letters, the full name and the row count', () => {
+  it('draws one chip per month with rows: three letters, and the row count', () => {
     expect(monthBarOf(GROUPS)).toEqual([
-      { key: '2026-12', label: 'Dec', fullLabel: 'December 2026', count: 3 },
-      { key: '2027-01', label: 'Jan', fullLabel: 'January 2027', count: 3 },
-      { key: '2027-02', label: 'Feb', fullLabel: 'February 2027', count: 1 },
+      { key: '2026-12', label: 'Dec', count: 3 },
+      { key: '2027-01', label: 'Jan', count: 3 },
+      { key: '2027-02', label: 'Feb', count: 1 },
     ]);
   });
 

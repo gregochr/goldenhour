@@ -368,7 +368,9 @@ function LockedRow() {
  */
 function FactsLine({ entry, delta }) {
   return (
-    <ul className="wf-cu-facts-line">
+    // Safari drops list semantics from a list styled `list-style: none`, so the role is stated on purpose.
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles
+    <ul className="wf-cu-facts-line" role="list">
       {delta && (
         <li className="wf-cu-fact wf-cu-fact-delta" data-testid="coming-up-tide-delta">{delta}</li>
       )}

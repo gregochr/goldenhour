@@ -28,6 +28,8 @@ function MonthRule({
       className="wf-cu-month"
       data-testid={testId}
       data-month-key={monthKey}
+      // Programmatic focus only: a month-bar tap moves focus here so the next Tab enters that month.
+      tabIndex={-1}
       data-first={first ? 'true' : undefined}
     >
       <span className="wf-cu-month-name">{monthLabel}</span>
@@ -415,7 +417,13 @@ export function FeedBody({
   groups, layout, feed, onStopUnlisted,
 }) {
   return (
-    <div className="wf-cu-body" data-layout={layout.split ? 'split' : 'stack'} data-testid="further-ahead-body">
+    <div
+      className="wf-cu-body"
+      data-layout={layout.split ? 'split' : 'stack'}
+      data-testid="further-ahead-body"
+      onFocusCapture={layout.focusKeep.onFocusCapture}
+      onBlurCapture={layout.focusKeep.onBlurCapture}
+    >
       <div className="wf-cu-listcol">
         <MonthBar chips={layout.monthChips} activeKey={layout.months.activeKey} onJump={layout.months.jumpTo} />
         {groups.map((group, i) => (
@@ -433,6 +441,7 @@ FeedBody.propTypes = {
     split: PropTypes.bool.isRequired,
     monthChips: PropTypes.array.isRequired,
     months: PropTypes.object.isRequired,
+    focusKeep: PropTypes.object.isRequired,
     selected: PropTypes.object,
   }).isRequired,
   feed: PropTypes.object.isRequired,

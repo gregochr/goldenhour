@@ -90,13 +90,9 @@ describe('entryClassName', () => {
     expect(entryClassName({ isForecast: false, isNew: false }, false)).toBe('wf-cu-ent');
   });
 
-  it('adds forecast, fresh and watched in that order', () => {
-    expect(entryClassName({ isForecast: true, isNew: true }, true))
-      .toBe('wf-cu-ent wf-cu-ent-fc wf-cu-ent-fresh wf-cu-ent-watched');
-  });
-
-  it('adds only the forecast modifier for a forecast entry', () => {
-    expect(entryClassName({ isForecast: true, isNew: false }, false)).toBe('wf-cu-ent wf-cu-ent-fc');
+  it('adds fresh and watched in that order, and draws no modifier for a forecast entry', () => {
+    expect(entryClassName({ isForecast: true, isNew: true }, true)).toBe('wf-cu-ent wf-cu-ent-fresh wf-cu-ent-watched');
+    expect(entryClassName({ isForecast: true, isNew: false }, false)).toBe('wf-cu-ent');
   });
 
   it('adds only the watched modifier for a watched entry', () => {

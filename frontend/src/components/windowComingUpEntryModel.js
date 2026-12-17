@@ -74,7 +74,7 @@ export function dayChipsLeadId(entryId) {
 }
 
 /**
- * The entry's class list: the base, then forecast, fresh and watched modifiers in that order.
+ * The entry's class list: the base, then fresh and watched modifiers in that order.
  *
  * @param {object} entry
  * @param {boolean} watched
@@ -83,7 +83,6 @@ export function dayChipsLeadId(entryId) {
 export function entryClassName(entry, watched) {
   return [
     'wf-cu-ent',
-    entry.isForecast ? 'wf-cu-ent-fc' : null,
     entry.isNew ? 'wf-cu-ent-fresh' : null,
     watched ? 'wf-cu-ent-watched' : null,
   ].filter(Boolean).join(' ');

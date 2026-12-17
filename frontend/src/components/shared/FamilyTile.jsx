@@ -1,12 +1,20 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { WARNING_LEVELS } from '../../utils/warnings.js';
 
 /**
- * The seven families the server serves on {@code ComingUpEntry.family} (Fell F5h, D12). The client never derives a
+ * The seven date families the server serves on {@code ComingUpEntry.family} (Fell F5h, D12). The client never derives a
  * family: it only draws the one the row carries, and an unknown value (a family added on the server first) falls back to
  * a plain calendar mark so a row is never left without a tile.
  */
 export const FAMILIES = ['coastal', 'aurora', 'air', 'night-sky', 'sun-moon', 'dust', 'eclipse'];
+
+/**
+ * The family a Met Office warning entry carries ({@code ComingUpWarningMerger.FAMILY}): an eighth tile, filled in the
+ * warning's official level colour with that level's ink, and a circled exclamation mark (never a triangle: the style guide
+ * forbids one, weather-warnings.md).
+ */
+export const WARNING_FAMILY = 'warning';
 
 /** One path set per family, drawn on a 24 x 24 grid with a round 1.8 stroke. */
 const ICON_PATHS = {
@@ -52,6 +60,13 @@ const ICON_PATHS = {
       <path d="M12 5v2M5.5 8l1.4 1.4M18.5 8l-1.4 1.4" />
     </>
   ),
+  [WARNING_FAMILY]: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5v5.5" />
+      <path d="M12 16.5h.01" />
+    </>
+  ),
   eclipse: (
     <>
       <circle cx="12" cy="12" r="8" />
@@ -75,13 +90,20 @@ const FALLBACK_PATHS = (
  *
  * @param {object} props
  * @param {string} props.family the served family
+ * @param {string} [props.level] a warning's served level (`YELLOW`, `AMBER`, `RED`), for the warning tile
  * @param {string} [props.size] `sm` (32 px, the rows) or `lg` (44 px, the detail header)
  */
-export default function FamilyTile({ family, size = 'sm' }) {
-  const known = FAMILIES.includes(family);
+export default function FamilyTile({ family, size = 'sm', level = undefined }) {
+  const known = Object.hasOwn(ICON_PATHS, family ?? '');
+  const isWarning = family === WARNING_FAMILY;
+  // A warning is filled in its official colour (the chip's own pair from utils/warnings.js, so the contrast is the style
+  // guide's), handed to the stylesheet as two custom properties (an unlayered rule would beat a utility class); a level
+  // this client does not know keeps the neutral chip colour.
+  const official = isWarning ? WARNING_LEVELS[level] : undefined;
   return (
     <span
-      className={`wf-cu-tile wf-cu-tile-${size}`}
+      className={['wf-cu-tile', `wf-cu-tile-${size}`, isWarning ? 'wf-cu-tile-warning' : ''].filter(Boolean).join(' ')}
+      style={official ? { '--wf-tile-bg': official.hex, '--wf-tile-ink': official.ink } : undefined}
       data-family={known ? family : 'other'}
       data-testid="coming-up-tile"
       aria-hidden="true"
@@ -104,4 +126,5 @@ export default function FamilyTile({ family, size = 'sm' }) {
 FamilyTile.propTypes = {
   family: PropTypes.string,
   size: PropTypes.oneOf(['sm', 'lg']),
+  level: PropTypes.string,
 };

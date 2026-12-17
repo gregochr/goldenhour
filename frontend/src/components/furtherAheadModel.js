@@ -291,7 +291,7 @@ const MONTH_BAR_LETTERS = 3;
  * The bar is drawn only when there are two or more months to jump between.
  *
  * @param {Array} monthGroups the month groups as drawn
- * @returns {Array<{key: string, label: string, fullLabel: string, count: number}>} the chips, empty when fewer than
+ * @returns {Array<{key: string, label: string, count: number}>} the chips, empty when fewer than
  *          two months hold rows
  */
 export function monthBarOf(monthGroups) {
@@ -299,7 +299,6 @@ export function monthBarOf(monthGroups) {
   return monthGroups.map((group) => ({
     key: group.key,
     label: group.monthLabel.slice(0, MONTH_BAR_LETTERS),
-    fullLabel: `${group.monthLabel} ${group.year}`,
     count: group.items.length,
   }));
 }

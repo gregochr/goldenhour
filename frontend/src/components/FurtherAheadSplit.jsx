@@ -13,6 +13,9 @@ import {
 /** The id the desktop detail panel carries; the selected row's button controls it. */
 export const DETAIL_PANEL_ID = 'further-ahead-detail';
 
+/** The id of the detail panel's heading, which labels the region and takes focus from "Go to details". */
+export const detailTitleId = (entry) => `${entryPanelId(entry.id)}-title`;
+
 /**
  * The month bar (Fell F5h, D12): one real button per month that holds a row, "Dec 3" (month and row count), in a
  * labelled group. A tap scrolls to that month's rule; the current month carries {@code aria-current}. The count is part
@@ -22,24 +25,26 @@ export const DETAIL_PANEL_ID = 'further-ahead-detail';
 export function MonthBar({ chips, activeKey, onJump }) {
   if (chips.length === 0) return null;
   return (
-    <div className="wf-cu-mbar" role="group" aria-label="Jump to month" data-testid="coming-up-month-bar">
-      {chips.map((chip) => (
-        <button
-          key={chip.key}
-          type="button"
-          className="wf-cu-mchip"
-          data-testid="coming-up-month-chip"
-          data-month-key={chip.key}
-          aria-current={chip.key === activeKey ? 'true' : undefined}
-          onClick={() => onJump(chip.key)}
-        >
-          {chip.label}
-          {' '}
-          <span className="wf-cu-mchip-n">{chip.count}</span>
-          {' '}
-          <span className="sr-only">{chip.count === 1 ? 'date' : 'dates'}</span>
-        </button>
-      ))}
+    <div className="wf-cu-mbar-pin">
+      <div className="wf-cu-mbar" role="group" aria-label="Jump to month" data-testid="coming-up-month-bar">
+        {chips.map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            className="wf-cu-mchip"
+            data-testid="coming-up-month-chip"
+            data-month-key={chip.key}
+            aria-current={chip.key === activeKey ? 'true' : undefined}
+            onClick={() => onJump(chip.key)}
+          >
+            {chip.label}
+            {' '}
+            <span className="wf-cu-mchip-n">{chip.count}</span>
+            {' '}
+            <span className="sr-only">{chip.count === 1 ? 'date' : 'dates'}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -53,6 +58,27 @@ MonthBar.propTypes = {
   activeKey: PropTypes.string,
   onJump: PropTypes.func.isRequired,
 };
+
+/**
+ * "Go to details", after the selected desktop row only: a keyboard reader reaches the detail without tabbing the rest of
+ * the list. Hidden until it takes focus; selecting a row itself moves no focus.
+ */
+function SkipToDetail({ entry }) {
+  return (
+    <button
+      type="button"
+      className="wf-cu-skip"
+      data-testid="further-ahead-skip"
+      aria-controls={DETAIL_PANEL_ID}
+      onClick={() => document.getElementById(detailTitleId(entry))?.focus()}
+    >
+      {'Go to details '}
+      <span className="sr-only">{`for ${entry.title}`}</span>
+    </button>
+  );
+}
+
+SkipToDetail.propTypes = { entry: PropTypes.shape({ id: PropTypes.string.isRequired, title: PropTypes.string }).isRequired };
 
 /**
  * One desktop list row: family tile, title, date, figure, on one line. The whole line is a button that selects the row
@@ -82,7 +108,7 @@ export function DeskRow({ entry, feed }) {
         aria-controls={DETAIL_PANEL_ID}
         onClick={() => feed.select(entry.id)}
       >
-        <FamilyTile family={entry.family} />
+        <FamilyTile family={entry.family} level={entry.warning?.level} />
         <span className="wf-cu-main" data-testid="coming-up-main">
           {watched && (
             <>
@@ -97,6 +123,12 @@ export function DeskRow({ entry, feed }) {
               <span className="wf-cu-new" data-testid="coming-up-new-flag">New</span>
             </>
           )}
+          {entry.lightRowsWithheld === true && (
+            <>
+              {' '}
+              <span className="wf-lens-pro" data-testid="coming-up-pro-mark">Pro</span>
+            </>
+          )}
         </span>
         <span className="sr-only">{', '}</span>
         <RowDate rail={entry.rail} />
@@ -107,6 +139,7 @@ export function DeskRow({ entry, feed }) {
           </>
         )}
       </button>
+      {selected && <SkipToDetail entry={entry} />}
       {entry.warning && (
         <WindowComingUpWarning
           entry={entry}
@@ -140,7 +173,7 @@ DeskRow.propTypes = {
  * coincidence lines, door and Watch this date.
  */
 export function DetailPanel({ entry, feed }) {
-  const titleId = `${entryPanelId(entry.id)}-title`;
+  const titleId = detailTitleId(entry);
   const { watchedKeys, outsideLine } = entryContextOf(entry, feed);
   return (
     <section
@@ -152,9 +185,9 @@ export function DetailPanel({ entry, feed }) {
       data-entry-id={entry.id}
     >
       <header className="wf-cu-dhead">
-        <FamilyTile family={entry.family} size="lg" />
+        <FamilyTile family={entry.family} level={entry.warning?.level} size="lg" />
         <div className="wf-cu-dhead-text">
-          <h3 id={titleId} className="wf-cu-dtitle" data-testid="further-ahead-detail-title">{entry.title}</h3>
+          <h3 id={titleId} tabIndex={-1} className="wf-cu-dtitle" data-testid="further-ahead-detail-title">{entry.title}</h3>
           <p className="wf-cu-dsub"><RowDate rail={entry.rail} /></p>
           <RowTags entry={entry} />
         </div>

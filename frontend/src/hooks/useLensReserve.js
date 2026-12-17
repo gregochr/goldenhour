@@ -90,7 +90,7 @@ function writeAheadPair(write, {
  * {@code --wf-ahead-top} (where its bar sticks and its section and heading land) and {@code --wf-ahead-reserve} (its own bar
  * plus the ring: never 0, or a tabbed row lands under that bar).
  *
- * <p>Fell F5h adds the month bar ({@code .wf-cu-mbar}, 46 px on a phone) that pins under Further ahead's own bar:
+ * <p>Fell F5h adds the month bar ({@code .wf-cu-mbar-pin}: the 46 px bar plus a 6 px strip) that pins under Further ahead's own bar:
  * {@code --wf-ahead-reserve} now includes its measured height (zero while it is absent), and {@code --wf-ahead-bar-h}
  * publishes Further ahead's own bar height, the line the month bar sticks at.
  *
@@ -178,8 +178,12 @@ export default function useLensReserve(rootRef, { hidden = false } = {}) {
       const aheadEl = root.querySelector('.wf-sec-bar-ahead');
       if (observer && aheadEl) observer.observe(aheadEl);
       // The month bar (Fell F5h) pins under that bar, so what Further ahead's rows reserve against includes it.
-      const monthEl = root.querySelector('.wf-cu-mbar');
+      const monthEl = root.querySelector('.wf-cu-mbar-pin');
       if (observer && monthEl) observer.observe(monthEl);
+      // The list's own box changes when the feed lands, which is when the month bar first mounts: a short list moves
+      // neither the shell nor the bar, so without this the bar would go unmeasured until something else resized.
+      const listEl = root.querySelector('.wf-cu');
+      if (observer && listEl) observer.observe(listEl);
       const bar = heightOf(barEl);
       const week = heightOf(weekEl) ?? 0;
       // The ring allowance is added once rather than per element — it is the focus outline's own 2px
