@@ -5,6 +5,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.1] - 2026-12-17
+
+### Fixed — the map's window menu keeps its light times and hot topics in view
+
+Opening the window control on the map used to scroll the whole dropdown down to the active window, which pushed the block at its top, the window's golden and blue hour and "Also this window", off the top whenever the window was far down the list. The block is now a head that never scrolls, and only the list beneath it does, so the light and the hot topics are there whichever window is on screen. On a frame too short to hold the block and about three rows the menu falls back to one scroll box, so there is never a scroll box inside a scroll box. The same fix gives the menu the room it was always meant to be fitted to: in the map view the window menu ran 420px past a short frame and clipped its lower rows; it now stops at the frame's bottom edge. Phones are unchanged.
+
+### Docs — Skipped-slot drift plan: pick stopgap, capture, measurement
+
+`docs/engineering/skipped-slot-drift-plan.md` follows Housesteads Fort showing 4★ and pick #2 for the 18 Dec sunset
+beside three low-cloud stand-downs on Hadrian's Wall. The afternoon run re-checked it with fresh weather, it
+passed, and its 05:01 rating was carried forward to the evening refresh. Part A stops a carried-forward rating
+being named as a pick beside a low-cloud stand-down within 5 km; it keeps the star, costs no Claude call and has
+an off switch. Part B stores the triage readings on every disposition. Part C is a pre-registered measurement of
+how often those carried-forward ratings had drifted, run once its gates are met. Part D, a drift trigger, is
+named only.
+
+### Added — disposition rows keep the low-cloud readings triage used
+
+`forecast_run_disposition` now records, for every candidate that was triaged, the three low-cloud
+readings triage read: the solar-horizon cone, the far solar point and the observer point (V236, nullable
+integers). Until now a skipped slot's fresh readings were thrown away, so it could not be told afterwards
+whether a place stood down at 59% or at 40%. This is capture only, for the skipped-slot drift measurement:
+nothing reads the columns yet and no API or screen shows them.
+
+### Fixed — a carried-forward rating beside a fresh low-cloud stand-down is no longer named a pick
+
+When the afternoon cycle skips a place and leaves its morning rating standing ("tonight's evening
+refresh re-rates it"), while a place within 5 km was stood down that same cycle for low cloud, the
+neighbour guard now holds the carried-forward place back from being named a numbered pick, a Best or
+a Plan window destination. The star stays everywhere, and the mark clears when the evening run rates
+the place afresh. A visibility or rain stand-down does not count. The new
+`photocast.neighbour-guard.carried-forward.enabled` switch (default on) turns only this rule off;
+`photocast.neighbour-guard.enabled` still turns both off. Every place that says a pick was held back
+now reads "out of line with the places beside it", which is true under both rules.
+
 ## [v2.45.0] - 2026-12-17
 
 ### Docs — The user guide catches up with the Fell screens
