@@ -9347,8 +9347,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 600;
 }
 /* The upsell pill (Fell F5i, `fell-restyle-plan.md` §D): FILLED, sentence case ("Pro"), never an outlined capital. The
-   warm `sun` token is the pill's ink and, at 18%, its fill, so it reads as one thing in both themes (dark `#F2A94B`,
-   light `#9A5500`, each measured above 4.5:1 on its own tint by the a11y scan). It is chrome that says "Pro", not a
+   warm `sun` token is the pill's fill (at 14%) and, pulled 25% toward `ink`, its text, so it reads as one thing in both
+   themes. Bare `sun` as ink measured under 4.5:1 on its own tint in the light theme (the a11y scan failed 7 pills at 11px). It is chrome that says "Pro", not a
    channel that says something about the sky; the `sun` token is "warm is good light" only elsewhere, so the fill is
    kept to this one class. Every Pro pill (`ProUpsellDoor`, `ProPill`, the Ask dock, Your places) is this class. */
 .wf-lens-pro {
@@ -9360,8 +9360,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   padding: 2px 9px;
   border-radius: var(--r-pill);
   border: 0;
-  background: color-mix(in srgb, var(--color-sun) 18%, transparent);
-  color: var(--color-sun);
+  background: color-mix(in srgb, var(--color-sun) 14%, transparent);
+  color: color-mix(in srgb, var(--color-sun) 75%, var(--color-ink));
   white-space: nowrap;
 }
 /* `--color-badge-tide`, not the spec's `--tide` — and NOT because the channel colour fails here.
