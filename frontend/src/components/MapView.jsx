@@ -3510,7 +3510,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const stranded = !active || active === document.body || active === mapPaneRef.current
       || !active.isConnected || Boolean(tideUpsellRootRef.current?.contains(active));
     if (!stranded) return;
-    (target?.isConnected ? target : mapPaneRef.current)?.focus({ preventScroll: true });
+    // A chip opener lives in the pull-down, which the upsell's own opening closed: the window pill (the menu's
+    // trigger) is the nearest stable door then.
+    (target?.isConnected ? target : (winPillRef.current ?? mapPaneRef.current))?.focus({ preventScroll: true });
   }
 
   /** Closes the upsell and returns focus to its opener when it would be stranded. */
@@ -6000,6 +6002,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               return cur === 'pulldown' ? null : cur;
             }),
             light: headerLight,
+            tideDetail: topicGrid?.tideDetail ?? null,
             origin: isMobile ? (mapScreen?.originSlot ?? null) : null,
             topics: {
               chips: topicChips,

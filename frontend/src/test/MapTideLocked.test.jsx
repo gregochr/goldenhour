@@ -871,6 +871,27 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
     noTopicSelected();
     await click(within(dialog()).getByTestId('wf-tide-upsell-dismiss'));
     expect(dialog()).toBeNull();
+    // The chip's menu closed when the popover opened, so focus returns to the menu's trigger, never the pane.
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+  });
+
+  it('PRO: the pull-down carries the tide-at-the-light line for the window; LITE\'s has none', async () => {
+    mockRole = 'ADMIN';
+    const heat = heatProp();
+    heat.windows = heat.windows.map((w) => ({
+      ...w,
+      tide: {
+        ...TIDE, lightAlignment: 'HW', nearestType: 'HW', nearestTime: '16:30', nearestOffset: '18 min after sunset', nearestHeight: '4.9 m', eventTime: w.time,
+      },
+    }));
+    const pro = await renderUpsellWithChips({ tideLocked: false, heat });
+    const line = screen.getByTestId('wf-pulldown-tide-detail');
+    expect(line).toHaveTextContent(/high water 16:30, 18 min after · 4\.9 m/);
+    expect(within(screen.getByTestId('wf-pulldown-also')).getByTestId('wf-pulldown-tide-detail')).toBe(line);
+    pro.unmount();
+    mockRole = 'LITE_USER';
+    await renderUpsellWithChips({ heat });
+    expect(screen.queryByTestId('wf-pulldown-tide-detail')).toBeNull();
   });
 
   it('LITE: a non-tide chip stays an ordinary toggle', async () => {

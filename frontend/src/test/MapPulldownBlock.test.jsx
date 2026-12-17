@@ -142,3 +142,33 @@ describe('MapPulldownBlock: the origin and the empty block', () => {
     expect(pulldownHasContent({ ...empty, origin: <span>x</span> })).toBe(true);
   });
 });
+
+describe('MapPulldownBlock: the tide-at-the-light line', () => {
+  const DETAIL = {
+    type: 'KING_TIDE', sunWord: 'Fri', eventTime: '08:22', align: 'HW', kindWord: 'High', time: '08:40', gap: '18 min after', height: '4.9 m', station: 'Whitby',
+  };
+
+  it('draws the served pieces under the chips, and counts as content on its own', () => {
+    render(<MapPulldownBlock light={null} topics={topics({ chips: [] })} bigSeas={NO_SEAS} tideDetail={DETAIL} />);
+    const line = screen.getByTestId('wf-pulldown-tide-detail');
+    expect(line).toHaveTextContent('Fri 08:22 · High water 08:40, 18 min after · 4.9 m · Whitby');
+    expect(line).toHaveAttribute('data-align', 'HW');
+    expect(pulldownHasContent({
+      light: null, topics: topics({ chips: [] }), bigSeas: NO_SEAS, origin: null, tideDetail: DETAIL,
+    })).toBe(true);
+  });
+
+  it('a mid-tide window says so, with its kind and gap when served', () => {
+    render(
+      <MapPulldownBlock
+        light={null}
+        topics={topics({ chips: [] })}
+        bigSeas={NO_SEAS}
+        tideDetail={{ ...DETAIL, align: null, height: null, station: null }}
+      />,
+    );
+    const line = screen.getByTestId('wf-pulldown-tide-detail');
+    expect(line).toHaveTextContent('Fri 08:22 · mid tide · High water 08:40, 18 min after');
+    expect(line).toHaveAttribute('data-align', 'mid');
+  });
+});

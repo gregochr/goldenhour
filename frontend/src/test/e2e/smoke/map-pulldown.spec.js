@@ -46,3 +46,25 @@ for (const W of [390, 320]) {
     });
   });
 }
+
+/**
+ * The "Best bet · why" pill borrowed its width from the chips row F5e removed from the top-left chrome, and wrapped one
+ * word per line on desktop and tablet. It sits on its own row with an intrinsic width now.
+ */
+for (const W of [1024, 1440]) {
+  test.describe(`Best bet pill at ${W}`, () => {
+    test.use({ viewport: { width: W, height: 900 } });
+
+    test('is one line, however narrow the chrome group is', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page, 'pro');
+      await openMapView(page, 0, { plain: true });
+      const pill = page.getByTestId('map-best-bet-why');
+      await expect(pill).toBeVisible();
+      const box = await pill.boundingBox();
+      console.log(`F5e best-bet pill at ${W}: ${box.width.toFixed(1)} x ${box.height.toFixed(1)}`);
+      expect(box.height, 'one line').toBeLessThanOrEqual(36);
+      expect(box.width, 'wider than it is tall').toBeGreaterThan(box.height * 2);
+    });
+  });
+}

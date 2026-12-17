@@ -6329,7 +6329,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 400;
   color: var(--color-ink-2);
 }
-.wf-topics-none,
 .wf-topics-sky {
   margin: 0;
   padding: 4px 10px;
@@ -6397,6 +6396,16 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-pd-also .wf-topics { max-width: none; margin-top: 0; }
 .wf-pd-also .wf-big-seas { max-width: none; margin-top: 6px; align-items: flex-start; }
 .wf-pd-also .wf-topics:empty + .wf-big-seas { margin-top: 0; }
+.wf-pd-tide {
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  color: var(--color-ink-2);
+}
+.wf-pd-tide b { color: var(--color-ink); font-weight: 600; }
+.wf-pd-tide .wf-pd-tide-k { color: var(--color-tide-light); font-weight: 600; }
+.wf-pd-tide .wf-pd-tide-dim { color: var(--color-ink-3); }
 .wf-big-seas-hw { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 4px; }
 .wf-big-seas-hw-k { font-size: var(--fs-kicker); color: var(--color-ink-3); }
 .wf-big-seas-hw-t {

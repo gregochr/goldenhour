@@ -39,7 +39,7 @@ const wordOf = (pick) => (pick.kind === 'best' ? 'Best bet' : 'Also good');
 export default function MapBestBetWhy({ pick = null, open = false, onToggle }) {
   if (!pick || !pick.headline) return null;
   return (
-    <div className="pointer-events-none w-0 min-w-full" data-testid="map-best-bet-row">
+    <div className="pointer-events-none w-max max-w-full" data-testid="map-best-bet-row">
       <div className="pointer-events-auto mt-1 inline-flex max-w-full">
         <button
           type="button"

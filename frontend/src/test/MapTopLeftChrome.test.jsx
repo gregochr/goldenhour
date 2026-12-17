@@ -126,6 +126,19 @@ describe('MapTopLeftChrome', () => {
     expect(p.pulldown.onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('parks focus on the stepper\'s chevron before the pull-down closes, so Find has a door to return to', () => {
+    const p = props();
+    p.pulldown = { ...p.pulldown, phone: true, open: true };
+    render(
+      <>
+        <button type="button" data-testid="wf-win-pull">chevron</button>
+        <MapTopLeftChrome {...p} />
+      </>,
+    );
+    fireEvent.click(screen.getByTestId('stub-origin-press'));
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pull'));
+  });
+
   it('passes the warning props through, without the key', () => {
     render(<MapTopLeftChrome {...props()} />);
     const w = screen.getByTestId('stub-warnings');

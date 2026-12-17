@@ -152,16 +152,14 @@ export const SHOTS = {
   },
   async 'map-window'(ctx) {
     // A 1600-wide window, where the Best bet pill shows its words and Find follows the next arrow on the same row.
-    // The crop is the header bar plus the hot topic chips under it, with padding above and below for the pins.
+    // The crop is the header bar with the window menu CLOSED (the hot topic chips left it for the pull-down, Fell F5e), with padding above and below for the pins.
     const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
     await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
     await page.waitForTimeout(3500);
     const bx = async (loc) => loc.boundingBox();
     const find = await bx(page.getByTestId('map-screen-find'));
-    await page.getByTestId('wf-win-pill').first().click();
-    await page.waitForTimeout(600);
-    const chip = await bx(page.getByTestId('wf-pulldown').getByText('Supermoon', { exact: true }).first());
-    const clip = { x: 8, y: 0, width: find.x + find.width + 10 - 8, height: chip.y + chip.height + 14 };
+    const head = await bx(page.getByTestId('map-screen-header'));
+    const clip = { x: 8, y: 0, width: find.x + find.width + 10 - 8, height: head.y + head.height + 14 };
     const pad = { top: 50, bottom: 70 };
     const names = { prev: 'wf-win-prev', next: 'wf-win-next', pill: 'wf-win-pill', region: 'wf-win-verdict-region', pick: 'wf-win-pick-words' };
     const out = { crop: `${clip.width}x${clip.height} css, pad top ${pad.top} bottom ${pad.bottom}`, clipX: clip.x };
@@ -169,8 +167,6 @@ export const SHOTS = {
     out.kind = await bx(page.getByTestId('wf-win-pill').getByText('Sunset', { exact: true }).first());
     out.when = await bx(page.getByTestId('wf-win-pill').getByText(/^(Tonight|Today)$/).first());
     out.verdict = await bx(page.getByTestId('wf-win-pill').getByText('Worth it').first());
-    out.chip = chip;
-    out.chipKing = await bx(page.getByTestId('wf-topics').getByText('King tide').first());
     console.log(JSON.stringify(out));
     await ctx.save(page, 'map-window', clip, { pad });
   },

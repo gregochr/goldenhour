@@ -92,6 +92,17 @@ WindowControlHost.propTypes = {
 };
 
 /**
+ * A press in the phone's origin row (it opens Find) ends the pull-down, whose button is about to unmount: focus goes to
+ * the stepper's chevron FIRST, so Find's own return target (the element focused when it opened) is one that survives.
+ *
+ * @param {Function} onOpenChange the pull-down's open setter
+ */
+function closeAfterOriginPress(onOpenChange) {
+  document.querySelector('[data-testid="wf-win-pull"]')?.focus({ preventScroll: true });
+  onOpenChange(false);
+}
+
+/**
  * MapView's top-left chrome group (code-quality-plan.md §4.1, Phase 2f-5): the window control (with its pull-down:
  * light, the topic chips and big seas, Fell F5e), the Best bet line, the warning chips, the warning lens strip and the Find rows. It holds no state: every
  * callback that writes MapView's state is defined there and passed in. `chromeTlRef` is `useChromeTlHeight`'s
@@ -109,7 +120,7 @@ export default function MapTopLeftChrome({
     phone,
     open,
     onOpenChange,
-    content: <MapPulldownBlock {...parts} onOriginPress={() => onOpenChange(false)} />,
+    content: <MapPulldownBlock {...parts} onOriginPress={() => closeAfterOriginPress(onOpenChange)} />,
   } : null;
   return (
     <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">

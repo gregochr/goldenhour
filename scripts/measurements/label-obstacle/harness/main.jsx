@@ -22,16 +22,12 @@ import '../../../../frontend/src/fonts.js';
 // comment records that it must load second. The Leaflet corner below is positioned by it.
 import 'leaflet/dist/leaflet.css';
 import '../../../../frontend/src/index.css';
-import MapLandingCard from '../../../../frontend/src/components/map/MapLandingCard.jsx';
 import MapWindowPanel from '../../../../frontend/src/components/map/MapWindowPanel.jsx';
 import MapRegionPanel from '../../../../frontend/src/components/map/MapRegionPanel.jsx';
 import WindowControl from '../../../../frontend/src/components/map/WindowControl.jsx';
 import BigSeasLine from '../../../../frontend/src/components/map/BigSeasLine.jsx';
 import MapTopicChips from '../../../../frontend/src/components/map/MapTopicChips.jsx';
-import MapTopicStrip from '../../../../frontend/src/components/map/MapTopicStrip.jsx';
 import MapTideStrip from '../../../../frontend/src/components/map/MapTideStrip.jsx';
-import { fourDayGrid } from '../../../../frontend/src/utils/mapTopics.js';
-import { buildTopicIndex } from '../../../../frontend/src/utils/windowFirstTopics.js';
 import { useChromeBlHeight } from '../../../../frontend/src/hooks/useChromeBlHeight.js';
 import { setRewind } from '../../../../frontend/src/utils/rewind.js';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
@@ -226,45 +222,6 @@ const SEAS_EVENTS = [
   },
 ];
 
-/**
- * The four-day strip's measurement fixture (hot-topics-by-day-plan §3 M2): the Sunday 6 Sep the rest of
- * this harness is rewound to, five rows (Big seas, dust tonight, an aurora night, a two-day king tide, an
- * inversion on day 4) drawn by the REAL `MapTopicStrip` from the REAL `fourDayGrid`, current window the
- * Sunday sunset. The strip's states: `stripOpen` / `stripClosed` (the header only) with no tide strip,
- * `tideOnly` (the tide strip alone, the baseline for the next two), `tideStripClosed` (what the app
- * draws when the tide strip shows, Q8: before the yield, the forced-closed grid; now the HELD grid, the
- * same pixels), `tideStripOpen` (NOT reachable in the app: an open tide strip always holds the grid) and
- * `tideCollapsedOpen` (the reader's yield, topic-strip-tide-yield-plan: the grid OPEN over the tide
- * strip's collapsed row, reached by pressing the held header).
- */
-const STRIP_DAY = '2026-09-06';
-const stripTopic = (type, label, date, eventType, extra = {}) => ({
-  type, label, date, eventType, regions: [], locationNames: [], ...extra,
-});
-const STRIP_TOPICS = [
-  stripTopic('DUST', 'Dust', STRIP_DAY, 'SUNSET'),
-  stripTopic('AURORA', 'Aurora', STRIP_DAY, 'NIGHT'),
-  stripTopic('KING_TIDE', 'King tide', '2026-09-07', null),
-  stripTopic('KING_TIDE', 'King tide', '2026-09-08', null),
-  stripTopic('INVERSION', 'Inversion', '2026-09-09', 'SUNRISE'),
-];
-const STRIP_EVENTS = [
-  ...['2026-09-06', '2026-09-07', '2026-09-08', '2026-09-09'].flatMap((date) => ['SUNRISE', 'SUNSET']
-    .map((eventType) => ({
-      id: `solar:${date}:${eventType}`, kind: 'solar', date, eventType, label: date, dayLabel: date,
-      served: true, badges: [], scored: true, bestRating: 3,
-    }))),
-];
-const STRIP_GRID = fourDayGrid({
-  events: STRIP_EVENTS,
-  topicIndex: buildTopicIndex(STRIP_TOPICS),
-  hotTopics: STRIP_TOPICS,
-  scopeNames: [],
-  bigSeas: [SEAS_DAY],
-  todayStr: STRIP_DAY,
-  activeRow: STRIP_EVENTS[1],
-  now: new Date('2026-09-06T04:00:00Z'),
-});
 const TIDE_FACT = {
   locationName: 'Bamburgh Castle', state: 'MID', direction: 'RISING', range: '4.3 m',
   rangeAnomaly: 'about average', curve: [0, 0.3, 0.7, 1, 0.6, 0.2, 0], windowPosition: 0.32,
@@ -278,23 +235,11 @@ const TIDE_MODEL = {
   dominantWant: 'HIGH', dominantWantCount: 3, nextFitRow: EV_ROWS[1], nextFitAny: EV_ROWS[1],
 };
 
-// The reader's stored choice is what these surfaces vary, never the frame-height default (a 625px frame
-// would otherwise start `stripOpen` collapsed): '1' for the open states, '0' for the closed one.
-try {
-  const w = window.__R5_SURFACE__;
-  if (w === 'stripOpen' || w === 'tideStripOpen' || w === 'tideCollapsedOpen') localStorage.setItem('mapTopicStripOpen', '1');
-  else if (w === 'stripClosed' || w === 'tideStripClosed') localStorage.setItem('mapTopicStripOpen', '0');
-} catch { /* no storage */ }
-
-/** The bottom-left stack as `MapView` builds it: legend, then the four-day strip, then the tide strip. */
+/** The bottom-left stack as `MapView` builds it: legend, then the tide strip (the four-day strip went in Fell F5e). */
 function BottomLeftStack({ which, paneRef }) {
   const [blRef] = useChromeBlHeight();
   const wide = window.innerWidth >= 640;
-  const stripOn = wide && ['stripOpen', 'stripClosed', 'tideStripClosed', 'tideStripOpen', 'tideCollapsedOpen'].includes(which);
   const tideOn = wide && ['tideOnly', 'tideStripClosed', 'tideStripOpen', 'tideCollapsedOpen'].includes(which);
-  // The app collapses the strip while the tide strip shows (Q8); `tideStripOpen` forces it open to
-  // measure the ceiling that rule avoids. `stripClosed` is the reader's own stored "closed".
-  const collapsed = which === 'stripClosed' || which === 'tideStripClosed';
   return (
     <div ref={blRef} className="wf-map-chrome-bl" data-testid="wf-map-chrome-bl">
       {wide && <MapLegendPanel
@@ -306,16 +251,6 @@ function BottomLeftStack({ which, paneRef }) {
         hasHome
         reachMeasured
       />}
-      {stripOn && (
-        <MapTopicStrip
-          grid={STRIP_GRID}
-          selectedType="AURORA"
-          currentTypes={['DUST', 'AURORA', 'BIG_SEAS']}
-          forceCollapsed={collapsed}
-          onToggleType={noop}
-          onPick={noop}
-        />
-      )}
       {tideOn && (
         <MapTideStrip
           model={TIDE_MODEL}
@@ -497,40 +432,9 @@ function AlwaysOnChrome({ which, paneRef }) {
   );
 }
 
-/**
- * The counts footer clears the four-day strip only where their horizontal spans meet (`MapView`'s
- * `footerLift`): strip height + (tide strip height + 6 when it shows) + 16, never the legend chip. The same
- * formula, measured the same way, applied as the inline `bottom` the app writes.
- */
-function useFooterLift(active) {
-  React.useLayoutEffect(() => {
-    if (!active) return undefined;
-    const measure = () => {
-      const footer = document.querySelector('[data-testid="wf-map-counts-footer"]');
-      const strip = document.querySelector('[data-testid="wf-topic-strip"]');
-      const tide = document.querySelector('[data-testid="wf-tide-strip"]');
-      if (!footer || !strip) return;
-      const f = footer.getBoundingClientRect();
-      const r = strip.getBoundingClientRect();
-      if (r.width > 1 && f.left < r.right && f.right > r.left) {
-        footer.style.bottom = `${Math.round(strip.offsetHeight + (tide ? tide.offsetHeight + 6 : 0)) + 16}px`;
-      } else {
-        footer.style.removeProperty('bottom');
-      }
-    };
-    const timers = [0, 60, 200].map((ms) => setTimeout(measure, ms));
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    return () => { timers.forEach(clearTimeout); observer.disconnect(); };
-  }, [active]);
-}
-
 function Harness() {
   const which = window.__R5_SURFACE__;
   const paneRef = React.useRef(null);
-  const stripMounted = window.innerWidth >= 640
-    && ['stripOpen', 'stripClosed', 'tideStripClosed', 'tideStripOpen', 'tideCollapsedOpen'].includes(which);
-  useFooterLift(stripMounted);
   return (
     // ⚠️ The map frame is NOT the viewport. `App.jsx` pads `<main>` by `sm:px-4` (32px total, at
     // >=640px only) and `WindowFirstShell` wraps the pane in a block capped at `WRAP_MAX_WIDTH`
@@ -543,7 +447,6 @@ function Harness() {
             <div
               ref={paneRef}
               className="flex flex-col flex-1 min-h-0 wf-map-tab"
-              data-topic-strip={stripMounted ? 'on' : undefined}
             >
           <div
             id="r5-frame"
@@ -585,16 +488,6 @@ function Harness() {
                 <MapTopicChips chips={[]} selectedType={null} onToggle={noop} isMobile={IS_PHONE} />
               )}
             </div>
-            {which === 'land' && (
-              <MapLandingCard
-                model={LANDING_MODEL}
-                scopeLabel="My area"
-                scopeIsArea
-                activeId="ev-1"
-                onSelect={noop}
-                onDismiss={noop}
-              />
-            )}
             {which === 'win' && (
               <MapWindowPanel
                 row={EV_ROWS[0]}
