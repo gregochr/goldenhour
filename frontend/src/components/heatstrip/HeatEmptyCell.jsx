@@ -1,15 +1,15 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { EMPTY_CELL_COPY } from '../../utils/windowFirstMatrix.js';
-import Facts from '../shared/Facts.jsx';
 
 /**
  * A hole the matrix explains, or leaves in silence — see {@code windowFirstMatrix.js} for why only two of them get
  * words.
  *
- * <p>This morning has gone: a one-line note, no dashed box and no card height (strip-back-plan.md SB1). The time is the
- * shell's own `light.sunrise`, verbatim, and only for home: the light is home's, so under an away origin (or with no
- * light yet) the note says the word alone rather than another place's sunrise.
+ * <p>This morning has gone: a small filled card that never sets its row's height (strip-back-plan.md SB1; Fell F5i §C),
+ * "Sunrise / 08:22 / Gone", heard as "Sunrise, 08:22, Gone". The time is the shell's own `light.sunrise`, verbatim, and
+ * only for home: the light is home's, so under an away origin (or with no light yet) the card says "Sunrise, Gone"
+ * rather than another place's sunrise.
  *
  * @param {object} props
  * @param {?string} props.copy the matrix's words for the hole, or a falsy value for silence
@@ -27,7 +27,15 @@ export default function HeatEmptyCell({
         className="wf-hgone"
         style={{ '--c': column, '--r': row }}
       >
-        <Facts items={[goneSunrise ? `Sunrise ${goneSunrise}` : 'Sunrise', 'gone']} />
+        <span className="wf-hgone-l">Sunrise</span>
+        {goneSunrise && (
+          <>
+            <span className="sr-only">, </span>
+            <span className="wf-hgone-t">{goneSunrise}</span>
+          </>
+        )}
+        <span className="sr-only">, </span>
+        <span className="wf-hgone-n">Gone</span>
       </div>
     );
   }

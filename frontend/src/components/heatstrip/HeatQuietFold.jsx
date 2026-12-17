@@ -43,7 +43,7 @@ export default function HeatQuietFold({
       {topics > 0 && (
         <>
           {' '}
-          <span className="wf-quiet-note ml-1.5" data-testid="wf-quiet-topics">
+          <span className="wf-quiet-topics" data-testid="wf-quiet-topics">
             {`${topics} ${topics === 1 ? 'topic' : 'topics'}`}
           </span>
         </>

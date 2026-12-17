@@ -35,20 +35,25 @@ describe('HeatEmptyCell', () => {
     expect(note).toHaveClass('wf-hgone');
     expect(note.style.getPropertyValue('--c')).toBe('2');
     expect(note.style.getPropertyValue('--r')).toBe('1');
-    expect(note.textContent).toBe('Sunrise 05:20, gone');
+    expect(note.textContent).toBe('Sunrise, 05:20, Gone');
+    expect(note.querySelector('.wf-hgone-t').textContent).toBe('05:20');
     expect(screen.queryByTestId('wf-heat-empty')).toBeNull();
   });
 
   it('says the word alone when there is no sunrise time to print', () => {
     render(<HeatEmptyCell copy={EMPTY_CELL_COPY.morningGone} column={2} row={1} goneSunrise={null} />);
-    expect(screen.getByTestId('wf-heat-gone').textContent).toBe('Sunrise, gone');
+    const note = screen.getByTestId('wf-heat-gone');
+    expect(note.textContent).toBe('Sunrise, Gone');
+    expect(note.querySelector('.wf-hgone-t')).toBeNull();
   });
 
-  it('draws no dot and speaks a comma between the two facts', () => {
+  it('draws no dot and speaks a comma between the facts (Fell F5i: "Sunrise 08:22, Gone" as a small card)', () => {
     render(<HeatEmptyCell copy={EMPTY_CELL_COPY.morningGone} column={2} row={1} goneSunrise="05:20" />);
     const note = screen.getByTestId('wf-heat-gone');
     expect(note.textContent).not.toContain('·');
-    const comma = note.querySelector('.sr-only');
-    expect(comma.textContent).toBe(',');
+    const commas = [...note.querySelectorAll('.sr-only')].map((el) => el.textContent);
+    expect(commas).toEqual([', ', ', ']);
+    expect(note.querySelector('.wf-hgone-l').textContent).toBe('Sunrise');
+    expect(note.querySelector('.wf-hgone-n').textContent).toBe('Gone');
   });
 });

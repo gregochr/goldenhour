@@ -264,7 +264,16 @@ function NudgeButton({ phone, trackRef, onPress, searchOpen }) {
         data-unset="true"
       >
         <Pin />
-        <span aria-hidden="true">{words}</span>
+        {/* The wide row sheds the tail under 760px of room (`.wf-today-nudge-more`, Fell F5i §K): at 768 the whole sentence
+            left Find "Fin…". The name stays the full words, which start with what is left visible (WCAG 2.5.3). */}
+        <span aria-hidden="true">
+          {phone ? words : (
+            <>
+              {SET_POSTCODE_SHORT}
+              <span className="wf-today-nudge-more">{words.slice(SET_POSTCODE_SHORT.length)}</span>
+            </>
+          )}
+        </span>
       </button>
     </div>
   );

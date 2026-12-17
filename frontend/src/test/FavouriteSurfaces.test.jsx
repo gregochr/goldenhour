@@ -567,7 +567,7 @@ describe('Your places, the row at the top of This week', () => {
   });
 
   describe('the one-time hint (screen-spec.md D8)', () => {
-    const HINT = 'Bookmark places and watch dates to build your plan.';
+    const HINT = 'Your places appear here. Bookmark one from the map.';
 
     it('replaces the row for a Pro reader with nothing saved, while it is due', async () => {
       render(list({}, { hintDue: true }));
