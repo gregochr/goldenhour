@@ -1231,7 +1231,7 @@ describe('MapView heat — the modes it stands down for', () => {
     liveNight([[0, 4]]);
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA', locations: plainLocations() });
     const key = await screen.findByTestId('wf-map-heat-legend');
-    expect(key).toHaveAttribute('aria-label', 'Colour key: the field runs from 1★ to 5★ aurora rating');
+    expect(key).toHaveTextContent('Colour key: the field runs from 1★ to 5★ aurora rating');
     expect(key).toHaveTextContent('1★');
     expect(key).toHaveTextContent('5★');
     expect(key).not.toHaveTextContent('Poor');
@@ -1242,9 +1242,7 @@ describe('MapView heat — the modes it stands down for', () => {
 
   it('keeps the solar colour key and the solar legend in a solar window', async () => {
     await renderMap({ heat: heatProp() });
-    expect(screen.getByTestId('wf-map-heat-legend')).toHaveAttribute(
-      'aria-label', 'Colour key: the field runs from Poor to Worth it',
-    );
+    expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Colour key: the field runs from Poor to Worth it');
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
 
     openLegend();
@@ -1656,7 +1654,7 @@ describe('MapView heat — scope is excluded from the filters chip\'s own count'
     openFilters();
     fireEvent.click(screen.getByRole('button', { name: 'Everywhere' }));
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
   });
 
   it('Clear all resets a genuine filter but leaves a flipped scope exactly where it was — "everything but scope" (README §4)', async () => {
@@ -1664,7 +1662,7 @@ describe('MapView heat — scope is excluded from the filters chip\'s own count'
     openFilters();
     fireEvent.click(screen.getByRole('button', { name: 'Everywhere' }));
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
 
     fireEvent.click(screen.getByTestId('clear-all-filters'));
     // The genuine filter is gone...

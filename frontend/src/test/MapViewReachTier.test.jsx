@@ -373,7 +373,7 @@ describe('one drive state', () => {
     expect(drawnNames()).toEqual(['Near']);
     fireEvent.click(screen.getByTestId('wf-filters-chip'));
     expect(screen.getByTestId('drive-time-filter-45')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
   });
 
   it('Any draws every place', async () => {
@@ -386,7 +386,7 @@ describe('one drive state', () => {
     await renderTab({ reachLens: reachLensStub(45), reachMeasured: false, reachById: new Map() });
 
     expect(drawnNames()).toEqual(['Far', 'Near']);
-    expect(screen.getByTestId('wf-filters-chip')).not.toHaveTextContent('Filters (');
+    expect(screen.getByTestId('wf-filters-chip')).not.toHaveTextContent(/Filters\s*\d/);
   });
 
   it('a drive-locked reader is forced to Any whatever the shared tier says', async () => {

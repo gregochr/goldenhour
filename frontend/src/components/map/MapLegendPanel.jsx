@@ -148,8 +148,6 @@ export default function MapLegendPanel({
     }
   }
 
-  // Scored: the key's own name. Unscored (or no key): the content names the bar, behind a hidden "Legend".
-  const barLabel = !windowUnscored && colourKey ? `Legend: ${colourKey.label}` : undefined;
   const phase = handoverPhase(handoverFraction);
   const barWidthPct = Math.round(100 - handoverFraction * 80);
   const ringTierText = reachMeasured
@@ -166,7 +164,6 @@ export default function MapLegendPanel({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="wf-legend-panel"
-        aria-label={barLabel}
         onClick={() => onOpenChange(!open)}
       >
         {windowUnscored ? (
@@ -350,15 +347,19 @@ export default function MapLegendPanel({
 /** The bar's colour key: the low word, the ramp, the high word. */
 function LegendBarRamp({ colourKey }) {
   return (
-    <span data-testid="wf-map-heat-legend" className="wf-legend-bar-key" role="img" aria-label={colourKey.label}>
-      <span aria-hidden="true">{colourKey.low}</span>
+    <span data-testid="wf-map-heat-legend" className="wf-legend-bar-key">
+      <span>{colourKey.low}</span>
+      {' '}
       <span
         aria-hidden="true"
         data-testid="wf-map-heat-legend-ramp"
         className={colourKey.aurora ? 'wf-map-key-ramp wf-map-key-ramp-aurora' : 'wf-map-key-ramp'}
         style={{ background: colourKey.gradient }}
       />
-      <span aria-hidden="true">{colourKey.high}</span>
+      {' '}
+      <span>{colourKey.high}</span>
+      {/* After the visible words, so the accessible name still starts with them (WCAG 2.5.3). */}
+      <span className="sr-only">, map legend: {colourKey.label}</span>
     </span>
   );
 }

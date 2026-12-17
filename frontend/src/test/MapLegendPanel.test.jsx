@@ -518,10 +518,11 @@ describe('MapLegendPanel — the legend bar and its one popover (Fell F5f)', () 
     render(<MapLegendPanel {...baseProps()} colourKey={COLOUR_KEY} countsProps={COUNTS_PROPS} />);
     const bar = screen.getByTestId('wf-legend-chip');
     expect(bar).toHaveClass('wf-legend-bar');
-    expect(bar).toHaveAttribute('aria-label', 'Legend: Rating');
+    // WCAG 2.5.3: no aria-label; the name is the drawn words in order, then the hidden context.
+    expect(bar).not.toHaveAttribute('aria-label');
+    expect(bar).toHaveAccessibleName(/^poor\s+worth it, map legend: Rating$/);
     expect(bar).toHaveAttribute('aria-expanded', 'false');
     expect(bar).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(screen.getByTestId('wf-map-heat-legend')).toHaveAttribute('role', 'img');
     expect(bar.querySelector('.wf-caret--up')).not.toBeNull();
     expect(screen.queryByTestId('wf-legend-panel')).toBeNull();
   });

@@ -373,14 +373,14 @@ describe('centre on home — ⌂ resets scope to My area and refits (map-tab-v2-
     await renderHeatMap({ homeCoords: HOME, heat: heatProp() });
     openFilters();
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
 
     fireEvent.click(screen.getByTestId('centre-on-home'));
 
     // `resetToMyArea` never touches `openMapMenu` (unlike a jump-row selection, which closes its own
     // menu), so the panel is still open and the toggle's own node is still on screen to check
     // directly — no second `openFilters()` press that could instead close what is already open.
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
     expect(screen.getByTestId('dark-sky-filter-toggle')).toHaveClass('on');
   });
 

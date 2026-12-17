@@ -269,7 +269,7 @@ describe('MapView — the drive-time filter for a locked reader', () => {
       driveLocked: false, reachById: REACH, heat: heat(), planHandoff: DOOR, reachLens: reachLensStub(45),
     });
     expect(drawnSpotCount()).toBe(1);
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
     fireEvent.click(screen.getByTestId('wf-filters-chip'));
     expect(screen.getByTestId('drive-time-filter-45')).not.toBeDisabled();
     expect(screen.queryByTestId('drive-time-filter-upsell')).toBeNull();

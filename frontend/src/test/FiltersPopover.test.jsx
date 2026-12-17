@@ -84,14 +84,14 @@ describe('FiltersPopover — the chip', () => {
   it('shows the count and the active class once activeCount is non-zero', () => {
     render(<FiltersPopover {...baseProps({ activeCount: 2 })} />);
     const chip = screen.getByTestId('wf-filters-chip');
-    expect(chip).toHaveTextContent('Filters (2)');
+    expect(chip).toHaveTextContent('Filters 2');
     expect(chip.className).toContain('active');
   });
 
-  it('draws the count as a badge, named "Filters (N)" for assistive tech, and no badge at zero (Fell F5f)', () => {
+  it('draws the count as a badge, named "Filters N", the drawn text, and no badge at zero (Fell F5f)', () => {
     const { rerender } = render(<FiltersPopover {...baseProps({ activeCount: 3 })} />);
     expect(screen.getByTestId('wf-filters-badge')).toHaveTextContent('3');
-    expect(screen.getByRole('button', { name: 'Filters (3)' })).toBe(screen.getByTestId('wf-filters-chip'));
+    expect(screen.getByRole('button', { name: 'Filters 3' })).toBe(screen.getByTestId('wf-filters-chip'));
     rerender(<FiltersPopover {...baseProps({ activeCount: 0 })} />);
     expect(screen.queryByTestId('wf-filters-badge')).toBeNull();
     expect(screen.getByRole('button', { name: 'Filters' })).toBe(screen.getByTestId('wf-filters-chip'));

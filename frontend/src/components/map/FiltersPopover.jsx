@@ -389,16 +389,14 @@ export default function FiltersPopover({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls="wf-filters-panel"
-          aria-label={activeCount > 0 ? `Filters (${activeCount})` : undefined}
           onClick={() => onOpenChange(!open)}
         >
           Filters
           {activeCount > 0 && (
             <>
-              {/* The accessible name is the aria-label above; the sr-only parens keep the text content "Filters (N)". */}
-              <span className="sr-only"> (</span>
+              {' '}
+              {/* The name is the content, "Filters N", which is what is drawn (WCAG 2.5.3). */}
               <span className="wf-filters-badge" data-testid="wf-filters-badge">{activeCount}</span>
-              <span className="sr-only">)</span>
             </>
           )}
           <Caret />
