@@ -311,10 +311,16 @@ function highWaterLeadFor(activeMapEvent, bigSeasSelection) {
   return isHighWaterRow(activeMapEvent) ? (bigSeasCopy(bigSeasSelection)?.lead ?? null) : null;
 }
 
-/** The place card's Ask-stack props, laptop only: the slot, "Pick n of N", and the way back. */
+/**
+ * The place card's panel-only props, every width but the phone: the Ask stack (the slot, "Pick n of N", and the way
+ * back) and the Lite viewline offer, which sits above the panel's actions here and in the corner on the phone.
+ */
 function stackProps(isMobile, card) {
   return isMobile ? {} : {
-    stackNode: card.stackNode, pickNav: card.panelPickNav, onBackToAsk: card.backToAsk,
+    stackNode: card.stackNode,
+    pickNav: card.panelPickNav,
+    onBackToAsk: card.backToAsk,
+    viewlineUpsell: card.viewlineUpsell,
   };
 }
 
@@ -383,6 +389,8 @@ function SelectionCard({ selection, card, isMobile }) {
       driveMinutes={card.driveMinutesFor(loc.id)}
       distanceMiles={card.distanceMilesFor(loc.id)}
       driveTo={card.driveToFor(loc.id)}
+      // The window card's served pick: "Why it's the best bet" opens the place it names (null for a Lite reader).
+      pick={card.bestPick}
       tideOnLight={card.getTideOnLightForLocation(loc)}
       tideAlignmentIndex={card.mapTideIndex}
       eclipseSight={card.getEclipseForLocation(loc)}
@@ -449,6 +457,8 @@ SelectionCard.propTypes = {
     driveMinutesFor: PropTypes.func.isRequired,
     distanceMilesFor: PropTypes.func.isRequired,
     driveToFor: PropTypes.func.isRequired,
+    bestPick: PropTypes.object,
+    viewlineUpsell: PropTypes.object,
     getTideOnLightForLocation: PropTypes.func.isRequired,
     mapTideIndex: PropTypes.any,
     getEclipseForLocation: PropTypes.func.isRequired,

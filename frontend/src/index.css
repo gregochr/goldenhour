@@ -8975,12 +8975,14 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 
 .wf-callout-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 4px;
   border-top: 1px solid var(--color-line);
 }
-/* The two actions are `.wf-btn.wf-btn--secondary` (U4); the row only shares the width between them. */
+/* The actions are `.wf-btn`s (U4); the row only shares the width between them, and the go action takes a row of its own. */
 .wf-callout-actions .wf-btn { flex: 1; }
+.wf-callout-actions .wf-btn.wf-place-go { flex: 1 1 100%; }
 
 /* ── The docked place panel (map-place-panel-plan.md K1 to K4, K6's scale) ─────────────────────────────────────────────
    On every width that is not the phone, the place card is a panel docked to the map's right edge: full height, 384px and
@@ -9094,6 +9096,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-place-actions {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px 16px 14px;
   border-top: 1px solid var(--color-line);
@@ -9105,6 +9108,52 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   min-height: var(--side-ctl-h);
   border-radius: var(--side-radius);
   font-size: var(--side-row);
+}
+/* The go action (Fell F5g): its own full row, the label over the drive and the arrival. It wraps (the phone card is 266px
+   wide), so it sets its own height rather than the row's one-line control height. */
+.wf-btn.wf-place-go,
+.wf-place-actions .wf-btn.wf-place-go {
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  white-space: normal;
+  text-align: center;
+}
+.wf-place-go-label { font-weight: 600; }
+.wf-place-go-sub {
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.wf-place-actions .wf-viewline-upsell { flex: 1 1 100%; }
+/* "Why it's the best bet" (Fell F5g): the pick place's own write-up, the region gloss as the line above. */
+.wf-callout-bestbet {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wf-callout-bestbet-head {
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--color-ink-3);
+}
+.wf-callout-bestbet-gloss,
+.wf-callout-bestbet-why {
+  margin: 0;
+  font-size: var(--fs-row);
+  line-height: 1.45;
+  color: var(--color-ink);
+}
+.wf-callout-bestbet-gloss { color: var(--color-ink-2); }
+.wf-place-panel .wf-callout-bestbet-gloss,
+.wf-place-panel .wf-callout-bestbet-why {
+  font-family: var(--font-sans);
+  font-size: var(--side-prose);
+  line-height: 1.5;
 }
 
 /* Stacked over Ask (K5): the panel fills Ask's slot instead of docking at the map's edge. The slot is its own box, so the
@@ -13659,6 +13708,13 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   color: var(--color-ink);
   background: var(--color-chip);
 }
+/* The amber `go` fill belongs to the map place panel's one go action (C4, Fell F5g): "Leave by" / "Directions". */
+.wf-btn--go {
+  background: var(--color-go);
+  color: var(--color-go-ink);
+  text-decoration: none;
+}
+.wf-btn--go:hover { filter: brightness(1.06); }
 .wf-btn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;

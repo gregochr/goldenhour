@@ -42,10 +42,15 @@ describe('the action pills that became buttons', () => {
     expect(CSS).not.toMatch(/\.wf-reg-action\b(?!-)/);
   });
 
-  it('are named .wf-btn--secondary where the map card and the place panel draw them', () => {
+  it('are drawn once, by MapPlaceActions, for the map card and the place panel (Fell F5g)', () => {
+    const actions = read('src/components/map/MapPlaceActions.jsx');
+    expect(actions.match(/className="wf-btn wf-btn--secondary"/g)).toHaveLength(1);
+    expect(actions.match(/className="wf-btn wf-btn--quiet"/g)).toHaveLength(1);
+    expect(actions.match(/className="wf-btn wf-btn--go wf-place-go"/g)).toHaveLength(1);
     for (const file of ['src/components/map/MapCallout.jsx', 'src/components/map/MapPlacePanel.jsx']) {
       const source = read(file);
-      expect(source.match(/className="wf-btn wf-btn--secondary"/g)).toHaveLength(2);
+      expect(source).toContain('<MapPlaceActions');
+      expect(source).not.toMatch(/className="wf-btn /);
     }
   });
 });

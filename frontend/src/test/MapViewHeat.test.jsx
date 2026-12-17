@@ -1684,29 +1684,16 @@ describe('MapView heat — scope is excluded from the filters chip\'s own count'
  * in the changelog, `MapView.jsx`'s azimuth-lines suite respectively).
  */
 describe('MapView heat — the Legend panel (map-tab-v2-plan.md §3 P10)', () => {
-  it('stacks with the LITE viewline-upsell chip rather than one suppressing the other (adversarial review C1/C3)', async () => {
-    // The two are independent axes: the upsell keys on `liteAlert`'s ALERT LEVEL, live
-    // regardless of which event type is on screen; the Legend chip keys on
-    // `heatOffered`, which excludes AURORA MODE specifically — and a LITE reader can never enter
-    // aurora mode at all (`viewlineEnabled` is PRO/ADMIN-only), so an alert can fire while they sit
-    // on an ordinary Heat-view sunset. A prior revision wrongly assumed these were the same axis.
+  it('leaves the corner to the Legend chip on a tablet or desktop: the LITE viewline offer sits above the place panel\'s actions (Fell F5g)', async () => {
+    // The two are independent axes (the offer keys on `liteAlert`'s alert level, the Legend chip on `heatOffered`), so
+    // a LITE reader can have both. On the phone they still stack in the corner (`MapBottomLeftChrome.test.jsx`); on
+    // every other width the offer moved into the panel, so it is not in the corner whatever the alert.
     role = 'LITE_USER';
     liteAlert = { level: 'MODERATE', active: true, allOvercast: false, currentNightEndsAt: null };
     await renderMap({ heat: heatProp() });
-    const upsell = screen.getByTestId('viewline-upsell-chip');
-    const legendChip = screen.getByTestId('wf-legend-chip');
-    expect(upsell).toBeInTheDocument();
-    expect(legendChip).toBeInTheDocument();
-    // Both are plain flex children of ONE positioned wrapper, not two independently `absolute`
-    // chips claiming the same coordinates — jsdom computes no real layout, so this structural
-    // check (one shared wrapper, neither child self-positioning) is the provable proxy for
-    // "disjoint" here; the live browser pass (adversarial review) measured the rendered rects and
-    // confirmed they do not overlap.
-    const wrapper = screen.getByTestId('wf-map-chrome-bl');
-    expect(wrapper).toContainElement(upsell);
-    expect(wrapper).toContainElement(legendChip);
-    expect(upsell.className).not.toMatch(/\babsolute\b/);
-    expect(legendChip.className).not.toMatch(/\babsolute\b/);
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-chrome-bl')).toContainElement(screen.getByTestId('wf-legend-chip'));
+    expect(screen.queryByTestId('viewline-upsell-chip')).toBeNull();
   });
 
   it('withholds the rings toggle with no home COORDINATE, even though heatProp()\'s hasHome is true (adversarial review C4)', async () => {

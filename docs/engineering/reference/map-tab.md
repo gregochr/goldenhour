@@ -153,7 +153,7 @@ on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 
 On every width that is not the phone (`useIsMobile()` false, 640px and up) the place card is **`MapPlacePanel`**, docked to
 the map's right edge: full height of the map pane, `width: min(384px, 50%)`, a fixed head (name wrapping, the **icon**
-bookmark, ✕), one scrolling body, fixed actions (Zoom to it, Show in This week; `--side-ctl-h` tall, 44px, or 34px on a fine pointer with no coarse one, radius 9). It is **not modal** and
+bookmark, ✕), one scrolling body, fixed actions (the go button and Show in This week, or Zoom to it alone on a past window; `--side-ctl-h` tall, 44px, or 34px on a fine pointer with no coarse one, radius 9). It is **not modal** and
 not a Back layer (`role="group"`, `aria-label "<name>, selected"`, `data-testid="map-callout"`, `data-variant="panel"`).
 The phone keeps the floating `MapCallout` (`data-variant="card"`): its anchoring, measure pass, clamp, `panInside`, clamped
 reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` mounts one or the other from the same props.
@@ -167,8 +167,7 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   stays on the phone card, `.wf-place-panel .wf-callout-reason-text` undoes it). The verdict row is a **line**: the rating
   badge (or the state that replaces it: unscored, outside sub-regions, Loading…, retry, "Big seas") then a quiet tabular
   `sunrise tomorrow` (the kind word lower-cased, the day word lower-cased when it is one word; an aurora window keeps its
-  `data-aurora-level` colour); the ramp box and the event time are gone. Leave by reads `Leave by 06:51 · arrive 07:38`
-  (`calloutFacts({ compactArrive: true })`; the full sentence is the fact's `title`). Topics are one line,
+  `data-aurora-level` colour); the ramp box and the event time are gone. Leave by is the go button's (Fell F5g: "Leave by 06:51" over the drive and arrival; see the F5g section below). Topics are one line,
   `Topics here: A · B` (not pressable). The bookmark is `FavouriteToggle`'s `icon` form: the mark alone, the words
   ("Bookmark <name>" / "Remove bookmark <name>") in `sr-only`, **no `aria-pressed`**, lilac only when set; a Lite reader's
   icon keeps its Pro pill and the worded upsell (`map-callout-favourite-locked`).
@@ -309,6 +308,14 @@ warning on the forecast map so the ones inside stand out; **the area itself is n
 - **The ☰ List splits into "In this warning" and "Others"** while the lens is on.
 - **No polygon, outline, hull, halo or ring is ever added for a warning, and the level colour is on `WarningChip` instances only** (row chips, the
   strip's chip, the place panel's chip): pinned by `MapViewWarningLens.test.jsx`.
+
+## The place panel's best bet and go action (Fell F5g, 2026-12-17)
+
+- **Best bet on arrival** (`MapView`, tablet and desktop only; `utils/mapDoorPlans.js` `bestBetArrival`). A `source: 'plan'` door that names no subject (no place, region, spot set, night, warning, topic, filter or dark-sky lens: `doorNamesSubject`) opens the window's served pick (`card.pick`, from `windowCardsByKey`) selected, the one state write a chip press makes (`setSelectedLocationName`). It waits for the door's own live solar window and its card to land, spends one chance per door nonce, and is spent at once when the door names a subject or a place is already selected. It never moves focus, and the view's Back layer is untouched: the route effect republishes the layer's `#map/...` url exactly as for any selection, and nothing is pushed, so Back still closes the map view. A Lite reader (null pick), an away origin that scoped the pick out, a region-only pick and a place the roster does not hold open nothing. A phone opens nothing on arrival.
+- **"Why it's the best bet"** (`MapPlaceBody`, both variants; `pick` prop = `card.pick`). When the served pick names THIS place (`locationId`, else `locationName`), a section headed "Why it's the best bet" ("Why it's also good" for an "also" pick) shows the region gloss (`regionGlossFor`) as its first line and the place's own served write-up (`scoreEntry.summary`) under it; the generic reason button is then not drawn (one "why" text) and a plain "Four days here ›" button (`map-callout-four-days`) is the route to the sheet.
+- **The pill is for region-only picks.** `MapBestBetWhy` / `MapBestBetPanel` get `regionOnlyPick` (a pick with neither `locationName` nor `locationId`); a pick that names a place has no pill, and the panel no longer prints a place line.
+- **The go action** (`MapPlaceActions`, shared by `MapPlacePanel` and `MapCallout`; model in `utils/mapPlaceGo.js`). A live window's one primary (`.wf-btn--go`, the amber `--color-go` fill C4 reserves) is a link: "Leave by 06:13" over "1h 48min drive, arrive 08:01, 20 min before sunrise". The label, day word, arrival detail and past suppression are `calloutFacts`' (never rebuilt from `leaveByParts`); the drive and leave facts leave the facts row (only Dark sky is left there). It reads "Directions" with no measured drive, on a night window (aurora, astro) and for a Lite reader; an away origin uses the origin's served drive as the facts always did. The `href` carries coordinates only (`directionsUrl`): `drivePointLat/Lon` when the minutes are measured to a drive point (`driveTo`), else the place's own `lat/lon`; never the home postcode or an origin. `target="_blank"`, `rel="noopener noreferrer"`. "Show in This week" is quiet; a past window shows "Zoom to it" alone, a live one never does.
+- **The Lite viewline offer** (`ViewlineUpsellChip`, moved out of `MapBottomLeftChrome`) sits above the panel's actions on tablet and desktop (`card.viewlineUpsell`, panel only); the phone keeps it in the bottom-left corner. A Lite reader on a wide screen therefore sees it only while a place is selected.
 
 ## The Map gains List, Best bet · why, the warning expand and best-first Regions (glance-to-map-plan.md G1, 2026-11-20)
 

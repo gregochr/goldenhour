@@ -123,7 +123,8 @@ describe('MapPlacePanel, the docked root', () => {
     expect(within(scroll).getByTestId('map-callout-verdict')).toBeInTheDocument();
     expect(within(scroll).queryByTestId('map-callout-close')).toBeNull();
     const actions = screen.getByTestId('map-callout-actions');
-    expect(within(actions).getByTestId('map-callout-zoom')).toHaveTextContent('Zoom to it');
+    expect(within(actions).getByTestId('map-callout-go')).toHaveTextContent('Directions');
+    expect(within(actions).queryByTestId('map-callout-zoom')).toBeNull();
     expect(within(actions).getByTestId('map-callout-open-in-plan')).toHaveTextContent('Show in This week');
   });
 
@@ -158,7 +159,7 @@ describe('MapPlacePanel, a press inside it is not a press on the map (section 2.
     fireEvent.click(root);
     fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
     fireEvent.click(screen.getByTestId('map-callout-head'));
-    fireEvent.click(screen.getByTestId('map-callout-zoom'));
+    fireEvent.click(screen.getByTestId('map-callout-open-in-plan'));
     expect(background).not.toHaveBeenCalled();
     // And the same listener does hear a press on the map itself: the probe is live.
     fireEvent.click(currentMap.container);
@@ -174,8 +175,8 @@ describe('MapPlacePanel, the head and its actions', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('Zoom to it flies to the place at no less than the zoom floor', async () => {
-    await mount();
+  it('Zoom to it (a past window\'s one action) flies to the place at no less than the zoom floor', async () => {
+    await mount({ event: { ...SUNSET_EVENT, past: true } });
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyToCalls).toEqual([[[55.6, -1.7], 12.6]]);
     currentMap.zoom = 14;
@@ -318,11 +319,12 @@ describe('MapPlacePanel, the write-up and the facts', () => {
     expect(onOpenSheet).toHaveBeenCalledTimes(1);
   });
 
-  it('prints the leave-by as "arrive HH:MM" with the full sentence on the line\'s title', async () => {
+  it('moves Drive and Leave by out of the facts row: the go link carries them', async () => {
     await mount({ driveMinutes: 47, distanceMiles: 25, scoreIndex });
-    const detail = screen.getByTestId('map-callout-leave-detail');
-    expect(detail).toHaveTextContent(/^arrive \d{2}:\d{2}$/);
-    expect(detail.closest('span[title]').getAttribute('title')).toMatch(/^Leave by .*, arrive \d{2}:\d{2}, 20 min before sunset$/);
+    expect(screen.getByTestId('map-callout-facts').textContent).not.toMatch(/Drive|Leave by/);
+    expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
+    expect(screen.getByTestId('map-callout-go-sub'))
+      .toHaveTextContent(/^47 min drive, arrive \d{2}:\d{2}, 20 min before sunset$/);
   });
 
   it('prints the topics as one line of text, not pills', async () => {

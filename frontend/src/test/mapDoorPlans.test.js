@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation, findPickRelaxation,
+  bestBetArrival, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation, findPickRelaxation,
   selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
 } from '../utils/mapDoorPlans.js';
 
@@ -653,5 +653,75 @@ describe('mapDoorPlans — edges the first cases leave open', () => {
     const plan = relax({ ...craster, locationType: ['LANDSCAPE', 'COASTAL'] }, { activeTypeFilters: new Set(['COASTAL']) });
     expect(plan.typesToAdd).toEqual([]);
     expect(plan.relaxed).toEqual([]);
+  });
+});
+
+// ── The best bet on arrival ───────────────────────────────────────────────────────────────────────────────────
+
+describe('bestBetArrival', () => {
+  const door = { date: '2026-06-15', eventType: 'SUNSET' };
+  const event = {
+    kind: 'solar', date: '2026-06-15', eventType: 'SUNSET',
+  };
+  const locations = [
+    { id: 1, name: 'Bamburgh' },
+    { id: 2, name: 'Cat Bells' },
+    { id: 3, name: 'Closed', enabled: false },
+  ];
+  const cards = (pick) => new Map([['2026-06-15:SUNSET', { pick }]]);
+  const arrive = (over = {}) => bestBetArrival({
+    door, selectedName: null, activeMapEvent: event, windowCardsByKey: cards({ locationId: 2, locationName: 'x' }),
+    locations, ...over,
+  });
+
+  it('opens the served pick\'s place, by id first', () => {
+    expect(arrive()).toEqual({ wait: false, name: 'Cat Bells' });
+  });
+
+  it('falls back to the pick\'s name when it carries no id', () => {
+    expect(arrive({ windowCardsByKey: cards({ locationName: 'Bamburgh' }) })).toEqual({ wait: false, name: 'Bamburgh' });
+  });
+
+  it.each([
+    ['a pick with neither id nor name', { kind: 'best' }],
+    ['a pick whose place is not on the roster', { locationName: 'Gone' }],
+    ['a pick whose place is switched off', { locationId: 3 }],
+    ['no pick', null],
+  ])('opens nothing, and is spent, for %s', (_name, pick) => {
+    expect(arrive({ windowCardsByKey: cards(pick) })).toEqual({ wait: false, name: null });
+  });
+
+  it.each([
+    ['a place', { locationName: 'Bamburgh' }],
+    ['a region', { region: 'North East' }],
+    ['a night', { night: { kind: 'astro', date: '2026-06-15' } }],
+    ['a warning', { warnFilter: { warningId: 'a' } }],
+    ['a topic', { topicType: 'INVERSION' }],
+    ['a filter', { filterAction: 'SEASCAPE' }],
+    ['dark sky', { darkSky: true }],
+    ['a spot set', { focusNames: ['Bamburgh'] }],
+  ])('is spent at once for a door that names %s', (_name, extra) => {
+    expect(arrive({ door: { ...door, ...extra } })).toEqual({ wait: false, name: null });
+  });
+
+  it('treats a bare point set (the multi-region window door\'s fit) as a plain door', () => {
+    expect(arrive({ door: { ...door, focusPoints: [[55, -1]] } }).wait).toBe(false);
+  });
+
+  it('is spent when a place is already selected', () => {
+    expect(arrive({ selectedName: 'Bamburgh' })).toEqual({ wait: false, name: null });
+  });
+
+  it.each([
+    ['no active window', { activeMapEvent: null }],
+    ['a night window', { activeMapEvent: { ...event, kind: 'astro' } }],
+    ['a past window', { activeMapEvent: { ...event, past: true } }],
+    ['a filler window', { activeMapEvent: { ...event, served: false } }],
+    ['another day', { activeMapEvent: { ...event, date: '2026-06-16' } }],
+    ['another event', { activeMapEvent: { ...event, eventType: 'SUNRISE' } }],
+    ['no cards at all', { windowCardsByKey: null }],
+    ['no card for the window', { windowCardsByKey: new Map() }],
+  ])('waits for the door\'s own window and card: %s', (_name, over) => {
+    expect(arrive(over)).toEqual({ wait: true, name: null });
   });
 });

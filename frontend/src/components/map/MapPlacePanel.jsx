@@ -13,6 +13,7 @@ import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from '../shared/
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
 import MapPlaceBody, { placeCardPropTypes } from './MapPlaceBody.jsx';
+import MapPlaceActions from './MapPlaceActions.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 
 /** "Zoom to it" floors the zoom rather than merely flying to the point (README section 7 actions). */
@@ -91,13 +92,16 @@ function controlObstacles(container, size, panelWidth) {
  * @param {?{n: number, total: number, canPrev: boolean, canNext: boolean, onStep: function(number): void}} [props.pickNav]
  *        the current answer's pick this place is, and the way to step to its neighbours
  * @param {?Function} [props.onBackToAsk] "Back to Ask" and Escape while stacked
+ * @param {?{show: boolean, onDismiss: function(): void, mapPaneRef: object}} [props.viewlineUpsell] the Lite viewline
+ *        offer, drawn above the actions (it left the map's bottom-left corner on this width, Fell F5g)
  * @param {?{current: boolean}} [props.flyInFlightRef] true while a door's fly-to is moving the camera: the pan waits
  */
 export default function MapPlacePanel(props) {
   const {
     location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
     onOpenInPlan = null, onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
-    stackNode = null, pickNav = null, onBackToAsk = null,
+    stackNode = null, pickNav = null, onBackToAsk = null, driveMinutes = null, driveTo = null,
+    viewlineUpsell = null,
   } = props;
   const stacked = stackNode != null;
   const placeSlot = useAskPlaceSlot();
@@ -334,29 +338,18 @@ export default function MapPlacePanel(props) {
         <div className="wf-place-scroll" ref={scrollRef} data-testid="map-callout-scroll">
           <MapPlaceBody {...bodyProps} />
         </div>
-        <div className="wf-place-actions" data-testid="map-callout-actions">
-          <button
-            type="button"
-            className="wf-btn wf-btn--secondary"
-            data-testid="map-callout-zoom"
-            onClick={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
-          >
-            Zoom to it
-          </button>
-          {/* Withheld on a PAST window (outcome-rating-plan.md section 4 #14): the location sheet this opens is built
-              from the briefing's windows, which never hold a past one. "Zoom to it" stays. */}
-          {!event?.past && (
-            <button
-              type="button"
-              className="wf-btn wf-btn--secondary"
-              data-testid="map-callout-open-in-plan"
-              aria-haspopup="dialog"
-              onClick={(press) => onOpenInPlan?.(press.currentTarget)}
-            >
-              Show in This week
-            </button>
-          )}
-        </div>
+        <MapPlaceActions
+          className="wf-place-actions"
+          testId="map-callout-actions"
+          location={location}
+          event={event}
+          scoreIndex={scoreIndex}
+          driveMinutes={driveMinutes}
+          driveTo={driveTo}
+          viewlineUpsell={viewlineUpsell}
+          onZoom={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
+          onOpenInPlan={(opener) => onOpenInPlan?.(opener)}
+        />
         </div>,
         host,
       )}
@@ -377,4 +370,9 @@ MapPlacePanel.propTypes = {
     onStep: PropTypes.func.isRequired,
   }),
   onBackToAsk: PropTypes.func,
+  viewlineUpsell: PropTypes.shape({
+    show: PropTypes.bool,
+    onDismiss: PropTypes.func,
+    mapPaneRef: PropTypes.shape({ current: PropTypes.any }),
+  }),
 };

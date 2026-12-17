@@ -122,8 +122,8 @@ import {
   EMPTY_POINTS, addAskPickSpots, buildSpot, ratingForLocation, ringedSpotsFor, standGroundFor,
 } from '../utils/mapViewModel.js';
 import {
-  doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation, findPickRelaxation,
-  selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
+  bestBetArrival, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
+  findPickRelaxation, selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
 } from '../utils/mapDoorPlans.js';
 
 /** No stood-down place labels: one frozen identity, so an empty answer never repaints the label pass. */
@@ -2886,6 +2886,32 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (!viewOpen) return;
     publishRoute?.({ date: routeDate, eventType: routeEventType, locationId: routeLocationId });
   }, [publishRoute, routeDate, routeEventType, routeLocationId, viewOpen]);
+  /**
+   * The last door nonce whose arrival is SPENT (Fell F5g): the best bet opened, or the door named a place of its own, or
+   * the reader chose something first. One chance per door.
+   */
+  const arrivalSpentNonce = useRef(null);
+  /**
+   * <b>Best bet on arrival</b> (Fell F5g, tablet and desktop only): a plain WINDOW door (a Glance card or a lane with no
+   * place of its own) opens the window's served best place ({@code card.pick}) selected in the place panel. The same
+   * state write as a chip press, so the view's Back layer and {@code #map/...} address follow it exactly as for any
+   * selection (the route effect above publishes it; nothing is pushed). It moves no focus, ever: the door put focus
+   * where it wants it.
+   *
+   * <p>Never over a door that names a place, a region, a spot set, a night, a warning, a topic or a lens (those arrive
+   * with their own subject), nor over a place the reader has already selected. Nothing is derived: no pick (Lite, an
+   * away origin that scoped it out, a region-only pick under the neighbour guard) opens nothing. On a phone nothing opens
+   * on arrival; the best place's sheet carries the same "Why it's the best bet" when the reader opens it.
+   */
+  useEffect(() => {
+    if (isMobile || planHandoff?.source !== 'plan' || arrivalSpentNonce.current === planHandoff.nonce) return;
+    const arrival = bestBetArrival({
+      door: planHandoff, selectedName: selectedLocationName, activeMapEvent, windowCardsByKey, locations,
+    });
+    if (arrival.wait) return;
+    arrivalSpentNonce.current = planHandoff.nonce;
+    if (arrival.name != null) void (async () => { setSelectedLocationName(arrival.name); })();
+  }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations]);
   // ── The warning lens's lifetime (weather-warnings-plan.md section 16.6) ─────────────────────────────────────
   // It ends when the view closes (one Back closes the map and the lens together: the lens has no history entry of
   // its own), and when its warning leaves the polled list (an id that no longer resolves clears silently).
@@ -4328,8 +4354,16 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     && activeMapEvent.served !== false
     ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
     : null;
+  /**
+   * The pick the "Best bet · why" pill carries: only a REGION-only pick (the neighbour guard served a region and no
+   * place). A pick that names a place has its reason in that place's own panel ("Why it's the best bet",
+   * {@code MapPlaceBody}), so the pill goes (Fell F5g).
+   */
+  const regionOnlyPick = selectedCard?.pick != null
+    && selectedCard.pick.locationName == null && selectedCard.pick.locationId == null
+    ? selectedCard.pick : null;
   /** Whether the Best bet reason is open: for the window on screen only, and only while it has a pick to give. */
-  const bestBetShown = selectedCard != null && bestBetKey === selectedCard.key && Boolean(selectedCard.pick?.headline);
+  const bestBetShown = selectedCard != null && bestBetKey === selectedCard.key && Boolean(regionOnlyPick?.headline);
   /**
    * Hands focus back to the button that opened a panel when the panel closes with focus inside it or lost to the page
    * (the Close button unmounts with the panel, which would drop focus to {@code <body>}); leaves it where it is when
@@ -5912,6 +5946,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               driveMinutesFor,
               distanceMilesFor,
               driveToFor,
+              bestPick: selectedCard?.pick ?? null,
+              viewlineUpsell: {
+                show: showViewlineUpsell,
+                onDismiss: () => setViewlineUpsellDismissed(true),
+                mapPaneRef,
+              },
               getTideOnLightForLocation,
               mapTideIndex,
               getEclipseForLocation,
@@ -5990,7 +6030,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           windowSlot={mapScreen?.windowSlot}
           windowControl={windowControlProps}
           olderDay={olderDay}
-          bestBet={{ pick: selectedCard?.pick ?? null, open: bestBetShown, onToggle: toggleBestBet }}
+          bestBet={{ pick: regionOnlyPick, open: bestBetShown, onToggle: toggleBestBet }}
           pulldown={{
             // Fell F5e: the window's light, "Also this window" (the hot-topic chips and the big-seas line with its
             // High-water times) and, on the phone, the origin. The phone's is its own popover (`openMapMenu`'s
@@ -6075,7 +6115,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         <MapDrilldown
           activeMapEvent={activeMapEvent}
           windowPanelOpen={windowPanelOpen}
-          bestBet={{ shown: bestBetShown, pick: selectedCard?.pick ?? null, onClose: closeBestBet }}
+          bestBet={{ shown: bestBetShown, pick: regionOnlyPick, onClose: closeBestBet }}
           region={{
             row: panelRegionRow,
             points: panelPoints,
@@ -6239,7 +6279,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             onFocusAway: closeTideUpsellQuietly,
           }}
           viewlineUpsell={{
-            show: showViewlineUpsell,
+            // On the phone only: every other width draws the offer above the place panel's actions (Fell F5g).
+            show: showViewlineUpsell && isMobile,
             onDismiss: () => setViewlineUpsellDismissed(true),
           }}
         />

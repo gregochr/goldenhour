@@ -97,6 +97,9 @@ export const CARD = {
   pick: PICK,
   allSpots: SPOTS.map((s) => spotOf(s, 4)),
 };
+/** A pick the neighbour guard served a region for and no place: the one pick the "Best bet · why" pill still carries. */
+export const REGION_PICK = { ...PICK, locationName: null, locationId: null };
+export const REGION_CARD = { ...CARD, pick: REGION_PICK };
 export const cardsByKey = (card = CARD) => new Map([[card.key, card]]);
 
 export const AMBER = warning({

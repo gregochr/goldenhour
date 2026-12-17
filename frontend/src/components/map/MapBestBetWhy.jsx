@@ -12,15 +12,16 @@ const PICK_SHAPE = PropTypes.shape({
   regionName: PropTypes.string,
   headline: PropTypes.string,
   detail: PropTypes.string,
-  locationName: PropTypes.string,
 });
 
 /** The pill's word: a best pick is "Best bet", an "also" pick "Also good". */
 const wordOf = (pick) => (pick.kind === 'best' ? 'Best bet' : 'Also good');
 
 /**
- * The Map's "◎ Best bet · why" pill (glance-to-map-plan.md G1): the reason the Plan card names its pick, readable where
- * the reader now drills in. A pill of its own UNDER the window control (never inside the control's flex row, which a
+ * The Map's "◎ Best bet · why" pill (glance-to-map-plan.md G1), now for a REGION-ONLY pick alone (Fell F5g): a pick
+ * that names a place has its reason in that place's own panel, so the caller hands this a pick only when the neighbour
+ * guard served a region and no place. It is the reason the Plan card names its pick, readable where the reader now
+ * drills in. A pill of its own UNDER the window control (never inside the control's flex row, which a
  * long pill would crowd on a phone). It is only the trigger: the reason itself is {@link MapBestBetPanel}, a
  * frame-level panel hung under the chrome group, so opening it never changes the group's height (which would change
  * {@code --wf-chrome-tl-h} and re-place the map's labels).
@@ -65,7 +66,7 @@ MapBestBetWhy.propTypes = {
 };
 
 /**
- * The reason behind the pill: the served region, headline, detail and place, in a capped panel hung under the chrome group at
+ * The reason behind the pill: the served region, headline and detail (a region-only pick names no place), in a capped panel hung under the chrome group at
  * the frame level (the warning panel's own placement and z-index). No star and no rating: the pick's average is
  * published for audit, not for display. The region is the TITLE and the headline the line under it, the same
  * name-over-descriptor order as the place panel's header (`.wf-place-title b` 16px bold over its smaller sub-line), so
@@ -97,11 +98,6 @@ export function MapBestBetPanel({ pick = null, onClose }) {
         {pick.detail && (
           <p data-testid="map-best-bet-detail" className="text-row leading-snug text-ink-2">
             {pick.detail}
-          </p>
-        )}
-        {pick.locationName && (
-          <p data-testid="map-best-bet-location" className="tabular-nums text-meta text-ink-3">
-            {pick.locationName}
           </p>
         )}
       </div>

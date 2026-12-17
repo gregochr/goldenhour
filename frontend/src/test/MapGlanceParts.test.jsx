@@ -61,21 +61,21 @@ describe('MapBestBetWhy', () => {
     expect(screen.queryByTestId('map-best-bet-location')).toBeNull();
   });
 
-  it('the panel draws the region, headline, detail and place of a best pick, and no star, and closes', () => {
+  it('the panel draws the region, headline and detail of a region-only pick, no place line, no star, and closes', () => {
     const onClose = vi.fn();
     render(
       <MapBestBetPanel
         pick={{
-          kind: 'best', regionName: 'The Lakes', headline: 'H', detail: 'D', locationName: 'Wastwater',
+          kind: 'best', regionName: 'The Lakes', headline: 'H', detail: 'D',
         }}
         onClose={onClose}
       />,
     );
     expect(screen.getByTestId('map-best-bet-region')).toHaveTextContent('The Lakes');
     expect(screen.getByTestId('map-best-bet-detail')).toHaveTextContent('D');
-    expect(screen.getByTestId('map-best-bet-location')).toHaveTextContent('Wastwater');
+    expect(screen.queryByTestId('map-best-bet-location')).toBeNull();
     const text = screen.getByTestId('map-best-bet-body').textContent;
-    expect(text).toMatch(/The Lakes.*H.*D.*Wastwater/);
+    expect(text).toMatch(/The Lakes.*H.*D/);
     expect(text).not.toMatch(/★/);
     fireEvent.click(screen.getByTestId('map-best-bet-close'));
     expect(onClose).toHaveBeenCalledTimes(1);
