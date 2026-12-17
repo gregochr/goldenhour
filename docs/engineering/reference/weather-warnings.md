@@ -274,7 +274,7 @@ window's places; it is display matching over served facts, not a verdict or coun
 in the style-guide order (level, impact, likelihood, `validFrom`), first fit **below every more severe lane it shares a column with**
 (a lane's row search starts under the lowest overlapping lane already placed), so a Red takes the top row before span is
 considered and a milder warning is never drawn above a severer one in the same column; DOM and Tab order follow the rows. The
-phone sorts each day's lanes with `compareWarnings`. Text in the official level colour, level word always printed, "Updated" for the served flag, no icon, triangle or
+phone sorts each day's lanes with `compareWarnings`. A filled level chip in the official colour (level word always printed; Fell F5d, replacing the lane's former all-colour fill) followed by plain ink text "Warning of rain" (`warningHazardPhrase`), "Updated" for the served flag, no icon, triangle or
 glyph. A lane is a button opening the first covered window on the Map (`openWindowOnMap(key)`) when the strip can
 open it, else plain text; its name is built from its content. The source line (attribution plus Met Office link) sits under the
 lanes; the stale admission replaces any "none" state (the surfaces never say "no warnings"). On the phone each day's cell gets that

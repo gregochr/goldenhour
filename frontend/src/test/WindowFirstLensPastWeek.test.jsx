@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act, within, fireEvent } from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
@@ -96,6 +96,7 @@ afterEach(() => {
 /** The shell's wiring in miniature: the lifted hook, the bar, the reserve hook, and Further ahead's bar to measure. */
 function Host({ verdict = null, guess = 90, getFocusTarget = undefined }) {
   const ref = useRef(null);
+  const [popover, setPopover] = useState(null);
   const lens = useReachLens(TUESDAY, false);
   const ratingLens = useRatingLens();
   const defaultTarget = useCallback(() => document.getElementById('ahead-heading'), []);
@@ -116,6 +117,8 @@ function Host({ verdict = null, guess = 90, getFocusTarget = undefined }) {
         attachLens={past.attachLens}
         focusProps={past.focusProps}
         verdict={verdict}
+        popover={popover}
+        onPopoverChange={setPopover}
       />
       <div className="wf-sec-bar-ahead" />
     </div>
@@ -136,7 +139,12 @@ const backInWeek = () => act(() => {
 
 const lensEl = () => screen.getByTestId('window-first-lens');
 const rootEl = () => screen.getByTestId('root');
-const chips = () => within(screen.getByTestId('window-first-lens-tiers')).getAllByRole('button');
+// On a phone the two controls are disclosure buttons (Fell F5d); elsewhere the drive tiers' segmented buttons.
+const chips = () => {
+  const drive = screen.queryByTestId('window-first-lens-tiers-trigger');
+  if (drive) return [drive, screen.getByTestId('window-first-lens-floors-trigger')];
+  return within(screen.getByTestId('window-first-lens-tiers')).getAllByRole('button');
+};
 const prop = (name) => rootEl().style.getPropertyValue(name);
 const VERDICT = {
   lead: 'Clash', text: 'Nothing fits', action: null, announce: 'Clash. Nothing fits',
@@ -198,11 +206,12 @@ describe.each(WIDTHS)('the lens past This week at %s', (label, width, height, ph
     expect(prop('--wf-ahead-reserve')).toBe(`${AHEAD_BAR + 6}px`);
   });
 
-  it(`keeps the very same chips mounted when the viewport crosses 639px (${width}px)`, () => {
+  it(`keeps the very same bar mounted when the viewport crosses 639px (${width}px)`, () => {
     render(<Host guess={height} />);
-    const chip = chips()[0];
+    const bar = lensEl();
     act(() => phoneListeners.forEach((handler) => handler({ matches: !phone })));
-    expect(chips()[0]).toBe(chip);
+    expect(lensEl()).toBe(bar);
+    expect(chips().length).toBeGreaterThan(0);
   });
 });
 
@@ -370,8 +379,8 @@ describe('the hold ends when focus is no longer in the lens', () => {
   it('the Reset button removed while keyboard-focused (a press) does not leave the lens drawn past This week', async () => {
     render(<Host />);
     // A non-default tier makes the "Back to" reset button appear.
-    const tiers = chips();
-    fireEvent.click(tiers[tiers.length - 1]);
+    fireEvent.click(chips()[0]);
+    fireEvent.click(within(screen.getByTestId('window-first-lens-tiers')).getAllByRole('button').at(-1));
     const reset = screen.getByTestId('window-first-lens-reset');
     act(() => reset.focus());
     passWeek();

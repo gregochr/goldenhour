@@ -1,5 +1,7 @@
 import PropTypes from 'prop-types';
-import { levelClasses, warningLabel } from '../utils/warnings.js';
+import {
+  levelClasses, levelWord, warningHazardPhrase, warningLabel,
+} from '../utils/warnings.js';
 import { WarningFooter } from './WarningChip.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import StarFigure from './shared/StarFigure.jsx';
@@ -102,20 +104,27 @@ WatchedLane.propTypes = {
 };
 
 /**
- * One Met Office warning lane: text in the official level colour (never an icon or a triangle), the level word always
- * printed, "Updated" for a re-issued warning. A button that opens the first window's popup when the strip can open
- * it, else plain text. Its name is built from its content, so the visible words are in it (WCAG 2.5.3).
+ * One Met Office warning lane (Fell F5d): a filled level chip in the official colour from {@code utils/warnings.js}
+ * (the level word, never an icon or a triangle), then the hazard in plain ink ("Warning of rain"), and "Updated" for a
+ * re-issued warning. A button that opens the first window on the map when the strip can open it, else plain text. Its
+ * name is built from its content, so the visible words are in it (WCAG 2.5.3).
  */
 export function WarningLane({ lane, phone, date, onTap }) {
   const { warning } = lane;
   const label = warningLabel(warning);
   if (label == null) return null;
-  const classes = `wf-wlane ${levelClasses(warning.level)}`;
   const span = warningSpan(lane, phone ? date : null);
   const tappable = lane.tappable === true && typeof onTap === 'function';
   const inner = (
     <>
-      <span>{label}</span>
+      <span
+        className={`wf-wchip ${levelClasses(warning.level)}`}
+        data-testid="wf-warning-lane-chip"
+      >
+        {levelWord(warning.level)}
+      </span>
+      {' '}
+      <span className="wf-wlane-text">{warningHazardPhrase(warning)}</span>
       {warning.updated === true && (
         <>
           {' '}
@@ -134,7 +143,7 @@ export function WarningLane({ lane, phone, date, onTap }) {
       {tappable ? (
         <button
           type="button"
-          className={classes}
+          className="wf-wlane"
           data-testid="wf-warning-lane"
           data-level={warning.level}
           onClick={() => onTap(lane)}
@@ -142,7 +151,7 @@ export function WarningLane({ lane, phone, date, onTap }) {
           {inner}
         </button>
       ) : (
-        <div className={classes} data-testid="wf-warning-lane" data-level={warning.level}>{inner}</div>
+        <div className="wf-wlane" data-testid="wf-warning-lane" data-level={warning.level}>{inner}</div>
       )}
     </li>
   );

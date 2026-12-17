@@ -70,7 +70,7 @@ public class TodaysLightService {
      * Today's light at the caller's home.
      *
      * @param auth the current authentication context
-     * @return the day's display times and gradient stops, or null when no home postcode is saved
+     * @return the day's display times, or null when no home postcode is saved
      *         (or the day has no sunrise or sunset to draw)
      */
     public TodaysLightResponse getTodaysLight(Authentication auth) {

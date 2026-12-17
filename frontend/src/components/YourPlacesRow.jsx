@@ -5,6 +5,8 @@ import PropTypes from 'prop-types';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { useAreaOutlook } from '../hooks/useAreaFind.js';
 import useInViewOnce from '../hooks/useInViewOnce.js';
+import useScrollEndFade from '../hooks/useScrollEndFade.js';
+import { useIsMobile } from '../hooks/useIsMobile.js';
 import { areaFigure, topWindowFor } from '../utils/planSearch.js';
 import { areaMapWindow } from '../utils/areaFind.js';
 import { isOutsidePicks } from '../utils/pickScope.js';
@@ -179,6 +181,9 @@ export default function YourPlacesRow({
     if (listRef.current && !touched.current) listRef.current.scrollLeft = 0;
   }, [orderKey]);
   const hasRow = rows.length > 0;
+  // Phone only (Fell F5d): a mask on the scroller's right edge while more chips wait there. Decorative.
+  const isMobile = useIsMobile();
+  const fadeEnd = useScrollEndFade(listRef, isMobile && hasRow, orderKey);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return undefined;
@@ -281,6 +286,7 @@ export default function YourPlacesRow({
           ref={listRef}
           className="wf-yp-row m-0 list-none p-0"
           data-testid="your-places-row"
+          data-fade={fadeEnd ? 'end' : undefined}
         >
           {rows.map((row) => {
             const line = lineOf(row);

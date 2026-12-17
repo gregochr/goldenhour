@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import WindowFirstLensBar from '../components/WindowFirstLensBar.jsx';
@@ -33,13 +33,20 @@ function Lens({
 }) {
   const lens = useReachLens(todayStr, locked);
   const ratingLens = useRatingLens();
+  // The shell owns the phone's popover state; the test holds it the same way.
+  const [popover, setPopover] = useState(null);
   return (
-    <WindowFirstLensBar
-      lens={lens}
-      ratingLens={ratingLens}
-      originBase={originBase}
-      verdict={verdict}
-    />
+    <>
+      <button type="button" data-testid="outside">outside</button>
+      <WindowFirstLensBar
+        lens={lens}
+        ratingLens={ratingLens}
+        originBase={originBase}
+        verdict={verdict}
+        popover={popover}
+        onPopoverChange={setPopover}
+      />
+    </>
   );
 }
 
@@ -376,44 +383,137 @@ describe('WindowFirstLensBar — the phone branch', () => {
   // leave every later file in this run believing it is on a phone.
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shortens the caption, which is the whole of what buys the room', () => {
-    // `DRIVE FROM HOME` inline costs about a third of a 390px viewport — very close to what the
-    // four chips were short by. Both halves are asserted: a rule that shortened every caption would
-    // pass the first alone.
+  it('draws Drive and Rating as two disclosure buttons carrying their values, and no segmented group until opened', () => {
+    // The phone's two chip rows became one row (Fell F5d): a one-of-N that does not fit is a disclosure button.
     asPhone();
     render(<Lens />);
 
-    expect(screen.getByRole('group', { name: 'Drive' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Drive from home' })).toBeNull();
-    // The rating caption does NOT change — it is already two syllables at either size.
-    expect(screen.getByRole('group', { name: 'Rated' })).toBeInTheDocument();
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    const rating = screen.getByTestId('window-first-lens-floors-trigger');
+    expect(drive).toHaveTextContent('Drive');
+    expect(drive).toHaveAttribute('aria-expanded', 'false');
+    expect(rating).toHaveTextContent('Any rating');
+    expect(rating).toHaveAttribute('aria-expanded', 'false');
+    // "Rated" stays beside its button; at home the Drive caption is inside its button.
+    expect(screen.getByText('Rated')).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
   });
 
-  it('keeps the base name on the phone, where the home caption gives its words up', () => {
-    // The asymmetry is deliberate and was untested until 2026-09-05: the phone shortens the HOME
-    // caption to `Drive` because that caption is the whole of what buys the four tiers their own
-    // row, but the away caption keeps its base — a phone reading `Drive` over figures measured
-    // from a town the reader has just picked is the one width where moving the origin would be
-    // invisible. `Drive` must be ABSENT here, or the shortening rule would have eaten the base too.
+  it('names the origin beside the Drive button when away, and keeps the phone base name', () => {
     asPhone();
     render(<Lens originBase="Keswick" />);
 
+    expect(screen.getByText('From Keswick')).toBeInTheDocument();
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    // Visible words are in the name (WCAG 2.5.3): the caption, then the button's own text.
+    expect(drive).toHaveAccessibleName(/^From Keswick .+/);
+    fireEvent.click(drive);
     expect(screen.getByRole('group', { name: 'From Keswick' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Drive' })).toBeNull();
   });
 
-  it('keeps the caption and the group name one string, so label-in-name holds at both sizes', () => {
-    // The reason the text switches in JS rather than by rendering both and hiding one:
-    // `aria-labelledby` resolves THROUGH `display: none`, so two captions would put both strings in
-    // one accessible name. WCAG 2.5.3 needs the visible words to be in the accessible name, and
-    // pointing at the visible caption makes them the same string by construction.
+  it('opens the group in a non-modal popover, and a pick sets the value, closes it and returns focus to the button', () => {
     asPhone();
     render(<Lens />);
+    const rating = screen.getByTestId('window-first-lens-floors-trigger');
 
-    const group = screen.getByTestId('window-first-lens-tiers');
-    const caption = document.getElementById(group.getAttribute('aria-labelledby'));
-    expect(caption).toHaveTextContent('Drive');
-    expect(group).toHaveAccessibleName('Drive');
+    fireEvent.click(rating);
+    expect(rating).toHaveAttribute('aria-expanded', 'true');
+    const group = screen.getByTestId('window-first-lens-floors');
+    expect(group).toHaveAttribute('role', 'group');
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Any rating', '3★+', '4★+']);
+    expect(flooredOn()).toEqual(['Any rating']);
+
+    fireEvent.click(within(group).getByRole('button', { name: '3★+' }));
+    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
+    expect(rating).toHaveAttribute('aria-expanded', 'false');
+    expect(rating).toHaveTextContent('3★+');
+    expect(rating).toHaveFocus();
+    expect(localStorage.getItem(PLAN_RATING_KEY)).toContain('3');
+  });
+
+  it('picks a drive tier the same way, through the same state', () => {
+    asPhone();
+    render(<Lens />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    fireEvent.click(drive);
+    fireEvent.click(screen.getByRole('button', { name: '2h 30min' }));
+    expect(drive).toHaveTextContent('Drive 2h 30min');
+    expect(drive).toHaveFocus();
+    expect(screen.getByTestId('window-first-lens-temporary')).toBeInTheDocument();
+  });
+
+  it('closes on Escape and on an outside press, each returning focus to its button, and never both open', () => {
+    asPhone();
+    render(<Lens />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    const rating = screen.getByTestId('window-first-lens-floors-trigger');
+
+    fireEvent.click(drive);
+    expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId('window-first-lens-tiers'), { key: 'Escape' });
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(drive).toHaveFocus();
+
+    fireEvent.click(rating);
+    fireEvent.click(drive);
+    expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
+    expect(screen.getByTestId('window-first-lens-tiers')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('window-first-lens-tiers-catcher'));
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    // An outside press returns focus to the button too (the MastheadToday precedent).
+    expect(drive).toHaveFocus();
+  });
+
+  it('names each group once: the segmented group carries the name, its popover wrapper none', () => {
+    asPhone();
+    render(<Lens originBase="Keswick" />);
+    fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
+    expect(screen.getAllByRole('group', { name: 'From Keswick' })).toHaveLength(1);
+    expect(screen.getByTestId('window-first-lens-tiers-pop')).not.toHaveAttribute('role');
+  });
+
+  it('closes when focus leaves it (Tab out), without stealing focus back', () => {
+    asPhone();
+    render(<Lens />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    fireEvent.click(drive);
+    const outside = screen.getByTestId('outside');
+    outside.focus();
+    fireEvent.blur(drive, { relatedTarget: outside });
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(outside).toHaveFocus();
+  });
+
+  it('on a Lite phone the Drive button carries the Pro pill and opens the worded upsell, never a link or a greyed group', () => {
+    asPhone();
+    render(<Lens locked />);
+    const drive = screen.getByTestId('window-first-lens-tiers-trigger');
+    expect(within(drive).getByTestId('window-first-lens-upsell')).toHaveTextContent('Pro');
+    expect(drive).toBeEnabled();
+    // The pill is inside the button, not a second one beside the row.
+    expect(screen.getAllByTestId('window-first-lens-upsell')).toHaveLength(1);
+    fireEvent.click(drive);
+    expect(screen.getByTestId('window-first-lens-upsell-body')).toHaveTextContent('Pro filters every window');
+    expect(screen.queryByTestId('window-first-lens-tiers')).toBeNull();
+    expect(screen.getByTestId('window-first-lens-tiers-pop').querySelector('a')).toBeNull();
+    fireEvent.click(screen.getByTestId('guide-why'));
+    expect(mockOpenGuide).toHaveBeenCalledWith('planning', 'lens', expect.any(Object));
+    // The popover closes on focus-out, so the guide hands focus back to the button, which outlives it.
+    const { returnFocus } = mockOpenGuide.mock.calls.at(-1)[2];
+    expect(returnFocus()).toBe(drive);
+    // The Rating control is never gated.
+    expect(screen.getByTestId('window-first-lens-floors-trigger')).toBeEnabled();
+  });
+
+  it('keeps the desktop and tablet segmented controls when the viewport is not a phone', () => {
+    // The negative half: nothing of the disclosure is drawn at 640px and up.
+    render(<Lens />);
+    expect(screen.queryByTestId('window-first-lens-tiers-trigger')).toBeNull();
+    expect(screen.queryByTestId('window-first-lens-floors-trigger')).toBeNull();
+    expect(tiers()).toHaveLength(4);
+    expect(floors()).toHaveLength(3);
   });
 
   it('draws no readout on a phone without a verdict, and the verdict in its own row with one', () => {
@@ -430,6 +530,7 @@ describe('WindowFirstLensBar — the phone branch', () => {
   it('puts the override marks after the two chip rows on a phone, and between the two controls on a desktop', () => {
     asPhone();
     const { unmount } = render(<Lens />);
+    fireEvent.click(screen.getByTestId('window-first-lens-tiers-trigger'));
     fireEvent.click(screen.getByRole('button', { name: 'Any' }));
     const floorsGroup = screen.getByTestId('window-first-lens-rating');
     const pill = screen.getByTestId('window-first-lens-temporary');

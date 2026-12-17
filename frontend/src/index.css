@@ -1134,7 +1134,15 @@
      92 + the ring is the first value here that has ever actually obeyed it. (The wrapped height is
      recorded as 91px in one place and 92px in another; the larger is taken, that being the harmless
      direction.) First paint only: `useLensReserve` measures the real bar and overwrites within a
-     frame. The phone value is in the same media query that stacks the bar, below. */
+     frame. The phone value is in the same media query that stacks the bar, below.
+
+     Fell F5d re-measured it (1440, 1024, 780, 700 and 640px, Pro, the seeded stack, `main` and this branch identical): the
+     lens plus the 42px This week bar plus the 6px ring measures 105px at rest from 780px up and 148px at 640px (a 100px
+     two-row lens). So 98 is short of the measured value in every state, and it predates the This week bar that
+     `useLensReserve` has added since one-screen-plan O2. It is deliberately NOT changed here: F5d is phone-only, the
+     measured value is what every reader gets after the first frame, and nothing F5c or F5d did moved the desktop number
+     (the masthead is not pinned and is no part of this sum). Raising it to 148 is a desktop change of its own, with the
+     tests that pin 98 (WindowFirstShellSticky, mapMobileCompactCascade). First paint only. */
   --wf-lens-reserve: 98px;
 }
 /* ⚠️ SAFE AREAS ARE HANDLED, BUT NOT HERE, and a `calc(env(safe-area-inset-top, 0px) + 16px)` on
@@ -1406,16 +1414,17 @@
        not pinned and never was (see `.wf-mast`), so that term is gone here exactly as it is gone
        from the desktop value.
 
-       screen-spec.md P1: the phone lens is ~90px now (two 30px chip rows, 5px padding, a 4px gap, a 14px count line),
-       and its marks fold into the count's row, so the tallest MEASURED state sets them. Measured at 390x844 on the seeded stack with the count naming its windows
-       (`36 of 108 spots · 6 windows`): Pro on the default tier 93.4px (Lite 98.5px, its Pro pill sharing the count row);
-       Pro on a non-default tier 116.3px, because `today only` and `Back to X` no longer fit beside the longer count and
-       wrap to a second line; Lite with a rating floor set 121.5px, for the same reason (Pro pill and why-link); the
-       plan-conflict verdict could not be reached (the seed has no drive times), so it is unmeasured: it replaces the
-       count and may wrap, the one case allowed past the band. The measured height overwrites these literals within a
-       frame. */
-    --wf-lens-reserve: 128px;
-    --wf-bar-h: 122px;
+       Fell F5d: the phone's Drive and Rating are two disclosure buttons on ONE 30px row (a popover holds each group), so the
+       lens is 41px at rest (one row, 5px padding twice, 1px border) and the override's marks (`today only`, `Back to X`) add
+       a row of their own only when they do not fit beside the buttons. Measured at 390x844 on the seeded stack (Pro; Lite
+       is the same, its Pro pill lives inside the Drive button): 41px at rest, 61.5-64px with a non-default tier (the marks
+       row); the tallest state the query can see is 320px, where "Drive 1h 30min" and "Rated Any rating" no longer share a
+       row AND the marks wrap: lens 95.5px, with the 29px This week bar and the 6px ring = 131px. `--wf-bar-h` is the lens
+       alone (96px). The measured heights overwrite these literals within a frame. The plan-conflict verdict could not be
+       reached (the seed has no drive times), so it is unmeasured: it owns a row below and may wrap, the one case allowed
+       past the band. Both literals were 128 and 122 when the lens was two 30px chip rows (main measured 75px at rest). */
+    --wf-lens-reserve: 131px;
+    --wf-bar-h: 96px;
   }
   /* The compact phone masthead (map-mobile-compact README §1; plan C1): 8px above ONE 34px line, then
      the 2px rule. Every phone tab, since a header that changes shape with the tab is worse than either
@@ -2376,9 +2385,10 @@ div.wf-hc:where([data-control]):hover {
   > .wf-day-cell:not([data-quiet]) > .wf-day-body > .wf-hc-away { align-self: stretch; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-top { display: none; }
 .wf-hstrip-rows .wf-hcards > .wf-day-cell > .wf-day-body > .wf-hc-away .wf-hc-pls { column-gap: 8px; }
-/* Met Office warning lanes (weather-warnings-plan.md W3), first in the stack: text in the official level colour from
-   `utils/warnings.js` (Tailwind classes on the element), the level word always printed, no icon or triangle (style guide
-   v1.4). Not a `.wf-lane`: that class paints its fill on a `::before` layer. */
+/* Met Office warning lanes (weather-warnings-plan.md W3; Fell F5d), first in the stack: a filled level chip (the official
+   colour and ink from `utils/warnings.js`, Tailwind classes on the chip, the level word always printed, no icon or triangle:
+   style guide v1.4) followed by the hazard in plain ink ("Warning of rain"). The lane itself carries no fill. Not a
+   `.wf-lane`: that class paints its fill on a `::before` layer. */
 .wf-wlane {
   display: flex;
   align-items: center;
@@ -2389,8 +2399,10 @@ div.wf-hc:where([data-control]):hover {
   height: 100%;
   min-width: 0;
   min-height: 28px;
-  padding: 4px 10px;
-  border-radius: var(--r-ctl);
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   font-weight: 600;
@@ -2398,21 +2410,31 @@ div.wf-hc:where([data-control]):hover {
   text-align: left;
   overflow-wrap: anywhere;
 }
-/* A button's default border goes; an unknown level keeps its own Tailwind outline (`.border`). */
-button.wf-wlane:not(.border) {
-  border: 0;
+.wf-wchip {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: var(--r-badge);
+  font-weight: 700;
+  line-height: 1.3;
 }
 button.wf-wlane {
   cursor: pointer;
 }
-button.wf-wlane:hover {
+button.wf-wlane:hover .wf-wchip {
   filter: brightness(1.08);
+}
+button.wf-wlane:hover .wf-wlane-text {
+  text-decoration: underline;
 }
 button.wf-wlane:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .wf-wlane-upd {
+  padding: 0 4px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--r-badge);
+  font-size: var(--fs-kicker);
   font-weight: 700;
 }
 /* The source line is a quiet caption under the warning lanes, in the warnings' own columns (`--ls` / `--le` set by
@@ -2448,7 +2470,7 @@ button.wf-wlane:focus-visible {
   flex: none;
 }
 @media (forced-colors: active) {
-  .wf-wlane, .wf-hc-wm { border: 1px solid CanvasText; }
+  .wf-wchip, .wf-hc-wm { border: 1px solid CanvasText; }
 }
 .wf-hc-top {
   display: flex;
@@ -10016,6 +10038,58 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
     min-height: 28px;
   }
   .wf-lens-rule { display: none; }
+  /* Fell F5d: the phone's Drive and Rating are two disclosure buttons on ONE row (a segmented group is not drawn here), so
+     the two groups give back the full-row claim the rule above makes; the second sits at the row's end. `.wf-lens-k` and the
+     `?` keep their sizes. */
+  .wf-lens-group.wf-lens-disc-group { flex: 0 1 auto; min-width: 0; }
+  .wf-lens-rule + .wf-lens-disc-group { margin-left: auto; }
+  .wf-lens-disc-group > .wf-guide-link { flex: none; }
+  .wf-lens-disc { position: relative; min-width: 0; }
+  .wf-lens-disc-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--r-ctl);
+    background: var(--color-chip);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--fs-row);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .wf-lens-disc-btn[data-open='true'] { border-color: var(--color-ink-3); }
+  .wf-lens-disc-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .wf-lens-disc-val { display: inline-flex; align-items: center; gap: 6px; }
+  /* Non-modal, like the masthead's light popover: the catcher swallows the press that dismisses it. */
+  .wf-lens-disc-catcher { position: fixed; inset: 0; z-index: 1; background: transparent; }
+  .wf-lens-disc-pop {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 2;
+    min-width: 150px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-ctl);
+    box-shadow: 0 18px 40px color-mix(in srgb, var(--color-shade) 60%, transparent);
+  }
+  .wf-lens-rule + .wf-lens-disc-group .wf-lens-disc-pop { left: auto; right: 0; }
+  .wf-lens-disc-seg { flex-direction: column; border: 0; border-radius: var(--r-ctl); }
+  .wf-lens .wf-lens-disc-seg .wf-seg-btn {
+    flex: none;
+    min-height: 40px;
+    padding: 0 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-edge);
+    text-align: left;
+  }
+  .wf-lens .wf-lens-disc-seg .wf-seg-btn:last-child { border-bottom: 0; }
+  .wf-lens-disc-pop:has(> .wf-lens-disc-upsell) { width: min(260px, calc(100vw - 2 * var(--wf-gutter))); padding: 10px 12px; }
+  .wf-lens-disc-upsell { margin: 0 0 6px; font-size: var(--fs-read); color: var(--color-ink-2); }
   /* The verdict (the readout's only content now) owns a row below both controls, on a 14px line. */
   .wf-lens-count { flex: 1 1 100%; line-height: 14px; }
   .wf-lens-k { font-size: 10px; }
@@ -11356,6 +11430,17 @@ div.wf-lane { cursor: default; }
      chip that has scrolled away, and a phone's layout viewport widens to fit it (three bookmarks: 390 became 742). */
   .wf-yp-row { position: relative; }
   .wf-yp-row { scroll-snap-type: x mandatory; padding: 0 1px 6px; }
+  /* Fell F5d: a fade on the right edge while more chips wait there (`useScrollEndFade`: overflowing and not at the end).
+     A mask on the scroller (only its alpha matters, so any opaque token will do), never in the way of a press. Decorative. */
+  .wf-yp-row[data-fade='end'] {
+    -webkit-mask-image: linear-gradient(to right, var(--color-ink) calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, var(--color-ink) calc(100% - 32px), transparent);
+  }
+  /* A keyboard-focused chip is never faded: the mask goes while focus is inside the scroller. */
+  .wf-yp-row[data-fade='end']:focus-within {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
   /* The heading stays a real heading for assistive tech, but the mark on every chip carries the meaning on a phone
      (spec section 4: Your places is one 34px line). The same box as Tailwind's `sr-only`. */
   .wf-yp > .wf-fav-section-h {

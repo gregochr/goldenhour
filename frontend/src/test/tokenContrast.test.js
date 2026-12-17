@@ -7,6 +7,7 @@ import { sourceFiles } from './srcFiles.js';
 import { regexEscape } from './regexEscape.js';
 import { css, hexToken, themeBlocksText, tokenValue } from './themeCss.js';
 import { THEME_COLOR_META } from '../utils/palette.js';
+import { WARNING_LEVELS } from '../utils/warnings.js';
 
 /**
  * The Fell palette, measured per theme (docs/engineering/fell-restyle-plan.md, F2b for dark, F4b for light). Reads
@@ -362,5 +363,25 @@ describe('the away cell\'s dim (light) never lowers its text under 4.5:1', () =>
     // and were it dimmed, the composite is what would be measured:
     const dimmed = composite(token('ink-3', 'light'), token('chip', 'light'), 0.87);
     expect(contrast(dimmed, token('chip', 'light'))).toBeLessThan(4.5);
+  });
+});
+
+/**
+ * The Met Office warning chip in the This week lane (Fell F5d): the level word on the official colour, in the ink the
+ * style guide pairs with it. The colours are the Met Office's own and are not themed, so one measurement serves both themes.
+ */
+describe('the warning level chip (the official colour and its ink)', () => {
+  it.each(Object.entries(WARNING_LEVELS))('%s reads at 4.5:1 or more in its own ink', (level, { hex, ink }) => {
+    expect(contrast(ink, hex), level).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('Yellow and Amber take black, as the brief asked: both clear 4.5:1', () => {
+    expect(contrast('#000000', WARNING_LEVELS.YELLOW.hex)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#000000', WARNING_LEVELS.AMBER.hex)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('Red does NOT clear 4.5:1 in black (about 3.6:1), which is why its ink stays white', () => {
+    expect(contrast('#000000', WARNING_LEVELS.RED.hex)).toBeLessThan(4.5);
+    expect(WARNING_LEVELS.RED.ink).toBe('#ffffff');
   });
 });

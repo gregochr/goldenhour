@@ -221,7 +221,7 @@ describe('a warning lane', () => {
     const onTap = vi.fn();
     const lane = warn();
     render(<WindowGlanceLanes lanes={[]} warningLanes={[lane]} onWarningTap={onTap} onTap={() => {}} />);
-    const button = screen.getByRole('button', { name: 'Amber warning of snow Updated, Sunday, opens that window on the map' });
+    const button = screen.getByRole('button', { name: 'Amber Warning of snow Updated, Sunday, opens that window on the map' });
     fireEvent.click(button);
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(lane);
@@ -230,7 +230,8 @@ describe('a warning lane', () => {
   it('wears the level colour classes and data-level, and the updated tag', () => {
     render(<WindowGlanceLanes lanes={[]} warningLanes={[warn()]} onWarningTap={() => {}} onTap={() => {}} />);
     const lane = screen.getByTestId('wf-warning-lane');
-    expect(lane).toHaveClass('wf-wlane', 'bg-[#ff9900]', 'text-black');
+    expect(lane).toHaveClass('wf-wlane');
+    expect(within(lane).getByTestId('wf-warning-lane-chip')).toHaveClass('wf-wchip', 'bg-[#ff9900]', 'text-black');
     expect(lane).toHaveAttribute('data-level', 'AMBER');
     expect(lane).toHaveAttribute('type', 'button');
     expect(screen.getByTestId('wf-warning-lane-updated')).toHaveTextContent(/^Updated$/);
@@ -254,9 +255,10 @@ describe('a warning lane', () => {
     );
     expect(screen.queryByRole('button')).toBeNull();
     const lane = screen.getByTestId('wf-warning-lane');
-    expect(lane).toHaveClass('wf-wlane', 'bg-[#ca0a37]', 'text-white');
+    expect(lane).toHaveClass('wf-wlane');
+    expect(within(lane).getByTestId('wf-warning-lane-chip')).toHaveClass('wf-wchip', 'bg-[#ca0a37]', 'text-white');
     expect(lane).toHaveAttribute('data-level', 'RED');
-    expect(lane).toHaveTextContent(/^Red warning, Sunday$/);
+    expect(lane).toHaveTextContent(/^Red Warning, Sunday$/);
     expect(screen.getByTestId('wf-warning-lane-item')).not.toHaveAttribute('style');
   });
 
@@ -265,7 +267,7 @@ describe('a warning lane', () => {
       <WindowGlanceLanes lanes={[]} warningLanes={[warn({ tappable: false })]} onWarningTap={() => {}} onTap={() => {}} />,
     );
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByTestId('wf-warning-lane')).toHaveTextContent(/^Amber warning of snow Updated, Sunday$/);
+    expect(screen.getByTestId('wf-warning-lane')).toHaveTextContent(/^Amber Warning of snow Updated, Sunday$/);
   });
 
   it('draws nothing for a warning with no level', () => {
@@ -281,7 +283,7 @@ describe('a warning lane', () => {
         onTap={() => {}}
       />,
     );
-    expect(screen.getByTestId('wf-warning-lane')).toHaveTextContent(/^Amber warning of snow Updated, Sunday to Tuesday$/);
+    expect(screen.getByTestId('wf-warning-lane')).toHaveTextContent(/^Amber Warning of snow Updated, Sunday to Tuesday$/);
   });
 });
 

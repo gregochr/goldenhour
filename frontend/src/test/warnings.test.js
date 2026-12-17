@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   compareWarnings, instantMs, joinWords, levelWord, orderWarnings, regionChipText, staleLine, typeWords,
-  validityCompact, warningLabel, warningName, warningsForPlaceAt, warningsForWindow, WARNING_LEVELS,
+  validityCompact, warningHazardPhrase, warningLabel, warningName, warningsForPlaceAt, warningsForWindow, WARNING_LEVELS,
 } from '../utils/warnings.js';
 import { warning } from './warningsFixture.js';
 
@@ -42,6 +42,12 @@ describe('warnings utils', () => {
     expect(warningLabel(warning({ weatherTypes: [] }))).toBe('Yellow warning');
     expect(warningLabel(warning({ level: null }))).toBeNull();
     expect(warningLabel(null)).toBeNull();
+    // The lane's words after the level chip (Fell F5d): the level word is the chip's.
+    expect(warningHazardPhrase(warning())).toBe('Warning of wind');
+    expect(warningHazardPhrase(warning({ weatherTypes: ['RAIN', 'WIND'] }))).toBe('Warning of rain and wind');
+    expect(warningHazardPhrase(warning({ weatherTypes: [] }))).toBe('Warning');
+    expect(warningHazardPhrase(warning({ level: null }))).toBeNull();
+    expect(warningHazardPhrase(null)).toBeNull();
     expect(warningName(warning())).toBe('Yellow warning of wind');
     expect(warningName(warning({ updated: true }))).toBe('Yellow warning of wind, updated');
     expect(warningName(warning({ level: '' }))).toBeNull();

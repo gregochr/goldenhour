@@ -407,6 +407,9 @@ export default function WindowFirstShell({
   // The phone's light popover (Fell F5c): a non-modal disclosure like the ☰ menu, so SHELL state, cleared in
   // `closeShellLayers`. No history entry, no `useBackLayer`.
   const [lightPopOpen, setLightPopOpen] = useState(false);
+  // The phone lens's two popovers (Fell F5d): `'drive'`, `'rating'` or null, one open at a time. The same shape: shell
+  // state, cleared in `closeShellLayers`, no history entry, no `useBackLayer`.
+  const [lensPopover, setLensPopover] = useState(null);
   // The AWAY light (Fell F5c, review H1). `light` is HOME's and also feeds the heat strip's "Sunrise · gone" note, which
   // stays home-only; the header shows this one while away. Nothing is requested while at home.
   const awayLight = useTodaysLight(0, origin?.id ?? null, { enabled: Boolean(origin) });
@@ -672,6 +675,8 @@ export default function WindowFirstShell({
     setMastMenuOpen(false);
     // ...and the phone's light popover, on the same terms.
     setLightPopOpen(false);
+    // ...and the phone lens's Drive and Rating popovers.
+    setLensPopover(null);
   };
   /**
    * A Further ahead entry's "plan" action: back up to This week. It is the same screen, so there is nothing to select;
@@ -1947,6 +1952,7 @@ export default function WindowFirstShell({
   ) ?? null;
   const openFind = () => {
     if (!findOffered || stackedOverLayer || guideModal) return;
+    setLensPopover(null);
     setSearchSeed('');
   };
   useEffect(() => {
@@ -2293,7 +2299,11 @@ export default function WindowFirstShell({
   const mastMenu = (
     <MastheadMenu
       open={mastMenuOpen}
-      onOpenChange={setMastMenuOpen}
+      onOpenChange={(next) => {
+        // The lens popover sits under the masthead in the stacking order, so a press on the masthead cannot reach its catcher.
+        if (next) setLensPopover(null);
+        setMastMenuOpen(next);
+      }}
       buttonRef={menuBtnRef}
       // The phone has no inline pill: the admin's status reading lives in the menu there. Wider screens draw the pill.
       statusLine={isMobile ? healthStatusLine : null}
@@ -2321,6 +2331,8 @@ export default function WindowFirstShell({
   // move to a place with no light) or the window grows past the phone width.
   const lightShown = Boolean(origin ? awayLight : light);
   if (lightPopOpen && (!isMobile || !lightShown)) setLightPopOpen(false);
+  // The lens popovers belong to a phone lens that is drawn: never reopened unasked by a resize or by scrolling back.
+  if (lensPopover && (!isMobile || lensPast.hidden)) setLensPopover(null);
 
   /**
    * Today's light, drawn in the brand row (Fell F5c). The nudge's route into settings goes through
@@ -2334,7 +2346,10 @@ export default function WindowFirstShell({
       homePlace={homePlace}
       phone={phone}
       popoverOpen={lightPopOpen && isMobile && lightShown}
-      onPopoverOpenChange={setLightPopOpen}
+      onPopoverOpenChange={(next) => {
+        if (next) setLensPopover(null);
+        setLightPopOpen(next);
+      }}
       onOpenSearch={findOffered ? openFind : undefined}
       // The cog's rule: with a sheet open this row keeps its tab stops, so the nudge takes the dialogs down first or
       // settings would open OVER the sheet. The arguments are FORWARDED, whatever they are.
@@ -2479,6 +2494,8 @@ export default function WindowFirstShell({
           // The plan-level conflict, as the readout's verdict line (it was a card above the matrix).
           verdict={conflict?.line ?? null}
           onVerdictAction={applyConflictAction}
+          popover={lensPopover}
+          onPopoverChange={setLensPopover}
         />
       )}
 

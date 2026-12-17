@@ -180,7 +180,8 @@ for (const W of [360, 375, 390]) {
 
     test('the lens stays drawn under a keyboard-focused chip, and goes on the blur', async ({ page }) => {
       await loginAndWaitForForecast(page, 'pro');
-      const chip = page.getByTestId('window-first-lens-tiers-option').first();
+      // The phone's lens is two disclosure buttons (Fell F5d), not segmented chips.
+      const chip = page.getByTestId('window-first-lens-tiers-trigger');
       await requireRoomToScroll(page);
       await chip.focus();
       await scrollPastWeek(page);
@@ -194,7 +195,7 @@ for (const W of [360, 375, 390]) {
       await loginAndWaitForForecast(page, 'pro');
       await requireRoomToScroll(page);
       // A real pointer press: focus lands on the chip without :focus-visible.
-      await page.getByTestId('window-first-lens-floors-option').first().click();
+      await page.getByTestId('window-first-lens-floors-trigger').click();
       await scrollPastWeek(page);
       await settle(page);
       await expect(page.getByTestId('window-first-lens')).toHaveCSS('visibility', 'hidden');
