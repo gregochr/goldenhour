@@ -4,9 +4,10 @@ import {
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
+import { CVD_DEFICIENT, deltaE76 } from './colourContrast.js';
 import * as scoreRampModule from '../utils/scoreRamp.js';
 import { RAMP_MIN, RAMP_MAX, rgb, ANCHORS, starFromScore, rampFor } from '../utils/scoreRamp.js';
-import { STOPS_DARK } from '../utils/palette.js';
+import { STOPS_DARK, STOPS_LIGHT } from '../utils/palette.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -104,12 +105,24 @@ describe('scoreFromPercent is fully deleted', () => {
   });
 });
 
+describe('scoreRamp colour-blind distinctness', () => {
+  // 1★ to 2★ is excluded on purpose: the poor end fades into the land by design (D3, DECISIONS.md).
+  it.each(['dark', 'light'])('keeps 2★ to 3★, 3★ to 4★ and 4★ to 5★ apart under deuteranopia and protanopia (%s)', (theme) => {
+    const { hex } = rampFor(theme);
+    for (const [vision, matrix] of Object.entries(CVD_DEFICIENT)) {
+      for (const [a, b] of [[2, 3], [3, 4], [4, 5]]) {
+        expect(deltaE76(hex(a), hex(b), matrix), `${theme} ${a}★ vs ${b}★ ${vision}`).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
+});
+
 describe('scoreRamp', () => {
   describe('the eight stops', () => {
     it('is the dark theme\'s table (DECISIONS.md D3), in ascending score order', () => {
       expect(STOPS_DARK.map((s) => s.score)).toEqual([1, 2.2, 2.8, 3, 3.2, 3.9, 4.3, 5]);
       expect(STOPS_DARK.map((s) => s.hex)).toEqual([
-        '#2B3A4B', '#34495F', '#4F6177', '#6F7276', '#8A8472', '#D98A3A', '#F0A656', '#FFC98E',
+        '#2B3A4B', '#34495F', '#4F6177', '#B0743A', '#BC7B3B', '#E8963F', '#F3AA58', '#FFC98E',
       ]);
     });
 
@@ -121,7 +134,7 @@ describe('scoreRamp', () => {
     it('returns each stop exactly, with no interpolation drift at the join', () => {
       expect(rampRgb(1)).toEqual([43, 58, 75]);
       expect(rampRgb(2.2)).toEqual([52, 73, 95]);
-      expect(rampRgb(3)).toEqual([111, 114, 118]);
+      expect(rampRgb(3)).toEqual([176, 116, 58]);
       expect(rampRgb(5)).toEqual([255, 201, 142]);
     });
 
@@ -143,12 +156,25 @@ describe('scoreRamp', () => {
       });
     });
 
-    it('is not warm at or below 3: saturation at most 0.15, or a hue outside 15 to 60 degrees', () => {
-      STOPS_DARK.filter((s) => s.score <= 3).forEach((stop) => {
-        const { s, h } = hslOf(stop.hex);
-        expect(s <= 0.15 || h < 15 || h > 60, stop.hex).toBe(true);
-      });
-    });
+    it.each([['dark', STOPS_DARK], ['light', STOPS_LIGHT]])(
+      'is not warm below 3 (%s): saturation at most 0.15, or a hue outside 15 to 60 degrees',
+      (_theme, stops) => {
+        stops.filter((st) => st.score < 3).forEach((stop) => {
+          const { s, h } = hslOf(stop.hex);
+          expect(s <= 0.15 || h < 15 || h > 60, stop.hex).toBe(true);
+        });
+      },
+    );
+
+    it.each([['dark', STOPS_DARK], ['light', STOPS_LIGHT]])(
+      'is warm at 3 and above (%s): saturation above 0.15 and a hue of 15 to 60 degrees',
+      (_theme, stops) => {
+        stops.filter((st) => st.score >= 3).forEach((stop) => {
+          const { s, h } = hslOf(stop.hex);
+          expect(s > 0.15 && h >= 15 && h <= 60, stop.hex).toBe(true);
+        });
+      },
+    );
 
     it('no longer exports the verdict stops or the mode machinery', () => {
       for (const name of ['STOPS_VERDICT', 'STOPS_TEMP', 'setMode', 'getMode', 'resolveMode', 'DEFAULT_MODE']) {
@@ -164,14 +190,14 @@ describe('scoreRamp', () => {
       // are fractions of each segment, not of the whole ramp.
       expect(rampRgb(1.6)).toEqual([48, 66, 85]); // (43+52)/2 = 47.5 rounds up, (58+73)/2 = 65.5, (75+95)/2
       expect(rampRgb(2.5)).toEqual([66, 85, 107]); // 2.8 stop is #4F6177: f = (2.5-2.2)/0.6 = 0.5
-      expect(rampRgb(3.1)).toEqual([125, 123, 116]); // halfway between 3 and 3.2
-      expect(rampRgb(4.1)).toEqual([229, 152, 72]); // halfway between 3.9 and 4.3
+      expect(rampRgb(3.1)).toEqual([182, 120, 59]); // halfway between 3 and 3.2
+      expect(rampRgb(4.1)).toEqual([238, 160, 75]); // halfway between 3.9 and 4.3
     });
 
     it('moves monotonically along a segment rather than jumping at the stop', () => {
       // 4.3 to 5 is one segment: a quarter of the way along is 4.475, three quarters 4.825.
-      expect(rampRgb(4.475)).toEqual([244, 175, 100]);
-      expect(rampRgb(4.825)).toEqual([251, 192, 128]);
+      expect(rampRgb(4.475)).toEqual([246, 178, 101]);
+      expect(rampRgb(4.825)).toEqual([252, 193, 129]);
     });
 
     it('returns integers — the kernel writes them straight into ImageData', () => {
@@ -379,8 +405,8 @@ describe('scoreRamp', () => {
     it('positions the stops by SCORE, not by index', () => {
       const css = rampGradientCss();
       // (score - 1) / 4 * 100 for each of the eight uneven stops.
-      [['#2B3A4B', '0.0%'], ['#34495F', '30.0%'], ['#4F6177', '45.0%'], ['#6F7276', '50.0%'],
-        ['#8A8472', '55.0%'], ['#D98A3A', '72.5%'], ['#F0A656', '82.5%'], ['#FFC98E', '100.0%']]
+      [['#2B3A4B', '0.0%'], ['#34495F', '30.0%'], ['#4F6177', '45.0%'], ['#B0743A', '50.0%'],
+        ['#BC7B3B', '55.0%'], ['#E8963F', '72.5%'], ['#F3AA58', '82.5%'], ['#FFC98E', '100.0%']]
         .forEach(([hex, pos]) => expect(css).toContain(`${hex} ${pos}`));
     });
 

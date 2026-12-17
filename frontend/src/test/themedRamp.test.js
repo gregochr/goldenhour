@@ -39,8 +39,8 @@ describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () 
       { score: 1, hex: '#E4E9EF' },
       { score: 2.2, hex: '#D0D8E1' },
       { score: 2.8, hex: '#B8C2CC' },
-      { score: 3, hex: '#A7A69E' },
-      { score: 3.2, hex: '#A39A84' },
+      { score: 3, hex: '#D2A06A' },
+      { score: 3.2, hex: '#D3965C' },
       { score: 3.9, hex: '#D9772A' },
       { score: 4.3, hex: '#BD501B' },
       { score: 5, hex: '#A33A17' },
@@ -61,8 +61,8 @@ describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () 
     expect(bestText(hex)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('keeps every stop at or below 3 neutral: low saturation, or a hue outside the warm band', () => {
-    STOPS_LIGHT.filter((s) => s.score <= 3).forEach(({ hex }) => {
+  it('keeps every stop below 3 cool (3 is the first warm stop, the 3★ warm amendment): low saturation, or a hue outside the warm band', () => {
+    STOPS_LIGHT.filter((s) => s.score < 3).forEach(({ hex }) => {
       const { s, h } = hsl(hex);
       expect(s <= 0.15 || h < 15 || h > 60, hex).toBe(true);
     });
@@ -75,8 +75,8 @@ describe('rampFor', () => {
     STOPS_DARK.forEach((stop) => expect(ramp.hex(stop.score)).toBe(stop.hex));
     expect(ramp.rgb(1.6)).toEqual([48, 66, 85]);
     expect(ramp.gradientCss).toBe(
-      'linear-gradient(90deg, #2B3A4B 0.0%, #34495F 30.0%, #4F6177 45.0%, #6F7276 50.0%, #8A8472 55.0%, '
-      + '#D98A3A 72.5%, #F0A656 82.5%, #FFC98E 100.0%)',
+      'linear-gradient(90deg, #2B3A4B 0.0%, #34495F 30.0%, #4F6177 45.0%, #B0743A 50.0%, #BC7B3B 55.0%, '
+      + '#E8963F 72.5%, #F3AA58 82.5%, #FFC98E 100.0%)',
     );
     expect([ramp.min, ramp.max]).toEqual([1, 5]);
   });
