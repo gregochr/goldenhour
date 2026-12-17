@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
@@ -65,7 +65,19 @@ export default function FiltersPopover({
   const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const panelRef = useRef(null);
+  const chipRef = useRef(null);
   const isMobile = useIsMobile();
+
+  // The door row's Clear unmounts the row (and the press's focus) under it: hand focus to the panel's first control, or
+  // to the chip when the panel is gone, never to <body> and never away from the open panel.
+  const doorClearedRef = useRef(false);
+  const hasDoorLens = Boolean(doorLens);
+  useEffect(() => {
+    if (hasDoorLens || !doorClearedRef.current) return;
+    doorClearedRef.current = false;
+    const first = panelRef.current?.querySelector('button, input, [tabindex]:not([tabindex="-1"])');
+    (first ?? chipRef.current)?.focus({ preventScroll: true });
+  }, [hasDoorLens]);
 
   // The desktop/tablet panel must fit the map frame it opens in (owner report, 2026-10-08) — see
   // `useFitToFrame`. The phone's `BottomSheet` scrolls its own body, so the hook stands down there.
@@ -121,7 +133,7 @@ export default function FiltersPopover({
             type="button"
             data-testid="wf-filters-door-lens-clear"
             className="wf-filters-clear"
-            onClick={doorLens.onClear}
+            onClick={() => { doorClearedRef.current = true; doorLens.onClear(); }}
           >
             Clear
           </button>
@@ -370,6 +382,7 @@ export default function FiltersPopover({
           (map-mobile-sheet-plan.md §3 M2 task 6) — see `RegionsJump`'s identical note. */}
       {!chipHidden && (
         <button
+          ref={chipRef}
           type="button"
           data-testid="wf-filters-chip"
           className={`wf-filters-chip${activeCount > 0 ? ' active' : ''}`}

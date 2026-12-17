@@ -289,7 +289,7 @@ async function chromeBoxes(page) {
   return boxes;
 }
 
-for (const W of [1024, 1440]) {
+for (const W of [768, 1024, 1440]) {
   test.describe(`The map chrome at ${W}`, () => {
     test.use({ viewport: { width: W, height: 900 } });
 
@@ -350,6 +350,15 @@ for (const W of [1024, 1440]) {
       await expect(page.getByTestId('wf-map-counts-footer')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(legendPanel).toHaveCount(0);
+
+      // The Filters panel opens under the toolbar and stays out of the place panel, even on a 768 tablet.
+      await page.getByTestId('wf-filters-chip').click();
+      const filtersPanel = page.getByTestId('wf-filters-panel');
+      await expect(filtersPanel).toBeVisible();
+      expect(overlaps(panelBox, await filtersPanel.boundingBox()), 'the Filters panel overlaps the place panel').toBe(false);
+      expect((await filtersPanel.boundingBox()).height, 'the Filters panel has real room, not a sliver').toBeGreaterThan(150);
+      await page.keyboard.press('Escape');
+      await expect(filtersPanel).toHaveCount(0);
 
       // The Tide strip opens under the toolbar, left-anchored, and stays out of the panel.
       if (resting['map-tide-button']) {

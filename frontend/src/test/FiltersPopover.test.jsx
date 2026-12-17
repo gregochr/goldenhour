@@ -108,6 +108,31 @@ describe('FiltersPopover — the chip', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  it('after the door row\'s Clear unmounts it, focus lands on the panel\'s first control, and the panel stays open', () => {
+    const lens = { text: 'Showing 4 spots', onClear: vi.fn() };
+    const { rerender } = render(<FiltersPopover {...baseProps({ open: true, doorLens: lens })} />);
+    fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear'));
+    rerender(<FiltersPopover {...baseProps({ open: true, doorLens: null })} />);
+    const panel = screen.getByTestId('wf-filters-panel');
+    expect(screen.queryByTestId('wf-filters-door-lens')).toBeNull();
+    expect(document.activeElement).toBe(panel.querySelector('button, input, [tabindex]:not([tabindex="-1"])'));
+  });
+
+  it('after the door row\'s Clear, a panel that closed hands focus to the Filters chip', () => {
+    const lens = { text: 'Showing 4 spots', onClear: vi.fn() };
+    const { rerender } = render(<FiltersPopover {...baseProps({ open: true, doorLens: lens })} />);
+    fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear'));
+    rerender(<FiltersPopover {...baseProps({ open: false, doorLens: null })} />);
+    expect(document.activeElement).toBe(screen.getByTestId('wf-filters-chip'));
+  });
+
+  it('moves no focus when the door lens goes without its Clear being pressed', () => {
+    const lens = { text: 'Showing 4 spots', onClear: vi.fn() };
+    const { rerender } = render(<FiltersPopover {...baseProps({ open: true, doorLens: lens })} />);
+    rerender(<FiltersPopover {...baseProps({ open: true, doorLens: null })} />);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('draws no door row without a door lens', () => {
     render(<FiltersPopover {...baseProps({ open: true })} />);
     expect(screen.queryByTestId('wf-filters-door-lens')).toBeNull();

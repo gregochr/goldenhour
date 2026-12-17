@@ -106,8 +106,8 @@ MapTideButton.propTypes = {
 };
 
 /**
- * What hangs under the Tide button: the strip while it is open (one MapTideStrip, always its open form: the collapse
- * toggle is now this button's job, and the strip's own header chevron closes it), or the LITE upsell popover.
+ * What hangs under the Tide button: the strip while it is open (one MapTideStrip: this button opens it, and the strip's own
+ * header control, "Close tide", closes it), or the LITE upsell popover.
  */
 function MapTidePanels({ tide, onCloseStrip }) {
   const showStrip = tide.open && !tide.locked && stripIsDrawn(tide.model, tide.tide);
@@ -131,7 +131,6 @@ function MapTidePanels({ tide, onCloseStrip }) {
             activeRow={tide.activeRow}
             sunriseTime={tide.sunriseTime}
             sunsetTime={tide.sunsetTime}
-            collapsed={false}
             onToggleCollapse={onCloseStrip}
             onSelectEv={tide.onSelectEv}
             mapPaneRef={tide.mapPaneRef}
@@ -196,8 +195,9 @@ export default function MapToolbar({ regionsJumpProps, filtersPopoverProps, list
           buttonRef={tideButtonRef}
         />
       )}
-      <FiltersPopover {...filtersPopoverProps} />
+      {/* Straight after its button in DOM order, so Tab from the Tide button reaches the open strip next. */}
       <MapTidePanels tide={tide} onCloseStrip={closeStrip} />
+      <FiltersPopover {...filtersPopoverProps} />
     </div>
   );
 }

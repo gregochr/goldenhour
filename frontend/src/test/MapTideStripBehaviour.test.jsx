@@ -1,18 +1,17 @@
 /**
- * The tide strip's own behaviours that the component-level pins leave open: its effects (refocus, height
+ * The tide strip's own behaviours that the component-level pins leave open: its effects (the close control, height
  * report, teaser-gone), the exported pieces' defaults, the copy branches of the footer, and the declared
  * prop types. Complements `MapTideStrip.test.jsx` rather than repeating it.
  */
-import React, { useState } from 'react';
+import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PropTypes from 'prop-types';
 import MapTideStrip, {
-  TideDayChart, TideStripFooter, footerModel, nextFitCopy, statePhrase,
+  TideDayChart, TideStripFooter, footerModel, nextFitCopy, statePhrase, useTeaserGone,
 } from '../components/map/MapTideStrip.jsx';
-import { LockedTideRow, CollapsedTideRow } from '../components/map/MapTideStripParts.jsx';
 import { curvePaths, hasNightPositions, isDotPlaceable } from '../components/map/mapTideStripModel.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
@@ -140,130 +139,93 @@ describe('height report', () => {
   });
 });
 
-describe('focus after the toggle remounts it', () => {
-  function Host({ onToggleCollapse = undefined, flip = undefined }) {
-    const [collapsed, setCollapsed] = useState(false);
-    const [hidden, setHidden] = useState(false);
-    const [locked, setLocked] = useState(false);
-    return (
-      <>
-        <button type="button" onClick={() => setCollapsed((c) => !c)}>Flip from outside</button>
-        <MapTideStrip
-        model={{ ...MODEL, visible: !hidden }}
-        tide={TIDE}
-        collapsed={collapsed}
-        locked={locked}
-        onToggleCollapse={() => {
-          onToggleCollapse?.();
-          if (flip === 'hide') setHidden(true);
-          else if (flip === 'lock') setLocked(true);
-          else setCollapsed((c) => !c);
-        }}
-        />
-      </>
-    );
-  }
-
-  it('does not steal focus on mount', () => {
-    render(<Host />);
-    expect(document.body).toHaveFocus();
+describe('the header close control', () => {
+  it('is named "Close tide", carries no expanded state, and calls the handler', () => {
+    const onToggleCollapse = vi.fn();
+    render(<MapTideStrip model={MODEL} tide={TIDE} onToggleCollapse={onToggleCollapse} />);
+    const close = screen.getByRole('button', { name: 'Close tide' });
+    expect(close).not.toHaveAttribute('aria-expanded');
+    fireEvent.click(close);
+    expect(onToggleCollapse).toHaveBeenCalledTimes(1);
   });
 
-  it('focuses the new toggle without scrolling after collapsing', () => {
-    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
-    render(<Host />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tide' }));
-    expect(focus).toHaveBeenCalledTimes(1);
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-    expect(screen.getByRole('button', { name: 'Tide' })).toHaveFocus();
-  });
-
-  it('collapses without a toggle handler of its own', () => {
+  it('presses without a handler of its own', () => {
     const watch = trackWindowErrors();
     render(<MapTideStrip model={MODEL} tide={TIDE} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tide' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close tide' }));
     watch.stop();
     expect(watch.errors).toStrictEqual([]);
   });
 
-  it('finds no toggle to focus when the strip locked itself and is then collapsed from outside', () => {
-    render(<Host flip="lock" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tide' }));
-    expect(() => fireEvent.click(screen.getByRole('button', { name: 'Flip from outside' }))).not.toThrow();
-    expect(screen.getByRole('button', { name: 'Tide at this light: mid tide, rising. Pro' })).toBeInTheDocument();
-  });
-
-  it('survives the strip hiding itself in response to the toggle', () => {
-    render(<Host flip="hide" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tide' }));
-    expect(screen.queryByRole('group', { name: 'Tide' })).toBeNull();
-  });
-
-  it('survives the strip locking itself in response to the toggle', () => {
-    render(<Host flip="lock" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tide' }));
-    expect(screen.getByRole('button', { name: 'Tide at this light: mid tide, rising. Pro' })).toBeInTheDocument();
+  it('does not steal focus on mount', () => {
+    render(<MapTideStrip model={MODEL} tide={TIDE} />);
+    expect(document.body).toHaveFocus();
   });
 });
 
 describe('the teaser-gone notice', () => {
-  const locked = { locked: true, model: MODEL, tide: TIDE };
+  /** The hook alone: the toolbar's Tide button is what shows the teaser, and tells the owner when it goes. */
+  function Probe({ shown, onGone = undefined }) {
+    useTeaserGone(shown, onGone);
+    return null;
+  }
+  Probe.propTypes = { shown: PropTypes.bool.isRequired, onGone: PropTypes.func };
 
   it('stays quiet while the teaser was never shown', () => {
-    const onTeaserGone = vi.fn();
-    const { unmount } = render(<MapTideStrip model={MODEL} tide={TIDE} onTeaserGone={onTeaserGone} />);
+    const onGone = vi.fn();
+    const { unmount } = render(<Probe shown={false} onGone={onGone} />);
     unmount();
-    expect(onTeaserGone).not.toHaveBeenCalled();
+    expect(onGone).not.toHaveBeenCalled();
   });
 
   it('stays quiet while the teaser stays shown', () => {
-    const onTeaserGone = vi.fn();
-    const { rerender } = render(<MapTideStrip {...locked} onTeaserGone={onTeaserGone} />);
-    rerender(<MapTideStrip {...locked} onTeaserGone={onTeaserGone} />);
-    expect(onTeaserGone).not.toHaveBeenCalled();
+    const onGone = vi.fn();
+    const { rerender } = render(<Probe shown onGone={onGone} />);
+    rerender(<Probe shown onGone={onGone} />);
+    expect(onGone).not.toHaveBeenCalled();
   });
 
   it('fires once when the teaser stops being shown', () => {
-    const onTeaserGone = vi.fn();
-    const { rerender } = render(<MapTideStrip {...locked} onTeaserGone={onTeaserGone} />);
-    rerender(<MapTideStrip {...locked} model={{ ...MODEL, visible: false }} onTeaserGone={onTeaserGone} />);
-    expect(onTeaserGone).toHaveBeenCalledTimes(1);
-    rerender(<MapTideStrip {...locked} model={{ ...MODEL, visible: false }} onTeaserGone={onTeaserGone} />);
-    expect(onTeaserGone).toHaveBeenCalledTimes(1);
+    const onGone = vi.fn();
+    const { rerender } = render(<Probe shown onGone={onGone} />);
+    rerender(<Probe shown={false} onGone={onGone} />);
+    expect(onGone).toHaveBeenCalledTimes(1);
+    rerender(<Probe shown={false} onGone={onGone} />);
+    expect(onGone).toHaveBeenCalledTimes(1);
   });
 
   it('fires when the teaser unmounts while shown', () => {
-    const onTeaserGone = vi.fn();
-    const { unmount } = render(<MapTideStrip {...locked} onTeaserGone={onTeaserGone} />);
+    const onGone = vi.fn();
+    const { unmount } = render(<Probe shown onGone={onGone} />);
     unmount();
-    expect(onTeaserGone).toHaveBeenCalledTimes(1);
+    expect(onGone).toHaveBeenCalledTimes(1);
   });
 
   it('does not fire when the teaser only appears', () => {
-    const onTeaserGone = vi.fn();
-    const { rerender } = render(<MapTideStrip model={MODEL} tide={TIDE} onTeaserGone={onTeaserGone} />);
-    rerender(<MapTideStrip {...locked} onTeaserGone={onTeaserGone} />);
-    expect(onTeaserGone).not.toHaveBeenCalled();
+    const onGone = vi.fn();
+    const { rerender } = render(<Probe shown={false} onGone={onGone} />);
+    rerender(<Probe shown onGone={onGone} />);
+    expect(onGone).not.toHaveBeenCalled();
   });
 
   it('calls the latest handler, not the one from when the teaser appeared', () => {
     const first = vi.fn();
     const second = vi.fn();
-    const { rerender } = render(<MapTideStrip {...locked} onTeaserGone={first} />);
-    rerender(<MapTideStrip {...locked} onTeaserGone={second} />);
-    rerender(<MapTideStrip {...locked} model={{ ...MODEL, visible: false }} onTeaserGone={second} />);
+    const { rerender } = render(<Probe shown onGone={first} />);
+    rerender(<Probe shown onGone={second} />);
+    rerender(<Probe shown={false} onGone={second} />);
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
   });
 
   it('goes away quietly without a handler', () => {
-    const { rerender, unmount } = render(<MapTideStrip {...locked} />);
-    expect(() => rerender(<MapTideStrip {...locked} model={{ ...MODEL, visible: false }} />)).not.toThrow();
+    const { rerender, unmount } = render(<Probe shown />);
+    expect(() => rerender(<Probe shown={false} />)).not.toThrow();
     expect(() => unmount()).not.toThrow();
   });
 
   it('unmounts without a handler while the teaser is shown', () => {
-    const { unmount } = render(<MapTideStrip {...locked} />);
+    const { unmount } = render(<Probe shown />);
     expect(() => unmount()).not.toThrow();
   });
 });
@@ -366,25 +328,6 @@ describe('the footer', () => {
     watch.stop();
     expect(watch.errors).toStrictEqual([]);
     expect(focusAfterJump).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the locked row without a handler', () => {
-  it('presses without throwing', () => {
-    const watch = trackWindowErrors();
-    render(<LockedTideRow tide={TIDE} />);
-    fireEvent.click(screen.getByRole('button'));
-    watch.stop();
-    expect(watch.errors).toStrictEqual([]);
-  });
-});
-
-describe('the collapsed row chevron', () => {
-  it('points up while closed', () => {
-    render(<CollapsedTideRow model={MODEL} tide={TIDE} onToggle={() => {}} />);
-    const chevron = screen.getByRole('button', { name: 'Tide' }).firstElementChild;
-    expect(chevron).toHaveClass('wf-chev--up');
-    expect(chevron).not.toHaveClass('wf-chev--open');
   });
 });
 
@@ -542,8 +485,6 @@ describe('declared prop types', () => {
     ['MapTideStrip.model', 'MapTideStrip', { model: 'x' }],
     ['MapTideStrip.row', 'MapTideStrip', { model: { nextFitRow: 'x' } }],
     ['MapTideStrip.any', 'MapTideStrip', { model: { nextFitAny: 'x' } }],
-    ['MapTideStrip.locked', 'MapTideStrip', { locked: 'x' }],
-    ['MapTideStrip.upsellId', 'MapTideStrip', { upsellId: 1 }],
     ['TideBands', 'TideBands', { tide: 'x' }],
     ['TideNightShade', 'TideNightShade', { tide: 'x', vbHeight: 32 }],
     ['TideSunLines', 'TideSunLines', { tide: 'x', vbHeight: 32 }],
@@ -551,9 +492,6 @@ describe('declared prop types', () => {
     ['TideSunLabels', 'TideSunLabels', { tide: {}, hasNight: true, sunriseTime: 1 }],
     ['TideExtremes', 'TideExtremes', { extremes: 'x' }],
     ['TideLightDot', 'TideLightDot', { tide: 'x' }],
-    ['LockedTideRow', 'LockedTideRow', { tide: 'x' }],
-    ['LockedTideRow.id', 'LockedTideRow', { tide: {}, upsellId: 1 }],
-    ['CollapsedTideRow', 'CollapsedTideRow', { model: {}, tide: {}, onToggle: 'x' }],
   ];
 
   it.each(cases)('rejects a wrong %s prop', async (name, key, props) => {

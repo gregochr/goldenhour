@@ -46,6 +46,7 @@ describe('obstacleSelector', () => {
       '[data-testid="wf-map-chrome-tl"]',
       '[data-testid="wf-map-chrome-bl"]',
       '[data-testid="wf-tide-strip"]',
+      '[data-testid="wf-tide-upsell"]',
       '[data-testid="wf-map-no-forecast"]',
       '[data-testid="wf-map-no-places"]',
       '[data-testid="wf-win-menu"]',

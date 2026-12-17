@@ -116,7 +116,13 @@ describe('MapToolbar', () => {
       expect(btn).toHaveAttribute('aria-expanded', 'true');
       expect(btn).toHaveAttribute('aria-controls', 'wf-map-tide-panel');
       expect(screen.getByTestId('wf-map-tide-panel')).toContainElement(screen.getByTestId('stub-strip'));
-      expect(screen.getByTestId('stub-strip').dataset.collapsed).toBe('false');
+    });
+
+    it('the open strip is drawn straight after the Tide button, before Filters, in DOM order', () => {
+      renderToolbar({ tide: { open: true } });
+      const kids = Array.from(screen.getByTestId('wf-map-toolbar').children).map((c) => c.dataset.testid);
+      expect(kids.indexOf('wf-map-tide-panel')).toBe(kids.indexOf('map-tide-button') + 1);
+      expect(kids.indexOf('wf-map-tide-panel')).toBeLessThan(kids.indexOf('stub-filters'));
     });
 
     it("the strip's own chevron closes it and focus returns to the button", () => {

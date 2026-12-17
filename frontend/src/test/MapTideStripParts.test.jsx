@@ -4,11 +4,10 @@
  * `MapTideStrip.test.jsx`.
  */
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import {
   TideBands, TideNightShade, TideSunLines, TideSvg, TideSunLabels, TideExtremes, TideLightDot,
-  LockedTideRow, CollapsedTideRow,
 } from '../components/map/MapTideStripParts.jsx';
 
 const NIGHT_TIDE = { sunrisePosition: 0.2, sunsetPosition: 0.7 };
@@ -145,68 +144,5 @@ describe('TideLightDot', () => {
     render(<TideLightDot tide={{ windowPosition: 0.5, windowLevel: 0.5, heightAtWindow: '' }} />);
     expect(screen.getByTestId('wf-tide-strip-dot')).toBeInTheDocument();
     expect(screen.queryByText('2.6 m')).toBeNull();
-  });
-});
-
-describe('LockedTideRow', () => {
-  const tide = { state: 'MID', direction: 'RISING' };
-
-  it('is one button naming the state and the Pro gate, with the popover wiring', () => {
-    render(<LockedTideRow tide={tide} upsellOpen upsellId="up-1" />);
-    const button = screen.getByRole('button', { name: 'Tide at this light: mid tide, rising. Pro' });
-    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(button).toHaveAttribute('aria-controls', 'up-1');
-    expect(screen.getByTestId('wf-tide-strip-state')).toHaveTextContent('mid tide, rising');
-    expect(screen.getByTestId('wf-tide-strip-upsell')).toHaveTextContent('Pro');
-  });
-
-  it('defaults to closed with no controlled element', () => {
-    render(<LockedTideRow tide={tide} />);
-    const button = screen.getByRole('button', { name: 'Tide at this light: mid tide, rising. Pro' });
-    expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button).not.toHaveAttribute('aria-controls');
-  });
-
-  it('hands the pressed button to onOpenUpsell', () => {
-    const onOpenUpsell = vi.fn();
-    render(<LockedTideRow tide={tide} onOpenUpsell={onOpenUpsell} />);
-    const button = screen.getByRole('button', { name: 'Tide at this light: mid tide, rising. Pro' });
-    fireEvent.click(button);
-    expect(onOpenUpsell).toHaveBeenCalledTimes(1);
-    expect(onOpenUpsell).toHaveBeenCalledWith(button);
-  });
-
-  it('presses without a handler', () => {
-    render(<LockedTideRow tide={tide} />);
-    expect(() => fireEvent.click(screen.getByRole('button'))).not.toThrow();
-  });
-});
-
-describe('CollapsedTideRow', () => {
-  const tide = { state: 'HIGH', direction: 'FALLING', heightAtWindow: '4.1 m' };
-
-  it('shows the state, the served height and the aligned count', () => {
-    const model = { namedCoastal: [{}, {}, {}, {}], dimmed: [{}] };
-    render(<CollapsedTideRow model={model} tide={tide} onToggle={() => {}} />);
-    expect(screen.getByTestId('wf-tide-strip-state')).toHaveTextContent('high water, falling');
-    expect(screen.getByText('4.1 m')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveTextContent('3 of 4 aligned');
-    expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveAttribute('data-kind', 'some');
-  });
-
-  it('leaves out the aligned count when the fit is unknown', () => {
-    const model = { namedCoastal: [{}], dimmed: [], fitKnown: false };
-    render(<CollapsedTideRow model={model} tide={tide} onToggle={() => {}} />);
-    expect(screen.queryByTestId('wf-tide-strip-aligned')).toBeNull();
-  });
-
-  it('expands through the toggle, which reports itself collapsed', () => {
-    const onToggle = vi.fn();
-    render(<CollapsedTideRow model={{ namedCoastal: [], dimmed: [] }} tide={tide} onToggle={onToggle} />);
-    const toggle = screen.getByRole('button', { name: 'Tide' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(toggle);
-    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });

@@ -445,3 +445,72 @@ describe('MapView (tab, phone) — a forecast of wildlife hides alone still give
     expect(screen.queryByTestId('mock-callout')).not.toBeInTheDocument();
   });
 });
+
+// Fell F5f round 2: the Plan door's narrowing is stated on every width. Desktop: a row of the Filters panel (real
+// popover, here). Phone: the one `MapLensLine` above the map frame, and the same +1 in the Layers "Filters (N)".
+describe('MapView (tab) — what a Plan door applied is stated on the phone too, and Clear lifts it everywhere', () => {
+  const DOOR = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+    locationName: null, focusNames: [SPOT.name], title: 'Moors', caption: '1 spot', nonce: 1,
+  };
+
+  it('phone: a line above the map names the narrowing, the sheet has no row, and Filters counts it', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: DOOR });
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 1 spot');
+    fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
+    const filters = screen.getByTestId('wf-map-peek-lay-filters');
+    expect(filters).toHaveTextContent('Filters (2)');
+  });
+
+  it('phone: the counts line says "filtered" for a door narrowing alone, as the badge counts it', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: { ...DOOR, minRating: 3 } });
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent(/filtered/);
+  });
+
+  it('phone: Clear lifts the narrowing, the line goes and the Filters count with it', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: DOOR });
+    fireEvent.click(screen.getByTestId('map-lens-note-clear'));
+    expect(screen.queryByTestId('map-lens-note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
+    expect(screen.getByTestId('wf-map-peek-lay-filters')).not.toHaveTextContent('Filters (');
+  });
+
+  it('phone: a door that applied no lens draws no line', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: { ...DOOR, focusNames: undefined, title: undefined, caption: undefined } });
+    expect(screen.queryByTestId('map-lens-note')).not.toBeInTheDocument();
+  });
+
+  it('desktop: no line above the map; the Filters panel carries the row and the badge counts it', async () => {
+    mockIsMobile = false;
+    await renderMap({ planHandoff: DOOR });
+    expect(screen.queryByTestId('map-lens-note')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-filters-badge')).toHaveTextContent('2');
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    expect(screen.getByTestId('wf-filters-door-lens-text')).toHaveTextContent('Showing 1 spot');
+  });
+
+  it('desktop: Clear inside the panel lifts the lens, keeps the panel open and puts focus on its first control', async () => {
+    mockIsMobile = false;
+    await renderMap({ planHandoff: DOOR });
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear')); });
+    const panel = screen.getByTestId('wf-filters-panel');
+    expect(screen.queryByTestId('wf-filters-door-lens')).not.toBeInTheDocument();
+    expect(panel).toBeInTheDocument();
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(screen.queryByTestId('wf-filters-badge')).not.toBeInTheDocument();
+  });
+
+  it('desktop: "Clear all" lifts a door lens that stands alone', async () => {
+    mockIsMobile = false;
+    await renderMap({ planHandoff: DOOR });
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    await act(async () => { fireEvent.click(screen.getByTestId('clear-all-filters')); });
+    expect(screen.queryByTestId('wf-filters-door-lens')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wf-filters-badge')).not.toBeInTheDocument();
+  });
+});

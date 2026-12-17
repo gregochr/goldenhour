@@ -1062,12 +1062,18 @@ describe('Map tide upsell — review fixes', () => {
     expect(document.activeElement).toBe(stepper);
   });
 
-  it('(3) Shift+Tab out of the popover closes it without moving focus', async () => {
+  it('(3) Shift+Tab lands on the Tide button (a door), which keeps it open; Tab out the far end closes it without moving focus', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} });
     await renderUpsell();
     await click(row());
     expect(document.activeElement).toBe(within(dialog()).getByTestId('wf-tide-upsell-heading'));
     await act(async () => { await user.tab({ shift: true }); });
+    expect(document.activeElement).toBe(row());
+    expect(dialog()).toBeInTheDocument();
+    await act(async () => { await user.tab(); });
+    await act(async () => { await user.tab(); });
+    expect(document.activeElement).toBe(within(dialog()).getByTestId('wf-tide-upsell-dismiss'));
+    await act(async () => { await user.tab(); });
     expect(dialog()).toBeNull();
     expect(document.activeElement).not.toBe(pane());
     expect(document.activeElement).not.toBe(document.body);

@@ -1071,7 +1071,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters]).toEqual(['LANDSCAPE']);
   });
 
-  it('⚠️ Clear all ends the door\'s filter lens: the note\'s clear does not resurrect a filter the reader cleared', async () => {
+  it('⚠️ Clear all ends the door\'s filter lens and lifts the door\'s own narrowing too: nothing is left to resurrect a cleared filter', async () => {
     const { rerender } = await renderTab({ planHandoff: null });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('LANDSCAPE'); });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleDarkSky(); });
@@ -1081,7 +1081,8 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     await act(async () => { filtersPopoverCalls.at(-1).onClearAll(); });
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
 
-    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
+    expect(screen.queryByTestId('map-lens-note-clear')).toBeNull();
+    expect(filtersPopoverCalls.at(-1).doorLens).toBeNull();
 
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(false);

@@ -454,17 +454,14 @@ describe('MapTideStrip — accessibility (adversarial review)', () => {
     expect(screen.getByRole('group', { name: 'Tide' })).toBe(screen.getByTestId('wf-tide-strip'));
   });
 
-  it('the collapsed toggle\'s accessible name is named for its content, not for a glyph or an Open word', () => {
+  it('the header control is named "Close tide", with a decorative chevron and no expanded state of its own', () => {
     const ref = mapPane();
     render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
-      />,
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} />,
     );
-    // The toggle is named for its content, never "Open": the chevron is decorative and aria-expanded carries the state.
-    const toggle = screen.getByRole('button', { name: 'Tide', expanded: false });
-    expect(toggle).toBeInTheDocument();
-    expect(toggle.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    const close = screen.getByRole('button', { name: 'Close tide' });
+    expect(close).not.toHaveAttribute('aria-expanded');
+    expect(close.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('moves focus to the strip after the next-fit jump, so activating it never drops focus to <body>', () => {
@@ -675,7 +672,7 @@ describe('MapTideStrip — footer wiring', () => {
   });
 });
 
-describe('MapTideStrip — collapse', () => {
+describe('MapTideStrip — the close control', () => {
   let restoreRO;
 
   beforeEach(() => {
@@ -686,144 +683,25 @@ describe('MapTideStrip — collapse', () => {
     restoreRO();
   });
 
-  it('renders the collapsed row instead of the header/chart/footer when collapsed', () => {
-    const ref = mapPane();
+  it('is always the open form: the header, the chart and the footer, never a collapsed row', () => {
+    render(
+      <MapTideStrip model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={mapPane()} />,
+    );
+    expect(screen.getByTestId('wf-tide-strip-header')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-tide-strip-footer')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-tide-strip-collapsed')).toBeNull();
+  });
+
+  it('calls onToggleCollapse on the header control', () => {
+    const onToggleCollapse = vi.fn();
     render(
       <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
-      />,
-    );
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-tide-strip-header')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('wf-tide-strip-footer')).not.toBeInTheDocument();
-  });
-
-  describe('the collapsed row\'s aligned count (collapse-and-topic-pips-plan.md §4)', () => {
-    const collapsedWith = (model) => render(
-      <MapTideStrip
-        model={model} tide={tideFixture()} activeRow={{ ...activeRow, time: '16:23' }} collapsed mapPaneRef={mapPane()}
-      />,
-    );
-
-    it('says K of N aligned, drops the time and never says dimmed', () => {
-      collapsedWith(baseModel({ dimmed: new Array(10).fill(0) }));
-      const row = screen.getByTestId('wf-tide-strip-collapsed');
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveTextContent('6 of 16 aligned');
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveAttribute('data-kind', 'some');
-      expect(row).not.toHaveTextContent('16:23');
-      expect(row).not.toHaveTextContent('dimmed');
-      expect(row).toHaveTextContent('2.6 m');
-    });
-
-    it('says none of N aligned when every spot is dimmed, and all N aligned when none is', () => {
-      const { unmount } = collapsedWith(baseModel({ dimmed: new Array(16).fill(0) }));
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveTextContent('none of 16 aligned');
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveAttribute('data-kind', 'none');
-      unmount();
-      collapsedWith(baseModel({ dimmed: [] }));
-      expect(screen.getByTestId('wf-tide-strip-aligned')).toHaveTextContent('all 16 aligned');
-    });
-
-    it('draws no count when the fit is unknown or no coastal spot is in view', () => {
-      const { unmount } = collapsedWith(baseModel({ fitKnown: false }));
-      expect(screen.queryByTestId('wf-tide-strip-aligned')).toBeNull();
-      unmount();
-      collapsedWith(baseModel({ namedCoastal: [] }));
-      expect(screen.queryByTestId('wf-tide-strip-aligned')).toBeNull();
-    });
-  });
-
-  it('calls onToggleCollapse on the toggle button, in both directions', () => {
-    const onToggleCollapse = vi.fn();
-    const ref = mapPane();
-    const { rerender } = render(
-      <MapTideStrip
         model={baseModel()} tide={tideFixture()} activeRow={activeRow}
-        collapsed={false} onToggleCollapse={onToggleCollapse} mapPaneRef={ref}
+        onToggleCollapse={onToggleCollapse} mapPaneRef={mapPane()}
       />,
     );
     fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
     expect(onToggleCollapse).toHaveBeenCalledTimes(1);
-
-    rerender(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow}
-        collapsed onToggleCollapse={onToggleCollapse} mapPaneRef={ref}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
-    expect(onToggleCollapse).toHaveBeenCalledTimes(2);
-  });
-
-  it('leaves focus on the new toggle after "Open" and after "Collapse" (the button remounts between forms)', () => {
-    const ref = mapPane();
-    function Host() {
-      const [collapsed, setCollapsed] = React.useState(true);
-      return (
-        <MapTideStrip
-          model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref}
-          collapsed={collapsed} onToggleCollapse={() => setCollapsed((v) => !v)}
-        />
-      );
-    }
-    render(<Host />);
-    screen.getByTestId('wf-tide-strip-toggle').focus();
-    fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
-    expect(screen.queryByTestId('wf-tide-strip-collapsed')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('wf-tide-strip-toggle'));
-    fireEvent.click(screen.getByTestId('wf-tide-strip-toggle'));
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-    expect(document.activeElement).toBe(screen.getByTestId('wf-tide-strip-toggle'));
-  });
-
-  it('does not take focus when the collapse came from elsewhere', () => {
-    const ref = mapPane();
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
-    const { rerender } = render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} collapsed={false}
-      />,
-    );
-    outside.focus();
-    rerender(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={ref} collapsed
-      />,
-    );
-    expect(document.activeElement).toBe(outside);
-    outside.remove();
-  });
-
-  // ⚠️ This proves the CONTROLLED-COMPONENT half of "collapse does not reset on window change"
-  // (plan T6 item 5) — that `collapsed` is a plain prop this component never overrides on its own
-  // when `model`/`tide`/`activeRow` change under it. It does NOT exercise the other half of that
-  // guarantee: that `MapView`'s own `tideStripCollapsed` state (a plain `useState`, never reset by
-  // any effect) is itself never reset on a real window change — that guarantee currently has no
-  // test anywhere in the suite (adversarial review, test-quality lens), and is simple enough by
-  // inspection (no effect reaches it) that this phase accepts the gap rather than standing up a
-  // full `MapView` render just to prove a `useState` does what `useState` does.
-  it('a new model/tide/activeRow triple does not reset the collapsed prop this component was handed', () => {
-    const ref = mapPane();
-    const { rerender } = render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} collapsed mapPaneRef={ref}
-      />,
-    );
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-
-    const otherTide = tideFixture({ locationName: 'Robin Hood\'s Bay', state: 'HIGH' });
-    rerender(
-      <MapTideStrip
-        model={baseModel({ representative: 'Robin Hood\'s Bay' })}
-        tide={otherTide}
-        activeRow={{ ...activeRow, date: '2026-09-21', eventType: 'SUNSET', time: '19:52' }}
-        collapsed
-        mapPaneRef={ref}
-      />,
-    );
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-tide-strip-header')).not.toBeInTheDocument();
   });
 });
 
@@ -854,14 +732,5 @@ describe('MapTideStrip — the guide door (G3)', () => {
     fireEvent.click(link);
     expect(mockOpenGuide).toHaveBeenCalledWith('map', 'tide', expect.any(Object));
     expect(onToggle).not.toHaveBeenCalled();
-  });
-
-  it('draws no ? on the locked teaser, which is one button (the upsell popover carries its own door)', () => {
-    render(
-      <MapTideStrip
-        model={baseModel()} tide={tideFixture()} activeRow={activeRow} mapPaneRef={mapPane()} locked
-      />,
-    );
-    expect(screen.queryByTestId('guide-link')).toBeNull();
   });
 });

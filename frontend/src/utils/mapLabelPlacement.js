@@ -67,10 +67,11 @@ export function obstacleSelector() {
   return [
     '[data-testid="wf-map-chrome-tl"]',
     '[data-testid="wf-map-chrome-bl"]',
-    // The tide strip (tide-window-plan.md T6/T7) — on desktop it is a plain child of `.wf-map-chrome-bl` above and needs no entry of its own; on
-    // the phone (T7) it is mounted as that element's SIBLING instead, so without its own selector
-    // here a label could place itself under an uncovered strip on that one viewport.
+    // The tide strip (tide-window-plan.md T6/T7): since Fell F5f it opens as a menu under the toolbar, an absolutely
+    // positioned child of the toolbar, so the group's rect does not cover it and it needs its own entry. The Lite
+    // reader's Pro explainer hangs from the same place for the same reason.
     '[data-testid="wf-tide-strip"]',
+    '[data-testid="wf-tide-upsell"]',
     // The empty state's CHIP, centred in the map body — never its `inset: 0` wrapper, which would
     // seed the whole frame and drop every label. Present in the DOM only while the map has no
     // forecast for the window on screen, i.e. only while the rating gate has already removed every

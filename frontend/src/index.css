@@ -3558,6 +3558,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-map-toolbar {
   position: relative;
   display: flex;
+  /* Wraps inside the group's own bound (the frame less the docked place panel), so no button sits under the panel. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   width: fit-content;
@@ -3565,10 +3567,17 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   margin-bottom: 6px;
   pointer-events: auto;
 }
+/* The menus hang from the toolbar itself (not from the chip that opened them), left-aligned with it, and are bounded by
+   the map room the docked place panel leaves (`--wf-room-w`, on the pane), less the group's 60px left and 16px slack. */
+.wf-map-toolbar .wf-filters,
+.wf-map-toolbar .wf-jump {
+  position: static;
+}
 .wf-map-toolbar .wf-filters-panel,
 .wf-map-toolbar .wf-jump-menu {
   left: 0;
   right: auto;
+  max-width: min(calc(100vw - 32px), calc(var(--wf-room-w, 100vw) - 76px));
 }
 /* The Tide button's strip, a menu under the button row: the strip's own surface, on the menus rung while open. */
 .wf-map-toolbar-tide {
@@ -3577,7 +3586,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   left: 0;
   z-index: 1500;
   width: 474px;
-  max-width: calc(100vw - 32px);
+  max-width: min(calc(100vw - 32px), calc(var(--wf-room-w, 100vw) - 76px));
 }
 .wf-map-toolbar-tide .wf-map-tide-strip {
   width: 100%;
@@ -3591,6 +3600,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   z-index: 1500;
   height: auto;
   margin-bottom: 0;
+  max-width: min(calc(100vw - 32px), calc(var(--wf-room-w, 100vw) - 76px));
 }
 .wf-map-toolbar > .wf-tide-upsell-anchor .wf-tide-upsell {
   position: relative;
@@ -3830,37 +3840,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   margin-left: auto;
   color: var(--color-ink-3);
 }
-.wf-tide-strip-locked {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  white-space: nowrap;
-  /* F2 (tide-pro-gate-plan.md §6.1): the row is a <button> that opens the upsell, so it sheds the
-     button chrome. The border is transparent at rest so the hover/open border does not move the row. */
-  width: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--r-ctl);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.wf-tide-strip-locked:hover,
-.wf-tide-strip-locked[aria-expanded="true"] {
-  border-color: var(--color-ink-3);
-}
-/* An INSET ring: the strip root is `overflow: hidden`, which would clip an outset outline. */
-@media (forced-colors: active) {
-  .wf-tide-strip-locked[aria-expanded="true"] { border-color: Highlight; }
-}
-.wf-tide-strip-locked:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -4px;
-}
 /* The tide upsell popover (tide-pro-gate-plan.md §6.1): a non-modal dialog anchored ABOVE the teaser in
    `.wf-map-chrome-bl`. The zero-height anchor takes the teaser's column width and no flow height, so the
    popover overlays the hot-topics strip (intended) rather than pushing the stack up. */
@@ -4035,23 +4014,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   align-items: flex-start;
   gap: 8px;
   margin-top: 10px;
-}
-.wf-tide-strip-locked-spacer { flex: 1; min-width: 0; }
-/* Decorative only (aria-hidden): a fixed sine, one teal with the state, softened. */
-.wf-tide-strip-spark { flex: none; opacity: .55; filter: blur(1.2px); }
-.wf-tide-strip-locked > .wf-lens-pro { flex: none; }
-/* The kicker shrinks first, so the Pro pill is never clipped. */
-.wf-tide-strip-locked > .wf-tide-strip-kicker { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wf-tide-strip-collapsed {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  font-size: 10px;
-  color: var(--color-ink-3);
-  flex-wrap: wrap;
-  min-height: 38px;
-  box-sizing: border-box;
 }
 /* The aligned count (collapse-and-topic-pips-plan.md §4): its own `flex: none` span so it never truncates. */
 .wf-tide-strip-count {
@@ -14570,7 +14532,8 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   .wf-map-screen-actions { display: flex; flex: none; align-items: flex-start; gap: 4px; }
 }
 
-/* The lens note above the map frame: what a door narrowed the field to, and the one control that lifts it. */
+/* The phone's lens line above the map frame (`MapLensLine`): what a door narrowed the field to, and the one control that
+   lifts it. Tablet and desktop state it in the Filters panel instead. */
 .wf-map-lens-note {
   flex: none;
   display: flex;
@@ -14756,3 +14719,4 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
 .wf-caret--up {
   transform: rotate(180deg);
 }
+

@@ -57,6 +57,7 @@ import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import usePlaceBesideAsk from '../hooks/usePlaceBesideAsk.js';
 import { markEscapeAnswered } from '../utils/mapEscape.js';
 import { otherWindow, tideVisible } from '../utils/mapPeek.js';
+import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
@@ -93,7 +94,7 @@ import {
 } from '../utils/regionsJump.js';
 import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
-  NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow,
+  NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow, placePanelWidth,
 } from '../utils/mapCallout.js';
 import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
 import { bestReachLine } from './WindowFirstHeatStrip.jsx';
@@ -180,6 +181,17 @@ function returnTideButtonFocus(pane) {
   if (panel?.contains(document.activeElement)) {
     pane.querySelector('[data-testid="map-tide-button"]')?.focus({ preventScroll: true });
   }
+}
+/**
+ * The map room left of the docked place panel, as the pane's `--wf-room-w` (px), or no style before the pane is measured.
+ *
+ * @param {number} paneWidth the pane's width, px
+ * @param {boolean} placePanelOpen whether the place panel is docked
+ * @returns {?object} the style, or undefined
+ */
+function toolbarRoomStyle(paneWidth, placePanelOpen) {
+  if (!(paneWidth > 0)) return undefined;
+  return { '--wf-room-w': `${paneWidth - (placePanelOpen ? placePanelWidth(paneWidth) : 0)}px` };
 }
 /** The pull-down's High-water times when the grid has no Big seas row: one stable empty list. */
 const NO_HW_TICKS = [];
@@ -430,8 +442,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
   const [chromeTlRef, chromeTlNonce] = useChromeTlHeight();
-  // The bottom-left stack's height, on EVERY render it exists (hot-topics-by-day-plan §3 M2): the counts
-  // footer lifts by it while the four-day strip is mounted, and its nonce joins the label repaint key.
+  // The bottom-left stack's height, on EVERY render it exists (hot-topics-by-day-plan §3 M2): its nonce joins the label
+  // repaint key.
   const [chromeBlRef, chromeBlNonce] = useChromeBlHeight();
   // The label placer's repaint key once held a nonce that moved when the top-right controls finished sliding clear of
   // the docked place panel (map-place-panel-plan.md section 6 #9). Fell F5f moved them to the left-anchored toolbar, which
@@ -4262,7 +4274,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const sunriseAzimuth = selectedDayData?.sunrise?.azimuthDeg ?? null;
   const sunsetAzimuth  = selectedDayData?.sunset?.azimuthDeg  ?? null;
 
-  // ── Map tab chrome: FiltersPopover + counts footer (map-tab-v2-plan.md §3 P7) ──
+  // ── Map tab chrome: FiltersPopover + the legend popover's counts (map-tab-v2-plan.md §3 P7) ──
   // The popover's chip shows a COUNT, never a text summary, and the count deliberately EXCLUDES scope — switching "My area" ⇄
   // "Everywhere" reframes the camera rather than hiding anything the reader asked to see
   // (README §4: "N = count of active filters, scope not counted").
@@ -4295,6 +4307,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // reader explicitly cleared. The spot-set lens (`focusLensNames`) is the breadcrumb's, not a
     // reader filter, and stays.
     endDoorFilterLens();
+    // A door's own narrowing (named spots, carried floor/reach/scope) is a filter the reader can see in the
+    // badge, so "Clear all" lifts it too: a standing lens with nothing else set must not survive the button.
+    if (doorLens) liftDoorLens();
   }
 
   /**
@@ -4882,6 +4897,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       );
     }
   }
+  /** What the door's one Clear lifts: five resets in the retired breadcrumb's order (see {@code doorLens}). */
+  function liftDoorLens() {
+    filters.resetMinStars();
+    setDriveTimeFilter(0);
+    resetToMyArea();
+    clearDoorLens();
+  }
   /**
    * What the door narrowed the map by, in words, for the Filters popover's own row (Fell F5f: the old lens note's text,
    * moved; the badge counts it). One control, five resets in the retired breadcrumb's order (the sixth, the origin, has
@@ -4894,16 +4916,16 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         ? `Carrying ${[...doorCarryClauses, ...doorLensClauses].join(' · ')}`
         : doorLensClauses.join(' · ').replace(/^./, (first) => first.toUpperCase()),
       onClear: () => {
-        filters.resetMinStars();
-        setDriveTimeFilter(0);
-        resetToMyArea();
-        clearDoorLens();
-        // The row unmounts under the press: focus goes to the view's title, never to <body>.
+        liftDoorLens();
+        // The row unmounts under the press: focus goes to the view's title, never to <body>. (The Filters panel
+        // then moves it to its own first control: `FiltersPopover`.)
         if (mapScreen?.focusTitle) mapScreen.focusTitle();
         else mapPaneRef.current?.focus({ preventScroll: true });
       },
     }
     : null;
+  /** The Filters count as the reader sees it: their filters, plus one while a door's named spots or region still narrow. */
+  const filterActiveCountWithDoor = filterActiveCount + (doorLens && doorLensStanding ? 1 : 0);
   /**
    * Selecting a jump row (README §2: "Selecting a row fits the map to that region's bounds.
    * If the region lies outside 'My area', it switches scope to Whole catalogue automatically" —
@@ -5511,7 +5533,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   /**
    * `RegionsJump`'s own props, in ONE object rather than typed out twice — the desktop mount
-   * (`.wf-map-chrome-tr`, chip visible) and the phone mount (mounted once outside the peek body,
+   * (the toolbar, chip visible) and the phone mount (mounted once outside the peek body,
    * chip withheld, its `BottomSheet` opened from a Layers row instead — map-mobile-sheet-plan.md
    * §3 M2 task 6) are the SAME control at the SAME `openMapMenu` value; only the trigger differs.
    */
@@ -5586,8 +5608,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     onToggleUnrated: toggleShowUnrated,
     hasUnrated,
     // The badge: the reader's active filters, plus one while a door's named spots or region still narrow the map.
-    activeCount: filterActiveCount + (doorLens && doorLensStanding ? 1 : 0),
-    doorLens,
+    activeCount: filterActiveCountWithDoor,
+    // The phone states the narrowing in its own line above the map (`MapLensLine`), so its sheet carries no row.
+    doorLens: isMobile ? null : doorLens,
     filteredCount: scopedOwnCount,
     scopeCount: scopeOwnCount,
     onClearAll: clearAllMapFilters,
@@ -5816,7 +5839,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const legendCountsProps = {
     activeMapEvent,
     bigSeasCount: bigSeasChips.length,
-    filterActiveCount,
+    filterActiveCount: filterActiveCountWithDoor,
     counts: { noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, standFooterCount },
     secondLine: countsSecondLine,
   };
@@ -5845,7 +5868,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // An aurora window is a night island on a light page: index.css gives the map's panes the dark tokens while this is set.
       data-map-surface={isAuroraMode ? 'night' : undefined}
       data-place-panel={placePanelOpen ? 'open' : undefined}
-      // Too little room beside the panel for the top-left group: the top-right controls drop below it (index.css).
+      // Too little clear map beside the panel for the legend bar and the scored toast together: the toast stands down (index.css).
       data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth) ? 'true' : undefined}
       // It exists so a test can pin that `MAP_PANE_SELECTOR`'s class sits on THIS element, the one
       // carrying `mapPaneRef` and the pane's key handler, rather than merely existing somewhere in
@@ -5856,12 +5879,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // this element when it paints. 74 in every resting state (the minimised line included) since C2;
       // it was state-driven (74 / 126 / 112) while the Ask row stood above the buttons. Phone only — unset elsewhere, so desktop and tablet
       // see exactly the stylesheet's own value (none), as before.
-      style={isMobile ? { '--psh': `${peekResting}px` } : undefined}
+      // Desktop and tablet publish the map room the docked place panel leaves (`--wf-room-w`), which bounds the toolbar's
+      // dropdowns so none runs under the panel (index.css).
+      style={isMobile ? { '--psh': `${peekResting}px` } : toolbarRoomStyle(paneWidth, placePanelOpen)}
       onKeyDown={handleMapPaneKeyDown}
       // A programmatic-only focus target (never a tab stop): where focus goes when the callout's ✕ unmounts.
       tabIndex={-1}
     >
       {/* All-overcast message now shown inside AuroraBanner */}
+
+      {/* Phone only: what a Plan door narrowed the field to, and the one control that lifts it, above the map frame and
+          outside the Leaflet container as the lens note always was. Desktop and tablet state it in the Filters panel
+          (Fell F5f) and count it on the badge; a silent narrowing is what the doors plan forbids on every width. */}
+      {isMobile && doorLens && <MapLensLine text={doorLens.text} onClear={doorLens.onClear} />}
 
       {/* Map.
           It is `flex:1; min-height:0` rather than a pixel height (map-tab-v2-plan.md §3 P7): the
@@ -6071,13 +6101,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         {/* ── Full-frame map chrome (map-tab-v2-plan.md §3 P7/P10/P11) ──
             Every corner is claimed exactly once, per the plan's z-ladder (index.css): chrome
             1100, menus 1500 (a menu must beat every other chip so its own dropdown/panel is
-            never hidden under a sibling). Window control top-left (clearing Leaflet's own
-            zoom + home control stack the same way the old toolbar did); Regions +
-            Filters top-right, in the README's own top-to-bottom order; colour-scale notice
-            top-centre (the top corners are now both claimed by chrome); the Legend chip
-            bottom-left (P10 — shares its corner with the LITE
-            viewline-upsell chip, which never coexists with it); scored-locations chip
-            bottom-right; counts footer bottom-centre. */}
+            never hidden under a sibling). Fell F5f: the toolbar (Regions, List, Tide, Filters) top-left, the first
+            row of the top-left group (the window control rides in the view header); the legend bar bottom-left
+            (P10 — it shares its corner with the LITE viewline-upsell chip, which stacks above it; its popover
+            carries the counts); zoom and the scored-locations toast bottom-right. */}
         {/* The two centre-body empty-state pills: `components/map/MapEmptyPills.jsx`. */}
         <MapEmptyPills
           noForecastLineShown={noForecastLineShown}
@@ -6205,8 +6232,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           it cost two measured defects: that box is ~36px tall, so `max-height` had no
           percentage basis and fell back to `vh` — the VIEWPORT, taller than the frame by the
           whole masthead — so rows were clipped by `.wf-body--map`'s `overflow: hidden` with no
-          scrollbar to reach them; and the bottom chrome (counts footer, scored-legend chip,
-          Legend chip, phone bar — all 1100 and later in DOM order) painted straight over the
+          scrollbar to reach them; and the bottom chrome (scored-legend chip,
+          legend bar, phone bar — all 1100 and later in DOM order) painted straight over the
           last rows. Out here `100%` is the frame and 1150 beats the lot.
           */}
         <MapDrilldown
@@ -6301,7 +6328,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               auroraDoor,
             }}
             layers={{
-              filterActiveCount,
+              filterActiveCount: filterActiveCountWithDoor,
               heatOffered,
               unscoredLineShown,
               unscoredLineText,

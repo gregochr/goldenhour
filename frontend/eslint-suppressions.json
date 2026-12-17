@@ -921,11 +921,6 @@
       "count": 1
     }
   },
-  "src/hooks/useFitToFrame.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/hooks/useHeatCanvas.js": {
     "complexity": {
       "count": 1

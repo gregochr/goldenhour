@@ -378,9 +378,10 @@ export async function openMapView(page, index = 2, { plain = false } = {}) {
   await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
   if (plain) {
     // Only once the pane has placed its chips is the door's lens drawn or absent for good: a check earlier would skip it.
-    // Since Fell F5f the lens is a row in the Filters popover (the lens note is gone), so open it, clear, close it again.
-    // The phone has no Filters chip (its sheet opens from the peek's Layers row), and no spec that asks for `plain` there
-    // reads a roster, so it leaves the carried lens as it is.
+    // Since Fell F5f the lens is a row in the Filters popover on tablet and desktop, so open it, clear, close it again.
+    // The phone has no Filters chip: it keeps the lens line above the map frame, with its own Clear.
+    const phoneClear = page.getByTestId('map-lens-note-clear');
+    if (await phoneClear.isVisible()) await phoneClear.click();
     const chip = page.getByTestId('wf-filters-chip');
     if (await chip.isVisible()) {
       // The door leaves focus on the view's title: pressing the chip takes it, so hand it back after.

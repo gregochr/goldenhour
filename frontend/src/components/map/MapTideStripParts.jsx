@@ -1,14 +1,12 @@
 import PropTypes from 'prop-types';
-import { alignedCount } from '../../utils/mapTideFit.js';
-import Chevron from '../shared/Chevron.jsx';
 import {
-  TIDE_KICKER_TEXT, statePhrase, lockedAriaLabel, tideBands, nightGeometry, sunLabelLeft,
+  tideBands, nightGeometry, sunLabelLeft,
   extremeLeft, dotPosition, dotLabelPosition, yForAt,
 } from './mapTideStripModel.js';
 
 /**
  * The stateless pieces `MapTideStrip.jsx` composes: the chart's overlays and SVG layers, and the two
- * non-default bodies of the strip's root (the LITE teaser row and the collapsed row). Every piece takes
+ * Every piece takes
  * served values and draws them; none holds a hook or a ref, and none derives a tide fact.
  */
 
@@ -194,98 +192,4 @@ export function TideLightDot({ tide }) {
 
 TideLightDot.propTypes = {
   tide: PropTypes.object.isRequired,
-};
-
-/**
- * The teaser's decorative spark: a fixed, hard-coded sine, blurred. It is NEVER derived from the
- * served tide (that would hand the Pro curve to a reader who does not have it), so it carries no
- * props and is hidden from assistive tech.
- */
-export function LockedTideSpark() {
-  return (
-    <svg
-      className="wf-tide-strip-spark" data-testid="wf-tide-strip-spark"
-      width="84" height="22" viewBox="0 0 84 22" aria-hidden="true" focusable="false"
-    >
-      <path
-        d="M0 11 C 10.5 -1, 21 -1, 31.5 11 S 52.5 23, 63 11 S 79 -1, 84 6"
-        fill="none" stroke="var(--color-badge-tide)" strokeWidth="2" strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/**
- * The LITE teaser row (tide-pro-gate-plan.md §5.2): the inner row of the strip's root. Only the state
- * phrase is read from `tide`; the curve, the height and every match cue are not.
- */
-export function LockedTideRow({
-  tide, onOpenUpsell = undefined, upsellOpen = false, upsellId = undefined,
-}) {
-  return (
-    <button
-      type="button"
-      className="wf-tide-strip-locked"
-      data-testid="wf-tide-strip-locked"
-      aria-haspopup="dialog"
-      aria-expanded={upsellOpen}
-      aria-controls={upsellId}
-      aria-label={lockedAriaLabel(tide)}
-      data-tide-door=""
-      onClick={(e) => onOpenUpsell?.(e.currentTarget)}
-    >
-      <span className="wf-tide-strip-kicker">{TIDE_KICKER_TEXT}</span>
-      <span className="wf-tide-strip-state" data-testid="wf-tide-strip-state">{statePhrase(tide)}</span>
-      <span className="wf-tide-strip-locked-spacer" />
-      <LockedTideSpark />
-      <span className="wf-lens-pro" data-testid="wf-tide-strip-upsell">Pro</span>
-    </button>
-  );
-}
-
-LockedTideRow.propTypes = {
-  tide: PropTypes.object.isRequired,
-  onOpenUpsell: PropTypes.func,
-  upsellOpen: PropTypes.bool,
-  upsellId: PropTypes.string,
-};
-
-/** The collapsed row: kicker, state phrase, served height, the aligned count and the expand toggle. */
-export function CollapsedTideRow({ model, tide, onToggle }) {
-  const phrase = statePhrase(tide);
-  const aligned = alignedCount(model);
-  return (
-    <div className="wf-tide-strip-collapsed" data-testid="wf-tide-strip-collapsed">
-      <span className="wf-tide-strip-kicker">Tide</span>
-      <span className="wf-tide-strip-state" data-testid="wf-tide-strip-state">{phrase}</span>
-      <span className="wf-tide-strip-meta">{tide.heightAtWindow}</span>
-      {aligned && (
-        <span
-          className="wf-tide-strip-count"
-          data-kind={aligned.kind}
-          data-testid="wf-tide-strip-aligned"
-        >
-          {aligned.text}
-        </span>
-      )}
-      <button
-        type="button"
-        className="wf-tide-strip-toggle"
-        data-testid="wf-tide-strip-toggle"
-        onClick={onToggle}
-        aria-label="Tide"
-        aria-expanded={false}
-      >
-        {/* The row names its content ("Tide"); the chevron is decorative and aria-expanded carries the state.
-            The strip is docked at the bottom and opens upward, so closed points up. */}
-        <Chevron open={false} docked="bottom" />
-      </button>
-    </div>
-  );
-}
-
-CollapsedTideRow.propTypes = {
-  model: PropTypes.object.isRequired,
-  tide: PropTypes.object.isRequired,
-  onToggle: PropTypes.func.isRequired,
 };
