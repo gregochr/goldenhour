@@ -34,6 +34,17 @@ describe('lazyReturnTo', () => {
     expect(target()).toBe(moved.button);
   });
 
+  it('finds a control in the desktop detail when the list row shares the entry id and has no such control', () => {
+    const list = document.createElement('div');
+    list.setAttribute('data-entry-id', 'c2');
+    document.body.appendChild(list);
+    const { wrapper, button } = row('data-entry-id', 'c2', 'coming-up-watch-toggle');
+    const target = lazyReturnTo(button);
+    wrapper.remove();
+    const detail = row('data-entry-id', 'c2', 'coming-up-watch-toggle');
+    expect(target()).toBe(detail.button);
+  });
+
   it('finds an unlisted Watching row\'s button by its watch key', () => {
     const { wrapper, button } = row('data-watch-key', 'meteor:2026-12-14', 'watching-unlisted-stop');
     const target = lazyReturnTo(button);

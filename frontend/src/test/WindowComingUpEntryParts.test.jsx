@@ -240,14 +240,15 @@ describe('EntryPanel facts and coincidence', () => {
     />,
   );
 
-  it('joins the delta and every fact with a middle dot, each segment in its tone', () => {
+  it('lists the delta and every fact one per line with no separator, each segment in its tone', () => {
     panel({
       facts: [
         { segments: [{ text: 'range', tone: 'base' }, { text: '4.6 m', tone: 'strong' }] },
         { segments: [{ text: 'HW 05:44', tone: 'accent' }] },
       ],
     }, { delta: '+1.9 m vs avg' });
-    expect(screen.getByTestId('coming-up-facts').textContent).toBe('+1.9 m vs avg · range 4.6 m · HW 05:44');
+    const lines = [...screen.getByTestId('coming-up-facts').querySelectorAll('ul > li')].map((li) => li.textContent);
+    expect(lines).toEqual(['+1.9 m vs avg', 'range 4.6 m', 'HW 05:44']);
     expect(screen.getByText('4.6 m').getAttribute('data-tone')).toBe('strong');
   });
 

@@ -11,7 +11,6 @@ import {
   doorKind,
   entryClassName,
   entryPanelId,
-  factSeparator,
   hasFactsBlock,
   isTideRunEntry,
   tideDeltaText,
@@ -91,13 +90,9 @@ describe('entryClassName', () => {
     expect(entryClassName({ isForecast: false, isNew: false }, false)).toBe('wf-cu-ent');
   });
 
-  it('adds forecast, fresh and watched in that order', () => {
-    expect(entryClassName({ isForecast: true, isNew: true }, true))
-      .toBe('wf-cu-ent wf-cu-ent-fc wf-cu-ent-fresh wf-cu-ent-watched');
-  });
-
-  it('adds only the forecast modifier for a forecast entry', () => {
-    expect(entryClassName({ isForecast: true, isNew: false }, false)).toBe('wf-cu-ent wf-cu-ent-fc');
+  it('adds fresh and watched in that order, and draws no modifier for a forecast entry', () => {
+    expect(entryClassName({ isForecast: true, isNew: true }, true)).toBe('wf-cu-ent wf-cu-ent-fresh wf-cu-ent-watched');
+    expect(entryClassName({ isForecast: true, isNew: false }, false)).toBe('wf-cu-ent');
   });
 
   it('adds only the watched modifier for a watched entry', () => {
@@ -154,7 +149,7 @@ describe('actionRoute', () => {
   });
 });
 
-describe('hasFactsBlock and factSeparator', () => {
+describe('hasFactsBlock', () => {
   it('draws the block for a tide delta alone', () => {
     expect(hasFactsBlock('+1.9 m vs avg', { facts: [], lightRowsWithheld: false })).toBe(true);
   });
@@ -169,18 +164,6 @@ describe('hasFactsBlock and factSeparator', () => {
 
   it('skips the block when there is nothing to show', () => {
     expect(hasFactsBlock(null, { facts: [], lightRowsWithheld: undefined })).toBe(false);
-  });
-
-  it('separates the first fact from a lead delta', () => {
-    expect(factSeparator('+1.9 m vs avg', 0)).toBe(' · ');
-  });
-
-  it('separates a later fact with no delta', () => {
-    expect(factSeparator(null, 1)).toBe(' · ');
-  });
-
-  it('puts nothing before the first fact when there is no delta', () => {
-    expect(factSeparator(null, 0)).toBeNull();
   });
 });
 

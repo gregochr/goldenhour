@@ -10,6 +10,9 @@ import { isEntryOpen } from '../utils/comingUpOpen.js';
  * fact (the client only decides what to show of what the server served).
  */
 
+/** The select press of a layout with no detail panel. */
+const noop = () => {};
+
 /** Served counts default to zero, matching a payload that has not arrived yet or a degraded
  * legacy shape ({@code {entries: []}}, which carries no {@code counts} key at all). */
 export const EMPTY_COUNTS = { fixed: 0, forecast: 0, byFamily: {} };
@@ -255,10 +258,11 @@ export function chipBarProps(view, focus, chooseFilter) {
  * @param {function} args.oweFocus the owed-focus recorder
  * @param {object} args.open the reader's open presses and their setter ({openOverrides, setOpenFor})
  * @param {object} args.doors the doors and context ({onGoToPlan, onShowOnMap, locations, warningMapDoor, todayStr})
+ * @param {?{selectedId: ?string, select: function}} [args.selection] the desktop detail selection (absent on the phone layout)
  * @returns {object} the feed context renderFeedEntry reads
  */
 export function feedFor({
-  view, oweFocus, open, doors,
+  view, oweFocus, open, doors, selection = null,
 }) {
   return {
     outsideByEntry: view.outsideByEntry,
@@ -272,5 +276,74 @@ export function feedFor({
     locations: doors.locations,
     warningMapDoor: doors.warningMapDoor,
     todayStr: doors.todayStr,
+    split: selection !== null,
+    selectedId: selection?.selectedId ?? null,
+    select: selection?.select ?? noop,
+  };
+}
+
+/** The letters of a month's name the bar prints ("December" is "Dec"). */
+const MONTH_BAR_LETTERS = 3;
+
+/**
+ * The month bar's chips (Fell F5h, D12): one per month that holds a row, in date order, with the row count the month
+ * rule's list holds (entries and unlisted watches both). A month with nothing in it has no group, so it has no chip.
+ * The bar is drawn only when there are two or more months to jump between.
+ *
+ * @param {Array} monthGroups the month groups as drawn
+ * @returns {Array<{key: string, label: string, count: number}>} the chips, empty when fewer than
+ *          two months hold rows
+ */
+export function monthBarOf(monthGroups) {
+  if (!Array.isArray(monthGroups) || monthGroups.length < 2) return [];
+  return monthGroups.map((group) => ({
+    key: group.key,
+    label: group.monthLabel.slice(0, MONTH_BAR_LETTERS),
+    count: group.items.length,
+  }));
+}
+
+/**
+ * The entry rows as drawn, in order (unlisted watches are not selectable).
+ *
+ * @param {Array} monthGroups the month groups
+ * @returns {Array<object>} the entry views
+ */
+export function entryViewsOf(monthGroups) {
+  return monthGroups.flatMap((group) => group.items.filter((item) => item.type === 'entry').map((item) => item.view));
+}
+
+/**
+ * Which entry the desktop detail panel shows (D12): the reader's own pick while that row is still drawn, else the first
+ * watched row, else the first row; null when no entry is drawn.
+ *
+ * @param {Array} monthGroups the month groups
+ * @param {function} watchedKeysOf entry to its watch keys
+ * @param {?string} pickedId the id the reader last selected, or null
+ * @returns {?string} the selected entry's id
+ */
+export function selectedEntryIdOf(monthGroups, watchedKeysOf, pickedId) {
+  const views = entryViewsOf(monthGroups);
+  if (views.length === 0) return null;
+  if (pickedId && views.some((view) => view.id === pickedId)) return pickedId;
+  return (views.find((view) => watchedKeysOf(view).length > 0) ?? views[0]).id;
+}
+
+/**
+ * What one entry needs of the section to draw its panel: its watch keys, its open state, and the sub-regions line and
+ * door it carries. Shared by the phone layout's rows and the desktop detail panel, so the two cannot disagree.
+ *
+ * @param {object} entry the entry view
+ * @param {object} feed the feed context ({@link feedFor})
+ * @returns {{watchedKeys: Array<string>, open: boolean, outsideLine: ?string, outsideDoor: ?object}} the context
+ */
+export function entryContextOf(entry, feed) {
+  const outside = feed.outsideByEntry.byId.get(entry.id);
+  const watchedKeys = feed.watchedKeysOf(entry);
+  return {
+    watchedKeys,
+    open: feed.entryOpen(entry),
+    outsideLine: outside?.text ?? null,
+    outsideDoor: outsideDoorFor(outside, entry.id, feed.outsideByEntry.doorId, feed.outsideFacts),
   };
 }

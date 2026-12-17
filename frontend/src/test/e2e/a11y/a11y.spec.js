@@ -22,10 +22,19 @@ import {
 
 const RECORD_DIR = path.resolve('test-results/a11y');
 
-/** Opens the first Further ahead row by its own button (rows start closed), and waits for its panel. */
+/**
+ * Opens the first Further ahead row by its own button, and waits for its panel. A phone row opens in place
+ * (`aria-expanded`); a desktop row selects (`aria-current`) and its panel is the detail beside the list (Fell F5h).
+ */
 async function openFirstFurtherAheadRow(page) {
   const row = page.getByTestId('coming-up-row').first();
   await expect(row).toBeVisible();
+  if ((await row.getAttribute('aria-expanded')) === null) {
+    await row.click();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('further-ahead-detail')).toBeVisible();
+    return;
+  }
   if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
   await expect(row).toHaveAttribute('aria-expanded', 'true');
 }

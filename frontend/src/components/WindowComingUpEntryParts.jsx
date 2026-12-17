@@ -6,6 +6,7 @@ import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
 import WatchDateControl from './WatchDateControl.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import Chevron from './shared/Chevron.jsx';
+import FamilyTile from './shared/FamilyTile.jsx';
 import ComingUpTideSparkline from './chart/ComingUpTideSparkline.jsx';
 import { rangeBarHeight } from '../utils/comingUpFeed.js';
 import { RangeAxis, RangeColumn } from './WindowComingUpRangeColumn.jsx';
@@ -20,7 +21,6 @@ import {
   dayChipsLeadText,
   dayChipsNoteText,
   doorKind,
-  factSeparator,
   hasFactsBlock,
   sparklineDrawn,
 } from './windowComingUpEntryModel.js';
@@ -232,7 +232,7 @@ RowDate.propTypes = {
 };
 
 /** The tags after the title: New, In next 4 days, the superlative and the Lite Pro mark, each with its leading space. */
-function RowTags({ entry }) {
+export function RowTags({ entry }) {
   return (
     <span className="wf-cu-tags" data-testid="coming-up-tags">
       {entry.isNew && (
@@ -286,8 +286,7 @@ export function EntryRow({ entry, panelId, open, watched, onToggleOpen }) {
       aria-controls={panelId}
       onClick={onToggleOpen}
     >
-      <RowDate rail={entry.rail} />
-      <span className="sr-only">{', '}</span>
+      <FamilyTile family={entry.family} />
       <span className="wf-cu-main" data-testid="coming-up-main">
         {watched && (
           <>
@@ -298,6 +297,8 @@ export function EntryRow({ entry, panelId, open, watched, onToggleOpen }) {
         <span className="wf-cu-nm" data-testid="coming-up-title">{entry.title}</span>
         <RowTags entry={entry} />
       </span>
+      <span className="sr-only">{', '}</span>
+      <RowDate rail={entry.rail} />
       {entry.metric && (
         <>
           {' '}
@@ -311,6 +312,7 @@ export function EntryRow({ entry, panelId, open, watched, onToggleOpen }) {
 
 EntryRow.propTypes = {
   entry: PropTypes.shape({
+    family: PropTypes.string,
     rail: PropTypes.object.isRequired,
     title: PropTypes.string.isRequired,
     metric: PropTypes.string,
@@ -360,22 +362,28 @@ function LockedRow() {
   );
 }
 
-/** Every served fact in served order, led by the tide delta, each segment in its served tone. */
+/**
+ * Every served fact in served order, one per line, each segment in its served tone. No labels and no separator
+ * between facts (Fell F5h, D12: a list, not a dotted run); the tide delta leads where no sparkline draws.
+ */
 function FactsLine({ entry, delta }) {
   return (
-    <p className="wf-cu-facts-line">
-      {delta && <span className="wf-cu-fact wf-cu-fact-delta" data-testid="coming-up-tide-delta">{delta}</span>}
-      {entry.facts.flatMap((fact, i) => [
-        factSeparator(delta, i),
+    // Safari drops list semantics from a list styled `list-style: none`, so the role is stated on purpose.
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles
+    <ul className="wf-cu-facts-line" role="list">
+      {delta && (
+        <li className="wf-cu-fact wf-cu-fact-delta" data-testid="coming-up-tide-delta">{delta}</li>
+      )}
+      {entry.facts.map((fact, i) => (
         // Index-keyed: the list is server-ordered and fixed per render, so position is the stable identity.
-        <span key={`${entry.id}:fact:${i}`} className="wf-cu-fact" data-testid="coming-up-fact">
+        <li key={`${entry.id}:fact:${i}`} className="wf-cu-fact" data-testid="coming-up-fact">
           {fact.segments.flatMap((segment, j) => [
             j > 0 ? ' ' : null,
             <span key={`${j}:${segment.text}`} data-tone={segment.tone}>{segment.text}</span>,
           ])}
-        </span>,
-      ])}
-    </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

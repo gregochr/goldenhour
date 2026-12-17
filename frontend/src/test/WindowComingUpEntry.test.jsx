@@ -154,13 +154,13 @@ describe('WindowComingUpEntry — structure', () => {
     ].forEach((id) => expect(screen.queryByTestId(id)).toBeNull());
   });
 
-  it('keeps the entry\'s forecast, fresh and watched classes for the stylesheet', () => {
+  it('keeps the entry\'s fresh and watched classes for the stylesheet', () => {
     renderEntry({ isForecast: true, isNew: true }, { watched: true });
     const item = screen.getByTestId('coming-up-entry');
-    expect(item).toHaveClass('wf-cu-ent', 'wf-cu-ent-fc', 'wf-cu-ent-fresh', 'wf-cu-ent-watched');
+    expect(item).toHaveClass('wf-cu-ent', 'wf-cu-ent-fresh', 'wf-cu-ent-watched');
     cleanup();
     renderEntry();
-    expect(screen.getByTestId('coming-up-entry')).not.toHaveClass('wf-cu-ent-fc', 'wf-cu-ent-fresh', 'wf-cu-ent-watched');
+    expect(screen.getByTestId('coming-up-entry')).not.toHaveClass('wf-cu-ent-fresh', 'wf-cu-ent-watched');
   });
 });
 
@@ -171,7 +171,7 @@ describe('WindowComingUpEntry — the row', () => {
     expect(date.textContent).toBe('16– to 18 Aug');
     expect(date.querySelector('[aria-hidden="true"]')).toHaveTextContent('–');
     expect(date.querySelector('.sr-only')).toHaveTextContent('to');
-    expect(rowOf()).toHaveAccessibleName(/^16\s*to\s*18 Aug,\s*Spring tide run/);
+    expect(rowOf()).toHaveAccessibleName(/^Spring tide run,\s*16\s*to\s*18 Aug$/);
   });
 
   it('draws a single day as its own text, with no dash', () => {
@@ -183,7 +183,7 @@ describe('WindowComingUpEntry — the row', () => {
     const date = screen.getByTestId('coming-up-date');
     expect(date.textContent).toBe('Sun 13 Dec');
     expect(date.querySelector('.sr-only')).toBeNull();
-    expect(rowOf()).toHaveAccessibleName(/^Sun 13 Dec,\s*Spring tide run/);
+    expect(rowOf()).toHaveAccessibleName(/^Spring tide run,\s*Sun 13 Dec$/);
   });
 
   it('states the title and draws no tags, superlative or metric when there are none', () => {
@@ -219,13 +219,13 @@ describe('WindowComingUpEntry — the row', () => {
     expect(screen.queryByTestId('coming-up-pro-mark')).toBeNull();
   });
 
-  it('computes one name from the visible words: date, title, tags, metric, each its own word', () => {
+  it('computes one name from the visible words: title, tags, date, metric, each its own word', () => {
     renderEntry({
       superlative: 'biggest until November', metric: '4.6 m', isNew: true, inNext4Days: true, lightRowsWithheld: true,
     }, { open: false });
     // jsdom trims whitespace-only text nodes in the name; a browser keeps the single spaces the row draws.
     expect(rowOf()).toHaveAccessibleName(
-      /^16\s*to\s*18 Aug,\s*Spring tide run\s*New\s*In next 4 days\s*biggest until November\s*Pro\s*4\.6 m$/,
+      /^Spring tide run\s*New\s*In next 4 days\s*biggest until November\s*Pro,\s*16\s*to\s*18 Aug\s*4\.6 m$/,
     );
   });
 
@@ -233,7 +233,7 @@ describe('WindowComingUpEntry — the row', () => {
     renderEntry({}, { open: false, watched: true });
     expect(screen.getByTestId('coming-up-entry')).toHaveAttribute('data-watched', 'true');
     expect(within(rowOf()).getByTestId('bookmark-mark')).toHaveAttribute('aria-hidden', 'true');
-    expect(rowOf()).toHaveAccessibleName(/^16\s*to\s*18 Aug,\s*watching,\s*Spring tide run$/);
+    expect(rowOf()).toHaveAccessibleName(/^watching,\s*Spring tide run,\s*16\s*to\s*18 Aug$/);
   });
 
   it('draws no watched mark and no data-watched on an unwatched entry', () => {
@@ -322,15 +322,15 @@ describe('WindowComingUpEntry — the opened panel: facts', () => {
     expect(screen.getByTestId('coming-up-title')).toBeInTheDocument();
   });
 
-  it('draws one queryable fact per served fact, each kept whole, joined with a middle dot in one paragraph', () => {
+  it('draws one queryable fact per served fact, each kept whole, one per line with no separator', () => {
     renderEntry({ facts: FACTS });
     const facts = screen.getByTestId('coming-up-facts');
     const items = within(facts).getAllByTestId('coming-up-fact');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent('range 4.6 m');
     expect(items[1]).toHaveTextContent('sunrise · HW 05:44, 34m before');
-    expect(facts.querySelector('p.wf-cu-facts-line').textContent)
-      .toBe('range 4.6 m · sunrise · HW 05:44, 34m before');
+    expect(facts.querySelector('ul.wf-cu-facts-line').children).toHaveLength(2);
+    expect(facts.querySelector('ul.wf-cu-facts-line').textContent).not.toMatch(/ · range|m · sunrise/);
     expect(within(facts).queryByTestId('coming-up-tide-delta')).toBeNull();
   });
 
@@ -364,8 +364,7 @@ describe('WindowComingUpEntry — the opened panel: facts', () => {
     expect(spark).toHaveTextContent('5.2 m +1.9 vs avg');
     expect(within(facts).queryByTestId('coming-up-tide-delta')).toBeNull();
     expect(within(facts).getAllByTestId('coming-up-fact')).toHaveLength(2);
-    expect(facts.querySelector('p.wf-cu-facts-line').textContent)
-      .toBe('range 4.6 m · sunrise · HW 05:44, 34m before');
+    expect(facts.querySelector('ul.wf-cu-facts-line').children).toHaveLength(2);
     expect(spark.compareDocumentPosition(within(facts).getAllByTestId('coming-up-fact')[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
   });
@@ -373,7 +372,7 @@ describe('WindowComingUpEntry — the opened panel: facts', () => {
   it('draws the sparkline alone, with no facts line, when the entry has no served facts', () => {
     renderEntry({ tide: { range: 3.1, delta: -0.4, phase: 'HW' } });
     expect(screen.getByTestId('coming-up-tide-sparkline')).toBeInTheDocument();
-    expect(screen.getByTestId('coming-up-facts').querySelector('p')).toBeNull();
+    expect(screen.getByTestId('coming-up-facts').querySelector('ul')).toBeNull();
   });
 
   it('keeps the `+x m vs avg` lead only where no sparkline can draw (no phase served)', () => {
@@ -383,7 +382,7 @@ describe('WindowComingUpEntry — the opened panel: facts', () => {
     cleanup();
     renderEntry({ tide: { range: 3.3, delta: 0 } });
     expect(screen.getByTestId('coming-up-tide-delta')).toHaveTextContent('0.0 m vs avg');
-    expect(screen.getByTestId('coming-up-facts').querySelector('p').textContent).toBe('0.0 m vs avg');
+    expect(screen.getByTestId('coming-up-facts').querySelector('ul').textContent).toBe('0.0 m vs avg');
   });
 
   it('draws the tide guide link only on a tide run, and on a supermoon that absorbed one', () => {

@@ -10097,32 +10097,50 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   height: 1px;
   background: var(--color-line);
 }
-/* ── Further ahead: one-line rows (strip-back-plan.md, SB3) ──
-   Every entry is ONE LINE (`date · name · tags · metric ⌄`), and the whole line is the button. The box (border, accent
-   edge, tint) belongs to `.wf-cu-ent`, so a row and the panel it opens read as one thing. The grid's tracks are
-   `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the row (a bare `1fr` is `minmax(auto, 1fr)`). */
+/* ── Further ahead: one-line rows (strip-back-plan.md, SB3; Fell F5h) ──
+   Every entry is ONE LINE (`tile, name + date, metric, chevron`), and the whole line is the button. The box (border, tint)
+   belongs to `.wf-cu-ent`, so a row and the panel it opens read as one thing. There is no left-edge rule any more (Fell
+   F5h): the family is carried by the tile. `--wf-cu-accent` is still the family's hue, for the tile, the metric and the
+   accent fact tone. The grid's tracks are `minmax(0, 1fr)`, never a bare `1fr`, so an unwrappable name cannot widen the
+   row (a bare `1fr` is `minmax(auto, 1fr)`). */
 .wf-cu-ent {
   --wf-cu-accent: var(--color-edge);
   position: relative;
   margin: 0 0 6px;
   border: 1px solid var(--color-card-line);
   box-shadow: var(--shadow-card);
-  border-left: 2px solid var(--wf-cu-accent);
   border-radius: var(--r-card);
   background: color-mix(in oklch, var(--wf-cu-accent) 6%, transparent);
   /* The scroll-to-entry target (the lanes' jump button): a bare gap, nothing is pinned above this list. */
   scroll-margin-top: 6px;
 }
-.wf-cu-ent[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); }
-.wf-cu-ent[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); }
-.wf-cu-ent[data-family="air"] { --wf-cu-accent: var(--color-topic-air); }
-.wf-cu-ent[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); }
-.wf-cu-ent[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); }
-.wf-cu-ent[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); }
-.wf-cu-ent[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); }
-/* Dashed rather than solid marks a FORECAST entry that can still move. */
-.wf-cu-ent-fc { border-left-style: dashed; }
-/* An arrived-since-last-view entry: clears together with the badge and the NEW flag, all keyed off `entry.isNew`. */
+.wf-cu-ent[data-family="coastal"], .wf-cu-detail[data-family="coastal"] { --wf-cu-accent: var(--color-topic-coastal); }
+.wf-cu-ent[data-family="aurora"], .wf-cu-detail[data-family="aurora"] { --wf-cu-accent: var(--color-topic-aurora); }
+.wf-cu-ent[data-family="air"], .wf-cu-detail[data-family="air"] { --wf-cu-accent: var(--color-topic-air); }
+.wf-cu-ent[data-family="night-sky"], .wf-cu-detail[data-family="night-sky"] { --wf-cu-accent: var(--color-topic-night-sky); }
+.wf-cu-ent[data-family="sun-moon"], .wf-cu-detail[data-family="sun-moon"] { --wf-cu-accent: var(--color-topic-sun-moon); }
+.wf-cu-ent[data-family="dust"], .wf-cu-detail[data-family="dust"] { --wf-cu-accent: var(--color-topic-dust); }
+.wf-cu-ent[data-family="eclipse"], .wf-cu-detail[data-family="eclipse"] { --wf-cu-accent: var(--color-topic-eclipse); }
+/* The family tile (Fell F5h, D12): 32 px, tinted with the family's hue, one icon each. Decorative. */
+.wf-cu-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-ctl);
+  color: var(--wf-cu-accent, var(--color-ink-2));
+  background: color-mix(in srgb, var(--wf-cu-accent, var(--color-ink-2)) 16%, transparent);
+}
+.wf-cu-tile svg { width: 18px; height: 18px; }
+/* A Met Office warning's tile carries the OFFICIAL level colour and its ink (utils/warnings.js, the chip's own pair),
+   with a circled exclamation mark: never a triangle (weather-warnings.md). */
+.wf-cu-tile-warning {
+  background: var(--wf-tile-bg, var(--color-chip));
+  color: var(--wf-tile-ink, var(--color-ink));
+}
+.wf-cu-tile-lg { width: 44px; height: 44px; }
+.wf-cu-tile-lg svg { width: 26px; height: 26px; }
 .wf-cu-ent-fresh {
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-rare) 24%, transparent), var(--shadow-card);
 }
@@ -10132,12 +10150,14 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-cu-row {
   display: grid;
-  grid-template-columns: 118px minmax(0, 1fr) auto 14px;
-  align-items: baseline;
+  grid-template-columns: 32px minmax(0, 1fr) auto 14px;
+  grid-template-rows: auto auto;
+  align-items: center;
   column-gap: 12px;
+  row-gap: 1px;
   width: 100%;
   min-height: var(--h-ctl);
-  padding: 6px 12px 6px 10px;
+  padding: 7px 12px 7px 10px;
   border: 0;
   border-radius: var(--r-ctl);
   background: none;
@@ -10147,19 +10167,27 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   cursor: pointer;
   transition: background 0.14s;
 }
-.wf-cu-row:hover { background: color-mix(in oklch, var(--wf-cu-accent) 6%, transparent); }
-.wf-cu-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-/* The date: plain mono text, no tile. */
+.wf-cu-row:hover, .wf-cu-drow:hover { background: color-mix(in oklch, var(--wf-cu-accent) 6%, transparent); }
+.wf-cu-row:focus-visible, .wf-cu-drow:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.wf-cu-row > .wf-cu-tile { grid-column: 1; grid-row: 1 / 3; }
+/* The date: plain text, no tile. */
 .wf-cu-date {
-  grid-column: 1;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   font-weight: 500;
   color: var(--color-ink);
   white-space: nowrap;
 }
+/* In a phone row it sits under the name (scoped: the unlisted watch row's date keeps its own look). */
+.wf-cu-row > .wf-cu-date {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: var(--fs-meta);
+  color: var(--color-ink-2);
+}
 .wf-cu-main {
   grid-column: 2;
+  grid-row: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -10177,16 +10205,179 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-cu-watchmark { flex: none; align-self: center; }
 .wf-cu-metric {
   grid-column: 3;
+  grid-row: 1 / 3;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   font-weight: 600;
   color: var(--wf-cu-accent, var(--color-ink));
   white-space: nowrap;
 }
-.wf-cu-chev { grid-column: 4; align-self: center; color: var(--color-ink-2); }
+.wf-cu-chev { grid-column: 4; grid-row: 1 / 3; align-self: center; color: var(--color-ink-2); }
 @media (max-width: 639px) {
-  .wf-cu-row { grid-template-columns: 92px minmax(0, 1fr) auto 14px; column-gap: 8px; padding-right: 10px; }
-  .wf-cu-date { font-size: var(--fs-meta); }
+  .wf-cu-row { grid-template-columns: 32px minmax(0, 1fr) auto 14px; column-gap: 10px; padding-right: 10px; }
+}
+
+/* ── Fell F5h: the month bar, and the desktop list + detail ── */
+/* The month bar: one real button per month ("Dec 3"), 46 px (3 px padding round 40 px buttons), pinned under Further
+   ahead's own bar (`--wf-ahead-bar-h`, published by `useLensReserve`, which also adds this bar's height to
+   `--wf-ahead-reserve` so nothing lands under it). Phone and tablet use it as the only jump; desktop has the same bar
+   at the top of the list. */
+.wf-cu-mbar-pin {
+  position: sticky;
+  top: calc(var(--safe-t) + max(0px, var(--wf-ahead-top, 0px) - 1px) + var(--wf-ahead-bar-h, 44px));
+  z-index: 16;
+  /* A solid strip, so the bar's rounded corners (and the gap above it) never show a row scrolling underneath. */
+  padding: 6px 0 0;
+  background: var(--color-bg);
+}
+.wf-cu-mbar {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-card);
+  background: var(--color-chip);
+  /* Five months at 320 px scroll sideways inside the bar rather than overflow the page. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* A positioned box, so a chip's absolutely placed screen-reader text is clipped with the bar and cannot widen the page. */
+  position: relative;
+}
+.wf-cu-mbar::-webkit-scrollbar { display: none; }
+.wf-cu-mchip {
+  flex: 1 0 auto;
+  min-width: 0;
+  padding: 0 8px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: var(--fs-read);
+  font-weight: 700;
+  cursor: pointer;
+}
+.wf-cu-mchip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.wf-cu-mchip-n { font-size: var(--fs-meta); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wf-cu-mchip[aria-current="true"] { background: var(--color-on); color: var(--color-on-ink); }
+/* A month rule lands under the whole pinned stack, bar and month bar. */
+.wf-cu-month { scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-reserve, 120px)); }
+/* The month bar's own buttons reserve nothing against themselves: this rule (0,3,1) outranks the `.wf-further-ahead :is(...)`
+   scroll-margin rule further down (0,3,0), which would otherwise add the whole pinned stack to a control inside it. */
+.wf-further-ahead .wf-cu-mbar button.wf-cu-mchip { scroll-margin-top: 0; }
+.wf-cu-body { min-width: 0; }
+.wf-cu-listcol { min-width: 0; }
+.wf-cu-detail { display: none; }
+@media (min-width: 1024px) {
+  .wf-cu-body[data-layout="split"] {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+  /* The list is flat rows: the card box goes, except where it carries meaning (the watched "yours" border, the fresh ring). */
+  .wf-cu-body[data-layout="split"] .wf-cu-ent {
+    margin: 0;
+    background: none;
+  }
+  .wf-cu-body[data-layout="split"] .wf-cu-ent:not(.wf-cu-ent-watched, .wf-cu-ent-fresh) {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .wf-cu-body[data-layout="split"] .wf-cu-ent[data-selected="true"] {
+    background: var(--color-surface);
+    outline: 1px solid var(--wf-cu-accent);
+    outline-offset: 0;
+  }
+  .wf-cu-drow {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto 76px;
+    align-items: center;
+    column-gap: 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px 0 8px;
+    border: 0;
+    border-radius: var(--r-card);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .wf-cu-drow > .wf-cu-tile { grid-column: 1; }
+  .wf-cu-drow > .wf-cu-main { grid-column: 2; grid-row: auto; flex-wrap: nowrap; overflow: hidden; }
+  .wf-cu-drow .wf-cu-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wf-cu-drow > .wf-cu-date { grid-column: 3; grid-row: auto; font-size: var(--fs-row); }
+  .wf-cu-drow > .wf-cu-metric { grid-column: 4; grid-row: auto; text-align: right; }
+  .wf-cu-body[data-layout="split"] .wf-cu-detail {
+    position: sticky;
+    top: calc(var(--safe-t) + var(--wf-ahead-reserve, 120px));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 8px;
+    /* Never taller than the room under the pinned stack: its own bottom (Watch this date) is reached inside it, not only
+       once the list has ended. */
+    max-height: calc(100vh - var(--safe-v) - var(--wf-ahead-reserve, 120px) - 16px);
+    max-height: calc(100dvh - var(--safe-v) - var(--wf-ahead-reserve, 120px) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 22px 26px;
+    border-radius: var(--r-card);
+    border: 1px solid var(--color-card-line);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+  .wf-cu-dhead { display: flex; align-items: center; gap: 14px; }
+  .wf-cu-dhead-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .wf-cu-dhead .wf-cu-tags { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .wf-cu-dtitle { margin: 0; font-size: var(--fs-title); font-weight: 800; letter-spacing: -0.015em; color: var(--color-ink); }
+  .wf-cu-dsub { margin: 0; }
+  .wf-cu-dsub .wf-cu-date { font-size: var(--fs-read); }
+  .wf-cu-dmetric {
+    flex: none;
+    font-size: var(--fs-title);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--wf-cu-accent, var(--color-ink));
+  }
+  .wf-cu-dtitle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .wf-cu-detail .wf-cu-panel { padding: 0; }
+}
+/* Between 1024 and 1279 px the detail column is narrow: tighter padding keeps a seven-day tide strip on one line. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .wf-cu-body[data-layout="split"] .wf-cu-detail { padding: 18px; }
+}
+/* "Go to details", after the selected desktop row: visually hidden until it takes focus. */
+.wf-cu-skip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wf-cu-skip:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  margin: 2px 8px 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: var(--color-chip);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--fs-meta);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 /* The panel a row opens. `hidden` must win over the flex below. */
 .wf-cu-panel {
@@ -10358,11 +10549,14 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-cu-facts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .wf-cu-facts-line {
   margin: 0;
+  padding: 0;
+  list-style: none;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   line-height: 1.6;
   color: var(--color-ink-2);
 }
+
 .wf-cu-facts [data-tone="strong"] { color: var(--color-ink); font-weight: 600; }
 /* The third fact tone — the topic's own accent, for the one clause per fact that carries the claim (a tide's
    alignment, a shower's wash-out warning). */

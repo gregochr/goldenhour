@@ -74,7 +74,7 @@ export function dayChipsLeadId(entryId) {
 }
 
 /**
- * The entry's class list: the base, then forecast, fresh and watched modifiers in that order.
+ * The entry's class list: the base, then fresh and watched modifiers in that order.
  *
  * @param {object} entry
  * @param {boolean} watched
@@ -83,7 +83,6 @@ export function dayChipsLeadId(entryId) {
 export function entryClassName(entry, watched) {
   return [
     'wf-cu-ent',
-    entry.isForecast ? 'wf-cu-ent-fc' : null,
     entry.isNew ? 'wf-cu-ent-fresh' : null,
     watched ? 'wf-cu-ent-watched' : null,
   ].filter(Boolean).join(' ');
@@ -129,17 +128,6 @@ export function actionRoute(entry) {
  */
 export function hasFactsBlock(delta, entry) {
   return Boolean(delta) || sparklineDrawn(entry.tide) || entry.facts.length > 0 || entry.lightRowsWithheld === true;
-}
-
-/**
- * The text between two facts on the line (and between the lead tide figure and the first fact).
- *
- * @param {?string} delta
- * @param {number} index the fact's position
- * @returns {?string}
- */
-export function factSeparator(delta, index) {
-  return delta || index > 0 ? ' · ' : null;
 }
 
 /**
