@@ -4,28 +4,30 @@
     <title>PhotoCast email brand fragments</title>
 </head>
 <body>
-<!--/* Shared Kodachrome Field Guide chrome for every transactional email. Inline styles only. */-->
+<!--/* Shared Fell look for every transactional email. Inline styles only.
+    Fell dark tokens (frontend/src/index.css), kept dark on purpose (colour-scheme support in clients is uneven):
+      #0E141B bg (page, credentials inset; was #181210)   #172029 surface (card; was #221A15)
+      #26323F line (hairlines; was #3A2C23 and the #4A3A2E film-spine ticks, now gone)
+      #EDF2F7 ink (headings, body, links; was #F2E7D3)    #A9B6C5 ink-2 (secondary text; was #ABA192)
+      button: background #EDF2F7 on, text #0E141B on-ink  (the coral #E8593F kicker is now ink-2)
+    Type: Figtree 800 wordmark, 700 headings, 600 labels, system fallback. Credential values alone use a system mono stack. */-->
 
-<!--/* Extra head content: colour-scheme hints and web fonts (Apple Mail honours them; others fall back). */-->
+<!--/* Extra head content: colour-scheme hints and the web font (Apple Mail honours them; others fall back). */-->
 <th:block th:fragment="brandHead">
     <meta name="color-scheme" content="dark"/>
     <meta name="supported-color-schemes" content="dark"/>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Newsreader:wght@600&amp;display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&amp;display=swap"/>
 </th:block>
 
-<!--/* Header lockup, always flush left: perforated film spine, serif wordmark, coral kicker. */-->
+<!--/* Header lockup, always flush left: wordmark over the tagline, no spine, no coral. */-->
 <tr th:fragment="brandHeader">
-    <td style="padding:28px 32px;text-align:left;border-bottom:1px solid #3A2C23;">
+    <td style="padding:28px 32px;text-align:left;border-bottom:1px solid #26323F;">
         <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
             <tr>
-                <td width="11" valign="top" style="width:11px;border-right:1px solid #3A2C23;font-size:0;line-height:0;mso-line-height-rule:exactly;">
-                    <div style="height:7px;line-height:0;font-size:0;mso-line-height-rule:exactly;background-color:#4A3A2E;">&nbsp;</div><div style="height:8px;line-height:0;font-size:0;mso-line-height-rule:exactly;">&nbsp;</div><div style="height:7px;line-height:0;font-size:0;mso-line-height-rule:exactly;background-color:#4A3A2E;">&nbsp;</div><div style="height:8px;line-height:0;font-size:0;mso-line-height-rule:exactly;">&nbsp;</div><div style="height:7px;line-height:0;font-size:0;mso-line-height-rule:exactly;background-color:#4A3A2E;">&nbsp;</div><div style="height:8px;line-height:0;font-size:0;mso-line-height-rule:exactly;">&nbsp;</div>
-                </td>
-                <td width="14" style="width:14px;font-size:0;line-height:0;">&nbsp;</td>
                 <td valign="middle" style="text-align:left;">
-                    <h1 style="margin:0;color:#F2E7D3;font-family:'Newsreader',Georgia,'Times New Roman',serif;font-size:28px;font-weight:600;letter-spacing:-0.6px;line-height:1;">PhotoCast</h1>
-                    <p style="margin:6px 0 0;color:#E8593F;font-family:'IBM Plex Mono','Courier New',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;line-height:1.2;">Field guide to light</p>
+                    <h1 style="margin:0;color:#EDF2F7;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:28px;font-weight:800;letter-spacing:-0.6px;line-height:1;">PhotoCast</h1>
+                    <p style="margin:6px 0 0;color:#A9B6C5;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.2;">Field guide to light</p>
                 </td>
             </tr>
         </table>
@@ -34,9 +36,39 @@
 
 <!--/* Footer, left-aligned. */-->
 <tr th:fragment="brandFooter">
-    <td style="padding:16px 32px;border-top:1px solid #3A2C23;text-align:left;">
-        <p style="margin:0;color:#ABA192;font-family:'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;">PhotoCast &mdash; Golden hour, forecast and ranked by AI</p>
+    <td style="padding:16px 32px;border-top:1px solid #26323F;text-align:left;">
+        <p style="margin:0;color:#A9B6C5;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;">PhotoCast &mdash; Golden hour, forecast and ranked by AI</p>
     </td>
 </tr>
+
+<!--/* Username and temporary password box, shared by the welcome and admin-reset emails. */-->
+<table th:fragment="credentialsBox(username, temporaryPassword)" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0E141B;border:1px solid #26323F;border-radius:8px;margin-bottom:24px;">
+    <tr>
+        <td style="padding:20px 24px;">
+            <p style="margin:0 0 8px;color:#A9B6C5;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;">Username</p>
+            <p th:text="${username}" style="margin:0 0 16px;color:#EDF2F7;font-size:16px;font-weight:600;">user</p>
+            <p style="margin:0 0 8px;color:#A9B6C5;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;">Temporary password</p>
+            <p th:text="${temporaryPassword}" style="margin:0;color:#EDF2F7;font-size:18px;font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;letter-spacing:1px;">password</p>
+        </td>
+    </tr>
+</table>
+
+<!--/* Call-to-action button (table-based for email compatibility): on background, on-ink text. */-->
+<table th:fragment="ctaButton(url, label)" role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+    <tr>
+        <td align="center" style="background-color:#EDF2F7;border-radius:8px;">
+            <a th:href="${url}" href="#"
+               style="display:inline-block;padding:14px 28px;color:#0E141B;font-size:16px;font-weight:600;text-decoration:none;" th:text="${label}">Open</a>
+        </td>
+    </tr>
+</table>
+
+<!--/* "Button doesn't work" line plus the copy-and-paste URL, shared by the link emails. */-->
+<th:block th:fragment="urlFallback(url)">
+    <p style="margin:0 0 8px;color:#A9B6C5;font-size:13px;line-height:1.5;">
+        If the button doesn't work, copy and paste this URL into your browser:
+    </p>
+    <p th:text="${url}" style="margin:0;color:#A9B6C5;font-size:12px;word-break:break-all;font-family:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">https://app.photocast.online/example</p>
+</th:block>
 </body>
 </html>
