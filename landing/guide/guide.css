@@ -146,33 +146,32 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 
 /* The bookmark mark (screen-spec.md D1): lilac, decorative, inline in the text. */
 .bm{color:#C9A0E8;vertical-align:-1px}
-.xy-20_1-90{left:20.1%;top:90%}
-.xy-3_3-46_5{left:3.3%;top:46.5%}
-.xy-41_4-67_9{left:41.4%;top:67.9%}
-.xy-47_4-7_4{left:47.4%;top:7.4%}
-.xy-72_8-44_2{left:72.8%;top:44.2%}
-.xy-81_4-77_4{left:81.4%;top:77.4%}
-.xy-87_9-7_4{left:87.9%;top:7.4%}
-.xy-95_8-41_9{left:95.8%;top:41.9%}
-.anno .crop.ar-1044x430{aspect-ratio:1044/430}
-.xy-36_3-83_6{left:36.3%;top:83.6%}
-.xy-47-12_8{left:47%;top:12.8%}
-.xy-52_2-12_8{left:52.2%;top:12.8%}
-.xy-61_8-12_8{left:61.8%;top:12.8%}
-.xy-62_3-67_9{left:62.3%;top:67.9%}
-.xy-76_5-12_8{left:76.5%;top:12.8%}
-.xy-82_5-53_2{left:82.5%;top:53.2%}
-.xy-83_9-12_8{left:83.9%;top:12.8%}
-.xy-86_7-53_2{left:86.7%;top:53.2%}
-.xy-90_8-12_8{left:90.8%;top:12.8%}
-.anno .crop.ar-2158x598{aspect-ratio:2158/598}
-.xy-41_1-3_1{left:41.1%;top:3.1%}
-.xy-92_9-3_1{left:92.9%;top:3.1%}
-.xy-1_8-16_5{left:1.8%;top:16.5%}
-.xy-1_8-27_1{left:1.8%;top:27.1%}
-.xy-44_2-36_1{left:44.2%;top:36.1%}
-.xy-1_8-48_8{left:1.8%;top:48.8%}
-.xy-1_8-67_7{left:1.8%;top:67.7%}
-.xy-23_2-55_2{left:23.2%;top:55.2%}
-.xy-24_6-87_2{left:24.6%;top:87.2%}
-.anno .crop.ar-1676x968{aspect-ratio:1676/968}
+.xy-1_8-19{left:1.8%;top:19%}
+.xy-1_8-28_6{left:1.8%;top:28.6%}
+.xy-1_8-52_1{left:1.8%;top:52.1%}
+.xy-1_8-69_9{left:1.8%;top:69.9%}
+.xy-20_6-88_2{left:20.6%;top:88.2%}
+.xy-23-58_1{left:23%;top:58.1%}
+.xy-28_4-2_9{left:28.4%;top:2.9%}
+.xy-30_7-10_2{left:30.7%;top:10.2%}
+.xy-4-46_5{left:4%;top:46.5%}
+.xy-4-78_7{left:4%;top:78.7%}
+.xy-45_2-64_2{left:45.2%;top:64.2%}
+.xy-47_9-13_3{left:47.9%;top:13.3%}
+.xy-52_8-13_3{left:52.8%;top:13.3%}
+.xy-53_6-40_5{left:53.6%;top:40.5%}
+.xy-62_9-13_3{left:62.9%;top:13.3%}
+.xy-63_1-64_2{left:63.1%;top:64.2%}
+.xy-70_5-47_2{left:70.5%;top:47.2%}
+.xy-78_3-13_3{left:78.3%;top:13.3%}
+.xy-83_9-13_3{left:83.9%;top:13.3%}
+.xy-84_8-76{left:84.8%;top:76%}
+.xy-88_3-76{left:88.3%;top:76%}
+.xy-88_5-10_2{left:88.5%;top:10.2%}
+.xy-91_7-13_3{left:91.7%;top:13.3%}
+.xy-93_2-2_9{left:93.2%;top:2.9%}
+.xy-96-42{left:96%;top:42%}
+.xy-96-90_1{left:96%;top:90.1%}
+.anno .crop.ar-2158x388{aspect-ratio:2158/388}
+.anno .crop.ar-1092x430{aspect-ratio:1092/430}
+.anno .crop.ar-1676x1044{aspect-ratio:1676/1044}

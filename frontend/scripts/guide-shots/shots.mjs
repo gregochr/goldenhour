@@ -40,7 +40,9 @@ const box = (page, testid, nth = 0) => pageBox(page.getByTestId(testid).nth(nth)
  */
 function cardLabel(M, n, kind) {
   if (n === 0) return kind === 'sunset' ? /(Tonight|Today) sunset/ : 'Today sunrise';
-  return `${n === 1 ? 'Tomorrow' : M.dayWeekday(n)} ${kind}`;
+  if (n === 1) return `Tomorrow ${kind}`;
+  // From day 2 the card names the day as "Sat 19" (the three-letter weekday and the date, the space possibly a no-break one).
+  return new RegExp(`${M.dayWeekday(n).slice(0, 3)}\\s${M.dayNum(n)} ${kind}`);
 }
 
 export const SHOTS = {
@@ -59,8 +61,8 @@ export const SHOTS = {
   async 'your-places-row'(ctx) {
     const page = await std(ctx, { w: 960 });
     const t = await pageBox(page.getByText('Your places', { exact: false }).first());
-    // 960 wide so all three chips fit; scaled to the original's 1600 x 208.
-    await ctx.save(page, 'your-places-row', { x: 0, y: t.y - 16, width: 960, height: 124.8 }, { size: [1600, 208] });
+    // 960 wide so all three chips fit; scaled to 1600 x 160.
+    await ctx.save(page, 'your-places-row', { x: 0, y: t.y - 16, width: 960, height: 96 }, { size: [1600, 160] });
   },
   async 'further-ahead-filters'(ctx) {
     const page = await std(ctx, { w: 800 });
@@ -98,13 +100,17 @@ export const SHOTS = {
     // the sentence, the facts line, the day buttons with their caption, and Watch this date.
     const tide = page.getByTestId('coming-up-entry').filter({ hasText: 'Spring tide run' }).first();
     await tide.getByTestId('coming-up-row').click();
+    // Back to the top before measuring: a scrolled page draws the sticky bar and month bar stuck over the rows, not in their place.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(500);
-    const t = await pageBox(tide);
-    const rows = page.getByTestId('coming-up-row');
-    const after = await pageBox(rows.nth(3));
-    const height = Math.ceil(after.y + after.height + 12 - (t.y - 22));
+    const bar = await box(page, 'further-ahead-bar');
+    // The row just below the opened entry, so the shot shows one-line rows on both sides of it; the crop starts at the sticky bar
+    // (heading, filter chips and the month bar).
+    const next = await pageBox(tide.locator('xpath=following-sibling::*[1]'));
+    const y = bar.y - 10;
+    const height = Math.ceil(next.y + next.height + 12 - y);
     console.log(`further-ahead-list crop: 760 x ${height} css`);
-    await ctx.save(page, 'further-ahead-list', { x: 0, y: t.y - 22, width: 760, height });
+    await ctx.save(page, 'further-ahead-list', { x: 0, y, width: 760, height });
   },
 
   async 'this-week-phone'(ctx) {
@@ -140,6 +146,9 @@ export const SHOTS = {
     // Fell F5e: the hot topics live in the window menu's pull-down block, opened by the pill.
     await page.getByTestId('wf-win-pill').first().click();
     await page.waitForTimeout(1200);
+    // The menu opens scrolled to the current window's row, which leaves the pull-down above the fold of the menu: scroll it back.
+    await page.getByTestId('wf-win-menu').evaluate((el) => { el.scrollTop = 0; });
+    await page.waitForTimeout(500);
     const g = await page.getByTestId('wf-pulldown').boundingBox();
     await ctx.save(page, 'map-hot-topics', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 });
   },
@@ -159,27 +168,76 @@ export const SHOTS = {
     const bx = async (loc) => loc.boundingBox();
     const find = await bx(page.getByTestId('map-screen-find'));
     const head = await bx(page.getByTestId('map-screen-header'));
-    const clip = { x: 8, y: 0, width: find.x + find.width + 10 - 8, height: head.y + head.height + 14 };
+    // Just the header's own bar: the toolbar (Fell F5f) starts straight under it and is not part of this figure.
+    const clip = { x: 8, y: 0, width: find.x + find.width + 10 - 8, height: head.y + head.height + 2 };
     const pad = { top: 50, bottom: 70 };
-    const names = { prev: 'wf-win-prev', next: 'wf-win-next', pill: 'wf-win-pill', region: 'wf-win-verdict-region', pick: 'wf-win-pick-words' };
-    const out = { crop: `${clip.width}x${clip.height} css, pad top ${pad.top} bottom ${pad.bottom}`, clipX: clip.x };
-    for (const [k, t] of Object.entries(names)) out[k] = await bx(page.getByTestId(t));
-    out.kind = await bx(page.getByTestId('wf-win-pill').getByText('Sunset', { exact: true }).first());
-    out.when = await bx(page.getByTestId('wf-win-pill').getByText(/^(Tonight|Today)$/).first());
-    out.verdict = await bx(page.getByTestId('wf-win-pill').getByText('Worth it').first());
-    console.log(JSON.stringify(out));
+    const total = { w: clip.width, h: clip.height + pad.top + pad.bottom };
+    const pill = await bx(page.getByTestId('wf-win-pill'));
+    const pillBox = (t) => bx(page.getByTestId('wf-win-pill').getByText(t, { exact: true }).first());
+    // Each pin's class name is printed (percentages of the saved image), measured from the elements, never guessed.
+    const f = (v) => v.toFixed(1).replace('.', '_').replace(/_0$/, '');
+    const cls = (n, x, y) => console.log(`map-window pin ${n}: xy-${f(((x - clip.x) / total.w) * 100)}-${f((y / total.h) * 100)}`);
+    const top = 26;
+    const below = total.h * 0.76;
+    const mid = (b) => b.x + b.width / 2;
+    const prev = await bx(page.getByTestId('wf-win-prev'));
+    const next = await bx(page.getByTestId('wf-win-next'));
+    const kind = await pillBox('Sunset');
+    const when = await bx(page.getByTestId('wf-win-pill').getByText(/^(Tonight|Today)$/).first());
+    const pick = await bx(page.getByTestId('wf-win-pick-words'));
+    const verdict = await bx(page.getByTestId('wf-win-pill').getByText('Worth it').first());
+    const region = await bx(page.getByTestId('wf-win-verdict-region'));
+    cls(1, mid(prev), top);
+    cls(2, mid(kind), top);
+    cls(3, mid(when), top);
+    cls(4, mid(pick), top);
+    cls(5, mid(verdict), top);
+    cls(6, mid(region), below);
+    cls(7, pill.x + pill.width - 16, below);
+    cls(8, mid(next), top);
+    console.log(`map-window: image ${total.w} x ${total.h} css`);
     await ctx.save(page, 'map-window', clip, { pad });
   },
   async 'map-tide'(ctx) {
-    const page = await std(ctx, { w: 1000, h: 615, briefing: { windows: { [`${ctx.M.dayIso(1)}:SUNSET`]: { tide: tomorrowTide() } } } });
+    const page = await std(ctx, { w: 1280, h: 720, briefing: { windows: { [`${ctx.M.dayIso(1)}:SUNSET`]: { tide: tomorrowTide() } } } });
     await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
     // The strip opens from the toolbar's Tide button (Fell F5f); it has no collapsed row any more.
     await page.getByTestId('map-tide-button').click();
     await page.waitForTimeout(1200);
-    const g = await page.getByTestId('wf-tide-strip').boundingBox();
+    const strip = page.getByTestId('wf-tide-strip');
+    const g = await strip.boundingBox();
     // Padded on three sides so the numbered pins can sit in the margin beside their labels.
-    await ctx.save(page, 'map-tide', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 }, { pad: { top: 30, left: 30, right: 30 } });
+    const pad = { top: 30, left: 30, right: 30 };
+    const clip = { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 };
+    const total = { w: clip.width + pad.left + pad.right, h: clip.height + pad.top };
+    // The pin classes the guide's figure uses, measured from the elements themselves (percentages of the saved image).
+    const f = (v) => v.toFixed(1).replace('.', '_').replace(/_0$/, '');
+    const cls = (n, x, y) => console.log(`map-tide pin ${n}: xy-${f(((x - clip.x + pad.left) / total.w) * 100)}-${f(((y - clip.y + pad.top) / total.h) * 100)}`);
+    const mid = (b) => b.x + b.width / 2;
+    const midY = (b) => b.y + b.height / 2;
+    const bx = (loc) => loc.first().boundingBox();
+    const state = await bx(strip.getByTestId('wf-tide-strip-state'));
+    const toggle = await bx(strip.getByTestId('wf-tide-strip-toggle'));
+    const chart = await bx(strip.getByTestId('wf-tide-strip-chart'));
+    const levelMid = await bx(strip.getByText('MID', { exact: true }));
+    const sunrise = await bx(strip.locator('.wf-tide-strip-sun-label').first());
+    const hw = await bx(strip.locator('.wf-tide-strip-extreme').nth(2));
+    const dot = await bx(strip.getByTestId('wf-tide-strip-dot'));
+    const foot = await bx(strip.getByTestId('wf-tide-strip-footer').locator('span').first());
+    const beyond = await bx(strip.locator('.wf-tide-strip-beyond, .wf-tide-strip-next'));
+    const axisY = chart.y + chart.height + 14;
+    cls(1, mid(state), g.y - 14);
+    cls(2, g.x - 14, midY(levelMid));
+    cls(3, g.x + g.width + 14, chart.y + chart.height * 0.3);
+    cls(4, mid(sunrise), axisY);
+    cls(5, mid(hw) + 45, axisY);
+    cls(6, dot.x + dot.width + 26, midY(dot));
+    cls(7, g.x - 14, midY(foot));
+    cls(8, g.x + g.width + 14, midY(beyond));
+    cls(9, mid(toggle), g.y - 14);
+    console.log(`map-tide: image ${total.w} x ${total.h} css`);
+    await ctx.save(page, 'map-tide', clip, { pad });
   },
   async 'further-ahead-tide'(ctx) {
     const page = await std(ctx, { w: 880, h: 900, extra: { '/almanac': bigTideRun(ctx.M) } });
@@ -293,8 +351,11 @@ export const SHOTS = {
       extra: { '/almanac': addTopicEntries(ctx.M) },
       extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) } });
     const t = await pageBox(page.getByText('This week', { exact: true }).first());
-    await page.getByText(`Today ${ctx.M.dayNum(0)}`).first().waitFor();
-    await ctx.save(page, 'quiet-days', { x: 0, y: t.y - 14, width: 390, height: 139 });
+    const fold = page.getByTestId('wf-quiet-fold').first();
+    await fold.waitFor();
+    const f = await pageBox(fold);
+    // From just above the This week heading to just below the folded quiet day's bar.
+    await ctx.save(page, 'quiet-days', { x: 0, y: t.y - 14, width: 390, height: Math.ceil(f.y + f.height + 14 - (t.y - 14)) });
   },
   async 'aurora-strip'(ctx) {
     const page = await std(ctx, { w: 800, extraReplace: {
