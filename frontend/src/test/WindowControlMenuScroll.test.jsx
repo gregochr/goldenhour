@@ -1,0 +1,133 @@
+/**
+ * The open window menu is a non-scrolling head (the pull-down block) over a scrolling body (`.wf-win-menu-body`);
+ * `useMenuScroll` scrolls the body to the active row, or, in the short fit (`data-fit="short"`), the outer box.
+ * jsdom has no layout, so the sizes are stubbed; the real geometry is the E2E `map-window-menu.spec.js`.
+ *
+ * <p><b>What breaks if these fail:</b> the pull-down scrolls off the top when the active window is far down the list
+ * again, a short frame gets a scroll box inside a scroll box, or the reading order (pull-down, earlier head, scope note,
+ * listbox, drilldown row, guide) changes.
+ */
+import React from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import WindowControl from '../components/map/WindowControl.jsx';
+
+vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
+
+const EVENTS = [
+  {
+    id: 'solar:2026-09-02:SUNRISE', kind: 'solar', eventType: 'SUNRISE', date: '2026-09-02', label: 'Today', time: '06:30', bestRating: 3, scored: true, badges: [],
+  },
+  {
+    id: 'solar:2026-09-02:SUNSET', kind: 'solar', eventType: 'SUNSET', date: '2026-09-02', label: 'Tonight', time: '19:45', bestRating: 4, scored: true, badges: [],
+  },
+];
+const PULLDOWN = { content: <p data-testid="pd-content">Golden hour</p>, phone: false, open: false, onOpenChange: vi.fn() };
+
+let maxHeight;
+let rowTop;
+let observers;
+const saved = {};
+
+beforeEach(() => {
+  maxHeight = '420px';
+  rowTop = 300;
+  observers = [];
+  saved.computed = window.getComputedStyle;
+  saved.rect = Element.prototype.getBoundingClientRect;
+  saved.offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+  saved.clientHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
+  saved.RO = globalThis.ResizeObserver;
+  window.getComputedStyle = (el) => (el?.getAttribute?.('data-testid') === 'wf-win-menu'
+    ? { maxHeight } : saved.computed(el));
+  Element.prototype.getBoundingClientRect = function stub() {
+    const isRow = this.getAttribute('role') === 'option';
+    const top = isRow ? rowTop : 100;
+    return {
+      top, bottom: top + 48, left: 0, right: 0, width: 0, height: 48, x: 0, y: top,
+    };
+  };
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get() { return this.classList.contains('wf-win-menu-head') ? 40 : 48; },
+  });
+  Object.defineProperty(Element.prototype, 'clientHeight', { configurable: true, get() { return 200; } });
+  globalThis.ResizeObserver = class {
+    constructor(cb) { this.cb = cb; this.disconnect = vi.fn(); observers.push(this); }
+
+    observe(el) { this.el = el; }
+  };
+});
+
+afterEach(() => {
+  window.getComputedStyle = saved.computed;
+  Element.prototype.getBoundingClientRect = saved.rect;
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', saved.offsetHeight);
+  Object.defineProperty(Element.prototype, 'clientHeight', saved.clientHeight);
+  globalThis.ResizeObserver = saved.RO;
+});
+
+function open(pulldown = PULLDOWN) {
+  render(<WindowControl events={EVENTS} activeIndex={1} onSelect={() => {}} onOpenWindowPanel={() => {}} pulldown={pulldown} />);
+  fireEvent.click(screen.getByTestId('wf-win-pill'));
+  return { menu: screen.getByTestId('wf-win-menu'), body: screen.getByTestId('wf-win-menu-body') };
+}
+
+describe('the open window menu: a head over a body', () => {
+  it('scrolls the BODY to the active row and leaves the box and the head alone', () => {
+    const { menu, body } = open();
+    expect(menu.dataset.fit).toBe('split');
+    // Row top 200 below the body's, bottom 248 over its 200px: 248 - 200 + 6.
+    expect(body.scrollTop).toBe(54);
+    expect(menu.scrollTop).toBe(0);
+    expect(menu).toContainElement(screen.getByTestId('wf-win-menu-head'));
+    expect(body).not.toContainElement(screen.getByTestId('pd-content'));
+  });
+
+  it('leaves the body where it was when the active row is already in view', () => {
+    rowTop = 110;
+    const { body } = open();
+    expect(body.scrollTop).toBe(0);
+  });
+
+  it('is the short fit when the room cannot hold the head and about three rows: the box scrolls, not the body', () => {
+    maxHeight = '150px';
+    const { menu, body } = open();
+    expect(menu.dataset.fit).toBe('short');
+    expect(menu.scrollTop).toBe(54);
+    expect(body.scrollTop).toBe(0);
+  });
+
+  it('draws no head, and still scrolls the body, when there is no pull-down content', () => {
+    const { menu, body } = open(null);
+    expect(screen.queryByTestId('wf-win-menu-head')).toBeNull();
+    expect(menu.dataset.fit).toBe('split');
+    expect(body.scrollTop).toBe(54);
+  });
+
+  it('re-reads the fit when the menu is resized, and stops watching when it closes', () => {
+    const { menu } = open();
+    const mine = observers.find((o) => o.el === menu);
+    expect(menu.dataset.fit).toBe('split');
+    maxHeight = '120px';
+    mine.cb();
+    expect(menu.dataset.fit).toBe('short');
+    maxHeight = '420px';
+    mine.cb();
+    expect(menu.dataset.fit).toBe('split');
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    expect(mine.disconnect).toHaveBeenCalled();
+  });
+
+  it('keeps the reading order: pull-down, scope note is inside the body ahead of the listbox, then the guide', () => {
+    const { body } = open();
+    const head = screen.getByTestId('wf-win-menu-head');
+    const listbox = screen.getByTestId('wf-win-listbox');
+    expect(head.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(body).toContainElement(listbox);
+    expect(listbox.compareDocumentPosition(screen.getByTestId('wf-win-more')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('wf-win-more').compareDocumentPosition(screen.getByTestId('wf-win-guide'))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('wf-win-pill')).toHaveAttribute('aria-controls', listbox.id);
+  });
+});

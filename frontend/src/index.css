@@ -5988,6 +5988,35 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   box-shadow: 0 18px 50px color-mix(in srgb, var(--color-shade) 60%, transparent);
   padding: 4px 0;
 }
+/* The desktop menu is a head over a body (`WindowMenu`): the pull-down block is the non-scrolling head and
+   `.wf-win-menu-body` the one scroll box, so the window's light and "Also this window" stay in view whichever window is
+   active (the box used to scroll whole, and a window far down the list took the head off the top). The outer box keeps
+   the `max-height` `useFitToFrame` set and becomes a flex column; the body takes what the head leaves (`split` is only
+   chosen when that is about three rows, 144px, or more). ⚠️ `data-fit` is a measurement write (`useMenuScroll`): `short` when the room cannot hold the head
+   and three rows, where the OUTER box scrolls everything (as it once did) and the body does not, so two scroll boxes
+   never scroll at once. Unmarked (before the first layout effect, jsdom) reads as `split`. The phone's pull-down popover
+   is also a `.wf-win-menu` but carries none of these classes. */
+.wf-win-menu.wf-win-menu-split {
+  display: flex;
+  flex-direction: column;
+}
+.wf-win-menu-split:not([data-fit="short"]) { overflow-y: hidden; }
+.wf-win-menu-head { flex: none; }
+.wf-win-menu-body {
+  position: relative;
+  flex: 1 1 auto;
+  /* No floor here: `split` is chosen only when the room holds the head AND 144px (`MENU_BODY_MIN_PX`), so the body
+     already gets its three rows; a floor would pad a short list with air. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px;
+}
+.wf-win-menu-split[data-fit="short"] > .wf-win-menu-body {
+  flex: none;
+  min-height: 0;
+  overflow: visible;
+}
 /* Phone (map-tab-v2-plan.md §3 P12): the dropdown spans the SAME full width as the now-full-width
    pill above it (`right: 0` against `.wf-win-control`'s own full-width box, `width: auto` dropping
    the fixed 334px) — the prototype's `#wmenu{left:10px;right:10px}` re-expressed against this

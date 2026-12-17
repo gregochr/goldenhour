@@ -137,8 +137,9 @@ describe('the Load row', () => {
   it('sits first under the header, before the listbox, and outside it (it chooses no window)', () => {
     renderControl();
     openMenu();
-    const menu = screen.getByTestId('wf-win-menu');
-    const order = [...menu.children].map((el) => el.getAttribute('data-testid'));
+    // The head and the body are the menu's two children; the Load row and the listbox are the body's (`WindowMenu`).
+    const body = screen.getByTestId('wf-win-menu-body');
+    const order = [...body.children].map((el) => el.getAttribute('data-testid'));
     expect(order.indexOf('wf-win-earlier')).toBeLessThan(order.indexOf('wf-win-load'));
     expect(order.indexOf('wf-win-load')).toBeLessThan(order.indexOf('wf-win-listbox'));
     expect(screen.getByTestId('wf-win-listbox')).not.toContainElement(screen.getByTestId('wf-win-load'));
@@ -569,7 +570,9 @@ describe('opening the menu keeps the window on screen in view', () => {
     originals[prop] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: getter, set: setter });
   };
-  const isMenu = (el) => el.getAttribute('data-testid') === 'wf-win-menu';
+  // The BODY is the scroll box (`WindowMenu`: the pull-down is a non-scrolling head over it).
+  const isBody = (el) => el.getAttribute('data-testid') === 'wf-win-menu-body';
+  const rectOf = Element.prototype.getBoundingClientRect;
 
   afterEach(() => {
     for (const prop of Object.keys(originals)) {
@@ -577,15 +580,22 @@ describe('opening the menu keeps the window on screen in view', () => {
       else delete HTMLElement.prototype[prop];
       delete originals[prop];
     }
+    Element.prototype.getBoundingClientRect = rectOf;
     scrollTop = 0;
   });
 
   function layout({ rowTop, rowHeight = 47, menuScrollTop = 0 }) {
     scrollTop = menuScrollTop;
-    define('offsetTop', function offsetTop() { return this.getAttribute('aria-selected') === 'true' ? rowTop : 0; });
+    // The row's offset inside the body's content is `rowTop`; on screen it is that less how far the body has scrolled.
+    Element.prototype.getBoundingClientRect = function rect() {
+      const top = this.getAttribute('aria-selected') === 'true' ? rowTop - scrollTop : 0;
+      return {
+        top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top,
+      };
+    };
     define('offsetHeight', function offsetHeight() { return this.getAttribute('aria-selected') === 'true' ? rowHeight : 0; });
-    define('clientHeight', function clientHeight() { return isMenu(this) ? 420 : 0; });
-    define('scrollTop', function get() { return isMenu(this) ? scrollTop : 0; }, function set(v) { if (isMenu(this)) scrollTop = v; });
+    define('clientHeight', function clientHeight() { return isBody(this) ? 420 : 0; });
+    define('scrollTop', function get() { return isBody(this) ? scrollTop : 0; }, function set(v) { if (isBody(this)) scrollTop = v; });
   }
 
   it('scrolls the menu just far enough to show an active row below its fold', () => {

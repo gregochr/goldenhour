@@ -103,6 +103,26 @@ describe('Window menu — opens down, fitted to the frame bottom', () => {
   });
 });
 
+describe('Window menu — in the map view\'s header, outside the pane', () => {
+  it('is fitted against the pane the view holds, not left at the 420px fallback', () => {
+    render(
+      <div data-map-screen="">
+        <header><div className="wf-map-chrome-tl-stand-in"><WindowControl events={EVENTS} activeIndex={0} onSelect={vi.fn()} /></div></header>
+        <div className="wf-map-tab" />
+      </div>,
+    );
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    // The pane's bottom, 600, less the menu's top, 160, less the 8px inset.
+    expect(room('wf-win-menu')).toBe('432px');
+  });
+
+  it('writes nothing where the control has neither a pane nor a view around it', () => {
+    render(<WindowControl events={EVENTS} activeIndex={0} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    expect(room('wf-win-menu')).toBe('');
+  });
+});
+
 describe('Legend panel — opens UP, fitted to the frame top', () => {
   const legend = (
     <MapLegendPanel
@@ -184,6 +204,20 @@ describe('stylesheet', () => {
       scrollsInside(body);
     },
   );
+
+  it('the window menu is a head over a scrolling body: the body scrolls, the box scrolls only in the short fit', () => {
+    const rule = (sel) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, s]) => s.trim() === sel).map(([, , body]) => body).join(' ');
+    expect(rule('.wf-win-menu.wf-win-menu-split')).toMatch(/display:\s*flex;[\s\S]*flex-direction:\s*column;/);
+    expect(rule('.wf-win-menu-split:not([data-fit="short"])')).toMatch(/overflow-y:\s*hidden;/);
+    expect(rule('.wf-win-menu-head')).toMatch(/flex:\s*none;/);
+    const body = rule('.wf-win-menu-body');
+    expect(body).toMatch(/overflow-y:\s*auto;/);
+    expect(body).toMatch(/overscroll-behavior:\s*contain;/);
+    expect(body).toMatch(/position:\s*relative;/);
+    expect(body).toMatch(/min-height:\s*0;/);
+    expect(rule('.wf-win-menu-split[data-fit="short"] > .wf-win-menu-body')).toMatch(/overflow:\s*visible;/);
+  });
 
   it('an open Regions or window menu lifts its cluster to the menus rung', () => {
     expect(css).toMatch(/\.wf-map-chrome-tl:has\(\.wf-win-menu\)/);
