@@ -1428,12 +1428,13 @@ table heads become Figtree 600 sentence case (CSS only: the source text is alrea
 **Review amendments (override the handoff where they disagree)**
 1. **Example verdict chips follow F3b as built, not the handoff's neutral Maybe.** The app now gives
    MAYBE `verdict-4` (dark `#F3C27A`, light `#94580E`) on a `heat-4` wash; WORTH_IT `verdict-5` on a
-   `heat-5` wash; Poor `ink-3` (the app's STAND_DOWN word) on the stand-down hatch. The guide's chips
+   `heat-5` wash; Poor `ink-3` (the app's STAND_DOWN word) on the stand-down hatch. (As built: the app has no tinted verdict wash, so the site's wash strength is its own: 6% in light and a lighter hatch, for 4.5:1.) The guide's chips
    must look like the app's, so DECISIONS 5 is replaced. Words stay "Worth it / Maybe / Poor", which is
    what the app says.
 2. **The guide's colour keys switch with the theme.** `.ramp` (the score key) is the dark ramp today;
    under `prefers-color-scheme: light` it draws the light ramp from `palette.js`'s light stops (F4b), and
-   `.ramp-night` the light aurora ramp (`docs/design/aurora-light/`). `.sw-tide` light `#0B6F93`.
+   `.ramp-night` the app's single aurora ramp in both themes (as built: F4c shipped one ramp with no light twin,
+   `auroraLit.test.js`; a hairline in light). `.sw-tide` light `#0B6F93`.
    A test pins each key's stops to `palette.js` in both themes so the guide cannot drift from the app.
 3. **`theme-color`** (moved to the icon PR, which lands first): every page's `<meta name="theme-color" content="#181210">` becomes a media pair
    (`#0E141B` dark, `#F2F5F8` light). Markup, not copy; a test scans every `landing/**/*.html`.
