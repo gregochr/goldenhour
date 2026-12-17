@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { verdictsScope } from '../../utils/mapVerdict.js';
 import { verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL } from '../../utils/windowFirstCards.js';
@@ -77,8 +78,10 @@ export default function WindowControl(props) {
   const rootRef = useRef(null);
   const menuRef = useRef(null);
   // Opens down from the pill, so the frame's bottom edge is the one it can run past.
-  useFitToFrame(menuRef, rootRef, { direction: 'down', open });
-  useMenuScroll(menuRef, open);
+  // ⚠️ Phone: the dropdown is exactly what it was (one scroll box, no fit, no head/body split), so both stand down.
+  const isMobile = useIsMobile();
+  useFitToFrame(menuRef, rootRef, { direction: 'down', open, disabled: isMobile });
+  useMenuScroll(menuRef, open, { split: !isMobile });
   /** The pill, so the menu's rows can hand focus back to the control that opened the menu. */
   /**
    * ⚠️ **The pill is this tab's return address, and `MapView` needs to reach it.** Two routes it
@@ -155,7 +158,7 @@ export default function WindowControl(props) {
         olderDayLabel, olderDayLoadingLabel, onOpenWindowPanel, pillOverride, auroraAlertNight, auroraAlertLevel,
         ...position, activeVerdict, noStoredLine, listScope, listScopeText, earlierGroups, laterGroups,
         pulldown, pulldownOpen, pulldownToggleRef,
-        open, setOpen, rootRef, menuRef, pillRef, betterRef, betterHadFocus, flashPhase, showBetter, rowFocus, actions,
+        isMobile, open, setOpen, rootRef, menuRef, pillRef, betterRef, betterHadFocus, flashPhase, showBetter, rowFocus, actions,
       }}
     />
   );
@@ -246,6 +249,7 @@ function menuProps(view) {
   const { actions, active, loadable, loading, noStoredLine, olderDayLabel } = view;
   return {
     menuRef: view.menuRef,
+    split: !view.isMobile,
     head: {
       showEarlier: showEarlierGroup(view.earlierGroups, loadable, noStoredLine),
       noStoredLine, loadable, loading, olderDayLabel, onLoadOlder: actions.loadOlder,

@@ -87,23 +87,44 @@ function scrollRowIntoView(scroller, row) {
  *
  * <p>Where the room is too short for the head plus about three rows ({@link menuFitMode}: `data-fit="short"`) the body
  * does not scroll and the OUTER box scrolls the whole thing, so this scrolls that box instead: never a scroller inside a
- * scroller. The fit is re-read when the menu's size changes (a resize, the frame moving).
+ * scroller. The fit is re-read when the menu's or the head's size changes (a resize, the frame moving, a topic line arriving), and a flip while open brings the active row back into view on the new scroller. On a phone (`split` false) none of this runs and the box scrolls as it always did.
  * jsdom has no layout (every size is 0 and the room is unreadable), where this is a no-op.
  */
-export function useMenuScroll(menuRef, open) {
+export function useMenuScroll(menuRef, open, { split = true } = {}) {
   useLayoutEffect(() => {
     if (!open) return undefined;
     const menu = menuRef.current;
     if (!menu) return undefined;
-    const mode = fitMenu(menu);
-    const row = menu.querySelector('[role="option"][aria-selected="true"]');
-    const scroller = mode === 'short' ? menu : menu.querySelector('.wf-win-menu-body');
-    if (row && scroller) scrollRowIntoView(scroller, row);
+    const scrollerOf = (mode) => (mode === 'split' ? menu.querySelector('.wf-win-menu-body') : menu);
+    const toRow = (mode) => {
+      const row = menu.querySelector('[role="option"][aria-selected="true"]');
+      const scroller = scrollerOf(mode);
+      if (row && scroller) scrollRowIntoView(scroller, row);
+    };
+    // ⚠️ Phone: one scroll box, no fit, no `data-fit`, no observer: exactly the control as it was.
+    if (!split) {
+      toRow('short');
+      return undefined;
+    }
+    let mode = fitMenu(menu);
+    toRow(mode);
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => fitMenu(menu));
+    const observer = new ResizeObserver(() => {
+      const next = fitMenu(menu);
+      if (next === mode) return;
+      // A flip while open: the scroller that stops scrolling must not keep an offset (a split box is `overflow: hidden`,
+      // so a stale offset on it could never be undone by the reader), and the new one brings the active row back.
+      scrollerOf(mode).scrollTop = 0;
+      mode = next;
+      toRow(mode);
+    });
     observer.observe(menu);
+    // The head's own height decides the mode too: a topic toggled or a tide line arriving grows it while the box,
+    // capped at its max-height, does not change size.
+    const head = menu.querySelector('.wf-win-menu-head');
+    if (head) observer.observe(head);
     return () => observer.disconnect();
-  }, [open, menuRef]);
+  }, [open, menuRef, split]);
 }
 
 /** Keeps the control's width in state: a ResizeObserver, when the browser has one (jsdom has none). */

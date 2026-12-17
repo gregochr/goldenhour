@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import GuideLink from '../guide/GuideLink.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
@@ -194,6 +195,13 @@ function AuroraDoorFooter({ auroraDoor, pillRef }) {
 
 AuroraDoorFooter.propTypes = AuroraDoorFooterPropTypes;
 
+/** The scrolling body, or (on a phone, which keeps its one scroll box) no wrapper at all. */
+function Body({ split, children }) {
+  return split ? <div data-testid="wf-win-menu-body" className="wf-win-menu-body">{children}</div> : children;
+}
+
+Body.propTypes = { split: PropTypes.bool.isRequired, children: PropTypes.node.isRequired };
+
 /**
  * The open dropdown, a head over a body. The HEAD is the pull-down block (the window's light and "Also this window"):
  * it never scrolls, so it is in view whichever window is active. The BODY (`.wf-win-menu-body`, the one scroll box)
@@ -203,19 +211,25 @@ AuroraDoorFooter.propTypes = AuroraDoorFooterPropTypes;
  *
  * <p>⚠️ **Where the frame leaves too little room for the head and about three rows** the outer box takes the scroll and
  * the body does not (`data-fit="short"`, `menuFitMode`), so the two never scroll at once. The outer box keeps the id,
- * test-id, class and the `max-height` `useFitToFrame` gives it.
+ * test-id, class and the `max-height` `useFitToFrame` gives it. On a phone (`split` false) none of this applies: the
+ * dropdown is the one scroll box it always was, with no head, body or fit.
  */
 export default function WindowMenu({
-  menuRef, pulldown = null, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
+  menuRef, split = true, pulldown = null, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
 }) {
   const { earlierGroups, laterGroups, listScope, listScopeText } = list;
   return (
-    <div ref={menuRef} id="wf-win-menu" data-testid="wf-win-menu" className="wf-win-menu wf-win-menu-split">
+    <div
+      ref={menuRef}
+      id="wf-win-menu"
+      data-testid="wf-win-menu"
+      className={split ? 'wf-win-menu wf-win-menu-split' : 'wf-win-menu'}
+    >
       {/* The pull-down block (Fell F5e): the window's light and "Also this window". Like the EARLIER head below it sits
           OUTSIDE the listbox, which admits only options; it is no part of the choice of a window. It is the menu's
           non-scrolling head. */}
-      {pulldown && <div data-testid="wf-win-menu-head" className="wf-win-menu-head">{pulldown}</div>}
-      <div data-testid="wf-win-menu-body" className="wf-win-menu-body">
+      {pulldown && (split ? <div data-testid="wf-win-menu-head" className="wf-win-menu-head">{pulldown}</div> : pulldown)}
+      <Body split={split}>
         <EarlierHead {...head} />
         {/* ⚠️ The LISTBOX is this inner element, not the popup box above it. `role="listbox"`
             admits only `option` (and `group`) children, and the EARLIER header, the Load row and the
@@ -252,7 +266,7 @@ export default function WindowMenu({
         <div data-testid="wf-win-guide" className="wf-win-guide">
           <GuideLink section="mapWindow" label="How the window control works" />
         </div>
-      </div>
+      </Body>
     </div>
   );
 }

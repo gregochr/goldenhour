@@ -1,16 +1,24 @@
-import { test, expect, loginAndWaitForForecast, openMapView } from './fixture.js';
+import {
+  test, expect, loginAndWaitForForecast, openMapView, visibleChips,
+} from './fixture.js';
 
 /**
  * The window control's dropdown opens with its pull-down block (the window's light times and "Also this window") in
  * view, whichever window is active. The menu is a non-scrolling head (the pull-down) over a scrolling body (the list):
  * `useMenuScroll` brings the active row into view by scrolling the BODY, so a window far down the list can no longer
- * scroll the head off the top. Where the room the frame leaves is too short for the head plus about three rows the
- * menu falls back to one scroll box (`data-fit="short"`), the outer one, and the body stops scrolling on its own.
+ * scroll the head off the top. Where the room the frame leaves is too short for the head plus about three rows the menu
+ * falls back to one scroll box (`data-fit="short"`), the outer one, and the body stops scrolling on its own. A phone
+ * never mounts the dropdown (its pill opens the peek sheet), and the unit tests pin that the split and the fit stand down there.
+ *
+ * <p>Nothing here depends on the fixture's data: where a mode is expected it is DERIVED from the measured head height
+ * and the menu's max-height by the same rule as `menuFitMode` (short under head + 144 + 8), and the claims are the
+ * invariants that hold in either mode.
  */
 
 const pill = (page) => page.getByTestId('wf-win-pill');
 const menu = (page) => page.getByTestId('wf-win-menu');
 const body = (page) => page.getByTestId('wf-win-menu-body');
+const activeRow = (page) => page.locator('[data-testid="wf-win-row"][aria-selected="true"]');
 
 /** Opens the menu, picks its LAST row (the window furthest down the list), and reopens the menu on it. */
 async function openMenuOnLastWindow(page) {
@@ -29,15 +37,46 @@ function inside(a, b) {
     && a.x >= b.x - 0.5 && a.x + a.width <= b.x + b.width + 0.5;
 }
 
-/** The two scrollers' state: whether each can scroll and where it is. */
+/** The mode `menuFitMode` must have chosen, from what is measured now. */
+function expectedMode(page) {
+  return page.evaluate(() => {
+    const m = document.querySelector('[data-testid="wf-win-menu"]');
+    const head = m.querySelector('.wf-win-menu-head');
+    const maxHeight = parseFloat(getComputedStyle(m).maxHeight);
+    return maxHeight < (head ? head.offsetHeight : 0) + 144 + 8 ? 'short' : 'split';
+  });
+}
+
+/** The two scrollers' state. */
 function scrollers(page) {
   return page.evaluate(() => {
     const read = (id) => {
       const el = document.querySelector(`[data-testid="${id}"]`);
-      return el ? { top: el.scrollTop, canScroll: el.scrollHeight > el.clientHeight + 1, overflowY: getComputedStyle(el).overflowY } : null;
+      return el ? {
+        top: el.scrollTop, canScroll: el.scrollHeight > el.clientHeight + 1, overflowY: getComputedStyle(el).overflowY,
+      } : null;
     };
     return { menu: read('wf-win-menu'), body: read('wf-win-menu-body') };
   });
+}
+
+/** The invariants of whichever mode the menu is in; returns the mode. */
+async function expectInvariants(page) {
+  const fit = await menu(page).getAttribute('data-fit');
+  expect(fit, 'the mode is the one menuFitMode derives from the measured head and room').toBe(await expectedMode(page));
+  const state = await scrollers(page);
+  const menuBox = await menu(page).boundingBox();
+  const active = await activeRow(page).boundingBox();
+  if (fit === 'short') {
+    expect(state.body.overflowY, 'the body does not scroll on its own in the fallback').toBe('visible');
+    expect(inside(active, menuBox), 'the active option is in the menu box').toBe(true);
+  } else {
+    expect(state.menu.canScroll, 'never a scroller inside a scroller').toBe(false);
+    expect(state.menu.top, 'the outer box did not scroll').toBe(0);
+    expect(inside(await page.getByTestId('wf-pulldown').boundingBox(), menuBox), 'the pull-down is inside the menu box').toBe(true);
+    expect(inside(active, await body(page).boundingBox()), 'the active option is inside the body').toBe(true);
+  }
+  return fit;
 }
 
 test.describe('Map window control: the open menu keeps its pull-down in view', () => {
@@ -49,23 +88,7 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
       await loginAndWaitForForecast(page);
       await openMapView(page);
       await openMenuOnLastWindow(page);
-
-      const menuBox = await menu(page).boundingBox();
-      const pull = await page.getByTestId('wf-pulldown').boundingBox();
-      expect(inside(pull, menuBox), 'the pull-down is inside the menu box').toBe(true);
-
-      const active = page.locator('[data-testid="wf-win-row"][aria-selected="true"]');
-      await expect(active).toHaveCount(1);
-      const bodyBox = await body(page).boundingBox();
-      expect(inside(await active.boundingBox(), bodyBox), 'the active option is inside the body').toBe(true);
-
-      // The head is outside the body, and the body is the one scroller that moved.
-      const state = await scrollers(page);
-      expect(state.body.canScroll, 'the list is long enough to scroll').toBe(true);
-      expect(state.body.top, 'the body scrolled to the active row').toBeGreaterThan(0);
-      expect(state.menu.top, 'the outer box did not scroll').toBe(0);
-      expect(state.menu.canScroll, 'no scroll box nested in a scrolling box').toBe(false);
-      await expect(menu(page)).not.toHaveAttribute('data-fit', 'short');
+      expect(await expectInvariants(page)).toBe('split');
     });
 
     test('a focused row is scrolled into the body and the pull-down stays put; choosing it closes the menu', async ({ page }) => {
@@ -76,8 +99,7 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
       const pullBefore = await page.getByTestId('wf-pulldown').boundingBox();
       const rows = page.locator('[data-testid="wf-win-row"][data-ev-id]');
       await rows.first().focus();
-      const bodyBox = await body(page).boundingBox();
-      expect(inside(await rows.first().boundingBox(), bodyBox), 'a focused first row is scrolled into the body').toBe(true);
+      expect(inside(await rows.first().boundingBox(), await body(page).boundingBox()), 'a focused first row is in the body').toBe(true);
       expect((await scrollers(page)).menu.top).toBe(0);
       expect(await page.getByTestId('wf-pulldown').boundingBox()).toEqual(pullBefore);
       await rows.first().click();
@@ -151,16 +173,36 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
       expect(pageScroll).toBe(0);
       expect((await scrollers(page)).menu.top).toBe(0);
     });
+
+    test('wheeling over the pull-down head neither zooms nor pans the map, nor scrolls the page or the box', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page);
+      await openMapView(page);
+      await openMenuOnLastWindow(page);
+      const chipBoxes = () => visibleChips(page).evaluateAll((els) => els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return `${el.getAttribute('aria-label')}@${Math.round(r.x)},${Math.round(r.y)}`;
+      }).sort());
+      const mapTransform = () => page.evaluate(() => document.querySelector('.leaflet-map-pane').style.transform);
+      const chipsBefore = await chipBoxes();
+      const transformBefore = await mapTransform();
+      const head = await page.getByTestId('wf-pulldown').boundingBox();
+      await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
+      for (let i = 0; i < 4; i += 1) await page.mouse.wheel(0, i % 2 ? -300 : 300);
+      await page.waitForTimeout(600);
+      expect(await mapTransform(), 'the map did not pan').toBe(transformBefore);
+      expect(await chipBoxes(), 'no chip moved, so the map neither zoomed nor panned').toEqual(chipsBefore);
+      expect(await page.evaluate(() => window.scrollY + document.scrollingElement.scrollTop)).toBe(0);
+      expect((await scrollers(page)).menu.top).toBe(0);
+    });
   });
 
-  // 1024x600 and 768x560: the frame's room is short. Whether the head plus three rows fits is the model's call, so the
-  // spec asserts the invariant that holds either way, then the branch the page took.
-  // 1024x240 leaves the menu under the head plus three rows: the fallback.
-  for (const [width, height, expectShort] of [[1024, 600, false], [768, 560, false], [1024, 240, true]]) {
+  // 1024x600 and 768x560 are normal frames; 1024x240 leaves the menu under the head plus three rows: the fallback.
+  for (const [width, height, forcedShort] of [[1024, 600, false], [768, 560, false], [1024, 240, true]]) {
     test.describe(`at ${width}x${height}`, () => {
       test.use({ viewport: { width, height: Math.max(height, 600) } });
 
-      test('the pull-down is in view, or the menu is one scroll box with the body not scrolling', async ({ page }) => {
+      test('the invariants of the mode the room allows hold, and the body keeps about three rows', async ({ page }) => {
         test.setTimeout(60_000);
         await loginAndWaitForForecast(page);
         await openMapView(page);
@@ -168,22 +210,8 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
         // also proves the fit follows a resize.
         await page.setViewportSize({ width, height });
         await openMenuOnLastWindow(page);
-        const fit = await menu(page).getAttribute('data-fit');
-        expect(fit === 'short', `the fit mode is ${fit}`).toBe(expectShort);
-        const state = await scrollers(page);
-        const menuBox = await menu(page).boundingBox();
-        const active = page.locator('[data-testid="wf-win-row"][aria-selected="true"]');
-        if (fit === 'short') {
-          // The fallback: the outer box scrolls the whole thing; the body does not scroll on its own.
-          expect(state.body.overflowY).toBe('visible');
-          expect(state.menu.canScroll).toBe(true);
-          expect(inside(await active.boundingBox(), menuBox), 'the active option is in the menu box').toBe(true);
-        } else {
-          expect(state.menu.canScroll, 'never a scroller inside a scroller').toBe(false);
-          expect(inside(await page.getByTestId('wf-pulldown').boundingBox(), menuBox)).toBe(true);
-          expect(inside(await active.boundingBox(), await body(page).boundingBox())).toBe(true);
-        }
-        // Whatever the branch, the body holds at least about three rows (in the fallback it is the whole list).
+        const fit = await expectInvariants(page);
+        if (forcedShort) expect(fit).toBe('short');
         expect((await body(page).boundingBox()).height).toBeGreaterThanOrEqual(120);
         if (fit === 'short') {
           // The outer box scrolls and the pull-down is reachable by scrolling it to the top.
@@ -193,4 +221,45 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
       });
     });
   }
+
+  test.describe('a viewport resize while the menu is open', () => {
+    test.use({ viewport: { width: 1024, height: 700 } });
+
+    test('crossing the split/short threshold both ways keeps the active option visible and the head reachable', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page);
+      await openMapView(page);
+      await openMenuOnLastWindow(page);
+      expect(await expectInvariants(page)).toBe('split');
+
+      await page.setViewportSize({ width: 1024, height: 240 });
+      await expect(menu(page)).toHaveAttribute('data-fit', 'short');
+      await expect.poll(async () => inside(await activeRow(page).boundingBox(), await menu(page).boundingBox())).toBe(true);
+      await expectInvariants(page);
+
+      await page.setViewportSize({ width: 1024, height: 700 });
+      await expect(menu(page)).toHaveAttribute('data-fit', 'split');
+      await expect.poll(async () => inside(await activeRow(page).boundingBox(), await body(page).boundingBox())).toBe(true);
+      await expectInvariants(page);
+    });
+  });
+
+  test.describe('on a phone (390px)', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+
+    test('the pill opens the peek sheet, never the dropdown: no menu, head, body or fit is ever mounted', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page);
+      await openMapView(page, 0, { plain: true });
+      await pill(page).click();
+      // The phone's pill toggles the peek sheet's Windows section (`pillOverride`); the control's own dropdown stays
+      // permanently closed there, so the split and the fit have nothing to apply to.
+      await expect(pill(page)).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('wf-map-peek')).toBeVisible();
+      await expect(menu(page)).toHaveCount(0);
+      await expect(body(page)).toHaveCount(0);
+      await expect(page.locator('.wf-win-menu-head, .wf-win-menu-split, [data-fit]')).toHaveCount(0);
+      expect(await page.evaluate(() => [...document.querySelectorAll('*')].some((el) => el.style.getPropertyValue('--wf-fit-room')))).toBe(false);
+    });
+  });
 });

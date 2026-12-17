@@ -5994,8 +5994,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    the `max-height` `useFitToFrame` set and becomes a flex column; the body takes what the head leaves (`split` is only
    chosen when that is about three rows, 144px, or more). ⚠️ `data-fit` is a measurement write (`useMenuScroll`): `short` when the room cannot hold the head
    and three rows, where the OUTER box scrolls everything (as it once did) and the body does not, so two scroll boxes
-   never scroll at once. Unmarked (before the first layout effect, jsdom) reads as `split`. The phone's pull-down popover
-   is also a `.wf-win-menu` but carries none of these classes. */
+   never scroll at once. Unmarked (before the first layout effect, jsdom) reads as `split`. On a phone neither the class nor `data-fit` is
+   ever set (`WindowControl` gates both, and `useFitToFrame`, on `!isMobile`): the dropdown keeps this block's own
+   `overflow-y: auto`. The phone's pull-down popover is also a `.wf-win-menu` and carries none of them. */
 .wf-win-menu.wf-win-menu-split {
   display: flex;
   flex-direction: column;

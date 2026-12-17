@@ -373,6 +373,7 @@ export const AuroraDoorFooterPropTypes = {
 /** PropTypes of `WindowMenu` (`WindowControlMenu.jsx`). */
 export const WindowMenuPropTypes = {
   menuRef: PropTypes.object.isRequired,
+  split: PropTypes.bool,
   pulldown: PropTypes.node,
   head: PropTypes.shape(EarlierHeadPropTypes).isRequired,
   list: PropTypes.shape({

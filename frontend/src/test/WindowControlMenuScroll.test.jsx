@@ -12,6 +12,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
 
+let mockIsMobile = false;
+vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 
 const EVENTS = [
@@ -30,6 +32,7 @@ let observers;
 const saved = {};
 
 beforeEach(() => {
+  mockIsMobile = false;
   maxHeight = '420px';
   rowTop = 300;
   observers = [];
@@ -55,7 +58,7 @@ beforeEach(() => {
   globalThis.ResizeObserver = class {
     constructor(cb) { this.cb = cb; this.disconnect = vi.fn(); observers.push(this); }
 
-    observe(el) { this.el = el; }
+    observe(el) { (this.els ??= []).push(el); }
   };
 });
 
@@ -70,7 +73,7 @@ afterEach(() => {
 function open(pulldown = PULLDOWN) {
   render(<WindowControl events={EVENTS} activeIndex={1} onSelect={() => {}} onOpenWindowPanel={() => {}} pulldown={pulldown} />);
   fireEvent.click(screen.getByTestId('wf-win-pill'));
-  return { menu: screen.getByTestId('wf-win-menu'), body: screen.getByTestId('wf-win-menu-body') };
+  return { menu: screen.getByTestId('wf-win-menu'), body: screen.queryByTestId('wf-win-menu-body') };
 }
 
 describe('the open window menu: a head over a body', () => {
@@ -107,7 +110,7 @@ describe('the open window menu: a head over a body', () => {
 
   it('re-reads the fit when the menu is resized, and stops watching when it closes', () => {
     const { menu } = open();
-    const mine = observers.find((o) => o.el === menu);
+    const mine = observers.find((o) => o.els?.includes(menu));
     expect(menu.dataset.fit).toBe('split');
     maxHeight = '120px';
     mine.cb();
@@ -117,6 +120,48 @@ describe('the open window menu: a head over a body', () => {
     expect(menu.dataset.fit).toBe('split');
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     expect(mine.disconnect).toHaveBeenCalled();
+  });
+
+  it('watches the head too, and a head that grows while open flips the mode and brings the active row back', () => {
+    const { menu, body } = open();
+    const head = screen.getByTestId('wf-win-menu-head');
+    const mine = observers.find((o) => o.els?.includes(menu));
+    expect(mine.els).toContain(head);
+    expect(body.scrollTop).toBe(54);
+    // The room is unchanged but the head is now so tall the body would fall under three rows.
+    maxHeight = '190px';
+    mine.cb();
+    expect(menu.dataset.fit).toBe('short');
+    // The body stops scrolling (its offset is cleared) and the box takes the active row.
+    expect(body.scrollTop).toBe(0);
+    expect(menu.scrollTop).toBe(54);
+    maxHeight = '420px';
+    mine.cb();
+    expect(menu.dataset.fit).toBe('split');
+    // Back to split: a split box is `overflow: hidden`, so its stale offset is cleared and the body shows the row.
+    expect(menu.scrollTop).toBe(0);
+    expect(body.scrollTop).toBe(54);
+  });
+
+  it('does not re-scroll when a resize leaves the mode as it was', () => {
+    const { menu, body } = open();
+    const mine = observers.find((o) => o.els?.includes(menu));
+    body.scrollTop = 20;
+    mine.cb();
+    expect(body.scrollTop).toBe(20);
+  });
+
+  it('on a phone is the control it always was: no split class, no fit, no data-fit, the box scrolls', () => {
+    mockIsMobile = true;
+    const { menu } = open(null);
+    expect(menu).not.toHaveClass('wf-win-menu-split');
+    expect(menu.dataset.fit).toBeUndefined();
+    expect(menu.style.getPropertyValue('--wf-fit-room')).toBe('');
+    expect(screen.queryByTestId('wf-win-menu-body')).toBeNull();
+    expect(screen.queryByTestId('wf-win-menu-head')).toBeNull();
+    expect(menu.scrollTop).toBe(54);
+    expect(observers.find((o) => o.els?.includes(menu))).toBeUndefined();
+    expect(screen.getByTestId('wf-win-listbox')).toBeInTheDocument();
   });
 
   it('keeps the reading order: pull-down, scope note is inside the body ahead of the listbox, then the guide', () => {
