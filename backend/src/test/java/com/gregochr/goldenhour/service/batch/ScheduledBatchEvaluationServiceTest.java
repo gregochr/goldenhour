@@ -987,7 +987,7 @@ class ScheduledBatchEvaluationServiceTest {
                 EvaluationTask.Forecast.PromptKind.BLUEBELL);
         CandidateDisposition dispo = new CandidateDisposition(
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
-                DispositionCategory.FORCE_EVALUATED, FORCE_EVAL_DETAIL);
+                DispositionCategory.FORCE_EVALUATED, FORCE_EVAL_DETAIL, 41, 33, 9);
         when(forecastTaskCollector.collectScheduledBatches(
                 NightlyCandidateCollectionStrategy.INSTANCE,
                 NightlyEligibilityPolicy.INSTANCE,
@@ -1007,7 +1007,7 @@ class ScheduledBatchEvaluationServiceTest {
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
                 DispositionCategory.FORCE_EVALUATED,
                 FORCE_EVAL_DETAIL + "; bluebell batch submission failed for part of this "
-                        + "candidate's pairing — the rest was evaluated normally");
+                        + "candidate's pairing — the rest was evaluated normally", 41, 33, 9);
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(7L), eq(List.of(expected)));
     }
 
@@ -1041,6 +1041,39 @@ class ScheduledBatchEvaluationServiceTest {
                 42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 5,
                 DispositionCategory.SUBMISSION_FAILED,
                 "far-term inland batch submission failed (forced)");
+        verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
+    }
+
+    @Test
+    @DisplayName("submitForecastBatch: a rewritten disposition keeps the triage low-cloud readings, "
+            + "both when every bucket failed and when only part of a pairing did")
+    void submitForecastBatch_rewrittenDispositionsKeepTheTriageReadings() {
+        LocationEntity location = buildLocation("Durham UK");
+        EvaluationTask.Forecast nearInlandTask = new EvaluationTask.Forecast(
+                location, TEST_DATE, TargetType.SUNRISE,
+                EvaluationModel.HAIKU, buildAtmospheric());
+        CandidateDisposition dispo = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.EVALUATED, null, 41, 33, 9);
+        when(forecastTaskCollector.collectScheduledBatches(
+                NightlyCandidateCollectionStrategy.INSTANCE,
+                NightlyEligibilityPolicy.INSTANCE,
+                false))
+                .thenReturn(new ScheduledBatchTasks(
+                        List.of(nearInlandTask), List.of(), List.of(),
+                        List.of(), List.of(), List.of(),
+                        List.of(dispo)));
+        when(evaluationService.submit(any(List.class), eq(BatchTriggerSource.SCHEDULED),
+                eq(PIPELINE_RUN_ID)))
+                .thenReturn(EvaluationHandle.empty());
+        when(jobRunService.startDispositionAnchorRun(1)).thenReturn(999L);
+
+        service.submitForecastBatchForPipelineRun(PIPELINE_RUN_ID);
+
+        CandidateDisposition expected = new CandidateDisposition(
+                42L, "Durham UK", TEST_DATE, TargetType.SUNRISE, 0,
+                DispositionCategory.SUBMISSION_FAILED,
+                "near-term inland batch submission failed", 41, 33, 9);
         verify(dispositionService).persist(eq(PIPELINE_RUN_ID), eq(999L), eq(List.of(expected)));
     }
 

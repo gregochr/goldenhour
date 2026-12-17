@@ -57,13 +57,14 @@ final class ScheduledTaskFactory {
                 EvaluationTask.Forecast.PromptKind.WOODLAND, null, forced);
     }
 
-    /** Builds the EVALUATED / FORCE_EVALUATED disposition for an included candidate. */
+    /** Builds the EVALUATED / FORCE_EVALUATED disposition for an included candidate, with its triage inputs. */
     static CandidateDisposition includeDisposition(ForecastCandidate candidate,
-            int daysAhead, boolean forced) {
+            int daysAhead, boolean forced, ForecastPreEvalResult preEval) {
         return new CandidateDisposition(
                 candidate.location().getId(), candidate.location().getName(),
                 candidate.date(), candidate.targetType(), daysAhead,
                 forced ? DispositionCategory.FORCE_EVALUATED : DispositionCategory.EVALUATED,
-                forced ? "Force-evaluated best-bet headline candidate" : null);
+                forced ? "Force-evaluated best-bet headline candidate" : null)
+                .withTriageInputs(preEval);
     }
 }

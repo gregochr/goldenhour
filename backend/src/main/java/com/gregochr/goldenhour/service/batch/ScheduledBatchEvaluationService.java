@@ -856,7 +856,8 @@ public class ScheduledBatchEvaluationService {
             return new CandidateDisposition(
                     d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
                     d.daysAhead(), DispositionCategory.SUBMISSION_FAILED,
-                    allFailedDetail(d, slotBuckets));
+                    allFailedDetail(d, slotBuckets),
+                    d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
         }
         List<BucketOutcome> failedBuckets = slotBuckets.stream().filter(b -> !b.success()).toList();
         String partialNote = partialFailureDetail(failedBuckets);
@@ -868,7 +869,8 @@ public class ScheduledBatchEvaluationService {
                 : d.detail() + "; " + partialNote;
         return new CandidateDisposition(
                 d.locationId(), d.locationName(), d.evaluationDate(), d.eventType(),
-                d.daysAhead(), d.category(), newDetail);
+                d.daysAhead(), d.category(), newDetail,
+                d.solarLowCloud(), d.farSolarLowCloud(), d.lowCloud());
     }
 
     /**

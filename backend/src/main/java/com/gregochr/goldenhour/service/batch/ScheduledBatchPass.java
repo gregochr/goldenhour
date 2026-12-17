@@ -158,11 +158,11 @@ final class ScheduledBatchPass {
         }
         ForecastStability stability = deps.gridCellStabilityService().stabilityFor(
                 candidate.location(), preEval, stabilityByCell);
-        Admission admission = admit(candidate, daysAhead, stability);
+        Admission admission = admit(candidate, preEval, daysAhead, stability);
         if (admission == null) {
             return;
         }
-        if (deferToEvening(candidate, lane, daysAhead, stability)) {
+        if (deferToEvening(candidate, preEval, lane, daysAhead, stability)) {
             return;
         }
         if (lane.woodlandTask()) {
@@ -214,7 +214,7 @@ final class ScheduledBatchPass {
             dispositions.add(new CandidateDisposition(
                     candidate.location().getId(), candidate.location().getName(),
                     candidate.date(), candidate.targetType(), daysAhead,
-                    DispositionCategory.SKIPPED_TRIAGED, preEval.triageReason()));
+                    DispositionCategory.SKIPPED_TRIAGED, preEval.triageReason()).withTriageInputs(preEval));
             counters.skippedTriage++;
             return true;
         }
@@ -225,11 +225,13 @@ final class ScheduledBatchPass {
      * Resolves eligibility, force-evaluating a capped headline contender the gate would drop.
      *
      * @param candidate the candidate
+     * @param preEval   its fetched and triaged conditions
      * @param daysAhead the candidate's horizon
      * @param stability the grid cell's stability
      * @return the admission, or {@code null} when the candidate was skipped
      */
-    private Admission admit(ForecastCandidate candidate, int daysAhead, ForecastStability stability) {
+    private Admission admit(ForecastCandidate candidate, ForecastPreEvalResult preEval, int daysAhead,
+            ForecastStability stability) {
         EligibilityDecision decision = context.eligibilityPolicy().resolve(
                 daysAhead, candidate.targetType(), stability,
                 context.nearTermModel(), context.farTermModel());
@@ -257,7 +259,7 @@ final class ScheduledBatchPass {
                 dispositions.add(new CandidateDisposition(
                         candidate.location().getId(), candidate.location().getName(),
                         candidate.date(), candidate.targetType(), daysAhead,
-                        decision.skipDisposition(), decision.skipReason()));
+                        decision.skipDisposition(), decision.skipReason()).withTriageInputs(preEval));
                 agg.recordExcluded(daysAhead, stability);
                 counters.skippedStability++;
                 return null;
@@ -270,13 +272,14 @@ final class ScheduledBatchPass {
      * Leaves a slot that already holds a live rating to tonight's evening refresh.
      *
      * @param candidate the candidate
+     * @param preEval   its fetched and triaged conditions
      * @param lane      its lane
      * @param daysAhead the candidate's horizon
      * @param stability the grid cell's stability
      * @return {@code true} when the slot was deferred
      */
-    private boolean deferToEvening(ForecastCandidate candidate, CandidateLane lane, int daysAhead,
-            ForecastStability stability) {
+    private boolean deferToEvening(ForecastCandidate candidate, ForecastPreEvalResult preEval,
+            CandidateLane lane, int daysAhead, ForecastStability stability) {
         // Evening-refresh deferral. Placed AFTER triage and eligibility on purpose: a slot
         // that triage stands down must still record SKIPPED_TRIAGED (which retracts its
         // stale stars), and the weather fetch, slot_atmosphere write and stability
@@ -294,7 +297,7 @@ final class ScheduledBatchPass {
                     candidate.location().getId(), candidate.location().getName(),
                     candidate.date(), candidate.targetType(), daysAhead,
                     DispositionCategory.SKIPPED_NO_REFRESH_NEEDED,
-                    IntradayCandidateCollectionStrategy.EVENING_DEFERRAL_REASON));
+                    IntradayCandidateCollectionStrategy.EVENING_DEFERRAL_REASON).withTriageInputs(preEval));
             agg.recordExcluded(daysAhead, stability);
             counters.skippedStability++;
             return true;
@@ -322,7 +325,7 @@ final class ScheduledBatchPass {
         if (admission.forced()) {
             counters.includedForced++;
         }
-        dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced()));
+        dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced(), preEval));
         LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=woodland "
                         + "type=canopy{}",
                 candidate.location().getName(), candidate.date(),
@@ -349,7 +352,7 @@ final class ScheduledBatchPass {
         if (admission.forced()) {
             counters.includedForced++;
         }
-        dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced()));
+        dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced(), preEval));
         LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier=bluebell "
                         + "type=woodland{}",
                 candidate.location().getName(), candidate.date(),
@@ -406,7 +409,7 @@ final class ScheduledBatchPass {
         if (admission.forced()) {
             counters.includedForced++;
         }
-        dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced()));
+        dispositions.add(ScheduledTaskFactory.includeDisposition(candidate, daysAhead, admission.forced(), preEval));
         LOG.warn("[BATCH DIAG] INCLUDE {} | date={} event={} | tier={} type={}{}{}",
                 candidate.location().getName(), candidate.date(),
                 candidate.targetType(),

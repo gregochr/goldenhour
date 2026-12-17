@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.CandidateDisposition;
+import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.service.evaluation.EvaluationTask;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,7 @@ class ScheduledTaskFactoryTest {
 
     @Test
     void includeDisposition_plainIsEvaluatedWithNoReason() {
-        CandidateDisposition d = ScheduledTaskFactory.includeDisposition(candidate, 2, false);
+        CandidateDisposition d = ScheduledTaskFactory.includeDisposition(candidate, 2, false, preEval);
 
         assertThat(d.category()).isEqualTo(DispositionCategory.EVALUATED);
         assertThat(d.detail()).isNull();
@@ -74,9 +75,33 @@ class ScheduledTaskFactoryTest {
 
     @Test
     void includeDisposition_forcedIsForceEvaluatedWithItsReason() {
-        CandidateDisposition d = ScheduledTaskFactory.includeDisposition(candidate, 4, true);
+        CandidateDisposition d = ScheduledTaskFactory.includeDisposition(candidate, 4, true, preEval);
 
         assertThat(d.category()).isEqualTo(DispositionCategory.FORCE_EVALUATED);
         assertThat(d.detail()).isEqualTo("Force-evaluated best-bet headline candidate");
+    }
+
+    @Test
+    void includeDisposition_carriesTheTriageLowCloudReadings() {
+        ForecastPreEvalResult withCloud = new ForecastPreEvalResult(false, null, null,
+                TestAtmosphericData.builder().locationName("Wood").solarEventTime(EVENT)
+                        .targetType(TargetType.SUNRISE).lowCloud(33)
+                        .directionalCloud(new DirectionalCloudData(55, 0, 0, 0, 0, 0, 44)).build(),
+                location, DATE, TargetType.SUNRISE, EVENT, 60, 0, EvaluationModel.HAIKU, Set.of(), "k", null);
+
+        CandidateDisposition d = ScheduledTaskFactory.includeDisposition(candidate, 1, false, withCloud);
+
+        assertThat(d.solarLowCloud()).isEqualTo(55);
+        assertThat(d.farSolarLowCloud()).isEqualTo(44);
+        assertThat(d.lowCloud()).isEqualTo(33);
+    }
+
+    @Test
+    void includeDisposition_withoutDirectionalCloudLeavesTheSolarReadingsNull() {
+        CandidateDisposition d = ScheduledTaskFactory.includeDisposition(candidate, 1, false, preEval);
+
+        assertThat(d.solarLowCloud()).isNull();
+        assertThat(d.farSolarLowCloud()).isNull();
+        assertThat(d.lowCloud()).isEqualTo(10);
     }
 }

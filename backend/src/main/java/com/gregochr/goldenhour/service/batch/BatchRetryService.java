@@ -364,7 +364,7 @@ public class BatchRetryService {
         try {
             dispositionService.persist(jobRunId, List.of(new CandidateDisposition(
                     location.getId(), location.getName(), failure.date(), failure.targetType(),
-                    pre.daysAhead(), DispositionCategory.SKIPPED_TRIAGED, pre.triageReason())));
+                    pre.daysAhead(), DispositionCategory.SKIPPED_TRIAGED, pre.triageReason()).withTriageInputs(pre)));
         } catch (RuntimeException e) {
             throw new RetryEvidenceException("RETRY_FAILED: could not record the retry triage "
                     + "disposition for " + failure.customId() + ": " + e.getMessage(), e);

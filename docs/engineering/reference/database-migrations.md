@@ -112,6 +112,7 @@
 | V233 | `api_call_log.request_id VARCHAR(100) NULL` — Anthropic's `request-id` for a failed call (`anthropic-error-detail-plan.md` phase 2), shown by Job Runs' failed-call list; NULL on success and for any failure with no HTTP answer. Deliberately not in `error_message`, which Job Runs groups on. Proven by CI only (`ApiCallLogRequestIdMigrationTest`). |
 | V234 | `outcome_rating.seen` CHECK `ck_outcome_rating_seen` widened with `CLEAR` ("No clouds", `SeenTag.CLEAR`); the pairs CHECK is untouched, so CLEAR goes with a star only. Proven by CI only (`OutcomeRatingMigrationTest`). |
 | V235 | `DROP COLUMN IF EXISTS app_user.map_colour_scale` (V147's retired Map colours setting; unmapped in Fell F3a, dropped once 2.44.5 had shipped without it). Proven by CI only (`DropMapColourScaleMigrationTest`). |
+| V236 | `forecast_run_disposition.solar_low_cloud`, `far_solar_low_cloud`, `low_cloud` (nullable `INTEGER`): the low-cloud readings triage used for the candidate (solar-horizon cone, far solar point, observer), kept for the skipped-slot drift measurement (`skipped-slot-drift-plan.md` §4). Null where triage did not run, the place had no directional-cloud sample, or the row predates V236. Insert-only |
 | **latest** | **Deliberately not written down — every number recorded here has rotted.** Read it from the tree before adding a migration: `ls backend/src/main/resources/db/migration/ \| sort -V \| tail -1` |
 
 ---
