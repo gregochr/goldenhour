@@ -20,6 +20,7 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { openPulldown } from './mapPulldownHelpers.js';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { tideIndexOf } from './tideFactsFixture.js';
 
@@ -616,6 +617,13 @@ async function renderUpsell(props = {}) {
   return result;
 }
 
+/** Renders and opens the pull-down, where the chips live (Fell F5e). */
+async function renderUpsellWithChips(props = {}) {
+  const result = await renderUpsell(props);
+  await openPulldown({ phone: mockIsMobile });
+  return result;
+}
+
 const row = () => screen.getByTestId('wf-tide-strip-locked');
 const dialog = () => screen.queryByTestId('wf-tide-upsell');
 const pane = () => screen.getByTestId('wf-map-pane');
@@ -850,7 +858,7 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
   };
 
   it.each(['SPRING_TIDE', 'KING_TIDE'])('LITE: the %s chip is a popover door — no aria-pressed, haspopup and expanded', async (type) => {
-    await renderUpsell();
+    await renderUpsellWithChips();
     const c = chipOf(type);
     expect(c).not.toHaveAttribute('aria-pressed');
     expect(c).toHaveAttribute('aria-haspopup', 'dialog');
@@ -858,15 +866,15 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
     c.focus();
     await click(c);
     expect(dialog()).toBeInTheDocument();
-    expect(c).toHaveAttribute('aria-expanded', 'true');
+    // The popover is exclusive with the pull-down, so the press that opens it also closes the chips' menu.
+    expect(screen.queryByTestId('wf-pulldown')).toBeNull();
     noTopicSelected();
-    // Closing returns focus to the chip.
     await click(within(dialog()).getByTestId('wf-tide-upsell-dismiss'));
-    expect(document.activeElement).toBe(c);
+    expect(dialog()).toBeNull();
   });
 
   it('LITE: a non-tide chip stays an ordinary toggle', async () => {
-    await renderUpsell();
+    await renderUpsellWithChips();
     const dust = chipOf('DUST');
     expect(dust).toHaveAttribute('aria-pressed', 'false');
     expect(dust).not.toHaveAttribute('aria-haspopup');
@@ -877,7 +885,7 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
 
   it('PRO (the positive half): the chips still toggle rings', async () => {
     mockRole = 'ADMIN';
-    await renderUpsell({ tideLocked: false });
+    await renderUpsellWithChips({ tideLocked: false });
     const c = chipOf('KING_TIDE');
     expect(c).toHaveAttribute('aria-pressed', 'false');
     expect(c).not.toHaveAttribute('aria-haspopup');
@@ -887,39 +895,6 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
     expect(dialog()).toBeNull();
     await click(c);
     expect(c).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  async function openStrip() {
-    // The four-day strip is held closed under the tide teaser: its header opens it.
-    await click(screen.getByTestId('wf-topic-strip-toggle'));
-    expect(screen.getByTestId('wf-topic-strip-grid')).toBeInTheDocument();
-  }
-
-  it.each([['SPRING_TIDE', 'Spring tide'], ['KING_TIDE', 'King tide']])('LITE: the desktop strip row %s says it is a Pro map view, opens the upsell, and selects nothing', async (type, name) => {
-    await renderUpsell();
-    await openStrip();
-    const label = screen.getByTestId(`wf-topic-strip-label-${type}`);
-    expect(label).toHaveAccessibleName(`${name}, a Pro map view`);
-    expect(label).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(label).not.toHaveAttribute('aria-pressed');
-    const strip = screen.getByTestId('wf-topic-strip');
-    await click(label);
-    expect(dialog()).toBeInTheDocument();
-    noTopicSelected();
-    // Focus was parked on the strip root and returns there.
-    await click(within(dialog()).getByTestId('wf-tide-upsell-dismiss'));
-    expect(document.activeElement).toBe(strip);
-  });
-
-  it('LITE: a strip bar of a tide row opens the upsell too', async () => {
-    await renderUpsell();
-    await openStrip();
-    const bar = document.querySelector('[data-testid^="wf-topic-bar-KING_TIDE-"]');
-    expect(bar).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(bar.getAttribute('aria-label')).toMatch(/^King tide, .*, a Pro map view$/);
-    await click(bar);
-    expect(dialog()).toBeInTheDocument();
-    noTopicSelected();
   });
 
   it('LITE: the Coming up / Plan handoff lands with NO topic selected and does not open the upsell', async () => {
@@ -937,7 +912,7 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
 
   it('PRO (the positive half): the same handoff selects the tide topic', async () => {
     mockRole = 'ADMIN';
-    await renderUpsell({
+    await renderUpsellWithChips({
       tideLocked: false,
       planHandoff: {
         source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 3, topicType: 'KING_TIDE',
@@ -947,12 +922,13 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
   });
 
   it('LITE can never select a tide topic: Escape finds none to clear after every door', async () => {
-    await renderUpsell({
+    await renderUpsellWithChips({
       planHandoff: {
         source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 4, topicType: 'SPRING_TIDE',
       },
     });
     await click(chipOf('SPRING_TIDE'));
+    await openPulldown();
     await click(chipOf('KING_TIDE'));
     await act(async () => { fireEvent.keyDown(pane(), { key: 'Escape' }); });
     await act(async () => { fireEvent.keyDown(pane(), { key: 'Escape' }); });
@@ -999,30 +975,20 @@ describe('Map tide upsell — the phone (§6.2, §6.3)', () => {
   });
 
   it('LITE: a tide chip opens the peek Tide section explicitly (a second press leaves it open); nothing is selected', async () => {
-    await renderUpsell();
+    await renderUpsellWithChips();
     expect(screen.queryByTestId('wf-map-peek-tide')).toBeNull();
+    await openPulldown({ phone: true });
     await click(chipOf('KING_TIDE'));
     expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
+    await openPulldown({ phone: true });
     await click(chipOf('KING_TIDE'));
     expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
     expect(screen.getByTestId('map-status')).not.toHaveTextContent(/selected/i);
     expect(dialog()).toBeNull();
   });
 
-  it('LITE: a tide row in the sheet strip opens the Tide section and does not collapse the sheet back to peek', async () => {
-    await renderUpsell();
-    await click(screen.getByTestId('wf-map-peek-btn-win'));
-    await click(screen.getByTestId('wf-topic-strip-toggle'));
-    const label = await screen.findByTestId('wf-topic-strip-label-SPRING_TIDE');
-    expect(label).toHaveAccessibleName('Spring tide, a Pro map view');
-    await click(label);
-    expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-map-peek-tide-upsell-heading')).toBeInTheDocument();
-    expect(screen.getByTestId('map-status')).not.toHaveTextContent(/selected/i);
-  });
-
   it('LITE: with the Tide section not on offer (no coastal spot in view) a tide chip does nothing', async () => {
-    const result = await renderUpsell();
+    const result = await renderUpsellWithChips();
     await reportBounds(AWAY_BOUNDS);
     await rerenderMap(result, { hotTopics: TIDE_TOPICS, forecastDates: [TODAY] });
     expect(screen.queryByTestId('wf-map-peek-btn-tide')).toBeNull();
@@ -1089,16 +1055,6 @@ describe('Map tide upsell — review fixes', () => {
     expect(document.activeElement).toBe(stepper);
   });
 
-  it('(2) a different door toggling it closed takes the focus, not the first opener', async () => {
-    await renderUpsell();
-    await click(row());
-    const king = chipOf('KING_TIDE');
-    king.focus();
-    await click(king);
-    expect(dialog()).toBeNull();
-    expect(document.activeElement).toBe(king);
-  });
-
   it('(3) Shift+Tab out of the popover closes it without moving focus', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} });
     await renderUpsell();
@@ -1110,15 +1066,8 @@ describe('Map tide upsell — review fixes', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it('(3) focus moving to a tide door (a chip) does not close it by itself', async () => {
-    await renderUpsell();
-    await click(row());
-    await act(async () => { chipOf('KING_TIDE').focus(); });
-    expect(dialog()).toBeInTheDocument();
-  });
-
   it('(4) a window change closes a chip-opened upsell', async () => {
-    await renderUpsell();
+    await renderUpsellWithChips();
     await click(chipOf('KING_TIDE'));
     expect(dialog()).toBeInTheDocument();
     await click(screen.getByTestId('wf-win-prev'));
@@ -1136,58 +1085,26 @@ describe('Map tide upsell — review fixes', () => {
     expect(dialog()).toBeInTheDocument();
   });
 
-  it('(7) desktop: every open locked door points at the popover with aria-controls', async () => {
-    await renderUpsell();
-    await click(row());
-    const id = dialog().id;
-    expect(chipOf('SPRING_TIDE')).toHaveAttribute('aria-controls', id);
-    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-controls', id);
-    expect(row()).toHaveAttribute('aria-controls', id);
-    expect(dialog()).toHaveAttribute('aria-describedby', within(dialog()).getByTestId('wf-tide-upsell-body').id);
-  });
-
   it('(8) the teaser button has a data-driven accessible name', async () => {
     await renderUpsell();
     expect(row()).toHaveAccessibleName(/^Tide at this light: .*falling.*\. Pro$/i);
-  });
-
-  it('(11) a later-day King bar as LITE opens the upsell and moves neither the window nor the date', async () => {
-    const D2 = '2026-01-16';
-    const onSelectDate = vi.fn();
-    const heat = heatProp();
-    heat.windows = [...heat.windows, {
-      key: `${D2}:SUNSET`, date: D2, targetType: 'SUNSET', label: 'Friday sunset', time: '16:14', bestRating: 4, conf: 1, tide: TIDE,
-    }];
-    heat.pointsByKey = new Map([...heat.pointsByKey, [`${D2}:SUNSET`, SPOTS.map(pointOf)]]);
-    const topics = [...TIDE_TOPICS, topicOf('KING_TIDE', { date: D2, eventType: null })];
-    await renderUpsell({
-      heat, hotTopics: topics, forecastDates: [TODAY, D2], onSelectDate,
-    });
-    await click(screen.getByTestId('wf-topic-strip-toggle'));
-    const pillBefore = screen.getByTestId('wf-win-pill').textContent;
-    const bars = [...document.querySelectorAll('[data-testid^="wf-topic-bar-KING_TIDE-"]')];
-    expect(bars.length).toBeGreaterThan(0);
-    await click(bars[bars.length - 1]);
-    expect(dialog()).toBeInTheDocument();
-    expect(onSelectDate).not.toHaveBeenCalled();
-    expect(screen.getByTestId('wf-win-pill').textContent).toBe(pillBefore);
   });
 
   describe('phone door semantics (7)', () => {
     beforeEach(() => { mockIsMobile = true; });
 
     it('a locked chip is not a dialog door: no haspopup, expanded follows the Tide section', async () => {
-      await renderUpsell();
+      await renderUpsellWithChips();
       const c = chipOf('KING_TIDE');
       expect(c).not.toHaveAttribute('aria-haspopup');
       expect(c).toHaveAttribute('aria-expanded', 'false');
       expect(c).not.toHaveAttribute('aria-disabled');
       await click(c);
-      expect(chipOf('KING_TIDE')).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
     });
 
     it('with no coastal spot in view the door is aria-disabled and says so', async () => {
-      const result = await renderUpsell();
+      const result = await renderUpsellWithChips();
       await reportBounds(AWAY_BOUNDS);
       await rerenderMap(result, { hotTopics: TIDE_TOPICS, forecastDates: [TODAY] });
       const c = chipOf('SPRING_TIDE');
@@ -1195,13 +1112,5 @@ describe('Map tide upsell — review fixes', () => {
       expect(c).toHaveAccessibleName(/, no coastal spot in view$/);
     });
 
-    it('a sheet-strip row has no haspopup either', async () => {
-      await renderUpsell();
-      await click(screen.getByTestId('wf-map-peek-btn-win'));
-      await click(screen.getByTestId('wf-topic-strip-toggle'));
-      const label = await screen.findByTestId('wf-topic-strip-label-SPRING_TIDE');
-      expect(label).not.toHaveAttribute('aria-haspopup');
-      expect(label).toHaveAttribute('aria-expanded', 'false');
-    });
   });
 });

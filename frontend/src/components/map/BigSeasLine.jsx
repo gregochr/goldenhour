@@ -4,6 +4,8 @@ import { appNow } from '../../utils/rewind.js';
 import { bigSeasCopy, bigSeasFor } from '../../utils/bigSeas.js';
 import BoltIcon from './BoltIcon.jsx';
 
+const NO_TICKS = [];
+
 /**
  * The Map tab's big-seas line (big-seas plan F1; handoff "Big-seas line").
  *
@@ -30,7 +32,9 @@ import BoltIcon from './BoltIcon.jsx';
  * @param {Array<object>} props.events the EV list ({@code buildMapEvents})
  * @param {?Function} [props.onSelectEv] called with the aligned EV row when the action is pressed
  */
-export default function BigSeasLine({ bigSeas, evRow, events, onSelectEv = undefined }) {
+export default function BigSeasLine({
+  bigSeas, evRow, events, onSelectEv = undefined, hwTicks = NO_TICKS, onSelectHw = undefined,
+}) {
   const rootRef = useRef(null);
   // `appNow()` is read at render, like every clock read here: a Rewind re-renders the pane.
   const now = appNow();
@@ -61,6 +65,28 @@ export default function BigSeasLine({ bigSeas, evRow, events, onSelectEv = undef
       <span className="wf-big-seas-text">
         <b className="wf-big-seas-l1" data-testid="wf-big-seas-l1">{copy.line1}</b>
         <span className="wf-big-seas-l2" data-testid="wf-big-seas-l2">{copy.line2}</span>
+        {hwTicks.length > 0 && (
+          <span className="wf-big-seas-hw" role="group" aria-label="High water" data-testid="wf-big-seas-hw">
+            <span className="wf-big-seas-hw-k" aria-hidden="true">High water</span>
+            {hwTicks.map((tick) => (
+              <button
+                key={tick.date}
+                type="button"
+                className="wf-big-seas-hw-t"
+                data-testid={`wf-big-seas-hw-${tick.date}`}
+                data-current={tick.current ? 'true' : undefined}
+                aria-current={tick.current ? 'true' : undefined}
+                aria-label={`High water ${tick.dow} ${tick.time}`}
+                onClick={() => {
+                  if (tick.current) return;
+                  onSelectHw?.(tick.row, `Window moved to ${tick.dow} high water ${tick.time}`);
+                }}
+              >
+                <span aria-hidden="true">{`${tick.dow} ${tick.time}`}</span>
+              </button>
+            ))}
+          </span>
+        )}
       </span>
       {copy.action && jumpRow && (
         <button
@@ -86,4 +112,14 @@ BigSeasLine.propTypes = {
   evRow: PropTypes.object,
   events: PropTypes.arrayOf(PropTypes.object),
   onSelectEv: PropTypes.func,
+  /** The daylight High-water times of the days the grid covers, each a button that jumps to its window. */
+  hwTicks: PropTypes.arrayOf(PropTypes.shape({
+    date: PropTypes.string.isRequired,
+    dow: PropTypes.string,
+    time: PropTypes.string,
+    current: PropTypes.bool,
+    row: PropTypes.object,
+  })),
+  /** Called with the tick's EV row and the announcement to speak once the window has moved. */
+  onSelectHw: PropTypes.func,
 };

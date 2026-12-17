@@ -91,6 +91,7 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <di
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
+import { openPulldown } from './mapPulldownHelpers.js';
 import MapView from '../components/MapView.jsx';
 import { chromeHeightOf } from '../utils/askCamera.js';
 import { windowKey } from '../utils/windowKeys.js';
@@ -190,11 +191,13 @@ function Pane({
   );
 }
 
-async function renderMap(props = {}) {
+/** Renders the pane and, unless told not to, opens the pull-down: the chips live under "Also this window" there. */
+async function renderMap(props = {}, { open = true } = {}) {
   let result;
   await act(async () => {
     result = render(<Pane hotTopics={HOT_TOPICS} bigSeas={undefined} {...props} />);
   });
+  if (open && (!mockIsMobile || screen.queryByTestId('wf-win-pull'))) await openPulldown({ phone: mockIsMobile });
   return result;
 }
 
@@ -216,19 +219,24 @@ afterEach(() => {
 });
 
 describe('MapView: the chips row', () => {
-  it('lists the served topics of the window on screen, inside the chrome group, under the control', async () => {
+  it('lists the served topics of the window on screen, in the pull-down under "Also this window"', async () => {
     await renderMap();
-    const chrome = screen.getByTestId('wf-map-chrome-tl');
-    const group = within(chrome).getByRole('group', { name: 'Hot topics on this window' });
+    const also = screen.getByTestId('wf-pulldown-also');
+    expect(within(also).getByRole('heading', { name: 'Also this window' })).toBeInTheDocument();
+    // Outside the window listbox: it is no choice of a window.
+    expect(screen.getByTestId('wf-win-listbox').contains(also)).toBe(false);
+    const group = within(also).getByRole('group', { name: 'Hot topics on this window' });
     expect(within(group).getAllByRole('button').map((b) => b.getAttribute('data-topic-type')))
       .toEqual(['KING_TIDE', 'DUST', 'AURORA']);
     expect(chip('KING_TIDE')).toHaveAttribute('aria-label', 'King tide, 1 coastal place');
     expect(chip('DUST')).toHaveAttribute('aria-label', 'Dust, 1 place');
   });
 
-  it('says "No hot topics on this window" when none is served, on desktop', async () => {
+  it('draws no "Also this window" and no chips when none is served (no empty-state words any more)', async () => {
     await renderMap({ hotTopics: [] });
-    expect(screen.getByTestId('wf-topics-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-pulldown-also')).toBeNull();
+    expect(screen.queryByTestId('wf-topics')).toBeNull();
+    expect(screen.queryByTestId('wf-topics-empty')).toBeNull();
   });
 
   it('renders nothing for an empty window on the phone', async () => {
@@ -428,22 +436,29 @@ describe('MapView: the rings', () => {
 });
 
 describe('MapView: Escape', () => {
-  it('clears the topic AFTER the callout: one press, one level', async () => {
+  it('closes the pull-down first, then the callout, then clears the topic: one press, one level', async () => {
     await renderMap();
     await press('KING_TIDE');
     await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
     expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
 
+    // Rung 1: the pull-down (the window menu that holds the chips) closes; the callout and the topic stay.
     fireEvent.keyDown(chip('KING_TIDE'), { key: 'Escape' });
-    expect(screen.queryByTestId('probe-callout')).toBeNull();
-    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('wf-pulldown')).toBeNull();
+    expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
+    expect(pane()).toHaveAttribute('data-topic-selected', 'true');
 
-    fireEvent.keyDown(chip('KING_TIDE'), { key: 'Escape' });
-    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'false');
+    // Rung 2: the callout. Rung 3: the topic.
+    fireEvent.keyDown(pane(), { key: 'Escape' });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+    expect(pane()).toHaveAttribute('data-topic-selected', 'true');
+
+    fireEvent.keyDown(pane(), { key: 'Escape' });
+    expect(pane()).not.toHaveAttribute('data-topic-selected');
     expect(status()).toBe('Topic selection cleared.');
   });
 
-  it('⚠️ with focus on <body> an Escape leaves the topic selected; inside the pane it still clears it (D6)', async () => {
+  it('⚠️ with focus on <body> an Escape leaves the topic selected; inside the pane it closes the pull-down, then clears it (D6)', async () => {
     // map-landing-nocard-plan.md D6. The Safari body-focus branch (Safari does not focus a clicked
     // button, so the key lands on <body> and the pane's own `onKeyDown` never hears it) lived in the
     // landing card's document listener and went with the card. A body-focused Escape now does nothing
@@ -456,22 +471,24 @@ describe('MapView: Escape', () => {
     expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
     expect(status()).not.toBe('Topic selection cleared.');
 
-    fireEvent.keyDown(chip('KING_TIDE'), { key: 'Escape' });
-    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.keyDown(pane(), { key: 'Escape' });
+    expect(screen.queryByTestId('wf-pulldown')).toBeNull();
+    expect(pane()).toHaveAttribute('data-topic-selected', 'true');
+    fireEvent.keyDown(pane(), { key: 'Escape' });
+    expect(pane()).not.toHaveAttribute('data-topic-selected');
     expect(status()).toBe('Topic selection cleared.');
   });
 });
 
 describe('MapView: the chips row on a phone', () => {
-  it('shows the chips under the pill with the where text in the DOM (CSS hides it inside the media query only)', async () => {
+  it('shows the chips in the stepper\'s pull-down with the where text in the DOM (CSS hides it inside the media query only)', async () => {
     mockIsMobile = true;
     await renderMap();
-    const chrome = screen.getByTestId('wf-map-chrome-tl');
-    const pill = within(chrome).getByTestId('wf-win-pill');
-    const group = within(chrome).getByTestId('wf-topics');
-    expect(pill.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const popover = screen.getByTestId('wf-win-pulldown');
+    const group = within(popover).getByTestId('wf-topics');
     expect(within(group).getAllByRole('button')).toHaveLength(3);
     expect(group.querySelector('.wf-tch-w')).not.toBeNull();
+    expect(screen.getByTestId('wf-win-pull')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('draws nothing on an empty window', async () => {
@@ -480,45 +497,68 @@ describe('MapView: the chips row on a phone', () => {
     expect(screen.queryByTestId('wf-topics')).toBeNull();
   });
 
-  it('⚠️ is NOT drawn while the big-seas line shows (owner rule): Big seas is the line there', async () => {
+  it('shows the chips AND the big-seas line together (the line no longer suppresses the chips)', async () => {
     mockIsMobile = true;
     await renderMap({ bigSeas: [SEAS_TODAY] });
     expect(screen.getByTestId('wf-big-seas')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-topics')).toBeNull();
+    expect(screen.getByTestId('wf-topics')).toBeInTheDocument();
   });
 
-  it('the compact big-seas form (a later day) hides it too', async () => {
+  it('the compact big-seas form (a later day) shows with the chips too', async () => {
     mockIsMobile = true;
     await renderMap({ bigSeas: [SATURDAY] });
     expect(screen.getByTestId('wf-big-seas').dataset.form).toBe('compact');
-    expect(screen.queryByTestId('wf-topics')).toBeNull();
+    expect(screen.getByTestId('wf-topics')).toBeInTheDocument();
   });
 
-  it('desktop is unchanged: the chips AND the big-seas line show together', async () => {
+  it('desktop is the same: the chips AND the big-seas line show together, in the menu', async () => {
     mockIsMobile = false;
     await renderMap({ bigSeas: [SEAS_TODAY] });
     expect(screen.getByTestId('wf-big-seas')).toBeInTheDocument();
     expect(screen.getByTestId('wf-topics')).toBeInTheDocument();
   });
 
-  it('⚠️ a selection made before the row hides stays: rings still draw, Escape still clears it, focus parks on the pane', async () => {
-    const { rerender } = await renderMap({ bigSeas: [SEAS_TODAY] });
+  it('⚠️ a selection made in the pull-down stays when it closes: rings still draw, Escape clears it a rung later', async () => {
+    mockIsMobile = true;
+    await renderMap({ bigSeas: [SEAS_TODAY] });
     await press('KING_TIDE');
-    chip('KING_TIDE').focus();
     expect(baseRings()).toHaveLength(1);
 
-    mockIsMobile = true;
-    await act(async () => { rerender(ui({ bigSeas: [SEAS_TODAY] })); });
-    expect(screen.queryByTestId('wf-topics')).toBeNull();
-    // Selection and rings survive the hidden row, and so does the dim.
+    fireEvent.keyDown(pane(), { key: 'Escape' });
+    expect(screen.queryByTestId('wf-win-pulldown')).toBeNull();
+    expect(screen.getByTestId('wf-win-pull')).toHaveAttribute('aria-expanded', 'false');
+    // Selection and rings survive the closed pull-down, and so does the dim.
     expect(baseRings()).toHaveLength(1);
     expect(pane()).toHaveAttribute('data-topic-selected', 'true');
-    // The focused chip went with the row: focus lands on the pane root, not <body>.
-    expect(document.activeElement).toBe(pane());
 
     fireEvent.keyDown(pane(), { key: 'Escape' });
     expect(baseRings()).toHaveLength(0);
     expect(pane()).not.toHaveAttribute('data-topic-selected');
+  });
+});
+
+describe('MapView: the phone pull-down is not a history layer', () => {
+  it('opens and closes without a history entry, and answers an outside press', async () => {
+    mockIsMobile = true;
+    const push = vi.spyOn(window.history, 'pushState');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    const lengthBefore = window.history.length;
+    await renderMap({}, { open: false });
+    const door = screen.getByTestId('wf-win-pull');
+    expect(door).toHaveAttribute('aria-expanded', 'false');
+    await act(async () => { fireEvent.click(door); });
+    expect(door).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('wf-win-pulldown')).not.toHaveAttribute('aria-modal');
+    await act(async () => { fireEvent.mouseDown(document.body); });
+    expect(screen.queryByTestId('wf-win-pulldown')).toBeNull();
+    await act(async () => { fireEvent.click(door); });
+    fireEvent.keyDown(pane(), { key: 'Escape' });
+    expect(door).toHaveAttribute('aria-expanded', 'false');
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(window.history.length).toBe(lengthBefore);
+    push.mockRestore();
+    replace.mockRestore();
   });
 });
 

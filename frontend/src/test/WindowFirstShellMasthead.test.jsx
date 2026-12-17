@@ -4,6 +4,7 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
+import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { getTodaysLight } from '../api/lightApi.js';
 
 /**
@@ -268,7 +269,12 @@ describe('WindowFirstShell — the compact phone masthead', () => {
     sunset: '19:58',
     civilDusk: '20:31',
   };
-  const MAP = <p data-testid="map-pane">map pane</p>;
+  /** A pane that draws the origin the view hands it for the window control's pull-down (`originSlot`). */
+  function OriginProbe() {
+    const mapScreen = useMapScreen();
+    return <div data-testid="map-pane">{mapScreen?.originSlot}</div>;
+  }
+  const MAP = <OriginProbe />;
   const LAKES = { name: 'The Lake District', baseName: 'Keswick' };
   const DOT = <span data-testid="health-dot">dot</span>;
   const LINE = <button type="button" data-testid="health-status-line">UP</button>;
@@ -552,14 +558,15 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('masthead-menu')).toBeNull();
     });
 
-    it('the masthead is the same with the map view open: the view\'s own header carries Find and the origin (D12)', () => {
+    it('the masthead is the same with the map view open: the view\'s own header carries Find, and the origin rides the pull-down (D12, F5e)', () => {
       renderShell({ light: LIGHT, mapPane: MAP }, { });
       mapTab();
       // Inert behind the view, but not rewritten for it: still the one line, with no tick line and no origin chip.
       expect(screen.queryByTestId('window-first-tickline')).toBeNull();
       expect(screen.queryByTestId('window-first-origin-chip')).toBeNull();
       expect(screen.getByTestId('map-screen-find')).toBeInTheDocument();
-      // On a phone the origin is the quiet "from Home" button in the facts line (PT2), named in full.
+      // On a phone the origin is the quiet "from Home" button, named in full; it is handed to the pane for the pull-down.
+      expect(screen.getByTestId('map-screen-facts')).not.toContainElement(screen.getByTestId('map-screen-origin'));
       expect(screen.getByTestId('map-screen-origin')).toHaveTextContent('from Home');
       expect(screen.getByTestId('map-screen-origin')).toHaveAccessibleName('Plan from: Home, Newcastle. Change');
     });

@@ -5,7 +5,7 @@ import { NIGHT_RETRY_LINE } from '../../utils/mapCallout.js';
 /**
  * The tab's status region and the Ask place doors, moved verbatim out of {@code MapView} (code-quality-plan.md
  * §4.1, Phase 2f-7b). The integrated behaviour is pinned by the {@code MapView*} suites that read {@code map-status}
- * (MapViewHeat, MapViewNightScoresLoading, MapTideLocked, MapViewFind, MapViewTopicStrip, MapViewTopics,
+ * (MapViewHeat, MapViewNightScoresLoading, MapTideLocked, MapViewFind, MapViewTopics,
  * MapViewWarningLens, hwEventSweep, MapViewMobileTideRule) and the doors' suites (MapViewAsk, MapPlacePanelStacked,
  * AskShellPlaceSlot, AskPlaceDoors).
  */

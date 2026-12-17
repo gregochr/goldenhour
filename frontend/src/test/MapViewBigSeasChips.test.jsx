@@ -87,6 +87,7 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
+import { openPulldown } from './mapPulldownHelpers.js';
 import MapView from '../components/MapView.jsx';
 import { getAstroAvailableDates } from '../api/astroApi.js';
 import { windowKey } from '../utils/windowKeys.js';
@@ -181,8 +182,15 @@ function Pane(props) {
 async function renderMap(props = {}, { stay = false } = {}) {
   let result;
   await act(async () => { result = render(<Pane {...props} />); });
-  if (!stay && screen.queryByTestId('wf-big-seas-go')) {
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-big-seas-go')); });
+  // On a phone with nothing to put in the pull-down there is no door to it.
+  if (!stay && !(mockIsMobile && !screen.queryByTestId('wf-win-pull'))) {
+    // The line lives in the pull-down now: open it, press "See Saturday" (which closes it), or close it again.
+    await openPulldown({ phone: mockIsMobile });
+    if (screen.queryByTestId('wf-big-seas-go')) {
+      await act(async () => { fireEvent.click(screen.getByTestId('wf-big-seas-go')); });
+    } else {
+      await act(async () => { fireEvent.click(screen.getByTestId(mockIsMobile ? 'wf-win-pull' : 'wf-win-pill')); });
+    }
   }
   return result;
 }

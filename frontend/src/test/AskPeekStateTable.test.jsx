@@ -1299,18 +1299,6 @@ describe('answers arriving, and focus, around the buttons', () => {
     expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-mini-lay'));
   });
 
-  it('a hot-topics bar press folds the sheet over a settled answer: focus lands on the Layers door, not <body>', async () => {
-    const dust = {
-      type: 'DUST', label: 'Dust', date: TODAY, eventType: 'SUNSET', regions: [], locationNames: ['Near'],
-    };
-    await mount('answer', { hotTopics: [dust] });
-    pressPill();
-    fireEvent.click(screen.getByTestId('wf-topic-strip-toggle'));
-    fireEvent.click(screen.getByTestId('wf-topic-bar-DUST-1'));
-    expect(mode()).toBe('minimised');
-    expect(document.activeElement).toBe(screen.getByTestId('wf-map-peek-mini-lay'));
-  });
-
   it('a press on the pill that closes the section keeps focus where the reader put it (the pill)', async () => {
     await mount('answer');
     pressPill();

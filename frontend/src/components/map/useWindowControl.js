@@ -269,3 +269,22 @@ export function useWindowActions({
 
   return { selectRow, loadOlder, pressBetter, step, onKeyDown };
 }
+
+/**
+ * Closing the phone's pull-down with focus inside it (Escape, a press on one of its rows) unmounts the focused
+ * element and drops focus to {@code <body>}, where the pane's Escape rule cannot hear. Focus returns to the toggle in
+ * that case only; a close by pressing some other control leaves focus where that press put it.
+ *
+ * @param {boolean} open whether the pull-down is open
+ * @param {{current: ?HTMLElement}} toggleRef the pull-down's toggle button
+ */
+export function usePulldownFocus(open, toggleRef) {
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (wasOpen.current && !open) {
+      const active = document.activeElement;
+      if (!active || active === document.body) toggleRef.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = open;
+  }, [open, toggleRef]);
+}

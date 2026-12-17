@@ -200,11 +200,14 @@ AuroraDoorFooter.propTypes = AuroraDoorFooterPropTypes;
  *
  */
 export default function WindowMenu({
-  menuRef, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
+  menuRef, pulldown = null, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
 }) {
   const { earlierGroups, laterGroups, listScope, listScopeText } = list;
   return (
     <div ref={menuRef} id="wf-win-menu" data-testid="wf-win-menu" className="wf-win-menu">
+      {/* The pull-down block (Fell F5e): the window's light and "Also this window". Like the EARLIER head below it sits
+          OUTSIDE the listbox, which admits only options; it is no part of the choice of a window. */}
+      {pulldown}
       <EarlierHead {...head} />
       {/* ⚠️ The LISTBOX is this inner element, not the popup box above it. `role="listbox"`
           admits only `option` (and `group`) children, and the EARLIER header, the Load row and the

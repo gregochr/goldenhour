@@ -58,14 +58,11 @@ const COUNTS_FOOTER_SELECTOR = '[data-testid="wf-map-counts-footer"]';
  * nothing asked this band to treat the desktop strip as a floor and `.wf-map-chrome-bl` itself
  * still is not in this list either (an existing, separate omission this phase does not touch).
  */
-const TOPIC_STRIP_SELECTOR = '[data-testid="wf-topic-strip"]';
-
 const BAND_BAR_SELECTOR = [
   '[data-testid="wf-map-chrome-tl"]',
   '[data-testid="wf-map-chrome-tr"]',
   COUNTS_FOOTER_SELECTOR,
   '[data-testid="wf-tide-strip"]',
-  TOPIC_STRIP_SELECTOR,
 ].join(', ');
 
 /** Leaflet's own bottom-right corner (zoom control + `CentreOnHomeControl`) — see `MapLabels.jsx`'s
@@ -196,10 +193,6 @@ function calloutSubOf(location) {
  *        every other repaint-trigger prop in this list already takes (Codex P1 on the T7 PR: the
  *        strip toggling open/collapsed changed its real rect with nothing in this component's
  *        listeners to notice, so the callout's card kept the stale band until an unrelated pan/zoom)
- * @param {?number} [props.topicStripHeight] the four-day hot-topics strip's own measured height in px
- *        (hot-topics-by-day-plan §3 M2), or `null` when it is not on screen. The same shape and the
- *        same use as `tideStripHeight`: only its IDENTITY changing matters, as a repaint trigger,
- *        because `BAND_BAR_SELECTOR` includes the strip and `paint()` re-measures it off the DOM.
  * @param {?number} [props.bandKey] the phone peek sheet's RESTING height in px (74 in every state since C2 — the
  *        `--psh` `MapView` publishes on the pane), or null
  *        off the phone. Like {@code tideStripHeight} it is read for NOTHING but its identity changing: a
@@ -272,7 +265,7 @@ export default function MapCallout(props) {
     location, event = null, rating = null, ratingKnown = false, ratingRetrying = false, dayMode = false,
     userRole = null, ratings = null, slotIndex = null, scoreIndex = null, travelDay = false,
     auroraAlertLevel = null, hourlyRows = null, tideAlignmentIndex = null, tideStripHeight = null,
-    topicStripHeight = null, bandKey = null, chromeKey = null, onOpenInPlan = null, onClose = null,
+    bandKey = null, chromeKey = null, onOpenInPlan = null, onClose = null,
   } = props;
   const map = useMap();
   const favouriteUpsell = useFavouriteUpsell();
@@ -333,8 +326,6 @@ export default function MapCallout(props) {
         // The one opt-out — see `COUNTS_FOOTER_SELECTOR`. `matches` rather than a index/order test,
         // because `barEls` is built from two separate queries whose own order is not a contract.
         always: typeof el.matches === 'function' && el.matches(COUNTS_FOOTER_SELECTOR),
-        // The four-day strip is narrow on a wide frame: it floors the band only under the card's span.
-        overlapOnly: typeof el.matches === 'function' && el.matches(TOPIC_STRIP_SELECTOR),
       };
     });
     // ⚠️ **The peek sheet is a FIXED obstacle on the phone, never a measured one**
@@ -484,7 +475,7 @@ export default function MapCallout(props) {
   // poll hands a new array with the same contents and this fires once — one extra measure, no loop.
   useEffect(() => { repaintNow(); }, [
     paint, stripOpen, event?.id, event?.past, rating, ratingKnown, ratingRetrying,
-    tideAlignmentIndex, tideStripHeight, topicStripHeight, bandKey, chromeKey, hourlyRows, ratingLayout, changing, adminOpen,
+    tideAlignmentIndex, tideStripHeight, bandKey, chromeKey, hourlyRows, ratingLayout, changing, adminOpen,
     adminLayout, travelDay, auroraAlertLevel, warningLayout, repaintNow,
   ]);
 

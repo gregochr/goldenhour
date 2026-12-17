@@ -296,21 +296,36 @@ describe('MapScreen on its own', () => {
     expect(screen.getByTestId('map-screen-facts')).toBeEmptyDOMElement();
   });
 
-  it('draws no light clause for a header published without one, or with an empty one', () => {
-    function Publisher({ light }) {
+  it('draws no light fact in the header (it heads the window menu now), whatever the pane publishes', () => {
+    function Publisher() {
       const screenCtx = useMapScreen();
-      React.useEffect(() => { screenCtx.publishHeader({ title: 'Fri sunrise', light }); }, [screenCtx, light]);
+      React.useEffect(() => {
+        screenCtx.publishHeader({ title: 'Fri sunrise', light: { place: null, windows: [{ label: 'golden', range: '05:00–05:40' }] } });
+      }, [screenCtx]);
       return null;
     }
-    const { rerender } = render(<MapScreen open {...base()}><Publisher light={undefined} /></MapScreen>);
+    render(<MapScreen open {...base()}><Publisher /></MapScreen>);
     expect(screen.queryByTestId('map-screen-light-golden')).toBeNull();
-    rerender(<MapScreen open {...base()}><Publisher light={null} /></MapScreen>);
-    expect(screen.queryByTestId('map-screen-light-blue')).toBeNull();
-    rerender(<MapScreen open {...base()}><Publisher light={{ place: null, windows: [{ label: 'golden', range: '05:00–05:40' }] }} /></MapScreen>);
-    expect(screen.getByTestId('map-screen-light-golden')).toHaveTextContent('golden 05:00–05:40');
-    // No place, no "at" clause.
-    expect(screen.getByTestId('map-screen-light-golden').querySelector('.sr-only')).toBeNull();
-    expect(screen.queryByTestId('map-screen-light-blue')).toBeNull();
+    expect(screen.getByTestId('map-screen-facts')).toBeEmptyDOMElement();
+  });
+
+  it('hands the phone\'s origin buttons to the pane (the pull-down draws them), and only on a phone', () => {
+    function Probe() {
+      const screenCtx = useMapScreen();
+      return <div data-testid="origin-probe">{screenCtx.originSlot}</div>;
+    }
+    const origin = <button type="button" data-testid="o-home">home</button>;
+    const originFact = <button type="button" data-testid="o-fact">from Home</button>;
+    const { rerender } = render(
+      <MapScreen open {...base()} phone origin={origin} originFact={originFact}><Probe /></MapScreen>,
+    );
+    expect(screen.getByTestId('origin-probe')).toContainElement(screen.getByTestId('o-fact'));
+    expect(screen.getByTestId('origin-probe')).toContainElement(screen.getByTestId('o-home'));
+    expect(screen.getByTestId('map-screen-header')).not.toContainElement(screen.getByTestId('o-fact'));
+    rerender(<MapScreen open {...base()} origin={origin}><Probe /></MapScreen>);
+    expect(screen.getByTestId('origin-probe')).toBeEmptyDOMElement();
+    rerender(<MapScreen open {...base()} phone><Probe /></MapScreen>);
+    expect(screen.getByTestId('origin-probe')).toBeEmptyDOMElement();
   });
 
   it('sets the dock inset as a custom property only when there is one', () => {

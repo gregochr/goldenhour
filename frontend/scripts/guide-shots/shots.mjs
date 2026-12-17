@@ -137,9 +137,10 @@ export const SHOTS = {
     const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
     await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
     await page.waitForTimeout(3500);
-    await page.getByTestId('wf-topic-strip-toggle').first().click();
+    // Fell F5e: the hot topics live in the window menu's pull-down block, opened by the pill.
+    await page.getByTestId('wf-win-pill').first().click();
     await page.waitForTimeout(1200);
-    const g = await page.getByTestId('wf-topic-strip').boundingBox();
+    const g = await page.getByTestId('wf-pulldown').boundingBox();
     await ctx.save(page, 'map-hot-topics', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 });
   },
   async 'open-map'(ctx) {
@@ -157,7 +158,9 @@ export const SHOTS = {
     await page.waitForTimeout(3500);
     const bx = async (loc) => loc.boundingBox();
     const find = await bx(page.getByTestId('map-screen-find'));
-    const chip = await bx(page.getByTestId('wf-topics').getByText('Supermoon', { exact: true }).first());
+    await page.getByTestId('wf-win-pill').first().click();
+    await page.waitForTimeout(600);
+    const chip = await bx(page.getByTestId('wf-pulldown').getByText('Supermoon', { exact: true }).first());
     const clip = { x: 8, y: 0, width: find.x + find.width + 10 - 8, height: chip.y + chip.height + 14 };
     const pad = { top: 50, bottom: 70 };
     const names = { prev: 'wf-win-prev', next: 'wf-win-next', pill: 'wf-win-pill', region: 'wf-win-verdict-region', pick: 'wf-win-pick-words' };

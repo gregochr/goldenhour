@@ -5,7 +5,6 @@ import FiltersPopover from './FiltersPopover.jsx';
 import MapPeekSheet, { OtherWindowValue, MapPeekWindowsSection } from './MapPeekSheet.jsx';
 import MapPeekTideSection from './MapPeekTideSection.jsx';
 import MapPeekAsk, { MapPeekAskButton } from './MapPeekAsk.jsx';
-import MapTopicStrip from './MapTopicStrip.jsx';
 import MapPhonePeekLayers from './MapPhonePeekLayers.jsx';
 import TideWave from './TideWave.jsx';
 import { tideSummary } from '../../utils/mapPeek.js';
@@ -160,46 +159,8 @@ PeekTideBody.propTypes = {
   tidePeekBtnRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
 };
 
-/** The topic strip inside the Windows section (`variant="sheet"`), mounted only while the phone shows topics. */
-function PeekTopics({ topics, tideShown, upsellOpen, windowsPeekBtnRef, mapPaneRef }) {
-  return (
-    <MapTopicStrip
-      variant="sheet"
-      grid={topics.grid}
-      selectedType={topics.activeChip?.type ?? null}
-      currentTypes={topics.chipTypes}
-      openByDefault={topics.suppressed}
-      fallbackFocus={() => (windowsPeekBtnRef.current ?? mapPaneRef.current)?.focus({ preventScroll: true })}
-      onToggleType={topics.onToggleType}
-      lockedTopicTypes={topics.lockedTypes}
-      upsellOpen={upsellOpen}
-      doorPopup={false}
-      doorDisabled={!tideShown}
-      onPick={topics.onPick}
-      onSelectHw={topics.onSelectHw}
-    />
-  );
-}
-
-PeekTopics.propTypes = {
-  topics: PropTypes.shape({
-    grid: PropTypes.any,
-    activeChip: PropTypes.shape({ type: PropTypes.string }),
-    chipTypes: PropTypes.arrayOf(PropTypes.string),
-    suppressed: PropTypes.bool,
-    onToggleType: PropTypes.func.isRequired,
-    lockedTypes: PropTypes.arrayOf(PropTypes.string),
-    onPick: PropTypes.func.isRequired,
-    onSelectHw: PropTypes.func.isRequired,
-  }).isRequired,
-  tideShown: PropTypes.bool.isRequired,
-  upsellOpen: PropTypes.bool.isRequired,
-  windowsPeekBtnRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
-  mapPaneRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
-};
-
-/** The Windows section's body: the window list, its landing heading, the older-day door and the topic strip. */
-function PeekWindowsBody({ windows, topics, activeEvent, section, tideShown, upsellOpen, refs }) {
+/** The Windows section's body: the window list, its landing heading and the older-day door. */
+function PeekWindowsBody({ windows, activeEvent, section }) {
   const listDoor = windows.onOpenList && windows.selectedCard && section === 'win'
     ? { count: windows.listSpotCount(), onOpen: windows.onPressList }
     : null;
@@ -224,15 +185,6 @@ function PeekWindowsBody({ windows, topics, activeEvent, section, tideShown, ups
       onLoadOlderDay={windows.onLoadOlder}
       ratedCounts={windows.ratedCounts}
       auroraDoor={windows.auroraDoor}
-      topics={topics.mounted ? (
-        <PeekTopics
-          topics={topics}
-          tideShown={tideShown}
-          upsellOpen={upsellOpen}
-          windowsPeekBtnRef={refs.windowsPeekBtnRef}
-          mapPaneRef={refs.mapPaneRef}
-        />
-      ) : null}
     />
   );
 }
@@ -260,15 +212,8 @@ PeekWindowsBody.propTypes = {
     ratedCounts: PropTypes.any,
     auroraDoor: PropTypes.any,
   }).isRequired,
-  topics: PropTypes.shape({ mounted: PropTypes.bool }).isRequired,
   activeEvent: PropTypes.shape({ id: PropTypes.any, served: PropTypes.bool }),
   section: PropTypes.string,
-  tideShown: PropTypes.bool.isRequired,
-  upsellOpen: PropTypes.bool.isRequired,
-  refs: PropTypes.shape({
-    windowsPeekBtnRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
-    mapPaneRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
-  }).isRequired,
 };
 
 /**
@@ -297,11 +242,10 @@ PeekWindowsBody.propTypes = {
  * @param {object} props.tide the Tide section: `shown`, `pulse`, `onPulseEnd`, the button's focus handlers, the strip
  *   `model` and its sunrise/sunset times, `locked`, `onSelectEv`, and the saved `mode` with its `onModePress`
  * @param {object} props.windows the Windows section's inputs, with `otherRow`/`otherVerdict` for its button
- * @param {object} props.topics the topic strip's inputs (`mounted` gates it)
  * @param {object} props.layers the Layers section's inputs (see {@link MapPhonePeekLayers})
  */
 export default function MapPhonePeek({
-  hosts, refs, section, askMode, openMapMenu, setOpenMapMenu, onPeekPress, activeEvent, ask, tide, windows, topics,
+  hosts, refs, section, askMode, openMapMenu, setOpenMapMenu, onPeekPress, activeEvent, ask, tide, windows,
   layers,
 }) {
   const {
@@ -356,12 +300,8 @@ export default function MapPhonePeek({
         windowsBody={(
           <PeekWindowsBody
             windows={windows}
-            topics={topics}
             activeEvent={activeEvent}
             section={section}
-            tideShown={tide.shown}
-            upsellOpen={openMapMenu === 'peek:tide'}
-            refs={refs}
           />
         )}
         layersBody={(
@@ -423,7 +363,6 @@ MapPhonePeek.propTypes = {
     otherRow: PropTypes.any,
     otherVerdict: PropTypes.any,
   }).isRequired,
-  topics: PropTypes.shape({ mounted: PropTypes.bool }).isRequired,
   layers: PropTypes.shape({
     filterActiveCount: PropTypes.number.isRequired,
     heatOffered: PropTypes.bool.isRequired,

@@ -814,7 +814,6 @@ export const placeCardPropTypes = {
   auroraResultsByDate: PropTypes.instanceOf(Map),
   pendingNightRowIds: PropTypes.instanceOf(Set),
   tideStripHeight: PropTypes.number,
-  topicStripHeight: PropTypes.number,
   bandKey: PropTypes.number,
   /** The top-left chrome group's repaint nonce: it moves when the group's height does (a warning chip row arrives,
    *  leaves or wraps), so the card is re-placed off the band the group makes. */

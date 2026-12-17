@@ -399,7 +399,6 @@ function SelectionCard({ selection, card, isMobile }) {
       auroraResultsByDate={card.auroraNightRows}
       pendingNightRowIds={card.pendingNightRowIds}
       tideStripHeight={card.tideStripHeight}
-      topicStripHeight={card.topicStripHeight}
       // The phone sheet's resting height (74 — `--psh`): a callout may stand over the
       // minimised line, and a sheet that changes height under a card that is already placed
       // must repaint its band (constant since C2, kept as the one route). Null off the phone.
@@ -466,7 +465,6 @@ SelectionCard.propTypes = {
     auroraNightRows: PropTypes.any,
     pendingNightRowIds: PropTypes.any,
     tideStripHeight: PropTypes.any,
-    topicStripHeight: PropTypes.any,
     peekResting: PropTypes.any,
     chromeTlNonce: PropTypes.any,
     role: PropTypes.string,

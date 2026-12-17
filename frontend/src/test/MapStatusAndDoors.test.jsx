@@ -8,7 +8,7 @@ import { NIGHT_RETRY_LINE } from '../utils/mapCallout.js';
 /**
  * `components/map/MapStatusAndDoors.jsx` (code-quality-plan.md Phase 2f-7b): the status line's precedence and the
  * doors' wiring. The integrated behaviour is proven by the `MapView*` suites that read `map-status` (MapViewHeat,
- * MapViewNightScoresLoading, MapTideLocked, MapViewFind, MapViewTopicStrip, MapViewTopics, MapViewWarningLens,
+ * MapViewNightScoresLoading, MapTideLocked, MapViewFind, MapViewTopics, MapViewWarningLens,
  * hwEventSweep, MapViewMobileTideRule) and by MapViewAsk, MapPlacePanelStacked, AskShellPlaceSlot and AskPlaceDoors.
  */
 const TIDE_FAILED = 'Could not save tide mode — kept the last saved choice.';

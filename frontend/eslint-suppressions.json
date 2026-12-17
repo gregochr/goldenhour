@@ -133,14 +133,6 @@
       "count": 1
     }
   },
-  "src/components/MastheadTickLine.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/ModelSelectionView.jsx": {
     "max-lines-per-function": {
       "count": 2
@@ -519,7 +511,7 @@
   },
   "src/components/map/MapTopicChips.jsx": {
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1

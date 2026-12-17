@@ -29,7 +29,7 @@ export const CHANNEL_ICON = {
 };
 
 /** The selector for the two doors inside the menu that own their own arrow keys. */
-const OWN_KEYS_SELECTOR = '.wf-win-aurora-door, .wf-win-guide';
+const OWN_KEYS_SELECTOR = '.wf-win-aurora-door, .wf-win-guide, .wf-pulldown';
 
 /** The kind chip's words: the table's entry, or the raw event type for one it lacks. */
 export function kindText(row) {
@@ -356,6 +356,7 @@ export function withPropDefaults(props) {
     auroraAlertNight: null,
     auroraAlertLevel: null,
     flashKey: 0,
+    pulldown: null,
   };
   const out = { ...props };
   for (const key of Object.keys(defaults)) {

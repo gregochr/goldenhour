@@ -197,6 +197,18 @@ export const WindowControlPropTypes = {
     /** The element the pill's `aria-controls` should name instead of `wf-win-listbox`. */
     controlsId: PropTypes.string.isRequired,
   }),
+  /**
+   * The map view's pull-down (Fell F5e): the window's light, "Also this window" and, on the phone, the origin, as one
+   * rendered block. On desktop and tablet it heads the dropdown, outside the listbox; with {@code phone} it is a
+   * non-modal popover on a new stepper button, opened and closed by the caller's {@code onOpenChange}. Null draws
+   * neither the block nor the button.
+   */
+  pulldown: PropTypes.shape({
+    content: PropTypes.node,
+    phone: PropTypes.bool,
+    open: PropTypes.bool,
+    onOpenChange: PropTypes.func,
+  }),
 };
 
 /** PropTypes of `Medallion` (`WindowControlParts.jsx`). */
@@ -361,6 +373,7 @@ export const AuroraDoorFooterPropTypes = {
 /** PropTypes of `WindowMenu` (`WindowControlMenu.jsx`). */
 export const WindowMenuPropTypes = {
   menuRef: PropTypes.object.isRequired,
+  pulldown: PropTypes.node,
   head: PropTypes.shape(EarlierHeadPropTypes).isRequired,
   list: PropTypes.shape({
     earlierGroups: PropTypes.array.isRequired,

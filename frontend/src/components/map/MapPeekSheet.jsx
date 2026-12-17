@@ -348,7 +348,7 @@ OtherWindowValue.propTypes = {
  * @param {?Function} [props.onLoadOlderDay] the Load row's press; the caller closes the sheet and
  *        moves focus to the pill before it starts the fetch
  * @param {?{label: string}} [props.auroraDoor] the Lite aurora Pro door, drawn after the list and its
- *        drilldown row and before {@code topics}; null (Pro, Admin) draws nothing
+ *        drilldown row; null (Pro, Admin) draws nothing
  * @param {?Map<string, number>} [props.ratedCounts] row id to the reader's rated-location count for
  *        that PAST window (outcome-rating-plan.md §2 #6, O4b) — the dropdown's own {@code {n} rated} /
  *        {@code Not rated}. An id it lacks is unknown (not read yet, a failed read) and the row keeps
@@ -358,7 +358,7 @@ export function MapPeekWindowsSection(props) {
   const {
     heading, rows, verdicts, activeId, onSelect, onOpenDrilldown, listDoor,
     canLoadOlder, olderDayLabel, olderDayLoadingLabel, onLoadOlderDay, emptyOlderDayLabel,
-    ratedCounts, topics, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel,
+    ratedCounts, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel,
   } = applyDefaults(props, windowsSectionDefaults());
   // The same EARLIER group the dropdown draws (WindowControl): every PAST row under a sub-header per
   // day, the Load row first. ⚠️ The Load row and the header sit OUTSIDE the listbox (it chooses no
@@ -399,8 +399,6 @@ export function MapPeekWindowsSection(props) {
       {onOpenDrilldown && <PeekDrilldownRow onOpen={onOpenDrilldown} />}
       {listDoor && <PeekListDoorRow listDoor={listDoor} />}
       {auroraDoor && <PeekAuroraDoor auroraDoor={auroraDoor} />}
-      {/* The four-day hot-topics strip, sheet variant (hot-topics-by-day M4): the phone's way to topics. */}
-      {topics}
     </div>
   );
 }
@@ -437,8 +435,6 @@ MapPeekWindowsSection.propTypes = {
   onLoadOlderDay: PropTypes.func,
   /** Row id to the reader's rated-location count for a PAST window; an absent id is unknown. */
   ratedCounts: PropTypes.instanceOf(Map),
-  /** The phone's four-day hot-topics section (`MapTopicStrip variant="sheet"`), after the list; null when none. */
-  topics: PropTypes.node,
   /** The Lite reader's aurora Pro door (aurora-pro-door-plan.md §2.2); null draws nothing. */
   auroraDoor: PropTypes.shape({ label: PropTypes.string.isRequired }),
 };

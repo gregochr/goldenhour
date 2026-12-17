@@ -361,30 +361,31 @@ test.describe('The 640-809px band keeps the masthead on one line', () => {
   }
 });
 
-test.describe('The map view header carries the light', () => {
-  test('a window opened from a card names its blue and golden hour at a place, from the served score rows', async ({ page }) => {
+test.describe('The map view pull-down carries the light', () => {
+  test('a window opened from a card names its blue and golden hour in the window menu, from the served score rows', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await loginAndWaitForForecast(page, 'pro');
     // Not "the third card": which windows are served, and which have a score row with a light time, depends on the date the
-    // suite runs. Open each visible card in turn and keep the first whose header names its light.
+    // suite runs. Open each visible card in turn and keep the first whose menu names its light (Fell F5e: the light left
+    // the header for the top of the window menu, outside the listbox).
     const count = await page.getByTestId('wf-heat-card').filter({ visible: true }).count();
     let found = false;
     for (let index = 0; index < Math.min(count, 8) && !found; index += 1) {
       await openMapView(page, index);
-      found = await page.getByTestId('map-screen-light-golden').isVisible();
+      await page.getByTestId('wf-win-pill').click();
+      found = await page.getByTestId('wf-pulldown-light-golden').isVisible();
       if (!found) await closeMapView(page);
     }
     test.skip(!found, 'no visible window in the seeded forecast has a served light row');
-    const facts = page.getByTestId('map-screen-facts');
-    await expect(page.getByTestId('map-screen-light-golden')).toHaveText(/^golden \d\d:\d\d.\d\d:\d\d/);
-    await expect(page.getByTestId('map-screen-light-blue')).toHaveText(/^blue \d\d:\d\d.\d\d:\d\d/);
-    // The place is named once, by the best fact or a visible `at <place>`, never as a spoken clause on each light fact.
-    expect(await page.getByTestId('map-screen-light-golden').textContent()).not.toMatch(/ at /);
-    // The golden hour is in the sun colour (--color-sun); the blue hour is not.
-    const colours = await facts.evaluate((el) => ({
-      golden: getComputedStyle(el.querySelector('[data-testid="map-screen-light-golden"]')).color,
-      blue: getComputedStyle(el.querySelector('[data-testid="map-screen-light-blue"]')).color,
+    await expect(page.getByTestId('wf-pulldown-light-golden')).toHaveText(/^Golden hour \d\d:\d\d.\d\d:\d\d/);
+    await expect(page.getByTestId('wf-pulldown-light-blue')).toHaveText(/^Blue hour \d\d:\d\d.\d\d:\d\d/);
+    await expect(page.getByTestId('wf-win-listbox').getByTestId('wf-pulldown')).toHaveCount(0);
+    await expect(page.getByTestId('map-screen-header').getByTestId('map-screen-light-golden')).toHaveCount(0);
+    // The golden hour's name is in the sun colour (--color-sun); the blue hour's is not.
+    const colours = await page.getByTestId('wf-pulldown').evaluate((el) => ({
+      golden: getComputedStyle(el.querySelector('[data-testid="wf-pulldown-light-golden"] .wf-pd-light-name')).color,
+      blue: getComputedStyle(el.querySelector('[data-testid="wf-pulldown-light-blue"] .wf-pd-light-name')).color,
     }));
     expect(colours.golden).toBe('rgb(242, 169, 75)');
     expect(colours.blue).not.toBe(colours.golden);
