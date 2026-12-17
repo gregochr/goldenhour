@@ -702,7 +702,7 @@ public final class PlanWindowProjector {
      * to a place chosen by the opposite measure of a good morning.
      *
      * <p><b>A neighbour outlier is never named</b> (docs/engineering/neighbour-guard-plan.md §3): a
-     * slot the serve-time guard marked as rated far above the places beside it is skipped, and the
+     * slot the serve-time guard marked as out of line with the places beside it is skipped, and the
      * next slot is named instead. If one was skipped, that next slot must itself be rated at least
      * {@link NeighbourOutlierGuard#NAMED_FLOOR} (a fixed 3, not the guard's configurable floor, so
      * the client's twin constant can match it), or the result is null and the Pick names the region

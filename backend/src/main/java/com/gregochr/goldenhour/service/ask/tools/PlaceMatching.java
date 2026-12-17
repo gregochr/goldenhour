@@ -62,7 +62,7 @@ public final class PlaceMatching {
                                     ? "ruled out by the weather." : "not scored.");
             case CANOPY -> "A woodland canopy rating: how good the light under the trees is, not the sky.";
             case NEIGHBOUR_OUTLIER ->
-                    "Its rating is well above the places beside it, so PhotoCast doubts that star and is not "
+                    "Its rating is out of line with the places beside it, so PhotoCast doubts that star and is not "
                             + "suggesting it.";
             case THIN_SAMPLE -> "Too few places in this region were rated to recommend one.";
             case BELOW_GAME_ON, PICK -> null;

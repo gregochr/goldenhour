@@ -66,6 +66,28 @@ public class WeatherTriageEvaluator {
                 && detail.endsWith(LOW_VISIBILITY_SUFFIX);
     }
 
+    /** Start of rule 1's reason text when the directional (solar horizon) cloud was read. */
+    static final String SOLAR_LOW_CLOUD_PREFIX = "Solar horizon low cloud ";
+
+    /** Start of rule 1's reason text when only the observer's own cloud was read. */
+    static final String OBSERVER_LOW_CLOUD_PREFIX = "Low cloud cover ";
+
+    /** End of rule 1's reason text (both variants). */
+    static final String LOW_CLOUD_SUFFIX = "% — sun blocked";
+
+    /**
+     * Whether a stored triage reason text is rule 1's (low cloud over the horizon). Matches both
+     * texts the rule writes, through the same constants that build them; a test round-trips the
+     * evaluator's own output so the pair cannot drift apart.
+     *
+     * @param detail the {@code forecast_run_disposition.detail} text, or null
+     * @return true when the text is a low-cloud reason
+     */
+    static boolean isLowCloudReason(String detail) {
+        return detail != null && detail.endsWith(LOW_CLOUD_SUFFIX)
+                && (detail.startsWith(SOLAR_LOW_CLOUD_PREFIX) || detail.startsWith(OBSERVER_LOW_CLOUD_PREFIX));
+    }
+
     /**
      * Evaluates atmospheric data against triage heuristics.
      *
@@ -83,9 +105,9 @@ public class WeatherTriageEvaluator {
                 : data.cloud().lowCloudPercent();
         int cut = cloudCut(data, daysAhead);
         if (lowCloud > cut) {
-            String source = usedDirectional ? "Solar horizon low cloud" : "Low cloud cover";
+            String prefix = usedDirectional ? SOLAR_LOW_CLOUD_PREFIX : OBSERVER_LOW_CLOUD_PREFIX;
             TriageResult refusal = new TriageResult(
-                    source + " " + lowCloud + "% — sun blocked", TriageRule.HIGH_CLOUD);
+                    prefix + lowCloud + LOW_CLOUD_SUFFIX, TriageRule.HIGH_CLOUD);
             logMistCandidateRefused(data, mistCandidate, 1, refusal);
             return Optional.of(refusal);
         }

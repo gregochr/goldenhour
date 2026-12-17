@@ -139,7 +139,10 @@ class ServedBriefingAssembler {
      */
     DailyBriefingResponse assembleWithoutPlan(DailyBriefingResponse snapshot,
             double minCoverageRatio) {
-        Reenriched reenriched = reEnrichVerdicts(snapshot);
+        return filterHonestly(reEnrichVerdicts(snapshot), minCoverageRatio);
+    }
+
+    private DailyBriefingResponse filterHonestly(Reenriched reenriched, double minCoverageRatio) {
         return BriefingHonestyFilter.apply(
                 reenriched.response(),
                 minCoverageRatio,
@@ -181,8 +184,17 @@ class ServedBriefingAssembler {
         // not neighbours and the guard judges the ratings actually served; before the projector,
         // which reads the flag. Serve-time only: never on the build path, so daily_briefing_cache
         // never carries it.
+        //
+        // The carried-forward rule's low-cloud stand-downs are taken from the re-enriched response
+        // BEFORE the honesty filter, which empties every region with no rated place: exactly the
+        // regions that stood down entirely (skipped-slot-drift-plan.md section 3).
+        Reenriched reenriched = reEnrichVerdicts(snapshot);
+        List<NeighbourOutlierGuard.StoodDown> stoodDown = reenriched.response() == null
+                || !neighbourGuardProperties.isEnabled()
+                || !neighbourGuardProperties.getCarriedForward().isEnabled()
+                ? List.of() : NeighbourOutlierGuard.lowCloudStandDowns(reenriched.response().days());
         DailyBriefingResponse filtered = markNeighbourOutliers(
-                attachMovement(assembleWithoutPlan(snapshot, minCoverageRatio)));
+                attachMovement(filterHonestly(reenriched, minCoverageRatio)), stoodDown);
         // The tide rollup is derived here rather than inside the projector so the projector stays a
         // pure function of the response: it needs three repositories, and the projector has none.
         // It is fed the FILTERED days for one reason only — the same day list the windows are
@@ -235,10 +247,12 @@ class ServedBriefingAssembler {
      * region are touched; every other slot, and every field of every slot, is carried by the
      * withers.
      *
-     * @param response the honesty-filtered response with movement (may be {@code null})
+     * @param response  the honesty-filtered response with movement (may be {@code null})
+     * @param stoodDown the pre-filter low-cloud stand-downs for the carried-forward rule
      * @return the response, with {@code neighbourOutlier} set on each flagged slot
      */
-    private DailyBriefingResponse markNeighbourOutliers(DailyBriefingResponse response) {
+    private DailyBriefingResponse markNeighbourOutliers(DailyBriefingResponse response,
+            List<NeighbourOutlierGuard.StoodDown> stoodDown) {
         if (!neighbourGuardProperties.isEnabled() || response == null || response.days().isEmpty()) {
             return response;
         }
@@ -251,7 +265,8 @@ class ServedBriefingAssembler {
                 // guard had judged the briefing.
                 return response;
             }
-            result = NeighbourOutlierGuard.flag(response.days(), points, neighbourGuardProperties);
+            result = NeighbourOutlierGuard.flag(response.days(), points, neighbourGuardProperties,
+                    stoodDown);
         } catch (Exception e) {
             LOG.warn("Neighbour guard failed — this serve carries no outlier marks: {}", e.getMessage());
             return response;

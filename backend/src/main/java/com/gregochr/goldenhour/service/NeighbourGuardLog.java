@@ -36,11 +36,14 @@ public class NeighbourGuardLog {
     static final int MAX_KEYS = 1_024;
 
     /** One flagged slot at one sky rating: the identity of a per-slot line. */
-    private record Flagged(NeighbourOutlierGuard.Key key, int skyRating) {
+    private record Flagged(NeighbourOutlierGuard.Key key, int skyRating, boolean carriedForward) {
     }
 
-    /** The last summary's identity: the build, the flagged count and the coverage it reported. */
-    private record Basis(LocalDateTime generatedAt, int flagged, int coveragePercent) {
+    /**
+     * The last summary's identity: the build, the flagged count, the carried-forward rule's count
+     * and the coverage it reported, so a change in either rule's count is logged.
+     */
+    private record Basis(LocalDateTime generatedAt, int flagged, int carriedForward, int coveragePercent) {
     }
 
     private final Consumer<String> sink;
@@ -72,18 +75,23 @@ public class NeighbourGuardLog {
         synchronized (seen) {
             for (Map.Entry<NeighbourOutlierGuard.Key, Integer> flagged
                     : result.flaggedRatings().entrySet()) {
-                if (!alreadySeen(flagged.getKey(), flagged.getValue())) {
+                boolean carried = result.carriedForward().contains(flagged.getKey());
+                if (!alreadySeen(flagged.getKey(), flagged.getValue(), carried)) {
                     sink.accept("[NEIGHBOUR GUARD] Location " + flagged.getKey().locationId()
                             + " flagged as a neighbour outlier for " + flagged.getKey().date() + " "
-                            + flagged.getKey().targetType() + " (sky rating " + flagged.getValue() + ")");
+                            + flagged.getKey().targetType() + " (sky rating " + flagged.getValue()
+                            + (carried ? ", carried-forward" : "") + ")");
                 }
             }
-            Basis basis = new Basis(generatedAt, result.flagged().size(), result.coveragePercent());
+            int carriedForward = result.carriedForward().size();
+            Basis basis = new Basis(generatedAt, result.flagged().size(), carriedForward,
+                    result.coveragePercent());
             if (!Objects.equals(basis, lastSummary)) {
                 lastSummary = basis;
                 sink.accept("[NEIGHBOUR GUARD] Flagged " + result.flagged().size() + " of "
                         + result.ratedSkySlots() + " rated sky slots over " + result.windows()
-                        + " windows, sky-rating coverage " + result.coveragePercent() + "%");
+                        + " windows, sky-rating coverage " + result.coveragePercent() + "%"
+                        + (carriedForward > 0 ? ", " + carriedForward + " carried-forward" : ""));
             }
         }
     }
@@ -100,8 +108,8 @@ public class NeighbourGuardLog {
     }
 
     /** True when this key and rating were already logged; otherwise remembers them, evicting the oldest. */
-    private boolean alreadySeen(NeighbourOutlierGuard.Key key, int skyRating) {
-        if (!seen.add(new Flagged(key, skyRating))) {
+    private boolean alreadySeen(NeighbourOutlierGuard.Key key, int skyRating, boolean carriedForward) {
+        if (!seen.add(new Flagged(key, skyRating, carriedForward))) {
             return true;
         }
         if (seen.size() > MAX_KEYS) {

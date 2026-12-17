@@ -76,7 +76,7 @@ final class AskThreadContext {
     private Map<Long, AskLocationNames.Place> nameById;
 
     /** Said of an earlier pick the neighbour guard now withholds: its rating has not fallen. */
-    static final String HELD_BACK_MARK = " · held back: rated well above the places beside it";
+    static final String HELD_BACK_MARK = " · held back: out of line with the places beside it";
 
     /** The line that tells the model the reader has turned the earlier places down. */
     static final String TURNED_DOWN_MARK = " · the reader has turned this place down";

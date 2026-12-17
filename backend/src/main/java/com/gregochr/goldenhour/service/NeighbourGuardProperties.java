@@ -53,11 +53,26 @@ public class NeighbourGuardProperties implements InitializingBean {
     @Setter
     private boolean enabled = true;
 
+    /** The carried-forward rule's own switch ({@code photocast.neighbour-guard.carried-forward}). */
+    private final CarriedForward carriedForward = new CarriedForward();
+
     private double radiusKm = 5.0;
     private int minNeighbours = 2;
     private int margin = 2;
     private int minRating = 3;
     private int maxElevationGapM = 150;
+
+    /**
+     * The second rule's settings: a carried-forward rating beside a fresh low-cloud stand-down.
+     * The main {@code enabled} switch is checked first and turns both rules off.
+     */
+    @Getter
+    @Setter
+    public static class CarriedForward {
+
+        /** Whether the carried-forward rule marks anything. On by default; {@code false} is the rollback. */
+        private boolean enabled = true;
+    }
 
     /**
      * Sets the neighbourhood radius.
@@ -123,8 +138,8 @@ public class NeighbourGuardProperties implements InitializingBean {
     @Override
     public void afterPropertiesSet() {
         LOG.info("[NEIGHBOUR GUARD] enabled={} radiusKm={} minNeighbours={} margin={} minRating={}"
-                + " maxElevationGapM={}", enabled, radiusKm, minNeighbours, margin, minRating,
-                maxElevationGapM);
+                + " maxElevationGapM={} carriedForwardEnabled={}", enabled, radiusKm, minNeighbours, margin,
+                minRating, maxElevationGapM, carriedForward.isEnabled());
         if (minRating - margin < 1) {
             LOG.warn("[NEIGHBOUR GUARD] min-rating ({}) minus margin ({}) is below 1: a slot rated exactly"
                     + " min-rating can never be flagged", minRating, margin);
