@@ -17,7 +17,7 @@ import Caret from '../shared/Caret.jsx';
  *
  * <p>Replaces the tab's old slide-down drawer (the {@code advancedOpen}/`advanced-filters-panel`
  * pair, which only the Plan-tab overlay still used and which went with it in overlay convergence
- * C5). A single chip (`Filters (N) ▾`) opens a 318px panel over
+ * C5). A single chip (`Filters`, with a count badge, `▾`) opens a 318px panel over
  * the map; the count excludes scope on purpose (§4: "N = count of active filters, scope not
  * counted") because switching "My area" ⇄ "Everywhere" reframes the camera rather than hiding
  * anything the reader asked to see.
@@ -59,7 +59,7 @@ export default function FiltersPopover({
   showAdminRow, showStandDown, onToggleStandDown, hasStandDown,
   showUnrated, onToggleUnrated, hasUnrated,
   activeCount, filteredCount, scopeCount, onClearAll,
-  chipHidden = false, restoreFallback = null, picksScope = null,
+  chipHidden = false, restoreFallback = null, picksScope = null, doorLens = null,
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
   const ramp = rampFor(useTheme());
@@ -111,6 +111,22 @@ export default function FiltersPopover({
   // `BottomSheet` on the phone.
   const panelBody = (
     <>
+      {/* What the Plan door narrowed the map by (Fell F5f: the old lens note's words, now listed here, with its one
+          control that lifts exactly what the door applied). Door-sourced only. */}
+      {doorLens && (
+        <div className="wf-filters-row wf-filters-door" data-testid="wf-filters-door-lens">
+          <span className="wf-filters-key">From the Plan</span>
+          <span data-testid="wf-filters-door-lens-text" className="tabular-nums">{doorLens.text}</span>
+          <button
+            type="button"
+            data-testid="wf-filters-door-lens-clear"
+            className="wf-filters-clear"
+            onClick={doorLens.onClear}
+          >
+            Clear
+          </button>
+        </div>
+      )}
       {/* ── Minimum rating — a true "this and above" threshold, not the mock's Any/2+/3+/4+/5
           segment (plan §3 P7: "keep the persisted mapFilterMinStars default"). ── */}
       <div className="wf-filters-row">
@@ -360,9 +376,18 @@ export default function FiltersPopover({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls="wf-filters-panel"
+          aria-label={activeCount > 0 ? `Filters (${activeCount})` : undefined}
           onClick={() => onOpenChange(!open)}
         >
-          Filters{activeCount > 0 && ` (${activeCount})`}
+          Filters
+          {activeCount > 0 && (
+            <>
+              {/* The accessible name is the aria-label above; the sr-only parens keep the text content "Filters (N)". */}
+              <span className="sr-only"> (</span>
+              <span className="wf-filters-badge" data-testid="wf-filters-badge">{activeCount}</span>
+              <span className="sr-only">)</span>
+            </>
+          )}
           <Caret />
         </button>
       )}
@@ -460,4 +485,9 @@ FiltersPopover.propTypes = {
   chipHidden: PropTypes.bool,
   /** Forwarded to `BottomSheet`'s own prop of the same name (phone only). */
   restoreFallback: PropTypes.func,
+  /** The Plan door's standing narrowing, in words, with the one control that lifts it; null when no door applied one. */
+  doorLens: PropTypes.shape({
+    text: PropTypes.string.isRequired,
+    onClear: PropTypes.func.isRequired,
+  }),
 };

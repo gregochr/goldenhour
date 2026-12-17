@@ -3541,37 +3541,65 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    `max-width` leaves the box shrink-to-fit, so it stays exactly as wide as the control: no dead
    strip, and the obstacle grows only to the control's own 504px.
 
-   308px = this rule's own `left: 60px` + 248px for the right-hand cluster, whose box measures
-   224.45px in headless Chromium against this stylesheet's loaded fonts, plus its 8px inset and
-   ~16px of slack. ⚠️ That cluster's width is not fixed — `FiltersPopover` renders `Filters (N)` —
-   so the slack is the whole margin of safety; see `.wf-map-chrome-tr` for the back-reference.
+   76px = this rule's own `left: 60px` + 16px of slack. (It was 308px while the Regions / List / Filters cluster sat at
+   the top RIGHT and the group had to leave room for it; Fell F5f moved that cluster into this group as its first row,
+   so the only thing the group yields to now is the docked place panel.)
 
    */
 .wf-map-tab .wf-map-chrome-tl {
   /* Less the docked place panel's width while it is open (`--wf-place-w`, set on the pane), never under 240px. */
-  max-width: max(calc(100% - 308px - var(--wf-place-w, 0px)), 240px);
+  max-width: max(calc(100% - 76px - var(--wf-place-w, 0px)), 240px);
 }
-.wf-map-chrome-tr {
+/* The desktop/tablet toolbar (Fell F5f, design D7): Regions, List, Tide and Filters, the FIRST ROW of `.wf-map-chrome-tl`
+   (top-left; it was `.wf-map-chrome-tr`, top-right). The group is `pointer-events: none`, so the toolbar opts its own
+   hit area back in, and only as wide as its buttons (`fit-content`), never the group's full row: a wider box would be
+   a dead strip across the top of the map. The dropdowns (Regions, Filters, the Tide strip, the Tide upsell) hang under
+   it, left-aligned with it. */
+.wf-map-toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 6px;
+  pointer-events: auto;
+}
+.wf-map-toolbar .wf-filters-panel,
+.wf-map-toolbar .wf-jump-menu {
+  left: 0;
+  right: auto;
+}
+/* The Tide button's strip, a menu under the button row: the strip's own surface, on the menus rung while open. */
+.wf-map-toolbar-tide {
   position: absolute;
-  top: 8px;
-  /* Beside the docked place panel while it is open: `--wf-place-w` is set on the pane (`data-place-panel`), 0 when no
-     panel is up (map-place-panel-plan.md K1, section 6 #10). The phone never sets it. */
-  right: calc(8px + var(--wf-place-w, 0px));
-  transition: right 350ms ease;
-  z-index: 1100;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  max-width: calc(100% - 68px - var(--wf-place-w, 0px));
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1500;
+  width: 474px;
+  max-width: calc(100vw - 32px);
 }
-/* The ramp key (and the unscored line), nested inside `.wf-map-chrome-tr` rather than positioning
-   itself - this cluster's parent already owns the absolute placement. */
-.wf-map-toolbar-cluster {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+.wf-map-toolbar-tide .wf-map-tide-strip {
+  width: 100%;
+  max-width: none;
+}
+/* The LITE upsell, under the Tide button instead of above the old teaser row. */
+.wf-map-toolbar > .wf-tide-upsell-anchor {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1500;
+  height: auto;
+  margin-bottom: 0;
+}
+.wf-map-toolbar > .wf-tide-upsell-anchor .wf-tide-upsell {
+  position: relative;
+}
+/* The Tide button pressed open. */
+.wf-tide-chip[aria-expanded="true"] {
+  border-color: var(--color-on);
+  background: var(--color-on);
+  color: var(--color-on-ink);
 }
 
 /* Bottom-left: the LITE viewline-upsell chip and the Legend chip (map-tab-v2-plan.md §3 P10).
@@ -4037,51 +4065,31 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 400;
   color: var(--color-ink-3);
 }
-/* The strip used to publish `--tsh` (its own `offsetHeight`) and a `wf-tide-strip-on` class on
-   `.wf-map-tab` for a CSS lift of the bottom-CENTRE counts footer (T6 #6, §7 check 4). No CSS reads
-   either any more and neither is written. `MapView`'s `footerLift` measurement lifts it only where
-   its horizontal span actually meets the bottom-left stack (the tide strip), so on
-   a wide frame it stays at `bottom: 8px`. The legend chip and the viewline-upsell chip sit ABOVE
-   the strip in the same flex column (§4 #6) and already clear it for free, and the bottom-right
-   scored-locations chip is out of the strip's column entirely. */
-
-/* ── The counts footer (README "§9 Count footer") ──────────────────────────────────────────────
-   Bottom-centre, and a quiet CAPTION, not a chip: it reports on the catalogue rather than controlling
-   it, and an opaque bordered pill obscured the map for a line nobody acts on. With no ground of its
-   own, a dark halo built from `--color-bg` (a 1px, 2px and 4px spread plus a drop) keeps the words
-   legible over a coastline or the orange and yellow heat field. The colour is the opaque
-   `--color-ink`: `-ink-2` is 66% alpha, so the ground shows through the glyphs. In
-   forced colours `text-shadow` is dropped, so that mode gives it a `Canvas` ground back (below). */
-.wf-map-counts-footer {
-  position: absolute;
-  bottom: 8px;
-  /* Centred in the map the docked place panel leaves clear (`--wf-place-w`, 0 with no panel). */
-  left: calc(50% - var(--wf-place-w, 0px) / 2);
-  transition: left 350ms ease;
-  transform: translateX(-50%);
-  z-index: 1100;
+/* ── The counts (README "§9 Count footer"; Fell F5f moved them into the legend popover's footer) ──────────────────
+   A quiet caption at the foot of the popover: the one thing in it that reports on the CATALOGUE rather than
+   explaining a key. While the popover is closed the same element is visually hidden (`sr-only`), so the count stays in
+   the accessibility tree. */
+.wf-legend-counts {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 2px;
-  padding: 2px 6px;
-  color: var(--color-ink);
-  text-shadow:
-    0 0 1px var(--color-bg),
-    0 0 2px var(--color-bg),
-    0 0 4px var(--color-bg),
-    0 1px 2px var(--color-bg);
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-ink-2);
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  text-align: center;
-  max-width: calc(100% - 16px - var(--wf-place-w, 0px));
-  pointer-events: none;
+  font-size: var(--fs-meta);
 }
-@media (forced-colors: active) and (min-width: 640px) {
-  .wf-map-counts-footer {
-    background: Canvas;
-    color: CanvasText;
-  }
+.wf-legend-counts b {
+  color: var(--color-ink);
+}
+.wf-legend-counts.sr-only {
+  /* Mid-frame, not at the frame's left edge: the clipped box's children keep their natural width, and a box that
+     starts at -1px reads as overflowing a narrow phone (map-phone-overflow.spec.js). */
+  left: 50%;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 /* The footer's stood-down count (big-seas plan F3). */
 .wf-map-counts-standdown {
@@ -4155,20 +4163,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   /* The group fills the bar here; the 504px cap is a desktop/tablet concern. */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-control { max-width: none; }
 
-  .wf-map-tab .wf-map-chrome-tr {
-    top: auto;
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
-    flex-direction: row;
-    align-items: stretch;
-    justify-content: space-between;
-    max-width: none;
-  }
-  .wf-map-tab .wf-map-chrome-tr > * {
-    flex: 1;
-    min-width: 0;
-  }
   /* `.wf-jump`/`.wf-filters` are plain `position: relative` boxes on every other viewport — giving
      them `display: flex` here is what lets their own chip child stretch to the bar's full height
      under the row above's `align-items: stretch`, rather than sitting at its own `min-height` with
@@ -4176,16 +4170,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-map-tab .wf-jump,
   .wf-map-tab .wf-filters {
     display: flex;
-  }
-  /* The cluster keeps its DESKTOP stacking direction (column: the unscored line above the ramp
-     key) — review finding: an earlier cut switched this to `row`, which meant fitting the
-     segmented toggle AND the key row side by side in one ~125px-wide bar column instead of
-     stacking them, the opposite of what a cramped column needs. Only the cross-axis alignment
-     changes, from the desktop's corner-hugging `flex-end` to a centred column now that this sits
-     in the middle of a full-width bar rather than a top-right corner. */
-  .wf-map-tab .wf-map-toolbar-cluster {
-    align-items: center;
-    justify-content: center;
   }
   .wf-map-tab .wf-map-toolbar-row {
     justify-content: center;
@@ -4215,7 +4199,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 
   /* ── The lifted stack, rebuilt against the PEEK SHEET (map-mobile-sheet-plan.md §3 M2 task 8) ──
      ⚠️ **The bar this arithmetic used to clear is GONE.** `.wf-map-chrome-tr` — the Regions/
-     Heat-Pins/Filters bar this stack's every row used to clear at `bottom: 8px, height: 48px` — is
+     Heat-Pins/Filters bar (now the desktop toolbar in the top-left group) this stack's every row used to clear at `bottom: 8px, height: 48px` — is
      no longer rendered on the phone at all (its three children live in the peek sheet's Layers
      section instead, mounted outside `.wf-map-chrome-tr` — see `MapView.jsx`'s own mount comment).
      The new floor every phone chip clears is the peek sheet's own RESTING height, `--psh`
@@ -4248,26 +4232,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
      rule together. Its own `.wf-tide-strip-on` chrome-bl override (further down this file) is
      likewise left exactly as M1 found it, fossil formula and all — M3 deletes that whole rule
      outright rather than M2 re-deriving a new one for a mount that is about to go. */
-  /* Withdrawn rather than repositioned — the phone footer keeps its count in the accessibility
-     tree (tide-window-plan.md §6 Q8's own rule, applied here for the identical reason: a
-     non-visual reader has no stake in the phone's space contention) via the same `sr-only`-shaped
-     clip this file already writes out elsewhere for a selector that has to apply from a media
-     query. Unconditional now, not merely while `.wf-tide-strip-on` — with no phone home for the
-     count at all, hiding it only under the strip left it standing, unlifted, whenever the strip was
-     off, which is exactly the state the strip-conditioned clip further down this block used to
-     leave unhandled; that now-redundant clip is removed below rather than left to disagree with
-     this one. */
-  .wf-map-tab .wf-map-counts-footer {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border-width: 0;
-  }
+  /* The counts left the map's bottom-centre for the legend popover's footer (Fell F5f). The phone has no popover: its
+     count stays in the accessibility tree as a visually hidden line (`MapLegendCounts srOnly`), and its second line
+     stays out of the tree, as it always did. */
   .wf-map-tab .wf-map-counts-second {
     display: none;
   }
@@ -5497,9 +5464,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   left: 60px;
   z-index: 1150;
   /* The control's own box, so the panel and the dropdown it replaces share both edges — including
-     the right-hand bound that clears the Regions / Filters cluster. */
+     the bound that clears the docked place panel (the right-hand cluster is gone, Fell F5f). */
   width: 504px;
-  max-width: max(calc(100% - 308px - var(--wf-place-w, 0px)), 280px);
+  max-width: max(calc(100% - 76px - var(--wf-place-w, 0px)), 280px);
   /* 102 = this panel's own `top: 50` + the bottom band (`bottom: 8` + a ~44px Legend chip).
      A percentage of the FRAME, which is the point. */
   max-height: calc(100% - var(--wf-chrome-tl-h, 36px) - 66px);
@@ -5521,7 +5488,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   left: 60px;
   z-index: 1150;
   width: 504px;
-  max-width: max(calc(100% - 308px - var(--wf-place-w, 0px)), 280px);
+  max-width: max(calc(100% - 76px - var(--wf-place-w, 0px)), 280px);
   max-height: min(55%, 420px);
   overflow: hidden auto;
   padding: 10px 12px 12px;
@@ -7139,6 +7106,23 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 @media (max-width: 639px) {
   .wf-filters-chip { min-height: 40px; }
 }
+/* The count badge (Fell F5f): the number of active filters as a small pill inside the chip (the chip text keeps
+   "Filters (N)" for assistive tech through its aria-label). */
+.wf-filters-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-on-ink);
+  color: var(--color-on);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 
 .wf-filters-panel {
   position: absolute;
@@ -7166,18 +7150,20 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   box-shadow: 0 18px 50px color-mix(in srgb, var(--color-shade) 60%, transparent);
   padding: 4px 0;
 }
-/* ⚠️ The menus rung (1500) is local to `.wf-map-chrome-tr`'s own stacking context (an absolutely
-   positioned box at 1100), so on its own it never beats the bottom-left chrome — the tide strip and
-   the counts footer, also 1100 and later in the DOM, painted OVER the panel's last rows once it
-   reached down to the frame's bottom on a frame too narrow to keep them apart. While the filters
-   panel is open the whole cluster takes the menus rung, which is what the ladder above says a menu
-   does. The Regions menu (same cluster) and the window menu (`.wf-map-chrome-tl`, which the callout
-   at 1350 and the phone peek sheet at 1120 would otherwise paint over) take it the same way. */
-.wf-map-chrome-tr:has(> .wf-filters > .wf-filters-panel),
-.wf-map-chrome-tr:has(> .wf-jump > .wf-jump-menu),
+/* ⚠️ The menus rung (1500) is local to `.wf-map-chrome-tl`'s own stacking context (an absolutely
+   positioned box at 1100), so on its own it never beats the bottom-left chrome (the legend bar, also 1100 and later in
+   the DOM): it painted OVER the panel's last rows once the panel reached down to the frame's bottom. While a toolbar
+   menu is open (Filters, Regions, the Tide strip or its upsell) or the window menu is, the whole group takes the menus
+   rung, which is what the ladder above says a menu does. The group is also what the callout at 1350 and the phone peek
+   sheet at 1120 would otherwise paint over. */
+.wf-map-chrome-tl:has(> .wf-map-toolbar > .wf-filters > .wf-filters-panel),
+.wf-map-chrome-tl:has(> .wf-map-toolbar > .wf-jump > .wf-jump-menu),
+.wf-map-chrome-tl:has(> .wf-map-toolbar > .wf-map-toolbar-tide),
+.wf-map-chrome-tl:has(> .wf-map-toolbar > .wf-tide-upsell-anchor),
 .wf-map-chrome-tl:has(.wf-win-menu) {
   z-index: 1500;
 }
+
 .wf-filters-row {
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-line);
@@ -7497,30 +7483,11 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 
 /* ── The Legend panel (map-tab-v2-plan.md §3 P10, README §8) ───────────────────────────────────
    Bottom-left, opening UPWARD (`bottom: calc(100% + 6px)`, not the window/filters chips' downward
-   `top`) because the chip itself sits at the bottom of the frame. `.wf-legend-chip` takes the same
-   visual language as `.wf-filters-chip`/`.wf-win-pill` so the four top-row/bottom-row chips read as
+   `top`) because the chip itself sits at the bottom of the frame. `.wf-legend-bar` takes the same
+   visual language as `.wf-filters-chip`/`.wf-win-pill` so the chips read as
    one control family. */
 .wf-legend {
   position: relative;
-}
-.wf-legend-chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 4px 12px;
-  border: 1px solid var(--color-edge);
-  border-radius: 999px;
-  background: var(--color-chip);
-  color: var(--color-ink-2);
-  font-family: var(--font-sans);
-  font-size: var(--fs-row);
-  font-weight: 500;
-  cursor: pointer;
-}
-.wf-legend-chip:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
 }
 .wf-legend-panel {
   position: absolute;
@@ -9354,12 +9321,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Too little room beside the panel for the top-left group and the top-right controls together (`MapView` sets
-   `data-place-narrow` from `placePanelNarrow`: 100% - 308px - the panel under the group's 240px floor): the top-right
-   controls drop below the group instead of overlapping it. */
-.wf-map-tab[data-place-narrow="true"] .wf-map-chrome-tr {
-  top: calc(var(--wf-chrome-tl-h, 36px) + 16px);
-}
 /* On a narrow frame the scored-locations toast, slid left by the panel, would sit on the bottom-left stack's foot (the tide
    strip's "1 of 3 aligned" and Open). It is a passing note ("scored locations shown"), so the simple honest answer is to
    leave it out while the panel is open on a narrow frame; it is back when the panel closes. */
@@ -9379,10 +9340,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   max-width: calc(100% - var(--wf-place-w) - 76px);
 }
 @media (prefers-reduced-motion: reduce) {
-  .wf-map-chrome-tr,
   .wf-map-tab .leaflet-right,
   .wf-map-scored-legend,
-  .wf-map-counts-footer,
   .wf-map-empty {
     transition: none;
   }
@@ -14753,4 +14712,47 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   font-size: var(--side-val, var(--fs-meta));
   text-align: right;
   color: var(--color-ink-2);
+}
+
+/* ── The legend bar (Fell F5f, design D7: bottom-left; its popover opens above it) ─────────────────────────────────
+   The colour key as a bar: the low word, the ramp, the high word and a ⌃. Pressing it opens the one legend popover
+   (`.wf-legend-panel`). It was the `▤ Legend ▾` chip plus, separately, the toolbar cluster's key at the top right.
+   The same chip family as the toolbar (surface, edge, pill). While the window is unscored the bar carries the
+   "not scored yet" line in place of the ramp (it REPLACES the key rather than sitting beside it). */
+.wf-legend-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-edge);
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.wf-legend-bar:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.wf-legend-bar-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.wf-legend-bar .wf-map-key-ramp {
+  width: 120px;
+}
+.wf-legend-bar-line {
+  max-width: 300px;
+  text-align: left;
+  line-height: 1.3;
+}
+/* The ⌃: the menu mark turned to point the way the popover opens (up), a fixed orientation, not an open state. */
+.wf-caret--up {
+  transform: rotate(180deg);
 }

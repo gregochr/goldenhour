@@ -44,9 +44,7 @@ describe('obstacleSelector', () => {
   it('lists every piece of chrome the label placer works around, joined for one query', () => {
     expect(obstacleSelector().split(', ')).toEqual([
       '[data-testid="wf-map-chrome-tl"]',
-      '[data-testid="wf-map-chrome-tr"]',
       '[data-testid="wf-map-chrome-bl"]',
-      '[data-testid="wf-map-counts-footer"]',
       '[data-testid="wf-tide-strip"]',
       '[data-testid="wf-map-no-forecast"]',
       '[data-testid="wf-map-no-places"]',

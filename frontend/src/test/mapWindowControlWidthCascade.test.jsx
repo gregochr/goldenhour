@@ -271,7 +271,7 @@ describe('the window control is one width per frame, whatever the event says', (
 
   it('the box is BOUNDED but not STRETCHED — the difference is a dead strip over the map', () => {
     // ⚠️ `right` beside the existing `left` stretches this absolutely-positioned block to
-    // `100% − 308px`: a transparent div at z-index 1100 across the top of the map that swallows
+    // `100% − 76px`: a transparent div at z-index 1100 across the top of the map that swallows
     // every drag begun in it, and a label-placement obstacle (`MapLabels.jsx`) three times its
     // licensed size. `max-width` bounds it while leaving it shrink-to-fit.
     const style = computedStyleFor(
@@ -280,7 +280,7 @@ describe('the window control is one width per frame, whatever the event says', (
     // Less the docked place panel's width while it is open, never under 240px. jsdom resolves the custom property's
     // 0px fallback (no panel is open here), so the computed form is the plain bound; `mapPlacePanelCascade.test.jsx`
     // pins the written `var(--wf-place-w, 0px)`.
-    expect(style.maxWidth).toBe('max(100% - 308px, 240px)');
+    expect(style.maxWidth).toBe('max(100% - 76px, 240px)');
     expect(style.right).toBe('auto');
   });
 

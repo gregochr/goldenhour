@@ -52,16 +52,15 @@ import {
 } from '../utils/bigSeasChips.js';
 import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapStatusAndDoors from './map/MapStatusAndDoors.jsx';
-import MapLensNote from './map/MapLensNote.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import usePlaceBesideAsk from '../hooks/usePlaceBesideAsk.js';
 import { markEscapeAnswered } from '../utils/mapEscape.js';
 import { otherWindow, tideVisible } from '../utils/mapPeek.js';
-import MapCountsFooter from './map/MapCountsFooter.jsx';
+import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
 import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
-import MapTopRightChrome from './map/MapTopRightChrome.jsx';
+import MapToolbar from './map/MapToolbar.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import { fadeAt, LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import {
@@ -113,7 +112,7 @@ import {
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 import { useMapFilters, DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
-import { useMapMeasurements, useFooterLift } from '../hooks/useMapMeasurements.js';
+import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
@@ -169,6 +168,19 @@ const NO_HOT_TOPICS = [];
  */
 const TIDE_TOPIC_TYPES = ['SPRING_TIDE', 'KING_TIDE'];
 const NO_LOCKED_TOPIC_TYPES = [];
+
+/**
+ * Escape closes the Tide strip with focus possibly inside it: the strip unmounts with the press, so focus goes back to the
+ * Tide button (Fell F5f), never to {@code <body>}. A reader whose focus is elsewhere keeps it.
+ *
+ * @param {?HTMLElement} pane the map pane root
+ */
+function returnTideButtonFocus(pane) {
+  const panel = pane?.querySelector('[data-testid="wf-map-tide-panel"]');
+  if (panel?.contains(document.activeElement)) {
+    pane.querySelector('[data-testid="map-tide-button"]')?.focus({ preventScroll: true });
+  }
+}
 /** The pull-down's High-water times when the grid has no Big seas row: one stable empty list. */
 const NO_HW_TICKS = [];
 /** How long a topic announcement stays in the status region before it is cleared (one-shot). */
@@ -421,9 +433,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // The bottom-left stack's height, on EVERY render it exists (hot-topics-by-day-plan §3 M2): the counts
   // footer lifts by it while the four-day strip is mounted, and its nonce joins the label repaint key.
   const [chromeBlRef, chromeBlNonce] = useChromeBlHeight();
-  // Moves when the right-hand controls finish sliding clear of the docked place panel (a `right` transition ends), so
-  // the label placer re-reads their rects where they now rest, not mid-slide (map-place-panel-plan.md section 6 #9).
-  const [placeShiftNonce, setPlaceShiftNonce] = useState(0);
+  // The label placer's repaint key once held a nonce that moved when the top-right controls finished sliding clear of
+  // the docked place panel (map-place-panel-plan.md section 6 #9). Fell F5f moved them to the left-anchored toolbar, which
+  // never slides, so nothing moves it and it stays 0.
+  const placeShiftNonce = 0;
   // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
   const placeSlot = useAskPlaceSlot();
   /** The element that opened the stacked panel (a pick card in the dock), so Back to Ask can return focus to it. */
@@ -3527,6 +3540,17 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   /** The topic types whose doors open the upsell: the tide topics for a LITE reader, none for anyone else. */
   const lockedTopicTypes = tideLocked ? TIDE_TOPIC_TYPES : NO_LOCKED_TOPIC_TYPES;
   const tideUpsellOpen = !isMobile && openMapMenu === 'tideUpsell';
+  // The desktop/tablet Tide button's strip (Fell F5f, design D7): a value of the one `openMapMenu`, so opening it closes
+  // whatever else was open and the Escape ladder (the generic rung below) closes it. No history entry.
+  const tideStripOpen = !isMobile && openMapMenu === 'tide';
+  /** The Tide button's toggle. */
+  function toggleTideStrip() {
+    setOpenMapMenu((cur) => (cur === 'tide' ? null : 'tide'));
+  }
+  /** Closes the Tide strip (the button's second press, its header chevron, or the button going away). */
+  function closeTideStrip() {
+    setOpenMapMenu((cur) => (cur === 'tide' ? null : cur));
+  }
 
   // An outside press (the masthead, the tab bar): the hook ignores presses inside the map frame, where all
   // the chrome lives, so the map click and the hand pan/zoom have their own routes (below, in the JSX).
@@ -3541,7 +3565,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // be refused by the pane's Escape rung. A one-shot reconciliation that ends the condition that fired it.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (isMobile) setOpenMapMenu((cur) => (cur === 'tideUpsell' ? null : cur));
+    if (isMobile) setOpenMapMenu((cur) => (cur === 'tideUpsell' || cur === 'tide' ? null : cur));
   }, [isMobile]);
 
   /**
@@ -4061,9 +4085,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setSelectedTopic(next);
     setTopicAnnounce(topicAnnouncement(chip, next != null, ringsAvailable && (chip?.places?.length ?? 0) > 0));
   }
-  const footerLift = useFooterLift({
-    mapPaneRef, isMobile, heatOffered, tideStripHeight,
-  });
   /**
    * A press on the four-day strip that selects a topic (a bar, or a label whose topic is not on this
    * window): the topic is selected and, when the press names a window, the reader moves to it through the
@@ -4819,17 +4840,24 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // What the door CARRIED and still holds (the retired breadcrumb's three carry clauses, one-screen-plan.md D12): each is
   // recomputed from the state in force against what the door carried, so move the floor after landing and its clause goes.
   const doorCarryClauses = [];
+  // Whether the door still narrows the map by something the Filters count does not already hold (its named spots, or the
+  // region it jumped to): one more on the Filters badge, so a narrowing is never silent (the doors plan's rule).
+  let doorLensStanding = false;
   if (planDoor) {
     if (planDoor.minRating != null && minStars === planDoor.minRating) doorCarryClauses.push(`${planDoor.minRating}★+`);
     if (planDoor.limitMinutes != null && effectiveDriveTimeFilter === planDoor.limitMinutes) {
       const tier = DRIVE_TIME_TIERS.find(([minutes]) => minutes === planDoor.limitMinutes);
       if (tier) doorCarryClauses.push(`within ${tier[1]}`);
     }
-    if (planDoor.region && jumpFitOverride?.regionName === planDoor.region) doorCarryClauses.push(planDoor.region);
+    if (planDoor.region && jumpFitOverride?.regionName === planDoor.region) {
+      doorCarryClauses.push(planDoor.region);
+      doorLensStanding = true;
+    }
   }
   if (planDoor) {
     // An area picked in Find owns the named-spot lens while its chip stands: the door's breadcrumb must not describe it.
     if (focusLensNames && !findAreaShown) {
+      doorLensStanding = true;
       const shown = visibleLocations.length;
       const named = focusLensNames.size;
       if (shown > 0) {
@@ -4854,6 +4882,28 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       );
     }
   }
+  /**
+   * What the door narrowed the map by, in words, for the Filters popover's own row (Fell F5f: the old lens note's text,
+   * moved; the badge counts it). One control, five resets in the retired breadcrumb's order (the sixth, the origin, has
+   * its own ⌂ in the header): the rating floor, the reach tier, the scope, then the door's temporary lenses. Door-sourced
+   * only.
+   */
+  const doorLens = planDoor && (doorLensClauses.length > 0 || doorCarryClauses.length > 0)
+    ? {
+      text: doorCarryClauses.length > 0
+        ? `Carrying ${[...doorCarryClauses, ...doorLensClauses].join(' · ')}`
+        : doorLensClauses.join(' · ').replace(/^./, (first) => first.toUpperCase()),
+      onClear: () => {
+        filters.resetMinStars();
+        setDriveTimeFilter(0);
+        resetToMyArea();
+        clearDoorLens();
+        // The row unmounts under the press: focus goes to the view's title, never to <body>.
+        if (mapScreen?.focusTitle) mapScreen.focusTitle();
+        else mapPaneRef.current?.focus({ preventScroll: true });
+      },
+    }
+    : null;
   /**
    * Selecting a jump row (README §2: "Selecting a row fits the map to that region's bounds.
    * If the region lies outside 'My area', it switches scope to Whole catalogue automatically" —
@@ -5535,7 +5585,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     showUnrated,
     onToggleUnrated: toggleShowUnrated,
     hasUnrated,
-    activeCount: filterActiveCount,
+    // The badge: the reader's active filters, plus one while a door's named spots or region still narrow the map.
+    activeCount: filterActiveCount + (doorLens && doorLensStanding ? 1 : 0),
+    doorLens,
     filteredCount: scopedOwnCount,
     scopeCount: scopeOwnCount,
     onClearAll: clearAllMapFilters,
@@ -5732,6 +5784,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (openMapMenu != null) {
       // The tide upsell is closed by this rung too: focus returns to its opener when it would be stranded.
       if (openMapMenu === 'tideUpsell') returnTideUpsellFocus();
+      if (openMapMenu === 'tide') returnTideButtonFocus(mapPaneRef.current);
       setOpenMapMenu(null);
       return true;
     }
@@ -5759,6 +5812,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     return false;
   }
   escapeCloseRef.current = closeInnerLayer;
+  /** The counts the legend popover's footer (and the phone's hidden line) say: "N of M shown" and its clauses. */
+  const legendCountsProps = {
+    activeMapEvent,
+    bigSeasCount: bigSeasChips.length,
+    filterActiveCount,
+    counts: { noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, standFooterCount },
+    secondLine: countsSecondLine,
+  };
   return (
     // The pane root is a programmatic-only focus target (`tabIndex -1`) that hears Escape from
     // anything inside it, so it is not an interactive control in its own right.
@@ -5786,13 +5847,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       data-place-panel={placePanelOpen ? 'open' : undefined}
       // Too little room beside the panel for the top-left group: the top-right controls drop below it (index.css).
       data-place-narrow={placePanelOpen && paneWidth > 0 && placePanelNarrow(paneWidth) ? 'true' : undefined}
-      onTransitionEnd={(transition) => {
-        // Only the top-right controls' own `right` slide: a bubbled transitionend from anything else is not one.
-        if (transition.propertyName === 'right'
-          && transition.target?.getAttribute?.('data-testid') === 'wf-map-chrome-tr') {
-          setPlaceShiftNonce((n) => n + 1);
-        }
-      }}
       // It exists so a test can pin that `MAP_PANE_SELECTOR`'s class sits on THIS element, the one
       // carrying `mapPaneRef` and the pane's key handler, rather than merely existing somewhere in
       // the tree.
@@ -5808,28 +5862,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       tabIndex={-1}
     >
       {/* All-overcast message now shown inside AuroraBanner */}
-
-      {/* The lens note (one-screen-plan.md D12, which retired the door's landing strip with its `← Plan` return): a
-          named-spot set or a subject filter a door applied narrows the field, and a silent narrowing is the thing
-          §4 #3 of the doors plan forbids, so it is stated here, live (recomputed from the state in force), with the
-          one control that lifts exactly what the door applied. Above the map frame and outside the Leaflet container,
-          so nothing is drawn over a field. Door-sourced only. */}
-      <MapLensNote
-        planDoor={planDoor}
-        lensClauses={doorLensClauses}
-        carryClauses={doorCarryClauses}
-        onClear={() => {
-          // ONE control, five resets in the retired breadcrumb's order (the sixth, the origin, has its own ⌂ in
-          // the header): the rating floor, the reach tier, the scope, then the door's temporary lenses.
-          filters.resetMinStars();
-          setDriveTimeFilter(0);
-          resetToMyArea();
-          clearDoorLens();
-          // The note unmounts under the press: focus goes to the view's title, never to <body>.
-          if (mapScreen?.focusTitle) mapScreen.focusTitle();
-          else mapPaneRef.current?.focus({ preventScroll: true });
-        }}
-      />
 
       {/* Map.
           It is `flex:1; min-height:0` rather than a pixel height (map-tab-v2-plan.md §3 P7): the
@@ -6057,6 +6089,41 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
         <MapTopLeftChrome
           chromeTlRef={chromeTlRef}
+          toolbar={isMobile ? null : (
+            <MapToolbar
+              regionsJumpProps={regionsJumpProps}
+              filtersPopoverProps={filtersPopoverProps}
+              list={{
+                offered: Boolean(onOpenList),
+                reason: onOpenList ? listUnavailableReason(activeMapEvent, selectedCard) : null,
+                onPress: pressMapList,
+              }}
+              tide={{
+                model: tideStripModel,
+                tide: activeMapEvent?.tide ?? null,
+                locked: tideLocked,
+                open: tideStripOpen,
+                onToggle: toggleTideStrip,
+                onClose: closeTideStrip,
+                activeRow: activeMapEvent,
+                sunriseTime: tideStripSunriseTime,
+                sunsetTime: tideStripSunsetTime,
+                onSelectEv: selectEvRow,
+                mapPaneRef,
+                onHeightChange: setTideStripHeight,
+                upsell: {
+                  open: tideUpsellOpen,
+                  id: tideUpsellId,
+                  rootRef: tideUpsellRootRef,
+                  openerRef: tideUpsellOpenerRef,
+                  onOpen: openTideUpsell,
+                  onTeaserGone: closeTideUpsellForGoneTeaser,
+                  onClose: closeTideUpsell,
+                  onFocusAway: closeTideUpsellQuietly,
+                },
+              }}
+            />
+          )}
           windowSlot={mapScreen?.windowSlot}
           windowControl={windowControlProps}
           olderDay={olderDay}
@@ -6174,23 +6241,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           }}
         />
 
-        {/* ⚠️ Desktop/tablet only (map-mobile-sheet-plan.md §3 M2 task 1, §1 #1). On the
-            phone this whole bar is replaced by the peek sheet's Layers section, mounted
-            below — `RegionsJump`/`FiltersPopover` themselves stay mounted (chip withheld)
-            so their `BottomSheet`s remain reachable from a Layers row. */}
-        {!isMobile && (
-        <MapTopRightChrome
-          regionsJumpProps={regionsJumpProps}
-          filtersPopoverProps={filtersPopoverProps}
-          list={{
-            offered: Boolean(onOpenList),
-            reason: onOpenList ? listUnavailableReason(activeMapEvent, selectedCard) : null,
-            onPress: pressMapList,
-          }}
-          toolbar={{ heatOffered, unscoredLineShown, unscoredLineText, windowUnscored, colourKey }}
-        />
-        )}
-
         {/* Phone only: the peek sheet and its two chip-hidden hosts mount from `components/map/MapPhonePeek.jsx`
             (code-quality-plan.md Phase 2f-6; the ⚠️ on why the hosts sit outside the peek body lives there). The
             section state, `handlePeekPress` and the Escape order stay here. */}
@@ -6287,26 +6337,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             stoodKey: stoodPoints.length > 0,
             seasKey: bigSeasShown,
             picks: legendPicks,
-          }}
-          tideStrip={{
-            model: tideStripModel,
-            locked: tideLocked,
-            tide: activeMapEvent?.tide ?? null,
-            activeRow: activeMapEvent,
-            sunriseTime: tideStripSunriseTime,
-            sunsetTime: tideStripSunsetTime,
-            onSelectEv: selectEvRow,
-            onHeightChange: setTideStripHeight,
-          }}
-          tideUpsell={{
-            open: tideUpsellOpen,
-            id: tideUpsellId,
-            rootRef: tideUpsellRootRef,
-            openerRef: tideUpsellOpenerRef,
-            onOpen: openTideUpsell,
-            onTeaserGone: closeTideUpsellForGoneTeaser,
-            onClose: closeTideUpsell,
-            onFocusAway: closeTideUpsellQuietly,
+            // The bar's ramp, the not-scored line and the counts (Fell F5f: the old toolbar cluster and counts footer).
+            colourKey,
+            windowUnscored,
+            unscoredLineShown,
+            unscoredLineText,
+            countsProps: legendCountsProps,
           }}
           viewlineUpsell={{
             // The corner on the phone, and on any width with no place open; an open place panel carries it above its
@@ -6327,16 +6363,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           solarWindowOnScreen={solarWindowOnScreen}
         />
 
-        {/* The counts footer: `components/map/MapCountsFooter.jsx`. */}
-        <MapCountsFooter
-          heatOffered={heatOffered}
-          footerLift={footerLift}
-          activeMapEvent={activeMapEvent}
-          bigSeasCount={bigSeasChips.length}
-          filterActiveCount={filterActiveCount}
-          counts={{ noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, standFooterCount }}
-          secondLine={countsSecondLine}
-        />
+        {/* The counts moved into the legend popover's footer (Fell F5f). The phone has no popover, so it keeps the
+            count in the accessibility tree as a visually hidden line, as its clipped footer always did. */}
+        {isMobile && heatOffered && <MapLegendCounts srOnly {...legendCountsProps} />}
 
         {/* ⚠️ The phone MapTideStrip mount that used to live here (tide-window-plan.md §3 T7)
             is RETIRED (map-mobile-sheet-plan.md §3 M3 task 5) — its content is now the peek

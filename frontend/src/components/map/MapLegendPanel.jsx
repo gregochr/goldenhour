@@ -13,6 +13,7 @@ import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
 import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
 import Caret from '../shared/Caret.jsx';
+import MapLegendCounts from './MapLegendCounts.jsx';
 
 /** Below this handover fraction the field is still whole — README §8's first zoom state. */
 const HANDOVER_FIELD_MAX = 0.05;
@@ -47,9 +48,12 @@ export function handoverPhase(t) {
 }
 
 /**
- * The Map tab's Legend panel (map-tab-v2-plan.md §3 P10, `docs/design/map-tab-v2/README.md` §8) —
- * a `▤ Legend ▾` chip (desktop, bottom-left) opening a 262px panel: the ramp bar, whole-star labels,
- * the Field → Handing over → Locations indicator, the reach-rings toggle, and the confidence note.
+ * The Map tab's legend (map-tab-v2-plan.md §3 P10, `docs/design/map-tab-v2/README.md` §8; Fell F5f, design D7) —
+ * the LEGEND BAR (desktop and tablet, bottom-left: the colour ramp from its low word to its high word, and a ⌃) opening
+ * ONE popover above it: the ramp bar, whole-star labels, the "not scored yet" key row, the Field → Handing over →
+ * Locations indicator, the reach-rings toggle, the confidence note and, as its footer, the counts ("N of M shown",
+ * which used to float at the map's bottom-centre). The bar carries the "not scored yet" line in place of the ramp
+ * while the window is unscored.
  *
  * <p>⚠️ <b>The ramp bar paints from `ramp.gradientCss`, never the design bundle's own HTML.</b>
  * The bundle's `.legbar` gradient is the STALE red-amber-green ramp from before the temperature
@@ -64,6 +68,12 @@ export function handoverPhase(t) {
  * @param {object} props
  * @param {boolean} props.open
  * @param {Function} props.onOpenChange
+ * @param {?{label: string, aurora: boolean, low: string, high: string, gradient: string}} [props.colourKey] the bar's
+ *   ramp words and gradient (MapView's one source, the phone Layers legend reads the same); absent, the bar says "Legend"
+ * @param {boolean} [props.windowUnscored] the window on screen is not scored: the bar says so in place of the ramp
+ * @param {boolean} [props.unscoredLineShown] whether the "not scored yet" line has words to show
+ * @param {*} [props.unscoredLineText] the line's words
+ * @param {object} [props.countsProps] {@link MapLegendCounts}'s props (without `srOnly`); absent, no counts
  * @param {number} props.handoverFraction `MapHeatLayer.fadeAt(zoom).markers` — 0 when the field is
  *   not offered at all (the panel is not mounted in that case, but the prop stays required so a
  *   caller cannot forget to thread the live zoom through)
@@ -97,6 +107,8 @@ export default function MapLegendPanel({
   open, onOpenChange, handoverFraction, ringsEnabled, onToggleRings,
   hasHome = false, reachMeasured = false, variant = 'solar', viewlineShown = false,
   groundKey = true, stoodKey = false, seasKey = false, picks = null,
+  colourKey = null, windowUnscored = false, unscoredLineShown = false, unscoredLineText = null,
+  countsProps = null,
 }) {
   const aurora = variant === 'aurora';
   // The theme's ramp (F4a): a theme change re-renders this and re-paints the bar.
@@ -136,6 +148,8 @@ export default function MapLegendPanel({
     }
   }
 
+  // Scored: the key's own name. Unscored (or no key): the content names the bar, behind a hidden "Legend".
+  const barLabel = !windowUnscored && colourKey ? `Legend: ${colourKey.label}` : undefined;
   const phase = handoverPhase(handoverFraction);
   const barWidthPct = Math.round(100 - handoverFraction * 80);
   const ringTierText = reachMeasured
@@ -148,19 +162,40 @@ export default function MapLegendPanel({
       <button
         type="button"
         data-testid="wf-legend-chip"
-        className="wf-legend-chip"
+        className="wf-legend-bar"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="wf-legend-panel"
+        aria-label={barLabel}
         onClick={() => onOpenChange(!open)}
       >
-        <span aria-hidden="true">&#9636; </span>
-        Legend
-        <Caret />
+        {windowUnscored ? (
+          <span className="wf-legend-bar-line">
+            {unscoredLineShown ? (
+              <>
+                <span className="sr-only">Legend: </span>
+                <span data-testid="wf-map-heat-unscored">{unscoredLineText}</span>
+              </>
+            ) : 'Legend'}
+          </span>
+        ) : (
+          colourKey && <LegendBarRamp colourKey={colourKey} />
+        )}
+        {!windowUnscored && !colourKey && 'Legend'}
+        <Caret className="wf-caret--up" />
       </button>
 
       {open && (
         <div ref={panelRef} id="wf-legend-panel" data-testid="wf-legend-panel" className="wf-legend-panel" role="dialog" aria-label="Map legend">
+          {/* "Not scored yet" (Fell F5f, from the old toolbar cluster): a key row, while the window is unscored. */}
+          {windowUnscored && unscoredLineShown && (
+            <div data-testid="wf-legend-unscored" className="wf-legend-ground">
+              <span className="wf-legend-ground-item">
+                <i aria-hidden="true" className="wf-legend-swatch" />
+                {unscoredLineText}
+              </span>
+            </div>
+          )}
           {aurora && <div className="wf-legend-ramp-label">Colour = aurora rating</div>}
           <div
             data-testid="wf-legend-ramp"
@@ -303,11 +338,40 @@ export default function MapLegendPanel({
           <div className="wf-legend-guide">
             <GuideLink section="colour" label="What the map colours mean" />
           </div>
+          {countsProps && <MapLegendCounts {...countsProps} />}
         </div>
       )}
+      {/* The same counts while the popover is closed: always in the accessibility tree, never visible. */}
+      {!open && countsProps && <MapLegendCounts srOnly {...countsProps} />}
     </div>
   );
 }
+
+/** The bar's colour key: the low word, the ramp, the high word. */
+function LegendBarRamp({ colourKey }) {
+  return (
+    <span data-testid="wf-map-heat-legend" className="wf-legend-bar-key" role="img" aria-label={colourKey.label}>
+      <span aria-hidden="true">{colourKey.low}</span>
+      <span
+        aria-hidden="true"
+        data-testid="wf-map-heat-legend-ramp"
+        className={colourKey.aurora ? 'wf-map-key-ramp wf-map-key-ramp-aurora' : 'wf-map-key-ramp'}
+        style={{ background: colourKey.gradient }}
+      />
+      <span aria-hidden="true">{colourKey.high}</span>
+    </span>
+  );
+}
+
+const COLOUR_KEY_SHAPE = PropTypes.shape({
+  label: PropTypes.string.isRequired,
+  aurora: PropTypes.bool,
+  low: PropTypes.string.isRequired,
+  high: PropTypes.string.isRequired,
+  gradient: PropTypes.string.isRequired,
+});
+
+LegendBarRamp.propTypes = { colourKey: COLOUR_KEY_SHAPE.isRequired };
 
 MapLegendPanel.propTypes = {
   open: PropTypes.bool.isRequired,
@@ -327,4 +391,12 @@ MapLegendPanel.propTypes = {
   seasKey: PropTypes.bool,
   /** The reader's sub-region picks for a shaped body (S5a); null draws none of the picks rows. */
   picks: PropTypes.shape({ allowed: PropTypes.number.isRequired, total: PropTypes.number.isRequired }),
+  /** The bar's ramp words and gradient (Fell F5f). */
+  colourKey: COLOUR_KEY_SHAPE,
+  /** The window on screen is not scored: the bar says so in place of the ramp. */
+  windowUnscored: PropTypes.bool,
+  unscoredLineShown: PropTypes.bool,
+  unscoredLineText: PropTypes.node,
+  /** The counts footer's props (without `srOnly`); null draws none. */
+  countsProps: PropTypes.shape({}),
 };

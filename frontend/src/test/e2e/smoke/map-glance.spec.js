@@ -267,3 +267,102 @@ test.describe('Glance to Map', () => {
     await expect(page.getByTestId('map-warn-lens')).toHaveCount(0);
   });
 });
+
+/** Whether two boxes share any area. */
+function overlaps(a, b) {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/** The visible boxes of every chrome control the map draws, by name (Fell F5f: the toolbar, the legend bar, the rest). */
+async function chromeBoxes(page) {
+  const ids = [
+    'wf-jump-chip', 'map-list-button', 'map-tide-button', 'wf-filters-chip', 'wf-legend-chip',
+    'map-best-bet-why', 'map-warning-row', 'photocast-scored-legend',
+  ];
+  const boxes = {};
+  for (const id of ids) {
+    const el = page.getByTestId(id).first();
+    if (await el.isVisible()) boxes[id] = await el.boundingBox();
+  }
+  const zoom = page.locator('.leaflet-control-zoom').first();
+  if (await zoom.isVisible()) boxes['leaflet-control-zoom'] = await zoom.boundingBox();
+  return boxes;
+}
+
+for (const W of [1024, 1440]) {
+  test.describe(`The map chrome at ${W}`, () => {
+    test.use({ viewport: { width: W, height: 900 } });
+
+    test('toolbar, legend bar and the rest overlap neither each other nor the place panel, and the place stays clear of the toolbar', async ({ page }) => {
+      test.setTimeout(90_000);
+      await loginAndWaitForForecast(page, 'pro');
+      await openMapView(page, 0, { plain: true });
+
+      const toolbar = page.getByTestId('wf-map-toolbar');
+      await expect(toolbar).toBeVisible();
+      await expect(toolbar).toHaveAttribute('role', 'group');
+      await expect(page.getByTestId('wf-legend-chip')).toBeVisible();
+      // The old top-right cluster and the bottom-centre footer are gone.
+      await expect(page.getByTestId('wf-map-chrome-tr')).toHaveCount(0);
+
+      const panel = page.getByTestId('map-callout');
+      await expect(panel).toBeVisible();
+      const panelBox = await panel.boundingBox();
+
+      // Every control in the order the toolbar names them: Regions first, Filters last.
+      const order = await toolbar.locator('button').evaluateAll(
+        (els) => els.map((el) => el.getAttribute('data-testid')).filter(Boolean),
+      );
+      expect(order[0], 'Regions leads the toolbar').toBe('wf-jump-chip');
+      expect(order.at(-1), 'Filters ends the toolbar').toBe('wf-filters-chip');
+
+      const check = async (label) => {
+        const boxes = await chromeBoxes(page);
+        const names = Object.keys(boxes);
+        expect(names.length, `${label}: the chrome draws something`).toBeGreaterThan(3);
+        for (const name of names) {
+          expect(overlaps(panelBox, boxes[name]), `${label}: ${name} overlaps the place panel`).toBe(false);
+        }
+        for (let i = 0; i < names.length; i += 1) {
+          for (let j = i + 1; j < names.length; j += 1) {
+            expect(overlaps(boxes[names[i]], boxes[names[j]]), `${label}: ${names[i]} overlaps ${names[j]}`).toBe(false);
+          }
+        }
+        return boxes;
+      };
+      const resting = await check('at rest');
+
+      // The selected place's ring settles clear of the toolbar (its pan reads the toolbar as an obstacle).
+      const ring = page.getByTestId('map-selection-ring');
+      const toolbarBox = await toolbar.boundingBox();
+      await expect.poll(async () => {
+        const r = await ring.boundingBox();
+        if (!r) return 'no ring';
+        return overlaps(r, toolbarBox) ? 'under the toolbar' : 'clear';
+      }, { timeout: 10_000 }).toBe('clear');
+
+      // The legend popover opens above its bar and stays out of the panel.
+      await page.getByTestId('wf-legend-chip').click();
+      const legendPanel = page.getByTestId('wf-legend-panel');
+      await expect(legendPanel).toBeVisible();
+      expect(overlaps(panelBox, await legendPanel.boundingBox()), 'the legend popover overlaps the place panel').toBe(false);
+      expect(overlaps(toolbarBox, await legendPanel.boundingBox()), 'the legend popover overlaps the toolbar').toBe(false);
+      await expect(page.getByTestId('wf-map-counts-footer')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(legendPanel).toHaveCount(0);
+
+      // The Tide strip opens under the toolbar, left-anchored, and stays out of the panel.
+      if (resting['map-tide-button']) {
+        await page.getByTestId('map-tide-button').click();
+        const tide = page.getByTestId('wf-tide-strip');
+        await expect(tide).toBeVisible();
+        expect(overlaps(panelBox, await tide.boundingBox()), 'the tide strip overlaps the place panel').toBe(false);
+        await expect(page.getByTestId('map-tide-button')).toHaveAttribute('aria-expanded', 'true');
+        await page.getByTestId('wf-legend-chip').click();
+        await expect(tide).toHaveCount(0);
+        await expect(page.getByTestId('map-tide-button')).toHaveAttribute('aria-expanded', 'false');
+        await page.keyboard.press('Escape');
+      }
+    });
+  });
+}

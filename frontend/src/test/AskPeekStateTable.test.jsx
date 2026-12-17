@@ -495,7 +495,7 @@ describe('the sheet at rest', () => {
     expect(screen.queryByTestId('wf-map-peek-ask')).not.toBeInTheDocument();
     expect(screen.getByTestId('wf-map-pane').style.getPropertyValue('--psh')).toBe('');
     // The desktop chrome the sheet replaces on the phone is still there.
-    expect(screen.getByTestId('wf-map-chrome-tr')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
   });
 
   // The same fixture with picks ON the map, so the phone-only props have something to be wrong about:

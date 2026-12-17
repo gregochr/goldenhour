@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /**
  * The map view's layout measurements and the reach-rings switch: the two bottom-left strips' own
@@ -61,75 +61,4 @@ export function useMapMeasurements({ mapPaneRef, hasPane }) {
     ringsEnabled,
     toggleRings,
   };
-}
-
-/**
- * The counts footer clears the bottom-left stack (the desktop tide strip),
- * and only where it would otherwise sit across it. It is centred, so on a wide frame it is nowhere
- * near the stack (440px at the left) and must not move at all; on a narrower frame their horizontal
- * spans meet, and it lifts by exactly the stack's height (the tide strip's, never the legend chip above). With no overlap this is null and the footer sits at its 8px
- * base. Measured, because no class can know. Only the horizontal span is compared, and the footer's
- * own `bottom` does not change it, so measuring lifted or unlifted gives the same answer: no
- * oscillation.
- *
- * @param {object} params
- * @param {{current: HTMLElement|null}} params.mapPaneRef the map pane's root element ref
- * @param {boolean} params.isMobile phone layout (the footer is clipped away there; nothing to measure)
- * @param {boolean} params.heatOffered whether the heat layer is offered (re-measure trigger)
- * @param {number|null} params.tideStripHeight the tide strip's measured height (re-measure trigger)
- * @returns {number|null} the lift in px (`bottom` for the footer), or `null` for none
- */
-export function useFooterLift({
-  mapPaneRef, isMobile, heatOffered, tideStripHeight,
-}) {
-  const [footerLift, setFooterLift] = useState(null);
-  // A layout effect, so a lift is applied before paint: no frame of the footer sitting over the strip.
-  useLayoutEffect(() => {
-    const pane = mapPaneRef.current;
-    if (isMobile || !pane) {
-      // Nothing to clear (the phone clips the footer away): the one-shot reset of a stale measurement.
-      setFooterLift(null);
-      return undefined;
-    }
-    const measure = () => {
-      const footer = pane.querySelector('[data-testid="wf-map-counts-footer"]');
-      const strips = ['wf-tide-strip']
-        .map((id) => pane.querySelector(`[data-testid="${id}"]`))
-        .filter(Boolean);
-      let next = null;
-      if (footer && strips.length > 0) {
-        const f = footer.getBoundingClientRect();
-        // The stack's horizontal span is the union of the mounted strips that have a real width.
-        let left = Infinity;
-        let right = -Infinity;
-        for (const el of strips) {
-          const r = el.getBoundingClientRect();
-          if (r.width <= 1) continue;
-          left = Math.min(left, r.left);
-          right = Math.max(right, r.right);
-        }
-        if (f.left < right && f.right > left) {
-          const height = strips.reduce((sum, el) => sum + el.offsetHeight, 0);
-          next = Math.round(height) + 16;
-        }
-      }
-      setFooterLift((prev) => (prev === next ? prev : next));
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    let observer = null;
-    if (typeof ResizeObserver === 'function') {
-      observer = new ResizeObserver(measure);
-      observer.observe(pane);
-      for (const id of ['wf-map-counts-footer', 'wf-tide-strip']) {
-        const el = pane.querySelector(`[data-testid="${id}"]`);
-        if (el) observer.observe(el);
-      }
-    }
-    return () => {
-      window.removeEventListener('resize', measure);
-      observer?.disconnect();
-    };
-  }, [mapPaneRef, isMobile, heatOffered, tideStripHeight]);
-  return footerLift;
 }

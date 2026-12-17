@@ -308,7 +308,7 @@ function useStripHeight(node, mapPaneRef, onHeightChange) {
  * stops being visible (a window change, no coast in view) or unmounts (a breakpoint flip). Only the
  * true -> false transition fires, so an upsell opened where the teaser never showed is left alone.
  */
-function useTeaserGone(teaserShown, onTeaserGone) {
+export function useTeaserGone(teaserShown, onTeaserGone) {
   const teaserShownRef = useRef(false);
   const onTeaserGoneRef = useRef(onTeaserGone);
   useEffect(() => { onTeaserGoneRef.current = onTeaserGone; }, [onTeaserGone]);

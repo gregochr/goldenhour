@@ -13,18 +13,6 @@ vi.mock('../components/map/MapLegendPanel.jsx', () => ({
     </button>
   ),
 }));
-vi.mock('../components/map/MapTideStrip.jsx', () => ({
-  default: (p) => (
-    <div data-testid="stub-tide" data-collapsed={String(p.collapsed)} data-upsell={String(p.upsellId)}>
-      <button type="button" data-testid="stub-tide-toggle" onClick={p.onToggleCollapse}>c</button>
-    </div>
-  ),
-}));
-vi.mock('../components/map/TideUpsell.jsx', () => ({
-  default: (p) => (
-    <div data-testid="stub-tide-upsell" data-return={String(p.returnFocus() ?? 'none')}>{p.id}</div>
-  ),
-}));
 vi.mock('../components/shared/ProUpsell.jsx', () => ({
   default: () => <span data-testid="stub-door" />,
   AURORA_UPSELL_HEADING: 'h',
@@ -43,10 +31,6 @@ function makeProps(overrides = {}) {
     mapPaneRef: { current: mapPane },
     heatOffered: false,
     legend: { variant: 'solar', onOpenChange: vi.fn() },
-    tideStrip: { model: { visible: false } },
-    tideUpsell: {
-      open: false, id: 'up-1', openerRef: { current: null }, onOpen: vi.fn(),
-    },
     viewlineUpsell: { show: false, onDismiss: vi.fn() },
     ...overrides,
   };
@@ -63,8 +47,6 @@ describe('MapBottomLeftChrome wrapper condition', () => {
   it.each([
     ['viewline offer', { viewlineUpsell: { show: true, onDismiss: vi.fn() } }],
     ['legend on a panel', { heatOffered: true }],
-    ['tide strip on a panel', { tideStrip: { model: { visible: true } } }],
-    ['tide upsell', { tideUpsell: { open: true, id: 'u', openerRef: { current: null } } }],
   ])('renders the wrapper for the %s alone', (_label, overrides) => {
     const props = makeProps(overrides);
     render(<MapBottomLeftChrome {...props} />);
@@ -86,42 +68,32 @@ describe('MapBottomLeftChrome wrapper condition', () => {
     expect(ref.mock.calls.at(-1)[0]).toBeNull();
   });
 
-  it('gates the legend and the tide strip off on a phone', () => {
-    const props = makeProps({
-      isMobile: true,
-      heatOffered: true,
-      tideStrip: { model: { visible: true } },
-    });
+  it('gates the legend off on a phone', () => {
+    const props = makeProps({ isMobile: true, heatOffered: true });
     render(<MapBottomLeftChrome {...props} />);
-    // Neither the legend nor the tide strip alone opens the wrapper on a phone.
+    // The legend alone does not open the wrapper on a phone.
     expect(screen.queryByTestId(WRAPPER)).toBeNull();
   });
 
-  it('keeps the legend and tide strip out of a phone wrapper opened by something else', () => {
+  it('keeps the legend out of a phone wrapper opened by something else', () => {
     const props = makeProps({
       isMobile: true,
       heatOffered: true,
       viewlineUpsell: { show: true, onDismiss: vi.fn() },
-      tideStrip: { model: { visible: true } },
     });
     render(<MapBottomLeftChrome {...props} />);
     expect(screen.getByTestId('viewline-upsell-chip')).toBeInTheDocument();
     expect(screen.queryByTestId('stub-legend')).toBeNull();
-    expect(screen.queryByTestId('stub-tide')).toBeNull();
   });
 
-  it('stacks the children in flex order: chip, legend, upsell, tide strip', () => {
+  it('stacks the children in flex order: chip, legend', () => {
     const props = makeProps({
       heatOffered: true,
       viewlineUpsell: { show: true, onDismiss: vi.fn() },
-      tideStrip: { model: { visible: true } },
-      tideUpsell: { open: true, id: 'u', openerRef: { current: null } },
     });
     render(<MapBottomLeftChrome {...props} />);
     const ids = [...screen.getByTestId(WRAPPER).children].map((el) => el.getAttribute('data-testid'));
-    expect(ids).toEqual([
-      'viewline-upsell-chip', 'stub-legend', 'stub-tide-upsell', 'stub-tide',
-    ]);
+    expect(ids).toEqual(['viewline-upsell-chip', 'stub-legend']);
   });
 });
 
@@ -139,48 +111,5 @@ describe('MapBottomLeftChrome mounts', () => {
     render(<MapBottomLeftChrome {...props} />);
     fireEvent.click(screen.getByTestId('stub-legend'));
     expect(props.legend.onOpenChange).toHaveBeenCalledWith(true);
-  });
-
-  it('passes the upsell id to the strips only while the upsell is open', () => {
-    const open = makeProps({
-      tideStrip: { model: { visible: true } },
-      tideUpsell: { open: true, id: 'up-9', openerRef: { current: 'opener' } },
-    });
-    const { unmount } = render(<MapBottomLeftChrome {...open} />);
-    expect(screen.getByTestId('stub-tide')).toHaveAttribute('data-upsell', 'up-9');
-    expect(screen.getByTestId('stub-tide-upsell')).toHaveAttribute('data-return', 'opener');
-    unmount();
-    render(<MapBottomLeftChrome {...makeProps({
-      tideStrip: { model: { visible: true } },
-    })}
-    />);
-    expect(screen.getByTestId('stub-tide')).toHaveAttribute('data-upsell', 'undefined');
-  });
-});
-
-describe('MapBottomLeftChrome tide toggle', () => {
-  it('starts collapsed and toggles open and closed', () => {
-    render(<MapBottomLeftChrome {...makeProps({ tideStrip: { model: { visible: true } } })} />);
-    expect(screen.getByTestId('stub-tide')).toHaveAttribute('data-collapsed', 'true');
-    fireEvent.click(screen.getByTestId('stub-tide-toggle'));
-    expect(screen.getByTestId('stub-tide')).toHaveAttribute('data-collapsed', 'false');
-    fireEvent.click(screen.getByTestId('stub-tide-toggle'));
-    expect(screen.getByTestId('stub-tide')).toHaveAttribute('data-collapsed', 'true');
-  });
-});
-
-describe('MapBottomLeftChrome session state persistence', () => {
-  it('keeps the tide strip expanded across an emptied corner', () => {
-    const open = makeProps({ tideStrip: { model: { visible: true } } });
-    const { rerender } = render(<MapBottomLeftChrome {...open} />);
-    fireEvent.click(screen.getByTestId('stub-tide-toggle'));
-    expect(screen.getByTestId('stub-tide')).toHaveAttribute('data-collapsed', 'false');
-
-    // A window change empties the corner: the wrapper goes, the component (and its state) stays.
-    rerender(<MapBottomLeftChrome {...makeProps({ mapPaneRef: open.mapPaneRef })} />);
-    expect(screen.queryByTestId(WRAPPER)).toBeNull();
-
-    rerender(<MapBottomLeftChrome {...open} />);
-    expect(screen.getByTestId('stub-tide')).toHaveAttribute('data-collapsed', 'false');
   });
 });

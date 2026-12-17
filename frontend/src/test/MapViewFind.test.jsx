@@ -511,9 +511,10 @@ describe('an area picked in Find (F2)', () => {
       source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
       locationName: null, focusNames: ['Near'], title: 'Coast door', nonce: 1,
     };
-    const breadcrumb = () => screen.queryByTestId('map-lens-note')?.textContent ?? '';
+    // The door's words live in the Filters popover (Fell F5f): read what MapView hands it.
+    const breadcrumb = () => h.filters.at(-1)?.doorLens?.text ?? '';
 
-    it('⚠️ the area replaces the door\'s named set, the lens note never describes it, and clear leaves no door state', async () => {
+    it('⚠️ the area replaces the door\'s named set, the lens row never describes it, and clear leaves no door state', async () => {
       await renderTab({ planHandoff: door });
       expect(lastLabelNames()).toEqual(['Near']);
       expect(breadcrumb()).toContain('Showing 1 spot');

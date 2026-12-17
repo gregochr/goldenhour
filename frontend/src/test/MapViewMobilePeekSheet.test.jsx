@@ -1,7 +1,7 @@
 /**
  * The Map tab's phone peek sheet, at the `MapView` integration level (map-mobile-sheet-plan.md
  * §3 M2). `MapPeekSheet.test.jsx`/`mapPeek.test.js` prove the new component and its pure logic in
- * isolation; this file proves the WIRING only a real `MapView` mount can: `.wf-map-chrome-tr` is
+ * isolation; this file proves the WIRING only a real `MapView` mount can: `.wf-map-toolbar` is
  * gone on the phone and present on desktop from the SAME fixture, the pill's phone override opens
  * the sheet's Windows section instead of the dropdown, a Windows row selects without closing the
  * sheet, the drilldown row opens the window panel and collapses the sheet by exclusivity, and a
@@ -184,19 +184,29 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('MapView (tab) — `.wf-map-chrome-tr` is gone on the phone, present on desktop, same fixture (map-mobile-sheet-plan.md §3 M2 task 6)', () => {
-  it('desktop: mounts `.wf-map-chrome-tr` and no peek sheet', async () => {
+describe('MapView (tab) — `.wf-map-toolbar` is gone on the phone, present on desktop, same fixture (map-mobile-sheet-plan.md §3 M2 task 6)', () => {
+  it('desktop: mounts `.wf-map-toolbar` and no peek sheet', async () => {
     mockIsMobile = false;
     await renderMap();
-    expect(screen.getByTestId('wf-map-chrome-tr')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-map-peek')).not.toBeInTheDocument();
   });
 
-  it('phone: mounts no `.wf-map-chrome-tr` at all, and the peek sheet instead', async () => {
+  it('phone: mounts no `.wf-map-toolbar` at all, and the peek sheet instead', async () => {
     mockIsMobile = true;
     await renderMap();
-    expect(screen.queryByTestId('wf-map-chrome-tr')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wf-map-toolbar')).not.toBeInTheDocument();
     expect(screen.getByTestId('wf-map-peek')).toBeInTheDocument();
+  });
+
+  it('phone: draws none of the desktop toolbar, and keeps the counts as the one visually hidden line (Fell F5f)', async () => {
+    mockIsMobile = true;
+    await renderMap();
+    for (const id of ['map-tide-button', 'map-list-button', 'wf-jump-chip', 'wf-filters-chip']) {
+      expect(screen.queryByTestId(id), id).not.toBeInTheDocument();
+    }
+    expect(screen.getAllByTestId('wf-map-counts-footer')).toHaveLength(1);
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveClass('sr-only');
   });
 
   it('⚠️ desktop invariance: the Legend chip still mounts, unaffected by anything this phase changed', async () => {

@@ -163,21 +163,17 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
   });
 
   it.each([
-    ['.wf-map-chrome-tr', 'right', 'calc(8px + var(--wf-place-w, 0px))'],
     ['.wf-map-tab .leaflet-right', 'right', 'var(--wf-place-w, 0px)'],
     ['.wf-map-scored-legend', 'right', 'calc(54px + var(--wf-place-w, 0px))'],
     ['.wf-map-empty', 'right', 'var(--wf-place-w, 0px)'],
-    ['.wf-map-counts-footer', 'left', 'calc(50% - var(--wf-place-w, 0px) / 2)'],
   ])('%s reads --wf-place-w for %s', (selector, prop, value) => {
     expect(declared(selector, prop)).toBe(value);
   });
 
   it.each([
-    ['.wf-map-chrome-tr', 'right 350ms ease'],
     ['.wf-map-tab .leaflet-right', 'right 350ms ease'],
     ['.wf-map-scored-legend', 'right 350ms ease'],
     ['.wf-map-empty', 'right 350ms ease'],
-    ['.wf-map-counts-footer', 'left 350ms ease'],
   ])('%s slides with a 350ms transition', (selector, value) => {
     expect(declared(selector, 'transition')).toBe(value);
   });
@@ -185,8 +181,7 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
   it('removes every one of those transitions under reduced motion', () => {
     const media = 'prefers-reduced-motion';
     const selectors = [
-      '.wf-map-chrome-tr', '.wf-map-tab .leaflet-right', '.wf-map-scored-legend', '.wf-map-counts-footer',
-      '.wf-map-empty',
+      '.wf-map-tab .leaflet-right', '.wf-map-scored-legend', '.wf-map-empty',
     ];
     for (const selector of selectors) {
       expect(declared(selector, 'transition', media), selector).toBe('none');
@@ -194,18 +189,16 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
   });
 
   it('subtracts the panel from the width bounds of the controls it would crowd', () => {
-    expect(declared('.wf-map-chrome-tr', 'max-width')).toBe('calc(100% - 68px - var(--wf-place-w, 0px))');
     expect(declared('.wf-map-tab .wf-map-chrome-tl', 'max-width'))
-      .toBe('max(calc(100% - 308px - var(--wf-place-w, 0px)), 240px)');
-    expect(declared('.wf-map-counts-footer', 'max-width')).toBe('calc(100% - 16px - var(--wf-place-w, 0px))');
+      .toBe('max(calc(100% - 76px - var(--wf-place-w, 0px)), 240px)');
     expect(declared('.wf-map-tab[data-place-panel="open"] .wf-map-chrome-bl', 'max-width'))
       .toBe('calc(100% - var(--wf-place-w) - 76px)');
   });
 
   it('bounds the left drilldowns the same way, never narrower than 280px', () => {
-    expect(declared('.wf-win-panel', 'max-width')).toBe('max(calc(100% - 308px - var(--wf-place-w, 0px)), 280px)');
+    expect(declared('.wf-win-panel', 'max-width')).toBe('max(calc(100% - 76px - var(--wf-place-w, 0px)), 280px)');
     expect(declared('.wf-bestbet-panel', 'max-width'))
-      .toBe('max(calc(100% - 308px - var(--wf-place-w, 0px)), 280px)');
+      .toBe('max(calc(100% - 76px - var(--wf-place-w, 0px)), 280px)');
   });
 
   it('caps the attribution on its CORNER (whose containing block is the map), so it never reaches past the panel', () => {
@@ -219,13 +212,6 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
     expect(declared(sel, 'overflow')).toBe('hidden');
   });
 
-  it('drops the top-right controls below the top-left group when the frame is too narrow for both beside the panel', () => {
-    // `placePanelNarrow` (mapCallout.test.js) is the width rule: under 932px, which takes in a 768px tablet and the
-    // 664px an Ask dock leaves a 1024px window. MapView sets the attribute; this rule is what it buys.
-    expect(declared('.wf-map-tab[data-place-narrow="true"] .wf-map-chrome-tr', 'top'))
-      .toBe('calc(var(--wf-chrome-tl-h, 36px) + 16px)');
-  });
-
   it('leaves the scored-locations toast out while the panel is open on a narrow frame, so it never sits on the tide strip', () => {
     expect(declared('.wf-map-tab[data-place-narrow="true"] .wf-map-scored-legend', 'display')).toBe('none');
     // Only there: the wide frame keeps it, beside the panel.
@@ -237,7 +223,6 @@ describe('the right-hand and centred chrome clear the panel (K1, section 6 #10)'
   });
 
   it('the phone releases its own bounds exactly as before (the panel never opens there)', () => {
-    expect(declared('.wf-map-tab .wf-map-chrome-tr', 'max-width', 'max-width: 639px')).toBe('none');
     expect(declared('.wf-map-tab .wf-map-scored-legend', 'right', 'max-width: 639px')).toBe('auto');
   });
 });

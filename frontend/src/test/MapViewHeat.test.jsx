@@ -385,11 +385,11 @@ afterEach(() => {
 });
 
 describe('MapView heat — the opt-in is off by default', () => {
-  it('renders no toolbar and no field when no heat prop is passed', async () => {
+  it('renders no legend bar and no field when no heat prop is passed', async () => {
     // The pinned default-off test — deleting the `heatOffered` guard, or defaulting `heat` to a
     // truthy object, is exactly the change this catches, and nothing else in the suite would.
     await renderMap({});
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    expect(screen.queryByTestId('wf-legend-chip')).toBeNull();
     expect(screen.queryByTestId('map-heat-layer')).toBeNull();
     expect(heatLayerProps.mounts).toBe(0);
   });
@@ -405,7 +405,7 @@ describe('MapView heat — the opt-in is off by default', () => {
     // The map is intact and the controls that would explain a field are absent, rather than a
     // toolbar offering to reframe a picture that does not exist.
     await renderMap({ heat: heatProp({ enabled: false }) });
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    expect(screen.queryByTestId('wf-legend-chip')).toBeNull();
     expect(screen.queryByTestId('map-heat-layer')).toBeNull();
   });
 });
@@ -415,10 +415,10 @@ describe('MapView heat — degrade paths', () => {
     // The three `heat.windows || []` guards and the `pointsByKey?.get` are otherwise decoration —
     // and a payload cached before a field existed is exactly the shape §8 says to expect.
     await renderMap({ heat: { enabled: true, hasHome: true, spots: SPOTS } });
-    // Nothing is scored and the empty-state sentence speaks, so the toolbar has neither the key nor
-    // the unscored line to hold: it is not drawn at all, rather than an empty bordered cluster.
+    // Nothing is scored and the empty-state sentence speaks, so the legend bar carries no ramp (Fell F5f: the bar stays,
+    // as the door to the popover, and says so in place of the ramp).
     expect(screen.getByTestId('wf-map-no-forecast')).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
     // No `heat.windows` and no `forecastDates` means the EV list itself is empty — the window
     // control renders nothing at all (map-tab-v2-plan.md §3 P6's own degrade for a truly empty
     // list), distinct from the "no forecast window" pill a non-empty list with no match shows.
@@ -465,7 +465,7 @@ describe('MapView heat — the toolbar', () => {
     // RENDERED, so it cannot pass vacuously on a toolbar that never mounted.
     await renderMap({ heat: heatProp() });
     expect(await screen.findByTestId('map-heat-layer')).toBeInTheDocument();
-    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     expect(screen.getByTestId('wf-map-heat-legend')).toHaveTextContent('Poor');
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-map-view-heat')).toBeNull();
@@ -1048,9 +1048,8 @@ describe('MapView heat — the modes it stands down for', () => {
     auroraStatus = { active: true, level: 'QUIET' };
     await renderMap({ heat: heatProp(), autoEventType: 'AURORA' });
     await screen.findByTestId('map-heat-layer');
-    // The night is unrated and the empty-state sentence speaks; the toolbar holds neither key nor
-    // line, so it is not drawn (it used to hold the Heat | Pins segment and so always showed).
-    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
+    // The night is unrated and the empty-state sentence speaks; the legend bar draws no ramp.
+    expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
   });
 
   it('paints the live night from the LIVE aurora stars, and leaves an unrated location out', async () => {
@@ -1318,7 +1317,7 @@ describe('MapView heat — the modes it stands down for', () => {
     // This file's `astroApi` mock resolves no conditions for any date, so the field exists but has
     // nothing to paint — the same shape aurora now has (aurora heat A2 offers the toolbar there too).
     await renderMap({ heat: heatProp(), autoEventType: 'ASTRO' });
-    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.points).toEqual([]);
     expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
@@ -1372,7 +1371,7 @@ describe('MapView heat — the modes it stands down for', () => {
     await renderMap({ heat: heatProp() });
     // `findByTestId` waits for the toolbar to exist, which is unconditional — the actual proof is
     // the `waitFor` below, which needs something async to have actually settled first.
-    await screen.findByTestId('wf-map-toolbar');
+    await screen.findByTestId('wf-legend-chip');
     await waitFor(() => expect(getAstroConditions).toHaveBeenCalled());
 
     const fetchedDates = getAstroConditions.mock.calls.map((args) => args[0]).sort();
@@ -1453,7 +1452,7 @@ describe('MapView heat — role gating (§9.6, ungated for the pilot)', () => {
     // assessment, as a test rather than as a sentence.
     role = 'LITE_USER';
     await renderMap({ heat: heatProp() });
-    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     await screen.findByTestId('map-heat-layer');
     expect(heatLayerProps.last.points.length).toBeGreaterThan(0);
   });
@@ -2124,6 +2123,45 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
     openJump();
     expect(screen.queryByTestId('wf-filters-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('wf-jump-menu')).toBeInTheDocument();
+  });
+
+  it('puts the legend popover in the same group — opening it closes Filters and Regions, and each of them closes it (Fell F5f)', async () => {
+    await renderMap({ heat: heatProp() });
+    const legend = () => screen.getByTestId('wf-legend-chip');
+    openFilters();
+    fireEvent.click(legend());
+    expect(screen.getByTestId('wf-legend-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('wf-filters-panel')).not.toBeInTheDocument();
+
+    openFilters();
+    expect(screen.queryByTestId('wf-legend-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-filters-panel')).toBeInTheDocument();
+
+    fireEvent.click(legend());
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    expect(screen.queryByTestId('wf-legend-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-jump-menu')).toBeInTheDocument();
+  });
+
+  it('closes the legend popover on Escape, leaving no history entry behind', async () => {
+    await renderMap({ heat: heatProp() });
+    const before = window.history.length;
+    fireEvent.click(screen.getByTestId('wf-legend-chip'));
+    expect(screen.getByTestId('wf-legend-panel')).toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+    fireEvent.keyDown(screen.getByTestId('wf-legend-chip'), { key: 'Escape' });
+    expect(screen.queryByTestId('wf-legend-panel')).not.toBeInTheDocument();
+    expect(window.history.length).toBe(before);
+  });
+
+  it('draws the toolbar in its order: Regions, List (when offered), Tide (when offered), Filters (Fell F5f)', async () => {
+    await renderMap({ heat: heatProp() });
+    const toolbar = screen.getByTestId('wf-map-toolbar');
+    expect(toolbar).toHaveAttribute('role', 'group');
+    const order = [...toolbar.querySelectorAll('[data-testid="wf-jump-chip"], [data-testid="map-list-button"], [data-testid="map-tide-button"], [data-testid="wf-filters-chip"]')]
+      .map((el) => el.getAttribute('data-testid'));
+    expect(order[0]).toBe('wf-jump-chip');
+    expect(order.at(-1)).toBe('wf-filters-chip');
   });
 });
 

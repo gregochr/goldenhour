@@ -42,7 +42,6 @@ for (const W of [1024, 1440]) {
       const chrome = await page.locator([
         '[data-testid="wf-win-control"]',
         '[data-testid="wf-map-chrome-tl"] *',
-        '[data-testid="wf-map-chrome-tr"] *',
         '[data-testid="wf-map-chrome-bl"] *',
         '[data-testid="photocast-scored-legend"]',
       ].join(', ')).evaluateAll((els) => els

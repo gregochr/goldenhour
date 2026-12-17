@@ -88,17 +88,19 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
  * here — this file only proves `MapView` WIRES the callback through, the same division of labour
  * `MapViewBriefingScoreWiring.test.jsx` draws for `briefingScore`). ⚠️ **Only ONE `MapView` call
  * site renders this mock since map-mobile-sheet-plan.md §3 M3 task 5** — the desktop/tablet mount
- * nested in `.wf-map-chrome-bl`. The phone's own former sibling mount (T7 #16) is retired; on the
+ * mounted by the toolbar's Tide button (`.wf-map-toolbar`). The phone's own former sibling mount (T7 #16) is retired; on the
  * phone `mockIsMobile` below picks a viewport where this mock never renders at all. */
 const tideStripCalls = [];
-vi.mock('../components/map/MapTideStrip.jsx', () => ({
+// Fell F5f: the strip is mounted by the toolbar's Tide button (`MapToolbar`), which `MapView` hands the one
+// `onHeightChange`; the probe stands in for that mount, so this file still proves the callback is WIRED through.
+vi.mock('../components/map/MapToolbar.jsx', () => ({
   default: (props) => {
-    tideStripCalls.push(props);
+    tideStripCalls.push(props.tide);
     return (
       <button
         type="button"
         data-testid="probe-tide-strip"
-        onClick={() => props.onHeightChange?.(166)}
+        onClick={() => props.tide.onHeightChange?.(166)}
       >
         tide strip
       </button>

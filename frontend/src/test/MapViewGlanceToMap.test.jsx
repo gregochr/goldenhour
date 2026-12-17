@@ -35,7 +35,7 @@ describe('the Map List', () => {
 
   it('sits beside Regions on desktop and opens the list for the window on screen', async () => {
     await renderMap();
-    const cluster = screen.getByTestId('wf-map-chrome-tr');
+    const cluster = screen.getByTestId('wf-map-toolbar');
     const button = within(cluster).getByTestId('map-list-button');
     expect(button).toHaveAttribute('aria-haspopup', 'dialog');
     expect(button).not.toHaveAttribute('aria-disabled');
@@ -153,7 +153,7 @@ describe('the Map List', () => {
     mapViewState.isMobile = true;
     await renderMap();
     expect(screen.queryByTestId('map-list-button')).toBeNull();
-    expect(screen.queryByTestId('wf-map-chrome-tr')).toBeNull();
+    expect(screen.queryByTestId('wf-map-toolbar')).toBeNull();
     expect(screen.queryByTestId('wf-map-peek-list')).toBeNull();
   });
 

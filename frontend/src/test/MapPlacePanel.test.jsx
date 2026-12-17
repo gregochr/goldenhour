@@ -415,10 +415,10 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
   /** Leaflet's contract: `panBy(offset)` moves the VIEW by `offset`, so the point lands at `point - offset`. */
   const landed = (point, call) => ({ x: point.x - call[0][0], y: point.y - call[0][1] });
 
-  /** A top-right control: the stylesheet rests it 8px from the map's right edge, plus the panel; its rect is a live box. */
+  /** A right-hand control (the scored toast, the one left after Fell F5f): the stylesheet rests it 54px from the map's right edge, plus the panel; its rect is a live box. */
   function addTopRight(live) {
     const tr = document.createElement('div');
-    tr.setAttribute('data-testid', 'wf-map-chrome-tr');
+    tr.setAttribute('data-testid', 'photocast-scored-legend');
     currentMap.container.parentElement.appendChild(tr);
     vi.spyOn(tr, 'getBoundingClientRect').mockReturnValue(live);
     return tr;
@@ -563,7 +563,7 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
   });
 
   describe('the right-hand controls, taken at their RESTING place (resting right offset plus the panel)', () => {
-    // The top-right controls rest 8px from the map's right edge, plus the 384px panel: x 396..608 for a 212px box.
+    // The right-hand control rests 54px from the map's right edge, plus the 384px panel: x 350..562 for a 212px box.
     const LIVE_CLOSED = {
       left: 780, right: 992, top: 8, bottom: 200, width: 212, height: 192,
     };
@@ -571,7 +571,7 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     it.each([
       ['closed (just opened)', LIVE_CLOSED],
       ['half-way through the slide', { ...LIVE_CLOSED, left: 600, right: 812 }],
-      ['at rest', { ...LIVE_CLOSED, left: 396, right: 608 }],
+      ['at rest', { ...LIVE_CLOSED, left: 350, right: 562 }],
     ])('pans a place under the resting rect whatever the live rect says: %s', async (_name, live) => {
       addTopRight(live);
       currentMap.point = { x: 500, y: 100 };
@@ -582,9 +582,9 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
 
     it('leaves a place beside the resting rect where it is', async () => {
       addTopRight({
-        left: 400, right: 612, top: 8, bottom: 200, width: 212, height: 192,
+        left: 354, right: 566, top: 8, bottom: 200, width: 212, height: 192,
       });
-      // Resting: x 396..608, y 8..200. A point at (300, 130) is left of it, inside the clear area: nothing to do, whereas
+      // Resting: x 350..562, y 8..200. A point at (300, 130) is left of it, inside the clear area: nothing to do, whereas
       // a live rect that had not moved (x 780..992) would also miss it; the contract is the resting x.
       currentMap.point = { x: 300, y: 130 };
       await mount();

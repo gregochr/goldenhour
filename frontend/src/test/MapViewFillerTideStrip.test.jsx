@@ -190,9 +190,9 @@ async function renderMap(props = {}) {
       />,
     );
   });
-  // The tide strip now starts collapsed (collapse-and-topic-pips-plan.md §1): these tests read the open strip.
-  const collapsed = screen.queryByTestId('wf-tide-strip-collapsed');
-  if (collapsed) await act(async () => { fireEvent.click(screen.getByTestId('wf-tide-strip-toggle')); });
+  // The strip opens from the toolbar's Tide button (Fell F5f): these tests read the open strip, wherever the button is drawn.
+  const button = screen.queryByTestId('map-tide-button');
+  if (button) await act(async () => { fireEvent.click(button); });
   return result;
 }
 
@@ -284,9 +284,45 @@ describe('MapView — a filler window borrows the briefing\'s served tide', () =
     expect(screen.getByTestId('wf-tide-strip-beyond')).toBeInTheDocument();
   });
 
+  it('is one value of the single open-menu state: the legend and Filters close it, it closes them (Fell F5f)', async () => {
+    await renderMap();
+    const tide = () => screen.getByTestId('map-tide-button');
+    expect(tide()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-legend-chip')); });
+    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(tide()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('wf-legend-panel')).toBeInTheDocument();
+
+    await act(async () => { fireEvent.click(tide()); });
+    expect(screen.queryByTestId('wf-legend-panel')).toBeNull();
+    expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
+    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(screen.getByTestId('wf-filters-panel')).toBeInTheDocument();
+  });
+
+  it('closes on Escape and hands focus back to the Tide button, with no history entry of its own', async () => {
+    const before = window.history.length;
+    await renderMap();
+    expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
+    // Focus is inside the panel (it would be stranded when the panel closes), so Escape hands it back.
+    within(screen.getByTestId('wf-map-tide-panel')).getAllByRole('button')[0].focus();
+    await act(async () => { fireEvent.keyDown(screen.getByTestId('wf-map-pane'), { key: 'Escape' }); });
+    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(screen.getByTestId('map-tide-button')).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(screen.getByTestId('map-tide-button'));
+    expect(window.history.length).toBe(before);
+  });
+
   it('shows the lent clock time on the window control and the chart', async () => {
     await renderMap();
 
+    // The chart labels the sunrise with the filler's lent time (the sibling-row lookup). Read before the window menu
+    // opens: the menu and the Tide strip are values of the one open-menu state, so opening it closes the strip.
+    expect(screen.getByTestId('wf-tide-strip')).toHaveTextContent(LENT_TIME);
     // The window menu's option for X itself carries the lent time (not just some element on the
     // page that happens to read 07:44).
     fireEvent.click(screen.getByTestId('wf-win-pill'));
@@ -294,8 +330,6 @@ describe('MapView — a filler window borrows the briefing\'s served tide', () =
       .find((el) => el.getAttribute('data-ev-id') === `solar:${X}:SUNRISE`);
     expect(option).toBeTruthy();
     expect(within(option).getByText(LENT_TIME)).toBeInTheDocument();
-    // The chart labels the sunrise with the filler's lent time (the sibling-row lookup).
-    expect(screen.getByTestId('wf-tide-strip')).toHaveTextContent(LENT_TIME);
   });
 
   it('states the water and says the fit is unforecast when no in-view spot carries a served tier', async () => {

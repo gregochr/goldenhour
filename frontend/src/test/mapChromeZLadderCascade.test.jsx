@@ -15,8 +15,7 @@ import {
  *
  * <p>The design bundle's full ladder is heat 410 / selection ring 415 / labels 420 / chrome 1100 /
  * callout 1350 / tooltip 1400 / menus 1500. Four tiers are built as of P12 — CHROME (the window
- * control's `.wf-map-chrome-tl`, the Heat/Pins + Filters cluster's `.wf-map-chrome-tr`, the counts
- * footer's `.wf-map-counts-footer`, and P10's own Legend chip wrapper `.wf-map-chrome-bl`), CALLOUT
+ * control's `.wf-map-chrome-tl`, (the toolbar rides inside it since Fell F5f), and P10's own Legend chip wrapper `.wf-map-chrome-bl`), CALLOUT
  * (`.wf-selmk`/`.wf-callout`, map-tab-v2-plan.md §3 P9), TOOLTIP (`.wf-maplab-tip`, P8's desktop
  * hover card, joined at P12) and MENUS (`.wf-win-menu`, `.wf-filters-panel`, and P10's
  * `.wf-legend-panel`) — so this file asserts every relation the plan states in one sentence: "menus
@@ -88,8 +87,7 @@ function sliceRules(needle) {
 // the wrapper's stacking context by flex order alone, §4 #6), but it declares the SAME chrome-tier
 // `z-index: 1100` directly on itself so this file's isolated-element probe reads it correctly too.
 const CHROME_CLASSES = [
-  'wf-map-chrome-tl', 'wf-map-chrome-tr', 'wf-map-chrome-bl', 'wf-map-counts-footer',
-  'wf-map-tide-strip',
+  'wf-map-chrome-tl', 'wf-map-chrome-bl', 'wf-map-tide-strip',
 ];
 // `wf-place-panel` joined with the docked place panel (map-place-panel-plan.md K1): the same 1350 rung as the card.
 const CALLOUT_CLASSES = ['wf-selmk', 'wf-callout', 'wf-place-panel'];
@@ -232,20 +230,11 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
  * where it overlaps the bottom-left stack. `css: false` means
  * jsdom has no `var()` support, so this asserts the RAW rule text.
  */
-describe('the counts footer is a quiet caption that no CSS rule lifts (map-counts-footer-quieter)', () => {
+describe('the counts footer is part of the legend popover and carries no chrome rung of its own (Fell F5f)', () => {
   const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('no rule lifts the footer by `--tsh`: MapView moves it by measurement, only where it overlaps the stack', () => {
+  it('no rule lifts or positions the old footer', () => {
+    expect(css).not.toMatch(/\.wf-map-counts-footer\s*\{/);
     expect(css).not.toMatch(/wf-tide-strip-on\s+\.wf-map-counts-footer/);
-  });
-
-  it('the base rule carries no border and no panel background, only a halo from the page ground', () => {
-    const start = css.indexOf('\n.wf-map-counts-footer {');
-    const body = css.slice(start, css.indexOf('}', start));
-    expect(body).not.toMatch(/border/);
-    expect(body).not.toMatch(/background/);
-    expect(body).not.toMatch(/panel/);
-    expect(body).toMatch(/text-shadow:[^;]*var\(--color-bg\)/);
-    expect(body).toMatch(/[^-]color:\s*var\(--color-ink\);/);
   });
 });
