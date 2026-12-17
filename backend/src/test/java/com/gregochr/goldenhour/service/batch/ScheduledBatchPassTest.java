@@ -19,6 +19,7 @@ import com.gregochr.goldenhour.model.GridCellStabilityResult;
 import com.gregochr.goldenhour.model.InversionProfile;
 import com.gregochr.goldenhour.model.WeatherExtractionResult;
 import com.gregochr.goldenhour.service.TideExtremeSnapshot;
+import com.gregochr.goldenhour.model.DirectionalCloudData;
 import com.gregochr.goldenhour.model.ForecastPreEvalResult;
 import com.gregochr.goldenhour.model.SeasonalWindow;
 import com.gregochr.goldenhour.model.TideSnapshot;
@@ -105,6 +106,11 @@ class ScheduledBatchPassTest {
     private static AtmosphericData sky(LocationEntity loc) {
         return TestAtmosphericData.builder().locationName(loc.getName()).solarEventTime(EVENT)
                 .targetType(TargetType.SUNRISE).build();
+    }
+
+    private static AtmosphericData skyWithCloud(LocationEntity loc, DirectionalCloudData directional) {
+        return TestAtmosphericData.builder().locationName(loc.getName()).solarEventTime(EVENT)
+                .targetType(TargetType.SUNRISE).lowCloud(12).directionalCloud(directional).build();
     }
 
     private static AtmosphericData coastal(LocationEntity loc) {
@@ -278,6 +284,9 @@ class ScheduledBatchPassTest {
         assertThat(result.dispositions()).extracting(CandidateDisposition::category)
                 .containsExactly(DispositionCategory.SKIPPED_ERROR);
         assertThat(result.dispositions().get(0).detail()).isEqualTo("weather gone");
+        assertThat(result.dispositions().get(0).solarLowCloud()).isNull();
+        assertThat(result.dispositions().get(0).farSolarLowCloud()).isNull();
+        assertThat(result.dispositions().get(0).lowCloud()).isNull();
     }
 
     @Test
@@ -389,6 +398,103 @@ class ScheduledBatchPassTest {
         assertThat(result.isEmpty()).isTrue();
         assertThat(result.dispositions()).extracting(CandidateDisposition::category)
                 .containsExactly(DispositionCategory.SKIPPED_NO_REFRESH_NEEDED);
+    }
+
+    @Test
+    void place_triagedCandidateKeepsTheLowCloudReadingsTriageUsed() {
+        LocationEntity loc = location(1L, "Grey", Set.of(LocationType.LANDSCAPE));
+        ForecastCandidate c = candidate(loc, TODAY);
+        triageReturns(c, preEval(loc, TODAY, skyWithCloud(loc, new DirectionalCloudData(71, 0, 0, 0, 0, 0, 64)),
+                true));
+        ScheduledBatchPass pass = nightlyPass(List.of(c));
+
+        pass.place(c);
+
+        CandidateDisposition d = pass.finish(null).dispositions().get(0);
+        assertThat(d.category()).isEqualTo(DispositionCategory.SKIPPED_TRIAGED);
+        assertThat(d.solarLowCloud()).isEqualTo(71);
+        assertThat(d.farSolarLowCloud()).isEqualTo(64);
+        assertThat(d.lowCloud()).isEqualTo(12);
+    }
+
+    @Test
+    void place_triagedCandidateWithNoDirectionalCloudOrFarPointLeavesThemNull() {
+        LocationEntity noDirectional = location(1L, "NoDir", Set.of(LocationType.LANDSCAPE));
+        LocationEntity noFar = location(2L, "NoFar", Set.of(LocationType.LANDSCAPE));
+        ForecastCandidate c1 = candidate(noDirectional, TODAY);
+        ForecastCandidate c2 = candidate(noFar, TODAY);
+        triageReturns(c1, preEval(noDirectional, TODAY, skyWithCloud(noDirectional, null), true));
+        triageReturns(c2, preEval(noFar, TODAY, skyWithCloud(noFar, new DirectionalCloudData(70, 0, 0, 0, 0, 0,
+                (Integer) null)), true));
+        ScheduledBatchPass pass = nightlyPass(List.of(c1, c2));
+
+        pass.place(c1);
+        pass.place(c2);
+
+        List<CandidateDisposition> trail = pass.finish(null).dispositions();
+        assertThat(trail.get(0).solarLowCloud()).isNull();
+        assertThat(trail.get(0).farSolarLowCloud()).isNull();
+        assertThat(trail.get(0).lowCloud()).isEqualTo(12);
+        assertThat(trail.get(1).solarLowCloud()).isEqualTo(70);
+        assertThat(trail.get(1).farSolarLowCloud()).isNull();
+    }
+
+    @Test
+    void place_aSettledSkipKeepsTheReadingsTriageUsed() {
+        LocationEntity loc = location(1L, "Gated", Set.of(LocationType.LANDSCAPE));
+        ForecastCandidate c = candidate(loc, FAR);
+        triageReturns(c, preEval(loc, FAR, skyWithCloud(loc, new DirectionalCloudData(40, 0, 0, 0, 0, 0, 30)),
+                false));
+        ScheduledBatchPass pass = pass(List.of(c), NightlyCandidateCollectionStrategy.INSTANCE,
+                (days, type, stability, near, far) -> EligibilityDecision.skip("T+3 UNSETTLED"), 0);
+
+        pass.place(c);
+
+        CandidateDisposition d = pass.finish(null).dispositions().get(0);
+        assertThat(d.category()).isEqualTo(DispositionCategory.SKIPPED_STABILITY);
+        assertThat(d.solarLowCloud()).isEqualTo(40);
+        assertThat(d.farSolarLowCloud()).isEqualTo(30);
+        assertThat(d.lowCloud()).isEqualTo(12);
+    }
+
+    @Test
+    void place_anEveningDeferralKeepsTheReadingsTriageUsed() {
+        LocationEntity loc = location(1L, "Rated", Set.of(LocationType.LANDSCAPE));
+        ForecastCandidate c = candidate(loc, TODAY);
+        triageReturns(c, preEval(loc, TODAY, skyWithCloud(loc, new DirectionalCloudData(59, 0, 0, 0, 0, 0, 20)),
+                false));
+        CandidateCollectionStrategy strategy = mock(CandidateCollectionStrategy.class);
+        when(strategy.defersRatedSlot(TODAY, TargetType.SUNRISE)).thenReturn(true);
+        when(viewService.getLiveScoresForEnrichmentBulk(
+                eq(TODAY), eq(TODAY), eq(Set.of(TargetType.SUNRISE, TargetType.SUNSET)))).thenReturn(Map.of(
+                CacheKeyFactory.build("North East", TODAY, TargetType.SUNRISE),
+                Map.of("Rated", new BriefingEvaluationResult("Rated", 4, null, null, null, null, null, null))));
+        ScheduledBatchPass pass = pass(List.of(c), strategy, NightlyEligibilityPolicy.INSTANCE, 0);
+
+        pass.place(c);
+
+        CandidateDisposition d = pass.finish(null).dispositions().get(0);
+        assertThat(d.category()).isEqualTo(DispositionCategory.SKIPPED_NO_REFRESH_NEEDED);
+        assertThat(d.solarLowCloud()).isEqualTo(59);
+        assertThat(d.farSolarLowCloud()).isEqualTo(20);
+        assertThat(d.lowCloud()).isEqualTo(12);
+    }
+
+    @Test
+    void place_aSubmittedCandidateKeepsTheReadingsTriageUsed() {
+        LocationEntity loc = location(1L, "Inland", Set.of(LocationType.LANDSCAPE));
+        ForecastCandidate c = candidate(loc, TODAY);
+        triageReturns(c, preEval(loc, TODAY, skyWithCloud(loc, new DirectionalCloudData(10, 0, 0, 0, 0, 0, 5)),
+                false));
+        ScheduledBatchPass pass = nightlyPass(List.of(c));
+
+        pass.place(c);
+
+        CandidateDisposition d = pass.finish(null).dispositions().get(0);
+        assertThat(d.category()).isEqualTo(DispositionCategory.EVALUATED);
+        assertThat(d.solarLowCloud()).isEqualTo(10);
+        assertThat(d.farSolarLowCloud()).isEqualTo(5);
+        assertThat(d.lowCloud()).isEqualTo(12);
     }
 
     @Test

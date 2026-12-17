@@ -92,6 +92,27 @@ class ForecastDispositionServiceTest {
         assertThat(e.getDaysAhead()).isEqualTo(1);
         assertThat(e.getDisposition()).isEqualTo("EVALUATED");
         assertThat(e.getDetail()).isNull();
+        assertThat(e.getSolarLowCloud()).isNull();
+        assertThat(e.getFarSolarLowCloud()).isNull();
+        assertThat(e.getLowCloud()).isNull();
+    }
+
+    @Test
+    @DisplayName("persist: maps the three triage low-cloud readings onto the entity")
+    void persist_mapsTheTriageLowCloudReadings() {
+        CandidateDisposition d = new CandidateDisposition(
+                42L, "Hotbank Crags", TODAY.plusDays(1), TargetType.SUNSET, 1,
+                DispositionCategory.SKIPPED_TRIAGED, "Solar horizon low cloud 71% — sun blocked", 71, 64, 12);
+
+        service.persist(7L, List.of(d));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ForecastRunDispositionEntity>> captor = ArgumentCaptor.forClass(List.class);
+        verify(repository).saveAll(captor.capture());
+        ForecastRunDispositionEntity e = captor.getValue().get(0);
+        assertThat(e.getSolarLowCloud()).isEqualTo(71);
+        assertThat(e.getFarSolarLowCloud()).isEqualTo(64);
+        assertThat(e.getLowCloud()).isEqualTo(12);
     }
 
     @Test
