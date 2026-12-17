@@ -1,3 +1,0 @@
-### Docs — The user guide catches up with the Fell screens
-
-The map, This week and Further ahead pages of the guide now describe the current screens: the toolbar at the top left (Regions, List, Tide, Filters with its count), the legend bar at the bottom left, the "From the Plan" row in Filters, the window menu's light and hot topics, the Tide button, the month bar and family tiles in Further ahead with the desktop detail panel, the quiet-day bar, the passed-sunrise card and the new first-time hint. The guide's screenshots were retaken in the dark theme, with the quiet-days and warning shots' capture scripts fixed.
