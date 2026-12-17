@@ -1281,8 +1281,8 @@ public record AskSnapshot(LocalDateTime generatedAt, String runLabel, LocalDate 
     }
 
     /**
-     * Whether the slot is a pick in every respect but one: the neighbour guard has marked it as rated
-     * far above the places beside it. Only the thread's wording asks, to say why an earlier pick is no
+     * Whether the slot is a pick in every respect but one: the neighbour guard has marked it as
+     * out of line with the places beside it. Only the thread's wording asks, to say why an earlier pick is no
      * longer offered ("held back") rather than that its rating fell, which it has not.
      *
      * @param region the slot's region

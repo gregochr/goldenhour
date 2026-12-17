@@ -685,7 +685,7 @@ public class AskTools {
         CANOPY,
         /** Rated below the game-on floor. */
         BELOW_GAME_ON,
-        /** Rated far above the places beside it; never suggested. */
+        /** Out of line with the places beside it; never suggested. */
         NEIGHBOUR_OUTLIER,
         /** Its region has too few rated places to recommend one. */
         THIN_SAMPLE,

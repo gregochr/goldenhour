@@ -267,6 +267,11 @@ photocast:
   #     min-rating: 3               # lowest sky rating that can be flagged, 3-5 (a floor below 3 is
   #                                 # unreachable at margin 2); raise it to guard only 4-star claims
   #     max-elevation-gap-m: 150    # two places closer in height than this are "at a similar height", 0-1000
+  #     carried-forward:
+  #       enabled: true             # second rule: a rating carried forward (SKIPPED_NO_REFRESH_NEEDED) beside
+  #                                 # a fresh low-cloud stand-down within radius-km is not named a pick. The
+  #                                 # `enabled` switch above is checked first and disables both rules;
+  #                                 # `false` here (+ a restart) disables only this one
   # Big seas (docs/engineering/big-seas-plan.md §3 B2). A high water at a pier, breakwater or lighthouse
   # is a "big sea" when the wave is tall enough, long enough in period and comes from within
   # `max-onshore-angle-deg` of the way the structure faces. Judged at serve time from the numbers

@@ -49,7 +49,7 @@ final class ReviewedTypes {
         // The pipeline's latest disposition of a slot (unscored-reason-card C1): a @JsonIgnore re-run input for the
         // drive tiers, never on the wire, no rating and no prose.
         entry("EvaluationViewService$LatestDisposition", Set.of(
-                "category", "cycleEnded", "lowVisibility")),
+                "category", "cycleEnded", "lowVisibility", "lowCloud")),
         entry("BriefingSlot$WeatherConditions", Set.of(
                 "apparentTemperatureCelsius", "highCloudPercent", "humidityPercent", "lowCloudPercent",
                 "midCloudPercent", "precipitationMm", "temperatureCelsius", "visibilityMetres", "weatherCode",

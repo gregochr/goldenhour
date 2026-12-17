@@ -363,7 +363,8 @@ public class EvaluationViewService {
      * @return the folded rows, or {@code null} (warned) when the repository failed
      */
     private DispositionRows readDispositionRows(LocalDate start, LocalDate end) {
-        DispositionRows rows = new DispositionRows(new HashMap<>(), new HashMap<>(), new HashMap<>());
+        DispositionRows rows = new DispositionRows(new HashMap<>(), new HashMap<>(), new HashMap<>(),
+                new HashMap<>());
         try {
             for (Object[] row : forecastRunDispositionRepository
                     .findLatestNonCachedDispositions(start, end)) {
@@ -391,7 +392,9 @@ public class EvaluationViewService {
                     && endedJobRuns.containsAll(rows.jobRunsByKey().get(key));
             boolean lowVisibility = category == DispositionCategory.SKIPPED_TRIAGED
                     && Boolean.TRUE.equals(rows.lowVisibilityByKey().get(key));
-            latestBySlot.put(key, new LatestDisposition(category, ended, lowVisibility));
+            boolean lowCloud = category == DispositionCategory.SKIPPED_TRIAGED
+                    && Boolean.TRUE.equals(rows.lowCloudByKey().get(key));
+            latestBySlot.put(key, new LatestDisposition(category, ended, lowVisibility, lowCloud));
         });
         return latestBySlot;
     }
@@ -404,9 +407,11 @@ public class EvaluationViewService {
      * @param dispositionsByKey  slot key to the distinct disposition names
      * @param jobRunsByKey       slot key to the distinct job-run ids (null included)
      * @param lowVisibilityByKey slot key to whether every row of the slot says low visibility
+     * @param lowCloudByKey      slot key to whether every row of the slot says low cloud
      */
     record DispositionRows(Map<String, Set<String>> dispositionsByKey,
-            Map<String, Set<Long>> jobRunsByKey, Map<String, Boolean> lowVisibilityByKey) {
+            Map<String, Set<Long>> jobRunsByKey, Map<String, Boolean> lowVisibilityByKey,
+            Map<String, Boolean> lowCloudByKey) {
 
         /** Folds one {@code findLatestNonCachedDispositions} row into the accumulators. */
         void accept(Object[] row) {
@@ -419,6 +424,7 @@ public class EvaluationViewService {
             String detail = row.length > 6 ? (String) row[6] : null;
             lowVisibilityByKey.merge(key, WeatherTriageEvaluator.isLowVisibilityReason(detail),
                     Boolean::logicalAnd);
+            lowCloudByKey.merge(key, WeatherTriageEvaluator.isLowCloudReason(detail), Boolean::logicalAnd);
         }
     }
 
@@ -514,9 +520,25 @@ public class EvaluationViewService {
      *                   reason text in the same query; the honesty filter words a blanked region
      *                   whose stand-downs are mostly this "Fog forecast"; false for every other
      *                   category
+     * @param lowCloud   for {@code SKIPPED_TRIAGED} only: whether the stand-down was weather
+     *                   triage's low-cloud rule ("sun blocked"), read off the reason text the same
+     *                   way as {@code lowVisibility}; the neighbour guard counts only these as a
+     *                   witness against a carried-forward rating; false for every other category
      */
     public record LatestDisposition(DispositionCategory category, boolean cycleEnded,
-            boolean lowVisibility) {
+            boolean lowVisibility, boolean lowCloud) {
+
+        /**
+         * A disposition with no low-cloud reason.
+         *
+         * @param category      what the pipeline last did with the slot
+         * @param cycleEnded    whether the submitting cycle has finished
+         * @param lowVisibility whether the stand-down was the visibility rule
+         */
+        public LatestDisposition(DispositionCategory category, boolean cycleEnded,
+                boolean lowVisibility) {
+            this(category, cycleEnded, lowVisibility, false);
+        }
 
         /**
          * A disposition that carries no visibility reason (every category but a visibility

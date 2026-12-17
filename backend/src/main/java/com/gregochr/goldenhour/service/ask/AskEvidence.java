@@ -123,7 +123,7 @@ public record AskEvidence(Set<Pair> pairs, Set<EventFact> events, int toolCalls,
      *                     down ({@code ReadyIntentRules.turnsDownEarlierPlaces}); empty otherwise. The
      *                     validator drops any submitted pick at one of them, at every window
      * @param heldBack     the subset of {@code droppedPicks} dropped for one reason alone: the neighbour
-     *                     guard marked the slot as rated far above the places beside it (its rating has
+     *                     guard marked the slot as out of line with the places beside it (its rating has
      *                     not fallen, so "no longer in the forecast" would be false)
      */
     public record ThreadFact(Set<Pair> picks, Set<Pair> droppedPicks, Set<EventFact> events,

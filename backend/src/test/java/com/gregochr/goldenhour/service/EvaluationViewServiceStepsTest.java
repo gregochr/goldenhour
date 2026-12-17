@@ -91,7 +91,8 @@ class EvaluationViewServiceStepsTest {
     }
 
     private static EvaluationViewService.DispositionRows emptyRows() {
-        return new EvaluationViewService.DispositionRows(new HashMap<>(), new HashMap<>(), new HashMap<>());
+        return new EvaluationViewService.DispositionRows(new HashMap<>(), new HashMap<>(), new HashMap<>(),
+                new HashMap<>());
     }
 
     private static ForecastEvaluationEntity row(LocationEntity loc, LocalDate date, TargetType type,
@@ -164,6 +165,47 @@ class EvaluationViewServiceStepsTest {
         assertThat(rows.dispositionsByKey().get(key)).containsExactlyInAnyOrder("SKIPPED_TRIAGED", "EVALUATED");
         assertThat(rows.jobRunsByKey().get(key)).containsExactlyInAnyOrder(7L, 8L);
         assertThat(rows.lowVisibilityByKey().get(key)).isFalse();
+    }
+
+    @Test
+    @DisplayName("accept: both low-cloud texts fold to lowCloud; other reasons and disagreeing tied rows do not")
+    void accept_lowCloudFold() {
+        EvaluationViewService.DispositionRows rows = emptyRows();
+
+        rows.accept(new Object[] {"Solar", DATE, "SUNSET", "SKIPPED_TRIAGED", AT, 7L,
+                "Solar horizon low cloud 71% — sun blocked"});
+        rows.accept(new Object[] {"Observer", DATE, "SUNSET", "SKIPPED_TRIAGED", AT, 7L,
+                "Low cloud cover 88% — sun blocked"});
+        rows.accept(new Object[] {"Vis", DATE, "SUNSET", "SKIPPED_TRIAGED", AT, 7L, VISIBILITY_TEXT});
+        rows.accept(new Object[] {"Rain", DATE, "SUNSET", "SKIPPED_TRIAGED", AT, 7L, "Precipitation 3 mm"});
+        rows.accept(new Object[] {"Null", DATE, "SUNSET", "SKIPPED_TRIAGED", AT, 7L, null});
+        rows.accept(new Object[] {"Tied", DATE, "SUNSET", "SKIPPED_TRIAGED", AT, 7L,
+                "Solar horizon low cloud 71% — sun blocked"});
+        rows.accept(new Object[] {"Tied", DATE, "SUNSET", "SKIPPED_TRIAGED", AT, 8L, "Precipitation 3 mm"});
+
+        assertThat(rows.lowCloudByKey().get("Solar|2026-04-23|SUNSET")).isTrue();
+        assertThat(rows.lowCloudByKey().get("Observer|2026-04-23|SUNSET")).isTrue();
+        assertThat(rows.lowCloudByKey().get("Vis|2026-04-23|SUNSET")).isFalse();
+        assertThat(rows.lowCloudByKey().get("Rain|2026-04-23|SUNSET")).isFalse();
+        assertThat(rows.lowCloudByKey().get("Null|2026-04-23|SUNSET")).isFalse();
+        assertThat(rows.lowCloudByKey().get("Tied|2026-04-23|SUNSET")).isFalse();
+    }
+
+    @Test
+    @DisplayName("latestBySlot: lowCloud is true only for a SKIPPED_TRIAGED slot whose rows all say low cloud")
+    void latestBySlot_lowCloudOnlyForTriaged() {
+        EvaluationViewService.DispositionRows rows = emptyRows();
+        rows.jobRunsByKey().put("t", new HashSet<>(Set.of(5L)));
+        rows.jobRunsByKey().put("n", new HashSet<>(Set.of(5L)));
+        rows.lowCloudByKey().put("t", true);
+        rows.lowCloudByKey().put("n", true);
+
+        Map<String, EvaluationViewService.LatestDisposition> latest = EvaluationViewService.latestBySlot(rows,
+                Map.of("t", DispositionCategory.SKIPPED_TRIAGED, "n", DispositionCategory.SKIPPED_NO_REFRESH_NEEDED),
+                Set.of());
+
+        assertThat(latest.get("t").lowCloud()).isTrue();
+        assertThat(latest.get("n").lowCloud()).isFalse();
     }
 
     // ---------------------------------------------------------------- SettledSlots.settle

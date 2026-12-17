@@ -777,7 +777,7 @@ class AskToolsNamedAreaTest {
         RankSpotsResult inWall = tools(snapshot).rankSpots(inArea(WALL)).payload();
         RankSpotsResult everywhere = tools(snapshot).rankSpots(inArea(null)).payload();
 
-        assertThat(inWall.note()).contains("1 place in these windows is rated well above");
-        assertThat(everywhere.note()).contains("3 places in these windows are rated well above");
+        assertThat(inWall.note()).contains("1 place in these windows is out of line with");
+        assertThat(everywhere.note()).contains("3 places in these windows are out of line with");
     }
 }

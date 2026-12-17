@@ -79,7 +79,7 @@ public class AskAnswerValidator {
 
     /** The summary of that can't-answer: ours, and true, since the places are still in the forecast. */
     static final String HELD_BACK_SUMMARY =
-            "The places from your earlier answers are rated well above the places beside them, "
+            "The places from your earlier answers are out of line with the places beside them, "
                     + "so PhotoCast is not suggesting them.";
 
     /**

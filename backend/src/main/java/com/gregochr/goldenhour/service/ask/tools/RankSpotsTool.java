@@ -459,8 +459,8 @@ public final class RankSpotsTool {
             return null;
         }
         return held.size() == 1
-                ? "1 place in these windows is rated well above the places beside it and is not offered."
-                : held.size() + " places in these windows are rated well above the places beside them and are "
+                ? "1 place in these windows is out of line with the places beside it and is not offered."
+                : held.size() + " places in these windows are out of line with the places beside them and are "
                         + "not offered.";
     }
 }
