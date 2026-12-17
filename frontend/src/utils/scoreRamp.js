@@ -14,8 +14,8 @@ import { STOPS_DARK, STOPS_LIGHT } from './palette.js';
  * choice between it and a temperature scale are gone (`docs/engineering/fell-restyle-plan.md`, D3
  * and D4), along with the module-level mode switch that carried the choice. The eight stops are
  * the dark slate theme's ramp (`docs/design/fell-restyle/DECISIONS.md`, D3): luminance rises
- * steadily from 1 to 5 so the brightest colour is the best night, nothing at or below 3 is warm
- * (a poor night fades into the slate land), and every stop takes black or white text at 4.5:1.
+ * steadily from 1 to 5 so the brightest colour is the best night, nothing below 3 is warm (3★ is the first
+ * warm stop, a punt if you're keen; 4★ and up glow; a poor night fades into the slate land), and every stop takes black or white text at 4.5:1.
  * The light theme's list ({@link STOPS_LIGHT}) is served through `rampFor(theme)` (Fell F4).
  *
  * <p>Stand-down and no-data are not scores and are not on this ramp at all.

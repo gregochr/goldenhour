@@ -12,7 +12,7 @@ const rampHex = rampFor('dark').hex;
  * exactly the reason this file's own comment gives: see it before "fixing" a mismatch here by
  * moving the tokens back to the plain block).
  *
- * <p>2★ and 4★ are interpolated points, not `STOPS_DARK` entries (`#33475C` and `#DF9141` do not
+ * <p>2★ and 4★ are interpolated points, not `STOPS_DARK` entries (`#33475C` and `#EB9B45` do not
  * appear in that list), so the only honest way to verify them is to ask the ramp for the colour it
  * actually renders at those scores, not to grep the stop table.
  */

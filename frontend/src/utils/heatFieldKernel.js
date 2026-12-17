@@ -278,8 +278,8 @@ function writeFieldCell(fc, k, s0, sw) {
 function writeBloomCell(fc, k, s0, cov) {
   const { bl, dials, opts } = fc;
   const { bc } = dials;
-  /* The gate stays at 3★ on the shared ramp, where the warm stops begin (3.2 and up); the neutral
-     slate at and below 3 never glows. A ramp injected via `opts.ramp` (aurora, plan §4 #4) may
+  /* The gate stays at 3★ on the shared ramp, where the warm stops begin; 3★ is warm but flat
+     (the gate is zero there) and the climb starts above 3. A ramp injected via `opts.ramp` (aurora, plan §4 #4) may
      pass its own `bloomFrom`. To stop a small surface washing out, cut `bloomBlur` in {@link paint}
      (which keeps the glow on the hot cores) rather than raise the gate or drop the strength.
      Exponent 1.2 starts the climb gently so a 3.2★ does not glow. */
