@@ -428,13 +428,13 @@ describe('placePanelPan', () => {
 });
 
 describe('placePanelNarrow', () => {
-  it('is false on a map wide enough for the top-left group beside the panel', () => {
+  it('is false on a map with room for the legend bar and the toast beside the panel', () => {
     expect(placePanelNarrow(1000)).toBe(false);
     expect(placePanelNarrow(932)).toBe(false);
     expect(placePanelNarrow(1440)).toBe(false);
   });
 
-  it('is true when 100% - 308px - the panel falls under the group\'s 240px floor: 931px, a 768 tablet, and 664', () => {
+  it('is true when the clear map beside the panel falls under the 548px the legend bar and toast need: 931px, a 768 tablet, and 664', () => {
     expect(placePanelNarrow(931)).toBe(true);
     expect(placePanelNarrow(768)).toBe(true);
     expect(placePanelNarrow(664)).toBe(true);

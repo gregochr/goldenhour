@@ -195,7 +195,7 @@ describe('MapView filters popover', () => {
     renderMap({ openFilters: false });
     fireEvent.click(chip());
     fireEvent.click(screen.getByTestId('star-filter-5'));
-    expect(chip()).toHaveTextContent('Filters (1)');
+    expect(chip()).toHaveTextContent('Filters 1');
     expect(chip().className).toContain('active');
   });
 
@@ -419,7 +419,7 @@ describe('MapView star filter — localStorage persistence', () => {
       // no value, and moves with that decision.
       localStorage.setItem('mapFilterMinStars', '4');
       renderMap({ openFilters: false });
-      expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Filters 1' })).toBeInTheDocument();
 
       switchToSunrise();
       // The chip's count is what catches a floor of the wrong type: the string '3' presses the right
@@ -876,7 +876,7 @@ describe('MapView filters chip count — admin stand-down/unknown are uncounted,
     renderMap({ locations: [...makeLocations(), makeStandDownLocation()] });
     fireEvent.click(screen.getByTestId('star-filter-standdown'));
     fireEvent.click(screen.getByTestId('star-filter-4'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
   });
 
   it('Clear all stays absent with only stand-down active — there is nothing for it to clear', () => {

@@ -192,7 +192,7 @@ const mapPane = (
 );
 
 const askField = () => screen.getByTestId('ask-field');
-const tideRow = () => screen.getByTestId('wf-tide-strip-locked');
+const tideRow = () => screen.getByTestId('map-tide-button');
 const askPopover = () => screen.queryByTestId('wf-ask-upsell');
 const tidePopover = () => screen.queryByTestId('wf-tide-upsell');
 const click = (node) => act(async () => { fireEvent.click(node); });
@@ -223,7 +223,7 @@ describe.each([[800, 'the tablet'], [1280, 'the desktop']])('on %i px (%s), a LI
     renderAskShell({ width, ctx: LITE, props: { mapPane } });
     await screen.findByTestId('ask-field');
     openMapView();
-    await screen.findByTestId('wf-tide-strip-locked');
+    await screen.findByTestId('map-tide-button');
   }
 
   it('draws both doors', async () => {

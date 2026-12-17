@@ -1,7 +1,7 @@
 /**
  * The Map tab's phone peek sheet, at the `MapView` integration level (map-mobile-sheet-plan.md
  * §3 M2). `MapPeekSheet.test.jsx`/`mapPeek.test.js` prove the new component and its pure logic in
- * isolation; this file proves the WIRING only a real `MapView` mount can: `.wf-map-chrome-tr` is
+ * isolation; this file proves the WIRING only a real `MapView` mount can: `.wf-map-toolbar` is
  * gone on the phone and present on desktop from the SAME fixture, the pill's phone override opens
  * the sheet's Windows section instead of the dropdown, a Windows row selects without closing the
  * sheet, the drilldown row opens the window panel and collapses the sheet by exclusivity, and a
@@ -184,19 +184,29 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('MapView (tab) — `.wf-map-chrome-tr` is gone on the phone, present on desktop, same fixture (map-mobile-sheet-plan.md §3 M2 task 6)', () => {
-  it('desktop: mounts `.wf-map-chrome-tr` and no peek sheet', async () => {
+describe('MapView (tab) — `.wf-map-toolbar` is gone on the phone, present on desktop, same fixture (map-mobile-sheet-plan.md §3 M2 task 6)', () => {
+  it('desktop: mounts `.wf-map-toolbar` and no peek sheet', async () => {
     mockIsMobile = false;
     await renderMap();
-    expect(screen.getByTestId('wf-map-chrome-tr')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-toolbar')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-map-peek')).not.toBeInTheDocument();
   });
 
-  it('phone: mounts no `.wf-map-chrome-tr` at all, and the peek sheet instead', async () => {
+  it('phone: mounts no `.wf-map-toolbar` at all, and the peek sheet instead', async () => {
     mockIsMobile = true;
     await renderMap();
-    expect(screen.queryByTestId('wf-map-chrome-tr')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wf-map-toolbar')).not.toBeInTheDocument();
     expect(screen.getByTestId('wf-map-peek')).toBeInTheDocument();
+  });
+
+  it('phone: draws none of the desktop toolbar, and keeps the counts as the one visually hidden line (Fell F5f)', async () => {
+    mockIsMobile = true;
+    await renderMap();
+    for (const id of ['map-tide-button', 'map-list-button', 'wf-jump-chip', 'wf-filters-chip']) {
+      expect(screen.queryByTestId(id), id).not.toBeInTheDocument();
+    }
+    expect(screen.getAllByTestId('wf-map-counts-footer')).toHaveLength(1);
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveClass('sr-only');
   });
 
   it('⚠️ desktop invariance: the Legend chip still mounts, unaffected by anything this phase changed', async () => {
@@ -433,5 +443,74 @@ describe('MapView (tab, phone) — a forecast of wildlife hides alone still give
       heat: noEvents(), forecastDates: [], planHandoff: SELECT_SPOT,
     });
     expect(screen.queryByTestId('mock-callout')).not.toBeInTheDocument();
+  });
+});
+
+// Fell F5f round 2: the Plan door's narrowing is stated on every width. Desktop: a row of the Filters panel (real
+// popover, here). Phone: the one `MapLensLine` above the map frame, and the same +1 in the Layers "Filters (N)".
+describe('MapView (tab) — what a Plan door applied is stated on the phone too, and Clear lifts it everywhere', () => {
+  const DOOR = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+    locationName: null, focusNames: [SPOT.name], title: 'Moors', caption: '1 spot', nonce: 1,
+  };
+
+  it('phone: a line above the map names the narrowing, the sheet has no row, and Filters counts it', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: DOOR });
+    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 1 spot');
+    fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
+    const filters = screen.getByTestId('wf-map-peek-lay-filters');
+    expect(filters).toHaveTextContent('Filters (2)');
+  });
+
+  it('phone: the counts line says "filtered" for a door narrowing alone, as the badge counts it', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: { ...DOOR, minRating: 3 } });
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent(/filtered/);
+  });
+
+  it('phone: Clear lifts the narrowing, the line goes and the Filters count with it', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: DOOR });
+    fireEvent.click(screen.getByTestId('map-lens-note-clear'));
+    expect(screen.queryByTestId('map-lens-note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('wf-map-peek-btn-lay'));
+    expect(screen.getByTestId('wf-map-peek-lay-filters')).not.toHaveTextContent('Filters (');
+  });
+
+  it('phone: a door that applied no lens draws no line', async () => {
+    mockIsMobile = true;
+    await renderMap({ planHandoff: { ...DOOR, focusNames: undefined, title: undefined, caption: undefined } });
+    expect(screen.queryByTestId('map-lens-note')).not.toBeInTheDocument();
+  });
+
+  it('desktop: no line above the map; the Filters panel carries the row and the badge counts it', async () => {
+    mockIsMobile = false;
+    await renderMap({ planHandoff: DOOR });
+    expect(screen.queryByTestId('map-lens-note')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wf-filters-badge')).toHaveTextContent('2');
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    expect(screen.getByTestId('wf-filters-door-lens-text')).toHaveTextContent('Showing 1 spot');
+  });
+
+  it('desktop: Clear inside the panel lifts the lens, keeps the panel open and puts focus on its first control', async () => {
+    mockIsMobile = false;
+    await renderMap({ planHandoff: DOOR });
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear')); });
+    const panel = screen.getByTestId('wf-filters-panel');
+    expect(screen.queryByTestId('wf-filters-door-lens')).not.toBeInTheDocument();
+    expect(panel).toBeInTheDocument();
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(screen.queryByTestId('wf-filters-badge')).not.toBeInTheDocument();
+  });
+
+  it('desktop: "Clear all" lifts a door lens that stands alone', async () => {
+    mockIsMobile = false;
+    await renderMap({ planHandoff: DOOR });
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    await act(async () => { fireEvent.click(screen.getByTestId('clear-all-filters')); });
+    expect(screen.queryByTestId('wf-filters-door-lens')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wf-filters-badge')).not.toBeInTheDocument();
   });
 });

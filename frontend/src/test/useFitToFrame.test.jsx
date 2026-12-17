@@ -190,3 +190,38 @@ describe('stylesheet', () => {
     expect(css).toMatch(/\.wf-map-chrome-tl:has\(\.wf-win-menu\)\s*\{\s*z-index:\s*1500;\s*\}/);
   });
 });
+
+describe('the frame a toolbar menu is measured against (Fell F5f)', () => {
+  it('climbs past the top-left chrome group, which is only the toolbar\'s own offset parent', () => {
+    // jsdom has no layout: stand in for the browser's `offsetParent` chain toolbar -> group -> frame.
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get() {
+        if (this.classList.contains('toolbar-stand-in')) return this.closest('[data-testid="wf-map-chrome-tl"]');
+        if (this.getAttribute('data-testid') === 'wf-map-chrome-tl') return this.closest('.wf-frame-stand-in');
+        return null;
+      },
+    });
+    rects['wf-frame-stand-in'] = { top: 100, bottom: 600 };
+    rects['wf-jump-menu'] = { top: 300, bottom: 720 };
+    try {
+      render(
+        <div className="wf-map-tab">
+          <div className="wf-frame-stand-in">
+            <div data-testid="wf-map-chrome-tl">
+              <div className="toolbar-stand-in">
+                <RegionsJump open onOpenChange={vi.fn()} rows={REGIONS} onSelectRegion={vi.fn()} />
+              </div>
+            </div>
+          </div>
+        </div>,
+      );
+      // Measured to the frame's bottom (600 - 300 - 8), not to the group's own (zero-size) box.
+      expect(room('wf-jump-menu')).toBe('292px');
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'offsetParent', original);
+      else delete HTMLElement.prototype.offsetParent;
+    }
+  });
+});

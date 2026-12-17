@@ -174,7 +174,8 @@ export const SHOTS = {
     const page = await std(ctx, { w: 1000, h: 615, briefing: { windows: { [`${ctx.M.dayIso(1)}:SUNSET`]: { tide: tomorrowTide() } } } });
     await openCard(page, cardLabel(ctx.M, 1, 'sunset'));
     await page.waitForTimeout(3500);
-    await page.getByTestId('wf-tide-strip-toggle').first().click();
+    // The strip opens from the toolbar's Tide button (Fell F5f); it has no collapsed row any more.
+    await page.getByTestId('map-tide-button').click();
     await page.waitForTimeout(1200);
     const g = await page.getByTestId('wf-tide-strip').boundingBox();
     // Padded on three sides so the numbered pins can sit in the margin beside their labels.

@@ -104,7 +104,18 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
  *  imports it from this same module. */
 const filtersPopoverCalls = [];
 vi.mock('../components/map/FiltersPopover.jsx', () => ({
-  default: (props) => { filtersPopoverCalls.push(props); return null; },
+  // Fell F5f: the door's lens is a row of the Filters popover (the lens note is gone). The probe draws what MapView
+  // hands it (`doorLens`: the words and the one Clear) under the old test ids, so every claim below still reads it.
+  default: (props) => {
+    filtersPopoverCalls.push(props);
+    if (!props.doorLens) return null;
+    return (
+      <div data-testid="map-lens-note">
+        <span>{props.doorLens.text}</span>
+        <button type="button" data-testid="map-lens-note-clear" onClick={props.doorLens.onClear}>Clear</button>
+      </div>
+    );
+  },
   DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],
 }));
 
@@ -1060,7 +1071,7 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     expect([...filtersPopoverCalls.at(-1).activeTypeFilters]).toEqual(['LANDSCAPE']);
   });
 
-  it('⚠️ Clear all ends the door\'s filter lens: the note\'s clear does not resurrect a filter the reader cleared', async () => {
+  it('⚠️ Clear all ends the door\'s filter lens and lifts the door\'s own narrowing too: nothing is left to resurrect a cleared filter', async () => {
     const { rerender } = await renderTab({ planHandoff: null });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleType('LANDSCAPE'); });
     await act(async () => { filtersPopoverCalls.at(-1).onToggleDarkSky(); });
@@ -1070,7 +1081,8 @@ describe('MapView — filterAction / darkSky: the door\'s subject and dark-sky l
     await act(async () => { filtersPopoverCalls.at(-1).onClearAll(); });
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
 
-    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
+    expect(screen.queryByTestId('map-lens-note-clear')).toBeNull();
+    expect(filtersPopoverCalls.at(-1).doorLens).toBeNull();
 
     expect(filtersPopoverCalls.at(-1).activeTypeFilters.size).toBe(0);
     expect(filtersPopoverCalls.at(-1).darkSkyFilter).toBe(false);

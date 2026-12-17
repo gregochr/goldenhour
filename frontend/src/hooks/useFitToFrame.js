@@ -16,6 +16,23 @@ const TL_FALLBACK_PX = 36;
 const TL_CLEARANCE_PX = 16;
 
 /**
+ * The positioned frame a panel's chrome hangs in. The toolbar (Fell F5f) is itself `position: relative` inside the
+ * absolutely positioned top-left group, so its `offsetParent` is that group, whose bottom edge is the toolbar's: the
+ * room would measure as nothing. Climb past the group to the frame it hangs in.
+ *
+ * @param {HTMLElement} chrome the anchor's parent
+ * @param {HTMLElement} pane the map pane, the fallback where there is no layout (jsdom)
+ * @returns {HTMLElement} the frame to measure against
+ */
+function frameOf(chrome, pane) {
+  let frame = chrome.offsetParent ?? pane;
+  while (frame && frame !== pane && frame.matches?.('[data-testid="wf-map-chrome-tl"]')) {
+    frame = frame.offsetParent ?? pane;
+  }
+  return frame;
+}
+
+/**
  * Caps a Map tab panel to the room its map frame has for it (owner report, 2026-10-08: the Filters
  * popover ran past the bottom of a short frame, the frame clipped it, and its last rows could not
  * be reached). Measures, in a layout effect while the panel is open, the distance from the panel's
@@ -63,7 +80,7 @@ export function useFitToFrame(
     if (!panel || !chrome || !pane) return undefined;
     // `offsetParent` is the positioned frame the chrome hangs in; the pane is the fallback where
     // there is none to read (jsdom, which has no layout).
-    const frame = chrome.offsetParent ?? pane;
+    const frame = frameOf(chrome, pane);
     const fit = () => {
       const frameRect = frame.getBoundingClientRect();
       const panelRect = panel.getBoundingClientRect();

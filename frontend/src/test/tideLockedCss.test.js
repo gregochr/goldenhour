@@ -25,21 +25,6 @@ describe('tide lock CSS pins', () => {
     expect(body).not.toBeNull();
     expect(body).not.toMatch(/opacity/);
   });
-
-  it('the teaser pill and the spark never shrink, and the kicker gives way first', () => {
-    expect(ruleBody('.wf-tide-strip-locked > .wf-lens-pro')).toMatch(/flex:\s*none/);
-    expect(ruleBody('.wf-tide-strip-spark')).toMatch(/flex:\s*none/);
-    const kicker = ruleBody('.wf-tide-strip-locked > .wf-tide-strip-kicker');
-    expect(kicker).toMatch(/min-width:\s*0/);
-    expect(kicker).toMatch(/overflow:\s*hidden/);
-    expect(kicker).toMatch(/text-overflow:\s*ellipsis/);
-  });
-
-  it('the spark is softened: opacity .55 and a 1.2px blur', () => {
-    const body = ruleBody('.wf-tide-strip-spark');
-    expect(body).toMatch(/opacity:\s*\.55/);
-    expect(body).toMatch(/blur\(1\.2px\)/);
-  });
 });
 
 describe('tide upsell CSS pins (F2)', () => {
@@ -47,9 +32,5 @@ describe('tide upsell CSS pins (F2)', () => {
     const body = ruleBody('.wf-tide-upsell-anchor');
     expect(body).toMatch(/height:\s*0/);
     expect(body).toMatch(/margin-bottom:\s*-6px/);
-  });
-
-  it('the open teaser keeps a visible border in forced colours', () => {
-    expect(css).toMatch(/forced-colors:\s*active\)\s*\{\s*\.wf-tide-strip-locked\[aria-expanded="true"\]\s*\{\s*border-color:\s*Highlight/);
   });
 });

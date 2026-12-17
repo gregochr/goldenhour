@@ -126,7 +126,6 @@ describe('the window panel sits in the frame, not in the chrome box', () => {
 
     expect(z('.wf-win-panel')).toBe(1150);
     expect(z('.wf-win-panel')).toBeGreaterThan(z('.wf-map-chrome-tl'));
-    expect(z('.wf-win-panel')).toBeGreaterThan(z('.wf-map-chrome-tr'));
     expect(z('.wf-win-panel')).toBeLessThan(z('.wf-callout'));
   });
 

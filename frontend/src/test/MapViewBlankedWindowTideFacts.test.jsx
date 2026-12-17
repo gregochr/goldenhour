@@ -181,10 +181,9 @@ async function renderMap(days = DAYS, locations = LOCATIONS) {
       />,
     );
   });
-  // The tide strip now starts collapsed (collapse-and-topic-pips-plan.md §1): these tests read the open strip.
-  if (screen.queryByTestId('wf-tide-strip-collapsed')) {
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-tide-strip-toggle')); });
-  }
+  // The strip opens from the toolbar's Tide button (Fell F5f): these tests read the open strip.
+  const button = screen.queryByTestId('map-tide-button');
+  if (button) await act(async () => { fireEvent.click(button); });
 }
 
 beforeEach(() => {

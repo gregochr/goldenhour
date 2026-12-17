@@ -33,16 +33,18 @@ export function placePanelWidth(containerWidth) {
   return Math.min(PLACE_PANEL_MAX_WIDTH, containerWidth / 2);
 }
 
+/** The clear map width the bottom-left legend bar (about 270px) and the scored toast (about 215px, 54px in) need side by side. */
+export const PLACE_CLEAR_MIN = 548;
+
 /**
- * Whether the docked panel leaves too little room for the map's top-left group beside the top-right controls: the
- * top-left group is bounded at {@code 100% - 308px - panel}, never under 240px, and when that bound has run out the
- * two clusters would overlap, so the top-right one drops below the other (section 6 B of the review).
+ * Whether the docked panel leaves too little clear map for the bottom-left legend bar and the scored-locations toast to
+ * sit side by side, so the toast stands down while the panel is open (it is a passing note; the bar is the control).
  *
  * @param {number} containerWidth the map container's width, px
  * @returns {boolean}
  */
 export function placePanelNarrow(containerWidth) {
-  return containerWidth - 308 - placePanelWidth(containerWidth) < 240;
+  return containerWidth - placePanelWidth(containerWidth) < PLACE_CLEAR_MIN;
 }
 
 /** The Ask dock's width on each docked band, px (the stylesheet's {@code --wf-dock-w}). */

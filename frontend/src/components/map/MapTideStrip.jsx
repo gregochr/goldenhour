@@ -1,20 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import GuideLink from '../guide/GuideLink.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import { sentenceStart } from '../../utils/sentenceStart.js';
 import {
   TIDE_KICKER_TEXT, footerModel, hasTideCurve, nextFitCopy, statePhrase, headerMeta,
-  resolveStripProps, stripIsDrawn, teaserIsShown, curvePaths, hasNightPositions, isDotPlaceable,
+  resolveStripProps, stripIsDrawn, curvePaths, hasNightPositions, isDotPlaceable,
 } from './mapTideStripModel.js';
 import {
-  TideBands, TideSvg, TideSunLabels, TideExtremes, TideLightDot, LockedTideRow, CollapsedTideRow,
+  TideBands, TideSvg, TideSunLabels, TideExtremes, TideLightDot,
 } from './MapTideStripParts.jsx';
 
 export {
   TY, footerModel, hasTideCurve, nextFitCopy, statePhrase, TIDE_KICKER_TEXT,
 } from './mapTideStripModel.js';
-export { LockedTideSpark } from './MapTideStripParts.jsx';
 
 /**
  * The Map tab's tide strip (`docs/engineering/tide-window-plan.md` T6,
@@ -24,7 +23,7 @@ export { LockedTideSpark } from './MapTideStripParts.jsx';
  *
  * <p><b>Renders {@code null} unless {@code model.visible}</b> (§5 #7: solar row ∧ served window
  * tide ∧ ≥ 1 coastal spot in the padded viewport) — not a mode, no toggle, the only control is
- * collapse. `MapView` mounts this unconditionally as the last child of `.wf-map-chrome-bl` so the
+ * close. `MapView` mounts this unconditionally as the last child of `.wf-map-chrome-bl` so the
  * legend chip and the viewline-upsell chip clear it by flex order (§4 #6, §1 #8). The bottom-centre
  * counts footer clears it by `MapView`'s own measurement (`footerLift`), fed by this component's
  * `onHeightChange`; there is no CSS custom property or tab-root class for it any more.
@@ -85,8 +84,7 @@ export function TideStripHeader({ tide, onToggleCollapse = undefined }) {
         className="wf-tide-strip-toggle"
         data-testid="wf-tide-strip-toggle"
         onClick={onToggleCollapse}
-        aria-label="Tide"
-        aria-expanded
+        aria-label="Close tide"
       >
         <Chevron open docked="bottom" />
       </button>
@@ -245,27 +243,6 @@ TideStripFooter.propTypes = {
 };
 
 /**
- * The collapsed and open forms are separate bodies, so the toggle button is a DIFFERENT element in each:
- * pressing it remounts it and focus drops to {@code <body>}. The click handler raises this flag; the
- * layout effect on {@code collapsed} then focuses the new toggle and clears it. A collapse that came from
- * elsewhere (the four-day grid's header) never raises it, so focus is not stolen.
- *
- * @returns {Function} the toggle's click handler
- */
-function useToggleRefocus(node, collapsed, onToggleCollapse) {
-  const refocusToggleRef = useRef(false);
-  useLayoutEffect(() => {
-    if (!refocusToggleRef.current) return;
-    refocusToggleRef.current = false;
-    node?.querySelector('[data-testid="wf-tide-strip-toggle"]')?.focus({ preventScroll: true });
-  }, [collapsed, node]);
-  return () => {
-    refocusToggleRef.current = true;
-    onToggleCollapse?.();
-  };
-}
-
-/**
  * Reports the strip's REAL `offsetHeight` up to `onHeightChange`, via the callback-ref +
  * synchronous-measure-then-`ResizeObserver` shape `WindowFirstHeatStrip`'s `--wf-dh-h` uses: open and
  * collapsed are roughly 3× apart (design §2). It used to publish `--tsh` and `wf-tide-strip-on` on the
@@ -308,7 +285,7 @@ function useStripHeight(node, mapPaneRef, onHeightChange) {
  * stops being visible (a window change, no coast in view) or unmounts (a breakpoint flip). Only the
  * true -> false transition fires, so an upsell opened where the teaser never showed is left alone.
  */
-function useTeaserGone(teaserShown, onTeaserGone) {
+export function useTeaserGone(teaserShown, onTeaserGone) {
   const teaserShownRef = useRef(false);
   const onTeaserGoneRef = useRef(onTeaserGone);
   useEffect(() => { onTeaserGoneRef.current = onTeaserGone; }, [onTeaserGone]);
@@ -322,25 +299,13 @@ function useTeaserGone(teaserShown, onTeaserGone) {
   }, []);
 }
 
-/**
- * What the strip's root holds: the LITE teaser (tide-pro-gate-plan.md §5.2; `collapsed` has no effect
- * while locked), the collapsed row, or the open header / chart / footer.
- */
+/** What the strip's root holds: the header (with its close control), the chart and the footer. */
 function TideStripBody({
-  model, tide, activeRow, sunriseTime, sunsetTime, collapsed, locked, onToggle, focusStrip,
-  onSelectEv, onOpenUpsell, upsellOpen, upsellId,
+  model, tide, activeRow, sunriseTime, sunsetTime, onClose, focusStrip, onSelectEv,
 }) {
-  if (locked) {
-    return (
-      <LockedTideRow
-        tide={tide} onOpenUpsell={onOpenUpsell} upsellOpen={upsellOpen} upsellId={upsellId}
-      />
-    );
-  }
-  if (collapsed) return <CollapsedTideRow model={model} tide={tide} onToggle={onToggle} />;
   return (
     <>
-      <TideStripHeader tide={tide} onToggleCollapse={onToggle} />
+      <TideStripHeader tide={tide} onToggleCollapse={onClose} />
       <TideDayChart tide={tide} sunriseTime={sunriseTime} sunsetTime={sunsetTime} />
       <TideStripFooter
         model={model} activeRow={activeRow} onSelectEv={onSelectEv} focusAfterJump={focusStrip}
@@ -356,23 +321,16 @@ TideStripBody.propTypes = {
   activeRow: PropTypes.object,
   sunriseTime: PropTypes.string,
   sunsetTime: PropTypes.string,
-  collapsed: PropTypes.bool.isRequired,
-  locked: PropTypes.bool.isRequired,
-  onToggle: PropTypes.func.isRequired,
+  onClose: PropTypes.func,
   focusStrip: PropTypes.func.isRequired,
   onSelectEv: PropTypes.func,
-  onOpenUpsell: PropTypes.func,
-  upsellOpen: PropTypes.bool,
-  upsellId: PropTypes.string,
 };
 
 export default function MapTideStrip(props) {
   const {
-    model, tide, activeRow, sunriseTime, sunsetTime, collapsed, onToggleCollapse, onSelectEv,
-    mapPaneRef, onHeightChange, locked, onOpenUpsell, upsellOpen, upsellId, onTeaserGone,
+    model, tide, activeRow, sunriseTime, sunsetTime, onToggleCollapse, onSelectEv, mapPaneRef, onHeightChange,
   } = resolveStripProps(props);
   const [node, setNode] = useState(null);
-  const onToggle = useToggleRefocus(node, collapsed, onToggleCollapse);
   /**
    * Moves focus to the strip's own root after the next-fit jump (adversarial review, accessibility
    * lens) — the strip's own {@code focusAfterJump} target, handed to {@link TideStripFooter}. See
@@ -381,7 +339,6 @@ export default function MapTideStrip(props) {
    */
   const focusStrip = () => node?.focus();
   useStripHeight(node, mapPaneRef, onHeightChange);
-  useTeaserGone(teaserIsShown(locked, model, tide), onTeaserGone);
 
   if (!stripIsDrawn(model, tide)) return null;
 
@@ -394,9 +351,8 @@ export default function MapTideStrip(props) {
     >
       <TideStripBody
         model={model} tide={tide} activeRow={activeRow} sunriseTime={sunriseTime}
-        sunsetTime={sunsetTime} collapsed={collapsed} locked={locked} onToggle={onToggle}
-        focusStrip={focusStrip} onSelectEv={onSelectEv} onOpenUpsell={onOpenUpsell}
-        upsellOpen={upsellOpen} upsellId={upsellId}
+        sunsetTime={sunsetTime} onClose={onToggleCollapse}
+        focusStrip={focusStrip} onSelectEv={onSelectEv}
       />
     </div>
   );
@@ -420,19 +376,9 @@ MapTideStrip.propTypes = {
   activeRow: PropTypes.object,
   sunriseTime: PropTypes.string,
   sunsetTime: PropTypes.string,
-  collapsed: PropTypes.bool,
+  /** Called by the header's close control. */
   onToggleCollapse: PropTypes.func,
   onSelectEv: PropTypes.func,
   mapPaneRef: PropTypes.object,
   onHeightChange: PropTypes.func,
-  /** The reader does not have the tide curve (LITE): draw the static Pro teaser instead. */
-  locked: PropTypes.bool,
-  /** Locked only: the teaser row was pressed; called with the row so focus can return to it. */
-  onOpenUpsell: PropTypes.func,
-  /** Locked only: whether the upsell popover is open (the row's {@code aria-expanded}). */
-  upsellOpen: PropTypes.bool,
-  /** Locked only: the popover's element id (the row's {@code aria-controls}). */
-  upsellId: PropTypes.string,
-  /** Locked only: the teaser stopped being drawn (it hid or unmounted); the upsell anchored to it should close. */
-  onTeaserGone: PropTypes.func,
 };

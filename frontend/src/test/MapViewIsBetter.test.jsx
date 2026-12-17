@@ -239,7 +239,7 @@ describe('MapView — the window pill\'s "is better" line', () => {
   it('the press resets the reader\'s filters on this sunset to sunrise change, exactly as choosing the row from the menu does', async () => {
     localStorage.setItem('mapFilterMinStars', '4');
     await renderMap();
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (1)');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters 1');
 
     fireEvent.click(lines()[0]);
 
@@ -270,7 +270,7 @@ describe('MapView — the window pill\'s "is better" line', () => {
     fireEvent.click(screen.getByTestId('wf-filters-chip'));
     fireEvent.click(screen.getByTestId('star-filter-4'));
     fireEvent.click(screen.getByTestId('dark-sky-filter-toggle'));
-    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent('Filters (');
+    expect(screen.getByTestId('wf-filters-chip')).toHaveTextContent(/Filters\s*\d/);
     expect(lines()).toHaveLength(1);
   });
 

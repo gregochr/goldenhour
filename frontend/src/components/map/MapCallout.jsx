@@ -33,7 +33,6 @@ const PAN_PADDING = [70, 150];
  * collapsed and expanded alike. `calloutBand`'s own doc carries why the fix is an opt-out rather
  * than a lower threshold.
  */
-const COUNTS_FOOTER_SELECTOR = '[data-testid="wf-map-counts-footer"]';
 
 /**
  * The chrome bars {@link calloutBand} treats as a floor/ceiling — the app's own equivalents of the
@@ -61,8 +60,6 @@ const COUNTS_FOOTER_SELECTOR = '[data-testid="wf-map-counts-footer"]';
  */
 const BAND_BAR_SELECTOR = [
   '[data-testid="wf-map-chrome-tl"]',
-  '[data-testid="wf-map-chrome-tr"]',
-  COUNTS_FOOTER_SELECTOR,
   '[data-testid="wf-tide-strip"]',
 ].join(', ');
 
@@ -324,9 +321,6 @@ export default function MapCallout(props) {
         right: r.right - containerRect.left,
         width: r.width,
         height: r.height,
-        // The one opt-out — see `COUNTS_FOOTER_SELECTOR`. `matches` rather than a index/order test,
-        // because `barEls` is built from two separate queries whose own order is not a contract.
-        always: typeof el.matches === 'function' && el.matches(COUNTS_FOOTER_SELECTOR),
       };
     });
     // ⚠️ **The peek sheet is a FIXED obstacle on the phone, never a measured one**

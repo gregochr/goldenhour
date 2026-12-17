@@ -367,9 +367,12 @@ describe('hwEventSweep: what the map shows on the row', () => {
 
   it('shows no tide strip (the row carries no tide) where the sunrise beside it does', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
+    // The strip lives behind the toolbar's Tide button (Fell F5f); the row that carries no tide has no button.
+    await act(async () => { fireEvent.click(screen.getByTestId('map-tide-button')); });
     expect(screen.getByTestId('wf-tide-strip')).toBeInTheDocument();
     await choose(HW_ID);
     expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(screen.queryByTestId('map-tide-button')).toBeNull();
   });
 
   it('the chips are Big seas only, named with the high water, and pressed (auto-selected)', async () => {

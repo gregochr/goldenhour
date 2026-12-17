@@ -231,63 +231,6 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     }
   });
 
-  it('Regions / Heat-Pins / Filters becomes a bottom bar — row direction, space-between, off the bottom edge', () => {
-    const slice = extractRulesIncludingMedia('.wf-map-chrome-tr');
-    const cleanup = inject(slice);
-    try {
-      const style = computedStyleFor('wf-map-chrome-tr', ['wf-map-tab']);
-      expect(style.flexDirection).toBe('row');
-      expect(style.justifyContent).toBe('space-between');
-      expect(style.bottom).toBe('8px');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('the bar\'s three segments share it equally (flex: 1)', () => {
-    const slice = extractRulesIncludingMedia('.wf-map-chrome-tr');
-    const cleanup = inject(slice);
-    try {
-      // `.wf-map-chrome-tr > *` needs a REAL child, not merely the descendant chain
-      // `computedStyleFor` builds (which nests one level per name, not siblings under one parent).
-      const root = document.createElement('div');
-      root.className = 'wf-map-tab';
-      const bar = document.createElement('div');
-      bar.className = 'wf-map-chrome-tr';
-      const segment = document.createElement('div');
-      bar.appendChild(segment);
-      root.appendChild(bar);
-      document.body.appendChild(root);
-      cleanupFns.push(() => root.remove());
-      expect(getComputedStyle(segment).flexGrow).toBe('1');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('⚠️ M2 (map-mobile-sheet-plan.md §3 M2 task 8): the counts footer has no phone home at all now — unconditionally `sr-only`-clipped, not merely lifted', () => {
-    // Withdrawn from the lifted stack entirely (plan §4 #10, §6 Q3 — "hidden until asked"), not
-    // given a new row in it: with the bar gone there is nowhere left for its "N of M shown" line
-    // to stand without either colliding with the peek sheet or duplicating a count the sheet's own
-    // Layers section states nowhere yet. Kept in the accessibility tree via the SAME `sr-only`
-    // clip the tide-strip-on case used to apply CONDITIONALLY (below) — now unconditional, since
-    // the footer has nothing to be conditional ON any more.
-    const slice = extractRulesIncludingMedia(['.wf-map-counts-footer', '.wf-map-counts-second']);
-    expect(slice).toContain('.wf-map-tab .wf-map-counts-second');
-    const cleanup = inject(slice);
-    try {
-      const style = computedStyleFor('wf-map-counts-footer', ['wf-map-tab']);
-      expect(style.position).toBe('absolute');
-      expect(style.width).toBe('1px');
-      expect(style.height).toBe('1px');
-      expect(style.overflow).toBe('hidden');
-      expect(style.clipPath).toBe('inset(50%)');
-      expect(computedStyleFor('wf-map-counts-second', ['wf-map-tab']).display).toBe('none');
-    } finally {
-      cleanup();
-    }
-  });
-
   it('the second line stays shown without the `.wf-map-tab` ancestor', () => {
     const slice = extractRulesIncludingMedia('.wf-map-counts-second');
     const cleanup = inject(slice);
@@ -314,23 +257,6 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
     const cleanup = inject(slice);
     try {
       expect(computedStyleFor('leaflet-control-zoom').display).not.toBe('none');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('the Heat/Pins cluster stays a CENTRED COLUMN on the phone, not a row (review finding)', () => {
-    // An earlier cut switched this to `flex-direction: row`, which meant fitting the segmented
-    // toggle AND the ramp key side by side in one ~125px bar column instead of stacking them —
-    // the opposite of what a cramped column needs. The fix keeps the desktop's column direction
-    // (no override) and only re-centres the cross-axis alignment.
-    const slice = extractRulesIncludingMedia('.wf-map-toolbar-cluster');
-    const cleanup = inject(slice);
-    try {
-      const style = computedStyleFor('wf-map-toolbar-cluster', ['wf-map-tab']);
-      expect(style.flexDirection).not.toBe('row');
-      expect(style.alignItems).toBe('center');
-      expect(style.justifyContent).toBe('center');
     } finally {
       cleanup();
     }
@@ -746,23 +672,12 @@ describe('the phone tide strip is retired (map-mobile-sheet-plan.md §3 M3)', ()
     }
   });
 
-  it('the counts footer stays `sr-only`-clipped on the phone, unconditionally — unaffected by the strip\'s removal (§4 #10, unconditional since M2)', () => {
-    const slice = extractRulesIncludingMedia('.wf-map-counts-footer');
-    const cleanup = inject(slice);
-    try {
-      for (const ancestors of [['wf-map-tab'], ['wf-map-tab wf-tide-strip-on']]) {
-        const style = computedStyleFor('wf-map-counts-footer', ancestors);
-        expect(style.display).not.toBe('none');
-        expect(style.position).toBe('absolute');
-        expect(style.width).toBe('1px');
-        expect(style.height).toBe('1px');
-        expect(style.overflow).toBe('hidden');
-        expect(style.clipPath).toBe('inset(50%)');
-      }
-    } finally {
-      cleanup();
-    }
+  it('the counts footer is no longer a positioned element: the legend popover owns it, `sr-only` on the phone (Fell F5f)', () => {
+    const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toMatch(/\.wf-map-counts-footer\s*\{/);
+    expect(css).toMatch(/\.wf-legend-counts\s*\{/);
   });
+
 });
 
 // map-mobile-compact-plan.md C2 step 5 / S9; docs/design/map-mobile-compact/README.md §5.

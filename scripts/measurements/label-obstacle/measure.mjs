@@ -116,6 +116,7 @@ function cachedChromium() {
       'chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
       'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
       'chrome-linux/chrome',
+      'chrome-linux64/chrome',
     ]) {
       const p = resolve(root, b, rel);
       if (existsSync(p)) return p;
@@ -142,7 +143,7 @@ const OBSTACLE_TESTIDS = [
   // The transient surfaces under test…
   'wf-map-chrome-tl', 'wf-land', 'wf-win-panel', 'wf-reg-panel',
   // …and the chrome that is on screen in every ordinary state, measured rather than invented.
-  'wf-map-chrome-tr', 'wf-map-chrome-bl', 'wf-map-counts-footer', 'photocast-scored-legend',
+  'wf-map-chrome-bl', 'photocast-scored-legend',
   // Leaflet's own corner — seeded by the host from a SECOND root, so easy to forget.
   'r5-leaflet-corner',
 ];

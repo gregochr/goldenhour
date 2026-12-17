@@ -17,15 +17,15 @@ import {
 import { forcedDot, PICK_DOT_PX } from './mapLabelLayout.js';
 
 /**
- * Live chrome to seed as obstacles (README §6: "the window bar, Regions/Heat/Pins/Filters bar,
- * Legend chip, count footer, zoom group, the open callout and any open menu") — every piece of
+ * Live chrome to seed as obstacles (README §6: "the window bar, toolbar (Regions, List, Tide, Filters),
+ * legend bar, zoom group, the open callout and any open menu") — every piece of
  * chrome this tab actually ships, live TODAY. Queried each placement pass from
  * `map.getContainer().parentElement` — the wrapper `MapView` renders both the Leaflet container and
  * these React-rendered siblings into.
  *
  * <p>`wf-jump-menu` (P11) is the Regions jump list's own open dropdown, and needs its OWN entry for
  * the same reason `wf-win-menu`/`wf-filters-panel` already do despite nesting inside
- * `wf-map-chrome-tl`/`wf-map-chrome-tr`: an absolutely-positioned dropdown overflows its trigger
+ * `wf-map-chrome-tl`: an absolutely-positioned dropdown overflows its trigger
  * chip's own layout box, so the chrome wrapper's `getBoundingClientRect()` does not cover it — only
  * the panel's own rect does. The closed chip needs no entry of its own; the wrapper already covers it.
  *
@@ -66,13 +66,12 @@ import { forcedDot, PICK_DOT_PX } from './mapLabelLayout.js';
 export function obstacleSelector() {
   return [
     '[data-testid="wf-map-chrome-tl"]',
-    '[data-testid="wf-map-chrome-tr"]',
     '[data-testid="wf-map-chrome-bl"]',
-    '[data-testid="wf-map-counts-footer"]',
-    // The tide strip (tide-window-plan.md T6/T7) — on desktop it is a plain child of `.wf-map-chrome-bl` above and needs no entry of its own; on
-    // the phone (T7) it is mounted as that element's SIBLING instead, so without its own selector
-    // here a label could place itself under an uncovered strip on that one viewport.
+    // The tide strip (tide-window-plan.md T6/T7): since Fell F5f it opens as a menu under the toolbar, an absolutely
+    // positioned child of the toolbar, so the group's rect does not cover it and it needs its own entry. The Lite
+    // reader's Pro explainer hangs from the same place for the same reason.
     '[data-testid="wf-tide-strip"]',
+    '[data-testid="wf-tide-upsell"]',
     // The empty state's CHIP, centred in the map body — never its `inset: 0` wrapper, which would
     // seed the whole frame and drop every label. Present in the DOM only while the map has no
     // forecast for the window on screen, i.e. only while the rating gate has already removed every

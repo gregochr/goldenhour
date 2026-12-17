@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
@@ -17,7 +17,7 @@ import Caret from '../shared/Caret.jsx';
  *
  * <p>Replaces the tab's old slide-down drawer (the {@code advancedOpen}/`advanced-filters-panel`
  * pair, which only the Plan-tab overlay still used and which went with it in overlay convergence
- * C5). A single chip (`Filters (N) ▾`) opens a 318px panel over
+ * C5). A single chip (`Filters`, with a count badge, `▾`) opens a 318px panel over
  * the map; the count excludes scope on purpose (§4: "N = count of active filters, scope not
  * counted") because switching "My area" ⇄ "Everywhere" reframes the camera rather than hiding
  * anything the reader asked to see.
@@ -59,13 +59,25 @@ export default function FiltersPopover({
   showAdminRow, showStandDown, onToggleStandDown, hasStandDown,
   showUnrated, onToggleUnrated, hasUnrated,
   activeCount, filteredCount, scopeCount, onClearAll,
-  chipHidden = false, restoreFallback = null, picksScope = null,
+  chipHidden = false, restoreFallback = null, picksScope = null, doorLens = null,
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
   const ramp = rampFor(useTheme());
   const rootRef = useRef(null);
   const panelRef = useRef(null);
+  const chipRef = useRef(null);
   const isMobile = useIsMobile();
+
+  // The door row's Clear unmounts the row (and the press's focus) under it: hand focus to the panel's first control, or
+  // to the chip when the panel is gone, never to <body> and never away from the open panel.
+  const doorClearedRef = useRef(false);
+  const hasDoorLens = Boolean(doorLens);
+  useEffect(() => {
+    if (hasDoorLens || !doorClearedRef.current) return;
+    doorClearedRef.current = false;
+    const first = panelRef.current?.querySelector('button, input, [tabindex]:not([tabindex="-1"])');
+    (first ?? chipRef.current)?.focus({ preventScroll: true });
+  }, [hasDoorLens]);
 
   // The desktop/tablet panel must fit the map frame it opens in (owner report, 2026-10-08) — see
   // `useFitToFrame`. The phone's `BottomSheet` scrolls its own body, so the hook stands down there.
@@ -111,6 +123,22 @@ export default function FiltersPopover({
   // `BottomSheet` on the phone.
   const panelBody = (
     <>
+      {/* What the Plan door narrowed the map by (Fell F5f: the old lens note's words, now listed here, with its one
+          control that lifts exactly what the door applied). Door-sourced only. */}
+      {doorLens && (
+        <div className="wf-filters-row wf-filters-door" data-testid="wf-filters-door-lens">
+          <span className="wf-filters-key">From the Plan</span>
+          <span data-testid="wf-filters-door-lens-text" className="tabular-nums">{doorLens.text}</span>
+          <button
+            type="button"
+            data-testid="wf-filters-door-lens-clear"
+            className="wf-filters-clear"
+            onClick={() => { doorClearedRef.current = true; doorLens.onClear(); }}
+          >
+            Clear
+          </button>
+        </div>
+      )}
       {/* ── Minimum rating — a true "this and above" threshold, not the mock's Any/2+/3+/4+/5
           segment (plan §3 P7: "keep the persisted mapFilterMinStars default"). ── */}
       <div className="wf-filters-row">
@@ -354,6 +382,7 @@ export default function FiltersPopover({
           (map-mobile-sheet-plan.md §3 M2 task 6) — see `RegionsJump`'s identical note. */}
       {!chipHidden && (
         <button
+          ref={chipRef}
           type="button"
           data-testid="wf-filters-chip"
           className={`wf-filters-chip${activeCount > 0 ? ' active' : ''}`}
@@ -362,7 +391,14 @@ export default function FiltersPopover({
           aria-controls="wf-filters-panel"
           onClick={() => onOpenChange(!open)}
         >
-          Filters{activeCount > 0 && ` (${activeCount})`}
+          Filters
+          {activeCount > 0 && (
+            <>
+              {' '}
+              {/* The name is the content, "Filters N", which is what is drawn (WCAG 2.5.3). */}
+              <span className="wf-filters-badge" data-testid="wf-filters-badge">{activeCount}</span>
+            </>
+          )}
           <Caret />
         </button>
       )}
@@ -460,4 +496,9 @@ FiltersPopover.propTypes = {
   chipHidden: PropTypes.bool,
   /** Forwarded to `BottomSheet`'s own prop of the same name (phone only). */
   restoreFallback: PropTypes.func,
+  /** The Plan door's standing narrowing, in words, with the one control that lifts it; null when no door applied one. */
+  doorLens: PropTypes.shape({
+    text: PropTypes.string.isRequired,
+    onClear: PropTypes.func.isRequired,
+  }),
 };

@@ -286,58 +286,44 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Map tide lock — the desktop teaser (§5.2)', () => {
-  it('LITE: the strip is a one-line teaser with the state, the Pro pill and an aria-hidden spark', async () => {
+describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the teaser row to the toolbar)', () => {
+  it('LITE: Tide is a toolbar button that names a dialog, with the Pro pill, and draws no strip', async () => {
     await renderMap();
-    const strip = screen.getByTestId('wf-tide-strip');
-    // The root is load-bearing DOM (band bar, footer lift, obstacle lists): kept exactly.
-    expect(strip).toHaveClass('wf-map-tide-strip');
-    expect(strip).toHaveAttribute('role', 'group');
-    expect(strip).toHaveAttribute('aria-label', 'Tide');
-    const row = within(strip).getByTestId('wf-tide-strip-locked');
-    expect(row).toHaveClass('wf-tide-strip-locked');
-    expect(within(row).getByTestId('wf-tide-strip-state')).toHaveTextContent(/mid tide.*falling|falling/i);
-    expect(within(row).getByText('Pro')).toHaveClass('wf-lens-pro');
-    const spark = within(row).getByTestId('wf-tide-strip-spark');
-    expect(spark.tagName.toLowerCase()).toBe('svg');
-    expect(spark).toHaveAttribute('aria-hidden', 'true');
-    expect(spark).toHaveAttribute('focusable', 'false');
+    const button = screen.getByTestId('map-tide-button');
+    expect(screen.getByTestId('wf-map-toolbar')).toContainElement(button);
+    expect(button.tagName).toBe('BUTTON');
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(within(button).getByText('Pro')).toHaveClass('wf-lens-pro');
+    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
   });
 
   it('LITE: no toggle, no header, no chart, no footer, and not a trace of the height', async () => {
     await renderMap();
-    const strip = screen.getByTestId('wf-tide-strip');
     expect(screen.queryByTestId('wf-tide-strip-toggle')).toBeNull();
     expect(screen.queryByTestId('wf-tide-strip-header')).toBeNull();
     expect(screen.queryByTestId('wf-tide-strip-chart')).toBeNull();
     expect(screen.queryByTestId('wf-tide-strip-footer')).toBeNull();
-    expect(strip).not.toHaveTextContent(HEIGHT);
-    expect(strip).not.toHaveTextContent(/dimmed/i);
-    expect(strip.querySelector('a[href]')).toBeNull();
-    // F2: the row IS the one button (it opens the upsell); nothing else in the strip is.
-    expect(strip.querySelectorAll('button')).toHaveLength(1);
-    expect(strip.querySelector('button')).toBe(within(strip).getByTestId('wf-tide-strip-locked'));
+    const toolbar = screen.getByTestId('wf-map-toolbar');
+    expect(toolbar).not.toHaveTextContent(HEIGHT);
+    expect(toolbar).not.toHaveTextContent(/dimmed/i);
+    // Pressing it opens the upsell, never the strip.
+    await act(async () => { fireEvent.click(screen.getByTestId('map-tide-button')); });
+    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(screen.getByTestId('wf-tide-upsell')).toBeInTheDocument();
   });
 
-  it('the spark never depends on the served tide: identical markup for two different tides', async () => {
-    const first = await renderMap();
-    const a = screen.getByTestId('wf-tide-strip-spark').outerHTML;
-    first.unmount();
-    const other = heatProp();
-    other.windows = other.windows.map((w) => ({
-      ...w, tide: { ...TIDE, state: 'LOW', direction: 'RISING', curve: [1, 0.5, 0], heightAtWindow: '0.2 m' },
-    }));
-    await renderMap({ heat: other });
-    expect(screen.getByTestId('wf-tide-strip-spark').outerHTML).toBe(a);
-  });
-
-  it('PRO (the positive half): the same fixture draws the full strip with its toggle, chart and footer', async () => {
+  it('PRO (the positive half): the same fixture draws the full strip, from the Tide button, with its toggle, chart and footer', async () => {
     mockRole = 'ADMIN';
     await renderMap({ tideLocked: false });
     expect(screen.queryByTestId('wf-tide-strip-locked')).toBeNull();
-    // Collapsed by default now: the row first, then the full strip once opened.
-    expect(screen.getByTestId('wf-tide-strip-collapsed')).toBeInTheDocument();
-    await act(async () => { fireEvent.click(screen.getByTestId('wf-tide-strip-toggle')); });
+    // Closed by default: the toolbar button only, then the full strip once opened.
+    const button = screen.getByTestId('map-tide-button');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).not.toHaveAttribute('aria-haspopup');
+    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    await act(async () => { fireEvent.click(button); });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('wf-tide-strip-toggle')).toBeInTheDocument();
     expect(screen.getByTestId('wf-tide-strip-chart')).toBeInTheDocument();
     expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent(/dimmed/i);
@@ -370,15 +356,16 @@ describe('Map tide lock — the desktop teaser (§5.2)', () => {
   it('the default is unlocked: a render that passes no tideLocked is the PRO strip', async () => {
     mockRole = 'ADMIN';
     await renderMap({ tideLocked: undefined });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-tide-button')); });
     expect(screen.getByTestId('wf-tide-strip-toggle')).toBeInTheDocument();
   });
 
-  it('the teaser follows the strip: no coastal spot in view, no teaser', async () => {
+  it('the button follows the strip: no coastal spot in view, no Tide button', async () => {
     const result = await renderMap();
-    expect(screen.getByTestId('wf-tide-strip-locked')).toBeInTheDocument();
+    expect(screen.getByTestId('map-tide-button')).toBeInTheDocument();
     await reportBounds(AWAY_BOUNDS);
     await rerenderMap(result);
-    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(screen.queryByTestId('map-tide-button')).toBeNull();
   });
 });
 
@@ -624,7 +611,7 @@ async function renderUpsellWithChips(props = {}) {
   return result;
 }
 
-const row = () => screen.getByTestId('wf-tide-strip-locked');
+const row = () => screen.getByTestId('map-tide-button');
 const dialog = () => screen.queryByTestId('wf-tide-upsell');
 const pane = () => screen.getByTestId('wf-map-pane');
 const chipOf = (type) => screen.getByTestId(`wf-topic-chip-${type}`);
@@ -650,8 +637,7 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(row()).toHaveAttribute('aria-expanded', 'false');
     expect(dialog()).toBeNull();
     // The root keeps its load-bearing identity.
-    expect(screen.getByTestId('wf-tide-strip')).toHaveClass('wf-map-tide-strip');
-    expect(screen.getByTestId('wf-tide-strip')).toContainElement(row());
+    expect(screen.getByTestId('wf-map-toolbar')).toContainElement(row());
   });
 
   it('opens by click: a non-modal, inline dialog named by its heading, with the pill, words and static preview', async () => {
@@ -674,11 +660,9 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(preview).toHaveAttribute('height', '70');
     expect(preview.innerHTML).toContain('var(--color-sun)');
     expect(within(pop).getByRole('button', { name: 'Not now' })).toBeInTheDocument();
-    // Inline in the pane, in the bottom-left chrome and above the teaser: never portalled.
+    // Inline in the pane, in the toolbar under the Tide button: never portalled.
     expect(pane()).toContainElement(pop);
-    expect(screen.getByTestId('wf-map-chrome-bl')).toContainElement(pop);
-    expect(pop.compareDocumentPosition(screen.getByTestId('wf-tide-strip')) & Node.DOCUMENT_POSITION_FOLLOWING)
-      .toBeTruthy();
+    expect(screen.getByTestId('wf-map-toolbar')).toContainElement(pop);
     // The row states and controls it; focus moved to the heading.
     expect(row()).toHaveAttribute('aria-expanded', 'true');
     expect(row()).toHaveAttribute('aria-controls', pop.id);
@@ -818,7 +802,7 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(document.activeElement).toBe(within(dialog()).getByTestId('wf-tide-upsell-heading'));
     await reportBounds(AWAY_BOUNDS);
     await rerenderMap(result, { hotTopics: TIDE_TOPICS, forecastDates: [TODAY] });
-    expect(screen.queryByTestId('wf-tide-strip')).toBeNull();
+    expect(screen.queryByTestId('map-tide-button')).toBeNull();
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(pane());
   });
@@ -836,6 +820,8 @@ describe('Map tide upsell — the popover (§6.1)', () => {
   it('PRO\'s teaser area is unchanged: the strip, no upsell, no popover', async () => {
     mockRole = 'ADMIN';
     await renderUpsell({ tideLocked: false });
+    expect(screen.getByTestId('map-tide-button')).not.toHaveAttribute('aria-haspopup');
+    await click(screen.getByTestId('map-tide-button'));
     expect(screen.getByTestId('wf-tide-strip-toggle')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-tide-strip-locked')).toBeNull();
     expect(dialog()).toBeNull();
@@ -1076,12 +1062,18 @@ describe('Map tide upsell — review fixes', () => {
     expect(document.activeElement).toBe(stepper);
   });
 
-  it('(3) Shift+Tab out of the popover closes it without moving focus', async () => {
+  it('(3) Shift+Tab lands on the Tide button (a door), which keeps it open; Tab out the far end closes it without moving focus', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} });
     await renderUpsell();
     await click(row());
     expect(document.activeElement).toBe(within(dialog()).getByTestId('wf-tide-upsell-heading'));
     await act(async () => { await user.tab({ shift: true }); });
+    expect(document.activeElement).toBe(row());
+    expect(dialog()).toBeInTheDocument();
+    await act(async () => { await user.tab(); });
+    await act(async () => { await user.tab(); });
+    expect(document.activeElement).toBe(within(dialog()).getByTestId('wf-tide-upsell-dismiss'));
+    await act(async () => { await user.tab(); });
     expect(dialog()).toBeNull();
     expect(document.activeElement).not.toBe(pane());
     expect(document.activeElement).not.toBe(document.body);

@@ -84,8 +84,58 @@ describe('FiltersPopover — the chip', () => {
   it('shows the count and the active class once activeCount is non-zero', () => {
     render(<FiltersPopover {...baseProps({ activeCount: 2 })} />);
     const chip = screen.getByTestId('wf-filters-chip');
-    expect(chip).toHaveTextContent('Filters (2)');
+    expect(chip).toHaveTextContent('Filters 2');
     expect(chip.className).toContain('active');
+  });
+
+  it('draws the count as a badge, named "Filters N", the drawn text, and no badge at zero (Fell F5f)', () => {
+    const { rerender } = render(<FiltersPopover {...baseProps({ activeCount: 3 })} />);
+    expect(screen.getByTestId('wf-filters-badge')).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: 'Filters 3' })).toBe(screen.getByTestId('wf-filters-chip'));
+    rerender(<FiltersPopover {...baseProps({ activeCount: 0 })} />);
+    expect(screen.queryByTestId('wf-filters-badge')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBe(screen.getByTestId('wf-filters-chip'));
+  });
+
+  it('lists what a Plan door applied as the panel\'s first row, with the one Clear that lifts it', () => {
+    const onClear = vi.fn();
+    render(<FiltersPopover {...baseProps({ open: true, doorLens: { text: 'Showing 4 spots', onClear } })} />);
+    const row = screen.getByTestId('wf-filters-door-lens');
+    expect(row).toHaveTextContent('From the Plan');
+    expect(screen.getByTestId('wf-filters-door-lens-text')).toHaveTextContent('Showing 4 spots');
+    expect(screen.getByTestId('wf-filters-panel').firstElementChild).toBe(row);
+    fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear'));
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('after the door row\'s Clear unmounts it, focus lands on the panel\'s first control, and the panel stays open', () => {
+    const lens = { text: 'Showing 4 spots', onClear: vi.fn() };
+    const { rerender } = render(<FiltersPopover {...baseProps({ open: true, doorLens: lens })} />);
+    fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear'));
+    rerender(<FiltersPopover {...baseProps({ open: true, doorLens: null })} />);
+    const panel = screen.getByTestId('wf-filters-panel');
+    expect(screen.queryByTestId('wf-filters-door-lens')).toBeNull();
+    expect(document.activeElement).toBe(panel.querySelector('button, input, [tabindex]:not([tabindex="-1"])'));
+  });
+
+  it('after the door row\'s Clear, a panel that closed hands focus to the Filters chip', () => {
+    const lens = { text: 'Showing 4 spots', onClear: vi.fn() };
+    const { rerender } = render(<FiltersPopover {...baseProps({ open: true, doorLens: lens })} />);
+    fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear'));
+    rerender(<FiltersPopover {...baseProps({ open: false, doorLens: null })} />);
+    expect(document.activeElement).toBe(screen.getByTestId('wf-filters-chip'));
+  });
+
+  it('moves no focus when the door lens goes without its Clear being pressed', () => {
+    const lens = { text: 'Showing 4 spots', onClear: vi.fn() };
+    const { rerender } = render(<FiltersPopover {...baseProps({ open: true, doorLens: lens })} />);
+    rerender(<FiltersPopover {...baseProps({ open: true, doorLens: null })} />);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('draws no door row without a door lens', () => {
+    render(<FiltersPopover {...baseProps({ open: true })} />);
+    expect(screen.queryByTestId('wf-filters-door-lens')).toBeNull();
   });
 
   it('calls onOpenChange with the flipped value on click, in both directions', () => {
@@ -355,7 +405,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
   function renderInPane(overrides = {}) {
     return render(
       <div className="wf-map-tab">
-        <div className="wf-map-chrome-tr">
+        <div className="wf-map-chrome-tl">
           <FiltersPopover {...baseProps({ open: true, ...overrides })} />
         </div>
       </div>,
@@ -395,7 +445,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
       top: 100, bottom: 520, left: 0, right: 0, width: 0, height: 420, x: 0, y: 100,
     });
     const spy = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function frameOf() {
-      return this.classList.contains('wf-map-chrome-tr') ? frame : null;
+      return this.classList.contains('wf-map-chrome-tl') ? frame : null;
     });
     renderInPane();
     // 520 (frame bottom, above the pane's 600) − 300 − 8.
@@ -416,7 +466,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
     };
     try {
       renderInPane();
-      expect(observed.map((n) => n.className)).toEqual(['wf-map-tab', 'wf-map-chrome-tr']);
+      expect(observed.map((n) => n.className)).toEqual(['wf-map-tab', 'wf-map-chrome-tl']);
       rects.panel = { top: 400, bottom: 820 };
       act(() => { callback([]); });
       expect(room()).toBe('192px');
@@ -436,7 +486,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
     const { rerender } = renderInPane();
     rerender(
       <div className="wf-map-tab">
-        <div className="wf-map-chrome-tr">
+        <div className="wf-map-chrome-tl">
           <FiltersPopover {...baseProps({ open: false })} />
         </div>
       </div>,
@@ -469,8 +519,8 @@ describe('FiltersPopover — the panel fits the map frame', () => {
   it('the stylesheet lets the panel grow to the measured room and scrolls inside it', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '');
-    const blocks = [...css.matchAll(/(^|})\s*([^{}]+)\{([^{}]*)\}/g)]
-      .filter(([, , selector]) => selector.split(',').some((s) => s.trim().split(/\s+/).pop() === '.wf-filters-panel'));
+    const blocks = [...css.matchAll(/(?<=^|})(\s*)([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , selector]) => selector.split(',').some((s) => s.trim() === '.wf-filters-panel'));
     expect(blocks).toHaveLength(1);
     const body = blocks[0][3];
     expect(body).toMatch(/max-height:\s*var\(--wf-fit-room,\s*420px\);/);
@@ -484,7 +534,7 @@ describe('FiltersPopover — the panel fits the map frame', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(
-      /\.wf-map-chrome-tr:has\(> \.wf-filters > \.wf-filters-panel\)[^{}]*\{\s*z-index:\s*1500;\s*\}/,
+      /\.wf-map-chrome-tl:has\(> \.wf-map-toolbar > \.wf-filters > \.wf-filters-panel\)[^{}]*\{\s*z-index:\s*1500;\s*\}/,
     );
   });
 });

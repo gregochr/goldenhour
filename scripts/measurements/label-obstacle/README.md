@@ -23,6 +23,15 @@ Needs `frontend/node_modules` installed and Playwright's Chromium in the usual c
 already there if you have run the frontend suite). Neither script writes anything outside this
 directory; `dist/` and `out/` are generated and git-ignored.
 
+## State after Fell F5f (read before trusting a number)
+
+The harness now mounts the real `MapToolbar` as the first row of `.wf-map-chrome-tl` and the real legend BAR in
+`.wf-map-chrome-bl`; the top-right cluster and the counts footer are gone from it, as from the app (measured: the bar is
+about 242px wide closed, the group is 504 x 78 at 820). `measure.mjs` runs. `analyse.mjs` does NOT run to the end any
+more: its `land` surface (`wf-land`, the retired landing card) is no longer mounted, and the classifier trips on the hole
+(`analyse.mjs` `classify`). The first sweep it does reach (the opening framing, `tl-334 -> tl-504`) reports 210 pairs, 0
+changed, 0 collateral. Repairing the instrument (drop the landing surface and its arm) is its own change.
+
 ## What it actually does
 
 **`measure.mjs`** builds `harness/` — a page that mounts the *real* `WindowControl`,

@@ -95,38 +95,30 @@ describe('resolveStripProps', () => {
       activeRow: null,
       sunriseTime: null,
       sunsetTime: null,
-      collapsed: false,
       onToggleCollapse: undefined,
       onSelectEv: undefined,
       mapPaneRef: null,
       onHeightChange: undefined,
-      locked: false,
-      onOpenUpsell: undefined,
-      upsellOpen: false,
-      upsellId: undefined,
-      onTeaserGone: undefined,
     });
   });
 
   it('keeps a null that was passed, as a destructured default would', () => {
-    expect(resolveStripProps({ model: null, collapsed: null, locked: null }))
-      .toMatchObject({ model: null, collapsed: null, locked: null });
+    expect(resolveStripProps({ model: null, tide: null }))
+      .toMatchObject({ model: null, tide: null });
   });
 
   it('replaces an explicit undefined with the default', () => {
-    expect(resolveStripProps({ collapsed: undefined, sunriseTime: undefined }))
-      .toMatchObject({ collapsed: false, sunriseTime: null });
+    expect(resolveStripProps({ sunriseTime: undefined, mapPaneRef: undefined }))
+      .toMatchObject({ sunriseTime: null, mapPaneRef: null });
   });
 
   it('keeps a falsy value that is not undefined', () => {
-    expect(resolveStripProps({ upsellOpen: false, sunsetTime: '' }))
-      .toMatchObject({ upsellOpen: false, sunsetTime: '' });
+    expect(resolveStripProps({ sunsetTime: '' })).toMatchObject({ sunsetTime: '' });
   });
 
   it('passes a served value through', () => {
     const tide = { state: 'HIGH' };
-    expect(resolveStripProps({ tide, locked: true, upsellId: 'u1' }))
-      .toMatchObject({ tide, locked: true, upsellId: 'u1' });
+    expect(resolveStripProps({ tide, activeRow: 2 })).toMatchObject({ tide, activeRow: 2 });
   });
 
   it('drops a prop the strip does not take', () => {

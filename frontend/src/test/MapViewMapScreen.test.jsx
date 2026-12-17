@@ -108,7 +108,15 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
  *  imports it from this same module. */
 const filtersPopoverCalls = [];
 vi.mock('../components/map/FiltersPopover.jsx', () => ({
-  default: (props) => { filtersPopoverCalls.push(props); return null; },
+  default: (props) => {
+    filtersPopoverCalls.push(props);
+    return props.doorLens ? (
+      <div data-testid="wf-filters-door-lens">
+        <span data-testid="wf-filters-door-lens-text">{props.doorLens.text}</span>
+        <button type="button" data-testid="wf-filters-door-lens-clear" onClick={props.doorLens.onClear}>Clear</button>
+      </div>
+    ) : null;
+  },
   DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],
 }));
 
@@ -462,17 +470,19 @@ describe('MapView inside the map view: the one window control', () => {
   });
 });
 
-describe('MapView: the lens note replaces the landing strip', () => {
+describe('MapView: the Filters popover states what a door applied (Fell F5f; the lens note is gone)', () => {
   it('states a named-spot lens a door applied, and Clear lifts it', async () => {
     await renderTab({ planHandoff: door({ focusNames: ['Near'], title: 'Moors', caption: '1 spot' }) });
-    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Showing 1 spot');
-    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
-    expect(screen.queryByTestId('map-lens-note')).toBeNull();
+    expect(screen.getByTestId('wf-filters-door-lens-text')).toHaveTextContent('Showing 1 spot');
+    // The fixture's 1★ floor (off the 3★ default) plus the named-spot lens: the badge never hides a narrowing.
+    expect(filtersPopoverCalls.at(-1).activeCount).toBe(2);
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear')); });
+    expect(screen.queryByTestId('wf-filters-door-lens')).toBeNull();
   });
 
   it('draws no note for a door that applied no lens, and never the old landing strip', async () => {
     await renderTab({ planHandoff: door({}) });
-    expect(screen.queryByTestId('map-lens-note')).toBeNull();
+    expect(screen.queryByTestId('wf-filters-door-lens')).toBeNull();
     expect(screen.queryByTestId('wf-map-breadcrumb')).toBeNull();
   });
 });
@@ -504,8 +514,8 @@ describe('MapView inside the map view: review round 1', () => {
 
   it('Clear hands focus to the view\'s title when the note unmounts under it', async () => {
     await renderTab({ planHandoff: door({ focusNames: ['Near'] }) });
-    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
-    expect(screen.queryByTestId('map-lens-note')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear')); });
+    expect(screen.queryByTestId('wf-filters-door-lens')).toBeNull();
     expect(focusTitle).toHaveBeenCalledTimes(1);
   });
 
@@ -523,7 +533,7 @@ describe('MapView inside the map view: review round 1', () => {
         />,
       );
     });
-    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-door-lens-clear')); });
     expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
     result.unmount();
   });
@@ -656,21 +666,13 @@ describe('MapView and the docked place panel (map-place-panel-plan.md K1, sectio
     expect(screen.getByTestId('wf-map-pane')).not.toHaveAttribute('data-place-panel');
   });
 
-  it('re-keys the label layer when the panel opens and when a right-hand slide ends', async () => {
+  it('re-keys the label layer when the panel opens', async () => {
     await renderTab({ planHandoff: door({ locationName: 'Near' }) });
     const keyOf = () => mapLabelsCalls.at(-1).chromeKey;
     expect(keyOf()).toMatch(/\.p0$/);
-    const topRight = screen.getByTestId('wf-map-chrome-tr');
-    await act(async () => { fireEvent.transitionEnd(topRight, { propertyName: 'right' }); });
-    expect(keyOf()).toMatch(/\.p1$/);
-    // Another property finishing on it, or a `right` finishing on anything else that bubbles, is not the slide.
-    await act(async () => { fireEvent.transitionEnd(topRight, { propertyName: 'opacity' }); });
-    await act(async () => {
-      fireEvent.transitionEnd(screen.getByTestId('wf-map-pane'), { propertyName: 'right' });
-    });
-    expect(keyOf()).toMatch(/\.p1$/);
+    // (The top-right cluster whose `right` slide re-keyed the layer is gone, Fell F5f: nothing there slides.)
     await act(async () => { escapeRegistered.mock.calls.at(-1)[0](); });
-    expect(keyOf()).toMatch(/\.n1$/);
+    expect(keyOf()).toMatch(/\.n0$/);
   });
 
   it('Escape with focus inside the pane closes the card and returns focus to the selected marker', async () => {

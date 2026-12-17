@@ -368,7 +368,7 @@ export function visibleChips(page) {
  *
  * @param {import('@playwright/test').Page} page
  * @param {number} [index] which window card to press
- * @param {{plain?: boolean}} [options] `plain` presses the lens note's Clear, so the map reads as it did when its own
+ * @param {{plain?: boolean}} [options] `plain` presses the Filters popover's door-lens Clear, so the map reads as it did when its own
  *        button opened it: no card's reach tier or rating floor carried over (a few specs assert on the whole roster)
  */
 export async function openMapView(page, index = 2, { plain = false } = {}) {
@@ -377,9 +377,23 @@ export async function openMapView(page, index = 2, { plain = false } = {}) {
   await expect(page.getByTestId('map-screen')).toBeVisible();
   await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toHaveCount(1);
   if (plain) {
-    // Only once the pane has placed its chips is the lens note drawn or absent for good: a check earlier would skip it.
-    const clear = page.getByTestId('map-lens-note-clear');
-    if (await clear.isVisible()) await clear.click();
+    // Only once the pane has placed its chips is the door's lens drawn or absent for good: a check earlier would skip it.
+    // Since Fell F5f the lens is a row in the Filters popover on tablet and desktop, so open it, clear, close it again.
+    // The phone has no Filters chip: it keeps the lens line above the map frame, with its own Clear.
+    const phoneClear = page.getByTestId('map-lens-note-clear');
+    if (await phoneClear.isVisible()) await phoneClear.click();
+    const chip = page.getByTestId('wf-filters-chip');
+    if (await chip.isVisible()) {
+      // The door leaves focus on the view's title: pressing the chip takes it, so hand it back after.
+      const title = page.getByTestId('map-screen-title');
+      const titleHadFocus = await title.evaluate((el) => el === document.activeElement).catch(() => false);
+      await chip.click();
+      const clear = page.getByTestId('wf-filters-door-lens-clear');
+      if (await clear.isVisible()) await clear.click();
+      if (await page.getByTestId('wf-filters-panel').isVisible()) await chip.click();
+      await expect(page.getByTestId('wf-filters-panel')).toHaveCount(0);
+      if (titleHadFocus) await title.focus();
+    }
   }
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(() => visibleChips(page).count()).toBeGreaterThan(0);

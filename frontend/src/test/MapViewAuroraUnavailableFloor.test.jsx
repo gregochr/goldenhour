@@ -275,17 +275,17 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
     beforeEach(() => { localStorage.setItem('mapFilterMinStars', SAVED_FLOOR); });
 
     it('still counts the saved floor as a filter', async () => {
-      await openInAurora('Filters (1)');
+      await openInAurora('Filters 1');
 
       await endAlert();
 
       // Reset to the default instead, the chip would read "Filters" and Clear all would be gone.
-      const panel = openFilters(screen.getByRole('button', { name: 'Filters (1)' }));
+      const panel = openFilters(screen.getByRole('button', { name: 'Filters 1' }));
       expect(within(panel).getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
     });
 
     it('keeps 4★+ pressed in the popover', async () => {
-      await openInAurora('Filters (1)');
+      await openInAurora('Filters 1');
 
       await endAlert();
       // Opened by its test id, not its name: the count is the test above's to pin, so a floor reset to
@@ -308,7 +308,7 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
       await openMap(tab({ autoEventType: 'SUNSET' }));
 
       // Broken, the saved floor was cleared and this map opened on the 3★+ default (chip "Filters").
-      const panel = openFilters(screen.getByRole('button', { name: 'Filters (1)' }));
+      const panel = openFilters(screen.getByRole('button', { name: 'Filters 1' }));
       expectFloorPressed(within(panel).getByRole('group', { name: 'Minimum rating' }), 4);
     });
   });

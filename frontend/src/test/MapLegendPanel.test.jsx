@@ -292,14 +292,14 @@ describe('MapLegendPanel — the confidence note', () => {
  * plain-ground swatches) on purpose; nothing else moved. The ramp's inline gradient is written the way
  * jsdom 31 serialises it (`0%`, not `0.0%`): the markup is the same, only the serialiser trims the zero.
  */
-const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-chip" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel"><span aria-hidden="true">▤ </span>Legend<svg class="wf-caret" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(111, 114, 118) 50%, rgb(138, 132, 114) 55%, rgb(217, 138, 58) 72.5%, rgb(240, 166, 86) 82.5%, rgb(255, 201, 142) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
+const SOLAR_BASELINE_HTML = '<div data-testid="wf-legend" class="wf-legend"><button type="button" data-testid="wf-legend-chip" class="wf-legend-bar" aria-haspopup="dialog" aria-expanded="true" aria-controls="wf-legend-panel">Legend<svg class="wf-caret wf-caret--up" aria-hidden="true" focusable="false" viewBox="0 0 8 8" width="8" height="8"><path d="M1 2.5h6L4 6z" fill="currentColor"></path></svg></button><div id="wf-legend-panel" data-testid="wf-legend-panel" class="wf-legend-panel" role="dialog" aria-label="Map legend"><div data-testid="wf-legend-ramp" class="wf-legend-ramp" style="background: linear-gradient(90deg, rgb(43, 58, 75) 0%, rgb(52, 73, 95) 30%, rgb(79, 97, 119) 45%, rgb(111, 114, 118) 50%, rgb(138, 132, 114) 55%, rgb(217, 138, 58) 72.5%, rgb(240, 166, 86) 82.5%, rgb(255, 201, 142) 100%);"></div><div class="wf-legend-ramp-row"><span>1★ poor</span><span>3★</span><span>5★ worth it</span></div><div data-testid="wf-legend-ground" class="wf-legend-ground"><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch wf-legend-swatch-hatch"></i><i aria-hidden="true" class="wf-legend-ring" data-testid="wf-legend-unrated-ring"></i>not rated yet</span><span class="wf-legend-ground-item"><i aria-hidden="true" class="wf-legend-swatch"></i>no places</span></div><div data-testid="wf-legend-hand" class="wf-legend-hand"><span class="wf-legend-hand-bar"><i style="width: 60%;"></i></span><span class="wf-legend-hand-txt"><b>Zooming in</b>regions giving way to places</span></div><button type="button" data-testid="wf-legend-rings-toggle" aria-pressed="true" class="wf-legend-ring-toggle on"><span aria-hidden="true" class="wf-legend-ring-box"></span>Reach rings · 25 mi, 50 mi</button><div data-testid="wf-legend-note" class="wf-legend-note">Colour appears only near rated locations, and only over land. Later days look hazier — lower confidence.</div></div></div>';
 
 describe('MapLegendPanel — the aurora variant (aurora heat, A3)', () => {
   afterEach(() => {
     vi.mocked(rampFor).mockReset().mockImplementation(realRampFor);
   });
 
-  it('renders the default variant byte-identically to the pre-A3 markup, with and without the explicit prop', () => {
+  it('renders the default variant byte-identically to the pre-A3 markup (bar chip since Fell F5f), with and without the explicit prop', () => {
     const props = baseProps({ open: true, handoverFraction: 0.5 });
     // G3 appended one footer (`.wf-legend-guide`, the guide door); everything before it must be the baseline.
     const withoutGuide = (container) => {
@@ -497,5 +497,93 @@ describe('MapLegendPanel — guide doors (G3)', () => {
     expect(mockOpenGuide).toHaveBeenCalledWith('settings', 'sub-regions', expect.any(Object));
     rerender(<MapLegendPanel {...baseProps({ open: true })} />);
     expect(screen.queryByTestId('guide-why-outside')).toBeNull();
+  });
+});
+
+const COLOUR_KEY = {
+  label: 'Rating', aurora: false, low: 'poor', high: 'worth it', gradient: 'linear-gradient(90deg, #000, #fff)',
+};
+const COUNTS_PROPS = {
+  activeMapEvent: { kind: 'SUNSET' },
+  bigSeasCount: 0,
+  filterActiveCount: 0,
+  counts: {
+    noPicks: false, scopedOwnCount: 4, scopeOwnCount: 9, scopedRatedCount: 4, standFooterCount: 0,
+  },
+  secondLine: null,
+};
+
+describe('MapLegendPanel — the legend bar and its one popover (Fell F5f)', () => {
+  it('draws the bar as the colour key: the ramp between its two words, a up-pointing caret, named by the key', () => {
+    render(<MapLegendPanel {...baseProps()} colourKey={COLOUR_KEY} countsProps={COUNTS_PROPS} />);
+    const bar = screen.getByTestId('wf-legend-chip');
+    expect(bar).toHaveClass('wf-legend-bar');
+    // WCAG 2.5.3: no aria-label; the name is the drawn words in order, then the hidden context.
+    expect(bar).not.toHaveAttribute('aria-label');
+    expect(bar).toHaveAccessibleName(/^poor\s+worth it, map legend: Rating$/);
+    expect(bar).toHaveAttribute('aria-expanded', 'false');
+    expect(bar).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(bar.querySelector('.wf-caret--up')).not.toBeNull();
+    expect(screen.queryByTestId('wf-legend-panel')).toBeNull();
+  });
+
+  it('says "not scored yet" in the bar in place of the ramp, and as a row in the popover', () => {
+    render(
+      <MapLegendPanel
+        {...baseProps({ open: true })}
+        colourKey={COLOUR_KEY}
+        windowUnscored
+        unscoredLineShown
+        unscoredLineText="This window is not scored yet"
+        countsProps={COUNTS_PROPS}
+      />,
+    );
+    expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
+    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This window is not scored yet');
+    expect(screen.getByTestId('wf-legend-unscored')).toHaveTextContent('This window is not scored yet');
+  });
+
+  it('holds every key row, the rings toggle, the confidence note and the counts in the ONE popover', () => {
+    render(<MapLegendPanel {...baseProps({ open: true })} colourKey={COLOUR_KEY} countsProps={COUNTS_PROPS} />);
+    const panel = screen.getByTestId('wf-legend-panel');
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-ramp'));
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-ground'));
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-rings-toggle'));
+    expect(panel).toContainElement(screen.getByTestId('wf-legend-note'));
+    expect(screen.getByTestId('wf-legend-note')).toHaveTextContent('lower confidence');
+    expect(panel).toContainElement(screen.getByTestId('wf-map-counts-footer'));
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveTextContent('4 of 9 shown');
+    expect(screen.getByTestId('wf-map-counts-footer')).not.toHaveClass('sr-only');
+  });
+
+  it('keeps exactly one counts element while closed, visually hidden', () => {
+    render(<MapLegendPanel {...baseProps()} colourKey={COLOUR_KEY} countsProps={COUNTS_PROPS} />);
+    expect(screen.getAllByTestId('wf-map-counts-footer')).toHaveLength(1);
+    expect(screen.getByTestId('wf-map-counts-footer')).toHaveClass('sr-only');
+  });
+
+  it('keeps the rings toggle a pressed-state chip that flips the layer', () => {
+    const props = baseProps({ open: true, ringsEnabled: false });
+    const { rerender } = render(<MapLegendPanel {...props} colourKey={COLOUR_KEY} />);
+    const toggle = screen.getByTestId('wf-legend-rings-toggle');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(props.onToggleRings).toHaveBeenCalledTimes(1);
+    rerender(<MapLegendPanel {...props} ringsEnabled colourKey={COLOUR_KEY} />);
+    expect(screen.getByTestId('wf-legend-rings-toggle')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens and closes from the bar, and Escape inside it closes the popover', () => {
+    const props = baseProps({ open: true });
+    render(<MapLegendPanel {...props} colourKey={COLOUR_KEY} />);
+    fireEvent.click(screen.getByTestId('wf-legend-chip'));
+    expect(props.onOpenChange).toHaveBeenLastCalledWith(false);
+    fireEvent.keyDown(screen.getByTestId('wf-legend-chip'), { key: 'Escape' });
+    expect(props.onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('names itself plainly when no key is handed over', () => {
+    render(<MapLegendPanel {...baseProps()} />);
+    expect(screen.getByTestId('wf-legend-chip')).toHaveTextContent('Legend');
   });
 });

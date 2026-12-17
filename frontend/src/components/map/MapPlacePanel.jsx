@@ -25,9 +25,11 @@ const ZOOM_TO_FLOOR = 12.6;
  * map's chrome root) and the {@code right} offset the stylesheet gives it BEFORE the panel opens. Leaflet's own corner
  * is queried from its container and has none. While the panel is open each sits {@code panelWidth} further left.
  */
-const OBSTACLES = [['[data-testid="wf-map-chrome-tr"]', 8], ['[data-testid="photocast-scored-legend"]', 54]];
+const OBSTACLES = [['[data-testid="photocast-scored-legend"]', 54]];
 /** The top-left chrome (the window control and what hangs under it): left-anchored, so it never shifts with the panel. */
-const LEFT_OBSTACLES = ['[data-testid="wf-map-chrome-tl"] *', '[data-testid="wf-win-control"]'];
+const LEFT_OBSTACLES = [
+  '[data-testid="wf-map-chrome-tl"] *', '[data-testid="wf-win-control"]', '[data-testid="wf-map-chrome-bl"] *',
+];
 const LEAFLET_CORNER_SELECTOR = '.leaflet-bottom.leaflet-right';
 
 /** How long after a stacked panel returns to the map's edge the dock's resize is given to settle before the pan, ms. */

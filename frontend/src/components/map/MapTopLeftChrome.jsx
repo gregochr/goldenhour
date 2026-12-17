@@ -103,13 +103,14 @@ function closeAfterOriginPress(onOpenChange) {
 }
 
 /**
- * MapView's top-left chrome group (code-quality-plan.md §4.1, Phase 2f-5): the window control (with its pull-down:
+ * MapView's top-left chrome group (code-quality-plan.md §4.1, Phase 2f-5): the toolbar (Fell F5f, desktop and tablet
+ * only, the first row), the window control (with its pull-down:
  * light, the topic chips and big seas, Fell F5e), the Best bet line, the warning chips, the warning lens strip and the Find rows. It holds no state: every
  * callback that writes MapView's state is defined there and passed in. `chromeTlRef` is `useChromeTlHeight`'s
  * callback ref, measuring this div.
  */
 export default function MapTopLeftChrome({
-  chromeTlRef, windowSlot, windowControl, olderDay, bestBet, pulldown, warnings, lens, find,
+  chromeTlRef, toolbar = null, windowSlot, windowControl, olderDay, bestBet, pulldown, warnings, lens, find,
 }) {
   const { eventKey, ...warningProps } = warnings;
   const { stripRef, ...lensProps } = lens ?? {};
@@ -124,6 +125,8 @@ export default function MapTopLeftChrome({
   } : null;
   return (
     <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
+      {/* The desktop/tablet toolbar (Fell F5f, D7) is the group's first row; the phone passes none. */}
+      {toolbar}
       <WindowControlHost
         windowControl={windowControl}
         olderDay={olderDay}
@@ -148,6 +151,7 @@ export default function MapTopLeftChrome({
 
 MapTopLeftChrome.propTypes = {
   chromeTlRef: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
+  toolbar: PropTypes.node,
   windowSlot: PropTypes.any,
   windowControl: PropTypes.shape({}).isRequired,
   olderDay: PropTypes.shape({}).isRequired,

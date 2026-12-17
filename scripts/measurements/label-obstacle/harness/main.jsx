@@ -27,14 +27,12 @@ import MapRegionPanel from '../../../../frontend/src/components/map/MapRegionPan
 import WindowControl from '../../../../frontend/src/components/map/WindowControl.jsx';
 import BigSeasLine from '../../../../frontend/src/components/map/BigSeasLine.jsx';
 import MapTopicChips from '../../../../frontend/src/components/map/MapTopicChips.jsx';
-import MapTideStrip from '../../../../frontend/src/components/map/MapTideStrip.jsx';
+import MapToolbar from '../../../../frontend/src/components/map/MapToolbar.jsx';
 import { useChromeBlHeight } from '../../../../frontend/src/hooks/useChromeBlHeight.js';
 import { setRewind } from '../../../../frontend/src/utils/rewind.js';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import TideWave from '../../../../frontend/src/components/map/TideWave.jsx';
-import RegionsJump from '../../../../frontend/src/components/map/RegionsJump.jsx';
-import FiltersPopover from '../../../../frontend/src/components/map/FiltersPopover.jsx';
 import MapLegendPanel from '../../../../frontend/src/components/map/MapLegendPanel.jsx';
 // `MAP_FILTER_CHIPS` is derived inside `MapView.jsx` and not exported; rebuilt here from the same
 // two constants it uses, so the Filters chip's own width is the app's rather than a stand-in.
@@ -165,6 +163,9 @@ const LANDING_MODEL = {
 };
 
 const noop = () => {};
+const LEGEND_KEY = {
+  label: 'Rating', aurora: false, low: 'Poor', high: 'Worth it', gradient: rampFor('dark').gradientCss,
+};
 
 /** The phone breakpoint `useIsMobile` uses: (max-width: 639px). */
 const IS_PHONE = window.innerWidth <= 639;
@@ -235,11 +236,14 @@ const TIDE_MODEL = {
   dominantWant: 'HIGH', dominantWantCount: 3, nextFitRow: EV_ROWS[1], nextFitAny: EV_ROWS[1],
 };
 
-/** The bottom-left stack as `MapView` builds it: legend, then the tide strip (the four-day strip went in Fell F5e). */
-function BottomLeftStack({ which, paneRef }) {
+/**
+ * The bottom-left stack as `MapView` builds it since Fell F5f: the legend BAR (colour ramp, Poor to Worth it, and a caret;
+ * about 260px wide, closed). The tide strip left this corner for the toolbar's Tide menu, so the `tide*` surfaces now
+ * measure the same corner as `none`.
+ */
+function BottomLeftStack() {
   const [blRef] = useChromeBlHeight();
   const wide = window.innerWidth >= 640;
-  const tideOn = wide && ['tideOnly', 'tideStripClosed', 'tideStripOpen', 'tideCollapsedOpen'].includes(which);
   return (
     <div ref={blRef} className="wf-map-chrome-bl" data-testid="wf-map-chrome-bl">
       {wide && <MapLegendPanel
@@ -250,18 +254,18 @@ function BottomLeftStack({ which, paneRef }) {
         onToggleRings={noop}
         hasHome
         reachMeasured
+        colourKey={LEGEND_KEY}
+        countsProps={{
+          activeMapEvent: null,
+          bigSeasCount: 0,
+          filterActiveCount: 0,
+          counts: {
+            noPicks: false, scopedOwnCount: spots.length, scopeOwnCount: spots.length, scopedRatedCount: spots.length,
+            standFooterCount: 0,
+          },
+          secondLine: null,
+        }}
       />}
-      {tideOn && (
-        <MapTideStrip
-          model={TIDE_MODEL}
-          tide={TIDE_FACT}
-          activeRow={EV_ROWS[0]}
-          sunriseTime="06:22"
-          sunsetTime="20:14"
-          mapPaneRef={paneRef}
-          collapsed={which === 'tideCollapsedOpen'}
-        />
-      )}
     </div>
   );
 }
@@ -312,77 +316,66 @@ function Chips() {
 }
 
 /**
- * The chrome that is on screen in every ordinary map state — mounted from the REAL components, not
- * approximated as rectangles.
- *
- * ⚠️ The first cut of this measurement modelled `.wf-map-chrome-tr` as a single invented
- * `224.45 x 36` box. The 224.45 is a real recorded width; the 36 was a guess, and the cluster is a
- * flex COLUMN of up to three chips. A review lens showed the panels' collateral count going 0 → 1
- * at a plausible taller value, i.e. the guess was load-bearing. Mounting the real thing is the
- * only way to stop that being a free parameter.
+ * The desktop/tablet toolbar as `MapView` mounts it (Fell F5f): the REAL `MapToolbar` (Regions, List, Tide, Filters), the
+ * first row of `.wf-map-chrome-tl`. Not drawn on a phone, where the peek sheet replaces it.
  */
-function AlwaysOnChrome({ which, paneRef }) {
+function Toolbar() {
   const jumpRows = REGION_NAMES.map((name, i) => ({
     name, driveMinutes: 25 + i * 14, beyondArea: i > 2, bestRating: 5 - (i % 4),
   }));
+  if (IS_PHONE) return null;
+  return (
+    <MapToolbar
+      regionsJumpProps={{
+        open: false, onOpenChange: noop, rows: jumpRows, onSelectRegion: noop, activeRegion: null, resetLabel: null,
+        onReset: noop,
+      }}
+      filtersPopoverProps={{
+        open: false, onOpenChange: noop, minStars: 0, onSelectMinStars: noop, activeTypeFilters: new Set(),
+        onToggleType: noop, subjectChips: MAP_FILTER_CHIPS, seasonalFeatures: [], role: 'PRO_USER', driveTimeFilter: 0,
+        onSelectDriveTime: noop, darkSkyFilter: false, onToggleDarkSky: noop, darkSkyThreshold: 4, hasHome: true,
+        heatArea: true, onSelectScope: noop, areaLabel: 'My area', activeCount: 1, filteredCount: spots.length,
+        scopeCount: spots.length, onClearAll: noop,
+      }}
+      list={{ offered: true, reason: null, onPress: noop }}
+      tide={{
+        model: TIDE_MODEL,
+        tide: TIDE_FACT,
+        locked: false,
+        open: false,
+        onToggle: noop,
+        onClose: noop,
+        activeRow: EV_ROWS[0],
+        sunriseTime: '06:22',
+        sunsetTime: '20:14',
+        onSelectEv: noop,
+        mapPaneRef: { current: null },
+        onHeightChange: noop,
+        upsell: {
+          open: false, id: 'u', rootRef: { current: null }, openerRef: { current: null }, onOpen: noop,
+          onTeaserGone: noop, onClose: noop, onFocusAway: noop,
+        },
+      }}
+    />
+  );
+}
+
+/**
+ * The chrome that is on screen in every ordinary map state — mounted from the REAL components, not
+ * approximated as rectangles.
+ *
+ * ⚠️ The first cut of this measurement modelled the old top-right cluster as a single invented box, and a review
+ * lens showed the panels' collateral count flipping at a plausible taller value, i.e. the guess was load-bearing.
+ * Mounting the real thing is the only way to stop that being a free parameter (since Fell F5f the cluster is the
+ * toolbar inside `.wf-map-chrome-tl`, and the counts footer is the legend popover's).
+ */
+function AlwaysOnChrome({ which }) {
   return (
     <>
-      <div className="wf-map-chrome-tr" data-testid="wf-map-chrome-tr">
-        <RegionsJump
-          open={false}
-          onOpenChange={noop}
-          rows={jumpRows}
-          onSelectRegion={noop}
-          activeRegion={null}
-          resetLabel={null}
-          onReset={noop}
-        />
-        <div data-testid="wf-map-toolbar" className="wf-map-toolbar-cluster">
-          <div className="wf-map-toolbar-row">
-            <div className="wf-seg" role="group" aria-label="Map view">
-              <button type="button" aria-pressed className="wf-seg-btn on">Heat</button>
-              <button type="button" aria-pressed={false} className="wf-seg-btn">
-                <span aria-hidden="true">◍ </span>
-                Pins
-              </button>
-            </div>
-          </div>
-          <div className="wf-map-key" role="img" aria-label="Colour key: the field runs from Poor to Worth it">
-            <span aria-hidden="true">Poor</span>
-            <span aria-hidden="true" className="wf-map-key-ramp" style={{ background: rampFor('dark').gradientCss }} />
-            <span aria-hidden="true">Worth it</span>
-          </div>
-        </div>
-        <FiltersPopover
-          open={false}
-          onOpenChange={noop}
-          minStars={0}
-          onSelectMinStars={noop}
-          activeTypeFilters={new Set()}
-          onToggleType={noop}
-          subjectChips={MAP_FILTER_CHIPS}
-          seasonalFeatures={[]}
-          role="PRO_USER"
-          driveTimeFilter={0}
-          onSelectDriveTime={noop}
-          darkSkyFilter={false}
-          onToggleDarkSky={noop}
-          darkSkyThreshold={4}
-          hasHome
-          heatArea
-          onSelectScope={noop}
-          areaLabel="My area"
-          activeCount={0}
-          filteredCount={spots.length}
-          scopeCount={spots.length}
-          onClearAll={noop}
-        />
-      </div>
-
       {/* ⚠️ `!isMobile` in `MapView.jsx` — the Legend panel is withheld on a phone, where the
           bottom bar occupies that corner. Without this gate the harness drew a 98x36 chip at 390px
           that the app never renders. */}
-      <BottomLeftStack which={which} paneRef={paneRef} />
+      <BottomLeftStack />
 
       <div
         data-testid="photocast-scored-legend"
@@ -422,12 +415,6 @@ function AlwaysOnChrome({ which, paneRef }) {
         <BottomRightCorner />
       </MapContainer>
 
-      <div data-testid="wf-map-counts-footer" className="wf-map-counts-footer">
-        <span>
-          <b>{spots.length}</b>
-          {` of ${spots.length} shown`}
-        </span>
-      </div>
     </>
   );
 }
@@ -453,6 +440,7 @@ function Harness() {
             style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}
           >
             <div className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
+              <Toolbar />
               <WindowControl
                 events={EV_ROWS}
                 activeIndex={0}
@@ -514,7 +502,7 @@ function Harness() {
                 onOpenLocationSheet={noop}
               />
             )}
-            <AlwaysOnChrome which={which} paneRef={paneRef} />
+            <AlwaysOnChrome which={which} />
             <Chips />
               </div>
             </div>
