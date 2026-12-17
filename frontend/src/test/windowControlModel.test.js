@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   dayHeadingClass, drawsBigSeas, fitKeyOf, fitSignature, flashPhaseOf, groupByDate, isInsideOwnKeys,
-  keyAction, kindClass, kindText, menuScrollTarget, nightPillName, noStoredLineOf, overflows, pillPopupProps,
+  keyAction, kindClass, kindText, menuFitMode, menuScrollTarget, nightPillName, noStoredLineOf, overflows, pillPopupProps,
   prevDescribedBy, prevLabel, rowAt, rowTopicIcons, scoreCellKind, showEarlierGroup, splitDayGroups, statusText,
   stepLabel, stepName, stepTarget, verdictAt, verdictOfRow, windowPosition, withPropDefaults,
 } from '../components/map/windowControlModel.js';
@@ -554,6 +554,27 @@ describe('menuScrollTarget', () => {
     expect(menuScrollTarget({
       top: 0, bottom: 420, scrollTop: 0, clientHeight: 420,
     })).toBeNull();
+  });
+});
+
+describe('menuFitMode', () => {
+  it('is split when the room holds the head, about three rows (144) and the box padding (8)', () => {
+    expect(menuFitMode({ maxHeight: 420, headHeight: 40 })).toBe('split');
+    expect(menuFitMode({ maxHeight: 192, headHeight: 40 })).toBe('split');
+  });
+
+  it('is short one pixel below that, and for a tall head', () => {
+    expect(menuFitMode({ maxHeight: 191, headHeight: 40 })).toBe('short');
+    expect(menuFitMode({ maxHeight: 300, headHeight: 160 })).toBe('short');
+  });
+
+  it('is split with no head at all while the room is at least the body floor', () => {
+    expect(menuFitMode({ maxHeight: 152, headHeight: 0 })).toBe('split');
+    expect(menuFitMode({ maxHeight: 100, headHeight: 0 })).toBe('short');
+  });
+
+  it('is split where the room cannot be read (no layout reads NaN)', () => {
+    expect(menuFitMode({ maxHeight: Number.NaN, headHeight: 0 })).toBe('split');
   });
 });
 

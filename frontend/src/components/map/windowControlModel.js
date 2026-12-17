@@ -13,6 +13,12 @@ import { noStoredForecast } from './outcomeRatingCopy.js';
 /** Breathing room kept above/below the active row when the opened menu scrolls it into view. */
 export const MENU_SCROLL_PAD_PX = 6;
 
+/** The least the open menu's scrolling body is given: about three option rows (a row is about 48px). */
+export const MENU_BODY_MIN_PX = 144;
+
+/** The open menu box's own vertical padding (4px above and below), which the head and body share the rest of. */
+export const MENU_BOX_PAD_PX = 8;
+
 /** The words a row's event type is drawn with, in the kind chip and in a night pill's name. */
 export const KIND_TEXT = {
   SUNRISE: 'Sunrise', SUNSET: 'Sunset', ASTRO: 'Astro', AURORA: 'Aurora', HIGH_WATER: 'High water',
@@ -263,6 +269,18 @@ export function menuScrollTarget({ top, bottom, scrollTop, clientHeight }) {
   if (bottom > scrollTop + clientHeight) return bottom - clientHeight + MENU_SCROLL_PAD_PX;
   if (top < scrollTop) return Math.max(top - MENU_SCROLL_PAD_PX, 0);
   return null;
+}
+
+/**
+ * Which of the open menu's two shapes the room allows. `split`: a head (the pull-down) that never scrolls over a body
+ * that does, the normal case. `short`: the room the frame leaves cannot hold the head and about three rows
+ * ({@link MENU_BODY_MIN_PX}), so the head would starve the list; the body stops scrolling and the OUTER box scrolls
+ * the whole thing, so there is never a scroll box inside a scroll box. A room that cannot be read (jsdom, which has no
+ * layout, reads NaN) is `split`.
+ */
+export function menuFitMode({ maxHeight, headHeight }) {
+  if (!Number.isFinite(maxHeight)) return 'split';
+  return maxHeight < headHeight + MENU_BODY_MIN_PX + MENU_BOX_PAD_PX ? 'short' : 'split';
 }
 
 /** Rows grouped by date, each group in the list's own (chronological) order. */

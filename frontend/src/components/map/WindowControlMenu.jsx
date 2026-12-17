@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { verdictScopeSpoken } from '../../utils/reachLens.js';
 import GuideLink from '../guide/GuideLink.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
@@ -194,56 +195,78 @@ function AuroraDoorFooter({ auroraDoor, pillRef }) {
 
 AuroraDoorFooter.propTypes = AuroraDoorFooterPropTypes;
 
+/** The scrolling body, or (on a phone, which keeps its one scroll box) no wrapper at all. */
+function Body({ split, children }) {
+  return split ? <div data-testid="wf-win-menu-body" className="wf-win-menu-body">{children}</div> : children;
+}
+
+Body.propTypes = { split: PropTypes.bool.isRequired, children: PropTypes.node.isRequired };
+
 /**
- * The open dropdown: the EARLIER header and Load row, the scope note, the LISTBOX, the drilldown row, the Lite
- * aurora door and the guide link.
+ * The open dropdown, a head over a body. The HEAD is the pull-down block (the window's light and "Also this window"):
+ * it never scrolls, so it is in view whichever window is active. The BODY (`.wf-win-menu-body`, the one scroll box)
+ * holds the EARLIER header and Load row, the scope note, the LISTBOX, the drilldown row, the Lite aurora door and the
+ * guide link; `useMenuScroll` scrolls it to the active row. The DOM order is the reading order: pull-down, earlier head,
+ * scope note, listbox, drilldown row, door, guide.
  *
+ * <p>⚠️ **Where the frame leaves too little room for the head and about three rows** the outer box takes the scroll and
+ * the body does not (`data-fit="short"`, `menuFitMode`), so the two never scroll at once. The outer box keeps the id,
+ * test-id, class and the `max-height` `useFitToFrame` gives it. On a phone (`split` false) none of this applies: the
+ * dropdown is the one scroll box it always was, with no head, body or fit.
  */
 export default function WindowMenu({
-  menuRef, pulldown = null, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
+  menuRef, split = true, pulldown = null, head, list, rowProps, rowFocus, ratedCounts, onOpenWindowPanel, auroraDoor, setOpen, pillRef,
 }) {
   const { earlierGroups, laterGroups, listScope, listScopeText } = list;
   return (
-    <div ref={menuRef} id="wf-win-menu" data-testid="wf-win-menu" className="wf-win-menu">
+    <div
+      ref={menuRef}
+      id="wf-win-menu"
+      data-testid="wf-win-menu"
+      className={split ? 'wf-win-menu wf-win-menu-split' : 'wf-win-menu'}
+    >
       {/* The pull-down block (Fell F5e): the window's light and "Also this window". Like the EARLIER head below it sits
-          OUTSIDE the listbox, which admits only options; it is no part of the choice of a window. */}
-      {pulldown}
-      <EarlierHead {...head} />
-      {/* ⚠️ The LISTBOX is this inner element, not the popup box above it. `role="listbox"`
-          admits only `option` (and `group`) children, and the EARLIER header, the Load row and the
-          drilldown row are none of them — they choose no window, so leaving them inside left
-          children a listbox-navigating screen reader could not reach by the roles the container
-          promises. The popup box keeps the
-          test-id and the class; the id moved here WITH the role, so the pill's `aria-controls`
-          still names the listbox itself rather than a generic wrapper.
+          OUTSIDE the listbox, which admits only options; it is no part of the choice of a window. It is the menu's
+          non-scrolling head. */}
+      {pulldown && (split ? <div data-testid="wf-win-menu-head" className="wf-win-menu-head">{pulldown}</div> : pulldown)}
+      <Body split={split}>
+        <EarlierHead {...head} />
+        {/* ⚠️ The LISTBOX is this inner element, not the popup box above it. `role="listbox"`
+            admits only `option` (and `group`) children, and the EARLIER header, the Load row and the
+            drilldown row are none of them — they choose no window, so leaving them inside left
+            children a listbox-navigating screen reader could not reach by the roles the container
+            promises. The popup box keeps the
+            test-id and the class; the id moved here WITH the role, so the pill's `aria-controls`
+            still names the listbox itself rather than a generic wrapper.
 
-          ⚠️ **This does NOT make the listbox fully conforming, and an earlier revision of this
-          comment implied it did.** The day-group wrappers below are `div`s with no role, each
-          holding a text-bearing `.wf-win-day` heading — also neither `option` nor `group`. That
-          is pre-existing, and it is left alone rather than quietly rolled into an unrelated
-          commit; but it is the same class of problem, and this note must not be read as saying
-          it was handled. */}
-      {listScopeText && <ScopeNote listScope={listScope} listScopeText={listScopeText} />}
-      <div
-        role="listbox"
-        id="wf-win-listbox"
-        data-testid="wf-win-listbox"
-        aria-label="Choose an event"
-        aria-describedby={listScopeText ? 'wf-win-scope-note' : undefined}
-        onFocus={rowFocus.onFocus}
-        onBlur={rowFocus.onBlur}
-        onPointerDown={rowFocus.onPointerDown}
-      >
-        <EarlierDays earlierGroups={earlierGroups} rowProps={rowProps} ratedCounts={ratedCounts} />
-        <LaterDays earlierGroups={earlierGroups} laterGroups={laterGroups} rowProps={rowProps} />
-      </div>
-      {onOpenWindowPanel && (
-        <MoreRow onOpenWindowPanel={onOpenWindowPanel} setOpen={setOpen} pillRef={pillRef} />
-      )}
-      {auroraDoor && <AuroraDoorFooter auroraDoor={auroraDoor} pillRef={pillRef} />}
-      <div data-testid="wf-win-guide" className="wf-win-guide">
-        <GuideLink section="mapWindow" label="How the window control works" />
-      </div>
+            ⚠️ **This does NOT make the listbox fully conforming, and an earlier revision of this
+            comment implied it did.** The day-group wrappers below are `div`s with no role, each
+            holding a text-bearing `.wf-win-day` heading — also neither `option` nor `group`. That
+            is pre-existing, and it is left alone rather than quietly rolled into an unrelated
+            commit; but it is the same class of problem, and this note must not be read as saying
+            it was handled. */}
+        {listScopeText && <ScopeNote listScope={listScope} listScopeText={listScopeText} />}
+        <div
+          role="listbox"
+          id="wf-win-listbox"
+          data-testid="wf-win-listbox"
+          aria-label="Choose an event"
+          aria-describedby={listScopeText ? 'wf-win-scope-note' : undefined}
+          onFocus={rowFocus.onFocus}
+          onBlur={rowFocus.onBlur}
+          onPointerDown={rowFocus.onPointerDown}
+        >
+          <EarlierDays earlierGroups={earlierGroups} rowProps={rowProps} ratedCounts={ratedCounts} />
+          <LaterDays earlierGroups={earlierGroups} laterGroups={laterGroups} rowProps={rowProps} />
+        </div>
+        {onOpenWindowPanel && (
+          <MoreRow onOpenWindowPanel={onOpenWindowPanel} setOpen={setOpen} pillRef={pillRef} />
+        )}
+        {auroraDoor && <AuroraDoorFooter auroraDoor={auroraDoor} pillRef={pillRef} />}
+        <div data-testid="wf-win-guide" className="wf-win-guide">
+          <GuideLink section="mapWindow" label="How the window control works" />
+        </div>
+      </Body>
     </div>
   );
 }

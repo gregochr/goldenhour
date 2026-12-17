@@ -206,14 +206,15 @@ describe('the Map tab has no landing card (desktop)', () => {
 
     const menu = screen.getByTestId('wf-win-menu');
     expect(screen.queryByTestId('wf-win-landing')).toBeNull();
-    // No EARLIER group on this fixture, so the listbox of window rows is the menu's first child.
-    expect(menu.firstElementChild).toBe(screen.getByTestId('wf-win-listbox'));
+    // No EARLIER group on this fixture, so the listbox of window rows is the first child of the menu's scrolling body.
+    const body = screen.getByTestId('wf-win-menu-body');
+    expect(body.firstElementChild).toBe(screen.getByTestId('wf-win-listbox'));
     const rows = menu.querySelectorAll('[data-ev-id]');
     expect(rows.length).toBeGreaterThanOrEqual(2);
     expect(rows[0].getAttribute('data-ev-id')).toContain('SUNRISE');
     // G3 ends the menu with the guide's footer, so the drilldown row is the last before it (was: the last child).
-    expect(menu.lastElementChild).toBe(screen.getByTestId('wf-win-guide'));
-    expect(menu.lastElementChild.previousElementSibling).toBe(screen.getByTestId('wf-win-more'));
+    expect(body.lastElementChild).toBe(screen.getByTestId('wf-win-guide'));
+    expect(body.lastElementChild.previousElementSibling).toBe(screen.getByTestId('wf-win-more'));
   });
 
   it('Escape, fired at the focused element in the pane, still closes the window panel', async () => {

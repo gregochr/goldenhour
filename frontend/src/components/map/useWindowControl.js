@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import {
-  fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuScrollTarget, overflows, stepTarget,
+  fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuFitMode, menuScrollTarget, overflows, stepTarget,
 } from './windowControlModel.js';
 
 /** How long the control stays highlighted after a day-dot jump (ms); the fade is the CSS transition. */
@@ -50,26 +50,81 @@ export function useOpenState(openProp, onOpenChange) {
 }
 
 /**
+ * Sets `data-fit` on the open menu (`split` or `short`, see {@link menuFitMode}) from the room `useFitToFrame` gave it
+ * (its computed `max-height`) and the head's height, and returns the mode. The stylesheet reads the attribute: it is a
+ * MEASUREMENT write, like `--wf-fit-room` itself.
+ */
+function fitMenu(menu) {
+  const head = menu.querySelector('.wf-win-menu-head');
+  const mode = menuFitMode({
+    maxHeight: parseFloat(globalThis.getComputedStyle(menu).maxHeight),
+    headHeight: head ? head.offsetHeight : 0,
+  });
+  menu.dataset.fit = mode;
+  return mode;
+}
+
+/** Scrolls `scroller` only as far as `row` needs to be in view, with the pad; leaves it alone when it already is. */
+function scrollRowIntoView(scroller, row) {
+  const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  const target = menuScrollTarget({
+    top, bottom: top + row.offsetHeight, scrollTop: scroller.scrollTop, clientHeight: scroller.clientHeight,
+  });
+  if (target != null) scroller.scrollTop = target;
+}
+
+/**
  * ⚠️ The window on screen must be in view when the menu opens (outcome-rating-plan.md §2 #2, O3b).
  * The EARLIER group sits ABOVE the future days, so with a few past days and the Load row the window
- * the reader is on — usually a future one — would open below the fold of a 420px menu. Scrolls the
- * MENU only (never an ancestor, which `scrollIntoView` can drag the page by), after
- * `useFitToFrame`'s own layout effect has set the room it fits in, and only as far as it must: a
- * menu whose rows all fit, or whose active row is already visible, is left exactly as it was.
- * jsdom has no layout (every offset is 0), where this is a no-op.
+ * the reader is on — usually a future one — would open below the fold of a 420px menu.
+ *
+ * <p>⚠️ **The menu is a head over a body, and only the BODY scrolls** (`WindowMenu`): the pull-down block (the window's
+ * light and "Also this window") is a non-scrolling head, and everything else is `.wf-win-menu-body`. Scrolling the whole
+ * box, as this once did, took the head off the top whenever the active row was far down. This scrolls the BODY, after
+ * `useFitToFrame`'s own layout effect has set the room it fits in, and only as far as it must: a menu whose rows all
+ * fit, or whose active row is already visible, is left exactly as it was. It never scrolls an ancestor, which
+ * `scrollIntoView` can drag the page by.
+ *
+ * <p>Where the room is too short for the head plus about three rows ({@link menuFitMode}: `data-fit="short"`) the body
+ * does not scroll and the OUTER box scrolls the whole thing, so this scrolls that box instead: never a scroller inside a
+ * scroller. The fit is re-read when the menu's or the head's size changes (a resize, the frame moving, a topic line arriving), and a flip while open brings the active row back into view on the new scroller. On a phone (`split` false) none of this runs and the box scrolls as it always did.
+ * jsdom has no layout (every size is 0 and the room is unreadable), where this is a no-op.
  */
-export function useMenuScroll(menuRef, open) {
+export function useMenuScroll(menuRef, open, { split = true } = {}) {
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     const menu = menuRef.current;
-    const row = menu?.querySelector('[role="option"][aria-selected="true"]');
-    if (!menu || !row) return;
-    const top = row.offsetTop;
-    const target = menuScrollTarget({
-      top, bottom: top + row.offsetHeight, scrollTop: menu.scrollTop, clientHeight: menu.clientHeight,
+    if (!menu) return undefined;
+    const scrollerOf = (mode) => (mode === 'split' ? menu.querySelector('.wf-win-menu-body') : menu);
+    const toRow = (mode) => {
+      const row = menu.querySelector('[role="option"][aria-selected="true"]');
+      const scroller = scrollerOf(mode);
+      if (row && scroller) scrollRowIntoView(scroller, row);
+    };
+    // ⚠️ Phone: one scroll box, no fit, no `data-fit`, no observer: exactly the control as it was.
+    if (!split) {
+      toRow('short');
+      return undefined;
+    }
+    let mode = fitMenu(menu);
+    toRow(mode);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      const next = fitMenu(menu);
+      if (next === mode) return;
+      // A flip while open: the scroller that stops scrolling must not keep an offset (a split box is `overflow: hidden`,
+      // so a stale offset on it could never be undone by the reader), and the new one brings the active row back.
+      scrollerOf(mode).scrollTop = 0;
+      mode = next;
+      toRow(mode);
     });
-    if (target != null) menu.scrollTop = target;
-  }, [open, menuRef]);
+    observer.observe(menu);
+    // The head's own height decides the mode too: a topic toggled or a tide line arriving grows it while the box,
+    // capped at its max-height, does not change size.
+    const head = menu.querySelector('.wf-win-menu-head');
+    if (head) observer.observe(head);
+    return () => observer.disconnect();
+  }, [open, menuRef, split]);
 }
 
 /** Keeps the control's width in state: a ResizeObserver, when the browser has one (jsdom has none). */
