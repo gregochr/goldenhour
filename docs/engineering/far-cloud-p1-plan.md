@@ -872,3 +872,28 @@ under a real canopy. The stored runs for the slot:
 **Decision.** Nothing changes. This is the first owner-observed outcome for a slot of the class §19 sized ("triaged on
 low cloud under a forecast canopy"), and it lit. One case is not a rate. A same-day follow-up to the late-downgrade
 study, pre-registered before any data, is the cheap next measurement if the owner wants it.
+
+**Fourth observed outcome: Copt Hill, 2026-12-17 sunset (added 2026-12-17).** The other direction from the third
+case: a stand-down the sky bore out. The stored runs for the slot:
+
+| Run (UTC) | Lead | Cone low (113 km) | Far low (226 km) | Observer low / mid / high | Result |
+|---|---|---|---|---|---|
+| 15 Dec 04:58 | T+2 | 75 | 27 | 33 / 13 / 81 | rated 3 |
+| 16 Dec 05:00 | T+1 | 88 | 0 | 0 / 0 / 100 | HIGH_CLOUD, "Solar horizon low cloud 88% — sun blocked" |
+| 16 Dec 13:16 | T+1 | 76 | 91 | 0 / 100 / 100 | HIGH_CLOUD, 76% |
+| 16 Dec 21:04 | T+1 | 95 | 77 | 15 / 27 / 100 | HIGH_CLOUD, 95% |
+| 17 Dec 05:01 | T+0 | 100 | 34 | 0 / 0 / 100 | HIGH_CLOUD, 100% |
+| **17 Dec 13:14** | **T+0** | **95** | **81** | **41 / 2 / 100** | **HIGH_CLOUD, 95%, the run served at the event** |
+
+- **Observed.** The owner watched from home at 15:42 (sunset about 15:34): a flat grey lid, with no colour at
+  the horizon. The owner put it at 1★ at best.
+- **Every run from T+1 on was right.** All five runs stood the slot down, with the cone at 76–100%. Only the T+2
+  run rated it (3★), and later runs replaced that one.
+- **Unlike the third case, the cone reading held.** It read 76–100 across five runs. On 16 Dec it read 80, 64, 92, 21
+  and 81. The far reading still swung (0 to 91), but the cone alone decides rule 1.
+- **Not the 60% line.** Every stand-down here was over 80% as well.
+- **ERA5 is pending**, as for the third case.
+
+**Decision.** Nothing changes. Taken with the third case, the owner has now seen one stand-down that lit (16 Dec, where the
+cone swung within the day) and one the sky bore out (17 Dec, where the cone held). Two cases are not a rate. The
+same-day study (`same-day-downgrade-plan.md`) is still the measurement, run once 16 Dec is verified in ERA5.
