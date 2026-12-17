@@ -348,7 +348,7 @@ describe('WindowFirstHeatStrip — which windows it draws', () => {
       expect(screen.getAllByTestId('wf-heat-card')).toHaveLength(7);
       // The morning is the one-line gone note (no dashed box), not a hole.
       expect(screen.queryAllByTestId('wf-heat-empty')).toHaveLength(0);
-      expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, gone');
+      expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, Gone');
       expect(screen.queryByText('past the end of the forecast')).toBeNull();
     });
 
@@ -1045,7 +1045,7 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
 
   it('says why this morning is missing, and why the last evening is', async () => {
     await renderStrip({ cards: WEEK });
-    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, gone');
+    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, Gone');
     expect(screen.getAllByTestId('wf-heat-empty').map((e) => e.textContent))
       .toEqual(['past the end of the forecast']);
   });
@@ -1083,7 +1083,7 @@ describe('WindowFirstHeatStrip — the grid it lays out', () => {
   it('phone: renders the empty cells with their desktop copy beside the lone cards', async () => {
     useIsMobile.mockReturnValue(true);
     await renderStrip({ cards: WEEK });
-    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, gone');
+    expect(screen.getByTestId('wf-heat-gone')).toHaveTextContent('Sunrise, Gone');
     expect(screen.getAllByTestId('wf-heat-empty').map((e) => e.textContent))
       .toEqual(['past the end of the forecast']);
     useIsMobile.mockReturnValue(false);
@@ -3012,10 +3012,12 @@ describe('the stylesheet half, which jsdom cannot evaluate (matrix-axis plan §5
       expect(r).not.toMatch(/min-height:\s*32px/);
     });
 
-    it('draws the gone note as plain text: no border and no reserved height', () => {
+    it('draws the gone note as a small filled card that sets no height of its own (Fell F5i §C)', () => {
       const r = rule('.wf-hgone');
       expect(r).toContain('align-self: start;');
-      expect(r).not.toMatch(/border|min-height/);
+      expect(r).toContain('background: var(--color-surface);');
+      expect(r).toContain('border-radius: var(--r-card);');
+      expect(r).not.toMatch(/border:|min-height/);
     });
 
     it('hides an empty foot rather than reserving its margin', () => {
@@ -4813,7 +4815,7 @@ describe('WindowFirstHeatStrip — quiet days fold (screen-spec.md D5)', () => {
       expect(screen.getAllByTestId('wf-quiet-fold')).toHaveLength(1);
       expect(screen.getAllByTestId('wf-quiet-cell')).toHaveLength(2);
       const body = document.getElementById(screen.getByTestId('wf-quiet-fold').getAttribute('aria-controls').split(' ')[0]);
-      expect(body).toHaveTextContent('gone');
+      expect(body).toHaveTextContent('Gone');
     });
   });
 

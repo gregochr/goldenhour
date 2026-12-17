@@ -1294,6 +1294,7 @@
     border: 0;
   }
   .wf-today { gap: 14px; }
+  .wf-today-nudge-more { display: none; }
 }
 /* No postcode: the calmed `nudge` token on the group's own border and fill, a button into settings. */
 .wf-today-nudge {
@@ -1343,13 +1344,17 @@
 .wf-findfield:hover { border-color: var(--color-ink-3); }
 .wf-findfield-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Ask keeps its labelled field wherever a desktop row has room (1024px up): Find, which has a minimum of its own, gives
-   way first. Below 1024 Ask may still fold to its 34px button. */
+   way first. Below 1024 Ask is always the folded button: a visible "Ask" word (and, for a Lite reader, no pill: the pill is
+   hidden there and the name stays the prompt), in the 92px wrapper below. */
 .wf-mast-wide .wf-mast-askwrap { flex: 0 1 260px; max-width: 340px; }
 @media (min-width: 1024px) {
   .wf-mast-wide .wf-mast-askwrap { min-width: 260px; }
 }
 @media (max-width: 1023px) {
   .wf-findfield { min-width: 64px; }
+  /* Fell F5i §K: under 1024px Ask is always the folded "Ask" button (92px of room folds it; 260 left Find 105px at 768, a
+     truncated "Find a pla…"). Find takes the rest, as the 768px drawing has it. */
+  .wf-mast-wide .wf-mast-askwrap { flex: 0 0 92px; }
 }
 /* The NEW badge on the "Further ahead ↓" jump and its heading (design §6; one-screen-plan.md D6) — two shapes on one
    surface, not two controls. `count` (announce band) and `rare` (interrupt band) share every rule except
@@ -2057,7 +2062,7 @@
     gap: 5px;
   }
 }
-/* Quiet days (screen-spec.md D5): a day with nothing above 2 stars folds to ONE persistent button, `Wed 25 · nothing
+/* Quiet days (screen-spec.md D5; filled, with a topic-count chip, Fell F5i §C): a day with nothing above 2 stars folds to ONE persistent button, `Wed 25 · nothing
    above 2★ ▸`. The body (lanes and cards) is always mounted and `hidden` while folded; `display: contents` keeps the
    cards the grid items they were (the phone grid, and the desktop's flex column of two card rows). `[hidden]` must beat
    that, so it is restated. */
@@ -2067,12 +2072,12 @@
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  min-height: 34px;
+  min-height: 44px;
   width: 100%;
-  padding: 4px 11px;
-  border: 1px dashed var(--color-edge);
-  border-radius: var(--r-ctl);
-  background: none;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--color-surface);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   line-height: 1.2;
@@ -2081,13 +2086,25 @@
   color: var(--color-ink-2);
   cursor: pointer;
 }
-.wf-quiet-fold:hover { color: var(--color-ink); border-color: var(--color-ink-3); }
+.wf-quiet-fold:hover { color: var(--color-ink); background: var(--color-chip); }
 .wf-quiet-fold:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.wf-quiet-day { flex: none; font-weight: 700; color: var(--color-ink); }
+.wf-quiet-day { flex: none; font-size: var(--fs-read); font-weight: 800; color: var(--color-ink); }
+/* The topic count is a small chip (Fell F5i §C), the day's one count. */
+.wf-quiet-topics {
+  flex: none;
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--color-chip);
+  font-weight: 600;
+  color: var(--color-ink);
+}
 .wf-quiet-fold.today .wf-quiet-day { color: var(--color-close-to-home); }
 .wf-quiet-fold, .wf-quiet-note { position: relative; }
 .wf-quiet-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wf-quiet-caret { margin-left: auto; }
+.wf-quiet-topics + .wf-quiet-caret { margin-left: 0; }
 .wf-quiet-note:last-of-type { margin-right: 8px; }
 /* Desktop and tablet: the fold sits in the sunrise row's cell above its (hidden while folded) card; the sunset row's cell
    is an inert space while folded. The cell is the grid item, so it carries the column the cards would. */
@@ -2130,16 +2147,18 @@
 .wf-sec-best:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
 .wf-sec-bar-week > .wf-sec-jump { margin-left: auto; }
 
-/* The one-time hint that stands in for Your places (screen-spec.md D8): one dashed line, about 34px, with a Dismiss. */
+/* The one-time hint that stands in for Your places (screen-spec.md D8; Fell F5i §C): a filled panel, at least 44px, the
+   bold lead "Your places" and the rest muted, with a Dismiss. */
 .wf-yp-hint {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 0 4px 0 11px;
-  border: 1px dashed var(--color-line);
+  min-height: 44px;
+  padding: 6px 4px 6px 12px;
   border-radius: var(--r-ctl);
+  background: var(--color-surface);
 }
+.wf-yp-hint-lead { font-weight: 700; color: var(--color-ink); }
 .wf-yp-hint-t {
   display: flex;
   align-items: center;
@@ -2183,18 +2202,26 @@
   text-align: center;
   text-wrap: pretty;
 }
-/* "Sunrise 07:58 · gone" (strip-back-plan.md SB1): this morning's cell says so in one line, with no border and no
-   reserved height, so it never sets its row's height (the row is its neighbours'). Mono, SECONDARY ink for the same
-   AA reason as the dashed boxes. */
+/* The passed sunrise (strip-back-plan.md SB1; Fell F5i §C): a small filled card, "Sunrise / 08:22 / Gone", in the
+   cell of this morning's sunrise. `align-self: start` and no `min-height`, so it never sets its row's height (the
+   day's sunset card does). The label and the word are SECONDARY ink (muted fails AA); the time is the card's one
+   bold line. */
 .wf-hgone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   align-self: start;
   min-width: 0;
-  padding: 2px 0;
+  padding: 12px 14px;
+  border-radius: var(--r-card);
+  background: var(--color-surface);
   font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  line-height: 1.4;
+  font-size: var(--fs-read);
+  line-height: 1.25;
   color: var(--color-ink-2);
 }
+.wf-hgone-l { font-size: var(--fs-row); font-weight: 600; }
+.wf-hgone-t { font-size: 22px; font-weight: 800; letter-spacing: -0.015em; color: var(--color-ink); }
 /* Slim empty slots (days-ahead-lanes-plan.md §1.4): in the desktop / tablet card rows only — every rule scoped to
    `.wf-hstrip-rows .wf-hcards > …`, so the phone keeps today's look — an empty slot no longer stretches to the
    row's height. A row only gets shorter when EVERY slot in it is empty; otherwise the rated cards set its height
@@ -9320,17 +9347,22 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   white-space: nowrap;
   font-weight: 600;
 }
-/* The upsell pill. Bone on the plain neutral badge fill the window card already uses for AWAITING,
-   because a "Pro" pill is chrome and chrome is bone — it must not borrow a channel that means
-   something about the sky. */
+/* The upsell pill (Fell F5i, `fell-restyle-plan.md` §D): FILLED, sentence case ("Pro"), never an outlined capital. The
+   warm `sun` token is the pill's fill (at 14%) and, pulled 25% toward `ink`, its text, so it reads as one thing in both
+   themes. Bare `sun` as ink measured under 4.5:1 on its own tint in the light theme (the a11y scan failed 7 pills at 11px). It is chrome that says "Pro", not a
+   channel that says something about the sky; the `sun` token is "warm is good light" only elsewhere, so the fill is
+   kept to this one class. Every Pro pill (`ProUpsellDoor`, `ProPill`, the Ask dock, Your places) is this class. */
 .wf-lens-pro {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--color-edge);
-  background: color-mix(in srgb, var(--color-wash) 4%, transparent);
-  color: var(--color-ink);
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: color-mix(in srgb, var(--color-sun) 14%, transparent);
+  color: color-mix(in srgb, var(--color-sun) 75%, var(--color-ink));
   white-space: nowrap;
 }
 /* `--color-badge-tide`, not the spec's `--tide` — and NOT because the channel colour fails here.
@@ -12663,7 +12695,21 @@ div.wf-lane { cursor: default; }
   border-bottom-left-radius: 12px;
   box-shadow: none;
 }
-.wf-aurora-strip--lite .wf-pro-upsell-door { position: static; flex: none; }
+/* Fell F5i §K: the door's trigger ("Aurora forecast  Pro", about 150px) used to share the strip's one row with the glyph,
+   the text, the `?` and the dismiss, which squeezed the alert's own words ("Moderate  Aurora tonight") to nothing at 320
+   and to "Moderat…" at 390. The strip now wraps: the glyph, the words, the `?` and the ✕ on the first row, the door on a
+   row of its own under the words (indented by the glyph and its gap). The Lite strip is drawn on a phone only. */
+.wf-aurora-strip--lite { flex-wrap: wrap; row-gap: 2px; padding-top: 8px; padding-bottom: 10px; }
+.wf-aurora-strip--lite .wf-aurora-strip-text { min-width: 120px; }
+.wf-aurora-strip--lite .wf-aurora-strip-l1,
+.wf-aurora-strip--lite .wf-aurora-strip-l2 { white-space: normal; }
+.wf-aurora-strip--lite .wf-pro-upsell-door {
+  position: static;
+  order: 3;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  padding-left: 39px;
+}
 .wf-aurora-strip--lite .wf-pro-upsell {
   left: 0;
   right: 0;
@@ -13351,7 +13397,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-mast .wf-askf { margin: 0; align-self: center; }
 /* The field's room is a CONTAINER, not the window (the replacement for the old tab row's collapse): the wrapper takes
    whatever the brand, the health pill and the ☰ button leave, and the Ask dock narrows the masthead without narrowing
-   the viewport. 340px steps down to 260px, then to a 34px "Ask" button; the label is CLIPPED, never `display: none`, so
+   the viewport. 340px steps down to 260px, then to a folded "Ask" button (Fell F5i: at least 34px wide, the word "Ask" drawn, the Lite pill hidden); the label is CLIPPED, never `display: none`, so
    the prompt stays in the accessible name. Empty (the map view draws its own field) it takes no room. */
 .wf-mast-askwrap {
   flex: 1 1 0;
@@ -13361,11 +13407,16 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   container: wf-mast / inline-size;
 }
 .wf-mast-askwrap:empty { display: none; }
+.wf-askf-short { display: none; font-size: var(--fs-ctl); font-weight: 600; color: var(--color-ink); }
 @container wf-mast (max-width: 339px) {
   .wf-mast-askwrap .wf-askf[data-width="340"] { width: 260px; }
 }
 @container wf-mast (max-width: 259px) {
-  .wf-mast-askwrap .wf-askf[data-width] { width: 34px; padding: 0; justify-content: center; }
+  .wf-mast-askwrap .wf-askf[data-width] { width: auto; min-width: 34px; padding: 0 10px; justify-content: center; }
+  .wf-mast-askwrap .wf-askf-short { display: inline; }
+  /* The Lite pill would not fit the 92px room and overran Find (Fell F5i review). Hidden, not removed: the button is still the
+     upsell's trigger, named by its prompt, and "Ask" stays visible. */
+  .wf-mast-askwrap .wf-askf > .wf-lens-pro { display: none; }
   .wf-mast-askwrap .wf-askf-kbd { display: none; }
   .wf-mast-askwrap .wf-askf-q {
     position: absolute;
@@ -13458,7 +13509,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 /* THE ASK UPSELL POPOVER (docs/engineering/ask-upsell-plan.md §4.2, §4.3): a non-modal dialog, inline and never
    portalled. The look is shared with the tide upsell (selector lists near `.wf-tide-upsell`); only the
    placement is here. Under the field it hangs from the masthead's tools cluster; above the phone bar it is fixed at the bar's
-   own sides and tier (z-index 40, the bar's, below `Modal`'s z-50 and the sheet scrim). */
+   own sides and tier (z-index 40, the bar's, below `Modal`'s z-50 and the sheet scrim). On a phone (Fell F5i) this placement is the
+   upsell SHEET, one rule block further down: it stands just above the bar and is no longer "the bar's tier". */
 .wf-ask-upsell-pop[data-placement="field"] {
   position: absolute;
   top: 100%;
@@ -13482,6 +13534,46 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   left: calc(10px + var(--safe-l));
   right: calc(10px + var(--safe-r));
   bottom: calc(10px + var(--safe-b) + 48px + 8px);
+}
+/* THE PHONE'S UPSELL SHEET (Fell F5i §D; owner bug 2026-12-16). On a phone the Lite aurora strip's door and the Ask bar's
+   upsell open as ONE sheet shape: a card standing just above the Ask bar's line, full width less the 10px sides, a title
+   in `--fs-title` x 1.4, the body, and a full-width "Not now". It is NOT modal (no scrim, no focus trap, no history entry:
+   the door's own Escape, outside press and focus-away close it, `ProUpsellDoor`). Why a fixed sheet for the aurora strip:
+   that strip is the first thing on the page, ABOVE the sticky masthead, so a popover hung under it landed beneath the
+   52px masthead at 390 and 320 (the masthead paints over it). A card anchored to the bottom cannot meet the masthead, and
+   `max-height` stops a tall one from reaching it either: the 190px is the masthead (52), the banner above it (up to
+   about 80) and a margin. `ProUpsellDoor` stays a popover at every other width and on every other phone door. Phone
+   only: the aurora strip is drawn only on a phone and the Ask bar placement is the phone's. */
+@media (max-width: 639px) {
+  .wf-aurora-strip--lite .wf-pro-upsell,
+  .wf-ask-upsell-pop[data-placement="bar"] {
+    position: fixed;
+    top: auto;
+    left: calc(10px + var(--safe-l));
+    right: calc(10px + var(--safe-r));
+    bottom: calc(10px + var(--safe-b) + 48px + 8px);
+    width: auto;
+    max-height: calc(100dvh - 190px - var(--safe-b));
+    overflow-y: auto;
+    z-index: 39;
+    gap: 10px;
+    padding: 18px 18px 14px;
+    border-radius: var(--r-panel);
+  }
+  /* The strip's root is an isolated stacking context at z 19, which traps the sheet's own z-index 39 under the sticky lens
+     bar (z 20, up to 96px at 320). While the door is open the root takes a tier above the lens bar and the masthead and
+     below `Modal`'s 50, so the sheet paints over both after the page has scrolled. */
+  .wf-aurora-strip--lite:has(.wf-pro-upsell-trigger[aria-expanded="true"]) { z-index: 45; }
+  .wf-aurora-strip--lite .wf-pro-upsell-heading,
+  .wf-ask-upsell-pop[data-placement="bar"] .wf-ask-upsell-heading { font-size: 22px; }
+  .wf-aurora-strip--lite .wf-pro-upsell-body,
+  .wf-ask-upsell-pop[data-placement="bar"] .wf-ask-upsell-body { font-size: var(--fs-read); }
+  .wf-aurora-strip--lite .wf-pro-upsell-dismiss,
+  .wf-ask-upsell-pop[data-placement="bar"] .wf-ask-upsell-dismiss {
+    align-self: stretch;
+    min-height: 44px;
+    font-size: var(--fs-ctl);
+  }
 }
 /* THE SHEET'S INPUT ROW (`.inrow`), the `footer` of the tall `BottomSheet`. ⚠️ The field's font is
    16px and must stay so: iOS Safari zooms the page on focusing anything set smaller. */

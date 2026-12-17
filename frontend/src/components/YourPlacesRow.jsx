@@ -21,7 +21,8 @@ import CloseButton from './shared/CloseButton.jsx';
 const QUIET_BELOW = 3;
 
 /** The one-time hint (screen-spec.md D8): it teaches the next action for a reader with nothing saved. */
-const PLACES_HINT = 'Bookmark places and watch dates to build your plan.';
+const PLACES_HINT_LEAD = 'Your places';
+const PLACES_HINT_REST = ' appear here. Bookmark one from the map.';
 /** The Lite reader's upsell, one body covering places and dates (it replaces the two per-toggle teasers' separate words). */
 const PLACES_HINT_UPSELL_HEADING = 'Build your plan';
 const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas, and can watch dates known in advance. Places get a row of their own at the top of This week; a watched date is marked in Further ahead and, once it is forecast, becomes a lane on its day.';
@@ -94,8 +95,8 @@ function lineOf(row) {
  * scrolls to a bookmarked area never pays for it.
  *
  * <p><b>The one-time hint</b> (screen-spec.md D8). A reader with nothing saved, while the server says it is still due
- * ({@code hintDue}, {@code placesHintDue}), sees one dashed line in this row's place: {@code Bookmark places and watch
- * dates to build your plan.} with a ✕ ("Dismiss"). A Lite reader sees the same line with the Pro pill, which opens a
+ * ({@code hintDue}, {@code placesHintDue}), sees one filled panel in this row's place (Fell F5i §C): {@code Your places appear here. Bookmark one from the map.}
+ * with a ✕ ("Dismiss"). A Lite reader sees the same line with the Pro pill, which opens a
  * worded upsell beneath it (one body for places and dates). The ✕ hides it at once, writes the flag and puts focus on
  * the This week heading; the first save, or a dismissal, ends it for good. With the hint gone, a reader with nothing
  * bookmarked sees no row at all (no empty heading, no teaser): a Lite reader meets the upsell on the locked toggles.
@@ -216,14 +217,14 @@ export default function YourPlacesRow({
               onKeyDown={upsellEscape(upsell)}
             >
               <BookmarkMark outline className="wf-yp-mark" />
-              <span>{PLACES_HINT}</span>
+              <span><b className="wf-yp-hint-lead">{PLACES_HINT_LEAD}</b>{PLACES_HINT_REST}</span>
               {' '}
               <span className="wf-lens-pro">Pro</span>
             </button>
           ) : (
             <p className="wf-yp-hint-t m-0" data-testid="your-places-hint-text">
               <BookmarkMark className="wf-yp-mark" />
-              <span>{PLACES_HINT}</span>
+              <span><b className="wf-yp-hint-lead">{PLACES_HINT_LEAD}</b>{PLACES_HINT_REST}</span>
             </p>
           )}
           <CloseButton size="s" label="Dismiss places hint" testId="your-places-hint-dismiss" onClick={dismissHint} />

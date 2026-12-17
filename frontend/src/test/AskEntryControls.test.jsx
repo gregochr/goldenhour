@@ -51,7 +51,8 @@ describe('no separate "Ask" key label', () => {
   it('shows only the prompt in the bar and the field', () => {
     const { container } = render(<><AskBar prompt="Ask PhotoCast…" onOpen={vi.fn()} /><AskField onOpen={vi.fn()} /></>);
     expect(screen.getByTestId('ask-bar')).toHaveTextContent(/^Ask PhotoCast….?$/);
-    expect(screen.getByTestId('ask-field')).toHaveTextContent(/^Ask PhotoCast….?$/);
+    // The field also holds the folded form's `aria-hidden` word (Fell F5i §K), hidden by CSS above 259px of room.
+    expect(screen.getByTestId('ask-field')).toHaveTextContent(/^Ask PhotoCast….?Ask$/);
     expect(container.querySelector('.wf-ask-bar-k, .wf-askf-k')).toBeNull();
   });
 });

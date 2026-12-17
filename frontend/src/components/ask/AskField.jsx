@@ -85,6 +85,9 @@ export default function AskField({
       onKeyDown={onKeyDown}
     >
       <span className="wf-askf-q">{prompt}</span>
+      {/* The folded masthead form's visible word (Fell F5i §K): the prompt is clipped there, and an empty 34px box read as a
+          missing control. Hidden at every other size; aria-hidden, since the clipped prompt is the name and starts with it. */}
+      <span className="wf-askf-short" aria-hidden="true">Ask</span>
       {showKeyHint && !locked && <kbd className="wf-askf-kbd" aria-hidden="true">/</kbd>}
       {locked && <span className="wf-lens-pro" data-testid="ask-field-upsell">Pro</span>}
     </button>
