@@ -34,8 +34,7 @@ import static com.gregochr.goldenhour.service.NeighbourGuardFixtures.unrated;
 import static com.gregochr.goldenhour.service.NeighbourGuardFixtures.wood;
 import static com.gregochr.goldenhour.service.NeighbourGuardFixtures.zeroCoverageRegion;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -82,10 +81,6 @@ class NeighbourGuardCarriedForwardTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(regionSnapshotService.previousBuild(any()))
-                .thenReturn(BriefingRegionSnapshotService.PreviousBuild.none());
-        lenient().when(evaluationViewService.loadServeTriage(any(), any(), any()))
-                .thenReturn(EvaluationViewService.ServeTriage.EMPTY);
         assembler = new ServedBriefingAssembler(regionSnapshotService, windowTideRollupBuilder,
                 evaluationViewService, CLOCK, (days, resolver, triaged) -> days, locationPointProvider,
                 properties, new NeighbourGuardLog(logLines::add), bigSeasBuilder);
@@ -240,12 +235,23 @@ class NeighbourGuardCarriedForwardTest {
 
     // ------------------------------------------------------------------ through the assembler
 
+    private void stubPreviousBuild(LocalDateTime generatedAt) {
+        when(regionSnapshotService.previousBuild(generatedAt))
+                .thenReturn(BriefingRegionSnapshotService.PreviousBuild.none());
+    }
+
+    private void stubServeTriage(java.time.LocalDate date, TargetType type,
+            Map<String, EvaluationViewService.LatestDisposition> latest) {
+        when(evaluationViewService.loadServeTriage(eq(date), eq(date), eq(java.util.EnumSet.of(type))))
+                .thenReturn(new EvaluationViewService.ServeTriage(Map.of(), latest));
+    }
+
     private void stubDispositions(Map<String, EvaluationViewService.LatestDisposition> byName,
             TargetType type) {
         Map<String, EvaluationViewService.LatestDisposition> latest = new HashMap<>();
         byName.forEach((name, d) -> latest.put(EvaluationViewService.stabilitySkipKey(name, D, type), d));
-        when(evaluationViewService.loadServeTriage(any(), any(), any()))
-                .thenReturn(new EvaluationViewService.ServeTriage(Map.of(), latest));
+        stubPreviousBuild(BUILT);
+        stubServeTriage(D, type, latest);
     }
 
     private static DailyBriefingResponse snapshot(BriefingDay... days) {
@@ -326,8 +332,8 @@ class NeighbourGuardCarriedForwardTest {
         for (String name : List.of("Hotbank Crags", "Peel Crags", "Cawfields")) {
             latest.put(EvaluationViewService.stabilitySkipKey(name, date, TargetType.SUNSET), LOW_CLOUD);
         }
-        when(evaluationViewService.loadServeTriage(any(), any(), any()))
-                .thenReturn(new EvaluationViewService.ServeTriage(Map.of(), latest));
+        stubPreviousBuild(BUILT_DEC);
+        stubServeTriage(date, TargetType.SUNSET, latest);
         BriefingSlot housesteads = new BriefingSlot(11L, "Housesteads Fort", evening,
                 com.gregochr.goldenhour.model.Verdict.GO, null, BriefingSlot.TideInfo.NONE, List.of(), 4, 4, 60,
                 55, "summary", com.gregochr.goldenhour.model.DisplayVerdict.resolve(4,
