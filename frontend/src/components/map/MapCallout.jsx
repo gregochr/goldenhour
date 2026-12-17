@@ -266,7 +266,7 @@ export default function MapCallout(props) {
     location, event = null, rating = null, ratingKnown = false, ratingRetrying = false, dayMode = false,
     userRole = null, ratings = null, slotIndex = null, scoreIndex = null, travelDay = false,
     auroraAlertLevel = null, hourlyRows = null, tideAlignmentIndex = null, tideStripHeight = null,
-    bandKey = null, chromeKey = null, onOpenInPlan = null, onClose = null, driveMinutes = null, driveTo = null,
+    bandKey = null, chromeKey = null, onOpenInPlan = null, onClose = null, driveMinutes = null, distanceMiles = null, driveTo = null,
   } = props;
   const map = useMap();
   const favouriteUpsell = useFavouriteUpsell();
@@ -603,6 +603,7 @@ export default function MapCallout(props) {
           event={event}
           scoreIndex={scoreIndex}
           driveMinutes={driveMinutes}
+          distanceMiles={distanceMiles}
           driveTo={driveTo}
           onZoom={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
           onOpenInPlan={() => onOpenInPlan?.()}

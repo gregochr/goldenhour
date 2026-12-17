@@ -188,16 +188,12 @@ const EVENT_WORDS = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
  *        windows hide Drive / Leave by"); Dark sky is a fact of the place and stays
  * @param {?string} [args.eventType] {@code 'SUNRISE'} or {@code 'SUNSET'} for a solar window; names the
  *        event in the leave-by fact's arrival detail (anything else yields no detail)
- * @param {boolean} [args.compactArrive] the docked panel's form (K4): the detail is just {@code arrive 07:38}, and the
- *        full sentence ({@code arrive 07:38, 20 min before sunrise}) moves to the fact's {@code title}. The phone
- *        card keeps the full detail
- * @returns {Array<{key: string, label: string, value: string, detail: ?string, title: ?string}>} the facts to render, in
- *          order; the leave fact alone may carry {@code detail} ("arrive 15:42, 20 min before sunset", or
- *          {@code arrive 15:42} with {@code compactArrive}, whose full sentence is {@code title})
+ * @returns {Array<{key: string, label: string, value: string, detail: ?string}>} the facts to render, in
+ *          order; the leave fact alone may carry {@code detail} ("arrive 15:42, 20 min before sunset")
  */
 export function calloutFacts({
   driveMinutes, distanceMiles = null, driveTo = null, eventTimeIso = null, bortleClass = null, past = false,
-  eventType = null, compactArrive = false,
+  eventType = null,
 }) {
   const facts = [];
   if (!past && Number.isFinite(driveMinutes)) {
@@ -223,12 +219,7 @@ export function calloutFacts({
       };
       if (eventWord && leave.arrive) {
         const full = `arrive ${leave.arrive}, ${SETUP_MINUTES} min before ${eventWord}`;
-        if (compactArrive) {
-          fact.detail = `arrive ${leave.arrive}`;
-          fact.title = `Leave by ${fact.value}, ${full}`;
-        } else {
-          fact.detail = full;
-        }
+        fact.detail = full;
       }
       facts.push(fact);
     }

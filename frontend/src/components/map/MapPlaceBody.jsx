@@ -611,17 +611,9 @@ export default function MapPlaceBody({
         {facts.length > 0 && (
           <div className="wf-callout-facts" data-testid="map-callout-facts">
             {facts.map((fact) => (
-              <span key={fact.key} title={fact.title ?? undefined}>
+              <span key={fact.key}>
                 <i>{fact.label}</i>
                 {fact.value}
-                {fact.detail && (
-                  <>
-                    {' · '}
-                    <span className="wf-callout-fact-detail" data-testid="map-callout-leave-detail">
-                      {fact.detail}
-                    </span>
-                  </>
-                )}
               </span>
             ))}
           </div>

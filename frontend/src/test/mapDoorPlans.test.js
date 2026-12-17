@@ -675,11 +675,11 @@ describe('bestBetArrival', () => {
   });
 
   it('opens the served pick\'s place, by id first', () => {
-    expect(arrive()).toEqual({ wait: false, name: 'Cat Bells' });
+    expect(arrive()).toMatchObject({ wait: false, name: 'Cat Bells', landed: true });
   });
 
   it('falls back to the pick\'s name when it carries no id', () => {
-    expect(arrive({ windowCardsByKey: cards({ locationName: 'Bamburgh' }) })).toEqual({ wait: false, name: 'Bamburgh' });
+    expect(arrive({ windowCardsByKey: cards({ locationName: 'Bamburgh' }) })).toMatchObject({ wait: false, name: 'Bamburgh' });
   });
 
   it.each([
@@ -688,7 +688,7 @@ describe('bestBetArrival', () => {
     ['a pick whose place is switched off', { locationId: 3 }],
     ['no pick', null],
   ])('opens nothing, and is spent, for %s', (_name, pick) => {
-    expect(arrive({ windowCardsByKey: cards(pick) })).toEqual({ wait: false, name: null });
+    expect(arrive({ windowCardsByKey: cards(pick) })).toMatchObject({ wait: false, name: null });
   });
 
   it.each([
@@ -701,15 +701,22 @@ describe('bestBetArrival', () => {
     ['dark sky', { darkSky: true }],
     ['a spot set', { focusNames: ['Bamburgh'] }],
   ])('is spent at once for a door that names %s', (_name, extra) => {
-    expect(arrive({ door: { ...door, ...extra } })).toEqual({ wait: false, name: null });
+    expect(arrive({ door: { ...door, ...extra } })).toMatchObject({ wait: false, name: null });
   });
 
   it('treats a bare point set (the multi-region window door\'s fit) as a plain door', () => {
     expect(arrive({ door: { ...door, focusPoints: [[55, -1]] } }).wait).toBe(false);
   });
 
+  it('is spent once the door\'s window has landed and then moved on, and waits while it never landed', () => {
+    const away = { activeMapEvent: { ...event, eventType: 'SUNRISE' } };
+    expect(arrive({ ...away, wasLanded: true })).toMatchObject({ wait: false, name: null });
+    expect(arrive(away)).toMatchObject({ wait: true });
+    expect(arrive({ windowCardsByKey: new Map() })).toMatchObject({ wait: true, landed: true });
+  });
+
   it('is spent when a place is already selected', () => {
-    expect(arrive({ selectedName: 'Bamburgh' })).toEqual({ wait: false, name: null });
+    expect(arrive({ selectedName: 'Bamburgh' })).toMatchObject({ wait: false, name: null });
   });
 
   it.each([
@@ -722,6 +729,6 @@ describe('bestBetArrival', () => {
     ['no cards at all', { windowCardsByKey: null }],
     ['no card for the window', { windowCardsByKey: new Map() }],
   ])('waits for the door\'s own window and card: %s', (_name, over) => {
-    expect(arrive(over)).toEqual({ wait: true, name: null });
+    expect(arrive(over)).toMatchObject({ wait: true, name: null });
   });
 });

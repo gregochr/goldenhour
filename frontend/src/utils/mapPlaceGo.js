@@ -52,11 +52,13 @@ export function goDestination(location, driveMinutes, driveTo) {
  * @param {?object} args.scoreIndex the score index the event instant is read from
  * @param {?number} args.driveMinutes the reader's measured drive (the active origin's), or null
  * @param {?string} args.driveTo the drive point's name when the minutes are measured to one
+ * @param {?number} [args.distanceMiles] the served straight-line miles (home origin only); printed after the drive unless
+ *        the minutes are to a drive point
  * @returns {{label: string, sub: ?string, href: string}} the button's label ("Leave by 06:13 (Sat)" or "Directions"),
  *          its sub-line ("1h 48min drive, arrive 08:01, 20 min before sunrise", or null) and its link
  */
 export function placeGo({
-  location, event, scoreIndex, driveMinutes, driveTo,
+  location, event, scoreIndex, driveMinutes, driveTo, distanceMiles = null,
 }) {
   const solar = event?.kind === 'solar';
   const score = solar
@@ -64,6 +66,7 @@ export function placeGo({
     : null;
   const facts = calloutFacts({
     driveMinutes,
+    distanceMiles,
     driveTo,
     eventTimeIso: eventInstantOf(score, event?.eventType),
     past: Boolean(event?.past),
@@ -71,8 +74,10 @@ export function placeGo({
   });
   const leave = facts.find((fact) => fact.key === 'leave') ?? null;
   const driven = facts.some((fact) => fact.key === 'drive');
+  // The facts' own rule: minutes to a drive point name it and print no miles; otherwise the served miles, when it has them.
+  const miles = !driveTo && Number.isFinite(distanceMiles) ? ` · ${distanceMiles} mi` : '';
   const driveText = driven
-    ? `${formatDriveDuration(driveMinutes)} drive${driveTo ? ` to ${driveTo}` : ''}`
+    ? `${formatDriveDuration(driveMinutes)} drive${driveTo ? ` to ${driveTo}` : miles}`
     : null;
   const sub = [driveText, leave?.detail].filter(Boolean).join(', ') || null;
   const { lat, lon } = goDestination(location, driveMinutes, driveTo);

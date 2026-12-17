@@ -37,14 +37,57 @@ for (const W of [1024, 1440]) {
       await expect(page.getByTestId('map-screen-title')).toBeFocused();
 
       const panelBox = await panel.boundingBox();
-      // The chrome wrapper has no box of its own and the window control is slotted elsewhere, so judge the control and
-      // every visible element left in the wrapper.
-      const kids = await page.locator('[data-testid="wf-win-control"], [data-testid="wf-map-chrome-tl"] *').evaluateAll((els) => els
+      // The chrome wrappers have no box of their own and the window control is slotted elsewhere, so judge every visible
+      // element inside them, the window control and the legend.
+      const chrome = await page.locator([
+        '[data-testid="wf-win-control"]',
+        '[data-testid="wf-map-chrome-tl"] *',
+        '[data-testid="wf-map-chrome-tr"] *',
+        '[data-testid="wf-map-chrome-bl"] *',
+        '[data-testid="photocast-scored-legend"]',
+      ].join(', ')).evaluateAll((els) => els
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0)
         .map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
-      expect(kids.length, 'the top-left chrome draws something').toBeGreaterThan(0);
-      for (const box of kids) expect(overlaps(panelBox, box), 'the panel overlaps the top-left chrome').toBe(false);
+      expect(chrome.length, 'the map chrome draws something').toBeGreaterThan(0);
+      for (const box of chrome) expect(overlaps(panelBox, box), 'the panel overlaps the map chrome').toBe(false);
+
+      // The place itself (its selection ring) was panned clear: inside the map's clear area and under no control. The
+      // camera settles after the door's fit, so poll until it has.
+      const ring = page.getByTestId('map-selection-ring');
+      const mapBox = await page.locator('.leaflet-container').first().boundingBox();
+      await expect.poll(async () => {
+        const r = await ring.boundingBox();
+        if (!r) return 'no ring';
+        if (r.x < mapBox.x || r.y < mapBox.y || r.y + r.height > mapBox.y + mapBox.height) return 'off the map';
+        if (r.x + r.width > panelBox.x) return 'under the panel';
+        return chrome.some((box) => overlaps(r, box)) ? 'under a control' : 'clear';
+      }, { timeout: 10_000 }).toBe('clear');
     });
   });
 }
+
+test.describe('The place sheet on the smallest phone', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('keeps a usable scroll area, with the go button reachable', async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAndWaitForForecast(page, 'pro');
+    await openMapView(page, 0, { plain: true });
+    await page.locator('[data-testid="map-labels"] button').filter({ visible: true }).first().click();
+    const card = page.getByTestId('map-callout');
+    await expect(card).toBeVisible();
+    const go = page.getByTestId('map-callout-go');
+    const secondary = page.getByTestId('map-callout-open-in-plan');
+    await expect(go).toBeVisible();
+    await expect(secondary).toBeVisible();
+    const goBox = await go.boundingBox();
+    const secondaryBox = await secondary.boundingBox();
+    const body = await page.locator('.wf-callout-body').first().boundingBox();
+    const view = page.viewportSize();
+    console.log(`F5g phone 320x568: go ${goBox.height.toFixed(0)}px, secondary ${secondaryBox.height.toFixed(0)}px, scroll area ${body.height.toFixed(0)}px`);
+    expect(body.height, 'the card body keeps a usable scroll area').toBeGreaterThanOrEqual(160);
+    expect(goBox.y + goBox.height, 'the go button is on screen').toBeLessThanOrEqual(view.height);
+    expect(goBox.x + goBox.width, 'the go button is inside the width').toBeLessThanOrEqual(view.width);
+  });
+});

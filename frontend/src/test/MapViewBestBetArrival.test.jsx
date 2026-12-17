@@ -9,7 +9,7 @@
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, fireEvent, act } from '@testing-library/react';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import {
@@ -111,6 +111,54 @@ describe('the best bet on arrival, tablet and desktop', () => {
 
   it('opens nothing on a window that is not the door\'s own', async () => {
     await renderMap({ planHandoff: { ...WINDOW_DOOR, eventType: 'SUNRISE' } });
+    expect(selected()).toBeNull();
+  });
+});
+
+/** The Escape ladder the view publishes (one press, one layer): true when it closed a layer. */
+const pressEscape = async () => {
+  let closed;
+  await act(async () => { closed = screenValue.current.publishEscape.mock.calls.at(-1)[0](); });
+  return closed;
+};
+
+describe('the arrival selection is not a layer the reader opened', () => {
+  it('lets the first Escape through to the view, and keeps the place open', async () => {
+    await renderMap({ planHandoff: WINDOW_DOOR });
+    expect(selected()).toBe('Wastwater');
+    expect(await pressEscape()).toBe(false);
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('is an ordinary layer once the reader touches the map', async () => {
+    const { container } = await renderMap({ planHandoff: WINDOW_DOOR });
+    await act(async () => { fireEvent.pointerDown(container.querySelector('.wf-map-tab')); });
+    expect(await pressEscape()).toBe(true);
+    expect(selected()).toBeNull();
+  });
+
+  it('is an ordinary layer once the reader picks another place', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR });
+    await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Bamburgh', nonce: 2 } });
+    expect(selected()).toBe('Bamburgh');
+    expect(await pressEscape()).toBe(true);
+  });
+});
+
+describe('the arrival happens once per door', () => {
+  it('does not reopen after the reader closed it and the view re-rendered', async () => {
+    const { container, ...view } = await renderMap({ planHandoff: WINDOW_DOOR });
+    await act(async () => { fireEvent.pointerDown(container.querySelector('.wf-map-tab')); });
+    expect(await pressEscape()).toBe(true);
+    await view.again({});
+    expect(selected()).toBeNull();
+  });
+
+  it('does not open after a phone widens to a desktop', async () => {
+    mapViewState.isMobile = true;
+    const view = await renderMap({ planHandoff: WINDOW_DOOR });
+    mapViewState.isMobile = false;
+    await view.again({});
     expect(selected()).toBeNull();
   });
 });

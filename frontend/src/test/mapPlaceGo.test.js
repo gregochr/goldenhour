@@ -45,6 +45,12 @@ describe('placeGo', () => {
       .toBe('1h 48min drive to Portinscale, arrive 20:50, 20 min before sunset');
   });
 
+  it('keeps the served miles after the drive, and drops them when the minutes are to a drive point', () => {
+    expect(go({ distanceMiles: 54 }).sub).toBe('1h 48min drive · 54 mi, arrive 20:50, 20 min before sunset');
+    expect(go({ distanceMiles: 54, driveTo: 'Portinscale' }).sub)
+      .toBe('1h 48min drive to Portinscale, arrive 20:50, 20 min before sunset');
+  });
+
   it.each([
     ['no measured drive', { driveMinutes: null }],
     ['a Lite reader (no drive at all)', { driveMinutes: undefined }],

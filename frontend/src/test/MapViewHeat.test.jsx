@@ -1684,16 +1684,16 @@ describe('MapView heat — scope is excluded from the filters chip\'s own count'
  * in the changelog, `MapView.jsx`'s azimuth-lines suite respectively).
  */
 describe('MapView heat — the Legend panel (map-tab-v2-plan.md §3 P10)', () => {
-  it('leaves the corner to the Legend chip on a tablet or desktop: the LITE viewline offer sits above the place panel\'s actions (Fell F5g)', async () => {
+  it('keeps the LITE viewline offer in the corner with the Legend chip while no place is open (Fell F5g: an open place carries it)', async () => {
     // The two are independent axes (the offer keys on `liteAlert`'s alert level, the Legend chip on `heatOffered`), so
-    // a LITE reader can have both. On the phone they still stack in the corner (`MapBottomLeftChrome.test.jsx`); on
-    // every other width the offer moved into the panel, so it is not in the corner whatever the alert.
+    // a LITE reader can have both. They stack in the corner (`MapBottomLeftChrome.test.jsx`) whenever no place panel is
+    // open; with a place open on a tablet or desktop the offer is the panel's (`MapViewViewline.test.jsx`).
     role = 'LITE_USER';
     liteAlert = { level: 'MODERATE', active: true, allOvercast: false, currentNightEndsAt: null };
     await renderMap({ heat: heatProp() });
     expect(screen.getByTestId('wf-legend-chip')).toBeInTheDocument();
     expect(screen.getByTestId('wf-map-chrome-bl')).toContainElement(screen.getByTestId('wf-legend-chip'));
-    expect(screen.queryByTestId('viewline-upsell-chip')).toBeNull();
+    expect(screen.getByTestId('wf-map-chrome-bl')).toContainElement(screen.getByTestId('viewline-upsell-chip'));
   });
 
   it('withholds the rings toggle with no home COORDINATE, even though heatProp()\'s hasHome is true (adversarial review C4)', async () => {

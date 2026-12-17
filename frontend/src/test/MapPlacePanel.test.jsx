@@ -8,6 +8,7 @@
  * forms (the verdict line, the compact leave-by, the topics line, the icon bookmark). The stylesheet is asserted by
  * `mapPlacePanelCascade.test.jsx`.
  */
+import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -324,7 +325,7 @@ describe('MapPlacePanel, the write-up and the facts', () => {
     expect(screen.getByTestId('map-callout-facts').textContent).not.toMatch(/Drive|Leave by/);
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
     expect(screen.getByTestId('map-callout-go-sub'))
-      .toHaveTextContent(/^47 min drive, arrive \d{2}:\d{2}, 20 min before sunset$/);
+      .toHaveTextContent(/^47 min drive · 25 mi, arrive \d{2}:\d{2}, 20 min before sunset$/);
   });
 
   it('prints the topics as one line of text, not pills', async () => {
@@ -441,6 +442,17 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     expect(currentMap.panByCalls).toEqual([[[492, 0], { animate: true }]]);
     expect(landed(currentMap.point, currentMap.panByCalls[0])).toEqual({ x: 308, y: 300 });
     expect(onProgrammaticMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks again after a door\'s fit settles: a fit that lands after the place was selected must not leave it hidden', async () => {
+    currentMap.point = { x: 300, y: 300 };
+    await mount();
+    expect(currentMap.panByCalls).toEqual([]);
+    // The fit lands later and carries the place under the panel; the camera announces it has settled.
+    currentMap.point = { x: 800, y: 300 };
+    await act(async () => { currentMap.fire(CAMERA_FIT_EVENT); });
+    await settle();
+    expect(currentMap.panByCalls).toEqual([[[492, 0], { animate: true }]]);
   });
 
   it('pans without animating under reduced motion, by exactly the same offset', async () => {

@@ -114,19 +114,24 @@ function doorWindowLanded(activeMapEvent, door) {
  * @param {?object} args.activeMapEvent the active EV row
  * @param {?Map} args.windowCardsByKey the shell's live window cards, by window key
  * @param {Array<object>} args.locations the roster
- * @returns {{wait: boolean, name: ?string}} {@code wait} to look again later; else the place to select, or null for none
+ * @param {boolean} [args.wasLanded] whether the door's own window has been on screen before (it is spent once it leaves)
+ * @returns {{wait: boolean, name: ?string, landed: boolean}} {@code wait} to look again later; else the place to select,
+ *          or null for none; {@code landed} whether the door's window has been on screen
  */
 export function bestBetArrival({
-  door, selectedName, activeMapEvent, windowCardsByKey, locations,
+  door, selectedName, activeMapEvent, windowCardsByKey, locations, wasLanded = false,
 }) {
-  if (doorNamesSubject(door) || selectedName != null) return { wait: false, name: null };
-  if (!doorWindowLanded(activeMapEvent, door)) return { wait: true, name: null };
+  if (doorNamesSubject(door) || selectedName != null) return { wait: false, name: null, landed: wasLanded };
+  if (!doorWindowLanded(activeMapEvent, door)) {
+    // The window landed once and has since moved on: the chance is gone, so a return minutes later never pops it open.
+    return { wait: !wasLanded, name: null, landed: wasLanded };
+  }
   const card = windowCardsByKey?.get(windowKey(door.date, door.eventType));
-  if (!card) return { wait: true, name: null };
+  if (!card) return { wait: true, name: null, landed: true };
   const pick = card.pick ?? null;
   const placed = pick && locations.find((l) => l.enabled !== false
     && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
-  return { wait: false, name: placed ? placed.name : null };
+  return { wait: false, name: placed ? placed.name : null, landed: true };
 }
 
 // ── A plan door's place ───────────────────────────────────────────────────────────────────────────────────────

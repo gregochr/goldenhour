@@ -2891,6 +2891,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * the reader chose something first. One chance per door.
    */
   const arrivalSpentNonce = useRef(null);
+  /** The door nonce whose own window has been on screen, and the place the arrival opened until the reader touches the map. */
+  const arrivalLandedNonce = useRef(null);
+  const arrivalOpenName = useRef(null);
   /**
    * <b>Best bet on arrival</b> (Fell F5g, tablet and desktop only): a plain WINDOW door (a Glance card or a lane with no
    * place of its own) opens the window's served best place ({@code card.pick}) selected in the place panel. The same
@@ -2904,14 +2907,41 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * on arrival; the best place's sheet carries the same "Why it's the best bet" when the reader opens it.
    */
   useEffect(() => {
-    if (isMobile || planHandoff?.source !== 'plan' || arrivalSpentNonce.current === planHandoff.nonce) return;
+    if (planHandoff?.source !== 'plan' || arrivalSpentNonce.current === planHandoff.nonce) return;
+    // A phone never opens the best bet on arrival, and a door that arrived there stays spent if the screen widens later.
+    if (isMobile) {
+      arrivalSpentNonce.current = planHandoff.nonce;
+      return;
+    }
     const arrival = bestBetArrival({
       door: planHandoff, selectedName: selectedLocationName, activeMapEvent, windowCardsByKey, locations,
+      wasLanded: arrivalLandedNonce.current === planHandoff.nonce,
     });
+    if (arrival.landed) arrivalLandedNonce.current = planHandoff.nonce;
     if (arrival.wait) return;
     arrivalSpentNonce.current = planHandoff.nonce;
-    if (arrival.name != null) void (async () => { setSelectedLocationName(arrival.name); })();
+    if (arrival.name != null) {
+      arrivalOpenName.current = { name: arrival.name, seen: false };
+      void (async () => { setSelectedLocationName(arrival.name); })();
+    }
   }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations]);
+  // Until the reader touches the map, the arrival selection is not a layer of theirs: Escape closes the view, not it.
+  useEffect(() => {
+    const open = arrivalOpenName.current;
+    if (open == null) return;
+    // The write lands a render after the arrival: null before it is no verdict. After it, any other value is.
+    if (selectedLocationName === open.name) open.seen = true;
+    else if (selectedLocationName != null || open.seen) arrivalOpenName.current = null;
+  }, [selectedLocationName]);
+  useEffect(() => {
+    const touched = (e) => {
+      if (arrivalOpenName.current != null && mapPaneRef.current?.contains(e.target)
+        && !(e.type === 'keydown' && e.key === 'Escape')) arrivalOpenName.current = null;
+    };
+    const events = ['pointerdown', 'keydown', 'focusin'];
+    events.forEach((n) => document.addEventListener(n, touched, true));
+    return () => events.forEach((n) => document.removeEventListener(n, touched, true));
+  }, []);
   // ── The warning lens's lifetime (weather-warnings-plan.md section 16.6) ─────────────────────────────────────
   // It ends when the view closes (one Back closes the map and the lens together: the lens has no history entry of
   // its own), and when its warning leaves the polled list (an id that no longer resolves clears silently).
@@ -5705,7 +5735,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setOpenMapMenu(null);
       return true;
     }
-    if (selectedLocationName != null) {
+    if (selectedLocationName != null && arrivalOpenName.current?.name !== selectedLocationName) {
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
       if (mapPaneRef.current?.contains(document.activeElement)) returnFocusToSelection();
@@ -6279,8 +6309,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             onFocusAway: closeTideUpsellQuietly,
           }}
           viewlineUpsell={{
-            // On the phone only: every other width draws the offer above the place panel's actions (Fell F5g).
-            show: showViewlineUpsell && isMobile,
+            // The corner on the phone, and on any width with no place open; an open place panel carries it above its
+            // actions instead (Fell F5g), so it is never drawn twice.
+            show: showViewlineUpsell && (isMobile || selectedLoc == null),
             onDismiss: () => setViewlineUpsellDismissed(true),
           }}
         />

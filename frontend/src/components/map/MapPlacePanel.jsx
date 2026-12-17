@@ -5,6 +5,7 @@ import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
 import { placePanelPan, placePanelWidth } from '../../utils/mapCallout.js';
+import { CAMERA_FIT_EVENT } from './camera/cameraGeometry.js';
 import { prefersReducedMotion } from '../../utils/askCamera.js';
 import { markEscapeAnswered } from '../../utils/mapEscape.js';
 import { useAskPlaceSlot } from '../../context/AskPlaceSlotContext.jsx';
@@ -25,6 +26,8 @@ const ZOOM_TO_FLOOR = 12.6;
  * is queried from its container and has none. While the panel is open each sits {@code panelWidth} further left.
  */
 const OBSTACLES = [['[data-testid="wf-map-chrome-tr"]', 8], ['[data-testid="photocast-scored-legend"]', 54]];
+/** The top-left chrome (the window control and what hangs under it): left-anchored, so it never shifts with the panel. */
+const LEFT_OBSTACLES = ['[data-testid="wf-map-chrome-tl"] *', '[data-testid="wf-win-control"]'];
 const LEAFLET_CORNER_SELECTOR = '.leaflet-bottom.leaflet-right';
 
 /** How long after a stacked panel returns to the map's edge the dock's resize is given to settle before the pan, ms. */
@@ -50,7 +53,13 @@ function controlObstacles(container, size, panelWidth) {
       .map((el) => [el, base])),
     ...[...container.querySelectorAll(LEAFLET_CORNER_SELECTOR)].map((el) => [el, 0]),
   ];
-  return found
+  const leftRects = LEFT_OBSTACLES.flatMap((selector) => [...(parent ? parent.querySelectorAll(selector) : [])])
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 1 && r.height > 1)
+    .map((r) => ({
+      left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top,
+    }));
+  const rightRects = found
     .map(([el, base]) => [el.getBoundingClientRect(), base])
     .filter(([r]) => r.width > 1 && r.height > 1)
     .map(([r, base]) => {
@@ -59,6 +68,7 @@ function controlObstacles(container, size, panelWidth) {
         left: right - r.width, right, top: r.top - origin.top, bottom: r.bottom - origin.top,
       };
     });
+  return [...rightRects, ...leftRects];
 }
 
 /**
@@ -100,7 +110,7 @@ export default function MapPlacePanel(props) {
   const {
     location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
     onOpenInPlan = null, onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
-    stackNode = null, pickNav = null, onBackToAsk = null, driveMinutes = null, driveTo = null,
+    stackNode = null, pickNav = null, onBackToAsk = null, driveMinutes = null, distanceMiles = null, driveTo = null,
     viewlineUpsell = null,
   } = props;
   const stacked = stackNode != null;
@@ -174,11 +184,18 @@ export default function MapPlacePanel(props) {
     // After every handler of this `moveend` has run (a fly's own clears its in-flight flag), not during it.
     const later = () => queueMicrotask(attemptPan);
     map.on('moveend resize', later);
+    // A door's fit that lands after the place was selected moves the camera under it: look again once it settles.
+    const afterFit = () => {
+      pannedForRef.current = null;
+      later();
+    };
+    map.on(CAMERA_FIT_EVENT, afterFit);
     const container = map.getContainer?.();
     const observer = typeof ResizeObserver === 'function' && container ? new ResizeObserver(later) : null;
     observer?.observe(container);
     return () => {
       map.off('moveend resize', later);
+      map.off(CAMERA_FIT_EVENT, afterFit);
       observer?.disconnect();
     };
   }, [map, attemptPan]);
@@ -345,6 +362,7 @@ export default function MapPlacePanel(props) {
           event={event}
           scoreIndex={scoreIndex}
           driveMinutes={driveMinutes}
+          distanceMiles={distanceMiles}
           driveTo={driveTo}
           viewlineUpsell={viewlineUpsell}
           onZoom={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}

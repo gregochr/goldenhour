@@ -45,7 +45,7 @@ describe('the action pills that became buttons', () => {
   it('are drawn once, by MapPlaceActions, for the map card and the place panel (Fell F5g)', () => {
     const actions = read('src/components/map/MapPlaceActions.jsx');
     expect(actions.match(/className="wf-btn wf-btn--secondary"/g)).toHaveLength(1);
-    expect(actions.match(/className="wf-btn wf-btn--quiet"/g)).toHaveLength(1);
+    expect(actions.match(/className="wf-btn wf-btn--quiet wf-place-secondary"/g)).toHaveLength(1);
     expect(actions.match(/className="wf-btn wf-btn--go wf-place-go"/g)).toHaveLength(1);
     for (const file of ['src/components/map/MapCallout.jsx', 'src/components/map/MapPlacePanel.jsx']) {
       const source = read(file);

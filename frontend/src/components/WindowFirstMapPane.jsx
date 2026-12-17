@@ -321,6 +321,8 @@ export default function WindowFirstMapPane({
   /**
    * The Plan's window cards by {@code windowKey}, for the Map's "Best bet · why" and List (glance-to-map-plan.md G1):
    * the SAME live cards the Plan tab draws, so the Map can never describe a window differently. Null with no cards.
+   * The Map's reason for the best place is the PLACE's own why under the region gloss (Fell F5g, an owner decision),
+   * not the card's headline; the card here supplies only the served pick (which place, which region).
    */
   const windowCardsByKey = useMemo(
     () => (Array.isArray(windowCards) && windowCards.length > 0

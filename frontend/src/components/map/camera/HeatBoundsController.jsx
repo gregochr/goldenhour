@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 import { panelFitPadding } from '../../../utils/mapCallout.js';
-import { containerIsUnsized, holdUntilResize, panelPx } from './cameraGeometry.js';
+import {
+  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx,
+} from './cameraGeometry.js';
 
 /** Baseline marker: the map was constructed inside a hidden (0x0) pane, so its opening fit is not trusted. */
 const OPENED_UNSIZED = Symbol('opened-unsized');
@@ -31,7 +33,7 @@ function openedSized(map) {
 function jumpTo(map, target, padding, placePanelOpen, onProgrammaticMove) {
   onProgrammaticMove?.();
   map.invalidateSize?.({ animate: false });
-  map.fitBounds(target, { ...panelFitPadding(padding, panelPx(map, placePanelOpen)), animate: false });
+  fitAndAnnounce(map, () => map.fitBounds(target, { ...panelFitPadding(padding, panelPx(map, placePanelOpen)), animate: false }));
 }
 
 /**
