@@ -255,7 +255,7 @@ describe('MapView inside the map view: what it publishes', () => {
   it('names the window on screen and states its served fields, from the Plan card', async () => {
     await renderTab();
     expect(header).toHaveBeenLastCalledWith({
-      title: expect.stringMatching(/sunset/i), titleDate: null, verdictLabel: 'Worth it', best: null, confidence: 'high', light: null,
+      title: expect.stringMatching(/sunset/i), titleDate: null, verdictLabel: 'Worth it', best: null, confidence: 'high',
     });
   });
 
@@ -272,11 +272,11 @@ describe('MapView inside the map view: what it publishes', () => {
   it('states nothing about a window the Plan has no card for', async () => {
     await renderTab({ windowCardsByKey: new Map() });
     expect(header).toHaveBeenLastCalledWith({
-      title: expect.stringMatching(/sunset/i), titleDate: null, verdictLabel: null, best: null, confidence: null, light: null,
+      title: expect.stringMatching(/sunset/i), titleDate: null, verdictLabel: null, best: null, confidence: null,
     });
   });
 
-  describe('the light in the header (screen-spec.md D4): served score rows, never a calculation', () => {
+  describe('the light in the pull-down (screen-spec.md D4, Fell F5e): served score rows, never a calculation', () => {
     /** A score row for one place's sunset: the golden and blue hours as the score endpoint serves them. */
     const row = (id, name, golden, blue) => ({
       locationId: id, locationName: name, date: TODAY, targetType: 'SUNSET', rating: 4,
@@ -287,13 +287,21 @@ describe('MapView inside the map view: what it publishes', () => {
       row(1, 'Near', ['15:30', '16:12'], ['16:12', '16:50']),
       row(2, 'Other', ['15:40', '16:22'], ['16:22', '17:00']),
     ]);
-    const expected = (id, name, atBest = false) => ({
-      place: name,
-      atBest,
-      windows: lightWindows(lookupForWindow(scoreIndex, id, name, TODAY, 'SUNSET'), 'SUNSET')
-        .map(({ label, range }) => ({ label, range })),
-    });
+    const words = { golden: 'Golden hour', blue: 'Blue hour' };
+    /** The two windows' lines as the block prints them, from the same served rows through `lightWindows`. */
+    const expectedLines = (id, name) => lightWindows(lookupForWindow(scoreIndex, id, name, TODAY, 'SUNSET'), 'SUNSET')
+      .map(({ label, range }) => `${words[label]} ${range}`);
     const withBestReach = (spot) => new Map([[SUNSET_CARD.key, { ...SUNSET_CARD, bestReach: spot }]]);
+    /** Opens the window menu (the pull-down block heads it) and reads the block's light lines and place line. */
+    const readLight = () => {
+      fireEvent.click(screen.getByTestId('wf-win-pill'));
+      const block = screen.queryByTestId('wf-pulldown-light');
+      if (!block) return null;
+      return {
+        lines: [...block.querySelectorAll('li')].map((li) => li.textContent),
+        place: screen.queryByTestId('wf-pulldown-light-place')?.textContent ?? null,
+      };
+    };
 
     it('is the selected place\'s, when one is selected', async () => {
       await renderTab({
@@ -301,25 +309,29 @@ describe('MapView inside the map view: what it publishes', () => {
         windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }),
         planHandoff: door({ locationName: 'Near' }),
       });
-      const { light } = header.mock.lastCall[0];
-      expect(light).toEqual(expected(1, 'Near'));
-      expect(light.windows.map((w) => w.label)).toEqual(['golden', 'blue']);
-      expect(light.place).toBe('Near');
+      const light = readLight();
+      expect(light.lines).toEqual(expectedLines(1, 'Near'));
+      expect(light.lines.map((line) => line.split(' ')[0])).toEqual(['Golden', 'Blue']);
+      expect(light.place).toBe('At Near');
     });
 
-    it('is the header card\'s best reachable place when none is selected', async () => {
+    it('is the header card\'s best reachable place when none is selected, and names no place', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }) });
-      expect(header.mock.lastCall[0].light).toEqual(expected(2, 'Other', true));
+      const light = readLight();
+      expect(light.lines).toEqual(expectedLines(2, 'Other'));
+      expect(light.place).toBeNull();
     });
 
     it('finds the best reachable place by name when its id is missing', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationName: 'Other' }) });
-      expect(header.mock.lastCall[0].light).toEqual(expected(2, 'Other', true));
+      const light = readLight();
+      expect(light.lines).toEqual(expectedLines(2, 'Other'));
+      expect(light.place).toBeNull();
     });
 
     it('is omitted when neither a selected place nor a best reachable place exists', async () => {
       await renderTab({ scoreIndex });
-      expect(header.mock.lastCall[0].light).toBeNull();
+      expect(readLight()).toBeNull();
     });
 
     it('is omitted when the place has no score row', async () => {
@@ -327,22 +339,22 @@ describe('MapView inside the map view: what it publishes', () => {
         scoreIndex: buildScoreIndex([]),
         windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }),
       });
-      expect(header.mock.lastCall[0].light).toBeNull();
+      expect(readLight()).toBeNull();
     });
 
-    it('has no light clause for a night window', async () => {
+    it('has no light for a night window', async () => {
       await renderTab({
         scoreIndex,
         autoEventType: 'ASTRO',
         windowCardsByKey: withBestReach({ locationId: 1, locationName: 'Near' }),
         planHandoff: door({ eventType: 'ASTRO', locationName: 'Near' }),
       });
-      expect(header.mock.lastCall[0].light).toBeNull();
+      expect(readLight()).toBeNull();
     });
 
     it('is omitted with no score index at all', async () => {
       await renderTab({ windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }) });
-      expect(header.mock.lastCall[0].light).toBeNull();
+      expect(readLight()).toBeNull();
     });
   });
 

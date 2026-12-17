@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react';
+import PropTypes from 'prop-types';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
@@ -12,7 +13,7 @@ import {
   HighWaterVerdict, KindChip, Medallion, StepTick, VerdictCell,
 } from './WindowControlParts.jsx';
 import {
-  useBetterFit, useFlashPhase, useMenuScroll, useOpenState, useWindowActions,
+  useBetterFit, useFlashPhase, useMenuScroll, useOpenState, usePulldownFocus, useWindowActions,
 } from './useWindowControl.js';
 import {
   noStoredLineOf, nightPillName, pillPopupProps, prevDescribedBy, prevLabel, showEarlierGroup, splitDayGroups,
@@ -69,7 +70,7 @@ export default function WindowControl(props) {
     onOpenChange, verdicts, scopeIsArea,
     onOpenWindowPanel, pillRef: pillRefProp, pillOverride, registerStep, canLoadOlder,
     olderDayLabel, olderDayLoadingLabel, onLoadOlderDay, emptyOlderDayLabel, ratedCounts, thinCounts, todayStr,
-    betterNext, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel, flashKey,
+    betterNext, auroraDoor, shaped, auroraAlertNight, auroraAlertLevel, flashKey, pulldown,
   } = withPropDefaults(props);
   const flashPhase = useFlashPhase(flashKey);
   const { open, setOpen } = useOpenState(openProp, onOpenChange);
@@ -106,6 +107,11 @@ export default function WindowControl(props) {
   // panels, so they cannot drift apart. No `enabled` gate here: this dropdown is not a
   // `BottomSheet` on any viewport, so it is never portalled outside `rootRef`.
   useOutsideDismiss({ open, rootRef, onDismiss: () => setOpen(false) });
+  // The phone's pull-down (Fell F5e): a non-modal popover on the stepper, closed by an outside press like the menu.
+  const pulldownOpen = Boolean(pulldown?.phone && pulldown.open);
+  const pulldownToggleRef = useRef(null);
+  useOutsideDismiss({ open: pulldownOpen, rootRef, onDismiss: () => pulldown.onOpenChange(false) });
+  usePulldownFocus(pulldownOpen, pulldownToggleRef);
   const { showBetter, betterHadFocus } = useBetterFit({
     rootRef, pillRef, betterRef, noEvents: events.length === 0, active, activeVerdict, betterNext, thinCounts,
     loading, scopeIsArea,
@@ -148,6 +154,7 @@ export default function WindowControl(props) {
         events, activeIndex, verdicts, scopeIsArea, shaped, thinCounts, ratedCounts, betterNext, auroraDoor, todayStr,
         olderDayLabel, olderDayLoadingLabel, onOpenWindowPanel, pillOverride, auroraAlertNight, auroraAlertLevel,
         ...position, activeVerdict, noStoredLine, listScope, listScopeText, earlierGroups, laterGroups,
+        pulldown, pulldownOpen, pulldownToggleRef,
         open, setOpen, rootRef, menuRef, pillRef, betterRef, betterHadFocus, flashPhase, showBetter, rowFocus, actions,
       }}
     />
@@ -213,6 +220,8 @@ function ControlView({ view }) {
         tickVerdict={atEnd ? null : verdictAt(events, verdicts, activeIndex + 1)}
       />
 
+      {view.pulldown?.phone && <PulldownDoor view={view} />}
+
       {open && <WindowMenu {...menuProps(view)} setOpen={setOpen} />}
     </div>
   );
@@ -258,6 +267,8 @@ function menuProps(view) {
     onOpenWindowPanel: view.onOpenWindowPanel,
     auroraDoor: view.auroraDoor,
     pillRef: view.pillRef,
+    // Desktop: the pull-down block heads the menu, outside the listbox (the phone's rides its own popover).
+    pulldown: view.pulldown && !view.pulldown.phone ? view.pulldown.content : null,
   };
 }
 
@@ -268,6 +279,45 @@ function menuProps(view) {
  * with no rows (`No stored forecast for Fri 16`), the one other thing the press does. The one-window
  * reason beside it is what the two disabled steppers point at.
  */
+/**
+ * The phone's pull-down (Fell F5e): a chevron button after the `›` stepper and the non-modal popover it opens, which
+ * holds the window's light, "Also this window" and the origin (`MapPulldownBlock`). It is not a dialog: no
+ * `aria-modal`, no focus trap, no history entry; the map's Escape ladder closes it (one rung, before the callout) and
+ * so does a press outside it.
+ */
+function PulldownDoor({ view }) {
+  const { pulldown, pulldownOpen, pulldownToggleRef } = view;
+  return (
+    <>
+      <button
+        ref={pulldownToggleRef}
+        type="button"
+        data-testid="wf-win-pull"
+        className="wf-win-step wf-win-pull"
+        aria-label="More about this window"
+        aria-expanded={pulldownOpen}
+        aria-controls={pulldownOpen ? 'wf-win-pulldown' : undefined}
+        onClick={() => pulldown.onOpenChange(!pulldownOpen)}
+      >
+        <Chevron open={pulldownOpen} />
+      </button>
+      {pulldownOpen && (
+        <div
+          id="wf-win-pulldown"
+          data-testid="wf-win-pulldown"
+          role="group"
+          aria-label="More about this window"
+          className="wf-win-menu wf-win-pulldown"
+        >
+          {pulldown.content}
+        </div>
+      )}
+    </>
+  );
+}
+
+PulldownDoor.propTypes = { view: PropTypes.object.isRequired };
+
 function StatusLines({ view }) {
   const { loading, olderDayLoadingLabel, noStoredLine, onlyOneWindow } = view;
   return (

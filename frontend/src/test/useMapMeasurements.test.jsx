@@ -46,7 +46,6 @@ describe('useMapMeasurements', () => {
   it('starts with no strip heights, a zero pane width and the rings on', () => {
     const { result } = renderHook(() => useMapMeasurements({ mapPaneRef: { current: null }, hasPane: false }));
     expect(result.current.tideStripHeight).toBeNull();
-    expect(result.current.topicStripHeight).toBeNull();
     expect(result.current.paneWidth).toBe(0);
     expect(result.current.ringsEnabled).toBe(true);
   });
@@ -99,14 +98,12 @@ describe('useMapMeasurements', () => {
     expect(result.current.ringsEnabled).toBe(true);
   });
 
-  it('sets the strip heights through the setters', () => {
+  it('sets the tide strip height through its setter', () => {
     const { result } = renderHook(() => useMapMeasurements({ mapPaneRef: { current: null }, hasPane: false }));
     act(() => {
       result.current.setTideStripHeight(120);
-      result.current.setTopicStripHeight(80);
     });
     expect(result.current.tideStripHeight).toBe(120);
-    expect(result.current.topicStripHeight).toBe(80);
   });
 });
 
@@ -122,8 +119,7 @@ describe('useFooterLift', () => {
   }
 
   const footerAt = (left, width) => el('wf-map-counts-footer', { left, width });
-  const topic = (opts = {}) => el('wf-topic-strip', { left: 0, width: 400, height: 60, ...opts });
-  const tide = (opts = {}) => el('wf-tide-strip', { left: 0, width: 400, height: 40, ...opts });
+  const tide = (opts = {}) => el('wf-tide-strip', { left: 0, width: 400, height: 60, ...opts });
 
   function lift(pane, overrides = {}) {
     const mapPaneRef = { current: pane };
@@ -131,8 +127,6 @@ describe('useFooterLift', () => {
       mapPaneRef,
       isMobile: false,
       heatOffered: true,
-      topicStripMounted: true,
-      topicStripHeight: null,
       tideStripHeight: null,
       ...props,
     }), { initialProps: overrides });
@@ -145,7 +139,7 @@ describe('useFooterLift', () => {
   }
 
   it('is null on the phone and observes nothing', () => {
-    const pane = paneWith(footerAt(100, 200), topic());
+    const pane = paneWith(footerAt(100, 200), tide());
     const { result } = lift(pane, { isMobile: true });
     expect(result.current).toBeNull();
     expect(observers).toHaveLength(0);
@@ -157,7 +151,7 @@ describe('useFooterLift', () => {
   });
 
   it('is null when there is no footer', () => {
-    const { result } = lift(paneWith(topic()));
+    const { result } = lift(paneWith(tide()));
     expect(result.current).toBeNull();
   });
 
@@ -167,28 +161,23 @@ describe('useFooterLift', () => {
   });
 
   it('is null when the footer does not overlap the strips', () => {
-    const { result } = lift(paneWith(footerAt(500, 200), topic()));
+    const { result } = lift(paneWith(footerAt(500, 200), tide()));
     expect(result.current).toBeNull();
   });
 
   it('lifts by one strip plus 16 when it overlaps it', () => {
-    const { result } = lift(paneWith(footerAt(300, 200), topic()));
+    const { result } = lift(paneWith(footerAt(300, 200), tide()));
     expect(result.current).toBe(76);
   });
 
-  it('lifts by both strips, the gap and 16 when it overlaps the stack', () => {
-    const { result } = lift(paneWith(footerAt(300, 200), topic(), tide()));
-    expect(result.current).toBe(60 + 40 + 6 + 16);
-  });
-
   it('ignores a strip with no real width', () => {
-    const { result } = lift(paneWith(footerAt(300, 200), topic({ width: 1 })));
+    const { result } = lift(paneWith(footerAt(300, 200), tide({ width: 1 })));
     expect(result.current).toBeNull();
   });
 
   it('re-measures on a window resize', () => {
     const footer = footerAt(300, 200);
-    const strip = topic();
+    const strip = tide();
     const { result } = lift(paneWith(footer, strip));
     expect(result.current).toBe(76);
 
@@ -199,7 +188,7 @@ describe('useFooterLift', () => {
 
   it('observes the pane and the elements present, re-measures on an observer callback, and cleans up', () => {
     const footer = footerAt(700, 200);
-    const strip = topic();
+    const strip = tide();
     const pane = paneWith(footer, strip);
     const removeSpy = vi.spyOn(window, 'removeEventListener');
     const { result, unmount } = lift(pane);
@@ -218,17 +207,17 @@ describe('useFooterLift', () => {
 
   it('works without a ResizeObserver', () => {
     globalThis.ResizeObserver = undefined;
-    const { result, unmount } = lift(paneWith(footerAt(300, 200), topic()));
+    const { result, unmount } = lift(paneWith(footerAt(300, 200), tide()));
     expect(result.current).toBe(76);
     unmount();
   });
 
-  it('re-measures when a strip height changes', () => {
-    const pane = paneWith(footerAt(300, 200), topic());
-    const { result, rerender } = lift(pane);
+  it('re-measures when the tide strip height changes', () => {
+    const strip = tide();
+    const { result, rerender } = lift(paneWith(footerAt(300, 200), strip));
     expect(result.current).toBe(76);
-    pane.appendChild(tide());
-    rerender({ tideStripHeight: 40 });
-    expect(result.current).toBe(60 + 40 + 6 + 16);
+    Object.defineProperty(strip, 'offsetHeight', { configurable: true, value: 100 });
+    rerender({ tideStripHeight: 100 });
+    expect(result.current).toBe(116);
   });
 });

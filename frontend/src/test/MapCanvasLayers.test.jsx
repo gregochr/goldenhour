@@ -182,7 +182,6 @@ function props(over = {}) {
       auroraNightRows: { n: 1 },
       pendingNightRowIds: ['p'],
       tideStripHeight: 30,
-      topicStripHeight: 20,
       peekResting: 74,
       chromeTlNonce: 1,
       role: 'PRO_USER',
@@ -431,7 +430,7 @@ describe('MapCanvasLayers selection card', () => {
     expect(card.pendingNightRowIds).toBe(p.card.pendingNightRowIds);
     expect(card.ratings).toBe(p.card.outcomeRatings);
     expect([card.userRole, card.bandKey, card.chromeKey]).toEqual(['PRO_USER', 74, 1]);
-    expect([card.tideStripHeight, card.topicStripHeight]).toEqual([30, 20]);
+    expect(card.tideStripHeight).toBe(30);
     expect([card.scoresKnown, card.ratingKnown, card.ratingRetrying]).toEqual([true, true, false]);
     expect([card.chipAlertNight, card.chipAlertLevel]).toEqual(['night', 'amber']);
   });

@@ -2,8 +2,7 @@ import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import WindowControl from './WindowControl.jsx';
 import MapBestBetWhy from './MapBestBetWhy.jsx';
-import BigSeasLine from './BigSeasLine.jsx';
-import MapTopicChips from './MapTopicChips.jsx';
+import MapPulldownBlock, { pulldownHasContent } from './MapPulldownBlock.jsx';
 import MapWarningChips from './MapWarningChips.jsx';
 import MapWarningLens from './MapWarningLens.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
@@ -61,10 +60,11 @@ FindNoteRow.propTypes = {
  * The window control, controlled for menu exclusivity (map-tab-v2-plan.md §3 P7). MapView builds the props (and
  * owns every callback that writes its state); this adds the four older-day values and draws the control.
  */
-function WindowControlHost({ windowControl, olderDay, windowSlot }) {
+function WindowControlHost({ windowControl, olderDay, windowSlot, pulldown }) {
   const control = (
     <WindowControl
       {...windowControl}
+      pulldown={pulldown}
       // The older-day fetch (outcome-rating-plan.md §2 #2, O3b): `‹` on the oldest window and the
       // Load row fetch the next older stored day; the pill says so while it is out.
       canLoadOlder={olderDay.canLoad}
@@ -88,33 +88,52 @@ WindowControlHost.propTypes = {
     loadingLabel: PropTypes.string,
   }).isRequired,
   windowSlot: PropTypes.any,
+  pulldown: PropTypes.shape({}),
 };
 
 /**
- * MapView's top-left chrome group (code-quality-plan.md §4.1, Phase 2f-5): the window control, the Best bet line,
- * big seas, the topic and warning chips, the warning lens strip and the Find rows. It holds no state: every
+ * A press in the phone's origin row (it opens Find) ends the pull-down, whose button is about to unmount: focus goes to
+ * the stepper's chevron FIRST, so Find's own return target (the element focused when it opened) is one that survives.
+ *
+ * @param {Function} onOpenChange the pull-down's open setter
+ */
+function closeAfterOriginPress(onOpenChange) {
+  document.querySelector('[data-testid="wf-win-pull"]')?.focus({ preventScroll: true });
+  onOpenChange(false);
+}
+
+/**
+ * MapView's top-left chrome group (code-quality-plan.md §4.1, Phase 2f-5): the window control (with its pull-down:
+ * light, the topic chips and big seas, Fell F5e), the Best bet line, the warning chips, the warning lens strip and the Find rows. It holds no state: every
  * callback that writes MapView's state is defined there and passed in. `chromeTlRef` is `useChromeTlHeight`'s
  * callback ref, measuring this div.
  */
 export default function MapTopLeftChrome({
-  chromeTlRef, windowSlot, windowControl, olderDay, bestBet, bigSeas, topics, warnings, lens, find,
+  chromeTlRef, windowSlot, windowControl, olderDay, bestBet, pulldown, warnings, lens, find,
 }) {
   const { eventKey, ...warningProps } = warnings;
   const { stripRef, ...lensProps } = lens ?? {};
+  const { phone, open, onOpenChange, ...parts } = pulldown;
+  // The pull-down's one block (Fell F5e): the window's light, "Also this window" and, on the phone, the origin.
+  const hasBlock = pulldownHasContent(parts);
+  const pulldownProp = hasBlock ? {
+    phone,
+    open,
+    onOpenChange,
+    content: <MapPulldownBlock {...parts} onOriginPress={() => closeAfterOriginPress(onOpenChange)} />,
+  } : null;
   return (
     <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
-      <WindowControlHost windowControl={windowControl} olderDay={olderDay} windowSlot={windowSlot} />
+      <WindowControlHost
+        windowControl={windowControl}
+        olderDay={olderDay}
+        windowSlot={windowSlot}
+        pulldown={pulldownProp}
+      />
       {/* "Best bet · why" (glance-to-map-plan.md G1): a row of its own, outside the control's flex row. The window
           card's served pick, nothing when it has none. Only the pill lives in the group; its reason is the panel below. */}
       <MapBestBetWhy pick={bestBet.pick} open={bestBet.open} onToggle={bestBet.onToggle} />
-      {/* The big-seas line (big-seas plan F1): its own row under the control, inside the
-          group so it shares the control's 504px bound and the label obstacle. All roles. */}
-      <BigSeasLine {...bigSeas} />
-      {/* The hot-topic chips (hot-topics-by-day-plan M1): the row under the big-seas line, so it
-          shares the control's 504px bound and the group's label obstacle. */}
-      <MapTopicChips {...topics} />
-      {/* The Met Office warning chips (weather-warnings-plan.md W4): a row of their own under the topic
-          chips, never inside that bar. Chips only: no outline, polygon or shading on the map (style guide
+      {/* The Met Office warning chips (weather-warnings-plan.md W4): a row of their own under the window control. Chips only: no outline, polygon or shading on the map (style guide
           v1.4). The group's height observer re-places the labels when this row appears or changes. */}
       <MapWarningChips key={eventKey} {...warningProps} />
       {/* The warning lens's strip (weather-warnings-plan.md section 16.6, WW3): one 36px row after the warning rows,
@@ -135,8 +154,15 @@ MapTopLeftChrome.propTypes = {
   bestBet: PropTypes.shape({
     pick: PropTypes.any, open: PropTypes.bool, onToggle: PropTypes.func,
   }).isRequired,
-  bigSeas: PropTypes.shape({}).isRequired,
-  topics: PropTypes.shape({}).isRequired,
+  pulldown: PropTypes.shape({
+    phone: PropTypes.bool,
+    open: PropTypes.bool,
+    onOpenChange: PropTypes.func.isRequired,
+    light: PropTypes.shape({}),
+    topics: PropTypes.shape({}).isRequired,
+    bigSeas: PropTypes.shape({}).isRequired,
+    origin: PropTypes.node,
+  }).isRequired,
   warnings: PropTypes.shape({ eventKey: PropTypes.string }).isRequired,
   lens: PropTypes.shape({}),
   find: PropTypes.shape({

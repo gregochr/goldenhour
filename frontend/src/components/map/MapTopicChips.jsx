@@ -6,14 +6,11 @@ import { skyWideNotice } from '../../utils/mapTopics.js';
 /** No locked types: every chip is an ordinary toggle (PRO, Admin, and every bare render). */
 const NO_LOCKED_TYPES = [];
 
-/** The empty-state words (desktop and tablet only; the phone renders nothing, Q11). */
-const EMPTY_TEXT = 'No hot topics on this window';
-
 /**
  * The Map tab's hot-topic chips (hot-topics-by-day-plan §3 M1; handoff §2A).
  *
- * <p>A row INSIDE {@code .wf-map-chrome-tl}, under the window control and the big-seas line, so it
- * shares the control's 504px bound and rides in the same label-placement obstacle. The row is
+ * <p>The chips sit in the map view's pull-down under "Also this window" (Fell F5e; before that, a row of the
+ * top-left chrome). The row is
  * {@code pointer-events: none} and the chips {@code auto} (the {@code .wf-map-toolbar-row}
  * precedent): on a phone the gaps between chips would otherwise swallow map drags.
  *
@@ -39,10 +36,6 @@ const EMPTY_TEXT = 'No hot topics on this window';
  * @param {Array<object>} props.chips {@code topicsOnRow}'s result
  * @param {?string} props.selectedType the selected chip's type, or null
  * @param {Function} props.onToggle called with a chip's type when it is pressed
- * @param {boolean} [props.isMobile] the phone layout: no empty state
- * @param {boolean} [props.hasWindow] whether a window is on screen (the empty state needs one)
- * @param {boolean} [props.suppressed] draw nothing (the phone's rule while the big-seas line shows:
- *   Big seas is already the line there); the focus rule still runs
  * @param {?Function} [props.fallbackFocus] where focus goes when a focused chip is removed and there
  *   is no group to take it
  * @param {Array<string>} [props.lockedTopicTypes] the types that are a Pro map view for this reader (the
@@ -56,7 +49,7 @@ const EMPTY_TEXT = 'No hot topics on this window';
  * @param {boolean} [props.doorDisabled] a locked door with nothing to open (phone, no coastal spot in view)
  */
 export default function MapTopicChips({
-  chips, selectedType, onToggle, isMobile = false, hasWindow = true, suppressed = false,
+  chips, selectedType, onToggle,
   fallbackFocus = null, lockedTopicTypes = NO_LOCKED_TYPES, upsellOpen = false,
   upsellId = undefined, doorPopup = true, doorDisabled = false,
 }) {
@@ -87,22 +80,8 @@ export default function MapTopicChips({
   const selected = chips.find((chip) => chip.type === selectedType) ?? null;
   const notice = skyWideNotice(selected);
 
-  if (suppressed) return null;
-  if (chips.length === 0) {
-    if (isMobile || !hasWindow) return null;
-    return (
-      <div
-        ref={groupRef}
-        tabIndex={-1}
-        role="group"
-        aria-label="Hot topics on this window"
-        className="wf-topics wf-topics-empty"
-        data-testid="wf-topics"
-      >
-        <span className="wf-topics-none" data-testid="wf-topics-empty">{EMPTY_TEXT}</span>
-      </div>
-    );
-  }
+  // Nothing to say: the pull-down's "Also this window" block withholds its heading too (`MapPulldownBlock`).
+  if (chips.length === 0) return null;
 
   return (
     <div
@@ -187,9 +166,6 @@ MapTopicChips.propTypes = {
   })).isRequired,
   selectedType: PropTypes.string,
   onToggle: PropTypes.func.isRequired,
-  isMobile: PropTypes.bool,
-  hasWindow: PropTypes.bool,
-  suppressed: PropTypes.bool,
   fallbackFocus: PropTypes.func,
   lockedTopicTypes: PropTypes.arrayOf(PropTypes.string),
   upsellOpen: PropTypes.bool,

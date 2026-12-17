@@ -166,13 +166,11 @@ describe('hit-testing in the top-left chrome group', () => {
     expect(group()('g')).toBe('none');
   });
 
-  it('the controls opt back in: the window control (and what it contains), the big-seas line and the chips', () => {
+  it('the controls opt back in: the window control (and what it contains, the big-seas line in the pull-down too) and the chips', () => {
     const pe = group();
     expect(pe('control')).toBe('auto');
     expect(pe('pill')).toBe('auto');
     expect(pe('menu')).toBe('auto');
-    expect(pe('seas')).toBe('auto');
-    expect(pe('go')).toBe('auto');
     expect(pe('chip')).toBe('auto');
   });
 

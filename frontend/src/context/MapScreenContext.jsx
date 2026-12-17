@@ -5,7 +5,7 @@ import { createContext, useContext } from 'react';
  * (`docs/engineering/one-screen-plan.md` D1, D12).
  *
  * <p>Null outside the view: a `MapView` rendered on its own (every existing test) draws exactly what it always did.
- * Inside it the value is `{windowSlot, publishHeader, publishRoute, publishEscape}`:
+ * Inside it the value is `{windowSlot, publishHeader, publishRoute, publishEscape, originSlot}` (`originSlot`: the phone origin buttons, drawn in the window control pull-down):
  * <ul>
  *   <li>{@code windowSlot}, the header's DOM node, into which `MapView` portals its ONE `WindowControl`;</li>
  *   <li>{@code publishHeader({title, titleDate, verdictLabel, best, confidence, light})}, the served fields the header names (titleDate: the date a day word in the title leaves unsaid):

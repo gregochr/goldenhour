@@ -43,7 +43,7 @@ vi.mock('../components/map/MapPeekSheet.jsx', () => ({
   OtherWindowValue: (p) => <span data-testid="stub-other" data-row={p.row?.id} data-verdict={p.verdict} />,
   MapPeekWindowsSection: (p) => {
     seen.windowsSection = p;
-    return <div data-testid="stub-windows-section" data-heading={p.heading}>{p.topics}</div>;
+    return <div data-testid="stub-windows-section" data-heading={p.heading} />;
   },
 }));
 vi.mock('../components/map/MapPeekTideSection.jsx', () => ({
@@ -60,12 +60,6 @@ vi.mock('../components/map/MapPeekAsk.jsx', () => ({
   MapPeekAskButton: (p) => {
     seen.askButton = p;
     return <button type="button" data-testid="stub-ask-button" onClick={p.onPress}>ask</button>;
-  },
-}));
-vi.mock('../components/map/MapTopicStrip.jsx', () => ({
-  default: (p) => {
-    seen.topicStrip = p;
-    return <div data-testid="stub-topic-strip" data-variant={p.variant} data-open-default={String(p.openByDefault)} />;
   },
 }));
 vi.mock('../components/map/MapPhonePeekLayers.jsx', () => ({
@@ -137,17 +131,6 @@ function props(over = {}) {
       onLoadOlder: vi.fn(),
       ratedCounts: { x: 1 },
       auroraDoor: { door: true },
-    },
-    topics: {
-      mounted: false,
-      grid: { g: 1 },
-      activeChip: { type: 'KING_TIDE' },
-      chipTypes: ['KING_TIDE'],
-      suppressed: true,
-      lockedTypes: ['X'],
-      onToggleType: vi.fn(),
-      onPick: vi.fn(),
-      onSelectHw: vi.fn(),
     },
     layers: {
       filterActiveCount: 4,
@@ -623,100 +606,6 @@ describe('MapPhonePeek Windows body', () => {
     p.windows.selectedCard = { id: 1 };
     render(<MapPhonePeek {...p} />);
     expect(seen.windowsSection.listDoor).toEqual({ count: 7, onOpen: p.windows.onPressList });
-  });
-
-  it('mounts no topic strip while the phone shows no topics', () => {
-    render(<MapPhonePeek {...props()} />);
-    expect(screen.queryByTestId('stub-topic-strip')).toBeNull();
-  });
-
-  it('mounts the sheet-variant topic strip with its inputs', () => {
-    const p = props();
-    p.topics.mounted = true;
-    render(<MapPhonePeek {...p} />);
-    expect(screen.getByTestId('stub-topic-strip').dataset.variant).toBe('sheet');
-    expect(seen.topicStrip.grid).toBe(p.topics.grid);
-    expect(seen.topicStrip.selectedType).toBe('KING_TIDE');
-    expect(seen.topicStrip.currentTypes).toBe(p.topics.chipTypes);
-    expect(seen.topicStrip.openByDefault).toBe(true);
-    expect(seen.topicStrip.onToggleType).toBe(p.topics.onToggleType);
-    expect(seen.topicStrip.lockedTopicTypes).toBe(p.topics.lockedTypes);
-    expect(seen.topicStrip.onPick).toBe(p.topics.onPick);
-    expect(seen.topicStrip.onSelectHw).toBe(p.topics.onSelectHw);
-    expect(seen.topicStrip.doorPopup).toBe(false);
-  });
-
-  it('has no selected topic type without an active chip', () => {
-    const p = props();
-    p.topics.mounted = true;
-    p.topics.activeChip = null;
-    render(<MapPhonePeek {...p} />);
-    expect(seen.topicStrip.selectedType).toBeNull();
-  });
-
-  it('disables the strip door when the Tide button is not shown', () => {
-    const p = props();
-    p.topics.mounted = true;
-    p.tide.shown = false;
-    render(<MapPhonePeek {...p} />);
-    expect(seen.topicStrip.doorDisabled).toBe(true);
-  });
-
-  it('keeps the strip door enabled while the Tide button is shown', () => {
-    const p = props();
-    p.topics.mounted = true;
-    render(<MapPhonePeek {...p} />);
-    expect(seen.topicStrip.doorDisabled).toBe(false);
-  });
-
-  it('marks the strip upsell open while the Tide section is open', () => {
-    const p = props({ openMapMenu: 'peek:tide' });
-    p.topics.mounted = true;
-    render(<MapPhonePeek {...p} />);
-    expect(seen.topicStrip.upsellOpen).toBe(true);
-  });
-
-  it('marks the strip upsell closed otherwise', () => {
-    const p = props({ openMapMenu: 'peek:win' });
-    p.topics.mounted = true;
-    render(<MapPhonePeek {...p} />);
-    expect(seen.topicStrip.upsellOpen).toBe(false);
-  });
-
-  it('focuses the Other windows button when the strip hands focus back', () => {
-    const p = props();
-    p.topics.mounted = true;
-    const windows = document.createElement('button');
-    document.body.appendChild(windows);
-    const focus = vi.spyOn(windows, 'focus');
-    p.refs.windowsPeekBtnRef.current = windows;
-    render(<MapPhonePeek {...p} />);
-    seen.topicStrip.fallbackFocus();
-    expect(document.activeElement).toBe(windows);
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-    windows.remove();
-  });
-
-  it('focuses the map pane when the Other windows button is gone', () => {
-    const p = props();
-    p.topics.mounted = true;
-    const pane = document.createElement('div');
-    pane.tabIndex = -1;
-    document.body.appendChild(pane);
-    const focus = vi.spyOn(pane, 'focus');
-    p.refs.mapPaneRef.current = pane;
-    render(<MapPhonePeek {...p} />);
-    seen.topicStrip.fallbackFocus();
-    expect(document.activeElement).toBe(pane);
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-    pane.remove();
-  });
-
-  it('hands focus nowhere when neither target exists', () => {
-    const p = props();
-    p.topics.mounted = true;
-    render(<MapPhonePeek {...p} />);
-    expect(() => seen.topicStrip.fallbackFocus()).not.toThrow();
   });
 });
 

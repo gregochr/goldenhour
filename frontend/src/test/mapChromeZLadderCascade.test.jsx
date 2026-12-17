@@ -87,11 +87,9 @@ function sliceRules(needle) {
 // child of `.wf-map-chrome-bl`, never separately `position: absolute` in the real DOM (it inherits
 // the wrapper's stacking context by flex order alone, §4 #6), but it declares the SAME chrome-tier
 // `z-index: 1100` directly on itself so this file's isolated-element probe reads it correctly too.
-// `wf-topic-strip` joined at hot-topics-by-day M2 - the four-day strip is the tide strip's sibling in the
-// same flex column and declares the same chrome-tier `z-index: 1100` on itself for the same reason.
 const CHROME_CLASSES = [
   'wf-map-chrome-tl', 'wf-map-chrome-tr', 'wf-map-chrome-bl', 'wf-map-counts-footer',
-  'wf-map-tide-strip', 'wf-topic-strip',
+  'wf-map-tide-strip',
 ];
 // `wf-place-panel` joined with the docked place panel (map-place-panel-plan.md K1): the same 1350 rung as the card.
 const CALLOUT_CLASSES = ['wf-selmk', 'wf-callout', 'wf-place-panel'];
@@ -231,7 +229,7 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
 /**
  * The bottom-CENTRE counts footer used to be lifted by a `--tsh` CSS rule whenever the tide strip
  * was on (tide-window-plan.md T6 #6). That rule is gone: `MapView` lifts it by measurement, only
- * where it overlaps the bottom-left stack (see `MapViewTopicStrip.test.jsx`). `css: false` means
+ * where it overlaps the bottom-left stack. `css: false` means
  * jsdom has no `var()` support, so this asserts the RAW rule text.
  */
 describe('the counts footer is a quiet caption that no CSS rule lifts (map-counts-footer-quieter)', () => {

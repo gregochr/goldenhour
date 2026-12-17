@@ -326,10 +326,10 @@ describe('isInsideOwnKeys and keyAction', () => {
   const inDoor = { closest: vi.fn(() => ({})) };
   const outside = { closest: vi.fn(() => null) };
 
-  it('is inside a door when closest finds one, asking for both door classes', () => {
+  it('is inside a door when closest finds one, asking for all the door classes', () => {
     inDoor.closest.mockClear();
     expect(isInsideOwnKeys(inDoor)).toBe(true);
-    expect(inDoor.closest).toHaveBeenCalledWith('.wf-win-aurora-door, .wf-win-guide');
+    expect(inDoor.closest).toHaveBeenCalledWith('.wf-win-aurora-door, .wf-win-guide, .wf-pulldown');
   });
 
   it('is not inside a door when closest finds none, or the target cannot ask', () => {
@@ -696,6 +696,7 @@ describe('withPropDefaults', () => {
       auroraAlertNight: null,
       auroraAlertLevel: null,
       flashKey: 0,
+      pulldown: null,
     });
   });
 

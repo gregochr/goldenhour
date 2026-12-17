@@ -169,6 +169,8 @@ const NO_HOT_TOPICS = [];
  */
 const TIDE_TOPIC_TYPES = ['SPRING_TIDE', 'KING_TIDE'];
 const NO_LOCKED_TOPIC_TYPES = [];
+/** The pull-down's High-water times when the grid has no Big seas row: one stable empty list. */
+const NO_HW_TICKS = [];
 /** How long a topic announcement stays in the status region before it is cleared (one-shot). */
 const TOPIC_ANNOUNCE_MS = 6000;
 /**
@@ -603,18 +605,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [picksView, setPicksView] = useState(null);
   /**
-   * Bumped on each day-dot jump from the collapsed Hot topics row; {@code WindowControl} flashes for 700ms
-   * when it changes (collapse-and-topic-pips-plan.md §2). Zero means no jump yet.
-   */
-  const [windowFlashKey, setWindowFlashKey] = useState(0);
-  /**
-   * The EV row id on which the reader asked for the four-day grid over an open tide strip
-   * (topic-strip-tide-yield-plan §2). While it matches the window on screen ({@code tideYielded}) the
-   * tide strip draws collapsed and the grid is open. Cleared when the window moves away (during render,
-   * keyed on the active row id changing, below), so it is scoped to one window and does not revive on return. The panel variant only; the phone has no tide strip.
-   */
-  const [tideYieldRowId, setTideYieldRowId] = useState(null);
-  /**
    * The Regions jump list's own camera target (map-tab-v2-plan.md §3 P11) — an OVERRIDE of the
    * ordinary `heatArea`-derived bounds below, not a second `HeatBoundsController`.
    *
@@ -644,7 +634,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const mapPaneRef = useRef(null);
   const hasPane = Boolean(date) && locations.length > 0;
   const {
-    tideStripHeight, setTideStripHeight, topicStripHeight, setTopicStripHeight,
+    tideStripHeight, setTideStripHeight,
     paneWidth, ringsEnabled, toggleRings,
   } = useMapMeasurements({ mapPaneRef, hasPane });
   const placeBeside = usePlaceBesideAsk(placeSlot?.band ?? null, paneWidth);
@@ -2709,9 +2699,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   /** The row `MapCallout`'s verdict block and "every window" strip treat as "now showing" — the
    * SAME row the pill/tooltip above already read off `activeEvIndex`, never a second lookup. */
   const activeMapEvent = mapEvents[activeEvIndex] ?? null;
-  // The tide yield is scoped to one window: clear it when the active row CHANGES (adjust-state-on-change, no
-  // effect). Keyed on the change, not on a mismatch, so a strip press that sets the yield to its target row
-  // before that row arrives is not cleared by an intermediate render.
   const activeMapEventId = activeMapEvent?.id ?? null;
   /**
    * Whether the open warning's panel is actually on screen: the id still matches a warning in force for the window
@@ -2780,7 +2767,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // A warning opened in place belongs to the window it was opened on (map-warning-row-plan.md M2): another event or
     // date closes it even when the same warning still applies there.
     setOpenWarningId(null);
-    if (tideYieldRowId !== activeMapEventId) setTideYieldRowId(null);
     // A step to a window the lens's warning does not apply to ends the lens; one it applies to keeps it. Not while
     // the entry is still choosing its window (`pending`), whose own step passes through the windows on the way.
     // The two steps a pending entry makes itself are its own (its target window, and a door's landing window); any other
@@ -2884,9 +2870,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   useEffect(() => {
     publishHeader?.({
       title: headerTitle, titleDate: headerTitleDate, verdictLabel: headerVerdict, best: headerBest,
-      confidence: headerConfidence, light: headerLight,
+      confidence: headerConfidence,
     });
-  }, [publishHeader, headerTitle, headerTitleDate, headerVerdict, headerBest, headerConfidence, headerLight]);
+  }, [publishHeader, headerTitle, headerTitleDate, headerVerdict, headerBest, headerConfidence]);
   const routeDate = activeMapEvent?.date ?? null;
   const routeEventType = activeMapEvent?.eventType ?? null;
   const routeLocationId = selectedLocationName == null
@@ -3524,7 +3510,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const stranded = !active || active === document.body || active === mapPaneRef.current
       || !active.isConnected || Boolean(tideUpsellRootRef.current?.contains(active));
     if (!stranded) return;
-    (target?.isConnected ? target : mapPaneRef.current)?.focus({ preventScroll: true });
+    // A chip opener lives in the pull-down, which the upsell's own opening closed: the window pill (the menu's
+    // trigger) is the nearest stable door then.
+    (target?.isConnected ? target : (winPillRef.current ?? mapPaneRef.current))?.focus({ preventScroll: true });
   }
 
   /** Closes the upsell and returns focus to its opener when it would be stranded. */
@@ -3787,10 +3775,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     tideMarks: !tideLocked,
   })), [mapEvents, topicIndex, hotTopics, topicScopeNames, palette, bigSeas, mapTodayStr, activeMapEvent,
     auroraNight, gridClock, tideLocked]);
-  const topicStripMounted = !isMobile && topicGrid != null && topicGrid.rows.length > 0;
-  // The phone's section of the same grid, inside the peek sheet's Windows body (M4). Never both mounts.
-  const phoneTopicsMounted = isMobile && topicGrid != null && topicGrid.rows.length > 0;
-  const topicChipTypes = useMemo(() => topicChips.map((chip) => chip.type), [topicChips]);
+  // The daylight High-water times the big-seas chip's detail lists, each a button to its window: served by the grid
+  // (`fourDayGrid`), never derived here; only while the grid has a Big seas row to hang them on.
+  const pulldownHwTicks = topicGrid?.rows.some((topicRow) => topicRow.bigSeas) ? topicGrid.hwTicks : NO_HW_TICKS;
   const topicRowId = activeMapEvent?.id ?? null;
   const pendingTopicAnnounce = useRef(null);
   // The daylight High-water row's three pieces of memory (M3, the effects further down): the arrival that
@@ -4019,7 +4006,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setTopicAnnounce(topicAnnouncement(chip, next != null, ringsAvailable && (chip?.places?.length ?? 0) > 0));
   }
   const footerLift = useFooterLift({
-    mapPaneRef, isMobile, heatOffered, topicStripMounted, topicStripHeight, tideStripHeight,
+    mapPaneRef, isMobile, heatOffered, tideStripHeight,
   });
   /**
    * A press on the four-day strip that selects a topic (a bar, or a label whose topic is not on this
@@ -4031,14 +4018,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * clear (a row change clears the one-shot announcement).
    */
   function pickTopicFromStrip(type, row, movedMessage = null) {
-    pickTopic(type, row, movedMessage, true);
+    pickTopic(type, row, movedMessage);
   }
-  /**
-   * The shared body of the panel and sheet picks. {@code yieldTide} (panel only) records the target row as
-   * the one on which the grid keeps the tide strip collapsed, so the grid the reader is using is not
-   * snatched shut on arrival at a tidal window.
-   */
-  function pickTopic(type, row, movedMessage, yieldTide) {
+  /** The body of a pick that may also move the window (the Plan-to-map door's topic). */
+  function pickTopic(type, row, movedMessage) {
     // Defence in depth: the strip routes a locked row through `toggleTopic`, so this is not reached for one.
     if (lockedTopicTypes.includes(type)) return;
     hwAutoTopicRef.current = false;
@@ -4046,7 +4029,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setSelectedTopic(type);
     if (row && row.id !== activeMapEvent?.id) {
       pendingTopicAnnounce.current = movedMessage;
-      if (yieldTide) setTideYieldRowId(row.id);
       selectEvRow(row);
       return;
     }
@@ -4056,74 +4038,29 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const chip = topicChips.find((c) => c.type === type);
     setTopicAnnounce(topicAnnouncement(chip, true, ringsAvailable && (chip?.places?.length ?? 0) > 0));
   }
-  /**
-   * A press on a day dot of the collapsed Hot topics row: move to that day's first topic window.
-   */
-  function jumpToTopicDay(row, movedMessage = null) {
-    // A day dot on the collapsed row: the same `selectEvRow` the window control's steppers use. The panel stays
-    // collapsed and no topic is picked (the dot says where something is, not which to select). The sentence is
-    // spoken after the row-change clear, as the strip's own moves are.
-    if (!row || row.id === activeMapEvent?.id) return;
-    pendingTopicAnnounce.current = movedMessage;
-    selectEvRow(row);
-    setWindowFlashKey((k) => k + 1);
-  }
-  /**
-   * A press on a day's High-water tick on the strip: move to that daylight High-water row through the same
-   * {@code selectEvRow} the window control uses (so a FUTURE row hands its date to {@code onSelectDate} and
-   * the parent and the pane stay in step). The strip has parked focus already. Arriving on the row
-   * auto-selects Big seas (the effect above), and the sentence the strip built is spoken after the
-   * row-change clear.
-   */
-  function selectHwFromStrip(row, movedMessage = null) {
-    selectHw(row, movedMessage, true);
-  }
-  /** The shared body of the panel and sheet tick presses; {@code yieldTide} as for {@link pickTopic}. */
-  function selectHw(row, movedMessage, yieldTide) {
-    if (!row || row.id === activeMapEvent?.id) return;
-    pendingTopicAnnounce.current = movedMessage;
-    if (yieldTide) setTideYieldRowId(row.id);
-    selectEvRow(row);
-  }
-  /**
-   * The phone's strip lives in the peek sheet, so a press that selects a topic ends with the sheet
-   * collapsing to peek, where the rings can be seen (M4). Called AFTER the press handler has set or parked
-   * its announcement, in the same handler. Focus goes to the Windows button, the section's own door, which
-   * stays mounted unless an Ask answer has replaced the buttons (then the sheet's own fallback, set by the
-   * body's unmount, takes it). The strip has parked focus before calling.
-   */
-  function collapseSheetAfterTopicPress() {
+  /** The big-seas line's jump from inside the pull-down: the same move, the pull-down closes, focus to the pill. */
+  function selectEvFromPulldown(row) {
+    winPillRef.current?.focus({ preventScroll: true });
     setOpenMapMenu(null);
-    windowsPeekBtnRef.current?.focus({ preventScroll: true });
+    selectEvRow(row);
   }
-  /** The sheet strip's bar or moving-label press: the strip's own pick, then the sheet folds to peek. */
-  function pickTopicFromSheet(type, row, movedMessage = null) {
-    // Defence in depth: a locked type returns BEFORE the sheet collapses (the Tide section may be open).
-    if (lockedTopicTypes.includes(type)) return;
-    pickTopic(type, row, movedMessage, false);
-    collapseSheetAfterTopicPress();
+  /**
+   * A press on a High-water time in the pull-down's big-seas chip (Fell F5e; moved here from the topic strip's tick):
+   * move to that daylight High-water row through the same {@code selectEvRow} the window control uses (so a FUTURE
+   * row hands its date to {@code onSelectDate} and the parent and the pane stay in step). The pull-down has parked
+   * focus on its own opener already. Arriving on the row auto-selects Big seas (the effect above), and the sentence
+   * the press built ("Window moved to Fri high water 12:40") is spoken after the row-change clear. The pull-down
+   * closes with the move.
+   */
+  function selectHwFromPulldown(row, movedMessage = null) {
+    // Focus goes to the window pill first (the pull-down is about to unmount with the press inside it), the order
+    // the menu's own rows use.
+    winPillRef.current?.focus({ preventScroll: true });
+    setOpenMapMenu(null);
+    if (!row || row.id === activeMapEvent?.id) return;
+    pendingTopicAnnounce.current = movedMessage;
+    selectEvRow(row);
   }
-  /** The sheet strip's High-water tick press: the strip's own move, then the sheet folds to peek. */
-  function selectHwFromSheet(row, movedMessage = null) {
-    selectHw(row, movedMessage, false);
-    collapseSheetAfterTopicPress();
-  }
-  /** The sheet strip's label toggle: turning a topic ON folds the sheet (rings visible); OFF leaves it. */
-  function toggleTopicFromSheet(type, opener = null) {
-    // The lock branch returns BEFORE `collapseSheetAfterTopicPress`: the sheet would otherwise collapse the
-    // Tide section this door has just opened. `toggleTopic` would open it, so the branch is spelled out.
-    if (lockedTopicTypes.includes(type)) {
-      openTideUpsell(opener);
-      return;
-    }
-    const turningOn = selectedTopic !== type;
-    toggleTopic(type);
-    if (turningOn) collapseSheetAfterTopicPress();
-  }
-  // On a phone, while the big-seas line shows, the chips row is not drawn (owner, 2026-10-23): Big seas
-  // is already the line there and the row cost labels. A selection made before that stays (the rings
-  // still draw) and Escape still clears it. Desktop and tablet are untouched.
-  const topicsSuppressed = isMobile && bigSeasSelection.form != null;
   // Whether a desktop Legend panel is mounted at all: whenever heat is offered.
   const legendMounted = heatOffered && !isMobile;
   useEffect(() => {
@@ -4328,7 +4265,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * can never disagree with a chip a reader is looking at. {@code tideViewBounds} is the TAB's own
    * Leaflet viewport (declared above).
    */
-  const tideYielded = tideYieldRowId != null && tideYieldRowId === activeMapEvent?.id;
   const tideStripModel = stripModel({
     row: activeMapEvent,
     spots: labelSpots,
@@ -5547,7 +5483,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * either closes the other, and with the map-background click controller inside `MapContainer`.
    */
   const windowControlProps = {
-    flashKey: windowFlashKey,
     shaped,
     auroraAlertNight,
     auroraAlertLevel,
@@ -5993,7 +5928,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               auroraNightRows,
               pendingNightRowIds,
               tideStripHeight,
-              topicStripHeight,
               peekResting,
               chromeTlNonce,
               role,
@@ -6057,20 +5991,38 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           windowControl={windowControlProps}
           olderDay={olderDay}
           bestBet={{ pick: selectedCard?.pick ?? null, open: bestBetShown, onToggle: toggleBestBet }}
-          bigSeas={{ bigSeas, evRow: activeMapEvent, events: mapEvents, onSelectEv: selectEvRow }}
-          topics={{
-            chips: topicChips,
-            selectedType: activeTopicChip?.type ?? null,
-            onToggle: toggleTopic,
-            lockedTopicTypes,
-            upsellOpen: isMobile ? openMapMenu === 'peek:tide' : tideUpsellOpen,
-            upsellId: tideUpsellOpen ? tideUpsellId : undefined,
-            doorPopup: !isMobile,
-            doorDisabled: isMobile && !tidePeekShown,
-            isMobile,
-            hasWindow: activeMapEvent != null,
-            suppressed: topicsSuppressed,
-            fallbackFocus: () => mapPaneRef.current?.focus({ preventScroll: true }),
+          pulldown={{
+            // Fell F5e: the window's light, "Also this window" (the hot-topic chips and the big-seas line with its
+            // High-water times) and, on the phone, the origin. The phone's is its own popover (`openMapMenu`'s
+            // 'pulldown', so the Escape ladder and exclusivity rules already cover it); desktop's heads the window menu.
+            phone: isMobile,
+            open: openMapMenu === 'pulldown',
+            onOpenChange: (next) => setOpenMapMenu((cur) => {
+              if (next) return 'pulldown';
+              return cur === 'pulldown' ? null : cur;
+            }),
+            light: headerLight,
+            tideDetail: topicGrid?.tideDetail ?? null,
+            origin: isMobile ? (mapScreen?.originSlot ?? null) : null,
+            topics: {
+              chips: topicChips,
+              selectedType: activeTopicChip?.type ?? null,
+              onToggle: toggleTopic,
+              lockedTopicTypes,
+              upsellOpen: isMobile ? openMapMenu === 'peek:tide' : tideUpsellOpen,
+              upsellId: tideUpsellOpen ? tideUpsellId : undefined,
+              doorPopup: !isMobile,
+              doorDisabled: isMobile && !tidePeekShown,
+              fallbackFocus: () => mapPaneRef.current?.focus({ preventScroll: true }),
+            },
+            bigSeas: {
+              bigSeas,
+              evRow: activeMapEvent,
+              events: mapEvents,
+              onSelectEv: selectEvFromPulldown,
+              hwTicks: pulldownHwTicks,
+              onSelectHw: selectHwFromPulldown,
+            },
           }}
           warnings={{
             eventKey: activeMapEventId ?? 'none',
@@ -6228,17 +6180,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               ratedCounts,
               auroraDoor,
             }}
-            topics={{
-              mounted: phoneTopicsMounted,
-              grid: topicGrid,
-              activeChip: activeTopicChip,
-              chipTypes: topicChipTypes,
-              suppressed: topicsSuppressed,
-              lockedTypes: lockedTopicTypes,
-              onToggleType: toggleTopicFromSheet,
-              onPick: pickTopicFromSheet,
-              onSelectHw: selectHwFromSheet,
-            }}
             layers={{
               filterActiveCount,
               heatOffered,
@@ -6262,7 +6203,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
           chromeBlRef={chromeBlRef}
           mapPaneRef={mapPaneRef}
           heatOffered={heatOffered}
-          topicStripMounted={topicStripMounted}
           legend={{
             open: openMapMenu === 'legend',
             onOpenChange: (next) => setOpenMapMenu(next ? 'legend' : null),
@@ -6278,19 +6218,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             seasKey: bigSeasShown,
             picks: legendPicks,
           }}
-          topicStrip={{
-            grid: topicGrid,
-            selectedType: activeTopicChip?.type ?? null,
-            currentTypes: topicChipTypes,
-            onJumpToDay: jumpToTopicDay,
-            onOpenHeld: () => setTideYieldRowId(activeMapEvent?.id ?? null),
-            onCloseYielded: () => setTideYieldRowId(null),
-            onToggleType: toggleTopic,
-            lockedTopicTypes,
-            onPick: pickTopicFromStrip,
-            onSelectHw: selectHwFromStrip,
-            onHeightChange: setTopicStripHeight,
-          }}
           tideStrip={{
             model: tideStripModel,
             locked: tideLocked,
@@ -6298,8 +6225,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             activeRow: activeMapEvent,
             sunriseTime: tideStripSunriseTime,
             sunsetTime: tideStripSunsetTime,
-            yielded: tideYielded,
-            onClearYield: () => setTideYieldRowId(null),
             onSelectEv: selectEvRow,
             onHeightChange: setTideStripHeight,
           }}

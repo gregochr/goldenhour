@@ -10,8 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
  * @param {boolean} params.hasPane whether the pane is mounted (a date and at least one location)
  * @returns {object} `tideStripHeight` / `setTideStripHeight` (the desktop tide strip's measured height,
  *   `null` while it is not on screen; written from `MapTideStrip`'s `onHeightChange`),
- *   `topicStripHeight` / `setTopicStripHeight` (the four-day strip's, the same precedent), `paneWidth`
- *   (px, 0 until measured), `ringsEnabled` (defaults true) and `toggleRings`.
+ *   `paneWidth` (px, 0 until measured), `ringsEnabled` (defaults true) and `toggleRings`.
  */
 export function useMapMeasurements({ mapPaneRef, hasPane }) {
   /**
@@ -31,14 +30,6 @@ export function useMapMeasurements({ mapPaneRef, hasPane }) {
    * left that ever sets this state.
    */
   const [tideStripHeight, setTideStripHeight] = useState(null);
-  /**
-   * The four-day hot-topics strip's own measured height (hot-topics-by-day-plan §3 M2), written from
-   * {@code MapTopicStrip}'s {@code onHeightChange}: the {@code tideStripHeight} precedent, for the same
-   * reason. {@code MapCallout} treats the strip as a placement-band bar and re-measures it off the DOM,
-   * but nothing in its trigger list noticed the strip opening or collapsing, so this value's identity
-   * changing is the repaint trigger. {@code null} while the strip is not on screen.
-   */
-  const [topicStripHeight, setTopicStripHeight] = useState(null);
   // The map pane's width, from a ResizeObserver: the docked panel narrows the room the top-left group has beside the
   // top-right controls, and which side of that line the pane is on decides whether they stack.
   const [paneWidth, setPaneWidth] = useState(0);
@@ -66,8 +57,6 @@ export function useMapMeasurements({ mapPaneRef, hasPane }) {
   return {
     tideStripHeight,
     setTideStripHeight,
-    topicStripHeight,
-    setTopicStripHeight,
     paneWidth,
     ringsEnabled,
     toggleRings,
@@ -75,11 +64,10 @@ export function useMapMeasurements({ mapPaneRef, hasPane }) {
 }
 
 /**
- * The counts footer clears the bottom-left stack (the four-day strip and/or the desktop tide strip),
+ * The counts footer clears the bottom-left stack (the desktop tide strip),
  * and only where it would otherwise sit across it. It is centred, so on a wide frame it is nowhere
  * near the stack (440px at the left) and must not move at all; on a narrower frame their horizontal
- * spans meet, and it lifts by exactly the stack's height (topic strip + tide strip + the gap between
- * them, never the legend chip above). With no overlap this is null and the footer sits at its 8px
+ * spans meet, and it lifts by exactly the stack's height (the tide strip's, never the legend chip above). With no overlap this is null and the footer sits at its 8px
  * base. Measured, because no class can know. Only the horizontal span is compared, and the footer's
  * own `bottom` does not change it, so measuring lifted or unlifted gives the same answer: no
  * oscillation.
@@ -88,13 +76,11 @@ export function useMapMeasurements({ mapPaneRef, hasPane }) {
  * @param {{current: HTMLElement|null}} params.mapPaneRef the map pane's root element ref
  * @param {boolean} params.isMobile phone layout (the footer is clipped away there; nothing to measure)
  * @param {boolean} params.heatOffered whether the heat layer is offered (re-measure trigger)
- * @param {boolean} params.topicStripMounted whether the four-day strip is mounted (re-measure trigger)
- * @param {number|null} params.topicStripHeight the four-day strip's measured height (re-measure trigger)
  * @param {number|null} params.tideStripHeight the tide strip's measured height (re-measure trigger)
  * @returns {number|null} the lift in px (`bottom` for the footer), or `null` for none
  */
 export function useFooterLift({
-  mapPaneRef, isMobile, heatOffered, topicStripMounted, topicStripHeight, tideStripHeight,
+  mapPaneRef, isMobile, heatOffered, tideStripHeight,
 }) {
   const [footerLift, setFooterLift] = useState(null);
   // A layout effect, so a lift is applied before paint: no frame of the footer sitting over the strip.
@@ -107,7 +93,7 @@ export function useFooterLift({
     }
     const measure = () => {
       const footer = pane.querySelector('[data-testid="wf-map-counts-footer"]');
-      const strips = ['wf-topic-strip', 'wf-tide-strip']
+      const strips = ['wf-tide-strip']
         .map((id) => pane.querySelector(`[data-testid="${id}"]`))
         .filter(Boolean);
       let next = null;
@@ -123,9 +109,8 @@ export function useFooterLift({
           right = Math.max(right, r.right);
         }
         if (f.left < right && f.right > left) {
-          const gap = 6;
           const height = strips.reduce((sum, el) => sum + el.offsetHeight, 0);
-          next = Math.round(height + (strips.length > 1 ? gap : 0)) + 16;
+          next = Math.round(height) + 16;
         }
       }
       setFooterLift((prev) => (prev === next ? prev : next));
@@ -136,7 +121,7 @@ export function useFooterLift({
     if (typeof ResizeObserver === 'function') {
       observer = new ResizeObserver(measure);
       observer.observe(pane);
-      for (const id of ['wf-map-counts-footer', 'wf-topic-strip', 'wf-tide-strip']) {
+      for (const id of ['wf-map-counts-footer', 'wf-tide-strip']) {
         const el = pane.querySelector(`[data-testid="${id}"]`);
         if (el) observer.observe(el);
       }
@@ -145,6 +130,6 @@ export function useFooterLift({
       window.removeEventListener('resize', measure);
       observer?.disconnect();
     };
-  }, [mapPaneRef, isMobile, heatOffered, topicStripMounted, topicStripHeight, tideStripHeight]);
+  }, [mapPaneRef, isMobile, heatOffered, tideStripHeight]);
   return footerLift;
 }

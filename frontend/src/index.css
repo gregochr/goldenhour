@@ -3514,9 +3514,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    in a gap or beside a short row. Setting `none` on `.wf-topics` alone could not help - the group
    itself was the thing being hit. Pressed controls: the window control (its dropdown and steppers
    inherit it), the big-seas line and the topic chips. Pinned by `mapTopicDimCascade.test.jsx`. */
-.wf-map-chrome-tl .wf-win-control,
-.wf-map-chrome-tl .wf-big-seas,
-.wf-map-chrome-tl .wf-tch { pointer-events: auto; }
+.wf-map-chrome-tl .wf-win-control { pointer-events: auto; }
 /* ⚠️ The control group is BOUNDED on the tab — with `max-width`, which is the design bundle's own
    form (`calc(100% - 344px)`) after all. Two earlier attempts got this wrong and both are recorded
    because the second was worse than the first: map-landing-plan.md §4 #3 originally dismissed the
@@ -4042,551 +4040,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* The strip used to publish `--tsh` (its own `offsetHeight`) and a `wf-tide-strip-on` class on
    `.wf-map-tab` for a CSS lift of the bottom-CENTRE counts footer (T6 #6, §7 check 4). No CSS reads
    either any more and neither is written. `MapView`'s `footerLift` measurement lifts it only where
-   its horizontal span actually meets the bottom-left stack (topic strip and/or tide strip), so on
+   its horizontal span actually meets the bottom-left stack (the tide strip), so on
    a wide frame it stays at `bottom: 8px`. The legend chip and the viewline-upsell chip sit ABOVE
    the strip in the same flex column (§4 #6) and already clear it for free, and the bottom-right
    scored-locations chip is out of the strip's column entirely. */
-
-/* ── The four-day hot-topics strip (hot-topics-by-day-plan §3 M2; docs/design/hot-topics-by-day/README.md §2C) ──
-   A plain flex child of `.wf-map-chrome-bl`, BEFORE the tide strip (never separately positioned), 440px,
-   desktop and tablet only (the component is not mounted at <= 639px; M4 owns the phone).
-
-   While it is mounted `MapView` still publishes the WHOLE bottom-left stack's height as
-   `--wf-chrome-bl-h` (`hooks/useChromeBlHeight.js`), but nothing in the stylesheet reads it any more:
-   its one CSS reader was the landing card's `max-height`, removed by map-landing-nocard-plan.md P1.
-   The hook is kept because its nonce is part of `MapLabels`' `chromeKey`.
-
-   The counts footer is NOT lifted from here: it moves only where its span meets the strip's, which is a
-   measurement `MapView` makes and writes as an inline `bottom` on the footer. */
-.wf-topic-strip {
-  position: relative;
-  z-index: 1100;
-  /* A fixed 440px, with no `max-width`: `.wf-map-chrome-bl` is shrink-to-fit, so a `100% - 24px` here
-     resolves against a box this very child sized (the strip measured 416px in the browser), and a
-     viewport cap never binds at the >= 640px this is mounted at. */
-  width: 440px;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
-  border: 1px solid var(--color-line);
-  border-radius: var(--r-ctl);
-  box-shadow: 0 14px 34px color-mix(in srgb, var(--color-shade) 50%, transparent);
-  backdrop-filter: blur(7px);
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-}
-.wf-topic-strip:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.wf-tl-head {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 8px;
-  padding: 8px 11px;
-  background: none;
-  border: none;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-ink-2);
-  cursor: pointer;
-}
-.wf-tl-head-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 11px;
-}
-.wf-tl-head-row > .wf-tl-head { flex: 1; width: auto; min-width: 0; }
-.wf-tl-head:focus-visible,
-.wf-tl-n:focus-visible,
-.wf-tl-b:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-.wf-tl-cv { margin-left: auto; }
-
-/* ── The panel's collapsed row and day dots (collapse-and-topic-pips-plan.md §1, §2) ──
-   The collapsed panel is the tide strip's collapsed row: label (`.wf-tide-strip-kicker`), day groups, and the
-   shared `.wf-tide-strip-toggle` button pinned right. The tooltip rides above a day group, so a collapsed
-   panel does not clip its overflow (the rounded corners need no clip: the row has no background of its own). */
-.wf-topic-strip[data-open='false']:not([data-variant]) { overflow: visible; }
-.wf-tl-collapsed {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  min-height: 38px;
-  box-sizing: border-box;
-  cursor: pointer;
-}
-.wf-tl-days { display: flex; gap: 4px; min-width: 0; }
-.wf-tl-none {
-  font-size: 10px;
-  color: var(--color-ink-3);
-  white-space: nowrap;
-}
-.wf-tl-day {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 5px;
-  border-radius: var(--r-ctl);
-  border: 1px solid transparent;
-  background: none;
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  color: var(--color-ink-3);
-}
-button.wf-tl-day { cursor: pointer; }
-button.wf-tl-day:hover,
-button.wf-tl-day:focus-visible {
-  border-color: var(--color-ink-3);
-  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
-  color: var(--color-ink);
-  outline: none;
-}
-.wf-tl-day[data-current='true'] {
-  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
-  color: var(--color-ink);
-  font-weight: 600;
-}
-.wf-tl-day[data-current='true']::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  right: 5px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--color-ink);
-}
-.wf-tl-dots { display: flex; gap: 2px; padding: 2px 3px; }
-.wf-tl-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--wf-tc);
-}
-.wf-tl-dot[data-state='on'] {
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-bg) 95%, transparent), 0 0 8px var(--wf-tc);
-}
-.wf-tl-dot[data-state='other'] {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--wf-tc);
-  opacity: 0.8;
-}
-.wf-tl-dot-empty {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--color-edge);
-}
-.wf-tl-tip {
-  display: none;
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  padding: 4px 8px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-line);
-  border-radius: var(--r-ctl);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-shade) 50%, transparent);
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--color-ink);
-  white-space: nowrap;
-  pointer-events: none;
-}
-/* The first group sits at the panel's left edge: anchor its tooltip there so it is not pushed off the map. */
-.wf-tl-day[data-edge='left'] .wf-tl-tip { left: 0; transform: none; }
-.wf-tl-tip span { color: var(--color-ink-3); }
-button.wf-tl-day:hover .wf-tl-tip,
-button.wf-tl-day:focus-visible .wf-tl-tip { display: block; }
-/* The open grid, panel only: the current day's header and the active window's bar (the sheet is unchanged). */
-.wf-topic-strip:not([data-variant]) .wf-tl-d {
-  padding: 3px 0 5px;
-  margin-bottom: 5px;
-}
-.wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] {
-  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
-  border-radius: var(--r-ctl);
-}
-.wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] i,
-.wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true'] b {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-.wf-topic-strip:not([data-variant]) .wf-tl-d[data-current-day='true']::after {
-  content: '';
-  position: absolute;
-  left: 25%;
-  right: 25%;
-  bottom: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--color-ink);
-}
-.wf-tl-b[data-light='window'] {
-  background: color-mix(in srgb, var(--wf-tc) 42%, transparent);
-  border-color: var(--wf-tc);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--wf-tc) 60%, transparent);
-}
-.wf-tl-b[data-light='other'] {
-  background: none;
-  border-style: dashed;
-}
-/* Every item is placed with an inline `grid-area`; the two header rows size to content and every topic
-   row after them is 24px. 112 + 8 x 38.25 = the 418px the 440px panel leaves inside its borders and padding
-   (the name column is 112px so the longest full name, "Snow on the tops", fits on one line beside its glyph). */
-.wf-tl-grid {
-  display: grid;
-  grid-template-columns: 112px repeat(8, minmax(0, 1fr));
-  grid-template-rows: auto auto;
-  grid-auto-rows: 24px;
-  row-gap: 4px;
-  padding: 0 10px 10px;
-  position: relative;
-}
-.wf-tl-now {
-  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
-  border-radius: var(--r-ctl);
-  margin: 0 1px;
-  pointer-events: none;
-}
-/* A past column of today: drawn, but there is no window to open, so it steps back. */
-.wf-tl-past {
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-shade) 28%, transparent) 0 3px, transparent 3px 6px);
-  border-radius: var(--r-ctl);
-  margin: 0 1px;
-  pointer-events: none;
-}
-.wf-tl-d {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  margin: 0 2px;
-  padding: 2px 0 3px;
-  text-align: center;
-  line-height: 1.15;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--color-tile-shade) 20%, transparent);
-}
-.wf-tl-d i {
-  font-style: normal;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-ink-3);
-}
-.wf-tl-d b {
-  font-family: var(--font-sans);
-  font-size: var(--fs-ctl);
-  color: var(--color-ink);
-}
-.wf-tl-d[data-today='true'] { border-color: var(--color-ink-3); }
-.wf-tl-x {
-  position: relative;
-  text-align: center;
-  font-size: 10px;
-  color: var(--color-ink-3);
-}
-.wf-tl-n {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 0;
-  background: none;
-  border: none;
-  font-family: var(--font-sans);
-  font-size: var(--fs-row);
-  font-weight: 600;
-  color: var(--color-ink);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.wf-tl-n > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wf-tl-n[aria-disabled='true'] { cursor: default; opacity: 0.6; }
-.wf-tl-n[data-selected='true'] { color: var(--wf-tc); }
-.wf-tl-g { font-size: var(--fs-meta); }
-/* A bar is blank by design (its name is on its row's label); a 1px border is always drawn so the shape
-   survives forced colours, which drop the background. */
-.wf-tl-b {
-  position: relative;
-  box-sizing: border-box;
-  margin: 3px 2px;
-  padding: 0;
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--wf-tc) 26%, transparent);
-  border: 1px solid color-mix(in srgb, var(--wf-tc) 50%, transparent);
-  cursor: pointer;
-}
-span.wf-tl-b { cursor: default; }
-button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transparent); }
-.wf-tl-b[data-current='true'] { border-color: var(--wf-tc); }
-.wf-tl-b[data-selected='true'] {
-  background: var(--wf-tc);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--wf-tc) 55%, transparent);
-}
-/* The daylight High-water tick (M3): placed over the Big seas row's two columns for its day, `--x` the
-   percent along them. The wrapper lets pointer events through; the BUTTON is the target and is 24px wide
-   (the row is 24px tall), so the hit area meets the minimum while the drawn line stays 2px. The label rides
-   above the row, in the header band's gap. */
-.wf-tl-hw {
-  position: relative;
-  /* The Big seas track is 36px while a tick is drawn: the tick keeps the bottom 24px (the row proper),
-     and its label rides in the 12px above, clear of the arrow row. */
-  align-self: end;
-  height: 24px;
-  pointer-events: none;
-}
-/* The Big seas row's own label and bars sit in that same bottom 24px. */
-.wf-tl-tall { align-self: end; }
-.wf-tl-n.wf-tl-tall { height: 24px; }
-.wf-tl-b.wf-tl-tall { height: 18px; }
-.wf-tl-hw button {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--x);
-  width: 24px;
-  margin-left: -12px;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.wf-tl-hw button::before {
-  content: '';
-  position: absolute;
-  left: 11px;
-  top: 1px;
-  bottom: 1px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--color-ink);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--color-tide-light) 90%, transparent);
-}
-/* The current tick must contrast with a selected solid-teal bar under it: dark core, bone outline. */
-.wf-tl-hw button[data-current='true']::before {
-  left: 10.5px;
-  width: 3px;
-  background: var(--color-bg);
-  box-shadow: 0 0 0 1.5px var(--color-ink);
-}
-.wf-tl-hw button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-/* The printed label is INSIDE the button (it is the button's visible text; the name restates it), lifted
-   into the track's top 12px. */
-.wf-tl-hw .wf-tl-hwl {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-bottom: 1px;
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--color-tide-light);
-}
-/* Tide at the light (Pro and Admin): the Spring, King and Storm surge rows. A two-line label (the run's peak
-   day and range under the name; the row is 32px), an HW or LW mark over each bar column whose window has that
-   water within 60 minutes of the light (the server's call: `tide.lightAlignment`), and one full-width line under the grid for the window on the map. The marks are
-   decoration (pointer-events none); their words are in the bar's accessible name. */
-/* The label with a sub-line is two lines across the whole label column (the design's .tln): the name with
-   its glyph, and the sub-line under it, which may not paint into the next column. */
-.wf-tl-nt {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  line-height: 1.2;
-}
-.wf-tl-n1 {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wf-tl-sub {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  color: var(--color-ink-3);
-}
-.wf-tl-m {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 1;
-}
-.wf-tl-m span {
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.2;
-  padding: 1px 3px;
-  border-radius: var(--r-badge);
-  color: var(--color-bg);
-  background: var(--color-tide-light);
-}
-.wf-tl-m[data-align='LW'] span {
-  background: var(--color-bg);
-  color: var(--color-tide-light);
-  box-shadow: inset 0 0 0 1px var(--color-tide-light);
-}
-.wf-tl-m[data-current='true'] span { box-shadow: 0 0 0 1.5px var(--color-ink); }
-.wf-tl-m[data-align='LW'][data-current='true'] span {
-  box-shadow: inset 0 0 0 1px var(--color-tide-light), 0 0 0 1.5px var(--color-ink);
-}
-.wf-tl-det {
-  margin: 3px 0 0;
-  padding-top: 7px;
-  border-top: 1px solid var(--color-line);
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  line-height: 1.45;
-  color: var(--color-ink-2);
-}
-.wf-tl-det b { color: var(--color-ink); font-weight: 600; }
-.wf-tl-det .wf-tl-k { color: var(--color-tide-light); font-weight: 600; }
-.wf-tl-det .wf-tl-dim { color: var(--color-ink-3); }
-/* Forced colours drop background and box-shadow: the current and selected bars keep a real outline. */
-@media (forced-colors: active) {
-  /* The tick is drawn by BORDER, not background, so it survives (plan §3 M2/M3). */
-  .wf-tl-hw button::before { background: none; box-shadow: none; border-left: 2px solid CanvasText; width: 0; }
-  .wf-tl-hw button[data-current='true']::before { border-left: 4px double Highlight; width: 0; left: 10px; }
-  .wf-tl-hw .wf-tl-hwl { color: CanvasText; }
-  .wf-tl-b { border: 1px solid CanvasText; }
-  .wf-tl-b[data-current='true'] { outline: 2px solid Highlight; outline-offset: 0; }
-  .wf-tl-b[data-selected='true'] { outline: 3px double Highlight; outline-offset: 1px; }
-  .wf-tl-n[data-selected='true'] { outline: 2px solid Highlight; }
-  /* The focus ring on those same states, which the outlines above would otherwise replace (equal
-     specificity, later wins): a heavier, offset ring in a different system colour. */
-  .wf-tl-b[data-current='true']:focus-visible,
-  .wf-tl-b[data-selected='true']:focus-visible,
-  .wf-tl-n[data-selected='true']:focus-visible { outline: 3px solid CanvasText; outline-offset: 3px; }
-  .wf-tl-now { border-left: 1px dashed CanvasText; border-right: 1px dashed CanvasText; }
-  .wf-tl-m span { background: none; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }
-  .wf-tl-m[data-current='true'] span { box-shadow: inset 0 0 0 1px CanvasText, 0 0 0 2px Highlight; }
-}
-
-/* The phone's strip (hot-topics-by-day M4): the same grid inside the peek sheet's Windows body. Full width of
-   the body, a 78px label column, no footer (the strip has none). Touch metrics: 32px rows, the Big
-   seas track 44px (32 + the 12px label band) while a tick is drawn, bars 24px tall. The inline
-   `gridTemplateRows` the component writes for a tick uses the same 32/44. Phone only. */
-@media (max-width: 639px) {
-  .wf-topic-strip.wf-topic-strip-sheet {
-    z-index: auto;
-    width: 100%;
-    box-shadow: none;
-    backdrop-filter: none;
-    background: transparent;
-    border-radius: var(--r-ctl);
-  }
-  .wf-topic-strip-sheet .wf-tl-head {
-    min-height: 44px;
-    font-size: 10px;
-  }
-  .wf-topic-strip-sheet .wf-tl-grid {
-    grid-template-columns: 78px repeat(8, minmax(0, 1fr));
-    grid-auto-rows: 32px;
-    row-gap: 4px;
-    padding: 0 8px 10px;
-  }
-  .wf-topic-strip-sheet .wf-tl-n {
-    height: 32px;
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--fs-meta);
-    gap: 4px;
-  }
-  /* A plain (no sub-line) name is the full topic name and may wrap onto at most two lines inside the 32px row
-     (a safety net: the clamp, not an ellipsis on one line, is what bounds it). The button itself is
-     nowrap; the name span opts back in. */
-  .wf-topic-strip-sheet .wf-tl-n > span:last-child:not(.wf-tl-nt) {
-    min-width: 0;
-    overflow: hidden;
-    white-space: normal;
-    line-height: 1.15;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-  /* A label with a sub-line (.wf-tl-nt) is a column whose own lines (.wf-tl-n1, .wf-tl-sub) stay one line
-     each and carry the ellipsis. */
-  .wf-topic-strip-sheet .wf-tl-b { margin: 4px 2px; }
-  .wf-topic-strip-sheet .wf-tl-det { font-size: var(--fs-meta); }
-  .wf-topic-strip-sheet .wf-tl-n.wf-tl-tall { height: 32px; }
-  .wf-topic-strip-sheet .wf-tl-b.wf-tl-tall { height: 24px; }
-  /* The High-water tick: the wrapper is the Big seas track; its line is drawn by the wrapper at the true
-     place (pointer-events none), and the BUTTON is a 44x16 label band above the bar row (the bar starts 16px
-     down), clamped to stay inside the day's two columns, so it never covers a bar or the next day. */
-  .wf-topic-strip-sheet .wf-tl-hw {
-    height: 44px;
-    align-self: end;
-  }
-  .wf-topic-strip-sheet .wf-tl-hw::before {
-    content: '';
-    position: absolute;
-    left: var(--x);
-    top: 14px;
-    bottom: 4px;
-    width: 2px;
-    margin-left: -1px;
-    border-radius: 1px;
-    background: var(--color-ink);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--color-tide-light) 90%, transparent);
-    pointer-events: none;
-  }
-  .wf-topic-strip-sheet .wf-tl-hw:has(button[data-current='true'])::before {
-    width: 3px;
-    margin-left: -1.5px;
-    background: var(--color-bg);
-    box-shadow: 0 0 0 1.5px var(--color-ink);
-  }
-  .wf-topic-strip-sheet .wf-tl-hw button {
-    top: 0;
-    bottom: auto;
-    height: 16px;
-    width: 44px;
-    margin-left: 0;
-    left: clamp(0px, calc(var(--x) - 22px), calc(100% - 44px));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .wf-topic-strip-sheet .wf-tl-hw button::before { content: none; }
-  .wf-topic-strip-sheet .wf-tl-hw .wf-tl-hwl {
-    position: static;
-    transform: none;
-    margin: 0;
-  }
-  @media (forced-colors: active) {
-    .wf-topic-strip-sheet .wf-tl-hw::before { background: none; box-shadow: none; width: 0; border-left: 2px solid CanvasText; }
-    .wf-topic-strip-sheet .wf-tl-hw:has(button[data-current='true'])::before { border-left: 4px double Highlight; width: 0; }
-  }
-}
 
 /* ── The counts footer (README "§9 Count footer") ──────────────────────────────────────────────
    Bottom-centre, and a quiet CAPTION, not a chip: it reports on the catalogue rather than controlling
@@ -6872,7 +6329,6 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   font-weight: 400;
   color: var(--color-ink-2);
 }
-.wf-topics-none,
 .wf-topics-sky {
   margin: 0;
   padding: 4px 10px;
@@ -6897,6 +6353,91 @@ button.wf-tl-b:hover { background: color-mix(in srgb, var(--wf-tc) 40%, transpar
   .wf-topics { max-width: none; }
   /* Phone only: the "where" text goes (the design's responsive table); the accessible name keeps it. */
   .wf-tch-w { display: none; }
+}
+
+/* ── The map view's pull-down (Fell F5e; docs/engineering/screen-spec.md section 6.4) ────────────────────────────
+   One block, two homes: the head of the desktop window menu (`.wf-win-menu`, OUTSIDE its listbox) and, on a phone, the
+   popover under the stepper (`.wf-win-pulldown`, a `.wf-win-menu` too, so it shares the menu's box, edges and 1500
+   rung). It holds the window's blue and golden hour, "Also this window" (the topic chips and the big-seas line with
+   its High-water times) and, on a phone, the origin. The chips and the line keep their own rules above; this block
+   only gives them a column to sit in. */
+.wf-pulldown {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: var(--fs-meta);
+  color: var(--color-ink-2);
+}
+.wf-win-pulldown .wf-pulldown { border-bottom: 0; }
+.wf-pd-light { display: flex; flex-direction: column; gap: 2px; }
+.wf-pd-place { margin: 0; color: var(--color-ink-3); }
+.wf-pd-light-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-row);
+  color: var(--color-ink);
+}
+.wf-pd-light-name { color: var(--color-ink-2); }
+/* The window's golden hour in the golden colour (screen-spec.md D4); the blue hour stays in the block's own ink. */
+.wf-pd-golden .wf-pd-light-name { color: var(--color-sun); }
+.wf-pd-k {
+  margin: 0 0 2px;
+  font-size: var(--fs-kicker);
+  font-weight: 600;
+  color: var(--color-ink-3);
+}
+.wf-pd-also { display: flex; flex-direction: column; }
+.wf-pd-also .wf-topics { max-width: none; margin-top: 0; }
+.wf-pd-also .wf-big-seas { max-width: none; margin-top: 6px; align-items: flex-start; }
+.wf-pd-also .wf-topics:empty + .wf-big-seas { margin-top: 0; }
+.wf-pd-tide {
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  color: var(--color-ink-2);
+}
+.wf-pd-tide b { color: var(--color-ink); font-weight: 600; }
+.wf-pd-tide .wf-pd-tide-k { color: var(--color-tide-light); font-weight: 600; }
+.wf-pd-tide .wf-pd-tide-dim { color: var(--color-ink-3); }
+.wf-big-seas-hw { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 4px; }
+.wf-big-seas-hw-k { font-size: var(--fs-kicker); color: var(--color-ink-3); }
+.wf-big-seas-hw-t {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--color-tide) 50%, transparent);
+  border-radius: var(--r-pill);
+  background: none;
+  font-family: inherit;
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.wf-big-seas-hw-t:hover { border-color: var(--color-tide-light); }
+.wf-big-seas-hw-t[data-current='true'] {
+  background: var(--color-on);
+  color: var(--color-on-ink);
+  cursor: default;
+}
+.wf-big-seas-hw-t:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .wf-big-seas-hw-t[data-current='true'] { outline: 2px solid Highlight; }
+}
+.wf-pd-origin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* Phone only: the stepper's pull-down button, the same 36 x 40 footprint as the arrows beside it. */
+.wf-win-pulldown { max-height: min(70vh, 460px); }
+@media (max-width: 639px) {
+  .wf-pd-also .wf-big-seas-hw-t { min-height: 32px; }
 }
 
 /* ── Dimming while a topic is selected (hot-topics-by-day-plan §3 M1 "Dim") ─────────────────────────
@@ -14754,9 +14295,7 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
 
 /* The 44px hit area of the ? is a pseudo-element 10px proud of the 24px circle on every side, so a neighbour must
    sit at least 10px away or the two boxes overlap. These hosts' gaps are smaller, so the ? adds the difference. */
-.wf-tl-collapsed .wf-guide-link,
 .wf-tide-strip-header .wf-guide-link { margin: 0 4px; }
-.wf-tl-head-row,
 .wf-ask-guide-row { gap: 12px; }
 /* The warnings box clips its content, so its compact ? keeps the 24px target on a phone too (the 44px inset would reach
    past the box at the map's edge: map-phone-overflow smoke). */
@@ -14935,8 +14474,6 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   color: var(--color-ink-2);
 }
 .wf-map-screen-facts:empty { display: none; }
-/* The window's golden hour in the golden colour (screen-spec.md D4); the blue hour stays in the facts' own ink. */
-.wf-map-screen-golden { color: var(--color-sun); }
 /* "no clear pick": the Best fact when the guard withheld a name, in the muted ink. */
 .wf-map-screen-best-withheld { color: var(--color-ink-3); }
 .wf-map-screen-window { flex: 0 1 504px; min-width: 0; }

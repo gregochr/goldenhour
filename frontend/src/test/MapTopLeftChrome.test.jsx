@@ -9,8 +9,16 @@ import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('../components/map/WindowControl.jsx', () => ({
   default: (p) => (
-    <button type="button" data-testid="stub-window" data-older={`${p.canLoadOlder}|${p.olderDayLabel}|${p.emptyOlderDayLabel}|${p.olderDayLoadingLabel}`} data-x={p.x}>
+    <button
+      type="button"
+      data-testid="stub-window"
+      data-older={`${p.canLoadOlder}|${p.olderDayLabel}|${p.emptyOlderDayLabel}|${p.olderDayLoadingLabel}`}
+      data-x={p.x}
+      data-pulldown={p.pulldown ? `${p.pulldown.phone}|${p.pulldown.open}` : 'none'}
+      onClick={() => p.pulldown?.onOpenChange(true)}
+    >
       window
+      {p.pulldown?.content}
     </button>
   ),
 }));
@@ -21,11 +29,14 @@ vi.mock('../components/map/MapBestBetWhy.jsx', () => ({
     </button>
   ),
 }));
-vi.mock('../components/map/BigSeasLine.jsx', () => ({
-  default: (p) => <div data-testid="stub-bigseas" data-k={p.k} />,
-}));
-vi.mock('../components/map/MapTopicChips.jsx', () => ({
-  default: (p) => <div data-testid="stub-topics" data-k={p.k} />,
+vi.mock('../components/map/MapPulldownBlock.jsx', () => ({
+  default: (p) => (
+    <span data-testid="stub-pulldown" data-light={String(p.light?.place)} data-seas={p.bigSeas.k} data-topics={p.topics.k}>
+      <button type="button" data-testid="stub-origin-press" onClick={p.onOriginPress}>o</button>
+      {p.origin}
+    </span>
+  ),
+  pulldownHasContent: (p) => p.topics.k !== 'none',
 }));
 vi.mock('../components/map/MapWarningChips.jsx', () => ({
   default: function StubWarnings(p) {
@@ -48,8 +59,15 @@ function props(over = {}) {
       canLoad: true, label: 'Tue 3', emptyLabel: 'Mon 2', loadingLabel: 'Sun 1',
     },
     bestBet: { pick: { name: 'Pick A' }, open: true, onToggle: vi.fn() },
-    bigSeas: { k: 'bs' },
-    topics: { k: 'tp' },
+    pulldown: {
+      phone: false,
+      open: false,
+      onOpenChange: vi.fn(),
+      light: { place: 'Near' },
+      origin: null,
+      bigSeas: { k: 'bs' },
+      topics: { k: 'tp' },
+    },
     warnings: { eventKey: 'e1', event: 'e1', openId: 'w9' },
     lens: null,
     find: {
@@ -67,7 +85,7 @@ const FIND = {
 describe('MapTopLeftChrome', () => {
   it('mounts the window control inline first, then the rows in order', () => {
     render(<MapTopLeftChrome {...props()} />);
-    expect(order()).toEqual(['stub-window', 'stub-bestbet', 'stub-bigseas', 'stub-topics', 'stub-warnings']);
+    expect(order()).toEqual(['stub-window', 'stub-bestbet', 'stub-warnings']);
   });
 
   it('passes the window control props and the four older-day values to the control', () => {
@@ -82,14 +100,43 @@ describe('MapTopLeftChrome', () => {
     expect(screen.getByRole('button', { name: 'Pick A' }).dataset.open).toBe('true');
   });
 
-  it('passes the big-seas props through', () => {
+  it('hands the control the pull-down block, built from the light, the topics and the big-seas line', () => {
     render(<MapTopLeftChrome {...props()} />);
-    expect(screen.getByTestId('stub-bigseas').dataset.k).toBe('bs');
+    expect(screen.getByTestId('stub-window').dataset.pulldown).toBe('false|false');
+    const block = screen.getByTestId('stub-pulldown');
+    expect(block.dataset.light).toBe('Near');
+    expect(block.dataset.seas).toBe('bs');
+    expect(block.dataset.topics).toBe('tp');
   });
 
-  it('passes the topic props through', () => {
-    render(<MapTopLeftChrome {...props()} />);
-    expect(screen.getByTestId('stub-topics').dataset.k).toBe('tp');
+  it('hands the control no pull-down while the block has nothing to show', () => {
+    const p = props();
+    p.pulldown.topics = { k: 'none' };
+    render(<MapTopLeftChrome {...p} />);
+    expect(screen.getByTestId('stub-window').dataset.pulldown).toBe('none');
+    expect(screen.queryByTestId('stub-pulldown')).toBeNull();
+  });
+
+  it('closes the pull-down after a press in its origin row, and passes the phone and open flags on', () => {
+    const p = props();
+    p.pulldown = { ...p.pulldown, phone: true, open: true, origin: <i>from Home</i> };
+    render(<MapTopLeftChrome {...p} />);
+    expect(screen.getByTestId('stub-window').dataset.pulldown).toBe('true|true');
+    fireEvent.click(screen.getByTestId('stub-origin-press'));
+    expect(p.pulldown.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('parks focus on the stepper\'s chevron before the pull-down closes, so Find has a door to return to', () => {
+    const p = props();
+    p.pulldown = { ...p.pulldown, phone: true, open: true };
+    render(
+      <>
+        <button type="button" data-testid="wf-win-pull">chevron</button>
+        <MapTopLeftChrome {...p} />
+      </>,
+    );
+    fireEvent.click(screen.getByTestId('stub-origin-press'));
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pull'));
   });
 
   it('passes the warning props through, without the key', () => {

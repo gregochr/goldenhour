@@ -104,29 +104,11 @@ describe('MapTopicChips: focus when the focused chip unmounts', () => {
     expect(document.activeElement).toBe(screen.getByTestId('wf-topics'));
   });
 
-  it('falls back to fallbackFocus when the whole row goes away (suppressed, or an empty phone row)', () => {
+  it('falls back to fallbackFocus when the chips drop to none and the whole row goes away', () => {
     const fallbackFocus = vi.fn();
-    const { rerender, onToggle } = renderChips({ fallbackFocus, isMobile: true });
-    screen.getByTestId('wf-topic-chip-KING_TIDE').focus();
-    rerender(
-      <MapTopicChips
-        chips={[SEAS, TIDE, AURORA]}
-        selectedType={null}
-        onToggle={onToggle}
-        isMobile
-        suppressed
-        fallbackFocus={fallbackFocus}
-      />,
-    );
-    expect(screen.queryByTestId('wf-topics')).toBeNull();
-    expect(fallbackFocus).toHaveBeenCalledTimes(1);
-  });
-
-  it('falls back when the chips drop to none on a phone, and when no window is on screen', () => {
-    const fallbackFocus = vi.fn();
-    const { rerender, onToggle } = renderChips({ fallbackFocus, isMobile: true });
+    const { rerender, onToggle } = renderChips({ fallbackFocus });
     screen.getByTestId('wf-topic-chip-AURORA').focus();
-    rerender(<MapTopicChips chips={[]} selectedType={null} onToggle={onToggle} isMobile fallbackFocus={fallbackFocus} />);
+    rerender(<MapTopicChips chips={[]} selectedType={null} onToggle={onToggle} fallbackFocus={fallbackFocus} />);
     expect(fallbackFocus).toHaveBeenCalledTimes(1);
   });
 
@@ -153,35 +135,14 @@ describe('MapTopicChips: focus when the focused chip unmounts', () => {
   });
 });
 
-describe('MapTopicChips: suppressed', () => {
-  it('draws nothing at all, chips and empty state alike', () => {
-    const { container, rerender, onToggle } = renderChips({ suppressed: true });
-    expect(container).toBeEmptyDOMElement();
-    rerender(<MapTopicChips chips={[]} selectedType={null} onToggle={onToggle} suppressed />);
-    expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe('MapTopicChips: the empty state', () => {
-  it('says so on desktop and tablet, as text and not a button', () => {
-    renderChips({ chips: [] });
-    const empty = screen.getByTestId('wf-topics-empty');
-    expect(empty).toHaveTextContent('No hot topics on this window');
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-  });
-
-  it('renders nothing at all on the phone', () => {
-    const { container } = renderChips({ chips: [], isMobile: true });
+describe('MapTopicChips: nothing to say', () => {
+  it('renders nothing at all when the window has no chips (the pull-down then has no "Also this window")', () => {
+    const { container } = renderChips({ chips: [] });
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders nothing when no window is on screen', () => {
-    const { container } = renderChips({ chips: [], hasWindow: false });
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('still renders the chips on the phone', () => {
-    renderChips({ isMobile: true });
+  it('still renders the chips on a phone', () => {
+    renderChips();
     expect(screen.getAllByRole('button')).toHaveLength(3);
   });
 });
