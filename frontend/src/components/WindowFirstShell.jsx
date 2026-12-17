@@ -3268,7 +3268,7 @@ WindowFirstShell.propTypes = {
    */
   registerOpenMap: PropTypes.func,
   /**
-   * Whether the one-time "Bookmark places and watch dates" hint is still due (screen-spec.md D8): the server's own
+   * Whether the one-time "Your places appear here" hint is still due (screen-spec.md D8): the server's own
    * {@code placesHintDue}, read with the reader's settings. False while unknown. Handed to Your places.
    */
   placesHintDue: PropTypes.bool,

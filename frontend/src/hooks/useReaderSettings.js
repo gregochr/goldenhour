@@ -317,7 +317,7 @@ export default function useReaderSettings() {
   // Unknown (the mount read unanswered or failed) is false: a prompt is raised on an answer, never
   // on silence.
   const postcodePromptDue = known && settings.postcodePromptDue === true;
-  // The one-time "Bookmark places and watch dates" hint (screen-spec.md D8): due while the server says so, and hidden at
+  // The one-time "Your places appear here" hint (screen-spec.md D8): due while the server says so, and hidden at
   // once by a dismissal here (the write follows). Unknown is false, as the prompt's is.
   const [placesHintGone, setPlacesHintGone] = useState(false);
   const placesHintDue = known && settings.placesHintDue === true && !placesHintGone;

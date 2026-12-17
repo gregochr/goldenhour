@@ -52,7 +52,11 @@ for (const W of [390, 320]) {
       await expect(page.getByTestId('aurora-banner')).toBeVisible();
       // The strip wraps: the alert's own headline is no longer squeezed to an ellipsis by the door beside it.
       const head = page.getByTestId('aurora-banner-strip-headline');
-      expect(await head.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'the headline is not ellipsised').toBe(true);
+      const headBox = await head.boundingBox();
+      expect(headBox.width, 'the alert words have room (a squeezed one read "Moderat…")').toBeGreaterThan(100);
+      const lines = await head.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      expect(lines, 'the headline wraps to at most two lines').toBeLessThanOrEqual(2);
+      expect(await head.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'the headline is not clipped').toBe(true);
 
       await page.getByTestId('aurora-banner-upsell-trigger').click();
       const popover = page.getByTestId('aurora-banner-upsell-popover');
@@ -97,6 +101,55 @@ for (const W of [390, 320]) {
   });
 }
 
+test.describe('Lite phone, short viewport (320 x 568)', () => {
+  test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+
+  test('after scrolling into This week the open aurora sheet paints over the sticky lens bar', async ({ page }) => {
+    await page.route(/\/api\/aurora\/alert$/, (route) => route.fulfill({ json: LITE_ALERT }));
+    await loginAndWaitForForecast(page, 'lite');
+    await expect(page.getByTestId('aurora-banner')).toBeVisible();
+    // Past the banner and the masthead, so the lens bar is stuck at the top of the viewport.
+    await page.getByTestId('wf-heat-card').first().scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 400));
+    const lens = await page.getByTestId('window-first-lens').boundingBox();
+    expect(lens.y, 'the lens bar is stuck at the top').toBeLessThanOrEqual(1);
+    // The banner is scrolled away: the door's trigger is reached by the keyboard, as a reader would after Shift+Tab.
+    await page.getByTestId('aurora-banner-upsell-trigger').focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByTestId('aurora-banner-upsell-popover');
+    await expect(sheet).toBeVisible();
+    const box = await sheet.boundingBox();
+    const lensNow = await page.getByTestId('window-first-lens').boundingBox();
+    expect(box.y, 'the sheet top is at or below the lens bar bottom').toBeGreaterThanOrEqual(lensNow.y + lensNow.height);
+    const heading = await page.getByTestId('aurora-banner-upsell-heading').boundingBox();
+    const hit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return Boolean(el && el.closest('[data-testid="aurora-banner-upsell-popover"]'));
+    }, { x: heading.x + heading.width / 2, y: heading.y + heading.height / 2 });
+    expect(hit, 'the sheet heading is the element under its own centre').toBe(true);
+  });
+});
+
+for (const role of ['lite', 'pro']) {
+  test.describe(`${role} masthead at 768`, () => {
+    test.use({ viewport: { width: 768, height: 900 } });
+
+    test('Find and the folded Ask do not overlap', async ({ page }) => {
+      await loginAndWaitForForecast(page, role);
+      const find = await page.locator('.wf-findfield').boundingBox();
+      const ask = await page.getByTestId('ask-field').boundingBox();
+      expect(find.x + find.width, 'Find ends before Ask begins').toBeLessThanOrEqual(ask.x + 0.5);
+      expect(ask.x + ask.width).toBeLessThanOrEqual(768);
+      if (role === 'lite') {
+        await expect(page.getByTestId('ask-field-upsell')).toBeHidden();
+        // Still the upsell's trigger: pressing it opens the worded upsell.
+        await page.getByTestId('ask-field').click();
+        await expect(page.locator('.wf-ask-upsell-pop')).toBeVisible();
+      }
+    });
+  });
+}
+
 test.describe('This week, edge states at 390', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -136,10 +189,30 @@ test.describe('This week, edge states at 390', () => {
   });
 
   test('a Pro reader with nothing bookmarked sees the filled hint, "Your places appear here"', async ({ page }) => {
+    // Forced, never skipped: the hint is due and the list is empty, whatever the seeded reader has saved or dismissed.
+    await page.route(/\/api\/user\/settings$/, async (route) => {
+      const res = await route.fetch();
+      const json = await res.json();
+      await route.fulfill({ response: res, json: { ...json, placesHintDue: true } });
+    });
+    await page.route(/\/api\/user\/settings\/favourites$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const res = await route.fetch();
+      const json = await res.json();
+      const empty = Object.fromEntries(Object.entries(json).map(([k, v]) => [k, Array.isArray(v) ? [] : v]));
+      return route.fulfill({ response: res, json: empty });
+    });
     await loginAndWaitForForecast(page, 'pro');
     const hint = page.getByTestId('your-places-hint');
-    if (await hint.count() === 0) test.skip(true, 'the seeded Pro reader has already dismissed or saved');
+    await expect(hint).toBeVisible();
     await expect(hint).toContainText('Your places appear here. Bookmark one from the map.');
+    const style = await hint.locator('.wf-yp-hint').evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, border: cs.borderTopWidth, height: el.getBoundingClientRect().height };
+    });
+    expect(style.bg).not.toMatch(/rgba\(0, 0, 0, 0\)/);
+    expect(style.border).toBe('0px');
+    expect(style.height).toBeGreaterThanOrEqual(44);
   });
 });
 

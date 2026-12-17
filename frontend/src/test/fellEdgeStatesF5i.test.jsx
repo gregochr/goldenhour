@@ -44,6 +44,21 @@ describe('the phone upsell sheet (§D, owner bug 2026-12-16)', () => {
     expect(declared(sel, 'overflow-y', PHONE)).toBe('auto');
   });
 
+  it('the Ask upsell sheet dismiss is a 44px full-width button on a phone', () => {
+    const sel = '.wf-ask-upsell-pop[data-placement="bar"] .wf-ask-upsell-dismiss';
+    expect(declared(sel, 'min-height', PHONE)).toBe('44px');
+    expect(declared(sel, 'align-self', PHONE)).toBe('stretch');
+  });
+
+  it('the open aurora sheet lifts its strip above the lens bar (z 20) and the masthead, below Modal (50)', () => {
+    const sel = '.wf-aurora-strip--lite:has(.wf-pro-upsell-trigger[aria-expanded="true"])';
+    expect(declared(sel, 'z-index', PHONE)).toBe('45');
+  });
+
+  it('the folded Lite Ask hides its pill so it cannot overrun Find', () => {
+    expect(declared('.wf-mast-askwrap .wf-askf > .wf-lens-pro', 'display', '@container wf-mast (max-width: 259px)')).toBe('none');
+  });
+
   it('the dismiss is a 44px full-width button on the sheet', () => {
     expect(declared('.wf-aurora-strip--lite .wf-pro-upsell-dismiss', 'min-height', PHONE)).toBe('44px');
     expect(declared('.wf-aurora-strip--lite .wf-pro-upsell-dismiss', 'align-self', PHONE)).toBe('stretch');
@@ -74,6 +89,9 @@ describe('the passed sunrise and the quiet fold (§C)', () => {
 });
 
 describe('the masthead at tablet width (§K)', () => {
+  const onSetPostcode = vi.fn();
+  afterEach(() => onSetPostcode.mockClear());
+
   it('Ask folds to a visible "Ask" word, not an empty box', () => {
     render(<AskField onOpen={vi.fn()} prompt="Ask PhotoCast…" />);
     const short = screen.getByText('Ask', { selector: '.wf-askf-short' });
@@ -96,7 +114,7 @@ describe('the masthead at tablet width (§K)', () => {
         homePlace={null}
         popoverOpen={false}
         onPopoverOpenChange={vi.fn()}
-        onSetPostcode={vi.fn()}
+        onSetPostcode={onSetPostcode}
         searchOpen={false}
       />,
     );
@@ -106,5 +124,6 @@ describe('the masthead at tablet width (§K)', () => {
     expect(more.textContent).toBe(SET_POSTCODE_DESKTOP.slice(SET_POSTCODE_SHORT.length));
     expect(declared('.wf-today-nudge-more', 'display', '@container wf-mastrow (max-width: 759px)')).toBe('none');
     fireEvent.click(nudge);
+    expect(onSetPostcode).toHaveBeenCalledTimes(1);
   });
 });

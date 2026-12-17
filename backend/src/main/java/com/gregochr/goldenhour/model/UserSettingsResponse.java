@@ -32,7 +32,7 @@ import java.time.LocalDate;
  *                                 response, never inferred by a client, so an existing account
  *                                 without a postcode is asked once and a postcode saved anywhere
  *                                 ends the question (login-registration plan §2 #3)
- * @param placesHintDue            whether the one-time "Bookmark places and watch dates" hint is still
+ * @param placesHintDue            whether the one-time "Your places appear here" hint is still
  *                                 to be shown: {@code true} until the caller dismisses it or makes their
  *                                 first favourite of any kind (screen-spec D8). Computed on the server,
  *                                 never inferred by a client

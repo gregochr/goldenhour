@@ -154,7 +154,7 @@ export async function markPostcodePromptDismissed() {
 }
 
 /**
- * Records that the caller dismissed the one-time "Bookmark places and watch dates" hint (screen-spec.md D8). The
+ * Records that the caller dismissed the one-time "Your places appear here" hint (screen-spec.md D8). The
  * `markPostcodePromptDismissed` shape: its own endpoint, no body, idempotent, open to every role (a Lite reader sees
  * the hint too). The server stamps the same flag on the reader's first favourite of any kind.
  *

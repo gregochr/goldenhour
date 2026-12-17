@@ -1344,7 +1344,8 @@
 .wf-findfield:hover { border-color: var(--color-ink-3); }
 .wf-findfield-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Ask keeps its labelled field wherever a desktop row has room (1024px up): Find, which has a minimum of its own, gives
-   way first. Below 1024 Ask may still fold to its 34px button. */
+   way first. Below 1024 Ask is always the folded button: a visible "Ask" word (and, for a Lite reader, no pill: the pill is
+   hidden there and the name stays the prompt), in the 92px wrapper below. */
 .wf-mast-wide .wf-mast-askwrap { flex: 0 1 260px; max-width: 340px; }
 @media (min-width: 1024px) {
   .wf-mast-wide .wf-mast-askwrap { min-width: 260px; }
@@ -13396,7 +13397,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-mast .wf-askf { margin: 0; align-self: center; }
 /* The field's room is a CONTAINER, not the window (the replacement for the old tab row's collapse): the wrapper takes
    whatever the brand, the health pill and the ☰ button leave, and the Ask dock narrows the masthead without narrowing
-   the viewport. 340px steps down to 260px, then to a 34px "Ask" button; the label is CLIPPED, never `display: none`, so
+   the viewport. 340px steps down to 260px, then to a folded "Ask" button (Fell F5i: at least 34px wide, the word "Ask" drawn, the Lite pill hidden); the label is CLIPPED, never `display: none`, so
    the prompt stays in the accessible name. Empty (the map view draws its own field) it takes no room. */
 .wf-mast-askwrap {
   flex: 1 1 0;
@@ -13413,6 +13414,9 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 @container wf-mast (max-width: 259px) {
   .wf-mast-askwrap .wf-askf[data-width] { width: auto; min-width: 34px; padding: 0 10px; justify-content: center; }
   .wf-mast-askwrap .wf-askf-short { display: inline; }
+  /* The Lite pill would not fit the 92px room and overran Find (Fell F5i review). Hidden, not removed: the button is still the
+     upsell's trigger, named by its prompt, and "Ask" stays visible. */
+  .wf-mast-askwrap .wf-askf > .wf-lens-pro { display: none; }
   .wf-mast-askwrap .wf-askf-kbd { display: none; }
   .wf-mast-askwrap .wf-askf-q {
     position: absolute;
@@ -13505,7 +13509,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 /* THE ASK UPSELL POPOVER (docs/engineering/ask-upsell-plan.md §4.2, §4.3): a non-modal dialog, inline and never
    portalled. The look is shared with the tide upsell (selector lists near `.wf-tide-upsell`); only the
    placement is here. Under the field it hangs from the masthead's tools cluster; above the phone bar it is fixed at the bar's
-   own sides and tier (z-index 40, the bar's, below `Modal`'s z-50 and the sheet scrim). */
+   own sides and tier (z-index 40, the bar's, below `Modal`'s z-50 and the sheet scrim). On a phone (Fell F5i) this placement is the
+   upsell SHEET, one rule block further down: it stands just above the bar and is no longer "the bar's tier". */
 .wf-ask-upsell-pop[data-placement="field"] {
   position: absolute;
   top: 100%;
@@ -13555,6 +13560,10 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
     padding: 18px 18px 14px;
     border-radius: var(--r-panel);
   }
+  /* The strip's root is an isolated stacking context at z 19, which traps the sheet's own z-index 39 under the sticky lens
+     bar (z 20, up to 96px at 320). While the door is open the root takes a tier above the lens bar and the masthead and
+     below `Modal`'s 50, so the sheet paints over both after the page has scrolled. */
+  .wf-aurora-strip--lite:has(.wf-pro-upsell-trigger[aria-expanded="true"]) { z-index: 45; }
   .wf-aurora-strip--lite .wf-pro-upsell-heading,
   .wf-ask-upsell-pop[data-placement="bar"] .wf-ask-upsell-heading { font-size: 22px; }
   .wf-aurora-strip--lite .wf-pro-upsell-body,
