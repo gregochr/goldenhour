@@ -418,20 +418,21 @@ describe('the rating badge', () => {
   });
 
   it('picks the light ink exactly where the dark one would fail', () => {
-    // The flip lands between 3★ and 4★ on this ramp (3★ #6F7276 takes white at 4.83). Pinned per
-    // step rather than as a rule, because a palette edit moves the flip first.
+    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment (3★ #B0743A is a flat amber that
+    // takes white at only 3.89 and the dark ink at 5.41). Pinned per step rather than as a rule,
+    // because a palette edit moves the flip first.
     expect(spotBadgeStyle(1, rampFor('dark')).color).toBe('#FFFFFF');
     expect(spotBadgeStyle(2, rampFor('dark')).color).toBe('#FFFFFF');
-    expect(spotBadgeStyle(3, rampFor('dark')).color).toBe('#FFFFFF');
+    expect(spotBadgeStyle(3, rampFor('dark')).color).toBe('#0F172A');
     expect(spotBadgeStyle(4, rampFor('dark')).color).toBe('#0F172A');
     expect(spotBadgeStyle(5, rampFor('dark')).color).toBe('#0F172A');
   });
 
-  it('would fail AA at 3★ in the dark ink, which is why the light ink is white there', () => {
-    // The step the flip turns on: 3★ is a mid grey, so the dark ink measures under 4.5 and white
-    // (4.83) is the only answer. Stated as arithmetic so a retuned stop fails here with its own reason.
-    expect(contrast(rampHex(3), '#0F172A')).toBeLessThan(4.5);
-    expect(contrast(rampHex(3), '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+  it('would fail AA at 3★ in white, which is why the dark ink is used there', () => {
+    // The step the flip turns on: 3★ is a flat amber, so white measures under 4.5 (3.89) and the
+    // dark ink is the only answer. Stated as arithmetic so a retuned stop fails here with its own reason.
+    expect(contrast(rampHex(3), '#FFFFFF')).toBeLessThan(4.5);
+    expect(contrast(rampHex(3), '#0F172A')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('renders no badge at all for an unrated spot', () => {

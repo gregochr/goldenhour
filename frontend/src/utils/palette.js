@@ -74,30 +74,31 @@ export const TOPIC_BIG_SEAS = '#92D6EC';
  * 1.9 to 4.6, so evenly spaced stops would spend the ends on values that never survive the blur.
  * `3` is its own stop because `rating` is an integer and 3 is likely the commonest value. Luminance
  * rises steadily (0.040 to 0.650, so 5 is the brightest and the bloom adds light where the light is
- * best), nothing at or below 3 is warm, and every stop takes black or white text at 4.5:1 or better.
+ * best), nothing below 3 is warm (3★ is the first warm stop, a punt if you're keen; 4★ and up glow),
+ * and every stop takes black or white text at 4.5:1 or better. The 3★ warm amendment (owner, 2026-12-17) moved the 3 to 4.3 stops.
  */
 export const STOPS_DARK = [
   { score: 1, hex: '#2B3A4B' },
   { score: 2.2, hex: '#34495F' },
   { score: 2.8, hex: '#4F6177' },
-  { score: 3, hex: '#6F7276' },
-  { score: 3.2, hex: '#8A8472' },
-  { score: 3.9, hex: '#D98A3A' },
-  { score: 4.3, hex: '#F0A656' },
+  { score: 3, hex: '#B0743A' },
+  { score: 3.2, hex: '#BC7B3B' },
+  { score: 3.9, hex: '#E8963F' },
+  { score: 4.3, hex: '#F3AA58' },
   { score: 5, hex: '#FFC98E' },
 ];
 
 /**
  * The light theme's score ramp (Fell F4; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 0.810 to
- * 0.109, so a poor night fades into the pale map and the best is the deepest colour; nothing at or below 3 is warm and
- * every stop takes black or white text at 4.5:1 or better.
+ * 0.109, so a poor night fades into the pale map and the best is the deepest colour; nothing below 3 is warm
+ * (3★ is the first warm stop, a punt if you're keen; 4★ and up glow) and every stop takes black or white text at 4.5:1 or better.
  */
 export const STOPS_LIGHT = [
   { score: 1, hex: '#E4E9EF' },
   { score: 2.2, hex: '#D0D8E1' },
   { score: 2.8, hex: '#B8C2CC' },
-  { score: 3, hex: '#A7A69E' },
-  { score: 3.2, hex: '#A39A84' },
+  { score: 3, hex: '#D2A06A' },
+  { score: 3.2, hex: '#D3965C' },
   { score: 3.9, hex: '#D9772A' },
   { score: 4.3, hex: '#BD501B' },
   { score: 5, hex: '#A33A17' },
