@@ -102,5 +102,7 @@ export async function openSession(browser, { width, height, scale = 2, now, patc
  * as real browsers do, and the edges are seamless.
  */
 export async function launch() {
-  return chromium.launch({ channel: 'chromium' });
+  // E2E_CHROMIUM_PATH points at a full Chromium binary (as the smoke and a11y configs do) where Playwright's own download is absent.
+  const exe = process.env.E2E_CHROMIUM_PATH;
+  return exe ? chromium.launch({ executablePath: exe, args: ['--headless=new'] }) : chromium.launch({ channel: 'chromium' });
 }

@@ -52,7 +52,7 @@ const HOME = { lat: 55.4129, lon: -1.7068 };
 export function settingsWithHome(s, { hint = false } = {}) {
   return {
     ...s,
-    homePostcode: 'NE66 1AA',
+    homePostcode: 'AB1 2CD',
     homeLatitude: HOME.lat,
     homeLongitude: HOME.lon,
     homePlaceName: null,
@@ -66,8 +66,8 @@ export function settingsWithHome(s, { hint = false } = {}) {
 export function light() {
   const t = (h, m) => ((h * 60 + m) / 1440) * 100;
   return {
-    label: 'Home · NE66 1AA',
-    shortLabel: 'NE66 1AA',
+    label: 'Home · AB1 2CD',
+    shortLabel: 'AB1 2CD',
     civilDawn: '07:22',
     sunrise: '08:06',
     sunset: '15:43',
@@ -149,6 +149,13 @@ export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {},
       if (w) {
         const { tide, ...rest } = w;
         e.window = { ...e.window, ...rest, tide: { ...(e.window.tide || {}), ...(tide || {}) } };
+      }
+      // The seeded stack stamps a developer note on every region's gloss; a shot shows a plausible sentence in its place.
+      for (const r of e.regions) {
+        r.glossHeadline = r.regionName;
+        r.glossDetail = e.targetType === 'SUNSET'
+          ? 'Clear western horizon with high cloud overhead to catch the colour.'
+          : 'Clear eastern horizon with thin high cloud, so the colour should build at first light.';
       }
       for (const r of e.regions) {
         for (const s of r.slots) {
