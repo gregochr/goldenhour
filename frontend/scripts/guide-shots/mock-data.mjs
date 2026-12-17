@@ -150,6 +150,11 @@ export function patchBriefing(b, { hotTopics = [], windows = {}, summaries = {},
         const { tide, ...rest } = w;
         e.window = { ...e.window, ...rest, tide: { ...(e.window.tide || {}), ...(tide || {}) } };
       }
+      // The seeded stack stamps a developer note on every region's gloss; a shot shows a plausible sentence in its place.
+      for (const r of e.regions) {
+        r.glossHeadline = r.regionName;
+        r.glossDetail = 'Clear horizon at first light with thin high cloud, so the colour should build.';
+      }
       for (const r of e.regions) {
         for (const s of r.slots) {
           const text = summaries[s.locationName];

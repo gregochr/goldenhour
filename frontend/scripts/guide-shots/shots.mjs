@@ -388,7 +388,8 @@ export const SHOTS = {
     await page.waitForTimeout(3000);
     await page.getByTestId('map-label-chip').filter({ hasText: 'Craster Rocks' }).first().click({ force: true });
     await page.waitForTimeout(2500);
-    await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1564, height: 864 });
+    // Cropped at the map view's own bottom edge (845 css px at this viewport), so the page behind it does not show below it.
+    await ctx.save(page, 'map-place-panel', { x: 0, y: 0, width: 1564, height: 845 });
   },
 };
 

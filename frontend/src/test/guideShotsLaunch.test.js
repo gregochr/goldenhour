@@ -21,6 +21,15 @@ describe('guide screenshot tool', () => {
     ).toMatch(/channel:\s*'chromium'/);
   });
 
+  it('with E2E_CHROMIUM_PATH, drives that full Chromium binary in new headless, never the headless shell', () => {
+    const launchFn = read('session.mjs').match(/export async function launch\(\)\s*\{([\s\S]*?)\n\}/)[1];
+    // A full Chromium binary run with `--headless=new` composites on the GPU path like a real browser; the headless shell
+    // (the default `headless: true` with no executablePath, or `--headless=old`) draws the tile seams this tool exists to avoid.
+    expect(launchFn).toMatch(/executablePath:\s*exe/);
+    expect(launchFn).toMatch(/--headless=new/);
+    expect(launchFn).not.toMatch(/headless_shell|--headless=old/);
+  });
+
   it("defines the 'warn-places' shot", () => {
     expect(read('shots.mjs')).toMatch(/async 'warn-places'\(ctx\)/);
   });
