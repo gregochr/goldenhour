@@ -369,8 +369,10 @@ describe('chipBarProps and feedFor', () => {
     });
     expect(Object.keys(feed)).toEqual([
       'outsideByEntry', 'outsideFacts', 'watchedKeysOf', 'entryOpen', 'setOpenFor', 'oweFocus', 'onGoToPlan',
-      'onShowOnMap', 'locations', 'warningMapDoor', 'todayStr',
+      'onShowOnMap', 'locations', 'warningMapDoor', 'todayStr', 'split', 'selectedId', 'select',
     ]);
+    expect(feed.split).toBe(false);
+    expect(feed.selectedId).toBeNull();
     expect(feed.outsideByEntry).toBe(view.outsideByEntry);
     expect(feed.outsideFacts).toBeNull();
     expect(feed.watchedKeysOf).toBe(view.watchedKeysOf);

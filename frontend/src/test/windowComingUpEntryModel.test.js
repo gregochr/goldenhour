@@ -11,7 +11,6 @@ import {
   doorKind,
   entryClassName,
   entryPanelId,
-  factSeparator,
   hasFactsBlock,
   isTideRunEntry,
   tideDeltaText,
@@ -154,7 +153,7 @@ describe('actionRoute', () => {
   });
 });
 
-describe('hasFactsBlock and factSeparator', () => {
+describe('hasFactsBlock', () => {
   it('draws the block for a tide delta alone', () => {
     expect(hasFactsBlock('+1.9 m vs avg', { facts: [], lightRowsWithheld: false })).toBe(true);
   });
@@ -169,18 +168,6 @@ describe('hasFactsBlock and factSeparator', () => {
 
   it('skips the block when there is nothing to show', () => {
     expect(hasFactsBlock(null, { facts: [], lightRowsWithheld: undefined })).toBe(false);
-  });
-
-  it('separates the first fact from a lead delta', () => {
-    expect(factSeparator('+1.9 m vs avg', 0)).toBe(' · ');
-  });
-
-  it('separates a later fact with no delta', () => {
-    expect(factSeparator(null, 1)).toBe(' · ');
-  });
-
-  it('puts nothing before the first fact when there is no delta', () => {
-    expect(factSeparator(null, 0)).toBeNull();
   });
 });
 

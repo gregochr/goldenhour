@@ -111,7 +111,7 @@ describe('Further ahead rows — the row is the button', () => {
     expect(row.tagName).toBe('BUTTON');
     expect(row).toHaveAttribute('aria-expanded', 'false');
     expect(row).not.toHaveAttribute('aria-label');
-    expect(row).toHaveAccessibleName(/Wed 10 Feb,\s*Far entry/);
+    expect(row).toHaveAccessibleName(/Far entry,\s*Wed 10 Feb/);
     expect(row.getAttribute('aria-controls')).toBe(entryEl('far').querySelector('[data-testid="coming-up-panel"]').id);
     expect(row.querySelector('.wf-chev')).not.toBeNull();
   });

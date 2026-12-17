@@ -132,17 +132,6 @@ export function hasFactsBlock(delta, entry) {
 }
 
 /**
- * The text between two facts on the line (and between the lead tide figure and the first fact).
- *
- * @param {?string} delta
- * @param {number} index the fact's position
- * @returns {?string}
- */
-export function factSeparator(delta, index) {
-  return delta || index > 0 ? ' · ' : null;
-}
-
-/**
  * The one-line caption beside the chips: one note while any future day is dimmed, one while a shoulder is shown (a day
  * that has gone is dimmed too but is not news).
  *

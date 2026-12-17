@@ -4,11 +4,12 @@ import WindowComingUpSinceLine from './WindowComingUpSinceLine.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import {
-  FurtherAheadBar, MonthGroup, StaleWarningFooter, StatusNotes,
+  FeedBody, FurtherAheadBar, StaleWarningFooter, StatusNotes,
 } from './FurtherAheadParts.jsx';
 import {
   chipBarProps, chipsShown, emptyNoteShown, feedFor, warningMapDoorFor,
 } from './furtherAheadModel.js';
+import useFurtherAheadLayout from './useFurtherAheadLayout.js';
 import useFurtherAheadView, { useChipFilter, useOpenOverrides } from './useFurtherAheadView.js';
 import useFurtherAheadFocus from './useFurtherAheadFocus.js';
 
@@ -107,8 +108,13 @@ export default function FurtherAhead({
     focusRequest,
     onFocusHandled,
   });
+  const layout = useFurtherAheadLayout(view, sectionRef);
   const feed = feedFor({
-    view, oweFocus: focus.oweFocus, open, doors: { onGoToPlan, onShowOnMap, locations, warningMapDoor, todayStr },
+    view,
+    oweFocus: focus.oweFocus,
+    open,
+    doors: { onGoToPlan, onShowOnMap, locations, warningMapDoor, todayStr },
+    selection: layout.split ? layout.selection : null,
   });
 
   return (
@@ -144,15 +150,14 @@ export default function FurtherAhead({
 
         <StaleWarningFooter status={status} served={served} />
 
-        {status === 'ready' && view.monthGroups.map((group, i) => (
-          <MonthGroup
-            key={group.key}
-            group={group}
-            first={i === 0}
+        {status === 'ready' && view.monthGroups.length > 0 && (
+          <FeedBody
+            groups={view.monthGroups}
+            layout={layout}
             feed={feed}
             onStopUnlisted={focus.stopUnlisted}
           />
-        ))}
+        )}
       </div>
     </section>
   );
