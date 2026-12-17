@@ -142,15 +142,16 @@ describe('MapCallout — a past window', () => {
     expect(facts).toHaveTextContent('Dark sky');
     expect(facts.textContent).not.toMatch(/Drive/);
     expect(facts.textContent).not.toMatch(/Leave by/);
-    expect(screen.queryByTestId('map-callout-leave-detail')).not.toBeInTheDocument();
+    // Nor does the go link: a past window has no trip to make, so "Zoom to it" stands alone (Fell F5g).
+    expect(screen.queryByTestId('map-callout-go')).not.toBeInTheDocument();
   });
 
-  it('control: the same card on a LIVE window shows BOTH Drive and Leave by (so the absences above are the flag)', async () => {
+  it('control: the same card on a LIVE window offers Leave by, with the drive under it (so the absences above are the flag)', async () => {
     await mount({
       event: FILLER_EVENT, driveMinutes: 65, distanceMiles: 12, scoreIndex: SCORE_INDEX,
     });
-    expect(screen.getByTestId('map-callout-facts')).toHaveTextContent('Drive');
-    expect(screen.getByTestId('map-callout-facts')).toHaveTextContent('Leave by');
+    expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 5min drive');
   });
 
   it('withholds "Open in Plan" and keeps "Zoom to it"', async () => {
@@ -159,9 +160,10 @@ describe('MapCallout — a past window', () => {
     expect(screen.getByTestId('map-callout-zoom')).toBeInTheDocument();
   });
 
-  it('control: a live window keeps "Open in Plan"', async () => {
+  it('control: a live window keeps "Open in Plan" and has no "Zoom to it"', async () => {
     await mount({ event: FILLER_EVENT, onOpenInPlan: vi.fn() });
     expect(screen.getByTestId('map-callout-open-in-plan')).toBeInTheDocument();
+    expect(screen.queryByTestId('map-callout-zoom')).not.toBeInTheDocument();
   });
 
   it('re-measures the anchor when the window GOES past with its row id unchanged', async () => {

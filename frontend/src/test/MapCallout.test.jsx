@@ -101,6 +101,8 @@ const SUNSET_EVENT = {
   ],
 };
 
+/** The same window once it has gone: the one window that keeps "Zoom to it" (Fell F5g). */
+const PAST_SUNSET_EVENT = { ...SUNSET_EVENT, past: true };
 const ASTRO_EVENT = {
   id: `astro:${TODAY}:ASTRO`,
   kind: 'astro',
@@ -508,55 +510,48 @@ describe('MapCallout — facts row (reachMeasured discipline)', () => {
   beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
   afterEach(() => restore());
 
-  it('omits Drive and Leave-by entirely when the drive is unmeasured', async () => {
+  it('omits Drive and Leave-by entirely when the drive is unmeasured: the go link reads Directions', async () => {
     await mount({ driveMinutes: null, distanceMiles: null });
-    const facts = screen.queryByTestId('map-callout-facts');
-    expect(facts?.textContent ?? '').not.toMatch(/Drive/);
-    expect(facts?.textContent ?? '').not.toMatch(/Leave by/);
+    expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|Leave by/);
+    expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
+    expect(screen.queryByTestId('map-callout-go-sub')).toBeNull();
   });
 
-  it('shows Drive with miles at HOME (distanceMiles known)', async () => {
+  it('puts the drive in the go link\'s sub-line, not the facts row (the miles go with it)', async () => {
     await mount({ driveMinutes: 65, distanceMiles: 12 });
-    expect(screen.getByTestId('map-callout-facts')).toHaveTextContent('1h 5min · 12 mi');
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 5min drive');
+    expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Drive|mi\b/);
   });
 
-  it('names the drive point and drops the miles measured to the pin (reach-scoped-card-plan R1c)', async () => {
+  it('names the drive point in the sub-line (reach-scoped-card-plan R1c)', async () => {
     await mount({ driveMinutes: 80, distanceMiles: 20, driveTo: 'Glenridding' });
-    const facts = screen.getByTestId('map-callout-facts');
-    expect(facts).toHaveTextContent('Drive1h 20min to Glenridding');
-    expect(facts).not.toHaveTextContent('20 mi');
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 20min drive to Glenridding');
   });
 
-  it('shows Drive with NO miles under an away origin (distanceMiles null)', async () => {
-    await mount({ driveMinutes: 65, distanceMiles: null });
-    const facts = screen.getByTestId('map-callout-facts');
-    // No trailing "· N mi" clause at all — not merely "no bare 'mi'", since "min" itself contains
-    // that substring and would falsely pass a naive `not.toHaveTextContent('mi')` check.
-    expect(facts).toHaveTextContent('Drive1h 5minDark sky');
-  });
-
-  it('shows Leave-by only when the event carries a recoverable instant (a scored solar window)', async () => {
+  it('says "Leave by" only when the event carries a recoverable instant (a scored solar window)', async () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: 30, scoreIndex });
-    expect(screen.getByTestId('map-callout-facts')).toHaveTextContent('Leave by');
+    expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
+    expect(screen.getByTestId('map-callout-facts')).not.toHaveTextContent('Leave by');
   });
 
-  it('says when you arrive, beside Leave-by, for a scored solar window with a drive', async () => {
+  it('says when you arrive in the sub-line, for a scored solar window with a drive', async () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: 30, scoreIndex });
-    expect(screen.getByTestId('map-callout-leave-detail'))
-      .toHaveTextContent(/^arrive \d{2}:\d{2}, 20 min before sunset$/);
+    expect(screen.getByTestId('map-callout-go-sub'))
+      .toHaveTextContent(/^30 min drive, arrive \d{2}:\d{2}, 20 min before sunset$/);
   });
 
   it('shows no arrival detail without a drive', async () => {
     const scoreIndex = buildScoreIndex([scoreRow()]);
     await mount({ driveMinutes: null, scoreIndex });
-    expect(screen.queryByTestId('map-callout-leave-detail')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('map-callout-go-sub')).not.toBeInTheDocument();
   });
 
   it('omits Leave-by for a night row, which carries no recoverable event instant', async () => {
     await mount({ event: ASTRO_EVENT, driveMinutes: 30 });
     expect(screen.queryByTestId('map-callout-facts')?.textContent ?? '').not.toMatch(/Leave by/);
+    expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
   });
 
   it('shows dark-sky with the "· dark" suffix at or below the threshold', async () => {
@@ -1110,7 +1105,7 @@ describe('MapCallout — actions', () => {
 
   it('"Zoom to it" flies to the location, flooring the zoom at 12.6', async () => {
     currentMap.zoom = 10;
-    await mount();
+    await mount({ event: PAST_SUNSET_EVENT });
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyToCalls).toHaveLength(1);
     expect(currentMap.flyToCalls[0]).toEqual([[LOCATION.lat, LOCATION.lon], 12.6]);
@@ -1118,7 +1113,7 @@ describe('MapCallout — actions', () => {
 
   it('"Zoom to it" never floors DOWN a deeper zoom the reader already has', async () => {
     currentMap.zoom = 14;
-    await mount();
+    await mount({ event: PAST_SUNSET_EVENT });
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyToCalls[0][1]).toBe(14);
   });
@@ -1897,7 +1892,8 @@ describe('MapCallout — day mode: a wildlife hide with no map event at all', ()
     await mountDay(hide([[TODAY, entry(dayOf(TODAY))]]), { onClose });
     fireEvent.click(screen.getByTestId('map-callout-close'));
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('map-callout-zoom')).toBeInTheDocument();
+    // A live window's one action is the go link; with no drive it reads "Directions" (Fell F5g).
+    expect(screen.getByTestId('map-callout-go')).toHaveTextContent('Directions');
   });
 
   it('⚠️ gives a SKY location with no event NO card — day mode is for a hide only', async () => {
@@ -2037,7 +2033,7 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
 
   it('survives a map with no event API, and Zoom to it with no flyTo or zoom reader', async () => {
     currentMap = { ...makeMap(), on: undefined, flyTo: undefined, getZoom: undefined };
-    await mount();
+    await mount({ event: PAST_SUNSET_EVENT });
     expect(screen.getByTestId('map-callout')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(screen.getByTestId('map-callout')).toBeInTheDocument();
@@ -2046,7 +2042,7 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
   it('Zoom to it floors a zoom reader that reports nothing', async () => {
     currentMap = { ...makeMap(), getZoom: undefined };
     currentMap.flyTo = vi.fn();
-    await mount();
+    await mount({ event: PAST_SUNSET_EVENT });
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyTo).toHaveBeenCalledWith([55.6, -1.7], 12.6);
   });

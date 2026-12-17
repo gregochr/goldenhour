@@ -111,7 +111,7 @@ export default function MapPlaceBody({
   hourlyRows = null, now = null,
   onSelectEv = null, onOpenSheet = null,
   userRole = null, ratings = null, auroraAlertLevel = null, travelDay = false, highWaterLead = null,
-  outsidePicks = false, chipAlertNight = null, chipAlertLevel = null,
+  outsidePicks = false, chipAlertNight = null, chipAlertLevel = null, pick = null,
 }) {
   const {
     stripOpen, setStripOpen, changing, setChanging, adminOpen, setAdminOpen, showRating, ratingKey, myRating,
@@ -177,6 +177,8 @@ export default function MapPlaceBody({
   const reasonRegion = regionReason != null ? (location.regionName ?? null) : null;
 
   const eventTimeIso = eventInstantOf(scoreEntry, event?.eventType);
+  // Drive and Leave by are the go button's now (`MapPlaceActions`): its label and sub-line carry them, so the facts row
+  // keeps only what the button does not say.
   const facts = calloutFacts({
     driveMinutes,
     distanceMiles,
@@ -185,9 +187,18 @@ export default function MapPlaceBody({
     bortleClass: location.bortleClass ?? null,
     past: Boolean(event?.past),
     eventType: event?.kind === 'solar' ? event?.eventType : null,
-    // The panel's leave-by reads `arrive 07:38`, the full sentence moving to a title (K4); the card keeps its string.
-    compactArrive: isPanel,
-  });
+  }).filter((fact) => fact.key !== 'drive' && fact.key !== 'leave');
+
+  // "Why it's the best bet" (Fell F5g): the served pick names THIS place, so the place's own write-up sits under that
+  // heading (the region gloss as the line above it) instead of in the generic reason button. A region-only pick, a
+  // Lite reader's null pick and any other place get none, and nothing here picks or re-picks.
+  const isPickPlace = pick != null && (pick.locationId != null
+    ? String(pick.locationId) === String(location.id)
+    : pick.locationName != null && pick.locationName === location.name);
+  const bestBetGloss = isPickPlace && event?.kind === 'solar'
+    ? regionGlossFor(regionGlossIndex, event.date, event.eventType, location.regionName)
+    : null;
+  const showBestBet = !isHide && isPickPlace && Boolean(bestBetGloss || ownReason);
 
   const coastalTidal = isCoastalTidalLocation(location);
   const topics = filterCalloutTopics(event?.badges, coastalTidal);
@@ -501,9 +512,32 @@ export default function MapPlaceBody({
             <span className="sr-only">{`${location.name} — hourly comfort forecast`}</span>
           </button>
         )}
-        {/* A place outside the reader's sub-regions with no prose of any kind keeps the route an unrated allowed place
-            has: the same four-day sheet, so it does not send the reader to Glance (S5a-3). */}
-        {!isHide && !reason && outsidePicks && !event?.past && (
+        {showBestBet && (
+          <section
+            className="wf-callout-bestbet"
+            data-testid="map-callout-bestbet"
+            aria-labelledby="wf-callout-bestbet-head"
+          >
+            <h3 id="wf-callout-bestbet-head" className="wf-callout-bestbet-head" data-testid="map-callout-bestbet-head">
+              {pick.kind === 'also' ? 'Why it’s also good' : 'Why it’s the best bet'}
+            </h3>
+            {bestBetGloss && (
+              <p className="wf-callout-bestbet-gloss" data-testid="map-callout-bestbet-gloss">
+                {location.regionName && (
+                  <span className="wf-callout-reason-region">{`${location.regionName} sky · `}</span>
+                )}
+                {bestBetGloss}
+              </p>
+            )}
+            {ownReason && (
+              <p className="wf-callout-bestbet-why" data-testid="map-callout-bestbet-why">{ownReason}</p>
+            )}
+          </section>
+        )}
+        {/* The route to the four-day sheet when the reason button is not drawn: under the best-bet write-up, and for a
+            place outside the reader's sub-regions with no prose of any kind (S5a-3), so it does not send the reader to
+            Glance. */}
+        {!isHide && !event?.past && (showBestBet || (!reason && outsidePicks)) && (
           <button
             type="button"
             className="wf-callout-reason"
@@ -516,7 +550,7 @@ export default function MapPlaceBody({
             <span className="sr-only">{`${location.name} — four days here`}</span>
           </button>
         )}
-        {!isHide && reason && (
+        {!isHide && reason && !showBestBet && (
           <button
             type="button"
             className="wf-callout-reason"
@@ -577,17 +611,9 @@ export default function MapPlaceBody({
         {facts.length > 0 && (
           <div className="wf-callout-facts" data-testid="map-callout-facts">
             {facts.map((fact) => (
-              <span key={fact.key} title={fact.title ?? undefined}>
+              <span key={fact.key}>
                 <i>{fact.label}</i>
                 {fact.value}
-                {fact.detail && (
-                  <>
-                    {' · '}
-                    <span className="wf-callout-fact-detail" data-testid="map-callout-leave-detail">
-                      {fact.detail}
-                    </span>
-                  </>
-                )}
               </span>
             ))}
           </div>
@@ -760,6 +786,9 @@ export const placeCardPropTypes = {
     locationType: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
     /** The record's per-date forecasts — read only in day mode, to pick a hide's day. */
     forecastsByDate: PropTypes.instanceOf(Map),
+    /** The drive point's own coordinates, when the place has one: the go button's destination under a measured drive. */
+    drivePointLat: PropTypes.number,
+    drivePointLon: PropTypes.number,
   }),
   rating: PropTypes.number,
   event: PropTypes.shape({
@@ -808,6 +837,15 @@ export const placeCardPropTypes = {
    * unrated verdict slot says so instead of "Not rated" or "Not scored yet". False for everyone else.
    */
   outsidePicks: PropTypes.bool,
+  /**
+   * The selected window card's served pick ({@code card.pick}; null for a Lite reader, an away origin that scoped it
+   * out, a night or a past window). When it names THIS place the body carries "Why it's the best bet".
+   */
+  pick: PropTypes.shape({
+    kind: PropTypes.oneOf(['best', 'also']),
+    locationId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    locationName: PropTypes.string,
+  }),
   regionGlossIndex: PropTypes.object,
   evRows: PropTypes.array,
   astroConditionsByDate: PropTypes.instanceOf(Map),

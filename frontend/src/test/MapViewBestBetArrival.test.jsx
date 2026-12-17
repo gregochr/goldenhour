@@ -1,0 +1,172 @@
+/**
+ * The best bet on arrival (Fell F5g): a plain window door opens the window's served best place selected in the place
+ * panel on a tablet or desktop, never on a phone and never over a door that names a place of its own.
+ *
+ * What breaks if these fail: a Glance card opens an empty map when the server named a best place; the map opens a place
+ * over a place the door named (a Find or Ask pick, a card that names a location); a phone opens a sheet unasked; focus
+ * jumps into the panel; or the arrival writes history (so Back would close the selection instead of the view).
+ */
+import {
+  describe, it, expect, vi, beforeEach,
+} from 'vitest';
+import { screen, fireEvent, act } from '@testing-library/react';
+import { mapViewState } from './mapViewMocks.jsx';
+import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
+import {
+  TODAY, CARD, REGION_CARD, cardsByKey,
+} from './mapViewGlanceFixtures.js';
+
+const screenValue = vi.hoisted(() => ({ current: null }));
+vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => screenValue.current }));
+
+const { renderMap } = installGlanceHooks();
+
+/** A plain window door: a Glance card or a lane, naming no place, region, lens, night, warning or topic. */
+const WINDOW_DOOR = {
+  source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
+  locationName: null,
+};
+const selected = () => screen.queryByTestId('probe-callout-name')?.textContent ?? null;
+
+beforeEach(() => {
+  screenValue.current = {
+    open: true, publishRoute: vi.fn(), publishHeader: vi.fn(), publishEscape: vi.fn(), publishStep: vi.fn(),
+  };
+});
+
+describe('the best bet on arrival, tablet and desktop', () => {
+  it('opens the window\'s served best place when the door names none', async () => {
+    await renderMap({ planHandoff: WINDOW_DOOR });
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('selects by the pick\'s id when it carries one', async () => {
+    const pick = { ...CARD.pick, locationName: 'Not on the roster', locationId: 2 };
+    await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: cardsByKey({ ...CARD, pick }) });
+    expect(selected()).toBe('Tynemouth');
+  });
+
+  it('waits for the window\'s card, then opens', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    expect(selected()).toBeNull();
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('moves no focus and writes no history: the route is the one a chip press publishes', async () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    const anchor = document.createElement('button');
+    document.body.appendChild(anchor);
+    anchor.focus();
+    await renderMap({ planHandoff: WINDOW_DOOR });
+    expect(selected()).toBe('Wastwater');
+    expect(document.activeElement).toBe(anchor);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    // The view's address follows the selection through the pane's own publication (Wastwater is location 3).
+    expect(screenValue.current.publishRoute).toHaveBeenLastCalledWith({
+      date: TODAY, eventType: 'SUNSET', locationId: 3,
+    });
+    push.mockRestore();
+    replace.mockRestore();
+    anchor.remove();
+  });
+
+  it.each([
+    ['a place of its own (a card that names a location)', { locationName: 'Bamburgh' }, 'Bamburgh'],
+    ['a region', { region: 'The Lakes' }, null],
+    ['a spot set', { focusNames: ['Kelso'] }, null],
+    ['a Coming up topic', { topicType: 'INVERSION' }, null],
+    ['a night', { night: { kind: 'aurora', date: TODAY } }, null],
+    ['a warning\'s places', { warnFilter: { warningId: 'a', regionId: null } }, null],
+    ['a filter lens', { filterAction: 'SEASCAPE' }, null],
+  ])('never opens over a door that names %s', async (_name, extra, expected) => {
+    await renderMap({ planHandoff: { ...WINDOW_DOOR, ...extra } });
+    expect(selected()).toBe(expected);
+  });
+
+  it('opens nothing for a door that is not a plan door (an in-place window change)', async () => {
+    await renderMap({ planHandoff: { ...WINDOW_DOOR, source: 'map' } });
+    expect(selected()).toBeNull();
+  });
+
+  it('opens nothing over a place the reader already has selected', async () => {
+    const view = await renderMap({ planHandoff: null });
+    await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Bamburgh', nonce: 2 } });
+    expect(selected()).toBe('Bamburgh');
+    await view.again({ planHandoff: { ...WINDOW_DOOR, nonce: 3 } });
+    expect(selected()).toBe('Bamburgh');
+  });
+
+  it.each([
+    ['a Lite reader (no pick)', cardsByKey({ ...CARD, pick: null })],
+    ['a pick that names a region only (the neighbour guard)', cardsByKey(REGION_CARD)],
+    ['a pick whose place is not on the roster', cardsByKey({ ...CARD, pick: { ...CARD.pick, locationName: 'Gone' } })],
+    ['a window with no card', new Map()],
+  ])('opens nothing for %s', async (_name, windowCardsByKey) => {
+    await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey });
+    expect(selected()).toBeNull();
+  });
+
+  it('opens nothing on a window that is not the door\'s own', async () => {
+    await renderMap({ planHandoff: { ...WINDOW_DOOR, eventType: 'SUNRISE' } });
+    expect(selected()).toBeNull();
+  });
+});
+
+/** The Escape ladder the view publishes (one press, one layer): true when it closed a layer. */
+const pressEscape = async () => {
+  let closed;
+  await act(async () => { closed = screenValue.current.publishEscape.mock.calls.at(-1)[0](); });
+  return closed;
+};
+
+describe('the arrival selection is not a layer the reader opened', () => {
+  it('lets the first Escape through to the view, and keeps the place open', async () => {
+    await renderMap({ planHandoff: WINDOW_DOOR });
+    expect(selected()).toBe('Wastwater');
+    expect(await pressEscape()).toBe(false);
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('is an ordinary layer once the reader touches the map', async () => {
+    const { container } = await renderMap({ planHandoff: WINDOW_DOOR });
+    await act(async () => { fireEvent.pointerDown(container.querySelector('.wf-map-tab')); });
+    expect(await pressEscape()).toBe(true);
+    expect(selected()).toBeNull();
+  });
+
+  it('is an ordinary layer once the reader picks another place', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR });
+    await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Bamburgh', nonce: 2 } });
+    expect(selected()).toBe('Bamburgh');
+    expect(await pressEscape()).toBe(true);
+  });
+});
+
+describe('the arrival happens once per door', () => {
+  it('does not reopen after the reader closed it and the view re-rendered', async () => {
+    const { container, ...view } = await renderMap({ planHandoff: WINDOW_DOOR });
+    await act(async () => { fireEvent.pointerDown(container.querySelector('.wf-map-tab')); });
+    expect(await pressEscape()).toBe(true);
+    await view.again({});
+    expect(selected()).toBeNull();
+  });
+
+  it('does not open after a phone widens to a desktop', async () => {
+    mapViewState.isMobile = true;
+    const view = await renderMap({ planHandoff: WINDOW_DOOR });
+    mapViewState.isMobile = false;
+    await view.again({});
+    expect(selected()).toBeNull();
+  });
+});
+
+describe('the best bet on arrival, phone', () => {
+  it('opens nothing: the reader opens the best place, whose sheet carries the reason', async () => {
+    mapViewState.isMobile = true;
+    await renderMap({ planHandoff: WINDOW_DOOR });
+    expect(selected()).toBeNull();
+  });
+});

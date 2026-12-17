@@ -32,16 +32,26 @@ vi.mock('leaflet', () => {
 
 vi.mock('leaflet/dist/leaflet.css', () => ({}));
 
+// One stable stub (a fresh object per call would re-run every effect keyed on the map). `getZoom` and the camera calls
+// are what a door that selects a place asks of it.
+const viewlineMapStub = vi.hoisted(() => ({
+  eachLayer: () => {},
+  getContainer: () => ({ clientHeight: 500 }),
+  getZoom: () => 9,
+  flyTo: () => {},
+  fitBounds: () => {},
+  setView: () => {},
+  on: () => {},
+  off: () => {},
+}));
+
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
   TileLayer: () => null,
   Popup: ({ children }) => <div>{children}</div>,
   Polyline: () => null,
   useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-  }),
+  useMap: () => viewlineMapStub,
 }));
 
 
@@ -110,6 +120,17 @@ vi.mock('../components/BottomSheet.jsx', () => ({
 vi.mock('../components/InfoTip.jsx', () => ({
   default: ({ text }) => <span data-testid="infotip-text">{text}</span>,
 }));
+
+// The place panel is mocked to what it hands the Lite offer: on tablet and desktop the chip lives above the panel's
+// actions (Fell F5g), so it shows only while a place is selected. The chip itself is the real one.
+vi.mock('../components/map/MapPlacePanel.jsx', async () => {
+  const { default: Chip } = await import('../components/map/ViewlineUpsellChip.jsx');
+  return {
+    default: ({ viewlineUpsell }) => (viewlineUpsell?.show
+      ? <Chip onDismiss={viewlineUpsell.onDismiss} mapPaneRef={viewlineUpsell.mapPaneRef} />
+      : null),
+  };
+});
 
 // Render-visible mock so we can assert presence/absence
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
@@ -259,6 +280,15 @@ describe('what MapView hands the viewline hook', () => {
 });
 
 describe('MapView viewline upsell door', () => {
+  // A door that selects the one place, so the panel (and the chip above its actions) is mounted.
+  const SELECTED = {
+    forecastDates: [TODAY],
+    autoEventType: 'SUNSET',
+    planHandoff: {
+      source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
+      locationName: 'TestLoc',
+    },
+  };
   const ALERT = {
     level: 'MODERATE', active: true, triggerType: 'forecast', allOvercast: false, currentNightEndsAt: null,
   };
@@ -270,7 +300,7 @@ describe('MapView viewline upsell door', () => {
   afterEach(() => { localStorage.clear(); mockLiteAlert = null; });
 
   it('shows a Viewline Pro door for a LITE reader on an alert, on any event type', async () => {
-    await renderMap();
+    await renderMap(SELECTED);
     // LITE users cannot enter Aurora mode, but the door shows on any event type
     expect(screen.getByTestId('viewline-upsell-chip')).toBeInTheDocument();
     expect(screen.getByTestId('viewline-upsell-trigger')).toHaveTextContent('Viewline');
@@ -278,7 +308,7 @@ describe('MapView viewline upsell door', () => {
   });
 
   it('opens a popover with the approved aurora copy and no upgrade wording', async () => {
-    await renderMap();
+    await renderMap(SELECTED);
     fireEvent.click(screen.getByTestId('viewline-upsell-trigger'));
     expect(screen.getByTestId('viewline-upsell-heading')).toHaveTextContent('Aurora forecasts');
     expect(screen.getByTestId('viewline-upsell-popover').textContent).not.toMatch(/upgrade/i);
@@ -286,7 +316,7 @@ describe('MapView viewline upsell door', () => {
 
   it('the popover offers "What does this do?" for night-sky#aurora-map and returns focus to the Viewline trigger (G3)', async () => {
     mockOpenGuide.mockClear();
-    await renderMap();
+    await renderMap(SELECTED);
     const trigger = screen.getByTestId('viewline-upsell-trigger');
     fireEvent.click(trigger);
     fireEvent.click(screen.getByTestId('viewline-upsell-guide'));
@@ -295,7 +325,7 @@ describe('MapView viewline upsell door', () => {
   });
 
   it('Escape closes only the popover and leaves the door', async () => {
-    await renderMap();
+    await renderMap(SELECTED);
     fireEvent.click(screen.getByTestId('viewline-upsell-trigger'));
     fireEvent.keyDown(screen.getByTestId('viewline-upsell-popover'), { key: 'Escape' });
     expect(screen.queryByTestId('viewline-upsell-popover')).not.toBeInTheDocument();
@@ -303,14 +333,14 @@ describe('MapView viewline upsell door', () => {
   });
 
   it('the cross dismisses the whole door', async () => {
-    await renderMap();
+    await renderMap(SELECTED);
     fireEvent.click(screen.getByTestId('viewline-upsell-close'));
     expect(screen.queryByTestId('viewline-upsell-chip')).not.toBeInTheDocument();
   });
 
   it('a PRO reader never sees it', async () => {
     mockUseAuth.mockReturnValue({ role: 'PRO_USER' });
-    await renderMap();
+    await renderMap(SELECTED);
     expect(screen.queryByTestId('viewline-upsell-chip')).not.toBeInTheDocument();
   });
 
@@ -322,18 +352,18 @@ describe('MapView viewline upsell door', () => {
     ['overcast, not STRONG', { ...ALERT, allOvercast: true }],
   ])('a LITE reader with %s sees nothing', async (_name, alert) => {
     mockLiteAlert = alert;
-    await renderMap();
+    await renderMap(SELECTED);
     expect(screen.queryByTestId('viewline-upsell-chip')).not.toBeInTheDocument();
   });
 
   it('a STRONG alert shows even when every dark-sky site is overcast', async () => {
     mockLiteAlert = { ...ALERT, level: 'STRONG', allOvercast: true };
-    await renderMap();
+    await renderMap(SELECTED);
     expect(screen.getByTestId('viewline-upsell-chip')).toBeInTheDocument();
   });
 
   it('when the alert ends with focus inside the open popover, focus lands on the map pane root, not <body>', async () => {
-    const rendered = await renderMap();
+    const rendered = await renderMap(SELECTED);
     fireEvent.click(screen.getByTestId('viewline-upsell-trigger'));
     expect(screen.getByTestId('viewline-upsell-popover').contains(document.activeElement)).toBe(true);
     mockLiteAlert = null;
@@ -343,7 +373,7 @@ describe('MapView viewline upsell door', () => {
   });
 
   it('pressing the cross moves focus to the map pane, not <body>', async () => {
-    await renderMap();
+    await renderMap(SELECTED);
     screen.getByTestId('viewline-upsell-close').focus();
     fireEvent.click(screen.getByTestId('viewline-upsell-close'));
     expect(screen.queryByTestId('viewline-upsell-chip')).not.toBeInTheDocument();

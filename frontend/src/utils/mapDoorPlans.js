@@ -6,6 +6,7 @@
  */
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
+import { windowKey } from './windowKeys.js';
 
 // ── A plan door's lens ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -74,6 +75,63 @@ export function selectionAfterDoorLens(prev, scope, locations) {
   const sel = locations.find((l) => l.name === prev);
   const inFit = sel && scope.lensPoints.some(([lat, lon]) => lat === sel.lat && lon === sel.lon);
   return inFit ? prev : null;
+}
+
+/**
+ * Whether a plan door arrives with a subject of its own: a place, a region, a spot set, a night, a warning, a topic or a
+ * lens. Only a door that names none (a plain window door) leaves the map free to open the window's best place on arrival.
+ *
+ * @param {object} door the plan handoff
+ * @returns {boolean} true when the door names a subject
+ */
+function doorNamesSubject(door) {
+  return Boolean(door.locationName || door.region || door.night || door.warnFilter || door.topicType
+    || door.filterAction || door.darkSky || door.focusNames?.length);
+}
+
+/**
+ * Whether the door's own live solar window is the one on screen.
+ *
+ * @param {?object} activeMapEvent the active EV row
+ * @param {object} door the plan handoff
+ * @returns {boolean} true when it has landed
+ */
+function doorWindowLanded(activeMapEvent, door) {
+  return activeMapEvent?.kind === 'solar' && !activeMapEvent.past && activeMapEvent.served !== false
+    && activeMapEvent.date === door.date && activeMapEvent.eventType === door.eventType;
+}
+
+/**
+ * The best bet on arrival (Fell F5g, tablet and desktop): what a plain window door should do with the place panel. A
+ * door that names a subject of its own, or a map that already has a selection, leaves it alone (spent); a door whose
+ * window or card has not landed yet waits; otherwise the window card's SERVED pick opens, when it names an enabled place
+ * the roster holds. Nothing is picked here: no pick (a Lite reader, an away origin that scoped it out, a region-only pick
+ * under the neighbour guard) opens nothing.
+ *
+ * @param {object} args
+ * @param {object} args.door the plan handoff
+ * @param {?string} args.selectedName the place already selected, or null
+ * @param {?object} args.activeMapEvent the active EV row
+ * @param {?Map} args.windowCardsByKey the shell's live window cards, by window key
+ * @param {Array<object>} args.locations the roster
+ * @param {boolean} [args.wasLanded] whether the door's own window has been on screen before (it is spent once it leaves)
+ * @returns {{wait: boolean, name: ?string, landed: boolean}} {@code wait} to look again later; else the place to select,
+ *          or null for none; {@code landed} whether the door's window has been on screen
+ */
+export function bestBetArrival({
+  door, selectedName, activeMapEvent, windowCardsByKey, locations, wasLanded = false,
+}) {
+  if (doorNamesSubject(door) || selectedName != null) return { wait: false, name: null, landed: wasLanded };
+  if (!doorWindowLanded(activeMapEvent, door)) {
+    // The window landed once and has since moved on: the chance is gone, so a return minutes later never pops it open.
+    return { wait: !wasLanded, name: null, landed: wasLanded };
+  }
+  const card = windowCardsByKey?.get(windowKey(door.date, door.eventType));
+  if (!card) return { wait: true, name: null, landed: true };
+  const pick = card.pick ?? null;
+  const placed = pick && locations.find((l) => l.enabled !== false
+    && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
+  return { wait: false, name: placed ? placed.name : null, landed: true };
 }
 
 // ── A plan door's place ───────────────────────────────────────────────────────────────────────────────────────

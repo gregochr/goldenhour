@@ -455,7 +455,7 @@ describe('panelFitPadding', () => {
   });
 });
 
-describe('calloutFacts, the panel compact leave-by (K4)', () => {
+describe('calloutFacts, the leave-by detail', () => {
   const base = {
     driveMinutes: 47, distanceMiles: 25, eventTimeIso: '2026-06-15T03:52:00Z', eventType: 'SUNRISE',
   };
@@ -463,19 +463,6 @@ describe('calloutFacts, the panel compact leave-by (K4)', () => {
   it('keeps the full detail by default', () => {
     const leave = calloutFacts(base).find((f) => f.key === 'leave');
     expect(leave.detail).toBe(`arrive 04:32, ${SETUP_MINUTES} min before sunrise`);
-    expect(leave.title).toBeUndefined();
-  });
-
-  it('shortens the detail to the arrival time and moves the sentence to the title', () => {
-    const leave = calloutFacts({ ...base, compactArrive: true }).find((f) => f.key === 'leave');
-    expect(leave.detail).toBe('arrive 04:32');
-    expect(leave.title).toBe(`Leave by ${leave.value}, arrive 04:32, ${SETUP_MINUTES} min before sunrise`);
-  });
-
-  it('adds no title when there is no detail to shorten', () => {
-    const leave = calloutFacts({ ...base, eventType: null, compactArrive: true }).find((f) => f.key === 'leave');
-    expect(leave.detail).toBeUndefined();
-    expect(leave.title).toBeUndefined();
   });
 });
 

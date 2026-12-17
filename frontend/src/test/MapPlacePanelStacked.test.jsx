@@ -217,7 +217,7 @@ describe('one host, moved: Ask opening or closing under the panel does not remou
     const root = screen.getByTestId('map-callout');
     const scroller = screen.getByTestId('map-callout-scroll');
     scroller.scrollTop = 120;
-    screen.getByTestId('map-callout-zoom').focus();
+    screen.getByTestId('map-callout-go').focus();
 
     await act(async () => { rerender(panel({ stackNode: stageParts.slot })); });
 
@@ -225,7 +225,7 @@ describe('one host, moved: Ask opening or closing under the panel does not remou
     expect(stageParts.slot).toContainElement(root);
     expect(screen.getByTestId('map-callout-scroll').scrollTop).toBe(120);
     // The re-insert would have dropped focus; it is put back on the same control.
-    expect(screen.getByTestId('map-callout-zoom')).toHaveFocus();
+    expect(screen.getByTestId('map-callout-go')).toHaveFocus();
   });
 
   it('and back again when Ask closes', async () => {

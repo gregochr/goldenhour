@@ -17,19 +17,28 @@ import {
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { windowKey } from '../utils/windowKeys.js';
-import { TODAY, TOMORROW, PICK, CARD, AMBER, cardsByKey } from './mapViewGlanceFixtures.js';
+import {
+  TODAY, TOMORROW, PICK, CARD, REGION_CARD, AMBER, cardsByKey,
+} from './mapViewGlanceFixtures.js';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 
 const { door, renderMap } = installGlanceHooks();
 
 describe('the Map\'s Best bet · why', () => {
+  const regionOnly = { windowCardsByKey: cardsByKey(REGION_CARD) };
+
+  it('is withheld when the pick names a place: that place\'s own panel carries the reason (Fell F5g)', async () => {
+    await renderMap();
+    expect(screen.queryByTestId('map-best-bet-why')).toBeNull();
+  });
+
   it('draws nothing without a pick, for a Lite reader or an away origin the server scoped out', async () => {
     await renderMap({ windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
     expect(screen.queryByTestId('map-best-bet-why')).toBeNull();
   });
 
   it('is a pill outside the window control; its reason opens in a panel UNDER the group, never inside it', async () => {
-    await renderMap();
+    await renderMap(regionOnly);
     const pill = screen.getByTestId('map-best-bet-why');
     const group = screen.getByTestId('wf-map-chrome-tl');
     expect(group).toContainElement(pill);
@@ -52,7 +61,7 @@ describe('the Map\'s Best bet · why', () => {
   });
 
   it('returns focus to the pill when it closes by its button or by Escape', async () => {
-    await renderMap();
+    await renderMap(regionOnly);
     const pill = screen.getByTestId('map-best-bet-why');
     fireEvent.click(pill);
     screen.getByTestId('map-best-bet-close').focus();
@@ -72,13 +81,13 @@ describe('the Map\'s Best bet · why', () => {
   });
 
   it('closes when the window moves, because the pick belongs to the window', async () => {
-    const view = await renderMap();
+    const view = await renderMap(regionOnly);
     fireEvent.click(screen.getByTestId('map-best-bet-why'));
     expect(screen.getByTestId('map-best-bet-body')).toBeInTheDocument();
-    const sunrise = { ...CARD, key: windowKey(TODAY, 'SUNRISE'), targetType: 'SUNRISE' };
+    const sunrise = { ...REGION_CARD, key: windowKey(TODAY, 'SUNRISE'), targetType: 'SUNRISE' };
     await view.again({
       autoEventType: 'SUNRISE',
-      windowCardsByKey: new Map([[CARD.key, CARD], [sunrise.key, sunrise]]),
+      windowCardsByKey: new Map([[REGION_CARD.key, REGION_CARD], [sunrise.key, sunrise]]),
     });
     expect(screen.queryByTestId('map-best-bet-body')).toBeNull();
   });
@@ -183,7 +192,7 @@ describe('the Map warning row (map-warning-row-plan.md M1-M2)', () => {
   });
 
   it('is exclusive with the Regions menu, the window drilldown and the Best bet reason, in both directions', async () => {
-    await renderMap();
+    await renderMap({ windowCardsByKey: cardsByKey(REGION_CARD) });
     fireEvent.click(screen.getByTestId('map-warning-row'));
     fireEvent.click(screen.getByTestId('wf-jump-chip'));
     expect(screen.queryByTestId('map-warning-region')).toBeNull();
@@ -288,7 +297,7 @@ describe('a panel cannot outlive the Map pane (glance-to-map review H1)', () => 
 
   it('on a phone, hiding the pane closes the Best bet reason too', async () => {
     mapViewState.isMobile = true;
-    const view = await renderMap();
+    const view = await renderMap({ windowCardsByKey: cardsByKey(REGION_CARD) });
     fireEvent.click(screen.getByTestId('map-best-bet-why'));
     expect(screen.getByTestId('map-best-bet-body')).toBeInTheDocument();
     await view.again({ panelShown: false });

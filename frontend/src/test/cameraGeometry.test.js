@@ -4,7 +4,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   panelPx, containerIsUnsized, lineKmForZoom, ZOOM_TO_LINE_KM, HOME_AND_PLACE_MAX_ZOOM,
-  homeAndPlacePadding, destinationPoint, holdUntilResize,
+  homeAndPlacePadding, destinationPoint, holdUntilResize, fitAndAnnounce, CAMERA_FIT_EVENT,
 } from '../components/map/camera/cameraGeometry.js';
 
 describe('panelPx', () => {
@@ -110,5 +110,51 @@ describe('holdUntilResize', () => {
   it('holds nothing on a map that cannot listen', () => {
     expect(holdUntilResize({}, vi.fn())).toBeUndefined();
     expect(holdUntilResize(null, vi.fn())).toBeUndefined();
+  });
+});
+
+describe('fitAndAnnounce', () => {
+  /** A map that records its listeners and lets a test fire them. */
+  function fakeMap() {
+    const handlers = {};
+    return {
+      handlers,
+      on: (name, fn) => { (handlers[name] ||= new Set()).add(fn); },
+      off: (name, fn) => { handlers[name]?.delete(fn); },
+      fire: vi.fn((name) => { [...(handlers[name] ?? [])].forEach((fn) => fn()); }),
+    };
+  }
+
+  it('runs the fit, and announces once the camera has gone quiet after the LAST move', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    const fit = vi.fn();
+    fitAndAnnounce(map, fit);
+    expect(fit).toHaveBeenCalledTimes(1);
+    map.fire('moveend');
+    map.fire('movestart');
+    vi.advanceTimersByTime(500);
+    expect(map.fire).not.toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    map.fire('moveend');
+    vi.advanceTimersByTime(500);
+    expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    expect(map.handlers.moveend.size).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('announces nothing for a fit that moved nothing, and lets its listeners go', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(5000);
+    expect(map.fire).not.toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    expect(map.handlers.moveend.size).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('still runs the fit on a map that cannot listen', () => {
+    const fit = vi.fn();
+    fitAndAnnounce({}, fit);
+    expect(fit).toHaveBeenCalledTimes(1);
   });
 });

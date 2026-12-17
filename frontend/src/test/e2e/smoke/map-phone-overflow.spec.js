@@ -77,13 +77,7 @@ for (const W of REPORT_WIDTHS) {
       await openMapView(page, 0, { plain: true });
       await check('map-default');
 
-      // The Best bet reason (the pill shows once the card's lens note is cleared: `plain` above).
-      const why = page.getByTestId('map-best-bet-why');
-      await expect(why).toBeVisible();
-      await why.click();
-      await expect(page.getByTestId('map-best-bet-detail')).toBeVisible();
-      await check('best-bet');
-      await why.click();
+      // (Fell F5g: a pick that names a place has no "Best bet · why" pill; the place's sheet carries the reason.)
 
       async function openLayers() {
         if (!(await page.getByTestId('wf-map-peek-lay-regions').isVisible())) {

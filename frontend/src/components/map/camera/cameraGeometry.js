@@ -66,6 +66,53 @@ export function holdUntilResize(map, setSizeTick) {
   return () => map.off?.('resize', wake);
 }
 
+/** The map event a door's fit announces once it has settled, so the docked place panel can pan its place clear again. */
+export const CAMERA_FIT_EVENT = 'wf:camerafit';
+
+/** How quiet the camera must be after a fit's last move before the fit is announced, ms. */
+const FIT_SETTLE_MS = 120;
+/** How long a fit may wait for a move before it is taken to have moved nothing, ms. */
+const FIT_GIVE_UP_MS = 3000;
+
+/**
+ * Runs a door's fit and announces {@link CAMERA_FIT_EVENT} on the map once the camera has gone quiet after it: the
+ * LAST {@code moveend} of a run of moves, not the first (a place panel's own pan may be mid-flight when the fit
+ * starts, and its {@code moveend} must not stand for the fit's). A fit that moves nothing announces nothing: nothing
+ * needs a second look. The place panel re-pans on it (Fell F5g), so a fit landing after a place was selected cannot
+ * leave the place under a control.
+ *
+ * @param {object} map the Leaflet map
+ * @param {Function} fit the call that moves the camera
+ */
+export function fitAndAnnounce(map, fit) {
+  if (typeof map?.on !== 'function' || typeof map?.off !== 'function' || typeof map?.fire !== 'function') {
+    fit();
+    return;
+  }
+  let settleTimer = null;
+  let giveUpTimer = null;
+  const stop = () => {
+    clearTimeout(settleTimer);
+    clearTimeout(giveUpTimer);
+    map.off('moveend', settle);
+    map.off('movestart', hold);
+  };
+  function hold() {
+    clearTimeout(settleTimer);
+  }
+  function settle() {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      stop();
+      map.fire(CAMERA_FIT_EVENT);
+    }, FIT_SETTLE_MS);
+  }
+  map.on('moveend', settle);
+  map.on('movestart', hold);
+  giveUpTimer = setTimeout(stop, FIT_GIVE_UP_MS);
+  fit();
+}
+
 /** The zoom cap of a window door's home-and-place frame: two close points must not crop in to street level. */
 export const HOME_AND_PLACE_MAX_ZOOM = 11;
 

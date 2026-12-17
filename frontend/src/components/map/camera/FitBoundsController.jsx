@@ -3,7 +3,9 @@ import PropTypes from 'prop-types';
 import L from 'leaflet';
 import { useMap } from 'react-leaflet';
 import { panelFitPadding } from '../../../utils/mapCallout.js';
-import { containerIsUnsized, holdUntilResize, panelPx } from './cameraGeometry.js';
+import {
+  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx,
+} from './cameraGeometry.js';
 
 /**
  * Fits the map to a region's locations when handed off from a Plan-tab bet card.
@@ -40,7 +42,7 @@ export default function FitBoundsController({
         animate: true,
       }
       : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate: true };
-    map.fitBounds(L.latLngBounds(target.points), options);
+    fitAndAnnounce(map, () => map.fitBounds(L.latLngBounds(target.points), options));
     return undefined;
     // Only re-fit when the handoff key changes (or the pane shows), not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -9,6 +9,7 @@ import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from '../shared/
 import { PEEK_HEIGHT } from '../../utils/askPeek.js';
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import MapPlaceBody, { placeCardPropTypes } from './MapPlaceBody.jsx';
+import MapPlaceActions from './MapPlaceActions.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
 
 /** The phone card's width (README section 7: "266px mobile"). The strip, when opened, is a 3-column grid, and 266px is
@@ -265,7 +266,7 @@ export default function MapCallout(props) {
     location, event = null, rating = null, ratingKnown = false, ratingRetrying = false, dayMode = false,
     userRole = null, ratings = null, slotIndex = null, scoreIndex = null, travelDay = false,
     auroraAlertLevel = null, hourlyRows = null, tideAlignmentIndex = null, tideStripHeight = null,
-    bandKey = null, chromeKey = null, onOpenInPlan = null, onClose = null,
+    bandKey = null, chromeKey = null, onOpenInPlan = null, onClose = null, driveMinutes = null, distanceMiles = null, driveTo = null,
   } = props;
   const map = useMap();
   const favouriteUpsell = useFavouriteUpsell();
@@ -596,32 +597,17 @@ export default function MapCallout(props) {
           <MapPlaceBody {...bodyProps} />
         </div>
 
-        <div className="wf-callout-actions">
-          <button
-            type="button"
-            className="wf-btn wf-btn--secondary"
-            data-testid="map-callout-zoom"
-            onClick={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
-          >
-            Zoom to it
-          </button>
-          {/* Withheld on a PAST window (outcome-rating-plan.md §4 #14): the location sheet this opens
-              is built from the briefing's windows, which never hold a past one, so the press would
-              open the place's upcoming windows under a card about one that has gone. "Zoom to it"
-              stays. */}
-          {!event?.past && (
-            <button
-              type="button"
-              className="wf-btn wf-btn--secondary"
-              data-testid="map-callout-open-in-plan"
-              aria-haspopup="dialog"
-              onClick={() => onOpenInPlan?.()}
-            >
-              {/* Words short enough for every width: the card is 266px and the button half of it. */}
-              Show in This week
-            </button>
-          )}
-        </div>
+        <MapPlaceActions
+          className="wf-callout-actions"
+          location={location}
+          event={event}
+          scoreIndex={scoreIndex}
+          driveMinutes={driveMinutes}
+          distanceMiles={distanceMiles}
+          driveTo={driveTo}
+          onZoom={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
+          onOpenInPlan={() => onOpenInPlan?.()}
+        />
       </div>
     </>,
     chromeRoot,

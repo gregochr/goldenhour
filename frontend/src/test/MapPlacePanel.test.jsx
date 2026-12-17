@@ -8,6 +8,7 @@
  * forms (the verdict line, the compact leave-by, the topics line, the icon bookmark). The stylesheet is asserted by
  * `mapPlacePanelCascade.test.jsx`.
  */
+import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -123,7 +124,8 @@ describe('MapPlacePanel, the docked root', () => {
     expect(within(scroll).getByTestId('map-callout-verdict')).toBeInTheDocument();
     expect(within(scroll).queryByTestId('map-callout-close')).toBeNull();
     const actions = screen.getByTestId('map-callout-actions');
-    expect(within(actions).getByTestId('map-callout-zoom')).toHaveTextContent('Zoom to it');
+    expect(within(actions).getByTestId('map-callout-go')).toHaveTextContent('Directions');
+    expect(within(actions).queryByTestId('map-callout-zoom')).toBeNull();
     expect(within(actions).getByTestId('map-callout-open-in-plan')).toHaveTextContent('Show in This week');
   });
 
@@ -158,7 +160,7 @@ describe('MapPlacePanel, a press inside it is not a press on the map (section 2.
     fireEvent.click(root);
     fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
     fireEvent.click(screen.getByTestId('map-callout-head'));
-    fireEvent.click(screen.getByTestId('map-callout-zoom'));
+    fireEvent.click(screen.getByTestId('map-callout-open-in-plan'));
     expect(background).not.toHaveBeenCalled();
     // And the same listener does hear a press on the map itself: the probe is live.
     fireEvent.click(currentMap.container);
@@ -174,8 +176,8 @@ describe('MapPlacePanel, the head and its actions', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('Zoom to it flies to the place at no less than the zoom floor', async () => {
-    await mount();
+  it('Zoom to it (a past window\'s one action) flies to the place at no less than the zoom floor', async () => {
+    await mount({ event: { ...SUNSET_EVENT, past: true } });
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(currentMap.flyToCalls).toEqual([[[55.6, -1.7], 12.6]]);
     currentMap.zoom = 14;
@@ -318,11 +320,12 @@ describe('MapPlacePanel, the write-up and the facts', () => {
     expect(onOpenSheet).toHaveBeenCalledTimes(1);
   });
 
-  it('prints the leave-by as "arrive HH:MM" with the full sentence on the line\'s title', async () => {
+  it('moves Drive and Leave by out of the facts row: the go link carries them', async () => {
     await mount({ driveMinutes: 47, distanceMiles: 25, scoreIndex });
-    const detail = screen.getByTestId('map-callout-leave-detail');
-    expect(detail).toHaveTextContent(/^arrive \d{2}:\d{2}$/);
-    expect(detail.closest('span[title]').getAttribute('title')).toMatch(/^Leave by .*, arrive \d{2}:\d{2}, 20 min before sunset$/);
+    expect(screen.getByTestId('map-callout-facts').textContent).not.toMatch(/Drive|Leave by/);
+    expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent(/^Leave by \d{2}:\d{2}/);
+    expect(screen.getByTestId('map-callout-go-sub'))
+      .toHaveTextContent(/^47 min drive · 25 mi, arrive \d{2}:\d{2}, 20 min before sunset$/);
   });
 
   it('prints the topics as one line of text, not pills', async () => {
@@ -439,6 +442,17 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     expect(currentMap.panByCalls).toEqual([[[492, 0], { animate: true }]]);
     expect(landed(currentMap.point, currentMap.panByCalls[0])).toEqual({ x: 308, y: 300 });
     expect(onProgrammaticMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks again after a door\'s fit settles: a fit that lands after the place was selected must not leave it hidden', async () => {
+    currentMap.point = { x: 300, y: 300 };
+    await mount();
+    expect(currentMap.panByCalls).toEqual([]);
+    // The fit lands later and carries the place under the panel; the camera announces it has settled.
+    currentMap.point = { x: 800, y: 300 };
+    await act(async () => { currentMap.fire(CAMERA_FIT_EVENT); });
+    await settle();
+    expect(currentMap.panByCalls).toEqual([[[492, 0], { animate: true }]]);
   });
 
   it('pans without animating under reduced motion, by exactly the same offset', async () => {
