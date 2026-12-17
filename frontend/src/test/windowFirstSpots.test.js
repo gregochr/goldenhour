@@ -418,7 +418,7 @@ describe('the rating badge', () => {
   });
 
   it('picks the light ink exactly where the dark one would fail', () => {
-    // The flip lands between 2.8★ and 3★ on this ramp since Fell F3b (3★ #B0743A is a flat amber that
+    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment (3★ #B0743A is a flat amber that
     // takes white at only 3.89 and the dark ink at 5.41). Pinned per step rather than as a rule,
     // because a palette edit moves the flip first.
     expect(spotBadgeStyle(1, rampFor('dark')).color).toBe('#FFFFFF');

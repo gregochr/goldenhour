@@ -61,7 +61,7 @@ describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () 
     expect(bestText(hex)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('keeps every stop below 3 cool (3 is the first warm stop, Fell F3b): low saturation, or a hue outside the warm band', () => {
+  it('keeps every stop below 3 cool (3 is the first warm stop, the 3★ warm amendment): low saturation, or a hue outside the warm band', () => {
     STOPS_LIGHT.filter((s) => s.score < 3).forEach(({ hex }) => {
       const { s, h } = hsl(hex);
       expect(s <= 0.15 || h < 15 || h > 60, hex).toBe(true);

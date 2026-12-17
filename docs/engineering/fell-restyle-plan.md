@@ -374,7 +374,7 @@ Branches from `main` after F2b (#2252) and F2c. index.css line numbers are F2b's
 **The ramp.**
 - `scoreRamp.js:38-74`: `STOPS_VERDICT` deleted; `STOPS_TEMP` becomes `STOPS_DARK`, the 8 D3 stops,
   spacing unchanged: 1 `#2B3A4B`, 2.2 `#34495F`, 2.8 `#4F6177`, 3 `#6F7276`, 3.2 `#8A8472`, 3.9
-  `#D98A3A`, 4.3 `#F0A656`, 5 `#FFC98E` (3 to 4.3 superseded by the F3b "3★ is warm" amendment under Owner decisions, D3). The literals live in `utils/palette.js` (F2c's fixed
+  `#D98A3A`, 4.3 `#F0A656`, 5 `#FFC98E` (3 to 4.3 superseded by the 3★ warm amendment (owner, 2026-12-17) under Owner decisions, D3). The literals live in `utils/palette.js` (F2c's fixed
   exemption; F4 adds `STOPS_LIGHT` there); `scoreRamp.js` imports them. Module and stop docs
   rewritten (":57-63, do not brighten 5 past 4.3" is now false); `RAMP_MIN/MAX` read `STOPS_DARK`.
 - Delete `MODE`, `DEFAULT_MODE`, `setMode`, `getMode`, `resolveMode`, `activeStops`,
@@ -394,8 +394,8 @@ Branches from `main` after F2b (#2252) and F2c. index.css line numbers are F2b's
   `palette.js`); `--color-heat-sea` unchanged. The live map's coast stroke (`MapHeatLayer.jsx:146`)
   stays for F4, with the basemap.
 - `--color-heat-1..5` retuned to `rampHex(1..5)`: `#2B3A4B`, `#33475C`, `#6F7276`, `#DF9141`,
-  `#FFC98E` (F3b: 3 is now `#B0743A` and 4 `#EB9B45`).
-- Unrated marker: its `edge` dot is about 1.1:1 against the then-3★ `#6F7276` (about 1.2:1 against the F3b amber `#B0743A`), so it becomes a hollow ring
+  `#FFC98E` (3★ warm amendment: 3 is now `#B0743A` and 4 `#EB9B45`).
+- Unrated marker: its `edge` dot is about 1.1:1 against the then-3★ `#6F7276` (about 1.2:1 against the amendment's amber `#B0743A`), so it becomes a hollow ring
   (planner's pick; listed for the owner's veto in the PR).
 
 **D4: delete the verdict scale, end to end. The setting is server-side** (`app_user.map_colour_scale`, V147).
@@ -881,6 +881,10 @@ through the shared `Facts` component. The site's "01 · Plan a shoot" labels sta
 `#E8593F`, bone). Neither handoff covers the brand mark; it needs a Claude Design pass of its own.
 Retaking the site's app screenshots (in dark) stays with the owner (`landing-screenshots-to-replace.md`).
 
+### F5i
+
+- Retake the guide screenshots that show the heat field (3★ warm amendment) and fix their alt text, captions and sizes: map-phone, map-window, map-sunset, map-tide, map-hot-topics, ask-on-map, this-week-*, quiet-days; plus landing map-phone.webp (production capture).
+
 ## Owner decisions
 
 Decided 2026-12-15 (D1, D2, D5, D8, D13; recommended by the Claude Design session and passed on
@@ -909,7 +913,7 @@ which overrides the handoff's older prompt and README; drawings in `Fell States.
   at 4.5:1 or better (tightest dark 3★ 4.83, light 4.3★ 4.85), nothing at or below 3★ is warm.
   5★ is the brightest stop in dark, so the bloom stays there.
 
-  **F3b amendment, "3★ is warm" (owner, 2026-12-17; supersedes the old stops and tokens listed here):**
+  **The 3★ warm amendment (owner, 2026-12-17; supersedes the old stops and tokens listed here):**
   3★ means "take a punt if you're keen", so the ramp starts to warm at 3★, not above it. Dark stops
   3, 3.2, 3.9, 4.3 become `#B0743A`, `#BC7B3B`, `#E8963F`, `#F3AA58` (1, 2.2, 2.8 and 5 unchanged);
   light stops 3 and 3.2 become `#D2A06A`, `#D3965C`. `--color-heat-3` follows (dark `#B0743A`, light

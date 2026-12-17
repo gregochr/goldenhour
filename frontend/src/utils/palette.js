@@ -75,7 +75,7 @@ export const TOPIC_BIG_SEAS = '#92D6EC';
  * `3` is its own stop because `rating` is an integer and 3 is likely the commonest value. Luminance
  * rises steadily (0.040 to 0.650, so 5 is the brightest and the bloom adds light where the light is
  * best), nothing below 3 is warm (3★ is the first warm stop, a punt if you're keen; 4★ and up glow),
- * and every stop takes black or white text at 4.5:1 or better. Fell F3b moved the 3 to 4.3 stops.
+ * and every stop takes black or white text at 4.5:1 or better. The 3★ warm amendment (owner, 2026-12-17) moved the 3 to 4.3 stops.
  */
 export const STOPS_DARK = [
   { score: 1, hex: '#2B3A4B' },
