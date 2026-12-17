@@ -65,20 +65,47 @@ describe('.ramp-night (the aurora key)', () => {
   });
 });
 
+/**
+ * Every site token that has an app twin, as site name -> app name. The site draws the app's colours, so each must equal the app's
+ * value under the same theme. Site-only tokens, with no twin on purpose: `panel` (the story band, table heads and notes, a step
+ * the app has no token for), `line-2` (the stronger hairline and hover fill), `hatch` (the stand-down hatch is canvas in the app)
+ * and the two washes (the app draws its verdict washes inline).
+ */
+const TWINS = {
+  bg: 'bg', surface: 'surface', chip: 'chip', ink: 'ink', 'ink-2': 'ink-2', 'ink-3': 'ink-3', line: 'line', edge: 'edge', on: 'on',
+  'on-ink': 'on-ink', 'on-hover': 'on-hover', focus: 'focus', danger: 'danger', yours: 'yours', tide: 'tide',
+  'heat-4': 'heat-4', 'heat-5': 'heat-5', 'verdict-4': 'verdict-4', 'verdict-5': 'verdict-5',
+};
+
 describe('the site tokens that mirror the app', () => {
-  it.each(['dark', 'light'])('the tide swatch and the verdict and heat tokens equal the app\'s (%s)', (theme) => {
+  it.each(['dark', 'light'])('every site token with an app twin equals the app\'s value (%s)', (theme) => {
     const t = siteTokens(theme);
-    expect(rule('.sw-tide', false).get('background')).toBe('var(--tide)');
-    expect(t.get('--tide').toUpperCase()).toBe(hexToken('tide', theme));
-    ['verdict-4', 'verdict-5', 'heat-4', 'heat-5'].forEach((name) => {
-      expect(t.get(`--${name}`).toUpperCase(), name).toBe(hexToken(name, theme));
+    Object.entries(TWINS).forEach(([site, app]) => {
+      expect(t.get(`--${site}`)?.toUpperCase(), `--${site} vs --color-${app}`).toBe(hexToken(app, theme));
     });
+  });
+
+  it('declares only the site-only tokens that are documented, and every other colour token has an app twin', () => {
+    const SITE_ONLY = ['panel', 'line-2', 'hatch', 'wash-4', 'wash-5', 'shadow', 'scrim', 'r', 'r-lg', 'body', 'color-scheme'];
+    const names = [...siteTokens('dark').keys()].map((k) => k.replace(/^--/, ''));
+    const stray = names.filter((n) => !(n in TWINS) && !SITE_ONLY.includes(n));
+    expect(stray).toEqual([]);
+  });
+
+  it('draws the tide swatch from the --tide token', () => {
+    expect(rule('.sw-tide', false).get('background')).toBe('var(--tide)');
   });
 
   it('the light tide swatch is #0B6F93', () => {
     expect(siteTokens('light').get('--tide').toUpperCase()).toBe('#0B6F93');
   });
 
+  it('does not stop `.ui` wrapping on a phone (a nowrap chip overflowed the guide at 390)', () => {
+    const phone = parseRules(readLanding('guide/guide.css')).filter((r) => r.selector === '.ui' && !r.light);
+    expect(phone.length).toBeGreaterThan(1);
+    expect(declarations(phone[phone.length - 1].body).get('white-space')).toBe('normal');
+    expect(readLanding('guide/guide.css')).toMatch(/@media\s*\(max-width:639px\)\{\.ui\{white-space:normal\}\}/);
+  });
   it('draws the three example chips as the app does: Worth it verdict-5 on heat-5, Maybe verdict-4 on heat-4, Poor ink-3 on the hatch', () => {
     expect(rule('.v.go', false).get('color')).toBe('var(--verdict-5)');
     expect(rule('.v.go', false).get('background')).toBe('var(--wash-5)');

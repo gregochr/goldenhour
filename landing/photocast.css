@@ -25,12 +25,12 @@ color-scheme:dark light;
 }
 @media (prefers-color-scheme:light){:root{
 --bg:#F2F5F8;--panel:#E9EEF3;--surface:#FFFFFF;--chip:#E5EAF0;
---ink:#132030;--ink-2:#4A5A6D;--ink-3:#5A697B;
---line:#D6DDE5;--line-2:#C3CCD6;--edge:#6F8095;
---on:#132030;--on-ink:#FFFFFF;--on-hover:#26364A;--focus:#2A64D6;
+--ink:#132030;--ink-2:#445366;--ink-3:#5A697B;
+--line:#D6DDE6;--line-2:#C3CCD6;--edge:#6F8095;
+--on:#132030;--on-ink:#FFFFFF;--on-hover:#000000;--focus:#2A64D6;
 --verdict-5:#A14A0A;--verdict-4:#94580E;--heat-4:#D26D26;--heat-5:#A33A17;
 --wash-5:color-mix(in srgb,var(--heat-5) 6%,transparent);--wash-4:color-mix(in srgb,var(--heat-4) 6%,transparent);
---hatch:rgba(74,90,109,.06);--danger:#B3261E;--tide:#0B6F93;
+--hatch:rgba(68,83,102,.04);--danger:#A0191A;--tide:#0B6F93;
 --shadow:0 1px 2px rgba(19,32,48,.06),0 8px 24px rgba(19,32,48,.08);--scrim:rgba(19,32,48,.92);--yours:#7A4FB5;
 }}
 /* Guarded: an unconditional smooth scroll animates 5,631px on index.html's #pricing anchor,
@@ -75,8 +75,8 @@ em{font-style:italic;color:var(--ink)}
 .phead{padding:76px 0 44px;border-bottom:1px solid var(--line)}
 .phead h1{font-size:clamp(36px,5.4vw,56px);letter-spacing:-.025em;margin-top:14px}
 /* `:not(.lab)` for the same reason as `.mast nav a:not(.btn)` above: this descendant selector
-   (0,1,1) out-specifies the .lab component (0,1,0), so a label mounted here kept .lab's mono
-   family and .16em tracking but took THIS rule's 17px and --ink-2 — rendering the quiet
+   (0,1,1) out-specifies the .lab component (0,1,0), so a label mounted here kept .lab's own
+   family and tracking but took THIS rule's 17px and --ink-2 — rendering the quiet
    'Last updated' metadata as a 17px line tracked out to 2.72px. */
 .phead p:not(.lab){margin-top:18px;font-size:17px;color:var(--ink-2);max-width:620px}
 /* ── content pages ── */
@@ -143,7 +143,7 @@ tr:last-child td{border-bottom:none}
 .pro.flush{margin-left:0}
 /* The boxed note on the legal pages. `.doc .callout p` (0,2,1) out-specifies `.doc p` (0,1,1). */
 .callout{border:1px solid var(--line-2);background:var(--panel);border-radius:var(--r);padding:20px 22px;margin-bottom:12px;max-width:660px}
-.callout.warn{border-color:color-mix(in oklab,var(--danger) 34%,transparent);background:color-mix(in oklab,var(--danger) 9%,transparent)}
+.callout.warn{border-color:color-mix(in srgb,var(--danger) 34%,transparent);background:color-mix(in srgb,var(--danger) 9%,transparent)}
 .doc .callout p:last-child{margin:0}
 .doc .callout.warn p:last-child{color:var(--ink)}
 .callout.warn .lab{color:var(--danger)}

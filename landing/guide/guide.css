@@ -53,7 +53,7 @@
 .v.poor{color:var(--ink-3);background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1px var(--line-2)}
 .sw{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none}
 .pill-fixed,.pill-move{font-family:var(--body);font-size:14px;color:var(--ink);padding:2px 8px;border-radius:6px;font-weight:600;font-variant-numeric:tabular-nums}
-.pill-fixed{background:rgba(111,168,176,.08);border:1px solid rgba(111,168,176,.3)}
+.pill-fixed{background:color-mix(in oklab,var(--tide) 8%,transparent);border:1px solid color-mix(in oklab,var(--tide) 30%,transparent)}
 .pill-move{border:1px dashed var(--edge);color:var(--ink-2)}
 .ramp{display:block;height:10px;border-radius:5px;max-width:320px;margin:10px 0 4px;background:linear-gradient(90deg,#2B3A4B 0%,#34495F 30%,#4F6177 45%,#B0743A 50%,#BC7B3B 55%,#E8963F 72.5%,#F3AA58 82.5%,#FFC98E 100%)}
 .ramp-lab{display:flex;justify-content:space-between;max-width:320px;font-family:var(--body);font-size:13.5px;color:var(--ink-3);font-weight:600;font-variant-numeric:tabular-nums}
@@ -142,7 +142,7 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 .sw-ff9900{background:#ff9900}
 .sw-ffe923{background:#ffe923}
 .shot.phone{max-width:300px}
-@media (max-width:639px){.ui{font-family:var(--body);font-weight:600;font-size:.92em;color:var(--ink);background:var(--chip);border-radius:6px;padding:1px 7px;white-space:nowrap}}
+@media (max-width:639px){.ui{white-space:normal}}
 
 /* The bookmark mark (screen-spec.md D1): lilac, decorative, inline in the text. */
 .bm{color:var(--yours);vertical-align:-1px}

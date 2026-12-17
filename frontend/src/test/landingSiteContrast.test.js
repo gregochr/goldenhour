@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { composite, contrast } from './colourContrast.js';
-import { siteTokens } from './landingCss.js';
+import { declarations, parseRules, readLanding, siteTokens } from './landingCss.js';
 
 /**
  * The public site's contrast, per theme (Fell F6, docs/engineering/fell-restyle-plan.md amendment 7): text at least 4.5:1, focus
@@ -37,13 +37,6 @@ describe.each(THEMES)('the site tokens (%s)', (theme) => {
   const t = siteTokens(theme);
   const h = (name) => hex(t, name);
 
-  it('reads the Fell surfaces from photocast.css', () => {
-    const want = theme === 'dark'
-      ? { bg: '#0E141B', panel: '#121A22', surface: '#172029', chip: '#1F2A36' }
-      : { bg: '#F2F5F8', panel: '#E9EEF3', surface: '#FFFFFF', chip: '#E5EAF0' };
-    SURFACES.forEach((name) => expect(h(name)).toBe(want[name]));
-  });
-
   it.each(['ink', 'ink-2', 'ink-3', 'danger', 'tide', 'yours'])('%s text clears 4.5:1 on bg, panel, surface and chip', (name) => {
     SURFACES.forEach((s) => expect(contrast(h(name), h(s)), `${name} on ${s}`).toBeGreaterThanOrEqual(4.5));
   });
@@ -65,8 +58,8 @@ describe.each(THEMES)('the site tokens (%s)', (theme) => {
     ['chip', 'line-2'].forEach((s) => expect(contrast(h('ink'), h(s)), `ink on ${s}`).toBeGreaterThanOrEqual(4.5));
   });
 
-  it('the example verdict chips clear 4.5:1 on the grounds they sit on (page and table cell)', () => {
-    for (const ground of ['bg', 'surface']) {
+  it('the example verdict chips clear 4.5:1 on the grounds they sit on (page, note and table cell)', () => {
+    for (const ground of ['bg', 'panel', 'surface']) {
       const base = h(ground);
       expect(contrast(h('verdict-5'), mixOver(t, t.get('--wash-5') ?? '', base)), `worth it on ${ground}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(h('verdict-4'), mixOver(t, t.get('--wash-4') ?? '', base)), `maybe on ${ground}`).toBeGreaterThanOrEqual(4.5);
@@ -76,9 +69,11 @@ describe.each(THEMES)('the site tokens (%s)', (theme) => {
     }
   });
 
-  it('the legal warning label (danger) clears 4.5:1 on its tinted box', () => {
+  it('the legal warning label (danger) clears 4.5:1 on its tinted box, the tint read from the CSS', () => {
+    const warn = parseRules(readLanding('photocast.css')).find((r) => r.selector === '.callout.warn' && !r.light);
+    const tint = declarations(warn.body).get('background');
     for (const ground of ['bg', 'panel', 'surface']) {
-      const box = composite(h('danger'), h(ground), 0.09);
+      const box = mixOver(t, tint, h(ground));
       expect(contrast(h('danger'), box), `danger on a warn box over ${ground}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(h('ink'), box)).toBeGreaterThanOrEqual(4.5);
     }
