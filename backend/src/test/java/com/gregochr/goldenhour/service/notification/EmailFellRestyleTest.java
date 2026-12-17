@@ -1,7 +1,11 @@
 package com.gregochr.goldenhour.service.notification;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +27,7 @@ class EmailFellRestyleTest {
     private static final List<String> OLD_HEX = List.of(
             "#181210", "#221A15", "#3A2C23", "#F2E7D3", "#ABA192", "#E8593F", "#4A3A2E");
 
+    private static final String LINE = "#26323F";
     private static final String BG = "#0E141B";
     private static final String SURFACE = "#172029";
     private static final String INK = "#EDF2F7";
@@ -99,25 +104,65 @@ class EmailFellRestyleTest {
         assertThat(html).doesNotContain("monospace;letter-spacing:1.5px");
     }
 
-    @Test
-    @DisplayName("every text pair used meets 4.5:1")
-    void textPairsMeetAa() {
-        assertThat(contrast(INK, SURFACE)).as("ink on card").isGreaterThanOrEqualTo(MIN_CONTRAST);
-        assertThat(contrast(INK_2, SURFACE)).as("ink-2 on card").isGreaterThanOrEqualTo(MIN_CONTRAST);
-        assertThat(contrast(INK, BG)).as("ink on the credentials inset").isGreaterThanOrEqualTo(MIN_CONTRAST);
-        assertThat(contrast(INK_2, BG)).as("ink-2 on the credentials inset").isGreaterThanOrEqualTo(MIN_CONTRAST);
-        assertThat(contrast(ON_INK, ON)).as("button text on button").isGreaterThanOrEqualTo(MIN_CONTRAST);
-        assertThat(contrast(INK, SURFACE)).as("link on card (underlined)").isGreaterThanOrEqualTo(MIN_CONTRAST);
+    @ParameterizedTest(name = "{0} uses only Fell colours and its text pairs meet 4.5:1")
+    @ValueSource(strings = {"verification-email", "verification-reminder-email", "welcome-email",
+            "password-reset-email", "password-reset-link-email", "account-deleted-email",
+            "dormancy-warning-email", "waitlist-invite-email"})
+    @DisplayName("every rendered colour is an approved token and every text colour is 4.5:1 on its surfaces")
+    void renderedColoursAreApprovedAndAccessible(String template) {
+        String html = render(template);
+        Set<String> text = hexes(html, "(?<![-a-z])color:(#[0-9A-Fa-f]{6})");
+        Set<String> fills = hexes(html, "background-color:(#[0-9A-Fa-f]{6})");
+        Set<String> borders = hexes(html, "border[a-z-]*:[^;\"]*?(#[0-9A-Fa-f]{6})");
+
+        assertThat(text).isNotEmpty().isSubsetOf(INK, INK_2, ON_INK);
+        assertThat(fills).isNotEmpty().isSubsetOf(BG, SURFACE, ON);
+        assertThat(borders).isSubsetOf(LINE);
+        for (String colour : text) {
+            for (String fill : fills) {
+                boolean onButton = colour.equals(ON_INK) || fill.equals(ON);
+                if (colour.equals(ON_INK) != fill.equals(ON)) {
+                    continue; // button text only sits on the button; page text never sits on it
+                }
+                assertThat(contrast(colour, fill)).as("%s: %s on %s (button=%s)", template, colour, fill, onButton)
+                        .isGreaterThanOrEqualTo(MIN_CONTRAST);
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "{0} uses only font weights the font link loads")
+    @ValueSource(strings = {"fragments/email-brand", "verification-email", "verification-reminder-email",
+            "welcome-email", "password-reset-email", "password-reset-link-email", "account-deleted-email",
+            "dormancy-warning-email", "waitlist-invite-email"})
+    @DisplayName("every font-weight in a rendered email is one the Figtree link loads")
+    void fontWeightsAreLoaded(String template) {
+        String link = render("verification-email");
+        Matcher family = Pattern.compile("family=Figtree:wght@([0-9;]+)").matcher(link);
+        assertThat(family.find()).isTrue();
+        Set<String> loaded = Set.of(family.group(1).split(";"));
+
+        Matcher weights = Pattern.compile("font-weight:(\\d+)").matcher(render(template));
+        while (weights.find()) {
+            assertThat(loaded).as("%s weight %s", template, weights.group(1)).contains(weights.group(1));
+        }
+    }
+
+    private static Set<String> hexes(String html, String regex) {
+        Set<String> found = new HashSet<>();
+        Matcher m = Pattern.compile(regex).matcher(html);
+        while (m.find()) {
+            found.add(m.group(1).toUpperCase());
+        }
+        return found;
     }
 
     @Test
-    @DisplayName("the colours the contrast test checks are the ones the templates use")
-    void contrastPairsMatchTemplates() {
-        String html = render("verification-email");
-
-        assertThat(html).contains("background-color:" + ON).contains("color:" + ON_INK)
-                .contains("background-color:" + SURFACE).contains("color:" + INK_2).contains("color:" + INK);
-        assertThat(render("account-deleted-email")).contains("color:" + INK + ";text-decoration:underline");
+    @DisplayName("the approved token pairs themselves meet 4.5:1")
+    void tokenPairsMeetAa() {
+        assertThat(contrast(INK, SURFACE)).isGreaterThanOrEqualTo(MIN_CONTRAST);
+        assertThat(contrast(INK_2, SURFACE)).isGreaterThanOrEqualTo(MIN_CONTRAST);
+        assertThat(contrast(INK_2, BG)).isGreaterThanOrEqualTo(MIN_CONTRAST);
+        assertThat(contrast(ON_INK, ON)).isGreaterThanOrEqualTo(MIN_CONTRAST);
     }
 
     private static double contrast(String a, String b) {
