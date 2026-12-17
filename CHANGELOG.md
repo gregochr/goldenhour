@@ -5,6 +5,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.0] - 2026-12-17
+
+### Docs — The user guide catches up with the Fell screens
+
+The map, This week and Further ahead pages of the guide now describe the current screens: the toolbar at the top left (Regions, List, Tide, Filters with its count), the legend bar at the bottom left, the "From the Plan" row in Filters, the window menu's light and hot topics, the Tide button, the month bar and family tiles in Further ahead with the desktop detail panel, the quiet-day bar, the passed-sunrise card and the new first-time hint. The guide's screenshots were retaken in the dark theme, with the quiet-days and warning shots' capture scripts fixed.
+
+### Changed — transactional emails in the Fell look
+
+The eight transactional emails (welcome, password reset by admin and by link, verification and its
+reminder, waitlist invite, dormancy warning, account deleted) now use Fell's dark tokens (page, card,
+hairline, ink, secondary ink, and the `on` button colours) instead of the warm Kodachrome palette. Type is
+Figtree with a system fallback in place of Newsreader and IBM Plex: an 800-weight wordmark, 700 headings and
+sentence-case 600 labels ("Temporary password"). The perforated spine and the coral uppercase kicker are
+gone from the lockup, and only the temporary-password value keeps a system monospace stack. Copy and layout
+are unchanged. Phase F7 of the Fell restyle.
+
+### Changed — the public website in the Fell look
+
+The home page, FAQ, guide, engineering page and legal pages are restyled to match the app, with no change to the words. Figtree is the only typeface (the serif display face, the sans and the monospace labels are gone), the colours are the app's Fell tokens (dark by default, following the visitor's system setting in light, with no toggle), primary buttons are the app's ink button rather than a cream pill, and screenshots sit on a surface plate with a hairline instead of a bordered panel. The lockup loses its film-edge mark and coral line. The guide's contents chips are filled 36 px chips, its example verdicts match the app (Worth it and Maybe on warm washes, Poor on the stand-down hatch), and its colour keys (score ramp, aurora ramp, tide swatch) switch with the theme and are tested against the app's palette. The quiet caption and label text that measured 3.55:1 is now opaque and passes. The acknowledgements page credits Figtree in place of the retired typefaces.
+
+### Changed — Edge states: the passed sunrise, quiet days, the Pro pill, small screens (Fell F5i)
+
+A sunrise that has already passed is now a small card reading "Sunrise, 08:22, Gone" instead of a line of text. A quiet day folds to a filled bar with a count of its topics, not a dashed line, and the first-time hint under This week reads "Your places appear here. Bookmark one from the map." The "Pro" pill is filled and in sentence case everywhere it appears.
+
+**Fixed.** On a phone, the aurora alert's "Aurora forecast" popover for Lite readers opened behind the header and could not be read; it now opens above the "Ask PhotoCast" bar on both a 390 px and a 320 px screen, as does the Ask upsell, and the alert's own words ("Moderate, Aurora tonight") are no longer squeezed out by the button beside them.
+
+**Tablet changes deliberately.** From 640 to 1023 px the header's Ask field is a small "Ask" button (it was an empty square for Pro readers), Find gets the room and shows its whole prompt, and "Set a postcode" no longer crowds it out. The filled Pro pill and the new quiet-day bar, passed-sunrise card and hint panel apply at every width. Desktop layout is otherwise unchanged. Nothing was cut at 320 px or 768 px: the sweep found no overflow, only the squeezed words above.
+
+### Docs — Copt Hill 17 Dec sunset recorded as a fourth observed outcome
+
+`far-cloud-p1-plan.md` §22 records the 17 Dec sunset at Copt Hill. Every run from T+1 on stood the slot down
+(cone 76–100%), and the owner saw a flat grey sky, 1★ at best. Nothing changes.
+
 ## [v2.44.9] - 2026-12-17
 
 ### Changed — 3★ is warm on the heat map
