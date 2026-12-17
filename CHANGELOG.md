@@ -5,6 +5,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.44.9] - 2026-12-17
+
+### Changed — 3★ is warm on the heat map
+
+3★ is now the first warm colour on the heat map, legend, swatches and This week thumbnails, because 3★ means
+worth a punt if you're keen. Below 3★ stays cool; 4★ and up still glow. The guide's colour key follows; its screenshots are retaken in a later guide phase.
+
+### Changed — Further ahead: month bar, family tiles, list and detail on a desktop (Fell F5h)
+
+Further ahead now opens with a month bar, one button per month that holds a date ("Dec 3", "Jan 5": the month and how many dates it holds). A tap scrolls to that month. The bar (46 px, on a 6 px backing strip) sticks just under the Further ahead heading on every width, and rows, month rules and focused controls stop below it. A tap moves keyboard focus to that month, so the next Tab enters it. Every date has a 32 px tinted tile with one icon for its kind (tides, aurora, air, night sky, sun and moon, dust, eclipse), drawn from the kind the server sends; a Met Office warning gets its own tile in the warning's official colour with a circled exclamation mark, and the coloured left edge on each row is gone; the date now sits under the name. In an opened date, the facts read one per line instead of a dotted run.
+
+**Desktop changes deliberately.** From 1024 px wide the section is a list on the left (about 560 px, one line per date: tile, name, date, figure, with the month bar at its top) and the selected date's full detail on the right, in a panel that stays in view as you scroll. The first date you watch is selected when you arrive, else the first; choosing another row changes the panel and does not move your keyboard focus. Phones and tablets (up to 1023 px) keep the rows that open in place. Further ahead remains part of the one screen, with no page of its own and no back button.
+
+On a desktop the detail panel is now capped to the window height and scrolls inside itself, so a long tide run no longer pushes its Watch button below the fold; a "Go to details" button follows the selected row for keyboard readers; the Pro mark is back on Lite readers' rows; and focus is kept (moved to the new detail) when the detail swaps under it. Undo after a desktop Watch returns focus to the Watch button. The dot before each fact is gone.
+
+### Changed — Map place panel: best bet on arrival, one "Leave by" action (Fell F5g)
+
+On a tablet or desktop, opening the map on a window from a card (a door that names no place) now opens that window's best place in the place panel, with "Why it's the best bet" (the region line, then the place's own write-up; an "also" pick reads "Why it's also good"). A place you chose yourself, a Find or Ask pick, or a card that names a place is never replaced, and focus does not move. The "Best bet · why" pill stays only where the pick names a region and no place. On a phone nothing opens on its own; the best place's sheet carries the same section when you open it. The panel and the phone card's actions are now one amber "Leave by 06:13" button with the drive and arrival under it ("1h 48min drive, arrive 08:01, 20 min before sunrise"), which opens a maps page for the place (its drive point when your minutes are measured to one) in a new tab and reads "Directions" with no measured drive, on a night window or for a Lite reader. "Show in This week" is a filled secondary button; a past window keeps "Zoom to it" alone. The Lite viewline offer shows in the panel above the actions while a place is open, and stays in the map corner otherwise. Escape closes the map, not a best bet you never opened, and the best bet is panned clear of the map's controls.
+
+### Changed — Map chrome: a toolbar at the top-left and a legend bar at the bottom-left (Fell F5f)
+
+On a tablet or desktop the map's controls now have homes. A toolbar at the top-left holds Regions, List, Tide and Filters, in that order, with the Filters button carrying a count badge. Tide opens the tide strip as a menu under the toolbar (a Lite reader's Tide opens the same Pro explainer as before). On a tablet or desktop the old "Carrying ..." note above the map is gone: a Plan door's narrowing is a row in the Filters menu and is counted in the badge, and "Clear all" lifts it too. The toolbar wraps and its menus stay clear of the place panel on a 768px tablet. At the bottom-left a legend bar shows the colour ramp, "Poor" to "Worth it"; pressing it opens one legend popover with the colour key, the "not scored yet" line, the stand-down and place keys, the reach-rings switch, the confidence note and the "N of M shown" count (which used to float at the bottom-centre). Zoom stays bottom-right. Only one of these menus is open at a time and Escape closes it. The phone keeps its own layout and its "Carrying ..." line above the map; its Filters count now includes a door's narrowing, as on the desktop.
+
+The Filters panel and the Regions menu now measure their room against the map frame, not the toolbar group (the toolbar became its own positioned box, which had left the panel a 10px sliver). "Clear all" also lifts a door lens that stands alone.
+
+### Changed — Map view: the light, topics and origin move into a pull-down (Fell F5e)
+
+The map view's blue and golden hour, "Also this window" (the hot-topic chips and the big-seas line, with its high-water times as buttons that jump to their window) and, on a phone, the origin now live in a pull-down. On desktop and tablet it is the top of the window menu, outside the list of windows, and the light leaves the map header (a deliberate desktop change). On a phone it is a popover on a chevron after the next arrow; Escape or an outside press closes it and it adds no Back step. The phone's map header is shorter, so the map is taller. The four-day topic strip is gone, along with its saved open/closed setting, its tide yield and the phone peek sheet's topics section. The four-day look-ahead the strip drew (a topic across the next four days) is gone by design, with the owner's approval; the pull-down shows only the window on screen. The Pro tide-at-the-light line moved into the pull-down.
+
+### Changed — Fell F5d: This week's warning chip, the phone lens, Your places' fade
+
+- A Met Office warning in This week is now a filled level chip (Yellow, Amber, Red, in the official colours) followed by plain text, "Warning of rain", instead of a lane filled with the level colour. The lane is still a button that opens the window on the map, and is no taller. Red keeps white text: black on the Met Office red measures about 3.6:1, short of 4.5:1.
+- On a phone the Drive and Rated controls are two buttons on one row ("Drive 1h 30min", "Any rating"), each opening a small popover with the same choices, so the lens is about 41 px tall instead of about 75. Picking a value, Escape or tapping outside closes the popover and returns focus to its button. A Lite reader's Drive button carries the Pro pill and opens a short explanation. Desktop and tablet keep the segmented controls, unchanged.
+- The space the sticky bars reserve when a card is focused was re-measured for the new heights on a phone (131 px; the first-paint figure, which the measured value replaces within a frame). Desktop and tablet are unchanged.
+- On a phone, Your places fades at its right edge while more places wait there, and stops fading at the end.
+- Removed the always-empty `stops` list that `GET /api/user/settings/light` kept for one release after F5c.
+
 ## [v2.44.8] - 2026-12-16
 
 ### Docs — Pre-registered plan: same-day low-cloud downgrades against ERA5
