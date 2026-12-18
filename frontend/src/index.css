@@ -10280,7 +10280,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 
 /* ── Fell F5h: the month bar, and the desktop list + detail ── */
-/* The month bar: one real button per month ("Dec 3"), 46 px (3 px padding round 40 px buttons), pinned under Further
+/* The month bar: one real button per month ("Dec"), 46 px (3 px padding round 40 px buttons), pinned under Further
    ahead's own bar (`--wf-ahead-bar-h`, published by `useLensReserve`, which also adds this bar's height to
    `--wf-ahead-reserve` so nothing lands under it). Phone and tablet use it as the only jump; desktop has the same bar
    at the top of the list. */
@@ -10301,8 +10301,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   /* Five months at 320 px scroll sideways inside the bar rather than overflow the page. */
   overflow-x: auto;
   scrollbar-width: none;
-  /* A positioned box, so a chip's absolutely placed screen-reader text is clipped with the bar and cannot widen the page. */
-  position: relative;
 }
 .wf-cu-mbar::-webkit-scrollbar { display: none; }
 .wf-cu-mchip {
@@ -10313,7 +10311,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   border: 0;
   border-radius: var(--r-ctl);
   background: none;
@@ -10324,7 +10321,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   cursor: pointer;
 }
 .wf-cu-mchip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.wf-cu-mchip-n { font-size: var(--fs-meta); font-weight: 600; font-variant-numeric: tabular-nums; }
 .wf-cu-mchip[aria-current="true"] { background: var(--color-on); color: var(--color-on-ink); }
 /* A month rule lands under the whole pinned stack, bar and month bar. */
 .wf-cu-month { scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-reserve, 120px)); }
