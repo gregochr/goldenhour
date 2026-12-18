@@ -143,14 +143,20 @@ export const SHOTS = {
     const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1000, h: 615, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });
     await openCard(page, cardLabel(ctx.M, 0, 'sunset'));
     await page.waitForTimeout(3500);
-    // Fell F5e: the hot topics live in the window menu's pull-down block, opened by the pill.
-    await page.getByTestId('wf-win-pill').first().click();
-    await page.waitForTimeout(1200);
-    // The menu opens scrolled to the current window's row, which leaves the pull-down above the fold of the menu: scroll it back.
-    await page.getByTestId('wf-win-menu').evaluate((el) => { el.scrollTop = 0; });
-    await page.waitForTimeout(500);
-    const g = await page.getByTestId('wf-pulldown').boundingBox();
-    await ctx.save(page, 'map-hot-topics', { x: g.x - 6, y: g.y - 6, width: g.width + 12, height: g.height + 12 });
+    // Fell F5j: the hot topics are back on the map, as chips after the toolbar's buttons. Two are switched on (the king tide
+    // marks the coast, the mist marks the Dales), so the shot shows each marking its own places.
+    await page.getByTestId('map-callout-close').first().click();
+    await page.waitForTimeout(800);
+    await page.getByTestId('wf-topic-chip-KING_TIDE').click();
+    await page.getByTestId('wf-topic-chip-MIST').click();
+    await page.waitForTimeout(2500);
+    // The map's top-left: the toolbar, the chips and the places the two topics mark (the king tide on the coast, the mist in
+    // the Dales), written at 1028 px wide (the page's width attribute) with the height that keeps the crop's proportions.
+    const row = await page.getByTestId('wf-topics').boundingBox();
+    const clip = { x: 15, y: Math.round(row.y - 14), width: 820, height: 368 };
+    const size = [1028, Math.round((clip.height * 1028) / clip.width)];
+    console.log(`map-hot-topics: ${size[0]} x ${size[1]} px`);
+    await ctx.save(page, 'map-hot-topics', clip, { size });
   },
   async 'open-map'(ctx) {
     const page = await std(ctx, { now: ctx.M.DAYTIME, w: 1600, h: 900, briefing: topicBriefing(), extra: { '/almanac': addTopicEntries(ctx.M) } });

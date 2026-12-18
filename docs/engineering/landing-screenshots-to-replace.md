@@ -86,3 +86,16 @@ replaced by production captures when a photographic forecast arrives. The hero c
 Retaking since 2026-12-02: the script's dates are no longer fixed to 29 November. Day 0 is the backend's first served day
 (today's UK civil date) and every mock and card label is an offset from it, so any shot can be retaken on any day. The
 exception is wording that names a weekday or date in a shot's alt text or key: keep that generic ("Today") for a retaken shot.
+
+## Home page production captures that show the old topic controls (Fell F5j T4, 2026-12-18)
+
+Checked against the F5j map (hot topics as buttons after the toolbar, a symbol on each marked place, none in the window
+menu). None shows topics in the window menu or a Big seas bolt, and none is wrong enough to need a caption change, but each
+predates the Fell map and draws topics the old way. Replace them with production captures of the current map (a window with
+two topics switched on makes the best one), keeping file names and sizes:
+
+- [ ] `map-phone.webp` — shows a single "Mist" chip at the top left of the phone map (the old chip placement, before the
+  right-edge column of icon buttons)
+- [ ] `field-map.webp` — shows the old "No hot topics on this window" chip under the window control and a "Hot topics ·
+  next four days" strip at the bottom left
+- [ ] `field-decide.webp` — the same two (the strip, and "No hot topics" behind the opened Steel Rigg place panel)
