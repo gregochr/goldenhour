@@ -5,6 +5,55 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.2] - 2026-12-18
+
+### Fixed — Further ahead's family-coloured peak day chip meets contrast in light mode
+
+A merged peak day chip (a tide run or similar, coloured by its family) drew its day number and `peak` mark in the raw family colour on a wash of that same colour, which measured 3.8 to 4.4:1 in the light theme (coastal, aurora, air, sun-moon, dust, eclipse). The text now uses a darker per-family ink on the same wash, in every state, so it clears 4.5:1. Dark mode is unchanged except dust and eclipse, which lift a few percent to clear 4.5:1; the chip's border and wash keep the family colour.
+
+### Fixed — Further ahead's peak day chip text meets contrast in light mode
+
+The peak day chip's day number and sub-label now use a darker text-only shade of the home blue in the light theme, lifting them above the 4.5:1 contrast minimum. Dark mode and the chip's border and fill are unchanged.
+
+### Fixed — Further ahead month bar drops its counts
+
+Further ahead: the month bar shows just the month names. The count after each one read like a date ("Dec 3").
+
+### Changed — hot topics are back on the map
+
+Hot topics are back on the map: after the toolbar on a computer, down the right edge on a phone. Switch on several at once, and each marks its places with its own symbol, so fresh snow on the fells and mist in the dales show together. The faint topic rings are gone.
+
+### Changed — This week's lanes show the topic line icons
+
+Each topic lane on This week now leads with that topic's line icon, in the topic's colour, where the small colour square used to be. It is the same icon the map and Further ahead use. The lane's spoken name is unchanged. In forced-colours mode the icon draws in the system text colour.
+
+### Changed — the topic line icons on Further ahead and the location sheet
+
+Further ahead's row tiles, filter chips and coincidence lines, and the map location sheet's condition badges (dust,
+cloud inversion, mist, bluebells, big seas, storm surge), now draw the hot-topic line icons the map already uses
+instead of emoji. A row's tile picks the icon from the entry's own type (a solstice uses the sun-on-the-horizon of the
+equinox), the chips use a representative topic each, and the rising-tide warning keeps its warning sign. The guide's
+topic glossary and the Further ahead screenshots show the same icons. Presentation only; nothing served changed.
+
+### Changed — hot topics mark their places with a symbol
+
+When you pick a hot topic, each place it applies to now wears that topic's small round symbol instead of a coloured ring. The symbol sits inside the place's label, or stands alone on the map where there is no room for one, and the place's card names the topics that mark it.
+
+### Added — line icons for each hot topic
+
+A new `TopicIcon` component draws one line icon per hot-topic type on a shared grid; nothing on screen uses it yet.
+
+### Changed — clearer hot-topic icons
+
+Clearer hot-topic icons on the map: mist is drawn as fog, not water; aurora as curtains; big seas as a breaking wave instead of a lightning bolt; spring and king tides show their moon; storm surge shows the sea rising.
+
+### Changed — the guide describes hot topics on the map
+
+The map guide's hot topics section now describes the topics as buttons on the map (after the toolbar on a computer or
+tablet, down the right edge on a phone) that can be switched on several at a time, each marking its places with its own
+symbol, and its window menu text now covers only the light and the tide. Its screenshot and the This week "open the map"
+screenshot are retaken from the new map, with a second place-marking topic (mist) in the guide-shot mocks.
+
 ## [v2.45.1] - 2026-12-17
 
 ### Fixed — the map's window menu keeps its light times and hot topics in view
