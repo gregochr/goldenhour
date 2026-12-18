@@ -107,7 +107,7 @@ const PEEK_PILL_CLEARANCE = 64;
 export default function MapLabels(props) {
   const {
     spots: allSpots, standRegions, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
-    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions,
+    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots,
   } = labelProps(props);
   const map = useMap();
   const favourites = useFavourites();
@@ -144,7 +144,7 @@ export default function MapLabels(props) {
     warnRegions,
     selectedName,
     paintInputs: {
-      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered,
+      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots,
     },
   });
 
@@ -270,6 +270,16 @@ MapLabels.propTypes = {
     reason: PropTypes.string,
     driveMinutes: PropTypes.number,
   })),
+  /**
+   * Places only Big seas marks that no label spot names (`markOnlySpotsFor`): each is drawn as badges alone when no
+   * big-seas chip is placed for it, and is never a chip. Default none.
+   */
+  markOnlySpots: PropTypes.arrayOf(PropTypes.shape({
+    name: PropTypes.string.isRequired,
+    lat: PropTypes.number,
+    lng: PropTypes.number,
+    topicMarks: PropTypes.array,
+  })),
   /** A `(score) => '#rrggbb'` for the chip swatch; defaults to the shared ramp (aurora passes its own). */
   rampHex: PropTypes.func.isRequired,
   /** Aurora only: spots with no rating get no chip (an Ask pick is always kept). Default false. */
@@ -312,12 +322,16 @@ MapLabels.propTypes = {
      * .md §2 #6): {@code 1..5}, or {@code 'NOT_SEEN'}. Null/absent on a served window and for a spot
      * the reader has not rated — the badge is drawn only when this is set. */
     myRating: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-    /** A place the selected hot topic rings: offered first, exempt from `omitUnrated`, not dimmed. */
-    topicRing: PropTypes.bool,
-    /** The place is inside the picked-out warning: offered outside the label budget, as a ringed place is. */
+    /** The topics marking the place (selection order): offered first, exempt from `omitUnrated`, not dimmed. */
+    topicMarks: PropTypes.arrayOf(PropTypes.shape({
+      type: PropTypes.string.isRequired,
+      name: PropTypes.string,
+      detail: PropTypes.string,
+    })),
+    /** The place is inside the picked-out warning: offered outside the label budget, as a marked place is. */
     warnIn: PropTypes.bool,
-    /** With {@code topicRing}: the spot was appended because the reader's filters had dropped it. */
-    topicRingAdded: PropTypes.bool,
+    /** With {@code topicMarks}: the spot was appended because the reader's filters had dropped it. */
+    topicMarkAdded: PropTypes.bool,
     /** Ask PhotoCast's pick (F3) — the answer's own facts for the pick's window, which the chip
      * draws instead of the window on screen's. Absent for every ordinary spot. */
     askPick: PropTypes.shape({

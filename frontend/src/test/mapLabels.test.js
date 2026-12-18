@@ -303,11 +303,11 @@ describe('mapLabels — chipCandidates', () => {
 });
 
 describe('mapLabels — chipCandidates: the places a selected topic rings (topic-ring-names-plan.md §5 A1)', () => {
-  const ringedSpot = (name, rid, rating) => ({ ...spot(name, rid, rating), topicRing: true });
+  const ringedSpot = (name, rid, rating) => ({ ...spot(name, rid, rating), topicMarks: [{ type: 'MIST', name: 'Mist' }] });
 
   it('offers in-view ringed spots after the region bests and before the ordinary budget, outside it', () => {
     const crowd = Array.from({ length: 30 }, (_, i) => spot(`Crowd ${i}`, `R${i}`, 5));
-    const ringed = Array.from({ length: 60 }, (_, i) => ringedSpot(`Ring ${i}`, 'Ringed region', 1));
+    const ringed = Array.from({ length: 60 }, (_, i) => ringedSpot(`Ring ${i}`, 'Marked region', 1));
     const spots = [...crowd, ...ringed];
     const inViewNames = new Set(spots.map((s) => s.name));
     const names = chipCandidates({ spots, inViewNames, zoom: 8 }).map((s) => s.name);
@@ -349,7 +349,7 @@ describe('mapLabels — chipCandidates: the places a selected topic rings (topic
     expect(names.slice(0, 3)).toEqual(['Pick', 'Sel', 'Ring']);
   });
 
-  it('without topicRing the output is the same as before', () => {
+  it('without topicMarks the output is the same as before', () => {
     const spots = [spot('a', 'A', 5), spot('b', 'A', 3), spot('c', 'B', 4)];
     expect(chipCandidates({ spots, zoom: 13 }).map((s) => s.name)).toEqual(['a', 'c', 'b']);
   });
@@ -449,6 +449,23 @@ describe('mapLabels — placeLabelPass (the whole greedy priority pass)', () => 
     expect(placed.has('first')).toBe(true);
     expect(placed.has('second')).toBe(false);
     expect(placed.size).toBe(1);
+  });
+
+  it('walks the Map tab\'s own ladder by default, and the ladder it is given when it is given one', () => {
+    // A 10x10 box on a 20x20 wall: the default ladder (0, -14, -26 ...) clears it 26px up at dx 0; a ladder of [0, 30]
+    // with no dx lands 30px down on the same meridian.
+    const wall = [{
+      x: 140, y: 140, w: 20, h: 20,
+    }];
+    const items = [{ key: 'a', x: 150, y: 150, w: 10, h: 10 }];
+    expect(placeLabelPass(items, 300, 300, wall).get('a')).toEqual({
+      x: 145, y: 119, w: 10, h: 10,
+    });
+    expect(placeLabelPass(items, 300, 300, wall, { dy: [0, 30], dx: () => [0] }).get('a')).toEqual({
+      x: 145, y: 175, w: 10, h: 10,
+    });
+    // A ladder with one rung and no dx drops an item that rung cannot place.
+    expect(placeLabelPass(items, 300, 300, wall, { dy: [0], dx: () => [0] }).size).toBe(0);
   });
 
   it('pre-seeded obstacles block a candidate exactly like an already-placed label would', () => {

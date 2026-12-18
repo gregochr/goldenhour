@@ -1783,18 +1783,18 @@ describe('MapLabels — the places a selected hot topic rings (topic-ring-names-
   const chipNames = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
     .map((el) => el.querySelector('.wf-maplab-chip-n')?.textContent);
   const ringed = (over) => ({
-    name: 'Ringed', lat: 55.0, lng: -1.0, rid: 'North East', rating: null, topicRing: true, ...over,
+    name: 'Marked', lat: 55.0, lng: -1.0, rid: 'North East', rating: null, topicMarks: [{ type: 'MIST', name: 'Mist' }], ...over,
   });
 
-  it('writes data-topic-ring on a ringed chip only', async () => {
+  it('writes data-topic-mark on a ringed chip only', async () => {
     restoreMeasure = withMeasuredLabels(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     await mount({ spots: [...SPOTS, ringed()] });
     await act(async () => { runFrames(); });
     const chips = [...document.querySelectorAll('[data-testid="map-label-chip"]')];
     const mark = (name) => chips.find((el) => el.textContent.includes(name));
-    expect(mark('Ringed').getAttribute('data-topic-ring')).toBe('true');
-    expect(mark('Bamburgh').hasAttribute('data-topic-ring')).toBe(false);
+    expect(mark('Marked').getAttribute('data-topic-mark')).toBe('true');
+    expect(mark('Bamburgh').hasAttribute('data-topic-mark')).toBe(false);
   });
 
   it('omitUnrated keeps an unrated ringed place, as it keeps an Ask pick', async () => {
@@ -1807,7 +1807,7 @@ describe('MapLabels — the places a selected hot topic rings (topic-ring-names-
       omitUnrated: true,
     });
     await act(async () => { runFrames(); });
-    expect(chipNames()).toContain('Ringed');
+    expect(chipNames()).toContain('Marked');
     expect(chipNames()).not.toContain('Plain unrated');
   });
 
@@ -1822,11 +1822,11 @@ describe('MapLabels — the places a selected hot topic rings (topic-ring-names-
     cleanup();
     currentMap = makeFullMap({ zoom: 9 });
     await mount({
-      spots: [...SPOTS, ringed({ rid: 'Appended region', rating: 5, topicRingAdded: true })],
+      spots: [...SPOTS, ringed({ rid: 'Appended region', rating: 5, topicMarkAdded: true })],
     });
     await act(async () => { runFrames(); });
     expect(regionsOf()).toEqual(before);
-    expect(chipNames()).toContain('Ringed');
+    expect(chipNames()).toContain('Marked');
   });
 });
 

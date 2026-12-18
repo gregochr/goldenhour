@@ -311,7 +311,7 @@ describe('the density budget a stood-down place label shares with the chips', ()
     restoreMeasure = withMeasuredLabels(20, 8);
     currentMap = makeMap({ zoom: 11.2 });
     await mount({
-      spots: [...manyChips(34), spot('Ringed', 55.5, -1.5, { id: 900, topicRing: true })],
+      spots: [...manyChips(34), spot('Marked', 55.5, -1.5, { id: 900, topicMarks: [{ type: 'MIST', name: 'Mist' }] })],
       stoodPlaces: [stoodPlace('Tynemouth')],
     });
     expect(stoods()).toHaveLength(1);

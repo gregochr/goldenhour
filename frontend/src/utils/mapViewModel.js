@@ -281,50 +281,140 @@ export function addAskPickSpots(spots, { askPicks, askSelectedRank, locations, s
   return spots;
 }
 
-// ── The ringed places' names ──────────────────────────────────────────────────────────────────────────────────
+// ── The marked places' names ──────────────────────────────────────────────────────────────────────────────────
+
+/** The topic type whose structures are marked where they already are in the pool, but never appended. */
+const BIG_SEAS_MARK = 'BIG_SEAS';
+
+/** One shared empty list: a place with no marks. */
+const NO_MARKS = Object.freeze([]);
 
 /**
- * The spots with each ringed place marked {@code topicRing} (offered first by {@code chipCandidates}, exempt from
- * {@code omitUnrated}, not dimmed). Identity is id first, name second.
+ * The served short line a chip prints for one place's card: the first of the chip's served topics' {@code glance.value}
+ * (for example "HW 15:42 · 4.4 m"), or null. Never derived here.
  *
- * @param {Array<object>} labelSpots the label spots
- * @param {Array<object>} topicRingPlaces the places a topic rings
- * @returns {Array<object>} a new list
+ * @param {{topics?: Array<{glance?: {value?: ?string}}>}} chip the topic chip
+ * @returns {?string} the served line, or null
  */
-function markRingedSpots(labelSpots, topicRingPlaces) {
-  const ringedIds = new Set();
-  const ringedNames = new Set();
-  for (const place of topicRingPlaces) {
-    if (place.id != null) ringedIds.add(place.id);
-    ringedNames.add(place.name);
-  }
-  const isRinged = (spot) => ringedNames.has(spot.name) || (spot.id != null && ringedIds.has(spot.id));
-  return labelSpots.map((spot) => (isRinged(spot) ? { ...spot, topicRing: true } : spot));
+function servedDetail(chip) {
+  const topic = (chip.topics ?? []).find((t) => t?.glance?.value);
+  return topic ? topic.glance.value : null;
 }
 
 /**
- * The label spots plus the names of the places a topic rings, including a spot APPENDED for each ringed place the
- * reader's filters dropped (the ring is drawn past those filters and a ring with no name does not say where to go).
- * Appended spots carry {@code topicRingAdded} so the region labels ignore them. A place is "already there" if EITHER
- * its id or its name is. No catalogue row or no finite coordinates, no spot.
+ * The places the selected topics mark, with the topics that mark each (map-topics-back-plan.md T2). From the chips
+ * whose type is in {@code selectedTypes} (in selection order), skipping whole-sky chips and chips with no places, it
+ * returns a Map from a place's key to the ordered list of {@code {type, name, detail}} marking it. Each place gets ONE
+ * key whichever way a chip names it: its id when it has one or the catalogue holds it by name, else its name, so two
+ * chips naming the same place differently MERGE into one list, in selection order. ({@link marksOf} resolves either.)
  *
- * @param {object} args {@code labelSpots}, {@code topicRingPlaces}, {@code locationsById}, {@code locations} and
- *     {@code spotOf}
+ * @param {Array<object>} chips the topic chips on the row ({@code type}, {@code name}, {@code topics},
+ *     {@code wholeSky} and {@code places}, each place {@code id?} and {@code name})
+ * @param {Array<string>} selectedTypes the selected topic types, in selection order
+ * @param {Array<{id: number, name: string}>} [locations] the catalogue, to canonicalise a place named without its id
+ * @returns {Map<(number|string), Array<{type: string, name: string, detail: ?string}>>} the marks by place key
+ */
+export function topicMarksFor(chips, selectedTypes, locations = []) {
+  const marks = new Map();
+  const idByName = new Map(locations.filter((l) => l.id != null).map((l) => [l.name, l.id]));
+  for (const type of selectedTypes) {
+    const chip = chips.find((c) => c.type === type);
+    if (!chip || chip.wholeSky || !Array.isArray(chip.places)) continue;
+    for (const place of chip.places) {
+      const key = place.id ?? idByName.get(place.name) ?? place.name;
+      if (key == null) continue;
+      const list = marks.get(key) ?? [];
+      if (list.some((mark) => mark.type === chip.type)) continue;
+      list.push({ type: chip.type, name: chip.name, detail: servedDetail(chip) });
+      marks.set(key, list);
+    }
+  }
+  return marks;
+}
+
+/**
+ * The marks of one place: by its id first, then by its name, then (for a mark keyed by id) through the catalogue, so
+ * a spot that carries only a name still finds them.
+ *
+ * @param {Map<(number|string), Array<object>>} marks {@link topicMarksFor}'s result
+ * @param {Map<number, object>} locationsById the catalogue by id
+ * @param {?{id: ?number, name: string}} place the place
+ * @returns {Array<object>} the marks, empty when it has none
+ */
+export function marksOf(marks, locationsById, place) {
+  if (!place || marks.size === 0) return NO_MARKS;
+  const byId = place.id != null ? marks.get(place.id) : undefined;
+  if (byId) return byId;
+  const byName = marks.get(place.name);
+  if (byName) return byName;
+  for (const [key, list] of marks) {
+    if (typeof key === 'number' && locationsById.get(key)?.name === place.name) return list;
+  }
+  return NO_MARKS;
+}
+
+/**
+ * The label spots plus the names of the places the selected topics mark. A marked spot carries {@code topicMarks}
+ * (offered first by {@code chipCandidates}, exempt from {@code omitUnrated}, not dimmed); an unmarked spot carries no
+ * {@code topicMarks} key at all (an empty array is truthy and every gate tests truthiness). A spot is APPENDED for
+ * each marked place the reader's filters dropped (the symbol is drawn past those filters and a symbol with no name
+ * does not say where to go), carrying {@code topicMarkAdded} so the region labels ignore it. A place is "already
+ * there" if EITHER its id or its name is. No catalogue row or no finite coordinates, no spot. A place marked only by
+ * Big seas is marked where it already is but never appended: its structures are named by the big-seas chips. With
+ * nothing marked this is the SAME {@code labelSpots} reference, so nothing downstream re-runs.
+ *
+ * @param {object} args {@code labelSpots}, {@code marks} ({@link topicMarksFor}'s result), {@code locationsById},
+ *     {@code locations} and {@code spotOf}
  * @returns {Array<object>} the spots
  */
-export function ringedSpotsFor({ labelSpots, topicRingPlaces, locationsById, locations, spotOf }) {
-  const spots = markRingedSpots(labelSpots, topicRingPlaces);
+export function markedSpotsFor({
+  labelSpots, marks, locationsById, locations, spotOf,
+}) {
+  if (marks.size === 0) return labelSpots;
+  const spots = labelSpots.map((spot) => {
+    const list = marksOf(marks, locationsById, spot);
+    return list.length > 0 ? { ...spot, topicMarks: list } : spot;
+  });
   const haveIds = new Set(labelSpots.map((spot) => spot.id).filter((id) => id != null));
   const haveNames = new Set(labelSpots.map((spot) => spot.name));
-  for (const place of topicRingPlaces) {
-    const loc = (place.id != null ? locationsById.get(place.id) : undefined)
-      ?? locations.find((l) => l.name === place.name);
+  for (const [key, list] of marks) {
+    if (list.every((mark) => mark.type === BIG_SEAS_MARK)) continue;
+    const loc = typeof key === 'number' ? locationsById.get(key) : locations.find((l) => l.name === key);
     if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) continue;
-    if (haveNames.has(place.name) || haveNames.has(loc.name)
-      || (place.id != null && haveIds.has(place.id)) || (loc.id != null && haveIds.has(loc.id))) continue;
+    if (haveNames.has(loc.name) || (loc.id != null && haveIds.has(loc.id))) continue;
     haveNames.add(loc.name);
     if (loc.id != null) haveIds.add(loc.id);
-    spots.push({ ...spotOf(loc), topicRing: true, topicRingAdded: true });
+    spots.push({ ...spotOf(loc), topicMarks: list, topicMarkAdded: true });
   }
   return spots;
 }
+
+/** One shared empty list for {@link markOnlySpotsFor}. */
+const NO_MARK_ONLY = Object.freeze([]);
+
+/**
+ * The places only Big seas marks that are absent from the label spots (stood down, under the star floor, or filtered
+ * out): each is returned as a spot carrying {@code topicMarks} and {@code topicMarkAdded}, for the label layer's
+ * badges alone and for nothing else (it never becomes a chip, a region label or a stood-down name). The same empty
+ * array when there is none.
+ *
+ * @param {object} args {@code labelSpots}, {@code marks}, {@code locationsById}, {@code locations} and {@code spotOf}
+ * @returns {Array<object>} the mark-only spots
+ */
+export function markOnlySpotsFor({
+  labelSpots, marks, locationsById, locations, spotOf,
+}) {
+  if (marks.size === 0) return NO_MARK_ONLY;
+  const haveIds = new Set(labelSpots.map((spot) => spot.id).filter((id) => id != null));
+  const haveNames = new Set(labelSpots.map((spot) => spot.name));
+  const out = [];
+  for (const [key, list] of marks) {
+    if (!list.every((mark) => mark.type === BIG_SEAS_MARK)) continue;
+    const loc = typeof key === 'number' ? locationsById.get(key) : locations.find((l) => l.name === key);
+    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) continue;
+    if (haveNames.has(loc.name) || (loc.id != null && haveIds.has(loc.id))) continue;
+    out.push({ ...spotOf(loc), topicMarks: list, topicMarkAdded: true });
+  }
+  return out.length > 0 ? out : NO_MARK_ONLY;
+}
+

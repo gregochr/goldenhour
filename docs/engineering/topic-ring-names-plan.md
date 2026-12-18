@@ -1,3 +1,5 @@
+> **Superseded by `map-topics-back-plan.md` T2 (2026-12-18):** the topic rings are now symbols; see `reference/map-tab.md`.
+
 # Topic ring names — plan
 
 Owner, 2026-10-24: "Could the storm surge gold rings have location names? The gold rings are cool, but

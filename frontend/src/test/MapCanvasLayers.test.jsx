@@ -40,7 +40,6 @@ vi.mock('react-leaflet', async () => {
 });
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: (p) => stub('heat-layer')(p) }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: (p) => stub('map-labels')(p) }));
-vi.mock('../components/map/MapTopicRings.jsx', () => ({ default: (p) => stub('topic-rings')(p) }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: (p) => stub('viewline')(p) }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: (p) => stub('callout')(p) }));
 vi.mock('../components/map/MapPlacePanel.jsx', () => ({ default: (p) => stub('place-panel')(p) }));
@@ -128,7 +127,6 @@ function props(over = {}) {
       warnRegions: null,
       peekTarget: 120,
     },
-    topicRings: { drawn: false, places: null, colour: undefined },
     camera: {
       flyTarget: { lat: 1, lon: 2 },
       fitBoundsTarget: { bounds: [[0, 0], [1, 1]] },
@@ -204,7 +202,7 @@ function props(over = {}) {
     },
   };
   const out = { ...base, ...over };
-  for (const key of ['heatBounds', 'heatLayer', 'labels', 'topicRings', 'camera', 'chrome', 'dismiss',
+  for (const key of ['heatBounds', 'heatLayer', 'labels', 'camera', 'chrome', 'dismiss',
     'viewline', 'selection', 'card']) {
     out[key] = { ...base[key], ...(over[key] ?? {}) };
   }
@@ -237,7 +235,6 @@ describe('MapCanvasLayers child order', () => {
     const { view } = mount({
       isMobile: true,
       zoom: 12,
-      topicRings: { drawn: true, places: [{ name: 'x' }], colour: '#fff' },
       viewline: { eligible: true },
       selection: {
         loc: LOC, activeMapEvent: SOLAR, sunsetAzimuth: 250, eventType: 'SUNSET',
@@ -247,7 +244,7 @@ describe('MapCanvasLayers child order', () => {
     await screen.findByTestId('heat-layer');
 
     expect(order(view)).toEqual([
-      'heat-layer', 'map-labels', 'topic-rings', 'heat-bounds', 'tile-base', 'tile-ref',
+      'heat-layer', 'map-labels', 'heat-bounds', 'tile-base', 'tile-ref',
       'zoom-tracker', 'centre-home', 'zoom-positioner', 'attribution', 'bounds-tracker',
       'sheet-dismiss', 'background-click', 'tide-dismiss', 'size-sync',
       'fly-to', 'fit-bounds', 'ask-camera', 'viewline', 'azimuth-sunset', 'callout',
@@ -270,19 +267,6 @@ describe('MapCanvasLayers gates', () => {
 
     expect(await screen.findByTestId('heat-layer')).toBeInTheDocument();
     expect(await screen.findByTestId('map-labels')).toBeInTheDocument();
-  });
-
-  it('draws the topic rings only when a topic has places to ring', () => {
-    mount({ topicRings: { drawn: true, places: [{ name: 'x' }], colour: '#abc' } });
-
-    expect(screen.getByTestId('topic-rings')).toBeInTheDocument();
-    expect(seen['topic-rings']).toEqual({ places: [{ name: 'x' }], colour: '#abc' });
-  });
-
-  it('draws no topic rings when none are drawn', () => {
-    mount({});
-
-    ABSENT('topic-rings');
   });
 
   it('mounts the reference tile layer only from zoom 11.8', () => {
@@ -443,6 +427,15 @@ describe('MapCanvasLayers selection card', () => {
     expect(card.onClose).toBe(p.card.closeCallout);
     expect(card.onProgrammaticMove).toBe(p.card.stampOwnCameraMove);
     expect(card.flyInFlightRef).toBe(p.card.flyInFlightRef);
+  });
+
+  it('hands the selected place\'s topic marks to the card and to the panel, for the topic line', () => {
+    const topicMarks = [{ type: 'MIST', name: 'Mist', detail: null }];
+    const { view } = mount({ isMobile: true, selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicMarks } });
+    expect(seen.callout.topicMarks).toBe(topicMarks);
+    view.unmount();
+    mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicMarks } });
+    expect(seen['place-panel'].topicMarks).toBe(topicMarks);
   });
 
   it('gives the laptop panel the Ask stack props, and the phone card none', () => {
