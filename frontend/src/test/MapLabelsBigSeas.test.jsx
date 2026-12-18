@@ -351,9 +351,12 @@ describe('MapLabels — big-seas chips', () => {
     };
     currentMap = makeFullMap({ zoom: 11.5, size: { x: 320, y: 24 } });
     currentMap.latLngToContainerPoint = () => ({ x: 160, y: 12 });
+    // The group's CHILD ROW is the obstacle (Fell F5j T3), never the group's own box.
+    const group = document.createElement('div');
+    group.setAttribute('data-testid', 'wf-map-chrome-tl');
     const chrome = document.createElement('div');
-    chrome.setAttribute('data-testid', 'wf-map-chrome-tl');
-    currentMap.getContainer().parentElement.appendChild(chrome);
+    group.appendChild(chrome);
+    currentMap.getContainer().parentElement.appendChild(group);
     chrome.getBoundingClientRect = () => ({
       left: 0, top: 0, width: 100, height: 24, right: 100, bottom: 24,
     });

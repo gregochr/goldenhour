@@ -952,6 +952,10 @@ Planner notes for the build briefs:
   high-water window (the strip's HW ticks). `MapTopicStrip`, its model, its storage keys, CSS,
   tests and guide text go with it.
 
+- **F5j reverses F5e's move of the topic chips into the pull-down (owner, 2026-12-18):** discoverability, and a
+  selected topic must always be visible and switchable on the map. The 4-day-strip cut's first condition is now
+  met by the chips on the map (a toolbar row on a computer, a column down the right edge on a phone).
+
 All D1 to D13 are decided; nothing is waiting on the owner.
 
 | | Decision | Blocks |

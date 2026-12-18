@@ -512,9 +512,6 @@
   "src/components/map/MapTopicChips.jsx": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/components/map/MapWindowPanel.jsx": {

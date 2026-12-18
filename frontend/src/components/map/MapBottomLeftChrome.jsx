@@ -1,6 +1,10 @@
 import PropTypes from 'prop-types';
 import ViewlineUpsellChip from './ViewlineUpsellChip.jsx';
 import MapLegendPanel from './MapLegendPanel.jsx';
+import { MapTopicSkyLines } from './MapTopicChips.jsx';
+
+/** No whole-sky topic is on the phone's corner. */
+const NO_SKY_CHIPS = [];
 
 /** The legend bar and its popover. */
 function BottomLeftLegend({ legend }) {
@@ -54,8 +58,10 @@ BottomLeftLegend.propTypes = {
 };
 
 /** Whether any of the things that belong in the corner is showing. */
-function cornerOccupied({ isMobile, heatOffered, viewlineUpsell }) {
-  return viewlineUpsell.show || (heatOffered && !isMobile);
+function cornerOccupied({
+  isMobile, heatOffered, viewlineUpsell, topicSky,
+}) {
+  return viewlineUpsell.show || (heatOffered && !isMobile) || topicSky.length > 0;
 }
 
 /**
@@ -81,17 +87,23 @@ function cornerOccupied({ isMobile, heatOffered, viewlineUpsell }) {
  * @param {boolean} props.heatOffered the legend bar is on offer
  * @param {object} props.legend legend bar props
  * @param {object} props.viewlineUpsell {show, onDismiss} for the viewline offer chip
+ * @param {Array<object>} [props.topicSky] the whole-sky topics that are on, on the PHONE only (Fell F5j T3: it has no
+ *        legend here, so their short lines join this stack, stacking up from the peek sheet's resting top; the desktop
+ *        and tablet draw them under the toolbar instead)
  * @returns {JSX.Element|null} the column, or null while nothing belongs in the corner
  */
 export default function MapBottomLeftChrome({
-  isMobile, chromeBlRef, mapPaneRef, heatOffered, legend, viewlineUpsell,
+  isMobile, chromeBlRef, mapPaneRef, heatOffered, legend, viewlineUpsell, topicSky = NO_SKY_CHIPS,
 }) {
-  if (!cornerOccupied({ isMobile, heatOffered, viewlineUpsell })) return null;
+  if (!cornerOccupied({
+    isMobile, heatOffered, viewlineUpsell, topicSky,
+  })) return null;
   return (
     <div ref={chromeBlRef} className="wf-map-chrome-bl" data-testid="wf-map-chrome-bl">
       {viewlineUpsell.show && (
         <ViewlineUpsellChip onDismiss={viewlineUpsell.onDismiss} mapPaneRef={mapPaneRef} />
       )}
+      {isMobile && <MapTopicSkyLines chips={topicSky} short />}
       {heatOffered && !isMobile && <BottomLeftLegend legend={legend} />}
     </div>
   );
@@ -107,4 +119,5 @@ MapBottomLeftChrome.propTypes = {
     show: PropTypes.bool,
     onDismiss: PropTypes.func,
   }).isRequired,
+  topicSky: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string })),
 };

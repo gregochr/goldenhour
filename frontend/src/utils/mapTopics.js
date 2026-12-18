@@ -40,12 +40,15 @@ export const BIG_SEAS_TYPE = 'BIG_SEAS';
 export function bigSeasStyle(palette) {
   let style = BIG_SEAS_STYLES.get(palette);
   if (!style) {
-    style = Object.freeze({ colour: palette.topicBigSeas, glyph: null, name: 'Big seas' });
+    style = Object.freeze({ colour: palette.topicBigSeas, glyph: null, name: BIG_SEAS_NAME });
     BIG_SEAS_STYLES.set(palette, style);
   }
   return style;
 }
 const BIG_SEAS_STYLES = new WeakMap();
+
+/** Big seas' spoken name (its chip's own name may carry a High-water time). */
+const BIG_SEAS_NAME = 'Big seas';
 
 /** The word a whole-sky chip carries in place of a count. */
 export const SKY_WIDE = 'sky-wide';
@@ -296,43 +299,94 @@ export function topicsOnRow({
   return chips;
 }
 
-/**
- * What the tab's status region says when a chip is toggled (the existing {@code map-status}; plan
- * §3 M1 forbids a new live region).
- *
- * <p>The "N ... marked" clause is spoken ONLY when symbols are actually drawn ({@code marked}): a
- * selection that draws nothing (heat not offered, no place joined) must not claim places on the map.
- * It uses the chip's own noun: Big seas marks structures, every other located topic marks places.
- *
- * @param {?{name: string, wholeSky: boolean, bigSeas?: boolean, places: ?Array}} chip the chip toggled
- * @param {boolean} selected whether it is now selected
- * @param {boolean} [marked] whether symbols are drawn for it
- * @returns {string} the sentence
- */
-export function topicAnnouncement(chip, selected, marked = false) {
-  if (!chip) return '';
-  if (!selected) return `${chip.name} cleared.`;
-  if (chip.wholeSky) {
-    return `${chip.name} selected. Sky-wide: every location in range sees it or none does.`;
-  }
-  const count = marked ? (chip.places?.length ?? 0) : 0;
-  if (count === 0) return `${chip.name} selected.`;
-  const noun = chip.bigSeas ? 'structure' : 'place';
-  return `${chip.name} selected. ${count} ${count === 1 ? noun : `${noun}s`} marked on the map.`;
+/** The name a chip is spoken by: Big seas' own name, never the one carrying a High-water time. */
+function chipSpokenName(chip) {
+  return chip.bigSeas ? BIG_SEAS_NAME : chip.name;
 }
 
 /**
- * The one-line notice a whole-sky selection prints in the chips row instead of symbols (plan §3 M1,
- * Q4c): "Aurora possible \u00B7 sky-wide \u2014 every location in range sees it or none does".
- * Aurora is the one type whose name wants "possible" after it; the others read as their own name.
+ * Joins names the way the status region speaks them: "A", "A and B", "A, B and C".
  *
- * @param {?{type: string, name: string, wholeSky: boolean}} chip the selected chip
+ * @param {Array<string>} names the names, in the order to speak them
+ * @returns {string} the list
+ */
+export function joinNames(names) {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** "Mist is not on this window." / "Fresh snow and Mist are not on this window." */
+function droppedSentence(types, list) {
+  return `${list(types)} ${types.length === 1 ? 'is' : 'are'} not on this window.`;
+}
+
+/**
+ * The one-shot status sentences the topic chips speak (map-topics-back-plan.md, T3 "Announcements"). Every writer
+ * appends to the tab's live region, so a parked "Window moved to ..." sentence is never replaced.
+ *
+ * <p>The events and their sentences:
+ * <ul>
+ *   <li>{@code on}: "Mist on. Showing Fresh snow and Mist." ({@code after} is the selection once it is on);</li>
+ *   <li>{@code off}: "Fresh snow off. Showing Mist." or, with none left, "Mist off. No topics showing.";</li>
+ *   <li>{@code door}: "Mist on.";</li>
+ *   <li>{@code drop}: "Mist is not on this window." / "Fresh snow and Mist are not on this window.";</li>
+ *   <li>{@code hwArrive}: "Big seas on.", led by the drop sentence when types were held;</li>
+ *   <li>{@code hwLeave}: "Fresh snow and Mist back on." (nothing when none came back);</li>
+ *   <li>{@code clear}: "Topics cleared."</li>
+ * </ul>
+ *
+ * @param {{kind: string, type?: string, types?: Array<string>, after?: Array<string>}} event what happened;
+ *        {@code type} is the one topic, {@code types} the group, {@code after} the selection that now stands
+ * @param {Array<{type: string, name: string, bigSeas?: boolean}>} chips the chips whose names are spoken (a dropped
+ *        type is no longer on the window, so the caller passes the chips it last knew too)
+ * @returns {string} the sentence, or an empty string when there is nothing to say
+ */
+export function topicAnnouncement(event, chips) {
+  const nameOf = (type) => {
+    const chip = chips.find((c) => c.type === type);
+    return chip ? chipSpokenName(chip) : type;
+  };
+  const list = (types) => joinNames(types.map(nameOf));
+  const group = event.types ?? [];
+  const after = event.after ?? [];
+  switch (event.kind) {
+    case 'on':
+      return `${nameOf(event.type)} on. Showing ${list(after)}.`;
+    case 'off':
+      return after.length > 0
+        ? `${nameOf(event.type)} off. Showing ${list(after)}.`
+        : `${nameOf(event.type)} off. No topics showing.`;
+    case 'door':
+      return `${nameOf(event.type)} on.`;
+    case 'drop':
+      return group.length > 0 ? droppedSentence(group, list) : '';
+    case 'hwArrive':
+      return `${group.length > 0 ? `${droppedSentence(group, list)} ` : ''}${BIG_SEAS_NAME} on.`;
+    case 'hwLeave':
+      return group.length > 0 ? `${list(group)} back on.` : '';
+    case 'clear':
+      return 'Topics cleared.';
+    default:
+      return '';
+  }
+}
+
+/**
+ * The one-line notice a whole-sky topic prints on the map instead of symbols (plan §3 M1, Q4c): "Aurora possible
+ * · sky-wide — every location in range sees it or none does". Aurora is the one type whose name wants "possible"
+ * after it; the others read as their own name. The phone's {@code short} form drops the explanation:
+ * "Aurora possible · sky-wide". Both are built from the chip's own served name, never a client verdict.
+ *
+ * @param {?{type: string, name: string, wholeSky: boolean}} chip the chip
+ * @param {{short?: boolean}} [options] {@code short} for the phone's narrower line
  * @returns {?string} the sentence, or null when the chip is not whole-sky
  */
-export function skyWideNotice(chip) {
+export function skyWideNotice(chip, { short = false } = {}) {
   if (!chip?.wholeSky) return null;
   const subject = chip.type === 'AURORA' ? `${chip.name} possible` : chip.name;
-  return `${subject} \u00B7 sky-wide \u2014 every location in range sees it or none does`;
+  return short
+    ? `${subject} · ${SKY_WIDE}`
+    : `${subject} · ${SKY_WIDE} — every location in range sees it or none does`;
 }
 
 // \u2500\u2500 The four-day strip (hot-topics-by-day-plan \u00A73 M2) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500

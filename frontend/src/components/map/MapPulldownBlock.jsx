@@ -3,22 +3,20 @@ import { appNow } from '../../utils/rewind.js';
 import { bigSeasCopy, bigSeasFor } from '../../utils/bigSeas.js';
 import BigSeasLine from './BigSeasLine.jsx';
 import MapTideDetail from './MapTideDetail.jsx';
-import MapTopicChips from './MapTopicChips.jsx';
 
 /** The served light windows' words ("blue" and "golden" are the only labels `lightWindows` prints). */
 const LIGHT_NAME = Object.freeze({ blue: 'Blue hour', golden: 'Golden hour' });
 
 /**
  * What the map view's pull-down holds for the window on screen (Fell F5e, `docs/engineering/screen-spec.md` §6.4): its
- * blue and golden hour (the served score row, never a client calculation), "Also this window" (the hot-topic chips and
- * the big-seas line, with its High-water times) and, on the phone only, the origin the drive times are measured from.
- * It is one block with two homes: the top of the desktop window menu (outside its listbox) and the phone stepper's
+ * blue and golden hour (the served score row, never a client calculation), "Tide this window" (the Pro tide-at-the-light
+ * line and the big-seas line, with its High-water times) and, on the phone only, the origin the drive times are measured
+ * from. The hot-topic chips are NOT here: they live on the map (Fell F5j T3). It is one block with two homes: the top of the desktop window menu (outside its listbox) and the phone stepper's
  * pull-down popover. It owns no state and no layout rule beyond its own rows.
  *
  * @param {object} props
  * @param {?{place: ?string, atBest: boolean, windows: Array<{label: string, range: string}>}} props.light the
  *   window's served light, or null (a night)
- * @param {object} props.topics the {@code MapTopicChips} props
  * @param {object} props.bigSeas the {@code BigSeasLine} props, with the High-water ticks and their press
  * @param {?object} props.tideDetail the grid's tide-at-the-light line for this window (Pro and Admin; null for Lite)
  * @param {?import('react').ReactNode} props.origin the phone's origin buttons, or null
@@ -26,11 +24,11 @@ const LIGHT_NAME = Object.freeze({ blue: 'Blue hour', golden: 'Golden hour' });
  * @returns {JSX.Element|null} the block, or null when nothing is worth showing
  */
 export default function MapPulldownBlock({
-  light, topics, bigSeas, tideDetail = null, origin = null, onOriginPress = undefined,
+  light, bigSeas, tideDetail = null, origin = null, onOriginPress = undefined,
 }) {
   const windows = Array.isArray(light?.windows) ? light.windows : [];
   const seasShown = seasLineShown(bigSeas);
-  const alsoShown = topics.chips.length > 0 || seasShown || tideDetail != null;
+  const alsoShown = seasShown || tideDetail != null;
   if (windows.length === 0 && !alsoShown && !origin) return null;
   const { hwTicks, onSelectHw, ...lineProps } = bigSeas;
   return (
@@ -38,8 +36,7 @@ export default function MapPulldownBlock({
       {windows.length > 0 && <LightFacts light={light} windows={windows} />}
       {alsoShown && (
         <section className="wf-pd-also" data-testid="wf-pulldown-also" aria-labelledby="wf-pd-also-h">
-          <h3 id="wf-pd-also-h" className="wf-pd-k">Also this window</h3>
-          <MapTopicChips {...topics} />
+          <h3 id="wf-pd-also-h" className="wf-pd-k">Tide this window</h3>
           {tideDetail && <MapTideDetail detail={tideDetail} />}
           <BigSeasLine {...lineProps} hwTicks={hwTicks} onSelectHw={onSelectHw} />
         </section>
@@ -90,7 +87,6 @@ MapPulldownBlock.propTypes = {
     atBest: PropTypes.bool,
     windows: PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string, range: PropTypes.string })),
   }),
-  topics: PropTypes.shape({ chips: PropTypes.array.isRequired }).isRequired,
   bigSeas: PropTypes.shape({
     bigSeas: PropTypes.arrayOf(PropTypes.object),
     evRow: PropTypes.object,
@@ -112,12 +108,12 @@ function seasLineShown({ bigSeas, evRow, events }) {
 /**
  * Whether a pull-down block would show anything, so a host can withhold its door (the phone's toggle) when it is empty.
  *
- * @param {{light: ?object, topics: object, bigSeas: object, tideDetail: ?object, origin: ?import('react').ReactNode}} parts the block's inputs
+ * @param {{light: ?object, bigSeas: object, tideDetail: ?object, origin: ?import('react').ReactNode}} parts the block's inputs
  * @returns {boolean} true when the block has a row
  */
 export function pulldownHasContent({
-  light, topics, bigSeas, origin, tideDetail = null,
+  light, bigSeas, origin, tideDetail = null,
 }) {
   const windows = Array.isArray(light?.windows) ? light.windows : [];
-  return windows.length > 0 || topics.chips.length > 0 || seasLineShown(bigSeas) || tideDetail != null || Boolean(origin);
+  return windows.length > 0 || seasLineShown(bigSeas) || tideDetail != null || Boolean(origin);
 }

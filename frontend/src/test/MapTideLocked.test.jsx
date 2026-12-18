@@ -604,11 +604,9 @@ async function renderUpsell(props = {}) {
   return result;
 }
 
-/** Renders and opens the pull-down, where the chips live (Fell F5e). */
+/** Renders the pane; the chips are on the map (the toolbar row, or the phone's column; Fell F5j). */
 async function renderUpsellWithChips(props = {}) {
-  const result = await renderUpsell(props);
-  await openPulldown({ phone: mockIsMobile });
-  return result;
+  return renderUpsell(props);
 }
 
 const row = () => screen.getByTestId('map-tide-button');
@@ -852,13 +850,11 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
     c.focus();
     await click(c);
     expect(dialog()).toBeInTheDocument();
-    // The popover is exclusive with the pull-down, so the press that opens it also closes the chips' menu.
-    expect(screen.queryByTestId('wf-pulldown')).toBeNull();
     noTopicSelected();
     await click(within(dialog()).getByTestId('wf-tide-upsell-dismiss'));
     expect(dialog()).toBeNull();
-    // The chip's menu closed when the popover opened, so focus returns to the menu's trigger, never the pane.
-    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+    // The chip is on the map, so the popover's close hands focus back to the chip that opened it.
+    expect(document.activeElement).toBe(c);
   });
 
   it('PRO: the pull-down carries the tide-at-the-light line for the window; LITE\'s has none', async () => {
@@ -871,12 +867,14 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
       },
     }));
     const pro = await renderUpsellWithChips({ tideLocked: false, heat });
+    await openPulldown();
     const line = screen.getByTestId('wf-pulldown-tide-detail');
     expect(line).toHaveTextContent(/high water 16:30, 18 min after · 4\.9 m/);
     expect(within(screen.getByTestId('wf-pulldown-also')).getByTestId('wf-pulldown-tide-detail')).toBe(line);
     pro.unmount();
     mockRole = 'LITE_USER';
     await renderUpsellWithChips({ heat });
+    await openPulldown();
     expect(screen.queryByTestId('wf-pulldown-tide-detail')).toBeNull();
   });
 
@@ -890,7 +888,7 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('PRO (the positive half): the chips still toggle rings', async () => {
+  it('PRO (the positive half): the chips still toggle', async () => {
     mockRole = 'ADMIN';
     await renderUpsellWithChips({ tideLocked: false });
     const c = chipOf('KING_TIDE');
@@ -898,7 +896,7 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
     expect(c).not.toHaveAttribute('aria-haspopup');
     await click(c);
     expect(c).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('map-status')).toHaveTextContent(/King tide selected/);
+    expect(screen.getByTestId('map-status')).toHaveTextContent(/King tide on/);
     expect(dialog()).toBeNull();
     await click(c);
     expect(c).toHaveAttribute('aria-pressed', 'false');
@@ -935,7 +933,6 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
       },
     });
     await click(chipOf('SPRING_TIDE'));
-    await openPulldown();
     await click(chipOf('KING_TIDE'));
     await act(async () => { fireEvent.keyDown(pane(), { key: 'Escape' }); });
     await act(async () => { fireEvent.keyDown(pane(), { key: 'Escape' }); });
@@ -984,10 +981,8 @@ describe('Map tide upsell — the phone (§6.2, §6.3)', () => {
   it('LITE: a tide chip opens the peek Tide section explicitly (a second press leaves it open); nothing is selected', async () => {
     await renderUpsellWithChips();
     expect(screen.queryByTestId('wf-map-peek-tide')).toBeNull();
-    await openPulldown({ phone: true });
     await click(chipOf('KING_TIDE'));
     expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
-    await openPulldown({ phone: true });
     await click(chipOf('KING_TIDE'));
     expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
     expect(screen.getByTestId('map-status')).not.toHaveTextContent(/selected/i);

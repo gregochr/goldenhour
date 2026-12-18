@@ -68,8 +68,16 @@ import {
 // A function, not a module constant: built per placement pass so no static table sits at module level.
 export function obstacleSelector() {
   return [
-    '[data-testid="wf-map-chrome-tl"]',
+    // The top-left group's CHILD ROWS, one obstacle each, never the group's own box (Fell F5j T3): the toolbar row now
+    // carries the hot-topic chips and can be as wide as the map, so one rectangle around the group would also blank
+    // the air beside the narrower warning and Find rows under it. The rows are the toolbar, the whole-sky lines, the
+    // window control (when not in the view's header), the Best bet line, the warning rows, the lens strip and the Find rows.
+    '[data-testid="wf-map-chrome-tl"] > *',
     '[data-testid="wf-map-chrome-bl"]',
+    // The phone's topic column (Fell F5j T3): a frame-level sibling of the chrome groups at the map's right edge,
+    // 36px buttons the labels must not run under. It is the container's own box, wide as one button (the container is
+    // `pointer-events: none` and shrink-to-fit), so it costs little.
+    '[data-testid="wf-topics-column"]',
     // The tide strip (tide-window-plan.md T6/T7): since Fell F5f it opens as a menu under the toolbar, an absolutely
     // positioned child of the toolbar, so the group's rect does not cover it and it needs its own entry. The Lite
     // reader's Pro explainer hangs from the same place for the same reason.

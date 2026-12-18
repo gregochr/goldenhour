@@ -121,6 +121,7 @@ function props(over = {}) {
       bigSeasChips: ['c'],
       chromeTlNonce: 1,
       chromeBlNonce: 2,
+      topicChipsKey: 4,
       placeShiftNonce: 3,
       regionPicks: { north: 2 },
       warnCovered: null,
@@ -677,7 +678,7 @@ describe('MapCanvasLayers labels', () => {
     await act(async () => { setFakeTheme('dark'); });
     expect(labels.omitUnrated).toBe(false);
     expect(labels.bigSeasChips).toBe(p.labels.bigSeasChips);
-    expect(labels.chromeKey).toBe('1.2.p3');
+    expect(labels.chromeKey).toBe('1.2.4.p3');
     expect(labels.regionPicks).toBe(p.labels.regionPicks);
     expect(labels.warnCovered).toBeNull();
     expect(labels.warnRegions).toBeNull();
@@ -688,7 +689,7 @@ describe('MapCanvasLayers labels', () => {
     mount({ placePanelOpen: false });
     await screen.findByTestId('map-labels');
 
-    expect(seen['map-labels'].chromeKey).toBe('1.2.n3');
+    expect(seen['map-labels'].chromeKey).toBe('1.2.4.n3');
   });
 
   it('omits unrated places and uses the aurora ramp on an aurora night', async () => {

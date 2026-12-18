@@ -31,12 +31,12 @@ vi.mock('../components/map/MapBestBetWhy.jsx', () => ({
 }));
 vi.mock('../components/map/MapPulldownBlock.jsx', () => ({
   default: (p) => (
-    <span data-testid="stub-pulldown" data-light={String(p.light?.place)} data-seas={p.bigSeas.k} data-topics={p.topics.k}>
+    <span data-testid="stub-pulldown" data-light={String(p.light?.place)} data-seas={p.bigSeas.k}>
       <button type="button" data-testid="stub-origin-press" onClick={p.onOriginPress}>o</button>
       {p.origin}
     </span>
   ),
-  pulldownHasContent: (p) => p.topics.k !== 'none',
+  pulldownHasContent: (p) => p.bigSeas.k !== 'none',
 }));
 vi.mock('../components/map/MapWarningChips.jsx', () => ({
   default: function StubWarnings(p) {
@@ -66,7 +66,6 @@ function props(over = {}) {
       light: { place: 'Near' },
       origin: null,
       bigSeas: { k: 'bs' },
-      topics: { k: 'tp' },
     },
     warnings: { eventKey: 'e1', event: 'e1', openId: 'w9' },
     lens: null,
@@ -88,6 +87,23 @@ describe('MapTopLeftChrome', () => {
     expect(order()).toEqual(['stub-window', 'stub-bestbet', 'stub-warnings']);
   });
 
+  it('draws the whole-sky topics that are on as one line each, straight under the toolbar row (Fell F5j T3)', () => {
+    const sky = [
+      { type: 'AURORA', name: 'Aurora', wholeSky: true },
+      { type: 'METEOR', name: 'Meteors', wholeSky: true },
+    ];
+    render(<MapTopLeftChrome {...props({ toolbar: <div data-testid="stub-toolbar" />, topicSky: sky })} />);
+    expect(order()).toEqual(['stub-toolbar', 'wf-topic-sky-stack', 'stub-window', 'stub-bestbet', 'stub-warnings']);
+    const lines = screen.getAllByTestId('wf-topic-skywide');
+    expect(lines.map((l) => l.dataset.topicType)).toEqual(['AURORA', 'METEOR']);
+    expect(lines[0].textContent).toContain('Aurora possible · sky-wide — every location');
+  });
+
+  it('draws no sky lines when no whole-sky topic is on', () => {
+    render(<MapTopLeftChrome {...props({ toolbar: <div data-testid="stub-toolbar" /> })} />);
+    expect(screen.queryByTestId('wf-topic-sky-stack')).toBeNull();
+  });
+
   it('passes the window control props and the four older-day values to the control', () => {
     render(<MapTopLeftChrome {...props()} />);
     const w = screen.getByTestId('stub-window');
@@ -100,18 +116,17 @@ describe('MapTopLeftChrome', () => {
     expect(screen.getByRole('button', { name: 'Pick A' }).dataset.open).toBe('true');
   });
 
-  it('hands the control the pull-down block, built from the light, the topics and the big-seas line', () => {
+  it('hands the control the pull-down block, built from the light and the big-seas line', () => {
     render(<MapTopLeftChrome {...props()} />);
     expect(screen.getByTestId('stub-window').dataset.pulldown).toBe('false|false');
     const block = screen.getByTestId('stub-pulldown');
     expect(block.dataset.light).toBe('Near');
     expect(block.dataset.seas).toBe('bs');
-    expect(block.dataset.topics).toBe('tp');
   });
 
   it('hands the control no pull-down while the block has nothing to show', () => {
     const p = props();
-    p.pulldown.topics = { k: 'none' };
+    p.pulldown.bigSeas = { k: 'none' };
     render(<MapTopLeftChrome {...p} />);
     expect(screen.getByTestId('stub-window').dataset.pulldown).toBe('none');
     expect(screen.queryByTestId('stub-pulldown')).toBeNull();

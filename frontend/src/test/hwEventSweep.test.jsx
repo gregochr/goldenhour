@@ -275,10 +275,7 @@ async function choose(id) {
 const lastSpots = () => probes.labels.at(-1).spots;
 const lastChips = () => probes.labels.at(-1).bigSeasChips;
 const pill = () => screen.getByTestId('wf-win-pill');
-const bigSeasChip = async () => {
-  await openPulldown();
-  return screen.getByTestId('wf-topic-chip-BIG_SEAS');
-};
+const bigSeasChip = async () => screen.getByTestId('wf-topic-chip-BIG_SEAS');
 
 beforeEach(() => {
   localStorage.clear();
@@ -594,21 +591,20 @@ describe('hwEventSweep: nothing reads the row as a night', () => {
 
   it('an arriving High-water row with ANOTHER topic selected says Big seas replaced it, not "cleared"', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
-    await openPulldown();
     await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-KING_TIDE')); });
     expect(screen.getByTestId('wf-topic-chip-KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
     await choose(HW_ID);
     expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
     const status = screen.getByTestId('map-status');
-    expect(status).toHaveTextContent('Big seas selected: 3 structures marked.');
+    expect(status).toHaveTextContent('Big seas on.');
     expect(status).not.toHaveTextContent(/cleared/i);
   });
 
-  it('arriving with nothing selected selects Big seas silently', async () => {
+  it('arriving with nothing selected selects Big seas, and says so once', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
     await choose(HW_ID);
     expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('map-status')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('map-status')).toHaveTextContent(/^Big seas on\.$/);
   });
 });
 

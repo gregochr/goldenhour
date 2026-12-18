@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { barTarget, bigSeasPlaces, currentColumnOf, hwTickPercent, labelTarget, placesFor, topicAnnouncement } from '../utils/mapTopics.js';
+import { barTarget, bigSeasPlaces, currentColumnOf, hwTickPercent, labelTarget, placesFor } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { formatEventTimeUk } from '../utils/conversions.js';
 import { fourDayGrid, topicsOnRow } from './topicHost.js';
@@ -120,12 +120,6 @@ describe('topicsOnRow: tolerance and defaults', () => {
 
     expect(chip.bigSeas).toBe(true);
     expect(chip.topics).toEqual([]);
-  });
-});
-
-describe('topicAnnouncement', () => {
-  it('names the selection without a count when the chip has no places list', () => {
-    expect(topicAnnouncement({ name: 'Dust', wholeSky: false, places: null }, true, true)).toBe('Dust selected.');
   });
 });
 

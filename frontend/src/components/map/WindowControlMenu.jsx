@@ -203,7 +203,7 @@ function Body({ split, children }) {
 Body.propTypes = { split: PropTypes.bool.isRequired, children: PropTypes.node.isRequired };
 
 /**
- * The open dropdown, a head over a body. The HEAD is the pull-down block (the window's light and "Also this window"):
+ * The open dropdown, a head over a body. The HEAD is the pull-down block (the window's light and "Tide this window"):
  * it never scrolls, so it is in view whichever window is active. The BODY (`.wf-win-menu-body`, the one scroll box)
  * holds the EARLIER header and Load row, the scope note, the LISTBOX, the drilldown row, the Lite aurora door and the
  * guide link; `useMenuScroll` scrolls it to the active row. The DOM order is the reading order: pull-down, earlier head,
@@ -225,7 +225,7 @@ export default function WindowMenu({
       data-testid="wf-win-menu"
       className={split ? 'wf-win-menu wf-win-menu-split' : 'wf-win-menu'}
     >
-      {/* The pull-down block (Fell F5e): the window's light and "Also this window". Like the EARLIER head below it sits
+      {/* The pull-down block (Fell F5e): the window's light and "Tide this window". Like the EARLIER head below it sits
           OUTSIDE the listbox, which admits only options; it is no part of the choice of a window. It is the menu's
           non-scrolling head. */}
       {pulldown && (split ? <div data-testid="wf-win-menu-head" className="wf-win-menu-head">{pulldown}</div> : pulldown)}

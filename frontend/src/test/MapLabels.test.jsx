@@ -1306,9 +1306,12 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
     currentMap = makeFullMap({ zoom: 9 });
     // A chrome sibling the component queries for (`OBSTACLE_SELECTOR`), placed as a SIBLING of the
     // Leaflet container inside the SAME wrapper `MapView` renders both into.
+    // The group's CHILD ROW is the obstacle (Fell F5j T3), never the group's own box.
+    const group = document.createElement('div');
+    group.setAttribute('data-testid', 'wf-map-chrome-tl');
     const chrome = document.createElement('div');
-    chrome.setAttribute('data-testid', 'wf-map-chrome-tl');
-    currentMap.wrap.appendChild(chrome);
+    group.appendChild(chrome);
+    currentMap.wrap.appendChild(group);
 
     // The container itself sits at a stubbed (0,0) origin; cover the whole frame with the
     // "chrome" obstacle so every nudge for every candidate collides with it.

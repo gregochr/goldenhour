@@ -146,13 +146,12 @@ describe('the chips row', () => {
     expect(getComputedStyle(chip).pointerEvents).toBe('auto');
   });
 
-  it('hides the "where" text only inside the phone media query', () => {
+  it('the phone column is a 36px round icon button, and nothing hides a "where" text any more', () => {
     const css = readFileSync(INDEX_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const phone = /@media \(max-width: 639px\) \{([^@]*?\.wf-tch-w \{ display: none; \}[^@]*?)\}\s*\n/.exec(css);
-    expect(phone, 'a (max-width: 639px) block hiding .wf-tch-w').not.toBeNull();
-    // And the base rule for it does not hide anything outside that query.
-    const baseWhere = sliceRules('.wf-tch-w').filter((r) => r.startsWith('.wf-tch-w '));
-    expect(baseWhere.join('\n')).not.toMatch(/display:\s*none/);
+    const column = sliceRules('.wf-topics--column .wf-tch').filter((r) => r.startsWith('.wf-topics--column .wf-tch '));
+    expect(column.join('\n')).toMatch(/width:\s*36px/);
+    expect(column.join('\n')).toMatch(/border-radius:\s*50%/);
+    expect(css).not.toMatch(/\.wf-tch-w/);
   });
 
   it('keeps a real outline on the selected chip in forced colours', () => {

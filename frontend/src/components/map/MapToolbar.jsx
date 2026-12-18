@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import RegionsJump from './RegionsJump.jsx';
+import MapTopicChips from './MapTopicChips.jsx';
 import FiltersPopover from './FiltersPopover.jsx';
 import MapTideStrip, { useTeaserGone } from './MapTideStrip.jsx';
 import TideUpsellPopover from './TideUpsell.jsx';
@@ -158,8 +159,13 @@ MapTidePanels.propTypes = {
  * @param {object} props.filtersPopoverProps the Filters control's props (its count is the badge)
  * @param {{offered: boolean, reason: ?string, onPress: function}} props.list the List button
  * @param {object} props.tide the Tide button and what opens from it
+ * @param {?object} [props.topics] the hot-topic chips' props ({@code MapTopicChips}); they are the toolbar's last flex
+ *        item, behind a 1px divider that is the chips' own left border, so the divider never ends a line alone and
+ *        there is none when the window has no topic (Fell F5j T3)
  */
-export default function MapToolbar({ regionsJumpProps, filtersPopoverProps, list, tide }) {
+export default function MapToolbar({
+  regionsJumpProps, filtersPopoverProps, list, tide, topics = null,
+}) {
   const tideButtonRef = useRef(null);
   const rootRef = useRef(null);
   // A press outside the map frame closes the strip (the shared rule: a press on the map dismisses nothing).
@@ -198,6 +204,7 @@ export default function MapToolbar({ regionsJumpProps, filtersPopoverProps, list
       {/* Straight after its button in DOM order, so Tab from the Tide button reaches the open strip next. */}
       <MapTidePanels tide={tide} onCloseStrip={closeStrip} />
       <FiltersPopover {...filtersPopoverProps} />
+      {topics && <MapTopicChips {...topics} layout="row" />}
     </div>
   );
 }
@@ -211,4 +218,5 @@ MapToolbar.propTypes = {
     onPress: PropTypes.func,
   }).isRequired,
   tide: TIDE_SHAPE.isRequired,
+  topics: PropTypes.shape({ chips: PropTypes.array }),
 };
