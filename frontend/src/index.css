@@ -287,6 +287,11 @@
      (`var(--color-home, #A8BCD8)`): that would render identically with the token pruned, masking
      exactly the defect this block exists to prevent. */
   --color-home: #A8BCD8;
+  /* Text-only variant of `--color-home` for type on a home-tinted ground (Further ahead's peak day chip);
+     never a fill or border. Light value measured 5.8:1 on the worst peak-chip ground (bg + 6% sun-moon
+     tint + 12% home fill) and ~5.4:1 on the 18% hover fill. Dark is an alias of `--color-home`'s value.
+     Same `static` block as `--color-home`, so it is never pruned. */
+  --color-home-ink: #A8BCD8;
 
   /* Badge TEXT variants. A badge is ~10px type on a 12–14% tint of its own hue, and at that size
      the full-strength channel colour does not carry — these are the lifted versions that do. Two
@@ -504,6 +509,7 @@
   --color-topic-eclipse: #9A4553;
   --color-topic-marker: #8A5F00;
   --color-home: #3F6592;
+  --color-home-ink: #34507A;
   --color-badge-nlc: #5B4FA0;
   --color-badge-snow: #46687F;
   --color-badge-eclipse: #9A4553;
@@ -653,6 +659,7 @@
   --color-topic-eclipse: #CC8088;
   --color-topic-marker: #F2A94B;
   --color-home: #A8BCD8;
+  --color-home-ink: #A8BCD8;
   --color-badge-nlc: #BFB6E8;
   --color-badge-snow: #C6D8E3;
   --color-badge-eclipse: #D79AA0;
@@ -10775,7 +10782,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
 .wf-cu-day-sub {
   font-size: 10px;
   font-weight: 600;
-  color: var(--color-home);
+  color: var(--color-home-ink);
 }
 .wf-cu-day:hover:not(:disabled) {
   background: color-mix(in oklch, var(--wf-cu-accent, var(--color-line)) 16%, transparent);
@@ -10785,11 +10792,12 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
 .wf-cu-day[data-peak="true"] {
   border: 1.5px solid var(--color-home);
 }
-.wf-cu-day[data-peak="true"] .wf-cu-day-dn { color: var(--color-home); }
+.wf-cu-day[data-peak="true"] .wf-cu-day-dn { color: var(--color-home-ink); }
 .wf-cu-day[data-peak="true"]:not(:disabled) { background: color-mix(in srgb, var(--color-home) 12%, transparent); }
 /* Its own hover fill, not the accent tint the other chips take: 16% accent over the 12% gold dropped
    the gold number to ~4.1:1. Gold at 18% over the card ground (#172029 + 6% accent, sRGB blending,
-   worst accent) holds 4.81:1, and 4.63:1 even on the lighter `--color-surface`. */
+   worst accent) holds 4.81:1, and 4.63:1 even on the lighter `--color-surface`. Light-theme numbers use
+   `--color-home-ink` (about 5.4:1 on this fill). */
 .wf-cu-day[data-peak="true"]:hover:not(:disabled) { background: color-mix(in srgb, var(--color-home) 18%, transparent); }
 /* Day marks (supermoon-tide-run-plan S3): a merged entry serves `dayMarks`, drawn on the chip's third
    line as one block line per mark (no visible separator), coloured by the mark's FAMILY token — never
@@ -10830,7 +10838,7 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
   border-color: var(--wf-cu-peak, var(--color-home));
 }
 .wf-cu-days[data-marked="true"] .wf-cu-day[data-peak="true"] .wf-cu-day-dn {
-  color: var(--wf-cu-peak, var(--color-home));
+  color: var(--wf-cu-peak, var(--color-home-ink));
 }
 .wf-cu-days[data-marked="true"] .wf-cu-day[data-peak="true"]:not(:disabled) {
   background: color-mix(in oklch, var(--wf-cu-peak, var(--color-home)) 14%, transparent);
