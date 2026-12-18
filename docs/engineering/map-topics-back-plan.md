@@ -65,7 +65,7 @@ short entries), the frontend's five gates, the changed-lines check, the E2E smok
 | DUST | sun disc with three dots |
 | BLUEBELL | bell flower on a stem |
 | KING_TIDE, SPRING_TIDE | wave |
-| STORM_SURGE | a breaking (curling) wave: owner, 2026-12-18, replacing T1's wave with an up-arrow; redrawn in T2 |
+| STORM_SURGE | wave with an up-arrow |
 | BIG_SEAS | the existing bolt: export `BOLT_PATH` from `map/BoltIcon.jsx` and draw it (a filled path; see below) |
 | AURORA | four-point sparkle (prototype) |
 | NLC | sparkle with a thin arc |
@@ -171,14 +171,6 @@ file (the label layer is not a Leaflet pane). `MapTopicSymbols.jsx` renders one 
 
 The big-seas chip's own "ringed when high water falls at the light" ring (`bigSeasChips.js` `ringed`) is a
 different thing and stays.
-
-### STORM_SURGE's icon (owner, 2026-12-18)
-
-T1 merged STORM_SURGE as a wave with an up-arrow. The owner asked for a tidal wave instead: a single wave that
-rises from the left and curls over at its crest, with the curl's tip turning back down inside it (the classic
-breaking-wave line icon), on the same 16-unit grid and stroke. It must stay distinct at 14px from the tide wave
-(one gentle wave over a water line), MIST, SEA_MIST and BIG_SEAS's bolt. T2 redraws it in `TopicIcon.jsx` and
-renders the full icon sheet to check.
 
 ### Words that said "ring"
 
