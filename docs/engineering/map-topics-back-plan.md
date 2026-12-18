@@ -404,6 +404,14 @@ Read `docs/engineering/website-editorial-guide.md` first.
   with topics (they are production captures; if one needs retaking, list it in
   `landing-screenshots-to-replace.md` for the owner rather than faking it).
 
+- **FAQ and home page** (owner asked, 2026-12-18): checked `landing/faq.html` and `landing/index.html`. Neither
+  mentions the window menu, the topic chips or rings, so no sentence is wrong; the editorial guide forbids rewriting
+  established copy for a product change. T4 re-greps both after T3 lands. Adding a new FAQ question on hot topics is
+  the owner's call; T4 drafts one only if asked.
+- **The icons have not had a Claude Design pass.** The prototype drew three (snowflake, mist, sparkle); the other 18
+  were drawn by the builder from the handoff's one-line descriptions and checked only by render. The owner may send
+  the icon sheet to Claude Design before T3; a redraw lands as its own small PR against `TopicIcon.jsx`.
+
 Changelog: `### Changed — the guide describes hot topics on the map`.
 
 ---
