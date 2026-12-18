@@ -73,7 +73,10 @@ async function expectInvariants(page) {
   } else {
     expect(state.menu.canScroll, 'never a scroller inside a scroller').toBe(false);
     expect(state.menu.top, 'the outer box did not scroll').toBe(0);
-    expect(inside(await page.getByTestId('wf-pulldown').boundingBox(), menuBox), 'the pull-down is inside the menu box').toBe(true);
+    // A past window carries no pull-down block (no light times, no topics), so there is nothing to place.
+    if (await page.getByTestId('wf-pulldown').count()) {
+      expect(inside(await page.getByTestId('wf-pulldown').boundingBox(), menuBox), 'the pull-down is inside the menu box').toBe(true);
+    }
     expect(inside(active, await body(page).boundingBox()), 'the active option is inside the body').toBe(true);
   }
   return fit;
@@ -196,6 +199,72 @@ test.describe('Map window control: the open menu keeps its pull-down in view', (
       expect((await scrollers(page)).menu.top).toBe(0);
     });
   });
+
+  // The longest list the fixture allows: every earlier day the Load row can fetch (T-3 loads, T-4 is the floor), then
+  // the first, a middle and the last window active, at the desktop sizes an owner reads the map at.
+  for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]]) {
+    test.describe(`a long list at ${width}x${height}`, () => {
+      test.use({ viewport: { width, height } });
+
+      test('every window active in turn keeps the pull-down fixed, the active row in the body, and nothing else scrolling', async ({ page }) => {
+        test.setTimeout(90_000);
+        await loginAndWaitForForecast(page, 'pro');
+        await openMapView(page);
+        const rows = page.locator('[data-testid="wf-win-row"][data-ev-id]');
+        const pageScroll = () => page.evaluate(() => window.scrollY + document.scrollingElement.scrollTop);
+        const mapTransform = () => page.evaluate(() => document.querySelector('.leaflet-map-pane').style.transform);
+        // Load every earlier day: each press closes the menu and fetches, so reopen it until the Load row is gone.
+        for (let i = 0; i < 6; i += 1) {
+          await pill(page).click();
+          await expect(menu(page)).toBeVisible();
+          const load = page.getByTestId('wf-win-load');
+          if (!(await load.count())) break;
+          await load.click();
+          await expect(menu(page)).toBeHidden();
+          await expect(page.getByTestId('wf-win-status')).not.toContainText('Loading');
+        }
+        await page.keyboard.press('Escape');
+        await expect(menu(page)).toBeHidden();
+        await pill(page).click();
+        await expect(menu(page)).toBeVisible();
+        const count = await rows.count();
+        expect(count, 'the list is long enough to scroll its body').toBeGreaterThan(12);
+        await page.keyboard.press('Escape');
+        for (const index of [0, Math.floor(count / 2), count - 1]) {
+          await pill(page).click();
+          await expect(menu(page)).toBeVisible();
+          await rows.nth(index).click();
+          await expect(menu(page)).toBeHidden();
+          await pill(page).click();
+          await expect(menu(page)).toBeVisible();
+          expect(await expectInvariants(page), `window ${index} of ${count}`).toBe('split');
+          // The body can scroll (the list is longer than it), and scrolling it to the end and wheeling past the end
+          // moves neither the page, the map, the outer box nor the head.
+          const state = await scrollers(page);
+          expect(state.body.canScroll, 'the body scrolls').toBe(true);
+          const head = page.getByTestId('wf-pulldown');
+          const headBefore = (await head.count()) ? await head.boundingBox() : null;
+          // Choosing a window re-fits the map, so the baselines are taken once it has settled, with the menu open.
+          await page.waitForTimeout(800);
+          const baseScroll = await pageScroll();
+          const baseMap = await mapTransform();
+          const box = await body(page).boundingBox();
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          for (let i = 0; i < 10; i += 1) await page.mouse.wheel(0, 600);
+          await page.waitForTimeout(300);
+          for (let i = 0; i < 10; i += 1) await page.mouse.wheel(0, 600);
+          expect((await scrollers(page)).body.top, 'the body reached its end').toBeGreaterThan(0);
+          expect((await scrollers(page)).menu.top, 'the outer box never scrolled').toBe(0);
+          expect(await pageScroll(), 'the page did not scroll').toBe(baseScroll);
+          expect(await mapTransform(), 'the map did not pan').toBe(baseMap);
+          if (headBefore) expect(await head.boundingBox(), 'the pull-down stayed put').toEqual(headBefore);
+          expect((await menu(page).boundingBox()).y + (await menu(page).boundingBox()).height).toBeLessThanOrEqual(height);
+          await page.keyboard.press('Escape');
+          await expect(menu(page)).toBeHidden();
+        }
+      });
+    });
+  }
 
   // 1024x600 and 768x560 are normal frames; 1024x240 leaves the menu under the head plus three rows: the fallback.
   for (const [width, height, forcedShort] of [[1024, 600, false], [768, 560, false], [1024, 240, true]]) {
