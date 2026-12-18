@@ -112,14 +112,16 @@ afterEach(() => {
 });
 
 describe('the month bar', () => {
-  it('draws one real button per month that holds a row, with its count, in a labelled group', () => {
+  it('draws one real button per month that holds a row, in a labelled group', () => {
     render(withFavourites(pane()));
     const bar = screen.getByRole('group', { name: 'Jump to month' });
     const chips = within(bar).getAllByRole('button');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['Aug 2 dates', 'Sep 1 date', 'Oct 1 date']);
-    // WCAG 2.5.3: the name contains the visible words.
-    expect(chips[0]).toHaveAccessibleName('Aug 2 dates');
-    expect(chips[1]).toHaveAccessibleName('Sep 1 date');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Aug', 'Sep', 'Oct']);
+    // WCAG 2.5.3: the accessible name is the visible word.
+    expect(chips[0]).toHaveAccessibleName('Aug');
+    expect(chips[1]).toHaveAccessibleName('Sep');
+    expect(chips[2]).toHaveAccessibleName('Oct');
+    expect(bar.textContent).not.toMatch(/\d/);
   });
 
   it('passes the label-in-name check', async () => {

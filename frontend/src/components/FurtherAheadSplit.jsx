@@ -17,10 +17,10 @@ export const DETAIL_PANEL_ID = 'further-ahead-detail';
 export const detailTitleId = (entry) => `${entryPanelId(entry.id)}-title`;
 
 /**
- * The month bar (Fell F5h, D12): one real button per month that holds a row, "Dec 3" (month and row count), in a
- * labelled group. A tap scrolls to that month's rule; the current month carries {@code aria-current}. The count is part
- * of the visible text, and a screen-reader-only "dates" follows it, so the accessible name contains the visible text
- * (WCAG 2.5.3). It sticks under the section bar (phone, tablet and desktop alike; index.css).
+ * The month bar (Fell F5h, D12): one real button per month that holds a row, "Dec", in a group labelled "Jump to
+ * month". A tap scrolls to that month's rule; the current month carries {@code aria-current}. The accessible name is
+ * the visible label, so it contains the visible text (WCAG 2.5.3). It sticks under the section bar (phone, tablet and
+ * desktop alike; index.css).
  */
 export function MonthBar({ chips, activeKey, onJump }) {
   if (chips.length === 0) return null;
@@ -38,10 +38,6 @@ export function MonthBar({ chips, activeKey, onJump }) {
             onClick={() => onJump(chip.key)}
           >
             {chip.label}
-            {' '}
-            <span className="wf-cu-mchip-n">{chip.count}</span>
-            {' '}
-            <span className="sr-only">{chip.count === 1 ? 'date' : 'dates'}</span>
           </button>
         ))}
       </div>
@@ -53,7 +49,6 @@ MonthBar.propTypes = {
   chips: PropTypes.arrayOf(PropTypes.shape({
     key: PropTypes.string.isRequired,
     label: PropTypes.string.isRequired,
-    count: PropTypes.number.isRequired,
   })).isRequired,
   activeKey: PropTypes.string,
   onJump: PropTypes.func.isRequired,

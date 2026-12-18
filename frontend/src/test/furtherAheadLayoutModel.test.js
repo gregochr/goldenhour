@@ -22,17 +22,17 @@ const GROUPS = [
 ];
 
 describe('monthBarOf', () => {
-  it('draws one chip per month with rows: three letters, and the row count', () => {
+  it('draws one chip per month with rows: three letters and nothing else', () => {
     expect(monthBarOf(GROUPS)).toEqual([
-      { key: '2026-12', label: 'Dec', count: 3 },
-      { key: '2027-01', label: 'Jan', count: 3 },
-      { key: '2027-02', label: 'Feb', count: 1 },
+      { key: '2026-12', label: 'Dec' },
+      { key: '2027-01', label: 'Jan' },
+      { key: '2027-02', label: 'Feb' },
     ]);
   });
 
-  it('counts a month that holds only an unlisted watch', () => {
+  it('gives a chip to a month that holds only an unlisted watch', () => {
     const only = [GROUPS[0], group('2027-03', 'March', [], [{ key: 'z' }])];
-    expect(monthBarOf(only).map((chip) => chip.count)).toEqual([3, 1]);
+    expect(monthBarOf(only).map((chip) => chip.key)).toEqual(['2026-12', '2027-03']);
   });
 
   it('has no chips for fewer than two months, or when nothing was drawn', () => {
