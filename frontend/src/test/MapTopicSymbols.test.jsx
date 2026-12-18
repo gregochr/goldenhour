@@ -10,8 +10,8 @@ import { topicIconKey } from '../components/map/TopicIcon.jsx';
  * test. What the stylesheet draws (the size, the border) is index.css's; here the markup the CSS keys on.
  */
 
-const SNOW = { type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places' };
-const MIST = { type: 'MIST', name: 'Mist', where: null };
+const SNOW = { type: 'SNOW_FRESH', name: 'Fresh snow', detail: 'HW 15:42 · 4.4 m' };
+const MIST = { type: 'MIST', name: 'Mist', detail: null };
 
 describe('MapTopicSymbols', () => {
   it('draws one badge per mark, in order, each with its own icon', () => {
@@ -102,10 +102,10 @@ describe('TopicBadgesAlone', () => {
 });
 
 describe('MapPlaceTopics (the callout\'s topic line)', () => {
-  it('draws one line per topic: its symbol, its name, then its where text when it has one', () => {
+  it('draws one line per topic: its symbol, its name, then its served short line when it has one', () => {
     render(<MapPlaceTopics marks={[SNOW, MIST]} />);
     const lines = screen.getAllByRole('listitem');
-    expect(lines.map((li) => li.textContent)).toEqual(['Fresh snow · 12 places', 'Mist']);
+    expect(lines.map((li) => li.textContent)).toEqual(['Fresh snow · HW 15:42 · 4.4 m', 'Mist']);
     expect(lines.map((li) => li.querySelector('svg').dataset.icon)).toEqual(['SNOW_FRESH', 'MIST']);
     expect(screen.getByTestId('map-place-marks')).toBeInTheDocument();
   });

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
 
@@ -8,7 +8,9 @@ vi.mock('react-leaflet', async () => (await import('./mapLabelsKit.js')).reactLe
 import MapLabels from './mapLabelsHost.jsx';
 import { bigSeasChipItems } from '../utils/mapLabels.js';
 import { SATURDAY } from './bigSeasFixtures.js';
-import { renderLabels, setupLabelHarness, withMeasuredLabels } from './mapLabelsKit.js';
+import {
+  makeMap, mapHolder, renderLabels, setupLabelHarness, withMeasuredLabels,
+} from './mapLabelsKit.js';
 
 /**
  * Hot-topic symbols in the label layer (map-topics-back-plan.md T2): badges INSIDE a placed label (location chip, Ask
@@ -19,9 +21,9 @@ import { renderLabels, setupLabelHarness, withMeasuredLabels } from './mapLabels
 
 const h = setupLabelHarness({ zoom: 12 });
 
-const MIST = { type: 'MIST', name: 'Mist', where: null };
-const SNOW = { type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places' };
-const SEAS = { type: 'BIG_SEAS', name: 'Big seas', where: '1 structure' };
+const MIST = { type: 'MIST', name: 'Mist', detail: null };
+const SNOW = { type: 'SNOW_FRESH', name: 'Fresh snow', detail: 'HW 15:42 · 4.4 m' };
+const SEAS = { type: 'BIG_SEAS', name: 'Big seas', detail: null };
 
 const spot = (name, lat, lng, over = {}) => ({
   name, lat, lng, rid: 'North East', rating: 4, ...over,
@@ -33,7 +35,10 @@ const pick = (over = {}) => ({
 const layer = () => document.querySelector('[data-testid="map-labels"]');
 const chipNamed = (name) => [...document.querySelectorAll('[data-testid="map-label-chip"]')]
   .find((el) => el.textContent.includes(name));
-const aloneFor = (name) => document.querySelector(`[data-testid="map-topic-alone"][data-place="${name}"]`);
+/** The badges alone the reader can see: the layer keeps one mounted (hidden) for every marked place. */
+const shownAlone = () => [...document.querySelectorAll('[data-testid="map-topic-alone"]')]
+  .filter((el) => el.style.display !== 'none' && el.style.visibility !== 'hidden');
+const aloneFor = (name) => shownAlone().find((el) => el.dataset.place === name) ?? null;
 const topicsOf = (el) => [...el.querySelectorAll('.wf-topic-badge')].map((b) => b.dataset.topic);
 
 /** Every label 60 px wide and 200 tall: two at one point cannot both be placed, and nothing can be nudged clear. */
@@ -227,7 +232,7 @@ describe('MapLabels: badges alone', () => {
       onSelect={onSelect}
       onSelectAskPick={onSelectAskPick}
     />);
-    const plain = document.querySelector('[data-testid="map-topic-alone"][data-place="First"], [data-testid="map-topic-alone"][data-place="Second"]');
+    const plain = ['First', 'Second'].map(aloneFor).find(Boolean);
     await act(async () => { fireEvent.click(plain); });
     expect(onSelect).toHaveBeenCalledWith(plain.dataset.place);
     expect(document.activeElement).toBe(plain);
@@ -259,6 +264,159 @@ describe('MapLabels: badges alone', () => {
       spot('Marked', 54.0, -2.0, { rating: 4, topicMarks: [MIST] }),
     ]}
     />);
-    expect(document.querySelector('[data-testid="map-topic-alone"]')).toBeNull();
+    expect(shownAlone()).toEqual([]);
   });
 });
+
+describe('MapLabels: badges alone keep focus through the selection they cause', () => {
+  /** Holds the selection as the host does, so a press really re-renders the layer with a new frame. */
+  function Selecting({ spots }) {
+    const [selected, setSelected] = useState(null);
+    return <MapLabels spots={spots} selectedName={selected} onSelect={setSelected} />;
+  }
+
+  it('moves focus from a pressed badge to the place\'s chip once the selection gives it one, never to <body>', async () => {
+    crowded();
+    await renderLabels(h, <Selecting spots={[
+      spot('First', 55.0, -1.0, { rating: 5, topicMarks: [MIST] }),
+      spot('Second', 55.0, -1.0, { rating: 4, topicMarks: [MIST] }),
+    ]}
+    />);
+    const first = aloneFor('Second');
+    expect(first).not.toBeNull();
+    await act(async () => { fireEvent.click(first); });
+    await act(async () => { await h.frames.run(); });
+    const active = document.activeElement;
+    expect(active).not.toBe(document.body);
+    expect(active.isConnected).toBe(true);
+    expect(active.style.display).not.toBe('none');
+    // The selection offers its chip first, so the pressed place now has one and First has the badges alone.
+    expect(active).toBe(chipNamed('Second'));
+    expect(active).toHaveAttribute('data-selected', 'true');
+    expect(aloneFor('First')).not.toBeNull();
+  });
+
+  it('hands focus to the place\'s big-seas chip when the selection places it', async () => {
+    crowded();
+    const roster = new Map([[243, { name: 'Roker Pier', lat: 54.92, lon: -1.36, regionName: 'North East' }]]);
+    const row = { kind: 'solar', eventType: 'SUNSET', date: SATURDAY.date };
+    const [one] = bigSeasChipItems(SATURDAY, roster, 9, row);
+    const two = { ...one, key: `${one.key}-b`, locationId: 9999, name: 'Whitburn Pier' };
+    function Host() {
+      const [selected, setSelected] = useState(null);
+      return (
+        <MapLabels
+          spots={[
+            spot('Roker Pier', 54.92, -1.36, { topicMarks: [SEAS, MIST] }),
+            spot('Whitburn Pier', 54.92, -1.36, { topicMarks: [SEAS, MIST] }),
+          ]}
+          bigSeasChips={[one, two]}
+          selectedName={selected}
+          onSelect={setSelected}
+        />
+      );
+    }
+    await renderLabels(h, <Host />);
+    const lost = aloneFor('Whitburn Pier');
+    expect(lost).not.toBeNull();
+    await act(async () => { fireEvent.click(lost); });
+    await act(async () => { await h.frames.run(); });
+    expect(document.activeElement.dataset.kind).toBe('big-seas');
+    expect(document.activeElement).toHaveAttribute('data-selected', 'true');
+  });
+
+  it('gives up when the new frame arrives more than a second after the press', async () => {
+    crowded();
+    let clock = 1000;
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    function Slow() {
+      const [selected, setSelected] = useState(null);
+      return (
+        <MapLabels
+          spots={[
+            spot('First', 55.0, -1.0, { rating: 5, topicMarks: [MIST] }),
+            spot('Second', 55.0, -1.0, { rating: 4, topicMarks: [MIST] }),
+          ]}
+          selectedName={selected}
+          // The press stamped 1000; the selection (and so the new frame) lands 4 s later.
+          onSelect={(name) => { clock = 5000; setSelected(name); }}
+        />
+      );
+    }
+    await renderLabels(h, <Slow />);
+    await act(async () => { fireEvent.click(aloneFor('Second')); });
+    await act(async () => { await h.frames.run(); });
+    expect(document.activeElement).not.toBe(chipNamed('Second'));
+    now.mockRestore();
+  });
+
+  it('keeps a pressed badge focused when the place stays on badges alone', async () => {
+    h.restoreMeasure();
+    h.restoreMeasure = withMeasuredLabels(60, 200);
+    const alone = (props) => (
+      <MapLabels spots={[]} markOnlySpots={[spot('Pier', 55.0, -1.0, { topicMarks: [SEAS] })]} {...props} />
+    );
+    function Host() {
+      const [selected, setSelected] = useState(null);
+      return alone({ selectedName: selected, onSelect: setSelected });
+    }
+    await renderLabels(h, <Host />);
+    const button = aloneFor('Pier');
+    await act(async () => { fireEvent.click(button); });
+    await act(async () => { await h.frames.run(); });
+    expect(document.activeElement).toBe(aloneFor('Pier'));
+    expect(document.activeElement).toHaveAttribute('data-selected', 'true');
+  });
+
+  it('leaves focus alone when the reader moved it elsewhere before the selection rendered', async () => {
+    crowded();
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    await renderLabels(h, <Selecting spots={[
+      spot('First', 55.0, -1.0, { rating: 5, topicMarks: [MIST] }),
+      spot('Second', 55.0, -1.0, { rating: 4, topicMarks: [MIST] }),
+    ]}
+    />);
+    const press = aloneFor('Second');
+    await act(async () => { fireEvent.click(press); outside.focus(); });
+    await act(async () => { await h.frames.run(); });
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+});
+
+describe('MapLabels: a marked place no label spot names (a Big seas structure that was stood down or under the floor)', () => {
+  it('gets badges alone from its own coordinates, and never a chip', async () => {
+    await renderLabels(h, <MapLabels
+      spots={[spot('Other', 54.0, -2.0, { rating: 5 })]}
+      markOnlySpots={[spot('Pier', 55.0, -1.0, { topicMarks: [SEAS] })]}
+    />);
+    const alone = aloneFor('Pier');
+    expect(alone).not.toBeNull();
+    expect(topicsOf(alone)).toEqual(['BIG_SEAS']);
+    expect(chipNamed('Pier')).toBeUndefined();
+    expect(alone.getAttribute('aria-label')).toBe('Pier, Big seas');
+  });
+
+  it('is drawn at the zoom where big-seas chips are not (13 and up), and is the selected mark when selected', async () => {
+    mapHolder.current = makeMap({ zoom: 13 });
+    await renderLabels(h, <MapLabels
+      spots={[]}
+      markOnlySpots={[spot('Pier', 55.0, -1.0, { topicMarks: [SEAS] })]}
+      selectedName="Pier"
+    />);
+    const alone = aloneFor('Pier');
+    expect(alone).toHaveAttribute('data-selected', 'true');
+    // The same selector `MapView`'s selectionFocusTarget reads finds it.
+    expect(document.querySelector('[data-testid="map-topic-alone"][data-selected="true"]')).toBe(alone);
+  });
+
+  it('draws no badges alone for a mark-only place outside the viewport', async () => {
+    await renderLabels(h, <MapLabels
+      spots={[]}
+      markOnlySpots={[spot('Far', 70.0, 20.0, { topicMarks: [SEAS] })]}
+    />);
+    expect(aloneFor('Far')).toBeNull();
+  });
+});
+

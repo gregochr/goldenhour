@@ -290,27 +290,42 @@ const BIG_SEAS_MARK = 'BIG_SEAS';
 const NO_MARKS = Object.freeze([]);
 
 /**
+ * The served short line a chip prints for one place's card: the first of the chip's served topics' {@code glance.value}
+ * (for example "HW 15:42 · 4.4 m"), or null. Never derived here.
+ *
+ * @param {{topics?: Array<{glance?: {value?: ?string}}>}} chip the topic chip
+ * @returns {?string} the served line, or null
+ */
+function servedDetail(chip) {
+  const topic = (chip.topics ?? []).find((t) => t?.glance?.value);
+  return topic ? topic.glance.value : null;
+}
+
+/**
  * The places the selected topics mark, with the topics that mark each (map-topics-back-plan.md T2). From the chips
  * whose type is in {@code selectedTypes} (in selection order), skipping whole-sky chips and chips with no places, it
- * returns a Map from a place's key to the ordered list of {@code {type, name, where}} marking it. The key is the
- * place's id when it has one, else its name (every downstream key is the name; {@link marksOf} resolves either).
+ * returns a Map from a place's key to the ordered list of {@code {type, name, detail}} marking it. Each place gets ONE
+ * key whichever way a chip names it: its id when it has one or the catalogue holds it by name, else its name, so two
+ * chips naming the same place differently MERGE into one list, in selection order. ({@link marksOf} resolves either.)
  *
- * @param {Array<object>} chips the topic chips on the row ({@code type}, {@code name}, {@code where},
+ * @param {Array<object>} chips the topic chips on the row ({@code type}, {@code name}, {@code topics},
  *     {@code wholeSky} and {@code places}, each place {@code id?} and {@code name})
  * @param {Array<string>} selectedTypes the selected topic types, in selection order
- * @returns {Map<(number|string), Array<{type: string, name: string, where: ?string}>>} the marks by place key
+ * @param {Array<{id: number, name: string}>} [locations] the catalogue, to canonicalise a place named without its id
+ * @returns {Map<(number|string), Array<{type: string, name: string, detail: ?string}>>} the marks by place key
  */
-export function topicMarksFor(chips, selectedTypes) {
+export function topicMarksFor(chips, selectedTypes, locations = []) {
   const marks = new Map();
+  const idByName = new Map(locations.filter((l) => l.id != null).map((l) => [l.name, l.id]));
   for (const type of selectedTypes) {
     const chip = chips.find((c) => c.type === type);
     if (!chip || chip.wholeSky || !Array.isArray(chip.places)) continue;
     for (const place of chip.places) {
-      const key = place.id != null ? place.id : place.name;
+      const key = place.id ?? idByName.get(place.name) ?? place.name;
       if (key == null) continue;
       const list = marks.get(key) ?? [];
       if (list.some((mark) => mark.type === chip.type)) continue;
-      list.push({ type: chip.type, name: chip.name, where: chip.where ?? null });
+      list.push({ type: chip.type, name: chip.name, detail: servedDetail(chip) });
       marks.set(key, list);
     }
   }
@@ -372,5 +387,34 @@ export function markedSpotsFor({
     spots.push({ ...spotOf(loc), topicMarks: list, topicMarkAdded: true });
   }
   return spots;
+}
+
+/** One shared empty list for {@link markOnlySpotsFor}. */
+const NO_MARK_ONLY = Object.freeze([]);
+
+/**
+ * The places only Big seas marks that are absent from the label spots (stood down, under the star floor, or filtered
+ * out): each is returned as a spot carrying {@code topicMarks} and {@code topicMarkAdded}, for the label layer's
+ * badges alone and for nothing else (it never becomes a chip, a region label or a stood-down name). The same empty
+ * array when there is none.
+ *
+ * @param {object} args {@code labelSpots}, {@code marks}, {@code locationsById}, {@code locations} and {@code spotOf}
+ * @returns {Array<object>} the mark-only spots
+ */
+export function markOnlySpotsFor({
+  labelSpots, marks, locationsById, locations, spotOf,
+}) {
+  if (marks.size === 0) return NO_MARK_ONLY;
+  const haveIds = new Set(labelSpots.map((spot) => spot.id).filter((id) => id != null));
+  const haveNames = new Set(labelSpots.map((spot) => spot.name));
+  const out = [];
+  for (const [key, list] of marks) {
+    if (!list.every((mark) => mark.type === BIG_SEAS_MARK)) continue;
+    const loc = typeof key === 'number' ? locationsById.get(key) : locations.find((l) => l.name === key);
+    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon)) continue;
+    if (haveNames.has(loc.name) || (loc.id != null && haveIds.has(loc.id))) continue;
+    out.push({ ...spotOf(loc), topicMarks: list, topicMarkAdded: true });
+  }
+  return out.length > 0 ? out : NO_MARK_ONLY;
 }
 

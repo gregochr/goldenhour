@@ -107,7 +107,7 @@ const PEEK_PILL_CLEARANCE = 64;
 export default function MapLabels(props) {
   const {
     spots: allSpots, standRegions, homeCoords, rings, reachMeasured, selectedName, onSelect, onSelectAskPick, eventLabel,
-    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions,
+    bottomInset, chromeKey, rampHex, omitUnrated, bigSeasChips, regionPicks, stoodPlaces, warnCovered, warnRegions, markOnlySpots,
   } = labelProps(props);
   const map = useMap();
   const favourites = useFavourites();
@@ -144,7 +144,7 @@ export default function MapLabels(props) {
     warnRegions,
     selectedName,
     paintInputs: {
-      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered,
+      spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, bigSeasChips, warnCovered, markOnlySpots,
     },
   });
 
@@ -270,6 +270,16 @@ MapLabels.propTypes = {
     reason: PropTypes.string,
     driveMinutes: PropTypes.number,
   })),
+  /**
+   * Places only Big seas marks that no label spot names (`markOnlySpotsFor`): each is drawn as badges alone when no
+   * big-seas chip is placed for it, and is never a chip. Default none.
+   */
+  markOnlySpots: PropTypes.arrayOf(PropTypes.shape({
+    name: PropTypes.string.isRequired,
+    lat: PropTypes.number,
+    lng: PropTypes.number,
+    topicMarks: PropTypes.array,
+  })),
   /** A `(score) => '#rrggbb'` for the chip swatch; defaults to the shared ramp (aurora passes its own). */
   rampHex: PropTypes.func.isRequired,
   /** Aurora only: spots with no rating get no chip (an Ask pick is always kept). Default false. */
@@ -316,7 +326,7 @@ MapLabels.propTypes = {
     topicMarks: PropTypes.arrayOf(PropTypes.shape({
       type: PropTypes.string.isRequired,
       name: PropTypes.string,
-      where: PropTypes.string,
+      detail: PropTypes.string,
     })),
     /** The place is inside the picked-out warning: offered outside the label budget, as a marked place is. */
     warnIn: PropTypes.bool,

@@ -7397,7 +7397,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-m,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-tw,
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-fav-mark,
-.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-bolt {
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-bsc-bolt,
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-topic-badges {
   opacity: 0.3;
 }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-maplab-chip[data-warn='out']:not([data-ask]):not([data-selected='true']):not(:hover):not(:focus-visible) .wf-maplab-chip-n,
@@ -7571,7 +7572,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade'] { opacity: 0.25; transition: opacity 0.2s; }
 .wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-topic-alone[data-warn='out']:not([data-selected='true']):not([data-ask]):not(:hover):not(:focus-visible) {
-  opacity: 0.5;
+  opacity: 0.3;
 }
 .wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade']:hover,
 .wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade']:focus-visible,

@@ -143,6 +143,7 @@ function LabelsLayer({
         spots={labels.spots}
         standRegions={labels.standRegions}
         stoodPlaces={labels.stoodPlaces}
+        markOnlySpots={labels.markOnlySpots}
         homeCoords={homeGeo}
         rings={ringsEnabled}
         reachMeasured={labels.reachMeasured}
@@ -173,6 +174,7 @@ LabelsLayer.propTypes = {
     spots: PropTypes.any,
     standRegions: PropTypes.any,
     stoodPlaces: PropTypes.any,
+    markOnlySpots: PropTypes.any,
     reachMeasured: PropTypes.any,
     selectedName: PropTypes.string,
     onSelect: PropTypes.func,

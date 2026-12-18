@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import BigSeasChip from './BigSeasChip.jsx';
 import {
@@ -77,17 +78,18 @@ function renderChip(entry, view) {
 }
 
 /**
- * One marked place's badges alone, for a place the placement pass gave no label: the placed box is its position, and
- * its press is exactly the place's chip press (a pick's press chooses the pick's card; any other selects the place).
+ * One marked place's badges alone, for a place the placement pass gave no label. Always mounted, keyed by the place,
+ * so a press (which changes the selection and so the frame) never unmounts the button it just focused: the placed box
+ * is its position, hidden (parked off-screen while measuring, {@code display: none} once measured with no box) while
+ * the place carries a label of its own. Its press is exactly the place's chip press (a pick's press chooses the pick's
+ * card; any other selects the place).
  *
  * @param {object} entry a {@code frame.marked} entry
  * @param {object} view the per-render values every label reads (see {@code MapLabelLayer})
- * @returns {?import('react').ReactElement} the badges, or null when the place carries a placed label
+ * @returns {import('react').ReactElement} the badges
  */
 function aloneBadges(entry, view) {
   const { spot } = entry;
-  const box = view.boxFor(`topic:${spot.name}`);
-  if (!box) return null;
   const model = aloneBadgeModel({
     spot, selectedName: view.selectedName, askActive: view.askActive, warnCovered: view.warnCovered,
   });
@@ -99,12 +101,14 @@ function aloneBadges(entry, view) {
       placeName={spot.name}
       ariaLabel={model.ariaLabel}
       style={view.styleFor(`topic:${spot.name}`)}
+      refCallback={storeRef(view.nodes.aloneRefs, spot.name)}
       dataAsk={model.dataAsk}
       dataWarn={model.dataWarn}
       dataSelected={model.dataSelected}
       onPress={(pressEvent) => {
         // Focuses itself first, as a chip does: macOS and iOS Safari do not focus a tapped <button>.
         pressEvent.currentTarget.focus({ preventScroll: true });
+        view.rememberFocus(spot.name);
         if (spot.askPick && view.onSelectAskPick) {
           view.tip.hideTip();
           view.onSelectAskPick(rankOnPress(spot.askPick));
@@ -112,6 +116,55 @@ function aloneBadges(entry, view) {
       }}
     />
   );
+}
+
+/** How long after a press the focus hand-off may still act, in ms. */
+const FOCUS_WAIT_MS = 1000;
+
+/**
+ * The chip, big-seas chip or badges that stand for a place once placed, to take focus from a pressed alone badge whose
+ * place has just been given a label of its own (the selection moves `chipCandidates` first).
+ *
+ * @param {object} args {@code frame}, {@code placement}, {@code nodes} and the place's {@code name}
+ * @returns {?HTMLElement} the visible stand-in, or null
+ */
+function focusStandIn({ frame, placement, nodes, name }) {
+  const { placed } = placement;
+  const sea = frame.bigSeasItems.find((it) => it.name === name);
+  const stands = [
+    [`topic:${name}`, nodes.aloneRefs.current.get(name)],
+    [`chip:${name}`, nodes.chipRefs.current.get(name)],
+    [sea?.key, nodes.seasRefs.current.get(sea?.locationId)],
+  ];
+  return stands.find(([key, el]) => placed.has(key) && el?.isConnected)?.[1] ?? null;
+}
+
+/**
+ * Hands focus on after an alone badge was pressed: once the frame is measured, if the pressed button is no longer the
+ * visible stand-in for its place (focus is on {@code <body>}, or on the button the pass has hidden), it goes to the
+ * place's chip or badges, never to {@code <body>}. A reader who has moved focus elsewhere is left alone.
+ *
+ * @param {object} args {@code frame}, {@code isMeasured}, {@code placement}, {@code nodes} and {@code nodes}
+ * @returns {Function} {@code rememberFocus(name)}, called when an alone badge is pressed
+ */
+function useAloneFocusHandoff({ frame, isMeasured, placement, nodes }) {
+  const pending = useRef(null);
+  const rememberFocus = useCallback((name) => { pending.current = { name, at: Date.now(), frame: null }; }, []);
+  useLayoutEffect(() => {
+    const wait = pending.current;
+    if (!wait || !isMeasured) return;
+    // The press itself re-renders the layer on the OLD frame: the hand-off waits for the frame the selection builds,
+    // and gives up after a second so a later pan never takes focus from where the reader went.
+    wait.frame ??= frame;
+    if (wait.frame === frame) return;
+    pending.current = null;
+    const active = document.activeElement;
+    const lost = !active?.isConnected || active === document.body || active.style.display === 'none';
+    if (lost && Date.now() - wait.at <= FOCUS_WAIT_MS) {
+      focusStandIn({ frame, placement, nodes, name: wait.name })?.focus({ preventScroll: true });
+    }
+  });
+  return rememberFocus;
 }
 
 /**
@@ -141,12 +194,16 @@ export default function MapLabelLayer(props) {
   const {
     frame, isMeasured, placement, nodes, tip, selectedName, askActive, warnCovered, regionPicks, warnRegions, onSelect,
   } = props;
+  const rememberFocus = useAloneFocusHandoff({
+    frame, isMeasured, placement, nodes,
+  });
   const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);
   const styleFor = (key) => labelBoxStyle(boxFor(key), isMeasured);
   const view = {
     ...props,
     boxFor,
     styleFor,
+    rememberFocus,
     press: (name) => () => {
       // Belt and braces: a tooltip already showing never sits over the callout this opens.
       tip.hideTip();

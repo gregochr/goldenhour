@@ -27,6 +27,7 @@ const NO_STAND_REGIONS = [];
 
 /** No stood-down places: one stable identity, so the default never repaints the pass. */
 const NO_STOOD_PLACES = Object.freeze([]);
+const NO_MARK_ONLY_SPOTS = Object.freeze([]);
 
 /**
  * What a place the server marked {@code gated} is called on its chip and in its tooltip (sub-regions S5a).
@@ -72,6 +73,7 @@ export function labelProps(props) {
     bigSeasChips: NO_BIG_SEAS_CHIPS,
     regionPicks: null,
     stoodPlaces: NO_STOOD_PLACES,
+    markOnlySpots: NO_MARK_ONLY_SPOTS,
     warnCovered: null,
     warnRegions: null,
   };
@@ -349,7 +351,7 @@ function stoodList(args) {
 export function buildLabelFrame(input) {
   const {
     width, height, zoom, spots, selectedName, bigSeasChips, standRegions, homeCoords, rings, reachMeasured,
-    toPoint, getBounds, pxPerKm, stoodPlaces, warnCovered,
+    toPoint, getBounds, pxPerKm, stoodPlaces, warnCovered, markOnlySpots = NO_MARK_ONLY_SPOTS,
   } = input;
   const project = (spot) => {
     const p = toPoint([spot.lat, spot.lng]);
@@ -361,8 +363,9 @@ export function buildLabelFrame(input) {
   const ringsActive = Boolean(home) && rings;
   const ringsWithRadius = ringRadii(ringsActive, width, height, pxPerKm);
   const pool = withoutBigSeasDuplicates(spots, bigSeasChips);
-  const marksByName = new Map(spots.filter((s) => s.topicMarks).map((s) => [s.name, s.topicMarks]));
-  const { inViewNames, inViewAll } = inViewNameSets(getBounds, pool, spots);
+  const markedAll = markOnlySpots.length > 0 ? [...spots, ...markOnlySpots] : spots;
+  const marksByName = new Map(markedAll.filter((s) => s.topicMarks).map((s) => [s.name, s.topicMarks]));
+  const { inViewNames, inViewAll } = inViewNameSets(getBounds, pool, markedAll);
   const { chips, fallbackChips } = chipLists({
     pool, spots, inViewNames, inViewAll, zoom, selectedName, bigSeasChips, project,
   });
@@ -388,7 +391,7 @@ export function buildLabelFrame(input) {
     fallbackChips,
     stood,
     // The marked places in view, chip or not: the placement pass decides which of them get badges alone.
-    marked: markedInView(spots, inViewAll, project),
+    marked: markedInView(markedAll, inViewAll, project),
     bigSeasItems: selectedBigSeasFirst(bigSeasChips, selectedName).map((it) => {
       const [x, y] = project(it);
       return { ...it, x, y, topicMarks: marksByName.get(it.name) };

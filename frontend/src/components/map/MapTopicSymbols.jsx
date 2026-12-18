@@ -72,15 +72,18 @@ TopicBadges.propTypes = {
  * @param {string} props.ariaLabel the accessible name, "<place>, <topic names>"
  * @param {object} props.style the placed box's {@code left/top}
  * @param {Function} props.onPress called with the press event
+ * @param {Function} [props.refCallback] receives the button node, to hand focus on
  * @param {'fade'} [props.dataAsk] the Ask fade, while an answer's picks are on the map
  * @param {'in'|'out'} [props.dataWarn] the warning lens
  * @param {'true'} [props.dataSelected] the selected place
  */
 export function TopicBadgesAlone({
-  marks, placeName, ariaLabel, style, onPress, dataAsk = undefined, dataWarn = undefined, dataSelected = undefined,
+  marks, placeName, ariaLabel, style, onPress, refCallback = undefined, dataAsk = undefined, dataWarn = undefined,
+  dataSelected = undefined,
 }) {
   return (
     <button
+      ref={refCallback}
       type="button"
       className="wf-topic-alone"
       data-testid="map-topic-alone"
@@ -107,6 +110,7 @@ TopicBadgesAlone.propTypes = {
   ariaLabel: PropTypes.string.isRequired,
   style: PropTypes.shape({}).isRequired,
   onPress: PropTypes.func.isRequired,
+  refCallback: PropTypes.func,
   dataAsk: PropTypes.oneOf(['fade']),
   dataWarn: PropTypes.oneOf(['in', 'out']),
   dataSelected: PropTypes.oneOf(['true']),

@@ -430,7 +430,7 @@ describe('MapCanvasLayers selection card', () => {
   });
 
   it('hands the selected place\'s topic marks to the card and to the panel, for the topic line', () => {
-    const topicMarks = [{ type: 'MIST', name: 'Mist', where: null }];
+    const topicMarks = [{ type: 'MIST', name: 'Mist', detail: null }];
     const { view } = mount({ isMobile: true, selection: { loc: LOC, activeMapEvent: SOLAR }, card: { topicMarks } });
     expect(seen.callout.topicMarks).toBe(topicMarks);
     view.unmount();

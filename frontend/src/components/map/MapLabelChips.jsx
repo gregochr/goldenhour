@@ -160,7 +160,7 @@ function placeButton({
       data-selected={model.dataSelected}
       data-gated={model.dataGated}
       data-tide={model.dataTide}
-      // A place the selected hot topics mark keeps full strength while the rest step back (      // dim rule excludes it).
+      // A place the selected hot topics mark keeps full strength while the rest step back: the dim rule excludes it.
       data-topic-mark={model.dataTopicMark}
       // While an answer's picks are on the map every OTHER chip steps back (opacity .25, which beats the tide
       // rule's .72 — see the cascade in index.css).

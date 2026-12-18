@@ -721,9 +721,10 @@ describe('labelProps', () => {
       regionPicks: null,
       stoodPlaces: [],
       warnCovered: null,
+      markOnlySpots: [],
       warnRegions: null,
     });
-    expect(Object.keys(got)).toHaveLength(17);
+    expect(Object.keys(got)).toHaveLength(18);
   });
 
   it('keeps a given value, including null, 0, false and an empty string', () => {

@@ -46,7 +46,7 @@ let style;
 beforeAll(() => {
   const rules = [
     ...sliceRules('wf-maplab-chip'), ...sliceRules('wf-maplab-pick'), ...sliceRules('wf-bsc'),
-    ...sliceRules('wf-fav-mark'), ...sliceRules('wf-topics'), ...sliceRules('wf-tch'),
+    ...sliceRules('wf-fav-mark'), ...sliceRules('wf-topics'), ...sliceRules('wf-tch'), ...sliceRules('wf-topic-alone'),
   ].join('\n');
   expect(rules).toContain('data-warn-lens');
   style = document.createElement('style');
@@ -69,7 +69,8 @@ function chip(attrs = {}, { lens = true, topic = false, className = 'wf-maplab-c
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   el.innerHTML = '<i class="wf-maplab-chip-m"></i><span class="wf-fav-mark"></span><b class="wf-maplab-chip-n">N</b>'
     + '<svg class="wf-maplab-chip-tw"></svg><em class="wf-maplab-chip-r">3</em>'
-    + '<svg class="wf-bsc-bolt"></svg><b class="wf-bsc-n">B</b><em class="wf-bsc-h">3 m</em>';
+    + '<svg class="wf-bsc-bolt"></svg><b class="wf-bsc-n">B</b><em class="wf-bsc-h">3 m</em>'
+    + '<span class="wf-topic-badges"></span>';
   layer.appendChild(el);
   pane.appendChild(layer);
   document.body.appendChild(pane);
@@ -77,7 +78,18 @@ function chip(attrs = {}, { lens = true, topic = false, className = 'wf-maplab-c
 }
 const opacityOf = (el) => getComputedStyle(el).opacity;
 const part = (el, selector) => el.querySelector(selector);
-const PARTS = ['.wf-maplab-chip-m', '.wf-maplab-chip-tw', '.wf-fav-mark', '.wf-bsc-bolt'];
+const PARTS = ['.wf-maplab-chip-m', '.wf-maplab-chip-tw', '.wf-fav-mark', '.wf-bsc-bolt', '.wf-topic-badges'];
+
+describe('badges alone OUTSIDE the picked-out warning', () => {
+  it('fade to .3 like the badges inside a chip, and are restored selected, hovered or focused', () => {
+    const alone = (attrs) => chip(attrs, { className: 'wf-topic-alone' });
+    expect(opacityOf(alone({ 'data-warn': 'out' }))).toBe('0.3');
+    expect(opacityOf(alone({ 'data-warn': 'in' }))).not.toBe('0.3');
+    expect(opacityOf(alone({ 'data-warn': 'out', 'data-selected': 'true' }))).not.toBe('0.3');
+    expect(opacityOf(alone({ 'data-warn': 'out', 'data-ask': 'fade' }))).toBe('0.25');
+    expect(opacityOf(chip({ 'data-warn': 'out' }, { lens: false, className: 'wf-topic-alone' }))).not.toBe('0.3');
+  });
+});
 
 describe('an ordinary chip OUTSIDE the picked-out warning', () => {
   it('fades its swatch, tide glyph and bookmark mark to .3, not the chip itself (so its text still passes AA)', () => {

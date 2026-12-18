@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  EMPTY_POINTS, NO_STAND_GROUND, addAskPickSpots, buildSpot, markedSpotsFor, marksOf, ratingForLocation,
+  EMPTY_POINTS, NO_STAND_GROUND, addAskPickSpots, buildSpot, markedSpotsFor, markOnlySpotsFor, marksOf, ratingForLocation,
   standGroundFor, topicMarksFor,
 } from '../utils/mapViewModel.js';
 
@@ -593,7 +593,7 @@ const ringLocations = [
 ];
 const ringById = new Map(ringLocations.map((l) => [l.id, l]));
 const ringSpotOf = (loc) => ({ name: loc.name, id: loc.id, added: true });
-const MARKS = [{ type: 'MIST', name: 'Mist', where: null }];
+const MARKS = [{ type: 'MIST', name: 'Mist', detail: null }];
 
 /** The marked spots for one MIST chip over the given places. */
 function ring(labelSpots, places) {
@@ -606,22 +606,47 @@ function ring(labelSpots, places) {
 describe('topicMarksFor', () => {
   const chips = [
     {
-      type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places', places: [{ id: 1, name: 'Alnwick' }, { name: 'Dunstan' }],
+      type: 'SNOW_FRESH',
+      name: 'Fresh snow',
+      topics: [{ glance: null }, { glance: { value: '12 cm' } }, { glance: { value: 'later' } }],
+      places: [{ id: 1, name: 'Alnwick' }, { name: 'Dunstan' }],
     },
-    { type: 'MIST', name: 'Mist', where: null, places: [{ id: 1, name: 'Alnwick' }] },
+    { type: 'MIST', name: 'Mist', topics: [{}], places: [{ id: 1, name: 'Alnwick' }] },
     { type: 'AURORA', name: 'Aurora possible', wholeSky: true, places: null },
     { type: 'DUST', name: 'Dust', places: undefined },
-    { type: 'BIG_SEAS', name: 'Big seas', where: '1 structure', places: [{ id: 2, name: 'Bamburgh' }] },
+    { type: 'BIG_SEAS', name: 'Big seas', topics: [], places: [{ id: 2, name: 'Bamburgh' }] },
   ];
 
   it('keys a place by its id, else its name, listing its topics in selection order', () => {
     const marks = topicMarksFor(chips, ['MIST', 'SNOW_FRESH']);
     expect([...marks.keys()]).toEqual([1, 'Dunstan']);
     expect(marks.get(1)).toEqual([
-      { type: 'MIST', name: 'Mist', where: null },
-      { type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places' },
+      { type: 'MIST', name: 'Mist', detail: null },
+      { type: 'SNOW_FRESH', name: 'Fresh snow', detail: '12 cm' },
     ]);
-    expect(marks.get('Dunstan')).toEqual([{ type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places' }]);
+    expect(marks.get('Dunstan')).toEqual([{ type: 'SNOW_FRESH', name: 'Fresh snow', detail: '12 cm' }]);
+  });
+
+  it('carries the first served glance value of the chip\'s topics as the detail, and none when no topic has one', () => {
+    expect(topicMarksFor(chips, ['SNOW_FRESH']).get(1)[0].detail).toBe('12 cm');
+    expect(topicMarksFor(chips, ['MIST']).get(1)[0].detail).toBeNull();
+    expect(topicMarksFor([{ type: 'MIST', name: 'Mist', places: [{ id: 5, name: 'X' }] }], ['MIST']).get(5)[0].detail)
+      .toBeNull();
+  });
+
+  it('merges two chips that name the same place differently (by id and by name) into one list in selection order', () => {
+    const merged = [
+      { type: 'MIST', name: 'Mist', places: [{ name: 'Alnwick' }] },
+      { type: 'SNOW_FRESH', name: 'Fresh snow', places: [{ id: 1, name: 'Alnwick' }] },
+    ];
+    const catalogue = [{ id: 1, name: 'Alnwick' }];
+    const marks = topicMarksFor(merged, ['MIST', 'SNOW_FRESH'], catalogue);
+    expect([...marks.keys()]).toEqual([1]);
+    expect(marks.get(1).map((m) => m.type)).toEqual(['MIST', 'SNOW_FRESH']);
+    expect(topicMarksFor(merged, ['SNOW_FRESH', 'MIST'], catalogue).get(1).map((m) => m.type))
+      .toEqual(['SNOW_FRESH', 'MIST']);
+    // Without the catalogue the two spellings stay apart (the name is all there is to go on).
+    expect([...topicMarksFor(merged, ['MIST', 'SNOW_FRESH']).keys()]).toEqual(['Alnwick', 1]);
   });
 
   it('skips whole-sky chips, chips with no places and types that are not selected', () => {
@@ -636,7 +661,7 @@ describe('topicMarksFor', () => {
 
   it('includes Big seas, whose places are the day\'s structures', () => {
     expect(topicMarksFor(chips, ['BIG_SEAS']).get(2))
-      .toEqual([{ type: 'BIG_SEAS', name: 'Big seas', where: '1 structure' }]);
+      .toEqual([{ type: 'BIG_SEAS', name: 'Big seas', detail: null }]);
   });
 
   it('skips a place with neither id nor name', () => {
@@ -751,7 +776,7 @@ describe('markedSpotsFor', () => {
 
   it('marks a Big seas structure where it already is but never appends one', () => {
     const seas = {
-      type: 'BIG_SEAS', name: 'Big seas', where: '2 structures', places: [{ id: 2, name: 'Bamburgh' }, { id: 1, name: 'Alnwick' }],
+      type: 'BIG_SEAS', name: 'Big seas', topics: [], places: [{ id: 2, name: 'Bamburgh' }, { id: 1, name: 'Alnwick' }],
     };
     const marks = topicMarksFor([seas], ['BIG_SEAS']);
     const spots = markedSpotsFor({
@@ -762,8 +787,43 @@ describe('markedSpotsFor', () => {
       spotOf: ringSpotOf,
     });
     expect(spots).toEqual([{
-      id: 2, name: 'Bamburgh', topicMarks: [{ type: 'BIG_SEAS', name: 'Big seas', where: '2 structures' }],
+      id: 2, name: 'Bamburgh', topicMarks: [{ type: 'BIG_SEAS', name: 'Big seas', detail: null }],
     }]);
+  });
+
+  it('returns a Big seas structure no label spot names as a mark-only spot, never one a spot already names', () => {
+    const seas = {
+      type: 'BIG_SEAS', name: 'Big seas', topics: [], places: [{ id: 2, name: 'Bamburgh' }, { id: 1, name: 'Alnwick' }],
+    };
+    const marks = topicMarksFor([seas], ['BIG_SEAS']);
+    const args = {
+      labelSpots: [{ id: 1, name: 'Alnwick' }], marks, locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
+    };
+    expect(markOnlySpotsFor(args)).toEqual([{
+      id: 2, name: 'Bamburgh', added: true, topicMarks: [{ type: 'BIG_SEAS', name: 'Big seas', detail: null }],
+      topicMarkAdded: true,
+    }]);
+    // The structure is not appended to the chip pool by markedSpotsFor.
+    expect(markedSpotsFor(args).map((sp) => sp.name)).toEqual(['Alnwick']);
+  });
+
+  it('has no mark-only spots when nothing is marked, when another topic also marks the place, or without coordinates', () => {
+    const none = markOnlySpotsFor({
+      labelSpots: [], marks: new Map(), locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
+    });
+    expect(none).toEqual([]);
+    const both = topicMarksFor([
+      { type: 'BIG_SEAS', name: 'Big seas', places: [{ id: 2, name: 'Bamburgh' }] },
+      { type: 'MIST', name: 'Mist', places: [{ id: 2, name: 'Bamburgh' }] },
+    ], ['BIG_SEAS', 'MIST']);
+    expect(markOnlySpotsFor({
+      labelSpots: [], marks: both, locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
+    })).toEqual([]);
+    const flat = topicMarksFor([{ type: 'BIG_SEAS', name: 'Big seas', places: [{ id: 6, name: 'Flat' }, { id: 99, name: 'Ghost' }, { name: 'Dunstan' }] }], ['BIG_SEAS']);
+    const spots = markOnlySpotsFor({
+      labelSpots: [], marks: flat, locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
+    });
+    expect(spots.map((sp) => sp.name)).toEqual(['Dunstan']);
   });
 
   it('appends a place marked by Big seas AND another topic, carrying both marks', () => {

@@ -119,7 +119,7 @@ import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
 import { NO_INSET } from '../utils/askCamera.js';
 import {
-  EMPTY_POINTS, addAskPickSpots, buildSpot, markedSpotsFor, marksOf, ratingForLocation, standGroundFor, topicMarksFor,
+  EMPTY_POINTS, addAskPickSpots, buildSpot, markedSpotsFor, markOnlySpotsFor, marksOf, ratingForLocation, standGroundFor, topicMarksFor,
 } from '../utils/mapViewModel.js';
 import {
   bestBetArrival, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
@@ -3957,7 +3957,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // moved to ..." sentence the strip parked (spoken by the effect above, earlier in this commit).
       const n = symbolsAvailable ? (topicChips.find((c) => c.type === BIG_SEAS_TYPE)?.places?.length ?? 0) : 0;
       const sentence = n > 0
-        ? `Big seas selected: ${n} ${n === 1 ? 'structure' : 'structures'} ringed.` : 'Big seas selected.';
+        ? `Big seas selected: ${n} ${n === 1 ? 'structure' : 'structures'} marked.` : 'Big seas selected.';
       setTopicAnnounce((cur) => (cur ? `${cur} ${sentence}` : sentence));
     }
   }, [onHighWaterRow, topicRowId, selectedTopic, symbolsAvailable, topicChips]);
@@ -4061,7 +4061,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     () => (symbolsAvailable && selectedTopic != null ? [selectedTopic] : []),
     [symbolsAvailable, selectedTopic],
   );
-  const topicMarks = useMemo(() => topicMarksFor(topicChips, selectedTopicTypes), [topicChips, selectedTopicTypes]);
+  const topicMarks = useMemo(() => topicMarksFor(topicChips, selectedTopicTypes, locations), [topicChips, selectedTopicTypes, locations]);
   const topicMarksDrawn = topicMarks.size > 0;
   // The selected place's topics, for the callout's topic line (empty when none).
   const selectedPlaceMarks = marksOf(topicMarks, locationsById, selectedLoc);
@@ -4078,6 +4078,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // marked this IS `labelSpots` (same reference, so nothing downstream re-runs).
   const markedChipSpots = useMemo(
     () => markedSpotsFor({
+      labelSpots, marks: topicMarks, locationsById, locations, spotOf,
+    }),
+    [topicMarks, labelSpots, locationsById, locations, spotOf],
+  );
+  // The Big-seas-only marked places no label spot names: drawn as badges alone, never as chips.
+  const markOnlySpots = useMemo(
+    () => markOnlySpotsFor({
       labelSpots, marks: topicMarks, locationsById, locations, spotOf,
     }),
     [topicMarks, labelSpots, locationsById, locations, spotOf],
@@ -5975,6 +5982,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               spots: chipSpots,
               standRegions: standGround.regions,
               stoodPlaces,
+              markOnlySpots,
               reachMeasured: mapReachMeasured,
               selectedName: selectedLocationName,
               onSelect: selectMapLocation,

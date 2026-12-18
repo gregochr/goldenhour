@@ -71,13 +71,15 @@ function useLabelRefs() {
   const seasRefs = useRef(new Map());
   // Separate from `chipRefs` (keyed by bare name): a stood label must never be found by a chip lookup.
   const stoodRefs = useRef(new Map());
+  // The badges alone, by place name: read only to hand focus on, never measured (their size is arithmetic).
+  const aloneRefs = useRef(new Map());
   // P4c / F18 (owner decision D7): the zoom of the last paint, null until the first. Labels are positioned in
   // layer pixels inside `_mapPane`, which Leaflet translates during a drag, so a pure pan needs no paint at
   // all; they re-place at `moveend`.
   const paintedZoomRef = useRef(null);
   const originRef = useRef(null);
   return {
-    rootRef, attachRoot: setRootRef, homeRef, ringRefs, regionRefs, chipRefs, seasRefs, stoodRefs, paintedZoomRef, originRef,
+    rootRef, attachRoot: setRootRef, homeRef, ringRefs, regionRefs, chipRefs, seasRefs, stoodRefs, aloneRefs, paintedZoomRef, originRef,
   };
 }
 
@@ -91,7 +93,7 @@ function useLabelRefs() {
 function useLabelPaint(args) {
   const {
     map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
-    warnCovered, setFrame, nodes,
+    warnCovered, setFrame, nodes, markOnlySpots,
   } = args;
   const { paintedZoomRef, originRef } = nodes;
   return useCallback(() => {
@@ -123,6 +125,7 @@ function useLabelPaint(args) {
       reachMeasured,
       stoodPlaces,
       warnCovered,
+      markOnlySpots,
       toPoint: (latLng) => map.latLngToContainerPoint(latLng),
       getBounds: typeof map.getBounds === 'function' ? () => map.getBounds() : null,
       // Measured at HOME's own latitude, never the viewport centre's, so a ring's LABEL never drifts off its
@@ -130,7 +133,7 @@ function useLabelPaint(args) {
       pxPerKm: () => pxPerKmAtHome(map, homeCoords),
     }));
   }, [map, spots, standRegions, stoodPlaces, homeCoords, rings, reachMeasured, selectedName, bigSeasChips,
-    warnCovered, setFrame, paintedZoomRef, originRef]);
+    warnCovered, markOnlySpots, setFrame, paintedZoomRef, originRef]);
 }
 
 /**
