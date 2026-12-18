@@ -209,3 +209,13 @@ describe('Watch this date in the detail', () => {
     expect(document.querySelector('[data-entry-id="c1"]')).not.toHaveAttribute('data-selected');
   });
 });
+
+describe('the topic icon on the desktop layout (Fell F5k1)', () => {
+  it('draws the entry\'s own topic icon in its list row tile and in the detail tile', async () => {
+    mount([{ ...coastal('c1', '2026-08-20'), type: 'king-tide' }]);
+    const row = await screen.findByTestId('coming-up-row');
+    expect(within(row).getByTestId('coming-up-tile')).toHaveAttribute('data-icon', 'KING_TIDE');
+    const detail = screen.getByTestId('further-ahead-detail');
+    expect(within(detail).getByTestId('coming-up-tile')).toHaveAttribute('data-icon', 'KING_TIDE');
+  });
+});

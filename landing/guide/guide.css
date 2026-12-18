@@ -47,6 +47,7 @@
 .terms dt{font-size:15px;font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .terms dd{font-size:15px;color:var(--ink-2)}
 .terms dt .sky-ico{flex:none;align-self:center}
+.ui .sky-ico,p .sky-ico{vertical-align:-.2em}
 .v{font-family:var(--body);font-weight:700;font-size:13.5px;padding:2px 9px;border-radius:7px;border:0;white-space:nowrap}
 .v.go{color:var(--verdict-5);background:var(--wash-5)}
 .v.maybe{color:var(--verdict-4);background:var(--wash-4)}
@@ -147,11 +148,11 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 /* The bookmark mark (screen-spec.md D1): lilac, decorative, inline in the text. */
 .bm{color:var(--yours);vertical-align:-1px}
 .xy-1_8-19{left:1.8%;top:19%}
-.xy-1_8-28_6{left:1.8%;top:28.6%}
-.xy-1_8-52_1{left:1.8%;top:52.1%}
-.xy-1_8-69_9{left:1.8%;top:69.9%}
-.xy-20_6-88_2{left:20.6%;top:88.2%}
-.xy-23-58_1{left:23%;top:58.1%}
+.xy-1_8-28_7{left:1.8%;top:28.7%}
+.xy-1_8-52_3{left:1.8%;top:52.3%}
+.xy-1_8-70{left:1.8%;top:70%}
+.xy-20_6-88_1{left:20.6%;top:88.1%}
+.xy-23-58_3{left:23%;top:58.3%}
 .xy-28_4-2_9{left:28.4%;top:2.9%}
 .xy-30_7-10_2{left:30.7%;top:10.2%}
 .xy-4-46_5{left:4%;top:46.5%}
@@ -159,7 +160,7 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 .xy-45_2-64_2{left:45.2%;top:64.2%}
 .xy-47_9-13_3{left:47.9%;top:13.3%}
 .xy-52_8-13_3{left:52.8%;top:13.3%}
-.xy-53_6-40_5{left:53.6%;top:40.5%}
+.xy-53_9-40_7{left:53.9%;top:40.7%}
 .xy-62_9-13_3{left:62.9%;top:13.3%}
 .xy-63_1-64_2{left:63.1%;top:64.2%}
 .xy-70_5-47_2{left:70.5%;top:47.2%}
@@ -174,7 +175,7 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 .xy-96-90_1{left:96%;top:90.1%}
 .anno .crop.ar-2158x388{aspect-ratio:2158/388}
 .anno .crop.ar-1092x430{aspect-ratio:1092/430}
-.anno .crop.ar-1676x1044{aspect-ratio:1676/1044}
+.anno .crop.ar-1676x1040{aspect-ratio:1676/1040}
 /* The colour keys follow the theme, drawn from the app's own stops (frontend/src/utils/palette.js STOPS_LIGHT and the one
    aurora ramp). Pinned by frontend/src/test/landingGuideKeys.test.js. In light the pale ends take a hairline so they read on the page. */
 @media (prefers-color-scheme:light){

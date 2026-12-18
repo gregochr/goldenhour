@@ -150,6 +150,23 @@ describe('LocationFourDaySheet — the forecast detail block', () => {
       .toHaveTextContent('Forecast generated: 14 Aug 2026 06:00 by Haiku 4.5');
   });
 
+  it('draws the topic badges\' line icons, aria-hidden, and keeps the rising-tide warning sign as text', async () => {
+    setup();
+    const facts = await screen.findByTestId('location-sheet-facts');
+    await within(facts).findByTestId('location-sheet-fact-rising-tide');
+    const iconOf = (key) => within(facts).getByTestId(`location-sheet-fact-${key}`).querySelector('svg[data-icon]');
+    expect(iconOf('dust')).toHaveAttribute('data-icon', 'DUST');
+    expect(iconOf('inversion')).toHaveAttribute('data-icon', 'INVERSION');
+    expect(iconOf('bluebell')).toHaveAttribute('data-icon', 'BLUEBELL');
+    expect(iconOf('sea-state')).toHaveAttribute('data-icon', 'BIG_SEAS');
+    expect(iconOf('surge')).toHaveAttribute('data-icon', 'STORM_SURGE');
+    expect(iconOf('dust')).toHaveAttribute('aria-hidden', 'true');
+    expect(iconOf('dust')).toHaveClass('wf-topic-ico-inline');
+    const tide = within(facts).getByTestId('location-sheet-fact-rising-tide');
+    expect(tide.querySelector('svg')).toBeNull();
+    expect(tide.querySelector('[aria-hidden="true"]')).toHaveTextContent('⚠️');
+  });
+
   it('gives a LITE reader the popup\'s LITE reading: plain aerosols, no inversion, a locked bluebell', async () => {
     setup({ isPro: false });
     const facts = await screen.findByTestId('location-sheet-facts');

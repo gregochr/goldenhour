@@ -459,10 +459,12 @@ describe('FurtherAhead — filter chip glyphs (G4, plan §4.2)', () => {
     });
     const chips = screen.getAllByTestId('coming-up-chip');
     const [, coastal, nightSky, sunMoon, airDust] = chips;
-    expect(within(coastal).getByTestId('coming-up-chip-glyph')).toHaveTextContent('🌊');
-    expect(within(nightSky).getByTestId('coming-up-chip-glyph')).toHaveTextContent('🌌');
-    expect(within(sunMoon).getByTestId('coming-up-chip-glyph')).toHaveTextContent('☀️');
-    expect(within(airDust).getByTestId('coming-up-chip-glyph')).toHaveTextContent('🏜️');
+    const iconOf = (chip) => within(chip).getByTestId('coming-up-chip-glyph').querySelector('[data-icon]');
+    expect(iconOf(coastal)).toHaveAttribute('data-icon', 'SPRING_TIDE');
+    expect(iconOf(nightSky)).toHaveAttribute('data-icon', 'METEOR');
+    expect(iconOf(sunMoon)).toHaveAttribute('data-icon', 'SUPERMOON');
+    expect(iconOf(airDust)).toHaveAttribute('data-icon', 'DUST');
+    expect(coastal.textContent).toBe('Coastal');
 
     const dot = coastal.querySelector('.wf-cu-chip-dot');
     const glyph = within(coastal).getByTestId('coming-up-chip-glyph');

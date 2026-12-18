@@ -78,4 +78,47 @@ describe('FamilyTile (Fell F5h, D12)', () => {
     expect(tile.style.getPropertyValue('--wf-tile-bg')).toBe('');
     expect(tile).toHaveAttribute('data-family', 'warning');
   });
+
+  describe('the topic line icon (Fell F5k1)', () => {
+    it.each([
+      ['coastal', 'spring-tide', 'SPRING_TIDE'],
+      ['coastal', 'king-tide', 'KING_TIDE'],
+      ['night-sky', 'meteor', 'METEOR'],
+      ['night-sky', 'nlc-season', 'NLC'],
+      ['sun-moon', 'supermoon', 'SUPERMOON'],
+      ['sun-moon', 'equinox', 'EQUINOX'],
+      ['sun-moon', 'solstice', 'EQUINOX'],
+      ['eclipse', 'eclipse', 'ECLIPSE'],
+      ['eclipse', 'lunar-eclipse', 'LUNAR_ECLIPSE'],
+    ])('draws the %s entry of type %s as %s, keeping the family for the tint', (family, type, icon) => {
+      const { container } = render(<FamilyTile family={family} type={type} />);
+      const tile = screen.getByTestId('coming-up-tile');
+      expect(tile).toHaveAttribute('data-family', family);
+      expect(tile).toHaveAttribute('data-icon', icon);
+      expect(tile).toHaveAttribute('aria-hidden', 'true');
+      expect(container.querySelector(`svg[data-icon="${icon}"]`)).not.toBeNull();
+    });
+
+    it('falls back to the family path when the type has no icon, with no data-icon', () => {
+      const { container } = render(<FamilyTile family="coastal" type="a-new-type" />);
+      const tile = screen.getByTestId('coming-up-tile');
+      expect(tile).not.toHaveAttribute('data-icon');
+      expect(container.querySelector('svg[data-icon]')).toBeNull();
+      expect(container.querySelector('svg path')).not.toBeNull();
+    });
+
+    it('keeps the warning tile when the warning carries a type', () => {
+      const { container } = render(<FamilyTile family={WARNING_FAMILY} type="weather-warning" level="AMBER" />);
+      const tile = screen.getByTestId('coming-up-tile');
+      expect(tile).not.toHaveAttribute('data-icon');
+      expect(tile).toHaveClass('wf-cu-tile-warning');
+      expect(container.querySelector('svg circle')).not.toBeNull();
+      expect(container.querySelector('svg[data-icon]')).toBeNull();
+    });
+
+    it('does not draw a family icon for a family-only entry (no type): the family path stays', () => {
+      render(<FamilyTile family="coastal" />);
+      expect(screen.getByTestId('coming-up-tile')).not.toHaveAttribute('data-icon');
+    });
+  });
 });
