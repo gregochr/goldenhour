@@ -28,7 +28,7 @@ export const BIG_SEAS_TYPE = 'BIG_SEAS';
 
 /**
  * Big seas' chip style. Tide-teal, the colour the big-seas line, its chips and the week menu's bolt
- * already use ({@code --color-tide-light} in {@code index.css}); the glyph is the {@code BoltIcon}
+ * already use ({@code --color-tide-light} in {@code index.css}); the glyph is the BIG_SEAS {@code TopicIcon}
  * component, which the chip draws itself, so {@code glyph} is null.
  *
  * <p>Memoised per palette (a frozen object per theme), so the style keeps one identity per theme and is safe in a

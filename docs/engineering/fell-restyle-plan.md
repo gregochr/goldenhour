@@ -934,6 +934,7 @@ which overrides the handoff's older prompt and README; drawings in `Fell States.
 - **D11:** "Zoom to it" on past windows only.
 - **D12:** served fact rows kept; seven family icons; first watched row opens, else the first;
   phone month bar 46 px under the 69 px bar (a §4 row).
+- **Hot-topic icons (owner, 2026-12-18; Claude Design icon review, `docs/design/topic-icons-v2/`, Fell F5j T1b):** six icons said the wrong thing at badge size and five read as something else, so `TopicIcon` is redrawn: mist is fog lines (not the tide's ≈), aurora is curtains (not the Ask sparkle), Big seas is a breaking wave (the bolt is deleted everywhere), spring and king tide show their moon, storm surge is two waves with a rising arrow. The worst look-alike pair on the map falls from 0.80 to 0.66. (`DECISIONS.md` is not in the repo, so the decision is recorded here.)
 - **Day names:** one formatter everywhere (`DECISIONS.md` "Day names"; §A).
 - **Phone lens:** Drive and Rating become two menu buttons on phones only; desktop keeps the
   segmented controls (amends C5 for the phone).

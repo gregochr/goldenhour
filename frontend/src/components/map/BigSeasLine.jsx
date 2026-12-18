@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { appNow } from '../../utils/rewind.js';
 import { bigSeasCopy, bigSeasFor } from '../../utils/bigSeas.js';
-import BoltIcon from './BoltIcon.jsx';
+import TopicIcon from './TopicIcon.jsx';
 
 const NO_TICKS = [];
 
@@ -57,7 +57,7 @@ export default function BigSeasLine({
       data-form={selection.form}
     >
       <span className="wf-big-seas-badge">
-        <BoltIcon />
+        <TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" />
         {' '}
         {/* aria-hidden: the group's own label already says "Big seas". */}
         <span aria-hidden="true">Big seas</span>

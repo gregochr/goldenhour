@@ -96,7 +96,8 @@ describe('MapLabels: badges inside a placed label', () => {
     />);
     const chip = document.querySelector('[data-kind="big-seas"]');
     expect(topicsOf(chip)).toEqual(['MIST']);
-    expect(chip.querySelectorAll('[data-testid="wf-bolt"]')).toHaveLength(1);
+    expect(chip.querySelectorAll('.wf-bsc-bolt[data-icon="BIG_SEAS"]')).toHaveLength(1);
+    expect(chip.querySelectorAll('[data-icon="BIG_SEAS"]')).toHaveLength(1);
     expect(aloneFor('Roker Pier')).toBeNull();
   });
 
@@ -110,7 +111,7 @@ describe('MapLabels: badges inside a placed label', () => {
     />);
     const chip = document.querySelector('[data-kind="big-seas"]');
     expect(chip.querySelector('.wf-topic-badges')).toBeNull();
-    expect(chip.querySelectorAll('[data-testid="wf-bolt"]')).toHaveLength(1);
+    expect(chip.querySelectorAll('.wf-bsc-bolt[data-icon="BIG_SEAS"]')).toHaveLength(1);
     expect(aloneFor('Roker Pier')).toBeNull();
   });
 });

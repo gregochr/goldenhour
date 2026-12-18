@@ -833,7 +833,7 @@ export function isNightOffered(eventType, date, { todayStr, currentNightDate = n
  *   renders no clock time, which is a safe empty state rather than a wrong one)
  * @param {?Array<{date: string, alignedEvent: ?('SUNRISE'|'SUNSET')}>} [args.bigSeas] the served
  *   {@code briefing.bigSeas} (big-seas plan F1). Filter/select only: the solar row a day's
- *   {@code alignedEvent} names is stamped {@code bigSeasAligned: true} (the week menu's ⚡); nothing
+ *   {@code alignedEvent} names is stamped {@code bigSeasAligned: true} (the week menu's big-seas wave); nothing
  *   is computed from the sea state; a day whose {@code windowEnd} is not after {@code now} stamps nothing.
  *   A day flagged {@code daylightHighWater} (and still ahead) also gets one {@code EVENT_KIND.HW} row
  *   between that date's sunrise and sunset (hot-topics-by-day-plan §3 M3)

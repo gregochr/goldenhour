@@ -8,7 +8,7 @@ import { useTheme } from '../../hooks/useTheme.js';
 import { AURORA_RAMP } from '../../utils/auroraRamp.js';
 import { RING_TIERS } from '../../utils/reachRings.js';
 import { formatDriveDuration } from '../../utils/briefingDisplay.js';
-import BoltIcon from './BoltIcon.jsx';
+import TopicIcon from './TopicIcon.jsx';
 import GuideLink, { GuideWhy } from '../guide/GuideLink.jsx';
 import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
@@ -278,7 +278,7 @@ export default function MapLegendPanel({
               <div className="wf-legend-ground">
                 <span className="wf-legend-ground-item">
                   <i aria-hidden="true" className="wf-legend-swatch-seas">
-                    <BoltIcon />
+                    <TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" />
                   </i>
                   waves onto a pier or lighthouse at high water &middot; ringed when high water is on the light
                 </span>

@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import Caret from '../shared/Caret.jsx';
-import BoltIcon from './BoltIcon.jsx';
+import TopicIcon from './TopicIcon.jsx';
 import { GuideWhy } from '../guide/GuideLink.jsx';
 import { picksNoteText } from '../../utils/pickGeography.js';
 import { SubRegionActionButton } from '../subregions/SubRegionActions.jsx';
@@ -244,7 +244,7 @@ function LayersBigSeas() {
       <span className="wf-legend-ground">
         <span className="wf-legend-ground-item">
           <i aria-hidden="true" className="wf-legend-swatch-seas">
-            <BoltIcon />
+            <TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" />
           </i>
           waves onto a pier or lighthouse at high water &middot; ringed when high water is on the light
         </span>

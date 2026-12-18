@@ -6630,7 +6630,7 @@ MapView.propTypes = {
   eclipseIndex: PropTypes.object,
   /**
    * The served {@code briefing.bigSeas}: one summary per qualifying day, absent when none does
-   * (big-seas plan F1). Read by {@code BigSeasLine} and the week menu's ⚡ via {@code buildMapEvents}.
+   * (big-seas plan F1). Read by {@code BigSeasLine} and the week menu's big-seas wave via {@code buildMapEvents}.
    */
   bigSeas: PropTypes.arrayOf(PropTypes.object),
   /**
