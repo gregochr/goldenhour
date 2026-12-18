@@ -1,6 +1,7 @@
 import { dayIso, dayCaps } from './mock-data.mjs';
 
-// Illustrative hot topics and tide fields (a king tide run over today and tomorrow, and a supermoon today; every date is a day
+// Illustrative hot topics and tide fields (a king tide run over today and tomorrow, a supermoon today, and mist in two Dales
+// places today; the king tide and the mist each mark their own places on the map; every date is a day
 // offset from the backend's first served day, see mock-data.mjs).
 // Shapes follow the backend's HotTopic and TideRunDay records.
 
@@ -32,8 +33,19 @@ function supermoonDay(date) {
   };
 }
 
+/** A second place-marking topic, so the map shows two sets of symbols: mist in two Yorkshire Dales places on today's sunset. */
+function mistDay(date) {
+  return {
+    type: 'MIST', label: 'Mist', detail: 'Mist lying in the valleys at sunset', date, priority: 3,
+    filterAction: null, regions: ['Yorkshire Dales'],
+    description: 'Mist lying low in the valleys, with the tops clear above it.',
+    eventType: 'SUNSET', eventTime: '15:42', locationNames: ['Ingleborough', 'Malham Cove'],
+    glance: { value: 'valley mist', badge: null, weather: true },
+  };
+}
+
 export function hotTopics() {
-  return [kingTideDay(dayIso(0), 1, true), kingTideDay(dayIso(1), 2, false), supermoonDay(dayIso(0))];
+  return [kingTideDay(dayIso(0), 1, true), kingTideDay(dayIso(1), 2, false), supermoonDay(dayIso(0)), mistDay(dayIso(0))];
 }
 
 /** Window edits: today's sunset reads high water on the light and is the Best bet (tomorrow's sunrise carries no pick). */
