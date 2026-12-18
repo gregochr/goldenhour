@@ -107,10 +107,11 @@ describe('WindowGlanceLanes — the grid (desktop and tablet)', () => {
     expect(lane('DUST')).not.toHaveAttribute('data-ends-after');
   });
 
-  it('hides the swatch and the PEAK tag from assistive technology', () => {
+  it('hides the topic icon and the PEAK tag from assistive technology', () => {
     renderLanes([run(SUN, 1, 2, { badge: 'PEAK' }), run(MON, 2, 2)]);
     const el = lane('SPRING_TIDE');
-    expect(el.querySelector('.wf-lane-sw')).toHaveAttribute('aria-hidden', 'true');
+    expect(el.querySelector('[data-icon]')).toHaveAttribute('aria-hidden', 'true');
+    expect(el.querySelector('.wf-lane-sw')).toBeNull();
     expect(el.querySelector('.wf-lane-peak')).toHaveAttribute('aria-hidden', 'true');
   });
 });
@@ -301,5 +302,27 @@ describe('WindowGlanceLanes — the phone\'s per-day cells', () => {
     renderLanes(RUN, { date: TUE, away: [TODAY], onTap });
     fireEvent.click(lane('SPRING_TIDE'));
     expect(onTap).toHaveBeenCalledWith(expect.objectContaining({ type: 'SPRING_TIDE', startCol: 2, endCol: 4 }), expect.any(HTMLElement), TUE);
+  });
+});
+
+describe('WindowGlanceLanes — each lane draws its topic line icon (Fell F5k2)', () => {
+  it('draws [data-icon=<type>] in the lane, from the served uppercase type, and no colour square', () => {
+    renderLanes([dust, inversion, run(SUN, 1, 2), run(MON, 2, 2)]);
+    for (const type of ['DUST', 'INVERSION', 'SPRING_TIDE']) {
+      const icon = lane(type).querySelector(`[data-icon="${type}"]`);
+      expect(icon).not.toBeNull();
+      expect(icon).toHaveClass('wf-lane-ico');
+    }
+    expect(document.querySelector('.wf-lane-sw')).toBeNull();
+  });
+
+  it('keeps the lane accessible name to its content (the icon adds nothing to it)', () => {
+    renderLanes([dust]);
+    const el = lane('DUST');
+    const withoutIcon = el.cloneNode(true);
+    withoutIcon.querySelector('svg').remove();
+    expect(el.textContent).toBe(withoutIcon.textContent);
+    expect(el.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(el).not.toHaveAttribute('aria-label');
   });
 });

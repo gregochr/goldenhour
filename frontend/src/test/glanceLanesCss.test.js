@@ -150,10 +150,9 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(val).toContain('color: var(--color-ink-2);');
     expect(val).not.toContain('nowrap');
     expect(val).not.toContain('ellipsis');
-    expect(ruleBody('.wf-lane-sw')).toContain('width: 8px;');
-    expect(ruleBody('.wf-lane-sw')).toContain('height: 8px;');
-    expect(ruleBody('.wf-lane-sw')).toContain('border-radius: 2px;');
-    expect(ruleBody('.wf-lane-sw')).toContain('background: var(--c);');
+    expect(ruleBody('.wf-lane-ico')).toContain('color: var(--c);');
+    expect(ruleBody('.wf-lane-ico')).not.toContain('background');
+    expect(css).not.toContain('wf-lane-sw');
     expect(ruleBody('.wf-lane-peak')).not.toContain('text-transform');
   });
 
@@ -168,11 +167,11 @@ describe('the days-ahead lanes stylesheet', () => {
     expect(outsidePhone).not.toContain('wf-lanecell');
   });
 
-  it('keeps forced colours: a real edge, the dotted and faded edges stated, a swatch border, a focus outline', () => {
+  it('keeps forced colours: a real edge, the dotted and faded edges stated, an icon in text ink, a focus outline', () => {
     expect(forced).toContain('.wf-lane::before { border-color: CanvasText; }');
     expect(forced).toContain(".wf-lane[data-starts-before='true']::before { border-left-color: CanvasText; }");
     expect(forced).toContain(".wf-lane[data-ends-after='true']::before { border-right-color: CanvasText; }");
-    expect(forced).toContain('.wf-lane-sw { border: 1px solid CanvasText; }');
+    expect(forced).toContain('.wf-lane-ico { color: CanvasText; }');
     expect(forced).toContain('.wf-lane:focus-visible { outline: 2px solid Highlight; }');
   });
 
